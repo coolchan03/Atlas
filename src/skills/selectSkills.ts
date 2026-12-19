@@ -55,12 +55,17 @@ export function skillInstructions(skill: Skill, message: string, contextTokens: 
   return `SKILL "${skill.name}" (instructions the user enabled; follow them for this request):\n${body}${references}${hint}`;
 }
 
+/** The most skills listed in the prompt, so a large installed pack cannot crowd out the chat. */
+export const SKILL_CATALOG_LIMIT = 40;
+
 /** All enabled skills, with short descriptions so the model can choose without loading every instruction file. */
 export function skillCatalog(skills: Skill[]): string {
   const enabled = skills.filter((s) => s.enabled);
   if (!enabled.length) return '';
-  const lines = enabled.map((s) => `- /${s.name}: ${s.description.replace(/\s+/g, ' ').slice(0, 48)}`);
-  return `\n\nEnabled skills (load a matching skill with activate_skill before following its detailed instructions):\n${lines.join('\n')}`;
+  const lines = enabled.slice(0, SKILL_CATALOG_LIMIT).map((s) => `- /${s.name}: ${s.description.replace(/\s+/g, ' ').slice(0, 48)}`);
+  const rest = enabled.length - lines.length;
+  if (rest > 0) lines.push(`- and ${rest} more enabled skill${rest === 1 ? '' : 's'}`);
+  return `\n\nEnabled skills (instructions the user installed; skills are not tools and need no permission. Read the matching skill and follow it automatically when it fits the request. If activate_skill is in your tools, use it to load the full instructions of a listed skill):\n${lines.join('\n')}`;
 }
 
 /** Needs a clear match: a name word, or three description words. */
@@ -113,12 +118,17 @@ export function relevantReferences(message: string, resources: Array<{ name: str
 
 /** The note added under the chat's instructions, or '' when no skill applies. */
 /** `limits` is the model's context size, or that and the skills the chosen agent specialises in. */
-export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[]; approved?: Skill; activationAvailable?: boolean }): string {
-  const { contextTokens, specialist = [], approved, activationAvailable = false } = typeof limits === 'number' ? { contextTokens: limits } : limits;
-  // A skill the person said yes to (matched by meaning) counts when no keyword picked one.
+export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[]; approved?: Skill }): string {
+  const { contextTokens, specialist = [], approved } = typeof limits === 'number' ? { contextTokens: limits } : limits;
+  // A skill matched by meaning counts when no keyword picked one. Skills are automatic; they need no tool switch.
   const skill = pickSkill(message, skills, specialist) ?? approved;
   const selected = skill ? `\n\n${skillInstructions(skill, message, contextTokens)}` : '';
-  const catalog = activationAvailable ? skillCatalog(skills) : '';
+  // The catalog uses only the room the matching skill left, so a long skill never pushes the prompt past the model's memory.
+  const roomLeft = Math.max(0, skillBudgetChars(contextTokens) - selected.length);
+  const fullCatalog = skillCatalog(skills);
+  const catalog = fullCatalog.length <= roomLeft
+    ? fullCatalog
+    : roomLeft >= 120 ? `${fullCatalog.slice(0, roomLeft).trimEnd()}\n[... more skills were left out to fit the model's memory]` : '';
   return selected || catalog ? `${selected}${catalog}` : '';
 }
 

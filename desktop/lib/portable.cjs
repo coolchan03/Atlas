@@ -18,6 +18,12 @@ function portableDir({ env = process.env, execPath = process.execPath, exists = 
   return null;
 }
 
+/** Which kind of portable copy is running: 'exe' for the single-file portable exe, 'folder' for the zip / copied folder, or null. */
+function portableKind({ env = process.env, execPath = process.execPath, exists = fs.existsSync } = {}) {
+  if (env.PORTABLE_EXECUTABLE_FILE || env.PORTABLE_EXECUTABLE_DIR) return 'exe';
+  return portableDir({ env, execPath, exists }) ? 'folder' : null;
+}
+
 /** Empties the drive's temp folder from the last run, so it does not grow. */
 function clearDir(dir) {
   for (const name of fs.readdirSync(dir)) {
@@ -45,7 +51,7 @@ function setup(app, opts = {}) {
     app.setPath('temp', temp);
     env.TEMP = temp;
     env.TMP = temp;
-    env.UV_CACHE_DIR = path.join(dir, 'cache', 'uv');
+    env.UV_CACHE_DIR = path.join(dir, 'cache', 'uv'); // (caches on the drive too)
     return dir;
   } catch {
     return null;
@@ -59,6 +65,9 @@ function preserveInstalledUserData(app, portableData, legacyName = 'Atlas') {
 }
 
 const RELEASES = 'https://api.github.com/repos/coolchan03/Atlas/releases?per_page=30';
+const TAGS = /^atlas-windows-(\d+\.\d+\.\d+)-(\d+)$/;
+const ASSET_NAMES = { exe: /^Atlantis-.*-Portable\.exe$/i, zip: /^Atlantis-.*-FlashDrive\.zip$/i };
+
 const newer = (a, b) => {
   const x = a.split('.').map(Number);
   const y = b.split('.').map(Number);
@@ -66,19 +75,33 @@ const newer = (a, b) => {
   return false;
 };
 
+/** The download a release offers for one kind of portable copy, or null when it is missing. */
+function assetOf(release, kind) {
+  const hit = (release.assets || []).find((a) => ASSET_NAMES[kind].test(a?.name || '') && a?.browser_download_url);
+  return hit ? { name: hit.name, url: hit.browser_download_url, size: Number(hit.size) || 0 } : null;
+}
+
 /**
  * The newest Windows release, for a flash-drive copy that the installer's updater can't update.
- * Returns where to download it when it is newer than the running version.
+ * Returns where to download it (and the portable exe / flash-drive zip assets) when it is newer than the running version.
  */
 async function latestWindows(current, fetchFn = (u) => fetch(u)) {
   const r = await fetchFn(RELEASES);
   if (!r.ok) throw new Error(`GitHub answered ${r.status}.`);
-  for (const rel of await r.json()) {
-    const m = /^atlas-windows-(\d+\.\d+\.\d+)-\d+$/.exec(rel.tag_name || '');
-    if (!m || rel.draft || rel.prerelease) continue;
-    return newer(m[1], current) ? { available: true, version: m[1], url: rel.html_url, portable: true } : { available: false, portable: true };
+  const list = await r.json();
+  let best = null;
+  for (const rel of Array.isArray(list) ? list : []) {
+    if (!rel || rel.draft || rel.prerelease) continue;
+    const m = TAGS.exec(rel.tag_name || '');
+    if (!m || !newer(m[1], current)) continue;
+    if (!best || newer(m[1], best.version)) best = { rel, version: m[1] };
   }
-  return { available: false, portable: true };
+  if (!best) return { available: false, portable: true };
+  const assets = { exe: assetOf(best.rel, 'exe'), zip: assetOf(best.rel, 'zip') };
+  return {
+    available: true, version: best.version, tag: best.rel.tag_name, url: best.rel.html_url,
+    notes: String(best.rel.body || '').trim(), size: assets.zip?.size || assets.exe?.size || 0, assets, portable: true,
+  };
 }
 
-module.exports = { portableDir, setup, preserveInstalledUserData, latestWindows, DATA_DIR, MARKER };
+module.exports = { portableDir, portableKind, setup, preserveInstalledUserData, latestWindows, assetOf, DATA_DIR, MARKER };

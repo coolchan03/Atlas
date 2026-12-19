@@ -20,6 +20,8 @@ import { pick } from '../../utils/pick';
 import { shownOnly } from '../../platform/featureSupport';
 import { openTarget } from './openTargets';
 import { HUE } from '../../design/hues';
+import { useShellNav } from '../../design/useShellNav';
+import { tabTopEdges } from '../../phone/tabTopEdges';
 
 type Props = { navigation: any; mode: LayoutMode };
 type Destination = { key: string; label: string; hint: string; icon: string; tab?: string; screen?: string; action?: 'load'; optional?: boolean; /** A widget the person made: pressing it runs this instead of opening a screen. */ widget?: HomeShortcut; tint: string; tintDark: string; color: [string, string] };
@@ -84,6 +86,7 @@ const FOCUS = ['chat', 'language', 'brief'];
 /** Simple, compact, colorful, grid and focus actually change the navigation experience, not just the palette. */
 export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
   const { colors, isDark } = useTheme();
+  const shell = useShellNav();
   const compact = mode === 'compact';
   const grid = mode === 'grid';
   const focus = mode === 'focus';
@@ -135,7 +138,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
     else if (item.screen) navigation.getParent()?.navigate(item.screen);
   };
   return (
-    <SafeAreaView style={[staticStyles.h1, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView style={[staticStyles.h1, { backgroundColor: colors.background }]} edges={tabTopEdges(shell.kind)}>
       <ScreenBackground screenKey="Home" />
       <ScrollView testID={'home-' + mode} scrollEnabled={!drag.dragging} contentContainerStyle={[staticStyles.h14, { padding: look.screenPad }]}>
         <Text style={[staticStyles.h2, { color: colors.text, fontSize: look.title }]}>Atlantis</Text>

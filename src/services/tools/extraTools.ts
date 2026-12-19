@@ -24,6 +24,8 @@ import { JOB_TOOL_SPECS } from '../../jobs/jobTool';
 import { PRACTICE_TOOL_SPECS } from '../../practice/practiceTool';
 import { WIDGET_TOOL_SPECS } from '../../widgets/host/widgetTool';
 import { SALES_OUTREACH_TOOL_SPECS } from '../../outreach/outreachTool';
+import { DEEP_RESEARCH_TOOL_SPECS } from '../deepResearchToolSpec';
+import { GOAL_TOOL_SPECS } from '../../goals/goal';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SCREEN_TOOL_SPECS,
@@ -47,6 +49,8 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...PRACTICE_TOOL_SPECS,
   ...WIDGET_TOOL_SPECS,
   ...SALES_OUTREACH_TOOL_SPECS,
+  ...DEEP_RESEARCH_TOOL_SPECS,
+  ...GOAL_TOOL_SPECS,
 ];
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
@@ -70,6 +74,8 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'outreach', label: 'Sales outreach', hint: 'Prospects, drafts and replies for this Business project. Never approves or sends: you approve and send in the Sales outreach screen', tools: ['sales_outreach'] },
   { id: 'practice', label: 'My practice', hint: 'Your consulting, bookkeeping and tax clients: deadlines, logged time and what is due', tools: ['practice_clients'] },
   { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
+  { id: 'deepresearch', label: 'Deep research', hint: 'The AI searches the web many times, reads the best pages and writes an answer with numbered sources. Needs internet', tools: ['deep_research'] },
+  { id: 'goal', label: 'Goal mode', hint: 'Set a goal the AI keeps working at until it is reached or truly blocked. It does not stop early; you can press Stop at any time', tools: ['goal'] },
 ];
 
 /** When each tool is worth sending with a message (relevantTools.ts). */
@@ -101,6 +107,8 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   sales_outreach: /\b(outreach|cold email|cold emails|prospects?|prospecting|pipeline|sales list|follow[- ]?ups?|lead list|campaigns?|pitch(es|ing)?|opt(ed)?[- ]?out)\b/i,
   watch_youtube_channel: /\b(youtube|channel|new videos?|subscribe|uploads?)\b/i,
   open_widget: /\b(calculat\w*|calculator|add up|sum|total|work out|tool|widget)\b/i,
+  deep_research: /\b(research|deep dive|investigat\w*|sources?|compare|comparison|pros and cons|report on|evidence|look (?:it |this )?up|find out|fact[- ]?check)\b/i,
+  goal: /\b(goal|keep going|don't stop|do not stop|until (it|the|you)|work on .*until|keep working|finish (it|this) completely|no matter what)\b/i,
 };
 
 export const EXTRA_TOOL_IDS = new Set(EXTRA_TOOL_SPECS.map((s) => s.id));
@@ -133,6 +141,9 @@ const RUNNERS: Record<string, Runner> = {
   sales_outreach: (args, c) => (require('../../outreach/outreachTool') as typeof import('../../outreach/outreachTool')).runOutreachTool(args, c?.projectId),
   open_widget: (args, c) => (require('../../widgets/host/widgetTool') as typeof import('../../widgets/host/widgetTool')).runWidgetTool(args, c),
   open_in_vscode: (args) => (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args),
+  deep_research: (args) => (require('../deepResearch') as typeof import('../deepResearch')).runDeepResearchTool(args),
+
+  goal: (args, c) => (require('../../goals/goalStore') as typeof import('../../goals/goalStore')).useGoalStore.getState().run(c?.conversationId || 'no-chat', args).text,
 };
 
 /** Runs one of the tools above. */

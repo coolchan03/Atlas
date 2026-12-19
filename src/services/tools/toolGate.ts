@@ -13,10 +13,25 @@ import { hasFetchedTextThisTurn, markFetchedText } from './fetchedText';
 import { isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from './chatPrivacy';
 import { isMcpToolName, mcpToolUsesToken } from '../../mcp/toolExtension';
 import { isImplicitlyRequested } from './implicitApproval';
+import { calledSlashTool } from './slashCommands';
+import { chatSkills } from '../../skills/agentSkills';
+import { useSkills } from '../../skills/skillsStore';
+import { useChatStore } from '../../stores/chatStore';
 import { codingRunCoversCall, isCodingChatId, runGrantCoversTool } from '../../coding/codingRunApproval';
 
 /** Tools that only write local project files. They still ask for approval, and a fetched page cannot order a send out. */
 const LOCAL_WRITE_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 'manage_document']);
+/** Commands and sends always ask, even when the person calls them with a slash. */
+const ALWAYS_ASK_ON_SLASH = new Set(['run_shell']);
+
+/** True when the message is a direct slash call to this offered tool that is not a skill. */
+function isSlashRequestedTool(message: string | undefined, name: string, chatId: string | undefined): boolean {
+  if (!message) return false;
+  const chat = chatId ? useChatStore.getState().conversations.find((c) => c.id === chatId) : undefined;
+  const skills = chat ? chatSkills(chat) : useSkills.getState().skills;
+  const tool = calledSlashTool(message, undefined, skills);
+  return !!tool && tool.id === name;
+}
 
 function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefined): string | undefined {
   if (isSessionOnlyChat(chatId) && SESSION_ONLY_BACKGROUND_TOOL_IDS.has(name)) {
@@ -72,7 +87,10 @@ export function approvalPromptInfo(call: ToolCall, chatId: string | undefined): 
   if (isToolAllowedForChat(chatId, call.name)) return { risk, prompt: false, allowAlways, allowRun: false };
   const tokenProtected = mcpToolUsesToken(call.name);
   if (!tokenProtected && isToolAlwaysAllowed(call.name)) return { risk, prompt: false, allowAlways, allowRun: false };
-  if (!tokenProtected && isImplicitlyRequested(call.name, call.context?.userMessage)) return { risk, prompt: false, allowAlways, allowRun: false };
+  const userMessage = call.context?.userMessage;
+  // A slash call to an offered tool runs without a second prompt, except send tools, shell commands and token-protected MCP.
+  const slashAsked = !tokenProtected && risk !== 'send' && !ALWAYS_ASK_ON_SLASH.has(call.name) && isSlashRequestedTool(userMessage, call.name, chatId);
+  if (!tokenProtected && (slashAsked || isImplicitlyRequested(call.name, userMessage))) return { risk, prompt: false, allowAlways, allowRun: false };
   // A coding chat approved once for this run keeps going with its own tools, without a prompt for each step.
   if (codingRunCoversCall(chatId, call.name)) return { risk, prompt: false, allowAlways, allowRun: false };
   return { risk, prompt: true, allowAlways, allowRun };

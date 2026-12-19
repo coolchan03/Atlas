@@ -27,7 +27,7 @@ export function sourceLinesFor(message: Message): string[] {
 export function chatDocumentMarkdown(conversation: Pick<Conversation, 'title' | 'messages' | 'createdAt'>): string {
   const title = conversation.title.trim() || 'Chat';
   const turns = conversation.messages.filter(isShareable).map((m) => {
-    const who = m.role === 'user' ? 'You' : 'Atlantis';
+    const who = m.role === 'user' ? 'You' : 'Shelly';
     const sources = sourceLinesFor(m);
     const sourceBlock = sources.length ? `\n\n**Sources**\n\n${sources.join('\n')}` : '';
     return `### ${who}, ${isoDay(m.timestamp)}\n\n${m.content.trim()}${sourceBlock}`;

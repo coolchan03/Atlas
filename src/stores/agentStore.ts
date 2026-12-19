@@ -10,6 +10,7 @@ import { EXTRA_AGENTS } from './extraAgents';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { lowPowerActive, useLowPower } from '../atlasTools/lowPowerState';
 import { answerCapFor } from './projectDefaults';
+import { normalizeProjectChatOverrides, replyLengthTokens, type ProjectChatOverrides } from '../projects/projectChatOverrides';
 import { inBackgroundWork } from '../services/backgroundWork';
 import { AGENT_LESSONS_CHARS, relevantLessons } from '../learning/experts';
 
@@ -471,13 +472,14 @@ export function agentPromptWithLessons(agent: Agent, selectedMemories?: string[]
   return p;
 }
 
-/** The open chat: its own agent (if it picked one) and the answer cap of its project. Read through storeRefs, which has no imports of its own. */
-function openChatSettings(): { agentId?: string; cap?: number } {
+/** The open chat: its own agent (if it picked one), the answer cap of its project and its chat setting overrides. Read through storeRefs, which has no imports of its own. */
+function openChatSettings(): { agentId?: string; cap?: number; overrides?: ProjectChatOverrides } {
   try {
     const refs = require('./storeRefs');
     const chat = refs.chatStoreRef().getState();
     const open = chat.conversations.find((c: { id: string }) => c.id === chat.activeConversationId);
-    return { agentId: open?.agentId || undefined, cap: answerCapFor(open?.projectId ? refs.projectStoreRef().getState().getProject(open.projectId) : undefined) };
+    const project = open?.projectId ? refs.projectStoreRef().getState().getProject(open.projectId) : undefined;
+    return { agentId: open?.agentId || undefined, cap: answerCapFor(project), overrides: normalizeProjectChatOverrides(project?.chatOverrides) };
   } catch { return {}; }
 }
 
@@ -495,10 +497,18 @@ export function activeAgentOverrides(): { temperature?: number; topP?: number; m
     const base = (a && typeof a.maxTokens === 'number') ? a.maxTokens : cap;
     o.maxTokens = Math.min(base, cap);
   }
-  // A project set to short answers caps the chats inside it.
-  const projectCap = chatSettings.cap;
-  if (projectCap !== undefined) o.maxTokens = Math.min(o.maxTokens ?? a?.maxTokens ?? projectCap, projectCap);
+  // A project reply length override replaces the normal reply limit (and an agent limit), but keeps the low-battery cap.
+  const projectReplyTokens = replyLengthTokens(chatSettings.overrides?.replyLength);
+  if (projectReplyTokens !== undefined) {
+    o.maxTokens = o.maxTokens !== undefined ? Math.min(projectReplyTokens, o.maxTokens) : projectReplyTokens;
+  } else {
+    // A project set to short answers caps the chats inside it.
+    const projectCap = chatSettings.cap;
+    if (projectCap !== undefined) o.maxTokens = Math.min(o.maxTokens ?? a?.maxTokens ?? projectCap, projectCap);
+  }
+  const projectTemperature = chatSettings.overrides?.temperature;
   if (!a) {
+    if (typeof projectTemperature === 'number') o.temperature = projectTemperature;
     if (require('./uiModeStore').useUiModeStore.getState().interfaceMode === 'audio') o.maxTokens = Math.min(o.maxTokens ?? 96, 96);
     return o;
   }
@@ -506,6 +516,7 @@ export function activeAgentOverrides(): { temperature?: number; topP?: number; m
   if (typeof a.topP === 'number') o.topP = a.topP;
   if (typeof a.maxTokens === 'number' && o.maxTokens === undefined) o.maxTokens = a.maxTokens;
   if (typeof a.repeatPenalty === 'number') o.repeatPenalty = a.repeatPenalty;
+  if (typeof projectTemperature === 'number') o.temperature = projectTemperature;
   if (require('./uiModeStore').useUiModeStore.getState().interfaceMode === 'audio') {
     o.maxTokens = Math.min(o.maxTokens ?? 96, 96);
   }

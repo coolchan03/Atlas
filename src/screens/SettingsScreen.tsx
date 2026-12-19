@@ -32,6 +32,8 @@ import { SETTINGS_CATEGORIES } from '../settings/settingsCategories';
 import { SettingsSearchResults } from '../settings/SettingsSearchResults';
 import { ON_COLOR } from '../design/hues';
 import { useInWideFrame } from '../components/WideFrameContext';
+import { useShellNav } from '../design/useShellNav';
+import { tabTopEdges } from '../phone/tabTopEdges';
 
 type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'SettingsTab'>,
@@ -42,6 +44,7 @@ export const SettingsScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const focusTrigger = useFocusTrigger();
   const { colors } = useTheme();
+  const shell = useShellNav();
   const wide = useWideLayout(1180);
   const inWideFrame = useInWideFrame();
   const styles = useThemedStyles(createStyles);
@@ -74,7 +77,7 @@ export const SettingsScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={tabTopEdges(shell.kind)}>
       <ScreenBackground screenKey="Settings" />
       {!inWideFrame && (
         <View style={styles.header}>

@@ -5,6 +5,8 @@ import { braveSearch, readPage } from './tools/handlers';
 import { offGridOn } from '../atlasTools/offGrid';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { buildOfflineProjectResearch } from './offlineProjectResearch';
+import { MAX_RESEARCH_SEARCHES, DEFAULT_RESEARCH_SEARCHES, DEEP_RESEARCH_TOOL_SPECS } from './deepResearchToolSpec';
+export { MAX_RESEARCH_SEARCHES, DEFAULT_RESEARCH_SEARCHES, DEEP_RESEARCH_TOOL_SPECS };
 
 type ResearchStatus = (status: string | null) => void;
 type ResearchSource = { id: number; title: string; url: string; excerpt: string; evidenceType?: 'webpage' | 'search snippet' | 'project document' };
@@ -16,10 +18,27 @@ export class ResearchCancelledError extends Error {
 }
 export function cancelDeepResearch(): void { activeRun += 1; }
 
+const SEARCH_ANGLES = [
+  '', ' primary sources and evidence', ' recent developments alternate views', ' official documentation and guides',
+  ' criticism limitations and risks', ' examples case studies', ' statistics and data', ' comparison alternatives',
+  ' history and background', ' expert analysis and reviews', ' common problems and fixes', ' step by step guides and tutorials',
+];
+
+/** The search queries for a research question. `maxSearches` allows as many searches as the caller asks for, up to the cap. */
+export function researchQueries(topic: string, depth: 'quick' | 'deep' = 'deep', maxSearches?: number): string[] {
+  const wanted = maxSearches === undefined ? (depth === 'quick' ? 1 : 3) : Math.floor(maxSearches);
+  const limit = Math.min(MAX_RESEARCH_SEARCHES, Math.max(1, Number.isFinite(wanted) ? wanted : 1));
+  const base = topic.trim().slice(0, 320);
+  const queries: string[] = [];
+  for (let i = 0; i < SEARCH_ANGLES.length && queries.length < limit; i++) queries.push(`${base}${SEARCH_ANGLES[i]}`.trim());
+  while (queries.length < limit) queries.push(`${base} additional sources and fact checks ${queries.length + 1}`);
+  return queries;
+}
+
 /** Search and read webpages without permanently storing their contents in the user's chat. */
 export async function buildDeepResearchBrief(
   question: string,
-  opts: { contextLength?: number; onStatus?: ResearchStatus; depth?: 'quick' | 'deep'; projectId?: string } = {},
+  opts: { contextLength?: number; onStatus?: ResearchStatus; depth?: 'quick' | 'deep'; projectId?: string; maxSearches?: number } = {},
 ): Promise<ResearchBrief> {
   const topic = question.trim().slice(0, 320);
   if (!topic) throw new Error('Enter a topic to research.');
@@ -29,9 +48,7 @@ export async function buildDeepResearchBrief(
   const check = () => { if (activeRun !== run) throw new ResearchCancelledError(); };
   // Preserve tokens for the conversation and for the model's final answer.
   const budget = Math.min(11500, Math.max(2900, Math.floor((opts.contextLength || 4096) * 1.5)));
-  const queries = opts.depth === 'quick'
-    ? [topic]
-    : [topic, `${topic  } primary sources and evidence`, `${topic  } recent developments alternate views`];
+  const queries = researchQueries(topic, opts.depth ?? 'deep', opts.maxSearches);
   const found = new Map<string, { title: string; url: string; snippet: string; wasRead?: boolean }>();
   const errors: string[] = [];
   try {
@@ -67,8 +84,12 @@ export async function buildDeepResearchBrief(
   }
   check();
   if (!found.size) throw new Error(`No web sources were retrieved. ${  errors.join('; ')}`);
-  const sourceLimit = opts.depth === 'quick' ? 4 : 10;
-  const readLimit = opts.depth === 'quick' ? 2 : 4;
+  const sourceLimit = opts.maxSearches !== undefined
+    ? Math.min(20, Math.max(6, queries.length + 4))
+    : opts.depth === 'quick' ? 4 : 10;
+  const readLimit = opts.maxSearches !== undefined
+    ? Math.min(8, Math.max(3, Math.ceil(queries.length / 2)))
+    : opts.depth === 'quick' ? 2 : 4;
   const sources: ResearchSource[] = [...found.values()].slice(0, sourceLimit).map((source, index) => ({
     id: index + 1, title: source.title, url: source.url, excerpt: source.snippet,
     evidenceType: source.wasRead ? 'webpage' : 'search snippet',
@@ -108,4 +129,17 @@ SOURCES:
   } finally {
     releaseScreenAwake(awakeReason);
   }
+}
+
+/** Runs the deep_research tool and returns the evidence brief with its sources. */
+export async function runDeepResearchTool(args: Record<string, unknown>): Promise<string> {
+  const question = typeof args.question === 'string' ? args.question.trim() : '';
+  if (!question) throw new Error('Give a question to research.');
+  const raw = Number(args.searches);
+  const searches = Number.isFinite(raw) && raw > 0 ? Math.min(MAX_RESEARCH_SEARCHES, Math.max(1, Math.floor(raw))) : DEFAULT_RESEARCH_SEARCHES;
+  const focus = typeof args.focus === 'string' ? args.focus.trim().slice(0, 160) : '';
+  const brief = await buildDeepResearchBrief(focus ? `${question} (${focus})` : question, {
+    maxSearches: searches, depth: searches > 1 ? 'deep' : 'quick',
+  });
+  return brief.context;
 }

@@ -9,6 +9,8 @@ import { useLayoutClass } from '../hooks/useLayoutClass';
 import { useNavigation } from '@react-navigation/native';
 import { usePhone, useBarItems } from '../phone/usePhone';
 import { PhoneActionSheet } from '../phone/PhoneActionSheet';
+import { useShellNav } from '../design/useShellNav';
+import { tabTopEdges } from '../phone/tabTopEdges';
 import { SPACING, TYPOGRAPHY } from '../constants';
 
 type WorkspaceSection = 'projects' | 'agents';
@@ -23,6 +25,7 @@ export const WorkspaceScreen: React.FC = () => {
   const [section, setSection] = useState<WorkspaceSection>('projects');
   const [agentsSeen, setAgentsSeen] = useState(false);
   const { colors } = useTheme();
+  const shell = useShellNav();
   const [organizer, setOrganizer] = useState(false);
   const { twoPane: wide } = useLayoutClass();
   const navigation = useNavigation<any>();
@@ -37,9 +40,8 @@ export const WorkspaceScreen: React.FC = () => {
     ]} />
   ) : undefined;
   return (
-    <SafeAreaView edges={['top']} style={[staticStyles.h4, { backgroundColor: colors.background }]} testID={projectsOnly ? 'workspace-phone' : undefined}>
+    <SafeAreaView edges={tabTopEdges(shell.kind)} style={[staticStyles.h4, { backgroundColor: colors.background }]} testID={projectsOnly ? 'workspace-phone' : undefined}>
       {tabs && <WorkspaceTabs section={section} onPick={setSection} />}
-      {!projectsOnly && <WorkspaceLinks onArtifacts={() => navigation.navigate('Artifacts')} onOrganize={() => setOrganizer(true)} />}
       <View testID={twoPane ? 'workspace-two-pane' : undefined} style={twoPane ? staticStyles.h2 : staticStyles.h8}>
         <View testID={twoPane ? 'workspace-pane-projects' : undefined} style={[staticStyles.h3, !showProjects && staticStyles.hidden]}>
           <ProjectsScreen embedded headerAccessory={extras} />
@@ -80,16 +82,6 @@ const WorkspaceTabs: React.FC<{ section: WorkspaceSection; onPick: (s: Workspace
   );
 };
 
-const WorkspaceLinks: React.FC<{ onArtifacts: () => void; onOrganize: () => void }> = ({ onArtifacts, onOrganize }) => {
-  const { colors } = useTheme();
-  return (
-    <>
-      <TouchableOpacity testID="workspace-artifacts" onPress={onArtifacts} accessibilityRole="button" style={[staticStyles.artifacts, { borderColor: colors.border }]}><Text style={{ color: colors.primary }}>Open artifacts</Text></TouchableOpacity>
-      <TouchableOpacity testID="workspace-organize" onPress={onOrganize} accessibilityRole="button" style={[staticStyles.artifacts, { borderColor: colors.border }]}><Text style={{ color: colors.primary }}>Organize workspace files</Text></TouchableOpacity>
-    </>
-  );
-};
-
 
 const staticStyles = StyleSheet.create({
   h2: { flex: 1, flexDirection: 'row' },
@@ -101,5 +93,4 @@ const staticStyles = StyleSheet.create({
   h8: { flex: 1 },
   hidden: { display: 'none' },
   divider: { borderLeftWidth: 1 },
-  artifacts: { paddingVertical: 8, paddingHorizontal: 16, alignItems: 'center', borderBottomWidth: 1 },
 });

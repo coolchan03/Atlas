@@ -36,6 +36,8 @@ import { WHISPER_MODELS } from '../../services';
 import { useUiModeStore } from '../../stores/uiModeStore';
 import { HomeAgentsSection, HomeCustomizePanel, HomeProjectsSection, HomeTasksSection, HomeToolsSection } from './HomeSections';
 import { arrangeHomeSections, useHomeLayout, type HomeSectionId } from './homeSections';
+import { useShellNav } from '../../design/useShellNav';
+import { tabTopEdges } from '../../phone/tabTopEdges';
 
 type HomeScreenProps = {
   navigation: HomeScreenNavigationProp;
@@ -50,6 +52,7 @@ const headerButton = { minWidth: 48, minHeight: 48, alignItems: 'center' as cons
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const focusTrigger = useFocusTrigger();
   const { colors } = useTheme();
+  const shell = useShellNav();
   const wide = useWideLayout(1180);
   const styles = useThemedStyles(createStyles);
   const { sheetVisible, openSheet, closeSheet, showIcon } = useOnboardingSheet();
@@ -226,7 +229,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={tabTopEdges(shell.kind)}>
       <View testID="home-screen" style={styles.scrollView}>
         <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
           <View style={styles.header}>

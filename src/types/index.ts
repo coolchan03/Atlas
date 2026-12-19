@@ -437,6 +437,7 @@ export interface Project {
   defaultAgentId?: string;
   /** 'short' keeps answers in this project's chats brief (a token cap); anything else leaves the length to the agent. */
   answerLength?: 'short' | 'normal';
+  chatOverrides?: import('../projects/projectChatOverrides').ProjectChatOverrides; // overrides the normal chat settings in this project
   /** Which tools chats in this project may use: read only, draft only, or all with approval. Omitted = act with approval. */
   toolPreset?: import('../projects/toolPreset').ToolPreset;
   /** Answers from this project's books quote the passage and name the document, and say when something is not in the books. */

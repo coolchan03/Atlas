@@ -2,7 +2,7 @@ import type { Agent } from '../stores/agentStore';
 import type { Project } from '../types';
 
 type AgentSettings = Pick<Agent, 'name' | 'description' | 'systemPrompt' | 'lessons' | 'temperature' | 'topP' | 'maxTokens' | 'repeatPenalty' | 'contextLength' | 'modelId' | 'voiceProfileId' | 'enabledTools' | 'consultable' | 'projectId' | 'skills'>;
-type ProjectSettings = Pick<Project, 'name' | 'description' | 'systemPrompt' | 'defaultAgentId' | 'answerLength' | 'citeBooks' | 'verifiedAnswers' | 'sourceRules' | 'sourceGuide' | 'profileId' | 'customProfile' | 'allowLearningActivities'>;
+type ProjectSettings = Pick<Project, 'name' | 'description' | 'systemPrompt' | 'defaultAgentId' | 'answerLength' | 'chatOverrides' | 'citeBooks' | 'verifiedAnswers' | 'sourceRules' | 'sourceGuide' | 'profileId' | 'customProfile' | 'allowLearningActivities'>;
 export interface Checkpoint<T> { id: string; at: number; settings: T }
 export type AgentCheckpoint = Checkpoint<AgentSettings>;
 export type ProjectCheckpoint = Checkpoint<ProjectSettings>;
@@ -13,8 +13,8 @@ export function agentSettings(a: Agent): AgentSettings {
   return { name, description, systemPrompt, lessons, temperature, topP, maxTokens, repeatPenalty, contextLength, modelId, voiceProfileId, enabledTools: enabledTools?.slice(), consultable, projectId, skills: skills?.slice() };
 }
 export function projectSettings(p: Project): ProjectSettings {
-  const { name, description, systemPrompt, defaultAgentId, answerLength, citeBooks, verifiedAnswers, sourceRules, sourceGuide, profileId, customProfile, allowLearningActivities } = p;
-  return { name, description, systemPrompt, defaultAgentId, answerLength, citeBooks, verifiedAnswers, sourceRules, sourceGuide, profileId, customProfile, allowLearningActivities };
+  const { name, description, systemPrompt, defaultAgentId, answerLength, chatOverrides, citeBooks, verifiedAnswers, sourceRules, sourceGuide, profileId, customProfile, allowLearningActivities } = p;
+  return { name, description, systemPrompt, defaultAgentId, answerLength, chatOverrides: chatOverrides ? { ...chatOverrides } : undefined, citeBooks, verifiedAnswers, sourceRules, sourceGuide, profileId, customProfile, allowLearningActivities };
 }
 export function keepCheckpoint<T>(history: Checkpoint<T>[] | undefined, item: Checkpoint<T>): Checkpoint<T>[] {
   if ((history?.length ?? 0) >= 10) throw new Error('Checkpoint list is full. Delete an old checkpoint first.');

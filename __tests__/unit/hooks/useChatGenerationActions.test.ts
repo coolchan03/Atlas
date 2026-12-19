@@ -23,6 +23,8 @@ import {
 import * as generationActions from '../../../src/screens/ChatScreen/useChatGenerationActions';
 import * as hookRegistry from '../../../src/bootstrap/hookRegistry';
 import { useRemoteServerStore } from '../../../src/stores/remoteServerStore';
+import { useGoalStore } from '../../../src/goals/goalStore';
+import { useSkills } from '../../../src/skills/skillsStore';
 import { generationSession } from '../../../src/services/generationSession';
 import { createDownloadedModel } from '../../utils/factories';
 
@@ -159,7 +161,7 @@ jest.mock('../../../src/stores/chatStore', () => ({
 
 const mockProjectStoreGetProject = jest.fn((_id: string) => null as any);
 jest.mock('../../../src/stores/projectStore', () => ({
-  useProjectStore: { getState: () => ({ getProject: mockProjectStoreGetProject }) },
+  useProjectStore: { getState: () => ({ getProject: mockProjectStoreGetProject, projects: [{ id: 'p1', kind: 'general' }] }) },
 }));
 
 jest.mock('../../../src/components', () => ({
@@ -941,6 +943,55 @@ describe('startGenerationFn', () => {
 
     expect(mockGenerateWithTools).toHaveBeenCalled();
     expect(mockGenerateResponse).not.toHaveBeenCalled();
+  });
+
+  it('adds a tool called with a slash command for the turn even when no tools are switched on, and tells the model to call it', async () => {
+    (llmService.supportsToolCalling as jest.Mock).mockReturnValue(true);
+    const deps = makeGenerationDeps({
+      settings: { ...makeGenerationDeps().settings, enabledTools: [] },
+    });
+
+    await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: '/calculator 2 + 2' });
+
+    expect(mockGenerateWithTools).toHaveBeenCalledWith('conv-1', expect.any(Array), expect.objectContaining({ enabledToolIds: ['calculator'] }));
+    const [, messages] = mockGenerateWithTools.mock.calls.at(-1)!;
+    expect(messages[0].content).toContain('called the tool "calculator" directly');
+  });
+
+  it('honours the project tool preset for a slash tool', async () => {
+    (llmService.supportsToolCalling as jest.Mock).mockReturnValue(true);
+    mockChatStoreGetState.mockReturnValue({ conversations: [{ id: 'conv-1', projectId: 'p1', messages: [], enabledTools: [] }], updateCompactionState: jest.fn() });
+    const deps = makeGenerationDeps({ settings: { ...makeGenerationDeps().settings, enabledTools: [] } });
+    mockProjectStoreGetProject.mockReturnValue({ id: 'p1', toolPreset: 'read' } as never);
+    await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: '/remember that I like tea' });
+    expect(mockGenerateWithTools.mock.calls.at(-1)?.[2]?.enabledToolIds ?? []).not.toContain('remember');
+
+    mockGenerateWithTools.mockClear();
+    mockProjectStoreGetProject.mockReturnValue({ id: 'p1', toolPreset: 'act' } as never);
+    await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: '/remember that I like tea' });
+    expect(mockGenerateWithTools).toHaveBeenCalledWith('conv-1', expect.any(Array), expect.objectContaining({ enabledToolIds: expect.arrayContaining(['remember']) }));
+  });
+
+  it('keeps the goal tool on a later turn while a goal is still active', async () => {
+    (llmService.supportsToolCalling as jest.Mock).mockReturnValue(true);
+    mockChatStoreGetState.mockReturnValue({ conversations: [{ id: 'conv-1', messages: [], enabledTools: [] }], updateCompactionState: jest.fn() });
+    useGoalStore.setState({ goals: { 'conv-1': { text: 'Finish the app', status: 'active', note: '', createdAt: 1, updatedAt: 1, rounds: 0 } } });
+    const deps = makeGenerationDeps({ settings: { ...makeGenerationDeps().settings, enabledTools: [] } });
+    await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: 'What is next?' });
+    expect(mockGenerateWithTools).toHaveBeenCalledWith('conv-1', expect.any(Array), expect.objectContaining({ enabledToolIds: expect.arrayContaining(['goal']) }));
+    useGoalStore.setState({ goals: {} });
+  });
+
+  it('loads a skill instead of adding a tool when a hyphenated slash name matches both', async () => {
+    (llmService.supportsToolCalling as jest.Mock).mockReturnValue(true);
+    useSkills.setState({ skills: [{ name: 'debug-code', description: 'Find a bug.', body: 'Find it.', enabled: true, userInvocable: true, addedAt: 1 } as never] });
+    mockChatStoreGetState.mockReturnValue({ conversations: [{ id: 'conv-1', messages: [], enabledTools: [] }], updateCompactionState: jest.fn() });
+    const deps = makeGenerationDeps({ settings: { ...makeGenerationDeps().settings, enabledTools: [] } });
+    await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: '/debug-code find the crash' });
+    expect(mockGenerateWithTools).not.toHaveBeenCalled();
+    expect(mockGenerateResponse).toHaveBeenCalled();
+    expect(mockGenerateResponse.mock.calls.at(-1)![1][0].content).toContain('SKILL "debug-code"');
+    useSkills.setState({ skills: [] });
   });
 
   it('uses generateResponse when no tools are enabled', async () => {

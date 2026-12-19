@@ -514,6 +514,25 @@ describe('ProjectDetailScreen', () => {
       expect(getByText('Add')).toBeTruthy();
     });
 
+    it('offers a new Markdown file from the Add menu and opens the editor with the .md name', () => {
+      const { getByTestId, getByText } = render(<ProjectDetailScreen />);
+      fireEvent.press(getByTestId('button-Add'));
+      expect(getByText('Files from this device')).toBeTruthy();
+      fireEvent.press(getByTestId('menu-new-markdown'));
+      fireEvent.changeText(getByTestId('prompt-input'), 'Story bible');
+      fireEvent.press(getByText('Create'));
+      expect(mockNavigate).toHaveBeenCalledWith('ProjectDocument', { projectId: 'proj1', name: 'Story bible.md' });
+    });
+
+    it('offers a new text file from the Add menu and opens the editor with the .txt name', () => {
+      const { getByTestId, getByText } = render(<ProjectDetailScreen />);
+      fireEvent.press(getByTestId('button-Add'));
+      fireEvent.press(getByTestId('menu-new-text'));
+      fireEvent.changeText(getByTestId('prompt-input'), 'Characters');
+      fireEvent.press(getByText('Create'));
+      expect(mockNavigate).toHaveBeenCalledWith('ProjectDocument', { projectId: 'proj1', name: 'Characters.txt' });
+    });
+
     it('shows documents when loaded', async () => {
       mockGetDocumentsByProject.mockResolvedValue([
         { id: 1, project_id: 'proj1', name: 'readme.pdf', path: '/p', size: 2048, created_at: '2024-01-01', enabled: 1 },
@@ -650,9 +669,12 @@ describe('ProjectDetailScreen', () => {
       // Button starts enabled
       expect(addButton.props.disabled).toBeFalsy();
 
-      // Trigger the add flow (starts indexing but doesn't finish yet)
+      // Open the Add menu and choose files from this device (starts indexing but doesn't finish yet)
       act(() => {
         fireEvent.press(addButton);
+      });
+      act(() => {
+        fireEvent.press(getByTestId('menu-files-device'));
       });
 
       // Even while indexing is in progress the button must remain enabled
@@ -683,9 +705,10 @@ describe('ProjectDetailScreen', () => {
       // Wait for the initial load to complete
       await waitFor(() => expect(mockGetDocumentsByProject).toHaveBeenCalledTimes(1));
 
-      // Press Add and wait for the full indexing cycle to complete
+      // Press Add, choose files from this device, and wait for the full indexing cycle to complete
+      fireEvent.press(getByTestId('button-Add'));
       await act(async () => {
-        fireEvent.press(getByTestId('button-Add'));
+        fireEvent.press(getByTestId('menu-files-device'));
       });
 
       // loadKbDocs must have been called at least twice:
@@ -712,9 +735,10 @@ describe('ProjectDetailScreen', () => {
       // Wait for initial mount load
       await waitFor(() => expect(mockGetDocumentsByProject).toHaveBeenCalledTimes(1));
 
-      // Press Add and wait for both files to be indexed
+      // Press Add, choose files from this device, and wait for both files to be indexed
+      fireEvent.press(getByTestId('button-Add'));
       await act(async () => {
-        fireEvent.press(getByTestId('button-Add'));
+        fireEvent.press(getByTestId('menu-files-device'));
       });
 
       // Expect: 1 (mount) + 1 (after file1) + 1 (after file2) + 1 (final after loop) = 4

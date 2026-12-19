@@ -1,0 +1,33 @@
+import { Alert } from 'react-native';
+import { chatWorkMenu } from '../../../src/chats/chatWorkMenu';
+import type { ChatLike } from '../../../src/writing/itemActions';
+
+jest.mock('../../../src/writing/projectActions', () => ({
+  ...jest.requireActual('../../../src/writing/projectActions'),
+  startWritingBook: jest.fn(async () => 'Writing has started.'),
+}));
+
+const chat = (over: Partial<ChatLike> = {}): ChatLike => ({
+  title: 'Plot ideas', projectId: 'p1', messages: [{ role: 'user', content: 'Idea' }], ...over,
+});
+
+const pressButton = (label: string) =>
+  jest.spyOn(Alert, 'alert').mockImplementation(((_t: string, _m: string, buttons: Array<{ text: string; onPress?: () => void }>) => {
+    buttons?.find((b) => b.text === label)?.onPress?.();
+  }) as never);
+
+afterEach(() => jest.restoreAllMocks());
+
+it('starts the project book when Write a book is pressed and says that it uses the project files and chats', () => {
+  const { startWritingBook } = require('../../../src/writing/projectActions');
+  const alert = pressButton('Write a book');
+  chatWorkMenu(chat());
+  expect(alert.mock.calls[0][1]).toMatch(/uses the project's files and chats/);
+  expect(startWritingBook).toHaveBeenCalledWith('p1');
+});
+
+it('does not offer a book for a chat that is not in a project', () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  chatWorkMenu(chat({ projectId: undefined }));
+  expect(alert).toHaveBeenCalledWith('Summarise or write a book', expect.stringMatching(/Move the chat into a project/));
+});

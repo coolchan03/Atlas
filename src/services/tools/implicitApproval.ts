@@ -2,6 +2,7 @@
  * Some tool calls are clearly what the person just asked for. When the user's own message says "search the web for...",
  * "draft an email to...", "build me a web page" or gives a link, the matching tool runs without a second question.
  * This only looks at the person's message, never at text from the web or a file. Send tools are never automatic.
+ * A direct slash tool call is checked in the tool gate with the offered tool list, the skill list and the tool's risk.
  */
 export interface ImplicitRequestRule {
   tools: readonly string[];

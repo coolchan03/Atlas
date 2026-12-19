@@ -22,6 +22,7 @@ const VISION_IDLE_MS = 3 * 60_000;
 import { APP_CONFIG } from '../constants';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { useAppStore } from '../stores/appStore';
+import { activeAgentOverrides } from '../stores/agentStore';
 import {
   initContextWithFallback, captureGpuInfo, logContextMetadata, getModelMaxContext,
   initMultimodal, checkContextMultimodal, recordGenerationStats, getStreamingDelta, nextStreamedContent,
@@ -868,7 +869,8 @@ class LLMService {
       let tokenCount = 0;
       const task = (async () => {
         const { settings } = useAppStore.getState();
-        const maxTokens = Math.max(1, Math.min(settings.maxTokens || 512, 4096,
+        const overrides = activeAgentOverrides();
+        const maxTokens = Math.max(1, Math.min(overrides.maxTokens ?? settings.maxTokens ?? 512, 4096,
           Math.floor(this.currentSettings.contextLength * 0.4)));
         const managed = await this.manageContextWindow(messages, maxTokens);
         const prompt = await vulkanEngine.formatChat(managed.map(m => ({ role: m.role === 'tool' ? 'user' : m.role, content: m.content })));
@@ -878,8 +880,8 @@ class LLMService {
           tokenCount++;
           output += token;
           onStream?.({ content: token, reasoningContent: '' });
-        }, sampling: { temperature: settings.temperature, topP: settings.topP,
-          repeatPenalty: settings.repeatPenalty } });
+        }, sampling: { temperature: overrides.temperature ?? settings.temperature, topP: overrides.topP ?? settings.topP,
+          repeatPenalty: overrides.repeatPenalty ?? settings.repeatPenalty } });
         this.performanceStats = recordGenerationStats(started, firstTokenMs, tokenCount);
         onComplete?.({ content: output, reasoningContent: '' });
         return output;

@@ -91,4 +91,9 @@ describe('project workspaces', () => {
     expect(projectLayout('coding').tools.find((t) => t.action === 'coding-chat')).toBeTruthy();
     expect([...projectLayout('school').primary, ...projectLayout('school').secondary]).not.toContain('tools');
   });
+  it('shows the project actions up front on a writing project so a book can be started there', () => {
+    const writing = projectLayout('writing');
+    expect(writing.primary).toContain('actions');
+    expect(writing.secondary).not.toContain('actions');
+  });
 });

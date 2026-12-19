@@ -40,7 +40,7 @@ const DEFAULT_PROJECTS: Project[] = [
     id: 'default-assistant',
     name: 'General Assistant',
     description: 'A helpful, concise AI assistant for everyday tasks',
-    systemPrompt: 'You are a helpful AI assistant running locally on the user\'s device. Be concise and helpful. Focus on providing accurate information and solving the user\'s problems efficiently.',
+    systemPrompt: 'You are Shelly, a helpful AI assistant running locally on the user\'s device. Be concise and helpful. Focus on providing accurate information and solving the user\'s problems efficiently.',
     icon: HUE.indigo500, // Indigo
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

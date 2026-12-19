@@ -33,6 +33,8 @@ import { FolderPicker } from '../components/FolderPicker';
 import { protectProject, permanentlyUnprotectProject } from '../stores/protectedProjectStorage';
 import { PROJECT_TYPES, isStarterAgent, isStarterInstructions, projectType, type ProjectKind } from '../projects/projectTypes';
 import { TOOL_PRESETS, toolPresetOf, type ToolPreset } from '../projects/toolPreset';
+import { ProjectChatOverrideFields } from '../projects/ProjectChatOverrideFields';
+import { normalizeProjectChatOverrides, type ProjectChatOverrides } from '../projects/projectChatOverrides';
 import { writeProjectSetupFiles } from '../projects/projectSetupWriter';
 import { whatToTry } from '../utils/whatToTry';
 import { ON_COLOR, scrim } from '../design/hues';
@@ -98,6 +100,7 @@ export const ProjectEditScreen: React.FC = () => {
     shareContentWithParent: false,
     defaultAgentId: '',
     answerLength: 'normal' as 'short' | 'normal',
+    chatOverrides: {} as ProjectChatOverrides,
     toolPreset: 'act' as ToolPreset,
   });
 
@@ -115,6 +118,7 @@ export const ProjectEditScreen: React.FC = () => {
         shareContentWithParent: !!existingProject.parentId && existingProject.shareContentWithParent !== false,
         defaultAgentId: existingProject.defaultAgentId ?? '',
         answerLength: existingProject.answerLength ?? 'normal',
+        chatOverrides: normalizeProjectChatOverrides(existingProject.chatOverrides) ?? {},
         toolPreset: toolPresetOf(existingProject.toolPreset),
       });
     }
@@ -139,6 +143,7 @@ export const ProjectEditScreen: React.FC = () => {
       return;
     }
 
+    const chatOverrides = normalizeProjectChatOverrides(formData.chatOverrides);
     if (existingProject) {
       updateProject(existingProject.id, {
         name: formData.name.trim(),
@@ -149,6 +154,7 @@ export const ProjectEditScreen: React.FC = () => {
         shareContentWithParent: formData.shareContentWithParent,
         defaultAgentId: formData.defaultAgentId || undefined,
         answerLength: formData.answerLength,
+        chatOverrides,
         toolPreset: formData.toolPreset,
         kind,
         parentId,
@@ -163,6 +169,7 @@ export const ProjectEditScreen: React.FC = () => {
         shareContentWithParent: formData.shareContentWithParent,
         ...(formData.defaultAgentId ? { defaultAgentId: formData.defaultAgentId } : {}),
         answerLength: formData.answerLength,
+        ...(chatOverrides ? { chatOverrides } : {}),
         toolPreset: formData.toolPreset,
         kind,
         ...(parentId ? { parentId } : {}),
@@ -281,6 +288,9 @@ export const ProjectEditScreen: React.FC = () => {
             options={[{ id: 'normal', label: 'Normal' }, { id: 'short', label: 'Short (about 250 words)' }]}
             onChoose={(id) => setFormData((f) => ({ ...f, answerLength: id as 'short' | 'normal' }))}
           />
+          <Text style={styles.label}>Chat settings for this project</Text>
+          <Text style={styles.hint}>Override the normal chat settings for every chat in this project. For long tasks such as writing a book, set the answer style to Detailed and the reply length to Auto or 8K. Low battery and phone-call limits still apply.</Text>
+          <ProjectChatOverrideFields value={formData.chatOverrides} onChange={(patch) => setFormData((f) => ({ ...f, chatOverrides: { ...f.chatOverrides, ...patch } }))} />
 
           <Text style={styles.label}>Tool preset</Text>
           <Text style={styles.hint}>Choose what tools the AI may use in chats in this project. Each call that changes something still asks for your yes first.</Text>

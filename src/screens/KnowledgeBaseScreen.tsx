@@ -38,6 +38,7 @@ import { isPickerStuck } from '../utils/pickerErrorUtils';
 import { EmptyState } from '../components/EmptyState';
 import { ReadingQueueCard } from '../researchDraft/ReadingQueueCard';
 import { useReadingQueue } from '../researchDraft/readingQueueStore';
+import { AddProjectDocumentMenu } from '../knowledge/AddProjectDocumentMenu';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'KnowledgeBase'>;
@@ -67,6 +68,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
   const control = useIndexControl();
   const [isLoading, setIsLoading] = useState(true);
   const [isPicking, setIsPicking] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [readMixedScans, setReadMixedScans] = useState(false);
   const [indexError, setIndexError] = useState<{ fileName: string; message: string; replacement?:RagDocument } | null>(null);
   const isPickingRef = useRef(false);
@@ -176,7 +178,6 @@ export const KnowledgeBaseScreen: React.FC = () => {
     }
   };
 
-  const handleAddDocument=()=>{pickAndIndex();};
 
   // Atlas: import a whole .zip pack of text files at once.
   const handleImportPack = async () => {
@@ -287,7 +288,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
         <TouchableOpacity onPress={handleImportPack} style={styles.addButton} disabled={isPicking || !!indexingFile} accessibilityLabel="Import a .zip pack">
           <Icon name="package" size={20} color={colors.primary} />
         </TouchableOpacity>
-        <TouchableOpacity accessibilityLabel="Add" onPress={handleAddDocument} style={styles.addButton} disabled={isPicking || !!indexingFile}>
+        <TouchableOpacity accessibilityLabel="Add" onPress={() => setAddOpen(true)} style={styles.addButton} disabled={isPicking || !!indexingFile}>
           {indexingFile ? (
             <ActivityIndicator size="small" color={colors.primary} />
           ) : (
@@ -340,7 +341,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
         </View>
       ) : kbDocs.length === 0 ? (
         <View style={styles.centered}>
-          <EmptyState icon="file-text" title="No documents yet" body="Add a PDF, Word or text file. Atlantis reads it on this phone and answers from it." action={{ label: 'Add Document', onPress: handleAddDocument, disabled: isPicking }} testID="kb-empty" />
+          <EmptyState icon="file-text" title="No documents yet" body="Add a PDF, Word or text file, or create a text file in Atlantis. Atlantis reads it on this phone and answers from it." action={{ label: 'Add Document', onPress: () => setAddOpen(true), disabled: isPicking }} testID="kb-empty" />
         </View>
       ) : (
         <FlatList
@@ -352,6 +353,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
           showsVerticalScrollIndicator={false}
         />
       )}
+      <AddProjectDocumentMenu visible={addOpen} onClose={() => setAddOpen(false)} onPickFiles={() => { void pickAndIndex(); }} onCreate={(name) => navigation.navigate('ProjectDocument', { projectId, name })} />
     </SafeAreaView>
   );
 };

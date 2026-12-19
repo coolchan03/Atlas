@@ -5,6 +5,7 @@ import { useToolAudit } from '../../../src/services/tools/toolAudit';
 import { useToolKillSwitch } from '../../../src/services/tools/killSwitch';
 import { answerToolApproval, useToolApprovalRequests } from '../../../src/services/tools/toolApprovalRequests';
 import { useChatStore } from '../../../src/stores/chatStore';
+import { useSkills } from '../../../src/skills/skillsStore';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
 
 const CHAT = 'chat-gate-test';
@@ -74,6 +75,51 @@ describe('tool approval policy', () => {
     const refused = await runDenied(notAsked, ASK_CHAT, run);
     expect(run).toHaveBeenCalledTimes(1);
     expect(refused.error).toMatch(/did not allow the "web_search" tool/);
+  });
+
+  it('runs an offered tool the person called with a slash command without an approval prompt, and still asks for another tool', async () => {
+    const run = jest.fn(async () => doneResult('remember'));
+    const called: ToolCall = { id: 'slash-1', name: 'remember', arguments: { text: 'I like tea' }, context: { userMessage: '/remember that I like tea' } };
+    const result = await runGatedTool(called, CHAT, run);
+    expect(result.content).toBe('remember done');
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(useToolApprovalRequests.getState().pending).toEqual([]);
+
+    const other: ToolCall = { id: 'slash-2', name: 'remember', arguments: { text: 'other' }, context: { userMessage: '/read_file other.txt' } };
+    const refused = await runDenied(other, CHAT, run);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(refused.error).toMatch(/did not allow the "remember" tool/);
+  });
+
+  it('still asks before send tools and hidden tools even when named with a slash', async () => {
+    const run = jest.fn(async () => doneResult('tool'));
+    const calls: ToolCall[] = [
+      { id: 's1', name: 'browse_click', arguments: { selector: '#send' }, context: { userMessage: '/browse_click #send' } },
+      { id: 's2', name: 'github_merge_pr', arguments: { number: 1 }, context: { userMessage: '/github_merge_pr 1' } },
+      { id: 's3', name: 'run_shell', arguments: { command: 'dir' }, context: { userMessage: '/run_shell dir' } },
+      { id: 's4', name: 'write_file', arguments: { path: 'a.txt' }, context: { userMessage: '/write_file a.txt' } },
+    ];
+    for (const call of calls) {
+      const refused = await runDenied(call, CHAT, run);
+      expect(refused.error).toMatch(new RegExp(`did not allow the "${call.name}" tool`));
+    }
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('loads a skill instead of a tool when a hyphenated slash name matches both', async () => {
+    useSkills.setState({ skills: [{ name: 'debug-code', description: '', body: '', enabled: true, userInvocable: true, addedAt: 1 } as never] });
+    useChatStore.setState({ conversations: [{ id: CHAT, messages: [] }], activeConversationId: CHAT } as never);
+    const run = jest.fn(async () => doneResult('debug_code'));
+    const skillCall: ToolCall = { id: 'sk1', name: 'debug_code', arguments: {}, context: { userMessage: '/debug-code find the crash' } };
+    const refused = await runDenied(skillCall, CHAT, run);
+    expect(refused.error).toMatch(/did not allow the "debug_code" tool/);
+    expect(run).not.toHaveBeenCalled();
+
+    const toolCall: ToolCall = { id: 'sk2', name: 'debug_code', arguments: {}, context: { userMessage: '/debug_code find the crash' } };
+    const result = await runGatedTool(toolCall, CHAT, run);
+    expect(result.content).toBe('debug_code done');
+    expect(run).toHaveBeenCalledTimes(1);
+    useSkills.setState({ skills: [] });
   });
 
   it('refuses a send tool call without approval and runs it once the chat allows that tool', async () => {

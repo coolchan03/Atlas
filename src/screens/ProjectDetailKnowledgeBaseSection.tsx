@@ -5,6 +5,7 @@ import { CaseFileCard } from '../components/CaseFileCard';
 import { ProjectDocumentComparison } from '../components/ProjectDocumentComparison';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, TouchableOpacity, Switch, ActivityIndicator, ScrollView, Platform } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { pick, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 
@@ -17,6 +18,7 @@ import type { RagDocument } from '../services/rag';
 import { isPickerStuck } from '../utils/pickerErrorUtils';
 import { EmptyState } from '../components/EmptyState';
 import { AddLinkBox } from '../knowledge/AddLinkBox';
+import { AddProjectDocumentMenu } from '../knowledge/AddProjectDocumentMenu';
 
 const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
@@ -30,16 +32,20 @@ export interface KBSectionProps {
   setAlertState: (state: AlertState) => void;
   onNavigateToKb: () => void;
   onDocumentPress: (doc: RagDocument) => void;
+  /** Opens the project document editor with the new text or Markdown file's name. */
+  onCreateDocument: (name: string) => void;
 }
 
-export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colors, styles, setAlertState, onNavigateToKb, onDocumentPress }) => {
+export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colors, styles, setAlertState, onNavigateToKb, onDocumentPress, onCreateDocument }) => {
   const [kbDocs, setKbDocs] = useState<RagDocument[]>([]);
   const citeBooks = useProjectStore((s) => s.projects.find((p) => p.id === projectId)?.citeBooks);
   const verifiedAnswers = useProjectStore(s => s.projects.find(p => p.id === projectId)?.verifiedAnswers);
   const protectedProject = useProjectStore(s => !!s.projects.find(p => p.id === projectId)?.pinVerifier);
   const [indexingFile, setIndexingFile] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const isPickingRef = useRef(false);
+  const firstFocus = useRef(true);
 
   const loadKbDocs = useCallback(async () => {
     try { setKbDocs(await ragService.getDocumentsByProject(projectId)); }
@@ -47,6 +53,11 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
   }, [projectId, setAlertState]);
 
   useEffect(() => { loadKbDocs(); }, [loadKbDocs]);
+  // Reload when coming back from writing or editing a shared document.
+  useFocusEffect(useCallback(() => {
+    if (firstFocus.current) { firstFocus.current = false; return; }
+    void loadKbDocs();
+  }, [loadKbDocs]));
 
   const handleAddDocument = async () => {
     if (isPickingRef.current) return;
@@ -118,7 +129,7 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
           {kbDocs.length > 0 && <Text style={styles.sectionCount}>{kbDocs.length}</Text>}
         </View>
         <View style={styles.sectionActions}>
-          <Button title="Add" variant="primary" size="small" onPress={handleAddDocument}
+          <Button title="Add" variant="primary" size="small" onPress={() => setAddOpen(true)}
             disabled={isPicking || !!indexingFile}
             icon={<Icon name="plus" size={16} color={colors.primary} />} />
           <Icon name="chevron-right" size={16} color={colors.textMuted} style={styles.navIcon} />
@@ -151,7 +162,7 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
 
       {kbDocs.length === 0 && !indexingFile ? (
         <View style={styles.emptyState}>
-          <EmptyState icon="file-text" title="No documents added" body="Tap Add above to give the project's chats a document to use." />
+          <EmptyState icon="file-text" title="No documents added" body="Tap Add above to choose a file from this device or create a text file in Atlantis." />
         </View>
       ) : (
         <ScrollView style={styles.sectionList} nestedScrollEnabled>
@@ -172,6 +183,7 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
           ))}
         </ScrollView>
       )}
+      <AddProjectDocumentMenu visible={addOpen} onClose={() => setAddOpen(false)} onPickFiles={() => { void handleAddDocument(); }} onCreate={onCreateDocument} />
     </View>
   );
 };

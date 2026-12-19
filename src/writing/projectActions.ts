@@ -6,7 +6,7 @@
 import { completeSmallTask } from '../services/engines';
 import { useProjectStore } from '../stores/projectStore';
 import { childrenOf } from '../stores/projectTree';
-import { useBookRuns } from '../book/bookRun';
+import { isBookDriving, runBook, useBookRuns } from '../book/bookRun';
 
 const BUSY = 'The model is busy writing a chat answer. Try again when it is free.';
 /** Characters of source text sent to the model in one go. A small model cannot hold more, so a long folder is cut and the reply says so. */
@@ -125,7 +125,7 @@ export function gatherProjectChats(projectId: string, limit = Infinity): { text:
   for (const chat of chats) {
     const lines = chat.messages
       .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content.trim())
-      .map((m) => `${m.role === 'user' ? 'Me' : 'Atlantis'}: ${m.content.trim()}`);
+      .map((m) => `${m.role === 'user' ? 'Me' : 'Shelly'}: ${m.content.trim()}`);
     if (!lines.length) continue;
     if (total >= limit) { cut = true; break; }
     const text = `# Chat: ${chat.title}\n${lines.join('\n')}`;
@@ -139,12 +139,14 @@ export function gatherProjectChats(projectId: string, limit = Infinity): { text:
 }
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+const PLAN_NOTE = ' Add it to the overnight plan to have it written overnight.';
 
 /**
- * Starts a book run in this project, using its chats and the files saved in it as the idea. A book already being written for the project is
- * returned instead of a second one. The run can then be added to the overnight plan.
+ * Starts a book run in this project. With no idea given it uses the project's chats and files; a typed idea is used as the premise.
+ * A book already being written for the project is returned instead of a second one. The run can then be added to the overnight plan.
+ * A title replaces the project name when it is given.
  */
-export async function startBookFromProject(projectId: string): Promise<{ message: string; runId?: string }> {
+export async function startBookFromProject(projectId: string, title?: string, idea?: string): Promise<{ message: string; runId?: string }> {
   const project = useProjectStore.getState().projects.find((p) => p.id === projectId);
   if (!project) return { message: 'That project is gone.' };
   let existing = useBookRuns.getState().runs.find((r) => r.projectId === projectId && r.status !== 'done');
@@ -154,10 +156,29 @@ export async function startBookFromProject(projectId: string): Promise<{ message
     existing = undefined;
   }
   if (existing) return { runId: existing.id, message: `The book "${existing.title}" is already being written from this project.` };
+  const bookTitle = title?.trim() || project.name;
+  const typedIdea = idea?.trim();
+  if (typedIdea) {
+    const runId = useBookRuns.getState().add({ projectId, title: bookTitle, premise: typedIdea });
+    return { runId, message: `Started the book "${bookTitle}".${PLAN_NOTE}` };
+  }
   const chats = gatherProjectChats(projectId);
   const files = await gatherProjectText(projectId, BOOK_SOURCE_LIMIT);
   if (!files.text && !chats.text) return { message: 'There is nothing in this project to read yet. Add a chat or a file first.' };
   const premise = [chats.text && `From the chats:\n${chats.text}`, files.text && `From the files:\n${files.text}`].filter(Boolean).join('\n\n');
-  const runId = useBookRuns.getState().add({ projectId, title: project.name, premise });
-  return { runId, message: `Started the book "${project.name}" from ${plural(chats.chats, 'chat')} and ${plural(files.documents, 'file')}. Add it to the overnight plan to have it written overnight.${cutNote(files.cut)}` };
+  const runId = useBookRuns.getState().add({ projectId, title: bookTitle, premise });
+  return { runId, message: `Started the book "${bookTitle}" from ${plural(chats.chats, 'chat')} and ${plural(files.documents, 'file')}.${PLAN_NOTE}${cutNote(files.cut)}` };
+}
+
+/**
+ * Starts (or carries on) the project's book from its chats and files, and starts writing at once. The project page and the chat menu both
+ * call this, and it uses the same saved runs and runner as the Write a book card on the schedule screen. Returns what to tell the person.
+ */
+export async function startWritingBook(projectId: string): Promise<string> {
+  const started = await startBookFromProject(projectId);
+  if (!started.runId) return started.message;
+  const driving = isBookDriving(started.runId);
+  void runBook(started.runId).catch(() => undefined);
+  const note = started.message.replace(PLAN_NOTE, '');
+  return `${note} ${driving ? 'It is still being written' : 'Writing has started'}; progress shows in the Write a book card.`;
 }

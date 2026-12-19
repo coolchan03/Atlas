@@ -24,7 +24,7 @@ const KIND_NOTES: Partial<Record<LibraryKind, string>> = {
   agent: 'Someone to talk to, each with its own tools. Tap one to open the agent directory.',
 };
 
-export const ToolsLibraryScreen: React.FC = () => {
+export const ToolsLibraryScreen: React.FC<{ phoneTab?: boolean }> = ({ phoneTab = false }) => {
   const { colors, shape } = useTheme();
   const navigation = useNavigation<any>();
   const params = (useRoute().params ?? {}) as { pinTo?: string; projectName?: string };
@@ -57,8 +57,8 @@ export const ToolsLibraryScreen: React.FC = () => {
   ) : null;
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
-      <ScreenHeader title="Tools" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={phoneTab ? [] : ['top']}>
+      {!phoneTab && <ScreenHeader title="Tools" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="tools-library">
         <TextInput testID="tools-search" value={query} onChangeText={setQuery} placeholder="Search tools, apps, skills and agents"
           placeholderTextColor={colors.textMuted} accessibilityLabel="Search tools"

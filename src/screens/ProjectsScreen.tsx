@@ -27,6 +27,7 @@ import { Project } from '../types';
 import { listRows, type Row } from '../stores/projectTree';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { ProjectPreviewPane } from '../projects/ProjectPreviewPane';
+import { ShellyArt } from '../assistant/ShellyArt';
 
 type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'ProjectsTab'>,
@@ -180,7 +181,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
         <View style={styles.emptyState}>
           <AnimatedEntry index={0} staggerMs={60} trigger={focusTrigger}>
             <View style={styles.emptyIcon}>
-              <Icon name="folder" size={20} color={colors.textMuted} />
+              <ShellyArt size={84} variant="planning" testID="shelly-planning-art" />
             </View>
           </AnimatedEntry>
           <AnimatedEntry index={1} staggerMs={60} trigger={focusTrigger}>
@@ -320,8 +321,8 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.xxl,
   },
   emptyIcon: {
-    width: 48,
-    height: 48,
+    width: 84,
+    height: 84,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,

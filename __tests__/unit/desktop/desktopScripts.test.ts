@@ -11,6 +11,9 @@ describe('Windows app scripts', () => {
   it('flash-drive mode keeps every folder beside the app', () => {
     expect(run('portable-test.cjs')).toContain('portable-test: updates ok');
   });
+  it('a portable copy updates itself from the release asset and restarts', () => {
+    expect(run('portable-update-test.cjs')).toContain('portable-update-test: ok');
+  });
   it('local search, screen control and VS Code rules hold', () => {
     expect(run('extras-test.cjs')).toContain('extras-test ok');
   });

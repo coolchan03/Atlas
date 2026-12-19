@@ -80,7 +80,10 @@ const TITLES: Record<ProjectFocus, string> = { business: 'Business workspace', c
 
 export function projectLayout(kind?: ProjectKind | string): ProjectLayout {
   const focus = focusFor(kind);
-  const primary = PRIMARY[focus].filter((p) => p !== 'tools' || TOOLS[focus].length > 0);
+  // A writing project shows its actions up front, so a book can be started from the project page.
+  const base = PRIMARY[focus];
+  const ordered = kind === 'writing' ? base.flatMap((p) => (p === 'overview' ? [p, 'actions' as const] : [p])) : base;
+  const primary = ordered.filter((p) => p !== 'tools' || TOOLS[focus].length > 0);
   return {
     focus,
     title: TITLES[focus],

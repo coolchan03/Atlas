@@ -4,7 +4,8 @@ import { useTheme, useThemedStyles } from '../../theme';
 import type { ThemeColors } from '../../theme';
 import { useAppStore } from '../../stores';
 import { offGridOn } from '../../atlasTools/offGrid';
-import { checkForUpdate, downloadAndInstall, installedBuild, UpdateCancelled, type UpdateInfo } from '../../services/appUpdate';
+import { checkForUpdate, downloadAndInstall, installedBuild, platformUpdateAvailable, UpdateCancelled, type UpdateInfo } from '../../services/appUpdate';
+import { appVersionLabel } from '../../utils/appVersion';
 import { FONT_SIZE } from '../../constants';
 
 const mb = (n: number) => `${Math.max(1, Math.round(n / 1e6))} MB`;
@@ -47,11 +48,13 @@ export function AppUpdateCard() {
     }
   };
 
-  const label = state === 'checking' ? 'Checking…' : state === 'latest' ? 'You have the latest build.' : state === 'available' && update ? `${update.name} is available (${mb(update.size)}).` : state === 'downloading' ? `Downloading ${Math.round(fraction * 100)}%` : state === 'error' ? message : 'Not checked yet.';
+  const size = update?.size ? ` (${mb(update.size)})` : '';
+  const label = state === 'checking' ? 'Checking…' : state === 'latest' ? 'You have the latest build.' : state === 'available' && update ? `${update.name} is available${size}.` : state === 'downloading' ? `Downloading ${Math.round(fraction * 100)}%` : state === 'error' ? message : 'Not checked yet.';
+  const buildText = build ? `This is build ${build}.` : platformUpdateAvailable() ? `This is version ${appVersionLabel()}.` : 'This build did not come from the release workflow, so it cannot tell if it is out of date.';
   return (
     <View style={styles.card} testID="app-update-card">
       <Text style={styles.title}>App updates</Text>
-      <Text style={styles.body}>{build ? `This is build ${build}.` : 'This build did not come from the release workflow, so it cannot tell if it is out of date.'}</Text>
+      <Text style={styles.body}>{buildText}</Text>
       <Text style={state === 'error' ? styles.statusError : styles.status} testID="app-update-status">{label}</Text>
       <View style={styles.buttons}>
         {state === 'available' && update ? (

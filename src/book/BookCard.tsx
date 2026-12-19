@@ -7,7 +7,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { useTheme } from '../theme';
 import { useProjectStore } from '../stores/projectStore';
 import { pauseBook, runBook, useBookRuns, type BookRun } from './bookRun';
-import { gatherProjectText } from '../writing/projectActions';
+import { startBookFromProject } from '../writing/projectActions';
 import { ancestorsOf } from '../stores/projectTree';
 import { PUBLISHED_DOC, STAGES } from './stages';
 
@@ -38,18 +38,21 @@ export function BookCard() {
   const create = async () => {
     if (!chosen) return;
     setNotice('');
-    // With no idea typed, the book starts from what is already in the project or folder.
-    const premise = idea.trim() || (await gatherProjectText(chosen, 6000).catch(() => ({ text: '' }))).text;
-    if (!premise) { setNotice('Type the idea, or pick a project that already has documents in it.'); return; }
-    useBookRuns.getState().add({ projectId: chosen, title: title || projects.find((p) => p.id === chosen)?.name || '', premise });
-    setTitle(''); setIdea('');
+    try {
+      // One path for every start: a typed idea, or with none, the project's chats and files. It also refuses a second book for a project that already has one.
+      const started = await startBookFromProject(chosen, title.trim() || undefined, idea.trim() || undefined);
+      setNotice(started.message);
+      if (started.runId) { setTitle(''); setIdea(''); }
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'The book could not be started.');
+    }
   };
   const input = [styles.input, { borderColor: colors.border, color: colors.text }];
   return (
     <Card style={styles.card} testID="book-card">
       <Text style={[styles.title, { color: colors.text }]}>Write a book</Text>
       <Text style={[styles.meta, { color: colors.textMuted }]}>
-        Atlas writes the story bible, the outline, three drafts and the final copy, then an editor reviews and revises it twice. Every stage is saved as a document in the project, so you can read and edit it before the next one runs. It can also run as a step of the overnight plan.
+        Shelly writes the story bible, the outline, three drafts and the final copy, then an editor reviews and revises it twice. Every stage is saved as a document in the project, so you can read and edit it before the next one runs. It can also run as a step of the overnight plan.
       </Text>
       <TextInput value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={colors.textMuted} style={input} testID="book-title" />
       <TextInput value={idea} onChangeText={setIdea} placeholder="The idea for the book" placeholderTextColor={colors.textMuted} multiline style={input} testID="book-idea" />

@@ -262,7 +262,7 @@ const DEFAULT_CHECKLIST: OnboardingChecklist = {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   atlantisLookApplied: true,
-  systemPrompt: 'You are a helpful AI assistant running locally on the user\'s device. Be concise and helpful.',
+  systemPrompt: 'You are Shelly, a helpful AI assistant running locally on the user\'s device. Be concise and helpful.',
   temperature: 0.7,
   maxTokens: 1024,
   maxTokensMode: 'auto',

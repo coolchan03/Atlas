@@ -45,6 +45,7 @@ describe('T010 (rendered) — scanned/no-text-layer PDF must show a clear messag
 
     // Real gesture: attach the scanned PDF.
     rtl.fireEvent.press(view.getByText('Add Document'));
+    rtl.fireEvent.press(view.getByTestId('menu-files-device'));
 
     // Precondition: the extraction genuinely failed and the on-screen error card appeared (flow reached failure).
     await rtl.waitFor(() => { expect(view.queryByTestId('kb-index-error-card')).not.toBeNull(); }, { timeout: 4000 });

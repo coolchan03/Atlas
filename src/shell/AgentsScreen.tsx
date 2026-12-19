@@ -17,6 +17,8 @@ import { ATLAS_AGENT_ID } from '../agents/atlasWorkspace';
 import { DestinationList } from './DestinationList';
 import { go, goTab, openEmergency } from './destinations';
 import { isScreenShown } from '../platform/featureSupport';
+import { useShellNav } from '../design/useShellNav';
+import { tabTopEdges } from '../phone/tabTopEdges';
 
 const columns = (width: number): number => {
   const cls = widthClassFor(width);
@@ -51,6 +53,7 @@ const AtlasCard: React.FC<{ description?: string; active: boolean; onAsk: () => 
 
 export const AgentsScreen: React.FC = () => {
   const { colors, shape } = useTheme();
+  const shell = useShellNav();
   const { width } = useWindowDimensions();
   const cols = columns(width);
   const agents = useAgentStore((s) => s.agents);
@@ -62,7 +65,7 @@ export const AgentsScreen: React.FC = () => {
   const chatWith = (id: string) => { setActiveAgent(id); goTab('ChatsTab'); };
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={tabTopEdges(shell.kind)}>
       <ScrollView contentContainerStyle={styles.content} testID="agents-screen" keyboardShouldPersistTaps="handled">
         <View style={styles.titleRow}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Agents</Text>

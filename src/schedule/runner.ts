@@ -38,7 +38,7 @@ function whatToAsk(task: ScheduledTask): { system: string; user: string } {
   const ctx = Number(llmService.getPerformanceSettings?.()?.contextLength) || 4096;
   const skills = skillsNote(task.prompt, useSkills.getState().skills, ctx);
   return {
-    system: `You are Atlantis, running a scheduled task for the user on their phone. Today is ${today}. Do the task directly and give the result, with no preamble.${skills}`,
+    system: `You are Shelly, running a scheduled task for the user on their phone. Today is ${today}. Do the task directly and give the result, with no preamble.${skills}`,
     user: task.prompt,
   };
 }

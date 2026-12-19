@@ -2,6 +2,7 @@ import React from 'react';
 import { Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { ShellyArt } from './ShellyArt';
 
 /** Opens Android's Default apps page, where the person picks the digital assistant app. Falls back to Atlas's own app page. */
 export async function openDefaultAppsSettings(send = Linking.sendIntent, settings = Linking.openSettings): Promise<void> {
@@ -21,9 +22,12 @@ export const DefaultAssistantCard: React.FC = () => {
   if (Platform.OS !== 'android') return null;
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="default-assistant-card">
-      <Text style={[styles.title, { color: colors.text }]}>Use Atlantis as your phone's assistant</Text>
+      <View style={styles.headRow}>
+        <ShellyArt size={44} testID="shelly-assistant-art" />
+        <Text style={[styles.title, { color: colors.text }]}>Use Shelly as your phone's assistant</Text>
+      </View>
       <Text style={[styles.body, { color: colors.textSecondary }]}>
-        Pick Atlas under Digital assistant app. Then holding the home button, or swiping up from a bottom corner, opens a new Atlas chat.
+        Pick Atlantis under Digital assistant app. Then holding the home button, or swiping up from a bottom corner, opens a new chat with Shelly.
       </Text>
       <TouchableOpacity accessibilityRole="button" onPress={() => { openDefaultAppsSettings().catch(() => undefined); }} testID="default-assistant-open">
         <Text style={[styles.link, { color: colors.primary }]}>Open Default apps</Text>
@@ -34,6 +38,7 @@ export const DefaultAssistantCard: React.FC = () => {
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 8, padding: SPACING.md, marginBottom: SPACING.lg, gap: SPACING.sm },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   title: { ...TYPOGRAPHY.h3 },
   body: { ...TYPOGRAPHY.body },
   link: { ...TYPOGRAPHY.body },

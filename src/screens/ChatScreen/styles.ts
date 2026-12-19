@@ -93,6 +93,7 @@ const createEmptyChatStyles = (colors: ThemeColors) => ({
     marginBottom: SPACING.lg,
   },
   emptyChatTitle: { ...TYPOGRAPHY.h2, color: colors.text, marginBottom: SPACING.sm },
+  emptyChatShelly: { ...TYPOGRAPHY.body, color: colors.text, textAlign: 'center' as const, marginBottom: SPACING.xs },
   emptyChatText: { ...TYPOGRAPHY.body, color: colors.textSecondary, textAlign: 'center' as const, marginBottom: SPACING.xl },
   projectHint: {
     flexDirection: 'row' as const,

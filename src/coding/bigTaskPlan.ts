@@ -8,6 +8,8 @@ import { completeSmallTask } from '../services/engines';
 import { runDraftingTool } from '../services/tools/draftingTools';
 import { runCodingTask } from './codingTool';
 import { parsePlanTitles, planPrompt } from './codingChat';
+import { classifyTaskSize } from './taskSize';
+import { runStagedTask, type StageHooks } from './taskStages';
 
 const planned = new Set<string>();
 /** Notes that this chat has a plan, so a later big coding_task call in it goes through. */
@@ -62,4 +64,46 @@ export async function runPlannedCoding(job: { task: string; projectId: string; c
     }
   }
   post(runDraftingTool('step_plan', { titles: JSON.stringify(titles), done: JSON.stringify(done) }));
+}
+
+/** The extra instruction for an improvement pass on one area. Pure, so tests can check each stage prompt. */
+export function improveTaskFor(task: string, area: 'code' | 'ui' | 'ux', round: number): string {
+  const head = `Improve pass (${area}, round ${round}) for this job: ${task}\n`;
+  if (area === 'code') {
+    return `${head}Improve the code quality without changing what it does: clear names, small functions, no repeated blocks, input checks, error handling, and no unused code. Read the files before editing. Run the tests or checks again and report what you changed and what passed. If the code is already good, say "No changes needed" and stop.`;
+  }
+  if (area === 'ui') {
+    return `${head}Improve the UI of what you built: layout, spacing and alignment, a clear type scale, contrast and readable colors, consistent corners and buttons, empty and error states, focus and hover states, and a layout that works on small and wide screens. Keep the existing look and framework. Use check_page or a preview when you can, and report what you changed. If the UI is already good, say "No changes needed" and stop.`;
+  }
+  return `${head}Improve the UX of what you built: clear labels and screen titles, fewer steps for the main task, good defaults, helpful error messages, loading and empty states, keyboard and screen-reader labels, and one obvious primary action. Do not add new features. Report what you changed. If the UX is already good, say "No changes needed" and stop.`;
+}
+
+/**
+ * Runs a coding job with the stages its size needs: small is written directly; medium gets a build and one review pass; large and
+ * extra large are planned, written step by step, debugged and improved (code, then UI and UX). Used by the direct coding runner
+ * for models that cannot call tools; the Coder agent follows the same stages through its prompt and tool loop.
+ */
+export async function runStagedCoding(
+  job: { task: string; projectId: string; conversationId?: string },
+  post: (text: string) => void,
+): Promise<void> {
+  const { task, projectId, conversationId } = job;
+  const info = classifyTaskSize(task);
+  const hooks: StageHooks = {
+    plan: (jobTask) => planCodingSteps(jobTask),
+    write: (jobTask) => runCodingTask(jobTask, { projectId, conversationId }),
+    debug: async (jobTask, round) => {
+      const text = await runCodingTask(
+        `Debug pass (round ${round}) for this job: ${jobTask}\nReview every file you wrote. Hunt for bugs, crashes, edge cases and missing pieces. Reproduce with tests when you can (run_code, run_checks, or the project's test command). Fix what you find, then test again. Do not add new features in this pass. Report what you fixed and what you tested.`,
+        { projectId, conversationId, review: true },
+      );
+      return { text, clean: /no (bugs|problems|issues) found|nothing to fix/i.test(text) };
+    },
+    improve: async (jobTask, area, round) => {
+      const text = await runCodingTask(improveTaskFor(jobTask, area, round), { projectId, conversationId });
+      return { text, clean: /no changes needed|nothing to improve/i.test(text) };
+    },
+    post,
+  };
+  await runStagedTask(task, info, hooks);
 }

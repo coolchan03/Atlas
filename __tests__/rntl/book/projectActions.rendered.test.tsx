@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { ProjectActionsSection } from '../../../src/screens/ProjectActionsSection';
 import { BookCard } from '../../../src/book/BookCard';
 import { useBookRuns } from '../../../src/book/bookRun';
@@ -88,7 +89,7 @@ it('lists a book inside the writing folder by its path and starts it from its do
 
   fireEvent.press(screen.getByTestId('book-project-empty'));
   fireEvent.press(screen.getByTestId('book-add'));
-  await waitFor(() => expect(screen.getByTestId('book-notice')).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(/nothing in this project to read yet/)).toBeTruthy());
   expect(useBookRuns.getState().runs).toHaveLength(1);
 });
 
@@ -111,7 +112,7 @@ describe('a book from a project chats and files', () => {
     expect(first.message).toMatch(/from 1 chat and 1 file/);
     const premise = useBookRuns.getState().runs[0].premise;
     expect(premise).toContain('Me: Mara keeps a lighthouse logbook.');
-    expect(premise).toContain('Atlantis: The logbook could hide the keeper clue.');
+    expect(premise).toContain('Shelly: The logbook could hide the keeper clue.');
     expect(premise).toContain('Mara finds the lighthouse locked.');
     expect(premise).not.toContain('hidden system text');
     expect(premise).not.toContain('a private locked note');
@@ -159,6 +160,23 @@ describe('a book from a project chats and files', () => {
     expect(r.runId).toBeUndefined();
     expect(r.message).toMatch(/nothing in this project to read yet/);
     expect(useBookRuns.getState().runs).toHaveLength(0);
+  });
+
+  it('writes the book from a chat menu, using the project files and all the project chats', async () => {
+    (completeSmallTask as jest.Mock).mockImplementation(async (m: Array<{ content: string }>) => (/Write the outline/.test(m[0].content) ? '1. First\n2. Second' : 'written text'));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(((_t: string, _m: string, buttons: Array<{ text: string; onPress?: () => void }>) => {
+      buttons?.find((b) => b.text === 'Write a book')?.onPress?.();
+    }) as never);
+    const { chatWorkMenu } = require('../../../src/chats/chatWorkMenu');
+    chatWorkMenu({ title: 'Plot ideas', projectId: 'novel', messages: [{ role: 'user', content: 'Mara keeps a lighthouse logbook.' }] });
+    await waitFor(() => expect(useBookRuns.getState().runs).toHaveLength(1));
+    const run = useBookRuns.getState().runs[0];
+    expect(run.premise).toContain('Me: Mara keeps a lighthouse logbook.');
+    expect(run.premise).toContain('Mara finds the lighthouse locked.');
+    expect(run.premise).not.toContain('a private locked note');
+    await waitFor(() => expect(useBookRuns.getState().runs[0].status).toBe('done'));
+    expect(alert).toHaveBeenCalledWith('Plot ideas', expect.stringMatching(/Writing has started/));
+    alert.mockRestore();
   });
 });
 

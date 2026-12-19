@@ -37,6 +37,8 @@ import { describeToolCall, describeToolResult } from './progress/toolLines';
 import { startTurn } from './tools/fetchedText';
 import { trackToolAbort } from './tools/killSwitch';
 import { parseRecord } from '../utils/parseRecord';
+import { goalContinueMessage, MAX_GOAL_ROUNDS } from '../goals/goal';
+import { getActiveGoal, stopGoalAtLimit, useGoalStore } from '../goals/goalStore';
 export { parseToolCallsFromText };
 const MAX_TOOL_ITERATIONS = 3;
 const MAX_TOTAL_TOOL_CALLS = 5;
@@ -762,6 +764,73 @@ async function selectEffectiveSchemas(ctx: ToolLoopContext, builtInSchemas: any[
   }
 }
 
+/** Stops an unfinished goal when the loop hits its round or tool-call cap, so the chat does not claim it is still running. */
+function stopUnfinishedGoal(chatId: string): void {
+  if (!getActiveGoal(chatId)) return;
+  stopGoalAtLimit(chatId, 'Stopped at the limit of automatic rounds before the goal was reached. Nothing else could be tried.');
+  live.note(chatId, 'Goal stopped: the round limit was reached before the goal was done.');
+}
+
+/**
+ * Goal mode: when the model gives a plain answer while a goal is active, add a nudge and run another round. Returns true when
+ * the loop must continue. The model ends the goal with the goal tool (complete with proof, or blocked with a real reason).
+ */
+interface GoalTurn {
+  ctx: ToolLoopContext;
+  loopMessages: Message[];
+  state: ToolLoopState;
+  iteration: number;
+  chatStore: ReturnType<typeof useChatStore.getState>;
+  answer: string;
+}
+
+function keepGoingForGoal({ ctx, loopMessages, state, iteration, chatStore, answer }: GoalTurn): boolean {
+  const goal = getActiveGoal(ctx.conversationId);
+  if (!goal || ctx.isAborted()) return false;
+  if (goal.rounds >= MAX_GOAL_ROUNDS) {
+    stopGoalAtLimit(ctx.conversationId, 'Stopped after the most automatic rounds one goal may add.');
+    return false;
+  }
+  useGoalStore.getState().countRound(ctx.conversationId);
+  const counted = getActiveGoal(ctx.conversationId);
+  if (!counted) return false;
+  if (state.streamedContent) { ctx.onStreamReset?.(); chatStore.setStreamingMessage(''); }
+  loopMessages.push({ id: `goal-answer-${Date.now()}-${iteration}`, role: 'assistant', content: answer, timestamp: Date.now() });
+  loopMessages.push({ id: `goal-nudge-${Date.now()}-${iteration}`, role: 'user', content: goalContinueMessage(counted), timestamp: Date.now() });
+  state.streamedContent = '';
+  state.reasoningContent = '';
+  state.firstTokenFired = false;
+  live.note(ctx.conversationId, `Goal not done yet. Continuing (round ${counted.rounds}).`);
+  return true;
+}
+
+/** The round and tool-call limits for an ordinary turn. An active goal adds its rounds in the loop. */
+function loopLimits(ctx: ToolLoopContext): { maxIterations: number; maxToolCalls: number } {
+  const budget = toolBudgetFor(ctx.enabledToolIds, isUsingRemote(ctx.forceRemote));
+  return { maxIterations: budget.iterations, maxToolCalls: budget.calls };
+}
+
+/** Adds the goal rounds once when a goal is active, so a turn with no goal keeps its ordinary budget. */
+function admitGoalRoom(ctx: ToolLoopContext, limits: { maxIterations: number; maxToolCalls: number }, added: boolean): { maxIterations: number; maxToolCalls: number; added: boolean } {
+  if (added || !ctx.enabledToolIds.includes('goal') || !getActiveGoal(ctx.conversationId)) return { ...limits, added };
+  return { maxIterations: limits.maxIterations + MAX_GOAL_ROUNDS, maxToolCalls: limits.maxToolCalls + MAX_GOAL_ROUNDS * 4, added: true };
+}
+
+/** Empty response with tools: retries once without tools (some models choke on tool schemas). Returns true when it answered. */
+async function answerEmptyWithoutTools(empty: { ctx: ToolLoopContext; state: ToolLoopState; loopMessages: Message[]; displayResponse: string }): Promise<boolean> {
+  const { ctx, state, loopMessages, displayResponse } = empty;
+  if (state.streamedContent || displayResponse || ctx.isAborted()) return false;
+  state.streamedContent = '';
+  state.reasoningContent = '';
+  state.firstTokenFired = false;
+  const fallbackOnStream = buildStreamHandler(ctx, state);
+  const { fullResponse: fallbackResp } = await callLLMWithRetry(
+    loopMessages, [], { onStream: fallbackOnStream, forceRemote: ctx.forceRemote, disableThinking: true, conversationId: ctx.conversationId, ctx },
+  );
+  emitFinalResponse(ctx, state, { text: fallbackResp, messages: loopMessages });
+  return true;
+}
+
 /**
  * Run the tool-calling loop: call LLM → execute tools → re-inject results → repeat.
  * Returns when the model produces a final response with no tool calls.
@@ -803,9 +872,8 @@ async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> 
   ctx.onToolsRouted?.(effectiveSchemas.map((s: any) => s?.function?.name).filter(Boolean));
 
   // Researching in a library and coding take many rounds; the tool results are bounded, so the loop may run longer than an ordinary turn.
-  const budget = toolBudgetFor(ctx.enabledToolIds, isUsingRemote(ctx.forceRemote));
-  const maxIterations = budget.iterations;
-  const maxToolCalls = budget.calls;
+  let { maxIterations, maxToolCalls } = loopLimits(ctx);
+  let goalRoomAdded = false;
   const loopMessages = [...ctx.messages];
   const brakes: RunBrakes = { loopGuard: createLoopGuard(), costBrake: createCostBrake() };
   let totalToolCalls = 0;
@@ -814,9 +882,13 @@ async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> 
     if (ctx.isAborted()) {
       break;
     }
+    // Only an active goal adds rounds and tool calls; a turn with goal mode on but no goal keeps the ordinary budget.
+    const room = admitGoalRoom(ctx, { maxIterations, maxToolCalls }, goalRoomAdded);
+    maxIterations = room.maxIterations; maxToolCalls = room.maxToolCalls; goalRoomAdded = room.added;
 
     // Hit iteration or total-call cap — force one final text-only generation (no tools)
     if (iteration === maxIterations - 1 || totalToolCalls >= maxToolCalls) {
+      stopUnfinishedGoal(ctx.conversationId);
       live.note(ctx.conversationId, `Reached the most tool calls one answer may make (${totalToolCalls}), so the model now answers with what it found.`);
       await forceFinalTextResponse(ctx, state, loopMessages);
       return { interrupted: false };
@@ -849,19 +921,10 @@ async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> 
 
     // No tool calls → model gave a final text response
     if (cappedToolCalls.length === 0) {
+      if (keepGoingForGoal({ ctx, loopMessages, state, iteration, chatStore, answer: displayResponse || state.streamedContent || '' })) continue;
       // Empty response with tools — retry once without tools (some models choke on tool schemas).
       // Never after an abort: this retry is a FULL generation, the exact zombie a stop must kill.
-      if (!state.streamedContent && !displayResponse && !ctx.isAborted()) {
-        state.streamedContent = '';
-        state.reasoningContent = '';
-        state.firstTokenFired = false;
-        const fallbackOnStream = buildStreamHandler(ctx, state);
-        const { fullResponse: fallbackResp } = await callLLMWithRetry(
-          loopMessages, [], { onStream: fallbackOnStream, forceRemote: ctx.forceRemote, disableThinking: true, conversationId: ctx.conversationId, ctx },
-        );
-        emitFinalResponse(ctx, state, { text: fallbackResp, messages: loopMessages });
-        return { interrupted: false };
-      }
+      if (await answerEmptyWithoutTools({ ctx, state, loopMessages, displayResponse })) return { interrupted: false };
       emitFinalResponse(ctx, state, { text: displayResponse, messages: loopMessages });
       return { interrupted: false };
     }

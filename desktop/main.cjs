@@ -18,6 +18,7 @@ const { guardFrameNavigation } = require('./lib/frameNavigation.cjs');
 const { installSessionPermissions } = require('./lib/sessionPermissions.cjs');
 const extras = require('./lib/extras.cjs'); // screen control, local SearXNG, VS Code link
 const portable = require('./lib/portable.cjs');
+const portableUpdateLib = require('./lib/portableUpdate.cjs');
 const ocr = require('./lib/ocr.cjs'); // text in pictures with the reader built into Windows
 const { createApplicationMenu } = require('./lib/applicationMenu.cjs');
 const { allowDroppedFile } = require('./lib/droppedFile.cjs');
@@ -76,6 +77,12 @@ function sendOpenFile(p) {
 function sendOpenUrl(url) {
   if (!/^atlas:\/\//i.test(url)) return;
   if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.send('app:open-url', url); }
+}
+
+/** Download progress for the update card, as a fraction 0..1. */
+function sendUpdateProgress(fraction) {
+  const f = Math.max(0, Math.min(1, Number(fraction) || 0));
+  win?.webContents.send('app:update-progress', f);
 }
 
 function showWindow() {
@@ -336,19 +343,37 @@ function registerIpc() {
   ipcMain.handle('win:titlebar', () => undefined);
   ipcMain.handle('update:check', async () => checkForUpdates());
   ipcMain.handle('update:install', async () => {
-    if (portableData) { if (portableUpdate?.url) await shell.openExternal(portableUpdate.url); return { portable: true }; }
+    if (portableData) return installPortableUpdate();
     try {
       const { autoUpdater } = require('electron-updater');
+      autoUpdater.removeAllListeners('download-progress');
+      autoUpdater.on('download-progress', (p) => sendUpdateProgress(((Number(p?.percent) || 0) / 100) * 0.9));
       await autoUpdater.downloadUpdate(); // the download started by the check is shared, not repeated
+      sendUpdateProgress(0.95);
       autoUpdater.quitAndInstall();
+      return { started: true, restarting: true };
     } catch (e) { return { error: String(e.message || e) }; }
   });
 }
 
+/** Flash-drive and portable-exe copies: download and unpack the new release now, swap the files after quit, then restart. */
+async function installPortableUpdate() {
+  const update = portableUpdate;
+  if (!update?.available) return { error: 'No newer Windows version is known yet. Check for updates first.' };
+  try {
+    const tempDir = path.join(portableData, 'temp', `update-${update.version}`);
+    await portableUpdateLib.installPortableUpdate({
+      update, kind: portable.portableKind(), tempDir, logFile: path.join(portableData, 'update.log'), onProgress: sendUpdateProgress,
+    });
+    setTimeout(() => { quitting = true; app.quit(); }, 800);
+    return { started: true, restarting: true, version: update.version };
+  } catch (e) { return { error: String(e.message || e) }; }
+}
+
 async function checkForUpdates() {
   if (isDev) return { available: false };
-  // The updater installs into the PC's app folders, so a flash-drive copy is told where the new version is
-  // and updated by copying the new files over the old ones; AtlasData beside them is kept.
+  // The updater installs into the PC's app folders, so a flash-drive or portable-exe copy downloads the release's zip or
+  // Portable exe, then copies the new files over the old ones after quit; AtlasData beside them is kept.
   if (portableData) {
     try { portableUpdate = await portable.latestWindows(app.getVersion()); return portableUpdate; } catch (e) { return { available: false, error: String(e.message || e) }; }
   }

@@ -23,6 +23,10 @@ fs.mkdirSync(path.join(drive, 'Atlantis', 'AtlasData'));
 assert.strictEqual(portable.portableDir({ env: {}, execPath: exe }), path.join(drive, 'Atlantis', 'AtlasData'));
 // An explicit folder wins.
 assert.strictEqual(portable.portableDir({ env: { ATLAS_DATA_DIR: path.join(drive, 'elsewhere') }, execPath: exe, exists: none }), path.join(drive, 'elsewhere'));
+// The single-file portable exe is 'exe'; a folder with the data or marker beside it is 'folder'; an installed copy is null.
+assert.strictEqual(portable.portableKind({ env: { PORTABLE_EXECUTABLE_FILE: 'E:\\Apps\\Atlantis.exe', PORTABLE_EXECUTABLE_DIR: 'E:\\Apps' }, execPath: 'C:\\Temp\\x\\Atlantis.exe', exists: none }), 'exe');
+assert.strictEqual(portable.portableKind({ env: {}, execPath: exe, exists: none }), null);
+assert.strictEqual(portable.portableKind({ env: {}, execPath: exe }), 'folder');
 
 // setup moves every folder Electron and its child programs write to, and clears last run's temp files.
 const set = {};
@@ -59,18 +63,37 @@ assert.strictEqual(portable.setup(untouched, { env: { ATLAS_DATA_DIR: path.join(
 fs.rmSync(drive, { recursive: true, force: true });
 console.log('portable-test: ok');
 
-// Updates for a flash-drive copy: the newest published Windows release, skipping drafts and Android ones.
+// Updates for a flash-drive copy: the newest published Windows release, skipping drafts, prereleases and Android ones,
+// with the download links for the Portable exe and the FlashDrive zip.
 (async () => {
+  const zip = { name: 'Atlantis-0.0.265-FlashDrive.zip', browser_download_url: 'https://dl/flash.zip', size: 120000000 };
+  const exe = { name: 'Atlantis-0.0.265-Portable.exe', browser_download_url: 'https://dl/portable.exe', size: 110000000 };
   const list = [
     { tag_name: 'atlas-570', html_url: 'a' },
-    { tag_name: 'atlas-windows-0.0.266-61', draft: true, html_url: 'd' },
-    { tag_name: 'atlas-windows-latest', html_url: 'l' },
-    { tag_name: 'atlas-windows-0.0.265-60', html_url: 'https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.265-60' },
+    { tag_name: 'atlas-windows-0.0.266-61', draft: true, html_url: 'd', assets: [zip, exe] },
+    { tag_name: 'atlas-windows-0.0.267-62', prerelease: true, html_url: 'p', assets: [zip, exe] },
+    { tag_name: 'atlas-windows-latest', html_url: 'l', assets: [zip, exe] },
+    { tag_name: 'atlas-windows-0.0.263-58', html_url: 'old', assets: [] },
+    { tag_name: 'atlas-windows-0.0.265-60', html_url: 'https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.265-60', body: 'Windows build notes', assets: [zip, exe] },
   ];
   const ok = async () => ({ ok: true, json: async () => list });
-  assert.deepStrictEqual(await portable.latestWindows('0.0.264', ok), { available: true, version: '0.0.265', url: list[3].html_url, portable: true });
+  const found = await portable.latestWindows('0.0.264', ok);
+  assert.strictEqual(found.available, true);
+  assert.strictEqual(found.version, '0.0.265');
+  assert.strictEqual(found.url, list[5].html_url);
+  assert.strictEqual(found.portable, true);
+  assert.strictEqual(found.size, zip.size);
+  assert.strictEqual(found.notes, 'Windows build notes');
+  assert.deepStrictEqual(found.assets, {
+    exe: { name: exe.name, url: exe.browser_download_url, size: exe.size },
+    zip: { name: zip.name, url: zip.browser_download_url, size: zip.size },
+  });
   assert.deepStrictEqual(await portable.latestWindows('0.0.265', ok), { available: false, portable: true });
   assert.deepStrictEqual(await portable.latestWindows('0.1.0', ok), { available: false, portable: true });
   await assert.rejects(portable.latestWindows('0.0.1', async () => ({ ok: false, status: 403 })), /403/);
+  const bare = async () => ({ ok: true, json: async () => [{ tag_name: 'atlas-windows-0.9.0-1', html_url: 'u', assets: [] }] });
+  const noAssets = await portable.latestWindows('0.0.265', bare);
+  assert.deepStrictEqual(noAssets.assets, { exe: null, zip: null });
+  assert.strictEqual(noAssets.size, 0);
   console.log('portable-test: updates ok');
 })();

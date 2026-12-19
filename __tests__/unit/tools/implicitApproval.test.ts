@@ -21,6 +21,12 @@ describe('implicit tool requests', () => {
     expect(isImplicitlyRequested('browse_click', 'Open the link')).toBe(false);
   });
 
+  it('leaves a slash call to the tool gate, which checks the offered tools, skills and risk', () => {
+    expect(toolsImplicitlyRequested('/web_search cheap flights')).toEqual([]);
+    expect(toolsImplicitlyRequested('/write_file notes.txt')).toEqual([]);
+    expect(isImplicitlyRequested('web_search', '/web_search cheap flights')).toBe(false);
+  });
+
   it('never auto-allows send tools', () => {
     for (const message of ['Send the email to Sam now', 'Post this on GitHub and merge it', 'Click the buy button']) {
       const tools = toolsImplicitlyRequested(message);

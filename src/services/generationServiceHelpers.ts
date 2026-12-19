@@ -5,6 +5,7 @@ import { llmService } from './llm';
 import { liteRTService } from './litert';
 import { getActiveEngineService } from './engines';
 import { useAppStore, useChatStore, useRemoteServerStore } from '../stores';
+import { activeAgentOverrides } from '../stores/agentStore';
 import type { Message, GenerationMeta } from '../types';
 import { runToolLoop, buildLiteRTHistory, toolReceiptThisTurn } from './generationToolLoop';
 import { effectiveCacheType } from './llmHelpers';
@@ -425,8 +426,11 @@ export async function generateRemoteResponseImpl(
   const { signal: generationSignal } = svc.currentRemoteAbortController;
 
   const { temperature, maxTokens, topP, thinkingEnabled } = useAppStore.getState().settings;
+  const overrides = activeAgentOverrides();
   const options: GenerationOptions = {
-    temperature, maxTokens, topP,
+    temperature: overrides.temperature ?? temperature,
+    maxTokens: overrides.maxTokens ?? maxTokens,
+    topP: overrides.topP ?? topP,
     stopSequences: [],
     enableThinking: thinkingEnabled && provider.capabilities.supportsThinking,
   };

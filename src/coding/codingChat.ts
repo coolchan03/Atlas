@@ -3,6 +3,8 @@
  * started as one, when its agent is the Coder, or when it belongs to a project linked to a GitHub repository. Every other agent has
  * the coding tools taken away, so nothing else in the app writes code by accident. Pure: no stores, so it is easy to test.
  */
+import { classifyTaskSize } from './taskSize';
+
 export const CODER_AGENT_ID = 'coder';
 
 /** Tools only the Coder gets. They write files, run code, or plan and review code changes. */
@@ -15,7 +17,7 @@ export const CODING_ONLY_TOOLS: readonly string[] = [
  * test. run_shell is offered on the Windows app only (the tool list leaves Windows-only tools out elsewhere), so there the Coder
  * builds and runs the project's real tests; each chat still asks the person before its first command.
  */
-export const CODER_CORE_TOOLS: readonly string[] = ['step_plan', 'coding_task', 'run_code', 'run_checks', 'check_page', 'create_web_page', 'manage_document', 'list_files', 'search_code', 'run_shell', 'git_pull_request'];
+export const CODER_CORE_TOOLS: readonly string[] = ['step_plan', 'coding_task', 'coding_tasks', 'run_code', 'run_checks', 'check_page', 'create_web_page', 'manage_document', 'list_files', 'search_code', 'run_shell', 'git_pull_request', 'goal', 'deep_research', 'activate_skill'];
 
 interface ChatLike { kind?: string; agentId?: string | null }
 interface ProjectLike { githubRepo?: string | null; kind?: string | null }
@@ -31,12 +33,10 @@ export function gateCodingTools(tools: string[], conv: ChatLike | null | undefin
   return tools.filter((t) => !CODING_ONLY_TOOLS.includes(t));
 }
 
-const BIG_WORDS = /\b(website|web ?site|web ?app|app|application|game|dashboard|api|backend|frontend|from scratch|entire|complete|full|multiple|several|pages|database|login|system|platform|portal|store|blog)\b/i;
-
-/** Whether a coding request is a big job that has to be planned before any code is written. */
+/** Whether a coding request is a large or extra large job that has to be planned before any code is written. */
 export function isBigTask(task: string): boolean {
-  const t = task.trim();
-  return t.length > 400 || (t.length > 60 && BIG_WORDS.test(t));
+  const { size } = classifyTaskSize(task);
+  return size === 'large' || size === 'xlarge';
 }
 
 /** The prompt that asks the model for the steps of a big job. */

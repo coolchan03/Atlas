@@ -14,6 +14,7 @@ ipcRenderer.on('nearby:message', (_e, m) => { for (const cb of listeners.get('ne
 ipcRenderer.on('ext:event', (_e, ev) => { for (const cb of listeners.get('ext:event') || []) cb(ev); });
 ipcRenderer.on('shell:data', (_e, id, chunk) => { for (const cb of listeners.get('shell:data') || []) cb(id, chunk); });
 ipcRenderer.on('llama:progress', (_e, id, pct) => { for (const cb of listeners.get('llama:progress') || []) cb(id, pct); });
+ipcRenderer.on('app:update-progress', (_e, fraction) => { for (const cb of listeners.get('app:update-progress') || []) cb(fraction); });
 // Files opened before the page has registered a listener (a double click that launched the app) are kept and delivered later.
 const waitingOpen = [];
 ipcRenderer.on('app:open-file', (_e, p) => {
@@ -97,5 +98,5 @@ contextBridge.exposeInMainWorld('atlasHost', {
   window: { minimize: () => inv('win:minimize'), toggleMaximize: () => inv('win:maximize'), close: () => inv('win:close'), setTitleBar: (c) => inv('win:titlebar', c) },
   // Screen control, local SearXNG and the VS Code link (lib/extras.cjs): ext('screen:look', req) and so on.
   ext: (name, req) => inv(`ext:${name}`, req), onExtEvent: (cb) => on('ext:event', cb),
-  update: { check: () => inv('update:check'), install: () => inv('update:install') },
+  update: { check: () => inv('update:check'), install: () => inv('update:install'), onProgress: (cb) => on('app:update-progress', cb) },
 });

@@ -37,7 +37,12 @@ export function resolveAgentPrompt(projectPrompt: string | undefined, fallback: 
   // Settings > Appearance & AI style applies to every agent and project. It comes before
   // the phone-call note so call mode can still keep spoken answers short.
   let style = '';
-  try { style = require('./aiStyle').aiStyleNote(require('../stores/appStore').useAppStore.getState().settings?.aiStyle); } catch (skippedError) { /* no settings yet */ logIgnored('agentPrompt.ts line 38')(skippedError); }
+  try {
+    const globalStyle = require('../stores/appStore').useAppStore.getState().settings?.aiStyle;
+    const projectStyle = currentProject?.chatOverrides?.answerStyle;
+    // A project answer style override replaces the global length note (for example Brief -> Detailed for a book project).
+    style = require('./aiStyle').aiStyleNote(projectStyle ? { ...globalStyle, length: projectStyle } : globalStyle);
+  } catch (skippedError) { /* no settings yet */ logIgnored('agentPrompt.ts line 38')(skippedError); }
   const { about, agentMemories } = memoryNotesForPrompt(context, { chat: currentChat, project: currentProject, agent });
   // Models update shared project files far too rarely unless told when to: say it plainly in project chats.
   const feedbackRules = replyRulesNote(useReplyFeedback.getState().rules);

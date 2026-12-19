@@ -19,6 +19,8 @@ import { ImageModelsTab } from './ImageModelsTab';
 import { MissingFeatureForTab } from '../../components/MissingFeatureNote';
 import { TranscriptionModelsTab } from './TranscriptionModelsTab';
 import { useSlot, SLOTS } from '../../bootstrap/slotRegistry';
+import { useShellNav } from '../../design/useShellNav';
+import { tabTopEdges } from '../../phone/tabTopEdges';
 const uiStyles = StyleSheet.create({
   downloadManagerRow: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', marginRight: SPACING.sm },
   myModelsTitle: { marginLeft: 6, fontWeight: '400' },
@@ -29,6 +31,7 @@ const uiStyles = StyleSheet.create({
 export const ModelsScreen: React.FC = () => {
   const inWideFrame = useInWideFrame();
   const { colors } = useTheme();
+  const shell = useShellNav();
   const styles = useThemedStyles(createStyles);
   const vm = useModelsScreen();
   // The voice feature fills this slot with the real voice-models panel (engine + downloads).
@@ -77,7 +80,7 @@ export const ModelsScreen: React.FC = () => {
   const isShowingDetail = vm.activeTab === 'text' && vm.selectedModel !== null && !twoPane;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']} testID="models-screen">
+    <SafeAreaView style={styles.container} edges={tabTopEdges(shell.kind)} testID="models-screen">
       <OfflineNote what="downloading models" />
       {/* Collapse header/import/tabs when showing model detail - detail has its own header.
            Use height:0 + overflow:hidden instead of unmounting so AttachStep components

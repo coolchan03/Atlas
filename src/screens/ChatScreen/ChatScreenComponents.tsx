@@ -22,6 +22,7 @@ import { usePhone } from '../../phone/usePhone';
 import { PhoneActionSheet, type PhoneAction } from '../../phone/PhoneActionSheet';
 import { useAgentStore } from '../../stores/agentStore';
 import { currentTarget } from '../../platform/featureSupport';
+import { ShellyArt } from '../../assistant/ShellyArt';
 
 type StylesType = ReturnType<typeof createStyles>;
 type ColorsType = ReturnType<typeof useTheme>['colors'];
@@ -263,15 +264,18 @@ export const EmptyChat: React.FC<{
   activeProject: any;
   setShowProjectSelector: (v: boolean) => void;
   isRemote?: boolean;
-}> = ({ styles, colors, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote }) => (
+}> = ({ styles, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote }) => (
   <View style={styles.emptyChat}>
     <AnimatedEntry index={0} staggerMs={60}>
       <View style={styles.emptyChatIconContainer}>
-        <Icon name="message-square" size={32} color={colors.textMuted} />
+        <ShellyArt size={76} />
       </View>
     </AnimatedEntry>
     <AnimatedEntry index={1} staggerMs={60}>
       <Text style={styles.emptyChatTitle}>Start a Conversation</Text>
+    </AnimatedEntry>
+    <AnimatedEntry index={2} staggerMs={60}>
+      <Text style={styles.emptyChatShelly}>Hi, I'm Shelly, your assistant.</Text>
     </AnimatedEntry>
     <AnimatedEntry index={2} staggerMs={60}>
       <Text style={styles.emptyChatText}>

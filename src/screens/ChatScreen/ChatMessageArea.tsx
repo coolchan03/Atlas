@@ -16,6 +16,7 @@ import { SlowReplyHint } from '../../components/SlowReplyHint';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { generationService } from '../../services';
 import { cancelDeepResearch } from '../../services/deepResearch';
+import { ShellyArt } from '../../assistant/ShellyArt';
 import { EmptyChat, ImageProgressIndicator } from './ChatScreenComponents';
 import { getPlaceholderText, useChatScreen } from './useChatScreen';
 import { createStyles } from './styles';
@@ -273,6 +274,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
       )}
       {!!chat.researchStatus && (
         <View style={styles.classifyingBar} testID="deep-research-status">
+          <ShellyArt size={30} variant="research" testID="shelly-research-art" />
           <ActivityIndicator size="small" color={colors.primary} />
           <Text style={styles.classifyingText}>{chat.researchStatus}</Text>
           <AnimatedPressable testID="cancel-deep-research" onPress={() => {

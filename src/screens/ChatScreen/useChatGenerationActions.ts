@@ -10,6 +10,7 @@ import { officialDocumentNames } from '../../standards/authority';
 import { noteRouted, routeSpecialists } from '../../services/tools/specialistRouting';
 import { chatSkillNames, chatSkills } from '../../skills/agentSkills';
 import { relevantTools } from '../../services/tools/relevantTools';
+import { calledSlashTool, slashToolNote } from '../../services/tools/slashCommands';
 import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
 import { injectLibraryContext } from '../../services/researchLibrary/chatContext';
@@ -27,6 +28,9 @@ import { Dispatch, SetStateAction } from 'react';
 import { resolveAgentPrompt } from '../../services/agentPrompt';
 import { isTextRoutingBusy, maybeRouteForegroundText } from '../../services/foregroundRouting';
 import { toolsForConversation } from '../../services/tools/chatTools';
+import { toolAllowedByPreset, toolPresetOf } from '../../projects/toolPreset';
+import { CODING_ONLY_TOOLS, CODER_AGENT_ID } from '../../coding/codingChat';
+import { getActiveGoal } from '../../goals/goalStore';
 import { offGridOn, NETWORK_TOOLS } from '../../atlasTools/offGrid';
 import { useChatPrefs } from '../../atlasTools/chatPrefs';
 import { thinkingNote } from '../../atlasTools/thinking';
@@ -62,7 +66,7 @@ import { journalEvent } from '../../utils/crashJournal';
 import { wantsLongRun } from '../../longrun/intent';
 import { ModelReadyOutcome, ensureReadyOrAlert } from './modelReadiness';
 import { SPLIT_CHARS, partsToSend } from '../../services/longMessage';
-import { diagnosticChatId, diagnosticChatError } from '../../services/tools/chatPrivacy';
+import { diagnosticChatId, diagnosticChatError, isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from '../../services/tools/chatPrivacy';
 type SetState<T> = Dispatch<SetStateAction<T>>;
 const FALLBACK_RECENT_MESSAGE_COUNT = 2;
 
@@ -523,6 +527,19 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   // A project with research libraries always carries the library tools: attaching one is the explicit choice to research in it.
   if (canUseTools && project?.researchLibraryIds?.length) for (const id of LIBRARY_TOOL_IDS) if (!enabledTools.includes(id)) enabledTools.push(id);
 
+  // A tool the person calls with a slash command is added for this turn, even if it is not switched on in Settings.
+  // A skill with the same name wins. Safe mode, the project's tool preset, the coding gate, the kill switch and private-chat limits still apply.
+  const skills = chatSkills(conversation);
+  const called = calledSlashTool(messageText, undefined, skills);
+  const safeMode = useAppStore.getState().settings.safeMode;
+  const sessionOnly = isSessionOnlyChat(conversation?.id);
+  const codingBlocked = !!called && CODING_ONLY_TOOLS.includes(called.id) && conversation?.agentId !== CODER_AGENT_ID;
+  const directTool = canUseTools && called && !safeMode && !codingBlocked && toolAllowedByPreset(called.id, toolPresetOf(project?.toolPreset))
+    && !(sessionOnly && SESSION_ONLY_BACKGROUND_TOOL_IDS.has(called.id)) ? called : undefined;
+  if (directTool && !enabledTools.includes(directTool.id)) enabledTools.push(directTool.id);
+  // An active goal stays operable on later turns, so the model can finish it, mark it blocked or clear it.
+  if (canUseTools && getActiveGoal(conversation?.id) && !enabledTools.includes('goal')) enabledTools.push('goal');
+
   const rawNote: unknown = (conversation as { instructions?: unknown } | undefined)?.instructions;
   const chatNote = typeof rawNote === 'string' ? rawNote.trim() : '';
   const rawPrompt = resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt, {
@@ -532,7 +549,8 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
     + locationNote()
     + agentModeNote(conversation)
     + learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate, context: lastTurnDocText(conversation) })
-    + skillsNote(messageText, chatSkills(conversation), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved, activationAvailable: enabledTools.includes('activate_skill') })
+    + skillsNote(messageText, skills, { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved })
+    + slashToolNote(directTool)
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
   return { enabledTools, rawPrompt, localToolSupport };
 }

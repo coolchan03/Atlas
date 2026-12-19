@@ -139,8 +139,6 @@ export const ProjectDetailScreen: React.FC = () => {
     ));
   };
 
-
-
   const renderChat = ({ item }: { item: Conversation }) => {
     const lastMessage = item.messages[item.messages.length - 1];
 
@@ -264,6 +262,7 @@ export const ProjectDetailScreen: React.FC = () => {
             styles={styles}
             setAlertState={setAlertState}
             onNavigateToKb={() => navigation.navigate('KnowledgeBase', { projectId })}
+            onCreateDocument={(name) => navigation.navigate('ProjectDocument', { projectId, name })}
             onDocumentPress={(doc) => (isTextDocument(doc)
               ? navigation.navigate('ProjectDocument', { projectId, docId: doc.id, name: doc.name })
               : navigation.navigate('DocumentPreview', { filePath: doc.path, fileName: doc.name, fileSize: doc.size }))}

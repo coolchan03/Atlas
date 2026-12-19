@@ -58,6 +58,9 @@ export interface UpdateCheck { current: number | null; update: UpdateInfo | null
 interface PlatformUpdater { check(): Promise<UpdateCheck>; install(update: UpdateInfo, onProgress: (fraction: number) => void): Promise<'started' | 'needs-permission'> }
 const platformUpdater = (): PlatformUpdater | undefined => (globalThis as { __ATLAS_UPDATER__?: PlatformUpdater }).__ATLAS_UPDATER__;
 
+/** True on builds that update themselves (the web app and the Windows app). */
+export const platformUpdateAvailable = (): boolean => !!platformUpdater();
+
 /** The CPU types this phone runs apps for, most preferred first. Empty when the device cannot say, so no APK is offered. */
 export async function deviceAbis(): Promise<string[]> {
   try {

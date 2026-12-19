@@ -62,7 +62,7 @@ export const AGENT_MODE_TOOL_IDS: string[] = [
   'run_code', 'run_checks', 'build_mini_app', 'create_web_page', 'coding_task', 'queue_for_approval',
   'manage_document', 'list_files', 'read_spreadsheet', 'search_code', 'debug_code',
   'work_in_steps', 'step_plan', 'work_plan', 'coding_tasks', 'activate_skill', 'start_role', 'role_status', 'answer_role', 'stop_role',
-  'open_widget', 'web_search', 'read_url', 'get_current_datetime',
+  'open_widget', 'web_search', 'read_url', 'deep_research', 'goal', 'get_current_datetime',
 ];
 
 /**
@@ -70,7 +70,7 @@ export const AGENT_MODE_TOOL_IDS: string[] = [
  * (relevantTools.ts), so turning a whole group on does not slow replies down.
  */
 export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
-  { id: 'facts', label: 'Check facts and the web', hint: 'Search the web, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'read_url', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
+  { id: 'facts', label: 'Check facts and the web', hint: 'Search the web, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'read_url', 'deep_research', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
   { id: 'calendar', label: 'Calendar', hint: 'Read your events, and add one (asks first)', tools: ['calendar_events', 'add_calendar_event'] },
   { id: 'files', label: 'Files', hint: 'List and work with files and chat attachments; changes and opening files require approval', tools: ['list_files', 'manage_document', 'build_mini_app', 'youtube_transcript', 'create_web_page', 'coding_task', 'read_spreadsheet', 'ask_person', 'statement_to_csv'] },
   { id: 'roles', label: 'Roles', hint: 'Start a role that works through a task list under time, step and spending limits, and waits when it needs you', tools: ['start_role', 'role_status', 'answer_role', 'stop_role'] },
