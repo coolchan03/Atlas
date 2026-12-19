@@ -50,10 +50,14 @@ export const ToolApprovalHost: React.FC = () => {
           </>
         )}
         {risks.map((copy) => <Text key={copy} style={styles.meta}>{copy}</Text>)}
+        {request.allowRun && <Text style={styles.meta}>One tap lets the Coder build, edit files and run checks in this chat without asking again. Sending, GitHub changes and token MCP servers still ask.</Text>}
         {waitingMore > 0 && <Text style={styles.meta}>{`${waitingMore} more waiting`}</Text>}
         <View style={styles.row}>
           <Button title="Deny" variant="outline" onPress={() => answerToolApproval(request.id, 'deny')} testID="tool-approval-deny" />
           <Button title="Allow once" variant="outline" onPress={() => answerToolApproval(request.id, 'once')} testID="tool-approval-once" />
+          {request.allowRun && (
+            <Button title="Allow for this run" onPress={() => answerToolApproval(request.id, 'run')} testID="tool-approval-run" />
+          )}
           {request.allowAlways && (
             <Button title="Always allow" variant="outline" onPress={() => answerToolApproval(request.id, 'always')} testID="tool-approval-always" />
           )}

@@ -13,6 +13,7 @@ import { hasFetchedTextThisTurn, markFetchedText } from './fetchedText';
 import { isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from './chatPrivacy';
 import { isMcpToolName, mcpToolUsesToken } from '../../mcp/toolExtension';
 import { isImplicitlyRequested } from './implicitApproval';
+import { codingRunCoversCall, isCodingChatId, runGrantCoversTool } from '../../coding/codingRunApproval';
 
 /** Tools that only write local project files. They still ask for approval, and a fetched page cannot order a send out. */
 const LOCAL_WRITE_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 'manage_document']);
@@ -53,6 +54,8 @@ export interface ApprovalPromptInfo {
   /** True when this call must stop and ask the person before it runs. */
   prompt: boolean;
   allowAlways: boolean;
+  /** True in a coding chat when one tap can allow this whole coding run (built-in tools that do not send). */
+  allowRun: boolean;
 }
 
 /**
@@ -63,13 +66,16 @@ export interface ApprovalPromptInfo {
 export function approvalPromptInfo(call: ToolCall, chatId: string | undefined): ApprovalPromptInfo {
   const risk = classifyTool(call.name, call.arguments);
   const allowAlways = risk !== 'send' && !mcpToolUsesToken(call.name);
-  if (refusalFor(call.name, risk, chatId)) return { risk, prompt: false, allowAlways };
-  if (!needsApproval(risk) || call.approvalGrant) return { risk, prompt: false, allowAlways };
-  if (isToolAllowedForChat(chatId, call.name)) return { risk, prompt: false, allowAlways };
+  const allowRun = isCodingChatId(chatId) && runGrantCoversTool(call.name);
+  if (refusalFor(call.name, risk, chatId)) return { risk, prompt: false, allowAlways, allowRun: false };
+  if (!needsApproval(risk) || call.approvalGrant) return { risk, prompt: false, allowAlways, allowRun: false };
+  if (isToolAllowedForChat(chatId, call.name)) return { risk, prompt: false, allowAlways, allowRun: false };
   const tokenProtected = mcpToolUsesToken(call.name);
-  if (!tokenProtected && isToolAlwaysAllowed(call.name)) return { risk, prompt: false, allowAlways };
-  if (!tokenProtected && isImplicitlyRequested(call.name, call.context?.userMessage)) return { risk, prompt: false, allowAlways };
-  return { risk, prompt: true, allowAlways };
+  if (!tokenProtected && isToolAlwaysAllowed(call.name)) return { risk, prompt: false, allowAlways, allowRun: false };
+  if (!tokenProtected && isImplicitlyRequested(call.name, call.context?.userMessage)) return { risk, prompt: false, allowAlways, allowRun: false };
+  // A coding chat approved once for this run keeps going with its own tools, without a prompt for each step.
+  if (codingRunCoversCall(chatId, call.name)) return { risk, prompt: false, allowAlways, allowRun: false };
+  return { risk, prompt: true, allowAlways, allowRun };
 }
 
 /**
@@ -91,7 +97,7 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
   const info = approvalPromptInfo(call, chatId);
   if (info.prompt) {
     const decision = await askForToolApproval({
-      tool: call.name, risk, chatId, inputSummary: summarizeToolInput(call.arguments), allowAlways: info.allowAlways,
+      tool: call.name, risk, chatId, inputSummary: summarizeToolInput(call.arguments), allowAlways: info.allowAlways, allowRun: info.allowRun,
     }, call.signal);
     if (decision === 'deny') {
       audit({ call, risk, chatId, status: 'refused', startMs: start });

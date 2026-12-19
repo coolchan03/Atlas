@@ -18,13 +18,17 @@ export async function preApproveToolCalls(calls: ToolCall[], chatId: string | un
   const items: ToolApprovalItem[] = pending.map(({ call, info }) => ({
     tool: call.name, risk: info.risk, inputSummary: summarizeToolInput(call.arguments), allowAlways: info.allowAlways,
   }));
-  const decision = await askForToolBatch(items, chatId, signal);
+  const allowRun = pending.every(({ info }) => info.allowRun);
+  const decision = await askForToolBatch(items, chatId, { signal, allowRun });
   if (decision === 'deny') {
     for (const { call } of pending) call.approvalGrant = 'deny';
     return;
   }
   if (decision === 'chat' && chatId) {
     for (const { call } of pending) setToolAllowedForChat(chatId, call.name, true);
+  }
+  if (decision === 'run' && chatId) {
+    useToolApprovals.getState().grantRun(chatId);
   }
   if (decision === 'always') {
     for (const item of items) {

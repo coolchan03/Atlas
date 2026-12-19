@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { generateId } from '../utils/generateId';
 import { COUNSELOR_PROMPT } from './counselorPrompt';
 import { CODER_AGENT } from '../coding/coderAgent';
-import { OLD_CODER_PROMPT } from '../coding/coderPrompt';
+import { OLD_CODER_PROMPT, PREV_CODER_PROMPT } from '../coding/coderPrompt';
 import { EXTRA_AGENTS } from './extraAgents';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { lowPowerActive, useLowPower } from '../atlasTools/lowPowerState';
@@ -392,7 +392,7 @@ export const useAgentStore = create<AgentState>()(
           if (a.id === 'writer' && a.enabledTools === undefined) a.enabledTools = [...WRITER_TOOLS];
           if (a.id === 'writer' && a.systemPrompt === OLD_WRITER_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'writer')!.systemPrompt;
           // The Coder learned the shell, code search and the longer loop; an untouched older prompt gets the new one.
-          if (a.id === CODER_AGENT.id && a.systemPrompt === OLD_CODER_PROMPT) { a.systemPrompt = CODER_AGENT.systemPrompt; a.description = CODER_AGENT.description; }
+          if (a.id === CODER_AGENT.id && (a.systemPrompt === OLD_CODER_PROMPT || a.systemPrompt === PREV_CODER_PROMPT)) { a.systemPrompt = CODER_AGENT.systemPrompt; a.description = CODER_AGENT.description; }
           if (a.id === 'repair-helper' && a.systemPrompt === OLD_REPAIR_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'repair-helper')!.systemPrompt;
           // Agents that already use the calculator also get the other exact study tools (they are only sent when a message needs them).
           if (Array.isArray(a.enabledTools) && a.enabledTools.includes('calculator')) for (const t of ['study_math', 'science_data', 'study_helpers']) if (!a.enabledTools.includes(t)) a.enabledTools = [...a.enabledTools, t];

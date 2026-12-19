@@ -16,6 +16,10 @@ interface ToolApprovalState {
   /** Tools the person said always yes to, in every chat. Never set for a tool that sends outside the phone. */
   alwaysAllowed: string[];
   allowAlways: (tool: string) => void;
+  /** Coding chats where the person allowed the coding run once: their built-in non-send tools run without asking again. */
+  runGranted?: Record<string, true>;
+  grantRun: (chatId: string) => void;
+  revokeRun: (chatId: string) => void;
   /** Takes back every yes given to every chat, and every always-yes. The kill switch calls this. */
   clearAll: () => void;
 }
@@ -24,6 +28,13 @@ export const useToolApprovals = create<ToolApprovalState>()(persist((set) => ({
   allowedByChat: {},
   alwaysAllowed: [],
   allowAlways: (tool) => set((s) => (s.alwaysAllowed.includes(tool) ? s : { alwaysAllowed: [...s.alwaysAllowed, tool] })),
+  runGranted: {},
+  grantRun: (chatId) => set((s) => ({ runGranted: { ...(s.runGranted ?? {}), [chatId]: true } })),
+  revokeRun: (chatId) => set((s) => {
+    const runGranted = { ...(s.runGranted ?? {}) };
+    delete runGranted[chatId];
+    return { runGranted };
+  }),
   allowForChat: (chatId, tool) => set((s) => {
     const current = s.allowedByChat[chatId] ?? [];
     if (current.includes(tool)) return s;
@@ -35,13 +46,19 @@ export const useToolApprovals = create<ToolApprovalState>()(persist((set) => ({
   forgetChat: (chatId) => set((s) => {
     const allowedByChat = { ...s.allowedByChat };
     delete allowedByChat[chatId];
-    return { allowedByChat };
+    const runGranted = { ...(s.runGranted ?? {}) };
+    delete runGranted[chatId];
+    return { allowedByChat, runGranted };
   }),
-  clearAll: () => set({ allowedByChat: {}, alwaysAllowed: [] }),
+  clearAll: () => set({ allowedByChat: {}, alwaysAllowed: [], runGranted: {} }),
 }), {
   name: 'atlas-tool-approvals',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ allowedByChat: persistentToolApprovals(s.allowedByChat), alwaysAllowed: s.alwaysAllowed }),
+  partialize: (s) => ({
+    allowedByChat: persistentToolApprovals(s.allowedByChat),
+    alwaysAllowed: s.alwaysAllowed,
+    runGranted: Object.fromEntries(Object.entries(s.runGranted ?? {}).filter(([chatId]) => !isSessionOnlyChat(chatId))) as Record<string, true>,
+  }),
 }));
 
 export function persistentToolApprovals(allowedByChat: Record<string, string[]>): Record<string, string[]> {
@@ -61,6 +78,12 @@ export function forgetToolApprovalsMatching(match: (tool: string) => boolean): v
 /** True when the person said always yes to this tool, in any chat. */
 export function isToolAlwaysAllowed(tool: string): boolean {
   return useToolApprovals.getState().alwaysAllowed.includes(tool);
+}
+
+/** True when the person allowed the coding run for this chat. A call with no chat is never allowed. */
+export function isCodingRunGranted(chatId: string | undefined): boolean {
+  if (!chatId) return false;
+  return !!(useToolApprovals.getState().runGranted ?? {})[chatId];
 }
 
 /** True when the person allowed this tool for this chat. A call with no chat is never allowed. */

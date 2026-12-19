@@ -1,7 +1,7 @@
 {
   "name": "atlas-desktop",
   "productName": "Atlantis",
-  "version": "0.0.272",
+  "version": "0.0.273",
   "private": true,
   "description": "Atlantis for Windows: a local-first AI workspace with on-device models and connected tools.",
   "author": "Atlantis",

@@ -175,4 +175,14 @@ describe('the Coder prompt', () => {
     const mine = merge({ seenDefaults: seen, agents: [agent({ id: CODER_AGENT.id, systemPrompt: 'my own coder' })] }).agents[0];
     expect(mine.systemPrompt).toBe('my own coder');
   });
+
+  it('gives the 0.0.271 Coder prompt the autonomy prompt, so a coding chat plans and builds without asking at each step', () => {
+    const { merge, DEFAULT_AGENTS } = load();
+    const { PREV_CODER_PROMPT } = require('../../../src/coding/coderPrompt');
+    const { CODER_AGENT } = require('../../../src/coding/coderAgent');
+    const seen = DEFAULT_AGENTS.map((d: any) => d.id);
+    const upgraded = merge({ seenDefaults: seen, agents: [agent({ id: CODER_AGENT.id, systemPrompt: PREV_CODER_PROMPT })] }).agents[0];
+    expect(upgraded.systemPrompt).toBe(CODER_AGENT.systemPrompt);
+    expect(upgraded.systemPrompt).toMatch(/that is the whole order/);
+  });
 });
