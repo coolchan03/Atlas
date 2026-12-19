@@ -21,8 +21,8 @@ let session: Session | null = null;
 let epoch = 0;
 const ownsSpeech = (s: Session): boolean => s.epoch === epoch && s.stopVersion === stopsSoFar() && useUiModeStore.getState().interfaceMode === 'audio';
 const mayAppend = (s: Session): boolean => ownsSpeech(s) && s.usable && !!s.key && useAtlasVoiceStore.getState().speakingKey === s.key;
-/** The reply that must not be spoken any more (it was interrupted, or cannot be streamed). */
-let dropped: string | null = null;
+/** The chat whose current reply must not be spoken any more (it was interrupted, or cannot be streamed). */
+let droppedConversation: string | null = null;
 
 /** Where the complete sentences in `text` end, searching from `from`. */
 export function sentenceEnd(text: string, from: number): number {
@@ -67,8 +67,10 @@ export function onStreamToken(answer: string): void {
   const conversationId = useChatStore.getState().streamingForConversationId;
   if (!conversationId) return;
   const replyId = replyIdFor(conversationId);
-  if (replyId === dropped) return;
-  if (session && session.replyId !== replyId) { session = null; epoch++; } // invalidate queued work from the previous reply
+  if (droppedConversation === conversationId) return;
+  // Invalidate queued work only when the chat itself changed. The message count can shift while the same reply streams
+  // (for example when the chat list updates), and that must not start a second stream for the same reply.
+  if (session && !session.replyId.startsWith(`${conversationId}:`)) { session = null; epoch++; }
   if (!session) {
     if (!answer.trim()) return;
     session = startSession(replyId, profileForConversation(conversationId));
@@ -76,7 +78,7 @@ export function onStreamToken(answer: string): void {
   }
   const s = session;
   // Someone stopped the voice (a tap, talking over it, other speech): this reply is not spoken any more.
-  if (!ownsSpeech(s) || (s.usable && s.key && useAtlasVoiceStore.getState().speakingKey !== s.key)) { dropped = replyId; session = null; epoch++; return; }
+  if (!ownsSpeech(s) || (s.usable && s.key && useAtlasVoiceStore.getState().speakingKey !== s.key)) { droppedConversation = conversationId; session = null; epoch++; return; }
   s.lastAnswer = answer;
   if (answer.length < s.sent) s.sent = 0; // a new round of the reply started after a tool call
   const cut = sentenceEnd(answer, s.sent);
@@ -91,7 +93,7 @@ export function onStreamToken(answer: string): void {
  * must stay silent because it was interrupted); false when the caller should speak the whole reply.
  */
 export function finishStreamSpeech(conversationId: string, speakWhole: () => void): boolean {
-  if (dropped !== null && dropped === replyIdFor(conversationId, -1)) { dropped = null; return true; }
+  if (droppedConversation === conversationId) { droppedConversation = null; return true; }
   const s = session;
   if (!s || !s.replyId.startsWith(`${conversationId}:`)) return false;
   session = null;
@@ -108,4 +110,4 @@ export function finishStreamSpeech(conversationId: string, speakWhole: () => voi
 }
 
 /** For tests: forget any reply in progress. @public */
-export function resetStreamSpeech(): void { session = null; dropped = null; epoch++; }
+export function resetStreamSpeech(): void { session = null; droppedConversation = null; epoch++; }

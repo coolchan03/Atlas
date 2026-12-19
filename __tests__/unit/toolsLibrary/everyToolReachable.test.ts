@@ -49,6 +49,7 @@ const OPENED_ELSEWHERE: Record<string, string> = {
   RecordingDetail: 'Recorder', TeamDetail: 'Teams', DocumentPreview: 'a chat or file', CodePreview: 'a code block',
   Widget: 'any tool', Compose: 'a chat (compose request)', Share: 'sharing into the app', Call: 'Voice call settings and a chat',
   HowTo: 'How-to steps in GitHub (it forwards there)',
+  McpServers: 'Settings (MCP tool servers) and a hint on the Tools screen', Help: 'Settings (Help and privacy)', Outreach: 'Business projects (Sales outreach)',
   // Tools that moved inside a combined workspace screen; their old routes still open for saved links.
   MyPractice: 'Business projects (My practice)', PdfForms: 'Documents workspace', Presentations: 'Documents workspace', Database: 'Documents workspace',
   CodeSandbox: 'Code workspace', CodingRules: 'Code workspace', CanvasWidget: 'Widgets workspace', WidgetDesigner: 'Widgets workspace',

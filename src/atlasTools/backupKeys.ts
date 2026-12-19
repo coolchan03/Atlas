@@ -3,7 +3,7 @@
 // Add other reviewed store keys here as their schemas are audited.
 export const RESTORABLE_STORE_KEYS = new Set([
   // Review cards, vacation pauses, agent team runs and draft versions.
-  'atlas-review-cards', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history', 'atlas-book-pipeline', 'atlas-language-trips', 'atlas-answer-strictness', 'atlas-contacts', 'atlas-jobs', 'atlas-job-preferences', 'atlas-practice', 'atlas-work-plans', 'atlas-ontology', 'atlas-result-alerts',
+  'atlas-review-cards', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history', 'atlas-book-pipeline', 'atlas-language-trips', 'atlas-answer-strictness', 'atlas-contacts', 'atlas-jobs', 'atlas-job-preferences', 'atlas-practice', 'atlas-outreach', 'atlas-work-plans', 'atlas-ontology', 'atlas-result-alerts',
   'atlas-custom-widget',
   'atlas-canvas-widget', 'atlas-canvas-library', 'atlas-literature-reviews',
   'atlas-game-sheets',
@@ -93,6 +93,7 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-first-run': 'whether the first-run setup was finished or skipped on this phone',
   'atlas-privacy-log': 'the log of what left this phone for remote servers, kept on this phone for the person to read',
   'atlas-remote-usage': 'token and cost counts for remote model calls made from this phone',
+  'atlas-mcp-servers': 'MCP server addresses and any tokens belong to this device; a token must be entered again by hand on another device, so the list is not carried over',
 };
 // Never export or restore credentials, vault contents, or authentication state.
 export const EXCLUDED_BACKUP_KEYS = /auth|passphrase|lock|vault|keychain|credential|secret|token|api.?key|atlas-search-settings/i;

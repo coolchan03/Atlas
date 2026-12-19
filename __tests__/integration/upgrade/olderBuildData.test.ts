@@ -95,7 +95,7 @@ describe('unsent text after an update', () => {
   it('removes drafts an older build kept for private chats, and keeps the drafts of saved chats and of a new chat', async () => {
     const now = Date.now();
     await relaunch({
-      'local-llm-chat-storage': { state: { conversations: [{ id: 'saved-chat', title: 'Plans', modelId: 'm', messages: [], createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' }], activeConversationId: null }, version: 0 },
+      'local-llm-chat-storage': { state: { conversations: [{ id: 'saved-chat', title: 'Plans', modelId: 'm', messages: [{ id: 'm1', role: 'user', content: 'Plans for next week', timestamp: 1 }], createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' }], activeConversationId: null }, version: 0 },
       // Builds from December 10 to 16 saved the composer text of private chats here too.
       'chat-drafts': { state: { drafts: { 'saved-chat': 'half a reply', 'private-1': 'words typed in a private chat', '__new-chat__': 'new chat text' }, savedAt: { 'saved-chat': now, 'private-1': now } }, version: 0 },
     });

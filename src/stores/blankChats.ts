@@ -32,7 +32,8 @@ export function mergeSavedChats<S extends BlankState<T>, T extends BlankCheckabl
   saved: Partial<{ conversations: T[]; activeConversationId: string | null }> | undefined,
   current: S,
 ): S {
-  const conversations = withoutBlankChats((saved?.conversations ?? []) as T[], current.streamingForConversationId);
-  const activeConversationId = conversations.some((c) => c.id === saved?.activeConversationId) ? saved?.activeConversationId ?? null : null;
+  if (!saved?.conversations) return current;
+  const conversations = withoutBlankChats(saved.conversations, current.streamingForConversationId);
+  const activeConversationId = conversations.some((c) => c.id === saved.activeConversationId) ? saved.activeConversationId ?? null : null;
   return { ...current, ...saved, conversations, activeConversationId } as S;
 }
