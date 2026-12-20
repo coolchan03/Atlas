@@ -30,15 +30,4 @@ export const ChatBulkBar: React.FC<{ visible: boolean; count: number; showingArc
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: SPACING.md, borderTopWidth: 1 },
   actions: { flexDirection: 'row', gap: SPACING.md },
-  select: { paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs },
 });
-
-/** The Select control in the chats header: starts selecting, or finishes it. */
-export const ChatSelectButton: React.FC<{ selecting: boolean; onPress: () => void }> = ({ selecting, onPress }) => {
-  const { colors } = useTheme();
-  return (
-    <TouchableOpacity onPress={onPress} accessibilityLabel={selecting ? 'Done selecting chats' : 'Select chats'} testID="chats-select" style={styles.select}>
-      <Icon name={selecting ? 'check' : 'check-square'} size={19} color={selecting ? colors.primary : colors.textMuted} />
-    </TouchableOpacity>
-  );
-};

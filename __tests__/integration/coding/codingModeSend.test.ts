@@ -8,7 +8,7 @@ import { completeSmallTask } from '../../../src/services/engines';
 import { useChatStore } from '../../../src/stores/chatStore';
 
 jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
-jest.mock('../../../src/atlasTools/deviceTools', () => ({ readFile: jest.fn(), writeFile: jest.fn() }));
+jest.mock('../../../src/atlasTools/deviceTools', () => ({ readFile: jest.fn(), writeFile: jest.fn(), writeApprovedFile: jest.fn() }));
 jest.mock('../../../src/stores/chatStore', () => ({ useChatStore: { getState: jest.fn() } }));
 
 const addMessage = jest.fn();
@@ -37,6 +37,16 @@ it('joins the coding paths: a coding chat uses the normal tool loop when the mod
   expect(usesDirectCodingSend(true, false, true)).toBe(false);
   expect(usesDirectCodingSend(true, true, false)).toBe(true);
   expect(usesDirectCodingSend(false, true, false)).toBe(false);
+});
+
+it('writes files with no second prompt when the coding task itself was approved', async () => {
+  const { approveCodingWrites, clearCodingWriteApprovals } = require('../../../src/coding/codingWriteApproval');
+  clearCodingWriteApprovals();
+  (DT.writeApprovedFile as jest.Mock).mockResolvedValue('Saved src/hello.ts');
+  approveCodingWrites();
+  await sendCodingTask('conv-1', 'proj-1', 'Add a hello constant');
+  expect((DT.writeApprovedFile as jest.Mock).mock.calls[0].slice(0, 2)).toEqual(['src/hello.ts', 'export const hello = 1;']);
+  expect(DT.writeFile).not.toHaveBeenCalled();
 });
 
 it('saves the failure to the chat when the model reply has no file list', async () => {

@@ -30,13 +30,13 @@ export const LocalSearxngPanel: React.FC = () => {
     setError(null);
     callDesktop<Status>(name).then(refresh).catch((e) => setError(String(e?.message || e))).finally(() => setBusy(false));
   };
-  const state = !status ? 'Checking.' : status.running ? `Running at ${status.url}.` : status.installed ? 'Set up, not running. It starts on the next search.' : 'Not set up yet.';
+  const state = !status ? 'Checking.' : status.running ? `Running at ${status.url}.` : status.installing ? 'Setting up local SearXNG.' : status.installed ? 'Set up, not running. It starts on the next search.' : 'Not set up yet.';
   return (
     <View style={styles.wrap} testID="local-searxng">
       <Text style={[styles.meta, { color: colors.textSecondary }]} testID="local-searxng-state">{state}</Text>
       {!!status && !status.installed && (
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          Setup downloads uv (a Python installer, MIT licence), a private copy of Python and SearXNG (AGPL-3.0) into the Atlas data folder, about 300 MB. It runs on 127.0.0.1 only.
+          The Windows app sets this up by itself on first run: it downloads uv (a Python installer, MIT licence), a private copy of Python and SearXNG (AGPL-3.0) into the Atlas data folder, about 300 MB. It runs on 127.0.0.1 only.
         </Text>
       )}
       {!!status && !status.installed && <Button title={busy ? 'Setting up' : 'Set up local SearXNG'} disabled={busy} onPress={() => act('searxng:install')} testID="local-searxng-install" />}

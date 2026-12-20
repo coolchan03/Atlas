@@ -18,6 +18,7 @@ import { chatSkills } from '../../skills/agentSkills';
 import { useSkills } from '../../skills/skillsStore';
 import { useChatStore } from '../../stores/chatStore';
 import { codingRunCoversCall, isCodingChatId, runGrantCoversTool } from '../../coding/codingRunApproval';
+import { approveCodingWrites } from '../../coding/codingWriteApproval';
 
 /** Tools that only write local project files. They still ask for approval, and a fetched page cannot order a send out. */
 const LOCAL_WRITE_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 'manage_document']);
@@ -119,6 +120,8 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
       return toolErrorResult(call, new Error(`The person did not allow the "${call.name}" tool, so it was not run.`), start);
     }
   }
+  // One approval for a coding task: its file writes use the yes already given here, without a second prompt per file.
+  if (call.name === 'coding_task') approveCodingWrites();
   try {
     const result = normalizeToolResult(call, await run());
     if (risk === 'network' && chatId && result.status !== 'error') markFetchedText(chatId);

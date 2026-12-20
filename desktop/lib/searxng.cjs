@@ -131,6 +131,7 @@ function create({ dir, onLog = () => {}, port = DEFAULT_PORT, fetchFn = (u) => f
           await expand(zip, L.srcRoot);
         }
         await run(L.uv, ['pip', 'install', '--python', L.python, '-r', path.join(L.src, 'requirements.txt')]);
+        fs.mkdirSync(path.dirname(L.settings), { recursive: true });
         if (!exists(L.settings)) fs.writeFileSync(L.settings, settingsYaml(port, crypto.randomBytes(24).toString('hex')));
         fs.writeFileSync(L.marker, JSON.stringify({ at: new Date().toISOString(), source: SEARXNG_ZIP }));
         say('Local SearXNG is set up.');
@@ -142,9 +143,17 @@ function create({ dir, onLog = () => {}, port = DEFAULT_PORT, fetchFn = (u) => f
         installing = false;
       }
     },
+    /** First run of the Windows app: fetch and start the server in the background, so it is ready when a search needs it. */
+    async autoInstall() {
+      if (exists(L.marker)) return this.status();
+      if (installing) return this.status();
+      try { await this.install(); await this.start(); } catch (e) { say(`Automatic setup did not finish: ${e.message || e}`); }
+      return this.status();
+    },
     async start() {
       if (child && await health()) return this.status();
-      if (!exists(L.marker)) throw new Error('Local SearXNG is not set up yet. Set it up under Web search first.');
+      // The Windows app sets the server up on its own the first time it is needed.
+      if (!exists(L.marker)) await this.install();
       if (venvMoved(L, undefined, exists)) {
         say('The drive letter changed, so search is being set up again for this PC. Downloads already on the drive are reused.');
         fs.rmSync(L.venv, { recursive: true, force: true });

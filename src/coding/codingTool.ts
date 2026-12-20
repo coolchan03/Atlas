@@ -25,6 +25,7 @@ import { logIgnored } from '../utils/logIgnored';
 import { reviewCodingRun, fixTask } from './codeReview';
 import { changeCounts } from './lineDiff';
 import { editCheckReport } from './editChecks';
+import { takeCodingWriteApproval } from './codingWriteApproval';
 
 export { CODING_TOOL_DEF } from './codingToolSpec';
 
@@ -160,7 +161,7 @@ interface ProjectFiles {
 }
 
 /** Where the task's files are read and written: the project folder on disk, or memory for an unattended run. */
-function projectFiles(opts: CodingTaskOptions): ProjectFiles {
+function projectFiles(opts: CodingTaskOptions, approved: boolean): ProjectFiles {
   const { pathForChat } = require('./workFolder') as typeof import('./workFolder');
   const place = (path: string) => (opts.conversationId ? pathForChat(path, opts.conversationId) : Promise.resolve(path));
   const pending = new Map<string, string>();
@@ -176,6 +177,11 @@ function projectFiles(opts: CodingTaskOptions): ProjectFiles {
       // Only for showing what changed: a file that cannot be read here counts as new, and the write below still decides.
       if (!before.has(path)) before.set(path, pending.has(path) ? pending.get(path)! : await fromDisk(path).catch(() => null));
       if (opts.unattended) { pending.set(path, content); return; }
+      if (approved) {
+        // One approval for the task covers its files, so no second prompt asks for each one.
+        await DT.writeApprovedFile(await place(path), content, isSessionOnlyChat(opts.conversationId) ? { conversationId: opts.conversationId } : {});
+        return;
+      }
       const scope = isSessionOnlyChat(opts.conversationId) ? { conversationId: opts.conversationId } : false;
       const reply = await DT.writeFile(await place(path), content, scope);
       if (/^The user declined/.test(String(reply))) throw new DeclinedWrite(path);
@@ -205,12 +211,12 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
     const text = await DT.readFile(path);
     return text.startsWith('File not found') ? null : text;
   };
-  const files = projectFiles(opts);
+  const files = projectFiles(opts, takeCodingWriteApproval());
   const projectId = opts.projectId ?? '';
   const canUseProjectMemory = !!projectId && !isSessionOnlyChat(opts.conversationId);
   // The note is kept even if the model reply fails, so a lesson from a failed task is not lost.
   // A note that could not be saved must not stop the task it came from.
-  if (opts.remember && canUseProjectMemory) await saveCodingNote(projectId, opts.remember, (path, line) => DT.writeFile(path, line, true).then(() => undefined)).catch(logIgnored('saving a coding note'));
+  if (opts.remember && canUseProjectMemory) await saveCodingNote(projectId, opts.remember, async (path, line) => { await DT.writeFile(path, line, true); }).catch(logIgnored('saving a coding note'));
   const rules = await loadCodingRules(readApp);
   const { workRootForChat } = require('./workFolder') as typeof import('./workFolder');
   const root = opts.conversationId ? await workRootForChat(opts.conversationId).catch(() => null) : null;

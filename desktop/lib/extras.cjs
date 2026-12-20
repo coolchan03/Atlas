@@ -76,6 +76,10 @@ function register({ ipcMain, electron, diskfs, userData, send }) {
       try { return await fn(req || {}); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
     });
   }
+  // The Windows app sets local SearXNG up by itself on first run, so search works without a manual step.
+  if (process.platform === 'win32' && process.env.ATLAS_SELFTEST !== '1' && process.env.ATLAS_NO_AUTO_INSTALL !== '1') {
+    void searx.autoInstall().catch(() => {});
+  }
 }
 
 function stopAll() {

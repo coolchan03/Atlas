@@ -203,12 +203,14 @@ export async function writeFile(path: string, content: string, options: boolean 
  * Writes a file the person has already approved, as part of a held coding change they pressed Approve on. Their press covered the
  * whole change and its files, so it is not asked again file by file. The old text is still kept, so it can be undone.
  */
-export async function writeApprovedFile(path: string, content: string): Promise<string> {
+export async function writeApprovedFile(path: string, content: string, options: { append?: boolean; conversationId?: string } = {}): Promise<string> {
   const p = await resolvePath(path);
   const exists = await RNFS.exists(p);
-  const change = await rememberBeforeChange(p, exists ? 'Replaced' : 'Created');
+  const append = !!options.append && exists;
+  const change = await rememberBeforeChange(p, append ? 'Added to' : exists ? 'Replaced' : 'Created', options.conversationId);
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
-  await RNFS.writeFile(p, content, 'utf8');
+  if (append) await RNFS.appendFile(p, content, 'utf8');
+  else await RNFS.writeFile(p, content, 'utf8');
   return `Saved ${p} (${content.length} characters). ${change ? 'The person can undo this in Agent activity.' : 'This change is too big to undo.'}`;
 }
 

@@ -35,7 +35,7 @@ import { closeBeside, useWorkspace } from '../tablet/workspaceStore';
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
 import { archiveVisibleFolder } from '../chats/archiveFolder';
 import { useChatSelection } from '../chats/useChatSelection';
-import { ChatBulkBar, ChatSelectButton } from '../chats/ChatBulkBar';
+import { ChatBulkBar } from '../chats/ChatBulkBar';
 import { useAgentStore } from '../stores/agentStore';
 import { useActiveTextModel } from '../hooks/useActiveTextModel';
 import { activeModelService, llmService, remoteServerManager } from '../services';
@@ -88,6 +88,34 @@ function ChatRowContent({ item, nested, project, styles, colors }: { item: Conve
         </View>
       )}
     </View>
+  );
+}
+
+/** One project folder row in the chat list: opens the folder, or picks it when selection mode is on. */
+function ProjectFolderRow({ row, open, selecting, picked, showingArchived, styles, colors, onPress, onLongPress, onArchive }: {
+  row: Extract<ChatListRow, { kind: 'folder' }>; open: boolean; selecting: boolean; picked: boolean; showingArchived: boolean;
+  styles: any; colors: any; onPress: () => void; onLongPress: () => void; onArchive: () => void;
+}) {
+  return (
+    <TouchableOpacity testID={`project-chat-folder-${row.projectId}`}
+      accessibilityRole="button" accessibilityLabel={row.locked ? 'Locked project' : `${row.name}, ${row.count} chats`}
+      onPress={onPress} onLongPress={onLongPress}
+      style={[styles.chatItem, { gap: SPACING.sm, borderWidth: BORDER, borderColor: colors.border }]}>
+      <Icon name={row.locked ? 'lock' : 'folder'} size={21} color={colors.primary} />
+      <View style={staticStyles.h1}>
+        <Text style={styles.chatTitle} numberOfLines={1}>{row.name}</Text>
+        {!row.locked && <Text style={styles.chatPreview}>{row.count} {row.count === 1 ? 'chat' : 'chats'}</Text>}
+      </View>
+      {!row.locked && !showingArchived && !selecting && (
+        <TouchableOpacity onPress={onArchive} accessibilityLabel={`Archive ${row.name}`} testID={`project-chat-folder-archive-${row.projectId}`} style={staticStyles.h4}>
+          <Icon name="archive" size={17} color={colors.textMuted} />
+        </TouchableOpacity>
+      )}
+      {row.pinned && <Icon name="star" size={15} color={colors.primary} />}
+      {selecting && !row.locked
+        ? <Icon name={picked ? 'check-circle' : 'circle'} size={18} color={picked ? colors.primary : colors.textMuted} testID={`project-chat-folder-check-${row.projectId}`} />
+        : <Icon name={open ? 'chevron-down' : 'chevron-right'} size={18} color={colors.textMuted} />}
+    </TouchableOpacity>
   );
 }
 
@@ -179,7 +207,7 @@ export const ChatsListScreen: React.FC = () => {
     else navigation.navigate('Chat', route);
   };
 
-  const { selecting, picked, togglePick, startSelecting, stopSelecting, runBulk, toggleSelecting } = useChatSelection(setAlertState);
+  const { selecting, picked, pickedProjects, count, togglePick, togglePickProject, startSelecting, startSelectingProject, stopSelecting, runBulk } = useChatSelection(setAlertState);
   const handleChatPress = (conversation: Conversation) => { if (selecting) { togglePick(conversation.id); } else { setActiveConversation(conversation.id); openChat({ conversationId: conversation.id }); } };
 
   const handleNewChat = (privateChat = false) => {
@@ -257,12 +285,14 @@ export const ChatsListScreen: React.FC = () => {
           trigger={focusTrigger}
           style={[styles.chatItem, nested && { marginLeft: SPACING.lg }]}
           onPress={() => handleChatPress(item)}
-          onLongPress={() => startSelecting(item.id)}
+          onLongPress={() => { if (!selecting) startSelecting(item.id); }}
           testID={`conversation-item-${index}`}
         >
           <ChatRowContent item={item} nested={nested} project={project} styles={styles} colors={colors} />
           {!!item.isPinned && <Icon name="star" size={15} color={colors.primary} />}
-          <Icon name="chevron-right" size={20} color={colors.textMuted} />
+          {selecting
+            ? <Icon name={picked.has(item.id) ? 'check-circle' : 'circle'} size={20} color={picked.has(item.id) ? colors.primary : colors.textMuted} testID={`conversation-check-${index}`} />
+            : <Icon name="chevron-right" size={20} color={colors.textMuted} />}
         </AnimatedListItem>
       </Swipeable>
     );
@@ -280,34 +310,11 @@ export const ChatsListScreen: React.FC = () => {
   const searchExpanded = new Set(expandedProjectIds);
   if (query) for (const chat of matchingConversations) if (chat.projectId && !searchCollapsedIds.includes(chat.projectId)) searchExpanded.add(chat.projectId);
   const chatRows = buildChatListRows(matchingConversations, projects, searchExpanded);
-  const renderFolder = (row: Extract<ChatListRow, { kind: 'folder' }>) => {
-    const open = searchExpanded.has(row.projectId);
-    return (
-      <TouchableOpacity testID={`project-chat-folder-${  row.projectId}`}
-        accessibilityRole="button" accessibilityLabel={row.locked ? 'Locked project' : `${row.name  }, ${  row.count  } chats`}
-        onPress={() => {
-          if (row.locked) {
-            navigation.navigate('ProjectDetail', { projectId: row.projectId });
-            return;
-          }
-          setExpandedProjectIds(ids => open ? ids.filter(id => id !== row.projectId) : [...ids, row.projectId]);
-          if (query) setSearchCollapsedIds(ids => open ? [...ids, row.projectId] : ids.filter(id => id !== row.projectId));
-        }}
-        style={[styles.chatItem, { gap: SPACING.sm, borderWidth: BORDER, borderColor: colors.border }]}>
-        <Icon name={row.locked ? 'lock' : 'folder'} size={21} color={colors.primary} />
-        <View style={staticStyles.h1}>
-          <Text style={styles.chatTitle} numberOfLines={1}>{row.name}</Text>
-          {!row.locked && <Text style={styles.chatPreview}>{row.count} {row.count === 1 ? 'chat' : 'chats'}</Text>}
-        </View>
-        {!row.locked && !showArchived && (
-          <TouchableOpacity onPress={() => archiveVisibleFolder(sortedConversations, row.projectId)} accessibilityLabel={`Archive ${row.name}`} testID={`project-chat-folder-archive-${row.projectId}`} style={staticStyles.h4}>
-            <Icon name="archive" size={17} color={colors.textMuted} />
-          </TouchableOpacity>
-        )}
-        {row.pinned && <Icon name="star" size={15} color={colors.primary} />}
-        <Icon name={open ? 'chevron-down' : 'chevron-right'} size={18} color={colors.textMuted} />
-      </TouchableOpacity>
-    );
+  const onFolderPress = (row: Extract<ChatListRow, { kind: 'folder' }>, open: boolean) => {
+    if (selecting && !row.locked) { togglePickProject(row.projectId); return; }
+    if (row.locked) { navigation.navigate('ProjectDetail', { projectId: row.projectId }); return; }
+    setExpandedProjectIds(ids => open ? ids.filter(id => id !== row.projectId) : [...ids, row.projectId]);
+    if (query) setSearchCollapsedIds(ids => open ? [...ids, row.projectId] : ids.filter(id => id !== row.projectId));
   };
 
   return (
@@ -333,7 +340,6 @@ export const ChatsListScreen: React.FC = () => {
           accessibilityLabel="New private chat (not saved)" style={staticStyles.h3}>
           <Icon name="eye-off" size={19} color={colors.textMuted} />
         </TouchableOpacity>
-        <ChatSelectButton selecting={selecting} onPress={toggleSelecting} />
         <TouchableOpacity onPress={() => setShowArchived(v => !v)} accessibilityLabel={showArchived ? 'Show current chats' : 'Show archived chats'} style={staticStyles.h4}>
           <Icon name={showArchived ? 'inbox' : 'archive'} size={19} color={colors.textMuted} />
         </TouchableOpacity>
@@ -384,7 +390,7 @@ export const ChatsListScreen: React.FC = () => {
         <FlatList
           data={chatRows}
           renderItem={({ item, index }) => item.kind === 'folder'
-            ? renderFolder(item)
+            ? <ProjectFolderRow row={item} open={searchExpanded.has(item.projectId)} selecting={selecting} picked={pickedProjects.has(item.projectId)} showingArchived={showArchived} styles={styles} colors={colors} onPress={() => onFolderPress(item, searchExpanded.has(item.projectId))} onLongPress={() => { if (!selecting && !item.locked) startSelectingProject(item.projectId); }} onArchive={() => archiveVisibleFolder(sortedConversations, item.projectId)} />
             : renderChat({ item: item.conversation, index, nested: item.nested })}
           keyExtractor={(item) => item.id}
           contentContainerStyle={[styles.list, wide.column]}
@@ -394,7 +400,7 @@ export const ChatsListScreen: React.FC = () => {
           ListHeaderComponent={<DuplicateChatsBanner />}
         />
       )}
-      <ChatBulkBar visible={selecting} count={picked.size} showingArchived={showArchived} onAction={runBulk} onCancel={stopSelecting} />
+      <ChatBulkBar visible={selecting} count={count} showingArchived={showArchived} onAction={runBulk} onCancel={stopSelecting} />
       <Modal visible={vaultPrompt} transparent animationType="fade" onRequestClose={() => setVaultPrompt(false)}>
         <View style={staticStyles.h7}>
           <View style={[staticStyles.h8, { backgroundColor: colors.surface }]}>

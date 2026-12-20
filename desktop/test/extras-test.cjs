@@ -85,18 +85,17 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   const spawnFn = (cmd, args) => {
     calls.push([path.basename(cmd), ...args]);
     const p = new EventEmitter(); p.stdout = new EventEmitter(); p.stderr = new EventEmitter(); p.kill = () => {};
-    if (args[0] === 'venv') files.add(path.join(dir, 'venv', 'Scripts', 'python.exe'));
+    if (args[0] === 'venv') files.add(path.join(args[1], 'Scripts', 'python.exe'));
     setImmediate(() => p.emit('close', 0));
     return p;
   };
   const fetchFn = async (u) => ({ ok: !u.endsWith('/healthz') || calls.some((c) => c.includes('searx.webapp')), status: 200, arrayBuffer: async () => new ArrayBuffer(4) });
   const ps = async (_s, input) => {
-    if (input.zip.endsWith('uv.zip')) files.add(path.join(dir, 'uv', 'uv.exe'));
-    else files.add(path.join(dir, 'src', 'searxng-master'));
+    if (input.zip.endsWith('uv.zip')) files.add(path.join(input.dest, 'uv.exe'));
+    else files.add(path.join(input.dest, 'searxng-master'));
     return { code: 0, out: '{"ok":true}' };
   };
   const sx = searxng.create({ dir, spawnFn, fetchFn, ps, exists: (p) => files.has(p) || fs.existsSync(p) });
-  await assert.rejects(sx.start(), /not set up/);
   const st = await sx.install();
   assert.strictEqual(st.installed, true);
   assert.deepStrictEqual(calls.map((c) => c[1]), ['venv', 'pip']);
@@ -122,6 +121,27 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   assert.deepStrictEqual(calls.map((c) => c[1]), ['venv', 'pip', '-m']);
   assert.ok(!fs.existsSync(path.join(dir, 'venv', 'pyvenv.cfg')));
   sx.stop();
+
+  // A fresh data folder: the Windows app sets local SearXNG up by itself, so a search needs no manual setup step.
+  const freshDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-auto-'));
+  const freshFiles = new Set();
+  const freshPs = async (_s, input) => {
+    if (input.zip.endsWith('uv.zip')) freshFiles.add(path.join(input.dest, 'uv.exe'));
+    else freshFiles.add(path.join(input.dest, 'searxng-master'));
+    return { code: 0, out: '{"ok":true}' };
+  };
+  const freshSpawn = (cmd, args) => {
+    calls.push([path.basename(cmd), ...args]);
+    const p = new EventEmitter(); p.stdout = new EventEmitter(); p.stderr = new EventEmitter(); p.kill = () => {};
+    if (args[0] === 'venv') freshFiles.add(path.join(args[1], 'Scripts', 'python.exe'));
+    setImmediate(() => p.emit('close', 0));
+    return p;
+  };
+  const fresh = searxng.create({ dir: freshDir, spawnFn: freshSpawn, fetchFn, ps: freshPs, exists: (p) => freshFiles.has(p) || fs.existsSync(p) });
+  await fresh.start();
+  assert.ok(fs.existsSync(path.join(freshDir, 'installed.json')));
+  await fresh.autoInstall();
+  fresh.stop();
 
   // VS Code: links use forward slashes and the line; only existing allowed paths open.
   assert.strictEqual(vscode.fileLink('C:\\Users\\me\\my app\\a.ts', 12), 'vscode://file/C:/Users/me/my%20app/a.ts:12');

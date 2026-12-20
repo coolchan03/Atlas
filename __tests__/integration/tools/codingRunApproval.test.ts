@@ -76,6 +76,20 @@ it('does not offer or apply a run approval in a normal chat', async () => {
   expect(run).not.toHaveBeenCalled();
 });
 
+it('one approval for coding_task covers the files that task writes', async () => {
+  const { takeCodingWriteApproval, clearCodingWriteApprovals } = require('../../../src/coding/codingWriteApproval');
+  clearCodingWriteApprovals();
+  const task: ToolCall = { id: 't1', name: 'coding_task', arguments: { task: 'write a small file' } };
+  let approved = false;
+  const run = jest.fn(async () => { approved = takeCodingWriteApproval(); return done('coding_task'); });
+  const pending = runGatedTool(task, CODING_CHAT, run);
+  const req = useToolApprovalRequests.getState().pending[0];
+  answerToolApproval(req.id, 'once');
+  expect((await pending).content).toBe('coding_task done');
+  expect(approved).toBe(true);
+  expect(takeCodingWriteApproval()).toBe(false);
+});
+
 it('runs every call in a batch after Allow for this run is chosen once', async () => {
   const { preApproveToolCalls } = require('../../../src/services/tools/toolBatchApproval');
   const batch: ToolCall[] = [

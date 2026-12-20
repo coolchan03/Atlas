@@ -284,6 +284,10 @@ function registerIpc() {
   });
   ipcMain.handle('shell:stop', (_e, id) => { const job = runningShells.get(String(id)); return job ? job.stop() : false; });
   // Voice lab and cloner: the voicebox server runs only when the renderer says voice is on, and is reached through allowed routes only.
+  ipcMain.handle('voice:status', () => voicebox.status());
+  ipcMain.handle('voice:install', async () => {
+    try { return await voicebox.install(); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+  });
   ipcMain.handle('voice:start', async (_e, req = {}) => {
     try { if (req.enabled !== true) throw new Error('The voice lab is off. Turn it on in Settings first.'); return await voicebox.start({ command: req.command, args: Array.isArray(req.args) ? req.args : [], dataDir: req.dataDir }); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
   });
@@ -411,6 +415,7 @@ app.whenReady().then(async () => {
   const data = app.getPath('userData');
   diskfs.init(path.join(data, 'data'));
   secrets.init(data);
+  voicebox.configure({ dir: path.join(data, 'voicebox') });
   nearby = nearbyLib.create({ store: secrets, onMessage: (m) => win?.webContents.send('nearby:message', m) });
   llama.init(llamaDir(), (id, pct) => win?.webContents.send('llama:progress', id, pct));
   sd.init(sdDir(), { real: diskfs.real, virtual: diskfs.virtualFor, onProgress: (e) => win?.webContents.send('image:progress', e) });
