@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DeviceInfo, DownloadedModel, ModelRecommendation, ONNXImageModel, ImageGenerationMode, AutoDetectMethod, CacheType, InferenceBackend, INFERENCE_BACKENDS, LiteRTBackend, GeneratedImage } from '../types';
 import { moveToAtlantisLook } from '../theme/atlantisUpgrade';
+import { SHELLY_SHORT_PROMPT } from '../assistant/shellyIdentity';
 
 function isUnknownLike(value: string): boolean {
   const normalized = value.trim().toLowerCase();
@@ -262,7 +263,7 @@ const DEFAULT_CHECKLIST: OnboardingChecklist = {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   atlantisLookApplied: true,
-  systemPrompt: 'You are Shelly, a helpful AI assistant running locally on the user\'s device. Be concise and helpful.',
+  systemPrompt: SHELLY_SHORT_PROMPT,
   temperature: 0.7,
   maxTokens: 1024,
   maxTokensMode: 'auto',

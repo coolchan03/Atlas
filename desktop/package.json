@@ -1,9 +1,9 @@
 {
   "name": "atlas-desktop",
   "productName": "Atlantis",
-  "version": "0.0.277",
+  "version": "0.0.278",
   "private": true,
-  "description": "Atlantis for Windows: a local-first AI workspace with on-device models and connected tools.",
+  "description": "Shelly for Windows: your private, on-device assistant with local models and connected tools.",
   "author": "Atlantis",
   "license": "MIT",
   "main": "main.cjs",
@@ -102,7 +102,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Atlantis",
+      "shortcutName": "Shelly",
       "deleteAppDataOnUninstall": false
     },
     "publish": [
@@ -113,7 +113,7 @@
     ],
     "protocols": [
       {
-        "name": "Atlantis",
+        "name": "Shelly",
         "schemes": [
           "atlas"
         ]

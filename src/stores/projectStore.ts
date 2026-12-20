@@ -12,6 +12,7 @@ import logger from '../utils/logger';
 import { LANGUAGE_PROJECT_ID, LANGUAGE_PROJECT_NAME, languageProjectDescription, tutorPrompt } from '../language/tutor';
 import { registerProjectStore } from './storeRefs';
 import { HUE } from '../design/hues';
+import { SHELLY_SHORT_PROMPT } from '../assistant/shellyIdentity';
 
 /** Earlier versions shipped this as "Spanish Learning"; it becomes the Learn a language course project. */
 function upgradeLanguageProject(p: Project): Project {
@@ -40,7 +41,7 @@ const DEFAULT_PROJECTS: Project[] = [
     id: 'default-assistant',
     name: 'General Assistant',
     description: 'A helpful, concise AI assistant for everyday tasks',
-    systemPrompt: 'You are Shelly, a helpful AI assistant running locally on the user\'s device. Be concise and helpful. Focus on providing accurate information and solving the user\'s problems efficiently.',
+    systemPrompt: SHELLY_SHORT_PROMPT,
     icon: HUE.indigo500, // Indigo
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

@@ -1,5 +1,5 @@
 /**
- * The phone top bar: the Atlantis mark, the place you are in (a project or page), an optional subtitle the page chooses,
+ * The phone top bar: Shelly, the place you are in (a project or page), an optional subtitle the page chooses,
  * the emergency shortcut and up to two actions of the page. It does not show the active agent: an agent picked in one
  * chat is not a mode for every page. Tablets and Windows use the rail or sidebar instead.
  */
@@ -9,11 +9,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
-import { AtlantisMark } from '../design/AtlantisMark';
+import { ShellyArt } from '../assistant/ShellyArt';
 import { EmergencyShortcut } from './EmergencyShortcut';
 
 interface Props {
-  /** The place: a project's name, or the page's name. Defaults to Atlantis. */
+  /** The place: a project's name, or the page's name. Defaults to Shelly. */
   title?: string;
   /** Under the title, when the page has something to add. No default. */
   subtitle?: string;
@@ -24,7 +24,7 @@ interface Props {
   safeTop?: boolean;
 }
 
-export const ShellTopBar: React.FC<Props> = ({ title = 'Atlantis', subtitle, actions, emergency = true, safeTop = true }) => {
+export const ShellTopBar: React.FC<Props> = ({ title = 'Shelly', subtitle, actions, emergency = true, safeTop = true }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const sub = subtitle;
@@ -35,7 +35,7 @@ export const ShellTopBar: React.FC<Props> = ({ title = 'Atlantis', subtitle, act
       accessibilityRole="header"
       style={[styles.bar, frame]}
     >
-      <AtlantisMark size={SIZES.icon.lg} color={colors.text} accessibilityLabel="" />
+      <ShellyArt size={SIZES.icon.lg} variant="mascot" decorative testID="shell-shelly-art" />
       <View style={styles.place}>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
         {sub ? <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>{sub}</Text> : null}

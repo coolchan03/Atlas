@@ -1,18 +1,21 @@
-"""Build the Atlas/Atlantis app icon derivatives for Android, iOS, Windows and web.
+"""Build the Shelly app icon derivatives for Android, iOS, Windows and web.
 
 Run: python3 scripts/icon/make_icon.py
-The master artwork is branding/atlantis-app-icon.png, a full-bleed render of
-branding/atlantis-icon-fullbleed.svg, which is traced from Alex's artwork in
-branding/source (see scripts/icon/trace/README.md). Platforms that mask icons
-themselves (Android adaptive, iOS, maskable PWA) get the full-bleed square;
-Windows and plain web icons get the rounded square from the artwork.
+The master artwork is branding/shelly-app-icon.png: a full-bleed warm square with
+Shelly, the pearl in an orange scallop shell, built from src/assets/shelly/mascot.png.
+Platforms that mask icons themselves (Android adaptive, iOS, maskable PWA) get the
+full-bleed square; Windows and plain web icons get the rounded square from the artwork.
 """
+import base64
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / 'branding' / 'atlantis-app-icon.png'
+SOURCE = ROOT / 'branding' / 'shelly-app-icon.png'
 MASTER = Image.open(SOURCE).convert('RGBA')
+MASCOT = Image.open(ROOT / 'src' / 'assets' / 'shelly' / 'mascot.png').convert('RGBA')
+ANDROID_RES = ROOT / 'android' / 'app' / 'src' / 'main' / 'res'
+DENSITIES = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
 
 
 def square(size: int) -> Image.Image:
@@ -31,14 +34,43 @@ def masked(size: int, shape: str) -> Image.Image:
     return image
 
 
-# Android legacy launcher icons; API 26+ uses the matching vector adaptive icon.
-for density, scale in {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}.items():
+def trim(image: Image.Image) -> Image.Image:
+    box = image.getbbox()
+    return image.crop(box) if box else image
+
+
+def foreground(size: int) -> Image.Image:
+    """Shelly centred in the adaptive-icon safe zone, on a transparent canvas."""
+    canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    art = trim(MASCOT)
+    limit = round(size * 0.62)
+    art.thumbnail((limit, limit), Image.Resampling.LANCZOS)
+    canvas.alpha_composite(art, ((size - art.width) // 2, (size - art.height) // 2))
+    return canvas
+
+
+def monochrome(size: int) -> Image.Image:
+    """The same silhouette in white, so Android themed icons tint the shell and pearl."""
+    art = foreground(size)
+    alpha = art.getchannel('A')
+    solid = Image.new('RGBA', (size, size), (255, 255, 255, 255))
+    solid.putalpha(alpha)
+    return solid
+
+
+# Android legacy launcher icons and the adaptive-icon layers (API 26+).
+for density, scale in DENSITIES.items():
     size = round(48 * scale)
-    out = ROOT / 'android' / 'app' / 'src' / 'main' / 'res' / f'mipmap-{density}'
+    out = ANDROID_RES / f'mipmap-{density}'
     masked(size, 'rounded').save(out / 'ic_launcher.png')
     masked(size, 'circle').save(out / 'ic_launcher_round.png')
+    layer_dir = ANDROID_RES / f'drawable-{density}'
+    layer_dir.mkdir(parents=True, exist_ok=True)
+    adaptive_size = round(108 * scale)
+    foreground(adaptive_size).save(layer_dir / 'ic_launcher_foreground.png')
+    monochrome(adaptive_size).save(layer_dir / 'ic_launcher_monochrome.png')
 
-masked(192, 'rounded').save(ROOT / 'android' / 'app' / 'src' / 'main' / 'res' / 'drawable' / 'splash_logo.png')
+masked(192, 'rounded').save(ANDROID_RES / 'drawable' / 'splash_logo.png')
 square(512).save(ROOT / 'src' / 'assets' / 'logo.png')
 
 # iOS app icon catalog and About-screen logo.
@@ -60,4 +92,13 @@ for size in (192, 512):
     square(size).save(web_icons / f'maskable-{size}.png')
 square(180).save(web_icons / 'apple-touch-icon.png')
 
-print('Built Atlantis icon derivatives from branding/atlantis-app-icon.png')
+# The SVG favicon embeds the 512 rounded PNG so every browser shows the same Shelly icon.
+icon_bytes = (web_icons / 'icon-512.png').read_bytes()
+encoded = base64.b64encode(icon_bytes).decode('ascii')
+(web_icons / 'icon.svg').write_text(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">'
+    f'<image width="512" height="512" href="data:image/png;base64,{encoded}"/></svg>\n',
+    encoding='utf-8',
+)
+
+print('Built Shelly icon derivatives from branding/shelly-app-icon.png')

@@ -15,7 +15,7 @@ const base: DiagnosticsInput = {
 describe('diagnostics summary', () => {
   it('lists the device, GPU, settings, model, speed and last call in plain lines', () => {
     const text = formatDiagnostics(base);
-    expect(text).toContain('Atlantis 0.0.114 (build 108)');
+    expect(text).toContain('Shelly 0.0.114 (build 108)');
     expect(text).toContain('Device: onn 13 Pro, Android 14, 7.4 GB RAM (3.1 GB free), mediatek');
     expect(text).toContain('CPU: 8 cores, 4 fast');
     expect(text).toContain('GPU: Mali-G57 MC2 Vulkan');

@@ -1,13 +1,13 @@
 <resources>
-    <string name="app_name">Atlantis</string>
-    <string name="atlas_widget_description">Atlantis: a short note from the app</string>
-    <string name="atlas_widget_label">Atlantis next up</string>
-    <string name="atlas_feed_widget_label">Atlantis offline feed</string>
-    <string name="atlas_custom_widget_label">Atlantis custom widget</string>
-    <string name="atlas_canvas_widget_label">Atlantis canvas</string>
-    <string name="atlas_canvas_listener_label">Atlantis widgets: music and notifications</string>
-    <string name="atlas_canvas_widget_description">Atlantis: a free-form widget with shapes, text, icons, pictures and live values</string>
-    <string name="atlas_canvas_widget_empty">Open Atlantis to design this widget</string>
-    <string name="atlas_custom_widget_description">Atlantis: a widget you design in the app, tap to edit it</string>
-    <string name="atlas_feed_widget_description">Atlantis: the newest offline feed, tap to open it</string>
+    <string name="app_name">Shelly</string>
+    <string name="atlas_widget_description">Shelly: a short note from the app</string>
+    <string name="atlas_widget_label">Shelly next up</string>
+    <string name="atlas_feed_widget_label">Shelly offline feed</string>
+    <string name="atlas_custom_widget_label">Shelly custom widget</string>
+    <string name="atlas_canvas_widget_label">Shelly canvas</string>
+    <string name="atlas_canvas_listener_label">Shelly widgets: music and notifications</string>
+    <string name="atlas_canvas_widget_description">Shelly: a free-form widget with shapes, text, icons, pictures and live values</string>
+    <string name="atlas_canvas_widget_empty">Open Shelly to design this widget</string>
+    <string name="atlas_custom_widget_description">Shelly: a widget you design in the app, tap to edit it</string>
+    <string name="atlas_feed_widget_description">Shelly: the newest offline feed, tap to open it</string>
 </resources>

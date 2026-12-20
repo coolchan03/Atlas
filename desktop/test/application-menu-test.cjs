@@ -36,7 +36,7 @@ click(submenu('Tools'), 'Search Everything');
 click(submenu('Tools'), 'Settings');
 click(submenu('Help'), 'Keyboard Shortcuts');
 click(submenu('Help'), 'Open the data folder');
-click(submenu('Help'), 'Atlantis on GitHub');
+click(submenu('Help'), 'Shelly on GitHub');
 click(submenu('File'), 'Exit');
 assert.deepEqual(actions, ['newChat', 'newCodingChat', 'closeTab', 'goWorkspace', 'toggleInspector', 'layoutFocus', 'newProject', 'openEmergency',
   'openCommandPalette', 'searchChats', 'openSettings', 'showShortcuts']);

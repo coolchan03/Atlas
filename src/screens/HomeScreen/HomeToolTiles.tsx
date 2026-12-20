@@ -21,11 +21,11 @@ export const TOOLS = [
   { screen: 'DocumentsWorkspace', icon: 'file-text', title: 'Documents', meta: 'Document editor, PDF forms, slide decks and the database browser in one place', id: 'home-documents-workspace' },
   { screen: 'CodeWorkspace', icon: 'code', title: 'Code workspace', meta: 'Code editor, code sandbox, coding rules and GitHub steps in one place', id: 'home-code-workspace' },
   { screen: 'WidgetStudio', icon: 'layout', title: 'Widgets', meta: 'Make a widget or design a home-screen widget', id: 'home-widgets' },
-  { screen: 'Watchers', icon: 'eye', title: 'Watchers', meta: 'Everything Atlantis watches: pages, repos, channels and company results', id: 'home-watchers' },
+  { screen: 'Watchers', icon: 'eye', title: 'Watchers', meta: 'Everything Shelly watches: pages, repos, channels and company results', id: 'home-watchers' },
   { action: 'coding-chat', icon: 'code', title: 'Coding chat', meta: 'A chat where every message is a coding task', id: 'home-coding-chat' },
   { screen: 'LearningPath', icon: 'map', title: 'Learning path', meta: 'A week-by-week plan for a goal, with checkpoints', id: 'home-learning-path' },
   { screen: 'ResumeTools', icon: 'file-text', title: 'Resume tools', meta: 'Upload a resume or CV, tailor it to a posting, check it', id: 'home-resume-tools' },
-  { screen: 'Browser', icon: 'globe', title: 'Browser', meta: 'Log in to a site yourself; watch and allow what Atlantis does on it', id: 'home-browser' },
+  { screen: 'Browser', icon: 'globe', title: 'Browser', meta: 'Log in to a site yourself; watch and allow what Shelly does on it', id: 'home-browser' },
   // These were on the old Atlas screen; Atlas's workspace now keeps only preparedness and emergency tools.
   { screen: 'AskDocument', icon: 'file-text', title: 'Ask a document', meta: 'Questions about one long file, answered from its passages', id: 'home-ask-document' },
   { screen: 'LongRun', icon: 'layers', title: 'Long run', meta: 'Many documents, one job, worked through while you are away', id: 'home-long-run' },

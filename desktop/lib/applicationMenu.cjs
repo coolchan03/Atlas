@@ -104,10 +104,10 @@ function createApplicationMenu({ sendAction, openDataFolder, openGitHub, quit })
       label: 'Help',
       submenu: [
         item('Keyboard Shortcuts', 'showShortcuts', 'CmdOrCtrl+/'),
-        item('About Atlantis', 'openAbout'),
+        item('About Shelly', 'openAbout'),
         sep,
         { label: 'Open the data folder', click: openDataFolder },
-        { label: 'Atlantis on GitHub', click: openGitHub },
+        { label: 'Shelly on GitHub', click: openGitHub },
       ],
     },
   ];

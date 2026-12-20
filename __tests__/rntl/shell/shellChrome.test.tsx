@@ -24,7 +24,8 @@ describe('shell chrome', () => {
   it('top bar can leave the shortcut out on the emergency page itself', () => {
     const view = render(<ShellTopBar emergency={false} />);
     expect(view.queryByTestId('emergency-shortcut')).toBeNull();
-    expect(view.getByText('Atlantis')).toBeTruthy();
+    expect(view.getByText('Shelly')).toBeTruthy();
+    expect(view.getByTestId('shell-shelly-art')).toBeTruthy();
   });
 
   it('the shortcut opens the emergency agent in one tap', () => {

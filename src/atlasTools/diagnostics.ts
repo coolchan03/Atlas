@@ -30,7 +30,7 @@ const num = (n: number, d = 1) => (Number.isFinite(n) ? n.toFixed(d) : '?');
 
 export function formatDiagnostics(d: DiagnosticsInput): string {
   const lines = [
-    `Atlantis ${d.app}`,
+    `Shelly ${d.app}`,
     `Device: ${d.device.model}, ${d.device.os}, ${num(d.device.ramGB)} GB RAM (${num(d.device.freeGB)} GB free), ${d.device.soc}`,
     `CPU: ${d.device.cores} cores, ${d.device.fastThreads} fast`,
     `GPU: ${d.gpus.length ? d.gpus.join('; ') : 'none found'}`,

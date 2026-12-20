@@ -6,7 +6,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
-import { AtlantisMark } from '../design/AtlantisMark';
+import { ShellyArt } from '../assistant/ShellyArt';
 import { CHAT_LAYOUTS, FONT_CHOICES, type Appearance } from '../theme/appearance';
 
 export const ThemePreview: React.FC<{ appearance: Appearance }> = ({ appearance }) => {
@@ -18,8 +18,8 @@ export const ThemePreview: React.FC<{ appearance: Appearance }> = ({ appearance 
   return (
     <View testID="theme-preview" accessibilityLabel="Preview of the current look" style={[styles.frame, { backgroundColor: colors.background, borderColor: colors.border }]}>
       <View style={[styles.bar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <AtlantisMark size={18} color={colors.text} accessibilityLabel="" />
-        <Text style={[styles.barTitle, { color: colors.text, fontFamily: font?.heading }]}>Atlantis</Text>
+        <ShellyArt size={18} variant="mascot" decorative />
+        <Text style={[styles.barTitle, { color: colors.text, fontFamily: font?.heading }]}>Shelly</Text>
       </View>
       <View style={styles.body}>
         <View style={[styles.mine, { backgroundColor: colors.primary }]}>

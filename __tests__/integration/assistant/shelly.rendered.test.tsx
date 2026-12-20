@@ -1,6 +1,6 @@
 /**
- * Shelly is the assistant's face in chat and welcome spots. Atlantis keeps the app name,
- * icon and top bars. The chat still names the active model.
+ * Shelly is the face and name of the app in chat, welcome and assistant spots.
+ * The chat still names the active model.
  */
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
@@ -30,12 +30,12 @@ function renderEmptyChat() {
 }
 
 describe('Shelly in the empty chat and the assistant card', () => {
-  it('shows the art and the name in an empty chat, and still names the model', () => {
+  it('shows the art and the greeting in an empty chat, and still names the model', () => {
     const screen = renderEmptyChat();
     expect(screen.getByTestId('shelly-art')).toBeTruthy();
-    expect(screen.getByText("Hi, I'm Shelly, your assistant.")).toBeTruthy();
-    expect(screen.getByText('Start a Conversation')).toBeTruthy();
-    expect(screen.getByText(/begin chatting with Phi-3-Mini/)).toBeTruthy();
+    expect(screen.getByText("Hi, I'm Shelly.")).toBeTruthy();
+    expect(screen.getByText('Your private, on-device assistant.')).toBeTruthy();
+    expect(screen.getByText(/Chatting with Phi-3-Mini/)).toBeTruthy();
   });
 
   it('names Shelly on the phone assistant card', () => {
@@ -44,6 +44,7 @@ describe('Shelly in the empty chat and the assistant card', () => {
     try {
       const screen = render(<DefaultAssistantCard />);
       expect(screen.getByText("Use Shelly as your phone's assistant")).toBeTruthy();
+      expect(screen.getByText(/Pick Shelly under Digital assistant app/)).toBeTruthy();
       expect(screen.getByText(/opens a new chat with Shelly/)).toBeTruthy();
       expect(screen.getByTestId('shelly-assistant-art')).toBeTruthy();
     } finally {

@@ -276,14 +276,14 @@ export const EmptyChat: React.FC<{
       </View>
     </AnimatedEntry>
     <AnimatedEntry index={1} staggerMs={60}>
-      <Text style={styles.emptyChatTitle}>Start a Conversation</Text>
+      <Text style={styles.emptyChatTitle}>Hi, I'm Shelly.</Text>
     </AnimatedEntry>
     <AnimatedEntry index={2} staggerMs={60}>
-      <Text style={styles.emptyChatShelly}>Hi, I'm Shelly, your assistant.</Text>
+      <Text style={styles.emptyChatShelly}>Your private, on-device assistant.</Text>
     </AnimatedEntry>
     <AnimatedEntry index={2} staggerMs={60}>
       <Text style={styles.emptyChatText}>
-        Type a message below to begin chatting with {activeModelName || activeModel?.name || 'Unknown'}.
+        Ask me anything. I can search, write, plan and build with you. Chatting with {activeModelName || activeModel?.name || 'Unknown'}.
       </Text>
     </AnimatedEntry>
     <AnimatedEntry index={3} staggerMs={60}>

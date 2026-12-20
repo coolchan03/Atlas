@@ -4,7 +4,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ShellyArt } from './ShellyArt';
 
-/** Opens Android's Default apps page, where the person picks the digital assistant app. Falls back to Atlas's own app page. */
+/** Opens Android's Default apps page, where the person picks the digital assistant app. Falls back to Shelly's own app page. */
 export async function openDefaultAppsSettings(send = Linking.sendIntent, settings = Linking.openSettings): Promise<void> {
   try {
     await send('android.settings.MANAGE_DEFAULT_APPS_SETTINGS');
@@ -14,7 +14,7 @@ export async function openDefaultAppsSettings(send = Linking.sendIntent, setting
 }
 
 /**
- * Explains how to make Atlas the phone's assistant and opens the right settings page. Android does not let an app make itself
+ * Explains how to make Shelly the phone's assistant and opens the right settings page. Android does not let an app make itself
  * the assistant, so the choice stays with the person. Android only.
  */
 export const DefaultAssistantCard: React.FC = () => {
@@ -27,7 +27,7 @@ export const DefaultAssistantCard: React.FC = () => {
         <Text style={[styles.title, { color: colors.text }]}>Use Shelly as your phone's assistant</Text>
       </View>
       <Text style={[styles.body, { color: colors.textSecondary }]}>
-        Pick Atlantis under Digital assistant app. Then holding the home button, or swiping up from a bottom corner, opens a new chat with Shelly.
+        Pick Shelly under Digital assistant app. Holding the home button, or swiping up from a bottom corner, opens a new chat with Shelly.
       </Text>
       <TouchableOpacity accessibilityRole="button" onPress={() => { openDefaultAppsSettings().catch(() => undefined); }} testID="default-assistant-open">
         <Text style={[styles.link, { color: colors.primary }]}>Open Default apps</Text>
