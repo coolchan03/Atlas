@@ -1,5 +1,5 @@
 /**
- * One approval for a coding run: the first prompt offers "Allow for this run". After that, the Coder's own tools
+ * One approval for a coding run: the first prompt offers "Allow all in this chat". After that, the Coder's own tools
  * (edits, documents, checks, shell) run without a prompt in that chat. Send tools, GitHub changes and MCP tools still ask.
  */
 import { runGatedTool } from '../../../src/services/tools/toolGate';
@@ -29,7 +29,7 @@ beforeEach(() => {
   ] as never, activeConversationId: null });
 });
 
-it('asks once with Allow for this run, then lets coding tools run without prompts', async () => {
+it('asks once with Allow all in this chat, then lets coding tools run without prompts', async () => {
   const edit: ToolCall = { id: 'e1', name: 'manage_document', arguments: { action: 'save', path: 'app.ts', content: 'x' } };
   const runEdit = jest.fn(async () => done('manage_document'));
   const first = runGatedTool(edit, CODING_CHAT, runEdit);
@@ -52,7 +52,7 @@ it('asks once with Allow for this run, then lets coding tools run without prompt
   expect(useToolApprovalRequests.getState().pending).toEqual([]);
 });
 
-it('still asks for GitHub changes and MCP tools after a run approval, and never offers Allow for this run there', async () => {
+it('still asks for GitHub changes and MCP tools after a run approval, and never offers the chat-wide allow there', async () => {
   useToolApprovals.getState().grantRun(CODING_CHAT);
   const gh: ToolCall = { id: 'g1', name: 'github_create_pull_request', arguments: { title: 'x' } };
   const runGh = jest.fn(async () => done('github_create_pull_request'));
@@ -76,28 +76,28 @@ it('does not offer or apply a run approval in a normal chat', async () => {
   expect(run).not.toHaveBeenCalled();
 });
 
-it('one approval for coding_task covers the files that task writes', async () => {
+it('runs coding_task and its file writes without a prompt, in a coding chat and in a plain chat', async () => {
   const { takeCodingWriteApproval, clearCodingWriteApprovals } = require('../../../src/coding/codingWriteApproval');
   clearCodingWriteApprovals();
   const task: ToolCall = { id: 't1', name: 'coding_task', arguments: { task: 'write a small file' } };
   let approved = false;
   const run = jest.fn(async () => { approved = takeCodingWriteApproval(); return done('coding_task'); });
-  const pending = runGatedTool(task, CODING_CHAT, run);
-  const req = useToolApprovalRequests.getState().pending[0];
-  answerToolApproval(req.id, 'once');
-  expect((await pending).content).toBe('coding_task done');
+  const result = await runGatedTool(task, CODING_CHAT, run);
+  expect(result.content).toBe('coding_task done');
   expect(approved).toBe(true);
   expect(takeCodingWriteApproval()).toBe(false);
+  expect(useToolApprovalRequests.getState().pending).toEqual([]);
+
+  const plain = await runGatedTool({ ...task, id: 't2' }, PLAIN_CHAT, run);
+  expect(plain.content).toBe('coding_task done');
+  expect(useToolApprovalRequests.getState().pending).toEqual([]);
 });
 
 it('drops the write approval when a coding_task stops before it takes the mark', async () => {
   const { takeCodingWriteApproval, clearCodingWriteApprovals } = require('../../../src/coding/codingWriteApproval');
   clearCodingWriteApprovals();
   const task: ToolCall = { id: 't2', name: 'coding_task', arguments: { task: 'write a small file' } };
-  const pending = runGatedTool(task, CODING_CHAT, async () => done('coding_task'));
-  const req = useToolApprovalRequests.getState().pending[0];
-  answerToolApproval(req.id, 'once');
-  await pending;
+  await runGatedTool(task, CODING_CHAT, async () => done('coding_task'));
   expect(takeCodingWriteApproval()).toBe(false);
 });
 
@@ -129,11 +129,11 @@ it('does not cover GitHub writes or machine controls with a run approval', async
   }
 });
 
-it('runs every call in a batch after Allow for this run is chosen once', async () => {
+it('runs every call in a batch after Allow all in this chat is chosen once', async () => {
   const { preApproveToolCalls } = require('../../../src/services/tools/toolBatchApproval');
   const batch: ToolCall[] = [
     { id: 'b1', name: 'manage_document', arguments: { action: 'save', path: 'a.ts', content: '1' } },
-    { id: 'b2', name: 'create_web_page', arguments: { name: 'demo', html: '<h1>Hi</h1>' } },
+    { id: 'b2', name: 'run_shell', arguments: { command: 'npm test' } },
   ];
   const pre = preApproveToolCalls(batch, CODING_CHAT);
   const req = useToolApprovalRequests.getState().pending[0];

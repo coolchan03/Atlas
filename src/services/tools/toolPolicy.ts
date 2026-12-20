@@ -1,10 +1,11 @@
 /**
- * Risk class of each tool call. Only ordinary `read` runs without a yes from the person.
- * Anything not listed here is `write`, so a new or unknown tool (including MCP tools) needs approval by default.
+ * Risk class of each tool call. Reads, local code writes and web lookups run without a yes from the person. Running code or
+ * commands, changing saved data, sensitive reads and sends still need approval. Anything not listed here is `write`, so a
+ * new or unknown tool (including MCP tools) needs approval by default.
  */
 import { EXTRA_NETWORK_TOOLS, EXTRA_READ_TOOLS } from './extraPolicy';
 
-export type ToolRiskClass = 'read' | 'sensitive-read' | 'write' | 'network' | 'send';
+export type ToolRiskClass = 'read' | 'edit' | 'execute' | 'sensitive-read' | 'write' | 'network' | 'send';
 
 const READ_TOOLS = new Set([
   'calculator', 'random_number', 'roll_dice', 'game_sheet', 'get_current_datetime', 'get_device_info',
@@ -17,6 +18,12 @@ const READ_TOOLS = new Set([
   'check_chapter_budgets', 'export_book', 'lesson_slides', 'check_pass_rates', 'draft_coding_rule', 'step_plan', 'build_gate_plan',
 ]);
 
+/** Local code and page writes. They save files in the project work folder, so they run without a prompt. */
+const EDIT_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 'write_file']);
+
+/** Tools that run code, tests, commands or a page. They can act on the device, so they ask first. */
+const EXECUTE_TOOLS = new Set(['run_code', 'run_checks', 'check_page', 'run_shell', 'debug_code']);
+
 const NETWORK_TOOLS = new Set([
   'web_search', 'read_url', 'browse_open', 'browse_read', 'find_image', 'science_data', 'drug_label',
   'case_status', 'source_updates', 'standards_check', 'add_source', 'youtube_transcript',
@@ -24,7 +31,8 @@ const NETWORK_TOOLS = new Set([
 
 const SEND_TOOLS = new Set(['browse_click', 'browse_type']);
 
-const SEND_PATTERN = /^github_(create|comment|merge|post|close|reopen|review|push|delete)/;
+/** GitHub changes ask every time; GitHub reads (list, read, repos, prs, runs, status, download) run free like other lookups. */
+const SEND_PATTERN = /^github_(create|comment|merge|post|close|reopen|review|push|delete|write|upload|publish|open_pr|run_workflow|pull)/;
 const NETWORK_PATTERN = /^github_/;
 
 export function classifyTool(name: string, args?: Record<string, unknown>): ToolRiskClass {
@@ -33,11 +41,13 @@ export function classifyTool(name: string, args?: Record<string, unknown>): Tool
     const action = args?.action;
     return action === 'read' || action === 'read_attachment' ? 'read' : 'write';
   }
+  if (EXECUTE_TOOLS.has(name)) return 'execute';
+  if (EDIT_TOOLS.has(name)) return 'edit';
   if (SEND_TOOLS.has(name) || SEND_PATTERN.test(name)) return 'send';
   if (NETWORK_TOOLS.has(name) || NETWORK_PATTERN.test(name) || EXTRA_NETWORK_TOOLS.has(name)) return 'network';
   if (READ_TOOLS.has(name) || EXTRA_READ_TOOLS.has(name)) return 'read';
   return 'write';
 }
 
-/** True when a call of this class needs a yes from the person before it runs. */
-export const needsApproval = (cls: ToolRiskClass): boolean => cls !== 'read';
+/** True when a call of this class needs a yes from the person before it runs. Web lookups never ask. */
+export const needsApproval = (cls: ToolRiskClass): boolean => cls !== 'read' && cls !== 'edit' && cls !== 'network';

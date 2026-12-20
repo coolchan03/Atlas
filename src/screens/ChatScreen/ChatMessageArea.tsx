@@ -16,7 +16,7 @@ import { SlowReplyHint } from '../../components/SlowReplyHint';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { generationService } from '../../services';
 import { cancelDeepResearch } from '../../services/deepResearch';
-import { ShellyArt } from '../../assistant/ShellyArt';
+import { ShellyArt, shellyVariantFor } from '../../assistant/ShellyArt';
 import { EmptyChat, ImageProgressIndicator } from './ChatScreenComponents';
 import { getPlaceholderText, useChatScreen } from './useChatScreen';
 import { createStyles } from './styles';
@@ -209,6 +209,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           activeProject={chat.activeProject}
           setShowProjectSelector={chat.setShowProjectSelector}
           isRemote={chat.activeModelInfo.isRemote}
+          variant={shellyVariantFor({ isCoding: isCodingChat, research: chat.researchMode, agentId: chat.activeConversation?.agentId })}
         />
           );
         })()
@@ -223,7 +224,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             onScrollToIndexFailed={(info) => flatListRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true })}
             keyExtractor={(item) => item.id}
             extraData={interfaceMode}
-            ListFooterComponent={<><ChatWidgets conversationId={activeChatId} /><RunSummaryCard runKey={activeChatId} /></>}
+            ListFooterComponent={<><ChatWidgets conversationId={activeChatId} /><RunSummaryCard runKey={activeChatId} onContinue={() => { void composerSend('Continue from the next step of the plan.'); }} /></>}
             contentContainerStyle={styles.messageList}
             onScroll={handleScroll}
             onContentSizeChange={(_w, h) => {

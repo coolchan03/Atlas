@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { APP_CONFIG } from '../../../src/constants';
 import { DEFAULT_SETTINGS } from '../../../src/stores/appStore';
-import { SHELLY_NAME, SHELLY_VARIANTS } from '../../../src/assistant/ShellyArt';
+import { SHELLY_NAME, SHELLY_VARIANTS, shellyVariantFor } from '../../../src/assistant/ShellyArt';
 
 describe('Shelly is the assistant; Atlantis stays the app', () => {
   it('uses the name Shelly in the assistant prompts', () => {
@@ -18,5 +18,13 @@ describe('Shelly is the assistant; Atlantis stays the app', () => {
       expect(fs.existsSync(file)).toBe(true);
       expect(fs.statSync(file).size).toBeGreaterThan(1000);
     }
+  });
+
+  it('picks the drawing that matches the chat mode', () => {
+    expect(shellyVariantFor({})).toBe('mascot');
+    expect(shellyVariantFor({ research: true })).toBe('research');
+    expect(shellyVariantFor({ isCoding: true })).toBe('coding');
+    expect(shellyVariantFor({ agentId: 'coder' })).toBe('coding');
+    expect(shellyVariantFor({ agentId: 'writer', research: true })).toBe('research');
   });
 });

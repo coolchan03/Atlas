@@ -1,6 +1,6 @@
 /**
  * Per-project tool presets. A preset narrows the list of tools the model sees in that project's chats; it does not
- * replace the approval gate. Every call still asks the person first unless its risk class is read.
+ * replace the approval gate. Every call still asks the person first unless its risk class is read or edit (local code writes).
  *
  * - read: look things up and read only. Read, sensitive-read and network tools are allowed. It never allows tools that
  *   change files or records, send anything, or control the computer or browser.
@@ -63,6 +63,8 @@ export function toolAllowedByPreset(toolId: string, preset: ToolPreset): boolean
   if (MACHINE_AND_EXEC_CONTROLS.has(toolId)) return false;
   const cls = classifyTool(toolId);
   if (cls === 'send') return false;
+  // Local code writes are allowed under "draft" only. In "read" every write or edit tool is out.
+  if (cls === 'edit') return mode === 'draft';
   // manage_document without its action classifies as write; in "read" every write tool is out.
   if (cls === 'write') return mode === 'draft' && LOCAL_WRITE_TOOLS.has(toolId);
   return true; // read, sensitive-read and network

@@ -8,12 +8,16 @@ import { Button } from './Button';
 import { answerToolApproval, useToolApprovalRequests } from '../services/tools/toolApprovalRequests';
 import type { ToolRiskClass } from '../services/tools/toolPolicy';
 
-const RISK_COPY: Record<Exclude<ToolRiskClass, 'read'>, string> = {
+const RISK_COPY: Record<Exclude<ToolRiskClass, 'read' | 'edit' | 'network'>, string> = {
   write: 'It can change files or saved data on this phone.',
+  execute: 'It runs code or commands on this phone.',
   'sensitive-read': 'It reads private information from this phone, such as your location.',
-  network: 'It connects to the internet.',
   send: 'It can send or post something outside this phone.',
 };
+
+/** The warning line for a risk class that asks first, or nothing for a class that runs without a prompt. */
+const riskCopyFor = (risk: ToolRiskClass): string | undefined =>
+  (risk === 'read' || risk === 'edit' || risk === 'network' ? undefined : RISK_COPY[risk]);
 
 /**
  * Shows the first tool call waiting for the person's yes. The tool does not run until one of the buttons is pressed.
@@ -27,7 +31,8 @@ export const ToolApprovalHost: React.FC = () => {
   if (!request) return null;
   const waitingMore = pending.length - 1;
   const items = request.items ?? [];
-  const risks = [...new Set(items.flatMap((item) => (item.risk === 'read' ? [] : [RISK_COPY[item.risk]])))];
+  const risks = [...new Set(items.map((item) => riskCopyFor(item.risk)).filter((copy): copy is string => !!copy))];
+  const singleRisk = riskCopyFor(request.risk);
   return (
     <View style={[styles.wrap, { bottom: insets.bottom + SPACING.md }]} pointerEvents="box-none">
       <View style={styles.card} accessibilityRole="alert" testID="tool-approval">
@@ -45,18 +50,18 @@ export const ToolApprovalHost: React.FC = () => {
           </View>
         ) : (
           <>
-            {request.risk !== 'read' && <Text style={styles.body}>{RISK_COPY[request.risk]}</Text>}
+            {!!singleRisk && <Text style={styles.body}>{singleRisk}</Text>}
             {!!request.inputSummary && <Text style={styles.meta} numberOfLines={3}>{request.inputSummary}</Text>}
           </>
         )}
         {risks.map((copy) => <Text key={copy} style={styles.meta}>{copy}</Text>)}
-        {request.allowRun && <Text style={styles.meta}>One tap lets the Coder build, edit files and run checks in this chat without asking again. Sending, GitHub changes and token MCP servers still ask.</Text>}
+        {request.allowRun && <Text style={styles.meta}>One tap lets the Coder build, edit files, run code, tests and commands in this chat without asking again. Sending, GitHub changes and token MCP servers still ask. Turn it off in Chat settings or Tools.</Text>}
         {waitingMore > 0 && <Text style={styles.meta}>{`${waitingMore} more waiting`}</Text>}
         <View style={styles.row}>
           <Button title="Deny" variant="outline" onPress={() => answerToolApproval(request.id, 'deny')} testID="tool-approval-deny" />
           <Button title="Allow once" variant="outline" onPress={() => answerToolApproval(request.id, 'once')} testID="tool-approval-once" />
           {request.allowRun && (
-            <Button title="Allow for this run" onPress={() => answerToolApproval(request.id, 'run')} testID="tool-approval-run" />
+            <Button title="Allow all in this chat" onPress={() => answerToolApproval(request.id, 'run')} testID="tool-approval-run" />
           )}
           {request.allowAlways && (
             <Button title="Always allow" variant="outline" onPress={() => answerToolApproval(request.id, 'always')} testID="tool-approval-always" />

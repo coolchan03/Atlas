@@ -9,6 +9,7 @@ import { createStyles } from './styles';
 import { ConversationActionsSection } from './ConversationActionsSection';
 import { AgentChip } from '../AgentChip';
 import { useChatStore } from '../../stores/chatStore';
+import { useToolApprovals } from '../../services/tools/toolApprovals';
 import { ChatContextSection } from './ChatContextSection';
 import { ResponseModePicker } from './ResponseModePicker';
 import { ImageGenerationSection } from './ImageGenerationSection';
@@ -26,6 +27,37 @@ const chatRowStyles = StyleSheet.create({
   agentModeText: { flex: 1 },
   agentModeHint: { fontSize: FONT_SIZE.small, marginTop: 2 },
 });
+
+/** One switch for a coding chat's run permission, so the person can take it back. Hidden in other chats. */
+const CodingRunApprovalRow: React.FC<{ chatId: string }> = ({ chatId }) => {
+  const { colors } = useTheme();
+  const isCodingChat = useChatStore((s) => {
+    const c = s.conversations.find((x: { id: string }) => x.id === chatId);
+    return !!c && (c.kind === 'coding' || c.agentId === 'coder');
+  });
+  const runAllowed = useToolApprovals((s) => !!(s.runGranted ?? {})[chatId]);
+  if (!isCodingChat) return null;
+  return (
+    <View style={chatRowStyles.agentModeRow} testID="chat-run-approval-row">
+      <View style={chatRowStyles.agentModeText}>
+        <Text style={[chatRowStyles.rowTitle, { color: colors.text }]}>Allow code runs in this chat</Text>
+        <Text style={[chatRowStyles.agentModeHint, { color: colors.textMuted }]}>
+          The Coder builds, edits files, runs code, tests and commands without asking. Sending, GitHub changes and token MCP servers still ask. Turn this off to take the permission back.
+        </Text>
+      </View>
+      <Switch
+        value={runAllowed}
+        onValueChange={(on) => {
+          const store = useToolApprovals.getState();
+          if (on) store.grantRun(chatId); else store.revokeRun(chatId);
+        }}
+        testID="chat-run-approval-switch"
+        trackColor={{ false: colors.border, true: `${colors.primary}80` }}
+        thumbColor={runAllowed ? colors.primary : colors.textMuted}
+      />
+    </View>
+  );
+};
 
 const DEFAULT_SETTINGS = {
   temperature: 0.7,
@@ -176,6 +208,7 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
             />
           </View>
         )}
+        {activeConversationId && <CodingRunApprovalRow chatId={activeConversationId} />}
         <ConversationActionsSection
           onClose={onClose}
           onOpenProject={onOpenProject}

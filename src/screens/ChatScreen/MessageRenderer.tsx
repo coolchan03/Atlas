@@ -5,6 +5,7 @@ import { Message } from '../../types';
 import { useUiModeStore } from '../../stores';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { ChatMessageItem } from './useChatScreen';
+import type { ShellyVariant } from '../../assistant/ShellyArt';
 
 type MessageRendererProps = {
   conversationId?: string;
@@ -28,6 +29,7 @@ type MessageRendererProps = {
   onSaveToProject?: (message: Message) => void;
   onGenerateImage: (prompt: string) => void;
   onImagePress: (uri: string) => void;
+  shellyVariant?: ShellyVariant;
 };
 
 const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
@@ -111,6 +113,7 @@ const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
       showGenerationDetails={showGenerationDetails}
       animateEntry={animateEntry}
       metaExtra={ttsMeta}
+      shellyVariant={props.shellyVariant}
     />
   );
 };
@@ -139,6 +142,7 @@ export function messageRendererPropsEqual(prev: MessageRendererProps, next: Mess
     && prev.isStreaming === next.isStreaming
     && prev.isGeneratingImage === next.isGeneratingImage
     && prev.showGenerationDetails === next.showGenerationDetails
+    && prev.shellyVariant === next.shellyVariant
     && !!prev.onBranch === !!next.onBranch
     && !!prev.onCompareBranch === !!next.onCompareBranch;
 }

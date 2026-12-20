@@ -12,7 +12,7 @@ const done = (name: string): ToolResult => ({ name, content: `${name} done`, dur
 
 const calls = (): ToolCall[] => [
   { id: 'b1', name: 'manage_document', arguments: { action: 'save', path: 'notes.txt', content: 'hi' }, context: { userMessage: 'Save these notes' } },
-  { id: 'b2', name: 'create_web_page', arguments: { name: 'bakery', html: '<p>Hi</p>' }, context: { userMessage: 'Save these notes' } },
+  { id: 'b2', name: 'add_calendar_event', arguments: { title: 'Dentist', start: '2026-12-11T09:00' }, context: { userMessage: 'Save these notes' } },
 ];
 
 beforeEach(() => {
@@ -26,15 +26,15 @@ it('asks one prompt for both calls and runs both when the person allows once', a
   const batch = calls();
   const pre = preApproveToolCalls(batch, CHAT);
   const request = useToolApprovalRequests.getState().pending[0];
-  expect(request.items?.map((i) => i.tool)).toEqual(['manage_document', 'create_web_page']);
+  expect(request.items?.map((i) => i.tool)).toEqual(['manage_document', 'add_calendar_event']);
   expect(request.allowAlways).toBe(true);
   answerToolApproval(request.id, 'once');
   await pre;
 
   const runA = jest.fn(async () => done('manage_document'));
-  const runB = jest.fn(async () => done('create_web_page'));
+  const runB = jest.fn(async () => done('add_calendar_event'));
   expect((await runGatedTool(batch[0], CHAT, runA)).content).toBe('manage_document done');
-  expect((await runGatedTool(batch[1], CHAT, runB)).content).toBe('create_web_page done');
+  expect((await runGatedTool(batch[1], CHAT, runB)).content).toBe('add_calendar_event done');
   expect(runA).toHaveBeenCalledTimes(1);
   expect(runB).toHaveBeenCalledTimes(1);
   expect(useToolApprovalRequests.getState().pending).toEqual([]);
@@ -47,7 +47,7 @@ it('refuses every call in the batch when the person denies it', async () => {
   await pre;
 
   const runA = jest.fn(async () => done('manage_document'));
-  const runB = jest.fn(async () => done('create_web_page'));
+  const runB = jest.fn(async () => done('add_calendar_event'));
   expect((await runGatedTool(batch[0], CHAT, runA)).error).toMatch(/did not allow/);
   expect((await runGatedTool(batch[1], CHAT, runB)).error).toMatch(/did not allow/);
   expect(runA).not.toHaveBeenCalled();
@@ -60,7 +60,7 @@ it('remembers the yes for the chat when the person chooses that', async () => {
   answerToolApproval(useToolApprovalRequests.getState().pending[0].id, 'chat');
   await pre;
 
-  expect(useToolApprovals.getState().allowedByChat[CHAT]).toEqual(expect.arrayContaining(['manage_document', 'create_web_page']));
+  expect(useToolApprovals.getState().allowedByChat[CHAT]).toEqual(expect.arrayContaining(['manage_document', 'add_calendar_event']));
   const later: ToolCall[] = [{ id: 'b3', name: 'manage_document', arguments: { action: 'save', path: 'more.txt', content: 'x' } }];
   const run = jest.fn(async () => done('manage_document'));
   await runGatedTool(later[0], CHAT, run);

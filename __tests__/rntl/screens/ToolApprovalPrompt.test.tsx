@@ -109,7 +109,7 @@ it('shows one prompt listing several tools from one reply, and runs all of them 
   render(<ToolApprovalHost />);
   const calls: ToolCall[] = [
     { id: 'batch-1', name: 'manage_document', arguments: { action: 'save', path: 'a.txt', content: 'hi' }, context: { userMessage: 'Save these' } },
-    { id: 'batch-2', name: 'create_web_page', arguments: { name: 'shop', html: '<p>Hi</p>' }, context: { userMessage: 'Save these' } },
+    { id: 'batch-2', name: 'add_calendar_event', arguments: { title: 'Dentist', start: '2026-12-11T09:00' }, context: { userMessage: 'Save these' } },
   ];
   const pre = preApproveToolCalls(calls, CHAT);
   expect(await screen.findByText('Allow these 2 tools?')).toBeTruthy();
@@ -118,7 +118,7 @@ it('shows one prompt listing several tools from one reply, and runs all of them 
   fireEvent.press(screen.getByTestId('tool-approval-once'));
   await pre;
   const runA = jest.fn(async () => done('manage_document'));
-  const runB = jest.fn(async () => done('create_web_page'));
+  const runB = jest.fn(async () => done('add_calendar_event'));
   await runGatedTool(calls[0], CHAT, runA);
   await runGatedTool(calls[1], CHAT, runB);
   expect(runA).toHaveBeenCalledTimes(1);

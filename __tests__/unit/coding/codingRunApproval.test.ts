@@ -65,7 +65,7 @@ describe('Coder autonomy prompt', () => {
     expect(CODER_PROMPT).toMatch(/that is the whole order/);
     expect(CODER_PROMPT).toMatch(/Do not ask the person to confirm the plan/);
     expect(CODER_PROMPT).toMatch(/Ask a question only when a missing fact truly blocks all work/);
-    expect(CODER_PROMPT).toMatch(/Allow for this run|coding tools for the run/);
+    expect(CODER_PROMPT).toMatch(/Allow all in this chat|coding tools for this chat/);
     expect(CODER_PROMPT).not.toMatch(/If the request is unclear, ask one short question/);
   });
 

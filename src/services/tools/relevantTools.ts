@@ -38,6 +38,14 @@ const TRIGGERS: Record<string, RegExp> = {
   search_knowledge_base: /./, // handled below: kept whenever the project has documents
   update_project_document: /\b(update|add|note|log|progress|document|append|write down|record)\b/i,
   save_story_bible: /\b(story bible|bible|characters?|places?|timeline|lore|world rules?|rules of the world|continuity)\b/i,
+  coding_task: /\b(code|coding|build|fix|bug|error|refactor|implement|website|web ?page|html|css|javascript|typescript|python|react|component|function|script|api|screen|route|rename|debug|compile|tests?|unit test|feature|improve|polish)\b/i,
+  search_code: /\b(find|search|where|locate|look for|symbol|usage|usages|reference|references|definition|defined|import|imports|function|class|component|code|file)\b/i,
+  run_code: /\b(run|execute|test|tests|try|check|build|compile|script|snippet|node|python|output|error|console)\b/i,
+  run_checks: /\b(test|tests|lint|typecheck|type check|build|check|verify|validate|import|regression|failing|pass|passes)\b/i,
+  check_page: /\b(page|site|website|browser|screenshot|render|preview|open|click|load|url|http|localhost)\b/i,
+  step_plan: /\b(plan|steps?|step by step|first|then|next|break (it )?down|roadmap|approach)\b/i,
+  build_gate_plan: /\b(gate|build|check|verify|before (a )?(push|commit|release)|ready to)\b/i,
+  draft_coding_rule: /\b(rule|always|never|coding rule|instruction)\b/i,
   list_files: /\b(file|files|folder|directory|document|documents|download|downloads|list|show me what)\b/i,
   read_file: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?)\b/i,
   read_attached_document: /\b(attachment|attached|document|pdf|word|spreadsheet|excel|workbook|file|statement|transaction|ledger|deposit|withdrawal|payment|account|reconcil\w*|balance|closing|page|section|earlier|later|beginning|ending|last|first|specific|find|search|look for|locate)\b/i,
@@ -109,10 +117,12 @@ const TRIGGERS: Record<string, RegExp> = {
 };
 
 /** Tools worth sending with this message. `used` are tool names already used in the chat. */
-export function relevantTools(message: string, enabled: string[], opts: { used?: string[]; projectHasDocs?: boolean; chatHasAttachments?: boolean } = {}): string[] {
+export function relevantTools(message: string, enabled: string[], opts: { used?: string[]; projectHasDocs?: boolean; chatHasAttachments?: boolean; codingChat?: boolean } = {}): string[] {
   const used = new Set(opts.used ?? []);
   return enabled.filter((tool) => {
     if (used.has(tool)) return true;
+    // A coding chat always has the tools it works with, so short follow-ups like "continue" still work.
+    if (opts.codingChat && (tool === 'coding_task' || tool === 'coding_tasks' || tool === 'search_code')) return true;
     if (tool === 'manage_document' && opts.chatHasAttachments) return true;
     const trigger = TRIGGERS[tool] ?? EXTRA_TRIGGERS[tool];
     if (!trigger) return true; // not a built-in tool: kept (servers' tools are routed on their own)

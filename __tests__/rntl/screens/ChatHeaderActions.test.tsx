@@ -35,6 +35,7 @@ describe('Chat header actions', () => {
         activeProject={null} navigation={{ goBack: jest.fn() }} onOpenModels={jest.fn()}
         setShowSettingsPanel={onSettings} setShowProjectSelector={jest.fn()} />,
     );
+    expect(view.getByTestId('shelly-header-art')).toBeTruthy();
     const actions = view.getByTestId('chat-header-actions');
     expect(within(actions).getByTestId('chat-voice-mode-button')).toBeTruthy();
     expect(within(actions).getByTestId('chat-settings-icon')).toBeTruthy();

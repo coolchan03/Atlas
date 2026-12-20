@@ -50,6 +50,37 @@ describe('sending only the tools a message needs', () => {
   });
 });
 
+describe('coding tools are only sent when the message needs them', () => {
+  const CODER = ['coding_task', 'coding_tasks', 'search_code', 'run_code', 'run_checks', 'check_page', 'debug_code', 'step_plan', 'goal', 'deep_research', 'list_files', 'write_file', 'run_shell', 'git_pull_request'];
+  it('sends a small set for a small website job', () => {
+    const picked = relevantTools('create a test news website', CODER);
+    expect(picked).toContain('coding_task');
+    expect(picked).toContain('run_checks');
+    expect(picked).not.toContain('debug_code');
+    expect(picked).not.toContain('git_pull_request');
+    expect(picked).not.toContain('deep_research');
+    expect(picked.length).toBeLessThan(CODER.length / 2);
+  });
+  it('sends no coding tools for a poem in a normal chat', () => {
+    const picked = relevantTools('write me a poem about the sea', CODER);
+    expect(picked).not.toContain('coding_task');
+    expect(picked).not.toContain('debug_code');
+  });
+  it('keeps the core coding tools in a coding chat for short follow-ups like continue', () => {
+    const picked = relevantTools('continue', CODER, { codingChat: true });
+    expect(picked).toEqual(expect.arrayContaining(['coding_task', 'coding_tasks', 'search_code']));
+  });
+});
+
+describe('web lookups need no approval', () => {
+  it('runs web_search, read_url and GitHub reads without a prompt, while sends still ask', () => {
+    for (const name of ['web_search', 'read_url', 'github_read', 'github_list']) expect(needsApproval(classifyTool(name))).toBe(false);
+    expect(needsApproval(classifyTool('github_create_pull_request'))).toBe(true);
+    expect(needsApproval(classifyTool('browse_click'))).toBe(true);
+    expect(needsApproval(classifyTool('run_shell'))).toBe(true);
+  });
+});
+
 describe('the draft text or email tool is only offered when the person means to reach someone', () => {
   const offered = (m: string) => relevantTools(m, ['draft_message']).includes('draft_message');
   it('is offered for texting, emailing or calling a person', () => {

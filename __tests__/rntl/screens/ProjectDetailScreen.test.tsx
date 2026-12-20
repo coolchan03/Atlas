@@ -504,6 +504,13 @@ describe('ProjectDetailScreen', () => {
       expect(getByText('Knowledge Base')).toBeTruthy();
     });
 
+    it('opens the Add menu without also opening the knowledge base screen', () => {
+      const { getByTestId, queryByTestId } = render(<ProjectDetailScreen />);
+      fireEvent.press(getByTestId('button-Add'));
+      expect(queryByTestId('menu-new-markdown')).toBeTruthy();
+      expect(mockNavigate).not.toHaveBeenCalledWith('KnowledgeBase', expect.anything());
+    });
+
     it('shows empty state when no documents', () => {
       const { getByText } = render(<ProjectDetailScreen />);
       expect(getByText('No documents added')).toBeTruthy();

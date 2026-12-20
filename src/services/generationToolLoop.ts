@@ -12,7 +12,7 @@ import { createLoopGuard } from './toolLoopGuard';
 import { createCostBrake } from './runCostBrake';
 import { AVAILABLE_TOOLS } from './tools/registry';
 import { toolCallSchemaProblem } from './tools/toolSchema';
-import { withTimeout } from '../utils/withTimeout';
+import { withIdleTimeout } from '../utils/withTimeout';
 import { fileClaimNote } from './fileClaim';
 import type { ToolCall, ToolResult } from './tools/types';
 import { normalizeToolResult, toolErrorResult, toolResultModelContent } from './tools/toolResult';
@@ -177,7 +177,11 @@ async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefi
   const untrack = trackToolAbort(controller);
   try {
     tc.signal = controller.signal;
-    const raw = await runGatedTool(tc, chatId, () => withTimeout(Promise.resolve(ext ? ext.execute(tc) : executeToolCall(tc)), toolTimeoutFor(tc.name), { what: `The "${tc.name}" tool`, onTimeout: () => controller.abort() }));
+    const limit = toolTimeoutFor(tc.name);
+    // A long coding or shell call keeps going while its live steps and files keep changing; it stops when it stops moving.
+    const raw = await runGatedTool(tc, chatId, () => withIdleTimeout(Promise.resolve(ext ? ext.execute(tc) : executeToolCall(tc)), limit, {
+      what: `The "${tc.name}" tool`, onTimeout: () => controller.abort(), progress: () => live.progressMark(chatId), maxMs: limit * 3,
+    }));
     return normalizeToolResult(tc, raw);
   } catch (err) {
     logger.error(`[ToolLoop] tool "${tc.name}" threw — surfacing as a typed error result`, diagnosticChatError(chatId, err));

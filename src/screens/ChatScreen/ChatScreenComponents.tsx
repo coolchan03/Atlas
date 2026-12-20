@@ -22,7 +22,7 @@ import { usePhone } from '../../phone/usePhone';
 import { PhoneActionSheet, type PhoneAction } from '../../phone/PhoneActionSheet';
 import { useAgentStore } from '../../stores/agentStore';
 import { currentTarget } from '../../platform/featureSupport';
-import { ShellyArt } from '../../assistant/ShellyArt';
+import { ShellyArt, shellyVariantFor, type ShellyVariant } from '../../assistant/ShellyArt';
 
 type StylesType = ReturnType<typeof createStyles>;
 type ColorsType = ReturnType<typeof useTheme>['colors'];
@@ -203,6 +203,8 @@ export const ChatHeader: React.FC<{
   // A phone keeps one control on the right: the actions go in a bottom sheet, and the agent answering is named with the model.
   const phone = usePhone();
   const agentName = useAgentStore((st) => st.getAgent(activeConversation?.agentId ?? st.activeAgentId)?.name);
+  const coderChat = activeConversation?.kind === 'coding' || activeConversation?.agentId === 'coder';
+  const shellyVariant = shellyVariantFor({ isCoding: coderChat, research: researchMode, agentId: activeConversation?.agentId });
   const showOptions = !!(activeConversation && !activeConversation.isPrivate && onOpenChatOptions);
   const phoneActions: PhoneAction[] = [
     ...(onOpenSearch ? [{ id: 'search', label: 'Find in this chat', icon: 'search', onPress: onOpenSearch }] : []),
@@ -219,6 +221,7 @@ export const ChatHeader: React.FC<{
       )}
       <View style={styles.headerLeft}>
         <View style={styles.headerSubtitleRow}>
+          <ShellyArt size={28} variant={shellyVariant} testID="shelly-header-art" />
           <ChatKindIcon conversation={activeConversation} styles={styles} colors={colors} />
           <Text style={styles.headerTitle} numberOfLines={1}>
             {activeConversation?.isPrivate ? 'Incognito chat' : activeConversation?.title || 'New Chat'}
@@ -264,11 +267,12 @@ export const EmptyChat: React.FC<{
   activeProject: any;
   setShowProjectSelector: (v: boolean) => void;
   isRemote?: boolean;
-}> = ({ styles, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote }) => (
+  variant?: ShellyVariant;
+}> = ({ styles, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote, variant = 'mascot' }) => (
   <View style={styles.emptyChat}>
     <AnimatedEntry index={0} staggerMs={60}>
       <View style={styles.emptyChatIconContainer}>
-        <ShellyArt size={76} />
+        <ShellyArt size={76} variant={variant} />
       </View>
     </AnimatedEntry>
     <AnimatedEntry index={1} staggerMs={60}>

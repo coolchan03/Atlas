@@ -20,7 +20,7 @@ import { useChatStore } from '../../stores/chatStore';
 import { codingRunCoversCall, isCodingChatId, runGrantCoversTool } from '../../coding/codingRunApproval';
 import { approveCodingWrites, clearCodingWriteApprovals } from '../../coding/codingWriteApproval';
 
-/** Tools that only write local project files. They still ask for approval, and a fetched page cannot order a send out. */
+/** Tools that only write local project files. A fetched page cannot order an action out, so these local writers stay allowed after a read. */
 const LOCAL_WRITE_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 'manage_document']);
 /** True when the message is a direct slash call to this offered tool that is not a skill. */
 function isSlashRequestedTool(message: string | undefined, name: string, chatId: string | undefined): boolean {
@@ -39,7 +39,7 @@ function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefine
     return 'MCP tools send text to outside servers, so they are unavailable in private or protected chats.';
   }
   if (isToolKillSwitchEngaged()) return 'Tool use is turned off by the kill switch, so the tool was not run.';
-  if ((risk === 'write' || risk === 'send') && !LOCAL_WRITE_TOOLS.has(name) && chatId && hasFetchedTextThisTurn(chatId)) {
+  if ((risk === 'write' || risk === 'send' || risk === 'execute') && !LOCAL_WRITE_TOOLS.has(name) && chatId && hasFetchedTextThisTurn(chatId)) {
     return `The "${name}" tool was not run: this reply already read text from outside the phone, and Atlantis does not act on instructions in that text. Ask again in a new message.`;
   }
   return undefined;

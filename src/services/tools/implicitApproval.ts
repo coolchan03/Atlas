@@ -1,7 +1,8 @@
 /**
  * Some tool calls are clearly what the person just asked for. When the user's own message says "search the web for...",
  * "draft an email to...", "build me a web page" or gives a link, the matching tool runs without a second question.
- * This only looks at the person's message, never at text from the web or a file. Send tools are never automatic.
+ * This only looks at the person's message, never at text from the web or a file. Sends, calendar event adds and reminders
+ * always ask, even when the message asks for them.
  * A direct slash tool call is checked in the tool gate with the offered tool list, the skill list and the tool's risk.
  */
 export interface ImplicitRequestRule {
@@ -24,20 +25,12 @@ export const IMPLICIT_REQUEST_RULES: readonly ImplicitRequestRule[] = [
     asks: (m) => /\b(my calendar|calendar|schedule|agenda|appointments?|events?|what(?:'s| is) on)\b/i.test(m),
   },
   {
-    tools: ['add_calendar_event'],
-    asks: (m) => /\b(add|put|schedule|set up|create|book)\b.*\b(calendar|appointment|event|meeting)\b/i.test(m),
-  },
-  {
     tools: ['draft_message'],
     asks: (m) => /\b(draft|write|compose|reply to)\b.*\b(text|message|email|letter|reply)\b/i.test(m),
   },
   {
     tools: ['remember'],
     asks: (m) => /\b(remember|keep in mind|don'?t forget|note that)\b/i.test(m),
-  },
-  {
-    tools: ['schedule_task'],
-    asks: (m) => /\b(remind me|set a (timer|reminder|alarm)|schedule (a|an|the|my))\b/i.test(m),
   },
   {
     tools: ['create_web_page', 'build_mini_app'],

@@ -31,6 +31,7 @@ import { useChatScreen } from './useChatScreen';
 import { LongRunActivity } from '../../longrun/LongRunActivity';
 import { useLongRuns } from '../../longrun/store';
 import { MessageRenderer } from './MessageRenderer';
+import { shellyVariantFor } from '../../assistant/ShellyArt';
 import { useChatBranchActions } from './useChatBranchActions';
 import { BranchComparisonSheet } from './BranchComparisonSheet';
 import { NoModelScreen, ChatHeader } from './ChatScreenComponents';
@@ -340,9 +341,16 @@ export const ChatScreen: React.FC = () => {
     chat.setShowScrollToBottom(!isNearBottomRef.current);
   };
 
+  const shellyVariant = shellyVariantFor({
+    isCoding: chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder',
+    research: chat.researchMode,
+    agentId: chat.activeConversation?.agentId,
+  });
+
   const renderItem = ({ item, index }: { item: any; index: number }) => (
     <MessageRenderer
       conversationId={chat.activeConversation?.id}
+      shellyVariant={shellyVariant}
       item={item} index={index}
       displayMessagesLength={chat.displayMessages.length}
       animateLastN={chat.animateLastN}

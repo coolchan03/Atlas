@@ -173,6 +173,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Answer messages sent from Telegram", route: "Telegram" },
   { label: "Send approval buttons to Telegram", route: "Telegram" },
   { label: "Telegram on", route: "Telegram" },
+  { label: "Allow code runs in this chat", route: "Tools" },
   { label: "Allow sensitive tools in this chat", route: "Tools" },
   { label: "Everything above", route: "Tools" },
   { label: "Safe mode", route: "Tools" },

@@ -274,17 +274,13 @@ export const ProjectDetailScreen: React.FC = () => {
     <>
         {/* Chats Section */}
         <View style={styles.sectionHalf}>
-          <TouchableOpacity
-            style={styles.sectionHeader}
-            onPress={() => navigation.navigate('ProjectChats', { projectId })}
-            activeOpacity={0.7}
-          >
-            <View style={styles.sectionTitleRow}>
+          <View style={styles.sectionHeader}>
+            <TouchableOpacity style={styles.sectionTitleRow} onPress={() => navigation.navigate('ProjectChats', { projectId })} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Open chats">
               <Text style={styles.sectionTitle}>Chats</Text>
               {projectChats.length > 0 && (
                 <Text style={styles.sectionCount}>{projectChats.length}</Text>
               )}
-            </View>
+            </TouchableOpacity>
             <View style={styles.sectionActions}>
               <Button
                 title="New"
@@ -294,14 +290,11 @@ export const ProjectDetailScreen: React.FC = () => {
                 disabled={!hasModels}
                 icon={<Icon name="plus" size={16} color={hasModels ? colors.primary : colors.textDisabled} />}
               />
-              <Icon
-                name="chevron-right"
-                size={16}
-                color={colors.textMuted}
-                style={styles.navIcon}
-              />
+              <TouchableOpacity onPress={() => navigation.navigate('ProjectChats', { projectId })} accessibilityRole="button" accessibilityLabel="Open chats" style={styles.navIcon}>
+                <Icon name="chevron-right" size={16} color={colors.textMuted} />
+              </TouchableOpacity>
             </View>
-          </TouchableOpacity>
+          </View>
 
           <ScrollView style={styles.sectionList} nestedScrollEnabled>
             {projectChats.length === 0 ? (
@@ -390,6 +383,7 @@ export const ProjectDetailScreen: React.FC = () => {
             title="Save chats as Markdown"
             variant="ghost"
             size="medium"
+            numberOfLines={2}
             onPress={saveProjectMarkdown}
             icon={<Icon name="file-text" size={16} color={colors.primary} />}
           />
@@ -398,6 +392,7 @@ export const ProjectDetailScreen: React.FC = () => {
           title="Delete Project"
           variant="ghost"
           size="medium"
+          numberOfLines={2}
           onPress={handleDeleteProject}
           icon={<Icon name="trash-2" size={16} color={colors.error} />}
           textStyle={{ color: colors.error }}

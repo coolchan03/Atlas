@@ -89,7 +89,7 @@ const TOOL_CHOICES: { id: string; label: string }[] = [
   { id: 'read_url', label: 'Read web page' },
   { id: 'list_files', label: 'List files' },
   { id: 'manage_document', label: 'Work with files and documents (changes ask first)' },
-  { id: 'create_web_page', label: 'Build web pages (asks first)' },
+  { id: 'create_web_page', label: 'Build web pages' },
   { id: 'calendar_events', label: 'Read calendar' },
   { id: 'add_calendar_event', label: 'Add calendar events' },
   { id: 'draft_message', label: 'Draft texts and emails' },

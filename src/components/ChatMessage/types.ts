@@ -1,4 +1,5 @@
 import { Message } from '../../types';
+import type { ShellyVariant } from '../../assistant/ShellyArt';
 
 export interface ChatMessageProps {
   message: Message;
@@ -26,6 +27,8 @@ export interface ChatMessageProps {
   animateEntry?: boolean;
   /** Extra element rendered at the end of the meta row (e.g. TTSButton) */
   metaExtra?: React.ReactNode;
+  /** Shelly's pose beside an assistant reply, matching the chat mode. */
+  shellyVariant?: ShellyVariant;
 }
 
 // ParsedContent is owned by the util that produces it (utils/messageContent). Re-exported here

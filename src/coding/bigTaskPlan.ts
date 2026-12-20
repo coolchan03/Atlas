@@ -1,8 +1,8 @@
 /**
  * Big coding jobs are planned before any code is written. In coding mode the typed job is split into steps with the step_plan
  * tool, the plan is posted to the chat, and then each step runs as its own coding task. When the model gives no usable plan, the
- * job runs as one task, so a weak model never blocks the person. Tool calls from the model follow the same rule: coding_task
- * refuses a big job in a chat that has no plan yet (see handlers.ts).
+ * job runs as one task, so a weak model never blocks the person. The Coder prompt asks the model to plan a big job; coding_task
+ * itself never refuses a call, so a small model that skips the plan still gets the work done.
  */
 import { completeSmallTask } from '../services/engines';
 import { runDraftingTool } from '../services/tools/draftingTools';
@@ -24,9 +24,6 @@ export function hasPlan(conversationId: string): boolean {
   const plan = usePlanStore.getState().plans[conversationId];
   return !!plan && plan.steps.some((s) => !s.done);
 }
-
-export const PLAN_FIRST_MESSAGE =
-  'This is a big job, so it needs a plan first. Call step_plan with the steps as a JSON array of short titles (for example ["Page structure","Styling","Features"]), then call coding_task once for each step, in order.';
 
 /** Asks the model for the steps of a job. Empty when the reply has no usable list. */
 export async function planCodingSteps(task: string): Promise<string[]> {

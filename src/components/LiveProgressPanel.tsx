@@ -13,6 +13,7 @@ import { useLiveProgress, summaryLine, tookText, type LiveRun, type LiveStep } f
 import { StepProgressList } from '../workflows/StepProgressList';
 import type { ProgressItem } from '../workflows/stepProgress';
 import { usePlanStore } from '../plans/workPlan';
+import { ShellyArt } from '../assistant/ShellyArt';
 
 /** Finished lines kept in view while the run goes on; older ones fold into a count. */
 const SHOWN = 4;
@@ -97,7 +98,7 @@ export const LiveProgressPanel: React.FC<{
 };
 
 /** What the last run did, once it ended: one line, opening to the failures, the files changed and what is left. */
-export const RunSummaryCard: React.FC<{ runKey: string | null | undefined; testID?: string }> = ({ runKey, testID = 'run-summary' }) => {
+export const RunSummaryCard: React.FC<{ runKey: string | null | undefined; testID?: string; onContinue?: () => void }> = ({ runKey, testID = 'run-summary', onContinue }) => {
   const { colors } = useTheme();
   const run: LiveRun | undefined = useLiveProgress((s) => (runKey ? s.runs[runKey] : undefined));
   const [open, setOpen] = useState(false);
@@ -105,13 +106,22 @@ export const RunSummaryCard: React.FC<{ runKey: string | null | undefined; testI
   const line = summaryLine(run);
   if (!line) return null;
   const failed = run.steps.filter((s) => s.outcome === 'failed');
+  const canContinue = !!onContinue && run.left.length > 0 && (failed.length > 0 || !!run.stopped);
   return (
     <View style={[styles.summary, { borderColor: colors.border }]} testID={testID}>
       <TouchableOpacity style={styles.row} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={`${testID}-toggle`}>
-        <Icon name={failed.length || run.stopped ? 'alert-circle' : 'check-circle'} size={14} color={failed.length || run.stopped ? colors.error : colors.primary} />
+        {failed.length || run.stopped
+          ? <Icon name="alert-circle" size={14} color={colors.error} />
+          : <ShellyArt size={24} variant="celebrate" testID="shelly-celebrate-art" />}
         <Text style={[styles.line, styles.grow, { color: colors.textSecondary }]}>{line}</Text>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={13} color={colors.textMuted} />
       </TouchableOpacity>
+      {canContinue && (
+        <TouchableOpacity style={styles.continueButton} onPress={onContinue} accessibilityRole="button" testID={`${testID}-continue`}>
+          <Icon name="play" size={12} color={colors.primary} />
+          <Text style={[styles.line, { color: colors.primary }]}>Continue with the next step</Text>
+        </TouchableOpacity>
+      )}
       {open && (
         <View style={styles.block} testID={`${testID}-details`}>
           {run.steps.map((s) => <StepLine key={s.id} step={s} colors={colors} />)}
@@ -134,4 +144,5 @@ const styles = StyleSheet.create({
   why: { ...TYPOGRAPHY.meta },
   title: { ...TYPOGRAPHY.meta, marginTop: 2 },
   block: { gap: 4, marginTop: 2 },
+  continueButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
 });

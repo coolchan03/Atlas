@@ -24,6 +24,12 @@ describe('classifyTaskSize', () => {
     expect(classifyTaskSize('Build an entire e-commerce marketplace from scratch with full-stack checkout, multi-user accounts and many pages').size).toBe('xlarge');
   });
 
+  it('does not call a test page or a single website word a big job', () => {
+    expect(classifyTaskSize('create a test news website').size).toBe('small');
+    expect(classifyTaskSize('Build a simple test website').size).toBe('small');
+    expect(classifyTaskSize('Build a website').size).toBe('medium');
+  });
+
   it('respects an explicit size and explains its score', () => {
     expect(classifyTaskSize('This is a small change: tweak the button color').size).toBe('small');
     expect(classifyTaskSize('Extra large project: build a clone of a social network').size).toBe('xlarge');

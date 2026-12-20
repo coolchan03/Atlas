@@ -59,4 +59,11 @@ describe('Shelly in the empty chat and the assistant card', () => {
       view.unmount();
     }
   });
+
+  it('hides a small decorative Shelly from screen readers', () => {
+    const view = render(<ShellyArt variant="coding" size={22} decorative />);
+    const art = view.getByTestId('shelly-art');
+    expect(art.props.accessibilityLabel).toBeUndefined();
+    expect(art.props.accessible).toBe(false);
+  });
 });

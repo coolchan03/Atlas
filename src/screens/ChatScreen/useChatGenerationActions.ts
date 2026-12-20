@@ -522,6 +522,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
     // A project linked to a GitHub repo reads the repo through the github_* tools; the knowledge base is offered only when the project has documents of its own.
     projectHasDocs: !!projectId && (!project?.githubRepo || projectHasLocalDocs(projectId)),
     chatHasAttachments: (conversation?.messages ?? []).some((m: any) => m.attachments?.some((a: MediaAttachment) => a.type === 'document')),
+    codingChat: conversation?.kind === 'coding' || conversation?.agentId === 'coder',
   });
 
   // A project with research libraries always carries the library tools: attaching one is the explicit choice to research in it.

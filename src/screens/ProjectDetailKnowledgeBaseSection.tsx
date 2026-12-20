@@ -123,18 +123,20 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
 
   return (
     <View style={styles.sectionContent}>
-      <TouchableOpacity style={styles.sectionHeader} onPress={onNavigateToKb} activeOpacity={0.7}>
-        <View style={styles.sectionTitleRow}>
+      <View style={styles.sectionHeader}>
+        <TouchableOpacity style={styles.sectionTitleRow} onPress={onNavigateToKb} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Open knowledge base">
           <Text style={styles.sectionTitle}>Knowledge Base</Text>
           {kbDocs.length > 0 && <Text style={styles.sectionCount}>{kbDocs.length}</Text>}
-        </View>
+        </TouchableOpacity>
         <View style={styles.sectionActions}>
           <Button title="Add" variant="primary" size="small" onPress={() => setAddOpen(true)}
             disabled={isPicking || !!indexingFile}
             icon={<Icon name="plus" size={16} color={colors.primary} />} />
-          <Icon name="chevron-right" size={16} color={colors.textMuted} style={styles.navIcon} />
+          <TouchableOpacity onPress={onNavigateToKb} accessibilityRole="button" accessibilityLabel="Open knowledge base" style={styles.navIcon}>
+            <Icon name="chevron-right" size={16} color={colors.textMuted} />
+          </TouchableOpacity>
         </View>
-      </TouchableOpacity>
+      </View>
 
       <AddLinkBox projectId={projectId} onSaved={() => { void loadKbDocs(); }} />
 

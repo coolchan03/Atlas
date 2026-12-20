@@ -185,4 +185,14 @@ describe('the Coder prompt', () => {
     expect(upgraded.systemPrompt).toBe(CODER_AGENT.systemPrompt);
     expect(upgraded.systemPrompt).toMatch(/that is the whole order/);
   });
+
+  it('gives the 0.0.276 Coder prompt the new one, so the model is not told coding_task refuses a big job', () => {
+    const { merge, DEFAULT_AGENTS } = load();
+    const { LAST_CODER_PROMPT } = require('../../../src/coding/coderPrompt');
+    const { CODER_AGENT } = require('../../../src/coding/coderAgent');
+    const seen = DEFAULT_AGENTS.map((d: any) => d.id);
+    const upgraded = merge({ seenDefaults: seen, agents: [agent({ id: CODER_AGENT.id, systemPrompt: LAST_CODER_PROMPT })] }).agents[0];
+    expect(upgraded.systemPrompt).toBe(CODER_AGENT.systemPrompt);
+    expect(upgraded.systemPrompt).not.toMatch(/coding_task refuses a big job/);
+  });
 });

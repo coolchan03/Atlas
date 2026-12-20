@@ -37,4 +37,46 @@ it('shows the live steps while a run goes on, then the summary once it ends', as
   rtl.fireEvent.press(summary.getByTestId('run-summary-toggle'));
   expect(summary.getByTestId('run-summary-details')).toBeTruthy();
   expect(summary.getByText(/Left to do: Write the change; Check the files/)).toBeTruthy();
+  expect(summary.queryByTestId('shelly-celebrate-art')).toBeNull();
+});
+
+it('shows the celebrate Shelly when a run ends clean', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const live = require('../../../src/services/progress/liveProgress');
+  const { RunSummaryCard } = require('../../../src/components/LiveProgressPanel');
+
+  live.beginRun('c2');
+  live.endStep('c2', live.startStep('c2', 'Writing src/hello.ts'), { ok: true });
+  live.endRun('c2');
+
+  const summary = rtl.render(React.createElement(RunSummaryCard, { runKey: 'c2' }));
+  expect(summary.getByText('1 step, all worked.')).toBeTruthy();
+  expect(summary.getByTestId('shelly-celebrate-art')).toBeTruthy();
+});
+
+it('offers Continue with the next step when a run stops with steps left, and hides it on a clean run', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const live = require('../../../src/services/progress/liveProgress');
+  const { RunSummaryCard } = require('../../../src/components/LiveProgressPanel');
+
+  live.beginRun('c3');
+  live.setChecklist('c3', 'This coding step', ['Write the change', 'Check the files']);
+  live.endStep('c3', live.startStep('c3', 'Writing the change'), { ok: false, why: 'file is locked' });
+  live.endRun('c3');
+
+  const onContinue = jest.fn();
+  const summary = rtl.render(React.createElement(RunSummaryCard, { runKey: 'c3', onContinue }));
+  rtl.fireEvent.press(summary.getByTestId('run-summary-continue'));
+  expect(onContinue).toHaveBeenCalledTimes(1);
+  expect(summary.getByText('Continue with the next step')).toBeTruthy();
+
+  live.beginRun('c4');
+  live.endStep('c4', live.startStep('c4', 'Writing all files'), { ok: true });
+  live.endRun('c4');
+  const clean = rtl.render(React.createElement(RunSummaryCard, { runKey: 'c4', onContinue }));
+  expect(clean.queryByTestId('run-summary-continue')).toBeNull();
 });

@@ -39,11 +39,12 @@ const mockUpdateSettings = jest.fn();
 const mockSetActiveImageModelId = jest.fn();
 
 let mockStoreValues: any = {};
+let mockChatConversations: any[] = [];
 
 jest.mock('../../../src/stores', () => ({
   useAppStore: jest.fn((sel?: any) => typeof sel === 'function' ? sel(mockStoreValues) : mockStoreValues),
   useChatStore: jest.fn((sel?: any) => {
-    const chatState = { activeConversationId: null, conversations: [], updateConversation: jest.fn() };
+    const chatState = { activeConversationId: null, conversations: mockChatConversations, updateConversation: jest.fn() };
     return typeof sel === 'function' ? sel(chatState) : chatState;
   }),
   selectIsLiteRT: (state: any) =>
@@ -106,6 +107,7 @@ const defaultProps = {
 describe('GenerationSettingsModal', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockChatConversations = [];
     mockStoreValues = {
       settings: { ...defaultSettings },
       updateSettings: mockUpdateSettings,
@@ -146,6 +148,21 @@ describe('GenerationSettingsModal', () => {
     );
     expect(getByTestId('deep-research-toggle').props.disabled).toBe(true);
     expect(getByTestId('research-depth-deep').props.accessibilityState.disabled).toBe(true);
+  });
+
+  it('shows the coding run switch for a coding chat and can turn the permission off', () => {
+    const { useToolApprovals } = require('../../../src/services/tools/toolApprovals');
+    const { useChatStore: realChatStore } = require('../../../src/stores/chatStore');
+    useToolApprovals.setState({ allowedByChat: {}, alwaysAllowed: [], runGranted: {} });
+    realChatStore.setState({ conversations: [{ id: 'c-run', kind: 'coding', agentId: 'coder', messages: [] }] });
+    const { getByTestId } = render(
+      <GenerationSettingsModal {...defaultProps} activeConversationId="c-run" />,
+    );
+    expect(getByTestId('chat-run-approval-row')).toBeTruthy();
+    fireEvent(getByTestId('chat-run-approval-switch'), 'valueChange', true);
+    expect(useToolApprovals.getState().runGranted?.['c-run']).toBe(true);
+    fireEvent(getByTestId('chat-run-approval-switch'), 'valueChange', false);
+    expect(useToolApprovals.getState().runGranted?.['c-run']).toBeUndefined();
   });
 
   it('returns null when not visible', () => {

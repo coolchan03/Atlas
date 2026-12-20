@@ -4,9 +4,9 @@ import { CAREER_FORMATS } from '../../../src/roundtable/careerFormats';
 describe('team tool approvals', () => {
   it('preauthorizes only assigned tools that need approval, deduplicated', () => {
     expect(approvalToolsForTeam({ members: [
-      { tools: ['web_search', 'create_document'] },
+      { tools: ['draft_message', 'create_document'] },
       { tools: ['create_document', 'not_a_real_tool'] },
-    ] })).toEqual(['web_search', 'create_document']);
+    ] })).toEqual(['draft_message', 'create_document']);
   });
 
   it('includes HR in the business roundtable and its discussion plan', () => {

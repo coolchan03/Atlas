@@ -14,6 +14,7 @@ import { useAppStore, useChatStore } from '../../stores';
 import { useAgentStore } from '../../stores/agentStore';
 import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, toolSections, PROJECT_TOOL_IDS, projectKindOf, projectToolIdsFor, canonicalizeToolIds } from '../../services/tools/chatTools';
 import { useToolApprovals, setToolAllowedForChat, allowToolsForChat } from '../../services/tools/toolApprovals';
+import { isCodingChatId } from '../../coding/codingRunApproval';
 import { useToolKillSwitch } from '../../services/tools/killSwitch';
 import { classifyTool, needsApproval } from '../../services/tools/toolPolicy';
 import type { ThemeColors, ThemeShadows } from '../../theme';
@@ -142,6 +143,26 @@ const ChatApprovalSwitch: React.FC<{ chatId: string; tools: { id: string }[]; al
   );
 };
 
+/** One switch for the coding-run permission in this chat: on allows the Coder's tools, off takes it back. */
+const RunApprovalSwitch: React.FC<{ chatId: string }> = ({ chatId }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const granted = useToolApprovals((s) => !!(s.runGranted ?? {})[chatId]);
+  return (
+    <View style={styles.toolRow} testID="tool-run-approval-row">
+      <View style={styles.toolInfo}>
+        <Text style={styles.toolName}>Allow code runs in this chat</Text>
+        <Text style={styles.toolDescription}>The Coder writes files, runs code, tests and commands without asking. Sending, GitHub changes and token MCP servers still ask. Turn this off to take the permission back.</Text>
+      </View>
+      <Switch testID="tool-run-approval" value={granted} onValueChange={(on) => {
+        const store = useToolApprovals.getState();
+        if (on) store.grantRun(chatId); else store.revokeRun(chatId);
+      }}
+        trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={granted ? colors.primary : colors.textMuted} />
+    </View>
+  );
+};
+
 // eslint-disable-next-line complexity -- the screen renders the header, scope note and tool groups.
 export const ToolsScreen: React.FC = () => {
   const inWideFrame = useInWideFrame();
@@ -251,6 +272,7 @@ export const ToolsScreen: React.FC = () => {
         {!safeMode && !conv && <WebSearchSettings />}
 
 
+        {conv && isCodingChatId(conv.id) && <RunApprovalSwitch chatId={conv.id} />}
         {conv && <ChatApprovalSwitch chatId={conv.id} tools={shownTools.filter((tool) => enabledTools.includes(tool.id))} allowed={allowedHere} />}
         <IndividualToolDisclosure safeMode={safeMode} open={showIndividualTools} tools={shownTools} enabled={enabledTools} styles={styles} colors={colors}
           onToggleOpen={() => setShowIndividualTools((open) => !open)} onToggleTool={handleToggleTool} />

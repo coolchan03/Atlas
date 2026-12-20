@@ -27,7 +27,7 @@ export interface ToolApprovalRequest {
   inputSummary: string;
   /** False for send tools and tools on a token-protected MCP server: the prompt hides "Always allow". */
   allowAlways: boolean;
-  /** True when the prompt may offer "Allow for this run": a coding chat whose built-in tools the run covers. */
+  /** True when the prompt may offer "Allow all in this chat": a coding chat whose built-in tools the run covers. */
   allowRun?: boolean;
   /** Set when one reply asked for several tools: the prompt lists all of them and answers once. */
   items?: ToolApprovalItem[];

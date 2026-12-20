@@ -1,5 +1,5 @@
 /**
- * One approval for a coding run. When the person taps "Allow for this run", the coding chat may use its own tools
+ * One approval for a coding run. When the person taps "Allow all in this chat", the coding chat may use its own tools
  * (write files, run checks, edit documents and run shell commands) without asking again. Sending outside the phone,
  * GitHub changes, MCP servers and machine-control tools still ask every time.
  */

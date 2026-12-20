@@ -26,8 +26,7 @@ import { PERSON_TOOL_NAMES } from './personTools';
 import { RESUME_TOOL_IDS, runResumeTool } from '../../resume/resumeTools';
 import { WORK_TOOL_IDS, runWorkTool } from './workTools';
 import { ROLE_TOOL_IDS, runRoleTool } from '../../roles/roleTools';
-import { PLAN_FIRST_MESSAGE, hasPlan, markPlanned } from '../../coding/bigTaskPlan';
-import { isBigTask } from '../../coding/codingChat';
+import { markPlanned } from '../../coding/bigTaskPlan';
 import { pathForChat } from '../../coding/workFolder';
 import { EXTRA_TOOL_IDS, runExtraTool } from './extraTools';
 import { runManageDocument } from '../../documents/manageDocument';
@@ -121,9 +120,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'coding_task') {
     const task = requireString(call, 'task');
     if (!task) throw new Error('Missing required parameter: task');
-    // A big job needs a plan first. Without a chat there is nothing to plan in, so the rule applies to chats only.
     const chatId = call.context?.conversationId;
-    if (chatId && isBigTask(task) && !hasPlan(chatId)) return PLAN_FIRST_MESSAGE;
     const remember = typeof call.arguments?.remember === 'string' ? call.arguments.remember : undefined;
     const testFirst = call.arguments?.test_first === true
       ? { command: typeof call.arguments.test_command === 'string' ? call.arguments.test_command : '', runTests: (command: string) => runCodingTests(command, chatId) }

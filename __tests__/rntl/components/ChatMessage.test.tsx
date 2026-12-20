@@ -118,6 +118,14 @@ describe('ChatMessage', () => {
 
       expect(getByTestId('assistant-message')).toBeTruthy();
     });
+
+    it('shows a small Shelly beside each assistant reply and not beside your own message', () => {
+      const assistant = render(<ChatMessage message={createAssistantMessage('Hello there')} shellyVariant="coding" />);
+      expect(assistant.getByTestId('shelly-reply-art')).toBeTruthy();
+      assistant.unmount();
+      const user = render(<ChatMessage message={createUserMessage('Hi')} />);
+      expect(user.queryByTestId('shelly-reply-art')).toBeNull();
+    });
   });
 
   // ============================================================================

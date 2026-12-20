@@ -23,12 +23,12 @@ beforeEach(() => {
   ] as never });
 });
 
-it('offers Allow for this run in a coding chat and then runs later coding tools without a prompt', async () => {
+it('offers Allow all in this chat in a coding chat and then runs later coding tools without a prompt', async () => {
   render(<ToolApprovalHost />);
   const run = jest.fn(async () => done('manage_document'));
   const first = runGatedTool(edit('r1'), CHAT, run);
   expect(await screen.findByText(/One tap lets the Coder build/)).toBeTruthy();
-  expect(screen.getByText('Allow for this run')).toBeTruthy();
+  expect(screen.getByText('Allow all in this chat')).toBeTruthy();
   fireEvent.press(screen.getByTestId('tool-approval-run'));
   expect((await first).content).toBe('manage_document done');
   await waitFor(() => expect(screen.queryByTestId('tool-approval')).toBeNull());

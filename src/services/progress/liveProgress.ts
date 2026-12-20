@@ -159,6 +159,15 @@ export function endRun(key: string, opts: { left?: string[]; stopped?: string } 
   return useLiveProgress.getState().runs[key];
 }
 
+/** A short value that changes as the run shows progress, so a slow tool that keeps working is not stopped. */
+export function progressMark(key: string): string {
+  const run = useLiveProgress.getState().runs[key];
+  if (!run) return '';
+  const last = run.steps[run.steps.length - 1];
+  const done = run.checklist?.items.filter((item) => item.state === 'done').length ?? 0;
+  return `${run.steps.length}:${last?.startedAt ?? 0}:${last?.endedAt ?? 0}:${run.files.length}:${done}`;
+}
+
 /** Steps that did something (notes and inner steps left out), for counts. */
 const mainSteps = (run: LiveRun) => run.steps.filter((s) => s.outcome !== 'note' && !s.parent);
 

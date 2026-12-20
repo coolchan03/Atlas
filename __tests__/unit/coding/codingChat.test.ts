@@ -42,6 +42,7 @@ describe('isCodingConversation', () => {
 describe('isBigTask', () => {
   it('treats a short fix as small and a whole site as big', () => {
     expect(isBigTask('Rename the hello constant')).toBe(false);
+    expect(isBigTask('create a test news website')).toBe(false);
     expect(isBigTask('Build a satirical news website with several pages, a search box and a dark mode')).toBe(true);
     expect(isBigTask('x'.repeat(500))).toBe(true);
   });

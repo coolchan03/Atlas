@@ -92,11 +92,13 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: SPACING.sm,
+    flexShrink: 1 as const,
   },
   sectionTitle: {
     ...TYPOGRAPHY.h3,
     color: colors.text,
     fontWeight: '400' as const,
+    flexShrink: 1 as const,
   },
   sectionCount: {
     ...TYPOGRAPHY.labelSmall,
@@ -110,9 +112,11 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: SPACING.sm,
+    flexShrink: 0 as const,
+    marginLeft: SPACING.sm,
   },
   navIcon: {
-    marginLeft: SPACING.xs,
+    padding: SPACING.xs,
   },
   sectionList: {
     maxHeight: 260,
@@ -195,7 +199,9 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     color: colors.textSecondary,
   },
   footer: {
+    marginTop: SPACING.sm,
     padding: SPACING.lg,
+    gap: SPACING.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
