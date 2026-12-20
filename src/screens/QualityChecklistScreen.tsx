@@ -1,156 +1,112 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Clipboard, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Clipboard, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useTheme } from '../theme';
-import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
+import Icon from 'react-native-vector-icons/Feather';
+import { useTheme, useThemedStyles } from '../theme';
+import type { ThemeColors, ThemeShadows } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { QUALITY_CHECKLIST, QUALITY_CHECKLIST_VERSION } from './qualityChecklistItems';
+import { qualityChecks } from '../diagnostics/qualityChecks';
+import { runChecks, summarize, type Check, type CheckResult } from '../diagnostics/selfCheck';
 
-const STORAGE_KEY = `atlas.qualityChecklist.${QUALITY_CHECKLIST_VERSION}`;
+const ICON: Record<CheckResult['status'], string> = { pass: 'check-circle', fail: 'x-circle', skip: 'minus-circle' };
 
-type CheckedMap = Record<string, boolean>;
+const statusWord = (status: CheckResult['status']): string => (status === 'pass' ? 'PASS' : status === 'fail' ? 'FAIL' : 'SKIP');
+const formatMs = (ms: number): string => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`);
 
-export async function loadQualityChecklist(): Promise<CheckedMap> {
-  try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as CheckedMap;
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-export async function saveQualityChecklist(checked: CheckedMap): Promise<void> {
-  try {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(checked));
-  } catch {
-    // Storage errors do not block the checklist.
-  }
-}
-
-export const QualityChecklistScreen: React.FC = () => {
+/** Runs automated tests for the main features on this device and shows what passed, failed or was skipped. */
+export const QualityChecklistScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
   const { colors } = useTheme();
-  const [checked, setChecked] = useState<CheckedMap>({});
-  const [ready, setReady] = useState(false);
+  const styles = useThemedStyles(createStyles);
+  const [results, setResults] = useState<CheckResult[]>([]);
+  const [running, setRunning] = useState(false);
+  const [done, setDone] = useState(false);
   const [copied, setCopied] = useState(false);
+  const colorFor = (status: CheckResult['status']) => (status === 'pass' ? colors.primary : status === 'fail' ? colors.error : colors.textMuted);
+
+  const run = useCallback(async () => {
+    setRunning(true);
+    setDone(false);
+    setResults([]);
+    setCopied(false);
+    try {
+      await runChecks(checks ?? qualityChecks(), (r) => setResults((all) => [...all, r]));
+    } finally {
+      setRunning(false);
+      setDone(true);
+    }
+  }, [checks]);
 
   useEffect(() => {
-    let active = true;
-    loadQualityChecklist().then((value) => {
-      if (active) {
-        setChecked(value);
-        setReady(true);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+    void run();
+  }, [run]);
 
-  const groups = useMemo(() => {
-    const result: Record<string, typeof QUALITY_CHECKLIST> = {};
-    QUALITY_CHECKLIST.forEach((item) => {
-      if (!result[item.group]) result[item.group] = [];
-      result[item.group].push(item);
-    });
-    return result;
-  }, []);
-
-  const doneCount = useMemo(
-    () => QUALITY_CHECKLIST.filter((item) => checked[item.id]).length,
-    [checked],
-  );
-
-  const toggle = useCallback((id: string) => {
-    setChecked((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
-      void saveQualityChecklist(next);
-      return next;
-    });
-  }, []);
-
-  const reset = useCallback(() => {
-    setChecked({});
-    void saveQualityChecklist({});
-  }, []);
+  const totalMs = results.reduce((sum, r) => sum + r.ms, 0);
 
   const copyReport = useCallback(() => {
-    const lines = QUALITY_CHECKLIST.map((item) => {
-      const mark = checked[item.id] ? '[x]' : '[ ]';
-      return `${mark} ${item.group}: ${item.label}`;
-    });
-    const header = `Quality checklist ${QUALITY_CHECKLIST_VERSION}: ${doneCount}/${QUALITY_CHECKLIST.length}`;
-    Clipboard.setString([header, '', ...lines].join('\n'));
+    const lines = results.map((r) => `${statusWord(r.status)} ${r.name} (${formatMs(r.ms)}): ${r.detail}`);
+    Clipboard.setString([`Feature tests: ${summarize(results)} Total time: ${formatMs(totalMs)}.`, '', ...lines].join('\n'));
     setCopied(true);
-  }, [checked, doneCount]);
-
-  if (!ready) {
-    return (
-      <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top']}>
-        <ScreenHeader title="Quality checklist" />
-        <View style={styles.center}>
-          <Text style={{ color: colors.textSecondary }}>Loading checklist…</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  }, [results, totalMs]);
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top']}>
-      <ScreenHeader title="Quality checklist" />
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <ScreenHeader title="Feature tests" />
       <ScrollView contentContainerStyle={styles.body}>
-        <Text style={[styles.summary, { color: colors.text }]}>
-          {doneCount} of {QUALITY_CHECKLIST.length} checked
+        <Text style={styles.note}>
+          Runs automated tests for the main features this device has: the model, coding, tools, following steps, writing a book, and agent and computer control. It does not send anything or change your files. Each test shows how long it took.
         </Text>
-        <Text style={[styles.small, { color: colors.textSecondary }]}>
-          Tap an item to mark it tested. Use Copy report to share progress.
-        </Text>
-        {Object.keys(groups).map((group) => (
-          <View key={group} style={styles.group}>
-            <Text style={[styles.groupTitle, { color: colors.text }]}>{group}</Text>
-            {groups[group].map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                onPress={() => toggle(item.id)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: !!checked[item.id] }}
-                testID={`quality-check-${item.id}`}
-                style={[styles.item, { borderColor: colors.border, backgroundColor: colors.surface }]}
-              >
-                <Text style={[styles.mark, { color: checked[item.id] ? colors.primary : colors.textMuted }]}>
-                  {checked[item.id] ? '✓' : '○'}
-                </Text>
-                <Text style={[styles.label, { color: colors.text }]}>{item.label}</Text>
-              </TouchableOpacity>
-            ))}
+        <Button
+          title={running ? 'Running tests…' : done ? 'Run tests again' : 'Run tests'}
+          onPress={run}
+          disabled={running}
+          testID="quality-check-run"
+        />
+        {running && <ActivityIndicator color={colors.primary} />}
+        {done && (
+          <View style={styles.summaryBox}>
+            <Text style={styles.summary} testID="quality-check-summary">
+              {summarize(results)}
+            </Text>
+            <Text style={styles.summaryTime} testID="quality-check-total">
+              Total time: {formatMs(totalMs)}
+            </Text>
           </View>
+        )}
+        {results.map((r) => (
+          <Card key={r.id} style={styles.card} testID={`quality-check-${r.id}`}>
+            <View style={styles.head}>
+              <Icon name={ICON[r.status]} size={18} color={colorFor(r.status)} />
+              <Text style={styles.name}>{r.name}</Text>
+              <Text style={styles.time} testID={`quality-check-${r.id}-time`}>{formatMs(r.ms)}</Text>
+            </View>
+            <Text style={styles.detail}>{r.detail}</Text>
+          </Card>
         ))}
-        <View style={styles.actions}>
-          <TouchableOpacity onPress={copyReport} testID="quality-check-copy" style={[styles.action, { borderColor: colors.border }]}>
-            <Text style={{ color: colors.text }}>{copied ? 'Copied' : 'Copy report'}</Text>
+        {done && results.length > 0 && (
+          <TouchableOpacity onPress={copyReport} testID="quality-check-copy" style={styles.copyButton}>
+            <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy report'}</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={reset} testID="quality-check-reset" style={[styles.action, { borderColor: colors.border }]}>
-            <Text style={{ color: colors.text }}>Reset</Text>
-          </TouchableOpacity>
-        </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  body: { padding: SPACING.lg, paddingBottom: SPACING.xxl, gap: SPACING.md },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  summary: { ...TYPOGRAPHY.h2 },
-  small: { ...TYPOGRAPHY.bodySmall },
-  group: { gap: SPACING.sm },
-  groupTitle: { ...TYPOGRAPHY.h3 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, borderWidth: 1, borderRadius: 8, padding: SPACING.md },
-  mark: { fontSize: FONT_SIZE.title, fontWeight: '400' },
-  label: { ...TYPOGRAPHY.body, flex: 1 },
-  actions: { flexDirection: 'row', gap: SPACING.sm, flexWrap: 'wrap' },
-  action: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
+const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
+  screen: { flex: 1, backgroundColor: colors.background },
+  body: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 80 },
+  note: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
+  summaryBox: { gap: SPACING.xs },
+  summary: { ...TYPOGRAPHY.body, color: colors.text },
+  summaryTime: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
+  card: { gap: SPACING.xs },
+  head: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm },
+  name: { ...TYPOGRAPHY.h3, color: colors.text, flex: 1 },
+  time: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted },
+  detail: { color: colors.textSecondary },
+  copyButton: { alignSelf: 'flex-start' as const, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
+  copyText: { ...TYPOGRAPHY.body, color: colors.text },
 });

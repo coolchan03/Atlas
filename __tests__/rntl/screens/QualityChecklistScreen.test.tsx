@@ -1,36 +1,34 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Clipboard } from 'react-native';
 import { QualityChecklistScreen } from '../../../src/screens/QualityChecklistScreen';
 
-jest.mock('@react-native-async-storage/async-storage', () => ({
-  getItem: jest.fn(async () => null),
-  setItem: jest.fn(async () => undefined),
-  removeItem: jest.fn(async () => undefined),
-}));
+const checks = [
+  { id: 'coding', name: 'Coding: run code', run: async () => ({ status: 'pass' as const, detail: 'The code sandbox ran JavaScript.' }) },
+  { id: 'book', name: 'Book writing: book stages', run: async () => ({ status: 'fail' as const, detail: 'A stage was skipped.' }) },
+  { id: 'screen-control', name: 'Computer control: screen tools', run: async () => ({ status: 'skip' as const, detail: 'Screen control is only in the Windows app.' }) },
+];
 
 describe('QualityChecklistScreen', () => {
-  const store: Record<string, string> = {};
-
-  beforeEach(() => {
-    for (const k of Object.keys(store)) delete store[k];
-    (AsyncStorage.getItem as jest.Mock).mockImplementation(async (k: string) => store[k] ?? null);
-    (AsyncStorage.setItem as jest.Mock).mockImplementation(async (k: string, v: string) => {
-      store[k] = v;
-    });
+  it('runs the checks on open and shows what passed, failed or was skipped', async () => {
+    const { getByTestId, getByText } = render(<QualityChecklistScreen checks={checks} />);
+    await waitFor(() => expect(getByTestId('quality-check-summary')).toBeTruthy());
+    expect(getByText('1 failed, 1 passed, 1 skipped.')).toBeTruthy();
+    expect(getByText('The code sandbox ran JavaScript.')).toBeTruthy();
+    expect(getByText('A stage was skipped.')).toBeTruthy();
+    expect(getByText('Screen control is only in the Windows app.')).toBeTruthy();
+    expect(getByTestId('quality-check-coding')).toBeTruthy();
+    expect(getByTestId('quality-check-coding-time')).toBeTruthy();
+    expect(getByTestId('quality-check-total')).toBeTruthy();
   });
 
-  it('loads and toggles a checklist item', async () => {
-    const { getByTestId } = render(<QualityChecklistScreen />);
-    await waitFor(() => expect(getByTestId('quality-check-npu-text-q40')).toBeTruthy());
-    fireEvent.press(getByTestId('quality-check-npu-text-q40'));
-    await waitFor(() => expect(AsyncStorage.setItem).toHaveBeenCalled());
-  });
-
-  it('resets the checklist', async () => {
-    const { getByTestId } = render(<QualityChecklistScreen />);
-    await waitFor(() => expect(getByTestId('quality-check-reset')).toBeTruthy());
-    fireEvent.press(getByTestId('quality-check-reset'));
-    await waitFor(() => expect(AsyncStorage.setItem).toHaveBeenCalled());
+  it('copies the test report', async () => {
+    const spy = jest.spyOn(Clipboard, 'setString').mockImplementation(() => undefined as any);
+    const { getByTestId } = render(<QualityChecklistScreen checks={checks} />);
+    await waitFor(() => expect(getByTestId('quality-check-copy')).toBeTruthy());
+    fireEvent.press(getByTestId('quality-check-copy'));
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('PASS Coding: run code'));
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('FAIL Book writing: book stages'));
+    spy.mockRestore();
   });
 });

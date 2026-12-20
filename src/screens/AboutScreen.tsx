@@ -28,7 +28,7 @@ let diagTapLast = 0;
 
 export const AboutScreen: React.FC = () => {
   const navigation = useNavigation();
-  // Ten quick taps open the hidden quality checklist. Voice Lab is no longer opened from here;
+  // Ten quick taps open the hidden feature tests. Voice Lab is no longer opened from here;
   // it stays reachable from Tools and Search.
   const onVersionTap = () => {
     const now = Date.now();
