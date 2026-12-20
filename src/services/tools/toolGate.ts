@@ -21,9 +21,6 @@ import { codingRunCoversCall, isCodingChatId, runGrantCoversTool } from '../../c
 
 /** Tools that only write local project files. They still ask for approval, and a fetched page cannot order a send out. */
 const LOCAL_WRITE_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 'manage_document']);
-/** Commands and sends always ask, even when the person calls them with a slash. */
-const ALWAYS_ASK_ON_SLASH = new Set(['run_shell']);
-
 /** True when the message is a direct slash call to this offered tool that is not a skill. */
 function isSlashRequestedTool(message: string | undefined, name: string, chatId: string | undefined): boolean {
   if (!message) return false;
@@ -76,7 +73,7 @@ export interface ApprovalPromptInfo {
 /**
  * Whether a call needs a prompt right now. One place for the rules: kill switch and refusals, read tools (calculator,
  * date and other harmless tools never ask), a chat or always yes, a tool the person's own message clearly asked for,
- * and a batch decision already made for this call. Token-protected MCP servers always ask.
+ * and a batch decision already made for this call. Token-protected MCP servers always ask, except for a slash call to that offered tool.
  */
 export function approvalPromptInfo(call: ToolCall, chatId: string | undefined): ApprovalPromptInfo {
   const risk = classifyTool(call.name, call.arguments);
@@ -88,9 +85,9 @@ export function approvalPromptInfo(call: ToolCall, chatId: string | undefined): 
   const tokenProtected = mcpToolUsesToken(call.name);
   if (!tokenProtected && isToolAlwaysAllowed(call.name)) return { risk, prompt: false, allowAlways, allowRun: false };
   const userMessage = call.context?.userMessage;
-  // A slash call to an offered tool runs without a second prompt, except send tools, shell commands and token-protected MCP.
-  const slashAsked = !tokenProtected && risk !== 'send' && !ALWAYS_ASK_ON_SLASH.has(call.name) && isSlashRequestedTool(userMessage, call.name, chatId);
-  if (!tokenProtected && (slashAsked || isImplicitlyRequested(call.name, userMessage))) return { risk, prompt: false, allowAlways, allowRun: false };
+  // A slash call to an offered tool runs without a second prompt: typing its name is the person's own request.
+  if (isSlashRequestedTool(userMessage, call.name, chatId)) return { risk, prompt: false, allowAlways, allowRun: false };
+  if (!tokenProtected && isImplicitlyRequested(call.name, userMessage)) return { risk, prompt: false, allowAlways, allowRun: false };
   // A coding chat approved once for this run keeps going with its own tools, without a prompt for each step.
   if (codingRunCoversCall(chatId, call.name)) return { risk, prompt: false, allowAlways, allowRun: false };
   return { risk, prompt: true, allowAlways, allowRun };

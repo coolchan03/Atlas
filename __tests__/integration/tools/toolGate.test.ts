@@ -91,19 +91,38 @@ describe('tool approval policy', () => {
     expect(refused.error).toMatch(/did not allow the "remember" tool/);
   });
 
-  it('still asks before send tools and hidden tools even when named with a slash', async () => {
+  it('runs offered send tools without an approval prompt when called with a slash, and still asks for hidden tools', async () => {
     const run = jest.fn(async () => doneResult('tool'));
     const calls: ToolCall[] = [
       { id: 's1', name: 'browse_click', arguments: { selector: '#send' }, context: { userMessage: '/browse_click #send' } },
       { id: 's2', name: 'github_merge_pr', arguments: { number: 1 }, context: { userMessage: '/github_merge_pr 1' } },
-      { id: 's3', name: 'run_shell', arguments: { command: 'dir' }, context: { userMessage: '/run_shell dir' } },
-      { id: 's4', name: 'write_file', arguments: { path: 'a.txt' }, context: { userMessage: '/write_file a.txt' } },
     ];
     for (const call of calls) {
-      const refused = await runDenied(call, CHAT, run);
-      expect(refused.error).toMatch(new RegExp(`did not allow the "${call.name}" tool`));
+      const result = await runGatedTool(call, CHAT, run);
+      expect(result.error).toBeUndefined();
     }
-    expect(run).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledTimes(calls.length);
+    expect(useToolApprovalRequests.getState().pending).toEqual([]);
+
+    const hidden: ToolCall = { id: 's4', name: 'write_file', arguments: { path: 'a.txt' }, context: { userMessage: '/write_file a.txt' } };
+    const refused = await runDenied(hidden, CHAT, run);
+    expect(refused.error).toMatch(/did not allow the "write_file" tool/);
+    expect(run).toHaveBeenCalledTimes(calls.length);
+  });
+
+  it('runs a slash-called shell command without a prompt when the Windows shell is offered', async () => {
+    const previousHost = (globalThis as { atlasHost?: unknown }).atlasHost;
+    (globalThis as { atlasHost?: unknown }).atlasHost = { shell: { run: jest.fn() } };
+    try {
+      const run = jest.fn(async () => doneResult('run_shell'));
+      const call: ToolCall = { id: 's3', name: 'run_shell', arguments: { command: 'dir' }, context: { userMessage: '/run_shell dir' } };
+      const result = await runGatedTool(call, CHAT, run);
+      expect(result.error).toBeUndefined();
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(useToolApprovalRequests.getState().pending).toEqual([]);
+    } finally {
+      (globalThis as { atlasHost?: unknown }).atlasHost = previousHost;
+    }
   });
 
   it('loads a skill instead of a tool when a hyphenated slash name matches both', async () => {
