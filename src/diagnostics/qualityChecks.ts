@@ -67,13 +67,15 @@ function checkTools(): Check {
     name: 'Tools: real tool calls',
     run: async () => {
       const { executeToolCall } = require('../services/tools') as typeof import('../services/tools');
+      const { runGatedTool } = require('../services/tools/toolGate') as typeof import('../services/tools/toolGate');
       const cases = [
         { label: 'Calculator', name: 'calculator', args: { expression: '2 + 2 * 3' }, expect: '= 8' },
         { label: 'Exact math', name: 'study_math', args: { action: 'number', input: JSON.stringify({ op: 'gcd', a: 12, b: 18 }) }, expect: '{"gcd":6}' },
         { label: 'Random number', name: 'random_number', args: { min: '1', max: '10', seed: '7' }, expect: 'seeded with 7' },
       ];
       for (const item of cases) {
-        const result = await executeToolCall({ id: `quality-${item.name}`, name: item.name, arguments: item.args });
+        const call = { id: `quality-${item.name}`, name: item.name, arguments: item.args };
+        const result = await runGatedTool(call, undefined, () => executeToolCall(call));
         if (result.error) return fail(`${item.label} failed: ${result.error}`);
         if (!result.content.includes(item.expect)) return fail(`${item.label} returned: ${result.content.slice(0, 120)}`);
       }
