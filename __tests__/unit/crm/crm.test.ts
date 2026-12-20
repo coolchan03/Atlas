@@ -38,7 +38,7 @@ describe('people_crm tool', () => {
     expect(await runCrmTool({ action: 'add', name: 'Ada Cole', role: 'client', every_days: 14 })).toBe('Saved Ada Cole.');
     expect(await runCrmTool({ action: 'add', name: 'ada cole' })).toBe('Ada Cole is already saved.');
     expect(await runCrmTool({ action: 'log', name: 'ada', note: 'asked about the audit' })).toBe('Logged a contact with Ada Cole.');
-    expect(await runCrmTool({ action: 'next', name: 'Ada', next_step: 'send the audit plan', next_date: '2026-12-20' })).toBe('Next step for Ada Cole saved.');
+    expect(await runCrmTool({ action: 'next', name: 'Ada', next_step: 'send the audit plan', next_date: '2099-01-01' })).toBe('Next step for Ada Cole saved.');
     const shown = await runCrmTool({ action: 'show', name: 'Ada' });
     expect(shown).toContain('Next: send the audit plan');
     expect(shown).toContain('asked about the audit');
