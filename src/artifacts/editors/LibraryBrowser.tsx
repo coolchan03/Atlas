@@ -2,7 +2,8 @@
  * The file library list, shared by the Artifacts screen and the library widget: search titles and contents, filter by kind
  * and folder, sort, and act on a file (open, rename, move to a folder, duplicate, export a copy, delete). New files and
  * files from the device open straight in the editor that fits them. Files with unsaved edits are marked, and new files not
- * yet saved are listed so they are never lost from view.
+ * yet saved are listed so they are never lost from view. The same list shows images made in chat and books written, when
+ * the caller can open them.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -12,7 +13,7 @@ import { SPACING, TYPOGRAPHY } from '../../constants';
 import { RADII, SIZES } from '../../design/tokens';
 import { useArtifacts } from '../store';
 import { exportArtifact } from '../export';
-import { KIND_FILTERS, LIBRARY_SORTS, editorFor, foldersOf, kindLabel, searchLibrary, updatedAt, type EditorKind, type KindFilter, type LibrarySort } from '../library';
+import { KIND_FILTERS, LIBRARY_SORTS, foldersOf, searchLibrary, type EditorKind, type KindFilter, type LibrarySort } from '../library';
 import { editorTitle, findEditorInstance, openNewFile, unsavedArtifactIds, unsavedNewFiles } from '../editorSession';
 import { useWidgetInstances } from '../../widgets/host/instances';
 import { confirmDiscard } from '../../shell/unsavedChanges';
@@ -23,9 +24,13 @@ import type { Artifact } from '../model';
 import { filesInProject, visibleInAllFiles } from '../projectFiles';
 import { ProjectDocuments, ProjectPicker } from './ProjectFilesSection';
 import { useProjectStore } from '../../stores/projectStore';
+import { useAppStore, galleryImages } from '../../stores/appStore';
+import { useChatStore } from '../../stores/chatStore';
+import { useBookRuns, type BookRun } from '../../book/bookRun';
+import type { GeneratedImage } from '../../types';
+import { buildCreationRows, visibleBooks, visibleImages } from '../creations';
+import { CreationItem } from './CreationItem';
 import { go as goTo } from '../../shell/destinations';
-
-const KIND_ICON: Record<EditorKind, string> = { document: 'file-text', sheet: 'grid', code: 'code' };
 
 function Chip({ label, active, onPress, testID }: { label: string; active: boolean; onPress: () => void; testID?: string }) {
   const { colors } = useTheme();
@@ -37,13 +42,29 @@ function Chip({ label, active, onPress, testID }: { label: string; active: boole
   );
 }
 
-const dateText = (ms: number) => (ms ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const fileKindOf = (kind: KindFilter): KindFilter => (kind === 'image' || kind === 'book' ? 'all' : kind);
+
+interface EmptyCounts { files: number; images: number; books: number; projectId?: string }
+
+function emptyCopy(kind: KindFilter, { files, images, books, projectId }: EmptyCounts): { emptyTitle: string; emptyText: string } {
+  if (kind === 'image') return { emptyTitle: images ? 'No images match' : 'No images yet', emptyText: images ? 'Try other words, or clear the filters.' : 'Images you make in a chat show here.' };
+  if (kind === 'book') return { emptyTitle: books ? 'No books match' : 'No books yet', emptyText: books ? 'Try other words, or clear the filters.' : 'Books you write in a project show here. Start one from a chat or a writing project.' };
+  const any = files + images + books > 0;
+  if (kind === 'all' && any) return { emptyTitle: 'Nothing matches', emptyText: 'Try other words, or clear the filters.' };
+  if (files) return { emptyTitle: 'No files match', emptyText: 'Try other words, or clear the filters.' };
+  if (projectId) return { emptyTitle: 'No files yet', emptyText: 'Files you save from this project\'s chats show here.' };
+  return { emptyTitle: 'No files yet', emptyText: `Make a document, spreadsheet or code file with +, make an image in a chat, write a book, save a reply from a chat, or open a file from this device. ${IMPORTABLE_HINT}` };
+}
 
 interface Props {
   /** Show a file: the screen puts it in a pane or full screen, the widget opens it larger. */
   onOpen: (instanceId: string) => void;
   /** Open a library file (the caller decides where); returns nothing. */
   onOpenArtifact: (artifactId: string) => void;
+  /** Open an image made in chat. When omitted, images are not listed. */
+  onOpenImage?: (image: GeneratedImage) => void;
+  /** Open a book written for a project. When omitted, books are not listed. */
+  onOpenBook?: (book: BookRun) => void;
   selectedId?: string;
   compact?: boolean;
   /** Show only this project's files (and its documents). Undefined shows all files outside protected projects. */
@@ -51,11 +72,17 @@ interface Props {
   onProjectChange?: (projectId?: string) => void;
 }
 
-export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact, projectId, onProjectChange }: Props) {
+export function LibraryBrowser({ onOpen, onOpenArtifact, onOpenImage, onOpenBook, selectedId, compact, projectId, onProjectChange }: Props) {
   const { colors } = useTheme();
   const allArtifacts = useArtifacts((s) => s.artifacts);
   const projects = useProjectStore((s) => s.projects);
+  const generatedImages = useAppStore((s) => s.generatedImages);
+  const hiddenImages = useAppStore((s) => s.hiddenImages);
+  const conversations = useChatStore((s) => s.conversations);
+  const bookRuns = useBookRuns((s) => s.runs);
   const artifacts = useMemo(() => (projectId ? filesInProject(allArtifacts, projectId) : visibleInAllFiles(allArtifacts)), [allArtifacts, projectId, projects]); // eslint-disable-line react-hooks/exhaustive-deps
+  const images = useMemo(() => (onOpenImage ? visibleImages({ images: galleryImages(generatedImages, hiddenImages), chats: conversations, projects, projectId }) : []), [onOpenImage, generatedImages, hiddenImages, conversations, projects, projectId]);
+  const books = useMemo(() => (onOpenBook ? visibleBooks(bookRuns, projects, projectId) : []), [onOpenBook, bookRuns, projects, projectId]);
   const instances = useWidgetInstances((s) => s.instances);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<KindFilter>('all');
@@ -66,11 +93,13 @@ export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact, pr
   const [renaming, setRenaming] = useState<Artifact | null>(null);
   const [moving, setMoving] = useState<Artifact | null>(null);
   useEffect(() => { setFolder(undefined); }, [projectId]);
-  const entries = useMemo(() => searchLibrary(artifacts, { query, kind, folder, sort }), [artifacts, query, kind, folder, sort]);
+  const fileKind = fileKindOf(kind);
+  const entries = useMemo(() => searchLibrary(artifacts, { query, kind: fileKind, folder, sort }), [artifacts, query, fileKind, folder, sort]);
+  const rows = useMemo(() => buildCreationRows({ entries, images, books, projects, query, kind, folder, sort }), [entries, images, books, projects, query, kind, folder, sort]);
   const folders = useMemo(() => foldersOf(artifacts), [artifacts]);
   const unsaved = useMemo(() => unsavedArtifactIds(instances), [instances]);
   const drafts = useMemo(() => unsavedNewFiles(instances), [instances]);
-  const shown = compact ? entries.slice(0, 6) : entries;
+  const shown = compact ? rows.slice(0, 6) : rows;
 
   const create = (k: EditorKind | 'text') => { try { onOpen(openNewFile(k, { folder })); } catch (e) { Alert.alert('Cannot open', (e as Error).message); } };
   const importFile = async () => {
@@ -118,12 +147,15 @@ export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact, pr
     { id: 'new-code', label: 'Code file', icon: 'code', onPress: () => create('code') },
     { id: 'new-text', label: 'Plain text', icon: 'type', onPress: () => create('text') },
   ];
+  const pickKind = (id: KindFilter) => { setKind(id); if (id === 'image' || id === 'book') setFolder(undefined); };
+
+  const { emptyTitle, emptyText } = emptyCopy(kind, { files: artifacts.length, images: images.length, books: books.length, projectId });
 
   const header = (
     <View style={styles.headerBlock}>
       <View style={styles.row}>
-        <TextInput value={query} onChangeText={setQuery} placeholder="Search names and contents" placeholderTextColor={colors.textMuted} testID="library-search"
-          accessibilityLabel="Search files" style={[styles.search, { color: colors.text, borderColor: colors.border }]} />
+        <TextInput value={query} onChangeText={setQuery} placeholder="Search files, images and books" placeholderTextColor={colors.textMuted} testID="library-search"
+          accessibilityLabel="Search files, images and books" style={[styles.search, { color: colors.text, borderColor: colors.border }]} />
         <TouchableOpacity testID="artifact-new" accessibilityRole="button" accessibilityLabel="New file" onPress={() => setCreating(true)} style={[styles.iconButton, { backgroundColor: colors.primary }]}>
           <Icon name="plus" size={SIZES.icon.md} color={colors.background} />
         </TouchableOpacity>
@@ -138,11 +170,11 @@ export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact, pr
       {!compact && (
         <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {KIND_FILTERS.map((f) => <Chip key={f.id} label={f.label} active={kind === f.id} onPress={() => setKind(f.id)} testID={`library-kind-${f.id}`} />)}
+            {KIND_FILTERS.map((f) => <Chip key={f.id} label={f.label} active={kind === f.id} onPress={() => pickKind(f.id)} testID={`library-kind-${f.id}`} />)}
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
             {LIBRARY_SORTS.map((s) => <Chip key={s.id} label={s.label} active={sort === s.id} onPress={() => setSort(s.id)} testID={`library-sort-${s.id}`} />)}
           </ScrollView>
-          {folders.length > 0 && (
+          {kind !== 'image' && kind !== 'book' && folders.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               <Chip label="All folders" active={folder === undefined} onPress={() => setFolder(undefined)} testID="library-folder-all" />
               <Chip label="Not in a folder" active={folder === ''} onPress={() => setFolder('')} testID="library-folder-top" />
@@ -167,40 +199,17 @@ export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact, pr
 
   return (
     <View style={styles.fill}>
-      <FlatList data={shown} keyExtractor={(e) => e.artifact.id} keyboardShouldPersistTaps="handled" ListHeaderComponent={header} scrollEnabled={!compact}
+      <FlatList data={shown} keyExtractor={(e) => e.key} keyboardShouldPersistTaps="handled" ListHeaderComponent={header} scrollEnabled={!compact}
         ListEmptyComponent={(
           <View style={styles.empty} testID="library-empty">
-            <Text style={[styles.emptyTitle, { color: colors.text }]}>{artifacts.length ? 'No files match' : 'No files yet'}</Text>
-            <Text style={[styles.meta, { color: colors.textMuted }]}>
-              {artifacts.length ? 'Try other words, or clear the filters.' : projectId ? 'Files you save from this project\'s chats show here.' : `Make a document, spreadsheet or code file with +, save a reply from a chat, or open a file from this device. ${IMPORTABLE_HINT}`}
-            </Text>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>{emptyTitle}</Text>
+            <Text style={[styles.meta, { color: colors.textMuted }]}>{emptyText}</Text>
           </View>
         )}
-        renderItem={({ item: { artifact: a, snippet } }) => {
-          const k = editorFor(a.format);
-          const selected = a.id === selectedId;
-          return (
-            <View style={[styles.item, { borderColor: colors.border, backgroundColor: selected ? colors.surfaceHover : undefined }]}>
-              <TouchableOpacity style={styles.itemMain} accessibilityRole="button" accessibilityLabel={`Open ${a.title}`} accessibilityState={{ selected }}
-                onPress={() => onOpenArtifact(a.id)} onLongPress={() => setMenuFor(a)} testID={`library-item-${a.id}`}>
-                <Icon name={KIND_ICON[k]} size={SIZES.icon.md} color={colors.textSecondary} />
-                <View style={styles.fill}>
-                  <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{a.title}</Text>
-                  <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
-                    {[kindLabel(a), a.folder, `${a.revisions.length} ${a.revisions.length === 1 ? 'version' : 'versions'}`, dateText(updatedAt(a))].filter(Boolean).join(' · ')}
-                  </Text>
-                  {!!snippet && <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={2}>{snippet}</Text>}
-                  {unsaved.has(a.id) && <Text style={[styles.meta, { color: colors.primary }]} testID="library-unsaved">Unsaved changes</Text>}
-                </View>
-              </TouchableOpacity>
-              {!compact && (
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`More for ${a.title}`} onPress={() => setMenuFor(a)} testID={`library-more-${a.id}`} style={styles.more}>
-                  <Icon name="more-vertical" size={SIZES.icon.md} color={colors.textSecondary} />
-                </TouchableOpacity>
-              )}
-            </View>
-          );
-        }} />
+        renderItem={({ item }) => (
+          <CreationItem row={item} selected={item.artifact?.id === selectedId} unsaved={!!item.artifact && unsaved.has(item.artifact.id)} compact={compact}
+            onOpenArtifact={onOpenArtifact} onMenuArtifact={compact ? undefined : setMenuFor} onOpenImage={onOpenImage} onOpenBook={onOpenBook} />
+        )} />
       <MenuSheet visible={!!menuFor} title={menuFor?.title ?? ''} items={menuFor ? menuItems(menuFor) : []} onClose={() => setMenuFor(null)} />
       <MenuSheet visible={creating} title="New file" items={newItems} onClose={() => setCreating(false)} />
       <PromptSheet visible={!!renaming} title="Rename" label="File name" initial={renaming?.title} confirm="Rename" onCancel={() => setRenaming(null)}
@@ -229,9 +238,6 @@ const styles = StyleSheet.create({
   divider: { width: 1, height: 20, marginHorizontal: SPACING.xs },
   drafts: { gap: SPACING.xs },
   section: { ...TYPOGRAPHY.label },
-  item: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: RADII.sm },
-  itemMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.xs, minHeight: SIZES.touchTarget },
-  more: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   name: { ...TYPOGRAPHY.body },
   meta: { ...TYPOGRAPHY.meta },
   empty: { gap: SPACING.xs, paddingVertical: SPACING.lg },

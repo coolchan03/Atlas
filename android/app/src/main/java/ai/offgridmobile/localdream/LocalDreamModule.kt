@@ -109,63 +109,38 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
             return "768"
         }
 
+        /** SDXL QNN packages carry clip_2.mnn and an SDXL marker folder. */
+        internal fun isSdxlModelDir(modelDir: File): Boolean =
+            File(modelDir, "SDXL").exists() || File(modelDir, "clip_2.mnn").isFile
+
         internal fun buildCommand(
             executable: File,
             modelDir: File,
             runtimeDir: File,
             isCpu: Boolean,
         ): List<String> {
-            val embeddingSize = detectTextEmbeddingSize(modelDir, isCpu)
-            Log.d(TAG, "Detected text_embedding_size: $embeddingSize")
-
-            return if (isCpu) {
-                // MNN backend — --cpu tells the binary to use MNN instead of QNN.
-                // OpenCL GPU acceleration is requested per-request via "use_opencl": true in the
-                // JSON body. Do NOT remove --cpu — without it the binary crashes on some devices.
-                // IMPORTANT: Always pass "clip.mnn" even if only clip_v2.mnn exists.
-                // The binary auto-detects clip_v2.mnn in the same directory when the
-                // --clip path ends with "clip.mnn", and loads pos_emb.bin + token_emb.bin.
-                // Passing clip_v2.mnn directly bypasses this and causes a segfault.
-                mutableListOf(
+            // local-dream 3.x selects the full model layout with --type. One fixed layout per type:
+            // sd15cpu (MNN), sd15npu (QNN SD 1.5), sdxl (QNN SDXL). OpenCL for MNN is still
+            // requested per generation in the JSON body (use_opencl).
+            if (isCpu) {
+                return mutableListOf(
                     executable.absolutePath,
-                    "--clip", File(modelDir, "clip.mnn").absolutePath,
-                    "--unet", File(modelDir, "unet.mnn").absolutePath,
-                    "--vae_decoder", File(modelDir, "vae_decoder.mnn").absolutePath,
-                    "--tokenizer", File(modelDir, "tokenizer.json").absolutePath,
+                    "--type", "sd15cpu",
+                    "--model_dir", modelDir.absolutePath,
                     "--port", SERVER_PORT.toString(),
-                    "--text_embedding_size", embeddingSize,
-                    "--cpu",
-                ).also { cmd ->
-                    val vaeEncoder = File(modelDir, "vae_encoder.mnn")
-                    if (vaeEncoder.exists()) {
-                        cmd.addAll(listOf("--vae_encoder", vaeEncoder.absolutePath))
-                    }
-                }
-            } else {
-                // QNN NPU backend
-                // Same clip.mnn rule applies for QNN — binary auto-detects clip_v2
-                val hasMnnClip = File(modelDir, "clip.mnn").exists() || File(modelDir, "clip_v2.mnn").exists()
-                val clipFile = if (hasMnnClip) "clip.mnn" else "clip.bin"
+                )
+            }
 
-                mutableListOf(
-                    executable.absolutePath,
-                    "--clip", File(modelDir, clipFile).absolutePath,
-                    "--unet", File(modelDir, "unet.bin").absolutePath,
-                    "--vae_decoder", File(modelDir, "vae_decoder.bin").absolutePath,
-                    "--tokenizer", File(modelDir, "tokenizer.json").absolutePath,
-                    "--backend", File(runtimeDir, "libQnnHtp.so").absolutePath,
-                    "--system_library", File(runtimeDir, "libQnnSystem.so").absolutePath,
-                    "--port", SERVER_PORT.toString(),
-                    "--text_embedding_size", embeddingSize,
-                ).also { cmd ->
-                    if (hasMnnClip) {
-                        cmd.add("--use_cpu_clip")
-                    }
-                    val vaeEncoder = File(modelDir, "vae_encoder.bin")
-                    if (vaeEncoder.exists()) {
-                        cmd.addAll(listOf("--vae_encoder", vaeEncoder.absolutePath))
-                    }
-                }
+            val sdxl = isSdxlModelDir(modelDir)
+            return mutableListOf(
+                executable.absolutePath,
+                "--type", if (sdxl) "sdxl" else "sd15npu",
+                "--model_dir", modelDir.absolutePath,
+                "--lib_dir", runtimeDir.absolutePath,
+                "--port", SERVER_PORT.toString(),
+            ).also { cmd ->
+                // SDXL is a large 1024px model: load and release each stage to fit 12 GB phones.
+                if (sdxl) cmd.add("--lowram")
             }
         }
 
@@ -253,8 +228,8 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
             "DEFAULT_GUIDANCE_SCALE" to 7.5,
             "DEFAULT_WIDTH" to 512,
             "DEFAULT_HEIGHT" to 512,
-            "SUPPORTED_WIDTHS" to listOf(128, 192, 256, 320, 384, 448, 512),
-            "SUPPORTED_HEIGHTS" to listOf(128, 192, 256, 320, 384, 448, 512),
+            "SUPPORTED_WIDTHS" to listOf(128, 192, 256, 320, 384, 448, 512, 640, 768, 1024),
+            "SUPPORTED_HEIGHTS" to listOf(128, 192, 256, 320, 384, 448, 512, 640, 768, 1024),
             "SERVER_PORT" to SERVER_PORT,
         )
     }

@@ -25,6 +25,8 @@ export const AboutScreen: React.FC = () => {
   const navigation = useNavigation();
   // Seven quick taps on the version open the cloning voice's hidden lab.
   const secretTap = useSecretTaps(7, () => { if (isScreenShown('VoiceLab')) (navigation as unknown as { navigate: (name: string) => void }).navigate('VoiceLab'); });
+  // Ten quick taps open the hidden quality checklist.
+  const qaTap = useSecretTaps(10, () => { if (isScreenShown('QualityChecklist')) (navigation as unknown as { navigate: (name: string) => void }).navigate('QualityChecklist'); });
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const focusTrigger = useFocusTrigger();
@@ -86,7 +88,7 @@ export const AboutScreen: React.FC = () => {
         <View style={styles.heroSection}>
           <View style={staticStyles.appIcon}><ShellyArt size={96} variant="mascot" testID="about-shelly-art" /></View>
           <Text style={styles.appName}>{SHELLY_NAME}</Text>
-          <TouchableOpacity activeOpacity={1} onPress={secretTap} accessible={false} testID="about-version-tap">
+          <TouchableOpacity activeOpacity={1} onPress={() => { secretTap(); qaTap(); }} accessible={false} testID="about-version-tap">
             <Text style={styles.version} testID="about-version">Version {appVersionLabel()}</Text>
           </TouchableOpacity>
           <Text style={styles.runtimeInfo}>llama.rn {packageJson.dependencies['llama.rn']} · llama.rn build {BuildInfo.number}</Text>

@@ -260,8 +260,8 @@ const ModelDetailView: React.FC<DetailProps> = ({
             .filter(f => f.size > 0 && !fileExceedsBudget(f.size, ramGB) && (filterState.quant === 'all' || f.name.includes(filterState.quant)))
             .sort((a, b) => {
               if (selectedModel.id === LITERT_PARENT_ID) return a.size - b.size; // curated: small-first
-              // Tier: Q4_K_M (CPU default, lowest size) → GPU/NPU Q4_0/Q8_0 → rest (CPU
-              // fallback). Accelerable tier small-first (Q4_0 before Q8_0); others size desc.
+              // Tier: Q4_K_M first → other NPU/GPU-supported quants → rest (CPU fallback).
+              // Accelerable tier small-first (Q4_0 before Q8_0); others size desc.
               const tier = (f: ModelFile) => f.name.includes('Q4_K_M') ? 0 : isAccelerableQuant(f.quantization) ? 1 : 2;
               if (tier(a) !== tier(b)) return tier(a) - tier(b);
               return tier(a) === 1 ? a.size - b.size : b.size - a.size;

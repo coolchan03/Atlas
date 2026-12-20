@@ -154,13 +154,13 @@ export type SoCVendor = 'qualcomm' | 'mediatek' | 'exynos' | 'tensor' | 'apple' 
 export interface SoCInfo {
   vendor: SoCVendor;
   hasNPU: boolean;
-  qnnVariant?: '8gen2' | '8gen1' | 'min';
+  qnnVariant?: '8gen2' | '8gen1' | 'min'; qnnSdxlCapable?: boolean;
   appleChip?: 'A14' | 'A15' | 'A16' | 'A17Pro' | 'A18';
 }
 
 export interface ImageModelRecommendation {
   recommendedBackend: 'qnn' | 'mnn' | 'coreml' | 'sdcpp' | 'all';
-  qnnVariant?: '8gen2' | '8gen1' | 'min';
+  qnnVariant?: '8gen2' | '8gen1' | 'min'; qnnSdxl?: boolean;
   /** Substrings matched against model name to identify recommended models */
   recommendedModels?: string[];
   bannerText: string;

@@ -34,7 +34,8 @@ describe('home search covers the whole app', () => {
     // Screens that need an item (a chat, a project, a lesson) or are not places to go (the editor, sign-up, share sheet).
     const notPages = new Set(['Main', 'Onboarding', 'Search', 'Chat', 'Compose', 'Share', 'HowTo', 'AccountingImport', 'BriefingPaper', 'CodePreview',
       'CpaExam', 'DocumentPreview', 'KnowledgeBase', 'Lesson', 'Listening', 'Practice', 'ProjectChats', 'ProjectDocument', 'RecordingDetail',
-      'Study', 'TeamDetail', 'TopicBoard', 'TopicSquare', 'VacationGame', 'LessonCards', 'ProjectDetail', 'ProjectEdit', 'AgentEdit', 'ModelTest']);
+      'Study', 'TeamDetail', 'TopicBoard', 'TopicSquare', 'VacationGame', 'LessonCards', 'ProjectDetail', 'ProjectEdit', 'AgentEdit', 'ModelTest',
+      'QualityChecklist', 'VoiceLab']);
     const all = new Set(listDestinations().map((d) => d.route));
     const missing = names.filter((n) => !notPages.has(n) && !all.has(n))
       .filter((n) => require('../../../src/platform/featureSupport').isScreenShown(n));

@@ -1,8 +1,9 @@
 /**
- * Artifacts: the file workspace for documents, spreadsheets and code. Browse, search, organize and open files without any
- * chat. On a wide window (Windows, tablet, unfolded foldable) the list and the open file sit side by side; on a phone the
- * open file takes the screen and Back returns to the list. The open file is a widget instance, so its edits are kept when the
- * window resizes, the device folds or rotates, or you leave and come back.
+ * Artifacts: the workspace for what the AI made: documents, spreadsheets and code files, plus images made in chat and books
+ * written for a project. Browse, search, organize and open files without any chat. On a wide window (Windows, tablet,
+ * unfolded foldable) the list and the open file sit side by side; on a phone the open file takes the screen and Back returns
+ * to the list. The open file is a widget instance, so its edits are kept when the window resizes, the device folds or
+ * rotates, or you leave and come back.
  */
 import React, { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
@@ -59,7 +60,9 @@ export function ArtifactsScreen() {
   const showingFile = !!instance;
   const back = () => { if (navigation.canGoBack?.() !== false) navigation.goBack(); };
 
-  const list = <LibraryBrowser onOpen={setOpen} onOpenArtifact={openArt} selectedId={selectedId} projectId={projectId} onProjectChange={setProject} />;
+  const openImage = (image: { id: string }) => navigation.navigate('Gallery', { imageId: image.id });
+  const openBook = (book: { projectId: string }) => navigation.navigate('ProjectDetail', { projectId: book.projectId });
+  const list = <LibraryBrowser onOpen={setOpen} onOpenArtifact={openArt} onOpenImage={openImage} onOpenBook={openBook} selectedId={selectedId} projectId={projectId} onProjectChange={setProject} />;
   const file = instance
     ? <WidgetFrame key={instance.id} instanceId={instance.id} presentation={wide ? 'workspace' : 'standalone'} onClosed={() => setOpen(undefined)} />
     : (

@@ -6,7 +6,7 @@
 
 /**
  * HTP / Hexagon NPU acceleration (Qualcomm Snapdragon, text LLMs via llama.rn's
- * `devices:['HTP0']`). Enabled: llama.rn ships the prebuilt hexagon DSP libs
+ * `devices:['HTP*']`). Enabled: llama.rn ships the prebuilt hexagon DSP libs
  * (librnllama_..._hexagon_opencl.so + libggml-htp-v*.so). Gates BOTH the runtime
  * routing and the UI option (they must always agree — one flag).
  */

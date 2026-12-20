@@ -15,12 +15,14 @@ export function editorFor(format: ArtifactFormat): EditorKind {
   return 'document';
 }
 
-export type KindFilter = 'all' | EditorKind;
+export type KindFilter = 'all' | EditorKind | 'image' | 'book';
 export const KIND_FILTERS: Array<{ id: KindFilter; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'document', label: 'Documents' },
   { id: 'sheet', label: 'Spreadsheets' },
   { id: 'code', label: 'Code' },
+  { id: 'image', label: 'Images' },
+  { id: 'book', label: 'Books' },
 ];
 
 export type LibrarySort = 'recent' | 'name' | 'kind';

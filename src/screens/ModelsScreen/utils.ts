@@ -107,12 +107,15 @@ export function getImageModelCompatibility(
     !imageRec?.compatibleBackends ||
     imageRec.compatibleBackends.includes(model.backend as any);
 
-  // QNN binaries are compiled against device-specific HTP capabilities.
-  // A newer SoC is not proof it can run an older variant (or vice versa).
-  const variantCompatible =
-    !model.variant ||
-    !imageRec?.qnnVariant ||
-    model.variant === imageRec.qnnVariant;
+  // QNN SD 1.5 binaries are compiled against device-specific HTP capabilities, so an
+  // SD 1.5 model needs its exact variant. SDXL QNN (8gen3) runs on any 8 Gen 3 or newer chip.
+  const isSdxlQnn = model.family === 'sdxl' || model.variant === '8gen3';
+  const sdxlCapable = imageRec?.qnnSdxl === true || socInfo?.qnnSdxlCapable === true;
+  const variantCompatible = !model.variant
+    ? true
+    : isSdxlQnn
+      ? sdxlCapable
+      : !imageRec?.qnnVariant || model.variant === imageRec.qnnVariant;
 
   const isCompatible = backendCompatible && variantCompatible;
 
@@ -124,8 +127,13 @@ export function getImageModelCompatibility(
       incompatibleReason = 'Requires Snapdragon 888+';
     }
   } else if (!variantCompatible) {
+    if (isSdxlQnn) {
+      incompatibleReason = 'Requires Snapdragon 8 Gen 3 or newer';
+      return { isCompatible, incompatibleReason };
+    }
     let variantName = model.variant;
     if (model.variant === '8gen2') variantName = 'Snapdragon 8 Gen 2+';
+    else if (model.variant === '8gen3') variantName = 'Snapdragon 8 Gen 3+';
     else if (model.variant === 'min') variantName = 'non-flagship Snapdragon';
     incompatibleReason = `Requires ${variantName}`;
   }
@@ -150,6 +158,7 @@ export function hfModelToDescriptor(
     style: guessStyle(hfModel.name),
     backend: hfModel._coreml ? 'coreml' : hfModel.backend,
     variant: hfModel.variant,
+    family: hfModel.family,
     coremlFiles: hfModel._coremlFiles,
     repo: hfModel.repo,
     attentionVariant: hfModel._coremlAttentionVariant,

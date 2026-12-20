@@ -180,7 +180,9 @@ function buildImageModel(modelInfo: ImageModelDescriptor, modelPath: string): ON
     id: modelInfo.id, name: modelInfo.name, description: modelInfo.description,
     modelPath, downloadedAt: new Date().toISOString(), size: modelInfo.size,
     style: modelInfo.style, backend: modelInfo.backend, attentionVariant: modelInfo.attentionVariant,
-    ...(modelInfo.backend === 'sdcpp' ? { nativeImageFamily: modelInfo.nativeImageFamily, nativeImageVariant: modelInfo.nativeImageVariant, supportFiles: [] } : {}),
+    ...(modelInfo.backend === 'sdcpp'
+      ? { nativeImageFamily: modelInfo.nativeImageFamily, nativeImageVariant: modelInfo.nativeImageVariant, supportFiles: [] }
+      : modelInfo.family === 'sdxl' ? { nativeImageFamily: 'sdxl' as const } : {}),
   };
 }
 
@@ -414,7 +416,7 @@ export async function proceedWithDownload(
     const hasReadyMarker = await RNFS.exists(`${modelDir}/_ready`).catch(() => false);
     const validExisting = hasReadyMarker && (
       modelInfo.backend === 'mnn' || modelInfo.backend === 'qnn'
-        ? (await validateImageModelDir(modelDir, modelInfo.backend)).complete
+        ? (await validateImageModelDir(modelDir, modelInfo.backend, modelInfo.family)).complete
         : true
     );
     if (validExisting) {

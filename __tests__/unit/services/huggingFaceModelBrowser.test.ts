@@ -9,6 +9,9 @@ import {
 // ---------------------------------------------------------------------------
 
 const mockFetch = jest.fn();
+// After queued responses run out, return an empty repo list so older tests that queue
+// only MNN + QNN keep working now that SDXL is fetched too.
+mockFetch.mockImplementation(async () => ({ ok: true, status: 200, json: () => Promise.resolve([]) }));
 (globalThis as any).fetch = mockFetch;
 
 /** Build a fake HuggingFace tree entry. */
@@ -49,6 +52,7 @@ function mockFetchResponses(...responses: { ok: boolean; body?: unknown }[]) {
 describe('huggingFaceModelBrowser', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockFetch.mockImplementation(async () => ({ ok: true, status: 200, json: () => Promise.resolve([]) }));
   });
 
   // -----------------------------------------------------------------------
@@ -176,6 +180,44 @@ describe('huggingFaceModelBrowser', () => {
       expect(models[0].backend).toBe('qnn');
     });
 
+
+    it('parses SDXL QNN zips from xororz/sdxl-qnn as SDXL family models', async () => {
+      mockFetchResponses(
+        { ok: true, body: [] },
+        { ok: true, body: [] },
+        { ok: true, body: [treeEntry('dreamshaper_qnn2.28_8gen3.zip', 10, 'file', 3753755544)] },
+      );
+
+      const models = await fetchAvailableModels(true);
+
+      expect(models).toHaveLength(1);
+      expect(models[0]).toMatchObject({
+        id: 'dreamshaper_npu_sdxl_8gen3',
+        name: 'dreamshaper',
+        displayName: 'dreamshaper (NPU SDXL 8gen3)',
+        backend: 'qnn',
+        variant: '8gen3',
+        family: 'sdxl',
+        fileName: 'dreamshaper_qnn2.28_8gen3.zip',
+        size: 3753755544,
+        repo: 'xororz/sdxl-qnn',
+        downloadUrl: 'https://huggingface.co/xororz/sdxl-qnn/resolve/main/dreamshaper_qnn2.28_8gen3.zip',
+      });
+    });
+
+    it('keeps the SD 1.5 NPU list when the SDXL repo fails', async () => {
+      mockFetchResponses(
+        { ok: true, body: [] },
+        { ok: true, body: [treeEntry('AnythingV5_qnn2.28_8gen2.zip', 10, 'file', 2000)] },
+        { ok: false, body: null },
+      );
+
+      const models = await fetchAvailableModels(true);
+
+      expect(models).toHaveLength(1);
+      expect(models[0].id).toBe('anythingv5_npu_8gen2');
+    });
+
     it('uses entry.size when lfs is absent', async () => {
       mockFetchResponses(
         { ok: true, body: [treeEntry('TinyModel.zip', 999)] },
@@ -251,7 +293,7 @@ describe('huggingFaceModelBrowser', () => {
       const second = await fetchAvailableModels(false);
 
       // fetch should only have been called twice (once per repo, during the first call)
-      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch).toHaveBeenCalledTimes(3);
       expect(second).toEqual(first);
     });
 
@@ -270,7 +312,7 @@ describe('huggingFaceModelBrowser', () => {
       );
       const models = await fetchAvailableModels(true);
 
-      expect(mockFetch).toHaveBeenCalledTimes(4); // 2 per call
+      expect(mockFetch).toHaveBeenCalledTimes(6); // 3 per call
       expect(models).toHaveLength(1);
       expect(models[0].name).toBe('NewModel');
     });
@@ -296,7 +338,7 @@ describe('huggingFaceModelBrowser', () => {
 
       const models = await fetchAvailableModels(true, { skipQnn: false });
 
-      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch).toHaveBeenCalledTimes(3);
       expect(models).toHaveLength(2);
     });
 
@@ -334,6 +376,10 @@ describe('huggingFaceModelBrowser', () => {
 
     it('returns label for "8gen2"', () => {
       expect(getVariantLabel('8gen2')).toBe('For Snapdragon 8 Gen 2/3/4/5');
+    });
+
+    it('returns label for "8gen3"', () => {
+      expect(getVariantLabel('8gen3')).toBe('SDXL for Snapdragon 8 Gen 3 or newer');
     });
 
     it('returns undefined for undefined variant', () => {

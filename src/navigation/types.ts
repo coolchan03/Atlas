@@ -113,6 +113,7 @@ export type RootStackParamList = {
   ScoreEditor: { scorePath?: string; score?: import('../music/types').MusicScore };
   ReadAloud: undefined;
   VoiceLab: undefined;
+  QualityChecklist: undefined;
   SelfCheck: undefined;
   DrugReference: undefined;
   Browser: { url?: string } | undefined;
@@ -132,7 +133,7 @@ export type RootStackParamList = {
   FieldCalc: undefined;
   // Already in RootStack
   DownloadManager: undefined;
-  Gallery: { conversationId?: string } | undefined;
+  Gallery: { conversationId?: string; imageId?: string } | undefined;
   About: undefined;
   Tools: { conversationId?: string } | undefined;
   ToolAudit: undefined;

@@ -170,7 +170,7 @@ describe('the text model test', () => {
     await q.press('Start test');
     expect(q.view.getByText(/Q4_0/)).toBeTruthy();
     await q.press(/Find it/);
-    const npu = setup({ npu: true, model: { fileName: 'm-Q5_K_M.gguf' } });
+    const npu = setup({ npu: true, model: { fileName: 'm-Q8_K.gguf' } });
     await npu.press('Start test');
     expect(npu.view.getAllByText(/NPU/).length).toBeGreaterThan(0);
     await npu.press(/Get the NPU version/);

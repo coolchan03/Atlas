@@ -3,6 +3,8 @@ import { initLlama, LlamaContext } from 'llama.rn';
 import { Platform } from 'react-native';
 import RNFS from 'react-native-fs';
 import logger from '../../utils/logger';
+import { HTP_ENABLED } from '../../config/featureFlags';
+import { hardwareService } from '../hardware';
 import { modelResidencyManager } from '../modelResidency';
 
 const EMBEDDING_MODEL_FILENAME = 'all-MiniLM-L6-v2-Q8_0.gguf';
@@ -44,6 +46,8 @@ const EMBEDDING_RESIDENT_KEY = 'embedding';
 const EMBEDDING_RESIDENT_MB = 110;
 /** Bound the native init so a stalled load can't hold the global load lock. */
 const EMBEDDING_LOAD_TIMEOUT_MS = 30000;
+/** The NPU needs longer: DSP firmware load and the first weight repack take time. */
+const EMBEDDING_NPU_LOAD_TIMEOUT_MS = 60000;
 
 /**
  * Race `promise` against a timeout. On timeout the returned promise rejects so the
@@ -92,6 +96,35 @@ class EmbeddingService {
     }
   }
 
+  /** True on an Android Snapdragon with the Hexagon NPU runtime and the feature on. */
+  private async canUseEmbeddingNpu(): Promise<boolean> {
+    if (Platform.OS !== 'android' || !HTP_ENABLED) return false;
+    try { return (await hardwareService.getAccelerationCapability()).hasNpu; } catch { return false; }
+  }
+
+  private initEmbeddingContext(modelPath: string, useNpu: boolean): Promise<LlamaContext> {
+    return withTimeout(
+      initLlama({
+        model: modelPath,
+        embedding: true,
+        n_gpu_layers: useNpu ? 99 : 0,
+        ...(useNpu ? { devices: ['HTP*'] } : {}),
+        // llama.rn divides the context between native parallel slots.
+        n_ctx: EMBEDDING_CTX_SIZE*EMBEDDING_PARALLEL,
+        n_batch: EMBEDDING_CTX_SIZE*EMBEDDING_PARALLEL,
+        n_parallel: EMBEDDING_PARALLEL,
+        n_threads: 2,
+        use_mlock: false,
+        use_mmap: true,
+      } as any),
+      {
+        ms: useNpu ? EMBEDDING_NPU_LOAD_TIMEOUT_MS : EMBEDDING_LOAD_TIMEOUT_MS,
+        message: useNpu ? 'Embedding model NPU load timed out' : 'Embedding model load timed out',
+        onOrphan: (orphan) => { (orphan as LlamaContext)?.release?.().catch(logIgnored('orphan as LlamaContext)?.release?.()')); },
+      },
+    );
+  }
+
   private async doLoad(): Promise<void> {
     const modelPath = await this.ensureModelCopied();
     logger.log('[Embedding] Loading embedding model…');
@@ -101,25 +134,16 @@ class EmbeddingService {
     // ThreadPool::startWorkers hang) releases the lock instead of wedging a
     // concurrent chat-model load and tripping the OS watchdog.
     this.context = await modelResidencyManager.runExclusive('load:embedding', async () => {
-      const ctx = await withTimeout(
-        initLlama({
-          model: modelPath,
-          embedding: true,
-          n_gpu_layers: 0,
-          // llama.rn divides the context between native parallel slots.
-          n_ctx: EMBEDDING_CTX_SIZE*EMBEDDING_PARALLEL,
-          n_batch: EMBEDDING_CTX_SIZE*EMBEDDING_PARALLEL,
-          n_parallel: EMBEDDING_PARALLEL,
-          n_threads: 2,
-          use_mlock: false,
-          use_mmap: true,
-        } as any),
-        {
-          ms: EMBEDDING_LOAD_TIMEOUT_MS,
-          message: 'Embedding model load timed out',
-          onOrphan: (orphan) => { (orphan as LlamaContext)?.release?.().catch(logIgnored('orphan as LlamaContext)?.release?.()')); },
-        },
-      );
+      let ctx: LlamaContext | null = null;
+      if (await this.canUseEmbeddingNpu()) {
+        try {
+          ctx = await this.initEmbeddingContext(modelPath, true);
+          logger.log('[Embedding] Loaded embedding model on the NPU (Hexagon)');
+        } catch (error) {
+          logger.warn('[Embedding] NPU embedding load failed; falling back to CPU:', error);
+        }
+      }
+      if (!ctx) ctx = await this.initEmbeddingContext(modelPath, false);
       // Register WHILE still holding the global load lock, so the embedding model's
       // footprint counts against the RAM budget atomically with the load. Registering
       // after runExclusive returns left a window where the model was in RAM but absent

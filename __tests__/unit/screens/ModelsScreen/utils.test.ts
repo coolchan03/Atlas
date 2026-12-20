@@ -289,13 +289,14 @@ describe('ModelsScreen/utils', () => {
   // getImageModelCompatibility
   // ==========================================================================
   describe('getImageModelCompatibility', () => {
-    const makeHFModel = (overrides: Partial<{ backend: string; variant: string }> = {}) => ({
+    const makeHFModel = (overrides: Partial<{ backend: string; variant: string; family: string }> = {}) => ({
       id: 'test',
       name: 'test',
       displayName: 'Test',
       size: 1000,
       backend: overrides.backend ?? 'mnn',
       variant: overrides.variant,
+      family: overrides.family,
       downloadUrl: '',
       fileName: '',
       repo: '',
@@ -378,6 +379,16 @@ describe('ModelsScreen/utils', () => {
       expect(result.isCompatible).toBe(true);
     });
 
+
+    it('accepts an SDXL 8gen3 model only on an SDXL-capable Snapdragon', () => {
+      const model = makeHFModel({ backend: 'qnn', variant: '8gen3', family: 'sdxl' });
+      const sdxlRec = { recommendedBackend: 'qnn', qnnVariant: '8gen2', qnnSdxl: true, compatibleBackends: ['qnn', 'mnn'] } as any;
+      const plainRec = { recommendedBackend: 'qnn', qnnVariant: '8gen2', compatibleBackends: ['qnn', 'mnn'] } as any;
+      expect(getImageModelCompatibility(model as any, sdxlRec).isCompatible).toBe(true);
+      expect(getImageModelCompatibility(model as any, plainRec)).toMatchObject({
+        isCompatible: false, incompatibleReason: 'Requires Snapdragon 8 Gen 3 or newer',
+      });
+    });
     it('model without variant is always variant-compatible', () => {
       const result = getImageModelCompatibility(
         makeHFModel({ backend: 'qnn' }) as any,

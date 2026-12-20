@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { useAtlasVoiceStore } from './store';
 import { speak } from './tts';
 import { VoiceProfilesCard } from './VoiceProfilesCard';
+import { NpuVoiceCard } from './NpuVoiceCard';
 import { VoiceCloneCard } from './VoiceCloneCard';
 import { voiceCatalog, useNeuralVoices, refreshInstalled, downloadVoice, cancelVoiceDownload, deleteVoice, selectVoice, neuralAvailable } from './neural';
 import { whatToTry } from '../utils/whatToTry';
@@ -129,6 +130,7 @@ export function AtlasVoicePanel() {
           <Text style={{ color: colors.primary }}>Test voice</Text>
         </TouchableOpacity>
       </View>
+      <NpuVoiceCard />
       <View style={card}>
         <Text style={[styles.h, { color: colors.text }]}>Speed</Text>
         <View style={styles.row}>

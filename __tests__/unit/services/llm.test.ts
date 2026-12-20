@@ -2481,7 +2481,7 @@ describe('LLMService', () => {
       (hardwareService as any).cachedSoCInfo = null;
     });
 
-    it('passes devices:HTP0 and 99 gpu_layers when inferenceBackend is htp on Android', async () => {
+    it('passes devices:HTP* and 99 gpu_layers when inferenceBackend is htp on Android', async () => {
       jest.spyOn(Platform, 'OS', 'get').mockReturnValue('android');
       jest.spyOn(hardwareService, 'getSoCInfo').mockResolvedValue({
         vendor: 'qualcomm', hasNPU: true, qnnVariant: '8gen3',
@@ -2497,8 +2497,26 @@ describe('LLMService', () => {
       await llmService.loadModel('/models/test-Q4_0.gguf');
 
       expect(mockedInitLlama).toHaveBeenCalledWith(
-        expect.objectContaining({ devices: ['HTP0'], n_gpu_layers: 99 }), expect.any(Function),
+        expect.objectContaining({ devices: ['HTP*'], n_gpu_layers: 99 }), expect.any(Function),
       );
+    });
+
+    it('accepts an NPU-supported K-quant and refuses an unsupported format on HTP', async () => {
+      jest.spyOn(Platform, 'OS', 'get').mockReturnValue('android');
+      jest.spyOn(hardwareService, 'getSoCInfo').mockResolvedValue({
+        vendor: 'qualcomm', hasNPU: true, qnnVariant: '8gen2',
+      });
+      mockedInitLlama.mockResolvedValue(createMockLlamaContext({ gpu: true }) as any);
+      useAppStore.setState({
+        settings: { ...useAppStore.getState().settings, inferenceBackend: 'htp' as const, gpuLayers: 99 },
+      });
+
+      await llmService.loadModel('/models/qwen-Q4_K_M.gguf');
+      expect(mockedInitLlama).toHaveBeenCalledWith(
+        expect.objectContaining({ devices: ['HTP*'], n_gpu_layers: 99 }), expect.any(Function),
+      );
+
+      await expect(llmService.loadModel('/models/qwen-Q8_K.gguf')).rejects.toThrow(/not supported by the NPU/);
     });
 
     it('does not use HTP when inferenceBackend is cpu on Android', async () => {

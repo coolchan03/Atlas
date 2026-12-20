@@ -771,7 +771,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   if (!turnStopped && !generationService.wasAborted() && lastMsg?.role === 'user') {
     reportModelFailure('text', 'The model produced no output', {
       title: 'No response',
-      message: 'The model returned nothing. This can happen when it runs on an incompatible backend (a K-quant on NPU/GPU falls back to CPU and may emit nothing). Try again, or switch the backend/model.',
+      message: 'The model returned nothing. This can happen when it runs on an incompatible backend (an unsupported file format falls back to CPU and may emit nothing). Try again, or switch the backend/model.',
       onRetry: () => { void startGenerationFn(deps, call); },
     });
   }

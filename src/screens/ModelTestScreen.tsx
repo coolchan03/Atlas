@@ -21,6 +21,7 @@ import { ModelGradesCard } from '../components/ModelGradesCard';
 import { exams } from '../learning/engine';
 import { isOverridableMemoryError } from '../utils/modelLoadErrors';
 import { currentTarget } from '../platform/featureSupport';
+import { isHtpEligibleFileName } from '../utils/acceleration';
 import { cancelTuning, tuneDevice, type TuneOutcome, type TuneProgress } from '../services/deviceTuner';
 import { EmptyState } from '../components/EmptyState';
 import { HUE, ON_COLOR } from '../design/hues';
@@ -235,12 +236,12 @@ const TextModelTestScreen: React.FC = () => {
         let qualcomm = false;
         try { qualcomm = (await hardwareService.getSoCInfo()).vendor === 'qualcomm'; } catch (skippedError) { /* unknown */ logIgnored('ModelTestScreen.tsx line 203')(skippedError); }
         if (qualcomm && /q4_k/i.test(model.fileName || '') && !g.gpu) setFaster('Q4_K GPU acceleration depends on your installed OpenCL runtime; try a Q4_0 build if GPU loading fails.');
-        // The NPU runs only Q4_0 / Q8_0 text models: point to the same model in that format.
+        // The NPU runs the quants llama.cpp's Hexagon backend repacks: point to one of those.
         let hasNpu = false;
         try { hasNpu = (await hardwareService.getAccelerationCapability()).hasNpu; } catch (skippedError) { /* unknown */ logIgnored('ModelTestScreen.tsx line 207')(skippedError); }
-        const npuFormat = /(?:^|[-_.])(q4_0|q8_0)(?:[-_.]|$)/i.test(model.fileName || '');
+        const npuFormat = isHtpEligibleFileName(model.fileName || '');
         const fileQuant = (model.fileName || '').match(/(?:^|[-_.])(i?q\d[\w]*?|f16|bf16)(?=\.gguf$|$)/i)?.[1]?.toUpperCase();
-        if (hasNpu && !npuFormat && !llmService.supportsVision()) setFaster(`This device has an NPU, but this file's format${fileQuant ? ' ('.concat(String(fileQuant), ')') : ''} cannot use it. Download the file ending in Q4_0.gguf (or Q8_0) of the same model to run it on the NPU, usually much faster.`);
+        if (hasNpu && !npuFormat && !llmService.supportsVision()) setFaster(`This device has an NPU, but this file's format${fileQuant ? ' ('.concat(String(fileQuant), ')') : ''} cannot use it. Download an NPU-compatible build of the same model (for example Q4_0 or Q4_K_M) to run it on the NPU, usually much faster.`);
         const quant = /q4_k/i.test(model.fileName || '') ? ' Q4_K GPU performance depends on native backend support.' : '';
         const note = llmService.getBackendFallbackNotice();
         if (llmService.isCpuForFileType()) set('accel', 'warn', 'CPU fallback: this model quantization is not eligible for the selected accelerator. OpenCL and Hexagon support different formats.');

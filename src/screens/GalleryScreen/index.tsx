@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, Image, TouchableOpacity, FlatList, Platform, useWindowDimensions } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +18,8 @@ export const GalleryScreen: React.FC = () => {
   const navigation = useNavigation();
   const route = useRoute<GalleryScreenRouteProp>();
   const conversationId = route.params?.conversationId;
+  const imageId = route.params?.imageId;
+  const openedImageRef = useRef<string | undefined>(undefined);
 
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -43,6 +45,22 @@ export const GalleryScreen: React.FC = () => {
     handleCancelGeneration,
     closeViewer,
   } = useGalleryActions(conversationId);
+
+  useEffect(() => {
+    if (!imageId) { openedImageRef.current = undefined; return; }
+    if (openedImageRef.current === imageId) return;
+    const found = displayImages.find((img) => img.id === imageId);
+    if (found) {
+      openedImageRef.current = imageId;
+      setSelectedImage(found);
+    }
+  }, [imageId, displayImages, setSelectedImage]);
+
+  const closeAndClearImage = () => {
+    closeViewer();
+    const nav = navigation as unknown as { setParams?: (params: Record<string, unknown>) => void };
+    if (imageId && typeof nav.setParams === 'function') nav.setParams({ imageId: undefined });
+  };
 
   const screenTitle = conversationId ? 'Chat Images' : 'Gallery';
 
@@ -173,7 +191,7 @@ export const GalleryScreen: React.FC = () => {
       <FullscreenViewer
         image={selectedImage}
         showDetails={showDetails}
-        onClose={closeViewer}
+        onClose={closeAndClearImage}
         onToggleDetails={() => setShowDetails(prev => !prev)}
         onSave={handleSaveImage}
         onDelete={handleDelete}

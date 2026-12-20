@@ -14,6 +14,7 @@ import { modelLayerTotal, effectiveOffloadedLayers, embeddedMtpLayers } from './
 import { fastestBackend, setBackendProvider, useSpeedStats, useTuned, withModelMemory } from '../atlasTools/speed';
 import { acceleratorCandidates, preferMeasured, requireGpuLayers, isExplicitAndroidAccelerator } from './acceleratorSelection';
 import { cpuOnlyQuantOf, cpuOnlyNote, cacheBasisBytes } from './cpuOnlyQuants';
+import { isHtpEligibleFileName, HTP_QUANT_LABEL } from '../utils/acceleration';
 import type { InferenceBackend } from '../types';
 import RNFS from 'react-native-fs';
 import { Message, INFERENCE_BACKENDS } from '../types';
@@ -137,18 +138,15 @@ class LLMService {
     const modelId = useAppStore.getState().downloadedModels.find((m) => m.filePath === modelPath)?.id;
     const rawSettings = withModelMemory(baseSettings, modelId);
     const backend = backendOverride ?? rawSettings.inferenceBackend;
-    // HTP only accelerates selected quants. OpenCL can also support Q4_K
-    // (subject to the actual native runtime); let its load probe decide.
+    // HTP accelerates the quants llama.cpp's Hexagon backend repacks. OpenCL is tried for
+    // the same list (plus whatever the native loader accepts); let its load probe decide.
     const accelerated = backend === INFERENCE_BACKENDS.OPENCL || backend === INFERENCE_BACKENDS.HTP;
     const quant = modelPath.split('/').pop() ?? '';
-    const htpEligible = /(?:^|[-_.])(q4_0|q8_0)(?:\.|-|_|$)/i.test(quant);
-    const openclEligible = htpEligible || /(?:^|[-_.])q4_k(?:_[sml])?(?:\.|-|$)/i.test(quant);
+    const htpEligible = isHtpEligibleFileName(quant);
     this.cpuForFileType = false;
     if (Platform.OS === 'android' && accelerated && backend === INFERENCE_BACKENDS.HTP && !htpEligible) {
-      throw new Error('This quantization is not supported by the NPU. Choose Auto to try another accelerator or explicitly select CPU.');
+      throw new Error(`This quantization is not supported by the NPU. The NPU runs ${HTP_QUANT_LABEL} text models. Choose Auto to try another accelerator or explicitly select CPU.`);
     }
-    // OpenCL supports more quants than the HTP list; let the actual native load decide.
-    void openclEligible;
     // The model's own header: its trained context and its real KV cache size per token (see ggufHeader.ts). Null when unreadable.
     const header = await readGgufArch(modelPath);
     // Automatic context never goes past what the model was trained for: the extra cache would cost memory and give nothing usable.
@@ -587,7 +585,8 @@ class LLMService {
         if (!(await hardwareService.getSoCInfo()).hasNPU && strictAcceleration)
           throw new Error('HTP/NPU not supported by this device');
         safeGpuLayers = deviceInfo.totalMemory / BYTES_PER_GB > 4 ? (params.nGpuLayers || 99) : 0;
-        resolvedBaseParams = { ...params.baseParams, devices: ['HTP0'] };
+        // HTP* uses every Hexagon session the runtime exposes; one HTP0 session leaves NPU performance on the table.
+        resolvedBaseParams = { ...params.baseParams, devices: ['HTP*'] };
         const socInfo = await hardwareService.getSoCInfo();
         logger.log(`[LLM] HTP backend — offloading ${safeGpuLayers} layers to NPU (${socInfo.qnnVariant ?? 'unknown'})`);
       } else if (backend === INFERENCE_BACKENDS.OPENCL) {

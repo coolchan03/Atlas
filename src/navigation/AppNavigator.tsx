@@ -96,6 +96,7 @@ import { ScoreEditorScreen } from '../screens/ScoreEditorScreen';
 import { ComposeScreen } from '../screens/ComposeScreen';
 import { ReadAloudScreen } from '../screens/ReadAloudScreen';
 import { VoiceLabScreen } from '../screens/VoiceLabScreen';
+import { QualityChecklistScreen } from '../screens/QualityChecklistScreen';
 import { SelfCheckScreen } from '../screens/SelfCheckScreen';
 import { DrugReferenceScreen } from '../screens/DrugReferenceScreen';
 import { BrowserScreen } from '../screens/BrowserScreen';
@@ -462,6 +463,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Compose" component={ComposeScreen as any} options={{ headerShown: false }} />
         <RootStack.Screen name="ReadAloud" component={ReadAloudScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="VoiceLab" component={VoiceLabScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="QualityChecklist" component={QualityChecklistScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="SelfCheck" component={SelfCheckScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="DrugReference" component={DrugReferenceScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Browser" component={BrowserScreen} options={{ headerShown: false }} />

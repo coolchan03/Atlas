@@ -1018,9 +1018,30 @@ describe('HardwareService', () => {
         const rec = await hardwareService.getImageModelRecommendation();
         expect(rec.recommendedBackend).toBe('qnn');
         expect(rec.qnnVariant).toBe('8gen2');
+        expect(rec.qnnSdxl).toBeUndefined();
         expect(rec.compatibleBackends).toEqual(
           expect.arrayContaining(['qnn', 'mnn']),
         );
+      });
+
+      it('marks Snapdragon 8 Elite (SM8750) as SDXL QNN capable', async () => {
+        Platform.OS = 'android' as typeof Platform.OS;
+        NativeModules.LocalDreamModule = {
+          getSoCModel: jest.fn().mockResolvedValue('SM8750-AB'),
+        };
+        mockedDeviceInfo.getTotalMemory.mockResolvedValue(12 * 1024 * 1024 * 1024);
+        mockedDeviceInfo.getUsedMemory.mockResolvedValue(2 * 1024 * 1024 * 1024);
+        mockedDeviceInfo.getModel.mockReturnValue('Test');
+        mockedDeviceInfo.getSystemName.mockReturnValue('Android');
+        mockedDeviceInfo.getSystemVersion.mockReturnValue('14');
+        mockedDeviceInfo.isEmulator.mockResolvedValue(false);
+        mockedDeviceInfo.getHardware.mockResolvedValue('qcom');
+        await hardwareService.getDeviceInfo();
+        const soc = await hardwareService.getSoCInfo();
+        expect(soc.qnnVariant).toBe('8gen2');
+        expect(soc.qnnSdxlCapable).toBe(true);
+        const rec = await hardwareService.getImageModelRecommendation();
+        expect(rec.qnnSdxl).toBe(true);
       });
 
       it('recommends MNN for Qualcomm without native module (cannot determine SoC)', async () => {

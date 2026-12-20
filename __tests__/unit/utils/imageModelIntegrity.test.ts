@@ -149,3 +149,32 @@ describe('checkImageModelFiles — coreml (iOS, different layout)', () => {
     expect(checkImageModelFiles([], 'coreml').complete).toBe(false);
   });
 });
+
+
+describe('checkImageModelFiles — SDXL QNN', () => {
+  const COMPLETE_SDXL: ImageDirEntry[] = [
+    { name: 'clip.mnn', size: 100, isFile: true },
+    { name: 'clip_2.mnn', size: 100, isFile: true },
+    { name: 'pos_emb.bin', size: 100, isFile: true },
+    { name: 'token_emb.bin', size: 100, isFile: true },
+    { name: 'pos_emb_2.bin', size: 100, isFile: true },
+    { name: 'token_emb_2.bin', size: 100, isFile: true },
+    { name: 'tokenizer.json', size: 100, isFile: true },
+    { name: 'unet.bin', size: 100, isFile: true },
+    { name: 'vae_decoder.bin', size: 100, isFile: true },
+    { name: 'vae_encoder.bin', size: 100, isFile: true },
+    { name: 'SDXL', size: 0, isFile: false },
+  ];
+
+  it('passes a complete SDXL extraction with both CLIP graphs and embedding tables', () => {
+    expect(checkImageModelFiles(COMPLETE_SDXL, 'qnn', 'sdxl')).toEqual({ complete: true, missing: [] });
+    expect(checkImageModelFiles(COMPLETE_SDXL, 'qnn')).toEqual({ complete: true, missing: [] });
+  });
+
+  it('requires clip_2.mnn and the 1280-dim embedding tables for SDXL', () => {
+    const partial = COMPLETE_SDXL.filter(f => !['clip_2.mnn', 'pos_emb_2.bin', 'token_emb_2.bin'].includes(f.name));
+    const res = checkImageModelFiles(partial, 'qnn', 'sdxl');
+    expect(res.complete).toBe(false);
+    expect(res.missing).toEqual(expect.arrayContaining(['clip_2.mnn', 'pos_emb_2.bin', 'token_emb_2.bin']));
+  });
+});

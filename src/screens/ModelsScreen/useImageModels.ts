@@ -158,6 +158,7 @@ export function useImageModels(setAlertState: (s: AlertState) => void) {
   const isRecommendedModel = useCallback((model: HFImageModel): boolean => {
     if (!imageRec) return false;
     if (model.backend !== imageRec.recommendedBackend && imageRec.recommendedBackend !== 'all') return false;
+    if (model.family === 'sdxl' || model.variant === '8gen3') return imageRec.qnnSdxl === true;
     if (imageRec.qnnVariant && model.variant) return model.variant.includes(imageRec.qnnVariant);
     if (imageRec.recommendedModels?.length) {
       const fields = [model.name, model.repo, model.id].map(s => s.toLowerCase());
