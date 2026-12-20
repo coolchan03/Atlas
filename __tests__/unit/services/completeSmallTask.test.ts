@@ -58,3 +58,15 @@ it('does not send a small task to a selected remote server when no remote model 
   expect(generate).toHaveBeenCalledWith(expect.any(Array), { disableThinking: true });
   expect(raw).not.toHaveBeenCalled();
 });
+
+it('passes streamed tokens to the caller so a long coding call shows live progress', async () => {
+  raw.mockImplementation((_prompt: string, _tools: unknown, opts: { onToken?: (t: string) => void }) => {
+    opts.onToken?.('{"files":');
+    opts.onToken?.('[]}');
+    return Promise.resolve('{"files":[]}');
+  });
+  const seen: string[] = [];
+  const reply = await completeSmallTask([{ id: '1', role: 'user', content: 'make a file', timestamp: 0 }], 'busy', (token) => seen.push(token));
+  expect(reply).toBe('{"files":[]}');
+  expect(seen).toEqual(['{"files":', '[]}']);
+});

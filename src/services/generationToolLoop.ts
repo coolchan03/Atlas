@@ -34,6 +34,7 @@ import { runGatedTool } from './tools/toolGate';
 import { preApproveToolCalls } from './tools/toolBatchApproval';
 import * as live from './progress/liveProgress';
 import { describeToolCall, describeToolResult } from './progress/toolLines';
+import { formatStreamActivity } from './progress/streamActivity';
 import { startTurn } from './tools/fetchedText';
 import { trackToolAbort } from './tools/killSwitch';
 import { parseRecord } from '../utils/parseRecord';
@@ -677,6 +678,7 @@ interface ToolLoopState {
 
 function buildStreamHandler(ctx: ToolLoopContext, state: ToolLoopState): ((data: StreamChunk) => void) | undefined {
   if (!ctx.onStream) return undefined;
+  let lastReport = 0;
   return (data: StreamChunk) => {
     if (ctx.isAborted()) return;
     const chunk = normalizeStreamChunk(data);
@@ -688,9 +690,17 @@ function buildStreamHandler(ctx: ToolLoopContext, state: ToolLoopState): ((data:
       ctx.onThinkingDone();
       ctx.callbacks?.onFirstToken?.();
       live.setPhase(ctx.conversationId, 'Writing');
+      lastReport = 0;
     }
     if (chunk.content) state.streamedContent += chunk.content;
     if (chunk.reasoningContent) state.reasoningContent += chunk.reasoningContent;
+    if (chunk.content || chunk.reasoningContent) {
+      const now = Date.now();
+      if (!lastReport || now - lastReport >= 400) {
+        lastReport = now;
+        live.setPhaseDetail(ctx.conversationId, formatStreamActivity(state.streamedContent.length, state.reasoningContent.length));
+      }
+    }
     ctx.onStream!(data);
   };
 }

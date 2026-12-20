@@ -9,7 +9,7 @@ import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
-import { useLiveProgress, summaryLine, tookText, type LiveRun, type LiveStep } from '../services/progress/liveProgress';
+import { useLiveProgress, summaryLine, tookText, phaseStuckHint, stepStuckHint, type LiveRun, type LiveStep } from '../services/progress/liveProgress';
 import { StepProgressList } from '../workflows/StepProgressList';
 import type { ProgressItem } from '../workflows/stepProgress';
 import { usePlanStore } from '../plans/workPlan';
@@ -25,17 +25,21 @@ function usePlanItems(chatId: string | null | undefined): { goal: string; items:
   return { goal: p.goal, items: p.steps.map((x, i) => ({ label: x.text, state: x.done ? 'done' : i === firstOpen ? 'running' : 'waiting' })) };
 }
 
-const StepLine: React.FC<{ step: LiveStep; colors: any }> = ({ step, colors }) => {
+const StepLine: React.FC<{ step: LiveStep; colors: any; now: number }> = ({ step, colors, now }) => {
   const icon = step.outcome === 'ok' ? 'check' : step.outcome === 'failed' ? 'x' : 'chevrons-right';
   const tone = step.outcome === 'failed' ? colors.error : step.outcome === 'ok' ? colors.primary : colors.textMuted;
+  const detail = step.outcome === 'running' ? step.detail : '';
+  const stuck = stepStuckHint(step, now);
   return (
     <View style={styles.row} testID={`live-step-${step.outcome}`}>
       {step.outcome === 'running' ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name={icon} size={13} color={tone} />}
       <View style={styles.grow}>
         <Text style={[styles.line, { color: step.outcome === 'note' ? colors.textSecondary : colors.text }, step.parent ? styles.inner : null]}>
-          {step.text}{step.outcome === 'running' ? ` · ${tookText(step)}` : ''}
+          {step.text}{step.outcome === 'running' ? ` · ${tookText(step, now)}` : ''}
         </Text>
+        {!!detail && <Text style={[styles.why, { color: colors.textSecondary }]} numberOfLines={2} testID="live-step-detail">{detail}</Text>}
         {step.outcome === 'failed' && !!step.why && <Text style={[styles.why, { color: colors.error }]}>{step.why}</Text>}
+        {!!stuck && <Text style={[styles.why, { color: colors.warning }]} testID="live-step-stuck">{stuck}</Text>}
       </View>
     </View>
   );
@@ -60,10 +64,12 @@ export const LiveProgressPanel: React.FC<{
   }, [going]);
   if (!run || !going) return null;
   if (!phaseAlone && !run.steps.length && !run.checklist && !plan) return null;
+  const now = Date.now();
   const running = run.steps.filter((s) => s.outcome === 'running');
   const finished = run.steps.filter((s) => s.outcome !== 'running');
   const shown = open ? finished : finished.slice(-SHOWN);
   const hidden = finished.length - shown.length;
+  const phaseStuck = phaseStuckHint(run, now);
   return (
     <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={testID} accessibilityLiveRegion="polite">
       {hidden > 0 && (
@@ -71,13 +77,17 @@ export const LiveProgressPanel: React.FC<{
           <Text style={[styles.why, { color: colors.primary }]}>{hidden} earlier {hidden === 1 ? 'step' : 'steps'}; show all</Text>
         </TouchableOpacity>
       )}
-      {shown.map((s) => <StepLine key={s.id} step={s} colors={colors} />)}
-      {running.map((s) => <StepLine key={s.id} step={s} colors={colors} />)}
+      {shown.map((s) => <StepLine key={s.id} step={s} colors={colors} now={now} />)}
+      {running.map((s) => <StepLine key={s.id} step={s} colors={colors} now={now} />)}
       {!running.length && !!run.phase && (
-        <View style={styles.row} testID={`${testID}-phase`}>
-          <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={[styles.line, { color: colors.text }]}>{run.phase} · {tookText({ startedAt: run.steps[run.steps.length - 1]?.endedAt ?? run.startedAt })}</Text>
-        </View>
+        <>
+          <View style={styles.row} testID={`${testID}-phase`}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={[styles.grow, styles.line, { color: colors.text }]}>{run.phase} · {tookText({ startedAt: run.steps[run.steps.length - 1]?.endedAt ?? run.startedAt }, now)}</Text>
+          </View>
+          {!!run.detail && <Text style={[styles.why, { color: colors.textSecondary }]} testID={`${testID}-phase-detail`}>{run.detail}</Text>}
+          {!!phaseStuck && <Text style={[styles.why, { color: colors.warning }]} testID={`${testID}-phase-stuck`}>{phaseStuck}</Text>}
+        </>
       )}
       {!!run.checklist && (
         <View style={styles.block}>
@@ -124,7 +134,7 @@ export const RunSummaryCard: React.FC<{ runKey: string | null | undefined; testI
       )}
       {open && (
         <View style={styles.block} testID={`${testID}-details`}>
-          {run.steps.map((s) => <StepLine key={s.id} step={s} colors={colors} />)}
+          {run.steps.map((s) => <StepLine key={s.id} step={s} colors={colors} now={Date.now()} />)}
           {!!run.stopped && <Text style={[styles.why, { color: colors.error }]}>Stopped: {run.stopped}</Text>}
           {!!run.files.length && <Text style={[styles.line, { color: colors.text }]}>Files changed: {run.files.join(', ')}</Text>}
           {!!run.left.length && <Text style={[styles.line, { color: colors.text }]}>Left to do: {run.left.join('; ')}</Text>}

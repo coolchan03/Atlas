@@ -26,6 +26,7 @@ import { reviewCodingRun, fixTask } from './codeReview';
 import { changeCounts } from './lineDiff';
 import { editCheckReport } from './editChecks';
 import { takeCodingWriteApproval } from './codingWriteApproval';
+import { createStreamActivity } from './codingStreamDetail';
 
 export { CODING_TOOL_DEF } from './codingToolSpec';
 
@@ -229,19 +230,22 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
   let heldMessage: string | null = null;
   const chatLines: string[] = [];
   const show = codingProgress(opts);
-  const ask = (content: string) => completeSmallTask([{ id: `coding-${Date.now()}`, role: 'user', content, timestamp: Date.now() } as Message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.');
+  const ask = (content: string, onToken?: (token: string) => void) => completeSmallTask([{ id: `coding-${Date.now()}`, role: 'user', content, timestamp: Date.now() } as Message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.', onToken);
   // One model reply as a draft. An exact edit that does not match is sent back once with the file as it is now, since a model
   // that guessed the text usually gets it right when it can see it.
-  const draftFrom = async (prompt: string): Promise<CodingDraft> => {
+  const draftFrom = async (prompt: string, update?: (detail: string) => void): Promise<CodingDraft> => {
     const full = `${prompt}\n\n${OUTPUT_FORMAT}`;
+    const activity = update ? createStreamActivity(update) : null;
+    const fromModel = (content: string) => { activity?.reset(); return ask(content, (token) => activity?.push(token)); };
     try {
-      return await withEdits(parseCodingDraft(await ask(full)), files.read);
+      return await withEdits(parseCodingDraft(await fromModel(full)), files.read);
     } catch (error) {
       const failed = /^Could not edit (\S+?)\. /.exec(String((error as Error)?.message));
       const current = failed ? await files.read(failed[1]) : null;
       if (!failed || current === null) throw error;
+      update?.('The edit did not match the file; asking again with the full file');
       const retry = `${full}\n\nYour last reply could not be applied: ${(error as Error).message}\nHere is ${failed[1]} exactly as it is now. Copy each "old" text exactly from it, or send the whole file as "content":\n${current.slice(0, fileBudget())}`;
-      return withEdits(parseCodingDraft(await ask(retry)), files.read);
+      return withEdits(parseCodingDraft(await fromModel(retry)), files.read);
     }
   };
   // One model call and its file writes. A held draft stops the run: nothing is written, and the caller returns the held message.
@@ -252,7 +256,7 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
       rules,
       memory,
       generate: async (prompt) => {
-        const draft = await show.step('Asking the model for the change', () => draftFrom(prompt), (d) => (d.files.length ? `The model sent changes for ${d.files.length} ${d.files.length === 1 ? 'file' : 'files'}` : 'The model sent no file changes'));
+        const draft = await show.step('Asking the model for the change', (update) => draftFrom(prompt, update), (d) => (d.files.length ? `The model sent changes for ${d.files.length} ${d.files.length === 1 ? 'file' : 'files'}` : 'The model sent no file changes'));
         show.planWrites(draft.files.map((f) => f.path));
         // A draft that adds a package or changes a lockfile is held, and nothing is written until the user approves.
         const reasons = await findDependencyReasons(draft.files, files.read);
@@ -385,7 +389,7 @@ interface CodingProgress {
   checklist: (labels: string[]) => void;
   done: (index: number, note?: string) => void;
   mark: (index: number, state: 'waiting' | 'running' | 'done', note?: string) => void;
-  step: <T>(text: string, work: () => Promise<T>, after?: (value: T) => string) => Promise<T>;
+  step: <T>(text: string, work: (update: (detail: string) => void) => Promise<T>, after?: (value: T) => string) => Promise<T>;
   result: (text: string, outcome: { ok: boolean; text: string; why?: string }) => void;
   planWrites: (paths: string[]) => void;
   write: (path: string, work: () => Promise<void>) => Promise<void>;
@@ -398,10 +402,11 @@ function codingProgress(opts: CodingTaskOptions): CodingProgress {
   let planned: string[] = [];
   let doneWrites: string[] = [];
   const step: CodingProgress['step'] = async (text, work, after) => {
-    if (!key) return work();
+    if (!key) return work(() => undefined);
     const id = live.startStep(key, text, 'coding');
+    const update = (detail: string) => live.setStepDetail(key, id, detail);
     try {
-      const value = await work();
+      const value = await work(update);
       live.endStep(key, id, { ok: true, ...(after ? { text: after(value) } : {}) });
       return value;
     } catch (error) {

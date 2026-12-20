@@ -23,7 +23,14 @@ export interface LiveStep {
   endedAt?: number;
   /** A step inside another (a coding run's own steps sit under the coding call). */
   parent?: string;
+  /** Live detail under a running step, such as "Writing src/app.ts · 1,240 characters". */
+  detail?: string;
+  /** When new output last arrived, to tell a slow step from a stuck one. */
+  lastActivityAt?: number;
 }
+
+/** A running step with no new output for this long gets a plain warning under it. */
+export const STUCK_AFTER_MS = 20_000;
 
 export interface LiveChecklist { title: string; items: ProgressItem[] }
 
@@ -33,6 +40,10 @@ export interface LiveRun {
   endedAt?: number;
   /** What it is doing at this moment, when no step is running: "Reading your message", "Writing the answer". */
   phase?: string;
+  /** Live detail for the phase, such as "Writing · 1,240 characters". */
+  detail?: string;
+  /** When new output last arrived for the phase. */
+  lastActivityAt?: number;
   steps: LiveStep[];
   checklist?: LiveChecklist;
   /** Files changed in the run, by path. */
@@ -50,7 +61,7 @@ interface LiveState {
   put: (key: string, change: (run: LiveRun | undefined) => LiveRun | undefined) => void;
 }
 
-const empty = (key: string, now: number): LiveRun => ({ key, startedAt: now, steps: [], files: [], left: [] });
+const empty = (key: string, now: number): LiveRun => ({ key, startedAt: now, lastActivityAt: now, steps: [], files: [], left: [] });
 
 export const useLiveProgress = create<LiveState>()(persist((set) => ({
   runs: {},
@@ -80,7 +91,7 @@ export function currentRunKey(): string | undefined {
 
 function closeRun(run: LiveRun, now: number, stopped?: string): LiveRun {
   const steps = run.steps.map((s) => (s.outcome === 'running' ? { ...s, outcome: 'failed' as const, why: stopped || 'It did not finish.', endedAt: now } : s));
-  return { ...run, steps, endedAt: now, phase: undefined, ...(stopped ? { stopped } : {}) };
+  return { ...run, steps, endedAt: now, phase: undefined, detail: undefined, ...(stopped ? { stopped } : {}) };
 }
 
 /** Starts a fresh run for this chat (or overnight run, or Roundtable), dropping the last one's lines. */
@@ -90,21 +101,40 @@ export function beginRun(key: string, phase = 'Reading your message'): void {
 
 /** Says what the run is doing between steps: "Reading what the search found", "Writing the answer". */
 export function setPhase(key: string, phase: string): void {
-  useLiveProgress.getState().put(key, (r) => (r && !r.endedAt ? { ...r, phase } : r));
+  const now = Date.now();
+  useLiveProgress.getState().put(key, (r) => (r && !r.endedAt ? { ...r, phase, detail: undefined, lastActivityAt: now } : r));
+}
+
+/** Live detail while the model works: "Writing · 1,240 characters". New text also resets the quiet timer. */
+export function setPhaseDetail(key: string, detail: string): void {
+  const clean = detail.replace(/\s+/g, ' ').trim().slice(0, 180);
+  const now = Date.now();
+  useLiveProgress.getState().put(key, (r) => (r && !r.endedAt ? { ...r, detail: clean, lastActivityAt: now } : r));
 }
 
 function addStep(key: string, step: LiveStep): void {
   useLiveProgress.getState().put(key, (r) => {
     const run = r && !r.endedAt ? r : empty(key, step.startedAt);
-    return { ...run, phase: undefined, steps: [...run.steps, step].slice(-MAX_STEPS) };
+    return { ...run, phase: undefined, detail: undefined, steps: [...run.steps, step].slice(-MAX_STEPS) };
   });
 }
 
 /** Starts a step and returns its id, for endStep. */
 export function startStep(key: string, text: string, parent?: string): string {
   const id = nextId();
-  addStep(key, { id, text, outcome: 'running', startedAt: Date.now(), ...(parent ? { parent } : {}) });
+  const startedAt = Date.now();
+  addStep(key, { id, text, outcome: 'running', startedAt, lastActivityAt: startedAt, ...(parent ? { parent } : {}) });
   return id;
+}
+
+/** Updates the detail under a running step and marks new output, so a slow model is not mistaken for a stuck one. */
+export function setStepDetail(key: string, id: string, detail: string): void {
+  const clean = detail.replace(/\s+/g, ' ').trim().slice(0, 180);
+  const now = Date.now();
+  useLiveProgress.getState().put(key, (r) => {
+    if (!r || r.endedAt || !r.steps.some((s) => s.id === id && s.outcome === 'running')) return r;
+    return { ...r, steps: r.steps.map((s) => (s.id === id ? { ...s, detail: clean, lastActivityAt: now } : s)) };
+  });
 }
 
 /** Ends a step as worked or failed, with the reason or the finding, and a new text if the step's line should change. */
@@ -165,7 +195,26 @@ export function progressMark(key: string): string {
   if (!run) return '';
   const last = run.steps[run.steps.length - 1];
   const done = run.checklist?.items.filter((item) => item.state === 'done').length ?? 0;
-  return `${run.steps.length}:${last?.startedAt ?? 0}:${last?.endedAt ?? 0}:${run.files.length}:${done}`;
+  return `${run.steps.length}:${last?.startedAt ?? 0}:${last?.endedAt ?? 0}:${last?.lastActivityAt ?? 0}:${run.files.length}:${done}`;
+}
+
+/** Plain warning when a running step has sent no new output for a long time. Empty when it is still active. */
+export function quietHint(startedAt: number, lastActivityAt: number | undefined, now = Date.now()): string {
+  const idle = Math.max(0, now - (lastActivityAt ?? startedAt));
+  if (idle < STUCK_AFTER_MS) return '';
+  return `No new output for ${Math.round(idle / 1000)} s. Stop it if it stays like this.`;
+}
+
+/** Warning under a running step after a long quiet spell. */
+export function stepStuckHint(step: Pick<LiveStep, 'outcome' | 'startedAt' | 'lastActivityAt'>, now = Date.now()): string {
+  if (step.outcome !== 'running') return '';
+  return quietHint(step.startedAt, step.lastActivityAt, now);
+}
+
+/** Warning under the run's current phase after a long quiet spell. */
+export function phaseStuckHint(run: Pick<LiveRun, 'phase' | 'endedAt' | 'startedAt' | 'lastActivityAt'>, now = Date.now()): string {
+  if (!run.phase || run.endedAt) return '';
+  return quietHint(run.startedAt, run.lastActivityAt, now);
 }
 
 /** Steps that did something (notes and inner steps left out), for counts. */

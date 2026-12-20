@@ -38,7 +38,7 @@ export type RootStackParamList = {
   LearningPath: undefined;
   ResumeTools: undefined;
   CodingRules: { projectId?: string } | undefined;
-  CodePreview: { language: 'html' | 'css'; code: string };
+  CodePreview: { language: 'html' | 'css' | 'svg' | 'markdown' | 'text' | 'json'; code: string; title?: string };
   AccountingImport: { companyId: string; accountId: string };
   SurvivalManual: { chapterId?: string } | undefined;
   Phrases: undefined;
