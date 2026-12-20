@@ -359,7 +359,7 @@ export async function synthesizeNpuVoice(id: string, text: string): Promise<NpuS
     }
     if (!samples.length) throw new Error('The voice model returned no audio.');
     const outDir = `${RNFS.CachesDirectoryPath  }/npu-voice`;
-    await RNFS.mkdir(outDir);
+    if (!(await RNFS.exists(outDir))) await RNFS.mkdir(outDir);
     const path = `${outDir  }/${  id  }-${  Date.now()  }.wav`;
     await RNFS.writeFile(path, bytesToBase64(encodeWav(sampleRate, samples)), 'base64');
     return { path, usedNpu: loaded.usedNpu, sampleRate, seconds: samples.length / sampleRate };

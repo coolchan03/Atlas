@@ -12,7 +12,7 @@ import { AnimatedListItem } from '../components/AnimatedListItem';
 import { useFocusTrigger } from '../hooks/useFocusTrigger';
 import packageJson from '../../package.json';
 import { appVersionLabel } from '../utils/appVersion';
-import { useSecretTaps } from '../hooks/useSecretTaps';
+
 import { gatherDiagnostics } from '../atlasTools/diagnostics';
 import { gatherSupportReport, shareSupportReport } from '../atlasTools/supportReport';
 import { BuildInfo, getBackendDevicesInfo } from 'llama.rn';
@@ -21,12 +21,26 @@ import { AppUpdateCard } from '../components/settings/AppUpdateCard';
 import { isScreenShown } from '../platform/featureSupport';
 
 
+let versionTapCount = 0;
+let versionTapLast = 0;
+
 export const AboutScreen: React.FC = () => {
   const navigation = useNavigation();
-  // Seven quick taps on the version open the cloning voice's hidden lab.
-  const secretTap = useSecretTaps(7, () => { if (isScreenShown('VoiceLab')) (navigation as unknown as { navigate: (name: string) => void }).navigate('VoiceLab'); });
-  // Ten quick taps open the hidden quality checklist.
-  const qaTap = useSecretTaps(10, () => { if (isScreenShown('QualityChecklist')) (navigation as unknown as { navigate: (name: string) => void }).navigate('QualityChecklist'); });
+  // Seven quick taps open the cloning voice's hidden lab; three more (ten total) open the hidden quality checklist.
+  // The count is kept across the VoiceLab screen so both shortcuts can be reached.
+  const onVersionTap = () => {
+    const now = Date.now();
+    versionTapCount = now - versionTapLast > 1500 ? 1 : versionTapCount + 1;
+    versionTapLast = now;
+    if (versionTapCount === 7 && isScreenShown('VoiceLab')) {
+      (navigation as unknown as { navigate: (name: string) => void }).navigate('VoiceLab');
+    }
+    if (versionTapCount >= 10 && isScreenShown('QualityChecklist')) {
+      (navigation as unknown as { navigate: (name: string) => void }).navigate('QualityChecklist');
+      versionTapCount = 0;
+      versionTapLast = 0;
+    }
+  };
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const focusTrigger = useFocusTrigger();
@@ -88,7 +102,7 @@ export const AboutScreen: React.FC = () => {
         <View style={styles.heroSection}>
           <View style={staticStyles.appIcon}><ShellyArt size={96} variant="mascot" testID="about-shelly-art" /></View>
           <Text style={styles.appName}>{SHELLY_NAME}</Text>
-          <TouchableOpacity activeOpacity={1} onPress={() => { secretTap(); qaTap(); }} accessible={false} testID="about-version-tap">
+          <TouchableOpacity activeOpacity={1} onPress={onVersionTap} accessible={false} testID="about-version-tap">
             <Text style={styles.version} testID="about-version">Version {appVersionLabel()}</Text>
           </TouchableOpacity>
           <Text style={styles.runtimeInfo}>llama.rn {packageJson.dependencies['llama.rn']} · llama.rn build {BuildInfo.number}</Text>
