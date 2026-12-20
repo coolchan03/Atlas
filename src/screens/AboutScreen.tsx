@@ -23,22 +23,39 @@ import { isScreenShown } from '../platform/featureSupport';
 
 let versionTapCount = 0;
 let versionTapLast = 0;
+let diagTapCount = 0;
+let diagTapLast = 0;
 
 export const AboutScreen: React.FC = () => {
   const navigation = useNavigation();
-  // Seven quick taps open the cloning voice's hidden lab; three more (ten total) open the hidden quality checklist.
-  // The count is kept across the VoiceLab screen so both shortcuts can be reached.
+  // Ten quick taps open the hidden quality checklist. Voice Lab is no longer opened from here;
+  // it stays reachable from Tools and Search.
   const onVersionTap = () => {
     const now = Date.now();
-    versionTapCount = now - versionTapLast > 1500 ? 1 : versionTapCount + 1;
-    versionTapLast = now;
-    if (versionTapCount === 7 && isScreenShown('VoiceLab')) {
-      (navigation as unknown as { navigate: (name: string) => void }).navigate('VoiceLab');
+    if (now - versionTapLast > 1500) {
+      versionTapCount = 1;
+    } else {
+      versionTapCount += 1;
     }
+    versionTapLast = now;
     if (versionTapCount >= 10 && isScreenShown('QualityChecklist')) {
       (navigation as unknown as { navigate: (name: string) => void }).navigate('QualityChecklist');
       versionTapCount = 0;
       versionTapLast = 0;
+    }
+  };
+  const onDiagnosticsTap = () => {
+    const now = Date.now();
+    if (now - diagTapLast > 1500) {
+      diagTapCount = 1;
+    } else {
+      diagTapCount += 1;
+    }
+    diagTapLast = now;
+    if (diagTapCount >= 10 && isScreenShown('QualityChecklist')) {
+      (navigation as unknown as { navigate: (name: string) => void }).navigate('QualityChecklist');
+      diagTapCount = 0;
+      diagTapLast = 0;
     }
   };
   const { colors } = useTheme();
@@ -94,7 +111,7 @@ export const AboutScreen: React.FC = () => {
           <TouchableOpacity onPress={copyLogs} testID="copy-logs" accessibilityLabel="Copy all logs" style={styles.backButton}>
             <Icon name="file-text" size={18} color={colors.primary} />
           </TouchableOpacity>
-          <Text style={styles.runtimeInfo} testID="copy-diagnostics-note">{copied ?? 'Copy diagnostics: a summary of this phone and its speeds, with nothing personal in it. Share all logs (the arrow) or copy them (the page) sends everything the app wrote down about what went wrong; it can name files and topics.'}</Text>
+          <Text style={styles.runtimeInfo} testID="copy-diagnostics-note" onPress={onDiagnosticsTap}>{copied ?? 'Copy diagnostics: a summary of this phone and its speeds, with nothing personal in it. Share all logs (the arrow) or copy them (the page) sends everything the app wrote down about what went wrong; it can name files and topics.'}</Text>
         </View>
         <ModelGpuTest />
 

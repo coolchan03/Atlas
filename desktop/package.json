@@ -1,7 +1,7 @@
 {
   "name": "atlas-desktop",
   "productName": "Atlantis",
-  "version": "0.0.280",
+  "version": "0.0.281",
   "private": true,
   "description": "Shelly for Windows: your private, on-device assistant with local models and connected tools.",
   "author": "Atlantis",

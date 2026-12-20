@@ -35,18 +35,6 @@ function setup(report: Record<string, unknown>) {
 const run = (label: string, steps: number, s = stats(), over: Record<string, unknown> = {}) => ({ label, steps, millis: 400, audioRate: 24000, engineRate: 24000, path: `/files/voice-lab/${steps}.wav`, stats: s, ...over });
 const report = (runs: unknown[], reference = stats({ seconds: 9 })) => ({ referenceRate: 24000, reference, folder: '/files/voice-lab', runs });
 
-it('opens from seven quick taps on the version, and not from fewer', () => {
-  installNativeBoundary({ fs: true });
-  const rtl = requireRTL();
-  const React = require('react');
-  const { AboutScreen } = require('../../../src/screens/AboutScreen');
-  const view = rtl.render(React.createElement(AboutScreen));
-  for (let i = 0; i < 6; i++) rtl.fireEvent.press(view.getByTestId('about-version-tap'));
-  expect(mockNavigate).not.toHaveBeenCalled();
-  rtl.fireEvent.press(view.getByTestId('about-version-tap'));
-  expect(mockNavigate).toHaveBeenCalledWith('VoiceLab');
-});
-
 it('loads the cloned voice, runs the chosen steps, shows each run, plays it both ways and flags a stutter', async () => {
   const stutter = stats({ bursts: 19, seconds: 4.8, trailSilenceMs: 1800 });
   const { rtl, native, view } = setup(report([run('steps 2, text tidied', 2), run('steps 5, text tidied', 5, stutter), run('steps 2, text as typed', 2)]));
