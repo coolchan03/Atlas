@@ -76,6 +76,7 @@ function create({ dir, onLog = () => {}, port = DEFAULT_PORT, fetchFn = (u) => f
   const log = [];
   let child = null;
   let installing = false;
+  let starting = null;
   const say = (line) => {
     log.push(String(line).trimEnd());
     if (log.length > LOG_LINES) log.splice(0, log.length - LOG_LINES);
@@ -151,26 +152,31 @@ function create({ dir, onLog = () => {}, port = DEFAULT_PORT, fetchFn = (u) => f
       return this.status();
     },
     async start() {
-      if (child && await health()) return this.status();
-      // The Windows app sets the server up on its own the first time it is needed.
-      if (!exists(L.marker)) await this.install();
-      if (venvMoved(L, undefined, exists)) {
-        say('The drive letter changed, so search is being set up again for this PC. Downloads already on the drive are reused.');
-        fs.rmSync(L.venv, { recursive: true, force: true });
-        await this.install();
-      }
-      say('Starting local SearXNG');
-      child = spawnFn(L.python, ['-m', 'searx.webapp'], { cwd: L.src, windowsHide: true, env: { ...process.env, SEARXNG_SETTINGS_PATH: L.settings, PYTHONPATH: L.src } });
-      child.stdout?.on('data', (c) => String(c).split(/\r?\n/).filter(Boolean).forEach(say));
-      child.stderr?.on('data', (c) => String(c).split(/\r?\n/).filter(Boolean).forEach(say));
-      child.on('close', (code) => { say(`Local SearXNG stopped (code ${code}).`); child = null; });
-      for (let i = 0; i < 60; i++) {
-        if (!child) throw new Error('Local SearXNG stopped while starting. See its log under Web search.');
-        if (await health()) return this.status();
-        await new Promise((r) => setTimeout(r, 1000));
-      }
-      this.stop();
-      throw new Error('Local SearXNG did not answer within a minute.');
+      // One start at a time: two quick callers would otherwise spawn two servers on the same port and leak one.
+      if (starting) return starting;
+      starting = (async () => {
+        if (child && await health()) return this.status();
+        // The Windows app sets the server up on its own the first time it is needed.
+        if (!exists(L.marker)) await this.install();
+        if (venvMoved(L, undefined, exists)) {
+          say('The drive letter changed, so search is being set up again for this PC. Downloads already on the drive are reused.');
+          fs.rmSync(L.venv, { recursive: true, force: true });
+          await this.install();
+        }
+        say('Starting local SearXNG');
+        child = spawnFn(L.python, ['-m', 'searx.webapp'], { cwd: L.src, windowsHide: true, env: { ...process.env, SEARXNG_SETTINGS_PATH: L.settings, PYTHONPATH: L.src } });
+        child.stdout?.on('data', (c) => String(c).split(/\r?\n/).filter(Boolean).forEach(say));
+        child.stderr?.on('data', (c) => String(c).split(/\r?\n/).filter(Boolean).forEach(say));
+        child.on('close', (code) => { say(`Local SearXNG stopped (code ${code}).`); child = null; });
+        for (let i = 0; i < 60; i++) {
+          if (!child) throw new Error('Local SearXNG stopped while starting. See its log under Web search.');
+          if (await health()) return this.status();
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+        this.stop();
+        throw new Error('Local SearXNG did not answer within a minute.');
+      })().finally(() => { starting = null; });
+      return starting;
     },
     stop() {
       if (child) { try { child.kill(); } catch { /* gone */ } child = null; }

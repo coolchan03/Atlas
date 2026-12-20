@@ -5,8 +5,14 @@
  */
 import { isCodingConversation } from './codingChat';
 import { isMcpToolName } from '../mcp/toolExtension';
-import { classifyTool } from '../services/tools/toolPolicy';
 import { isCodingRunGranted } from '../services/tools/toolApprovals';
+
+/** The built-in tools a coding run approval covers. GitHub changes, machine controls and MCP tools are not in this list. */
+const CODING_RUN_TOOLS = new Set([
+  'coding_task', 'coding_tasks', 'write_file', 'manage_document', 'list_files', 'read_file', 'search_code',
+  'update_project_document', 'create_web_page', 'build_mini_app', 'run_code', 'run_checks', 'check_page',
+  'run_shell', 'debug_code', 'step_plan', 'work_plan', 'web_search', 'read_url',
+]);
 
 /** True when this chat runs on the Coder as a normal coding chat: not private, and in a coding or GitHub project. */
 export function isCodingChatId(chatId: string | undefined): boolean {
@@ -24,10 +30,10 @@ export function isCodingChatId(chatId: string | undefined): boolean {
   }
 }
 
-/** Tools a coding run approval covers: built-in tools that do not send, and no MCP server tool. */
+/** Tools a coding run approval covers: only the listed coding tools, never an MCP, GitHub or machine-control tool. */
 export function runGrantCoversTool(name: string): boolean {
   if (isMcpToolName(name)) return false;
-  return classifyTool(name) !== 'send';
+  return CODING_RUN_TOOLS.has(name);
 }
 
 /** True when this call runs without a prompt because the chat has a run approval that covers it. */

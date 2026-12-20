@@ -15,6 +15,8 @@ import Icon from 'react-native-vector-icons/Feather';
 import { AttachStep } from 'react-native-spotlight-tour';
 import { Button } from '../components/Button';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
+import { AppSheet } from '../components/AppSheet';
+import { PhoneActionList, type PhoneAction } from '../phone/PhoneActionSheet';
 import { AnimatedEntry } from '../components/AnimatedEntry';
 import { AnimatedListItem } from '../components/AnimatedListItem';
 import { useFocusTrigger } from '../hooks/useFocusTrigger';
@@ -51,6 +53,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
   // Folders (projects with projects inside) open and close with a tap, and show what is inside them.
   const [openFolders, setOpenFolders] = useState<Set<string>>(new Set());
+  const [menuProject, setMenuProject] = useState<Project | null>(null);
   const toggleFolder = (id: string) => setOpenFolders((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   // Get chat count for a project
@@ -99,6 +102,19 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
     navigation.navigate('ProjectEdit', {});
   };
 
+  const togglePin = (project: Project) => {
+    try { updateProject(project.id, { isPinned: !project.isPinned }); }
+    catch (error: any) { setAlertState(showAlert('Cannot pin project', String(error?.message || error))); }
+  };
+
+  /** Long-press actions for a project row. */
+  const projectActions = (project: Project): PhoneAction[] => [
+    { id: 'open', label: 'Open', icon: 'folder', onPress: () => handleProjectPress(project) },
+    { id: 'edit', label: 'Edit', icon: 'edit-2', onPress: () => navigation.navigate('ProjectEdit', { projectId: project.id }) },
+    { id: 'pin', label: project.isPinned ? 'Unpin' : 'Pin', icon: 'star', onPress: () => togglePin(project) },
+    { id: 'delete', label: 'Delete', icon: 'trash-2', onPress: () => handleDeleteProject(project) },
+  ];
+
   const renderProject = ({ item: row, index }: { item: Row<Project>; index: number }) => {
     const item = row.project;
     const chatCount = getChatCount(item.id);
@@ -115,6 +131,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
           trigger={focusTrigger}
           style={[styles.projectItem, { marginLeft: row.depth * SPACING.lg }, split && item.id === selectedId && styles.projectItemSelected]}
           onPress={() => handleProjectPress(item)}
+          onLongPress={() => setMenuProject(item)}
           testID={`project-row-${item.id}`}
         >
           <View style={styles.projectIcon}>
@@ -140,11 +157,8 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
             ) : null}
           </View>
           <TouchableOpacity accessibilityLabel={item.isPinned ? 'Unpin project' : 'Pin project'}
-            testID={`pin-project-${  item.id}`} style={staticStyles.h1}
-            onPress={() => {
-              try { updateProject(item.id, { isPinned: !item.isPinned }); }
-              catch (error: any) { setAlertState(showAlert('Cannot pin project', String(error?.message || error))); }
-            }}>
+            testID={`pin-project-${  item.id}`} style={staticStyles.h1} hitSlop={8}
+            onPress={() => togglePin(item)}>
             <Icon name="star" size={16} color={item.isPinned ? colors.primary : colors.textMuted} />
           </TouchableOpacity>
           {row.folder ? (
@@ -217,6 +231,9 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
           )}
         </View>
       )}
+      <AppSheet visible={!!menuProject} onClose={() => setMenuProject(null)} enableDynamicSizing title={menuProject?.name}>
+        <PhoneActionList actions={menuProject ? projectActions(menuProject) : []} onDone={() => setMenuProject(null)} />
+      </AppSheet>
       <CustomAlert {...alertState} onClose={() => setAlertState(hideAlert())} />
     </SafeAreaView>
   );

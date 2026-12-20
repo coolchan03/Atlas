@@ -7,7 +7,7 @@ import type { ToolDefinition } from './types';
 import { folderForCommand } from '../../coding/workFolder';
 import { decideShell, useShellPolicy } from './shellPolicy';
 
-type ShellReply = { code?: number; output?: string; truncated?: boolean; stopped?: boolean; __err?: { message: string } };
+type ShellReply = { code?: number; output?: string; truncated?: boolean; stopped?: boolean; timedOut?: boolean; __err?: { message: string } };
 type ShellHost = { shell?: {
   run: (req: Record<string, unknown>) => Promise<ShellReply>;
   start?: (req: Record<string, unknown>) => Promise<ShellReply>;
@@ -48,6 +48,7 @@ export async function runShellCommand(command: string, folder?: string): Promise
   if (reply.__err) return `The command did not run: ${reply.__err.message}`;
   const partial = String(reply.output ?? '').trim() ? `\n${String(reply.output).slice(-REPLY_CHARS)}` : '';
   if (reply.stopped) return `The person stopped the command.${partial}`;
+  if (reply.timedOut) return `The command reached the time limit (30 minutes) and was stopped.${partial}`;
   const out = String(reply.output ?? '');
   const shown = out.length > REPLY_CHARS ? `[earlier output left out]\n${out.slice(-REPLY_CHARS)}` : out;
   const note = reply.truncated ? '\n[the command printed more than the app keeps; the end was cut]' : '';

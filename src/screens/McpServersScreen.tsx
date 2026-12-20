@@ -104,6 +104,7 @@ export const McpServersScreen: React.FC = () => {
   const [note, setNote] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [refreshingAll, setRefreshingAll] = useState(false);
   const [jsonOpen, setJsonOpen] = useState(false);
   const [jsonText, setJsonText] = useState('');
 
@@ -111,9 +112,11 @@ export const McpServersScreen: React.FC = () => {
     setError(null); setNote(null);
     if (!name.trim() || !url.trim()) { setError('Give the server a name and an address.'); return; }
     setAdding(true);
+    const addedName = name.trim();
     try {
       await addServer({ name, url, token });
       setName(''); setUrl(''); setToken('');
+      setNote(`Added ${addedName}.`);
     } catch (e) { setError(String((e as Error)?.message || e)); } finally { setAdding(false); }
   };
 
@@ -138,6 +141,7 @@ export const McpServersScreen: React.FC = () => {
   ]);
 
   const refreshOne = async (id: string) => { setBusyId(id); await refreshServer(id); setBusyId(null); };
+  const refreshEvery = async () => { setRefreshingAll(true); try { await refreshAll(); } finally { setRefreshingAll(false); } };
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -146,8 +150,8 @@ export const McpServersScreen: React.FC = () => {
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>MCP tool servers</Text>
-        <TouchableOpacity accessibilityLabel="Check every server again" onPress={() => { void refreshAll(); }} style={styles.backButton} testID="mcp-refresh-all">
-          <Icon name="refresh-cw" size={18} color={colors.text} />
+        <TouchableOpacity accessibilityLabel="Check every server again" accessibilityRole="button" accessibilityState={{ busy: refreshingAll, disabled: refreshingAll }} disabled={refreshingAll} onPress={() => { void refreshEvery(); }} style={[styles.backButton, refreshingAll && styles.buttonDisabled]} testID="mcp-refresh-all">
+          {refreshingAll ? <ActivityIndicator size="small" color={colors.text} /> : <Icon name="refresh-cw" size={18} color={colors.text} />}
         </TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={[styles.content, wide.column]} keyboardShouldPersistTaps="handled">

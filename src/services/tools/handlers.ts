@@ -68,7 +68,12 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'morning_digest') return (await import('../../digest/gather')).morningDigestText();
   if (PERSON_TOOL_NAMES.has(call.name)) return (await import('./personTools')).runPersonTool(call);
   if (RESUME_TOOL_IDS.has(call.name)) return runResumeTool(call.name, call.arguments ?? {});
-  if (call.name === 'step_plan') markPlanned(call.context?.conversationId); // the plan-first rule for coding_task reads this
+  if (call.name === 'step_plan') {
+    const plan = runWorkTool(call.name, call.arguments ?? {});
+    // Only a saved plan counts for the plan-first rule; a refused plan must not unlock a big coding_task.
+    markPlanned(call.context?.conversationId);
+    return plan;
+  }
   if (WORK_TOOL_IDS.has(call.name)) return runWorkTool(call.name, call.arguments ?? {});
   if (ROLE_TOOL_IDS.has(call.name)) return runRoleTool(call.name, call.arguments ?? {});
   if (STORY_BIBLE_TOOL_IDS.has(call.name)) return runStoryBibleTool(call);

@@ -6,6 +6,7 @@ import { completeSmallTask } from '../../../src/services/engines';
 import { llmService } from '../../../src/services/llm';
 import { liteRTService } from '../../../src/services/litert';
 import { useAppStore } from '../../../src/stores/appStore';
+import { useRemoteServerStore } from '../../../src/stores/remoteServerStore';
 
 let prepare: jest.SpyInstance;
 let raw: jest.SpyInstance;
@@ -27,7 +28,10 @@ beforeEach(() => {
   jest.spyOn(llmService, 'isModelLoaded').mockReturnValue(false);
 });
 
-afterEach(() => { jest.restoreAllMocks(); });
+afterEach(() => {
+  jest.restoreAllMocks();
+  useRemoteServerStore.setState({ activeServerId: null, activeRemoteTextModelId: null } as never);
+});
 
 it('runs a small task on the active LiteRT model instead of the unloaded llama engine', async () => {
   const reply = await completeSmallTask([{ id: '1', role: 'user', content: 'Reply with JSON', timestamp: 0 }], 'busy');
@@ -41,4 +45,16 @@ it('runs a small task on the active LiteRT model instead of the unloaded llama e
 it('says the model is busy while the active engine is writing a chat answer', async () => {
   liteGenerating.mockReturnValue(true);
   await expect(completeSmallTask([{ id: '1', role: 'user', content: 'x', timestamp: 0 }], 'The model is busy.')).rejects.toThrow('The model is busy.');
+});
+
+it('does not send a small task to a selected remote server when no remote model is in use', async () => {
+  useAppStore.setState({ downloadedModels: [], activeModelId: null, loadedTextModelId: null });
+  (liteRTService.isModelLoaded as jest.Mock).mockReturnValue(false);
+  (llmService.isModelLoaded as jest.Mock).mockReturnValue(false);
+  useRemoteServerStore.setState({ activeServerId: 'server-1', activeRemoteTextModelId: null } as never);
+  const generate = jest.spyOn(llmService, 'generateResponse').mockResolvedValue('from the local engine' as never);
+  const reply = await completeSmallTask([{ id: '1', role: 'user', content: 'write a file', timestamp: 0 }], 'busy');
+  expect(reply).toBe('from the local engine');
+  expect(generate).toHaveBeenCalledWith(expect.any(Array), { disableThinking: true });
+  expect(raw).not.toHaveBeenCalled();
 });

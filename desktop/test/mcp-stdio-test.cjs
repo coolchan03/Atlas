@@ -1,7 +1,9 @@
 'use strict';
 // Local MCP servers: a real Node child speaks newline JSON-RPC; replies match their request, and stopAll ends it.
 const assert = require('node:assert');
+const { spawn } = require('node:child_process');
 const mcpStdio = require('../lib/mcpStdio.cjs');
+const hungChildren = [];
 
 const ECHO = [
   'let buf = "";',
@@ -43,5 +45,17 @@ const ECHO = [
   assert.ok(missing instanceof Error && /Could not start|stopped|Could not send/.test(missing.message));
 
   mcp.stopAll();
+
+  // A hung server is stopped and forgotten on timeout, so the next call starts a fresh one instead of waiting forever.
+  const hung = mcpStdio.create({ timeoutMs: 250, spawnFn: (...args) => { hungChildren.push(spawn(...args)); return hungChildren.at(-1); } });
+  const hangingScript = 'process.stdin.resume(); setInterval(() => {}, 1000);';
+  const hangServer = { command: process.execPath, args: ['-e', hangingScript] };
+  await assert.rejects(hung.request(hangServer, { jsonrpc: '2.0', id: 1, method: 'tools/list' }), /did not answer in time/);
+  assert.strictEqual(hungChildren.length, 1, 'first call started one child');
+  for (let i = 0; i < 20 && hungChildren[0].exitCode === null && hungChildren[0].signalCode === null; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(hungChildren[0].exitCode !== null || hungChildren[0].signalCode !== null, 'the hung child was stopped');
+  await assert.rejects(hung.request(hangServer, { jsonrpc: '2.0', id: 2, method: 'tools/list' }), /did not answer in time/);
+  assert.strictEqual(hungChildren.length, 2, 'the next call started a fresh child');
+  hung.stopAll();
   console.log('mcp-stdio-test: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

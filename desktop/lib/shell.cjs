@@ -21,8 +21,8 @@ const OUTPUT_CAP = 4 * 1024 * 1024;
 const BLOCKED = [
   [/\bformat-volume\b|\bformat(\.com)?\s+[a-z]:/i, 'formatting a drive'],
   [/\b(clear-disk|diskpart|remove-partition|initialize-disk)\b/i, 'changing disks or partitions'],
-  [/\b(rm|rmdir|del|erase|remove-item|ri)\b[^\n]*(-recurse|-r\w*|\/s\b|-force)[^\n]*(\s|['"])([a-z]:\\?|\/|~|\$env:(userprofile|systemroot|windir|programfiles)\\?)(\s|['"]|$|\*)/i, 'deleting a whole drive or system folder'],
-  [/\b(rm|del|erase|remove-item|ri)\b[^\n]*([a-z]:\\(windows|users|program files)\b)/i, 'deleting system folders'],
+  [/\b(rm|rmdir|rd|del|erase|remove-item|ri)\b[^\n]*(-recurse|-r\w*|\/s\b|-force)[^\n]*(\s|['"])([a-z]:\\?|\/|~|\$env:(userprofile|systemroot|windir|programfiles)\\?)(\s|['"]|$|\*)/i, 'deleting a whole drive or system folder'],
+  [/\b(rm|rd|del|erase|remove-item|ri)\b[^\n]*([a-z]:\\(windows|users|program files)\b)/i, 'deleting system folders'],
   [/\b(stop-computer|restart-computer|shutdown(\.exe)?|logoff)\b/i, 'shutting down or restarting the PC'],
   [/\b(bcdedit|bootrec|cipher\s+\/w)\b/i, 'changing boot settings or wiping free space'],
   [/\bset-executionpolicy\b|\breg(\.exe)?\s+(delete|add)\b[^\n]*\b(hklm|hkey_local_machine)\b/i, 'changing system security or the registry'],
@@ -77,6 +77,7 @@ function startShell(req, onData = () => {}) {
   let out = '';
   let truncated = false;
   let stopped = false;
+  let timedOut = false;
   let closed = false;
   const add = (chunk) => {
     const text = chunk.toString('utf8');
@@ -93,10 +94,12 @@ function startShell(req, onData = () => {}) {
     else { try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill(); } }
     return true;
   };
-  const timer = setTimeout(kill, TIMEOUT_MS);
+  // `timeoutMs` lets a caller (and the tests) use a shorter limit; the desktop host always keeps the default 30 minutes.
+  const limit = Number.isFinite(req.timeoutMs) && req.timeoutMs > 0 ? req.timeoutMs : TIMEOUT_MS;
+  const timer = setTimeout(() => { if (kill()) timedOut = true; }, limit);
   const done = new Promise((resolve) => {
-    child.on('error', (e) => { closed = true; clearTimeout(timer); resolve({ code: -1, output: String(e.message || e), truncated, stopped }); });
-    child.on('close', (code) => { closed = true; clearTimeout(timer); resolve({ code: code ?? -1, output: out, truncated, stopped }); });
+    child.on('error', (e) => { closed = true; clearTimeout(timer); resolve({ code: -1, output: String(e.message || e), truncated, stopped, timedOut }); });
+    child.on('close', (code) => { closed = true; clearTimeout(timer); resolve({ code: code ?? -1, output: out, truncated, stopped, timedOut }); });
   });
   return { done, stop: () => { const did = kill(); if (did) stopped = true; return did; } };
 }

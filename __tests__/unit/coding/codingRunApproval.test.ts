@@ -22,7 +22,10 @@ describe('coding run approval', () => {
     for (const tool of ['write_file', 'manage_document', 'coding_task', 'run_shell', 'run_checks', 'create_web_page', 'web_search', 'read_file']) {
       expect(runGrantCoversTool(tool)).toBe(true);
     }
-    for (const tool of ['browse_click', 'browse_type', 'github_create_pull_request', 'github_merge_pr', 'mcp__home__list_notes']) {
+    for (const tool of [
+      'browse_click', 'browse_type', 'browse_autofill', 'github_create_pull_request', 'github_merge_pr', 'github_write',
+      'github_upload', 'github_publish', 'github_open_pr', 'github_run_workflow', 'screen_click', 'screen_type', 'screen_key', 'mcp__home__list_notes',
+    ]) {
       expect(runGrantCoversTool(tool)).toBe(false);
     }
   });

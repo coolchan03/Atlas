@@ -43,6 +43,7 @@ describe('McpServersScreen', () => {
     expect(screen.getByTestId(`mcp-server-${id}`)).toBeTruthy();
     await waitFor(() => expect(screen.getByText(/Connected · 1 tool/)).toBeTruthy());
     expect(screen.getByText(/Tools: list_notes/)).toBeTruthy();
+    expect(screen.getByTestId('mcp-note').props.children).toContain('Added Home notes');
 
     fetchMock
       .mockResolvedValueOnce(reply({ jsonrpc: '2.0', id: 3, result: { serverInfo: { name: 'Notes 2' } } }))

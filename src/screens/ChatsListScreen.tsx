@@ -107,7 +107,7 @@ function ProjectFolderRow({ row, open, selecting, picked, showingArchived, style
         {!row.locked && <Text style={styles.chatPreview}>{row.count} {row.count === 1 ? 'chat' : 'chats'}</Text>}
       </View>
       {!row.locked && !showingArchived && !selecting && (
-        <TouchableOpacity onPress={onArchive} accessibilityLabel={`Archive ${row.name}`} testID={`project-chat-folder-archive-${row.projectId}`} style={staticStyles.h4}>
+        <TouchableOpacity onPress={onArchive} accessibilityLabel={`Archive ${row.name}`} testID={`project-chat-folder-archive-${row.projectId}`} style={staticStyles.h4} hitSlop={8}>
           <Icon name="archive" size={17} color={colors.textMuted} />
         </TouchableOpacity>
       )}
@@ -116,6 +116,38 @@ function ProjectFolderRow({ row, open, selecting, picked, showingArchived, style
         ? <Icon name={picked ? 'check-circle' : 'circle'} size={18} color={picked ? colors.primary : colors.textMuted} testID={`project-chat-folder-check-${row.projectId}`} />
         : <Icon name={open ? 'chevron-down' : 'chevron-right'} size={18} color={colors.textMuted} />}
     </TouchableOpacity>
+  );
+}
+
+/** Shown when the list has no rows: a hint for the current view, and a New Chat button on the normal chat list. */
+function ChatsEmptyState({ showArchived, searching, hasModels, focusTrigger, styles, colors, onNewChat }: {
+  showArchived: boolean; searching: boolean; hasModels: boolean; focusTrigger: number; styles: any; colors: any; onNewChat: () => void;
+}) {
+  const title = showArchived && !searching ? 'No archived chats' : 'No Chats Yet';
+  let hint = 'Download a model from the Models tab to start chatting.';
+  if (searching) hint = 'No matching chats or projects.';
+  else if (showArchived) hint = 'Chats you archive appear here.';
+  else if (hasModels) hint = 'Start a new conversation to begin chatting with your local AI.';
+  return (
+    <View style={styles.emptyState}>
+      <AnimatedEntry index={0} staggerMs={60} trigger={focusTrigger}>
+        <View style={styles.emptyIcon}>
+          <Icon name={showArchived ? 'archive' : 'message-circle'} size={32} color={colors.textMuted} />
+        </View>
+      </AnimatedEntry>
+      <AnimatedEntry index={1} staggerMs={60} trigger={focusTrigger}>
+        <Text style={styles.emptyTitle}>{title}</Text>
+      </AnimatedEntry>
+      <AnimatedEntry index={2} staggerMs={60} trigger={focusTrigger}>
+        <Text style={styles.emptyText}>{hint}</Text>
+      </AnimatedEntry>
+      {hasModels && !showArchived && (
+        <AnimatedListItem index={3} staggerMs={60} trigger={focusTrigger} hapticType="impactLight" style={styles.emptyButton} onPress={onNewChat}>
+          <Icon name="plus" size={18} color={colors.primary} />
+          <Text style={styles.emptyButtonText}>New Chat</Text>
+        </AnimatedListItem>
+      )}
+    </View>
   );
 }
 
@@ -207,7 +239,10 @@ export const ChatsListScreen: React.FC = () => {
     else navigation.navigate('Chat', route);
   };
 
-  const { selecting, picked, pickedProjects, count, togglePick, togglePickProject, startSelecting, startSelectingProject, stopSelecting, runBulk } = useChatSelection(setAlertState);
+  // Project chats are grouped into expandable folders; no duplicate top-level rows.
+  const sortedConversations = useMemo(() => visibleConversations(conversations, hideLocked, vaultOpen)
+    .filter(c => !!c.isArchived === showArchived), [conversations, hideLocked, vaultOpen, showArchived]);
+  const { selecting, picked, pickedProjects, count, togglePick, togglePickProject, startSelecting, startSelectingProject, stopSelecting, runBulk } = useChatSelection(setAlertState, sortedConversations);
   const handleChatPress = (conversation: Conversation) => { if (selecting) { togglePick(conversation.id); } else { setActiveConversation(conversation.id); openChat({ conversationId: conversation.id }); } };
 
   const handleNewChat = (privateChat = false) => {
@@ -233,7 +268,7 @@ export const ChatsListScreen: React.FC = () => {
         setAlertState,
         onAttemptStart: () => setIsModelLoading(true),
         onAttemptEnd: () => setIsModelLoading(false),
-        onSuccess: () => { setShowModelSelector(false); navigation.navigate('Chat', pendingPrivateChat ? { privateChat: true } : {}); },
+        onSuccess: () => { setShowModelSelector(false); openChat(pendingPrivateChat ? { privateChat: true } : {}); },
       },
     );
   };
@@ -245,7 +280,7 @@ export const ChatsListScreen: React.FC = () => {
         setAlertState,
         onAttemptStart: () => setIsModelLoading(true),
         onAttemptEnd: () => setIsModelLoading(false),
-        onSuccess: () => { setShowModelSelector(false); navigation.navigate('Chat', pendingPrivateChat ? { privateChat: true } : {}); },
+        onSuccess: () => { setShowModelSelector(false); openChat(pendingPrivateChat ? { privateChat: true } : {}); },
       },
     );
   };
@@ -279,7 +314,7 @@ export const ChatsListScreen: React.FC = () => {
     const project = item.projectId ? getProject(item.projectId) : null;
 
     return (
-      <Swipeable overshootRight={false} renderRightActions={() => <ChatSwipeActions chat={item} index={index} onDelete={chatOptions.confirmDelete} onMore={chatOptions.open} />}>
+      <Swipeable enabled={!selecting} overshootRight={false} renderRightActions={() => <ChatSwipeActions chat={item} index={index} onDelete={chatOptions.confirmDelete} onMore={chatOptions.open} />}>
         <AnimatedListItem
           index={index}
           trigger={focusTrigger}
@@ -298,9 +333,6 @@ export const ChatsListScreen: React.FC = () => {
     );
   };
 
-  // Project chats are grouped into expandable folders; no duplicate top-level rows.
-  const sortedConversations = useMemo(() => visibleConversations(conversations, hideLocked, vaultOpen)
-    .filter(c => !!c.isArchived === showArchived), [conversations, hideLocked, vaultOpen, showArchived]);
   // The search runs once the typing pauses, and only again when the chats or the words change (not on every unrelated render).
   const settledSearch = useDebouncedValue(searchText, SEARCH_PAUSE_MS);
   // Clearing the box shows the whole list at once; only typing waits for a pause.
@@ -363,29 +395,8 @@ export const ChatsListScreen: React.FC = () => {
         </View>
       )}
       {chatRows.length === 0 ? (
-        <View style={styles.emptyState}>
-          <AnimatedEntry index={0} staggerMs={60} trigger={focusTrigger}>
-            <View style={styles.emptyIcon}>
-              <Icon name="message-circle" size={32} color={colors.textMuted} />
-            </View>
-          </AnimatedEntry>
-          <AnimatedEntry index={1} staggerMs={60} trigger={focusTrigger}>
-            <Text style={styles.emptyTitle}>No Chats Yet</Text>
-          </AnimatedEntry>
-          <AnimatedEntry index={2} staggerMs={60} trigger={focusTrigger}>
-            <Text style={styles.emptyText}>
-              {query ? 'No matching chats or projects.' : hasModels
-                ? 'Start a new conversation to begin chatting with your local AI.'
-                : 'Download a model from the Models tab to start chatting.'}
-            </Text>
-          </AnimatedEntry>
-          {hasModels && (
-            <AnimatedListItem index={3} staggerMs={60} trigger={focusTrigger} hapticType="impactLight" style={styles.emptyButton} onPress={() => handleNewChat()}>
-              <Icon name="plus" size={18} color={colors.primary} />
-              <Text style={styles.emptyButtonText}>New Chat</Text>
-            </AnimatedListItem>
-          )}
-        </View>
+        <ChatsEmptyState showArchived={showArchived} searching={!!query} hasModels={hasModels} focusTrigger={focusTrigger}
+          styles={styles} colors={colors} onNewChat={() => handleNewChat()} />
       ) : (
         <FlatList
           data={chatRows}
@@ -440,7 +451,7 @@ export const ChatsListScreen: React.FC = () => {
         }}
         onSelectionComplete={() => {
           setShowModelSelector(false);
-          navigation.navigate('Chat', { privateChat: pendingPrivateChat });
+          openChat({ privateChat: pendingPrivateChat });
         }}
       />
       </ChatsSplitFrame>

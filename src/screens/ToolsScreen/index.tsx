@@ -248,7 +248,7 @@ export const ToolsScreen: React.FC = () => {
         </View>
         )}
 
-        {!safeMode && <WebSearchSettings />}
+        {!safeMode && !conv && <WebSearchSettings />}
 
 
         {conv && <ChatApprovalSwitch chatId={conv.id} tools={shownTools.filter((tool) => enabledTools.includes(tool.id))} allowed={allowedHere} />}

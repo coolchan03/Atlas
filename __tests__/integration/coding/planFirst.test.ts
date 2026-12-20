@@ -59,3 +59,14 @@ it('refuses a big coding_task from the model until step_plan has run in that cha
   expect(allowed.error).toBeUndefined();
   expect(DT.writeFile).toHaveBeenCalledTimes(1);
 });
+
+it('does not count a refused step_plan as a plan', async () => {
+  (completeSmallTask as jest.Mock).mockResolvedValue(files(1));
+  const ctx = { conversationId: 'conv-4' };
+
+  const bad = await executeToolCall({ id: 'p1', name: 'step_plan', arguments: { titles: 'not json' }, context: ctx });
+  expect(bad.error).toBeTruthy();
+  const refused = await executeToolCall({ id: 'p2', name: 'coding_task', arguments: { task: BIG }, context: ctx });
+  expect(refused.content).toMatch(/needs a plan first/);
+  expect(DT.writeFile).not.toHaveBeenCalled();
+});

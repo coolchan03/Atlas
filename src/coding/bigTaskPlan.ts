@@ -41,7 +41,7 @@ export async function planCodingSteps(task: string): Promise<string[]> {
  * Plans a big job, then runs each step. `post` receives each piece of text for the chat, in order. A step that fails stops the run and
  * says which step failed, so the person can fix it and ask for the rest.
  */
-export async function runPlannedCoding(job: { task: string; projectId: string; conversationId?: string }, post: (text: string) => void): Promise<void> {
+export async function runPlannedCoding(job: { task: string; projectId?: string; conversationId?: string }, post: (text: string) => void): Promise<void> {
   const { task, projectId, conversationId } = job;
   const titles = await planCodingSteps(task);
   if (titles.length < 2) {
@@ -84,7 +84,7 @@ export function improveTaskFor(task: string, area: 'code' | 'ui' | 'ux', round: 
  * for models that cannot call tools; the Coder agent follows the same stages through its prompt and tool loop.
  */
 export async function runStagedCoding(
-  job: { task: string; projectId: string; conversationId?: string },
+  job: { task: string; projectId?: string; conversationId?: string },
   post: (text: string) => void,
 ): Promise<void> {
   const { task, projectId, conversationId } = job;

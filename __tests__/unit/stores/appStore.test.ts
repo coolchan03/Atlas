@@ -1377,5 +1377,20 @@ describe('appStore', () => {
       expect(settings.temperature).not.toBe(1.9);
       expect(settings).toMatchObject({ userName: 'Alex', hapticsOff: true, appearance: { font: 'serif' } });
     });
+
+    it('keeps choices made on other screens, such as tools and thinking', () => {
+      const { useAppStore: store } = require('../../../src/stores/appStore');
+      store.getState().updateSettings({
+        temperature: 1.9, enabledTools: ['web_search'], safeMode: true, thinkingEnabled: true,
+        workThroughSteps: true, sendWhileBusy: 'interrupt', autoBackgroundModel: true,
+      });
+      store.getState().resetSettings();
+      const settings = store.getState().settings;
+      expect(settings.temperature).toBe(0.7);
+      expect(settings).toMatchObject({
+        enabledTools: ['web_search'], safeMode: true, thinkingEnabled: true,
+        workThroughSteps: true, sendWhileBusy: 'interrupt', autoBackgroundModel: true,
+      });
+    });
   });
 });

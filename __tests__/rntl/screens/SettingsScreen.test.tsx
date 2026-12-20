@@ -149,11 +149,12 @@ describe('SettingsScreen', () => {
     expect(getByText('Appearance')).toBeTruthy();
   });
 
-  it('calls setThemeMode when theme option is pressed', () => {
-    render(<SettingsScreen />);
-    // The theme options are the first three TouchableOpacity elements in the theme selector
-    // We can't easily target them by text since they use icons, but pressing them calls setThemeMode
-    // The three theme options are rendered - pressing one calls setThemeMode
+  it('calls setThemeMode when a labelled theme option is pressed', () => {
+    const { getByLabelText } = render(<SettingsScreen />);
+    const dark = getByLabelText('Theme: dark');
+    expect(getByLabelText('Theme: match device').props.accessibilityState).toEqual({ selected: true });
+    fireEvent.press(dark);
+    expect(mockSetThemeMode).toHaveBeenCalledWith('dark');
   });
 
   it('renders about section text', () => {

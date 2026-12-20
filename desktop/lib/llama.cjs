@@ -60,6 +60,8 @@ async function waitHealthy(port, child, deadlineMs, onTick) {
   const t0 = Date.now();
   for (;;) {
     if (child.exitCode !== null) throw new Error(`llama-server stopped while loading (exit code ${child.exitCode})`);
+    // A GPU build that crashes is ended by a signal, so exitCode stays null and only signalCode is set.
+    if (child.signalCode !== null) throw new Error(`llama-server stopped while loading (signal ${child.signalCode})`);
     try {
       const r = await fetch(`http://127.0.0.1:${port}/health`);
       if (r.status === 200) return;
@@ -255,4 +257,4 @@ function systemInfo() {
   return { platform: process.platform, arch: process.arch, cpus: os.cpus().length, cpuModel: os.cpus()[0]?.model || '', totalMem: os.totalmem(), freeMem: os.freemem() };
 }
 
-module.exports = { init, start, stop, stopAll, shutdown, capabilities, systemInfo, createLoadProgress, memory, parseProcStatus };
+module.exports = { init, start, stop, stopAll, shutdown, capabilities, systemInfo, createLoadProgress, memory, parseProcStatus, waitHealthy };

@@ -13,8 +13,13 @@ const TEXT_ENGINES = [liteRTService, llmService];
 export async function completeSmallTask(messages: Message[], busyMessage: string): Promise<string> {
   const active = getActiveEngineService();
   if (active?.isCurrentlyGenerating?.() || llmService.isCurrentlyGenerating() || liteRTService.isCurrentlyGenerating()) throw new Error(busyMessage);
-  // Goes through the active engine (llama, LiteRT or remote), so a phone that runs LiteRT models can write code too.
-  return generateStandalone(messages);
+  // Use the engine that is really in use: a loaded LiteRT or llama model, or a remote model picked for chat.
+  // A remote server that is only selected (no remote text model in use) must not take the job away from the local model.
+  const { activeServerId, activeRemoteTextModelId } = useRemoteServerStore.getState();
+  const remoteInUse = !!(activeServerId && activeRemoteTextModelId) && !llmService.isModelLoaded() && !liteRTService.isModelLoaded();
+  if (liteRTService.isModelLoaded() || llmService.isModelLoaded() || remoteInUse) return generateStandalone(messages);
+  // No local model is loaded yet and no remote model is in use: let the default llama engine load or report its own error.
+  return llmService.generateResponse(messages, { disableThinking: true });
 }
 
 /** Which accelerator the loaded local model runs on, and how many layers (for the settings and hint text). */

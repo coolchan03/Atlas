@@ -11,20 +11,20 @@ import { logIgnored } from '../../utils/logIgnored';
 /**
  * One rule for the composer in every coding chat. When the model can call tools, the chat uses the normal chat tool loop (the
  * Coder agent plans, writes, tests and fixes with its tools). The direct coding runner is only the fallback for a model that
- * cannot call tools, so a small local model can still write files. A coding chat with no project has no direct runner and always
- * uses the normal loop. Pure, so the rule is tested without a screen.
+ * cannot call tools, so a small local model can still write files. It writes into the chat's work folder, so a coding chat
+ * with no project can use it too. Pure, so the rule is tested without a screen.
  */
-export function usesDirectCodingSend(isCodingChat: boolean, hasProject: boolean, toolsReachable: boolean): boolean {
-  return isCodingChat && hasProject && !toolsReachable;
+export function usesDirectCodingSend(isCodingChat: boolean, _hasProject: boolean, toolsReachable: boolean): boolean {
+  return isCodingChat && !toolsReachable;
 }
 
-/** The composer's coding handler for a chat on a project; undefined when the chat has no project or no saved conversation yet. */
-export function codingModeHandler(conversationId: string | null | undefined, projectId: string | undefined): ((task: string) => void) | undefined {
-  if (!conversationId || !projectId) return undefined;
+/** The composer's coding handler for a saved chat; the project is optional, since the files can go in the chat's work folder. */
+export function codingModeHandler(conversationId: string | null | undefined, projectId?: string): ((task: string) => void) | undefined {
+  if (!conversationId) return undefined;
   return (task) => { sendCodingTask(conversationId, projectId, task).catch(logIgnored('sendCodingTask()')); };
 }
 
-export async function sendCodingTask(conversationId: string, projectId: string, task: string): Promise<void> {
+export async function sendCodingTask(conversationId: string, projectId: string | undefined, task: string): Promise<void> {
   const { addMessage } = useChatStore.getState();
   addMessage(conversationId, { role: 'user', content: `Coding task: ${task}` });
   // The task size sets the work: medium adds a review pass; large and extra large add a plan, debugging and improvement passes.

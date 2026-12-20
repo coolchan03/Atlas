@@ -18,6 +18,11 @@ describe('gateCodingTools', () => {
   it('lists every coding-only tool as one the others lose', () => {
     expect(gateCodingTools([...CODING_ONLY_TOOLS], { agentId: 'writer' })).toEqual([]);
   });
+
+  it('takes debug_code away from every agent but the Coder, because it writes fixes to files', () => {
+    expect(CODING_ONLY_TOOLS).toContain('debug_code');
+    expect(gateCodingTools(['calculator', 'debug_code'], { agentId: 'writer' })).toEqual(['calculator']);
+  });
 });
 
 describe('isCodingConversation', () => {

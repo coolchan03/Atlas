@@ -219,13 +219,11 @@ export const MyModelsScreen: React.FC = () => {
         <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>IMAGE MODELS ({imageModels.length})</Text>
         {imageModels.map((m) => (
           <View key={m.id} style={card}>
-            <View style={styles.rowCenter}>
-              <View style={styles.flexOne}>
-                <Text style={[styles.textBase, { color: colors.text }]}>{nicknames[m.id] || m.name}</Text>
-                <Text style={[styles.smallText, { color: colors.textMuted }]}>
-                  {fmtBytes(m.size || 0)} · {m.backend === 'sdcpp' ? `Original ${imageFamilyDisplay(m.nativeImageFamily)} weights` : (m.backend || 'model').toUpperCase()}
-                </Text>
-              </View>
+            <Text style={[styles.textBase, { color: colors.text }]}>{nicknames[m.id] || m.name}</Text>
+            <Text style={[styles.smallText, { color: colors.textMuted }]}>
+              {fmtBytes(m.size || 0)} · {m.backend === 'sdcpp' ? `Original ${imageFamilyDisplay(m.nativeImageFamily)} weights` : (m.backend || 'model').toUpperCase()}
+            </Text>
+            <View style={styles.actionRow}>
               <TouchableOpacity style={btn(colors.primary)} onPress={() => openNickname(m.id, m.name)}><Icon name="edit-2" size={14} color={colors.primary} /><Text style={[styles.actionLabel, { color: colors.primary }]}>Nickname</Text></TouchableOpacity>
               <TouchableOpacity style={btn(colors.primary)} disabled={!!busy}
                 onPress={() => navigation.navigate('ModelTest', { modelId: m.id, modelType: 'image' })}>

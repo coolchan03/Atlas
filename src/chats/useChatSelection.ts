@@ -8,7 +8,10 @@ import { applyBulkChatAction, bulkChatIds, type BulkChatAction } from './bulkCha
  * Select mode for the chats list: which chats and project folders are picked, and the bulk actions on them. Selection
  * starts from a long press on a chat or a folder; there is no select button.
  */
-export function useChatSelection(setAlertState: (state: AlertState) => void) {
+export function useChatSelection(
+  setAlertState: (state: AlertState) => void,
+  visibleChats: ReadonlyArray<{ id: string; projectId?: string | null }>,
+) {
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [pickedProjects, setPickedProjects] = useState<Set<string>>(new Set());
@@ -23,8 +26,8 @@ export function useChatSelection(setAlertState: (state: AlertState) => void) {
     moveToProject: (id: string, projectId: string | null) => useChatStore.getState().setConversationProject(id, projectId),
   };
   const runBulk = (action: BulkChatAction) => {
-    const chats = useChatStore.getState().conversations;
-    const ids = bulkChatIds(picked, pickedProjects, chats);
+    // Only the chats on screen are picked: a folder selected in the archived view acts on its archived chats.
+    const ids = bulkChatIds(picked, pickedProjects, visibleChats);
     const projects = [...pickedProjects];
     if (!ids.length && !projects.length) return;
     const run = () => {
@@ -35,7 +38,8 @@ export function useChatSelection(setAlertState: (state: AlertState) => void) {
     if (action === 'delete') {
       const chatsPart = `${ids.length} chat${ids.length === 1 ? '' : 's'}`;
       const projectsPart = projects.length ? ` and ${projects.length} project${projects.length === 1 ? '' : 's'}` : '';
-      setAlertState(showAlert('Delete selected items?', `${chatsPart}${projectsPart} will be deleted.`, [
+      const docsNote = projects.length ? ' Documents kept in the projects are deleted too.' : '';
+      setAlertState(showAlert('Delete selected items?', `${chatsPart}${projectsPart} will be deleted.${docsNote}`, [
         { text: 'Cancel', style: 'cancel', onPress: () => setAlertState(hideAlert()) },
         { text: 'Delete', style: 'destructive', onPress: () => { setAlertState(hideAlert()); run(); } },
       ]));

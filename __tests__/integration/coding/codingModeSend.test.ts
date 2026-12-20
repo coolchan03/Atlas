@@ -36,7 +36,17 @@ it('joins the coding paths: a coding chat uses the normal tool loop when the mod
   expect(usesDirectCodingSend(true, true, true)).toBe(false);
   expect(usesDirectCodingSend(true, false, true)).toBe(false);
   expect(usesDirectCodingSend(true, true, false)).toBe(true);
+  expect(usesDirectCodingSend(true, false, false)).toBe(true);
   expect(usesDirectCodingSend(false, true, false)).toBe(false);
+});
+
+it('runs the direct coding runner in a coding chat that has no project yet', async () => {
+  const { codingModeHandler } = require('../../../src/screens/ChatScreen/codingModeSend');
+  const handler = codingModeHandler('conv-1', undefined);
+  expect(handler).toBeDefined();
+  handler!('Add a hello constant');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(DT.writeFile).toHaveBeenCalledWith('src/hello.ts', 'export const hello = 1;', { conversationId: 'conv-1' });
 });
 
 it('writes files with no second prompt when the coding task itself was approved', async () => {

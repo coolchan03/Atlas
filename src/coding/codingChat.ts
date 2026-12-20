@@ -9,7 +9,7 @@ export const CODER_AGENT_ID = 'coder';
 
 /** Tools only the Coder gets. They write files, run code, or plan and review code changes. */
 export const CODING_ONLY_TOOLS: readonly string[] = [
-  'coding_task', 'run_code', 'check_page', 'run_checks', 'run_shell', 'plan_worktree', 'pr_checklist', 'build_gate_plan', 'draft_coding_rule',
+  'coding_task', 'debug_code', 'run_code', 'check_page', 'run_checks', 'run_shell', 'plan_worktree', 'pr_checklist', 'build_gate_plan', 'draft_coding_rule',
 ];
 
 /**

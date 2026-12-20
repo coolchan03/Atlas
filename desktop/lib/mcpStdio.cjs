@@ -88,6 +88,14 @@ function create({ spawnFn = spawn, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
     return entry;
   }
 
+  // A child that does not answer is stopped and forgotten, so the next call starts a fresh one instead of waiting on it forever.
+  function dropEntry(entry, error) {
+    entry.dead = true;
+    if (children.get(entry.key) === entry) children.delete(entry.key);
+    try { entry.child.kill(); } catch { /* already gone */ }
+    failAll(entry, error);
+  }
+
   function request(server, payload) {
     if (!server || typeof server.command !== 'string' || !server.command.trim()) {
       return Promise.reject(new Error('This local server has no command to run.'));
@@ -102,10 +110,7 @@ function create({ spawnFn = spawn, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
     const id = entry.nextId++;
     const line = `${JSON.stringify({ ...payload, id })}\n`;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        entry.pending.delete(id);
-        reject(new Error('The local server did not answer in time.'));
-      }, timeoutMs);
+      const timer = setTimeout(() => dropEntry(entry, new Error('The local server did not answer in time.')), timeoutMs);
       entry.pending.set(id, { resolve, reject, timer });
       try { entry.child.stdin.write(line); } catch {
         clearTimeout(timer);

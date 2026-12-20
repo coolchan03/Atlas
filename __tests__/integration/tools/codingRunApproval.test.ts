@@ -90,6 +90,45 @@ it('one approval for coding_task covers the files that task writes', async () =>
   expect(takeCodingWriteApproval()).toBe(false);
 });
 
+it('drops the write approval when a coding_task stops before it takes the mark', async () => {
+  const { takeCodingWriteApproval, clearCodingWriteApprovals } = require('../../../src/coding/codingWriteApproval');
+  clearCodingWriteApprovals();
+  const task: ToolCall = { id: 't2', name: 'coding_task', arguments: { task: 'write a small file' } };
+  const pending = runGatedTool(task, CODING_CHAT, async () => done('coding_task'));
+  const req = useToolApprovalRequests.getState().pending[0];
+  answerToolApproval(req.id, 'once');
+  await pending;
+  expect(takeCodingWriteApproval()).toBe(false);
+});
+
+it('one approval for debug_code covers the fixes it writes', async () => {
+  const { takeCodingWriteApproval, clearCodingWriteApprovals } = require('../../../src/coding/codingWriteApproval');
+  clearCodingWriteApprovals();
+  const call: ToolCall = { id: 'd1', name: 'debug_code', arguments: { error: 'TypeError' } };
+  let approved = false;
+  const run = jest.fn(async () => { approved = takeCodingWriteApproval(); return done('debug_code'); });
+  const pending = runGatedTool(call, CODING_CHAT, run);
+  const req = useToolApprovalRequests.getState().pending[0];
+  answerToolApproval(req.id, 'once');
+  expect((await pending).content).toBe('debug_code done');
+  expect(approved).toBe(true);
+  expect(takeCodingWriteApproval()).toBe(false);
+});
+
+it('does not cover GitHub writes or machine controls with a run approval', async () => {
+  useToolApprovals.getState().grantRun(CODING_CHAT);
+  for (const name of ['github_write', 'github_open_pr', 'screen_click', 'browse_autofill']) {
+    const call: ToolCall = { id: `x-${name}`, name, arguments: {} };
+    const run = jest.fn(async () => done(name));
+    const pending = runGatedTool(call, CODING_CHAT, run);
+    const req = useToolApprovalRequests.getState().pending[0];
+    expect(req.allowRun).toBe(false);
+    answerToolApproval(req.id, 'deny');
+    await pending;
+    expect(run).not.toHaveBeenCalled();
+  }
+});
+
 it('runs every call in a batch after Allow for this run is chosen once', async () => {
   const { preApproveToolCalls } = require('../../../src/services/tools/toolBatchApproval');
   const batch: ToolCall[] = [

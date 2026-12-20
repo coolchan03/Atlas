@@ -73,6 +73,7 @@ it('opens VS Code at the work-folder path and line', async () => {
 
 it('local SearXNG starts through the desktop and falls back to the built-in metasearch when it fails', async () => {
   useSearchSettings.setState({ provider: 'local', results: 3 });
+  replies['searxng:status'] = { url: 'http://127.0.0.1:8888', running: false, installed: true, installing: false };
   replies['searxng:start'] = { url: 'http://127.0.0.1:8888', running: true };
   const fetchMock = jest.fn(async (url: string) => {
     if (url.startsWith('http://127.0.0.1:8888/search')) return { ok: true, json: async () => ({ results: [{ title: 'Boil water', url: 'https://a.org', content: 'one minute' }] }) };
@@ -86,4 +87,11 @@ it('local SearXNG starts through the desktop and falls back to the built-in meta
   const r2 = await searchWeb('boil water', async () => [{ title: 'From Brave', snippet: 's', url: 'https://b.org' }]);
   expect(r2.provider).toBe('meta');
   expect(r2.notes[0]).toMatch(/local: Local SearXNG is not set up/);
+  // Setup can run for minutes, so a search does not wait: it notes the setup and falls back to metasearch.
+  replies['searxng:status'] = { url: 'http://127.0.0.1:8888', running: false, installed: false, installing: true };
+  const startsBefore = calls.filter(([name]) => name === 'searxng:start').length;
+  const r3 = await searchWeb('boil water', async () => [{ title: 'From Brave', snippet: 's', url: 'https://b.org' }]);
+  expect(r3.provider).toBe('meta');
+  expect(r3.notes[0]).toMatch(/local: Local SearXNG is still being set up/);
+  expect(calls.filter(([name]) => name === 'searxng:start').length).toBe(startsBefore);
 });

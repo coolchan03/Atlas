@@ -306,6 +306,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   liteRTMaxTokens: 4096,
 };
 
+/** Settings shown on other screens, so \"Reset All to Defaults\" in Model Settings does not change them. */
+export const RESET_KEEPS = ['enabledTools', 'safeMode', 'thinkingEnabled', 'workThroughSteps', 'sendWhileBusy', 'autoBackgroundModel'];
+
 function migrateEnabledTools(merged: any): void {
   const settings = merged.settings;
   if (!settings?.enabledTools || settings.toolsOffByDefault) return;
@@ -454,13 +457,14 @@ export const useAppStore = create<AppState>()(
           settings: { ...state.settings, ...(newSettings.maxTokens !== undefined && newSettings.maxTokensMode === undefined ? { maxTokensMode: 'manual' as const } : {}), ...newSettings },
         })),
       // Back to the defaults for every model setting. Personal choices that have no default (accent and
-      // font, bottom bar, name, tone, haptics) are not model settings and stay.
-      resetSettings: () => set((state) => ({
-        settings: {
-          ...Object.fromEntries(Object.entries(state.settings).filter(([key]) => !(key in DEFAULT_SETTINGS))),
-          ...DEFAULT_SETTINGS,
-        },
-      })),
+      // font, bottom bar, name, tone, haptics) and choices from other screens (tools, safe mode, thinking,
+      // steps, send while busy, background model) are not model settings and stay.
+      resetSettings: () => set((state) => {
+        const current = state.settings as unknown as Record<string, unknown>;
+        const kept = Object.fromEntries(Object.entries(current).filter(([key]) => !(key in DEFAULT_SETTINGS)));
+        const otherScreens = Object.fromEntries(RESET_KEEPS.map((key) => [key, current[key]]).filter(([, value]) => value !== undefined));
+        return { settings: { ...kept, ...DEFAULT_SETTINGS, ...otherScreens } };
+      }),
       // Image models (ONNX-based)
       downloadedImageModels: [],
       activeImageModelId: null,

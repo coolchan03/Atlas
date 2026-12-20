@@ -442,8 +442,11 @@ function buildLiteRTToolCallHandler(ctx: ToolLoopContext, conversationId: string
     }
     ctx.callbacks?.onToolCallStart?.(name, args as Record<string, any>);
     const stepId = live.startStep(conversationId, describeToolCall(name, args));
-    const toolCall: ToolCall = { id: `native-tc-${Date.now()}`, name, arguments: args as Record<string, any> };
-    if (ctx.projectId) (toolCall as any).context = { projectId: ctx.projectId };
+    const userMessage = getLastUserQuery(ctx.messages);
+    const toolCall: ToolCall = {
+      id: `native-tc-${Date.now()}`, name, arguments: args as Record<string, any>,
+      context: { ...(ctx.projectId ? { projectId: ctx.projectId } : {}), conversationId, userMessage },
+    };
     // Route EVERY outcome through the same contract as the JS loop: a throw becomes a
     // typed error result (it never crashes the native turn), and the string handed to
     // the model (toolResultModelContent) is never empty — a failure/empty is stated

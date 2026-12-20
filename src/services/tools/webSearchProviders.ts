@@ -229,8 +229,14 @@ async function meta(q: string, n: number, braveFallback?: (q: string) => Promise
 /** SearXNG on this PC: the Windows app starts it if needed (desktop/lib/searxng.cjs), then it is asked like any SearXNG server. */
 async function local(q: string, n: number): Promise<WebResult[]> {
   const { callDesktop } = require('../../windowsHost/host') as typeof import('../../windowsHost/host');
-  const status = await callDesktop<{ url: string; running: boolean }>('searxng:start');
-  return searxng(q, n, status.url);
+  type LocalStatus = { url: string; running: boolean; installed?: boolean; installing?: boolean };
+  // Setup installs Python and SearXNG and can take several minutes, which is longer than one search may wait.
+  // Say so at once, so the search falls back to the built-in metasearch instead of timing out.
+  const status = await callDesktop<LocalStatus>('searxng:status');
+  if (status?.installing) throw new Error('Local SearXNG is still being set up. Try again in a few minutes.');
+  if (status && status.installed === false) throw new Error('Local SearXNG is not set up yet. Set it up under Web search.');
+  const ready = status?.running ? status : await callDesktop<LocalStatus>('searxng:start');
+  return searxng(q, n, ready.url);
 }
 
 const RUNNERS: Partial<Record<SearchProvider, (q: string, n: number) => Promise<WebResult[]>>> = {

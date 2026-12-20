@@ -104,12 +104,16 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.themeToggleLabel}>Theme</Text>
             <View style={styles.themeSelector}>
               {([
-                { mode: 'system' as const, icon: 'monitor' },
-                { mode: 'light' as const, icon: 'sun' },
-                { mode: 'dark' as const, icon: 'moon' },
-              ]).map(({ mode, icon }) => (
+                { mode: 'system' as const, icon: 'monitor', label: 'Theme: match device' },
+                { mode: 'light' as const, icon: 'sun', label: 'Theme: light' },
+                { mode: 'dark' as const, icon: 'moon', label: 'Theme: dark' },
+              ]).map(({ mode, icon, label }) => (
                 <TouchableOpacity
                   key={mode}
+                  testID={`theme-option-${mode}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected: themeMode === mode }}
                   style={[
                     styles.themeSelectorOption,
                     themeMode === mode && styles.themeSelectorOptionActive,
