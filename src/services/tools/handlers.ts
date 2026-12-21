@@ -58,6 +58,9 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     return 'Off-grid mode is on, so internet tools are off. Answer from the offline library and what you know, and say the answer was not checked online.';
   }
   if (call.name === 'deep_research') return runDeepResearchTool(call.arguments ?? {});
+  if (call.name === 'write_book' || call.name === 'start_long_run') {
+    return (await import('../../assistant/longTaskTools')).runLongTaskTool(call.name, call.arguments ?? {}, call.context);
+  }
   if (EXTRA_TOOL_IDS.has(call.name)) return runExtraTool(call.name, call.arguments ?? {}, call.context);
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
   if (call.name.startsWith('browse_')) return (await import('../browser/browserTools')).runBrowserTool(call.name, call.arguments ?? {});

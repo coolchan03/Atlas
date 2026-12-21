@@ -2,36 +2,9 @@
  * Tools that start long-running work from any chat: writing a whole book and a Long run over a project's documents.
  * The work carries on in the background after the tool returns, and progress shows in Long tasks, Tasks and the project.
  */
-import type { ToolDefinition } from '../services/tools/types';
+import { longRunActions } from '../longrun/serviceRefs';
 
-export const LONG_TASK_TOOL_SPECS: ToolDefinition[] = [
-  {
-    id: 'write_book',
-    name: 'write_book',
-    displayName: 'Write a book',
-    icon: 'book-open',
-    description: 'Start writing a whole book in the background: story bible, outline, three drafts, final copy, then two rounds of editor review and revision. Every stage is saved as a document in the project. Use it after you and the person have agreed what the story is about: pass that agreed idea. In a writing project that has a story bible with content, the book starts from the bible at the outline stage. In a project, its chats and documents are used when no idea is given. In a chat outside a project, what was discussed in this chat is used when no idea is given. If there is no story to use, ask for the idea first. It asks the person before starting.',
-    parameters: {
-      title: { type: 'string', description: 'The book title. Defaults to the project name or "My book".' },
-      idea: { type: 'string', description: 'What the book is about, the premise or instructions. With no idea, the open project chats and files are used.' },
-      projectId: { type: 'string', description: 'Optional project id to save the book in. Defaults to the open project, or a new writing project.' },
-    },
-  },
-  {
-    id: 'start_long_run',
-    name: 'start_long_run',
-    displayName: 'Start a long run',
-    icon: 'layers',
-    description: 'Start a Long run in the background: one instruction done over many documents of the open project (or projectId), one document at a time, with a report at the end. Give the instruction, for example "Summarize each in plain English" or "List every deadline". The person can pause, resume or cancel it in Long tasks or Tasks. It asks the person before starting.',
-    parameters: {
-      instruction: { type: 'string', description: 'What to do with each document.', required: true },
-      projectId: { type: 'string', description: 'Optional project id whose documents to use. Defaults to the open project.' },
-    },
-  },
-];
-
-/** True for the two long-task tools, used by the permission group and tests. */
-export const LONG_TASK_TOOL_IDS = LONG_TASK_TOOL_SPECS.map((spec) => spec.id);
+export { LONG_TASK_TOOL_IDS, LONG_TASK_TOOL_SPECS } from './longTaskSpecs';
 
 type Ctx = { projectId?: string; conversationId?: string };
 
@@ -77,10 +50,11 @@ export async function runStartLongRunTool(args: Record<string, unknown>, context
   const project = useProjectStore.getState().projects.find((p) => p.id === projectId);
   if (!project) return 'That project was not found.';
   if (project.pinVerifier) return 'Long Run does not yet support PIN-protected projects. Open the protected project itself instead.';
-  const { projectDocuments, startLongRun } = require('../longrun/service') as typeof import('../longrun/service');
-  const docs = await projectDocuments(projectId);
+  const actions = longRunActions();
+  if (!actions) return 'The Long run engine is not ready yet. Open Long tasks, then try again.';
+  const docs = await actions.projectDocuments(projectId);
   if (!docs.length) return `"${project.name}" has no documents to read yet. Add documents to the project first.`;
-  await startLongRun(instruction, docs);
+  await actions.startLongRun(instruction, docs);
   return `Started a Long run over ${docs.length} document${docs.length === 1 ? '' : 's'} in "${project.name}". Progress shows in Long tasks and Tasks, and the report saves when it finishes.`;
 }
 

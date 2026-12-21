@@ -1,4 +1,5 @@
 import { logIgnored } from '../utils/logIgnored';
+import { registerLongRunActions } from './serviceRefs';
 /**
  * Owns every long run: starts it, drives the engine one document at a time, keeps the chat up to date, and pauses, resumes or cancels it.
  * Screens only show `useLongRuns` and call these functions. The model is reached through the background job queue, one call at a time, so a
@@ -177,7 +178,7 @@ async function runRoute(privateRun?: boolean): Promise<RunRoute> {
   if (route.kind === 'local') {
     const candidate = app.downloadedModels.find((m) => m.id === route.modelId);
     if (candidate) {
-      const { activeModelService } = require('../services') as typeof import('../services');
+      const { activeModelService } = require('../services/activeModelService') as typeof import('../services/activeModelService');
       const { isModelReady } = require('../services/engines') as typeof import('../services/engines');
       const outcome = await applyLocalRoute({
         load: () => activeModelService.loadTextModel(candidate.id, undefined, { preserveSelection: true }),
@@ -466,3 +467,6 @@ export async function askLongRun(id: string, question: string): Promise<string> 
   if (mayWriteRunChat(job)) chat.addMessage(job.conversationId, { role: 'assistant', content: answer });
   return answer;
 }
+
+// The tool layer reaches these through the leaf bridge, so importing tools never pulls the Long run engine into a cycle.
+registerLongRunActions({ projectDocuments, startLongRun });

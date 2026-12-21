@@ -26,7 +26,7 @@ import { WIDGET_TOOL_SPECS } from '../../widgets/host/widgetTool';
 import { SALES_OUTREACH_TOOL_SPECS } from '../../outreach/outreachTool';
 import { DEEP_RESEARCH_TOOL_SPECS } from '../deepResearchToolSpec';
 import { GOAL_TOOL_SPECS } from '../../goals/goal';
-import { LONG_TASK_TOOL_SPECS } from '../../assistant/longTaskTools';
+import { LONG_TASK_TOOL_SPECS } from '../../assistant/longTaskSpecs';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SCREEN_TOOL_SPECS,
@@ -152,8 +152,6 @@ const RUNNERS: Record<string, Runner> = {
   open_widget: (args, c) => (require('../../widgets/host/widgetTool') as typeof import('../../widgets/host/widgetTool')).runWidgetTool(args, c),
   open_in_vscode: (args) => (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args),
   goal: (args, c) => (require('../../goals/goalStore') as typeof import('../../goals/goalStore')).useGoalStore.getState().run(c?.conversationId || 'no-chat', args).text,
-  write_book: (args, c) => (require('../../assistant/longTaskTools') as typeof import('../../assistant/longTaskTools')).runLongTaskTool('write_book', args, c),
-  start_long_run: (args, c) => (require('../../assistant/longTaskTools') as typeof import('../../assistant/longTaskTools')).runLongTaskTool('start_long_run', args, c),
 };
 
 /** Runs one of the tools above. */

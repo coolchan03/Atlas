@@ -6,6 +6,10 @@ import { LONG_TASK_TOOL_IDS, runLongTaskTool, runStartLongRunTool, runWriteBookT
 import { useProjectStore } from '../../../src/stores/projectStore';
 import { useBookRuns } from '../../../src/book/bookRun';
 import { useLongRuns } from '../../../src/longrun/store';
+import { registerLongRunActions, _clearLongRunActionsForTesting } from '../../../src/longrun/serviceRefs';
+
+const mockProjectDocuments = jest.fn();
+const mockStartLongRun = jest.fn();
 
 jest.mock('../../../src/book/bookRun', () => ({
   ...jest.requireActual('../../../src/book/bookRun'),
@@ -13,12 +17,7 @@ jest.mock('../../../src/book/bookRun', () => ({
   pauseBook: jest.fn(),
   isBookDriving: jest.fn().mockReturnValue(false),
 }));
-jest.mock('../../../src/longrun/service', () => ({
-  projectDocuments: jest.fn().mockResolvedValue([{ name: 'a.pdf', text: 'text', sourceProjectId: 'p1' }]),
-  startLongRun: jest.fn().mockResolvedValue({ jobId: 'job-1', conversationId: 'conv-1' }),
-  pauseLongRun: jest.fn(),
-  resumeLongRun: jest.fn(),
-}));
+
 
 const project = (id: string, extra: Record<string, unknown> = {}) => ({
   id, name: id, description: '', systemPrompt: '', kind: 'writing', createdAt: '', updatedAt: '', ...extra,
@@ -28,6 +27,9 @@ beforeEach(() => {
   useProjectStore.setState({ projects: [project('p1'), project('empty')] as never });
   useBookRuns.setState({ runs: [] } as never);
   useLongRuns.setState({ jobs: [] } as never);
+  mockProjectDocuments.mockReset().mockResolvedValue([{ name: 'a.pdf', text: 'text', sourceProjectId: 'p1' }]);
+  mockStartLongRun.mockReset().mockResolvedValue({ jobId: 'job-1', conversationId: 'conv-1' });
+  registerLongRunActions({ projectDocuments: mockProjectDocuments, startLongRun: mockStartLongRun });
 });
 
 describe('long-task tools', () => {
@@ -82,8 +84,9 @@ describe('long-task tools', () => {
     expect(await runStartLongRunTool({ instruction: 'Summarize each' }, {})).toMatch(/Open this chat inside a project/);
     expect(await runStartLongRunTool({ instruction: 'Summarize each', projectId: 'missing' }, {})).toMatch(/not found/);
     expect(await runStartLongRunTool({ instruction: 'Summarize each' }, { projectId: 'p1' })).toMatch(/Started a Long run over 1 document/);
-    const { startLongRun } = require('../../../src/longrun/service');
-    expect(startLongRun).toHaveBeenCalledWith('Summarize each', [{ name: 'a.pdf', text: 'text', sourceProjectId: 'p1' }]);
+    expect(mockStartLongRun).toHaveBeenCalledWith('Summarize each', [{ name: 'a.pdf', text: 'text', sourceProjectId: 'p1' }]);
+    _clearLongRunActionsForTesting();
+    expect(await runStartLongRunTool({ instruction: 'Summarize each' }, { projectId: 'p1' })).toMatch(/not ready yet/);
     await expect(runLongTaskTool('unknown', {})).rejects.toThrow(/Unknown long-task tool/);
   });
 });
