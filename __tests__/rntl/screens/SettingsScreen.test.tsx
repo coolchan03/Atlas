@@ -52,8 +52,8 @@ jest.mock('../../../src/services/appUpdate', () => ({ installedBuild: () => 143,
 const mockSetThemeMode = jest.fn();
 const mockCompleteChecklistStep = jest.fn();
 const mockResetChecklist = jest.fn();
-jest.mock('../../../src/stores', () => ({
-  useAppStore: jest.fn((selector?: any) => {
+jest.mock('../../../src/stores', () => {
+  const useAppStore = jest.fn((selector?: any) => {
     const state = {
       setOnboardingComplete: mockSetOnboardingComplete,
       themeMode: 'system',
@@ -62,8 +62,10 @@ jest.mock('../../../src/stores', () => ({
       resetChecklist: mockResetChecklist,
     };
     return selector ? selector(state) : state;
-  }),
-}));
+  });
+  (useAppStore as any).setState = jest.fn();
+  return { useAppStore };
+});
 
 import { SettingsScreen } from '../../../src/screens/SettingsScreen';
 

@@ -39,17 +39,17 @@ describe('web WebView shim', () => {
 
   it('runs a browser page script on the desktop and returns the page reply', () => {
     const page: any = {};
-    const run = new Function('window', desktopBridgeScript('window.ReactNativeWebView.postMessage(JSON.stringify({ ok: true, title: "Checkout" }));'));
+    const run = new Function('window', `return ${desktopBridgeScript('window.ReactNativeWebView.postMessage(JSON.stringify({ ok: true, title: "Checkout" }));')}`);
     const out = run(page);
     expect(JSON.parse(out)).toEqual({ ok: true, title: 'Checkout' });
   });
 
   it('still runs the page script when it changes the address, and returns null when it posts nothing', () => {
     const page: any = { location: { href: '' } };
-    const go = new Function('window', desktopBridgeScript('window.location.href = "https://example.com";'));
+    const go = new Function('window', `return ${desktopBridgeScript('window.location.href = "https://example.com";')}`);
     expect(go(page)).toBeNull();
     expect(page.location.href).toBe('https://example.com');
-    const quiet = new Function('window', desktopBridgeScript('1 + 1;'));
+    const quiet = new Function('window', `return ${desktopBridgeScript('1 + 1;')}`);
     expect(quiet({})).toBeNull();
   });
 });

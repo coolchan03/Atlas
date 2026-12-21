@@ -556,7 +556,8 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   if (canUseTools && getActiveGoal(conversation?.id) && !enabledTools.includes('goal')) enabledTools.push('goal');
   // A specialist tool (calculator or ask_specialist) may be added for THIS turn only. Safe mode, the kill switch and
   // private chats keep tools out; the chat's saved tool list, agent and model stay as chosen.
-  const routed = canUseTools && !safeMode && !isToolKillSwitchEngaged()
+  // A slash command or skill picks what runs this turn, so it never adds an automatic specialist tool.
+  const routed = canUseTools && !safeMode && !isToolKillSwitchEngaged() && !messageText.trim().startsWith('/')
     ? routeSpecialists(messageText, enabledTools, { allowSpecialist: !sessionOnly && !conversation?.isPrivate })
     : [];
   for (const id of routed) if (!enabledTools.includes(id)) enabledTools.push(id);
