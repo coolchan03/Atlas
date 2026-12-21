@@ -35,7 +35,14 @@ import { useWhisperStore } from '../../stores/whisperStore';
 import { useAppStore } from '../../stores/appStore';
 import { ShellyIntroCard } from '../../assistant/ShellyIntroCard';
 import { WHISPER_MODELS } from '../../services';
-import { useUiModeStore } from '../../stores/uiModeStore';
+import { useVoiceSummary } from '../../atlasVoice/voiceSummary';
+import { agentModeSummary } from '../../assistant/agentModeCopy';
+import { startAgentChat } from '../../chats/startAgentChat';
+import { startCodingChat } from '../../chats/startCodingChat';
+import { AppTopHeader } from '../../components/AppTopHeader';
+import { FloatingAddButton } from '../../components/FloatingAddButton';
+import { AppSheet } from '../../components/AppSheet';
+import { PhoneActionList } from '../../phone/PhoneActionSheet';
 import { HomeAgentsSection, HomeCustomizePanel, HomeProjectsSection, HomeTasksSection, HomeToolsSection } from './HomeSections';
 import { arrangeHomeSections, useHomeLayout, type HomeSectionId } from './homeSections';
 import { useShellNav } from '../../design/useShellNav';
@@ -48,8 +55,7 @@ type HomeScreenProps = {
 // AttachStep wraps children in a View that otherwise shrinks to content width;
 // stretch it so the Models summary row fills the column like the other cards.
 const stretchStyle = { alignSelf: 'stretch' as const };
-const headerActions = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4 };
-const headerButton = { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const };
+
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const focusTrigger = useFocusTrigger();
@@ -124,12 +130,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const [voiceOpen, setVoiceOpen] = React.useState(false);
   const whisperModelId = useWhisperStore((s) => s.downloadedModelId);
   const whisperPresentCount = useWhisperStore((s) => s.presentModelIds?.length ?? 0);
-  const voiceSummary = useUiModeStore((s) => s.voiceSummary);
+  const voiceInfo = useVoiceSummary();
+  const [quickAddOpen, setQuickAddOpen] = React.useState(false);
 
   const modelLabels: Record<ModelRowType, string> = {
     text: activeTextModel?.name ?? '—',
     image: activeImageModel?.name ?? '—',
-    voice: voiceSummary ?? '—',
+    voice: voiceInfo.label,
     speech: WHISPER_MODELS.find((m) => m.id === whisperModelId)?.name ?? '—',
   };
 
@@ -138,8 +145,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     text: downloadedModels.length,
     image: downloadedImageModels.length,
     speech: whisperPresentCount,
-    voice: voiceSummary ? 1 : 0,
+    voice: voiceInfo.count,
   };
+
+  const openWith = (start: () => string | null) => {
+    const id = start();
+    if (id) navigation.navigate('Chat', { conversationId: id }); else setPickerType('text');
+  };
+  const openAgentChat = () => openWith(startAgentChat);
+  const quickAddActions = [
+    { id: 'new-chat', label: 'New chat', icon: 'message-circle', hint: 'Talk with Shelly', onPress: startNewChat },
+    { id: 'agent-mode', label: 'Agent mode', icon: 'cpu', hint: agentModeSummary(), onPress: openAgentChat },
+    { id: 'coding-chat', label: 'Coding chat', icon: 'code', hint: 'A chat where every message is a coding task', onPress: () => openWith(startCodingChat) },
+    { id: 'new-project', label: 'New project', icon: 'folder', hint: 'Group related chats with shared files and rules', onPress: () => navigation.navigate('ProjectEdit', {}) },
+    { id: 'look-up', label: 'Look up on screen', icon: 'crop', hint: 'Share a screenshot and circle what you want to know', onPress: () => (navigation as any).navigate('LookUp') },
+  ];
 
   // Stash an action and close the manager; the action runs from the manager's
   // onClosed once it has fully dismissed — so opening a picker or the eject
@@ -236,22 +256,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     <SafeAreaView style={styles.container} edges={tabTopEdges(shell.kind)}>
       <View testID="home-screen" style={styles.scrollView}>
         <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <Text style={styles.title}>Atlantis</Text>
+          <AppTopHeader
+            testID="home-top-header"
+            actions={<>
               {showIcon && <PulsatingIcon onPress={openSheet} />}
-            </View>
-            <View style={headerActions}>
               <AnimatedPressable onPress={() => navigation.navigate('Search')} hapticType="selection" testID="home-search"
-                accessibilityRole="button" accessibilityLabel="Search chats, settings, models and projects" style={headerButton}>
+                accessibilityRole="button" accessibilityLabel="Search chats, settings, models and projects" style={styles.headerButton}>
                 <Icon name="search" size={20} color={colors.text} />
               </AnimatedPressable>
               <AnimatedPressable onPress={() => setCustomizing((v) => !v)} hapticType="selection" testID="home-customize-button"
-                accessibilityRole="button" accessibilityLabel="Customize Home" style={headerButton}>
+                accessibilityRole="button" accessibilityLabel="Customize Home" style={styles.headerButton}>
                 <Icon name="sliders" size={20} color={customizing ? colors.primary : colors.text} />
               </AnimatedPressable>
-            </View>
-          </View>
+            </>}
+          />
 
           {customizing && <HomeCustomizePanel onDone={() => setCustomizing(false)} />}
 
@@ -296,6 +314,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               </Card>
             )
           }
+
+          <AnimatedPressable onPress={openAgentChat} hapticType="selection" testID="home-agent-mode" accessibilityRole="button"
+            accessibilityLabel={`Agent mode. ${agentModeSummary()}`} style={styles.agentModeCard}>
+            <View style={styles.agentModeIcon}>
+              <Icon name="cpu" size={20} color={colors.primary} />
+            </View>
+            <View style={styles.agentModeBody}>
+              <Text style={styles.agentModeTitle}>Agent mode</Text>
+              <Text style={styles.agentModeText}>{agentModeSummary()}</Text>
+            </View>
+            <Icon name="chevron-right" size={20} color={colors.textMuted} />
+          </AnimatedPressable>
 
           <TileGrid wide={wide.isWide}>
           {homeSections.map((id) => <React.Fragment key={id}>{renderSection(id)}</React.Fragment>)}
@@ -365,6 +395,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         onClose={closeSheet}
         onStepPress={handleStepPress}
       />
+
+      <FloatingAddButton onPress={() => setQuickAddOpen(true)} label="Add something new" testID="home-add-fab" />
+      <AppSheet visible={quickAddOpen} onClose={() => setQuickAddOpen(false)} enableDynamicSizing title="Add">
+        <PhoneActionList actions={quickAddActions} onDone={() => setQuickAddOpen(false)} />
+      </AppSheet>
     </SafeAreaView >
   );
 };

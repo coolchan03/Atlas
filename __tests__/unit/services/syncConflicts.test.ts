@@ -6,14 +6,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   CONFLICT_SUFFIX,
+  dismissAllStoreConflicts,
   dismissStoreConflict,
   findItemConflicts,
   listItemConflicts,
   listStoreConflicts,
   originalIdOf,
   plainLabel,
+  resolveAllItemConflicts,
   resolveConflictItems,
   resolveItemConflict,
+  restoreAllStoreConflicts,
   restoreStoreConflict,
   storeName,
 } from '../../../src/services/nearbySync/conflicts';
@@ -47,8 +50,8 @@ describe('forked item conflicts', () => {
     ];
     const found = findItemConflicts(items, 'chat');
     expect(found).toEqual([
-      { kind: 'chat', id: FORK_ID, originalId: 'chat-1', label: 'Trip', hasOriginal: true },
-      { kind: 'chat', id: 'chat-2', originalId: 'chat-2', label: 'Work', hasOriginal: false },
+      { kind: 'chat', id: FORK_ID, originalId: 'chat-1', label: 'Trip', hasOriginal: true, updatedAt: AT },
+      { kind: 'chat', id: 'chat-2', originalId: 'chat-2', label: 'Work', hasOriginal: false, updatedAt: AT },
     ]);
   });
 
@@ -128,6 +131,16 @@ describe('store names and live store resolution', () => {
     expect(useAgentStore.getState().agents[1].id).not.toMatch(/-peer-/);
     expect(listItemConflicts()).toEqual([]);
   });
+
+  it('settles every forked conflict at once with one choice', () => {
+    useChatStore.setState({ conversations: [chatItem('c1', 'Trip') as never, chatItem(FORK_ID, `Trip${CONFLICT_SUFFIX}`) as never] });
+    useProjectStore.setState({ projects: [namedItem('p1', 'Home') as never, namedItem('p1-peer-0123456789ab', `Home${CONFLICT_SUFFIX}`) as never] });
+    useAgentStore.setState({ agents: [namedItem('a1', 'Coder') as never, namedItem('a1-peer-0123456789ab', `Coder${CONFLICT_SUFFIX}`) as never] });
+    expect(resolveAllItemConflicts('both', { now: Date.parse('2026-03-01T00:00:00.000Z') })).toBe(3);
+    expect(listItemConflicts()).toEqual([]);
+    expect(useChatStore.getState().conversations.map((c) => c.title).sort()).toEqual(['Trip', 'Trip (copy)']);
+    expect(resolveAllItemConflicts('original')).toBe(0);
+  });
 });
 
 describe('kept copies of replaced stores', () => {
@@ -153,5 +166,21 @@ describe('kept copies of replaced stores', () => {
     const trip = before.find((c) => c.key === 'atlas-trips')!;
     expect(await dismissStoreConflict(trip.id)).toBe(true);
     expect((await listStoreConflicts()).some((c) => c.key === 'atlas-trips')).toBe(false);
+  });
+
+  it('puts all replaced stores back, or dismisses all of them', async () => {
+    await AsyncStorage.clear();
+    const now = Date.now();
+    await keepConflictCopy('atlas-journal', JSON.stringify({ state: { mine: true } }), now - 2000);
+    await keepConflictCopy('atlas-trips', JSON.stringify({ state: { mine: true } }), now - 1000);
+    await AsyncStorage.setItem('atlas-journal', JSON.stringify({ state: { theirs: true } }));
+    await AsyncStorage.setItem('atlas-trips', JSON.stringify({ state: { theirs: true } }));
+    expect(await restoreAllStoreConflicts()).toBe(2);
+    expect(JSON.parse((await AsyncStorage.getItem('atlas-journal'))!).state.mine).toBe(true);
+    expect(JSON.parse((await AsyncStorage.getItem('atlas-trips'))!).state.mine).toBe(true);
+    // Restoring puts the replaced versions back as new conflict copies.
+    expect(await listStoreConflicts()).toHaveLength(2);
+    expect(await dismissAllStoreConflicts()).toBeGreaterThanOrEqual(1);
+    expect(await listStoreConflicts()).toEqual([]);
   });
 });

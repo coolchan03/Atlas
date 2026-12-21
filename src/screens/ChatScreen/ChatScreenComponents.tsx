@@ -23,6 +23,7 @@ import { PhoneActionSheet, type PhoneAction } from '../../phone/PhoneActionSheet
 import { useAgentStore } from '../../stores/agentStore';
 import { currentTarget } from '../../platform/featureSupport';
 import { ShellyArt, shellyVariantFor, type ShellyVariant } from '../../assistant/ShellyArt';
+import { agentModeBannerNote, agentModeShort } from '../../assistant/agentModeCopy';
 
 type StylesType = ReturnType<typeof createStyles>;
 type ColorsType = ReturnType<typeof useTheme>['colors'];
@@ -128,13 +129,13 @@ const IncognitoBanner: React.FC<{ colors: ColorsType; isRemote?: boolean }> = ({
 const AgentModeBanner: React.FC<{ colors: ColorsType; onPress?: () => void }> = ({ colors, onPress }) => (
   <TouchableOpacity
     testID="agent-mode-banner" accessibilityRole="button" onPress={onPress}
-    accessibilityLabel="Agent mode is on. The assistant can use this computer. Open chat settings to turn it off."
+    accessibilityLabel={`Agent mode is on. Shelly can use ${agentModeShort()}. Open chat settings to turn it off.`}
     style={[bannerStyles.row, bannerStyles.agent, { borderColor: colors.primary }]}
   >
     <Icon name="cpu" size={16} color={colors.primary} />
     <View style={bannerStyles.grow}>
       <Text style={[bannerStyles.title, { color: colors.primary }]}>Agent mode</Text>
-      <Text style={[bannerStyles.note, { color: colors.textSecondary }]}>Works this computer and the web from start to finish: screen, commands, browser, files and code. Books, long runs and scheduled jobs work in every mode. Risky steps still ask you first.</Text>
+      <Text style={[bannerStyles.note, { color: colors.textSecondary }]}>{agentModeBannerNote()}</Text>
     </View>
   </TouchableOpacity>
 );
@@ -228,7 +229,7 @@ export const ChatHeader: React.FC<{
     ...(onOpenSearch ? [{ id: 'search', label: 'Find in this chat', icon: 'search', onPress: onOpenSearch }] : []),
     ...(showOptions ? [{ id: 'options', label: 'Chat options and privacy', icon: activeConversation.pinVerifier ? 'lock' : 'shield', hint: 'Rename, move, lock, share or delete', onPress: onOpenChatOptions! }] : []),
     ...(onOpenLongTasks ? [{ id: 'long-tasks', label: 'Long tasks', icon: 'briefcase', hint: 'Write a book, run a long job, or open overnight plans', onPress: onOpenLongTasks }] : []),
-    ...(activeConversation && onToggleAgentMode ? [{ id: 'agent-mode', label: 'Agent mode', icon: 'cpu', active: !!activeConversation.agentMode, hint: activeConversation.agentMode ? 'On: Shelly works this computer and long jobs' : 'Let Shelly work this computer from start to finish', onPress: onToggleAgentMode }] : []),
+    ...(activeConversation && onToggleAgentMode ? [{ id: 'agent-mode', label: 'Agent mode', icon: 'cpu', active: !!activeConversation.agentMode, hint: activeConversation.agentMode ? `On: Shelly uses ${agentModeShort()} and long jobs` : `Let Shelly use ${agentModeShort()} from start to finish`, onPress: onToggleAgentMode }] : []),
     { id: 'settings', label: 'Chat settings', icon: 'settings', active: researchMode, hint: researchMode ? 'Deep Research is on' : 'Agent, project, tools and answer style', onPress: () => setShowSettingsPanel(true) },
   ];
   return (

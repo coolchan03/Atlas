@@ -26,7 +26,7 @@ export const AssistantAccessScreen: React.FC = () => {
         <View style={styles.backButton} />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        <DefaultAssistantCard />
+        <DefaultAssistantCard onOpenLookUp={() => (navigation as any).navigate('LookUp')} />
         <NudgesCard group="Reminders and tips" />
         <AssistantAccessCard />
         <AppPermissionsCard />

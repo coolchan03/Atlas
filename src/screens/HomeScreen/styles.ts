@@ -37,6 +37,43 @@ const createLayoutStyles = (colors: ThemeColors) => ({
     ...TYPOGRAPHY.h2,
     color: colors.text,
   },
+  headerButton: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  agentModeCard: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    padding: 14,
+    marginBottom: 16,
+  },
+  agentModeIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: colors.surfaceLight,
+  },
+  agentModeBody: {
+    flex: 1,
+  },
+  agentModeTitle: {
+    ...TYPOGRAPHY.h3,
+    color: colors.text,
+  },
+  agentModeText: {
+    ...TYPOGRAPHY.bodySmall,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
 });
 const createModelCardStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   modelsRow: {

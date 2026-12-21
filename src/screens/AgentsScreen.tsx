@@ -18,7 +18,9 @@ export const AgentsScreen: React.FC<{
   listHeader?: React.ReactElement;
   /** One short line instead of the long explanation, for a phone. */
   shortHelp?: boolean;
-}> = ({ embedded = false, title = 'Agents & pals', listHeader, shortHelp = false }) => {
+  /** Extra header controls shown before the new Agent and Pal buttons. */
+  headerAccessory?: React.ReactElement;
+}> = ({ embedded = false, title = 'Agents & pals', listHeader, shortHelp = false, headerAccessory }) => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const wide = useWideLayout();
@@ -55,6 +57,7 @@ export const AgentsScreen: React.FC<{
       <View style={styles.header}>
         <Text style={styles.title} accessibilityRole="header">{title}</Text>
         <View style={styles.headerButtons}>
+          {headerAccessory}
           <TouchableOpacity onPress={() => navigation.navigate('AgentEdit', {})} style={styles.addButton} accessibilityLabel="New agent">
             <Icon name="plus" size={18} color={colors.primary} />
             <Text style={styles.addText}>Agent</Text>

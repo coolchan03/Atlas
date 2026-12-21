@@ -7,6 +7,7 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useWideLayout } from '../hooks/useWideLayout';
+import { agentHelpBody, browserHelpBody } from '../assistant/agentModeCopy';
 
 const SECTIONS: Array<{ id: string; icon: string; title: string; body: string; screen?: string }> = [
   { id: 'shelly', icon: 'heart', title: 'Meet Shelly', body: 'Atlantis is the app. Shelly is your assistant inside it. Ask Shelly to answer, write, code, plan, study or use tools on this device. When a reply says "I" or offers to do something, that is Shelly. The app name, launcher icon and settings stay Atlantis.' },
@@ -44,7 +45,10 @@ export const HelpScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={[styles.content, wide.column, wide.isWide && styles.wideGrid]}>
-        {SECTIONS.map((section) => (
+        {SECTIONS.map((base) => ({
+          ...base,
+          body: base.id === 'agent' ? agentHelpBody() : base.id === 'browser' ? browserHelpBody() : base.body,
+        })).map((section) => (
           <View key={section.id} style={[styles.card, wide.isWide && styles.cardHalf]} testID={`help-${section.id}`}>
             <View style={styles.titleRow}>
               <Icon name={section.icon} size={17} color={colors.primary} />

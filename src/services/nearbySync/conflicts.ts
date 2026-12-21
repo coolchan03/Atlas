@@ -29,6 +29,8 @@ export interface ItemConflict {
   label: string;
   /** True when the original item is still in the store. */
   hasOriginal: boolean;
+  /** When the copy was last changed, when the store records it. */
+  updatedAt?: string;
 }
 
 export interface StoreConflict {
@@ -78,6 +80,7 @@ export function findItemConflicts<T extends ConflictItem>(items: T[], kind: Conf
     out.push({
       kind, id: item.id, originalId, label: plainLabel(text),
       hasOriginal: items.some((other) => other.id === originalId && other.id !== item.id && !isProtectedItem(other)),
+      ...(item.updatedAt ? { updatedAt: item.updatedAt } : {}),
     });
   }
   return out;
@@ -249,6 +252,33 @@ export function resolveItemConflict(kind: ConflictKind, forkId: string, edit: { 
   const r = resolveConflictItems(agents, 'agent', { forkId, ...edit });
   if (r.changed) useAgentStore.setState({ agents: r.items });
   return r.changed;
+}
+
+/** Resolves every forked copy with the same choice. Returns how many conflicts were settled. */
+export function resolveAllItemConflicts(choice: ConflictChoice, edit: { now?: number } = {}): number {
+  let changed = 0;
+  for (const conflict of listItemConflicts()) {
+    if (resolveItemConflict(conflict.kind, conflict.id, { choice, now: edit.now })) changed += 1;
+  }
+  return changed;
+}
+
+/** Puts every kept store copy back, one after another. Returns how many were put back. */
+export async function restoreAllStoreConflicts(): Promise<number> {
+  let changed = 0;
+  for (const conflict of await listStoreConflicts()) {
+    if (await restoreStoreConflict(conflict.id)) changed += 1;
+  }
+  return changed;
+}
+
+/** Drops every kept store copy without putting it back. Returns how many were dismissed. */
+export async function dismissAllStoreConflicts(): Promise<number> {
+  let changed = 0;
+  for (const conflict of await listStoreConflicts()) {
+    if (await dismissStoreConflict(conflict.id)) changed += 1;
+  }
+  return changed;
 }
 
 /** The kept copies of stores that sync replaced on this device, newest first. */

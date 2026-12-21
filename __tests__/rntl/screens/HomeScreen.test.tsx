@@ -805,10 +805,13 @@ describe('HomeScreen', () => {
       expect(getByText(/See all \(5\)/)).toBeTruthy();
     });
 
-    it('shows zero per-type counts by default in the Models card', () => {
-      // Four model types (text/image/voice/speech), each 0 by default.
-      const { getAllByText } = renderHomeScreen();
-      expect(getAllByText('0').length).toBe(4);
+    it('shows zero counts for unloaded types and one built-in voice by default', () => {
+      const { getAllByText, getByText, getByTestId } = renderHomeScreen();
+      // Text, image and speech are 0 by default; the phone voice is always there, so voice is 1.
+      expect(getAllByText('0').length).toBe(3);
+      expect(getByText('1')).toBeTruthy();
+      fireEvent.press(getByTestId('models-summary'));
+      expect(getByText('Phone voice')).toBeTruthy();
     });
   });
 

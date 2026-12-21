@@ -76,7 +76,7 @@ export function messageLookStyle(look: MessageLook, isUser: boolean, dark: boole
     return {
       bubble: { backgroundColor: isUser ? 'transparent' : dark ? '#2B2D31' : base, borderRadius: 6, maxWidth: '100%', width: '100%', minWidth: undefined, paddingHorizontal: 12, paddingVertical: 8 },
       textColor: dark ? '#DBDEE1' : '#2E3338',
-      label: isUser ? 'You' : 'Assistant',
+      label: isUser ? 'You' : 'Shelly',
     };
   }
   const spec = PALETTES[look];

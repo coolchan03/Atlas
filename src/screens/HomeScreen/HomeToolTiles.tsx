@@ -11,6 +11,7 @@ import { lastCodingProject, openResumedCoding } from '../../coding/resumeCodingP
 import { useChatStore } from '../../stores/chatStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { shownOnly } from '../../platform/featureSupport';
+import { agentModeSummary } from '../../assistant/agentModeCopy';
 
 /** Home tiles for the offline tools: the feed, the coding rules, a learning path and resume tools. */
 export const TOOLS = [
@@ -24,7 +25,7 @@ export const TOOLS = [
   { screen: 'WidgetStudio', icon: 'layout', title: 'Widgets', meta: 'Make a widget or design a home-screen widget', id: 'home-widgets' },
   { screen: 'Watchers', icon: 'eye', title: 'Watchers', meta: 'Everything Atlantis watches: pages, repos, channels and company results', id: 'home-watchers' },
   { action: 'coding-chat', icon: 'code', title: 'Coding chat', meta: 'A chat where every message is a coding task', id: 'home-coding-chat' },
-  { action: 'agent-chat', icon: 'cpu', title: 'Agent mode', meta: 'Shelly works this computer and the web from start to finish, including books and long jobs', id: 'home-agent-chat' },
+  { action: 'agent-chat', icon: 'cpu', title: 'Agent mode', meta: agentModeSummary(), id: 'home-agent-chat' },
   { screen: 'LearningPath', icon: 'map', title: 'Learning path', meta: 'A week-by-week plan for a goal, with checkpoints', id: 'home-learning-path' },
   { screen: 'ResumeTools', icon: 'file-text', title: 'Resume tools', meta: 'Upload a resume or CV, tailor it to a posting, check it', id: 'home-resume-tools' },
   { screen: 'Browser', icon: 'globe', title: 'Browser', meta: 'Log in to a site yourself; watch and allow what Atlantis does on it', id: 'home-browser' },

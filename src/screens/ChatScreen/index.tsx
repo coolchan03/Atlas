@@ -12,6 +12,7 @@ import { FlatList, Keyboard, InteractionManager, Platform, StyleSheet, View } fr
 // this one reconciles the keyboard frame against the navigation-bar inset.
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useUiModeStore } from '../../stores/uiModeStore';
+import { useVoiceSummary } from '../../atlasVoice/voiceSummary';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -129,14 +130,14 @@ export const ChatScreen: React.FC = () => {
   const [modelSelectorTab, setModelSelectorTab] = useState<'text' | 'image'>('text');
   const [whisperOpen, setWhisperOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
-  const voiceSummary = useUiModeStore((s) => s.voiceSummary);
+  const voiceInfo = useVoiceSummary();
   const whisperModelId = useWhisperStore((s) => s.downloadedModelId);
   const modelNicknames = useAppStore(s => s.modelNicknames);
   const modelLabels: Record<ModelRowType, string> = {
     text: chat.activeModelInfo?.modelId && modelNicknames[chat.activeModelInfo.modelId]
       || chat.activeModelName || chat.activeModel?.name || '—',
     image: chat.activeImageModel?.name ?? '—',
-    voice: voiceSummary ?? '—',
+    voice: voiceInfo.label,
     speech: WHISPER_MODELS.find((m) => m.id === whisperModelId)?.name ?? '—',
   };
 

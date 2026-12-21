@@ -13,7 +13,9 @@ import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import Icon from 'react-native-vector-icons/Feather';
 import { AttachStep } from 'react-native-spotlight-tour';
-import { Button } from '../components/Button';
+import { AppTopHeader } from '../components/AppTopHeader';
+import { FloatingAddButton } from '../components/FloatingAddButton';
+import { useShellNav } from '../design/useShellNav';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { AppSheet } from '../components/AppSheet';
 import { PhoneActionList, type PhoneAction } from '../phone/PhoneActionSheet';
@@ -41,6 +43,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
   const focusTrigger = useFocusTrigger();
   const { colors } = useTheme();
   const wide = useWideLayout(1400);
+  const shell = useShellNav();
   // The room this screen really has (a desktop split pane can be far narrower than the window). A list beside a preview
   // needs the list's width plus a readable preview; below that the preview would shrink to a sliver, so show the list alone.
   const [roomWidth, setRoomWidth] = useState(0);
@@ -173,19 +176,14 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
 
   return (
     <SafeAreaView style={styles.container} edges={embedded ? [] : ['top']}>
-      <View style={styles.header}>
-        <Text style={[styles.title, staticStyles.fill]}>Projects</Text>
-        <AttachStep index={7}>
-          <Button
-            title="New"
-            variant="primary"
-            size="small"
-            onPress={handleNewProject}
-            icon={<Icon name="plus" size={16} color={colors.primary} />}
-          />
-        </AttachStep>
-        {headerAccessory}
-      </View>
+      {shell.kind === 'phone' ? (
+        <AppTopHeader title="Projects" testID="projects-top-header" actions={headerAccessory} />
+      ) : (
+        <View style={styles.header}>
+          <Text style={[styles.title, staticStyles.fill]}>Projects</Text>
+          {headerAccessory}
+        </View>
+      )}
 
       <Text style={styles.subtitle}>
         Projects group related chats with shared context and instructions.
@@ -231,6 +229,9 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
           )}
         </View>
       )}
+      <AttachStep index={7}>
+        <FloatingAddButton onPress={handleNewProject} label="New project" testID="new-project-fab" />
+      </AttachStep>
       <AppSheet visible={!!menuProject} onClose={() => setMenuProject(null)} enableDynamicSizing title={menuProject?.name}>
         <PhoneActionList actions={menuProject ? projectActions(menuProject) : []} onDone={() => setMenuProject(null)} />
       </AppSheet>

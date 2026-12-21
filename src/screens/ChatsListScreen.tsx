@@ -19,7 +19,8 @@ import Icon from 'react-native-vector-icons/Feather';
 import { AttachStep, useSpotlightTour } from 'react-native-spotlight-tour';
 import { IMAGE_NEW_CHAT_STEP_INDEX, IMAGE_DRAW_STEP_INDEX } from '../components/onboarding/spotlightConfig';
 import { setPendingSpotlight } from '../components/onboarding/spotlightState';
-import { Button } from '../components/Button';
+import { ChatsTopBar } from './ChatsTopBar';
+import { FloatingAddButton } from '../components/FloatingAddButton';
 import { ModelSelectorModal } from '../components';
 import { CustomAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { AnimatedEntry } from '../components/AnimatedEntry';
@@ -353,39 +354,19 @@ export const ChatsListScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={topEdges}>
       <ChatsSplitFrame split={split} pane={pane} onClose={closePane}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          // Long-press the title to open hidden PIN-locked chats (the "vault").
-          onLongPress={() => { if (vaultOpen) { setVaultOpen(false); return; } setVaultError(''); setVaultPin(''); setVaultPrompt(true); }}
-          delayLongPress={600}
-          activeOpacity={1}
-          accessibilityHint="Long press to open or close locked chats">
-          <Text style={styles.title}>{showArchived ? 'Archived chats' : vaultOpen && hideLocked ? 'Chats + vault' : 'Chats'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => { setSearchOpen(v => !v); setSearchText(''); setSearchCollapsedIds([]); chatFilterState.reset(); }}
-          accessibilityLabel={searchOpen ? 'Close chat search' : 'Search chats'} style={staticStyles.h2}>
-          <Icon name={searchOpen ? 'x' : 'search'} size={19} color={colors.textMuted} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={handleNewCodingChat} testID="new-coding-chat" accessibilityLabel="New coding chat" style={staticStyles.h3}>
-          <Icon name="code" size={19} color={colors.textMuted} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => handleNewChat(true)} testID="new-private-chat"
-          accessibilityLabel="New private chat (not saved)" style={staticStyles.h3}>
-          <Icon name="eye-off" size={19} color={colors.textMuted} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setShowArchived(v => !v)} accessibilityLabel={showArchived ? 'Show current chats' : 'Show archived chats'} style={staticStyles.h4}>
-          <Icon name={showArchived ? 'inbox' : 'archive'} size={19} color={colors.textMuted} />
-        </TouchableOpacity>
-        <AttachStep index={[2, 14]}>
-          <Button
-            title="New"
-            variant="primary"
-            size="small"
-            onPress={() => handleNewChat()}
-            icon={<Icon name="plus" size={16} color={colors.primary} />}
-          />
-        </AttachStep>
-      </View>
+      <ChatsTopBar
+        phone={shell.kind === 'phone'}
+        showArchived={showArchived}
+        vaultOpen={vaultOpen}
+        hideLocked={hideLocked}
+        searchOpen={searchOpen}
+        onCloseVault={() => setVaultOpen(false)}
+        onOpenVaultPrompt={() => { setVaultError(''); setVaultPin(''); setVaultPrompt(true); }}
+        onToggleSearch={() => { setSearchOpen(v => !v); setSearchText(''); setSearchCollapsedIds([]); chatFilterState.reset(); }}
+        onNewCoding={handleNewCodingChat}
+        onNewPrivate={() => handleNewChat(true)}
+        onToggleArchived={() => setShowArchived(v => !v)}
+      />
 
       {searchOpen && (
         <View style={[staticStyles.h5, { marginHorizontal: SPACING.lg, borderColor: colors.border, backgroundColor: colors.surface }]}>
@@ -413,6 +394,9 @@ export const ChatsListScreen: React.FC = () => {
         />
       )}
       <ChatBulkBar visible={selecting} count={count} showingArchived={showArchived} onAction={runBulk} onCancel={stopSelecting} />
+      <AttachStep index={[2, 14]}>
+        <FloatingAddButton onPress={() => handleNewChat()} label="New chat" testID="new-chat-fab" />
+      </AttachStep>
       <Modal visible={vaultPrompt} transparent animationType="fade" onRequestClose={() => setVaultPrompt(false)}>
         <View style={staticStyles.h7}>
           <View style={[staticStyles.h8, { backgroundColor: colors.surface }]}>
@@ -465,10 +449,8 @@ const BORDER = 1;
 const SCRIM = scrim(0.55);
 const staticStyles = StyleSheet.create({
   h1: { flex: 1 },
-  h2: { padding: 8 },
   titleRow: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs },
   titleText: { flexShrink: 1 },
-  h3: { padding: 8 },
   h4: { padding: 8 },
   h5: { marginTop: 10, marginBottom: 8, borderWidth: 1, borderRadius: 9 },
   h6: { paddingHorizontal: 13, paddingVertical: 10 },

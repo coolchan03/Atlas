@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { ProjectsScreen } from './ProjectsScreen';
@@ -33,22 +34,25 @@ export const WorkspaceScreen: React.FC = () => {
   const bar = useBarItems();
   const { projectsOnly, twoPane, tabs, showProjects, showAgents } = workspaceMode(phone && bar.includes('agents'), wide, section);
   if (showAgents && !agentsSeen) setAgentsSeen(true);
-  const extras = projectsOnly ? (
-    <PhoneActionSheet title="Projects" testID="workspace-more" actions={[
-      { id: 'artifacts', label: 'Open artifacts', icon: 'layers', onPress: () => navigation.navigate('Artifacts') },
-      { id: 'organize', label: 'Organize workspace files', icon: 'archive', onPress: () => setOrganizer(true) },
-    ]} />
-  ) : undefined;
+  const { onPhoneTabs, projectsAccessory, agentsAccessory } = workspaceAccessories({
+    phone, tabs, section, setSection, colors,
+    extras: projectsOnly ? (
+      <PhoneActionSheet title="Projects" testID="workspace-more" actions={[
+        { id: 'artifacts', label: 'Open artifacts', icon: 'layers', onPress: () => navigation.navigate('Artifacts') },
+        { id: 'organize', label: 'Organize workspace files', icon: 'archive', onPress: () => setOrganizer(true) },
+      ]} />
+    ) : undefined,
+  });
   return (
     <SafeAreaView edges={tabTopEdges(shell.kind)} style={[staticStyles.h4, { backgroundColor: colors.background }]} testID={projectsOnly ? 'workspace-phone' : undefined}>
-      {tabs && <WorkspaceTabs section={section} onPick={setSection} />}
+      {tabs && !onPhoneTabs && <WorkspaceTabs section={section} onPick={setSection} />}
       <View testID={twoPane ? 'workspace-two-pane' : undefined} style={twoPane ? staticStyles.h2 : staticStyles.h8}>
         <View testID={twoPane ? 'workspace-pane-projects' : undefined} style={[staticStyles.h3, !showProjects && staticStyles.hidden]}>
-          <ProjectsScreen embedded headerAccessory={extras} />
+          <ProjectsScreen embedded headerAccessory={projectsAccessory} />
         </View>
         {(showAgents || agentsSeen) && !projectsOnly && (
           <View testID={twoPane ? 'workspace-pane-agents' : undefined} style={[staticStyles.h3, twoPane && [staticStyles.divider, { borderLeftColor: colors.border }], !showAgents && staticStyles.hidden]}>
-            <AgentsScreen embedded />
+            <AgentsScreen embedded headerAccessory={agentsAccessory} />
           </View>
         )}
       </View>
@@ -56,6 +60,28 @@ export const WorkspaceScreen: React.FC = () => {
     </SafeAreaView>
   );
 };
+
+/** The Projects / Agents switch on a phone with tabs sits in the top header, so Projects keeps one header with Atlantis. */
+function workspaceAccessories({ phone, tabs, section, setSection, colors, extras }: {
+  phone: boolean; tabs: boolean; section: WorkspaceSection;
+  setSection: (s: WorkspaceSection) => void; colors: any; extras?: React.ReactElement;
+}) {
+  const onPhoneTabs = phone && tabs;
+  const switchTo = (target: WorkspaceSection, label: string, icon: string) => (
+    <TouchableOpacity testID={`workspace-${target}`} accessibilityRole="button" accessibilityLabel={label} onPress={() => setSection(target)} style={staticStyles.switch}>
+      <Icon name={icon} size={18} color={colors.textSecondary} />
+      <Text style={[staticStyles.switchText, { color: colors.text }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+  const switchAgents = onPhoneTabs && section === 'projects' ? switchTo('agents', 'Agents', 'users') : undefined;
+  const switchProjects = onPhoneTabs && section === 'agents' ? switchTo('projects', 'Projects', 'folder') : undefined;
+  if (!onPhoneTabs) return { onPhoneTabs, projectsAccessory: extras, agentsAccessory: undefined };
+  return {
+    onPhoneTabs,
+    projectsAccessory: <>{switchAgents}{extras}</>,
+    agentsAccessory: switchProjects,
+  };
+}
 
 /** Which layout this window gets, and which list shows. Pure, so the layouts are tested without resizing anything. */
 export function workspaceMode(projectsOnly: boolean, wide: boolean, section: WorkspaceSection) {
@@ -93,4 +119,6 @@ const staticStyles = StyleSheet.create({
   h8: { flex: 1 },
   hidden: { display: 'none' },
   divider: { borderLeftWidth: 1 },
+  switch: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: 40 },
+  switchText: { ...TYPOGRAPHY.body },
 });

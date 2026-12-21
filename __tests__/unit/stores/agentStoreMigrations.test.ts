@@ -19,6 +19,26 @@ describe('merging saved agents with the built-in ones', () => {
     expect(merge(undefined).agents.length).toBeGreaterThan(0);
   });
 
+  it('renames the old Assistant agent to Shelly and the untouched Security Reviewer to Cody', () => {
+    const { merge, DEFAULT_AGENTS } = load();
+    const seen = DEFAULT_AGENTS.map((d: any) => d.id);
+    const oldDesc = 'Reads code or a setup and lists real security problems, worst first, each with a fix';
+    const out = merge({
+      seenDefaults: seen,
+      agents: [
+        agent({ id: 'phone-assistant', name: 'Assistant' }),
+        agent({ id: 'security-reviewer', name: 'Security Reviewer', description: oldDesc }),
+      ],
+    });
+    expect(out.agents.find((a: any) => a.id === 'phone-assistant').name).toBe('Shelly');
+    expect(out.agents.find((a: any) => a.id === 'security-reviewer').name).toBe('Cody');
+    expect(out.agents.find((a: any) => a.id === 'security-reviewer').description).toMatch(/Code and security reviewer/);
+    const renamed = merge({ seenDefaults: seen, agents: [agent({ id: 'phone-assistant', name: 'Phone Assistant' })] });
+    expect(renamed.agents.find((a: any) => a.id === 'phone-assistant').name).toBe('Shelly');
+    const custom = merge({ seenDefaults: seen, agents: [agent({ id: 'security-reviewer', name: 'My Reviewer', description: 'custom' })] });
+    expect(custom.agents.find((a: any) => a.id === 'security-reviewer').name).toBe('My Reviewer');
+  });
+
   it('clears an old default of Atlas only once', () => {
     const { merge } = load();
     expect(merge({ agents: [], activeAgentId: 'atlas' }).activeAgentId).toBeNull();

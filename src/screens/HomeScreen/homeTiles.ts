@@ -2,7 +2,7 @@
 export interface HomeTilePrefs { order?: string[]; hidden?: string[]; favorites?: string[] }
 
 /** The few tiles that always show on Home: the way to chat, projects, models and settings. Everything else is opt-in. */
-export const HOME_CORE_KEYS: readonly string[] = ['chat', 'projects', 'models', 'load', 'brief', 'language', 'topics', 'settings'];
+export const HOME_CORE_KEYS: readonly string[] = ['chat', 'agent', 'projects', 'models', 'load', 'brief', 'language', 'topics', 'settings'];
 
 /** True for a tile that shows on Home without being favorited. */
 export const isCoreTile = (key: string): boolean => HOME_CORE_KEYS.includes(key);

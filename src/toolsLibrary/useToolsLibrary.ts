@@ -9,6 +9,7 @@ import { useAgentStore } from '../stores/agentStore';
 import { go, goTab } from '../shell/destinations';
 import { buildCatalog, type LibraryItem } from './catalog';
 import { registerAppUtilities } from './appUtilities';
+import { useHiddenTools } from './hiddenTools';
 
 export function useToolsLibrary() {
   registerAppUtilities();
@@ -17,13 +18,16 @@ export function useToolsLibrary() {
   const favorites = useWidgetInstances((s) => s.favorites);
   const recent = useWidgetInstances((s) => s.recent);
   const instances = useWidgetInstances((s) => s.instances);
-  const items = useMemo(() => buildCatalog({
+  const hidden = useHiddenTools((s) => s.hidden);
+  const allItems = useMemo(() => buildCatalog({
     widgets: listWidgets().map((w) => ({ id: w.id, title: w.title, description: w.description, icon: w.icon, category: w.category, kind: w.kind, unavailable: w.unavailable })),
     agentTools: AVAILABLE_TOOLS as any,
     skills,
     agents: agents as any,
   }), [skills, agents]);
-  return { items, favorites, recent, instances };
+  // Hidden tools stay out of the main list, search and Home favorites; the library screen lists them under Hidden tools.
+  const items = useMemo(() => allItems.filter((i) => !hidden.includes(i.id)), [allItems, hidden]);
+  return { items, allItems, hidden, favorites, recent, instances };
 }
 
 /** Opens a library entry the way its kind works: tools and apps open themselves, the rest open where they are managed. */

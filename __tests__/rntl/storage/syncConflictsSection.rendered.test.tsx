@@ -9,15 +9,21 @@ import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 const mockListItem = jest.fn();
 const mockListStore = jest.fn();
 const mockResolve = jest.fn((..._args: unknown[]) => true);
+const mockResolveAll = jest.fn((..._args: unknown[]) => 2);
 const mockRestore = jest.fn(async (..._args: unknown[]) => true);
 const mockDismiss = jest.fn(async (..._args: unknown[]) => true);
+const mockRestoreAll = jest.fn(async () => 2);
+const mockDismissAll = jest.fn(async () => 2);
 
 jest.mock('../../../src/services/nearbySync/conflicts', () => ({
   listItemConflicts: () => mockListItem(),
   listStoreConflicts: () => mockListStore(),
   resolveItemConflict: (...args: unknown[]) => mockResolve(...args),
+  resolveAllItemConflicts: (...args: unknown[]) => mockResolveAll(...args),
   restoreStoreConflict: (id: string) => mockRestore(id),
   dismissStoreConflict: (id: string) => mockDismiss(id),
+  restoreAllStoreConflicts: () => mockRestoreAll(),
+  dismissAllStoreConflicts: () => mockDismissAll(),
 }));
 
 jest.mock('../../../src/components', () => ({
@@ -56,6 +62,49 @@ it('resolves a forked chat with keep original, use the copy, or keep both', asyn
   expect(mockResolve).toHaveBeenCalledWith('chat', chatConflict.id, { choice: 'fork' });
   fireEvent.press(view.getByTestId(`conflict-keep-both-${chatConflict.id}`));
   expect(mockResolve).toHaveBeenCalledWith('chat', chatConflict.id, { choice: 'both' });
+});
+
+it('shows a conflict count and bulk actions when several conflicts exist, and asks before settling them all', async () => {
+  mockListItem.mockReturnValue([
+    { ...chatConflict, updatedAt: '2026-01-02T00:00:00.000Z' },
+    loneConflict,
+  ]);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const view = render(<SyncConflictsSection />);
+  await waitFor(() => expect(view.getByTestId('sync-conflicts')).toBeTruthy());
+  expect(view.getByTestId('sync-conflict-count').props.children.join('')).toContain('2 conflicts');
+  expect(view.getByTestId('conflicts-bulk-items')).toBeTruthy();
+
+  fireEvent.press(view.getByTestId('conflicts-all-original'));
+  expect(alert).toHaveBeenCalledWith('Keep all originals?', expect.any(String), expect.any(Array));
+  const buttons = alert.mock.calls[0][2] as Array<{ text: string; onPress?: () => void }>;
+  await act(async () => { buttons.find((b) => b.text === 'Keep originals')!.onPress!(); });
+  expect(mockResolveAll).toHaveBeenCalledWith('original');
+
+  fireEvent.press(view.getByTestId('conflicts-all-fork'));
+  fireEvent.press(view.getByTestId('conflicts-all-both'));
+  expect(alert).toHaveBeenCalledWith('Use all copies?', expect.any(String), expect.any(Array));
+  expect(alert).toHaveBeenCalledWith('Keep both for all?', expect.any(String), expect.any(Array));
+});
+
+it('offers bulk put back and dismiss for several replaced stores', async () => {
+  mockListStore.mockResolvedValue([
+    { id: 'atlas-journal@1000', key: 'atlas-journal', name: 'Journal', replacedAt: 1000 },
+    { id: 'atlas-trips@2000', key: 'atlas-trips', name: 'Trips', replacedAt: 2000 },
+  ]);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const view = render(<SyncConflictsSection />);
+  await waitFor(() => expect(view.getByTestId('store-conflicts-restore-all')).toBeTruthy());
+
+  fireEvent.press(view.getByTestId('store-conflicts-restore-all'));
+  const restoreButtons = alert.mock.calls[0][2] as Array<{ text: string; onPress?: () => void }>;
+  await act(async () => { restoreButtons.find((b) => b.text === 'Put all back')!.onPress!(); });
+  expect(mockRestoreAll).toHaveBeenCalled();
+
+  fireEvent.press(view.getByTestId('store-conflicts-dismiss-all'));
+  const dismissButtons = alert.mock.calls[1][2] as Array<{ text: string; onPress?: () => void }>;
+  await act(async () => { dismissButtons.find((b) => b.text === 'Dismiss all')!.onPress!(); });
+  expect(mockDismissAll).toHaveBeenCalled();
 });
 
 it('offers only keep the copy and keep both when the original is gone', async () => {

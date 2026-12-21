@@ -134,7 +134,7 @@ BUILT-IN IDENTIFICATION BASICS (always available):
   },
   {
     id: 'phone-assistant',
-    name: 'Assistant',
+    name: 'Shelly',
     description: 'Works with your files, calendar and documents; builds web pages; remembers things you tell it',
     systemPrompt: `You are a private assistant running entirely on the user's phone. You can use tools to work with their files, documents and calendar.
 - Use tools when they help: list_files and manage_document to read, create, edit, or open documents (changes and opening files require approval), create_web_page to build websites, calendar_events / add_calendar_event for plans, remember for facts the user wants kept.
@@ -386,7 +386,13 @@ export const useAgentStore = create<AgentState>()(
         // Built-in prompt updates (only if the user never edited that agent's prompt).
         const fid = DEFAULT_AGENTS.find((d) => d.id === 'field-id')!;
         for (const a of agents) {
-          if (a.id === 'phone-assistant' && a.name === 'Phone Assistant') a.name = 'Assistant';
+          if (a.id === 'phone-assistant' && (a.name === 'Phone Assistant' || a.name === 'Assistant')) a.name = 'Shelly';
+          // The code and security reviewer specialist is now named Cody; an untouched older one gets the new name and description.
+          if (a.id === 'security-reviewer' && a.name === 'Security Reviewer'
+              && a.description === 'Reads code or a setup and lists real security problems, worst first, each with a fix') {
+            a.name = 'Cody';
+            a.description = 'Code and security reviewer: reads code or a setup and lists real security problems, worst first, each with a fix';
+          }
           if (a.id === 'home-chef' && a.systemPrompt === OLD_HOME_CHEF_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'home-chef')!.systemPrompt;
           if (['accountant', 'home-chef', 'paperwork-reader', 'writer', 'repair-helper', 'game-master'].includes(a.id) && a.hidden === undefined) a.hidden = true;
           // Writer and Repair Helper are specialists with built-in knowledge now; an untouched older prompt gets it.

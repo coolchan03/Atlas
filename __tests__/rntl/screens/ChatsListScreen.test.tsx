@@ -164,15 +164,16 @@ describe('ChatsListScreen', () => {
       expect(getByText('Chats')).toBeTruthy();
     });
 
-    it('renders the New button', () => {
-      const { getByText } = render(<ChatsListScreen />);
-      expect(getByText('New')).toBeTruthy();
+    it('renders the floating New chat button and no New button in the header', () => {
+      const { getByTestId, queryByText } = render(<ChatsListScreen />);
+      expect(getByTestId('new-chat-fab')).toBeTruthy();
+      expect(queryByText('New')).toBeNull();
     });
 
     it('enables New when downloadable models exist but none are loaded', () => {
       useAppStore.setState({ downloadedModels: [createDownloadedModel()], activeModelId: null, downloadedImageModels: [], activeImageModelId: null });
-      const { getByText } = render(<ChatsListScreen />);
-      fireEvent.press(getByText('New'));
+      const { getByText, getByTestId } = render(<ChatsListScreen />);
+      fireEvent.press(getByTestId('new-chat-fab'));
       expect(getByText('Select Model')).toBeTruthy();
     });
   });
@@ -209,8 +210,8 @@ describe('ChatsListScreen', () => {
 
     it('shows New button flow when only image models are available', () => {
       useAppStore.setState({ downloadedModels: [], activeModelId: null, downloadedImageModels: [createONNXImageModel()], activeImageModelId: null });
-      const { getByText } = render(<ChatsListScreen />);
-      fireEvent.press(getByText('New'));
+      const { getByText, getByTestId } = render(<ChatsListScreen />);
+      fireEvent.press(getByTestId('new-chat-fab'));
       expect(getByText('Select Model')).toBeTruthy();
     });
 
@@ -361,9 +362,9 @@ describe('ChatsListScreen', () => {
       const model = createDownloadedModel();
       useAppStore.setState({ downloadedModels: [model], activeModelId: model.id });
       jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-      const { getByText } = render(<ChatsListScreen />);
+      const { getByTestId } = render(<ChatsListScreen />);
       const alertSpy = jest.spyOn(require('react-native').Alert, 'alert');
-      fireEvent.press(getByText('New'));
+      fireEvent.press(getByTestId('new-chat-fab'));
 
       expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
       expect(alertSpy).not.toHaveBeenCalled(); // No Regular/Private startup dialog.
@@ -371,8 +372,8 @@ describe('ChatsListScreen', () => {
     });
 
     it('does not navigate when New is pressed and no models downloaded', () => {
-      const { getByText } = render(<ChatsListScreen />);
-      fireEvent.press(getByText('New'));
+      const { getByTestId } = render(<ChatsListScreen />);
+      fireEvent.press(getByTestId('new-chat-fab'));
 
       expect(mockNavigate).not.toHaveBeenCalled();
     });

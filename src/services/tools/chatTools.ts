@@ -4,6 +4,7 @@
  * defaults from Settings -> Tools. Turning a tool on or off inside a chat changes only that chat.
  */
 import { useAppStore, STUDY_TOOL_IDS } from '../../stores/appStore';
+import { agentModeToolsFor } from '../../assistant/agentModeCopy';
 import { useAgentStore } from '../../stores/agentStore';
 import { useChatStore } from '../../stores/chatStore';
 import { gateCodingTools } from '../../coding/codingChat';
@@ -169,9 +170,11 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   const allowed = sessionOnly ? withRepo.filter((toolId) => !SESSION_ONLY_BACKGROUND_TOOL_IDS.has(toolId)) : withRepo;
   // The project's tool preset narrows what the model sees. Private chats and chats without a project keep every tool.
   const preset = projectToolPreset(projectId);
-  // Agent mode: the chat always gets the computer-use tools, on top of whatever else it has.
+  // Agent mode: the chat always gets its platform's agent tools on top of whatever else it has. Android and web
+  // builds get only the website and web tools; Windows gets the whole computer set.
   if (!conv?.agentMode) return filterToolsByPreset(allowed, preset);
-  const withAgent = [...allowed, ...AGENT_MODE_TOOL_IDS.filter((t) => !allowed.includes(t))];
+  const agentIds = agentModeToolsFor(AGENT_MODE_TOOL_IDS);
+  const withAgent = [...allowed, ...agentIds.filter((t) => !allowed.includes(t))];
   return filterToolsByPreset(sessionOnly ? withAgent.filter((toolId) => !SESSION_ONLY_BACKGROUND_TOOL_IDS.has(toolId)) : withAgent, preset);
 }
 
