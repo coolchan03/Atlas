@@ -42,9 +42,10 @@ describe('QualityChecklistScreen', () => {
     fireEvent.press(getByTestId('quality-review-run'));
     await waitFor(() => expect(getByTestId('quality-check-review-memory')).toBeTruthy());
     expect(getByTestId('quality-check-report-label').props.children).toBe('Overnight review');
-    expect(getByText('All good: 1 passed.')).toBeTruthy();
+    expect(getByTestId('quality-check-coding')).toBeTruthy();
+    expect(getByText('1 failed, 2 passed, 1 skipped.')).toBeTruthy();
     fireEvent.press(getByTestId('quality-check-copy'));
-    expect(spy).toHaveBeenCalledWith(expect.stringContaining('Overnight review: All good: 1 passed.'));
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('Overnight review: 1 failed, 2 passed, 1 skipped.'));
     spy.mockRestore();
   });
 });

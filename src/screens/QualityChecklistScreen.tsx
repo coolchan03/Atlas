@@ -70,8 +70,8 @@ export const QualityChecklistScreen: React.FC<{ checks?: Check[]; reviewSuite?: 
   }, [checks, runSuite]);
 
   const runReview = useCallback(() => {
-    void runSuite(reviewSuite ?? reviewChecks(), REVIEW_LABEL, true);
-  }, [reviewSuite, runSuite]);
+    void runSuite([...(checks ?? qualityChecks()), ...(reviewSuite ?? reviewChecks())], REVIEW_LABEL, true);
+  }, [checks, reviewSuite, runSuite]);
 
   useEffect(() => {
     runQuick();
