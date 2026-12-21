@@ -1,5 +1,5 @@
 /**
- * About screen shows Shelly as the app identity and keeps a single source-code link.
+ * Atlantis About screen keeps project identity + a single source-code link.
  */
 import React from 'react';
 import { Linking } from 'react-native';
@@ -20,13 +20,12 @@ jest.mock('llama.rn', () => ({
 
 import { AboutScreen } from '../../../src/screens/AboutScreen';
 
-describe('AboutScreen — Shelly identity', () => {
+describe('AboutScreen — Atlantis identity', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('renders Shelly identity and the open-source row', () => {
-    const { getByText, getByTestId } = render(<AboutScreen />);
-    expect(getByText('Shelly')).toBeTruthy();
-    expect(getByTestId('about-shelly-art')).toBeTruthy();
+  it('renders Atlantis identity and the open-source row', () => {
+    const { getByText } = render(<AboutScreen />);
+    expect(getByText('Atlantis')).toBeTruthy();
     expect(getByText('Open Source')).toBeTruthy();
     expect(getByText('View the source on GitHub')).toBeTruthy();
   });

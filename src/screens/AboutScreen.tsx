@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Linking, ScrollView, StyleSheet, Clipboard } from 'react-native';
-import { ShellyArt } from '../assistant/ShellyArt';
-import { SHELLY_DESCRIPTION, SHELLY_NAME } from '../assistant/shellyIdentity';
+import { AtlantisMark } from '../design/AtlantisMark';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -117,14 +116,16 @@ export const AboutScreen: React.FC = () => {
 
         {/* App identity */}
         <View style={styles.heroSection}>
-          <View style={staticStyles.appIcon}><ShellyArt size={96} variant="mascot" testID="about-shelly-art" /></View>
-          <Text style={styles.appName}>{SHELLY_NAME}</Text>
+          <View style={staticStyles.appIcon}><AtlantisMark size={72} variant="tile" /></View>
+          <Text style={styles.appName}>Atlantis</Text>
           <TouchableOpacity activeOpacity={1} onPress={onVersionTap} accessible={false} testID="about-version-tap">
             <Text style={styles.version} testID="about-version">Version {appVersionLabel()}</Text>
           </TouchableOpacity>
           <Text style={styles.runtimeInfo}>llama.rn {packageJson.dependencies['llama.rn']} · llama.rn build {BuildInfo.number}</Text>
           <Text style={styles.runtimeInfo}>LLM runtime: {llamaRuntimeStatus}</Text>
-          <Text style={styles.description}>{SHELLY_DESCRIPTION}</Text>
+          <Text style={styles.description}>
+            A local-first AI workspace with on-device models, connected tools and the built-in Atlas emergency agent.
+          </Text>
         </View>
 
         {/* Open Source row */}
@@ -156,7 +157,7 @@ export const AboutScreen: React.FC = () => {
 };
 
 const staticStyles = StyleSheet.create({
-  appIcon: { width: 96, height: 96, marginBottom: SPACING.sm },
+  appIcon: { width: 72, height: 72, marginBottom: SPACING.md },
   diag: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.lg },
 });
 

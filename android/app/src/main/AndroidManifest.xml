@@ -152,7 +152,7 @@
           android:exported="true"
           android:excludeFromRecents="true"
           android:noHistory="true"
-          android:label="Shelly"
+          android:label="Atlantis"
           android:theme="@android:style/Theme.Translucent.NoTitleBar">
           <intent-filter>
               <action android:name="android.intent.action.ASSIST" />
@@ -160,11 +160,11 @@
           </intent-filter>
       </activity>
 
-      <!-- "Ask Shelly" in the menu that appears when text is selected in any app. -->
+      <!-- "Ask Atlantis" in the menu that appears when text is selected in any app. -->
       <activity-alias
           android:name=".AskAtlasText"
           android:targetActivity=".MainActivity"
-          android:label="Ask Shelly"
+          android:label="Ask Atlantis"
           android:exported="true">
           <intent-filter>
               <action android:name="android.intent.action.PROCESS_TEXT" />

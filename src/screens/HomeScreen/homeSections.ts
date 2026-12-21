@@ -24,7 +24,7 @@ export const HOME_SECTIONS: HomeSectionDef[] = [
   { id: 'continue', title: 'Continue learning', hint: 'Your course or lesson in progress' },
   { id: 'shortcuts', title: 'Shortcuts', hint: 'Home widgets and shortcuts you made' },
   { id: 'reminders', title: 'Reminders', hint: 'Reviews due and backup reminders' },
-  { id: 'tools', title: 'Tools', hint: 'Everything else Shelly can do, folded until you open it' },
+  { id: 'tools', title: 'Tools', hint: 'Everything else Atlantis can do, folded until you open it' },
 ];
 
 const ALL = HOME_SECTIONS.map((s) => s.id);

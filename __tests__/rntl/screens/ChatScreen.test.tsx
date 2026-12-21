@@ -826,10 +826,10 @@ describe('ChatScreen', () => {
   // Empty Chat State
   // ============================================================================
   describe('empty chat state', () => {
-    it("shows \"Hi, I'm Shelly.\" for new chat", () => {
+    it('shows "Start a Conversation" for new chat', () => {
       setupFullChat();
       const { getByText } = renderChatScreen();
-      expect(getByText("Hi, I'm Shelly.")).toBeTruthy();
+      expect(getByText('Start a Conversation')).toBeTruthy();
     });
 
     it('shows model name in empty chat message', () => {
@@ -847,9 +847,9 @@ describe('ChatScreen', () => {
       mockRoute.params = { conversationId: conv.id };
 
       // The header no longer embeds the model name, but the empty-chat body
-      // still names the active model in its welcome line.
+      // still names the active model in its "begin chatting with …" prompt.
       const { getByText } = renderChatScreen();
-      expect(getByText(/Chatting with Phi-3-Mini/)).toBeTruthy();
+      expect(getByText(/begin chatting with Phi-3-Mini/)).toBeTruthy();
     });
 
     it('shows privacy text', () => {
@@ -960,7 +960,7 @@ describe('ChatScreen', () => {
       mockRoute.params = { conversationId };
 
       const { queryByText } = renderChatScreen();
-      expect(queryByText("Hi, I'm Shelly.")).toBeNull();
+      expect(queryByText('Start a Conversation')).toBeNull();
     });
   });
 
@@ -1149,7 +1149,7 @@ describe('ChatScreen', () => {
       // The ChatScreen will attempt to create a conversation in useEffect,
       // but if that fails, handleSend should show an alert
       const { getByText } = renderChatScreen();
-      expect(getByText("Hi, I'm Shelly.")).toBeTruthy();
+      expect(getByText('Start a Conversation')).toBeTruthy();
     });
 
     it('enqueues message when already generating', async () => {
@@ -2076,7 +2076,7 @@ describe('ChatScreen', () => {
       // The component attempts to load in useEffect, but since mock resolves immediately,
       // it quickly finishes. Instead, let's test the loading screen branch
       // by making loadModel hang.
-      expect(getByText("Hi, I'm Shelly.")).toBeTruthy();
+      expect(getByText('Start a Conversation')).toBeTruthy();
     });
   });
 

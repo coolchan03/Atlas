@@ -1,13 +1,12 @@
 /**
- * Shelly: a smiling pearl in an orange scallop shell, and the face of the app.
- * Pictures are used so she looks the same everywhere: the launcher icon, welcome and
- * home screens, chat and empty states, and when a run ends clean.
+ * Shelly, the Atlantis assistant: a smiling pearl in an orange scallop shell.
+ * Pictures are used so she looks the same everywhere. Show her in chat, welcome and
+ * empty states, and when a run ends clean; app icons and formal screens keep the Atlantis mark.
  */
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { SHELLY_NAME } from './shellyIdentity';
 
-export { SHELLY_NAME };
+export const SHELLY_NAME = 'Shelly';
 
 export type ShellyVariant = 'mascot' | 'research' | 'coding' | 'learning' | 'planning' | 'celebrate';
 export const SHELLY_VARIANTS: ShellyVariant[] = ['mascot', 'research', 'coding', 'learning', 'planning', 'celebrate'];

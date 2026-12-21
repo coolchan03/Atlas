@@ -11,7 +11,7 @@ const desktop = {
   async check() {
     const r = await host().update.check();
     if (r?.error) throw new Error(`Could not check for updates: ${r.error}`);
-    return { current: null, update: r?.available ? info(`Shelly ${r.version ?? 'update'}`, String(r.version ?? ''), { size: r.size, notes: r.notes }) : null };
+    return { current: null, update: r?.available ? info(`Atlantis ${r.version ?? 'update'}`, String(r.version ?? ''), { size: r.size, notes: r.notes }) : null };
   },
   async install(_u: UpdateInfo, onProgress: (f: number) => void) {
     onProgress(0);
@@ -31,7 +31,7 @@ const web = {
     await reg?.update().catch(() => undefined);
     // A new version that is already downloaded waits for the banner; wait briefly for one that is still arriving.
     if (!getPwaState().updateReady) await new Promise<void>((res) => { const off = subscribePwa((s) => { if (s.updateReady) { off(); res(); } }); setTimeout(() => { off(); res(); }, 4000); });
-    return { current: null, update: getPwaState().updateReady ? info('A new version of Shelly', 'web') : null };
+    return { current: null, update: getPwaState().updateReady ? info('A new version of Atlantis', 'web') : null };
   },
   async install() { applyUpdate(); return 'started' as const; },
 };

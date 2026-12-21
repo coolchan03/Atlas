@@ -7,8 +7,6 @@ export {
   QUANTIZATION_INFO,
 } from './models';
 import { HUE } from '../design/hues';
-import type { ShellyVariant } from '../assistant/ShellyArt';
-import { SHELLY_SYSTEM_PROMPT } from '../assistant/shellyIdentity';
 
 // External URLs
 /** The GitHub repository whose releases hold Atlas updates and library packs. */
@@ -98,52 +96,46 @@ export const APP_CONFIG = {
   modelStorageDir: 'models',
   whisperStorageDir: 'whisper-models',
   maxConcurrentDownloads: 1,
-  defaultSystemPrompt: SHELLY_SYSTEM_PROMPT,
+  defaultSystemPrompt: `You are Shelly, a helpful AI assistant running locally on the user's device. Your responses should be:
+- Accurate and factual - never make up information
+- Concise but complete - answer the question fully without unnecessary elaboration
+- Helpful and friendly - focus on solving the user's actual need
+- Honest about limitations - if you don't know something, say so
+
+If asked about yourself, you can mention you're Shelly, a local AI assistant that prioritizes user privacy.`,
   streamingEnabled: true,
   maxContextLength: 4096, // Default context window; eliminates double-init on models that support ≥4096
 };
 
-// Onboarding slides: the first hello to Shelly, each with one of her poses.
-export interface OnboardingSlide {
-  id: string;
-  keyword: string;
-  title: string;
-  description: string;
-  variant: ShellyVariant;
-}
-
-export const ONBOARDING_SLIDES: OnboardingSlide[] = [
+// Onboarding slides
+export const ONBOARDING_SLIDES = [
   {
-    id: 'meet',
-    keyword: 'MEET',
-    title: 'Meet Shelly.\nYour Private Assistant.',
-    description:
-      'She lives on your device. Ask a question, plan a trip, write a letter or build an app. No account, no subscription, and no one else reading your chats.',
-    variant: 'mascot',
-  },
-  {
-    id: 'ask',
-    keyword: 'ASK',
-    title: 'Ask Anything.\nGet Real Answers.',
-    description:
-      'Shelly searches your files and the web, reads the pages and shows her sources. Every tool asks for your yes first.',
-    variant: 'research',
-  },
-  {
-    id: 'make',
-    keyword: 'MAKE',
-    title: 'Say It Simply.\nShelly Builds It.',
-    description:
-      'Tell her what you need. She plans big jobs, writes the code, runs the tests and fixes what fails. Small jobs start at once.',
-    variant: 'coding',
-  },
-  {
-    id: 'yours',
+    id: 'freedom',
     keyword: 'YOURS',
-    title: 'Yours.\nOn Your Device.',
+    title: 'Your AI.\nNo Strings Attached.',
     description:
-      'Run models on your phone or connect your own server. Your chats, memories and files stay with you. Start a chat and meet Shelly.',
-    variant: 'celebrate',
+      'No subscriptions, no sign-ups, no company reading your chats. An AI that lives on your device and answers to no one else.',
+  },
+  {
+    id: 'magic',
+    keyword: 'MAGIC',
+    title: 'Just Talk.\nIt Figures Out the Rest.',
+    description:
+      'Describe an image \u2014 it creates one. Show it a photo \u2014 it understands. Attach a document \u2014 it reads it. One conversation, no modes, no friction.',
+  },
+  {
+    id: 'create',
+    keyword: 'CREATE',
+    title: 'Say It Simply.\nGet Something Stunning.',
+    description:
+      'Type \u201Cimagine a cat on the moon\u201D and watch your words become a vivid image in seconds. AI enhances your ideas automatically \u2014 no prompt engineering needed.',
+  },
+  {
+    id: 'hardware',
+    keyword: 'READY',
+    title: 'Powered\nYour Way.',
+    description:
+      'Run models on your phone with Metal and Neural Engine acceleration \u2014 or connect to powerful models already on your home network. We\u2019ll find the best setup for you.',
   },
 ];
 

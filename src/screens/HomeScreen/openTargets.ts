@@ -18,7 +18,7 @@ const SCREENS: OpenTarget[] = [
   { id: 'widget-designer', label: 'Widgets', route: 'WidgetStudio', icon: 'layout', hint: 'Make a home-screen widget or design one' },
   { id: 'pdf-forms', label: 'Documents', route: 'DocumentsWorkspace', icon: 'file-text', hint: 'Document editor, PDF forms, slide decks and the database browser' },
   { id: 'people', label: 'People', route: 'People', icon: 'users', hint: 'Who to keep in touch with and when' },
-  { id: 'ontology', label: 'People, projects and places', route: 'Ontology', icon: 'share-2', hint: 'The map Shelly keeps across chats' },
+  { id: 'ontology', label: 'People, projects and places', route: 'Ontology', icon: 'share-2', hint: 'The map Atlantis keeps across chats' },
   { id: 'literature', label: 'Literature review', route: 'LiteratureReview', icon: 'book', hint: 'Papers for one review and what each is missing' },
   { id: 'roundtable', label: 'Roundtable', route: 'Roundtable', icon: 'message-circle', hint: 'Several AI roles talk a question through' },
   { id: 'resume-tools', label: 'Resume tools', route: 'ResumeTools', icon: 'file-text', hint: 'Upload, tailor and check a resume' },
@@ -27,7 +27,7 @@ const SCREENS: OpenTarget[] = [
   { id: 'code-sandbox', label: 'Code workspace', route: 'CodeWorkspace', icon: 'terminal', hint: 'Code editor, sandbox, coding rules and GitHub steps' },
   { id: 'coding-rules', label: 'Code workspace', route: 'CodeWorkspace', icon: 'code', hint: 'Code editor, sandbox, coding rules and GitHub steps' },
   { id: 'github', label: 'GitHub', route: 'GitHub', icon: 'github', hint: 'Repos, issues and pull requests' },
-  { id: 'browser', label: 'Browser', route: 'Browser', icon: 'globe', hint: 'Sign in to a site and watch what Shelly does on it' },
+  { id: 'browser', label: 'Browser', route: 'Browser', icon: 'globe', hint: 'Sign in to a site and watch what Atlantis does on it' },
   { id: 'skills', label: 'Skills', route: 'Skills', icon: 'zap', hint: 'Saved instructions the AI can follow' },
   { id: 'learning-path', label: 'Learning path', route: 'LearningPath', icon: 'map', hint: 'A week-by-week plan for a goal' },
 ];

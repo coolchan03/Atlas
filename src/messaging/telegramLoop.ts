@@ -8,7 +8,7 @@ import { handleUpdate, type BridgeDeps } from './telegramBridge';
 import { registerRemoteAsker } from './remoteApprovals';
 import { useTelegram } from './telegramStore';
 
-const ASK_SYSTEM = 'You are Shelly, the user\'s private on-device assistant, answering a message the person sent from Telegram on their phone. Use plain words and short sentences. Answer in plain text, briefly, with no tables. You cannot use tools from here; if the task needs files, commands or the web, say what to do on the computer.';
+const ASK_SYSTEM = 'You are Shelly, answering a message the person sent from Telegram on their phone. Answer in plain text, briefly, with no tables. You cannot use tools from here; if the task needs files, commands or the web, say what to do on the computer.';
 
 function newId(): string {
   const chars = 'abcdefghijkmnpqrstuvwxyz23456789';

@@ -335,10 +335,9 @@ describe('HomeScreen', () => {
       expect(getByTestId('home-screen')).toBeTruthy();
     });
 
-    it('shows the Shelly title and art', () => {
-      const { getByText, getByTestId } = renderHomeScreen();
-      expect(getByText('Shelly')).toBeTruthy();
-      expect(getByTestId('home-shelly-art')).toBeTruthy();
+    it('shows app title', () => {
+      const { getByText } = renderHomeScreen();
+      expect(getByText('Atlantis')).toBeTruthy();
     });
 
     it('shows Text and Image model card labels', () => {

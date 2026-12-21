@@ -26,7 +26,6 @@ import {
    FONT_SIZE } from '../constants';
 import { useAppStore } from '../stores';
 import { useRemoteServerStore } from '../stores/remoteServerStore';
-import { ShellyArt } from '../assistant/ShellyArt';
 import { discoverLANServers } from '../services/networkDiscovery';
 import { remoteServerManager } from '../services';
 import { RootStackParamList } from '../navigation/types';
@@ -115,11 +114,6 @@ const SlideContent: React.FC<{
   return (
     <View testID={`onboarding-slide-${item.id}`} style={[styles.slide, { width: pageWidth }]}>
       <View style={styles.slideInner}>
-        {/* Shelly greets you on every slide with the pose that fits it */}
-        <ReanimatedAnimated.View style={[keywordStyle, styles.artWrap]}>
-          <ShellyArt size={92} variant={item.variant ?? 'mascot'} testID={`onboarding-shelly-${item.id}`} />
-        </ReanimatedAnimated.View>
-
         {/* Hero keyword */}
         <ReanimatedAnimated.View style={keywordStyle}>
           <Text
@@ -332,7 +326,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     alignItems: 'flex-start' as const,
     width: '100%' as const,
   },
-  artWrap: { marginBottom: SPACING.md },
   keyword: {
     fontFamily: FONTS.mono,
     fontSize: FONT_SIZE.display3xl,

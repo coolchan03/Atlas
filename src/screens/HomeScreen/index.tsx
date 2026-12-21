@@ -4,7 +4,6 @@ import { TileGrid } from '../../components/TileGrid';
 import { View, Text, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, CustomAlert, hideAlert } from '../../components';
-import { ShellyArt } from '../../assistant/ShellyArt';
 import { AnimatedEntry } from '../../components/AnimatedEntry';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { BackupReminderCard } from '../../components/BackupReminderCard';
@@ -235,8 +234,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <ShellyArt size={32} variant="mascot" testID="home-shelly-art" decorative />
-              <Text style={styles.title}>Shelly</Text>
+              <Text style={styles.title}>Atlantis</Text>
               {showIcon && <PulsatingIcon onPress={openSheet} />}
             </View>
             <View style={headerActions}>

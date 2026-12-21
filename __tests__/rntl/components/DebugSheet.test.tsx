@@ -285,7 +285,7 @@ describe('DebugSheet', () => {
         />
       );
       // Falls back to APP_CONFIG.defaultSystemPrompt
-      expect(getByText(/private on-device assistant/)).toBeTruthy();
+      expect(getByText(/helpful AI assistant/)).toBeTruthy();
     });
   });
 

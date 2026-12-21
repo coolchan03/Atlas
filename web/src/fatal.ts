@@ -1,4 +1,4 @@
-// If Shelly cannot start, the page must say why instead of staying on the word "Shelly". Shown in place of the splash, with a way
+// If Atlantis cannot start, the page must say why instead of staying on the word "Atlantis". Shown in place of the splash, with a way
 // out: reload, or clear this site's cached copy (a stale offline copy is the usual cause after an update) and load it again.
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c] as string);
 
@@ -10,7 +10,7 @@ export function showFatal(error: unknown): void {
   const err = error as { message?: string; stack?: string } | undefined;
   const detail = String(err?.stack || err?.message || error).split('\n').slice(0, 6).join('\n');
   boot.style.cssText += ';flex-direction:column;gap:12px;padding:24px;text-align:center;white-space:pre-wrap';
-  boot.innerHTML = `<div style="color:#e5e5e5;font-size:15px">Shelly could not start</div><div style="max-width:560px;opacity:.8;word-break:break-word">${esc(detail)}</div>`
+  boot.innerHTML = `<div style="color:#e5e5e5;font-size:15px">Atlantis could not start</div><div style="max-width:560px;opacity:.8;word-break:break-word">${esc(detail)}</div>`
     + '<div style="display:flex;gap:12px"><button id="fatal-reload">Reload</button><button id="fatal-reset">Clear cached copy and reload</button></div>';
   document.getElementById('fatal-reload')?.addEventListener('click', () => location.reload());
   document.getElementById('fatal-reset')?.addEventListener('click', async () => {

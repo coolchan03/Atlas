@@ -96,9 +96,9 @@ function createTray() {
   if (tray) return;
   const icon = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
-  tray.setToolTip('Shelly');
+  tray.setToolTip('Atlantis');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Shelly', click: showWindow },
+    { label: 'Open Atlantis', click: showWindow },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]));
@@ -112,7 +112,7 @@ function createWindow() {
     minWidth: 360, minHeight: 520,
     show: false,
     backgroundColor: '#0F131A',
-    title: 'Shelly',
+    title: 'Atlantis',
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: false,
     webPreferences: {
@@ -144,7 +144,7 @@ function createWindow() {
     createTray();
     if (!toldAboutTray && Notification.isSupported()) {
       toldAboutTray = true;
-      new Notification({ title: 'Shelly is still working', body: 'She keeps running in the tray until the work is done. Quit from the tray icon.' }).show();
+      new Notification({ title: 'Atlantis is still working', body: 'It keeps running in the tray until the work is done. Quit from the tray icon.' }).show();
     }
   });
   win.on('closed', () => { win = null; });

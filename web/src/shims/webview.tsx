@@ -113,7 +113,7 @@ const WebView = forwardRef<WebViewHandle, WebViewProps>(function WebView(props, 
   return (
     <iframe
       ref={frame}
-      title="Shelly page"
+      title="Atlantis page"
       sandbox={iframeSandbox(props)}
       {...target}
       onLoad={() => onLoadEnd?.()}

@@ -32,7 +32,7 @@ export function HomeStudyCard({ navigation }: { navigation: any }) {
   const askHide = () => Alert.alert('Hide “Continue learning”?', 'It goes away from Home. A small link where it was brings it back.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Hide', onPress: hideContinue }]);
   const swipeAway = React.useMemo(() => swipeHandlers(() => useHomeHidden.getState().hide('continue-learning')), []);
   if (!target && !due && !exam && !weak) return null;
-  const remind = () => { const until = Object.values(examState).map((e) => e?.examDate).filter(Boolean).sort()[0]; addDailyReminder('Study with Shelly', { until, description: 'Open Shelly and carry on with your course.' }).then((m) => Alert.alert('Reminder', m)).catch((e) => Alert.alert('Could not open the calendar', whatToTry(e))); };
+  const remind = () => { const until = Object.values(examState).map((e) => e?.examDate).filter(Boolean).sort()[0]; addDailyReminder('Study with Atlantis', { until, description: 'Open Atlantis and carry on with your course.' }).then((m) => Alert.alert('Reminder', m)).catch((e) => Alert.alert('Could not open the calendar', whatToTry(e))); };
   const go = (screen: string, params?: object) => navigation.getParent()?.navigate(screen, params);
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="home-study">
@@ -91,7 +91,7 @@ export function HomeSearch({ navigation, tiles, onTile }: { navigation: any; til
   return (
     <View style={styles.search}>
       <TextInput value={query} onChangeText={setQuery} placeholder="Search screens, courses, projects, chats" placeholderTextColor={colors.textMuted} testID="home-search"
-        style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} accessibilityLabel="Search Shelly" returnKeyType="search" />
+        style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} accessibilityLabel="Search Atlantis" returnKeyType="search" />
       {hits.map((h) => (
         <TouchableOpacity key={`${h.kind}-${h.id}`} onPress={() => open(h)} style={styles.row} testID={`home-hit-${h.kind}-${h.id}`} accessibilityRole="button">
           <Text style={[styles.title, styles.grow, { color: colors.text }]} numberOfLines={1}>{h.label}</Text>

@@ -239,7 +239,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
         </TouchableOpacity>
       </View>
       {!shortcuts.length && !open && (
-        <Text style={[styles.small, { color: colors.textSecondary }]}>Each widget you add appears as a tile in the list above, with the icon you pick. Make as many call buttons as you like, each with its own agent, model, project and chat, or resume a chat, or control music. Everything stays within Shelly.</Text>
+        <Text style={[styles.small, { color: colors.textSecondary }]}>Each widget you add appears as a tile in the list above, with the icon you pick. Make as many call buttons as you like, each with its own agent, model, project and chat, or resume a chat, or control music. Everything stays within Atlantis.</Text>
       )}
       {shortcuts.map((widget) => {
         const agent = agents.find((a) => a.id === widget.agentId)?.name || 'Default assistant';
@@ -313,7 +313,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
           {draft.action === 'resume-most' && <Text style={[styles.small, { color: colors.textSecondary }]}>Uses the number of your sent messages to find your most-used unlocked chat. No message content is inspected.</Text>}
           {draft.action === 'resume-last' && <Text style={[styles.small, { color: colors.textSecondary }]}>Opens your last active unlocked chat, or the most recently updated one.</Text>}
           <TouchableOpacity accessibilityRole="button" style={[styles.save, { borderColor: colors.primary }]} onPress={add} testID="home-save-shortcut">
-            <Text style={[styles.centered, { color: colors.primary }]}>{editingId ? 'Save changes' : 'Add to Shelly home'}</Text>
+            <Text style={[styles.centered, { color: colors.primary }]}>{editingId ? 'Save changes' : 'Add to Atlantis home'}</Text>
           </TouchableOpacity>
         </View>
       )}
