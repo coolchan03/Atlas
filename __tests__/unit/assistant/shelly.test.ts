@@ -12,7 +12,7 @@ describe('Shelly is the assistant; Atlantis stays the app', () => {
   });
 
   it('has a picture for the base pose and each activity', () => {
-    expect(SHELLY_VARIANTS).toEqual(['mascot', 'research', 'coding', 'learning', 'planning', 'celebrate']);
+    expect(SHELLY_VARIANTS).toEqual(['mascot', 'research', 'coding', 'learning', 'planning', 'celebrate', 'review', 'writing', 'alert']);
     for (const variant of SHELLY_VARIANTS) {
       const file = path.join(__dirname, '../../../src/assets/shelly', `${variant}.png`);
       expect(fs.existsSync(file)).toBe(true);
@@ -25,6 +25,7 @@ describe('Shelly is the assistant; Atlantis stays the app', () => {
     expect(shellyVariantFor({ research: true })).toBe('research');
     expect(shellyVariantFor({ isCoding: true })).toBe('coding');
     expect(shellyVariantFor({ agentId: 'coder' })).toBe('coding');
+    expect(shellyVariantFor({ agentId: 'writer' })).toBe('writing');
     expect(shellyVariantFor({ agentId: 'writer', research: true })).toBe('research');
   });
 });

@@ -8,8 +8,8 @@ import { Image, StyleSheet, View } from 'react-native';
 
 export const SHELLY_NAME = 'Shelly';
 
-export type ShellyVariant = 'mascot' | 'research' | 'coding' | 'learning' | 'planning' | 'celebrate';
-export const SHELLY_VARIANTS: ShellyVariant[] = ['mascot', 'research', 'coding', 'learning', 'planning', 'celebrate'];
+export type ShellyVariant = 'mascot' | 'research' | 'coding' | 'learning' | 'planning' | 'celebrate' | 'review' | 'writing' | 'alert';
+export const SHELLY_VARIANTS: ShellyVariant[] = ['mascot', 'research', 'coding', 'learning', 'planning', 'celebrate', 'review', 'writing', 'alert'];
 
 /** What the chat is doing, so Shelly matches the mode. */
 export interface ShellyMode { isCoding?: boolean; research?: boolean; agentId?: string | null }
@@ -18,6 +18,7 @@ export interface ShellyMode { isCoding?: boolean; research?: boolean; agentId?: 
 export function shellyVariantFor(mode: ShellyMode): ShellyVariant {
   if (mode.isCoding || mode.agentId === 'coder') return 'coding';
   if (mode.research) return 'research';
+  if (mode.agentId === 'writer') return 'writing';
   return 'mascot';
 }
 
@@ -29,6 +30,9 @@ const ART: Record<ShellyVariant, number> = {
   learning: require('../assets/shelly/learning.png'),
   planning: require('../assets/shelly/planning.png'),
   celebrate: require('../assets/shelly/celebrate.png'),
+  review: require('../assets/shelly/review.png'),
+  writing: require('../assets/shelly/writing.png'),
+  alert: require('../assets/shelly/alert.png'),
 };
 
 /** `decorative` hides the picture from screen readers, for a small avatar beside a reply that already names the speaker. */

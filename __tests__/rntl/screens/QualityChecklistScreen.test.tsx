@@ -31,4 +31,20 @@ describe('QualityChecklistScreen', () => {
     expect(spy).toHaveBeenCalledWith(expect.stringContaining('FAIL Book writing: book stages'));
     spy.mockRestore();
   });
+
+  it('runs the overnight review and keeps its own report label', async () => {
+    const spy = jest.spyOn(Clipboard, 'setString').mockImplementation(() => undefined as any);
+    const reviewSuite = [
+      { id: 'review-memory', name: 'Memory: model remembers a fact', run: async () => ({ status: 'pass' as const, detail: 'The fact was saved and removed.' }) },
+    ];
+    const { getByTestId, getByText } = render(<QualityChecklistScreen checks={checks} reviewSuite={reviewSuite} />);
+    await waitFor(() => expect(getByTestId('quality-check-summary')).toBeTruthy());
+    fireEvent.press(getByTestId('quality-review-run'));
+    await waitFor(() => expect(getByTestId('quality-check-review-memory')).toBeTruthy());
+    expect(getByTestId('quality-check-report-label').props.children).toBe('Overnight review');
+    expect(getByText('All good: 1 passed.')).toBeTruthy();
+    fireEvent.press(getByTestId('quality-check-copy'));
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('Overnight review: All good: 1 passed.'));
+    spy.mockRestore();
+  });
 });
