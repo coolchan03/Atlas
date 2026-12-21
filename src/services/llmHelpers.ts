@@ -31,7 +31,8 @@ const REPACKABLE_QUANTS = ['q4_0', 'iq4_nl'];
 const MOE_CACHE_MB = 256;
 /** Detect repackable quant formats where disabling mmap improves inference speed. */
 export function shouldDisableMmap(modelPath: string): boolean {
-  if (Platform.OS !== 'android') return false;
+  // The Windows app's shims report Android, but its llama-server uses mmap normally and has no Android repack path.
+  if (Platform.OS !== 'android' || (globalThis as { atlasHost?: unknown }).atlasHost) return false;
   return REPACKABLE_QUANTS.some(q => modelPath.toLowerCase().includes(q));
 }
 export function hashString(str: string): string {
@@ -566,8 +567,8 @@ export function getGpuLayersForDevice(
   const totalGB = totalMemoryBytes / BYTES_PER_GB;
   if (totalGB <= 4) return 0;
 
-  // Android / Adreno-specific caps to prevent GPU ANRs
-  if (Platform.OS === 'android') {
+  // Android / Adreno-specific caps to prevent GPU ANRs (the Windows host has its own llama-server GPU handling).
+  if (Platform.OS === 'android' && !(globalThis as { atlasHost?: unknown }).atlasHost) {
     if (opts?.modelBytes && opts.modelBytes <= totalMemoryBytes * ANDROID_FULL_OFFLOAD_RAM_SHARE) return requestedLayers;
     const tier = ANDROID_GPU_LAYER_CAPS.find(t => totalGB <= t.maxGB);
     const maxLayers = tier ? tier.layers : ANDROID_GPU_LAYERS_FALLBACK;

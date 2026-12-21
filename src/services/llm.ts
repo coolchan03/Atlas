@@ -51,6 +51,7 @@ import { noteReplyPrompt, recoverFromPreviousRun, enterStage, leaveStage, record
 import logger from '../utils/logger';
 import { isGemma4Path, knownVerdict, recordVerdict, runOutputCheck, logOutputReport, describeBadOutput, primeFirstWord, estimatePromptTokens, scanPromptLengths, SHORT_PROMPT_TOKENS, createNoiseWatch, describeBadReply, judgeText, type OutputCheck, type VerdictKey } from './outputHealth';
 ;
+import { currentTarget } from '../platform/featureSupport';
 import type { StreamToken } from './llmStreamTypes';
 export type { StreamToken };
 type StreamCallback = (data: StreamToken) => void;
@@ -304,25 +305,31 @@ class LLMService {
       this.loadReport = null;
       this.clearPendingVision();
 
+      const windowsApp = currentTarget() === 'windows';
       const auto = Platform.OS === 'android' && requested === INFERENCE_BACKENDS.AUTO;
       let candidates: InferenceBackend[] = [requested];
       if (auto) {
-        const [acceleration, vulkanFound, slowGpu] = await Promise.all([
-          hardwareService.getAccelerationCapability(),
-          vulkanEngine.isAvailable(),
-          vulkanEngine.isSlowTextGpu(),
-        ]);
-        // The Mali-G57 runs text slower than the CPU (see isSlowTextGpu): Automatic uses the CPU there.
-        candidates = acceleratorCandidates(
-          { npu: acceleration.hasNpu, opencl: acceleration.hasGpu, vulkan: vulkanFound && !slowGpu },
-          modelPath, !!mmProjPath,
-        );
-        candidates.push(INFERENCE_BACKENDS.CPU);
-        // Measured speed on this phone beats a guess: the backend that wrote fastest for this model in real runs goes first.
-        try {
-          const id = loadingId; // not activeModelId: that still names the previous model until this load finishes
-          if (id) candidates = preferMeasured(candidates, useTuned.getState().accelerator[id] ?? fastestBackend(useSpeedStats.getState().byConfig, id)?.backend);
-        } catch (skippedError) { /* no speed history: keep the default order */ logIgnored('llm.ts line 295')(skippedError); }
+        if (windowsApp) {
+          // The Windows llama-server manager tries CUDA, then Vulkan, then the CPU inside one start call.
+          candidates = [INFERENCE_BACKENDS.AUTO];
+        } else {
+          const [acceleration, vulkanFound, slowGpu] = await Promise.all([
+            hardwareService.getAccelerationCapability(),
+            vulkanEngine.isAvailable(),
+            vulkanEngine.isSlowTextGpu(),
+          ]);
+          // The Mali-G57 runs text slower than the CPU (see isSlowTextGpu): Automatic uses the CPU there.
+          candidates = acceleratorCandidates(
+            { npu: acceleration.hasNpu, opencl: acceleration.hasGpu, vulkan: vulkanFound && !slowGpu },
+            modelPath, !!mmProjPath,
+          );
+          candidates.push(INFERENCE_BACKENDS.CPU);
+          // Measured speed on this phone beats a guess: the backend that wrote fastest for this model in real runs goes first.
+          try {
+            const id = loadingId; // not activeModelId: that still names the previous model until this load finishes
+            if (id) candidates = preferMeasured(candidates, useTuned.getState().accelerator[id] ?? fastestBackend(useSpeedStats.getState().byConfig, id)?.backend);
+          } catch (skippedError) { /* no speed history: keep the default order */ logIgnored('llm.ts line 295')(skippedError); }
+        }
       }
       // A CPU-only quantization (Q1_0, Q2_0, PQ2_0, PTQ1_0 ...) has no GPU or NPU kernel in the engine. An explicit GPU or NPU choice
       // fails with the reason; Automatic (and any other choice) runs on the CPU and says so on the load report.
@@ -349,7 +356,7 @@ class LLMService {
           const memory = loadMemoryFor(backend, settings, modelPath);
           const plan = planLoad(
             { modelPath, backend, mtp: !!draftCandidate || embeddedCandidate, vision: !!mmProjPath, cache: memory.cache, flash: memory.flash },
-            { explicitBackend: !auto, cpuBackend: INFERENCE_BACKENDS.CPU },
+            { explicitBackend: !auto && !(windowsApp && backend === INFERENCE_BACKENDS.VULKAN), cpuBackend: INFERENCE_BACKENDS.CPU },
           );
           notes.push(...plan.notes);
           if (plan.blocked || plan.backend !== backend) {
@@ -371,7 +378,7 @@ class LLMService {
           logger.log(`[LLM] Trying ${backend}: ctx=${ctxLen}, file=${(fileSize / (1024 * 1024)).toFixed(0)}MB, RAM=${memCheck.availableMB.toFixed(0)}MB`);
           let mtpStarted = false;
           let mtpLayersMissing = false;
-          if (backend === INFERENCE_BACKENDS.VULKAN) {
+          if (backend === INFERENCE_BACKENDS.VULKAN && !windowsApp) {
             attempt = { mtp: false, vision: false };
             const runtime = await vulkanEngine.runtimeStatus();
             if (runtime.status !== 'ok') throw new Error(describeVulkanStatus(runtime));
@@ -414,7 +421,7 @@ class LLMService {
           } else {
             // An explicitly selected GPU/NPU must not silently initialize on CPU.
             // Auto may try other candidate engines, including CPU, and report the choice.
-            const requireAcceleration = Platform.OS === 'android' &&
+            const requireAcceleration = !windowsApp && Platform.OS === 'android' &&
               backend !== INFERENCE_BACKENDS.CPU;
             const checkOutput = isGemma4Path(modelPath);
             const verdictKey = { model: modelPath, size: fileSize, backend, gpuLayers: nGpuLayers, variant: `batch ${nBatch}${settings.cpuRepack === false ? ', CPU kernels off' : ''}` };
@@ -535,7 +542,7 @@ class LLMService {
           }
           // A memory refusal is about the model, not the backend: keep its type so the UI
           // can offer "Load Anyway" (wrapping it in a plain Error lost that button).
-          if (backend === INFERENCE_BACKENDS.VULKAN) {
+          if (backend === INFERENCE_BACKENDS.VULKAN && !windowsApp) {
             try { await vulkanEngine.unload(); } catch (skippedError) { /* bridge may be unavailable */ logIgnored('llm.ts line 491')(skippedError); }
             this.vulkanFallbackReason = message;
           }
@@ -551,7 +558,7 @@ class LLMService {
           // them in a generic Error removed the Load Anyway action in chat.
           if (isOverridableMemoryError(error)) throw error;
           if (!auto) {
-            if (backend === INFERENCE_BACKENDS.VULKAN)
+            if (!windowsApp && backend === INFERENCE_BACKENDS.VULKAN)
               throw new Error(`Vulkan GPU unavailable: ${message}. To keep going, set the backend to Automatic or CPU in the chat's generation settings.`);
             throw new Error(message);
           }
@@ -576,7 +583,7 @@ class LLMService {
     });
     if (safeGpuLayers !== params.nGpuLayers) logger.log(`[LLM] GPU layers capped (${(deviceInfo.totalMemory / BYTES_PER_GB).toFixed(1)}GB RAM, ${Platform.OS}): ${params.nGpuLayers} → ${safeGpuLayers}`);
     let resolvedBaseParams: object = params.baseParams;
-    if (Platform.OS === 'android') {
+    if (Platform.OS === 'android' && currentTarget() !== 'windows') {
       const settings = useAppStore.getState().settings;
       const backend = selectedBackend ?? (settings?.inferenceBackend ?? INFERENCE_BACKENDS.CPU);
       if (backend === INFERENCE_BACKENDS.HTP) {

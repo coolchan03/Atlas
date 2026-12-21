@@ -12,7 +12,7 @@ describe('Shelly is the assistant; Atlantis stays the app', () => {
   });
 
   it('has a picture for the base pose and each activity', () => {
-    expect(SHELLY_VARIANTS).toEqual(['mascot', 'research', 'coding', 'learning', 'planning', 'celebrate', 'review', 'writing', 'alert']);
+    expect(SHELLY_VARIANTS).toEqual(['mascot', 'research', 'coding', 'learning', 'planning', 'celebrate', 'review', 'writing', 'alert', 'warning', 'urgent', 'approved', 'settings', 'desk', 'sleeping', 'joyful']);
     for (const variant of SHELLY_VARIANTS) {
       const file = path.join(__dirname, '../../../src/assets/shelly', `${variant}.png`);
       expect(fs.existsSync(file)).toBe(true);

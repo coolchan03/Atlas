@@ -8,8 +8,8 @@ import { Image, StyleSheet, View } from 'react-native';
 
 export const SHELLY_NAME = 'Shelly';
 
-export type ShellyVariant = 'mascot' | 'research' | 'coding' | 'learning' | 'planning' | 'celebrate' | 'review' | 'writing' | 'alert';
-export const SHELLY_VARIANTS: ShellyVariant[] = ['mascot', 'research', 'coding', 'learning', 'planning', 'celebrate', 'review', 'writing', 'alert'];
+export type ShellyVariant = 'mascot' | 'research' | 'coding' | 'learning' | 'planning' | 'celebrate' | 'review' | 'writing' | 'alert' | 'warning' | 'urgent' | 'approved' | 'settings' | 'desk' | 'sleeping' | 'joyful';
+export const SHELLY_VARIANTS: ShellyVariant[] = ['mascot', 'research', 'coding', 'learning', 'planning', 'celebrate', 'review', 'writing', 'alert', 'warning', 'urgent', 'approved', 'settings', 'desk', 'sleeping', 'joyful'];
 
 /** What the chat is doing, so Shelly matches the mode. */
 export interface ShellyMode { isCoding?: boolean; research?: boolean; agentId?: string | null }
@@ -33,6 +33,13 @@ const ART: Record<ShellyVariant, number> = {
   review: require('../assets/shelly/review.png'),
   writing: require('../assets/shelly/writing.png'),
   alert: require('../assets/shelly/alert.png'),
+  warning: require('../assets/shelly/warning.png'),
+  urgent: require('../assets/shelly/urgent.png'),
+  approved: require('../assets/shelly/approved.png'),
+  settings: require('../assets/shelly/settings.png'),
+  desk: require('../assets/shelly/desk.png'),
+  sleeping: require('../assets/shelly/sleeping.png'),
+  joyful: require('../assets/shelly/joyful.png'),
 };
 
 /** `decorative` hides the picture from screen readers, for a small avatar beside a reply that already names the speaker. */
