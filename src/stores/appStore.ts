@@ -161,6 +161,9 @@ interface AppState {
   setThemeMode: (mode: ThemeMode) => void;
   hasCompletedOnboarding: boolean;
   setOnboardingComplete: (complete: boolean) => void;
+  /** The Meet Shelly welcome card on Home is hidden after the person dismisses it. */
+  shellyIntroDismissed: boolean;
+  dismissShellyIntro: () => void;
   onboardingChecklist: OnboardingChecklist;
   checklistDismissed: boolean;
   completeChecklistStep: (key: string) => void;
@@ -373,6 +376,13 @@ function migratePersistedState(persistedState: any, currentState: AppState): App
     merged.settings = { ...merged.settings, imageAccelerationAutoMigrated: true,
       ...(kept ? {} : { imageBackendMode: 'auto', imageUseOpenCL: true }) };
   }
+  // Vulkan is no longer a separate user-facing engine choice: old saved Vulkan settings behave as Automatic.
+  if (merged.settings?.inferenceBackend === INFERENCE_BACKENDS.VULKAN) {
+    merged.settings = { ...merged.settings, inferenceBackend: INFERENCE_BACKENDS.AUTO };
+  }
+  if (merged.settings?.imageBackendMode === 'vulkan' || merged.settings?.imageBackendMode === 'opencl') {
+    merged.settings = { ...merged.settings, imageBackendMode: 'auto', imageUseOpenCL: true };
+  }
   // One-time: upgrades whose backend was picked automatically (never by the user) move
   // to Auto (NPU -> OpenCL GPU -> Vulkan GPU -> CPU), the same default as fresh installs.
   // Fresh installs start with the flag set, so only older saved settings are touched.
@@ -406,6 +416,8 @@ export const useAppStore = create<AppState>()(
       hasCompletedOnboarding: false,
       setOnboardingComplete: (complete) =>
         set({ hasCompletedOnboarding: complete }),
+      shellyIntroDismissed: false,
+      dismissShellyIntro: () => set({ shellyIntroDismissed: true }),
       onboardingChecklist: { ...DEFAULT_CHECKLIST },
       checklistDismissed: false,
       completeChecklistStep: (key) =>
@@ -552,6 +564,7 @@ export const useAppStore = create<AppState>()(
       partialize: (state) => ({
         themeMode: state.themeMode,
         hasCompletedOnboarding: state.hasCompletedOnboarding,
+        shellyIntroDismissed: state.shellyIntroDismissed,
         onboardingChecklist: state.onboardingChecklist,
         checklistDismissed: state.checklistDismissed,
         activeModelId: state.activeModelId,

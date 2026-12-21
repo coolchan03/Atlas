@@ -20,6 +20,16 @@ it('starts every revision from the latest chapter and the editor notes for that 
   expect(REVIEW_FOR.revision2).toBe('review2');
 });
 
+it('cuts very long talk in the bible and outline prompts so a small model stays within its context', () => {
+  const long = `START ${'x'.repeat(9000)} END`;
+  const ctx = { premise: long, bible: '', outline: '', chapterNumber: 1, chapterTitle: '', chapterCount: 0, previous: '', review: '' };
+  const bible = stagePrompt('bible', ctx);
+  expect(bible).toContain('START');
+  expect(bible).not.toContain(' END');
+  expect(bible).toContain('[cut for length]');
+  expect(stagePrompt('outline', ctx)).toContain('[cut for length]');
+});
+
 it('puts the chapter text and the editor notes into the revision prompt', () => {
   const prompt = stagePrompt('revision1', {
     premise: 'p', bible: 'BIBLE', outline: 'OUTLINE', chapterNumber: 2, chapterTitle: 'The road', chapterCount: 5,

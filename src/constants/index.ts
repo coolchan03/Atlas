@@ -110,6 +110,13 @@ If asked about yourself, you can mention you're Shelly, a local AI assistant tha
 // Onboarding slides
 export const ONBOARDING_SLIDES = [
   {
+    id: 'shelly',
+    keyword: 'SHELLY',
+    title: 'Hello, I\'m Shelly.\nYour Assistant.',
+    description:
+      'Shelly is your assistant inside Atlantis. Shelly answers questions, writes, codes, plans, studies and uses tools on this device. The app is Atlantis. The assistant is Shelly.',
+  },
+  {
     id: 'freedom',
     keyword: 'YOURS',
     title: 'Your AI.\nNo Strings Attached.',

@@ -38,4 +38,19 @@ describe('agent mode is visible in the chat', () => {
     const { queryByTestId } = render(<ChatHeader {...base} activeConversation={{ title: 'Hello' }} />);
     expect(queryByTestId('agent-mode-banner')).toBeNull();
   });
+  it('has its own header button that turns agent mode on and off, and a Long tasks button in every mode', () => {
+    const onToggle = jest.fn();
+    const onLongTasks = jest.fn();
+    const { getByTestId, queryByTestId, rerender } = render(<ChatHeader {...base} activeConversation={{ title: 'Hello' }}
+      onToggleAgentMode={onToggle} onOpenLongTasks={onLongTasks} />);
+    expect(queryByTestId('agent-chat-indicator')).toBeNull();
+    fireEvent.press(getByTestId('chat-agent-mode-toggle'));
+    expect(onToggle).toHaveBeenCalled();
+    fireEvent.press(getByTestId('chat-long-tasks'));
+    expect(onLongTasks).toHaveBeenCalled();
+    rerender(<ChatHeader {...base} activeConversation={{ title: 'Hello', kind: 'agent', agentMode: true }} onToggleAgentMode={onToggle} />);
+    expect(getByTestId('agent-chat-indicator')).toBeTruthy();
+    expect(getByTestId('chat-agent-mode-toggle').props.accessibilityState.selected).toBe(true);
+    expect(getByTestId('agent-mode-banner')).toBeTruthy();
+  });
 });

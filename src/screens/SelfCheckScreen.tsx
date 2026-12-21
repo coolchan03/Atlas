@@ -7,6 +7,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useNavigation } from '@react-navigation/native';
 import { useProjectStore } from '../stores/projectStore';
 import { useCpa } from '../cpa/store';
 import { defaultChecks, runChecks, summarize, type Check, type CheckResult } from '../diagnostics/selfCheck';
@@ -21,6 +22,7 @@ export const SelfCheckScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
   const [results, setResults] = useState<CheckResult[]>([]);
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(false);
+  const navigation = useNavigation<any>();
   const colorFor = (s: CheckResult['status']) => (s === 'pass' ? colors.primary : s === 'fail' ? colors.error : colors.textMuted);
 
   const run = async () => {
@@ -37,6 +39,7 @@ export const SelfCheckScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>Tries the pieces studying depends on, on this phone: the model, the search of your documents, reading scans, looking things up online, the voice, the lock-screen controls and free space. Nothing is changed or sent anywhere except one test search.</Text>
         <Button title={running ? 'Checking…' : 'Run the checks'} onPress={run} disabled={running} testID="selfcheck-run" />
+        <Button title="Open feature tests" variant="outline" onPress={() => navigation.navigate('QualityChecklist')} testID="selfcheck-feature-tests" />
         {running && <ActivityIndicator color={colors.primary} />}
         {done && <Text style={[styles.summary, { color: colors.text }]} testID="selfcheck-summary">{summarize(results)}</Text>}
         {results.map((r) => (

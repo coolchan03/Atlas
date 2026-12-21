@@ -32,6 +32,8 @@ import { ModelsManagerSheet, ModelRowType } from '../../components/models/Models
 import { WhisperPickerSheet } from '../../components/models/WhisperPickerSheet';
 import { VoiceModelsSheet } from '../../components/models/VoiceModelsSheet';
 import { useWhisperStore } from '../../stores/whisperStore';
+import { useAppStore } from '../../stores/appStore';
+import { ShellyIntroCard } from '../../assistant/ShellyIntroCard';
 import { WHISPER_MODELS } from '../../services';
 import { useUiModeStore } from '../../stores/uiModeStore';
 import { HomeAgentsSection, HomeCustomizePanel, HomeProjectsSection, HomeTasksSection, HomeToolsSection } from './HomeSections';
@@ -56,6 +58,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const wide = useWideLayout(1180);
   const styles = useThemedStyles(createStyles);
   const { sheetVisible, openSheet, closeSheet, showIcon } = useOnboardingSheet();
+  const shellyIntroDismissed = useAppStore((s) => s.shellyIntroDismissed);
+  const dismissShellyIntro = useAppStore((s) => s.dismissShellyIntro);
 
   const {
     pickerType,
@@ -252,6 +256,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           {customizing && <HomeCustomizePanel onDone={() => setCustomizing(false)} />}
 
           <FirstRunChecklist onStepPress={handleFirstRunStep} />
+
+          {!shellyIntroDismissed && (
+            <ShellyIntroCard onDismiss={dismissShellyIntro} onOpenHelp={() => navigation.navigate('Help')} />
+          )}
 
           {/* Starting a conversation is always first; the sections below follow the person's order (Customize). */}
           {

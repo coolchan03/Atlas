@@ -134,7 +134,7 @@ const AgentModeBanner: React.FC<{ colors: ColorsType; onPress?: () => void }> = 
     <Icon name="cpu" size={16} color={colors.primary} />
     <View style={bannerStyles.grow}>
       <Text style={[bannerStyles.title, { color: colors.primary }]}>Agent mode</Text>
-      <Text style={[bannerStyles.note, { color: colors.textSecondary }]}>Can use this computer: screen, commands, browser and files. Risky steps still ask you first.</Text>
+      <Text style={[bannerStyles.note, { color: colors.textSecondary }]}>Works this computer and the web from start to finish: screen, commands, browser, files and code. Books, long runs and scheduled jobs work in every mode. Risky steps still ask you first.</Text>
     </View>
   </TouchableOpacity>
 );
@@ -142,6 +142,7 @@ const AgentModeBanner: React.FC<{ colors: ColorsType; onPress?: () => void }> = 
 /** A small icon beside the chat title: eye-off for a private chat, code for a coding chat, nothing for a normal one. */
 function ChatKindIcon({ conversation, styles, colors }: { conversation?: { isPrivate?: boolean; kind?: string; agentId?: string | null } | null; styles: any; colors: any }) {
   if (conversation?.isPrivate) return <Icon name="eye-off" size={13} color={colors.textMuted} style={styles.remoteIcon} accessibilityLabel="Private chat, not saved" testID="private-chat-indicator" />;
+  if (conversation?.kind === 'agent') return <Icon name="cpu" size={13} color={colors.primary} style={styles.remoteIcon} accessibilityLabel="Agent mode chat" testID="agent-chat-indicator" />;
   if (conversation?.kind === 'coding' || conversation?.agentId === 'coder') return <Icon name="code" size={13} color={colors.textMuted} style={styles.remoteIcon} accessibilityLabel="Coding chat" testID="coding-chat-indicator" />;
   return null;
 }
@@ -158,9 +159,21 @@ const ModelRuntimeIcon: React.FC<{ state?: string; isRemote?: boolean; styles: S
 /** The chat header's row of buttons on a wide window: find, options, the call, and chat settings. */
 const WideHeaderActions: React.FC<{
   styles: StylesType; colors: ColorsType; activeConversation: any; onOpenChatOptions?: () => void; onOpenSearch?: () => void;
-  setShowSettingsPanel: (v: boolean) => void; researchMode?: boolean;
-}> = ({ styles, colors, activeConversation, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode }) => (
+  setShowSettingsPanel: (v: boolean) => void; researchMode?: boolean; onToggleAgentMode?: () => void; onOpenLongTasks?: () => void;
+}> = ({ styles, colors, activeConversation, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, onToggleAgentMode, onOpenLongTasks }) => (
   <>
+        {onOpenLongTasks && (
+          <TouchableOpacity accessibilityLabel="Long tasks" testID="chat-long-tasks" style={styles.iconButton} onPress={onOpenLongTasks}>
+            <Icon name="briefcase" size={18} color={colors.textSecondary} />
+          </TouchableOpacity>
+        )}
+        {activeConversation && onToggleAgentMode && (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={activeConversation.agentMode ? 'Agent mode, on' : 'Agent mode, off'}
+            accessibilityState={{ selected: !!activeConversation.agentMode }} testID="chat-agent-mode-toggle"
+            style={[styles.iconButton, activeConversation.agentMode && styles.iconButtonActive]} onPress={onToggleAgentMode}>
+            <Icon name="cpu" size={19} color={activeConversation.agentMode ? colors.primary : colors.textSecondary} />
+          </TouchableOpacity>
+        )}
         {onOpenSearch && (
           <TouchableOpacity accessibilityLabel="Find in this chat" testID="chat-search-open" style={styles.iconButton} onPress={onOpenSearch}>
             <Icon name="search" size={19} color={colors.textSecondary} />
@@ -184,6 +197,7 @@ const WideHeaderActions: React.FC<{
   </>
 );
 
+/* eslint-disable complexity -- the header shows wide and phone actions, banners and the chat kind icon in one place */
 export const ChatHeader: React.FC<{
   styles: StylesType;
   colors: ColorsType;
@@ -199,7 +213,11 @@ export const ChatHeader: React.FC<{
   isRemote?: boolean;
   modelRuntimeLabel?: string;
   modelRuntimeState?: 'none' | 'selected' | 'loading' | 'loaded' | 'evicted' | 'remote';
-}> = ({ styles, colors, activeConversation, navigation, onOpenModels, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, isRemote, modelRuntimeLabel, modelRuntimeState }) => {
+  /** Turns agent mode on or off for this chat. */
+  onToggleAgentMode?: () => void;
+  /** Opens the Long tasks sheet (always available, in every mode). */
+  onOpenLongTasks?: () => void;
+}> = ({ styles, colors, activeConversation, navigation, onOpenModels, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, isRemote, modelRuntimeLabel, modelRuntimeState, onToggleAgentMode, onOpenLongTasks }) => {
   // A phone keeps one control on the right: the actions go in a bottom sheet, and the agent answering is named with the model.
   const phone = usePhone();
   const agentName = useAgentStore((st) => st.getAgent(activeConversation?.agentId ?? st.activeAgentId)?.name);
@@ -209,6 +227,8 @@ export const ChatHeader: React.FC<{
   const phoneActions: PhoneAction[] = [
     ...(onOpenSearch ? [{ id: 'search', label: 'Find in this chat', icon: 'search', onPress: onOpenSearch }] : []),
     ...(showOptions ? [{ id: 'options', label: 'Chat options and privacy', icon: activeConversation.pinVerifier ? 'lock' : 'shield', hint: 'Rename, move, lock, share or delete', onPress: onOpenChatOptions! }] : []),
+    ...(onOpenLongTasks ? [{ id: 'long-tasks', label: 'Long tasks', icon: 'briefcase', hint: 'Write a book, run a long job, or open overnight plans', onPress: onOpenLongTasks }] : []),
+    ...(activeConversation && onToggleAgentMode ? [{ id: 'agent-mode', label: 'Agent mode', icon: 'cpu', active: !!activeConversation.agentMode, hint: activeConversation.agentMode ? 'On: Shelly works this computer and long jobs' : 'Let Shelly work this computer from start to finish', onPress: onToggleAgentMode }] : []),
     { id: 'settings', label: 'Chat settings', icon: 'settings', active: researchMode, hint: researchMode ? 'Deep Research is on' : 'Agent, project, tools and answer style', onPress: () => setShowSettingsPanel(true) },
   ];
   return (
@@ -248,7 +268,8 @@ export const ChatHeader: React.FC<{
           </>
         ) : (
           <WideHeaderActions styles={styles} colors={colors} activeConversation={activeConversation} onOpenChatOptions={onOpenChatOptions}
-            onOpenSearch={onOpenSearch} setShowSettingsPanel={setShowSettingsPanel} researchMode={researchMode} />
+            onOpenSearch={onOpenSearch} setShowSettingsPanel={setShowSettingsPanel} researchMode={researchMode}
+            onToggleAgentMode={onToggleAgentMode} onOpenLongTasks={onOpenLongTasks} />
         )}
       </View>
     </View>
@@ -257,7 +278,7 @@ export const ChatHeader: React.FC<{
   </View>
   );
 };
-
+/* eslint-enable complexity */
 
 export const EmptyChat: React.FC<{
   styles: StylesType;

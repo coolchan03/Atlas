@@ -1,0 +1,23 @@
+import type { ToolDefinition } from './types';
+
+/** Browser controls added for fuller website use (Scrolling, history, keys) on Android and Windows. */
+export const BROWSER_CONTROL_TOOL_SPECS: ToolDefinition[] = [
+  {
+    id: 'browse_scroll', name: 'browse_scroll', displayName: 'Scroll the browser page', icon: 'arrow-down',
+    description: 'Scroll the open browser page up or down. Use it to reach a link, field or text that is further down the page, then call browse_read to see the new view.',
+    parameters: {
+      direction: { type: 'string', description: 'up or down', enum: ['up', 'down'], required: true },
+      amount: { type: 'number', description: 'How many pixels to scroll (100 to 3000, default 700)' },
+    },
+  },
+  {
+    id: 'browse_back', name: 'browse_back', displayName: 'Go back in the browser', icon: 'arrow-left',
+    description: 'Go back one page in the browser history. Call browse_read to see the page now.',
+    parameters: {},
+  },
+  {
+    id: 'browse_key', name: 'browse_key', displayName: 'Press a key in the browser', icon: 'command',
+    description: 'Press a key on the focused field in the browser page, such as Enter, Tab, Escape, arrow keys or Backspace. The person is asked first.',
+    parameters: { key: { type: 'string', description: 'Enter, Tab, Escape, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Backspace or Space', enum: ['Enter', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Space'], required: true } },
+  },
+];

@@ -1,5 +1,6 @@
 import { navigationRef } from '../utils/navigationRef';
 import { startCodingChat } from '../chats/startCodingChat';
+import { startAgentChat } from '../chats/startAgentChat';
 import { useCommandPaletteOpen, useLayoutsSheetOpen, useShortcutsListOpen } from './commandPaletteOpen';
 import { useShellPrefs } from '../design/shellPrefs';
 import { openEmergency } from '../shell/destinations';
@@ -14,6 +15,7 @@ export const ACTION_HANDLERS: Partial<Record<ShortcutAction, () => void>> = {
   openCommandPalette: () => useCommandPaletteOpen.getState().setOpen(true),
   newChat: () => navigationRef.navigate('Chat'),
   newCodingChat: () => { const id = startCodingChat(); navigationRef.navigate('Chat', id ? { conversationId: id } : undefined); },
+  newAgentChat: () => { const id = startAgentChat(); navigationRef.navigate('Chat', id ? { conversationId: id } : undefined); },
   searchChats: () => navigationRef.navigate('Search'),
   openSettings: () => navigationRef.navigate('Main', { screen: 'SettingsTab' }),
   showShortcuts: () => useShortcutsListOpen.getState().setOpen(true),
@@ -49,6 +51,7 @@ export const ACTION_HANDLERS: Partial<Record<ShortcutAction, () => void>> = {
 export const PALETTE_ITEMS: PaletteItem[] = [
   { id: 'newChat', label: 'New chat', kind: 'action', keywords: ['chat', 'conversation'] },
   { id: 'newCodingChat', label: 'New coding chat', kind: 'action', keywords: ['code', 'programming', 'chat'] },
+  { id: 'newAgentChat', label: 'New agent chat', kind: 'action', keywords: ['agent', 'computer', 'book', 'long run', 'work'] },
   { id: 'searchChats', label: 'Search everything', kind: 'action', keywords: ['find', 'history', 'settings', 'pages'] },
   { id: 'showShortcuts', label: 'Keyboard shortcuts', kind: 'action', keywords: ['keys', 'hotkeys'] },
   { id: 'openGitHub', label: 'GitHub', kind: 'screen', keywords: ['code', 'repo', 'push'] },

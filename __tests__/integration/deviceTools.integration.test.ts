@@ -157,6 +157,22 @@ describe('device tools: files', () => {
     expect(await tools.openFile('Sites/my-site/index.html')).toMatch(/Opened/);
     expect(await tools.openFile('nope.html')).toMatch(/File not found/);
   });
+  it('opens a file in its own Windows app through the desktop host, not in a browser tab', async () => {
+    const { tools, RNFS } = load();
+    const ws = await tools.workspaceDir();
+    await RNFS.writeFile(`${ws}/report.txt`, 'hello', 'utf8');
+    const ext = jest.fn(async () => ({ opened: 'C:\\report.txt' }));
+    (globalThis as any).atlasHost = { ext };
+    try {
+      expect(await tools.openFile('report.txt')).toMatch(/Opened .* in its Windows app/);
+      expect(ext).toHaveBeenCalledWith('file:open', { path: `${ws}/report.txt` });
+      expect(native.openFile).not.toHaveBeenCalled();
+      ext.mockRejectedValueOnce(new Error('no app is set for this file'));
+      expect(await tools.openFile('report.txt')).toMatch(/Could not open .*no app is set/);
+    } finally {
+      delete (globalThis as any).atlasHost;
+    }
+  });
 });
 
 describe('device tools: calendar, drafts and memory', () => {

@@ -56,7 +56,7 @@ export const BrowserScreen: React.FC = () => {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="browser-screen">
       <ScreenHeader title="Browser" />
       <Text style={[styles.description, { color: colors.textSecondary }]}>
-        Log in to a site here yourself. Atlas never sees your password. When Atlas works on a page it asks you first before it sends, buys, pays or deletes anything, unless you turn on submitting applications for a site below.
+        Log in to a site here yourself. Atlas never sees your password. To have Shelly open a page and click for you, turn on Agent mode in Chat settings and ask in chat, for example "Open example.com and click Learn more". When Atlas works on a page it asks you first before it sends, buys, pays or deletes anything, unless you turn on submitting applications for a site below.
       </Text>
       <View style={[styles.bar, { borderColor: colors.border }]}>
         <TextInput

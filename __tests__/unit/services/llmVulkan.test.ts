@@ -155,7 +155,7 @@ it('explicit OpenCL fails visibly without retrying CPU when GPU init fails', asy
     gpuLayers: 8,
   }});
   await expect(llmService.loadModel('/models/small-Q4_0.gguf'))
-    .rejects.toThrow(/GPU\/NPU initialization failed: GPU unavailable/);
+    .rejects.toThrow(/Acceleration initialization failed: GPU unavailable/);
   expect(llmService.isModelLoaded()).toBe(false);
   expect(native).toHaveBeenCalled();
   expect(native.mock.calls.every(call => (call[0]?.n_gpu_layers ?? 0) > 0)).toBe(true);

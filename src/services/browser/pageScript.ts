@@ -8,6 +8,9 @@ export type PageCommand =
   | { op: 'snapshot' }
   | { op: 'click'; id: number }
   | { op: 'type'; id: number; text: string; submit: boolean }
+  | { op: 'scroll'; direction: 'up' | 'down'; amount: number }
+  | { op: 'back' }
+  | { op: 'key'; key: string }
   /** Outlines an element so the person can see what is about to be pressed or typed into. */
   | { op: 'highlight'; id: number }
   | { op: 'clear' };
@@ -89,6 +92,25 @@ const TYPE_BODY = (id: number, text: string, submit: boolean) => `
   }
 `;
 
+const SCROLL_BODY = (direction: 'up' | 'down', amount: number) => `
+  window.scrollBy(0, ${direction === 'up' ? -1 : 1} * ${Math.abs(Math.round(amount))});
+  post({ ok: true });
+`;
+
+const BACK_BODY = `
+  history.back();
+  post({ ok: true });
+`;
+
+const KEY_BODY = (key: string) => `
+  var target = document.activeElement || document.body;
+  var init = { key: ${JSON.stringify(key)}, code: ${JSON.stringify(key)}, bubbles: true, cancelable: true };
+  target.dispatchEvent(new KeyboardEvent('keydown', init));
+  target.dispatchEvent(new KeyboardEvent('keypress', init));
+  target.dispatchEvent(new KeyboardEvent('keyup', init));
+  post({ ok: true });
+`;
+
 const HIGHLIGHT_BODY = (id: number) => `
   var el = byId(${JSON.stringify(id)});
   if (!el) { post({ ok: false, error: 'stale' }); }
@@ -112,6 +134,9 @@ function bodyOf(cmd: PageCommand): string {
   if (cmd.op === 'snapshot') return SNAPSHOT_BODY(MAX_SNAPSHOT_ELEMENTS);
   if (cmd.op === 'click') return CLICK_BODY(cmd.id);
   if (cmd.op === 'type') return TYPE_BODY(cmd.id, cmd.text, cmd.submit);
+  if (cmd.op === 'scroll') return SCROLL_BODY(cmd.direction, cmd.amount);
+  if (cmd.op === 'back') return BACK_BODY;
+  if (cmd.op === 'key') return KEY_BODY(cmd.key);
   if (cmd.op === 'highlight') return HIGHLIGHT_BODY(cmd.id);
   return CLEAR_BODY;
 }

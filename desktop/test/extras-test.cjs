@@ -34,7 +34,7 @@ const { lastJson, encode } = require('../lib/runps.cjs');
 
   // The controller: off and unapproved calls are refused before any script runs; a click clears the look.
   const ran = [];
-  const fake = async (script, input) => { ran.push(input); return { code: 0, out: script.includes('UIAutomation') ? JSON.stringify({ window: 'Notepad', screen: look.screen, elements: look.elements, windows: [] }) : '{"ok":true}' }; };
+  const fake = async (script, input) => { ran.push(input); return { code: 0, out: script.includes('UIAutomation') ? JSON.stringify({ window: 'Notepad', screen: look.screen, elements: look.elements, windows: [{ app: 'notepad', title: 'a.txt - Notepad', hwnd: 1234 }] }) : '{"ok":true}' }; };
   const ctl = screen.create({ run: fake });
   await assert.rejects(ctl.look({ enabled: false, approved: true }), /off/);
   await assert.rejects(ctl.look({ enabled: true, approved: false }), /approved/);
@@ -68,6 +68,24 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   await ctl.look({ enabled: true, approved: true });
   await assert.rejects(ctl.drag({ enabled: true, approved: true, fromX: 10, fromY: 20, toX: 5000, toY: 80 }), /off the screen/);
   await assert.rejects(ctl.drag({ enabled: true, approved: true, fromX: 10.5, fromY: 20, toX: 100, toY: 80 }), /whole-number/);
+
+  // Launch, focus and wait: each needs a yes; focus needs a fresh look and uses the window's handle; launch takes no options.
+  await assert.rejects(ctl.launch({ enabled: true, approved: false, target: 'notepad' }), /approved/);
+  await assert.rejects(ctl.launch({ enabled: true, approved: true, target: '   ' }), /Give an app/);
+  await assert.rejects(ctl.launch({ enabled: true, approved: true, target: '-x' }), /not an option/);
+  await assert.rejects(ctl.launch({ enabled: true, approved: true, target: 'a\nb' }), /characters/);
+  assert.deepStrictEqual(await ctl.launch({ enabled: true, approved: true, target: ' notepad ' }), { launched: 'notepad' });
+  assert.strictEqual(ran[ran.length - 1].target, 'notepad');
+  await assert.rejects(ctl.focus({ enabled: true, approved: true, window: 1 }), /Look at the screen first/);
+  await ctl.look({ enabled: true, approved: true });
+  await assert.rejects(ctl.focus({ enabled: true, approved: true, window: 2 }), /no open window 2/);
+  assert.deepStrictEqual(await ctl.focus({ enabled: true, approved: true, window: 1 }), { focused: 'a.txt - Notepad', app: 'notepad' });
+  assert.strictEqual(ran[ran.length - 1].hwnd, 1234);
+  await assert.rejects(ctl.focus({ enabled: true, approved: true, window: 1 }), /Look at the screen first/);
+  assert.deepStrictEqual(await ctl.wait({ enabled: true, approved: true, seconds: 2 }), { seconds: 2 });
+  assert.strictEqual(ran[ran.length - 1].ms, 2000);
+  await assert.rejects(ctl.wait({ enabled: true, approved: true, seconds: 11 }), /0 to 10/);
+  assert.throws(() => screen.windowTarget({ at: 1000, windows: [{ title: 'No handle' }] }, { window: 1 }, 1500), /no handle/);
 
   // PowerShell helper plumbing.
   assert.deepStrictEqual(lastJson({ out: 'noise\n{"a":1}\n' }), { a: 1 });
@@ -153,7 +171,9 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   assert.strictEqual(vscode.find({ env: { LOCALAPPDATA: 'C:\\L' }, exists: () => false }).installed, false);
 
   // A screen frame for a video call: a JPEG in the cache plus a small preview; previewOnly writes no file.
-  const { screenFrame } = require('../lib/extras.cjs');
+  const { screenFrame, ocrScreenText } = require('../lib/extras.cjs');
+  const ocr = ocrScreenText({ screen: { w: 1000, h: 500 } }, { lines: [{ text: 'Save', left: 0.1, top: 0.2, width: 0.1, height: 0.04 }, { text: 'Cancel', left: 0.5, top: 0.2, width: 0.1, height: 0.04 }] });
+  assert.strictEqual(ocr, 'Save at 150,110 | Cancel at 550,110');
   const thumb = { resize: () => ({ toDataURL: () => 'data:image/png;base64,AAA' }), toJPEG: () => Buffer.from('jpeg') };
   const fakeElectron = {
     screen: { getPrimaryDisplay: () => ({ id: 1, size: { width: 2560, height: 1440 }, scaleFactor: 1 }) },

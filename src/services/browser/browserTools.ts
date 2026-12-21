@@ -21,6 +21,9 @@ function browserSummary(name: string, args: Record<string, unknown>): string {
   if (name === 'browse_type') return `typed into [${String(args.id ?? '?')}]`;
   if (name === 'browse_click') return `pressed [${String(args.id ?? '?')}]`;
   if (name === 'browse_autofill') return 'filled the autofill profile into the page';
+  if (name === 'browse_scroll') return `scrolled ${String(args.direction ?? 'down')}`;
+  if (name === 'browse_back') return 'went back one page';
+  if (name === 'browse_key') return `pressed ${String(args.key ?? '?')}`;
   return 'read the page';
 }
 
@@ -60,7 +63,21 @@ async function autofill(jobName = ''): Promise<string> {
   return parts.join(' ');
 }
 
+/** Scroll, back and key controls share one small path so the main dispatcher stays simple. */
+async function browserPageControl(name: string, args: Record<string, unknown>): Promise<string | null> {
+  if (name === 'browse_scroll') {
+    const direction = String(args.direction ?? '').toLowerCase();
+    if (direction !== 'up' && direction !== 'down') throw new Error('Say up or down for the scroll direction.');
+    return browserService.scroll(direction, Number(args.amount ?? 700));
+  }
+  if (name === 'browse_back') return browserService.back();
+  if (name === 'browse_key') return browserService.pressKey(String(args.key ?? ''));
+  return null;
+}
+
 async function dispatchBrowserTool(name: string, args: Record<string, unknown>): Promise<string> {
+  const pageControl = await browserPageControl(name, args);
+  if (pageControl !== null) return pageControl;
   switch (name) {
     case 'browse_autofill':
       return autofill(String(args.job ?? '').trim());

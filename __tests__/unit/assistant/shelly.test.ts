@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { APP_CONFIG } from '../../../src/constants';
+import { APP_CONFIG, ONBOARDING_SLIDES } from '../../../src/constants';
 import { DEFAULT_SETTINGS } from '../../../src/stores/appStore';
 import { SHELLY_NAME, SHELLY_VARIANTS, shellyVariantFor } from '../../../src/assistant/ShellyArt';
 
@@ -9,6 +9,12 @@ describe('Shelly is the assistant; Atlantis stays the app', () => {
     expect(SHELLY_NAME).toBe('Shelly');
     expect(APP_CONFIG.defaultSystemPrompt).toContain('You are Shelly');
     expect(DEFAULT_SETTINGS.systemPrompt).toContain('You are Shelly');
+  });
+
+  it('introduces Shelly on the first onboarding slide and keeps Atlantis as the app', () => {
+    expect(ONBOARDING_SLIDES[0]).toMatchObject({ id: 'shelly', keyword: 'SHELLY' });
+    expect(ONBOARDING_SLIDES[0].title).toContain('Shelly');
+    expect(ONBOARDING_SLIDES[0].description).toContain('The app is Atlantis. The assistant is Shelly.');
   });
 
   it('has a picture for the base pose and each activity', () => {

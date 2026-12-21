@@ -18,6 +18,7 @@ function createApplicationMenu({ sendAction, openDataFolder, openGitHub, quit })
       submenu: [
         item('New Chat', 'newChat', 'CmdOrCtrl+N'),
         item('New Coding Chat', 'newCodingChat', 'CmdOrCtrl+Shift+N'),
+        item('New Agent Chat', 'newAgentChat', 'CmdOrCtrl+Alt+A'),
         item('New Project', 'newProject', 'CmdOrCtrl+Alt+N'),
         sep,
         item('Close Tab', 'closeTab', 'CmdOrCtrl+W'),
@@ -81,6 +82,8 @@ function createApplicationMenu({ sendAction, openDataFolder, openGitHub, quit })
     {
       label: 'Agent',
       submenu: [
+        item('New Agent Chat', 'newAgentChat'),
+        sep,
         item('All Agents', 'goAgents'),
         item('Models', 'goModels', 'CmdOrCtrl+Shift+M'),
         sep,

@@ -181,7 +181,7 @@ jobs:
         working-directory: desktop
         shell: bash
         run: |
-          npx electron-builder --win nsis portable zip --publish never
+          npx electron-builder --win nsis portable zip --publish never -c.extraMetadata.atlasBuild=${{ github.run_number }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Mark the zip as the flash-drive copy

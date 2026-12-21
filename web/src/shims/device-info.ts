@@ -30,11 +30,19 @@ export const getModel = () => {
   if (h) return `${h.platform === 'win32' ? 'Windows PC' : h.platform === 'darwin' ? 'Mac' : 'Linux PC'}${(globalThis as any).__atlasSys?.cpuModel ? ` (${(globalThis as any).__atlasSys.cpuModel.replace(/\(R\)|\(TM\)/g, '').trim()})` : ''}`;
   return nav.userAgentData?.platform ? `${nav.userAgentData.platform} browser` : 'Web browser';
 };
-export const getBrand = () => 'Web';
+export const getBrand = () => {
+  const h = (globalThis as any).atlasHost;
+  if (!h) return 'Web';
+  return h.platform === 'win32' ? 'PC' : h.platform === 'darwin' ? 'Apple' : 'PC';
+};
 export const getDeviceId = () => 'web';
 export const getHardware = async () => 'web';
-export const getSystemName = () => 'Android';
-export const getSystemVersion = () => '14';
+export const getSystemName = () => {
+  const h = (globalThis as any).atlasHost;
+  if (!h) return 'Web';
+  return h.platform === 'win32' ? 'Windows' : h.platform === 'darwin' ? 'macOS' : 'Linux';
+};
+export const getSystemVersion = () => String(nav.userAgentData?.platformVersion || '');
 export const getVersion = () => (globalThis as any).__ATLAS_VERSION__ ?? '0.0.0';
 export const getBuildNumber = () => '1';
 export const getBundleId = () => 'ai.atlas.web';

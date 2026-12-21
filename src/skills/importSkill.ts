@@ -8,7 +8,7 @@ import { limitResources, parseSkill, SkillFormatError, type ParsedSkill, type Sk
 /** A skill is instructions: anything bigger than this is not one. */
 const MAX_BYTES = 200 * 1024;
 /** A skill pack can bring many skills at once; enough for a whole folder of third-party skills. */
-const MAX_PACK = 100;
+const MAX_PACK = 300;
 
 /** The shallowest SKILL.md in an unzipped folder. */
 async function findSkillFile(dir: string, depth = 0): Promise<string | null> {

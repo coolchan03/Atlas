@@ -26,6 +26,7 @@ import { WIDGET_TOOL_SPECS } from '../../widgets/host/widgetTool';
 import { SALES_OUTREACH_TOOL_SPECS } from '../../outreach/outreachTool';
 import { DEEP_RESEARCH_TOOL_SPECS } from '../deepResearchToolSpec';
 import { GOAL_TOOL_SPECS } from '../../goals/goal';
+import { LONG_TASK_TOOL_SPECS } from '../../assistant/longTaskTools';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SCREEN_TOOL_SPECS,
@@ -51,17 +52,20 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SALES_OUTREACH_TOOL_SPECS,
   ...DEEP_RESEARCH_TOOL_SPECS,
   ...GOAL_TOOL_SPECS,
+  ...LONG_TASK_TOOL_SPECS,
 ];
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
 export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
-  { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen, click, type, press keys, scroll and drag. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag'] },
-  { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code (Windows app), read Vercel deploy status (read only), and reverse engineering helpers: API calls from a HAR file, decode tokens, JSON to types, what a file is', tools: ['open_in_vscode', 'vercel_status', 'reverse_engineer'] },
+  { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen, click, type, press keys, scroll and drag. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_launch', 'screen_focus', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag'] },
+  { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code (Windows app) and read Vercel deploy status (read only)', tools: ['open_in_vscode', 'vercel_status'] },
+  { id: 'reverse', label: 'Reverse engineering', hint: 'Coding mode helpers: read API calls from a HAR file, decode tokens, turn JSON into types, identify a file from its header, and on Windows capture a site\'s API to a client with reverse-api-engineer (asks first). Coder chats always include both', tools: ['reverse_engineer', 'capture_api'] },
   { id: 'searchcode', label: 'Search code', hint: 'Finds a name or message in the project files, like grep (reads only)', tools: ['search_code'] },
   { id: 'debug', label: 'Debug code', hint: 'Reproduces a bug, lists likely causes with evidence, fixes one at a time and proves the fix with your tests (asks first)', tools: ['debug_code'] },
   { id: 'longresults', label: 'Long results', hint: 'Keeps a result that is too long to show and lets the AI search or page through it', tools: ['read_tool_output'] },
   { id: 'recall', label: 'Search earlier chats', hint: 'The AI looks through your earlier chats for past work and decisions (never locked or private ones)', tools: ['search_chats'] },
   { id: 'workplan', label: 'Work plan', hint: 'A written goal, steps and notes for a long task, kept outside the chat so nothing is lost', tools: ['work_plan'] },
+  { id: 'longtasks', label: 'Long tasks', hint: 'Start a whole book in the background, or a Long run over a project\'s documents. Both work in every mode and show in Long tasks. Agent mode always includes them. Asks first', tools: ['write_book', 'start_long_run'] },
   { id: 'tasklist', label: 'Task list', hint: 'A short list of steps for a coding job, ticked off as the work goes, shown in the chat', tools: ['coding_tasks'] },
   { id: 'widgets', label: 'Open tools', hint: 'The AI can open a tool such as the calculator in the chat for you to use with its own controls. It cannot press anything in it', tools: ['open_widget'] },
   { id: 'canvaswidget', label: 'Canvas widget', hint: 'Design the free-form home-screen widget: shapes, text, icons, pictures, rings, gradients and live values. Asks before saving a design', tools: ['canvas_widget_show', 'design_canvas_widget'] },
@@ -81,6 +85,9 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
 /** When each tool is worth sending with a message (relevantTools.ts). */
 export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   screen_look: /\b(screen|window|click|press|button|desktop|app on (my|the) (pc|computer)|open .{0,30}(app|program|settings)|what('s| is) (open|on))\b/i,
+  screen_launch: /\b(open|start|launch) .{0,40}\b(app|program|notepad|calculator|explorer|edge|chrome|folder|file|website|link)\b|\b(notepad|calculator|explorer)\b/i,
+  screen_focus: /\b(switch|focus|go|bring) .{0,30}\b(window|app)\b|\bopen windows?\b/i,
+  screen_wait: /\b(wait|give it) .{0,20}(seconds?|load|open)|still loading|finish(ed)? opening\b/i,
   screen_click: /\b(screen|window|click|press|button|desktop)\b/i,
   screen_type: /\b(type|enter|fill|write) .{0,40}\b(in|into)\b|\bscreen\b/i,
   screen_key: /\b(press|shortcut|ctrl|alt|enter|tab|escape|key)\b/i,
@@ -89,6 +96,7 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   open_in_vscode: /\b(vs ?code|visual studio code|open .{0,30}(editor|file|line))\b/i,
   vercel_status: /\b(vercel|deploy(ed|ment|ments|s)?|preview url|production build)\b/i,
   reverse_engineer: /\b(reverse[- ]?engineer\w*|har file|\.har\b|api (calls|endpoints)|endpoints|jwt|decode|base64|hex|json (to )?types?|typescript types?|what (kind of )?file|magic bytes|strings in)\b/i,
+  capture_api: /\b(reverse[- ]?engineer\w*|capture (the |a |site'?s? |website'?s? )?(api|requests?|traffic)|har\b|api client|network traffic|browser devtools|devtools|curl)\b/i,
   debug_code: /\b(debug|bug|error|exception|traceback|stack trace|crash\w*|fails?|failing|broken|not working|doesn'?t work|wrong output|undefined is not|typeerror|null)\b/i,
   read_tool_output: /[\s\S]/,
   search_chats: /\b(earlier|before|last time|previous(ly)?|we (made|said|decided|talked|discussed|wrote|built)|you (said|told|made|wrote)|remember|that (plan|script|chat|idea|list)|again|recall|other chat)\b/i,
@@ -109,6 +117,8 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   open_widget: /\b(calculat\w*|calculator|add up|sum|total|work out|tool|widget)\b/i,
   deep_research: /\b(research|deep dive|investigat\w*|sources?|compare|comparison|pros and cons|report on|evidence|look (?:it |this )?up|find out|fact[- ]?check)\b/i,
   goal: /\b(goal|keep going|don't stop|do not stop|until (it|the|you)|work on .*until|keep working|finish (it|this) completely|no matter what)\b/i,
+  write_book: /\b(book|novel|memoir|write a book|write me a book|whole book|chapters?|story bible|manuscript)\b/i,
+  start_long_run: /\b(long run|all (the |my )?(documents|files)|every (document|file)|hundreds of|many documents|go through (the |all )?(documents|files)|summari[sz]e (each|all|every)|report at the end)\b/i,
 };
 
 export const EXTRA_TOOL_IDS = new Set(EXTRA_TOOL_SPECS.map((s) => s.id));
@@ -142,6 +152,8 @@ const RUNNERS: Record<string, Runner> = {
   open_widget: (args, c) => (require('../../widgets/host/widgetTool') as typeof import('../../widgets/host/widgetTool')).runWidgetTool(args, c),
   open_in_vscode: (args) => (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args),
   goal: (args, c) => (require('../../goals/goalStore') as typeof import('../../goals/goalStore')).useGoalStore.getState().run(c?.conversationId || 'no-chat', args).text,
+  write_book: (args, c) => (require('../../assistant/longTaskTools') as typeof import('../../assistant/longTaskTools')).runLongTaskTool('write_book', args, c),
+  start_long_run: (args, c) => (require('../../assistant/longTaskTools') as typeof import('../../assistant/longTaskTools')).runLongTaskTool('start_long_run', args, c),
 };
 
 /** Runs one of the tools above. */

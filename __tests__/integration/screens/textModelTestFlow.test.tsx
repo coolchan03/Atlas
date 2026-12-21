@@ -205,22 +205,10 @@ describe('the text model test', () => {
     expect(cpu.view.getByText(/CPU only/)).toBeTruthy();
   });
 
-  it('runs the Vulkan test and reports each way it can fail', async () => {
-    const ok = setup();
-    await ok.press('Test Vulkan GPU');
-    expect(ok.view.getByText(/Backend: Vulkan/)).toBeTruthy();
-    const noRuntime = setup({ vulkan: { status: 'missing' } });
-    await noRuntime.press('Test Vulkan GPU');
-    expect(noRuntime.view.getByText(/Vulkan test failed/)).toBeTruthy();
-    const wrong = setup({ vulkan: { backend: 'CPU' } });
-    await wrong.press('Test Vulkan GPU');
-    expect(wrong.view.getByText(/without Vulkan offload/)).toBeTruthy();
-    const none = setup({ vulkan: { layers: 0 } });
-    await none.press('Test Vulkan GPU');
-    expect(none.view.getByText(/no GPU layers/)).toBeTruthy();
-    const busy = setup({ generating: true });
-    await busy.press('Test Vulkan GPU');
-    expect(busy.view.getByText(/still running/)).toBeTruthy();
+  it('does not offer a separate Vulkan GPU test', () => {
+    const { view } = setup();
+    expect(view.queryByText(/Vulkan/)).toBeNull();
+    expect(view.queryByText('Test Vulkan GPU')).toBeNull();
   });
 
   it('finds the best settings, or reports why it could not', async () => {

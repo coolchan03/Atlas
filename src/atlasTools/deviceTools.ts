@@ -242,6 +242,16 @@ async function tryOpenPreview(path: string): Promise<string> {
 export async function openFile(path: string): Promise<string> {
   const p = await resolvePath(path);
   if (!(await RNFS.exists(p))) return `File not found: ${p}`;
+  // On Windows, open the real file in its own app (Word, Excel, Notepad, Explorer), not in a browser tab.
+  const host = (globalThis as { atlasHost?: { ext?: (name: string, req?: Record<string, unknown>) => Promise<any> } }).atlasHost;
+  if (typeof host?.ext === 'function') {
+    try {
+      await host.ext('file:open', { path: p });
+      return `Opened ${p} in its Windows app.`;
+    } catch (e) {
+      return `Could not open ${p} in its app: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
   await Native.openFile(p);
   return `Opened ${p}.`;
 }

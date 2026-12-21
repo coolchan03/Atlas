@@ -89,7 +89,11 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
   {
     id: 'writing', name: 'Writing', icon: 'edit-3', hint: 'Stories and drafts, with a story bible kept up to date',
     instructions: 'You are a careful writing partner for fiction and long-form drafts. Check new scenes against the story bible in this project\'s documents and say where they disagree. Give feedback on specific lines and explain why. Keep the author\'s voice; change wording only when asked.',
-    starts: [],
+    starts: [
+      { label: 'Plan my book', icon: 'list', prompt: 'Help me plan a book. Ask me for the title, the premise, the main characters and the ending I want, then write a chapter outline and save it in this project.' },
+      { label: 'Write chapter 1', icon: 'edit-3', prompt: 'Write chapter 1 from the outline and story bible in this project. Match the tone and point of view already there, then tell me what you did.' },
+      { label: 'Check story bible', icon: 'book-open', prompt: 'Read the story bible in this project and list what is missing or inconsistent for the characters, places, timeline and rules.' },
+    ],
   },
   {
     id: 'therapy', name: 'Therapy', icon: 'heart', hint: 'Reflection and session notes, kept in this project',

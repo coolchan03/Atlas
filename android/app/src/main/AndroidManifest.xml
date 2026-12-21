@@ -124,6 +124,13 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="atlas" android:host="sync" />
         </intent-filter>
+        <!-- MCP browser sign-in sends its answer back to atlas://mcp/oauth (see mcp/oauth.ts). -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="atlas" android:host="mcp" />
+        </intent-filter>
         <!-- Launcher shortcuts and canvas widget taps: atlas://app/chat, call, record, brief, ask?q=..., run?task=... (see appLinks.ts) -->
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />

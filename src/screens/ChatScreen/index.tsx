@@ -1,5 +1,5 @@
 import { isBranchableText } from '../../services/chatBranchPolicy';
-/* eslint-disable max-lines-per-function, complexity -- Existing chat orchestrator coordinates many native model and UI lifecycles. */
+/* eslint-disable max-lines-per-function, complexity, max-lines -- Existing chat orchestrator coordinates many native model and UI lifecycles. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOfflineSendQueue } from '../../services/chat/offlineSendQueue';
 import { useChatStore } from '../../stores';
@@ -38,6 +38,9 @@ import { NoModelScreen, ChatHeader } from './ChatScreenComponents';
 import { OfflineNote } from '../../components/OfflineNote';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { ChatModalSection } from './ChatModalSection';
+import { AppSheet } from '../../components/AppSheet';
+import { LongTasksPanel, lastUserMessageText } from '../../assistant/LongTasksPanel';
+import { AgentComputerCard } from '../../assistant/AgentComputerCard';
 import { ChatPinGate } from '../../components/ChatPinGate';
 import { ChatMessageArea } from './ChatMessageArea';
 import { ChatSearchBar } from './ChatSearchBar';
@@ -75,6 +78,7 @@ export const ChatScreen: React.FC = () => {
   }, []));
   // Find in this chat: the matches are positions in the list as shown; the list jumps to the current one.
   const [searchOpen, setSearchOpen] = useState(false);
+  const [longTasksOpen, setLongTasksOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   useFindFromRoute((q) => { setSearchOpen(true); setSearchQuery(q); });
   const [matchIndex, setMatchIndex] = useState(0);
@@ -398,10 +402,14 @@ export const ChatScreen: React.FC = () => {
           isRemote={chat.activeModelInfo?.isRemote}
           modelRuntimeLabel={textRuntime.compact}
           modelRuntimeState={textRuntime.state}
+          onToggleAgentMode={chat.activeConversation ? () => { const conv = chat.activeConversation; if (conv) useChatStore.getState().setConversationAgentMode(conv.id, !conv.agentMode); } : undefined}
+          onOpenLongTasks={chat.activeConversation ? () => setLongTasksOpen(true) : undefined}
         />
         <OfflineNote mode="status" />
         <OfflineBanner />
         {longRun && <LongRunActivity job={longRun} compact />}
+        {chat.activeConversation?.agentMode && <AgentComputerCard />}
+        {chat.activeConversation?.agentMode && <LongTasksPanel compact starter={lastUserMessageText(chat.activeConversation)} />}
         </View>
         <ModelsManagerSheet
           visible={modelsManagerOpen}
@@ -423,6 +431,9 @@ export const ChatScreen: React.FC = () => {
         />
         <WhisperPickerSheet visible={whisperOpen} onClose={() => setWhisperOpen(false)} />
         <VoiceModelsSheet visible={voiceOpen} onClose={() => setVoiceOpen(false)} />
+        <AppSheet visible={longTasksOpen} onClose={() => setLongTasksOpen(false)} title="Long tasks" enableDynamicSizing>
+          <LongTasksPanel compact starter={lastUserMessageText(chat.activeConversation)} onNavigate={() => setLongTasksOpen(false)} />
+        </AppSheet>
         <TabletDocumentPane projectId={chat.activeConversation?.isPrivate || chat.activeConversation?.pinVerifier ? undefined : chat.activeProject?.id}>
         <View style={[flexOne.fill, wide.column]}>
         {searchOpen && (

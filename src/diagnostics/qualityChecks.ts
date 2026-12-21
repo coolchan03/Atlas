@@ -4,6 +4,7 @@
  * what the tool returned. When no model is loaded, the checks that need a model report "skipped".
  */
 import type { Check } from './selfCheck';
+import { serializeProbe, trackProbe } from './probeControl';
 
 export type Outcome = { status: 'pass' | 'fail' | 'skip'; detail: string };
 export type ProbeCall = { name: string; arguments: Record<string, unknown>; result: string; status: string };
@@ -42,8 +43,12 @@ interface ProbeOptions {
   systemPrompt?: string;
 }
 
-/** Runs one real model turn with the given tools and records every tool call and result. */
-export async function runModelProbe(options: ProbeOptions): Promise<ProbeResult> {
+/** Runs one real model turn with the given tools and records every tool call and result. Probes never overlap. */
+export function runModelProbe(options: ProbeOptions): Promise<ProbeResult> {
+  return serializeProbe(() => runModelProbeNow(options));
+}
+
+async function runModelProbeNow(options: ProbeOptions): Promise<ProbeResult> {
   const { runToolLoop } = require('../services/generationToolLoop') as typeof import('../services/generationToolLoop');
   const { useToolApprovals } = require('../services/tools/toolApprovals') as typeof import('../services/tools/toolApprovals');
   const { useToolAudit } = require('../services/tools/toolAudit') as typeof import('../services/tools/toolAudit');
@@ -52,6 +57,8 @@ export async function runModelProbe(options: ProbeOptions): Promise<ProbeResult>
   allowed.forEach((tool) => useToolApprovals.getState().allowForChat(TEST_CHAT_ID, tool));
   const calls: ProbeCall[] = [];
   let text = '';
+  const controller = new AbortController();
+  const untrackProbe = trackProbe(controller);
   const messages = [
     { id: 'quality-system', role: 'system' as const, content: options.systemPrompt ?? 'You are a test assistant. Use the tool you are given when the task asks for it. Call tools silently. Keep your answer short.', timestamp: 0 },
     { id: 'quality-user', role: 'user' as const, content: options.prompt, timestamp: Date.now() },
@@ -61,7 +68,7 @@ export async function runModelProbe(options: ProbeOptions): Promise<ProbeResult>
       conversationId: TEST_CHAT_ID,
       messages,
       enabledToolIds: options.tools,
-      isAborted: () => false,
+      isAborted: () => controller.signal.aborted,
       onThinkingDone: () => undefined,
       callbacks: {
         onToolCallStart: (name, args) => { calls.push({ name, arguments: args, result: '', status: 'running' }); },
@@ -73,6 +80,7 @@ export async function runModelProbe(options: ProbeOptions): Promise<ProbeResult>
       onFinalResponse: (content) => { text = content; },
     });
   } finally {
+    untrackProbe();
     allowed.forEach((tool) => useToolApprovals.getState().revokeForChat(TEST_CHAT_ID, tool));
     useToolAudit.getState().forgetChat(TEST_CHAT_ID);
     useChatStore.getState().setIsThinking(false);
@@ -108,7 +116,7 @@ function checkTools(): Check {
   return {
     id: 'tools',
     name: 'Tools: model uses the tools',
-    timeoutMs: PROBE_MS,
+    timeoutMs: PROBE_MS * 3,
     run: async () => {
       if (!hasLoadedModel()) return skip(NO_MODEL);
       const cases = [
@@ -214,7 +222,7 @@ function checkAgentSwitch(): Check {
   return {
     id: 'agent-switch',
     name: 'Agents: model switches the active agent',
-    timeoutMs: PROBE_MS,
+    timeoutMs: PROBE_MS * 2,
     run: async () => {
       if (!hasLoadedModel()) return skip(NO_MODEL);
       const { useAgentStore, activeAgentTools } = require('../stores/agentStore') as typeof import('../stores/agentStore');
@@ -346,10 +354,10 @@ async function waitForBrowserReady(ms: number): Promise<boolean> {
   const { browserService } = require('../services/browser/browserService') as typeof import('../services/browser/browserService');
   const until = Date.now() + ms;
   while (Date.now() < until) {
-    if (browserService.isReady()) return true;
+    if (browserService.isReady() && browserService.isPageReady()) return true;
     await pause(100);
   }
-  return browserService.isReady();
+  return browserService.isReady() && browserService.isPageReady();
 }
 
 /** Waits until the open browser page has moved to the address the test expects. */
@@ -412,7 +420,7 @@ function checkBrowserControl(): Check {
   return {
     id: 'browser-control',
     name: 'Agent control: model opens and clicks a web page',
-    timeoutMs: PROBE_MS,
+    timeoutMs: PROBE_MS * 2,
     run: async () => {
       if (!hasLoadedModel()) return skip(NO_MODEL);
       const { browserService } = require('../services/browser/browserService') as typeof import('../services/browser/browserService');
@@ -427,7 +435,7 @@ function checkBrowserControl(): Check {
             useSiteGrants.getState().setHideAgent(true);
             forcedHidden = true;
           }
-          if (!(await waitForBrowserReady(5000))) return fail('The browser page is not ready. Open the Browser screen, then run the tests again.');
+          if (!(await waitForBrowserReady(15000))) return fail('The browser page is not ready. Open the Browser screen, then run the tests again.');
         }
         if (!hadGrant) useSiteGrants.getState().grant(BROWSER_TEST_HOST);
         const openFailure = await browserOpenAndClick();

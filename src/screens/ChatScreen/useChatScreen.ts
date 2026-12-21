@@ -385,7 +385,7 @@ export const useChatScreen = () => {
         /gpu|opencl|npu|vulkan|context init|timed out|accelerator/i.test(outcome.detail)) {
       addMessage(activeConversationId, {
         role: 'assistant', isSystemInfo: true,
-        content: `GPU/NPU initialization failed: ${outcome.detail}. CPU was not selected automatically.`,
+        content: `Acceleration initialization failed: ${outcome.detail}. CPU was not selected automatically.`,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

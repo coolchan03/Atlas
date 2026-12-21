@@ -46,6 +46,6 @@ export async function imageCatalog(forceRefresh = false) {
 /** The banner above the list (the phone version names the chip). */
 export const imageRecommendation = () => ({
   recommendedBackend: 'all' as const,
-  bannerText: 'Stable Diffusion models run on your graphics card (Vulkan) or the CPU. Smaller files (Q4, Q5) need less memory; Q8 and F16 look best.',
+  bannerText: 'Stable Diffusion models run on your graphics card (GPU) or the CPU. Smaller files (Q4, Q5) need less memory; Q8 and F16 look best.',
   compatibleBackends: ['sdcpp' as const],
 });

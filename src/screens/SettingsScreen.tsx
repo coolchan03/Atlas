@@ -66,6 +66,7 @@ export const SettingsScreen: React.FC = () => {
 
   const handleResetOnboarding = () => {
     setOnboardingComplete(false);
+    useAppStore.setState({ shellyIntroDismissed: false });
     // Navigate to root stack and reset to Onboarding
     // getParent() reaches the RootStack from inside the Tab navigator
     navigation.getParent()?.dispatch(

@@ -186,7 +186,7 @@ export const useChatStore = create<ChatState>()(
           updatedAt: new Date().toISOString(),
           projectId: projectId,
           isPrivate: privateChat,
-          ...(kind === 'coding' ? { kind } : {}),
+          ...(kind === 'coding' || kind === 'agent' ? { kind } : {}),
           agentId: require('./projectDefaults').defaultAgentFor(project, require('./agentStore').useAgentStore.getState().agents.map((a: { id: string }) => a.id)),
         };
 

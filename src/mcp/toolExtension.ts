@@ -48,7 +48,11 @@ export function resolveMcpTools(servers: McpServer[] = useMcpStore.getState().se
     if (!server.enabled) continue;
     // Off-grid mode: internet tool servers are off; local command servers need no network and stay.
     if (!server.command && offGridOn()) continue;
-    for (const tool of server.tools) add({ modelName: mcpModelToolName(server.name, tool.name), server, kind: 'tool', tool });
+    const disabled = new Set(server.disabledTools ?? []);
+    for (const tool of server.tools) {
+      if (disabled.has(tool.name)) continue;
+      add({ modelName: mcpModelToolName(server.name, tool.name), server, kind: 'tool', tool });
+    }
     for (const resource of server.resources ?? []) add({ modelName: mcpModelToolName(server.name, `resource_${resource.name || resource.uri}`), server, kind: 'resource', resource });
     for (const prompt of server.prompts ?? []) add({ modelName: mcpModelToolName(server.name, `prompt_${prompt.name}`), server, kind: 'prompt', prompt });
   }

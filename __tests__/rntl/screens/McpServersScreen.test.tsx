@@ -107,6 +107,83 @@ describe('McpServersScreen', () => {
     delete (globalThis as any).atlasHost;
   });
 
+  it('turns a single tool on and off and clears saved approvals when it is turned off', () => {
+    const { render, fireEvent } = requireRTL();
+    const React = require('react');
+    const { McpServersScreen } = require('../../../src/screens/McpServersScreen');
+    const { useMcpStore } = require('../../../src/stores/mcpStore');
+    const { useToolApprovals } = require('../../../src/services/tools/toolApprovals');
+    useMcpStore.setState({
+      servers: [{
+        id: 's1', name: 'Home notes', url: 'https://notes.example.com/mcp', enabled: true, status: 'ok',
+        tools: [{ name: 'list_notes', description: 'List notes' }, { name: 'add_note', description: 'Add a note' }],
+      }],
+    });
+    useToolApprovals.setState({ allowedByChat: { chat: ['mcp__home_notes__list_notes'] }, alwaysAllowed: ['mcp__home_notes__list_notes'] });
+    const screen = render(React.createElement(McpServersScreen));
+    fireEvent.press(screen.getByTestId('mcp-tools-toggle-s1'));
+    expect(screen.getByTestId('mcp-tools-s1')).toBeTruthy();
+    fireEvent(screen.getByTestId('mcp-tool-toggle-s1-list_notes'), 'valueChange', false);
+    expect(useMcpStore.getState().servers[0].disabledTools).toEqual(['list_notes']);
+    expect(useToolApprovals.getState().alwaysAllowed).toEqual([]);
+    expect(useToolApprovals.getState().allowedByChat.chat).toEqual([]);
+    fireEvent(screen.getByTestId('mcp-tool-toggle-s1-list_notes'), 'valueChange', true);
+    expect(useMcpStore.getState().servers[0].disabledTools).toEqual([]);
+  });
+
+  it('turns a well-known server on and off with its list switch, and adds it when first turned on', async () => {
+    const { render, fireEvent, waitFor } = requireRTL();
+    const React = require('react');
+    const { McpServersScreen } = require('../../../src/screens/McpServersScreen');
+    const { useMcpStore } = require('../../../src/stores/mcpStore');
+    useMcpStore.setState({ servers: [] });
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async (_url: string, init: any) => {
+      const body = JSON.parse(init.body);
+      if (body.method === 'initialize') return reply({ jsonrpc: '2.0', id: body.id, result: { serverInfo: { name: 'DeepWiki' } } });
+      if (body.method === 'tools/list') return reply({ jsonrpc: '2.0', id: body.id, result: { tools: [{ name: 'ask_wiki_question', description: 'Ask about a repo' }] } });
+      if (body.id === undefined) return reply('', 202);
+      return reply({ jsonrpc: '2.0', id: body.id, result: {} });
+    });
+
+    const screen = render(React.createElement(McpServersScreen));
+    expect(screen.getByTestId('mcp-catalog')).toBeTruthy();
+    expect(screen.getByTestId('mcp-catalog-deepwiki')).toBeTruthy();
+    expect(screen.getByTestId('mcp-catalog-notion')).toBeTruthy();
+
+    fireEvent(screen.getByTestId('mcp-catalog-switch-deepwiki'), 'valueChange', true);
+    await waitFor(() => expect(useMcpStore.getState().servers).toHaveLength(1));
+    const added = useMcpStore.getState().servers[0];
+    expect(added).toMatchObject({ name: 'DeepWiki', url: 'https://mcp.deepwiki.com/mcp', enabled: true, status: 'ok' });
+    expect(added.tools.map((tool: { name: string }) => tool.name)).toEqual(['ask_wiki_question']);
+    await waitFor(() => expect(screen.getByTestId('mcp-note').props.children).toBe('Turned on DeepWiki.'));
+
+    fireEvent(screen.getByTestId('mcp-catalog-switch-deepwiki'), 'valueChange', false);
+    await waitFor(() => expect(useMcpStore.getState().servers[0].enabled).toBe(false));
+    await waitFor(() => expect(screen.getByTestId('mcp-note').props.children).toBe('Turned off DeepWiki.'));
+    expect(useMcpStore.getState().servers).toHaveLength(1);
+
+    fireEvent(screen.getByTestId('mcp-catalog-switch-deepwiki'), 'valueChange', true);
+    await waitFor(() => expect(useMcpStore.getState().servers[0].enabled).toBe(true));
+    expect(useMcpStore.getState().servers).toHaveLength(1);
+  });
+
+  it('explains how to sign in when a well-known server needs an account', async () => {
+    const { render, fireEvent, waitFor } = requireRTL();
+    const React = require('react');
+    const { McpServersScreen } = require('../../../src/screens/McpServersScreen');
+    const { useMcpStore } = require('../../../src/stores/mcpStore');
+    useMcpStore.setState({ servers: [] });
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(reply('', 401));
+
+    const screen = render(React.createElement(McpServersScreen));
+    fireEvent(screen.getByTestId('mcp-catalog-switch-notion'), 'valueChange', true);
+    await waitFor(() => expect(useMcpStore.getState().servers).toHaveLength(1));
+    expect(useMcpStore.getState().servers[0]).toMatchObject({ name: 'Notion', url: 'https://mcp.notion.com/mcp', status: 'error' });
+    await waitFor(() => expect(screen.getByTestId('mcp-note').props.children).toMatch(/Added Notion\..*Sign in or Change token/));
+  });
+
   it('shows a clear error for a bad address and keeps the form usable', async () => {
     const { render, fireEvent, waitFor } = requireRTL();
     const React = require('react');

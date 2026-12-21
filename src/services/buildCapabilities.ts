@@ -8,7 +8,7 @@
 import { NativeModules, Platform } from 'react-native';
 
 export type BuildFeatureId =
-  | 'localAi' | 'npu' | 'openclText' | 'vulkanText' | 'imageGeneration' | 'liteRt' | 'neuralVoices' | 'whisper';
+  | 'localAi' | 'npu' | 'openclText' | 'imageGeneration' | 'liteRt' | 'neuralVoices' | 'whisper';
 
 export interface BuildInfo { abi: string; nativeLibs: string[] }
 export interface BuildFeature { id: BuildFeatureId; label: string; available: boolean; /** Why it is missing, and what to do (empty when available). */ missing: string }
@@ -24,7 +24,6 @@ const RULES: Rule[] = [
   { id: 'localAi', label: 'On-device AI models', needs: (l) => has(l, /^librnllama/), why: 'The on-device AI engine is not built into this version, so models cannot run on this phone. Connect a remote server, or install the 64-bit ARM version of Atlantis.' },
   { id: 'npu', label: 'NPU acceleration (Snapdragon)', needs: (l) => has(l, /^librnllama.*hexagon/), why: 'NPU acceleration is only built into the 64-bit ARM version of Atlantis.' },
   { id: 'openclText', label: 'OpenCL GPU acceleration', needs: (l) => has(l, /^librnllama.*opencl/), why: 'OpenCL GPU acceleration is only built into the 64-bit ARM version of Atlantis.' },
-  { id: 'vulkanText', label: 'Vulkan GPU text engine', needs: (l) => l.includes('libllamakt.so'), why: 'The Vulkan text engine is only built into the 64-bit ARM version of Atlantis.' },
   { id: 'imageGeneration', label: 'Image generation', needs: (l) => l.includes('libatlas_sdcli.so') || l.includes('libatlas_sdcli_opencl.so') || l.includes('libstable_diffusion_core.so'), why: 'Image generation is only built into the 64-bit ARM version of Atlantis.' },
   { id: 'liteRt', label: 'LiteRT models', needs: (l) => has(l, /^liblitertlm/), why: 'The LiteRT engine is not built into this version of Atlantis.' },
   { id: 'neuralVoices', label: 'Natural voices', needs: (l) => has(l, /^libsherpa-onnx|^libonnxruntime/), why: 'The natural-voice engine is not built into this version of Atlantis. The phone\'s own voice is used instead.' },
@@ -50,11 +49,7 @@ export function buildCapabilities(): BuildCapabilities {
   if (Platform.OS === 'web' && (globalThis as { atlasHost?: { image?: { available?: boolean } } }).atlasHost) {
     const windowsFeatures: BuildFeature[] = [
       { id: 'localAi', label: 'On-device AI models', available: true, missing: '' },
-      { id: 'npu', label: 'NPU acceleration (Snapdragon)', available: false, missing: 'Windows desktop acceleration uses a supported GPU or CPU. Phone NPU acceleration is not available in this build.' },
-      { id: 'openclText', label: 'OpenCL GPU acceleration', available: false, missing: 'Windows local models use the bundled llama.cpp CPU or Vulkan backend.' },
-      { id: 'vulkanText', label: 'Vulkan GPU text engine', available: true, missing: '' },
       { id: 'imageGeneration', label: 'Image generation', available: !!(globalThis as unknown as { atlasHost?: { image?: { available?: boolean } } }).atlasHost?.image?.available, missing: 'Image generation is not bundled or available in this Windows build.' },
-      { id: 'liteRt', label: 'LiteRT models', available: false, missing: 'LiteRT models are Android-only in this release. GGUF models run on Windows through llama.cpp.' },
       { id: 'neuralVoices', label: 'Natural voices', available: true, missing: '' },
       { id: 'whisper', label: 'Offline transcription (Whisper)', available: true, missing: '' },
     ];

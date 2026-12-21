@@ -5,6 +5,7 @@
  */
 import type { McpStdioConfig } from './stdio';
 import { stdioRpc } from './stdio';
+import { refreshOAuthAccessToken, type McpOAuthInfo } from './oauth';
 
 export interface McpToolInfo {
   name: string;
@@ -15,6 +16,12 @@ export interface McpToolInfo {
 export interface McpConnection {
   url: string;
   token?: string;
+  /** Extra HTTP headers from an imported config (for servers that need an API key or a custom header). */
+  headers?: Record<string, string>;
+  /** Sign-in details for a server that uses OAuth; lets an expired access token be renewed. */
+  oauth?: McpOAuthInfo;
+  /** Saved server id, used to keep its renewed token in memory for this run. */
+  serverId?: string;
   /** Set for a local server that runs as a program on the Windows computer instead of a web address. */
   stdio?: McpStdioConfig;
 }
@@ -41,8 +48,13 @@ export interface McpPromptInfo {
 const REQUEST_TIMEOUT_MS = 25_000;
 const MAX_BODY_CHARS = 256 * 1024;
 const MAX_TOOLS = 200;
-const PROTOCOL_VERSION = '2024-11-05';
+const PROTOCOL_VERSION = '2025-06-18';
 let nextId = 0;
+
+/** Per-server Streamable HTTP session id and the protocol version the server agreed to. */
+interface SessionState { id?: string; version?: string }
+const sessions = new Map<string, SessionState>();
+const renewedTokens = new Map<string, string>();
 
 /** A server address must be a full http(s) URL; anything else is a mistake the person should see at once. */
 export function checkServerUrl(url: string): string {
@@ -51,10 +63,57 @@ export function checkServerUrl(url: string): string {
   return clean;
 }
 
-function headersFor(connection: McpConnection): Record<string, string> {
-  const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
-  if (connection.token) headers.authorization = `Bearer ${connection.token}`;
+const sessionKey = (connection: McpConnection): string => `${connection.url}|${connection.serverId || ''}|${connection.oauth?.clientId || ''}`;
+
+function headersFor(connection: McpConnection, session: SessionState, key: string): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(connection.headers ?? {})) headers[name] = value;
+  const has = (wanted: string) => Object.keys(headers).some((name) => name.toLowerCase() === wanted);
+  if (!has('content-type')) headers['content-type'] = 'application/json';
+  if (!has('accept')) headers.accept = 'application/json, text/event-stream';
+  const token = renewedTokens.get(key) ?? connection.token;
+  if (token) {
+    for (const name of Object.keys(headers)) if (name.toLowerCase() === 'authorization') delete headers[name];
+    headers.authorization = `Bearer ${token}`;
+  }
+  if (session.id) headers['mcp-session-id'] = session.id;
+  if (session.version) headers['mcp-protocol-version'] = session.version;
   return headers;
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  signal?.addEventListener('abort', onAbort);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (error) {
+    const err = error as Error;
+    if (err?.name === 'AbortError') throw new Error(signal?.aborted ? 'The call was stopped.' : 'The server did not answer in time.');
+    if (err instanceof TypeError) throw new Error('Could not reach the server. Check the address and your connection.');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+function rememberSession(res: Response, key: string, state: SessionState): void {
+  const id = res.headers?.get?.('mcp-session-id');
+  if (typeof id === 'string' && id) { state.id = id; sessions.set(key, state); }
+}
+
+/** Keeps a token renewed by the store in step with the in-memory token this client uses for retries. */
+export function cacheAccessToken(connection: McpConnection, token: string): void {
+  renewedTokens.set(sessionKey(connection), token);
+}
+
+async function renewToken(connection: McpConnection, key: string): Promise<void> {
+  if (!connection.oauth) throw new Error('The server needs a new sign-in. Open MCP tool servers and sign in again.');
+  const fresh = await refreshOAuthAccessToken(connection.oauth);
+  renewedTokens.set(key, fresh.token);
+  sessions.delete(key);
 }
 
 /** JSON-RPC result from a reply that may be plain JSON or a stream of server-sent events. */
@@ -82,32 +141,55 @@ async function sendStdio(stdio: McpStdioConfig, payload: Record<string, unknown>
   return reply?.result;
 }
 
-async function send(connection: McpConnection, payload: Record<string, unknown>, signal?: AbortSignal): Promise<any> {
-  if (connection.stdio) return sendStdio(connection.stdio, payload);
-  const url = checkServerUrl(connection.url);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  const onAbort = () => controller.abort();
-  signal?.addEventListener('abort', onAbort);
-  try {
-    const res = await fetch(url, { method: 'POST', headers: headersFor(connection), body: JSON.stringify(payload), signal: controller.signal });
-    const contentType = res.headers?.get?.('content-type') || '';
-    if (payload.id === undefined) return undefined; // a notification: no reply is expected
-    if (!res.ok) throw new Error(`The server answered with status ${res.status}. Check the address and the token.`);
-    const text = await res.text();
+function readHttpReply(res: Response, payload: Record<string, unknown>, key: string): any {
+  if (payload.id === undefined) return undefined; // a notification: no reply is expected
+  if (!res.ok) throw new Error(`The server answered with status ${res.status}. Check the address and the token.`);
+  return res.text().then((text) => {
     if (!text.trim()) throw new Error('The server sent an empty reply.');
+    const contentType = res.headers?.get?.('content-type') || '';
     const parsed = readReply(text, contentType, Number(payload.id));
     if (parsed?.error) throw new Error(String(parsed.error?.message || 'The server returned an error.'));
+    if (payload.method === 'initialize' && typeof parsed?.result?.protocolVersion === 'string') {
+      const state = sessions.get(key) ?? {};
+      state.version = parsed.result.protocolVersion;
+      sessions.set(key, state);
+    }
     return parsed?.result;
-  } catch (error) {
-    const err = error as Error;
-    if (err?.name === 'AbortError') throw new Error(signal?.aborted ? 'The call was stopped.' : 'The server did not answer in time.');
-    if (err instanceof TypeError) throw new Error('Could not reach the server. Check the address and your connection.');
-    throw err;
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', onAbort);
+  });
+}
+
+async function sendHttp(connection: McpConnection, payload: Record<string, unknown>, signal?: AbortSignal): Promise<any> {
+  const url = checkServerUrl(connection.url);
+  const key = sessionKey(connection);
+  const method = String(payload.method || '');
+  let sessionRetried = false;
+  let authRetried = false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const session = sessions.get(key) ?? {};
+    const res = await fetchWithTimeout(url, { method: 'POST', headers: headersFor(connection, session, key), body: JSON.stringify(payload) }, signal);
+    rememberSession(res, key, session);
+    const missingSession = (res.status === 400 || res.status === 404) && !session.id && method !== 'initialize';
+    if ((res.status === 404 && session.id || missingSession) && method !== 'initialize' && !sessionRetried) {
+      // A Streamable HTTP server has no session for this call (app restart, timeout or server restart):
+      // open a new one and replay once. This makes saved tools work after the app starts again.
+      sessionRetried = true;
+      sessions.delete(key);
+      await initializeServer(connection, signal);
+      continue;
+    }
+    if (res.status === 401 && connection.oauth && !authRetried) {
+      authRetried = true;
+      await renewToken(connection, key);
+      continue;
+    }
+    return readHttpReply(res, payload, key);
   }
+  throw new Error('The server kept asking for a new session. Check it again in MCP tool servers.');
+}
+
+async function send(connection: McpConnection, payload: Record<string, unknown>, signal?: AbortSignal): Promise<any> {
+  if (connection.stdio) return sendStdio(connection.stdio, payload);
+  return sendHttp(connection, payload, signal);
 }
 
 /** Opens a session with a server: the first call any MCP server expects. */
@@ -156,7 +238,7 @@ export async function callServerTool(connection: McpConnection, call: { name: st
 }
 
 /** What one MCP server in a pasted config file offers: a web address, or (in the Windows app) a local command. */
-export interface McpConfigEntry { name: string; url?: string; token?: string; command?: string; args?: string[]; env?: Record<string, string> }
+export interface McpConfigEntry { name: string; url?: string; token?: string; headers?: Record<string, string>; command?: string; args?: string[]; env?: Record<string, string> }
 
 export interface ParsedMcpConfig { servers: McpConfigEntry[]; skipped: string[] }
 
@@ -195,10 +277,15 @@ function localEntry(name: string, entry: any, allowLocal: boolean): McpConfigEnt
 function entryToServer(name: string, entry: any, allowLocal: boolean): McpConfigEntry | null {
   const url = typeof entry?.url === 'string' ? entry.url.trim() : '';
   if (name && /^https?:\/\//i.test(url)) {
-    const auth = entry?.headers?.Authorization ?? entry?.headers?.authorization;
+    const headers = stringMap(entry?.headers);
+    const authName = headers ? Object.keys(headers).find((k) => k.toLowerCase() === 'authorization') : undefined;
+    const auth = authName ? headers?.[authName] : undefined;
     const bearer = typeof auth === 'string' && /^Bearer\s+/i.test(auth) ? auth.replace(/^Bearer\s+/i, '') : undefined;
     const token = typeof entry?.token === 'string' && entry.token ? entry.token : bearer;
-    return { name, url, token };
+    // A Bearer token is saved on its own; other headers stay as custom headers. A non-Bearer Authorization stays too.
+    if (headers && authName && bearer) delete headers[authName];
+    const extra = headers && Object.keys(headers).length ? { headers } : {};
+    return { name, url, token, ...extra };
   }
   return localEntry(name, entry, allowLocal);
 }

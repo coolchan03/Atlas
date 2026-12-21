@@ -22,7 +22,7 @@ beforeEach(() => {
   (completeSmallTask as jest.Mock).mockImplementation(async (m: Array<{ content: string }>) => reply(m[0].content));
 });
 
-const newRun = () => useBookRuns.getState().add({ projectId: 'p1', title: 'My book', premise: 'A ship in a storm' });
+const newRun = (bible?: string) => useBookRuns.getState().add({ projectId: 'p1', title: 'My book', premise: 'A ship in a storm', bible });
 const run = (id: string) => useBookRuns.getState().runs.find((r) => r.id === id)!;
 
 it('writes every stage for every chapter, saves each stage and publishes the final text', async () => {
@@ -35,6 +35,20 @@ it('writes every stage for every chapter, saves each stage and publishes the fin
   expect(Object.keys(saved)).toEqual(expect.arrayContaining(['Book - 1 Story bible.md', 'Book - 2 Outline.md', 'Book - 6 Final copy.md', 'Book - Published.md']));
   expect(saved['Book - Published.md']).toMatch(/# My book/);
   expect(saved['Book - Published.md']).toMatch(/## Chapter 2: Second/);
+});
+
+it('starts from an existing story bible at the outline stage without writing a new bible', async () => {
+  const bible = '# Story bible\n\n## Characters\n\nMara keeps the lighthouse.';
+  const id = newRun(bible);
+  expect(run(id).stage).toBe(1);
+  expect(run(id).texts.bible).toEqual([bible]);
+  expect(await runBook(id)).toBe('done');
+  // outline + 8 per-chapter stages x 2 chapters; the bible stage is skipped
+  expect(completeSmallTask).toHaveBeenCalledTimes(1 + 8 * 2);
+  const firstPrompt = (completeSmallTask as jest.Mock).mock.calls[0][0][0].content as string;
+  expect(firstPrompt).toMatch(/Write the outline/);
+  expect(firstPrompt).toContain('Mara keeps the lighthouse.');
+  expect(saved['Book - 1 Story bible.md']).toBeUndefined();
 });
 
 it('carries on after a pause without writing finished chapters again', async () => {

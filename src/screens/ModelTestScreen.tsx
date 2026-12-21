@@ -9,7 +9,6 @@ import { useTheme } from '../theme';
 import { useAppStore } from '../stores';
 import { activeModelService } from '../services/activeModelService';
 import { llmService } from '../services/llm';
-import { vulkanEngine, describeVulkanStatus } from '../services/vulkanEngine';
 import { describeOffload } from '../services/gpuOffload';
 import { liteRTService } from '../services/litert';
 import { hardwareService } from '../services/hardware';
@@ -97,8 +96,6 @@ const TextModelTestScreen: React.FC = () => {
   const model = useAppStore((s) => s.downloadedModels.find((m) => m.id === modelId));
   const [steps, setSteps] = useState<Step[]>(STEPS.map((s) => ({ ...s, status: 'wait', detail: '' })));
   const [running, setRunning] = useState(false);
-  const [vulkanBusy, setVulkanBusy] = useState(false);
-  const [vulkanResult, setVulkanResult] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<{ good: boolean; text: string } | null>(null);
   const [prevId, setPrevId] = useState<string | null>(null);
   const [faster, setFaster] = useState<string | null>(null);
@@ -293,38 +290,8 @@ const TextModelTestScreen: React.FC = () => {
     setPrevId(null);
   };
 
-  const runVulkan = async () => {
-    if (!model || vulkanBusy || running || model.engine !== 'llama') return;
-    setVulkanBusy(true);
-    setVulkanResult('Checking Vulkan GPU availability…');
-    try {
-      const runtime = await vulkanEngine.runtimeStatus();
-      if (runtime.status !== 'ok') throw new Error(describeVulkanStatus(runtime));
-      if (llmService.isCurrentlyGenerating()) throw new Error('A chat answer is still running. Stop it before testing Vulkan.');
-      // Release llama.rn weights before opening a second native GGUF runtime.
-      await activeModelService.unloadTextModel(false);
-      const requested = Math.max(1, useAppStore.getState().settings.gpuLayers || 99);
-      const started = Date.now();
-      const loaded = await vulkanEngine.loadModel(model.filePath, { gpuLayers: requested, context: 2048, threads: 0 });
-      if (!/vulkan/i.test(loaded.backend)) throw new Error(`Model loaded without Vulkan offload (active: ${loaded.backend})`);
-      if (loaded.offloadedGpuLayers === 0) throw new Error('Vulkan loaded the model with no GPU layers');
-      let output = '';
-      const prompt = await vulkanEngine.formatChat([{ role: 'user', content: 'Reply with the word OK.' }]);
-      await vulkanEngine.generate(prompt, { maxTokens: 24, onToken: text => { output += text; } });
-      const layers = loaded.offloadedGpuLayers > 0
-        ? `${describeOffload(loaded.offloadedGpuLayers, loaded.totalLayers)} on the GPU`
-        : `${requested} layers requested (model header unreadable, count unconfirmed)`;
-      setVulkanResult(`${describeVulkanStatus(runtime)}. Backend: ${loaded.backend}. ${layers}. Load + reply: ${((Date.now() - started) / 1000).toFixed(1)}s. Reply: ${output.trim() || '(empty; check model template)'}`);
-    } catch (e: any) {
-      setVulkanResult(`Vulkan test failed: ${e?.message || String(e)}`);
-    } finally {
-      try { await vulkanEngine.unload(); } catch (skippedError) { /* missing runtime is reported above */ logIgnored('ModelTestScreen.tsx line 278')(skippedError); }
-      setVulkanBusy(false);
-    }
-  };
-
   const findBest = async () => {
-    if (!model || tuneBusy || running || vulkanBusy) return;
+    if (!model || tuneBusy || running) return;
     setTuneBusy(true); setTuned(null); setTuneError(null); setTune(null);
     try { setTuned(await tuneDevice(model.id, setTune, { deep: deepTune })); }
     catch (e: any) { setTuneError(e?.message || String(e)); }
@@ -367,7 +334,7 @@ const TextModelTestScreen: React.FC = () => {
                   <Text style={[{ color: colors.textSecondary }, uiStyles.deepText]}>Also time batch sizes with a long prompt (a few minutes longer; speeds up reading what you send)</Text>
                   <Switch value={deepTune} onValueChange={setDeepTune} disabled={tuneBusy} testID="model-tune-deep" />
                 </View>
-                <TouchableOpacity onPress={findBest} disabled={running || vulkanBusy || tuneBusy} testID="model-tune-start" style={[uiStyles.actionButton, { backgroundColor: tuneBusy ? colors.border : colors.primary }, uiStyles.actionButtonShape]}>
+                <TouchableOpacity onPress={findBest} disabled={running || tuneBusy} testID="model-tune-start" style={[uiStyles.actionButton, { backgroundColor: tuneBusy ? colors.border : colors.primary }, uiStyles.actionButtonShape]}>
                   <Text style={[buttonText, { color: WHITE }]}>{tuneBusy ? `Trying ${tune?.step ?? 1} of ${tune?.steps ?? '...'}: ${tune?.label ?? ''}` : tuned ? 'Find again' : 'Find the best settings'}</Text>
                 </TouchableOpacity>
                 {tuneBusy && (
@@ -384,16 +351,6 @@ const TextModelTestScreen: React.FC = () => {
                     {tuned.best ? `Using ${tuned.best.option.label} (${tuned.best.tps.toFixed(1)} tok/s). Change it any time in Settings, Text generation.` : tuned.cancelled ? 'Stopped. Your settings are unchanged.' : 'None of the options worked, so your settings are unchanged.'}
                   </Text>
                 )}
-              </View>
-            )}
-            {model.engine === 'llama' && (
-              <View style={card}>
-                <Text style={[{ color: colors.text }, uiStyles.sectionTitle]}>Vulkan GPU test</Text>
-                <Text style={[{ color: colors.textSecondary }, uiStyles.sectionNote]}>Loads this model with your accelerator layer limit on the Vulkan engine and reports the layers actually placed on the GPU. This unloads the active text model to save memory.</Text>
-                <TouchableOpacity onPress={runVulkan} disabled={running || vulkanBusy} style={[uiStyles.actionButton, { backgroundColor: colors.primary }, uiStyles.actionButtonShape]}>
-                  <Text style={[buttonText, { color: WHITE }]}>{vulkanBusy ? 'Testing Vulkan…' : 'Test Vulkan GPU'}</Text>
-                </TouchableOpacity>
-                {!!vulkanResult && <Text style={[{ color: colors.textSecondary }, uiStyles.sectionTop]}>{vulkanResult}</Text>}
               </View>
             )}
             {steps.map((s) => {

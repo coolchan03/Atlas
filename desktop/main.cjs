@@ -19,6 +19,7 @@ const { installSessionPermissions } = require('./lib/sessionPermissions.cjs');
 const extras = require('./lib/extras.cjs'); // screen control, local SearXNG, VS Code link
 const portable = require('./lib/portable.cjs');
 const portableUpdateLib = require('./lib/portableUpdate.cjs');
+const appUpdater = require('./lib/appUpdater.cjs');
 const ocr = require('./lib/ocr.cjs'); // text in pictures with the reader built into Windows
 const { createApplicationMenu } = require('./lib/applicationMenu.cjs');
 const { allowDroppedFile } = require('./lib/droppedFile.cjs');
@@ -43,9 +44,11 @@ if (!gotLock) app.quit();
 let win = null;
 let tray = null;
 let quitting = false;
+let updating = false; // an update is installing: never hide in the tray or ask about unsaved changes on the way out
 let busy = false; // the page reports downloads / generation in flight: closing the window then hides it instead of quitting
 let toldAboutTray = false;
 let portableUpdate = null; // the newest release a flash-drive copy was told about
+let installedUpdater = null; // electron-updater wrapper for the installed copy
 const launchUrl = process.argv.slice(1).find((a) => /^atlas:\/\//i.test(a)) || null; // an atlas:// link that started the app
 let pendingOpen = process.argv.slice(isDev ? 2 : 1).filter((a) => /\.(gguf|txt|md|pdf|json)$/i.test(a) && fs.existsSync(a));
 
@@ -118,8 +121,19 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false,
+      webviewTag: true, // the in-app browser uses a guest <webview> so Atlas can read and click real sites on Windows
       backgroundThrottling: false, // generation and audio keep running when the window is hidden
     },
+  });
+  // Only the in-app browser may create a guest page, and a guest page never gets Node or a preload script.
+  win.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    delete webPreferences.preload;
+    webPreferences.nodeIntegration = false;
+    webPreferences.contextIsolation = true;
+    webPreferences.sandbox = true;
+    webPreferences.webviewTag = false;
+    const src = String(params.src || '');
+    if (!/^(about:blank|https?:\/\/)/i.test(src)) event.preventDefault();
   });
   ws.track(win);
   if (ws.state.maximized) win.maximize();
@@ -132,13 +146,14 @@ function createWindow() {
   // The page cancels unload while something is unsaved (unsavedChanges.startUnsavedWindowGuard). Electron shows no prompt
   // for that by itself, so the window would just refuse to close: ask here, and close only when the person chooses to.
   win.webContents.on('will-prevent-unload', (e) => {
+    if (updating) { e.preventDefault(); return; } // the installer is waiting for the app to exit
     const choice = dialog.showMessageBoxSync(win, { type: 'warning', buttons: ['Discard and close', 'Keep editing'], defaultId: 1, cancelId: 1, title: 'Unsaved changes', message: 'You have unsaved changes.', detail: 'Close anyway and lose them?' });
     if (choice === 0) e.preventDefault();
   });
   stopEnginesWhenPageResets(win.webContents, () => Promise.all([llama.stopAll(), Promise.resolve().then(() => sd.stopAll())]));
   // While a download or a reply is in progress, closing the window keeps Atlantis running in the tray so the work finishes.
   win.on('close', (e) => {
-    if (quitting || !busy) return;
+    if (updating || quitting || !busy) return;
     e.preventDefault();
     win.hide();
     createTray();
@@ -242,7 +257,7 @@ function registerIpc() {
     return diskfs.virtualFor(r.filePath);
   });
   ipcMain.handle('shell:showItem', (_e, p) => { try { shell.showItemInFolder(diskfs.real(p)); } catch { /* ignore */ } });
-  ipcMain.handle('shell:openExternal', (_e, url) => { if (/^(https?|mailto|tel):/i.test(url)) return shell.openExternal(url); });
+  ipcMain.handle('shell:openExternal', (_e, url) => { if (/^(https?|mailto|tel|sms):/i.test(url)) return shell.openExternal(url); });
   // Shell access for the coding tools: the renderer passes whether it is on and that the person approved this command.
   // Database browser: read only. The person picks the file; every call returns { ok, ... } so a bad query shows a message, not a crash.
   const dbCall = (fn) => (_e, ...args) => { try { return { ok: true, ...fn(...args) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };
@@ -345,19 +360,25 @@ function registerIpc() {
   ipcMain.handle('win:maximize', () => (win?.isMaximized() ? win.unmaximize() : win?.maximize()));
   ipcMain.handle('win:close', () => win?.close());
   ipcMain.handle('win:titlebar', () => undefined);
+  ipcMain.on('app:version', (e) => { e.returnValue = app.getVersion(); });
   ipcMain.handle('update:check', async () => checkForUpdates());
   ipcMain.handle('update:install', async () => {
     if (portableData) return installPortableUpdate();
-    try {
-      const { autoUpdater } = require('electron-updater');
-      autoUpdater.removeAllListeners('download-progress');
-      autoUpdater.on('download-progress', (p) => sendUpdateProgress(((Number(p?.percent) || 0) / 100) * 0.9));
-      await autoUpdater.downloadUpdate(); // the download started by the check is shared, not repeated
-      sendUpdateProgress(0.95);
-      autoUpdater.quitAndInstall();
-      return { started: true, restarting: true };
-    } catch (e) { return { error: String(e.message || e) }; }
+    return installedUpdaterFor().install();
   });
+}
+
+/** The installed-copy updater. Marking the app as updating lets quitAndInstall close the window at once. */
+function installedUpdaterFor() {
+  if (installedUpdater) return installedUpdater;
+  const { autoUpdater } = require('electron-updater');
+  installedUpdater = appUpdater.createInstalledUpdater({
+    autoUpdater,
+    onProgress: sendUpdateProgress,
+    onError: (error) => console.error('[Atlantis] Update error:', error),
+    beforeQuit: () => { updating = true; quitting = true; },
+  });
+  return installedUpdater;
 }
 
 /** Flash-drive and portable-exe copies: download and unpack the new release now, swap the files after quit, then restart. */
@@ -369,6 +390,7 @@ async function installPortableUpdate() {
     await portableUpdateLib.installPortableUpdate({
       update, kind: portable.portableKind(), tempDir, logFile: path.join(portableData, 'update.log'), onProgress: sendUpdateProgress,
     });
+    updating = true;
     setTimeout(() => { quitting = true; app.quit(); }, 800);
     return { started: true, restarting: true, version: update.version };
   } catch (e) { return { error: String(e.message || e) }; }
@@ -378,16 +400,12 @@ async function checkForUpdates() {
   if (isDev) return { available: false };
   // The updater installs into the PC's app folders, so a flash-drive or portable-exe copy downloads the release's zip or
   // Portable exe, then copies the new files over the old ones after quit; AtlasData beside them is kept.
+  const build = Number(require('./package.json').atlasBuild);
+  const currentBuild = Number.isFinite(build) && build > 0 ? build : null;
   if (portableData) {
-    try { portableUpdate = await portable.latestWindows(app.getVersion()); return portableUpdate; } catch (e) { return { available: false, error: String(e.message || e) }; }
+    try { portableUpdate = await portable.latestWindows(app.getVersion(), undefined, currentBuild); return portableUpdate; } catch (e) { return { available: false, error: String(e.message || e) }; }
   }
-  try {
-    const { autoUpdater } = require('electron-updater');
-    autoUpdater.autoDownload = true;
-    autoUpdater.on('update-downloaded', (info) => win?.webContents.send('app:update-ready', info.version));
-    const r = await autoUpdater.checkForUpdates();
-    return { available: !!r?.updateInfo, version: r?.updateInfo?.version };
-  } catch (e) { return { available: false, error: String(e.message || e) }; }
+  try { return await installedUpdaterFor().check(); } catch (e) { return { available: false, error: String(e.message || e) }; }
 }
 
 function buildMenu() {

@@ -10,6 +10,7 @@ import { useWideLayout } from '../hooks/useWideLayout';
 import { useMcpStore, type McpServer } from '../stores/mcpStore';
 import { parseMcpConfig } from '../mcp/client';
 import { desktopStdioAvailable } from '../mcp/stdio';
+import { McpCatalogCard } from '../mcp/McpCatalogCard';
 
 function statusText(server: McpServer): string {
   if (server.status === 'new') return 'Not checked yet';
@@ -28,10 +29,12 @@ function addressText(server: McpServer): string {
 
 /** One connected MCP server: on/off, its tools, refresh and remove. */
 // eslint-disable-next-line complexity -- one card renders status, lists, actions and the token box.
-const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boolean; onToggle: (on: boolean) => void; onRefresh: () => void; onRemove: () => void; onTokenChange: (token: string) => void }> = ({ server, colors, busy, onToggle, onRefresh, onRemove, onTokenChange }) => {
+const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boolean; onToggle: (on: boolean) => void; onRefresh: () => void; onRemove: () => void; onTokenChange: (token: string) => void; onSignIn: () => void; onToolToggle: (toolName: string, on: boolean) => void }> = ({ server, colors, busy, onToggle, onRefresh, onRemove, onTokenChange, onSignIn, onToolToggle }) => {
   const styles = useThemedStyles(createStyles);
   const [tokenOpen, setTokenOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [newToken, setNewToken] = useState('');
+  const off = new Set(server.disabledTools ?? []);
   const toolNames = server.tools.slice(0, 12).map((t) => t.name).join(', ');
   const resourceNames = (server.resources ?? []).slice(0, 8).map((r) => r.name || r.uri).join(', ');
   const promptNames = (server.prompts ?? []).slice(0, 8).map((p) => p.name).join(', ');
@@ -55,7 +58,7 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
         {busy ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name={server.status === 'ok' ? 'check-circle' : server.status === 'error' ? 'alert-circle' : 'help-circle'} size={14} color={server.status === 'error' ? colors.error : colors.textMuted} />}
         <Text style={[styles.note, { color: server.status === 'error' ? colors.error : colors.textSecondary }]} testID={`mcp-status-${server.id}`}>{statusText(server)}</Text>
       </View>
-      {!!toolNames && <Text style={[styles.note, { color: colors.textMuted }]} numberOfLines={3}>Tools: {toolNames}{server.tools.length > 12 ? ` and ${server.tools.length - 12} more` : ''}</Text>}
+      {!!toolNames && <Text style={[styles.note, { color: colors.textMuted }]} numberOfLines={3}>Tools: {toolNames}{server.tools.length > 12 ? ` and ${server.tools.length - 12} more` : ''}{off.size ? ` (${off.size} off)` : ''}</Text>}
       {!!resourceNames && <Text style={[styles.note, { color: colors.textMuted }]} numberOfLines={2} testID={`mcp-resources-${server.id}`}>Resources: {resourceNames}{(server.resources?.length ?? 0) > 8 ? ' and more' : ''}</Text>}
       {!!promptNames && <Text style={[styles.note, { color: colors.textMuted }]} numberOfLines={2} testID={`mcp-prompts-${server.id}`}>Prompts: {promptNames}{(server.prompts?.length ?? 0) > 8 ? ' and more' : ''}</Text>}
       <View style={styles.actions}>
@@ -63,6 +66,14 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
           <Icon name="refresh-cw" size={14} color={colors.primary} />
           <Text style={[styles.smallButtonText, { color: colors.primary }]}>Check again</Text>
         </TouchableOpacity>
+        {server.tools.length > 0 && <TouchableOpacity style={styles.smallButton} onPress={() => setToolsOpen((v) => !v)} testID={`mcp-tools-toggle-${server.id}`} accessibilityRole="button" accessibilityLabel={`${toolsOpen ? 'Hide' : 'Choose'} tools for ${server.name}`}>
+          <Icon name="check-square" size={14} color={colors.primary} />
+          <Text style={[styles.smallButtonText, { color: colors.primary }]}>{toolsOpen ? 'Hide tools' : 'Choose tools'}</Text>
+        </TouchableOpacity>}
+        {!server.command && <TouchableOpacity style={styles.smallButton} onPress={onSignIn} testID={`mcp-oauth-${server.id}`} accessibilityRole="button" accessibilityLabel={`Sign in to ${server.name} in your browser`}>
+          <Icon name="log-in" size={14} color={colors.primary} />
+          <Text style={[styles.smallButtonText, { color: colors.primary }]}>{server.token ? 'Sign in again' : 'Sign in'}</Text>
+        </TouchableOpacity>}
         {!server.command && <TouchableOpacity style={styles.smallButton} onPress={() => setTokenOpen((v) => !v)} testID={`mcp-token-toggle-${server.id}`} accessibilityRole="button" accessibilityLabel={`Change token for ${server.name}`}>
           <Icon name="key" size={14} color={colors.primary} />
           <Text style={[styles.smallButtonText, { color: colors.primary }]}>{tokenOpen ? 'Cancel token change' : 'Change token'}</Text>
@@ -72,6 +83,30 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
           <Text style={[styles.smallButtonText, { color: colors.error }]}>Remove</Text>
         </TouchableOpacity>
       </View>
+      {toolsOpen && (
+        <View style={styles.tokenBox} testID={`mcp-tools-${server.id}`}>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>Turn off any tool you do not want the assistant to use. Off tools are left out of chats and their saved approvals are cleared.</Text>
+          {server.tools.map((tool) => {
+            const on = !off.has(tool.name);
+            return (
+              <View key={tool.name} style={styles.row}>
+                <View style={styles.grow}>
+                  <Text style={[styles.note, { color: colors.text }]} numberOfLines={1}>{tool.name}</Text>
+                  {!!tool.description && <Text style={[styles.note, { color: colors.textMuted }]} numberOfLines={1}>{tool.description}</Text>}
+                </View>
+                <Switch
+                  value={on}
+                  onValueChange={(next) => onToolToggle(tool.name, next)}
+                  testID={`mcp-tool-toggle-${server.id}-${tool.name}`}
+                  accessibilityLabel={`${on ? 'Turn off' : 'Turn on'} ${tool.name}`}
+                  trackColor={{ false: colors.border, true: `${colors.primary}80` }}
+                  thumbColor={on ? colors.primary : colors.textMuted}
+                />
+              </View>
+            );
+          })}
+        </View>
+      )}
       {tokenOpen && (
         <View style={styles.tokenBox}>
           <TextInput value={newToken} onChangeText={setNewToken} placeholder="New token (leave empty to remove it)" placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} secureTextEntry accessibilityLabel="New access token" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID={`mcp-token-input-${server.id}`} />
@@ -96,7 +131,7 @@ export const McpServersScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
   const wide = useWideLayout();
   const servers = useMcpStore((s) => s.servers);
-  const { addServer, addServers, removeServer, setEnabled, setToken: saveToken, refreshServer, refreshAll } = useMcpStore.getState();
+  const { addServer, addServers, removeServer, setEnabled, setToolEnabled, setToken: saveToken, refreshServer, refreshAll, startSignIn } = useMcpStore.getState();
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
@@ -142,6 +177,13 @@ export const McpServersScreen: React.FC = () => {
 
   const refreshOne = async (id: string) => { setBusyId(id); await refreshServer(id); setBusyId(null); };
   const refreshEvery = async () => { setRefreshingAll(true); try { await refreshAll(); } finally { setRefreshingAll(false); } };
+  const beginSignIn = async (server: McpServer) => {
+    setError(null); setNote(null); setBusyId(server.id);
+    try {
+      await startSignIn(server.id);
+      setNote(`Opened your browser to sign in to ${server.name}. After you allow access, it returns here and checks the server.`);
+    } catch (e) { setError(String((e as Error)?.message || e)); } finally { setBusyId(null); }
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -156,7 +198,7 @@ export const McpServersScreen: React.FC = () => {
       </View>
       <ScrollView contentContainerStyle={[styles.content, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={[styles.note, { color: colors.textSecondary }]}>
-          MCP lets Atlantis use tools, resources and ready-made prompts from other apps and servers: calendars, notes, databases, home devices and more. The server lists its tools, resources and prompts here, the chat can use one when your message needs it, and Atlantis asks for your yes before any call. Inputs you send go to that server, so only connect servers you trust. Private chats never use MCP tools. A server that runs a local command works in the Windows app (add it with the JSON import below); on this device use a web address.
+          MCP lets Atlantis use tools, resources and ready-made prompts from other apps and servers: calendars, notes, databases, home devices and more. The server lists its tools, resources and prompts here, the chat can use one when your message needs it, and Atlantis asks for your yes before any call. Inputs you send go to that server, so only connect servers you trust. Private chats never use MCP tools. For a web server, press Sign in to use browser sign-in (OAuth) when the server offers it, or paste an access token. JSON import also keeps custom headers. A server that runs a local command works in the Windows app (add it with the JSON import below); on this device use a web address.
         </Text>
 
         <View style={styles.card}>
@@ -177,13 +219,15 @@ export const McpServersScreen: React.FC = () => {
         {jsonOpen && (
           <View style={styles.card} testID="mcp-json-card">
             <Text style={[styles.cardTitle, { color: colors.text }]}>Import servers from JSON</Text>
-            <Text style={[styles.note, { color: colors.textSecondary }]}>Paste the mcpServers part of a Claude or OpenClaw config. Web (url) servers are added everywhere. Local command servers (command, args, env) are added in the Windows app; on other devices they are skipped.</Text>
+            <Text style={[styles.note, { color: colors.textSecondary }]}>Paste the mcpServers part of a Claude or OpenClaw config. Web (url) servers are added everywhere, and their custom headers are kept. Local command servers (command, args, env) are added in the Windows app; on other devices they are skipped.</Text>
             <TextInput value={jsonText} onChangeText={setJsonText} multiline placeholder={'{"mcpServers":{"my-server":{"url":"https://example.com/mcp"}}}'} placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.jsonInput, { color: colors.text, borderColor: colors.border }]} testID="mcp-json-input" />
             <TouchableOpacity style={[styles.primaryButton, (adding || !jsonText.trim()) && styles.buttonDisabled]} disabled={adding || !jsonText.trim()} onPress={() => { void handleImport(); }} testID="mcp-json-import" accessibilityRole="button" accessibilityLabel="Import servers from JSON">
               <Text style={[styles.primaryButtonText, { color: colors.background }]}>Import servers</Text>
             </TouchableOpacity>
           </View>
         )}
+
+        <McpCatalogCard servers={servers} onNote={setNote} onError={setError} />
 
         {!!error && <Text style={[styles.note, { color: colors.error }]} testID="mcp-error">{error}</Text>}
         {!!note && <Text style={[styles.note, { color: colors.primary }]} testID="mcp-note">{note}</Text>}
@@ -196,7 +240,9 @@ export const McpServersScreen: React.FC = () => {
               onToggle={(on) => { setBusyId(server.id); void setEnabled(server.id, on).finally(() => setBusyId(null)); }}
               onRefresh={() => { void refreshOne(server.id); }}
               onRemove={() => confirmRemove(server)}
+              onSignIn={() => { void beginSignIn(server); }}
               onTokenChange={(next) => { setBusyId(server.id); void saveToken(server.id, next).finally(() => setBusyId(null)); }}
+              onToolToggle={(toolName, on) => setToolEnabled(server.id, toolName, on)}
             />
           ))}
       </ScrollView>

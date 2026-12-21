@@ -102,7 +102,19 @@ export function flushAppLink(): void {
   else openNewChat(target === 'ask' ? text : undefined);
 }
 
+/** Finishes an MCP browser sign-in that the browser sent back to atlas://mcp/oauth. */
+async function finishMcpOAuth(url: string): Promise<void> {
+  try {
+    const { useMcpStore } = require('../stores/mcpStore');
+    const name = await useMcpStore.getState().completeOAuth(url);
+    Alert.alert('Signed in', `${name} is ready to use.`);
+  } catch (e) {
+    Alert.alert('Could not sign in', String((e as Error)?.message || e));
+  }
+}
+
 export function openAppLink(url: string | null | undefined): void {
+  if (/^atlas:\/\/mcp\/oauth\/?(?:\?|$)/i.test(url ?? '')) { void finishMcpOAuth(url as string); return; }
   const link = parseAppLink(url);
   if (!link) return;
   waiting = link;

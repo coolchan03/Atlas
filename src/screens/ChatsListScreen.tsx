@@ -64,6 +64,7 @@ function ChatRowContent({ item, nested, project, styles, colors }: { item: Conve
     <View style={styles.chatContent}>
       <View style={styles.chatHeader}>
         <View style={staticStyles.titleRow}>
+          {item.kind === 'agent' && !item.pinVerifier ? <Icon name="cpu" size={14} color={colors.primary} testID="agent-badge" /> : null}
           {(item.kind === 'coding' || item.agentId === 'coder') && !item.pinVerifier ? <Icon name="code" size={14} color={colors.textMuted} testID="coding-badge" /> : null}
           <Text style={[styles.chatTitle, staticStyles.titleText]} numberOfLines={1}>
             {item.pinVerifier ? 'Locked conversation' : item.title}

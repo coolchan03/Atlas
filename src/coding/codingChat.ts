@@ -9,7 +9,7 @@ export const CODER_AGENT_ID = 'coder';
 
 /** Tools only the Coder gets. They write files, run code, or plan and review code changes. */
 export const CODING_ONLY_TOOLS: readonly string[] = [
-  'coding_task', 'debug_code', 'run_code', 'check_page', 'run_checks', 'run_shell', 'plan_worktree', 'pr_checklist', 'build_gate_plan', 'draft_coding_rule',
+  'coding_task', 'debug_code', 'run_code', 'check_page', 'run_checks', 'run_shell', 'capture_api', 'plan_worktree', 'pr_checklist', 'build_gate_plan', 'draft_coding_rule',
 ];
 
 /**
@@ -17,7 +17,7 @@ export const CODING_ONLY_TOOLS: readonly string[] = [
  * test. run_shell is offered on the Windows app only (the tool list leaves Windows-only tools out elsewhere), so there the Coder
  * builds and runs the project's real tests; each chat still asks the person before its first command.
  */
-export const CODER_CORE_TOOLS: readonly string[] = ['step_plan', 'coding_task', 'coding_tasks', 'run_code', 'run_checks', 'check_page', 'create_web_page', 'manage_document', 'list_files', 'search_code', 'run_shell', 'git_pull_request', 'goal', 'deep_research', 'activate_skill'];
+export const CODER_CORE_TOOLS: readonly string[] = ['step_plan', 'coding_task', 'coding_tasks', 'run_code', 'run_checks', 'check_page', 'create_web_page', 'manage_document', 'list_files', 'search_code', 'run_shell', 'reverse_engineer', 'capture_api', 'git_pull_request', 'goal', 'deep_research', 'activate_skill'];
 
 interface ChatLike { kind?: string; agentId?: string | null }
 interface ProjectLike { githubRepo?: string | null; kind?: string | null }

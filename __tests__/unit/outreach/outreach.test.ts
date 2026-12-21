@@ -106,7 +106,7 @@ describe('Business project wiring for built-in outreach', () => {
     expect(EXTRA_TRIGGERS.sales_outreach.test('help me with my cold email follow-ups')).toBe(true);
   });
 
-  it('ships the built-in sales-outreach skill, quick start and no external Sellbird setup', () => {
+  it('ships the built-in sales-outreach skill with the full Sellbird playbooks, and no external server setup', () => {
     const business = projectType('business');
     expect(business.starts.map((s) => s.label)).toContain('Sales outreach');
     expect(business.skills).toEqual(expect.arrayContaining(['lead-finder', 'sales-outreach']));
@@ -114,7 +114,10 @@ describe('Business project wiring for built-in outreach', () => {
     expect(skill).toBeTruthy();
     expect(skill?.body).toMatch(/sales_outreach action list/);
     expect(skill?.body).toMatch(/never approve, send/i);
-    expect(skill?.body).not.toMatch(/sellbird/i);
+    expect(skill?.body).toMatch(/Sellbird/);
+    expect(skill?.resources?.length).toBe(22);
+    expect(skill?.resources?.some((r) => r.name === 'sellbird/skills/lead_qualification.md' && r.text.includes('BANT Framework'))).toBe(true);
+    expect(skill?.resources?.some((r) => r.name === 'sellbird/prompts/writer.md')).toBe(true);
     expect(categoryOf('sales-outreach').id).toBe('channel');
     expect(SKILL_CATEGORIES.flatMap((c) => c.names)).toContain('sales-outreach');
   });

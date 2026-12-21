@@ -1297,6 +1297,21 @@ describe('appStore', () => {
       expect(result.settings.inferenceBackend).toBeDefined();
     });
 
+    it('moves old Vulkan and OpenCL image choices to Automatic', () => {
+      const merge = getMergeFn();
+      const result = merge(
+        { settings: { inferenceBackend: 'vulkan', imageBackendMode: 'vulkan', imageAccelerationAutoMigrated: true } },
+        useAppStore.getState(),
+      );
+      expect(result.settings.inferenceBackend).toBe('auto');
+      expect(result.settings.imageBackendMode).toBe('auto');
+      const opencl = merge(
+        { settings: { imageBackendMode: 'opencl', imageAccelerationAutoMigrated: true } },
+        useAppStore.getState(),
+      );
+      expect(opencl.settings.imageBackendMode).toBe('auto');
+    });
+
     it('resets checklistDismissed when checklist is incomplete', () => {
       const merge = getMergeFn();
       const result = merge(

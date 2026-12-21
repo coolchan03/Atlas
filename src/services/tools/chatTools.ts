@@ -56,13 +56,14 @@ export const PROJECT_DEFAULT_TOOL_IDS = ['manage_document', 'list_files', 'remem
  * code and steps). Platform-only tools are filtered out when the model's tool list is built.
  */
 export const AGENT_MODE_TOOL_IDS: string[] = [
-  'screen_look', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag',
+  'screen_look', 'screen_launch', 'screen_focus', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag',
   'run_shell', 'query_database', 'git_pull_request', 'open_in_vscode', 'clipboard_copy', 'share_text',
-  'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_autofill', 'check_page',
+  'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill', 'check_page',
   'run_code', 'run_checks', 'build_mini_app', 'create_web_page', 'coding_task', 'queue_for_approval',
   'manage_document', 'list_files', 'read_spreadsheet', 'search_code', 'debug_code',
   'work_in_steps', 'step_plan', 'work_plan', 'coding_tasks', 'activate_skill', 'start_role', 'role_status', 'answer_role', 'stop_role',
   'open_widget', 'web_search', 'read_url', 'deep_research', 'goal', 'get_current_datetime',
+  'schedule_task', 'write_book', 'start_long_run', 'search_chats', 'read_tool_output', 'save_link',
 ];
 
 /**
@@ -77,13 +78,13 @@ export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools
   { id: 'music', label: 'Make music', hint: 'Ask for a tune and a hidden composer with dozens of instruments writes and plays it (instrumental only)', tools: ['make_music'] },
   { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed', tools: ['work_in_steps'] },
   { id: 'skills', label: 'Installed skills', hint: 'Let the assistant see enabled skill names and instructions, then load a matching skill for a task', tools: ['activate_skill'] },
-  { id: 'agents', label: 'Ask other agents', hint: 'The assistant can ask a specialist (chef, accountant, repair helper) and pass their answer on. It asks you first, every time', tools: ['ask_specialist'] },
-  { id: 'computer', label: 'Computer commands', hint: 'Windows app only: run PowerShell commands to build, test and install (asks before every command, and refuses ones that wipe drives or shut the PC down)', tools: ['run_shell', 'query_database', 'git_pull_request'] },
+  { id: 'agents', label: 'Ask other agents', hint: 'The assistant can ask a specialist (chef, accountant, repair helper) and pass their answer on. In a regular chat Shelly calls the right specialist automatically when a question fits, even if other tools are off. It asks you first, every time', tools: ['ask_specialist'] },
+  { id: 'computer', label: 'Computer commands', hint: 'Windows app only: run PowerShell commands to build, test, install, organize files and diagnose this PC (asks before every command, and refuses ones that wipe drives or shut the PC down)', tools: ['run_shell', 'query_database', 'git_pull_request'] },
   { id: 'people', label: 'People to keep in touch with', hint: 'A private list of people: who they are, what was said, what to do next, and who is due for a check-in. Stays on this device', tools: ['people_crm'] },
   { id: 'games', label: 'Games', hint: 'A character sheet for text adventures and tabletop games: hit points, items and allies kept outside the chat', tools: ['game_sheet'] },
   { id: 'memory', label: 'Memory', hint: 'Remember things about you', tools: ['remember'] },
-  { id: 'agent', label: 'Browse, GitHub and drafts', hint: 'Open and use websites (asks before each press and each form field, unless you allow job applications on a site in the Browser screen), read and change your GitHub repos on their own branches (asks first), download, upload, pull and publish files, merge pull requests and start GitHub Actions, run code, and prepare drafts for you to approve', tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_autofill', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
-  { id: 'phone', label: 'Phone', hint: 'Location, places on your offline maps, battery and storage, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'draft_message', 'schedule_task', 'make_helper', 'clipboard_copy', 'share_text'] },
+  { id: 'agent', label: 'Browse, GitHub and drafts', hint: 'Open and use websites (asks before each press and each form field, unless you allow job applications on a site in the Browser screen), read and change your GitHub repos on their own branches (asks first), download, upload, pull and publish files, merge pull requests and start GitHub Actions, run code, and prepare drafts for you to approve', tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
+  { id: 'phone', label: typeof globalThis !== 'undefined' && (globalThis as { atlasHost?: unknown }).atlasHost ? 'This PC' : 'Phone', hint: 'Location, places on your offline maps, battery and storage, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'draft_message', 'schedule_task', 'make_helper', 'clipboard_copy', 'share_text'] },
   ...EXTRA_TOOL_GROUPS,
 ];
 

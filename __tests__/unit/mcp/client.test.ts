@@ -92,6 +92,92 @@ describe('MCP client', () => {
     expect(parsed.skipped).toEqual(['empty']);
   });
 
+  it('sends custom config headers and lets a Bearer token win over an Authorization header', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ jsonrpc: '2.0', id: 1, result: { tools: [] } }));
+    await listServerTools({ url: 'https://headers.example.com/mcp', token: 'secret', headers: { 'X-Api-Key': 'key-1' } });
+    const init = fetchMock.mock.calls[0][1];
+    expect(init.headers['X-Api-Key']).toBe('key-1');
+    expect(init.headers.authorization).toBe('Bearer secret');
+  });
+
+  it('imports custom headers and keeps a non-Bearer Authorization header', () => {
+    const parsed = parseMcpConfig(JSON.stringify({
+      mcpServers: {
+        notes: { url: 'https://notes.example.com/mcp', headers: { 'X-Api-Key': 'abc', Authorization: 'Basic xyz' } },
+      },
+    }));
+    expect(parsed.servers[0]).toMatchObject({
+      name: 'notes', url: 'https://notes.example.com/mcp',
+      headers: { 'X-Api-Key': 'abc', Authorization: 'Basic xyz' },
+    });
+    expect(parsed.servers[0].token).toBeUndefined();
+  });
+
+  it('keeps the session id and agreed protocol version for later calls', async () => {
+    const withHeader = (body: unknown, headers: Record<string, string>, status = 200) => ({
+      ...reply(body, 'application/json', status),
+      headers: { get: (name: string) => headers[name.toLowerCase()] ?? (name.toLowerCase() === 'content-type' ? 'application/json' : null) },
+    });
+    fetchMock
+      .mockResolvedValueOnce(withHeader({ jsonrpc: '2.0', id: 1, result: { serverInfo: { name: 'Modern' }, protocolVersion: '2025-03-26' } }, { 'mcp-session-id': 'sess-1' }))
+      .mockResolvedValueOnce(reply('', 'application/json', 202))
+      .mockResolvedValueOnce(reply({ jsonrpc: '2.0', id: 2, result: { tools: [{ name: 'list_notes' }] } }));
+    const conn = { url: 'https://modern.example.com/mcp', serverId: 'modern' };
+    await initializeServer(conn);
+    await listServerTools(conn);
+    const initCall = fetchMock.mock.calls[0][1];
+    expect(JSON.parse(initCall.body).params.protocolVersion).toBe('2025-06-18');
+    const toolsCall = fetchMock.mock.calls[2][1];
+    expect(toolsCall.headers['mcp-session-id']).toBe('sess-1');
+    expect(toolsCall.headers['mcp-protocol-version']).toBe('2025-03-26');
+  });
+
+  it('opens a new session and replays once when a server forgets the old session', async () => {
+    const withSession = (body: unknown, status: number, sessionId?: string) => ({
+      ...reply(body, 'application/json', status),
+      headers: { get: (name: string) => (name.toLowerCase() === 'mcp-session-id' ? sessionId ?? null : name.toLowerCase() === 'content-type' ? 'application/json' : null) },
+    });
+    fetchMock
+      .mockResolvedValueOnce(withSession({ jsonrpc: '2.0', id: 1, result: { serverInfo: { name: 'Modern' } } }, 200, 'old-session'))
+      .mockResolvedValueOnce(reply('', 'application/json', 202))
+      .mockResolvedValueOnce(withSession('gone', 404))
+      .mockResolvedValueOnce(withSession({ jsonrpc: '2.0', id: 2, result: { serverInfo: { name: 'Modern' } } }, 200, 'new-session'))
+      .mockResolvedValueOnce(reply('', 'application/json', 202))
+      .mockResolvedValueOnce(reply({ jsonrpc: '2.0', id: 3, result: { tools: [{ name: 'list_notes' }] } }));
+    const conn = { url: 'https://reconnect.example.com/mcp', serverId: 'reconnect' };
+    await initializeServer(conn);
+    await expect(listServerTools(conn)).resolves.toEqual([{ name: 'list_notes', description: undefined, inputSchema: undefined }]);
+    const replay = fetchMock.mock.calls[5][1];
+    expect(replay.headers['mcp-session-id']).toBe('new-session');
+  });
+
+  it('opens a session and replays when a stateful server refuses a call after an app restart', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply({ jsonrpc: '2.0', error: { code: -32000, message: 'Missing session' } }, 'application/json', 400))
+      .mockResolvedValueOnce(reply({ jsonrpc: '2.0', id: 1, result: { serverInfo: { name: 'Modern' } } }))
+      .mockResolvedValueOnce(reply('', 'application/json', 202))
+      .mockResolvedValueOnce(reply({ jsonrpc: '2.0', id: 2, result: { content: [{ type: 'text', text: 'done' }] } }));
+    const conn = { url: 'https://stateful.example.com/mcp', serverId: 'stateful' };
+    await expect(callServerTool(conn, { name: 'list_notes', arguments: {} })).resolves.toBe('done');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).method).toBe('initialize');
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body).method).toBe('tools/call');
+  });
+
+  it('renews an OAuth token once when a tool call answers 401', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply('no', 'application/json', 401))
+      .mockResolvedValueOnce(reply({ access_token: 'fresh-token', expires_in: 3600 }))
+      .mockResolvedValueOnce(reply({ jsonrpc: '2.0', id: 1, result: { tools: [{ name: 'list_notes' }] } }));
+    const conn = {
+      url: 'https://oauth.example.com/mcp', serverId: 'oauth', token: 'stale',
+      oauth: { clientId: 'client-oauth', tokenEndpoint: 'https://auth.example.com/token', refreshToken: 'refresh-1' },
+    };
+    await expect(listServerTools(conn)).resolves.toHaveLength(1);
+    const refreshBody = fetchMock.mock.calls[1][1].body;
+    expect(refreshBody).toContain('grant_type=refresh_token');
+    expect(fetchMock.mock.calls[2][1].headers.authorization).toBe('Bearer fresh-token');
+  });
+
   it('lists and reads resources and gets prompts; a server without them gives empty lists', async () => {
     fetchMock
       .mockResolvedValueOnce(reply({ jsonrpc: '2.0', id: 1, result: { resources: [{ uri: 'note://1', name: 'Note 1', mimeType: 'text/plain' }] } }))

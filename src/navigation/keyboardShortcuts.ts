@@ -8,6 +8,7 @@ export type ShortcutAction =
   | 'openCommandPalette'
   | 'newChat'
   | 'newCodingChat'
+  | 'newAgentChat'
   | 'searchChats'
   | 'openSettings'
   | 'showShortcuts'
@@ -52,6 +53,7 @@ export const SHORTCUTS: Readonly<Record<string, ShortcutAction>> = {
   'mod+n': 'newChat',
   'mod+t': 'newChat',
   'mod+shift+n': 'newCodingChat',
+  'mod+alt+a': 'newAgentChat',
   'mod+f': 'searchChats',
   'mod+,': 'openSettings',
   'mod+/': 'showShortcuts',
@@ -86,6 +88,7 @@ export const SHORTCUT_LABELS: Readonly<Record<ShortcutAction, string>> = {
   openCommandPalette: 'Open the command list',
   newChat: 'New chat',
   newCodingChat: 'New coding chat',
+  newAgentChat: 'New agent chat',
   searchChats: 'Search everything',
   openSettings: 'Settings',
   showShortcuts: 'Show these shortcuts',

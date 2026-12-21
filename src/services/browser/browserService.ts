@@ -48,6 +48,9 @@ export class BrowserService {
   private bridge: BrowserBridge | null = null;
   private queued: string | null = null;
   private loadWaiters: LoadWaiter[] = [];
+  private ready = false;
+  private readyWaiters: Array<() => void> = [];
+  private expectingTarget = false;
   private replies = new Map<string, (reply: PageReply) => void>();
   private seq = 0;
   /** The numbered elements the model was last shown. Numbers only mean something for this page. */
@@ -62,6 +65,11 @@ export class BrowserService {
   /** Whether a WebView is attached right now (the browser screen, or the hidden one). */
   isReady(): boolean {
     return this.bridge !== null;
+  }
+
+  /** Whether the attached page has finished its first load and can accept a page script. */
+  isPageReady(): boolean {
+    return this.bridge !== null && this.ready;
   }
 
   /** The hidden page Atlas uses when the person chose not to watch it. The Browser screen takes over while it is open. */
@@ -80,16 +88,22 @@ export class BrowserService {
 
   attach(bridge: BrowserBridge): void {
     this.bridge = bridge;
+    this.ready = false;
     if (this.queued) {
       const url = this.queued;
       this.queued = null;
-      bridge.load(url);
+      this.expectingTarget = true;
+      // Wait for the new WebView's first blank page before injecting the address, so Android does not drop it.
+      void this.waitForPageReady().then(() => { if (this.bridge === bridge) bridge.load(url); });
     }
   }
 
   detach(bridge: BrowserBridge): void {
     if (this.bridge !== bridge) return;
     this.bridge = this.fallback;
+    this.ready = false;
+    this.readyWaiters = [];
+    this.expectingTarget = false;
     this.last = null;
   }
 
@@ -97,6 +111,14 @@ export class BrowserService {
   pageLoaded(url: string): void {
     this.currentUrl = url;
     this.last = null;
+    if (!this.ready) {
+      this.ready = true;
+      const waiting = this.readyWaiters;
+      this.readyWaiters = [];
+      waiting.forEach((w) => w());
+    }
+    // A late about:blank load from a new WebView must not count as the target page finishing.
+    if (this.expectingTarget && /^about:blank\/?$/i.test(url)) return;
     const waiters = this.loadWaiters;
     this.loadWaiters = [];
     waiters.forEach((w) => w.resolve());
@@ -116,13 +138,46 @@ export class BrowserService {
 
   async open(url: string, requestOpen: (url: string) => void): Promise<PageSnapshot> {
     if (!this.bridge) {
+      // The screen that owns the WebView is not mounted yet; attach() loads the queued address once its page is ready.
       this.queued = url;
+      const loaded = this.waitForLoad();
       try { requestOpen(url); } catch (e) { this.queued = null; throw e; }
+      await loaded;
+      this.expectingTarget = false;
+      return this.snapshot();
     }
-    const loaded = this.waitForLoad();
-    if (this.bridge) this.bridge.load(url);
-    await loaded;
+    await this.waitForPageReady();
+    const loadOnce = async (): Promise<void> => {
+      const bridge = this.bridge;
+      if (!bridge) throw new Error(NOT_OPEN);
+      this.expectingTarget = true;
+      const loaded = this.waitForLoad();
+      bridge.load(url);
+      await loaded;
+    };
+    try {
+      await loadOnce();
+    } catch (e) {
+      // A script injected just as the WebView starts can be lost. Try the address once more before giving up.
+      if (!this.bridge) throw e;
+      try {
+        await loadOnce();
+      } finally {
+        this.expectingTarget = false;
+      }
+    }
+    this.expectingTarget = false;
     return this.snapshot();
+  }
+
+  /** Waits a short time for the attached WebView's first page; older WebViews may never report about:blank. */
+  private waitForPageReady(ms = 4000): Promise<void> {
+    if (this.ready || !this.bridge) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const finish = () => { clearTimeout(timer); this.readyWaiters = this.readyWaiters.filter((w) => w !== finish); resolve(); };
+      const timer = setTimeout(finish, ms);
+      this.readyWaiters.push(finish);
+    });
   }
 
   async read(): Promise<PageSnapshot> {
@@ -148,6 +203,28 @@ export class BrowserService {
     return submit
       ? `Typed into ${name} and sent the form. Call browse_read to see the result.`
       : `Typed into ${name}. Carry on with the next field, or call browse_read to see the page.`;
+  }
+
+  /** Scrolls the page up or down by a number of pixels. */
+  async scroll(direction: 'up' | 'down', amount: number): Promise<string> {
+    const pixels = Math.max(100, Math.min(3000, Math.round(Number(amount) || 700)));
+    this.failIfNotDone(await this.ask({ op: 'scroll', direction, amount: pixels }), 'the scroll');
+    return `Scrolled ${direction} ${pixels} pixels. Call browse_read to see the page now.`;
+  }
+
+  /** Goes back one page in the browser history. */
+  async back(): Promise<string> {
+    this.failIfNotDone(await this.ask({ op: 'back' }), 'going back');
+    return 'Went back one page. Call browse_read to see the page now.';
+  }
+
+  /** Presses a key on the focused field (for example Enter or Tab). */
+  async pressKey(key: string): Promise<string> {
+    const allowed = ['Enter', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Space'];
+    const chosen = allowed.find((k) => k.toLowerCase() === key.trim().toLowerCase());
+    if (!chosen) throw new Error(`Atlantis can press ${allowed.join(', ')}.`);
+    this.failIfNotDone(await this.ask({ op: 'key', key: chosen === 'Space' ? ' ' : chosen }), `the ${chosen} key`);
+    return `Pressed ${chosen}. Call browse_read to see the page now.`;
   }
 
   /**
@@ -186,6 +263,10 @@ export class BrowserService {
     this.bridge = null;
     this.queued = null;
     this.loadWaiters = [];
+    this.readyWaiters.forEach((w) => w());
+    this.readyWaiters = [];
+    this.ready = false;
+    this.expectingTarget = false;
     this.replies.clear();
     this.last = null;
     this.currentUrl = '';

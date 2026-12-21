@@ -14,8 +14,8 @@ export const SANDBOX_LIMITS = {
   maxCodeChars: 20_000,
   /** The code itself is stopped after this long (async code that never ends). */
   runMs: 5_000,
-  /** How long the app waits for a reply before it resets the playground (a loop that never yields). */
-  waitMs: 7_000,
+  /** How long the app waits for a reply before it resets the playground (a loop that never yields, or a busy slow phone). */
+  waitMs: 12_000,
   /** The most output text returned to the model. */
   maxOutputChars: 4_000,
   /** The longest web page a check may load. */

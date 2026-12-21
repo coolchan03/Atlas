@@ -5,9 +5,10 @@
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { Platform } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import { DefaultAssistantCard } from '../../../src/assistant/DefaultAssistantCard';
 import { ShellyArt } from '../../../src/assistant/ShellyArt';
+import { ShellyIntroCard } from '../../../src/assistant/ShellyIntroCard';
 import { EmptyChat } from '../../../src/screens/ChatScreen/ChatScreenComponents';
 import { createStyles } from '../../../src/screens/ChatScreen/styles';
 import { getTheme } from '../../../src/theme';
@@ -36,6 +37,19 @@ describe('Shelly in the empty chat and the assistant card', () => {
     expect(screen.getByText("Hi, I'm Shelly, your assistant.")).toBeTruthy();
     expect(screen.getByText('Start a Conversation')).toBeTruthy();
     expect(screen.getByText(/begin chatting with Phi-3-Mini/)).toBeTruthy();
+  });
+
+  it('shows a Meet Shelly welcome card and lets the person open Help or dismiss it', () => {
+    const onDismiss = jest.fn();
+    const onOpenHelp = jest.fn();
+    const screen = render(<ShellyIntroCard onDismiss={onDismiss} onOpenHelp={onOpenHelp} />);
+    expect(screen.getByText('Meet Shelly')).toBeTruthy();
+    expect(screen.getByTestId('shelly-intro-art')).toBeTruthy();
+    expect(screen.getByText(/Atlantis is the app\. Shelly is your assistant/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('shelly-intro-help'));
+    expect(onOpenHelp).toHaveBeenCalledTimes(1);
+    fireEvent.press(screen.getByTestId('shelly-intro-dismiss'));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
   it('names Shelly on the phone assistant card', () => {

@@ -11,6 +11,7 @@ import { LEGACY_FILE_TOOL_SPECS } from './legacyFileToolSpecs';
 import { ROLE_TOOL_SPECS } from './roleToolSpecs';
 import { CODING_TOOL_DEF } from '../../coding/codingToolSpec';
 import { GAME_SHEET_TOOL_SPECS } from '../../game/gameSheetTool'; import { STATEMENT_TOOL_SPECS } from '../../accounting/statementTool'; import { PDF_TOOL_SPECS } from '../pdf/pdfTool'; import { toolOfferedHere, SHELL_TOOL_SPECS } from './shellTool'; import { DATABASE_TOOL_SPECS } from '../../database/dbTool'; import { CRM_TOOL_SPECS } from '../../crm/crmTool'; import { DOCUMENT_EDIT_TOOL_SPECS } from '../../documents/documentEdit'; import { OFFICE_CREATE_TOOL_SPECS } from '../../documents/officeCreate'; import { PDF_EDIT_TOOL_SPECS } from '../../pdfEdit/pdfEditTool'; import { GIT_STEPS_TOOL_SPECS } from '../../coding/gitStepsTool'; import { REVERSE_API_TOOL_SPECS } from '../../coding/reverseApiTool'; import { MINI_APP_TOOL_SPECS } from '../../miniapp/miniApp'; import { YOUTUBE_TOOL_SPECS } from '../../youtube/fetchTranscript';
+import { BROWSER_CONTROL_TOOL_SPECS } from './browserControlSpecs';
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   ...RESUME_TOOL_SPECS, ...ATTACHMENT_TOOL_SPECS,
   MANAGE_DOCUMENT_TOOL,
@@ -361,8 +362,8 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   {
     id: 'ask_specialist', name: 'ask_specialist', displayName: 'Ask another agent', icon: 'users',
-    description: "Ask another agent who knows the subject better (a chef for cooking, an accountant for tax and bookkeeping, a repair helper for fixing things) and pass their answer on. The user is asked to approve each time. Use it for a question that clearly belongs to one of them; answer everything else yourself.",
-    describe: () => { const roster = require('../agentConsult').specialistRoster(); return `Ask another agent who knows the subject better and pass their answer on. The user is asked to approve each time. Use it for a question that clearly belongs to one of them; answer everything else yourself.${roster ? ' Agents you can ask: '.concat(String(roster), '.') : ''}`; },
+    description: "Ask another agent who knows the subject better and pass their answer on. Call this instead of guessing when a question is about cooking (ask the chef), tax or bookkeeping (accountant), household repairs (repair helper), paperwork or first aid. It is added automatically for a message that fits a specialist, even when the chat's other tools are off. The user is asked to approve each time; answer everything else yourself.",
+    describe: () => { const roster = require('../agentConsult').specialistRoster(); return `Ask another agent who knows the subject better and pass their answer on. Call this instead of guessing when a question fits a specialist, even if the chat's other tools are off. The user is asked to approve each time; answer everything else yourself.${roster ? ' Agents you can ask: '.concat(String(roster), '.') : ''}`; },
     parameters: {
       question: { type: 'string', description: 'The question, written so it makes sense on its own (the other agent does not see this chat)', required: true },
       agent: { type: 'string', description: 'The name of the agent to ask, when you know which one fits' },
@@ -456,6 +457,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       submit: { type: 'string', description: 'true to send the form after typing (the person is asked first)', enum: ['true', 'false'] },
     },
   },
+  ...BROWSER_CONTROL_TOOL_SPECS,
   CODING_TOOL_DEF, ...EXTRA_TOOL_SPECS,
 ];
 

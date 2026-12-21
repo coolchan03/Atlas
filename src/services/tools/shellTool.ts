@@ -95,7 +95,7 @@ export async function stopLiveShell(): Promise<boolean> {
 export const SHELL_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'run_shell', name: 'run_shell', displayName: 'Run a command', windowsOnly: true,
-    description: 'Run one PowerShell command on the Windows computer (build, test, git, install, list files) and get its exit code and output. The user approves every command first. Commands that wipe drives, change boot or security settings, or shut the PC down are refused.', icon: 'terminal',
+    description: 'Run one PowerShell command on the Windows computer and get its exit code and output. Use it to build, test, install, use git, list, move, rename and organize files, and diagnose PC problems (system information, processes, disk, network, event logs, installed apps). The user approves every command first. Commands that wipe drives, change boot or security settings, or shut the PC down are refused.', icon: 'terminal',
     parameters: {
       command: { type: 'string', description: 'The PowerShell command', required: true },
       folder: { type: 'string', description: 'Folder to run in, e.g. C:\\Users\\me\\project (default: the work folder chosen in Coding rules, else the home folder)' },

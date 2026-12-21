@@ -180,6 +180,19 @@ describe('a book from a project chats and files', () => {
   });
 });
 
+it('uses an existing story bible and starts the run at the outline stage', async () => {
+  const bible = '# Story bible\n\n## Characters\n\nMara keeps the lighthouse.';
+  (ragService.getDocumentsByProject as jest.Mock).mockImplementation(async (id: string) => (id === 'novel' ? [{ id: 20, name: 'Story bible.md' }] : []));
+  (ragService.readDocumentText as jest.Mock).mockResolvedValue(bible);
+  const { startBookFromProject } = require('../../../src/writing/projectActions');
+  const started = await startBookFromProject('novel');
+  expect(started.message).toMatch(/starts from your story bible/);
+  const run = useBookRuns.getState().runs[0];
+  expect(run.stage).toBe(1);
+  expect(run.texts.bible).toEqual([bible]);
+  expect(run.premise).toContain('Story bible.md');
+});
+
 it('presses Write a book from this and starts writing straight away', async () => {
   const { useChatStore } = require('../../../src/stores/chatStore');
   useChatStore.setState({ conversations: [

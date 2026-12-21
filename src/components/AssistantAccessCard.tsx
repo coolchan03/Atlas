@@ -62,7 +62,7 @@ export function AssistantAccessCard() {
     <View style={[{ backgroundColor: colors.surface }, accessStyles.card]}>
       <Text style={[{ color: colors.text }, accessStyles.cardTitle]}>Assistant access</Text>
       <Text style={[{ color: colors.textSecondary }, accessStyles.cardNote]}>
-        What agents with file/calendar tools (like Phone Assistant) can reach. Everything stays on the phone; changes always ask you first.
+        What agents with file/calendar tools (like the Assistant) can reach. Everything stays on the phone; changes always ask you first.
       </Text>
       {row('All files access', { on: files, action: () => requestAllFiles(), desc: 'Read and edit your documents anywhere on the phone. Without it, agents only use their own folder.' })}
       {row('Calendar', { on: cal, action: async () => { await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CALENDAR); refresh(); }, desc: 'Read your events. Adding an event opens the calendar for you to save.' })}

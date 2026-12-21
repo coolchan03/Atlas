@@ -25,15 +25,15 @@ type Probes = {
   npu: () => Promise<boolean>;
 };
 
-/** Defaults to Auto; legacy explicit CPU setting remains respected by migration. */
+/** Defaults to Auto; legacy explicit CPU setting remains respected by migration. Old Vulkan/OpenCL picks are now Auto. */
 export function imageComputeMode(settings: {
   imageBackendMode?: ImageComputeMode; imageUseOpenCL?: boolean;
 }): ImageComputeMode {
-  return settings.imageBackendMode ??
-    (settings.imageUseOpenCL === false ? 'cpu' : 'auto');
+  const mode = settings.imageBackendMode ?? (settings.imageUseOpenCL === false ? 'cpu' : 'auto');
+  return mode === 'vulkan' || mode === 'opencl' ? 'auto' : mode;
 }
 
-const SD_LABEL: Record<SdBackend, string> = { vulkan: 'Vulkan', opencl: 'OpenCL', cpu: 'CPU' };
+const SD_LABEL: Record<SdBackend, string> = { vulkan: 'GPU', opencl: 'OpenCL GPU', cpu: 'CPU' };
 const sdAttempt = (backend: SdBackend, note: string): ImageComputeDecision => ({
   useOpenCL: backend !== 'cpu', selected: backend, computeBackend: backend, note,
 });
@@ -41,7 +41,7 @@ const sdAttempt = (backend: SdBackend, note: string): ImageComputeDecision => ({
 /** Auto: Vulkan, then OpenCL, then CPU. A chosen GPU engine is tried first, then CPU. */
 async function planSdcpp(mode: ImageComputeMode, probe: Probes, allowCpuFallback: boolean): Promise<ImageComputeDecision> {
   const gpus: Array<'vulkan' | 'opencl'> = mode === 'opencl' ? ['opencl']
-    : mode === 'vulkan' || mode === 'gpu' ? ['vulkan'] : ['vulkan', 'opencl'];
+    : mode === 'vulkan' ? ['vulkan'] : ['vulkan', 'opencl'];
   const plan: ImageComputeDecision[] = [];
   const skipped: string[] = [];
   for (const api of gpus) {

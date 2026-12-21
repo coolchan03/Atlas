@@ -11,15 +11,15 @@ describe('what each build of Atlas has', () => {
   it('64-bit ARM has everything', () => { expect(missing('arm64-v8a', ARM64)).toEqual([]); });
 
   it('x86_64 has the on-device engine on the CPU, voices and transcription, and no accelerators, image generation or LiteRT', () => {
-    expect(missing('x86_64', X86_64)).toEqual(['npu', 'openclText', 'vulkanText', 'imageGeneration', 'liteRt']);
+    expect(missing('x86_64', X86_64)).toEqual(['npu', 'openclText', 'imageGeneration', 'liteRt']);
   });
 
   it('32-bit ARM has no on-device AI at all, but still has voices and offline transcription', () => {
-    expect(missing('armeabi-v7a', ARM32)).toEqual(['localAi', 'npu', 'openclText', 'vulkanText', 'imageGeneration', 'liteRt']);
+    expect(missing('armeabi-v7a', ARM32)).toEqual(['localAi', 'npu', 'openclText', 'imageGeneration', 'liteRt']);
   });
 
   it('32-bit x86 also lacks offline transcription', () => {
-    expect(missing('x86', X86)).toEqual(['localAi', 'npu', 'openclText', 'vulkanText', 'imageGeneration', 'liteRt', 'whisper']);
+    expect(missing('x86', X86)).toEqual(['localAi', 'npu', 'openclText', 'imageGeneration', 'liteRt', 'whisper']);
   });
 
   it('says why each missing feature is missing and names the CPU type', () => {

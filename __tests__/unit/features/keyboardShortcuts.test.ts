@@ -8,9 +8,10 @@ describe('keyboard shortcuts', () => {
   it('resolves a bound combination to its action', () => {
     expect(resolveShortcut({ key: 'k', metaOrCtrl: true })).toBe('openCommandPalette');
   });
-  it('starts a normal chat on Ctrl+N and a coding chat on Ctrl+Shift+N', () => {
+  it('starts a normal chat on Ctrl+N, a coding chat on Ctrl+Shift+N and an agent chat on Ctrl+Alt+A', () => {
     expect(resolveShortcut({ key: 'n', metaOrCtrl: true })).toBe('newChat');
     expect(resolveShortcut({ key: 'N', metaOrCtrl: true, shift: true })).toBe('newCodingChat');
+    expect(resolveShortcut({ key: 'a', metaOrCtrl: true, alt: true })).toBe('newAgentChat');
   });
   it('the coding chat action makes a coding chat and opens it', () => {
     const { useAppStore } = require('../../../src/stores/appStore');

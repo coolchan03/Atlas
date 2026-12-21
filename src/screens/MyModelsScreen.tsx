@@ -9,6 +9,7 @@ import { BackgroundModelCard } from '../components/models/BackgroundModel';
 import { ModelAttachments } from '../components/models/ModelAttachments';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
+import { currentTarget } from '../platform/featureSupport';
 import { useTheme } from '../theme';
 import { useAppStore } from '../stores';
 import { useWhisperStore } from '../stores/whisperStore';
@@ -155,7 +156,7 @@ export const MyModelsScreen: React.FC = () => {
         <View style={card}>
           <Text style={[styles.sectionHeading, { color: colors.text }]}>Storage</Text>
           <Text style={[styles.storageNote, { color: colors.textSecondary }]}>
-            Phone: {phone && Number.isFinite(phone.free) && Number.isFinite(phone.total) ? `${fmtBytes(phone.free)} free of ${fmtBytes(phone.total)}` : phone ? 'free space not reported on this device' : '...'}
+            {currentTarget() === 'windows' ? 'This PC' : 'Phone'}: {phone && Number.isFinite(phone.free) && Number.isFinite(phone.total) ? `${fmtBytes(phone.free)} free of ${fmtBytes(phone.total)}` : phone ? 'free space not reported on this device' : '...'}
             {sd ? `\nSD card: ${fmtBytes(sd.free)} free of ${fmtBytes(sd.total)}` : '\nNo SD card found'}
           </Text>
           {!!sd && (
@@ -165,7 +166,7 @@ export const MyModelsScreen: React.FC = () => {
             </View>
           )}
           <Text style={[styles.mutedNote, { color: colors.textMuted }]}>
-            Models download to the phone first; use "Move to SD card" on a model to free phone space. Keep the card in: models on it can't load while it's out. Files on the SD card are deleted if Atlantis is uninstalled.
+            Models download to this device first; use "Move to SD card" on a model to free space on the device. Keep the card in: models on it can't load while it's out. Files on the SD card are deleted if Atlantis is uninstalled.
           </Text>
         </View>
 

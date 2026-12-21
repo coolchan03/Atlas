@@ -59,6 +59,10 @@ const createHeaderStyles = (colors: ThemeColors) => ({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
+  iconButtonActive: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
 });
 
 const createScrollStyles = (colors: ThemeColors) => ({

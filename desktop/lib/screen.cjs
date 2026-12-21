@@ -48,7 +48,7 @@ foreach ($e in $all) {
   if (-not $c.Name -and $t -notin @('Edit','Button','ComboBox','CheckBox')) { continue }
   [void]$els.Add([pscustomobject]@{ name = [string]$c.Name; type = $t; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; enabled = [bool]$c.IsEnabled })
 }
-$wins = Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -First 30 | ForEach-Object { [pscustomobject]@{ app = $_.ProcessName; title = $_.MainWindowTitle } }
+$wins = Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -First 30 | ForEach-Object { [pscustomobject]@{ app = $_.ProcessName; title = $_.MainWindowTitle; hwnd = [int64]$_.MainWindowHandle } }
 [pscustomobject]@{ window = [string]$root.Current.Name; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; elements = @($els); windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
 
 /** Moves the mouse to the point and presses the button (once or twice). */
@@ -100,6 +100,25 @@ Start-Sleep -Milliseconds 80
 [AtlasM]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
 '{"ok":true}'`;
 
+/** Opens an app, file, folder or web address with the Windows default handler. No arguments are passed. */
+const LAUNCH_SCRIPT = `$a = $env:ATLAS_ARG | ConvertFrom-Json
+Start-Process -FilePath ([string]$a.target)
+'{"ok":true}'`;
+
+/** Brings an open window from the last look to the front, restoring it when it was minimized. */
+const FOCUS_SCRIPT = `${DPI}
+$a = $env:ATLAS_ARG | ConvertFrom-Json
+$h = [IntPtr]([int64]$a.hwnd)
+if ([AtlasM]::IsIconic($h)) { [AtlasM]::ShowWindowAsync($h, 9) | Out-Null } else { [AtlasM]::ShowWindowAsync($h, 5) | Out-Null }
+Start-Sleep -Milliseconds 120
+if (-not [AtlasM]::SetForegroundWindow($h)) { throw 'Windows did not let Atlas bring that window to the front. Click it yourself, then look again.' }
+'{"ok":true}'`;
+
+/** Waits a short time, for a page, menu or app to finish opening. */
+const WAIT_SCRIPT = `$a = $env:ATLAS_ARG | ConvertFrom-Json
+Start-Sleep -Milliseconds ([int]$a.ms)
+'{"ok":true}'`;
+
 /** Sends keys to the window that has the focus. The renderer-side code has already turned the text into a SendKeys string. */
 const KEYS_SCRIPT = `${DPI}
 $a = $env:ATLAS_ARG | ConvertFrom-Json
@@ -132,6 +151,27 @@ function comboKeys(combo) {
   if (NAMED_KEYS[key]) return `${prefix}${NAMED_KEYS[key].length > 1 ? `{${NAMED_KEYS[key]}}` : NAMED_KEYS[key]}`;
   if (/^[a-z0-9]$/.test(key)) return `${prefix}${key}`;
   return null;
+}
+
+/** A target for launch: an app name, path or web address, with no arguments or control characters. */
+function launchTarget(req) {
+  const target = typeof req?.target === 'string' ? req.target.trim() : '';
+  if (!target) throw new Error('Give an app, file, folder or web address to open.');
+  if (target.length > 500) throw new Error('That target is too long to open.');
+  if (/[\x00-\x1f\x7f]/.test(target)) throw new Error('That target has characters Atlas does not send.');
+  if (/^-/.test(target)) throw new Error('Give an app name, path or web address, not an option.');
+  return target;
+}
+
+/** The open window to focus by its number in the last look. */
+function windowTarget(look, req, now = Date.now()) {
+  if (!look) throw new Error('Look at the screen first (screen_look), then choose an open window.');
+  if (now - look.at > LOOK_MAX_AGE_MS) throw new Error('The last look is more than two minutes old. Look at the screen again first.');
+  const n = Number(req?.window);
+  const win = Number.isInteger(n) ? (look.windows || [])[n - 1] : undefined;
+  if (!win) throw new Error(`There is no open window ${req?.window} in the last look.`);
+  if (!win.hwnd) throw new Error(`Window "${win.title}" has no handle to focus.`);
+  return { index: n, title: String(win.title || ''), app: String(win.app || ''), hwnd: win.hwnd };
 }
 
 /** Where a click goes: an element from the last look (its centre) or a point, checked against that look's screen. */
@@ -175,6 +215,28 @@ function create({ run = runPs, capture } = {}) {
       look = { ...data, elements: Array.isArray(data.elements) ? data.elements : [], windows: Array.isArray(data.windows) ? data.windows : [], at: Date.now() };
       const image = capture ? await capture().catch(() => null) : null;
       return { ...look, image };
+    },
+    async launch(req) {
+      guard(req);
+      const target = launchTarget(req);
+      lastJson(await run(LAUNCH_SCRIPT, { target }, { timeoutMs: 20000 }));
+      look = null; // a new window may cover the screen: the next click needs a fresh look
+      return { launched: target };
+    },
+    async focus(req) {
+      guard(req);
+      const win = windowTarget(look, req);
+      lastJson(await run(FOCUS_SCRIPT, { hwnd: win.hwnd }, { timeoutMs: 15000 }));
+      look = null; // the screen changed to another window
+      return { focused: win.title, app: win.app };
+    },
+    async wait(req) {
+      guard(req);
+      const seconds = req.seconds === undefined || req.seconds === null || req.seconds === '' ? 1 : Number(req.seconds);
+      if (!Number.isFinite(seconds) || seconds < 0 || seconds > 10) throw new Error('seconds must be from 0 to 10.');
+      const ms = Math.round(seconds * 1000);
+      if (ms > 0) lastJson(await run(WAIT_SCRIPT, { ms }, { timeoutMs: 15000 }));
+      return { seconds };
     },
     async click(req) {
       guard(req);
@@ -226,4 +288,4 @@ function create({ run = runPs, capture } = {}) {
   };
 }
 
-module.exports = { create, clickTarget, comboKeys, literalKeys, LOOK_MAX_AGE_MS, MAX_TYPE };
+module.exports = { create, clickTarget, comboKeys, literalKeys, launchTarget, windowTarget, LOOK_MAX_AGE_MS, MAX_TYPE };

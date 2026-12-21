@@ -40,13 +40,10 @@ describe('feature support by build', () => {
     expect(isScreenShown('CanvasWidget', 'android')).toBe(true);
     expect(isScreenShown('WidgetDesigner', 'android')).toBe(false);
   });
-  it('offers desktop CPU and GPU backends without phone NPU engines', () => {
-    const ids = backendsForTarget('windows', 'web').map((backend) => backend.id);
-    expect(ids).toContain('auto');
-    expect(ids).toContain('vulkan');
-    expect(ids).toContain('cpu');
-    expect(ids).not.toContain('htp');
-    expect(ids).not.toContain('opencl');
+  it('offers only automatic (GPU when available) and CPU on Windows, and no separate Vulkan anywhere', () => {
+    expect(backendsForTarget('windows', 'web').map((backend) => backend.id)).toEqual(['auto', 'cpu']);
+    expect(backendsForTarget('android', 'android').map((backend) => backend.id)).not.toContain('vulkan');
+    expect(backendsForTarget('android', 'android').map((backend) => backend.id)).not.toContain('cuda');
   });
   it('leaves screens that are not listed alone', () => {
     expect(supportLevel('Chat', 'web')).toBe('full');

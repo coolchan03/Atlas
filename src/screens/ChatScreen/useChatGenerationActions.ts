@@ -8,6 +8,10 @@ import { profileFor, sourceContext } from '../../standards/profiles';
 import { followUpQuery } from '../../services/rag/followUp';
 import { officialDocumentNames } from '../../standards/authority';
 import { noteRouted, routeSpecialists } from '../../services/tools/specialistRouting';
+import { isToolKillSwitchEngaged } from '../../services/tools/killSwitch';
+import { useDesktopSettings } from '../../windowsHost/desktopSettings';
+import { desktopExtrasAvailable } from '../../windowsHost/host';
+import { useShellPolicy } from '../../services/tools/shellPolicy';
 import { chatSkillNames, chatSkills } from '../../skills/agentSkills';
 import { relevantTools } from '../../services/tools/relevantTools';
 import { calledSlashTool, slashToolNote } from '../../services/tools/slashCommands';
@@ -28,6 +32,7 @@ import { Dispatch, SetStateAction } from 'react';
 import { resolveAgentPrompt } from '../../services/agentPrompt';
 import { isTextRoutingBusy, maybeRouteForegroundText } from '../../services/foregroundRouting';
 import { toolsForConversation } from '../../services/tools/chatTools';
+import { currentTarget } from '../../platform/featureSupport';
 import { toolAllowedByPreset, toolPresetOf } from '../../projects/toolPreset';
 import { CODING_ONLY_TOOLS, CODER_AGENT_ID } from '../../coding/codingChat';
 import { getActiveGoal } from '../../goals/goalStore';
@@ -355,15 +360,11 @@ async function generateWithCompactionRetry(
 ): Promise<boolean> {
   const extCount = getToolExtensions().reduce((n, e) => n + e.enabledToolCount(), 0);
   logger.log(`[GEN-SM] generateWithCompactionRetry conv=${diagnosticChatId(opts.id)} msgs=${opts.messages.length} tools=${enabledTools.length} ext=${extCount}`);
-  // A specialist (the exact calculator) may be added for THIS turn only, when the AI alone is unreliable. The chat's own tools stay as chosen.
-  const routed = routeSpecialists(opts.prompt, enabledTools);
-  noteRouted(opts.id, routed);
-  const turnTools = [...enabledTools, ...routed];
   // Every file change made during this turn is tagged with one run id, so "Undo this run" can take the whole turn back.
   resetToolReceipt();
   const runId = `turn-${Date.now()}`;
   const gen = (msgs: Message[]) => (enabledTools.length > 0 || extCount > 0)
-    ? inUndoRun(runId, () => generationService.generateWithTools(opts.id, msgs, { enabledToolIds: turnTools, projectId }))
+    ? inUndoRun(runId, () => generationService.generateWithTools(opts.id, msgs, { enabledToolIds: enabledTools, projectId }))
     : generationService.generateResponse(opts.id, msgs);
   let turnInterrupted = false; // PER-TURN stop truth from the loop outcome (returned to the caller)
   // Atlas: compress older messages BEFORE the context is full, so long chats keep going smoothly.
@@ -477,10 +478,23 @@ function projectHasLocalDocs(projectId: string): boolean {
   }
 }
 
-/** Agent mode: the assistant works this computer from start to finish and checks each step. */
+/** True when the Windows desktop shell is running this app, so screen and desktop tools can work. */
+function onWindowsComputer(): boolean {
+  return currentTarget() === 'windows' || (typeof globalThis !== 'undefined' && !!(globalThis as { atlasHost?: unknown }).atlasHost);
+}
+
+/** Agent mode: the assistant works this computer and the web from start to finish, checks each step and can start long jobs. */
 function agentModeNote(conversation: any): string {
   if (!conversation?.agentMode) return '';
-  return '\n\nAgent mode is on. Do the task on this computer from start to finish, like a person would. Use the tools you have: look at the screen, click, type, press keys, run commands, use websites, files and code. Work in small steps and check the result of each action before the next one. If a step needs the person (a password, a payment, something that deletes or sends), stop and ask. If this device does not have a tool you need, say so and offer the closest thing you can do. End with a short report of what you did and what is left.';
+  const windows = onWindowsComputer();
+  const screenOff = windows && desktopExtrasAvailable() && !useDesktopSettings.getState().screenControl
+    ? ' Screen control is off now: tell the person to turn it on under Computer access above the chat or in Coding rules.' : '';
+  const shellOff = windows && useShellPolicy.getState().mode === 'deny'
+    ? ' Shell commands are off now: tell the person to turn them on under Computer access or in Coding rules.' : '';
+  const machine = windows
+    ? 'On this Windows computer, use browser tools for websites and webmail (open, read, click, type, scroll, back, keys); use screen tools for desktop apps such as an email program, including looking at the screen before clicking; use run_shell (PowerShell) to list, move, rename and organize files and to diagnose the PC (system information, processes, disk, network, event logs). Read before you change, and stop before deleting or sending without asking.'
+    : 'On this device you can use websites in the browser, read and write files, build pages and mini-apps, run code, do deep research and search your chats and projects.';
+  return `\n\nAgent mode is on. Do the task from start to finish, like a person would, and check each result before the next step. ${machine}${screenOff}${shellOff} Use the files, documents, spreadsheets, code, research, calendar, memory and other tools you have whenever they help. For long work, start it instead of only describing it: use write_book to write a whole book in the background, start_long_run for one job over many project documents with a report at the end, schedule_task for a repeating job, work_plan for a long plan kept outside the chat, and goal to keep going until the result is checked. Long jobs work in every mode and show in Long tasks. Work in small steps, fix errors and try another way before giving up. If a step needs the person (a password, a payment, something that deletes or sends), stop and ask. If this device or project does not have what a tool needs, say so plainly and offer the closest thing you can do. End with a short report of what you did, what you checked and what is left.`;
 }
 
 /** Text of documents attached to the last user message, so a lesson can match the file and not only the typed words. */
@@ -540,6 +554,13 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   if (directTool && !enabledTools.includes(directTool.id)) enabledTools.push(directTool.id);
   // An active goal stays operable on later turns, so the model can finish it, mark it blocked or clear it.
   if (canUseTools && getActiveGoal(conversation?.id) && !enabledTools.includes('goal')) enabledTools.push('goal');
+  // A specialist tool (calculator or ask_specialist) may be added for THIS turn only. Safe mode, the kill switch and
+  // private chats keep tools out; the chat's saved tool list, agent and model stay as chosen.
+  const routed = canUseTools && !safeMode && !isToolKillSwitchEngaged()
+    ? routeSpecialists(messageText, enabledTools, { allowSpecialist: !sessionOnly && !conversation?.isPrivate })
+    : [];
+  for (const id of routed) if (!enabledTools.includes(id)) enabledTools.push(id);
+  noteRouted(conversation?.id ?? '', routed);
 
   const rawNote: unknown = (conversation as { instructions?: unknown } | undefined)?.instructions;
   const chatNote = typeof rawNote === 'string' ? rawNote.trim() : '';

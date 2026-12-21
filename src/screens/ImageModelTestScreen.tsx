@@ -348,20 +348,20 @@ export const ImageModelTestScreen: React.FC = () => {
               <TouchableOpacity disabled={running || probingGpu} onPress={checkGpu}
                 style={[bordered(colors.primary), uiStyles.centeredTop]}>
                 <Text style={[{ color: colors.primary }, uiStyles.buttonLabel]}>
-                  {probingGpu ? 'Checking Vulkan hardware…' : 'Check GPU without loading Anima'}
+                  {probingGpu ? 'Checking GPU hardware…' : 'Check GPU without loading Anima'}
                 </Text>
               </TouchableOpacity>
               {gpuDiagnostic && (
                 <View style={uiStyles.probeResult}>
                   <Text selectable style={[{ color: gpuDiagnostic.enumerated ? colors.text : colors.error }, uiStyles.smallText]}>
-                    {gpuDiagnostic.enumerated ? 'Vulkan device recognized.' : 'GPU probe inconclusive.'}
-                    {' '}Android reports Vulkan: {gpuDiagnostic.androidVulkanFeature ? 'yes' : 'not advertised'}.
+                    {gpuDiagnostic.enumerated ? 'GPU device recognized.' : 'GPU probe inconclusive.'}
+                    {' '}Graphics support: {gpuDiagnostic.androidVulkanFeature ? 'yes' : 'not advertised'}.
                     {' '}Backend: {gpuDiagnostic.backend}.
                     {' '}Native log: {gpuDiagnostic.nativeOutput}
                   </Text>
                   <TouchableOpacity onPress={() => {
                     void Share.share({ message:
-                      `Atlantis Vulkan probe - ${gpuDiagnostic.detail 
+                      `Atlantis GPU probe - ${gpuDiagnostic.detail 
                       }\nDevice list: ${gpuDiagnostic.nativeOutput}` }).catch(() => {});
                   }} style={uiStyles.shareButton}>
                     <Text style={[{ color: colors.primary }, uiStyles.smallText]}>Share GPU diagnostics</Text>
@@ -402,10 +402,10 @@ export const ImageModelTestScreen: React.FC = () => {
                 </Text>
                 {elapsed >= 120 && (
                   <Text style={uiStyles.warningText}>
-                    {runtime?.computeBackend?.includes('Vulkan')
+                    {runtime?.computeBackend?.includes('Vulkan') || runtime?.computeBackend?.includes('OpenCL')
                       ? runtime.secondsSinceLog >= 60
-                        ? 'Vulkan process has produced no recent output. GPU execution cannot be confirmed; it may be stalled. Try cancelling or switching to CPU explicitly.'
-                        : 'Vulkan requested; recent native output is not proof of successful GPU compute. Check whether diffusion steps advance.'
+                        ? 'GPU process has produced no recent output. GPU execution cannot be confirmed; it may be stalled. Try cancelling or switching to CPU explicitly.'
+                        : 'GPU requested; recent native output is not proof of successful GPU compute. Check whether diffusion steps advance.'
                       : cpuState === 'active'
                         ? 'Native CPU use is increasing; it is computing, even if progress is unchanged.'
                         : 'Step progress has not advanced. This may be slow or stalled. Cancel and try the 1-step test or a smaller quantized model.'}

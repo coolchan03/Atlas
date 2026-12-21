@@ -270,7 +270,7 @@ export async function initContextWithFallback(
     const context = await tryGpuInit((onProgress) => initWith({ ...params, n_ctx: contextLength, n_gpu_layers: nGpuLayers }, onProgress), nGpuLayers, isHtp);
     if (!allowCpuFallback && nGpuLayers > 0 && context.gpu !== true) {
       await safeRelease(context);
-      throw new Error('Native context did not confirm GPU/NPU acceleration');
+      throw new Error('Native context did not confirm hardware acceleration');
     }
     logger.log('[LLM] GPU init succeeded');
     return { context, gpuAttemptFailed, actualLength: contextLength };
@@ -278,7 +278,7 @@ export async function initContextWithFallback(
     const gpuMsg = gpuError?.message || String(gpuError);
     if (isNativeLlamaRuntimeError(gpuMsg)) throwNativeLlamaRuntimeError(gpuMsg);
     if (!allowCpuFallback && nGpuLayers > 0) {
-      throw new Error(`GPU/NPU initialization failed: ${gpuMsg}. CPU fallback is disabled.`);
+      throw new Error(`Acceleration initialization failed: ${gpuMsg}. CPU fallback is disabled.`);
     }
     if (nGpuLayers > 0) {
       logger.warn(`[LLM] Attempt 1/3 failed (GPU): ${gpuMsg}`);

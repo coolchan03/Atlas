@@ -6,7 +6,7 @@ import type { ParsedSkill } from './parseSkill';
 export interface Skill extends ParsedSkill { enabled: boolean; addedAt: number }
 
 /** How many skills can be kept on the device at once (a big imported pack still fits). */
-const SKILL_LIMIT = 200;
+const SKILL_LIMIT = 600;
 
 interface SkillsState {
   skills: Skill[];

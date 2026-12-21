@@ -53,9 +53,9 @@ export function stagePrompt(stage: StageId, c: PromptContext): string {
   const frame = `Story bible:\n${clip(c.bible, 5000)}\n\nOutline:\n${clip(c.outline, 4000)}`;
   switch (stage) {
     case 'bible':
-      return `Write a story bible for a book. Cover the main characters (name, look, wants, flaw), the places, the timeline, the themes, and the rules of the world. Be specific and consistent.\n\nBook idea:\n${c.premise}`;
+      return `Write a story bible for a book. Cover the main characters (name, look, wants, flaw), the places, the timeline, the themes, and the rules of the world. Be specific and consistent.\n\nBook idea:\n${clip(c.premise, 6000)}`;
     case 'outline':
-      return `Write the outline of a book from this story bible. Give the beginning, the middle and the end in a few lines each. Then list every chapter as a numbered line, "1. Title: what happens". Between 8 and 20 chapters.\n\nBook idea:\n${c.premise}\n\nStory bible:\n${clip(c.bible, 6000)}`;
+      return `Write the outline of a book from this story bible. Give the beginning, the middle and the end in a few lines each. Then list every chapter as a numbered line, "1. Title: what happens". Between 8 and 20 chapters.\n\nBook idea:\n${clip(c.premise, 4000)}\n\nStory bible:\n${clip(c.bible, 6000)}`;
     case 'rough':
       return `${frame}\n\n${where}\nWrite a rough page for this chapter: what happens, and the things that must happen for the rest of the book to work. Short notes are fine.`;
     case 'draft2':

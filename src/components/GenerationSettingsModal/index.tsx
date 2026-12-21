@@ -196,7 +196,7 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
             <View style={chatRowStyles.agentModeText}>
               <Text style={[chatRowStyles.rowTitle, { color: colors.text }]}>Agent mode</Text>
               <Text style={[chatRowStyles.agentModeHint, { color: colors.textMuted }]}>
-                The assistant works this computer like a person: screen, commands, browser, files and code, step by step. Every risky step still asks you first.
+                The assistant works this computer and the web like a person: screen, commands, browser, files, code, long runs and books. Every risky step still asks you first.
               </Text>
             </View>
             <Switch

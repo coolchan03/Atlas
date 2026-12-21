@@ -220,6 +220,16 @@ describe('MCP tool extension', () => {
     expect(useToolApprovals.getState().allowedByChat['chat-a']).toEqual(['manage_document']);
   });
 
+  it('leaves out a tool the person turned off, while the server stays connected', async () => {
+    useMcpStore.setState({ servers: [server({ disabledTools: ['list_notes'] })] });
+    registerMcpToolExtension();
+    const ext = getToolExtensions().find((e) => e.id === 'mcp')!;
+    expect(ext.enabledToolCount()).toBe(0);
+    expect(ext.getOpenAISchemas!()).toEqual([]);
+    expect(ext.canHandle('mcp__home_notes__list_notes')).toBe(false);
+    await expect(ext.execute({ name: 'mcp__home_notes__list_notes', arguments: {} })).rejects.toThrow(/not connected/);
+  });
+
   it('keeps a server with an error message when the check fails, and adds none for a bad address', async () => {
     fetchMock.mockResolvedValue(reply('denied', 403));
     const id = await useMcpStore.getState().addServer({ name: 'Broken', url: 'https://broken.example.com/mcp' });

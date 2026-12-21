@@ -281,7 +281,7 @@ export interface Message {
   audioDurationSeconds?: number;
 }
 
-export type ConversationKind = 'chat' | 'coding';
+export type ConversationKind = 'chat' | 'coding' | 'agent';
 
 export interface Conversation {
   id: string;

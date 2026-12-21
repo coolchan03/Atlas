@@ -8,10 +8,16 @@
  * On the desktop, a page built from html is not a srcdoc frame: a srcdoc frame inherits the app window's
  * Content-Security-Policy, which allows no inline scripts, eval or CDN, so the code playground, Python and TypeScript could
  * never run there. The desktop shell serves each such page from its own address instead (desktop/lib/sandboxPages.cjs).
+ *
+ * A real website in the Windows app is different: an iframe on another origin cannot be scripted and many sites refuse to
+ * load in a frame at all. Those pages use Electron's guest <webview>, whose executeJavaScript runs in the page itself, so
+ * browse_open, browse_read, browse_click and browse_type work on Windows as they do in the Android WebView.
  */
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 const TAG = 'atlas-webview';
+const BROWSER_PARTITION = 'persist:atlas-browser';
+const FRAME_STYLE = { border: 0, width: '100%', height: '100%' };
 
 /** Installed at the top of every page: postMessage goes to the parent, and injected scripts run inside the page. */
 export const bootstrapScript = (): string =>
@@ -37,8 +43,11 @@ export interface WebViewProps {
   setSupportMultipleWindows?: boolean;
   onShouldStartLoadWithRequest?: (request: { url: string }) => boolean;
   onMessage?: (e: { nativeEvent: { data: string } }) => void;
-  onLoadEnd?: () => void;
+  onLoadStart?: () => void;
+  onLoadEnd?: (e?: { nativeEvent: { url: string } }) => void;
+  onNavigationStateChange?: (nav: { url: string }) => void;
   style?: object;
+  testID?: string;
 }
 
 /**
@@ -53,6 +62,11 @@ export function iframeSandbox(props: Pick<WebViewProps, 'javaScriptEnabled' | 's
 }
 
 export interface WebViewHandle { injectJavaScript: (script: string) => void }
+
+/** Wraps a page script for Electron's executeJavaScript: defines the bridge, runs the script, and returns the page reply. */
+export function desktopBridgeScript(script: string): string {
+  return `(function(){var __out=null;try{window.ReactNativeWebView={postMessage:function(s){__out=String(s);}};}catch(e){}try{${script}}catch(e){}return __out;})();`;
+}
 
 /** The desktop shell's store for code pages; absent in a plain browser, where srcdoc frames work. */
 export interface SandboxPageHost {
@@ -87,7 +101,69 @@ export function useHostedPage(html: string | undefined): HostedPage {
   return 'url' in page ? { kind: 'hosted', url: page.url } : { kind: 'srcdoc' };
 }
 
-const WebView = forwardRef<WebViewHandle, WebViewProps>(function WebView(props, ref) {
+function hasDesktopHost(): boolean {
+  return !!(globalThis as { atlasHost?: unknown }).atlasHost;
+}
+
+/** A website in the Windows app: Electron's guest webview, which can run page scripts and reply with the result. */
+const DesktopWebView = forwardRef<WebViewHandle, WebViewProps>(function DesktopWebView(props, ref) {
+  const guest = useRef<any>(null);
+  const queued = useRef<string[]>([]);
+  const ready = useRef(false);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+  const frameStyle = { ...FRAME_STYLE, ...(props.style as object) };
+
+  const run = (script: string) => {
+    const el = guest.current;
+    // A guest page cannot run scripts until its dom-ready event, so early calls wait in line.
+    if (!el || !ready.current || typeof el.executeJavaScript !== 'function') { queued.current.push(script); return; }
+    el.executeJavaScript(desktopBridgeScript(script), true)
+      .then((out: unknown) => { if (out) propsRef.current.onMessage?.({ nativeEvent: { data: String(out) } }); })
+      .catch(() => undefined);
+  };
+  const url = () => {
+    try { return String(guest.current?.getURL?.() || propsRef.current.source?.uri || 'about:blank'); } catch { return String(propsRef.current.source?.uri || 'about:blank'); }
+  };
+  useImperativeHandle(ref, () => ({ injectJavaScript: run }), []);
+  useEffect(() => {
+    const el = guest.current;
+    if (!el) return undefined;
+    const flush = () => { const list = queued.current; queued.current = []; list.forEach((s) => run(s)); };
+    const onReady = () => { ready.current = true; flush(); };
+    const onStart = () => { ready.current = false; propsRef.current.onLoadStart?.(); };
+    const onFinish = () => {
+      ready.current = true;
+      if (queued.current.length) flush();
+      propsRef.current.onNavigationStateChange?.({ url: url() });
+      propsRef.current.onLoadEnd?.({ nativeEvent: { url: url() } });
+    };
+    const onNavigate = () => propsRef.current.onNavigationStateChange?.({ url: url() });
+    el.addEventListener('dom-ready', onReady);
+    el.addEventListener('did-start-loading', onStart);
+    el.addEventListener('did-finish-load', onFinish);
+    el.addEventListener('did-navigate', onNavigate);
+    el.addEventListener('did-navigate-in-page', onNavigate);
+    return () => {
+      el.removeEventListener('dom-ready', onReady);
+      el.removeEventListener('did-start-loading', onStart);
+      el.removeEventListener('did-finish-load', onFinish);
+      el.removeEventListener('did-navigate', onNavigate);
+      el.removeEventListener('did-navigate-in-page', onNavigate);
+    };
+  }, []);
+  return React.createElement('webview', {
+    ref: guest,
+    src: props.source?.uri ?? 'about:blank',
+    partition: BROWSER_PARTITION,
+    allowpopups: 'true',
+    style: frameStyle,
+    'data-testid': props.testID,
+  });
+});
+
+/** An iframe for inline pages (and browser pages outside the Windows app). */
+const FrameWebView = forwardRef<WebViewHandle, WebViewProps>(function FrameWebView(props, ref) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   const { source, onMessage, onLoadEnd, style } = props;
   const uri = source?.uri;
@@ -104,7 +180,7 @@ const WebView = forwardRef<WebViewHandle, WebViewProps>(function WebView(props, 
   }), []);
   const html = typeof source?.html === 'string' ? wrapHtml(source.html) : undefined;
   const hosted = useHostedPage(html);
-  const frameStyle = { border: 0, width: '100%', height: '100%', ...(style as object) };
+  const frameStyle = { ...FRAME_STYLE, ...(style as object) };
   // No frame until the desktop address is ready, so onLoadEnd never fires for an empty page the app would then talk to.
   if (hosted.kind === 'pending') return <div style={frameStyle} />;
   let target: { srcDoc: string } | { src: string };
@@ -116,10 +192,15 @@ const WebView = forwardRef<WebViewHandle, WebViewProps>(function WebView(props, 
       title="Atlantis page"
       sandbox={iframeSandbox(props)}
       {...target}
-      onLoad={() => onLoadEnd?.()}
+      onLoad={() => onLoadEnd?.({ nativeEvent: { url: hosted.kind === 'hosted' ? hosted.url : uri ?? 'about:blank' } })}
       style={frameStyle}
     />
   );
+});
+
+const WebView = forwardRef<WebViewHandle, WebViewProps>(function WebView(props, ref) {
+  if (hasDesktopHost() && typeof props.source?.html !== 'string') return <DesktopWebView {...props} ref={ref} />;
+  return <FrameWebView {...props} ref={ref} />;
 });
 
 export default WebView;

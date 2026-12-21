@@ -52,7 +52,7 @@ export function BookCard() {
     <Card style={styles.card} testID="book-card">
       <Text style={[styles.title, { color: colors.text }]}>Write a book</Text>
       <Text style={[styles.meta, { color: colors.textMuted }]}>
-        Shelly writes the story bible, the outline, three drafts and the final copy, then an editor reviews and revises it twice. Every stage is saved as a document in the project, so you can read and edit it before the next one runs. It can also run as a step of the overnight plan.
+        If the project already has a story bible with content, Shelly starts from it and goes straight to the outline. Otherwise she writes the story bible first from the idea, or from what you talked about in the project chats, then the outline, three drafts and the final copy, then an editor reviews and revises it twice. Every stage is saved as a document in the project, so you can read and edit it before the next one runs. It can also run as a step of the overnight plan.
       </Text>
       <TextInput value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={colors.textMuted} style={input} testID="book-title" />
       <TextInput value={idea} onChangeText={setIdea} placeholder="The idea for the book" placeholderTextColor={colors.textMuted} multiline style={input} testID="book-idea" />

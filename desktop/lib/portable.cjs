@@ -64,7 +64,7 @@ function preserveInstalledUserData(app, portableData, legacyName = 'Atlas') {
   app.setPath('userData', path.join(app.getPath('appData'), legacyName));
 }
 
-const RELEASES = 'https://api.github.com/repos/coolchan03/Atlas/releases?per_page=30';
+const RELEASES = 'https://api.github.com/repos/coolchan03/Atlas/releases?per_page=100';
 const TAGS = /^atlas-windows-(\d+\.\d+\.\d+)-(\d+)$/;
 const ASSET_NAMES = { exe: /^Atlantis-.*-Portable\.exe$/i, zip: /^Atlantis-.*-FlashDrive\.zip$/i };
 
@@ -85,21 +85,27 @@ function assetOf(release, kind) {
  * The newest Windows release, for a flash-drive copy that the installer's updater can't update.
  * Returns where to download it (and the portable exe / flash-drive zip assets) when it is newer than the running version.
  */
-async function latestWindows(current, fetchFn = (u) => fetch(u)) {
+async function latestWindows(current, fetchFn = (u) => fetch(u), currentBuild = null) {
   const r = await fetchFn(RELEASES);
   if (!r.ok) throw new Error(`GitHub answered ${r.status}.`);
   const list = await r.json();
+  const ownBuild = Number.isFinite(Number(currentBuild)) && Number(currentBuild) > 0 ? Number(currentBuild) : null;
   let best = null;
   for (const rel of Array.isArray(list) ? list : []) {
     if (!rel || rel.draft || rel.prerelease) continue;
     const m = TAGS.exec(rel.tag_name || '');
-    if (!m || !newer(m[1], current)) continue;
-    if (!best || newer(m[1], best.version)) best = { rel, version: m[1] };
+    if (!m) continue;
+    const relBuild = Number(m[2]);
+    const sameVersionNewerBuild = ownBuild !== null && m[1] === current && relBuild > ownBuild;
+    if (!newer(m[1], current) && !sameVersionNewerBuild) continue;
+    if (!best || newer(m[1], best.version) || (m[1] === best.version && relBuild > best.build)) {
+      best = { rel, version: m[1], build: relBuild };
+    }
   }
   if (!best) return { available: false, portable: true };
   const assets = { exe: assetOf(best.rel, 'exe'), zip: assetOf(best.rel, 'zip') };
   return {
-    available: true, version: best.version, tag: best.rel.tag_name, url: best.rel.html_url,
+    available: true, version: best.version, build: best.build, tag: best.rel.tag_name, url: best.rel.html_url,
     notes: String(best.rel.body || '').trim(), size: assets.zip?.size || assets.exe?.size || 0, assets, portable: true,
   };
 }

@@ -124,7 +124,8 @@ export const AboutScreen: React.FC = () => {
           <Text style={styles.runtimeInfo}>llama.rn {packageJson.dependencies['llama.rn']} · llama.rn build {BuildInfo.number}</Text>
           <Text style={styles.runtimeInfo}>LLM runtime: {llamaRuntimeStatus}</Text>
           <Text style={styles.description}>
-            A local-first AI workspace with on-device models, connected tools and the built-in Atlas emergency agent.
+            A local-first AI workspace with on-device models, connected tools and the built-in Atlas emergency agent.{' '}
+            Shelly is your assistant inside Atlantis.
           </Text>
         </View>
 

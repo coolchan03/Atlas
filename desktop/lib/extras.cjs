@@ -7,6 +7,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const screenLib = require('./screen.cjs');
+const ocrLib = require('./ocr.cjs');
 const searxngLib = require('./searxng.cjs');
 const vscodeLib = require('./vscode.cjs');
 const mcpStdioLib = require('./mcpStdio.cjs');
@@ -51,18 +52,53 @@ async function screenFrame(electron, diskfs, req) {
   return { path: virtual, preview };
 }
 
+/** OCR lines as short text with screen x,y, so the model can read a window and click what it names. */
+function ocrScreenText(result, read) {
+  const w = result?.screen?.w || 0;
+  const h = result?.screen?.h || 0;
+  const pieces = Array.isArray(read?.lines) ? read.lines.filter((p) => p && p.text) : [];
+  const lines = pieces.slice(0, 60).map((p) => {
+    const cx = w ? Math.round((p.left + p.width / 2) * w) : 0;
+    const cy = h ? Math.round((p.top + p.height / 2) * h) : 0;
+    return cx && cy ? `${p.text} at ${cx},${cy}` : p.text;
+  });
+  return lines.join(' | ').slice(0, 4000);
+}
+
 function register({ ipcMain, electron, diskfs, userData, send }) {
   const screen = screenLib.create({ capture: () => captureScreen(electron, diskfs) });
+  const lookWithText = async (req) => {
+    const result = await screen.look(req);
+    if (!result?.image?.path || !ocrLib.available()) return result;
+    try {
+      const [read] = await ocrLib.readPictures([diskfs.real(result.image.path)]);
+      const text = ocrScreenText(result, read);
+      if (text) result.screenText = text;
+    } catch { /* OCR is extra detail; the controls and screenshot still work */ }
+    return result;
+  };
   searx = searxngLib.create({ dir: path.join(userData, 'searxng'), onLog: (line) => send('ext:event', { kind: 'searxng', line }) });
   mcpStdio = mcpStdioLib.create();
   const handlers = {
-    'screen:look': (req) => screen.look(req),
+    'screen:look': (req) => lookWithText(req),
     'screen:click': (req) => screen.click(req),
     'screen:type': (req) => screen.type(req),
     'screen:key': (req) => screen.key(req),
     'screen:scroll': (req) => screen.scroll(req),
     'screen:drag': (req) => screen.drag(req),
+    'screen:launch': (req) => screen.launch(req),
+    'screen:focus': (req) => screen.focus(req),
+    'screen:wait': (req) => screen.wait(req),
     'screen:frame': (req) => screenFrame(electron, diskfs, req),
+    // Open a file or folder in its own Windows app (Word, Excel, Notepad, Explorer). Only paths the file layer allows.
+    'file:open': async (req) => {
+      const virtual = typeof req.path === 'string' ? req.path.trim() : '';
+      if (!virtual) throw new Error('Give a file or folder to open.');
+      const target = diskfs.real(virtual);
+      const problem = await electron.shell.openPath(target);
+      if (problem) throw new Error(problem);
+      return { opened: target };
+    },
     'searxng:status': () => searx.status(),
     'searxng:install': () => searx.install(),
     'searxng:start': () => searx.start(),
@@ -87,4 +123,4 @@ function stopAll() {
   try { mcpStdio?.stopAll(); } catch { /* already stopped */ }
 }
 
-module.exports = { register, stopAll, captureScreen, screenFrame };
+module.exports = { register, stopAll, captureScreen, screenFrame, ocrScreenText };

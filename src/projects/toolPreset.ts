@@ -38,9 +38,9 @@ export function toolPresetOf(value: unknown): ToolPreset {
  * looking a fact up uses web_search or read_url instead.
  */
 const MACHINE_AND_EXEC_CONTROLS = new Set([
-  'run_shell', 'query_database', 'git_pull_request', 'run_code', 'run_checks', 'coding_task', 'open_in_vscode',
-  'screen_look', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag',
-  'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_autofill',
+  'run_shell', 'query_database', 'git_pull_request', 'run_code', 'run_checks', 'coding_task', 'open_in_vscode', 'capture_api',
+  'screen_look', 'screen_launch', 'screen_focus', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag',
+  'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill',
 ]);
 
 /**
@@ -50,7 +50,7 @@ const MACHINE_AND_EXEC_CONTROLS = new Set([
  */
 const LOCAL_WRITE_TOOLS = new Set([
   'manage_document', 'update_project_document', 'save_story_bible', 'statement_to_csv', 'create_web_page',
-  'add_calendar_event', 'draft_message', 'schedule_task', 'make_helper', 'remember', 'queue_for_approval',
+  'add_calendar_event', 'draft_message', 'schedule_task', 'make_helper', 'remember', 'queue_for_approval', 'write_book', 'start_long_run',
   'sales_outreach', 'practice_clients', 'design_canvas_widget', 'pdf_form_fill', 'job_applications',
   'edit_document', 'edit_spreadsheet', 'edit_presentation', 'edit_pdf',
   'create_document', 'create_spreadsheet', 'create_presentation', 'write_pdf', 'write_file', 'append_file',

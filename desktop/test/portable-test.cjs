@@ -90,6 +90,13 @@ console.log('portable-test: ok');
   });
   assert.deepStrictEqual(await portable.latestWindows('0.0.265', ok), { available: false, portable: true });
   assert.deepStrictEqual(await portable.latestWindows('0.1.0', ok), { available: false, portable: true });
+  // A newer build of the same version is offered when the running build number is known.
+  assert.deepStrictEqual(await portable.latestWindows('0.0.265', ok, 60), { available: false, portable: true });
+  const newerBuild = await portable.latestWindows('0.0.265', ok, 59);
+  assert.strictEqual(newerBuild.available, true);
+  assert.strictEqual(newerBuild.version, '0.0.265');
+  assert.strictEqual(newerBuild.build, 60);
+  assert.strictEqual((await portable.latestWindows('0.0.265', ok, null)).available, false);
   await assert.rejects(portable.latestWindows('0.0.1', async () => ({ ok: false, status: 403 })), /403/);
   const bare = async () => ({ ok: true, json: async () => [{ tag_name: 'atlas-windows-0.9.0-1', html_url: 'u', assets: [] }] });
   const noAssets = await portable.latestWindows('0.0.265', bare);

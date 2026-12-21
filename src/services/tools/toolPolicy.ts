@@ -25,11 +25,11 @@ const EDIT_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 
 const EXECUTE_TOOLS = new Set(['run_code', 'run_checks', 'check_page', 'run_shell', 'debug_code']);
 
 const NETWORK_TOOLS = new Set([
-  'web_search', 'read_url', 'browse_open', 'browse_read', 'find_image', 'science_data', 'drug_label',
+  'web_search', 'read_url', 'browse_open', 'browse_read', 'browse_scroll', 'browse_back', 'find_image', 'science_data', 'drug_label',
   'case_status', 'source_updates', 'standards_check', 'add_source', 'youtube_transcript',
 ]);
 
-const SEND_TOOLS = new Set(['browse_click', 'browse_type']);
+const SEND_TOOLS = new Set(['browse_click', 'browse_type', 'browse_key']);
 
 /** GitHub changes ask every time; GitHub reads (list, read, repos, prs, runs, status, download) run free like other lookups. */
 const SEND_PATTERN = /^github_(create|comment|merge|post|close|reopen|review|push|delete|write|upload|publish|open_pr|run_workflow|pull)/;

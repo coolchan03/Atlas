@@ -31,16 +31,19 @@ export interface BookRun {
 
 interface BookState {
   runs: BookRun[];
-  add: (input: { projectId: string; title: string; premise: string }) => string;
+  add: (input: { projectId: string; title: string; premise: string; bible?: string }) => string;
   patch: (id: string, change: Partial<BookRun>) => void;
   remove: (id: string) => void;
 }
 
 export const useBookRuns = create<BookState>()(persist((set) => ({
   runs: [],
-  add: ({ projectId, title, premise }) => {
+  add: ({ projectId, title, premise, bible }) => {
     const id = `book-${Date.now().toString(36)}`;
-    set((s) => ({ runs: [...s.runs, { id, projectId, title: title.trim() || 'Untitled book', premise, status: 'ready', stage: 0, unit: 0, chapters: [], texts: {}, createdAt: Date.now() }] }));
+    // A story bible the project already has is used as-is: the book starts at the outline and keeps the bible's text.
+    const seed = (bible ?? '').trim();
+    const texts = seed ? { bible: [seed] } : {};
+    set((s) => ({ runs: [...s.runs, { id, projectId, title: title.trim() || 'Untitled book', premise, status: 'ready', stage: seed ? 1 : 0, unit: 0, chapters: [], texts, createdAt: Date.now() }] }));
     return id;
   },
   patch: (id, change) => set((s) => ({ runs: s.runs.map((r) => (r.id === id ? { ...r, ...change } : r)) })),

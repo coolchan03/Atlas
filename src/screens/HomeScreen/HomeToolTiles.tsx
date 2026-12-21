@@ -6,6 +6,7 @@ import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { useTheme, useThemedStyles } from '../../theme';
 import { createStyles } from './styles';
 import { startCodingChat } from '../../chats/startCodingChat';
+import { startAgentChat } from '../../chats/startAgentChat';
 import { lastCodingProject, openResumedCoding } from '../../coding/resumeCodingProject';
 import { useChatStore } from '../../stores/chatStore';
 import { useProjectStore } from '../../stores/projectStore';
@@ -23,6 +24,7 @@ export const TOOLS = [
   { screen: 'WidgetStudio', icon: 'layout', title: 'Widgets', meta: 'Make a widget or design a home-screen widget', id: 'home-widgets' },
   { screen: 'Watchers', icon: 'eye', title: 'Watchers', meta: 'Everything Atlantis watches: pages, repos, channels and company results', id: 'home-watchers' },
   { action: 'coding-chat', icon: 'code', title: 'Coding chat', meta: 'A chat where every message is a coding task', id: 'home-coding-chat' },
+  { action: 'agent-chat', icon: 'cpu', title: 'Agent mode', meta: 'Shelly works this computer and the web from start to finish, including books and long jobs', id: 'home-agent-chat' },
   { screen: 'LearningPath', icon: 'map', title: 'Learning path', meta: 'A week-by-week plan for a goal, with checkpoints', id: 'home-learning-path' },
   { screen: 'ResumeTools', icon: 'file-text', title: 'Resume tools', meta: 'Upload a resume or CV, tailor it to a posting, check it', id: 'home-resume-tools' },
   { screen: 'Browser', icon: 'globe', title: 'Browser', meta: 'Log in to a site yourself; watch and allow what Atlantis does on it', id: 'home-browser' },
@@ -39,12 +41,16 @@ export const TOOLS = [
   { screen: 'Radio', icon: 'radio', title: 'AI radio', meta: 'Endless songs with poems read over them', id: 'home-radio' },
 ] as const;
 
-type ToolTile = { screen?: string; action?: 'coding-chat' | 'resume-coding'; project?: { id: string; name: string }; icon: string; title: string; meta: string; id: string; windowsOnly?: boolean };
+type ToolTile = { screen?: string; action?: 'coding-chat' | 'agent-chat' | 'resume-coding'; project?: { id: string; name: string }; icon: string; title: string; meta: string; id: string; windowsOnly?: boolean };
 
 /** Opens a tile: a screen, or a new coding chat that is opened straight away. */
 function openTile(t: ToolTile, navigation: any): void {
   if (t.action === 'coding-chat') {
     navigation.getParent()?.navigate('Chat', { conversationId: startCodingChat() });
+    return;
+  }
+  if (t.action === 'agent-chat') {
+    navigation.getParent()?.navigate('Chat', { conversationId: startAgentChat() });
     return;
   }
   if (t.action === 'resume-coding' && t.project) {

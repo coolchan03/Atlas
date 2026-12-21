@@ -159,6 +159,9 @@ export const Clipboard = {
 export const Linking = {
   ...(RNW as any).Linking,
   openURL: async (url: string) => {
+    // The Windows app opens mail, phone and web links through Windows itself; a mailto link must not replace the app page.
+    const host = (globalThis as any).atlasHost;
+    if (host?.openExternal) { await host.openExternal(url); return; }
     if (/^(tel|mailto|sms|geo):/i.test(url)) {
       window.location.href = url;
       return;

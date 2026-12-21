@@ -66,7 +66,7 @@ export const QualityChecklistScreen: React.FC<{ checks?: Check[]; reviewSuite?: 
   }, []);
 
   const runQuick = useCallback(() => {
-    void runSuite(checks ?? qualityChecks(), QUICK_LABEL, false);
+    void runSuite(checks ?? qualityChecks(), QUICK_LABEL, true);
   }, [checks, runSuite]);
 
   const runReview = useCallback(() => {
@@ -97,7 +97,7 @@ export const QualityChecklistScreen: React.FC<{ checks?: Check[]; reviewSuite?: 
           <ShellyArt size={96} variant={shellyVariant} testID="shelly-review-art" />
         </View>
         <Text style={styles.note}>
-          Quick tests ask the loaded model to use each main feature: coding, tools, switching agents, following steps, writing a book, and agent and computer control. For browser control, the model opens example.com and presses a real link. The overnight review also checks writing, study, dates, memory, files, web search and reading a web page. It runs the real tools on this device and checks what the model called and what came back. During the overnight review, the screen stays awake and work can continue in the background. It removes its test memory. If no model is loaded, the tests skip. It does not send anything or change your files. Each test shows how long it took.
+          Quick tests ask the loaded model to use each main feature: coding, tools, switching agents, following steps, writing a book, and agent and computer control. For browser control, the model opens example.com and presses a real link. The overnight review also checks writing, study, dates, memory, files, web search and reading a web page. It runs the real tools on this device and checks what the model called and what came back. During a test run, the screen stays awake and work can continue in the background. It removes its test memory. If no model is loaded, the tests skip. It does not send anything or change your files. Each test shows how long it took.
         </Text>
         <Button
           title={running ? 'Running tests…' : done && reportLabel === QUICK_LABEL ? 'Run quick tests again' : 'Run quick tests'}

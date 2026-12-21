@@ -90,6 +90,7 @@ contextBridge.exposeInMainWorld('atlasHost', {
   powerSaveBlocker: (on_) => inv('power:block', on_),
   notify: (title, body) => inv('notify', title, body),
   initialUrl: ipcRenderer.sendSync('app:initial-url'),
+  version: ipcRenderer.sendSync('app:version'),
   onOpenUrl: (cb) => { const off = on('app:open-url', cb); for (const u of waitingUrls.splice(0)) cb(u); return off; },
   onMenuAction: (cb) => on('app:menu-action', cb),
   setBusy: (on_) => inv('app:busy', !!on_),

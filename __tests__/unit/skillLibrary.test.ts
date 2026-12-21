@@ -1,4 +1,5 @@
 import { SKILL_LIBRARY } from '../../src/skills/library';
+import { PACK_SKILLS } from '../../src/skills/packs';
 import { parseSkill, skillSlug } from '../../src/skills/parseSkill';
 import { pickSkill, skillBudgetChars } from '../../src/skills/selectSkills';
 import type { Skill } from '../../src/skills/skillsStore';
@@ -24,8 +25,10 @@ describe('skill library', () => {
       expect(p.body).toBe(s.body);
     }
   });
-  it('fits a small phone model: every skill is under the 4K-context budget', () => {
-    for (const s of SKILL_LIBRARY) expect(s.body.length).toBeLessThan(skillBudgetChars(4096));
+  it('fits a small phone model: every built-in short skill is under the 4K-context budget, and the full packs are kept whole', () => {
+    const pack = new Set(PACK_SKILLS.map((s) => s.name));
+    for (const s of SKILL_LIBRARY) if (!pack.has(s.name) && !s.resources?.length) expect(s.body.length).toBeLessThan(skillBudgetChars(4096));
+    for (const s of PACK_SKILLS) expect(s.body.length).toBeGreaterThan(40);
   });
   it('can be called by name', () => {
     expect(pickSkill('/socratic-method help me with fractions', asSkills())?.name).toBe('socratic-method');

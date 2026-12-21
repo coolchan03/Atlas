@@ -50,7 +50,7 @@ const OPENED_ELSEWHERE: Record<string, string> = {
   Widget: 'any tool', Compose: 'a chat (compose request)', Share: 'sharing into the app', Call: 'Voice call settings and a chat',
   HowTo: 'How-to steps in GitHub (it forwards there)',
   McpServers: 'Settings (MCP tool servers) and a hint on the Tools screen', Help: 'Settings (Help and privacy)', Outreach: 'Business projects (Sales outreach)',
-  QualityChecklist: 'About (ten taps on the version)',
+  QualityChecklist: 'Help, Self-check, or About (ten taps on the version)',
   // Tools that moved inside a combined workspace screen; their old routes still open for saved links.
   MyPractice: 'Business projects (My practice)', PdfForms: 'Documents workspace', Presentations: 'Documents workspace', Database: 'Documents workspace',
   CodeSandbox: 'Code workspace', CodingRules: 'Code workspace', CanvasWidget: 'Widgets workspace', WidgetDesigner: 'Widgets workspace',
