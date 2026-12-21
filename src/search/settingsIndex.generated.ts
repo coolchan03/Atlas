@@ -53,6 +53,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Share API credentials", route: "Backup" },
   { label: "Do web work in the background, without showing me the page", route: "Browser" },
   { label: "Voice", route: "CallSetup" },
+  { label: "Screen control", route: "Chat" },
   { label: "Agent for the merged chat", route: "ChatsTab" },
   { label: "Keep settings from (latest conversation selected by default)", route: "ChatsTab" },
   { label: "Git steps", route: "CodingRules" },
