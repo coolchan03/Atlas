@@ -28,13 +28,15 @@ describe('Atlas as the phone assistant', () => {
     expect(appSettings).toHaveBeenCalled();
   });
 
-  it('declares an activity for the assist action and reads shared screen text', () => {
+  it('declares an activity for the assist action that opens a new chat', () => {
     const manifest = fs.readFileSync(path.join(__dirname, '../../../android/app/src/main/AndroidManifest.xml'), 'utf8');
     expect(manifest).toMatch(/AssistActivity[\s\S]{0,600}android\.intent\.action\.ASSIST/);
     const activity = fs.readFileSync(path.join(__dirname, '../../../android/app/src/main/java/ai/offgridmobile/AssistActivity.kt'), 'utf8');
-    expect(activity).toContain('EXTRA_ASSIST_STRUCTURE');
     expect(activity).toContain('atlas://app/assist');
-    expect(activity).toContain('"lookup"');
-    expect(activity).toContain('appendQueryParameter("text"');
+    expect(activity).toContain('Intent.ACTION_VIEW');
+    // An assist activity gets no AssistStructure from Android (that comes only to a voice interaction session), so it reads
+    // nothing from the screen and must not call the missing Intent.EXTRA_ASSIST_STRUCTURE constant.
+    expect(activity).not.toContain('EXTRA_ASSIST_STRUCTURE');
+    expect(activity).not.toContain('AssistStructure');
   });
 });

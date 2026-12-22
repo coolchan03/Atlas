@@ -32,7 +32,7 @@ export const DefaultAssistantCard: React.FC<{ onOpenLookUp?: () => void }> = ({ 
       </View>
       <Text style={[styles.body, { color: colors.textSecondary }]}>
         Pick Atlantis under Digital assistant app. Then holding the home button, or swiping up from a bottom corner,
-        opens a new chat with Shelly. When another app shares text with the assistant, Shelly can search it in Look up.
+        opens a new chat with Shelly. To search words on the screen, take a screenshot and share it to Atlantis, or open Look up.
       </Text>
       <View style={styles.actions}>
         <TouchableOpacity accessibilityRole="button" onPress={() => { openDefaultAppsSettings().catch(() => undefined); }} testID="default-assistant-open" style={styles.action}>
