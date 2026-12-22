@@ -61,6 +61,7 @@ jest.mock('../../../src/services/generationService', () => ({
     removeFromQueue: jest.fn(),
     clearQueue: jest.fn(),
     setQueueProcessor: jest.fn(),
+    drainQueue: jest.fn(),
   },
 }));
 
