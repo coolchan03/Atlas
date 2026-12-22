@@ -33,6 +33,8 @@ export const RESTORABLE_STORE_KEYS = new Set([
   'atlas-official-docs', 'atlas-saved-prompts', 'atlas-knowledge-review-policy',
   // Tools the person hid from the Tools library and Home favorites: a simple list of tool ids, so they stay hidden after a restore.
   'atlas-hidden-tools',
+  // Leads found online and their status, and email drafts waiting to be sent: plain text records kept on the device.
+  'atlas-leads', 'atlas-mail-drafts',
 ]);
 
 /**
