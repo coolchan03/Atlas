@@ -14,7 +14,7 @@ until the overhaul is finished, audited and Alex says so; the rename ships with 
 | Atlas kept as the emergency agent, storage paths, package ids, update channels | done | unchanged by the rename |
 | Atlantis symbol from the supplied icon picture, not a traced vector | done | `branding/source/atlantis-filled-rounded.jpg`, master `branding/atlantis-app-icon.png`, `src/design/AtlantisMark.tsx` |
 | Launcher icons (adaptive picture, round, themed monochrome), splash, Windows .ico, web and iOS icons | done, unverified | `scripts/icon/make_icon.py` builds every size from the icon picture; how they look on a launcher needs a device |
-| Theme touches: Atlantis tide lines and shell watermark, Aero blurred blobs, bubbles and glass bars, Retro, Terminal, Neon and soft motifs | done, unverified | `src/theme/themeMood.ts`, `src/components/ThemeAtmosphere.tsx`; looks need a person's eyes on a device |
+| Theme touches: every palette has its own edge motif (Atlantis sea, Ocean fish, Sakura petals, Paper clip, Mocha cup, Neon glow and more); Retro desktop, Classic Mac, Green terminal and the 8-bit font use pixel art; Aero keeps its blurred blobs, bubbles and glass bars | done, unverified | `src/theme/themeMood.ts`, `src/components/ThemeAtmosphere.tsx`, `src/components/themeArt/*`; looks need a person's eyes on a device |
 | Design tokens: breakpoints, sizes, radii, elevation, layers, motion, contrast | done | `src/design/tokens.ts`, `__tests__/unit/design` |
 | Breakpoints from window metrics, never device names | done | `planShell` takes width, height and fold reports only |
 | Fold reports from Jetpack WindowManager | done, unverified | `AtlasWindowInfoModule.kt`; compiles in CI; needs a foldable or the emulator's foldable profile |
