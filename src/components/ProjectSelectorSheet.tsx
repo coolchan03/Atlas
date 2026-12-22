@@ -12,6 +12,7 @@ import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING, FONT_SIZE } from '../constants';
 import { Project } from '../types';
 import { isProtectedProjectUnlocked } from '../stores/protectedProjectStorage';
+import { projectType } from '../projects/projectTypes';
 
 
 /** A protected project accepts chats only while it is unlocked. */
@@ -57,7 +58,7 @@ export const ProjectSelectorSheet: React.FC<ProjectSelectorSheetProps> = ({
           onPress={() => handleSelect(null)}
         >
           <View style={styles.projectOptionIcon}>
-            <Text style={styles.projectOptionIconText}>D</Text>
+            <Icon name="folder" size={19} color={colors.primary} testID="project-icon-default" />
           </View>
           <View style={styles.projectOptionInfo}>
             <Text style={styles.projectOptionName}>Default</Text>
@@ -82,9 +83,7 @@ export const ProjectSelectorSheet: React.FC<ProjectSelectorSheetProps> = ({
             onPress={() => handleSelect(project)}
           >
             <View style={styles.projectOptionIcon}>
-              <Text style={styles.projectOptionIconText}>
-                {project.name.charAt(0).toUpperCase()}
-              </Text>
+              <Icon name={projectType(project.kind).icon} size={19} color={colors.primary} testID={`project-icon-${project.id}`} />
             </View>
             <View style={styles.projectOptionInfo}>
               <Text style={styles.projectOptionName}>{project.name}</Text>

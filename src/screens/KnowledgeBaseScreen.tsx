@@ -31,7 +31,6 @@ import { useTheme, useThemedStyles } from '../theme';
 import { createStyles } from './KnowledgeBaseScreen.styles';
 import { useProjectStore } from '../stores';
 import { ragService } from '../services/rag';
-import { isTextDocument } from '../services/rag/textDocument';
 import type { RagDocument } from '../services/rag';
 import { RootStackParamList } from '../navigation/types';
 import { isPickerStuck } from '../utils/pickerErrorUtils';
@@ -39,6 +38,8 @@ import { EmptyState } from '../components/EmptyState';
 import { ReadingQueueCard } from '../researchDraft/ReadingQueueCard';
 import { useReadingQueue } from '../researchDraft/readingQueueStore';
 import { AddProjectDocumentMenu } from '../knowledge/AddProjectDocumentMenu';
+import { exportProjectDocument } from '../projects/projectDocumentExport';
+import { projectDocRoute } from '../artifacts/projectFiles';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'KnowledgeBase'>;
@@ -242,12 +243,19 @@ export const KnowledgeBaseScreen: React.FC = () => {
     ]);
   };
 
+  const handleExportDocument = async (doc: RagDocument) => {
+    try {
+      const saved = await exportProjectDocument(projectId, { id: doc.id, name: doc.name, path: doc.path });
+      if (saved) Alert.alert('Exported', `"${saved}" was saved where you chose.`);
+    } catch (err: any) {
+      Alert.alert('Could not export', err?.message || 'Try again.');
+    }
+  };
+
   const renderDoc = ({ item }: { item: RagDocument }) => (
     <TouchableOpacity
       style={styles.docRow}
-      onPress={() => (item.id<0||isTextDocument(item)
-        ? navigation.navigate('ProjectDocument', { projectId, docId: item.id, name: item.name, readOnly:item.id<0&&!item.path.startsWith('atlas-note:') })
-        : navigation.navigate('DocumentPreview', { filePath: item.path, fileName: item.name, fileSize: item.size }))}
+      onPress={() => { const r = projectDocRoute(projectId, { id: item.id, name: item.name, path: item.path, size: item.size }); (navigation.navigate as any)(r.screen, r.params); }}
       activeOpacity={0.7}
     >
       <View style={styles.docInfo}>
@@ -261,6 +269,9 @@ export const KnowledgeBaseScreen: React.FC = () => {
         onValueChange={(val) => handleToggleDocument(item.id, val)}
         trackColor={{ false: colors.border, true: colors.primary }}
       />
+      <TouchableOpacity accessibilityLabel={`Export ${item.name}`} testID={`kb-export-${item.id}`} style={styles.docDelete} onPress={() => { void handleExportDocument(item); }}>
+        <Icon name="download" size={16} color={colors.textSecondary} />
+      </TouchableOpacity>
       <TouchableOpacity accessibilityLabel="Replace indexed document" disabled={isPicking} style={styles.docDelete} onPress={()=>handleReplaceDocument(item)}>
         <Icon name="refresh-cw" size={16} color={colors.primary} />
       </TouchableOpacity>

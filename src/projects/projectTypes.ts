@@ -19,7 +19,7 @@ export interface ProjectTypeDef {
 export const PROJECT_TYPES: ProjectTypeDef[] = [
   { id: 'general', name: 'General', icon: 'folder', hint: 'Your own instructions and documents', instructions: '', starts: [] },
   {
-    id: 'school', name: 'School', icon: 'book', hint: 'Notes and homework: explain, quiz, plan',
+    id: 'school', name: 'School', icon: 'book-open', hint: 'Notes and homework: explain, quiz, plan',
     instructions: 'You are a patient study helper for school work. Use the project\'s documents first and say which one you used. Explain step by step in plain words and check understanding with a short question. For homework, show how to get to the answer instead of only giving it. If the subject or level is unclear, ask.',
     starts: [
       { label: 'Quiz me', icon: 'help-circle', prompt: 'Quiz me on my documents: ask one question at a time and wait for my answer before the next.' },
@@ -87,7 +87,7 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
     ],
   },
   {
-    id: 'writing', name: 'Writing', icon: 'edit-3', hint: 'Stories and drafts, with a story bible kept up to date',
+    id: 'writing', name: 'Writing', icon: 'book', hint: 'Stories and drafts, with a story bible kept up to date',
     instructions: 'You are a careful writing partner for fiction and long-form drafts. Check new scenes against the story bible in this project\'s documents and say where they disagree. Give feedback on specific lines and explain why. Keep the author\'s voice; change wording only when asked.',
     starts: [
       { label: 'Plan my book', icon: 'list', prompt: 'Help me plan a book. Ask me for the title, the premise, the main characters and the ending I want, then write a chapter outline and save it in this project.' },

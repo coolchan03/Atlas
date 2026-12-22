@@ -18,12 +18,13 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   content: { flex: 1, padding: SPACING.lg, gap: SPACING.md },
   label: { ...TYPOGRAPHY.label, color: colors.textSecondary },
   modeRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const },
+  modeActions: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm },
   nameInput: {
     ...TYPOGRAPHY.body, color: colors.text, backgroundColor: colors.surface,
     borderRadius: 10, borderWidth: 1, borderColor: colors.border, padding: SPACING.md,
   },
   bodyInput: {
-    ...TYPOGRAPHY.body, flex: 1, color: colors.text, backgroundColor: colors.surface,
+    ...TYPOGRAPHY.body, flex: 1, minHeight: 180, color: colors.text, backgroundColor: colors.surface,
     borderRadius: 10, borderWidth: 1, borderColor: colors.border, padding: SPACING.md,
     textAlignVertical: 'top' as const,
   },

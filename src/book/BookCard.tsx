@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
@@ -7,7 +7,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { useTheme } from '../theme';
 import { useProjectStore } from '../stores/projectStore';
 import { pauseBook, runBook, useBookRuns, type BookRun } from './bookRun';
-import { startBookFromProject } from '../writing/projectActions';
+import { startBook } from '../writing/projectActions';
 import { ancestorsOf } from '../stores/projectTree';
 import { PUBLISHED_DOC, STAGES } from './stages';
 
@@ -32,6 +32,7 @@ export function BookCard() {
   const projects = useProjectStore((s) => s.projects);
   const [title, setTitle] = useState('');
   const [idea, setIdea] = useState('');
+  const [useNotes, setUseNotes] = useState(true);
   const [projectId, setProjectId] = useState('');
   const chosen = projectId || projects[0]?.id || '';
   const [notice, setNotice] = useState('');
@@ -40,7 +41,7 @@ export function BookCard() {
     setNotice('');
     try {
       // One path for every start: a typed idea, or with none, the project's chats and files. It also refuses a second book for a project that already has one.
-      const started = await startBookFromProject(chosen, title.trim() || undefined, idea.trim() || undefined);
+      const started = await startBook(chosen, { title: title.trim() || undefined, idea: idea.trim() || undefined, useNotes });
       setNotice(started.message);
       if (started.runId) { setTitle(''); setIdea(''); }
     } catch (e) {
@@ -56,6 +57,11 @@ export function BookCard() {
       </Text>
       <TextInput value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={colors.textMuted} style={input} testID="book-title" />
       <TextInput value={idea} onChangeText={setIdea} placeholder="The idea for the book" placeholderTextColor={colors.textMuted} multiline style={input} testID="book-idea" />
+      <View style={styles.switchRow}>
+        <Switch value={useNotes} onValueChange={setUseNotes} testID="book-use-notes" accessibilityLabel="Use my notes"
+          trackColor={{ false: colors.border, true: colors.primary }} thumbColor={useNotes ? colors.primary : colors.textMuted} />
+        <Text style={[styles.meta, styles.switchText, { color: colors.textSecondary }]}>Use my notes: your journal pages, and the project's documents when you type an idea</Text>
+      </View>
       {projects.length ? (
         <View style={styles.row}>
           {projects.map((p) => (
@@ -88,6 +94,8 @@ const styles = StyleSheet.create({
   meta: { ...TYPOGRAPHY.meta },
   input: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, ...TYPOGRAPHY.bodySmall },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  switchText: { flex: 1 },
   run: { gap: SPACING.xs, paddingTop: SPACING.sm },
   runTitle: { ...TYPOGRAPHY.bodySmall },
 });

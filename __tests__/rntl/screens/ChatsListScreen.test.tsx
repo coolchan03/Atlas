@@ -547,7 +547,7 @@ describe('ChatsListScreen search filters', () => {
     fireEvent.press(getByLabelText('Search chats'));
 
     fireEvent.press(getByTestId('chat-filter-project-p1'));
-    fireEvent.press(getByTestId('project-chat-folder-p1'));
+    fireEvent.press(getByTestId('project-chat-folder-expand-p1'));
     expect(getByText('Trip notes')).toBeTruthy();
     expect(queryByText('Plain question')).toBeNull();
     fireEvent.press(getByTestId('chat-filter-project-p1'));
@@ -574,5 +574,46 @@ describe('ChatsListScreen search filters', () => {
 
     expect(getByText('Plain question')).toBeTruthy();
     expect(getByText('Trip notes')).toBeTruthy();
+  });
+});
+
+describe('project folders in the chat list', () => {
+  beforeEach(() => {
+    resetStores();
+    jest.clearAllMocks();
+    useProjectStore.setState({ projects: [
+      { ...createProject({ id: 'pw', name: 'My novel' }), kind: 'writing' },
+      { ...createProject({ id: 'ps', name: 'Biology' }), kind: 'school' },
+      { ...createProject({ id: 'pb', name: 'Shop' }), kind: 'business' },
+    ] as any });
+    useChatStore.setState({ conversations: [
+      createConversation({ id: 'c1', title: 'Chapter talk', projectId: 'pw' }),
+      createConversation({ id: 'c2', title: 'Homework', projectId: 'ps' }),
+      createConversation({ id: 'c3', title: 'Clients', projectId: 'pb' }),
+    ] });
+    useChatPrefs.setState({ hideLockedChats: false } as any);
+  });
+
+  it('opens the project window when a project row is tapped', () => {
+    const { getByTestId } = render(<ChatsListScreen />);
+    fireEvent.press(getByTestId('project-chat-folder-pw'));
+    expect(mockNavigate).toHaveBeenCalledWith('ProjectDetail', { projectId: 'pw' });
+  });
+
+  it('shows the project type icon on each folder row, with a book for Writing', () => {
+    const { getByTestId } = render(<ChatsListScreen />);
+    expect(getByTestId('project-chat-folder-icon-pw').props.name).toBe('book');
+    expect(getByTestId('project-chat-folder-icon-ps').props.name).toBe('book-open');
+    expect(getByTestId('project-chat-folder-icon-pb').props.name).toBe('trending-up');
+  });
+
+  it('shows and hides the chats inside a project with the chevron button, without leaving the list', () => {
+    const { getByTestId, queryByText, getByText } = render(<ChatsListScreen />);
+    expect(queryByText('Chapter talk')).toBeNull();
+    fireEvent.press(getByTestId('project-chat-folder-expand-pw'));
+    expect(getByText('Chapter talk')).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    fireEvent.press(getByTestId('project-chat-folder-expand-pw'));
+    expect(queryByText('Chapter talk')).toBeNull();
   });
 });

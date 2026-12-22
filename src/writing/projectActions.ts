@@ -7,6 +7,7 @@ import { completeSmallTask } from '../services/engines';
 import { useProjectStore } from '../stores/projectStore';
 import { childrenOf } from '../stores/projectTree';
 import { isBookDriving, runBook, useBookRuns } from '../book/bookRun';
+import { useJournal } from '../journal/store';
 
 const BUSY = 'The model is busy writing a chat answer. Try again when it is free.';
 /** Characters of source text sent to the model in one go. A small model cannot hold more, so a long folder is cut and the reply says so. */
@@ -59,7 +60,8 @@ export async function gatherProjectText(projectId: string, limit = SOURCE_LIMIT)
     for (const doc of docs as { id: number; name: string }[]) {
       if (isActionResult(doc.name)) continue;
       if (total >= limit) { cut = true; continue; }
-      const text = String(await ragService.readDocumentText(id, doc.id)).trim();
+      let text = '';
+      try { text = String(await ragService.readDocumentText(id, doc.id)).trim(); } catch { continue; }
       if (!text || isBlankDocument(text)) continue;
       const room = limit - total;
       const piece = text.length > room ? text.slice(0, room) : text;
@@ -181,12 +183,71 @@ export function gatherConversation(conversationId?: string): ChatSource | null {
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 const PLAN_NOTE = ' Add it to the overnight plan to have it written overnight.';
 
+/** Characters of the person's journal pages sent with a book. */
+export const JOURNAL_NOTES_LIMIT = 4000;
+/** Characters of project documents sent as notes when the person types an idea for the book. */
+const IDEA_NOTES_FILE_LIMIT = 4000;
+
+export interface NotesText { text: string; pages: number; cut: boolean }
+
+/** The person's journal pages, newest first, as notes for a book. Blank pages are skipped. */
+export function gatherJournalNotes(limit = JOURNAL_NOTES_LIMIT): NotesText {
+  const entries = [...useJournal.getState().entries].filter((e) => e.text.trim()).sort((a, b) => b.day.localeCompare(a.day));
+  const parts: string[] = [];
+  let total = 0;
+  let pages = 0;
+  let cut = false;
+  for (const entry of entries) {
+    if (total >= limit) { cut = true; break; }
+    const full = `# Journal ${entry.day}\n${entry.text.trim()}`;
+    const piece = full.length > limit - total ? full.slice(0, limit - total) : full;
+    if (piece.length < full.length) cut = true;
+    parts.push(piece);
+    total += piece.length;
+    pages += 1;
+  }
+  return { text: parts.join('\n\n'), pages, cut };
+}
+
+export interface BookStartOptions { title?: string; idea?: string; useNotes?: boolean }
+
+const notesSummary = (pages: number, files: number): string =>
+  [pages ? plural(pages, 'journal page') : '', files ? plural(files, 'project file') : ''].filter(Boolean).join(' and ');
+
 /**
  * Starts a book run in this project. With no idea given it uses the project's chats and files; a typed idea is used as the premise.
- * A book already being written for the project is returned instead of a second one. The run can then be added to the overnight plan.
- * A title replaces the project name when it is given.
+ * With useNotes on (the default) the person's journal pages are added as notes, and a typed idea also brings in the project's
+ * documents. A book already being written for the project is returned instead of a second one. The run can be added to the
+ * overnight plan, and a title replaces the project name when it is given.
  */
-export async function startBookFromProject(projectId: string, title?: string, idea?: string): Promise<{ message: string; runId?: string }> {
+interface BookDraftContext {
+  projectId: string; bookTitle: string; bible: string; bibleNote: string; journal: NotesText;
+}
+
+/** A book from a typed idea: its notes are the journal pages and, when notes are on, the project's documents. */
+async function startIdeaBook(ctx: BookDraftContext & { idea: string; useNotes: boolean }): Promise<{ message: string; runId?: string }> {
+  const { projectId, bookTitle, idea, bible, bibleNote, journal, useNotes } = ctx;
+  const files = useNotes ? await gatherProjectText(projectId, IDEA_NOTES_FILE_LIMIT) : null;
+  const notes = [journal.text && `From my journal:\n${journal.text}`, files?.text && `From my project notes and files:\n${files.text}`].filter(Boolean).join('\n\n');
+  const notesNote = notes ? ` Your notes were included (${notesSummary(journal.pages, files?.documents ?? 0)}).` : '';
+  const runId = useBookRuns.getState().add({ projectId, title: bookTitle, premise: idea, bible, ...(notes ? { notes } : {}) });
+  return { runId, message: `Started the book "${bookTitle}".${bibleNote}${notesNote}${PLAN_NOTE}${cutNote(journal.cut || !!files?.cut)}` };
+}
+
+/** A book from the project's chats and files, with the journal pages as notes. */
+async function startProjectBook(ctx: BookDraftContext): Promise<{ message: string; runId?: string }> {
+  const { projectId, bookTitle, bible, bibleNote, journal } = ctx;
+  const chats = gatherProjectChats(projectId);
+  const files = await gatherProjectText(projectId, BOOK_SOURCE_LIMIT);
+  if (!files.text && !chats.text) return { message: 'There is nothing in this project to read yet. Add a chat or a file first.' };
+  const premise = [chats.text && `From the chats:\n${chats.text}`, files.text && `From the files:\n${files.text}`].filter(Boolean).join('\n\n');
+  const notes = journal.text ? `From my journal:\n${journal.text}` : '';
+  const notesNote = notes ? ` Your journal notes were included (${plural(journal.pages, 'page')}).` : '';
+  const runId = useBookRuns.getState().add({ projectId, title: bookTitle, premise, bible, ...(notes ? { notes } : {}) });
+  return { runId, message: `Started the book "${bookTitle}" from ${plural(chats.chats, 'chat')} and ${plural(files.documents, 'file')}.${bibleNote}${notesNote}${PLAN_NOTE}${cutNote(files.cut || journal.cut)}` };
+}
+
+export async function startBook(projectId: string, opts: BookStartOptions = {}): Promise<{ message: string; runId?: string }> {
   const project = useProjectStore.getState().projects.find((p) => p.id === projectId);
   if (!project) return { message: 'That project is gone.' };
   let existing = useBookRuns.getState().runs.find((r) => r.projectId === projectId && r.status !== 'done');
@@ -196,28 +257,26 @@ export async function startBookFromProject(projectId: string, title?: string, id
     existing = undefined;
   }
   if (existing) return { runId: existing.id, message: `The book "${existing.title}" is already being written from this project.` };
-  const bookTitle = title?.trim() || project.name;
-  const typedIdea = idea?.trim();
+  const bookTitle = opts.title?.trim() || project.name;
+  const typedIdea = opts.idea?.trim();
+  const useNotes = opts.useNotes !== false;
+  const journal = useNotes ? gatherJournalNotes() : { text: '', pages: 0, cut: false };
   const bible = await gatherStoryBible(projectId);
   const bibleNote = bible ? ' It starts from your story bible and goes straight to the outline.' : '';
-  if (typedIdea) {
-    const runId = useBookRuns.getState().add({ projectId, title: bookTitle, premise: typedIdea, bible });
-    return { runId, message: `Started the book "${bookTitle}".${bibleNote}${PLAN_NOTE}` };
-  }
-  const chats = gatherProjectChats(projectId);
-  const files = await gatherProjectText(projectId, BOOK_SOURCE_LIMIT);
-  if (!files.text && !chats.text) return { message: 'There is nothing in this project to read yet. Add a chat or a file first.' };
-  const premise = [chats.text && `From the chats:\n${chats.text}`, files.text && `From the files:\n${files.text}`].filter(Boolean).join('\n\n');
-  const runId = useBookRuns.getState().add({ projectId, title: bookTitle, premise, bible });
-  return { runId, message: `Started the book "${bookTitle}" from ${plural(chats.chats, 'chat')} and ${plural(files.documents, 'file')}.${bibleNote}${PLAN_NOTE}${cutNote(files.cut)}` };
+  const ctx = { projectId, bookTitle, bible, bibleNote, journal, useNotes };
+  return typedIdea ? startIdeaBook({ ...ctx, idea: typedIdea }) : startProjectBook(ctx);
 }
+
+/** Starts a book run in this project with a title and an idea (see startBook). */
+export const startBookFromProject = (projectId: string, title?: string, idea?: string): Promise<{ message: string; runId?: string }> =>
+  startBook(projectId, { title, idea });
 
 /**
  * Starts (or carries on) the project's book from its chats and files, and starts writing at once. The project page and the chat menu both
  * call this, and it uses the same saved runs and runner as the Write a book card on the schedule screen. Returns what to tell the person.
  */
-export async function startWritingBook(projectId: string, idea?: string): Promise<string> {
-  const started = await startBookFromProject(projectId, undefined, idea);
+export async function startWritingBook(projectId: string, idea?: string, useNotes = true): Promise<string> {
+  const started = await startBook(projectId, { idea, useNotes });
   if (!started.runId) return started.message;
   const driving = isBookDriving(started.runId);
   void runBook(started.runId).catch(() => undefined);

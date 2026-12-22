@@ -7,7 +7,7 @@
  * - Project list rendering
  * - Checkmark indicator on active project
  * - Selection callbacks (project and default)
- * - First letter icon display
+ * - Project type icon display
  *
  * Priority: P1 (High)
  */
@@ -34,6 +34,7 @@ const mockProjects: Project[] = [
   {
     id: '1',
     name: 'Alpha',
+    kind: 'writing',
     description: 'First project',
     systemPrompt: 'prompt1',
     createdAt: new Date().toISOString(),
@@ -42,6 +43,7 @@ const mockProjects: Project[] = [
   {
     id: '2',
     name: 'Beta',
+    kind: 'school',
     description: 'Second project',
     systemPrompt: 'prompt2',
     createdAt: new Date().toISOString(),
@@ -149,15 +151,14 @@ describe('ProjectSelectorSheet', () => {
   });
 
   // ============================================================================
-  // First Letter Icon
+  // Project Type Icons
   // ============================================================================
-  it('displays project first letter as icon', () => {
-    const { getByText } = render(
+  it('shows the project type icon for each project and a folder for the default', () => {
+    const { getByTestId } = render(
       <ProjectSelectorSheet {...defaultProps} />,
     );
-    // Default shows "D", Alpha shows "A", Beta shows "B"
-    expect(getByText('D')).toBeTruthy();
-    expect(getByText('A')).toBeTruthy();
-    expect(getByText('B')).toBeTruthy();
+    expect(getByTestId('project-icon-default').props.name).toBe('folder');
+    expect(getByTestId('project-icon-1').props.name).toBe('book');
+    expect(getByTestId('project-icon-2').props.name).toBe('book-open');
   });
 });

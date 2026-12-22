@@ -19,6 +19,7 @@ import { isPickerStuck } from '../utils/pickerErrorUtils';
 import { EmptyState } from '../components/EmptyState';
 import { AddLinkBox } from '../knowledge/AddLinkBox';
 import { AddProjectDocumentMenu } from '../knowledge/AddProjectDocumentMenu';
+import { exportProjectDocument } from '../projects/projectDocumentExport';
 
 const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
@@ -103,6 +104,15 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
     catch (err: any) { setAlertState(showAlert('Error', err?.message || 'Failed to update document')); }
   };
 
+  const handleExportDocument = async (doc: RagDocument) => {
+    try {
+      const saved = await exportProjectDocument(projectId, { id: doc.id, name: doc.name, path: doc.path });
+      if (saved) setAlertState(showAlert('Exported', `"${saved}" was saved where you chose.`));
+    } catch (err: any) {
+      setAlertState(showAlert('Could not export', err?.message || 'Try again.'));
+    }
+  };
+
   const handleDeleteDocument = (doc: RagDocument) => {
     setAlertState(showAlert(
       'Remove Document',
@@ -176,6 +186,9 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
                 <DocRoleLine name={doc.name} names={kbDocs.map((d) => d.name)} projectId={projectId} />
               </View>
               <OfficialStandardButton name={doc.name} size={14} />
+              <TouchableOpacity accessibilityLabel={`Export ${doc.name}`} testID={`project-doc-export-${doc.id}`} style={styles.kbDocDelete} onPress={() => { void handleExportDocument(doc); }}>
+                <Icon name="download" size={14} color={colors.textSecondary} />
+              </TouchableOpacity>
               <Switch value={doc.enabled === 1} onValueChange={(val) => handleToggleDocument(doc.id, val)}
                 trackColor={{ false: colors.border, true: colors.primary }} />
               <TouchableOpacity accessibilityLabel="Delete" style={styles.kbDocDelete} onPress={() => handleDeleteDocument(doc)}>

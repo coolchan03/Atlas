@@ -31,7 +31,7 @@ import { ProjectActionsSection } from './ProjectActionsSection';
 import { ProjectPinnedSection } from './ProjectPinnedSection';
 import { ProjectSnapshotsSection } from './ProjectSnapshotsSection';
 import { FolderContents } from './FolderContents';
-import { isTextDocument } from '../services/rag/textDocument';
+import { projectDocRoute } from '../artifacts/projectFiles';
 import { LanguageCourseCard } from '../language/LanguageCourseCard';
 import { ProjectPinGate } from '../components/ProjectPinGate';
 import { useActiveTextModel } from '../hooks/useActiveTextModel';
@@ -263,9 +263,7 @@ export const ProjectDetailScreen: React.FC = () => {
             setAlertState={setAlertState}
             onNavigateToKb={() => navigation.navigate('KnowledgeBase', { projectId })}
             onCreateDocument={(name) => navigation.navigate('ProjectDocument', { projectId, name })}
-            onDocumentPress={(doc) => (isTextDocument(doc)
-              ? navigation.navigate('ProjectDocument', { projectId, docId: doc.id, name: doc.name })
-              : navigation.navigate('DocumentPreview', { filePath: doc.path, fileName: doc.name, fileSize: doc.size }))}
+            onDocumentPress={(doc) => { const r = projectDocRoute(projectId, { id: doc.id, name: doc.name, path: doc.path, size: doc.size }); (navigation.navigate as any)(r.screen, r.params); }}
           />
         </View>
     </>

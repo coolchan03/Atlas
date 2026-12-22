@@ -25,6 +25,7 @@ import { currentTarget } from '../../platform/featureSupport';
 import { ShellyArt, shellyVariantFor, type ShellyVariant } from '../../assistant/ShellyArt';
 import { agentModeBannerNote, agentModeShort } from '../../assistant/agentModeCopy';
 import { codingModeBannerNote } from '../../coding/codingModeCopy';
+import { projectType } from '../../projects/projectTypes';
 
 type StylesType = ReturnType<typeof createStyles>;
 type ColorsType = ReturnType<typeof useTheme>['colors'];
@@ -316,7 +317,7 @@ export const EmptyChat: React.FC<{
   variant?: ShellyVariant;
   isAgent?: boolean;
   onTryAsk?: (ask: string) => void;
-}> = ({ styles, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote, variant = 'mascot', isAgent = false, onTryAsk }) => (
+}> = ({ styles, colors, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote, variant = 'mascot', isAgent = false, onTryAsk }) => (
   <View style={styles.emptyChat}>
     <AnimatedEntry index={0} staggerMs={60}>
       <View style={styles.emptyChatIconContainer}>
@@ -348,9 +349,7 @@ export const EmptyChat: React.FC<{
     <AnimatedEntry index={3} staggerMs={60}>
       <TouchableOpacity style={styles.projectHint} onPress={() => setShowProjectSelector(true)}>
         <View style={styles.projectHintIcon}>
-          <Text style={styles.projectHintIconText}>
-            {activeProject?.name?.charAt(0).toUpperCase() || 'D'}
-          </Text>
+          <Icon name={activeProject ? projectType(activeProject.kind).icon : 'folder'} size={15} color={colors.primary} testID="empty-chat-project-icon" />
         </View>
         <Text style={styles.projectHintText}>
           Project: {activeProject?.name || 'Default'} - tap to change

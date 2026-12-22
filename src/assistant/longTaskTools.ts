@@ -21,7 +21,7 @@ export async function runWriteBookTool(args: Record<string, unknown>, context?: 
   if (projectId && !useProjectStore.getState().projects.some((p) => p.id === projectId)) {
     return 'That project was not found. Open the project or give its id again.';
   }
-  const { startBookFromProject, gatherConversation } = require('../writing/projectActions') as typeof import('../writing/projectActions');
+  const { startBook, gatherConversation } = require('../writing/projectActions') as typeof import('../writing/projectActions');
   const { runBook } = require('../book/bookRun') as typeof import('../book/bookRun');
   // Outside a project, the talk in this chat is the story idea, so a book starts from what was already discussed.
   const talked = projectId ? null : gatherConversation(context?.conversationId);
@@ -33,7 +33,7 @@ export async function runWriteBookTool(args: Record<string, unknown>, context?: 
     });
     projectId = project.id;
   }
-  const started = await startBookFromProject(projectId, title || undefined, bookIdea || undefined);
+  const started = await startBook(projectId, { title: title || undefined, idea: bookIdea || undefined, useNotes: args.useNotes !== false });
   if (!started.runId) return started.message;
   void runBook(started.runId).catch(() => undefined);
   const fromChat = !idea && talked ? ' It starts from what you discussed in this chat.' : '';
