@@ -1985,12 +1985,14 @@ describe('ChatInput', () => {
   });
 
   describe('ask about this', () => {
-    it('discards a quote from a different conversation', () => {
+    it('does not take a quote that belongs to a different conversation, and leaves it for that chat', () => {
       const { useQuoteDraft } = require('../../../src/utils/quoteDraft');
       const { getByTestId } = render(<ChatInput {...defaultProps} conversationId="other" />);
       act(() => { useQuoteDraft.getState().set('private draft', 'source'); });
       expect(getByTestId('chat-input').props.value).toBe('');
-      expect(useQuoteDraft.getState().text).toBe('');
+      // The box in the other chat must not steal or clear the quote.
+      expect(useQuoteDraft.getState().text).toBe('private draft');
+      expect(useQuoteDraft.getState().take('source')).toBe('private draft');
     });
     it('puts a quoted reply in front of what is typed', () => {
       const { useQuoteDraft } = require('../../../src/utils/quoteDraft');

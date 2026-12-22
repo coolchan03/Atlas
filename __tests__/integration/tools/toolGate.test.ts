@@ -253,6 +253,22 @@ describe('text fetched from outside', () => {
     expect(add).toHaveBeenCalledTimes(1);
   });
 
+  it('still lets Agent mode use the browser page after reading it: click, type and fill are browser steps, not actions on fetched text', async () => {
+    const CHAT_BROWSE = 'chat-fetch-browse';
+    useToolApprovals.getState().allowForChat(CHAT_BROWSE, 'browse_open');
+    useToolApprovals.getState().allowForChat(CHAT_BROWSE, 'browse_click');
+    useToolApprovals.getState().allowForChat(CHAT_BROWSE, 'browse_type');
+    await runGatedTool({ id: 'b1', name: 'browse_open', arguments: { url: 'https://example.com' } }, CHAT_BROWSE, async () => doneResult('browse_open'));
+    const click = jest.fn(async () => doneResult('browse_click'));
+    const clicked = await runGatedTool({ id: 'b2', name: 'browse_click', arguments: { element: 1 } }, CHAT_BROWSE, click);
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(clicked.error).toBeUndefined();
+    const type = jest.fn(async () => doneResult('browse_type'));
+    const typed = await runGatedTool({ id: 'b3', name: 'browse_type', arguments: { field: 1, text: 'hello' } }, CHAT_BROWSE, type);
+    expect(type).toHaveBeenCalledTimes(1);
+    expect(typed.error).toBeUndefined();
+  });
+
   it('still lets the Coder write local project files after reading reference text, because local code writes need no approval', async () => {
     const CHAT_CODE = 'chat-fetch-code';
     useToolApprovals.getState().allowForChat(CHAT_CODE, 'read_url');

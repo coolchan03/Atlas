@@ -14,7 +14,8 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useUiModeStore } from '../../stores/uiModeStore';
 import { useVoiceSummary } from '../../atlasVoice/voiceSummary';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { generationService } from '../../services/generationService';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { useSpotlightTour } from 'react-native-spotlight-tour';
@@ -75,7 +76,9 @@ export const ChatScreen: React.FC = () => {
   useFocusEffect(useCallback(() => () => {
     const store = useChatStore.getState();
     const conv = store.conversations.find((c) => c.id === store.activeConversationId);
-    if (conv && conv.messages.length === 0 && store.streamingForConversationId !== conv.id) store.deleteConversation(conv.id);
+    // A chat with a queued first message is not empty: it is waiting to send.
+    const waiting = !!conv && generationService.getState().queuedMessages.some((m) => m.conversationId === conv.id);
+    if (conv && conv.messages.length === 0 && store.streamingForConversationId !== conv.id && !waiting) store.deleteConversation(conv.id);
   }, []));
   // Find in this chat: the matches are positions in the list as shown; the list jumps to the current one.
   const [searchOpen, setSearchOpen] = useState(false);
@@ -83,6 +86,19 @@ export const ChatScreen: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   useFindFromRoute((q) => { setSearchOpen(true); setSearchQuery(q); });
   const [matchIndex, setMatchIndex] = useState(0);
+  const route = useRoute();
+  const findFromRoute = (route.params as { find?: string } | undefined)?.find;
+  // A different chat starts at the newest message, with no old find bar or scroll button; a find request still opens the bar.
+  const findChatIdRef = useRef(chat.activeConversationId);
+  useEffect(() => {
+    if (findChatIdRef.current === chat.activeConversationId) return;
+    findChatIdRef.current = chat.activeConversationId;
+    isNearBottomRef.current = true;
+    chat.setShowScrollToBottom(false);
+    if (findFromRoute) return;
+    setSearchOpen(false); setSearchQuery(''); setMatchIndex(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the chat setter is stable
+  }, [chat.activeConversationId, findFromRoute]);
   const matches = useMemo(() => messageMatches(chat.displayMessages, searchQuery), [chat.displayMessages, searchQuery]);
   const currentMatch = Math.min(matchIndex, Math.max(0, matches.length - 1));
   // Keyed on the positions, not the array: a streaming reply changes the messages, and must not pull the list back to a match.

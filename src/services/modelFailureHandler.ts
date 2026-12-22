@@ -44,6 +44,8 @@ export interface ReportFailureContext {
   message?: string;
   /** Override the derived title. */
   title?: string;
+  /** The chat this failure belongs to, so the card is not shown in other chats. */
+  conversationId?: string | null;
   /** When set on an 'error', the card shows a Retry button that runs this. */
   onRetry?: () => void;
   /** When the error is the OVERRIDABLE memory gate, the card shows "Load Anyway"
@@ -82,6 +84,7 @@ export function reportModelFailure(
     severity,
     title: ctx.title ?? (copy ? `${TYPE_LABEL[modelType]}: ${copy.title}` : `${TYPE_LABEL[modelType]} notice`),
     message: ctx.message ?? copy?.message ?? (detail ?? 'Something went wrong.'),
+    conversationId: ctx.conversationId ?? null,
     onRetry: severity === 'error' ? ctx.onRetry : undefined,
     memoryPressure: reason === 'insufficient-memory',
     overridable,

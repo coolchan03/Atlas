@@ -47,12 +47,10 @@ type ToolTile = { screen?: string; action?: 'coding-chat' | 'agent-chat' | 'resu
 
 /** Opens a tile: a screen, or a new coding chat that is opened straight away. */
 function openTile(t: ToolTile, navigation: any): void {
-  if (t.action === 'coding-chat') {
-    navigation.getParent()?.navigate('Chat', { conversationId: startCodingChat() });
-    return;
-  }
-  if (t.action === 'agent-chat') {
-    navigation.getParent()?.navigate('Chat', { conversationId: startAgentChat() });
+  if (t.action === 'coding-chat' || t.action === 'agent-chat') {
+    const id = t.action === 'coding-chat' ? startCodingChat() : startAgentChat();
+    if (id) navigation.getParent()?.navigate('Chat', { conversationId: id });
+    else navigation.getParent()?.navigate('ModelsTab', { initialTab: 'text' });
     return;
   }
   if (t.action === 'resume-coding' && t.project) {

@@ -684,7 +684,7 @@ describe('handleSendFn', () => {
     expect(ensureTextModelForChat).toHaveBeenCalled();
     expect(startGeneration).not.toHaveBeenCalled();
     // The message is remembered so it can be replayed after the user picks a model.
-    expect(setPendingMessage).toHaveBeenCalledWith('tell me a joke', undefined);
+    expect(setPendingMessage).toHaveBeenCalledWith('tell me a joke', undefined, expect.anything());
   });
 
   it('keeps a text message sent with no model, to send once a model is selected', async () => {
@@ -834,7 +834,7 @@ describe('dispatchGenerationFn (single routing layer)', () => {
     await dispatchGenerationFn(deps, { text: 'Hi', conversationId: 'conv-1' }, startText);
     expect(startText).not.toHaveBeenCalled();
     expect(mockGenerateImage).not.toHaveBeenCalled();
-    expect(setPendingMessage).toHaveBeenCalledWith('Hi', undefined);
+    expect(setPendingMessage).toHaveBeenCalledWith('Hi', undefined, 'conv-1');
   });
 });
 

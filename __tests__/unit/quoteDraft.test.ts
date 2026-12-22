@@ -15,7 +15,9 @@ describe('quoting a reply into a question', () => {
 it('takes a quote only in the originating conversation, once', () => {
   const draft = useQuoteDraft.getState();
   draft.set('Secret', 'source');
+  // A message box in another chat must not steal or clear the quote.
   expect(draft.take('another')).toBe('');
+  expect(draft.take('source')).toBe('Secret');
   expect(draft.take('source')).toBe('');
   draft.set('Same chat', 'source');
   expect(draft.take('source')).toBe('Same chat');

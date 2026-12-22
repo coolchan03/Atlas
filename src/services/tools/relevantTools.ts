@@ -23,19 +23,35 @@ function reachesSomeone(message: string): boolean {
 /** A message about GitHub or a repository: repo files, branches, pull requests, publishing and Actions. */
 const REPO_TALK = /\b(github|git ?hub|git repo|repo|repository|pull request|\bpr\b|merge|branch|commit|push|pull|upload|download|publish|release|workflow|actions?|pages)\b/i;
 
+/** A message about using a website in a browser: pages, links, buttons and forms. */
+const BROWSER_TALK = /\b(browser|web ?site|web ?page|webpage|webmail|click|scroll|fill (?:in|out)|log ?in|sign ?in|sign ?up|navigate|visit|tab|button|link)\b|\b(?:go to|open)\b[^.]{0,30}\b(?:site|website|page|link|url)\b|https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|org|net|io|gov|edu|co|uk|de)\b/i;
+
+/** A message about a project's research library: sources, references, passages and documents. */
+const LIBRARY_TALK = /\b(library|libraries|source|sources|reference|references|cite|citation|quote|passage|chapter|papers?|research|literature|evidence)\b/i;
+
+/** Tools that have no trigger on purpose: the model picks them on any message when they are on. */
+const ALWAYS_ON_TOOLS = new Set([
+  'activate_skill', 'learned_knowledge', 'read_tool_output',
+  'github_repos', 'github_list', 'github_read', 'github_prs', 'github_workflows', 'github_runs', 'github_account_repos', 'github_status',
+]);
+
+/** Read on first use, not at module load, so an import cycle cannot leave the set empty. */
+let builtInToolIds: Set<string> | undefined;
+const isBuiltInTool = (name: string): boolean => (builtInToolIds ??= new Set((require('./registry') as typeof import('./registry')).AVAILABLE_TOOLS.map((t) => t.id))).has(name);
+
 const TRIGGERS: Record<string, RegExp> = {
   manage_document: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?|spreadsheet|excel|word|powerpoint|save|write|edit|create|attachment|attached)\b/i,
   activate_skill: /./, // the model chooses from the enabled skill catalog for this task
   web_search: ASKS_FACT,
   read_url: /\b(http|www\.|\.com|\.org|link|url|article|page|website|site)\b/i,
-  calculator: /\d|\b(calculate|compute|sum|total|percent|percentage|average|divide|multiply|plus|minus|times|tip|convert|squared|root)\b/i,
+  calculator: /(?:\d[\d,.]*\s*(?:[+\-*/×÷^%]|percent\b)|\b(?:calculate|compute|sum|total|percent|percentage|average|divide|multiply|plus|minus|times|tip|convert|squared|square root|root of)\b|\d\s*[x×]\s*\d)/i,
   random_number: /\b(random|randomly|coin ?flip|flip a coin|heads or tails|pick a (?:random )?(?:number|name|item|one|card|letter)|lucky number|lottery|shuffle|generate (?:a |an )?(?:random )?(?:number|code|pin|password)|draw (?:a |one )(?:random )?(?:number|card|name))\b/i,
   roll_dice: /\b(dice|\d*d\d+|roll (?:a |the |two |three |four |five |some )?(?:die|dice|\d*d\d+)|roll for|roll me)\b/i,
   study_math: /\b(mean|median|standard deviation|variance|t-?test|p-?value|regression|correlation|sample size|margin of error|convert|present value|future value|annuity|amortiz\w*|interest|compound|loan|mortgage|days (between|until)|how many days|npv|irr|solve|equation|quadratic|factor\w*|gcd|lcm|prime|permutation|combination|percent\w*|fraction|area|perimeter|volume|circumference|hypotenuse|pythag\w*|calculate|compute)\b/i,
   science_data: /\b(element|periodic table|atomic (mass|number|weight)|molar|mole|moles|molecul\w*|formula|ph of|acid|chemistry|chemical|avogadro|speed of light|gravitational|planck|boltzmann)\b/i,
   study_helpers: /\b(study plan|exam|rubric|apa|mla|reference list|references|citation|cite|literature (review|matrix)|dissertation|syllabus|schedule my studying|readab\w*|reading level|grade level|word count|essay|paragraph|grammar|proofread)\b/i,
-  find_image: /\b(picture|pictures|image|images|photo|photos|diagram|map of|illustrat\w*|show me (a|an|the)|what does .* look like|looks? like|anatomy|parts of (a|an|the)|structure of|label(l)?ed|how does .* work|explain (how|what))\b/i,
-  get_current_datetime: /\b(time|date|day|today|tomorrow|yesterday|week|month|year|now|when|o'clock|am|pm|deadline|age|old)\b/i,
+  find_image: /\b(picture|pictures|image|images|photo|photos|diagram|map of|illustrat\w*|what does .* look like|looks? like|anatomy|parts of (a|an|the)|structure of|label(l)?ed)\b/i,
+  get_current_datetime: /\b(time|date|day|today|tomorrow|yesterday|week|month|year|now|when|o'clock|deadline|age|old|\d{1,2}\s*(?:am|pm))\b/i,
   get_device_info: /\b(battery|storage|memory|ram|device|phone|space|charging|free)\b/i,
   search_knowledge_base: /./, // handled below: kept whenever the project has documents
   update_project_document: /\b(update|add|note|log|progress|document|append|write down|record)\b/i,
@@ -104,6 +120,39 @@ const TRIGGERS: Record<string, RegExp> = {
   read_spreadsheet: /\b(csv|spreadsheet|excel|xlsx|sheet|rows?|columns?)\b/i,
   clipboard_copy: /\b(clipboard|copy)\b/i,
   share_text: /\b(share|share sheet)\b/i,
+  // Browser tools: only offered when the message is about a website or a browser action.
+  browse_open: BROWSER_TALK,
+  browse_read: BROWSER_TALK,
+  browse_click: BROWSER_TALK,
+  browse_type: BROWSER_TALK,
+  browse_key: BROWSER_TALK,
+  browse_autofill: BROWSER_TALK,
+  browse_scroll: BROWSER_TALK,
+  browse_back: BROWSER_TALK,
+  morning_digest: /\b(morning|digest|briefing|daily brief|catch me up|what'?s new|today'?s (?:news|plan|summary)|summary of (?:my|the) day)\b/i,
+  queue_for_approval: /\b(queue|approve|approval|outbox|send later|review (?:it|this|the draft))\b/i,
+  write_pdf: /\b(pdf|save as pdf|export|printable)\b/i,
+  start_role: /\b(role|hire|delegate|hand (?:this|it) off|task list|worker|agent that|assistant that)\b/i,
+  role_status: /\b(role|task list|how is .* going|check (?:on|the) (?:role|task|job))\b/i,
+  answer_role: /\b(role|answer (?:the|its|a) question|reply to the role)\b/i,
+  needs_person: /\b(role|needs? (?:me|you|a person|help)|waiting (?:for|on)|blocked)\b/i,
+  stop_role: /\b(?:stop|cancel|end|abort|quit)\b[^.]{0,30}\b(?:role|task|job|worker|run)\b/i,
+  check_continuity: /\b(contradict\w*|inconsisten\w*|continuity|timeline|does (?:this|it) match|same (?:name|age|place))\b/i,
+  check_docs_drift: /\b(docs?|documentation|readme|drift|out ?of ?date|outdated|in sync)\b/i,
+  check_chapter_budgets: /\b(chapters?|words? (?:per|for) chapter|word count|budget|book length|too long|too short)\b/i,
+  export_book: /\b(export|book|manuscript|epub|docx|download)\b/i,
+  lesson_slides: /\b(slides?|lesson|deck|presentation|powerpoint|pptx|teach|class)\b/i,
+  check_pass_rates: /\b(pass rates?|passing|students?|test scores?|grades?|quiz|exam results?)\b/i,
+  fill_about_from_resume: /\b(resume|cv|about me|profile|fill (?:in|out)|bio)\b/i,
+  review_resume: /\b(resume|cv|review|feedback|improve)\b/i,
+  tailor_to_posting: /\b(resume|cv|tailor|job|posting|application|cover letter)\b/i,
+  search_offline_library: /\b(offline|encyclopedia|wikipedia|wiki|repair guide|ifixit|travel guide|medical wiki|look up)\b/i,
+  library_search: LIBRARY_TALK,
+  library_find_reference: LIBRARY_TALK,
+  library_read: LIBRARY_TALK,
+  library_versions: LIBRARY_TALK,
+  library_related: LIBRARY_TALK,
+  library_status: LIBRARY_TALK,
   // Reading tools (github_repos, github_list, github_read, github_prs, github_runs, github_workflows,
   // github_status, github_account_repos) have no trigger, so a GitHub project always has them on offer.
   // The changing tools below are kept only when the message is about GitHub or a repo.
@@ -125,8 +174,10 @@ const TRIGGERS: Record<string, RegExp> = {
 export function toolsUsedInChat(messages: Array<{ role?: string; content?: unknown; toolCallId?: string; toolCalls?: Array<{ id?: string; name?: string }> }>, lastMessages = 10): string[] {
   const recent = messages.slice(-lastMessages);
   const failed = new Set<string>();
+  // A failed call, a specialist the person declined, and "no other agent fits" are not useful to repeat on the next message.
+  const NO_RESULT = /^(?:Tool "[^"]+" failed \(|The user did not want to ask\b|No other agent fits\b)/;
   for (const m of recent) {
-    if (m.role === 'tool' && typeof m.toolCallId === 'string' && typeof m.content === 'string' && /^Tool "[^"]+" failed \(/.test(m.content)) failed.add(m.toolCallId);
+    if (m.role === 'tool' && typeof m.toolCallId === 'string' && typeof m.content === 'string' && NO_RESULT.test(m.content)) failed.add(m.toolCallId);
   }
   const names: string[] = [];
   for (const m of recent) {
@@ -140,17 +191,21 @@ export function toolsUsedInChat(messages: Array<{ role?: string; content?: unkno
 }
 
 /** Tools worth sending with this message. `used` are tool names already used in the chat without failing. */
-export function relevantTools(message: string, enabled: string[], opts: { used?: string[]; projectHasDocs?: boolean; chatHasAttachments?: boolean; codingChat?: boolean; gameChat?: boolean } = {}): string[] {
+export function relevantTools(message: string, enabled: string[], opts: { used?: string[]; projectHasDocs?: boolean; chatHasAttachments?: boolean; codingChat?: boolean; gameChat?: boolean; forceKeep?: string[] } = {}): string[] {
   const used = new Set(opts.used ?? []);
+  const forceKeep = new Set(opts.forceKeep ?? []);
   return enabled.filter((tool) => {
     if (used.has(tool)) return true;
+    if (forceKeep.has(tool)) return true;
     // A coding chat always has the tools it works with, so short follow-ups like "continue" still work.
     if (opts.codingChat && (tool === 'coding_task' || tool === 'coding_tasks' || tool === 'search_code')) return true;
     // A game-master chat rolls the dice for story actions, so its own tools stay on offer for every message.
     if (opts.gameChat && (tool === 'roll_dice' || tool === 'remember')) return true;
     if (tool === 'manage_document' && opts.chatHasAttachments) return true;
     const trigger = TRIGGERS[tool] ?? EXTRA_TRIGGERS[tool];
-    if (!trigger) return true; // not a built-in tool: kept (servers' tools are routed on their own)
+    // No trigger: tools on purpose (skills, GitHub reads) stay; tools added by servers are kept (they are routed on their own);
+    // any other built-in tool without a trigger is only offered when the message names it.
+    if (!trigger) return ALWAYS_ON_TOOLS.has(tool) || !isBuiltInTool(tool) || new RegExp(`\\b${tool}\\b`, 'i').test(message);
     if (tool === 'read_attached_document' && opts.chatHasAttachments) return true;
     if (tool === 'search_knowledge_base' || tool === 'update_project_document') return !!opts.projectHasDocs; // in a project they are always on offer
     return trigger.test(message);

@@ -19,6 +19,7 @@ import { diagnosticChatId, diagnosticChatError } from './tools/chatPrivacy';
 import { assertWithinMonthlyCap, recordRemoteUsage } from './remoteUsage';
 import { yieldToChat } from './llmJobQueue';
 import { logIgnored } from '../utils/logIgnored';
+import { setBlankChatPinProvider } from '../stores/blankChats';
 import {
   buildGenerationMetaImpl,
   buildToolLoopHandlersImpl,
@@ -58,6 +59,11 @@ class GenerationService {
     isGenerating: false, isThinking: false, conversationId: null,
     streamingContent: '', startTime: null, queuedMessages: [],
   };
+
+  constructor() {
+    // A new chat whose first message is still queued has no messages yet: blank-chat cleanup must keep it until it goes out.
+    setBlankChatPinProvider(() => this.state.queuedMessages.map((m) => m.conversationId));
+  }
 
   private listeners: Set<GenerationListener> = new Set();
   private abortRequested: boolean = false;
@@ -409,7 +415,12 @@ class GenerationService {
     this.notifyListeners();
   }
 
-  clearQueue(): void { this.state = { ...this.state, queuedMessages: [] }; this.notifyListeners(); }
+  /** Clears queued messages: all of them, or only those waiting for one chat. */
+  clearQueue(conversationId?: string): void {
+    const kept = conversationId ? this.state.queuedMessages.filter((m) => m.conversationId !== conversationId) : [];
+    this.state = { ...this.state, queuedMessages: kept };
+    this.notifyListeners();
+  }
 
   setQueueProcessor(processor: QueueProcessor | null): void { this.queueProcessor = processor; }
 
@@ -464,7 +475,8 @@ class GenerationService {
       startTime: null,
     });
     if (hasQueuedItems) {
-      setTimeout(() => this.processNextInQueue(), 100);
+      // Wait a moment for the ended turn to settle; never start a second turn beside one that already began.
+      setTimeout(() => { if (!this.state.isGenerating) this.processNextInQueue(); }, 100);
     }
   }
 }

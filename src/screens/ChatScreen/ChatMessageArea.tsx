@@ -14,7 +14,6 @@ import { LiveProgressPanel, RunSummaryCard } from '../../components/LiveProgress
 import { ChatWidgets } from './ChatWidgets';
 import { SlowReplyHint } from '../../components/SlowReplyHint';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
-import { generationService } from '../../services';
 import { cancelDeepResearch } from '../../services/deepResearch';
 import { ShellyArt, shellyVariantFor } from '../../assistant/ShellyArt';
 import { EmptyChat, ImageProgressIndicator } from './ChatScreenComponents';
@@ -135,6 +134,38 @@ export function composerScope(chat: Pick<ChatMessageAreaProps['chat'], 'activeCo
   return { key, starter: mine ? chat.starter : undefined };
 }
 
+/** Switching chats in the open screen starts at the newest message, not at the old chat's scroll position. */
+function useScrollResetOnChatSwitch(chatId: string | null | undefined, flatListRef: React.RefObject<FlatList | null>, hasScrolledRef: React.MutableRefObject<boolean>): void {
+  const previousChatIdRef = useRef(chatId);
+  useEffect(() => {
+    if (previousChatIdRef.current === chatId) return;
+    previousChatIdRef.current = chatId;
+    hasScrolledRef.current = true;
+    flatListRef.current?.scrollToEnd({ animated: false });
+    requestAnimationFrame(() => flatListRef.current?.scrollToEnd({ animated: false }));
+  }, [chatId, flatListRef, hasScrolledRef]);
+}
+
+/** The Stop control shows only for the open chat: its reply, its image run, or its Deep Research. */
+function isGeneratingHere(chat: Pick<ChatMessageAreaProps['chat'], 'activeConversationId' | 'isStreamingForThisConversation' | 'isGeneratingForThisConversation' | 'researchStatus'>): boolean {
+  return (!!chat.activeConversationId && chat.isStreamingForThisConversation) || !!chat.isGeneratingForThisConversation || !!chat.researchStatus;
+}
+
+/** True for an Agent mode chat. */
+export function isAgentChatOf(chat: Pick<ChatMessageAreaProps['chat'], 'activeConversation'>): boolean {
+  return !!chat.activeConversation?.agentMode;
+}
+
+/** The route starter wins over a tapped example task. */
+export function pickStarter(starter: string | undefined, tryAskText: string | undefined): string | undefined {
+  return starter ?? tryAskText;
+}
+
+/** The example task to put in the message box, only while the chat it was tapped in is open. */
+export function tryAskFor(tryAsk: { text: string; for: string | null } | null, chatId: string | null | undefined): string | undefined {
+  return tryAsk && tryAsk.for === chatId ? tryAsk.text : undefined;
+}
+
 /** The composer's send: the normal chat tool loop in every coding chat, or the direct runner when tools are not available. */
 function composerSendFor(input: {
   isCodingChat: boolean; hasProject: boolean; toolsReachable: boolean;
@@ -167,6 +198,13 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const keyboardVisible = useKeyboardVisible();
   const footerPaddingBottom = computeFooterPaddingBottom(keyboardVisible, insets.bottom);
   const scope = composerScope(chat);
+  const isAgentChat = isAgentChatOf(chat);
+  // An example task tapped in an empty Agent mode chat fills the box once; it is cleared on send and on chat change.
+  const [tryAsk, setTryAsk] = useState<{ text: string; for: string | null; nonce: number } | null>(null);
+  const hasMessages = chat.displayMessages.length > 0;
+  const tryAskText = tryAskFor(tryAsk, chat.activeConversationId);
+  useEffect(() => { setTryAsk(null); }, [chat.activeConversationId, hasMessages]);
+  useScrollResetOnChatSwitch(chat.activeConversationId, flatListRef, hasScrolledRef);
   const isStreaming = chat.isStreaming || chat.isThinking;
   const prevIsStreamingRef = useRef(isStreaming);
   useEffect(() => {
@@ -205,6 +243,8 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           activeProject={chat.activeProject}
           setShowProjectSelector={chat.setShowProjectSelector}
           isRemote={chat.activeModelInfo.isRemote}
+          isAgent={isAgentChat}
+          onTryAsk={(ask) => setTryAsk({ text: ask, for: chat.activeConversationId, nonce: Date.now() })}
           variant={shellyVariantFor({ isCoding: isCodingChat, research: chat.researchMode, agentId: chat.activeConversation?.agentId })}
         />
           );
@@ -338,11 +378,12 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         <AttachStep index={[3, 15]} fill>
           <ChatInput
             key={scope.key}
-            starterText={scope.starter}
+            starterText={pickStarter(scope.starter, tryAskText)}
+            starterNonce={tryAsk?.nonce}
             onSend={composerSend}
             onStop={chat.handleStop}
             disabled={!chat.hasActiveModel}
-            isGenerating={chat.isStreaming || chat.isThinking || !!chat.researchStatus}
+            isGenerating={isGeneratingHere(chat)}
             supportsVision={chat.supportsVision}
             visionNeedsRepair={chat.visionNeedsRepair}
             onBringBackVision={bringBackVision}
@@ -352,12 +393,13 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             onOpenSettings={() => chat.setShowSettingsPanel(true)}
             queueCount={chat.queueCount}
             queuedTexts={chat.queuedTexts}
-            onClearQueue={() => generationService.clearQueue()}
+            onClearQueue={chat.clearQueueHere}
             placeholder={composerPlaceholder(!!chat.activeConversation?.isPrivate, isCodingChat, {
               hasModel: chat.hasActiveModel,
               isModelLoading: chat.isModelLoading,
               supportsVision: chat.supportsVision,
               imageOnly: chat.imageModelLoaded && !chat.hasTextModel,
+              isAgent: isAgentChat,
             })}
             onToolsPress={() => tabNav.navigate('Tools', { conversationId: chat.activeConversationId ?? undefined })}
             enabledToolCount={enabledToolCount}

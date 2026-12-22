@@ -169,6 +169,11 @@ async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefi
     logger.warn(`[ToolLoop] refused "${tc.name}": not enabled for this chat`);
     return toolErrorResult(tc, new Error(`The "${tc.name}" tool is not enabled for this chat, so it was not run.`), start);
   }
+  // A tool name that matches no built-in tool and no connected server tool is never run and never asks the person.
+  if (!ext && !isBuiltInTool(tc.name)) {
+    logger.warn(`[ToolLoop] refused "${tc.name}": unknown tool`);
+    return toolErrorResult(tc, new Error(`The "${tc.name}" tool does not exist. Use only the tools offered in this chat.`), start);
+  }
   // Arguments that do not match the tool's parameters are not run; the model is told what is wrong so it can call again.
   const schemaProblem = ext ? null : toolCallSchemaProblem(tc);
   if (schemaProblem) {
@@ -447,11 +452,14 @@ function buildLiteRTToolCallHandler(ctx: ToolLoopContext, conversationId: string
       live.note(conversationId, `Stopped calling tools after ${limit} in one answer, so the model answers with what it has.`);
       return `Tool call limit reached (${limit} per response). Do not call any more tools. Answer now using the information you already have.`;
     }
-    ctx.callbacks?.onToolCallStart?.(name, args as Record<string, any>);
-    const stepId = live.startStep(conversationId, describeToolCall(name, args));
     const userMessage = getLastUserQuery(ctx.messages);
+    // Small models often call web_search with empty args — use the person's message as the query, as the JS loop does.
+    const callArgs = name === 'web_search' && (!args.query || typeof args.query !== 'string' || !args.query.trim()) && userMessage.trim()
+      ? { ...args, query: userMessage } : args;
+    ctx.callbacks?.onToolCallStart?.(name, callArgs as Record<string, any>);
+    const stepId = live.startStep(conversationId, describeToolCall(name, callArgs));
     const toolCall: ToolCall = {
-      id: `native-tc-${Date.now()}`, name, arguments: args as Record<string, any>,
+      id: `native-tc-${Date.now()}`, name, arguments: callArgs as Record<string, any>,
       context: { ...(ctx.projectId ? { projectId: ctx.projectId } : {}), conversationId, userMessage },
     };
     // Route EVERY outcome through the same contract as the JS loop: a throw becomes a
@@ -460,7 +468,7 @@ function buildLiteRTToolCallHandler(ctx: ToolLoopContext, conversationId: string
     // explicitly rather than sent as "" or a bare "Error: ...", so the model can't
     // mistake it for a successful answer.
     const result = await executeToolCallSafely(toolCall, ctx.enabledToolIds, ctx.conversationId);
-    live.endStep(conversationId, stepId, describeToolResult(name, args, result));
+    live.endStep(conversationId, stepId, describeToolResult(name, callArgs, result));
     ctx.callbacks?.onToolCallComplete?.(name, result);
     const resultContent = toolResultModelContent(result);
     const toolCallMsg: Message = { id: `tc-${Date.now()}-${name}`, role: 'assistant', content: '',

@@ -1,10 +1,12 @@
 /** Platform-aware words and tools for Agent mode: websites and the web on every build except Windows, which gets the computer too. */
 import { currentTarget, type BuildTarget } from '../platform/featureSupport';
 
-/** Browser and web tools: the part of Agent mode that works on every build. */
+/** Browser and web tools plus the task tools that need no computer control: the part of Agent mode that works on every build. */
 export const AGENT_MODE_WEB_TOOL_IDS: string[] = [
   'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill', 'check_page',
   'web_search', 'read_url', 'deep_research', 'clipboard_copy', 'share_text',
+  'work_in_steps', 'step_plan', 'work_plan', 'goal', 'manage_document', 'list_files', 'read_tool_output', 'search_chats', 'save_link',
+  'write_book', 'start_long_run', 'schedule_task', 'start_role', 'role_status', 'answer_role', 'stop_role', 'activate_skill', 'get_current_datetime',
 ];
 
 /** True on every build that can use only websites and the web in Agent mode. Only the Windows app can work the whole computer. */
@@ -18,14 +20,14 @@ export function agentModeToolsFor(all: string[], target: BuildTarget = currentTa
 /** One-line summary for the Home card and tiles. */
 export function agentModeSummary(target: BuildTarget = currentTarget()): string {
   if (target === 'windows') return 'Shelly works this computer and the web: screen, commands, browser, files and code. Risky steps ask you first.';
-  if (target === 'web') return 'Shelly uses websites in the browser: opens pages, searches and fills forms. It asks before it sends or submits.';
-  return 'Shelly uses websites and the web: browses pages, searches and fills forms. It asks before it sends or submits anything.';
+  if (target === 'web') return 'Shelly uses websites in the browser: opens pages, searches and fills forms. It also plans steps, reads and writes files and starts long jobs. It asks before it sends or submits.';
+  return 'Shelly uses websites and the web: browses pages, searches and fills forms. It also makes plans, reads and writes files and starts long jobs. It asks before it sends or submits anything.';
 }
 
 /** The note under the chat title while Agent mode is on. */
 export function agentModeBannerNote(target: BuildTarget = currentTarget()): string {
   if (target === 'windows') return 'Works this computer and the web from start to finish: screen, commands, browser, files and code. Books, long runs and scheduled jobs work in every mode. Risky steps still ask you first.';
-  return 'Works websites and the web from start to finish: opens pages, searches and fills forms. Books, long runs and scheduled jobs work in every mode. Risky steps still ask you first.';
+  return 'Works websites and the web from start to finish: opens pages, searches and fills forms. It also plans steps, reads and writes files, starts books and long runs, and schedules tasks. Risky steps still ask you first.';
 }
 
 /** Short label for the chat banner and action sheet. */
@@ -38,7 +40,7 @@ export function agentHelpBody(target: BuildTarget = currentTarget()): string {
   if (target === 'windows') {
     return 'Turn on Agent mode in Chat settings. Shelly can then work this computer and the web like a person: use websites and webmail in the browser, look at desktop apps, click, type and press keys (turn on Screen control under Computer access in the chat), run PowerShell commands to organize files or diagnose the PC, and use files and code step by step. Every risky step asks you first. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.';
   }
-  return 'Turn on Agent mode in Chat settings. On this device, Shelly uses websites and the web like a person: opens pages in the browser, searches, clicks links, fills forms and reads the result. Shelly asks before it sends or submits anything. It does not control desktop apps or run computer commands here. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.';
+  return 'Turn on Agent mode in Chat settings, or tap Agent mode on the Home screen. On this device, Shelly works like a person: opens pages in the browser, searches, clicks links, fills forms and reads the result. Shelly asks before it sends or submits anything. It also makes step plans, reads and writes files and documents, starts books and long runs, schedules tasks and does deep research. It does not control desktop apps or run computer commands here. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.';
 }
 
 /** Help screen text for websites and the browser. */

@@ -120,6 +120,9 @@ const createEmptyChatStyles = (colors: ThemeColors) => ({
   projectHintIconText: { ...TYPOGRAPHY.bodySmall, fontWeight: '400' as const, color: colors.primary },
   projectHintText: { ...TYPOGRAPHY.h3, color: colors.primary, fontWeight: '400' as const },
   privacyText: { ...TYPOGRAPHY.h3, color: colors.textMuted, textAlign: 'center' as const, maxWidth: 300 },
+  tryAskRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'center' as const, gap: SPACING.sm, marginTop: SPACING.lg },
+  tryAskChip: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, backgroundColor: colors.surface },
+  tryAskText: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
 });
 
 const createStateScreenStyles = (colors: ThemeColors) => ({

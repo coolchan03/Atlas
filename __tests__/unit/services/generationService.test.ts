@@ -595,6 +595,14 @@ describe('generationService', () => {
       expect(generationService.getState().queuedMessages).toHaveLength(0);
     });
 
+    it('clearQueue for one chat keeps the messages queued for other chats', () => {
+      generationService.enqueueMessage({ id: 'q1', conversationId: 'conv-a', text: 'A', messageText: 'A' });
+      generationService.enqueueMessage({ id: 'q2', conversationId: 'conv-b', text: 'B', messageText: 'B' });
+      generationService.clearQueue('conv-a');
+      expect(generationService.getState().queuedMessages.map((m) => m.id)).toEqual(['q2']);
+      generationService.clearQueue();
+    });
+
     it('notifies listeners on queue changes', () => {
       const listener = jest.fn();
       generationService.subscribe(listener);

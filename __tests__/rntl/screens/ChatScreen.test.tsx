@@ -1086,6 +1086,7 @@ describe('ChatScreen', () => {
         isStreaming: true,
         streamingForConversationId: conversationId,
       });
+      mockRoute.params = { conversationId };
 
       const { getByTestId } = renderChatScreen();
       expect(getByTestId('stop-button')).toBeTruthy();
@@ -1216,6 +1217,7 @@ describe('ChatScreen', () => {
       const generatingState = {
         ...mockImageGenState,
         isGenerating: true,
+        conversationId,
         progress: { step: 5, totalSteps: 20 },
       };
       (imageGenerationService.getState as jest.Mock).mockReturnValue(generatingState);
@@ -1460,11 +1462,13 @@ describe('ChatScreen', () => {
   // ============================================================================
   describe('image generation progress', () => {
     it('shows image generation progress indicator when generating', () => {
-      setupFullChat();
+      const { conversationId } = setupFullChat();
+      mockRoute.params = { conversationId };
 
       const generatingState = {
         ...mockImageGenState,
         isGenerating: true,
+        conversationId,
         progress: { step: 5, totalSteps: 20 },
         status: 'Generating…',
       };
@@ -1481,11 +1485,13 @@ describe('ChatScreen', () => {
     });
 
     it('shows "Refining Image" when preview is available', () => {
-      setupFullChat();
+      const { conversationId } = setupFullChat();
+      mockRoute.params = { conversationId };
 
       const generatingState = {
         ...mockImageGenState,
         isGenerating: true,
+        conversationId,
         progress: { step: 10, totalSteps: 20 },
         previewPath: 'file:///preview.png',
       };
@@ -2141,6 +2147,7 @@ describe('ChatScreen', () => {
       const generatingState = {
         ...mockImageGenState,
         isGenerating: true,
+        conversationId,
         progress: { step: 5, totalSteps: 20 },
       };
       (imageGenerationService.getState as jest.Mock).mockReturnValue(generatingState);

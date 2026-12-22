@@ -50,6 +50,24 @@ describe('agent mode', () => {
     expect(useChatStore.getState().conversations[0].agentMode).toBeUndefined();
   });
 
+  it('gives Android and the web the task tools Agent mode promises: plans, files, books and long jobs', () => {
+    const android = agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'android');
+    expect(android).toEqual(expect.arrayContaining(['work_in_steps', 'step_plan', 'work_plan', 'goal', 'manage_document', 'write_book', 'start_long_run', 'schedule_task', 'search_chats']));
+    expect(android).not.toContain('screen_look');
+    expect(agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'web')).toEqual(android);
+    expect(agentModeSummary('android')).toMatch(/long jobs/i);
+  });
+
+  it('starts an agent chat when only a remote text model is active', () => {
+    const { useRemoteServerStore } = require('../../src/stores');
+    useChatStore.setState({ conversations: [], activeConversationId: null } as never);
+    useAppStore.setState({ activeModelId: null });
+    useRemoteServerStore.setState({ activeServerId: 'srv', activeRemoteTextModelId: 'remote-1', discoveredModels: { srv: [{ id: 'remote-1', name: 'Remote' }] } } as never);
+    const id = startAgentChat();
+    expect(useChatStore.getState().conversations.find((c) => c.id === id)?.modelId).toBe('remote-1');
+    useRemoteServerStore.setState({ activeServerId: null, activeRemoteTextModelId: null, discoveredModels: {} } as never);
+  });
+
   it('starts a first-class agent chat from its own button and shortcut helper', () => {
     useChatStore.setState({ conversations: [], activeConversationId: null } as never);
     useAppStore.setState({ activeModelId: null });

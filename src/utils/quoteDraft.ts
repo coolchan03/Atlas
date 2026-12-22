@@ -20,7 +20,9 @@ export const useQuoteDraft = create<QuoteDraft>((set, get) => ({
   set: (text, conversationId = null) => set({ text, conversationId }),
   take: (conversationId = null) => {
     const draft = get();
+    // A box in another chat must not steal or clear the quote that belongs to this chat.
+    if (draft.conversationId !== conversationId) return '';
     set({ text: '', conversationId: null });
-    return draft.conversationId === conversationId ? draft.text : '';
+    return draft.text;
   },
 }));

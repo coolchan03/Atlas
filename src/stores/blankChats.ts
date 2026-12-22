@@ -8,8 +8,12 @@ export interface BlankCheckable {
   messages: unknown[];
 }
 
+/** Chats that must stay while empty, such as a new chat with a queued first message that has not gone out yet. */
+let pinnedChatIds: () => string[] = () => [];
+export function setBlankChatPinProvider(provider: () => string[]): void { pinnedChatIds = provider; }
+
 export function withoutBlankChats<T extends BlankCheckable>(conversations: T[], ...keep: Array<string | null | undefined>): T[] {
-  const kept = new Set(keep.filter(Boolean));
+  const kept = new Set<string>([...keep.filter((id): id is string => !!id), ...pinnedChatIds()]);
   return conversations.filter((c) => kept.has(c.id) || c.messages.length > 0);
 }
 

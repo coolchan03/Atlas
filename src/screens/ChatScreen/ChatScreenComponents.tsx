@@ -298,6 +298,13 @@ export const ChatHeader: React.FC<{
 };
 /* eslint-enable complexity */
 
+/** Example tasks for an empty Agent mode chat: a tap puts the words in the message box to edit or send; nothing is sent by itself. */
+export const AGENT_TRY_ASKS = [
+  'Open example.com and click Learn more',
+  'Search the web and sum up the top results',
+  'Make a step-by-step plan for a small task and do the first step',
+];
+
 export const EmptyChat: React.FC<{
   styles: StylesType;
   colors: ColorsType;
@@ -307,7 +314,9 @@ export const EmptyChat: React.FC<{
   setShowProjectSelector: (v: boolean) => void;
   isRemote?: boolean;
   variant?: ShellyVariant;
-}> = ({ styles, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote, variant = 'mascot' }) => (
+  isAgent?: boolean;
+  onTryAsk?: (ask: string) => void;
+}> = ({ styles, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote, variant = 'mascot', isAgent = false, onTryAsk }) => (
   <View style={styles.emptyChat}>
     <AnimatedEntry index={0} staggerMs={60}>
       <View style={styles.emptyChatIconContainer}>
@@ -315,16 +324,27 @@ export const EmptyChat: React.FC<{
       </View>
     </AnimatedEntry>
     <AnimatedEntry index={1} staggerMs={60}>
-      <Text style={styles.emptyChatTitle}>Start a Conversation</Text>
+      <Text style={styles.emptyChatTitle}>{isAgent ? 'What should Shelly do?' : 'Start a Conversation'}</Text>
     </AnimatedEntry>
     <AnimatedEntry index={2} staggerMs={60}>
-      <Text style={styles.emptyChatShelly}>Hi, I'm Shelly, your assistant.</Text>
+      <Text style={styles.emptyChatShelly}>{isAgent ? 'Agent mode is on. Give Shelly a task.' : "Hi, I'm Shelly, your assistant."}</Text>
     </AnimatedEntry>
     <AnimatedEntry index={2} staggerMs={60}>
       <Text style={styles.emptyChatText}>
-        Type a message below to begin chatting with {activeModelName || activeModel?.name || 'Unknown'}.
+        {isAgent
+          ? `Tell Shelly what to do below. She can open websites, search, click and fill forms, make plans, work with files and start long jobs. She asks before she sends or submits anything. Model: ${activeModelName || activeModel?.name || 'Unknown'}.`
+          : `Type a message below to begin chatting with ${activeModelName || activeModel?.name || 'Unknown'}.`}
       </Text>
     </AnimatedEntry>
+    {isAgent && onTryAsk && (
+      <View style={styles.tryAskRow} testID="agent-try-asks">
+        {AGENT_TRY_ASKS.map((ask) => (
+          <TouchableOpacity key={ask} style={styles.tryAskChip} accessibilityRole="button" accessibilityLabel={ask} testID={`agent-try-ask-${ask}`} onPress={() => onTryAsk(ask)}>
+            <Text style={styles.tryAskText}>{ask}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    )}
     <AnimatedEntry index={3} staggerMs={60}>
       <TouchableOpacity style={styles.projectHint} onPress={() => setShowProjectSelector(true)}>
         <View style={styles.projectHintIcon}>

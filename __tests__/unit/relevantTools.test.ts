@@ -135,3 +135,42 @@ describe('a tool that failed is not carried over as used', () => {
     expect(picked).toEqual(['web_search']);
   });
 });
+
+describe('tools with no trigger are dropped for small talk and kept when the message needs them', () => {
+  const TOOLS = ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'morning_digest', 'queue_for_approval', 'write_pdf', 'check_docs_drift', 'check_chapter_budgets', 'export_book', 'lesson_slides', 'check_pass_rates', 'fill_about_from_resume', 'review_resume', 'tailor_to_posting', 'start_role', 'role_status', 'stop_role', 'check_continuity', 'search_offline_library', 'library_search', 'github_list', 'read_tool_output'];
+  it('sends none of them for a poem or a thank-you', () => {
+    expect(relevantTools('write me a poem about the sea', TOOLS)).toEqual(['github_list', 'read_tool_output']);
+    expect(relevantTools('thanks, that was helpful', TOOLS)).toEqual(['github_list', 'read_tool_output']);
+  });
+  it('keeps the browser tools for a website task and the document tools for a book or resume task', () => {
+    const browse = relevantTools('Open example.com and click Learn more', TOOLS);
+    expect(browse).toEqual(expect.arrayContaining(['browse_open', 'browse_click', 'browse_read']));
+    expect(browse).not.toContain('review_resume');
+    const book = relevantTools('Export the book as a pdf and check chapter budgets', TOOLS);
+    expect(book).toEqual(expect.arrayContaining(['export_book', 'check_chapter_budgets', 'write_pdf']));
+    const role = relevantTools('Start a role to work through this task list', TOOLS);
+    expect(role).toContain('start_role');
+    expect(role).not.toContain('review_resume');
+  });
+  it('does not send the date tool, calculator or image search on everyday words or bare digits', () => {
+    expect(relevantTools('I am going to the park with 2 friends', ['get_current_datetime', 'calculator', 'find_image'])).toEqual([]);
+    expect(relevantTools('explain how does a car engine work', ['find_image'])).toEqual([]);
+    expect(relevantTools('what is 15% of 240', ['calculator'])).toEqual(['calculator']);
+    expect(relevantTools('what time is it', ['get_current_datetime'])).toEqual(['get_current_datetime']);
+  });
+  it('forceKeep keeps Agent mode tools even when the message does not name them, and still trims the rest', () => {
+    const STORM = 'Tell me about the bad storms hitting soon. Please search the Internet to check.';
+    const picked = relevantTools(STORM, ['web_search', 'random_number', 'roll_dice', 'browse_open', 'browse_click'], { forceKeep: ['browse_open', 'browse_click'] });
+    expect(picked).toEqual(expect.arrayContaining(['web_search', 'browse_open', 'browse_click']));
+    expect(picked).not.toContain('random_number');
+    expect(picked).not.toContain('roll_dice');
+  });
+  it('does not carry over a specialist the person declined or a "no other agent fits" answer', () => {
+    const turn = [
+      { role: 'assistant', toolCalls: [{ id: 'c1', name: 'ask_specialist' }, { id: 'c2', name: 'ask_specialist' }] },
+      { role: 'tool', toolCallId: 'c1', content: 'The user did not want to ask Home Chef.' },
+      { role: 'tool', toolCallId: 'c2', content: 'No other agent fits this request.' },
+    ];
+    expect(toolsUsedInChat(turn)).toEqual([]);
+  });
+});

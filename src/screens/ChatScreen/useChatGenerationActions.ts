@@ -31,7 +31,8 @@ import { needsReadingInParts, readInParts } from '../../services/readInParts';
 import { Dispatch, SetStateAction } from 'react';
 import { resolveAgentPrompt } from '../../services/agentPrompt';
 import { isTextRoutingBusy, maybeRouteForegroundText } from '../../services/foregroundRouting';
-import { toolsForConversation } from '../../services/tools/chatTools';
+import { AGENT_MODE_TOOL_IDS, toolsForConversation } from '../../services/tools/chatTools';
+import { agentModeToolsFor } from '../../assistant/agentModeCopy';
 import { currentTarget } from '../../platform/featureSupport';
 import { toolAllowedByPreset, toolPresetOf } from '../../projects/toolPreset';
 import { CODING_ONLY_TOOLS, CODER_AGENT_ID } from '../../coding/codingChat';
@@ -123,7 +124,7 @@ export type GenerationDeps = {
    *  the model selector and returns false when no text model was ever chosen. */
   ensureTextModelForChat: () => Promise<boolean>;
   /** Stash a message to replay after the user picks a text model. */
-  setPendingMessage?: (text: string, attachments?: MediaAttachment[]) => void;
+  setPendingMessage?: (text: string, attachments?: MediaAttachment[], conversationId?: string | null) => void;
   createConversation: (modelId: string, title?: string, projectId?: string) => string;
   pendingProjectId?: string;
   researchMode?: boolean;
@@ -493,7 +494,7 @@ function agentModeNote(conversation: any): string {
     ? ' Shell commands are off now: tell the person to turn them on under Computer access or in Coding rules.' : '';
   const machine = windows
     ? 'On this Windows computer, use browser tools for websites and webmail (open, read, click, type, scroll, back, keys); use screen tools for desktop apps such as an email program, including looking at the screen before clicking; use run_shell (PowerShell) to list, move, rename and organize files and to diagnose the PC (system information, processes, disk, network, event logs). Read before you change, and stop before deleting or sending without asking.'
-    : 'On this device you can use websites in the browser, read and write files, build pages and mini-apps, run code, do deep research and search your chats and projects.';
+    : 'On this device you can use websites in the browser, make step plans, read and write files and documents, start books and long runs, schedule tasks, do deep research and search your chats and projects.';
   return `\n\nAgent mode is on. Do the task from start to finish, like a person would, and check each result before the next step. ${machine}${screenOff}${shellOff} Use the files, documents, spreadsheets, code, research, calendar, memory and other tools you have whenever they help. For long work, start it instead of only describing it: use write_book to write a whole book in the background, start_long_run for one job over many project documents with a report at the end, schedule_task for a repeating job, work_plan for a long plan kept outside the chat, and goal to keep going until the result is checked. Long jobs work in every mode and show in Long tasks. Work in small steps, fix errors and try another way before giving up. If a step needs the person (a password, a payment, something that deletes or sends), stop and ask. If this device or project does not have what a tool needs, say so plainly and offer the closest thing you can do. End with a short report of what you did, what you checked and what is left.`;
 }
 
@@ -529,10 +530,16 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   const scopedConversation = conversation?.isPrivate ? { ...conversation, projectId: undefined } : conversation;
   const allowed = (canUseTools ? toolsForConversation(scopedConversation, deps.settings.enabledTools ?? []) : [])
     .filter((t: string) => !(offGridOn() && NETWORK_TOOLS.includes(t))); // off-grid mode: no internet tools
+  // LiteRT has no turn-by-turn tool loop for tools that call the model again: they would stop the reply. Leave them out there.
+  const liteRtChat = !!deps.activeModel && deps.activeModel.engine === 'litert' && !activeRemoteTextModelId;
+  const MODEL_CALLING_TOOL_IDS = new Set(['work_in_steps']);
+  const usable = liteRtChat ? allowed.filter((t: string) => !MODEL_CALLING_TOOL_IDS.has(t)) : allowed;
   // Fewer tools means a faster first reply: keep the ones this message could need (and ones already used in this chat).
-  // Agent mode sends the whole computer-use set: the person asked the assistant to do the task, not to pick tools for it.
-  const enabledTools = deps.settings.trimTools === false || conversation?.agentMode ? allowed : relevantTools(messageText, allowed, {
+  // Agent mode always keeps its own platform tools (websites, plans, files, long jobs); the other tools follow the message.
+  const agentKeep = conversation?.agentMode ? agentModeToolsFor(AGENT_MODE_TOOL_IDS) : [];
+  const enabledTools = deps.settings.trimTools === false ? usable : relevantTools(messageText, usable, {
     used: toolsUsedInChat(conversation?.messages ?? []),
+    forceKeep: agentKeep,
     // A project linked to a GitHub repo reads the repo through the github_* tools; the knowledge base is offered only when the project has documents of its own.
     projectHasDocs: !!projectId && (!project?.githubRepo || projectHasLocalDocs(projectId)),
     chatHasAttachments: (conversation?.messages ?? []).some((m: any) => m.attachments?.some((a: MediaAttachment) => a.type === 'document')),
@@ -559,7 +566,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   // private chats keep tools out; the chat's saved tool list, agent and model stay as chosen.
   // A slash command or skill picks what runs this turn, so it never adds an automatic specialist tool.
   const routed = canUseTools && !safeMode && !isToolKillSwitchEngaged() && !messageText.trim().startsWith('/')
-    ? routeSpecialists(messageText, enabledTools, { allowSpecialist: !sessionOnly && !conversation?.isPrivate })
+    ? routeSpecialists(messageText, enabledTools, { allowSpecialist: !sessionOnly && !conversation?.isPrivate && !liteRtChat })
     : [];
   for (const id of routed) if (!enabledTools.includes(id)) enabledTools.push(id);
   noteRouted(conversation?.id ?? '', routed);
@@ -793,6 +800,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   // painting the wrong 'No response / incompatible backend' card (device 2026-07-14 00:23).
   if (!turnStopped && !generationService.wasAborted() && lastMsg?.role === 'user') {
     reportModelFailure('text', 'The model produced no output', {
+      conversationId: targetConversationId,
       title: 'No response',
       message: 'The model returned nothing. This can happen when it runs on an incompatible backend (an unsupported file format falls back to CPU and may emit nothing). Try again, or switch the backend/model.',
       onRetry: () => { void startGenerationFn(deps, call); },
@@ -879,7 +887,7 @@ export async function dispatchGenerationFn(
   // ONE post-decision dispatch seam, shared with resend (image-model guard + text-provision path).
   const result = await dispatchResolvedTurn(deps, kind, {
     text, attachments, conversationId, imageSkipsUserMessage: false,
-    onTextModelUnavailable: () => { deps.setPendingMessage?.(text, attachments); },
+    onTextModelUnavailable: () => { deps.setPendingMessage?.(text, attachments, conversationId); },
   });
   if (result.handled) return;
   deps.addMessage(conversationId, { role: 'user', content: text, attachments });
@@ -1004,7 +1012,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const result = await dispatchResolvedTurn(deps, kind, {
     text: userMessage.content, attachments: userMessage.attachments, conversationId: targetConversationId,
     imageSkipsUserMessage: true,
-    onTextModelUnavailable: () => { deps.setPendingMessage?.(userMessage.content, userMessage.attachments); },
+    onTextModelUnavailable: () => { deps.setPendingMessage?.(userMessage.content, userMessage.attachments, targetConversationId); },
   });
   if (result.handled) return;
   const messageText = result.messageText;
