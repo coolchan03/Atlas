@@ -6,4 +6,4 @@ export { useShellPrefs } from './shellPrefs';
 export { useWindowInfo, parseFolds, startWindowInfo } from './windowInfo';
 export { useMotionReduced, useMotionDuration, isMotionReduced } from './motion';
 export { AtlantisMark, AtlantisWordmark, BRAND } from './AtlantisMark';
-export { HUE, NIGHT, BRAND_HUES, ON_COLOR, scrim, glaze, greenWash } from './hues';
+export { HUE, NIGHT, BRAND_HUES, AERO_HUES, ON_COLOR, scrim, glaze, greenWash } from './hues';

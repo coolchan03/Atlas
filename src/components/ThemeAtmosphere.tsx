@@ -13,6 +13,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../theme';
 import type { ThemeColors } from '../theme';
+import { AERO_HUES, glaze } from '../design/hues';
 
 interface ArtProps { colors: ThemeColors; isDark: boolean }
 const dataProps = (map: Record<string, string> | undefined) => (map ? { dataSet: map } as object : {});
@@ -74,9 +75,9 @@ const AtlantisArt: React.FC<ArtProps> = ({ colors, isDark }) => {
 
 const Bubble: React.FC<{ cx: number; cy: number; r: number }> = ({ cx, cy, r }) => (
   <G>
-    <Circle cx={cx} cy={cy} r={r} fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.62)" strokeWidth={1.2} />
-    <Path d={`M${cx - r * 0.5} ${cy - r * 0.2} A ${r * 0.58} ${r * 0.58} 0 0 1 ${cx - r * 0.05} ${cy - r * 0.6}`} fill="none" stroke="rgba(255,255,255,0.92)" strokeWidth={1.4} strokeLinecap="round" />
-    <Circle cx={cx + r * 0.45} cy={cy + r * 0.45} r={Math.max(1, r * 0.12)} fill="rgba(255,255,255,0.65)" />
+    <Circle cx={cx} cy={cy} r={r} fill={glaze(0.1)} stroke={glaze(0.62)} strokeWidth={1.2} />
+    <Path d={`M${cx - r * 0.5} ${cy - r * 0.2} A ${r * 0.58} ${r * 0.58} 0 0 1 ${cx - r * 0.05} ${cy - r * 0.6}`} fill="none" stroke={glaze(0.92)} strokeWidth={1.4} strokeLinecap="round" />
+    <Circle cx={cx + r * 0.45} cy={cy + r * 0.45} r={Math.max(1, r * 0.12)} fill={glaze(0.65)} />
   </G>
 );
 
@@ -88,18 +89,18 @@ const AeroArt: React.FC<ArtProps & { effects: boolean }> = ({ colors, isDark, ef
         <Svg width={300} height={250} viewBox="0 0 300 250">
           <Defs>
             <RadialGradient id="aeroGlowLight" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#7CC9FF" stopOpacity="0.55" />
-              <Stop offset="0.55" stopColor="#A9DEFF" stopOpacity="0.25" />
-              <Stop offset="1" stopColor="#A9DEFF" stopOpacity="0" />
+              <Stop offset="0" stopColor={AERO_HUES.sky} stopOpacity="0.55" />
+              <Stop offset="0.55" stopColor={AERO_HUES.ice} stopOpacity="0.25" />
+              <Stop offset="1" stopColor={AERO_HUES.ice} stopOpacity="0" />
             </RadialGradient>
             <RadialGradient id="aeroGlowDark" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#3A9BFF" stopOpacity="0.6" />
-              <Stop offset="0.55" stopColor="#2A6FD6" stopOpacity="0.28" />
-              <Stop offset="1" stopColor="#2A6FD6" stopOpacity="0" />
+              <Stop offset="0" stopColor={AERO_HUES.blue} stopOpacity="0.6" />
+              <Stop offset="0.55" stopColor={AERO_HUES.deepBlue} stopOpacity="0.28" />
+              <Stop offset="1" stopColor={AERO_HUES.deepBlue} stopOpacity="0" />
             </RadialGradient>
             <RadialGradient id="aeroPink" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#FFD6F0" stopOpacity={isDark ? '0.34' : '0.55'} />
-              <Stop offset="1" stopColor="#FFD6F0" stopOpacity="0" />
+              <Stop offset="0" stopColor={AERO_HUES.pink} stopOpacity={isDark ? '0.34' : '0.55'} />
+              <Stop offset="1" stopColor={AERO_HUES.pink} stopOpacity="0" />
             </RadialGradient>
           </Defs>
           <Circle cx={160} cy={90} r={170} fill={isDark ? 'url(#aeroGlowDark)' : 'url(#aeroGlowLight)'} />
@@ -112,7 +113,7 @@ const AeroArt: React.FC<ArtProps & { effects: boolean }> = ({ colors, isDark, ef
           <Bubble cx={196} cy={122} r={17} />
           <Bubble cx={272} cy={138} r={10} />
           <Bubble cx={156} cy={36} r={8} />
-          <G stroke="rgba(255,255,255,0.55)" strokeWidth={1.5} fill="none" strokeLinecap="round" opacity={drop}>
+          <G stroke={glaze(0.55)} strokeWidth={1.5} fill="none" strokeLinecap="round" opacity={drop}>
             <Path d="M84 100 q 18 -16 36 0 t 36 0 t 36 0" />
             <Path d="M108 122 q 15 -12 30 0 t 30 0" />
           </G>
@@ -124,8 +125,8 @@ const AeroArt: React.FC<ArtProps & { effects: boolean }> = ({ colors, isDark, ef
         <Svg width={300} height={200} viewBox="0 0 300 200">
           <Defs>
             <RadialGradient id="aeroTeal" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#6BE0E8" stopOpacity={isDark ? '0.34' : '0.45'} />
-              <Stop offset="1" stopColor="#6BE0E8" stopOpacity="0" />
+              <Stop offset="0" stopColor={AERO_HUES.teal} stopOpacity={isDark ? '0.34' : '0.45'} />
+              <Stop offset="1" stopColor={AERO_HUES.teal} stopOpacity="0" />
             </RadialGradient>
           </Defs>
           <Circle cx={80} cy={150} r={150} fill="url(#aeroTeal)" />
@@ -136,7 +137,7 @@ const AeroArt: React.FC<ArtProps & { effects: boolean }> = ({ colors, isDark, ef
           <Bubble cx={52} cy={152} r={24} />
           <Bubble cx={112} cy={174} r={12} />
           <Bubble cx={30} cy={118} r={8} />
-          <G fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth={1.4} strokeLinecap="round" opacity={drop}>
+          <G fill="none" stroke={glaze(0.5)} strokeWidth={1.4} strokeLinecap="round" opacity={drop}>
             <Path d="M150 176 q 18 -14 36 0 t 36 0 t 36 0" />
             <Path d="M168 158 q 14 -10 28 0 t 28 0" />
           </G>
