@@ -12,7 +12,7 @@ import * as Keychain from 'react-native-keychain';
 export type SearchProvider = 'meta' | 'local' | 'brave' | 'duckduckgo' | 'searxng' | 'exa' | 'parallel' | 'tavily';
 
 export const PROVIDERS: { id: SearchProvider; name: string; needs: 'none' | 'url' | 'key'; note: string }[] = [
-  { id: 'meta', name: 'Built-in metasearch', needs: 'none', note: 'Like SearXNG, but inside the app: asks DuckDuckGo, Brave, Mojeek and Wikipedia at the same time and merges the results. No server, no key.' },
+  { id: 'meta', name: 'Built-in metasearch', needs: 'none', note: 'Like SearXNG, but inside the app: asks Bing, Google News, DuckDuckGo, Brave, Mojeek and Wikipedia at the same time and merges the results. No server, no key.' },
   { id: 'local', name: 'Local SearXNG', needs: 'none', note: 'SearXNG running on this PC (Windows app). Set it up once below; Atlantis starts it when you search and uses the built-in metasearch when it is off.' },
   { id: 'searxng', name: 'SearXNG server', needs: 'url', note: 'Your own or a public SearXNG server. JSON output must be enabled on the server (search.formats: json).' },
   { id: 'duckduckgo', name: 'DuckDuckGo', needs: 'none', note: 'Free, no key.' },
@@ -106,6 +106,9 @@ async function searxng(q: string, n: number, address?: string): Promise<WebResul
   return (j.results || []).slice(0, n).map((x: any) => ({ title: x.title || x.url, url: x.url, snippet: cut(x.content || '') }));
 }
 
+/** A bot check or captcha page instead of results (DuckDuckGo and Mojeek now show these to many apps). */
+const BLOCKED_PAGE = /\banomaly\b|<title>\s*(?:captcha|challenge)|challenge-form|captcha__|verify you are human|unusual traffic/i;
+
 async function duckduckgo(q: string, n: number): Promise<WebResult[]> {
   const r = await timed(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, { headers: { 'User-Agent': UA, Accept: 'text/html' } });
   const html = await r.text();
@@ -123,8 +126,36 @@ async function duckduckgo(q: string, n: number): Promise<WebResult[]> {
     const sn = b.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/);
     out.push({ title: strip(a[2]), url, snippet: sn ? strip(sn[1]) : '' });
   }
+  if (out.length === 0 && BLOCKED_PAGE.test(html)) throw new Error('DuckDuckGo blocked the request (bot check)');
   return out;
 }
+
+/** Clean text from an RSS title or description (Google News wraps its description in escaped HTML). */
+const rssText = (s: string) => strip(decode(s));
+
+/** One RSS feed as search results (the first `n` items with a web link). */
+async function rssSearch(url: string, n: number): Promise<WebResult[]> {
+  const r = await timed(url, { headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/xml, text/xml' } });
+  const xml = await r.text();
+  const out: WebResult[] = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    if (out.length >= n) break;
+    const body = m[1];
+    const field = (tag: string) => body.match(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`))?.[1] ?? '';
+    const link = decode(field('link').trim());
+    const title = rssText(field('title'));
+    if (!/^https?:\/\//.test(link) || !title) continue;
+    out.push({ title, url: link, snippet: cut(rssText(field('description'))) });
+  }
+  return out;
+}
+
+/** Bing's own RSS results page: the general web engine that still answers without a key or a captcha. */
+const bing = (q: string, n: number) => rssSearch(`https://www.bing.com/search?format=rss&q=${encodeURIComponent(q)}`, n);
+
+/** Questions about something happening now (news, weather, prices, scores) also ask Google News. */
+const ASKS_NEWS = /\b(today|tonight|tomorrow|yesterday|latest|news|breaking|current|currently|now|live|update|updates|weather|forecast|storm|storms|hurricane|tornado|flood|warning|watch|alert|price|prices|stock|market|score|game|match|election|vote|2025|2026|2027|this (week|month|year))\b/i;
+const googleNews = (q: string, n: number) => rssSearch(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`, n);
 
 async function exa(q: string, n: number): Promise<WebResult[]> {
   const key = useSearchSettings.getState().keys.exa;
@@ -174,6 +205,7 @@ async function mojeek(q: string, n: number): Promise<WebResult[]> {
     const sn = b.match(/<p class="s">([\s\S]*?)<\/p>/);
     out.push({ title: strip(a[2]), url: decode(a[1]), snippet: sn ? strip(sn[1]) : '' });
   }
+  if (out.length === 0 && BLOCKED_PAGE.test(html)) throw new Error('Mojeek blocked the request (bot check)');
   return out;
 }
 
@@ -192,11 +224,10 @@ const norm = (u?: string) =>
 
 /** SearXNG-style: query several engines in parallel, merge, dedupe, rank by agreement. */
 async function meta(q: string, n: number, braveFallback?: (q: string) => Promise<WebResult[]>): Promise<WebResult[]> {
-  const engines: [string, Promise<WebResult[]>][] = [
-    ['DuckDuckGo', duckduckgo(q, 8)],
-    ['Mojeek', mojeek(q, 8)],
-    ['Wikipedia', wikipedia(q, 3)],
-  ];
+  const engines: [string, Promise<WebResult[]>][] = [];
+  // News questions put Google News first: its headlines are dated and on topic, where a web engine may match a single word.
+  if (ASKS_NEWS.test(q)) engines.push(['Google News', googleNews(q, 8)]);
+  engines.push(['Bing', bing(q, 8)], ['DuckDuckGo', duckduckgo(q, 8)], ['Mojeek', mojeek(q, 8)], ['Wikipedia', wikipedia(q, 3)]);
   if (braveFallback) engines.push(['Brave', braveFallback(q)]);
   const settled = await Promise.allSettled(engines.map((e) => e[1]));
   // Every engine failed (offline, blocked): report the failure instead of "no results".
@@ -206,7 +237,7 @@ async function meta(q: string, n: number, braveFallback?: (q: string) => Promise
   }
   const merged = new Map<string, WebResult & { score: number; engines: string[] }>();
   settled.forEach((res, ei) => {
-    if (res.status !== 'fulfilled') return;
+    if (res.status !== 'fulfilled' || !Array.isArray(res.value)) return;
     res.value.forEach((r, rank) => {
       const key = norm(r.url) || r.title.toLowerCase();
       const cur = merged.get(key);
@@ -254,8 +285,8 @@ export async function searchWeb(q: string, braveFallback: (q: string) => Promise
   const order: SearchProvider[] = (
     provider === 'meta' ? ['meta']
       : provider === 'local' ? ['local', 'meta'] // both stay on engines the person already chose: SearXNG's own, then the same kind inside the app
-      : provider === 'duckduckgo' ? ['duckduckgo', 'brave']
-        : provider === 'brave' ? ['brave', 'duckduckgo']
+      : provider === 'duckduckgo' ? ['duckduckgo', 'brave', 'meta']
+        : provider === 'brave' ? ['brave', 'duckduckgo', 'meta']
           : [provider]
   ) as SearchProvider[];
   const notes: string[] = [];

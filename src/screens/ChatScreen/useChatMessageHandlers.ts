@@ -7,8 +7,10 @@ import logger from '../../utils/logger';
 import { modelResidencyManager } from '../../services/modelResidency';
 import { hardwareService } from '../../services/hardware';
 import { diagnosticChatId } from '../../services/tools/chatPrivacy';
+import { generationService, imageGenerationService } from '../../services';
+import { useChatStore } from '../../stores';
 import {
-  regenerateResponseFn, executeDeleteConversationFn, handleImageGenerationFn,
+  regenerateResponseFn, executeDeleteConversationFn, handleImageGenerationFn, handleStopFn,
   recordedTurnKind,
 } from './useChatGenerationActions';
 import type { GenerationDeps } from './useChatGenerationActions';
@@ -51,9 +53,23 @@ async function retryFromAssistantMessage({ message, genDeps, p, convId, msgs }: 
   }
 }
 
+/** True while a resend is already running, so a second tap cannot start a second reply for the same message. */
+let resendInFlight = false;
+
+/** Stops a reply that is still reading or writing, and waits for it, before the resend replaces it. */
+async function stopReplyIfRunning(genDeps: GenerationDeps): Promise<void> {
+  if (imageGenerationService.getState().isGenerating) {
+    await imageGenerationService.cancelGeneration().catch(logIgnored('cancelling an image reply for a resend'));
+  }
+  if (generationService.getState().isGenerating) {
+    await handleStopFn(genDeps);
+  }
+}
+
 export async function handleRetryMessageFn(
   message: Message, genDeps: GenerationDeps, p: RetryParams,
 ): Promise<void> {
+  if (resendInFlight) { logger.log('[RESEND-SM] retry ignored: a resend is already running'); return; }
   const msgs = p.activeConversation?.messages || [];
   // Memory breakdown at the crash-prone moment: the JetsamEvent shows the app
   // hitting the ~2GB per-process limit, but not WHAT's resident. Dump it so we see
@@ -70,9 +86,20 @@ export async function handleRetryMessageFn(
   if (!p.activeConversationId) { logger.log('[RESEND-SM] retry BAIL: no conv'); return; }
   // Stop any in-flight TTS before deleting messages (no-op without the voice feature)
   callHook(HOOKS.audioStop);
-  const ctx: RetryCtx = { message, genDeps, p, convId: p.activeConversationId, msgs };
-  if (message.role === 'user') await retryFromUserMessage(ctx);
-  else await retryFromAssistantMessage(ctx);
+  resendInFlight = true;
+  try {
+    const convId = p.activeConversationId;
+    // A reply may still be reading or writing (Resend is often tapped during a slow wait). Stop it first and
+    // wait, so the new turn is not dropped and an old reply can never land beside the new one.
+    await stopReplyIfRunning(genDeps);
+    // Read the messages AFTER the stop: it may have saved a partial reply, which the resend now replaces.
+    const latest = useChatStore.getState().conversations.find((c) => c.id === convId)?.messages ?? msgs;
+    const ctx: RetryCtx = { message, genDeps, p, convId, msgs: latest };
+    if (message.role === 'user') await retryFromUserMessage(ctx);
+    else await retryFromAssistantMessage(ctx);
+  } finally {
+    resendInFlight = false;
+  }
 }
 
 type EditParams = {
@@ -90,9 +117,12 @@ export async function handleEditMessageFn(genDeps: GenerationDeps, p: EditParams
   // Same as retry: no model loaded → alert instead of a silent no-op.
   if (!p.hasActiveModel) { genDeps.setAlertState(showAlert('No Model Selected', 'Please select a model first.')); return; }
   if (!p.activeConversationId) return;
+  // An edit that resends must not race a reply that is still reading or writing.
+  await stopReplyIfRunning(genDeps);
   // Preserve the turn's modality across an edit: an edited image prompt re-runs the image pipeline
   // (read BEFORE the update/delete strips the reply that records it), not a re-classification.
-  const recordedKind = recordedTurnKind(p.activeConversation?.messages || [], p.message.id);
+  const msgs = useChatStore.getState().conversations.find((c) => c.id === p.activeConversationId)?.messages ?? p.activeConversation?.messages ?? [];
+  const recordedKind = recordedTurnKind(msgs, p.message.id);
   p.updateMessageContent(p.activeConversationId, p.message.id, p.newContent);
   p.deleteMessagesAfter(p.activeConversationId, p.message.id);
   await regenerateResponseFn(genDeps, { setDebugInfo: p.setDebugInfo, userMessage: { ...p.message, content: p.newContent }, recordedKind });

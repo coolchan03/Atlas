@@ -88,6 +88,8 @@ class LLMService {
   private lastTokenAt = 0;
   /** Stalled after the app was in the background: longer than this without a token, the reply is treated as lost. */
   private static readonly STALL_MS = 20000;
+  /** Time given to tokens and a completion that arrived while the app was away to reach JS before the reply counts as lost. */
+  private static readonly STALL_GRACE_MS = 3000;
   private readonly backgroundWatch = (() => {
     try { return AppState.addEventListener('change', (state) => { if (state === 'active') this.recoverStalledReply(); }); }
     catch { return null; }
@@ -1113,9 +1115,16 @@ class LLMService {
   private recoverStalledReply(): void {
     if (!this.isGenerating || !this.lastTokenAt) return;
     if (Date.now() - this.lastTokenAt < LLMService.STALL_MS) return;
-    logger.warn('[LLM] reply stalled while the app was in the background; stopping it');
-    this.lastTokenAt = 0;
-    this.stopGeneration().catch(logIgnored('llm recoverStalledReply'));
+    const seenAt = this.lastTokenAt;
+    // Tokens, and a completion that finished while the app was away, reach JS only now. Let them land first:
+    // a reply that moved on in the background must not be stopped just because JS could not see it.
+    setTimeout(() => {
+      if (!this.isGenerating || this.lastTokenAt !== seenAt) return;
+      if (Date.now() - this.lastTokenAt < LLMService.STALL_MS) return;
+      logger.warn('[LLM] reply stalled while the app was in the background; stopping it');
+      this.lastTokenAt = 0;
+      this.stopGeneration().catch(logIgnored('llm recoverStalledReply'));
+    }, LLMService.STALL_GRACE_MS);
   }
 
   async stopGeneration(): Promise<void> {

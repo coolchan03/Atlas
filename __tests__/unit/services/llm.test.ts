@@ -2601,4 +2601,46 @@ describe('LLMService', () => {
       expect((llmService as any).hasVisionInputs([withImage()])).toBe(false);
     });
   });
+
+  // A reply that Android froze while the app was away is stopped when the app comes back. Tokens and a
+  // completion that arrived in the meantime are delivered only on return, so first give them time to land.
+  describe('recoverStalledReply (app back from the background)', () => {
+    afterEach(() => { jest.useRealTimers(); });
+
+    it('waits a moment for what arrived while away, then stops a reply that is still stalled', () => {
+      jest.useFakeTimers();
+      const stop = jest.spyOn(llmService, 'stopGeneration').mockResolvedValue(undefined);
+      (llmService as any).isGenerating = true;
+      (llmService as any).lastTokenAt = Date.now() - 60000;
+      (llmService as any).recoverStalledReply();
+      expect(stop).not.toHaveBeenCalled(); // not stopped before the queued work can land
+      jest.advanceTimersByTime(3000);
+      expect(stop).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not stop a reply whose tokens or completion land during that moment', () => {
+      jest.useFakeTimers();
+      const stop = jest.spyOn(llmService, 'stopGeneration').mockResolvedValue(undefined);
+      (llmService as any).isGenerating = true;
+      (llmService as any).lastTokenAt = Date.now() - 60000;
+      (llmService as any).recoverStalledReply();
+      (llmService as any).lastTokenAt = Date.now(); // a token arrived from the background
+      jest.advanceTimersByTime(5000);
+      expect(stop).not.toHaveBeenCalled();
+      (llmService as any).recoverStalledReply();
+      (llmService as any).isGenerating = false; // the completion landed
+      jest.advanceTimersByTime(5000);
+      expect(stop).not.toHaveBeenCalled();
+    });
+
+    it('leaves a reply that is still reading the prompt alone, since it has no token yet', () => {
+      jest.useFakeTimers();
+      const stop = jest.spyOn(llmService, 'stopGeneration').mockResolvedValue(undefined);
+      (llmService as any).isGenerating = true;
+      (llmService as any).lastTokenAt = 0;
+      (llmService as any).recoverStalledReply();
+      jest.advanceTimersByTime(60000);
+      expect(stop).not.toHaveBeenCalled();
+    });
+  });
 });

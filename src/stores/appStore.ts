@@ -77,7 +77,7 @@ type AppSettings = {
    *  'conservative' = one model at a time; 'balanced' = co-reside within budget;
    *  'aggressive' = co-reside with a larger RAM commitment. */
   modelLoadingMode?: 'conservative' | 'balanced' | 'aggressive';
-  cacheType: CacheType; showGenerationDetails: boolean; enabledTools: string[]; toolsOffByDefault?: boolean; studyToolsAdded?: boolean; stepsToolAdded?: boolean;
+  cacheType: CacheType; showGenerationDetails: boolean; enabledTools: string[]; toolsOffByDefault?: boolean; webToolsRestored?: boolean; studyToolsAdded?: boolean; stepsToolAdded?: boolean;
   /** Safe mode: no tools are sent to the model and the tool list is empty until it is turned off. */
   safeMode?: boolean;
   thinkingEnabled: boolean;
@@ -299,7 +299,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   modelLoadingMode: 'balanced',
   cacheType: 'q4_0' as CacheType,
   showGenerationDetails: false,
-  enabledTools: [],
+  enabledTools: ['web_search', 'read_url'],
   thinkingEnabled: false,
   workThroughSteps: false,
   sendWhileBusy: 'queue',
@@ -314,11 +314,19 @@ export const RESET_KEEPS = ['enabledTools', 'safeMode', 'thinkingEnabled', 'work
 
 function migrateEnabledTools(merged: any): void {
   const settings = merged.settings;
-  if (!settings?.enabledTools || settings.toolsOffByDefault) return;
-  // Once: no tool is on by default any more, so a model is never handed tools a chat did not ask for. The tools that used to come
-  // switched on (web search, read link, knowledge base, study tools, steps) are turned off here; anything else the person chose stays.
-  const oldDefaults = new Set(['web_search', 'read_url', 'search_knowledge_base', 'work_in_steps', ...STUDY_TOOL_IDS]);
-  merged.settings = { ...settings, enabledTools: (settings.enabledTools as string[]).filter((t) => !oldDefaults.has(t)), toolsOffByDefault: true, studyToolsAdded: true, stepsToolAdded: true };
+  if (!settings?.enabledTools) return;
+  if (!settings.toolsOffByDefault) {
+    // Once: the extra tools are no longer on by default, so a model is never handed tools a chat did not ask for.
+    // Web search and reading links stay: searching the Internet is basic chat behaviour, and people expect it to work.
+    const oldDefaults = new Set(['search_knowledge_base', 'work_in_steps', ...STUDY_TOOL_IDS]);
+    merged.settings = { ...settings, enabledTools: (settings.enabledTools as string[]).filter((t) => !oldDefaults.has(t)), toolsOffByDefault: true, studyToolsAdded: true, stepsToolAdded: true };
+  }
+  // One-time repair for installs that ran the older migration, which turned web search and reading links off.
+  const s = merged.settings;
+  if (s.webToolsRestored) return;
+  const tools: string[] = Array.isArray(s.enabledTools) ? s.enabledTools : [];
+  const restored = ['web_search', 'read_url'].filter((t) => !tools.includes(t));
+  merged.settings = { ...s, enabledTools: [...tools, ...restored], webToolsRestored: true };
 }
 
 // The removed MCP context auto-boost pinned context to 32768 (and maxTokens to 8192 /

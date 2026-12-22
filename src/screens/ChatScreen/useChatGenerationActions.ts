@@ -982,6 +982,13 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   }
   logger.log(`[RESEND-SM] regenerate start userMsg=${diagnosticChatId(deps.activeConversationId ?? undefined) === 'session-only' ? 'session-only' : userMessage.id} conv=${diagnosticChatId(deps.activeConversationId ?? undefined)} hasActiveModel=${deps.hasActiveModel} isRemote=${deps.activeModelInfo?.isRemote} hasActiveModelObj=${!!deps.activeModel} recordedKind=${recordedKind ?? 'none'}`);
   if (!deps.activeConversationId || !deps.hasActiveModel) { logger.log('[RESEND-SM] regenerate BAIL: no conv or no active model'); return; }
+  // A reply that is still running would make the generation below return early (and its session end), leaving the
+  // user with a dropped resend or an old reply beside the new one. Say so instead of doing nothing.
+  if (generationService.getState().isGenerating || imageGenerationService.getState().isGenerating) {
+    logger.log('[RESEND-SM] regenerate BAIL: another reply is still running');
+    deps.setAlertState(showAlert('Still answering', 'Wait for the current reply to finish, or press Stop, then try again.'));
+    return;
+  }
   await modelResidencyManager.reclaimSttForGeneration(); // free idle Whisper before the LLM reload (memory-tight)
   const targetConversationId = deps.activeConversationId;
   const messageTextForRoute = appendAttachmentText(userMessage.content, userMessage.attachments);
