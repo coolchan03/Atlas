@@ -16,6 +16,7 @@ import { WorkFolderSection } from './WorkFolderSection';
 import { ShellModeSection } from './ShellModeSection';
 import { logIgnored } from '../utils/logIgnored';
 import { ScreenControlSection } from '../windowsHost/ScreenControlSection';
+import { MailAccountSection } from '../windowsHost/MailAccountSection';
 import { VercelTokenSection } from '../devlinks/VercelTokenSection';
 
 /** Reads a project file from the workspace. A missing file gives null. */
@@ -78,6 +79,7 @@ export const CodingRulesScreen: React.FC<Props> = ({ projectId = '', embedded = 
         <WorkFolderSection />
         <ShellModeSection />
         <ScreenControlSection />
+        <MailAccountSection />
         <VercelTokenSection />
         <DependencyApprovalCard />
         <Text style={styles.title}>Last coding run</Text>

@@ -47,13 +47,24 @@ describe('long-task tools', () => {
 
   it('asks for an idea or project before writing a book, and starts one in a new writing project with an idea', async () => {
     expect(await runWriteBookTool({}, {})).toMatch(/Give me the idea/);
-    const result = await runWriteBookTool({ title: 'The Lighthouse', idea: 'A keeper and a storm' }, {});
+    const result = await runWriteBookTool({ title: 'The Lighthouse', idea: 'A keeper and a storm', length: 'short' }, {});
     expect(result).toMatch(/Started the book "The Lighthouse"/);
     expect(result).toMatch(/runs in the background/);
+    expect(result).toContain('Short story');
     const created = useProjectStore.getState().projects.find((p) => p.name === 'The Lighthouse');
     expect(created?.kind).toBe('writing');
     const run = useBookRuns.getState().runs[0];
-    expect(run).toMatchObject({ title: 'The Lighthouse', projectId: created?.id, premise: 'A keeper and a storm' });
+    expect(run).toMatchObject({ title: 'The Lighthouse', projectId: created?.id, premise: 'A keeper and a storm', length: 'short' });
+  });
+
+  it('asks how long the story should be before starting when no length is given', async () => {
+    const before = useBookRuns.getState().runs.length;
+    const answer = await runWriteBookTool({ title: 'No length', idea: 'A tale' }, {});
+    expect(answer).toMatch(/how long the story should be/);
+    expect(answer).toContain('short story');
+    expect(answer).toContain('epic');
+    expect(useBookRuns.getState().runs).toHaveLength(before);
+    expect(useProjectStore.getState().projects.some((p) => p.name === 'No length')).toBe(false);
   });
 
   it('starts a book from what was discussed in a chat outside a project, with no idea given', async () => {
@@ -66,12 +77,13 @@ describe('long-task tools', () => {
       ],
     }] } as never);
     try {
-      const result = await runWriteBookTool({}, { conversationId: 'chat-1' });
+      const result = await runWriteBookTool({ length: 'novella' }, { conversationId: 'chat-1' });
       expect(result).toMatch(/starts from what you discussed in this chat/);
       const created = useProjectStore.getState().projects.find((p) => p.name === 'Storm story');
       expect(created?.kind).toBe('writing');
       const run = useBookRuns.getState().runs[0];
       expect(run.projectId).toBe(created?.id);
+      expect(run.length).toBe('novella');
       expect(run.premise).toContain('Me: A keeper and a storm.');
       expect(run.premise).toContain('Shelly: Let the lighthouse bell crack in chapter three.');
     } finally {

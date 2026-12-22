@@ -83,6 +83,25 @@ it('tries again when the model is busy, so one busy moment does not stop an over
   expect(run(id).status).toBe('done');
 });
 
+it('writes a one-chapter short story and gives its length to the outline and prose prompts', async () => {
+  (completeSmallTask as jest.Mock).mockImplementation(async (m: Array<{ content: string }>) => (/Write the outline/.test(m[0].content) ? '1. Only Chapter' : 'short text'));
+  const id = useBookRuns.getState().add({ projectId: 'p1', title: 'Tiny Tale', premise: 'A small adventure', length: 'short' });
+  expect(await runBook(id, { retries: 0, retryDelayMs: 0 })).toBe('done');
+  const prompts = (completeSmallTask as jest.Mock).mock.calls.map((c: Array<Array<{ content: string }>>) => c[0][0].content);
+  expect(prompts[1]).toContain('Between 1 and 3 chapters');
+  expect(prompts[1]).toContain('2,000 to 7,500 words');
+  expect(prompts.some((p: string) => /Target length for this chapter: about 2500 words/.test(p))).toBe(true);
+  expect(run(id).chapters).toEqual(['Only Chapter']);
+  expect(saved['Book - Published.md']).toContain('## Chapter 1: Only Chapter');
+});
+
+it('trims chapters to the maximum for the chosen story length', async () => {
+  (completeSmallTask as jest.Mock).mockImplementation(async (m: Array<{ content: string }>) => (/Write the outline/.test(m[0].content) ? '1. A\n2. B\n3. C\n4. D\n5. E' : 'text'));
+  const id = useBookRuns.getState().add({ projectId: 'p1', title: 'Tiny Tale', premise: 'A small adventure', length: 'short' });
+  expect(await runBook(id, { retries: 0, retryDelayMs: 0 })).toBe('done');
+  expect(run(id).chapters).toEqual(['A', 'B', 'C']);
+});
+
 it('runs as a step of the overnight plan', async () => {
   const id = newRun();
   const steps = planSteps([{ kind: 'book', runId: id }]);

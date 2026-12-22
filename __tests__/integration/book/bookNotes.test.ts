@@ -101,6 +101,14 @@ it('keeps the person\'s notes when the project already has a story bible', async
   expect(first).toContain('The keeper has a brass key.');
 });
 
+it('keeps the chosen story length on the run and says it in the started message', async () => {
+  const started = await startBook('novel', { title: 'Tiny Tale', idea: 'A small storm', length: 'short' });
+  expect(useBookRuns.getState().runs[0].length).toBe('short');
+  expect(started.message).toMatch(/^Started the book "Tiny Tale" as a short story/);
+  expect(started.message).toContain('2,000 to 7,500 words');
+  expect(started.message).toContain('1 to 3 chapters');
+});
+
 it('includes the notes when a book is started by Write a book from the project page', async () => {
   useJournal.setState({ entries: [{ day: '2026-12-03', text: 'A brass key in every chapter.', mood: null, updatedAt: 1 }] });
   mockDocs.novel = [{ id: 5, name: 'Lighthouse notes.md' }];

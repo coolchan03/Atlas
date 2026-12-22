@@ -11,6 +11,7 @@ const ocrLib = require('./ocr.cjs');
 const searxngLib = require('./searxng.cjs');
 const vscodeLib = require('./vscode.cjs');
 const mcpStdioLib = require('./mcpStdio.cjs');
+const mailLib = require('./mail.cjs');
 
 let searx = null;
 let mcpStdio = null;
@@ -65,7 +66,23 @@ function ocrScreenText(result, read) {
   return lines.join(' | ').slice(0, 4000);
 }
 
-function register({ ipcMain, electron, diskfs, userData, send }) {
+const MAIL_CONFIG_KEY = 'mail.config';
+const MAIL_PASS_KEY = 'mail.password';
+
+function register({ ipcMain, electron, diskfs, userData, send, secrets }) {
+  const secretStore = secrets || { get: () => null, set: () => { throw new Error('The secrets store is not ready.'); }, remove: () => {} };
+  const mailConfig = () => {
+    const raw = secretStore.get(MAIL_CONFIG_KEY);
+    if (!raw) return null;
+    try { return mailLib.validateConfig(JSON.parse(raw)); } catch { return null; }
+  };
+  const mailAuth = () => {
+    const config = mailConfig();
+    if (!config) throw new Error('No email account is connected yet. Open Coding rules, then Email account, and add your address and app password.');
+    const password = secretStore.get(MAIL_PASS_KEY);
+    if (!password) throw new Error('Add your mail app password under Coding rules, then Email account.');
+    return { config, password };
+  };
   const screen = screenLib.create({ capture: () => captureScreen(electron, diskfs) });
   const lookWithText = async (req) => {
     const result = await screen.look(req);
@@ -106,6 +123,21 @@ function register({ ipcMain, electron, diskfs, userData, send }) {
     'vscode:find': () => vscodeLib.find(),
     'vscode:open': (req) => vscodeLib.open({ ...req, real: diskfs.real }),
     'mcp:request': (req) => mcpStdio.request(req.server, req.payload),
+    'mail:status': () => { const account = mailConfig(); return account ? { configured: true, account, hasPassword: !!secretStore.get(MAIL_PASS_KEY) } : { configured: false }; },
+    'mail:save': (req) => {
+      const clean = mailLib.validateConfig(req);
+      const typed = typeof req.password === 'string' ? req.password.trim() : '';
+      const password = typed || secretStore.get(MAIL_PASS_KEY);
+      if (!password) throw new Error('Enter your app password.');
+      secretStore.set(MAIL_CONFIG_KEY, JSON.stringify(clean));
+      secretStore.set(MAIL_PASS_KEY, password);
+      return { ok: true, account: clean, hasPassword: true };
+    },
+    'mail:clear': () => { secretStore.remove(MAIL_CONFIG_KEY); secretStore.remove(MAIL_PASS_KEY); return { ok: true }; },
+    'mail:test': async () => { const { config, password } = mailAuth(); return mailLib.imapCheck({ config, password }); },
+    'mail:list': async (req) => { const { config, password } = mailAuth(); return mailLib.imapList({ config, password, query: req.query || '', limit: req.limit, unreadOnly: !!req.unreadOnly }); },
+    'mail:read': async (req) => { const { config, password } = mailAuth(); return mailLib.imapRead({ config, password, uid: req.uid }); },
+    'mail:send': async (req) => { const { config, password } = mailAuth(); return mailLib.smtpSend({ config, password, to: req.to, cc: req.cc, subject: req.subject, body: req.body, inReplyTo: req.inReplyTo, references: req.references }); },
   };
   for (const [name, fn] of Object.entries(handlers)) {
     ipcMain.handle(`ext:${name}`, async (_e, req) => {
@@ -113,7 +145,7 @@ function register({ ipcMain, electron, diskfs, userData, send }) {
     });
   }
   // The Windows app sets local SearXNG up by itself on first run, so search works without a manual step.
-  if (process.platform === 'win32' && process.env.ATLAS_SELFTEST !== '1' && process.env.ATLAS_NO_AUTO_INSTALL !== '1') {
+  if (process.platform === 'win32' && process.env.ATLAS_SELFTEST !== '1' && process.env.ATLAS_NO_AUTO_INSTALL !== '1' && !secretStore.__testNoAutoInstall) {
     void searx.autoInstall().catch(() => {});
   }
 }
@@ -123,4 +155,4 @@ function stopAll() {
   try { mcpStdio?.stopAll(); } catch { /* already stopped */ }
 }
 
-module.exports = { register, stopAll, captureScreen, screenFrame, ocrScreenText };
+module.exports = { register, stopAll, captureScreen, screenFrame, ocrScreenText, MAIL_CONFIG_KEY, MAIL_PASS_KEY };

@@ -1,0 +1,116 @@
+/**
+ * Runs one lead search, saves the new leads and builds the plain text the chat and notices show.
+ * Used by the find_leads tool, the leads card and the scheduled daily lead watch.
+ */
+import { fetchLeadsOnline, type LeadKind, type WebSearcher } from './searchLeads';
+import type { Lead, LeadSource } from './publicLeads';
+import { useLeads, type StoredLead } from './leadStore';
+
+export type { LeadKind } from './searchLeads';
+
+export interface FindLeadsInput {
+  query: string;
+  kind?: LeadKind;
+  area?: string;
+  projectId?: string;
+  /** Set false to look without saving. Default true. */
+  save?: boolean;
+  webSearch?: WebSearcher;
+  now?: number;
+}
+
+export interface LeadSearchResult {
+  query: string;
+  kind: LeadKind;
+  found: Lead[];
+  /** Leads not stored before this search. */
+  fresh: StoredLead[];
+  failed: string[];
+  receivedAt: number;
+}
+
+const SOURCE_LABEL: Record<LeadSource, string> = {
+  reddit: 'Reddit', craigslist: 'Craigslist', hackernews: 'Hacker News', remotive: 'Remotive', web: 'Public web',
+};
+
+export const leadSourceLabel = (source: LeadSource): string => SOURCE_LABEL[source] ?? 'Public web';
+
+/** The search words to use when the person leaves the query empty: their ideal client or job wishes. */
+export function defaultLeadQuery(kind: LeadKind, projectId?: string): string {
+  if (kind === 'jobs') {
+    const { useJobPreferences } = require('../jobs/jobPreferences') as typeof import('../jobs/jobPreferences');
+    const p = useJobPreferences.getState().preferences;
+    return [p.roles, p.locations].map((s) => s.trim()).filter(Boolean).join(' ').trim();
+  }
+  const { usePractice } = require('../practice/practiceStore') as typeof import('../practice/practiceStore');
+  const { useProjectStore } = require('../stores/projectStore') as typeof import('../stores/projectStore');
+  const project = projectId ? useProjectStore.getState().getProject(projectId) : undefined;
+  const ws = usePractice.getState().getWorkspace(project?.kind === 'business' ? projectId : undefined);
+  return [ws.idealClient, ws.business].map((s) => s.trim()).filter(Boolean).join(' ').trim();
+}
+
+/** Searches the public sources, saves new leads unless save is false, and returns what was found. */
+export async function runLeadSearch(input: FindLeadsInput): Promise<LeadSearchResult> {
+  const kind = input.kind ?? 'clients';
+  const query = input.query.trim() || defaultLeadQuery(kind, input.projectId);
+  const receivedAt = input.now ?? Date.now();
+  if (!query) return { query, kind, found: [], fresh: [], failed: [], receivedAt };
+  const { leads, failed } = await fetchLeadsOnline({
+    query, kind, area: input.area, webSearch: input.webSearch, includeSocial: true,
+  });
+  if (input.save === false) return { query, kind, found: leads, fresh: [], failed, receivedAt };
+  const fresh = useLeads.getState().ingest(leads, { query, projectId: input.projectId, now: receivedAt });
+  useLeads.getState().markChecked(input.projectId, receivedAt);
+  return { query, kind, found: leads, fresh, failed, receivedAt };
+}
+
+const clip = (text: string, n: number): string => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
+
+/** Plain lines for one lead: source, title, link and a short piece of the post. */
+export function formatLeadLines(leads: Array<Lead | StoredLead>, limit = 12): string {
+  return leads.slice(0, limit).map((lead, i) => {
+    const where = lead.source === 'web' ? `${leadSourceLabel(lead.source)} (${lead.place})` : leadSourceLabel(lead.source);
+    const snippet = lead.snippet ? `\n   ${clip(lead.snippet, 180)}` : '';
+    return `${i + 1}. [${where}] ${lead.title}\n   ${lead.url}${snippet}`;
+  }).join('\n');
+}
+
+/** The text of the scheduled check: only the new leads, with the source of each. */
+export function formatLeadReport(result: LeadSearchResult): string {
+  const what = result.kind === 'jobs' ? 'job leads' : 'client leads';
+  const heading = result.fresh.length
+    ? `Found ${result.fresh.length} new ${what} for "${result.query}".`
+    : `No new ${what} for "${result.query}" this time (${result.found.length} public posts matched, all seen before).`;
+  const lines = result.fresh.length ? `\n\n${formatLeadLines(result.fresh)}` : '';
+  const failed = result.failed.length ? `\n\nCould not read: ${result.failed.join(', ')}.` : '';
+  const next = result.fresh.length
+    ? '\n\nOpen Find clients or Job applications to save a lead. Public posts only; Atlantis did not contact anyone.'
+    : '';
+  return `${heading}${lines}${failed}${next}`;
+}
+
+/** Creates one daily lead check, or says one like it already exists. Uses the saved query or profile. */
+export function createLeadWatch(input: { query?: string; kind?: LeadKind; area?: string; projectId?: string }, time?: { hour: number; minute: number }): string {
+  const { useSchedule } = require('../schedule/store') as typeof import('../schedule/store');
+  const { parseClock } = require('../schedule/due') as typeof import('../schedule/due');
+  const kind = input.kind ?? 'clients';
+  const query = (input.query ?? '').trim() || defaultLeadQuery(kind, input.projectId);
+  if (!query) {
+    return kind === 'jobs'
+      ? 'Add the roles and places you want in Job applications first, or give the words to search for.'
+      : 'Tell me who you want as clients first (your ideal client), or give the words to search for.';
+  }
+  const clock = time ?? parseClock('08:00') ?? { hour: 8, minute: 0 };
+  const area = input.area?.trim() || undefined;
+  const tasks = useSchedule.getState().tasks;
+  const existing = tasks.find((t) => t.kind === 'leads' && t.enabled && t.prompt === query
+    && (t.lead?.kind ?? 'clients') === kind && (t.lead?.projectId ?? '') === (input.projectId ?? ''));
+  const timeText = `${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`;
+  if (existing) return `A lead check for "${query}" is already set for ${timeText} every day. Change it in Scheduled tasks.`;
+  const name = `${kind === 'jobs' ? 'Job leads' : 'Client leads'}: ${query}`.slice(0, 60);
+  useSchedule.getState().add({
+    name, kind: 'leads', prompt: query, repeat: 'daily', hour: clock.hour, minute: clock.minute,
+    lead: { kind, ...(area ? { area } : {}), ...(input.projectId ? { projectId: input.projectId } : {}) },
+  });
+  return `Saved a daily lead check for "${query}" at ${timeText}. Each day it searches public posts on Reddit, Hacker News${kind === 'jobs' ? ', Remotive' : ''}, Craigslist when an area is set, and public Facebook and LinkedIn results. It tells you when new leads match.`;
+}

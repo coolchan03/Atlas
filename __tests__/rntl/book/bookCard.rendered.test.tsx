@@ -29,6 +29,20 @@ it('adds a book from an idea and shows its stage', async () => {
   expect(screen.getByText('Stage 1 of 10: Story bible')).toBeTruthy();
 });
 
+it('lets the person pick how long the story is and keeps that length on the run', async () => {
+  const screen = render(<BookCard />);
+  fireEvent.press(screen.getByTestId('book-length-short'));
+  expect(screen.getByTestId('book-length-hint').props.children).toContain('Short story');
+  fireEvent.changeText(screen.getByTestId('book-title'), 'Tiny Tale');
+  fireEvent.changeText(screen.getByTestId('book-idea'), 'A small adventure');
+  fireEvent.press(screen.getByTestId('book-add'));
+
+  await waitFor(() => expect(screen.getByText(/Started the book "Tiny Tale"/)).toBeTruthy());
+  const run = useBookRuns.getState().runs[0];
+  expect(run.length).toBe('short');
+  expect(screen.getByTestId(`book-run-length-${run.id}`).props.children).toContain('Short story');
+});
+
 it('does not add a second book for a project that already has one, and says why', async () => {
   useBookRuns.getState().add({ projectId: 'p1', title: 'First', premise: 'A ship' });
   const screen = render(<BookCard />);

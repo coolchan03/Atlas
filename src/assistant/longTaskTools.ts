@@ -13,6 +13,13 @@ function clean(value: unknown): string {
 }
 
 /** Writes a book from an idea or from the open project's notes, in the background. Returns what to tell the person. */
+const LENGTH_QUESTION = 'Ask the person how long the story should be before starting: short story (about 2,000 to 7,500 words, 1 to 3 chapters), novella (about 20,000 to 40,000 words, 6 to 12 chapters), novel (about 70,000 to 100,000 words, 16 to 30 chapters), or epic (120,000 words or more, 24 to 30 chapters). Then call write_book again with length set to short, novella, novel or epic.';
+
+function normalizeLength(raw: unknown): 'short' | 'novella' | 'novel' | 'epic' | null {
+  const value = clean(raw).toLowerCase();
+  return value === 'short' || value === 'novella' || value === 'novel' || value === 'epic' ? value : null;
+}
+
 export async function runWriteBookTool(args: Record<string, unknown>, context?: Ctx): Promise<string> {
   const { useProjectStore } = require('../stores/projectStore') as typeof import('../stores/projectStore');
   const title = clean(args.title);
@@ -26,18 +33,22 @@ export async function runWriteBookTool(args: Record<string, unknown>, context?: 
   // Outside a project, the talk in this chat is the story idea, so a book starts from what was already discussed.
   const talked = projectId ? null : gatherConversation(context?.conversationId);
   const bookIdea = idea || talked?.text || '';
+  if (!projectId && !bookIdea) return 'Give me the idea for the book, or open this chat in a project with notes or files.';
+  const length = normalizeLength(args.length);
+  if (!length) return LENGTH_QUESTION;
   if (!projectId) {
-    if (!bookIdea) return 'Give me the idea for the book, or open this chat in a project with notes or files.';
     const project = useProjectStore.getState().createProject({
       name: (title || talked?.title || 'My book').slice(0, 80), description: '', systemPrompt: '', kind: 'writing',
     });
     projectId = project.id;
   }
-  const started = await startBook(projectId, { title: title || undefined, idea: bookIdea || undefined, useNotes: args.useNotes !== false });
+  const started = await startBook(projectId, { title: title || undefined, idea: bookIdea || undefined, useNotes: args.useNotes !== false, length });
   if (!started.runId) return started.message;
   void runBook(started.runId).catch(() => undefined);
   const fromChat = !idea && talked ? ' It starts from what you discussed in this chat.' : '';
-  return `${started.message}${fromChat} Writing runs in the background; progress and each finished stage show in Long tasks.`;
+  const { bookLengthSpec } = require('../book/stages') as typeof import('../book/stages');
+  const spec = bookLengthSpec(length);
+  return `${started.message} Length: ${spec.label} (${spec.wordsLabel}, ${spec.minChapters} to ${spec.maxChapters} chapters).${fromChat} Writing runs in the background; progress and each finished stage show in Long tasks.`;
 }
 
 /** Starts a Long run over the project's documents in the background. Returns what to tell the person. */

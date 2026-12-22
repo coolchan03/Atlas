@@ -9,7 +9,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { pauseBook, runBook, useBookRuns, type BookRun } from './bookRun';
 import { startBook } from '../writing/projectActions';
 import { ancestorsOf } from '../stores/projectTree';
-import { PUBLISHED_DOC, STAGES } from './stages';
+import { BOOK_LENGTHS, PUBLISHED_DOC, STAGES, bookLengthSpec, type BookLength } from './stages';
 
 /** The line that says where a book is: its stage and chapter, or that it is finished. */
 export function bookProgress(run: BookRun): string {
@@ -33,6 +33,7 @@ export function BookCard() {
   const [title, setTitle] = useState('');
   const [idea, setIdea] = useState('');
   const [useNotes, setUseNotes] = useState(true);
+  const [length, setLength] = useState<BookLength>('novel');
   const [projectId, setProjectId] = useState('');
   const chosen = projectId || projects[0]?.id || '';
   const [notice, setNotice] = useState('');
@@ -41,7 +42,7 @@ export function BookCard() {
     setNotice('');
     try {
       // One path for every start: a typed idea, or with none, the project's chats and files. It also refuses a second book for a project that already has one.
-      const started = await startBook(chosen, { title: title.trim() || undefined, idea: idea.trim() || undefined, useNotes });
+      const started = await startBook(chosen, { title: title.trim() || undefined, idea: idea.trim() || undefined, useNotes, length });
       setNotice(started.message);
       if (started.runId) { setTitle(''); setIdea(''); }
     } catch (e) {
@@ -57,6 +58,16 @@ export function BookCard() {
       </Text>
       <TextInput value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={colors.textMuted} style={input} testID="book-title" />
       <TextInput value={idea} onChangeText={setIdea} placeholder="The idea for the book" placeholderTextColor={colors.textMuted} multiline style={input} testID="book-idea" />
+      <Text style={[styles.meta, { color: colors.textSecondary }]}>How long should the story be?</Text>
+      <View style={styles.row}>
+        {BOOK_LENGTHS.map((option) => (
+          <Button key={option.id} title={option.label} variant={length === option.id ? 'primary' : 'outline'} size="small"
+            onPress={() => setLength(option.id)} testID={`book-length-${option.id}`} />
+        ))}
+      </View>
+      <Text style={[styles.meta, { color: colors.textMuted }]} testID="book-length-hint">
+        {`${bookLengthSpec(length).label}: ${bookLengthSpec(length).wordsLabel}, ${bookLengthSpec(length).minChapters} to ${bookLengthSpec(length).maxChapters} chapters.`}
+      </Text>
       <View style={styles.switchRow}>
         <Switch value={useNotes} onValueChange={setUseNotes} testID="book-use-notes" accessibilityLabel="Use my notes"
           trackColor={{ false: colors.border, true: colors.primary }} thumbColor={useNotes ? colors.primary : colors.textMuted} />
@@ -74,6 +85,9 @@ export function BookCard() {
       {runs.map((r) => (
         <View key={r.id} style={styles.run} testID={`book-run-${r.id}`}>
           <Text style={[styles.runTitle, { color: colors.text }]}>{r.title}: {STATUS_TEXT[r.status]}</Text>
+          <Text style={[styles.meta, { color: colors.textMuted }]} testID={`book-run-length-${r.id}`}>
+            {`${bookLengthSpec(r.length).label}: ${bookLengthSpec(r.length).wordsLabel}, ${bookLengthSpec(r.length).minChapters} to ${bookLengthSpec(r.length).maxChapters} chapters.`}
+          </Text>
           <Text style={[styles.meta, { color: colors.textMuted }]}>{bookProgress(r)}</Text>
           {!!r.error && <Text style={[styles.meta, { color: colors.error }]} testID={`book-error-${r.id}`}>{r.error}</Text>}
           <View style={styles.row}>

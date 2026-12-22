@@ -32,9 +32,10 @@ describe('bundled full skill packs', () => {
 
   it('keeps the full original instructions and reference files', () => {
     const lead = SKILL_LIBRARY.find((s) => s.name === 'lead-finder')!;
-    expect(lead.body).toContain('Use Apify actors');
-    expect(lead.body).toContain('Part 1: Learn who they sell to');
-    expect(lead.resources?.some((r) => r.name === 'lead-finder-skill.md' && r.text.includes('Lead Finder'))).toBe(true);
+    expect(lead.body).toContain('find_leads');
+    expect(lead.body).toContain('Reddit');
+    expect(lead.body).toContain('Facebook');
+    expect(lead.body).not.toMatch(/Apify|Claude/);
 
     const brand = SKILL_LIBRARY.find((s) => s.name === 'brand-profile')!;
     expect(brand.body.length).toBeGreaterThan(2000);

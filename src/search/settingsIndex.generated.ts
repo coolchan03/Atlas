@@ -59,6 +59,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Keep settings from (latest conversation selected by default)", route: "ChatsTab" },
   { label: "Git steps", route: "CodingRules" },
   { label: "Screen control", route: "CodingRules" },
+  { label: "SMTP uses SSL/TLS directly", route: "CodingRules" },
   { label: "An expert for each topic (the anchor hands over to them)", route: "DailyBrief" },
   { label: "Fun facts (offline library or online Wikipedia)", route: "DailyBrief" },
   { label: "Other voices", route: "DailyBrief" },

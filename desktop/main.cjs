@@ -447,7 +447,7 @@ app.whenReady().then(async () => {
   proto.registerHandlers(webDir());
   setupSession();
   registerIpc();
-  extras.register({ ipcMain, electron: require('electron'), diskfs, userData: data, send: (ch, ev) => win?.webContents.send(ch, ev) });
+  extras.register({ ipcMain, electron: require('electron'), diskfs, userData: data, send: (ch, ev) => win?.webContents.send(ch, ev), secrets });
   buildMenu();
   createWindow();
   if (!isDev) setTimeout(() => void checkForUpdates(), 15000);

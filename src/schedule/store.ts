@@ -7,7 +7,7 @@ import type { RunCondition } from './conditions';
 import { dependencyChoice } from './dependencies';
 import type { LegacyOvernightPlan, PlanItem } from '../overnight/plan';
 
-export type TaskKind = 'prompt' | 'briefing' | 'overnight' | 'routine' | 'watch' | 'github' | 'coding' | 'youtube' | 'earnings' | 'news';
+export type TaskKind = 'prompt' | 'briefing' | 'overnight' | 'routine' | 'watch' | 'github' | 'coding' | 'youtube' | 'earnings' | 'news' | 'leads';
 
 /** The steps of an overnight plan to run at the scheduled time, in order. Tasks saved before ordering hold the old shape, which still runs. */
 export type OvernightPlanChoice = PlanItem[] | LegacyOvernightPlan;
@@ -40,6 +40,8 @@ export interface ScheduledTask {
   saveAudio?: boolean;
   /** An overnight task runs these steps (see overnight/scheduled.ts). */
   plan?: OvernightPlanChoice;
+  /** A daily lead check: the kind of lead, optional Craigslist area and the project it belongs to. */
+  lead?: { kind: 'clients' | 'jobs'; area?: string; projectId?: string };
   createdAt: number;
   /** The time it last finished for (a scheduled time, not "now"), so it runs once per scheduled time. */
   lastRunAt?: number;

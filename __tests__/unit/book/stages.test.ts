@@ -1,5 +1,5 @@
 /** The book stages: the order, the chapter list read from an outline, and what each stage starts from. */
-import { PUBLISHED_DOC, REVIEW_FOR, SOURCE_STAGE, STAGES, parseChapters, stagePrompt } from '../../../src/book/stages';
+import { BOOK_LENGTHS, PUBLISHED_DOC, REVIEW_FOR, SOURCE_STAGE, STAGES, bookLengthSpec, normalizeBookLength, parseChapters, stagePrompt } from '../../../src/book/stages';
 
 it('goes bible, outline, three drafts, the final copy, then two review and revision rounds', () => {
   expect(STAGES.map((s) => s.id)).toEqual(['bible', 'outline', 'rough', 'draft2', 'draft3', 'draft4', 'review1', 'revision1', 'review2', 'revision2']);
@@ -28,6 +28,29 @@ it('cuts very long talk in the bible and outline prompts so a small model stays 
   expect(bible).not.toContain(' END');
   expect(bible).toContain('[cut for length]');
   expect(stagePrompt('outline', ctx)).toContain('[cut for length]');
+});
+
+it('has four story lengths and falls back to a novel for a missing or unknown value', () => {
+  expect(BOOK_LENGTHS.map((l) => l.id)).toEqual(['short', 'novella', 'novel', 'epic']);
+  expect(normalizeBookLength('SHORT')).toBe('short');
+  expect(normalizeBookLength('epic')).toBe('epic');
+  expect(normalizeBookLength(undefined)).toBe('novel');
+  expect(normalizeBookLength('poem')).toBe('novel');
+  expect(bookLengthSpec('short').maxChapters).toBe(3);
+  expect(bookLengthSpec('epic').maxChapters).toBe(30);
+});
+
+it('uses the chosen story length in the outline, bible and chapter prompts', () => {
+  const base = { premise: 'p', bible: 'b', outline: 'o', chapterNumber: 1, chapterTitle: 'Start', chapterCount: 2, previous: 'x', review: 'n' };
+  const shortOutline = stagePrompt('outline', { ...base, length: 'short' });
+  expect(shortOutline).toContain('Between 1 and 3 chapters');
+  expect(shortOutline).toContain('2,000 to 7,500 words');
+  const epicOutline = stagePrompt('outline', { ...base, length: 'epic' });
+  expect(epicOutline).toContain('Between 24 and 30 chapters');
+  expect(epicOutline).toContain('120,000 words or more');
+  expect(stagePrompt('bible', { ...base, length: 'short' })).toContain('Short story');
+  expect(stagePrompt('draft4', { ...base, length: 'epic' })).toContain('Target length for this chapter: about 5000 words.');
+  expect(stagePrompt('revision1', { ...base, length: 'short' })).toContain('Target length for this chapter: about 2500 words.');
 });
 
 it('puts the chapter text and the editor notes into the revision prompt', () => {

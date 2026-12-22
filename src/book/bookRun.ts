@@ -8,7 +8,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { completeSmallTask } from '../services/engines';
 import { logIgnored } from '../utils/logIgnored';
-import { PUBLISHED_DOC, REVIEW_FOR, SOURCE_STAGE, STAGES, parseChapters, stagePrompt, type StageId } from './stages';
+import { PUBLISHED_DOC, REVIEW_FOR, SOURCE_STAGE, STAGES, bookLengthSpec, normalizeBookLength, parseChapters, stagePrompt, type BookLength, type StageId } from './stages';
 
 export type BookStatus = 'ready' | 'running' | 'paused' | 'done' | 'failed';
 
@@ -19,6 +19,8 @@ export interface BookRun {
   premise: string;
   /** The person's own notes (journal and project notes) that shape the book, when any. */
   notes?: string;
+  /** How long the story should be. Old saved runs without it use the novel length. */
+  length?: BookLength;
   status: BookStatus;
   /** Index into STAGES of the stage being written. */
   stage: number;
@@ -33,20 +35,21 @@ export interface BookRun {
 
 interface BookState {
   runs: BookRun[];
-  add: (input: { projectId: string; title: string; premise: string; bible?: string; notes?: string }) => string;
+  add: (input: { projectId: string; title: string; premise: string; bible?: string; notes?: string; length?: BookLength | string }) => string;
   patch: (id: string, change: Partial<BookRun>) => void;
   remove: (id: string) => void;
 }
 
 export const useBookRuns = create<BookState>()(persist((set) => ({
   runs: [],
-  add: ({ projectId, title, premise, bible, notes }) => {
+  add: ({ projectId, title, premise, bible, notes, length }) => {
     const id = `book-${Date.now().toString(36)}`;
     // A story bible the project already has is used as-is: the book starts at the outline and keeps the bible's text.
     const seed = (bible ?? '').trim();
     const texts = seed ? { bible: [seed] } : {};
     const own = (notes ?? '').trim();
-    set((s) => ({ runs: [...s.runs, { id, projectId, title: title.trim() || 'Untitled book', premise, ...(own ? { notes: own } : {}), status: 'ready', stage: seed ? 1 : 0, unit: 0, chapters: [], texts, createdAt: Date.now() }] }));
+    const size = normalizeBookLength(length);
+    set((s) => ({ runs: [...s.runs, { id, projectId, title: title.trim() || 'Untitled book', premise, ...(own ? { notes: own } : {}), length: size, status: 'ready', stage: seed ? 1 : 0, unit: 0, chapters: [], texts, createdAt: Date.now() }] }));
     return id;
   },
   patch: (id, change) => set((s) => ({ runs: s.runs.map((r) => (r.id === id ? { ...r, ...change } : r)) })),
@@ -104,6 +107,7 @@ async function writeUnit(run: BookRun): Promise<string> {
     chapterCount: run.chapters.length,
     previous: source ? (run.texts[source] ?? [])[run.unit] ?? '' : '',
     review: reviewStage ? (run.texts[reviewStage] ?? [])[run.unit] ?? '' : '',
+    length: run.length ?? 'novel',
   }));
 }
 
@@ -146,8 +150,8 @@ export async function runBook(id: string, opts: RunBookOptions = {}): Promise<Bo
       const texts = { ...run.texts, [stage.id]: [...(run.texts[stage.id] ?? []), text] };
       let chapters = run.chapters;
       if (stage.id === 'outline') {
-        chapters = parseChapters(text);
-        if (chapters.length < 2) throw new Error('The outline has no chapter list. Run it again to retry.');
+        chapters = parseChapters(text).slice(0, bookLengthSpec(run.length).maxChapters);
+        if (chapters.length === 0) throw new Error('The outline has no chapter list. Run it again to retry.');
       }
       const lastUnit = !stage.perChapter || run.unit + 1 >= chapters.length;
       patch({ texts, chapters, stage: lastUnit ? run.stage + 1 : run.stage, unit: lastUnit ? 0 : run.unit + 1 });

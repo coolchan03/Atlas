@@ -27,6 +27,8 @@ import { SALES_OUTREACH_TOOL_SPECS } from '../../outreach/outreachTool';
 import { DEEP_RESEARCH_TOOL_SPECS } from '../deepResearchToolSpec';
 import { GOAL_TOOL_SPECS } from '../../goals/goal';
 import { LONG_TASK_TOOL_SPECS } from '../../assistant/longTaskSpecs';
+import { LEAD_TOOL_SPECS } from '../../leads/leadTool';
+import { MAIL_TOOL_SPECS } from '../../mail/mailTool';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SCREEN_TOOL_SPECS,
@@ -53,6 +55,8 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...DEEP_RESEARCH_TOOL_SPECS,
   ...GOAL_TOOL_SPECS,
   ...LONG_TASK_TOOL_SPECS,
+  ...LEAD_TOOL_SPECS,
+  ...MAIL_TOOL_SPECS,
 ];
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
@@ -77,6 +81,8 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'jobs', label: 'Job applications', hint: 'Save job postings, track each application\'s stage, and get follow-up and interview reminders. Atlantis never applies or sends anything for you', tools: ['job_applications'] },
   { id: 'outreach', label: 'Sales outreach', hint: 'Prospects, drafts and replies for this Business project. Never approves or sends: you approve and send in the Sales outreach screen', tools: ['sales_outreach'] },
   { id: 'practice', label: 'My practice', hint: 'Your consulting, bookkeeping and tax clients: deadlines, logged time and what is due', tools: ['practice_clients'] },
+  { id: 'email', label: 'Email (Windows)', hint: 'Read your inbox, summarize and answer messages, draft replies and send after your yes. Connect your mailbox under Coding rules, Email account', tools: ['email'] },
+  { id: 'leads', label: 'Find clients and job leads', hint: 'Search public posts and listings on Reddit, Hacker News, Craigslist and job boards, plus public Facebook and LinkedIn results. Save a lead as a client, prospect or job, and set a daily check. Never logs in or contacts anyone', tools: ['find_leads'] },
   { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
   { id: 'deepresearch', label: 'Deep research', hint: 'The AI searches the web many times, reads the best pages and writes an answer with numbered sources. Needs internet', tools: ['deep_research'] },
   { id: 'goal', label: 'Goal mode', hint: 'Set a goal the AI keeps working at until it is reached or truly blocked. It does not stop early; you can press Stop at any time', tools: ['goal'] },
@@ -112,6 +118,8 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   ontology: /\b(who is|works? (on|at|with)|my (boss|friend|colleague|partner|client|sister|brother|mum|mom|dad)|remember (that|him|her|them)|project|people)\b/i,
   job_applications: /\b(jobs?|applications?|applied|apply|posting|interviews?|recruiter|hiring|offer|resume|cv|cover letter)\b/i,
   practice_clients: /\b(clients?|leads?|practice|bookkeeping|engagement|billable|hours? (for|on)|log(ged)? \d+|deadlines?|due|filing|invoice)\b/i,
+  find_leads: /\b(find|search|look(?:ing)? for|get|get me|more|new)\b[^.]{0,40}\b(clients?|customers?|leads?|prospects?|jobs?|hiring|work|gigs?)\b|\b(lead finder|lead generation|find clients|find leads|job leads|client leads)\b|\b(reddit|facebook|craigslist|linkedin|indeed|hacker news)\b[^.]{0,40}\b(clients?|customers?|leads?|jobs?|hiring)\b/i,
+  email: /\b(e-?mails?|inbox|mailbox|unread (e-?mails?|messages?|mail)|check (my |the )?(e-?mails?|inbox|mail)|gmail|outlook|yahoo mail|icloud mail|reply to .{0,30}(e-?mail|message)|respond to .{0,20}(e-?mail|message))\b/i,
   sales_outreach: /\b(outreach|cold email|cold emails|prospects?|prospecting|pipeline|sales list|follow[- ]?ups?|lead list|campaigns?|pitch(es|ing)?|opt(ed)?[- ]?out)\b/i,
   watch_youtube_channel: /\b(youtube|channel|new videos?|subscribe|uploads?)\b/i,
   open_widget: /\b(calculat\w*|calculator|add up|sum|total|work out|tool|widget)\b/i,
@@ -152,6 +160,8 @@ const RUNNERS: Record<string, Runner> = {
   open_widget: (args, c) => (require('../../widgets/host/widgetTool') as typeof import('../../widgets/host/widgetTool')).runWidgetTool(args, c),
   open_in_vscode: (args) => (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args),
   goal: (args, c) => (require('../../goals/goalStore') as typeof import('../../goals/goalStore')).useGoalStore.getState().run(c?.conversationId || 'no-chat', args).text,
+  find_leads: (args, c) => (require('../../leads/leadTool') as typeof import('../../leads/leadTool')).runLeadTool(args, c?.projectId),
+  email: (args) => (require('../../mail/mailTool') as typeof import('../../mail/mailTool')).runMailTool(args),
 };
 
 /** Runs one of the tools above. */

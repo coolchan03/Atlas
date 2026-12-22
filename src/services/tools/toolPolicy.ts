@@ -35,12 +35,27 @@ const SEND_TOOLS = new Set(['browse_click', 'browse_type', 'browse_key']);
 const SEND_PATTERN = /^github_(create|comment|merge|post|close|reopen|review|push|delete|write|upload|publish|open_pr|run_workflow|pull)/;
 const NETWORK_PATTERN = /^github_/;
 
-export function classifyTool(name: string, args?: Record<string, unknown>): ToolRiskClass {
+/** Risk classes that depend on the action in the tool call, or null for the ordinary sets below. */
+function specialRisk(name: string, args?: Record<string, unknown>): ToolRiskClass | null {
   if (name === 'my_location') return 'sensitive-read';
+  // Lead search reads the public web; turning a lead into a record is a local change.
+  if (name === 'find_leads') return args?.action === 'search' || args?.action === 'list' ? 'network' : 'write';
+  // Email reads and drafts need no yes; sending always asks the person first.
+  if (name === 'email') {
+    const action = String(args?.action ?? '');
+    if (action === 'send' || action === 'reply') return 'send';
+    return action === 'draft' ? 'edit' : 'network';
+  }
   if (name === 'manage_document') {
     const action = args?.action;
     return action === 'read' || action === 'read_attachment' ? 'read' : 'write';
   }
+  return null;
+}
+
+export function classifyTool(name: string, args?: Record<string, unknown>): ToolRiskClass {
+  const special = specialRisk(name, args);
+  if (special) return special;
   if (EXECUTE_TOOLS.has(name)) return 'execute';
   if (EDIT_TOOLS.has(name)) return 'edit';
   if (SEND_TOOLS.has(name) || SEND_PATTERN.test(name)) return 'send';

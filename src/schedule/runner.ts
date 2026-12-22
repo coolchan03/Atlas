@@ -171,8 +171,19 @@ async function runCompanyWatch(task: ScheduledTask, options: RunOptions): Promis
   return r.text ? { chatId: await keepAsChat(task, r.text, options.headless), lastText: r.lastText } : { lastText: r.lastText };
 }
 
+/** A daily lead check: searches public posts, saves new leads, and makes a chat when new ones match. */
+async function runLeadWatch(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
+  const { runLeadSearch, formatLeadReport } = require('../leads/runLeadSearch') as typeof import('../leads/runLeadSearch');
+  const result = await runLeadSearch({ query: task.prompt, kind: task.lead?.kind ?? 'clients', area: task.lead?.area, projectId: task.lead?.projectId });
+  if (!result.fresh.length) return {};
+  if (!await permitted(options)) throw new Error('Background task deferred.');
+  const text = formatLeadReport(result);
+  return { chatId: await keepAsChat(task, text, options.headless) };
+}
+
 async function doTask(task: ScheduledTask, options:RunOptions): Promise<TaskResult> {
   if(!await permitted(options))throw new Error('Background task deferred.');
+  if (task.kind === 'leads') return runLeadWatch(task, options);
   if (task.kind === 'overnight') {
     const { runOvernightPlan } = require('../overnight/scheduled') as typeof import('../overnight/scheduled');
     return runOvernightPlan(task.plan);

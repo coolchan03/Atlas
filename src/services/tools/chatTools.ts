@@ -36,7 +36,7 @@ export const PROJECT_KIND_TOOLS: Record<string, string[]> = {
   general: [],
   school: [...STUDY_TOOL_IDS, 'source_updates', 'add_source'],
   work: ['source_updates', 'add_source', 'case_status'],
-  business: ['practice_clients', 'sales_outreach'],
+  business: ['practice_clients', 'sales_outreach', 'find_leads'],
   // Statement conversion is the core of a bookkeeping project; it reads only the chat's own attachments.
   accounting: ['statement_to_csv'],
   // The Coder agent brings its own core tools (coding/codingChat.ts), so the kind adds none.
@@ -57,14 +57,14 @@ export const PROJECT_DEFAULT_TOOL_IDS = ['manage_document', 'list_files', 'remem
  * code and steps). Platform-only tools are filtered out when the model's tool list is built.
  */
 export const AGENT_MODE_TOOL_IDS: string[] = [
-  'screen_look', 'screen_launch', 'screen_focus', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag',
+  'screen_look', 'screen_launch', 'screen_focus', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag', 'email',
   'run_shell', 'query_database', 'git_pull_request', 'open_in_vscode', 'clipboard_copy', 'share_text',
   'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill', 'check_page',
   'run_code', 'run_checks', 'build_mini_app', 'create_web_page', 'coding_task', 'queue_for_approval',
   'manage_document', 'list_files', 'read_spreadsheet', 'search_code', 'debug_code',
   'work_in_steps', 'step_plan', 'work_plan', 'coding_tasks', 'activate_skill', 'start_role', 'role_status', 'answer_role', 'stop_role',
   'open_widget', 'web_search', 'read_url', 'deep_research', 'goal', 'get_current_datetime',
-  'schedule_task', 'write_book', 'start_long_run', 'search_chats', 'read_tool_output', 'save_link',
+  'schedule_task', 'write_book', 'start_long_run', 'search_chats', 'read_tool_output', 'save_link', 'find_leads',
 ];
 
 /**

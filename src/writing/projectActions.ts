@@ -7,6 +7,7 @@ import { completeSmallTask } from '../services/engines';
 import { useProjectStore } from '../stores/projectStore';
 import { childrenOf } from '../stores/projectTree';
 import { isBookDriving, runBook, useBookRuns } from '../book/bookRun';
+import { bookLengthSpec, normalizeBookLength, type BookLength } from '../book/stages';
 import { useJournal } from '../journal/store';
 
 const BUSY = 'The model is busy writing a chat answer. Try again when it is free.';
@@ -210,7 +211,7 @@ export function gatherJournalNotes(limit = JOURNAL_NOTES_LIMIT): NotesText {
   return { text: parts.join('\n\n'), pages, cut };
 }
 
-export interface BookStartOptions { title?: string; idea?: string; useNotes?: boolean }
+export interface BookStartOptions { title?: string; idea?: string; useNotes?: boolean; length?: BookLength }
 
 const notesSummary = (pages: number, files: number): string =>
   [pages ? plural(pages, 'journal page') : '', files ? plural(files, 'project file') : ''].filter(Boolean).join(' and ');
@@ -222,30 +223,32 @@ const notesSummary = (pages: number, files: number): string =>
  * overnight plan, and a title replaces the project name when it is given.
  */
 interface BookDraftContext {
-  projectId: string; bookTitle: string; bible: string; bibleNote: string; journal: NotesText;
+  projectId: string; bookTitle: string; bible: string; bibleNote: string; journal: NotesText; length: BookLength;
 }
 
 /** A book from a typed idea: its notes are the journal pages and, when notes are on, the project's documents. */
 async function startIdeaBook(ctx: BookDraftContext & { idea: string; useNotes: boolean }): Promise<{ message: string; runId?: string }> {
-  const { projectId, bookTitle, idea, bible, bibleNote, journal, useNotes } = ctx;
+  const { projectId, bookTitle, idea, bible, bibleNote, journal, useNotes, length } = ctx;
   const files = useNotes ? await gatherProjectText(projectId, IDEA_NOTES_FILE_LIMIT) : null;
   const notes = [journal.text && `From my journal:\n${journal.text}`, files?.text && `From my project notes and files:\n${files.text}`].filter(Boolean).join('\n\n');
   const notesNote = notes ? ` Your notes were included (${notesSummary(journal.pages, files?.documents ?? 0)}).` : '';
-  const runId = useBookRuns.getState().add({ projectId, title: bookTitle, premise: idea, bible, ...(notes ? { notes } : {}) });
-  return { runId, message: `Started the book "${bookTitle}".${bibleNote}${notesNote}${PLAN_NOTE}${cutNote(journal.cut || !!files?.cut)}` };
+  const spec = bookLengthSpec(length);
+  const runId = useBookRuns.getState().add({ projectId, title: bookTitle, premise: idea, bible, length, ...(notes ? { notes } : {}) });
+  return { runId, message: `Started the book "${bookTitle}" as a ${spec.label.toLowerCase()} (${spec.wordsLabel}, ${spec.minChapters} to ${spec.maxChapters} chapters).${bibleNote}${notesNote}${PLAN_NOTE}${cutNote(journal.cut || !!files?.cut)}` };
 }
 
 /** A book from the project's chats and files, with the journal pages as notes. */
 async function startProjectBook(ctx: BookDraftContext): Promise<{ message: string; runId?: string }> {
-  const { projectId, bookTitle, bible, bibleNote, journal } = ctx;
+  const { projectId, bookTitle, bible, bibleNote, journal, length } = ctx;
   const chats = gatherProjectChats(projectId);
   const files = await gatherProjectText(projectId, BOOK_SOURCE_LIMIT);
   if (!files.text && !chats.text) return { message: 'There is nothing in this project to read yet. Add a chat or a file first.' };
   const premise = [chats.text && `From the chats:\n${chats.text}`, files.text && `From the files:\n${files.text}`].filter(Boolean).join('\n\n');
   const notes = journal.text ? `From my journal:\n${journal.text}` : '';
   const notesNote = notes ? ` Your journal notes were included (${plural(journal.pages, 'page')}).` : '';
-  const runId = useBookRuns.getState().add({ projectId, title: bookTitle, premise, bible, ...(notes ? { notes } : {}) });
-  return { runId, message: `Started the book "${bookTitle}" from ${plural(chats.chats, 'chat')} and ${plural(files.documents, 'file')}.${bibleNote}${notesNote}${PLAN_NOTE}${cutNote(files.cut || journal.cut)}` };
+  const spec = bookLengthSpec(length);
+  const runId = useBookRuns.getState().add({ projectId, title: bookTitle, premise, bible, length, ...(notes ? { notes } : {}) });
+  return { runId, message: `Started the book "${bookTitle}" as a ${spec.label.toLowerCase()} (${spec.wordsLabel}, ${spec.minChapters} to ${spec.maxChapters} chapters) from ${plural(chats.chats, 'chat')} and ${plural(files.documents, 'file')}.${bibleNote}${notesNote}${PLAN_NOTE}${cutNote(files.cut || journal.cut)}` };
 }
 
 export async function startBook(projectId: string, opts: BookStartOptions = {}): Promise<{ message: string; runId?: string }> {
@@ -261,10 +264,11 @@ export async function startBook(projectId: string, opts: BookStartOptions = {}):
   const bookTitle = opts.title?.trim() || project.name;
   const typedIdea = opts.idea?.trim();
   const useNotes = opts.useNotes !== false;
+  const length = normalizeBookLength(opts.length);
   const journal = useNotes ? gatherJournalNotes() : { text: '', pages: 0, cut: false };
   const bible = await gatherStoryBible(projectId);
   const bibleNote = bible ? ' It starts from your story bible and goes straight to the outline.' : '';
-  const ctx = { projectId, bookTitle, bible, bibleNote, journal, useNotes };
+  const ctx = { projectId, bookTitle, bible, bibleNote, journal, useNotes, length };
   return typedIdea ? startIdeaBook({ ...ctx, idea: typedIdea }) : startProjectBook(ctx);
 }
 
