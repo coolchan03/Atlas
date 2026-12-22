@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { runStudyTool } from '../../study/studyTools';
 import { noteStage } from '../../atlasTools/stageTimes';
 import DeviceInfo from 'react-native-device-info';
-import { ToolCall, ToolResult } from './types';
+import { ToolCall, ToolResult, ToolOutput, ToolAttachment } from './types';
 import type { RagSearchResult } from '../rag';
 import logger from '../../utils/logger';
 import { diagnosticChatError } from './chatPrivacy';
@@ -33,24 +33,28 @@ import { runManageDocument } from '../../documents/manageDocument';
 import { STORY_BIBLE_TOOL_IDS, runStoryBibleTool } from './storyBibleTool';
 import { runDeepResearchTool } from '../deepResearch';
 
-function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
+function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string; attachments?: ToolAttachment[] }): ToolResult {
   const durationMs = Date.now() - start;
   noteStage('tools', durationMs);
-  return { toolCallId: call.id, name: call.name, content: opts.content, error: opts.error, durationMs };
+  return {
+    toolCallId: call.id, name: call.name, content: opts.content, error: opts.error, durationMs,
+    ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
+  };
 }
 
 export async function executeToolCall(call: ToolCall): Promise<ToolResult> {
   const start = Date.now();
   try {
-    const content = await dispatchTool(call);
-    return makeResult(call, start, { content });
+    const out = await dispatchTool(call);
+    if (typeof out === 'string') return makeResult(call, start, { content: out });
+    return makeResult(call, start, { content: out.content, attachments: out.attachments });
   } catch (error: any) {
     logger.error(`[Tools] Error executing ${call.name}:`, diagnosticChatError(call.context?.conversationId, error));
     return makeResult(call, start, { content: '', error: error.message || 'Tool execution failed' });
   }
 }
 
-async function dispatchTool(call: ToolCall): Promise<string> {
+async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   // Off-grid mode is enforced here, where tools actually run, not only when a
   // chat builds its tool list (remote providers, learning and other callers too).
   if (call.signal?.aborted) throw new Error(`The "${call.name}" tool was cancelled before it ran.`);

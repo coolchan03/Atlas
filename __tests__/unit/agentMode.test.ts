@@ -1,6 +1,6 @@
 /** Agent mode gives the chat its platform's tools: the computer set on Windows, only the websites and web tools on Android, iOS and the web. */
 import { AGENT_MODE_TOOL_IDS, toolsForConversation } from '../../src/services/tools/chatTools';
-import { agentModeToolsFor, agentModeSummary, agentModeIsWebOnly } from '../../src/assistant/agentModeCopy';
+import { agentModeToolsFor, agentModeSummary, agentModeBannerNote, agentModeIsWebOnly, browserHelpBody } from '../../src/assistant/agentModeCopy';
 import { useChatStore } from '../../src/stores/chatStore';
 import { useAppStore } from '../../src/stores/appStore';
 import { startAgentChat } from '../../src/chats/startAgentChat';
@@ -54,8 +54,37 @@ describe('agent mode', () => {
     const android = agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'android');
     expect(android).toEqual(expect.arrayContaining(['work_in_steps', 'step_plan', 'work_plan', 'goal', 'manage_document', 'write_book', 'start_long_run', 'schedule_task', 'search_chats']));
     expect(android).not.toContain('screen_look');
-    expect(agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'web')).toEqual(android);
+    expect(agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'web')).toEqual(expect.arrayContaining(['web_search', 'read_url', 'manage_document', 'write_book', 'start_long_run', 'schedule_task']));
+    expect(agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'web')).not.toContain('browse_open');
     expect(agentModeSummary('android')).toMatch(/long jobs/i);
+  });
+
+  it('advertises only what works on the plain web build: no browser control tools or promises', () => {
+    const web = agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'web');
+    for (const id of ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill']) {
+      expect(web).not.toContain(id);
+    }
+    expect(web).not.toContain('screen_look');
+    expect(agentModeSummary('web')).not.toMatch(/browser|websites|fills forms/i);
+    expect(agentModeBannerNote('web')).not.toMatch(/browser|websites|fills forms|opens pages/i);
+    expect(browserHelpBody('web')).not.toMatch(/Agent mode|fills forms/i);
+  });
+
+  it('hides browser tools and Windows-only tools from the model list on each build', () => {
+    const Platform = require('react-native').Platform;
+    const prev = Object.getOwnPropertyDescriptor(Platform, 'OS');
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    try {
+      const { toolOfferedHere } = require('../../src/services/tools/shellTool');
+      const { AVAILABLE_TOOLS, getToolsAsOpenAISchema } = require('../../src/services/tools/registry');
+      const browse = AVAILABLE_TOOLS.find((t: { id: string }) => t.id === 'browse_open');
+      const search = AVAILABLE_TOOLS.find((t: { id: string }) => t.id === 'web_search');
+      expect(toolOfferedHere(browse)).toBe(false);
+      expect(toolOfferedHere(search)).toBe(true);
+      expect(getToolsAsOpenAISchema(['browse_open', 'web_search', 'screen_look']).map((t: { function: { name: string } }) => t.function.name)).toEqual(['web_search']);
+    } finally {
+      if (prev) Object.defineProperty(Platform, 'OS', prev);
+    }
   });
 
   it('starts an agent chat when only a remote text model is active', () => {

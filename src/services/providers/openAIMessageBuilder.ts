@@ -32,6 +32,21 @@ async function buildVisionContent(
   return content;
 }
 
+/** A tool result that carries a picture (a screen screenshot) goes as the next user message: OpenAI tool content is text only. */
+async function buildToolImageMessage(msg: Message): Promise<OpenAIChatMessage | null> {
+  const images = (msg.attachments || []).filter(a => a.type === 'image');
+  if (!images.length) return null;
+  const content: OpenAIContentPart[] = [{ type: 'text', text: `Picture attached to the ${msg.toolName || 'tool'} result:` }];
+  for (const attachment of images) {
+    try {
+      content.push({ type: 'image_url', image_url: { url: await imageToBase64DataUrl(attachment.uri) } });
+    } catch (error) {
+      logger.warn('[OpenAIProvider] Failed to encode tool image:', error);
+    }
+  }
+  return content.length > 1 ? { role: 'user', content } : null;
+}
+
 /** Build an assistant message with tool calls */
 function buildAssistantToolCallMessage(msg: Message): OpenAIChatMessage {
   return {
@@ -77,6 +92,10 @@ export async function buildOpenAIMessagesImpl(
         content: [{ type: 'text', text: msg.content }],
         tool_call_id: msg.toolCallId || '',
       });
+      if (capabilities.supportsVision) {
+        const picture = await buildToolImageMessage(msg);
+        if (picture) openaiMessages.push(picture);
+      }
       continue;
     }
 

@@ -2,7 +2,7 @@
  * Tools added in the December 2026 feature round, gathered here so registry.ts and handlers.ts each carry one line for all of
  * them. Each tool's behaviour lives in its own module; this file only lists the specs and sends a call to the right runner.
  */
-import type { ToolDefinition } from './types';
+import type { ToolDefinition, ToolOutput } from './types';
 import { SCREEN_TOOL_SPECS, SCREEN_TOOL_IDS } from '../../windowsHost/screenTools';
 import { VSCODE_TOOL_SPECS } from '../../windowsHost/vscodeTool';
 import { YOUTUBE_WATCH_TOOL_SPECS } from '../../youtube/channelWatch';
@@ -61,7 +61,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
 export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
-  { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen, click, type, press keys, scroll and drag. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_launch', 'screen_focus', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag'] },
+  { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen (numbered controls, screen text and a screenshot a vision model can see), click, type, press keys, scroll and drag. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_launch', 'screen_focus', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag'] },
   { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code (Windows app) and read Vercel deploy status (read only)', tools: ['open_in_vscode', 'vercel_status'] },
   { id: 'reverse', label: 'Reverse engineering', hint: 'Coding mode helpers: read API calls from a HAR file, decode tokens, turn JSON into types, identify a file from its header, and on Windows capture a site\'s API to a client with reverse-api-engineer (asks first). Coder chats always include both', tools: ['reverse_engineer', 'capture_api'] },
   { id: 'searchcode', label: 'Search code', hint: 'Finds a name or message in the project files, like grep (reads only)', tools: ['search_code'] },
@@ -165,8 +165,8 @@ const RUNNERS: Record<string, Runner> = {
 };
 
 /** Runs one of the tools above. */
-export async function runExtraTool(name: string, args: Record<string, unknown>, context?: Ctx): Promise<string> {
-  if (SCREEN_TOOL_IDS.has(name)) return (require('../../windowsHost/screenTools') as typeof import('../../windowsHost/screenTools')).runScreenTool(name, args);
+export async function runExtraTool(name: string, args: Record<string, unknown>, context?: Ctx): Promise<string | ToolOutput> {
+  if (SCREEN_TOOL_IDS.has(name)) return (require('../../windowsHost/screenTools') as typeof import('../../windowsHost/screenTools')).runScreenToolOutput(name, args);
   const run = RUNNERS[name];
   if (!run) throw new Error(`Unknown tool: ${name}`);
   return run(args, context);

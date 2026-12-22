@@ -40,7 +40,7 @@ This is a working checklist, not a claim that every feature matches. It lists wh
 | Agent mode and multiple agents | Yes | Turn on Agent mode; use an agent from Home or Chat. |
 | Step-by-step plans | Yes | Ask for a big job; check the plan and progress. |
 | Browser control | Yes (WebView page) | Ask Shelly to open a site, read it and press a link; log in yourself first. |
-| Windows computer control | Yes in the Windows app | Ask Shelly to look at the screen, open an app or file, bring a window forward and wait. |
+| Windows computer control | Yes in the Windows app | Ask Shelly to look at the screen (numbered controls, screen text and a screenshot the vision model can see), open an app or file, bring a window forward and wait, then click, type, press keys, scroll and drag after your yes. |
 | Local coding work folder | Yes | Point coding at a folder; check read, edit, run and undo. |
 | Code sandbox and preview | Yes | Run code; open the safe preview. |
 | Web search and page reading | Yes | Ask for current facts and a page summary. |

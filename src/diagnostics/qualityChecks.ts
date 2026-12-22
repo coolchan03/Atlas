@@ -5,6 +5,7 @@
  */
 import type { Check } from './selfCheck';
 import { serializeProbe, trackProbe } from './probeControl';
+import { currentTarget } from '../platform/featureSupport';
 
 export type Outcome = { status: 'pass' | 'fail' | 'skip'; detail: string };
 export type ProbeCall = { name: string; arguments: Record<string, unknown>; result: string; status: string };
@@ -487,8 +488,9 @@ export function qualityChecks(): Check[] {
     checkSteps(),
     checkBook(),
     checkAgentActivity(),
-    checkBrowserControl(),
   ];
+  // The plain web build has no WebView the agent can drive, so browser control is not offered or tested there.
+  if (currentTarget() !== 'web') checks.push(checkBrowserControl());
   // Screen control is only in the Windows app, so other devices do not test it.
   const { desktopExtrasAvailable } = require('../windowsHost/host') as typeof import('../windowsHost/host');
   if (desktopExtrasAvailable()) checks.push(checkScreenControl());

@@ -19,12 +19,12 @@ Draft, not a release. Nothing here is published until the owner asks for it.
 - The PowerShell path has only been tested on Linux (refusal paths). Not run on Windows yet.
 - Web build has no clone engine; the voice lab is hidden.
 - Windows layout and keyboard shortcuts use the web layout.
-- Windows machine control (screen, mouse, keyboard) is not built.
+- Windows machine control (screen, mouse, keyboard) is built in `src/windowsHost/screenTools.ts`; see `docs/future/machine-control.md`.
 
 ## Permanently different
 
 - Android is the primary build with on-device voices (sherpa-onnx), the camera, the phone sensors and background work.
-- Windows has a desktop shell: shell access, a local model host (llama-server, sd), and machine control in the future. It does not
+- Windows has a desktop shell: shell access, a local model host (llama-server, sd), and machine control (screen, mouse, keyboard). It does not
   have the phone sensors (compass, step counter, barometer, metal detector) and never will.
 - Web is a trimmed-down build: no native modules, no shell, no local model host. It runs in the browser only.
 - Voice cloning on Windows uses a separate engine process, not the phone engine. Model weights and licences differ per platform.

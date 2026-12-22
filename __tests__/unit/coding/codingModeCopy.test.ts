@@ -16,11 +16,20 @@ describe('mode copy follows the build', () => {
   it('Agent mode never promises this computer on a phone or the web', () => {
     const phone = [agentModeSummary('android'), agentModeBannerNote('android'), agentModeShort('android'), browserHelpBody('android')];
     for (const text of phone) expect(text).not.toMatch(/this computer|desktop apps|PowerShell/i);
-    expect(agentHelpBody('android')).toMatch(/does not control desktop apps/);
-    expect(agentHelpBody('android')).not.toMatch(/this computer|PowerShell/i);
+    expect(agentHelpBody('android')).toMatch(/opens pages in the browser/);
+    expect(agentHelpBody('android')).not.toMatch(/does not control desktop apps|this computer|PowerShell/i);
     expect(agentModeSummary('windows')).toMatch(/computer/i);
     expect(agentModeBannerNote('windows')).toMatch(/computer/i);
     expect(agentHelpBody('windows')).toMatch(/PowerShell/);
+    expect(agentHelpBody('windows')).toMatch(/vision model|screenshot/i);
+  });
+
+  it('the web build advertises only the web search, files and long jobs it can do', () => {
+    const web = [agentModeSummary('web'), agentModeBannerNote('web'), agentModeShort('web'), agentHelpBody('web'), browserHelpBody('web')];
+    for (const text of web) expect(text).not.toMatch(/fills forms|browse pages|uses websites|opens pages in the browser/i);
+    expect(agentModeSummary('web')).toMatch(/searches the web/i);
+    expect(agentHelpBody('web')).toMatch(/long runs/);
+    expect(browserHelpBody('web')).toMatch(/Browser/);
   });
 
   it('the composer placeholder names the task for a coding chat and keeps the rest', () => {

@@ -1197,7 +1197,7 @@ class LLMService {
   }
   isCurrentlyGenerating(): boolean { return this.isGenerating; }
   private formatMessages(messages: Message[]): string { return formatLlamaMessages(messages, this.supportsVision(), this.multimodalSupport?.audio ?? false); }
-  private convertToOAIMessages(messages: Message[]): RNLlamaOAICompatibleMessage[] { return buildOAIMessages(messages, this.multimodalSupport?.audio ?? false); }
+  private convertToOAIMessages(messages: Message[]): RNLlamaOAICompatibleMessage[] { return buildOAIMessages(messages, this.multimodalSupport?.audio ?? false, this.supportsVision()); }
   async getModelInfo() { return (this.vulkanLoaded || this.context) ? { contextLength: this.currentSettings.contextLength, vocabSize: 0 } : null; }
   async tokenize(text: string) {
     if (this.vulkanLoaded) return vulkanEngine.tokenize(text);

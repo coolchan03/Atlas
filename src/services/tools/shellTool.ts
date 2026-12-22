@@ -5,6 +5,7 @@
  */
 import type { ToolDefinition } from './types';
 import { folderForCommand } from '../../coding/workFolder';
+import { currentTarget } from '../../platform/featureSupport';
 import { decideShell, useShellPolicy } from './shellPolicy';
 
 type ShellReply = { code?: number; output?: string; truncated?: boolean; stopped?: boolean; timedOut?: boolean; __err?: { message: string } };
@@ -20,8 +21,12 @@ const host = (): ShellHost | undefined => (globalThis as { atlasHost?: ShellHost
 /** True when this build can run shell commands (the Windows app). */
 export const shellAvailable = (): boolean => typeof host()?.shell?.run === 'function';
 
-/** True when this build offers the tool (a Windows-only tool is hidden on Android and the web). */
-export const toolOfferedHere = (tool: ToolDefinition): boolean => !tool.windowsOnly || shellAvailable();
+/** True when this build offers the tool: a Windows-only tool is hidden on Android and the web, and a browser tool is hidden on the plain web build, which has no WebView the agent can drive. */
+export const toolOfferedHere = (tool: ToolDefinition): boolean => {
+  if (tool.windowsOnly && !shellAvailable()) return false;
+  if (tool.needsWebView && currentTarget() === 'web') return false;
+  return true;
+};
 
 const REPLY_CHARS = 8000;
 

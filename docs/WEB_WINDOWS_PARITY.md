@@ -87,7 +87,7 @@ search palette, the sensors grid, Home tiles and widgets; each hidden entry has 
 | Compass | shown where the phone reports it | hidden | PCs have no compass |
 | Trail, Sensors | partial | removed | a desktop is not carried around and has no motion sensors |
 | Noise meter, Recorder | partial | shown | the microphone, where the browser or Windows allows it |
-| Screen control (our own `computer` tool) | not built | not built | planned, see docs/MACHINE_CONTROL_RESEARCH.md |
+| Screen control (screen tools) | none | full | Windows app only: Electron desktopCapturer, user32 and UI Automation; see `docs/future/machine-control.md` |
 
 ## Windows to-do (paused while Android is finished)
 
@@ -96,5 +96,4 @@ search palette, the sensors grid, Home tiles and widgets; each hidden entry has 
 - **Shell access (rough draft):** `desktop/lib/shell.cjs` runs one PowerShell command with a time limit and an output cap, and
   refuses unless shell access is on and the person approved the command. Exposed as `atlasHost.shell.run` (preload) and
   `shell:run` (main). Test: `desktop/test/shell-test.cjs`. Now also: a chat tool `run_shell` (Windows only; hidden on Android and the web) in the "Computer commands" tool group. The tool gate asks before every command, the shell refuses a denylist (format or wipe a drive, delete a drive or system folder, shut down, boot or security settings), and output returns as the exit code plus the last 8,000 characters. Tests: `desktop/test/shell-test.cjs`, `__tests__/unit/tools/shellTool.test.ts`. Not done: a restricted job object, remembering an approved command, and the coding agent calling it for build and test steps.
-- Screen control, our own version (see docs/MACHINE_CONTROL_RESEARCH.md).
 - Windows layout and keyboard shortcuts.

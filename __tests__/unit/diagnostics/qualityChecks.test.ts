@@ -14,6 +14,17 @@ it('lists the model-driven feature checks in order', () => {
   ]);
 });
 
+it('does not offer the browser control check on the plain web build', () => {
+  const Platform = require('react-native').Platform;
+  const prev = Object.getOwnPropertyDescriptor(Platform, 'OS');
+  Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+  try {
+    expect(qualityChecks().map((check) => check.id)).not.toContain('browser-control');
+  } finally {
+    if (prev) Object.defineProperty(Platform, 'OS', prev);
+  }
+});
+
 it('skips every model-driven check when no model is loaded and calls no tool loop', async () => {
   const results = await runChecks(qualityChecks());
   expect(results).toHaveLength(10);

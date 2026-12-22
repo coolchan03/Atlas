@@ -267,9 +267,12 @@ async function executeToolCalls(ctx: ToolLoopContext, toolCalls: import('./tools
       id: `tool-result-${Date.now()}-${tc.id || tc.name}`, role: 'tool',
       content: toolResultModelContent(result), timestamp: Date.now(),
       toolCallId: tc.id, toolName: tc.name, generationTimeMs: result.durationMs,
+      // A tool picture (the screen screenshot) goes to the model for this turn only.
+      ...(result.attachments?.length ? { attachments: result.attachments } : {}),
     };
     loopMessages.push(toolResultMsg);
-    chatStore.addMessage(ctx.conversationId, toolResultMsg);
+    // Saved history keeps the text only, so old screenshots are not sent again on later turns.
+    chatStore.addMessage(ctx.conversationId, { ...toolResultMsg, attachments: undefined });
   }
 }
 const MAX_LLM_RETRIES = 4;

@@ -43,7 +43,8 @@ export async function imageToBase64DataUrl(uri: string): Promise<string> {
 
   // Handle file:// URIs (React Native)
   const RNFS = require('react-native-fs');
-  if (uri.startsWith('file://') || uri.startsWith(RNFS.DocumentDirectoryPath)) {
+  // /atlas/ is the app's virtual file system (screenshots and files saved by the desktop shell).
+  if (uri.startsWith('file://') || uri.startsWith(RNFS.DocumentDirectoryPath) || uri.startsWith('/atlas/')) {
     const filePath = uri.replace('file://', '');
     const exists = await RNFS.exists(filePath);
     if (!exists) {

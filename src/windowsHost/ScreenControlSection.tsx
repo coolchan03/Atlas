@@ -16,7 +16,7 @@ export const ScreenControlSection: React.FC = () => {
       <Text style={[styles.title, { color: colors.text }]}>Screen control</Text>
       <View style={styles.row}>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          Let chats look at the screen, click, type and press keys. You approve each action. A click needs a look from the last two minutes.
+          Let chats look at the screen, click, type and press keys. A vision model sees the screenshot; any model can use the numbered controls and the text on the screen. You approve each action. A click needs a look from the last two minutes.
         </Text>
         <Switch value={on} onValueChange={setOn} accessibilityLabel="Screen control" testID="screen-control-switch" />
       </View>

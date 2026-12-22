@@ -4,7 +4,7 @@
  * defaults from Settings -> Tools. Turning a tool on or off inside a chat changes only that chat.
  */
 import { useAppStore, STUDY_TOOL_IDS } from '../../stores/appStore';
-import { agentModeToolsFor } from '../../assistant/agentModeCopy';
+import { agentGroupHint, agentModeToolsFor } from '../../assistant/agentModeCopy';
 import { useAgentStore } from '../../stores/agentStore';
 import { useChatStore } from '../../stores/chatStore';
 import { gateCodingTools } from '../../coding/codingChat';
@@ -84,7 +84,7 @@ export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools
   { id: 'people', label: 'People to keep in touch with', hint: 'A private list of people: who they are, what was said, what to do next, and who is due for a check-in. Stays on this device', tools: ['people_crm'] },
   { id: 'games', label: 'Games', hint: 'A character sheet for text adventures and tabletop games: hit points, items and allies kept outside the chat', tools: ['game_sheet'] },
   { id: 'memory', label: 'Memory', hint: 'Remember things about you', tools: ['remember'] },
-  { id: 'agent', label: 'Browse, GitHub and drafts', hint: 'Open and use websites (asks before each press and each form field, unless you allow job applications on a site in the Browser screen), read and change your GitHub repos on their own branches (asks first), download, upload, pull and publish files, merge pull requests and start GitHub Actions, run code, and prepare drafts for you to approve', tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
+  { id: 'agent', label: 'Browse, GitHub and drafts', hint: agentGroupHint(), tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
   { id: 'phone', label: typeof globalThis !== 'undefined' && (globalThis as { atlasHost?: unknown }).atlasHost ? 'This PC' : 'Phone', hint: 'Location, places on your offline maps, battery and storage, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'draft_message', 'schedule_task', 'make_helper', 'clipboard_copy', 'share_text'] },
   ...EXTRA_TOOL_GROUPS,
 ];
@@ -170,8 +170,8 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   const allowed = sessionOnly ? withRepo.filter((toolId) => !SESSION_ONLY_BACKGROUND_TOOL_IDS.has(toolId)) : withRepo;
   // The project's tool preset narrows what the model sees. Private chats and chats without a project keep every tool.
   const preset = projectToolPreset(projectId);
-  // Agent mode: the chat always gets its platform's agent tools on top of whatever else it has. Android and web
-  // builds get only the website and web tools; Windows gets the whole computer set.
+  // Agent mode: the chat always gets its platform's agent tools on top of whatever else it has. Phones get the
+  // website and web tools; the web build gets the web tools that work there; Windows gets the whole computer set.
   if (!conv?.agentMode) return filterToolsByPreset(allowed, preset);
   const agentIds = agentModeToolsFor(AGENT_MODE_TOOL_IDS);
   const withAgent = [...allowed, ...agentIds.filter((t) => !allowed.includes(t))];

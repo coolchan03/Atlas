@@ -49,7 +49,7 @@ export const DRAFT_TOOL_SPECS: ToolDefinition[] = [
     icon: 'user',
     description:
       "Fill the empty fields of the page open in Atlantis's browser (name, email, phone, address, city, postcode) from the person's autofill profile, and a cover letter field from a saved job's cover letter when job is given. The person is asked before each field is filled. It never submits the form: after it, read the page and ask the person before pressing send or submit. On a site where the person turned on submitting applications, pressing Submit or Apply does not ask.",
-    requiresNetwork: true,
+    requiresNetwork: true, needsWebView: true,
     parameters: { job: { type: 'string', description: 'Company or job title of the saved job whose cover letter to fill into a cover letter field (optional)' } },
   },
 ];
