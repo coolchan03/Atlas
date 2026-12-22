@@ -18,7 +18,8 @@ import { generationService } from '../../services';
 import { cancelDeepResearch } from '../../services/deepResearch';
 import { ShellyArt, shellyVariantFor } from '../../assistant/ShellyArt';
 import { EmptyChat, ImageProgressIndicator } from './ChatScreenComponents';
-import { getPlaceholderText, useChatScreen } from './useChatScreen';
+import { useChatScreen } from './useChatScreen';
+import { composerPlaceholder } from './types';
 import { createStyles } from './styles';
 import { useTheme } from '../../theme';
 import { AVAILABLE_TOOLS } from '../../services/tools/registry';
@@ -34,11 +35,6 @@ import { LiveShellCard } from '../../coding/LiveShellCard';
 import { ToolsStoppedBanner } from '../../services/tools/ToolsStoppedBanner';
 import { CodingSplit, useCodingPanel } from '../../coding/CodingSidePanel';
 import { FONT_SIZE } from '../../constants';
-
-/** The hint inside the message box: an incognito chat says so; any other chat follows the model state. */
-function composerPlaceholder(privateChat: boolean, state: Parameters<typeof getPlaceholderText>[0]): string {
-  return privateChat ? 'Incognito chat · nothing is saved' : getPlaceholderText(state);
-}
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -357,7 +353,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             queueCount={chat.queueCount}
             queuedTexts={chat.queuedTexts}
             onClearQueue={() => generationService.clearQueue()}
-            placeholder={composerPlaceholder(!!chat.activeConversation?.isPrivate, {
+            placeholder={composerPlaceholder(!!chat.activeConversation?.isPrivate, isCodingChat, {
               hasModel: chat.hasActiveModel,
               isModelLoading: chat.isModelLoading,
               supportsVision: chat.supportsVision,

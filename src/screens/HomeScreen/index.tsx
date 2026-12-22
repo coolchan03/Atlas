@@ -36,13 +36,10 @@ import { useAppStore } from '../../stores/appStore';
 import { ShellyIntroCard } from '../../assistant/ShellyIntroCard';
 import { WHISPER_MODELS } from '../../services';
 import { useVoiceSummary } from '../../atlasVoice/voiceSummary';
-import { agentModeSummary } from '../../assistant/agentModeCopy';
 import { startAgentChat } from '../../chats/startAgentChat';
 import { startCodingChat } from '../../chats/startCodingChat';
 import { AppTopHeader } from '../../components/AppTopHeader';
-import { FloatingAddButton } from '../../components/FloatingAddButton';
-import { AppSheet } from '../../components/AppSheet';
-import { PhoneActionList } from '../../phone/PhoneActionSheet';
+import { ChatModeCard } from './ChatModeCard';
 import { HomeAgentsSection, HomeCustomizePanel, HomeProjectsSection, HomeTasksSection, HomeToolsSection } from './HomeSections';
 import { arrangeHomeSections, useHomeLayout, type HomeSectionId } from './homeSections';
 import { useShellNav } from '../../design/useShellNav';
@@ -131,7 +128,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const whisperModelId = useWhisperStore((s) => s.downloadedModelId);
   const whisperPresentCount = useWhisperStore((s) => s.presentModelIds?.length ?? 0);
   const voiceInfo = useVoiceSummary();
-  const [quickAddOpen, setQuickAddOpen] = React.useState(false);
 
   const modelLabels: Record<ModelRowType, string> = {
     text: activeTextModel?.name ?? '—',
@@ -153,13 +149,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     if (id) navigation.navigate('Chat', { conversationId: id }); else setPickerType('text');
   };
   const openAgentChat = () => openWith(startAgentChat);
-  const quickAddActions = [
-    { id: 'new-chat', label: 'New chat', icon: 'message-circle', hint: 'Talk with Shelly', onPress: startNewChat },
-    { id: 'agent-mode', label: 'Agent mode', icon: 'cpu', hint: agentModeSummary(), onPress: openAgentChat },
-    { id: 'coding-chat', label: 'Coding chat', icon: 'code', hint: 'A chat where every message is a coding task', onPress: () => openWith(startCodingChat) },
-    { id: 'new-project', label: 'New project', icon: 'folder', hint: 'Group related chats with shared files and rules', onPress: () => navigation.navigate('ProjectEdit', {}) },
-    { id: 'look-up', label: 'Look up on screen', icon: 'crop', hint: 'Share a screenshot and circle what you want to know', onPress: () => (navigation as any).navigate('LookUp') },
-  ];
 
   // Stash an action and close the manager; the action runs from the manager's
   // onClosed once it has fully dismissed — so opening a picker or the eject
@@ -254,23 +243,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
   return (
     <SafeAreaView style={styles.container} edges={tabTopEdges(shell.kind)}>
+      <AppTopHeader
+        testID="home-top-header"
+        phone={shell.kind === 'phone'}
+        safeTop={shell.kind === 'phone'}
+        actions={<>
+          {showIcon && <PulsatingIcon onPress={openSheet} />}
+          <AnimatedPressable onPress={() => navigation.navigate('Search')} hapticType="selection" testID="home-search"
+            accessibilityRole="button" accessibilityLabel="Search chats, settings, models and projects" style={styles.headerButton}>
+            <Icon name="search" size={20} color={colors.text} />
+          </AnimatedPressable>
+          <AnimatedPressable onPress={() => setCustomizing((v) => !v)} hapticType="selection" testID="home-customize-button"
+            accessibilityRole="button" accessibilityLabel="Customize Home" style={styles.headerButton}>
+            <Icon name="sliders" size={20} color={customizing ? colors.primary : colors.text} />
+          </AnimatedPressable>
+        </>}
+      />
       <View testID="home-screen" style={styles.scrollView}>
         <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
-          <AppTopHeader
-            testID="home-top-header"
-            actions={<>
-              {showIcon && <PulsatingIcon onPress={openSheet} />}
-              <AnimatedPressable onPress={() => navigation.navigate('Search')} hapticType="selection" testID="home-search"
-                accessibilityRole="button" accessibilityLabel="Search chats, settings, models and projects" style={styles.headerButton}>
-                <Icon name="search" size={20} color={colors.text} />
-              </AnimatedPressable>
-              <AnimatedPressable onPress={() => setCustomizing((v) => !v)} hapticType="selection" testID="home-customize-button"
-                accessibilityRole="button" accessibilityLabel="Customize Home" style={styles.headerButton}>
-                <Icon name="sliders" size={20} color={customizing ? colors.primary : colors.text} />
-              </AnimatedPressable>
-            </>}
-          />
-
           {customizing && <HomeCustomizePanel onDone={() => setCustomizing(false)} />}
 
           <FirstRunChecklist onStepPress={handleFirstRunStep} />
@@ -279,53 +269,34 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             <ShellyIntroCard onDismiss={dismissShellyIntro} onOpenHelp={() => navigation.navigate('Help')} />
           )}
 
-          {/* Starting a conversation is always first; the sections below follow the person's order (Customize). */}
-          {
-            (activeTextModel || activeImageModelId) ? (
-              <Button
-                title="New Chat"
-                onPress={startNewChat}
-                style={styles.newChatButton}
-                testID="new-chat-button"
-              />
-            ) : (
-              <Card style={styles.setupCard} testID="setup-card">
-                <Text style={styles.setupText}>
-                  {downloadedModels.length > 0 || remoteTextModels.length > 0
-                    ? 'Select a text or image model to start'
-                    : 'Add a remote server or download a model to start chatting'}
-                </Text>
-                <View style={styles.setupActions}>
-                  <Button
-                    title="Add Remote Server"
-                    variant="outline"
-                    size="small"
-                    onPress={() => navigation.navigate('RemoteServers')}
-                    testID="add-server-button"
-                  />
-                  <Button
-                    title={downloadedModels.length > 0 || remoteTextModels.length > 0 ? 'Select Model' : 'Browse Models'}
-                    variant="outline"
-                    size="small"
-                    onPress={() => downloadedModels.length > 0 || remoteTextModels.length > 0 ? setPickerType('text') : navigation.navigate('ModelsTab', { initialTab: 'text' })}
-                    testID="browse-models-button"
-                  />
-                </View>
-              </Card>
-            )
-          }
+          {/* Pick a model first when there is none; then start in Chat, Agent mode or Coding (the sections below follow the person's order). */}
+          {!(activeTextModel || activeImageModelId) && (
+            <Card style={styles.setupCard} testID="setup-card">
+              <Text style={styles.setupText}>
+                {downloadedModels.length > 0 || remoteTextModels.length > 0
+                  ? 'Select a text or image model to start'
+                  : 'Add a remote server or download a model to start chatting'}
+              </Text>
+              <View style={styles.setupActions}>
+                <Button
+                  title="Add Remote Server"
+                  variant="outline"
+                  size="small"
+                  onPress={() => navigation.navigate('RemoteServers')}
+                  testID="add-server-button"
+                />
+                <Button
+                  title={downloadedModels.length > 0 || remoteTextModels.length > 0 ? 'Select Model' : 'Browse Models'}
+                  variant="outline"
+                  size="small"
+                  onPress={() => downloadedModels.length > 0 || remoteTextModels.length > 0 ? setPickerType('text') : navigation.navigate('ModelsTab', { initialTab: 'text' })}
+                  testID="browse-models-button"
+                />
+              </View>
+            </Card>
+          )}
 
-          <AnimatedPressable onPress={openAgentChat} hapticType="selection" testID="home-agent-mode" accessibilityRole="button"
-            accessibilityLabel={`Agent mode. ${agentModeSummary()}`} style={styles.agentModeCard}>
-            <View style={styles.agentModeIcon}>
-              <Icon name="cpu" size={20} color={colors.primary} />
-            </View>
-            <View style={styles.agentModeBody}>
-              <Text style={styles.agentModeTitle}>Agent mode</Text>
-              <Text style={styles.agentModeText}>{agentModeSummary()}</Text>
-            </View>
-            <Icon name="chevron-right" size={20} color={colors.textMuted} />
-          </AnimatedPressable>
+          <ChatModeCard onChat={startNewChat} onAgent={openAgentChat} onCoding={() => openWith(startCodingChat)} />
 
           <TileGrid wide={wide.isWide}>
           {homeSections.map((id) => <React.Fragment key={id}>{renderSection(id)}</React.Fragment>)}
@@ -396,10 +367,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         onStepPress={handleStepPress}
       />
 
-      <FloatingAddButton onPress={() => setQuickAddOpen(true)} label="Add something new" testID="home-add-fab" />
-      <AppSheet visible={quickAddOpen} onClose={() => setQuickAddOpen(false)} enableDynamicSizing title="Add">
-        <PhoneActionList actions={quickAddActions} onDone={() => setQuickAddOpen(false)} />
-      </AppSheet>
     </SafeAreaView >
   );
 };

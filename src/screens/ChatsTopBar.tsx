@@ -1,9 +1,12 @@
 /** The Chats header: on a phone Atlantis, the page name and the actions share one row; wider windows keep the classic header. */
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
+import { SIZES } from '../design/tokens';
 import { AppTopHeader } from '../components/AppTopHeader';
+import { AppSheet } from '../components/AppSheet';
+import { PhoneActionList, type PhoneAction } from '../phone/PhoneActionSheet';
 import { createStyles } from './ChatsListScreen.styles';
 
 export interface ChatsTopBarProps {
@@ -23,31 +26,39 @@ export interface ChatsTopBarProps {
 export const ChatsTopBar: React.FC<ChatsTopBarProps> = ({ phone, showArchived, vaultOpen, hideLocked, searchOpen, onCloseVault, onOpenVaultPrompt, onToggleSearch, onNewCoding, onNewPrivate, onToggleArchived }) => {
   const { colors } = useTheme();
   const themed = useThemedStyles(createStyles);
+  const [moreOpen, setMoreOpen] = useState(false);
   const title = showArchived ? 'Archived chats' : vaultOpen && hideLocked ? 'Chats + vault' : 'Chats';
   // Long-press the title to open or close the hidden PIN-locked chats (the vault).
   const onLongPress = () => (vaultOpen ? onCloseVault() : onOpenVaultPrompt());
-  const searchButton = (
-    <TouchableOpacity onPress={onToggleSearch} accessibilityLabel={searchOpen ? 'Close chat search' : 'Search chats'} style={styles.button}>
-      <Icon name={searchOpen ? 'x' : 'search'} size={19} color={colors.textMuted} />
+  type HeaderButton = { onPress: () => void; label: string; icon: string; testID?: string };
+  const button = ({ onPress, label, icon, testID }: HeaderButton) => (
+    <TouchableOpacity onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={styles.button}>
+      <Icon name={icon} size={19} color={colors.textSecondary} />
     </TouchableOpacity>
   );
-  const newCoding = (
-    <TouchableOpacity onPress={onNewCoding} testID="new-coding-chat" accessibilityLabel="New coding chat" style={styles.button}>
-      <Icon name="code" size={19} color={colors.textMuted} />
-    </TouchableOpacity>
-  );
-  const newPrivate = (
-    <TouchableOpacity onPress={onNewPrivate} testID="new-private-chat" accessibilityLabel="New private chat (not saved)" style={styles.button}>
-      <Icon name="eye-off" size={19} color={colors.textMuted} />
-    </TouchableOpacity>
-  );
-  const archive = (
-    <TouchableOpacity onPress={onToggleArchived} accessibilityLabel={showArchived ? 'Show current chats' : 'Show archived chats'} style={styles.button}>
-      <Icon name={showArchived ? 'inbox' : 'archive'} size={19} color={colors.textMuted} />
-    </TouchableOpacity>
-  );
+  const searchButton = button({ onPress: onToggleSearch, label: searchOpen ? 'Close chat search' : 'Search chats', icon: searchOpen ? 'x' : 'search' });
+  const newCoding = button({ onPress: onNewCoding, label: 'New coding chat', icon: 'code', testID: 'new-coding-chat' });
+  const newPrivate = button({ onPress: onNewPrivate, label: 'New private chat (not saved)', icon: 'eye-off', testID: 'new-private-chat' });
+  const archive = button({ onPress: onToggleArchived, label: showArchived ? 'Show current chats' : 'Show archived chats', icon: showArchived ? 'inbox' : 'archive' });
   if (phone) {
-    return <AppTopHeader title={title} testID="chats-top-header" onTitleLongPress={onLongPress} actions={<>{searchButton}{newCoding}{newPrivate}{archive}</>} />;
+    // The phone keeps two actions and one sheet, so the header stays one calm row next to the emergency shortcut.
+    const moreActions: PhoneAction[] = [
+      { id: 'new-private', label: 'New private chat', icon: 'eye-off', hint: 'Not saved. It is gone when you close it', onPress: onNewPrivate },
+      { id: 'archive', label: showArchived ? 'Show current chats' : 'Archived chats', icon: showArchived ? 'inbox' : 'archive', hint: showArchived ? 'Back to current chats' : 'Chats you put away', onPress: onToggleArchived },
+    ];
+    return (
+      <>
+        <AppTopHeader
+          title={title}
+          testID="chats-top-header"
+          onTitleLongPress={onLongPress}
+          actions={<>{searchButton}{newCoding}{button({ onPress: () => setMoreOpen(true), label: 'More chat actions', icon: 'more-horizontal', testID: 'chats-more-actions' })}</>}
+        />
+        <AppSheet visible={moreOpen} onClose={() => setMoreOpen(false)} enableDynamicSizing title="Chats">
+          <PhoneActionList actions={moreActions} onDone={() => setMoreOpen(false)} />
+        </AppSheet>
+      </>
+    );
   }
   return (
     <View style={themed.header}>
@@ -63,5 +74,5 @@ export const ChatsTopBar: React.FC<ChatsTopBarProps> = ({ phone, showArchived, v
 };
 
 const styles = StyleSheet.create({
-  button: { padding: 8 },
+  button: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
 });

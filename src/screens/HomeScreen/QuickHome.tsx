@@ -19,14 +19,16 @@ import { TILE } from '../../theme/tilePalette';
 import { pick } from '../../utils/pick';
 import { shownOnly } from '../../platform/featureSupport';
 import { agentModeSummary } from '../../assistant/agentModeCopy';
+import { codingModeSummary } from '../../coding/codingModeCopy';
 import { startAgentChat } from '../../chats/startAgentChat';
+import { startCodingChat } from '../../chats/startCodingChat';
 import { openTarget } from './openTargets';
 import { HUE } from '../../design/hues';
 import { useShellNav } from '../../design/useShellNav';
 import { tabTopEdges } from '../../phone/tabTopEdges';
 
 type Props = { navigation: any; mode: LayoutMode };
-type Destination = { key: string; label: string; hint: string; icon: string; tab?: string; screen?: string; action?: 'load' | 'agent'; optional?: boolean; /** A widget the person made: pressing it runs this instead of opening a screen. */ widget?: HomeShortcut; tint: string; tintDark: string; color: [string, string] };
+type Destination = { key: string; label: string; hint: string; icon: string; tab?: string; screen?: string; action?: 'load' | 'agent' | 'coding'; optional?: boolean; /** A widget the person made: pressing it runs this instead of opening a screen. */ widget?: HomeShortcut; tint: string; tintDark: string; color: [string, string] };
 const WIDGET_COLORS = [TILE.sky, TILE.green, TILE.amber, TILE.violet, TILE.teal, TILE.rose, TILE.pink, TILE.cyan, TILE.red, TILE.blue];
 const WIDGET_HINT: Record<string, string> = { call: 'Starts a call', chat: 'Opens a chat', 'resume-last': 'Back to your last chat', 'resume-most': 'Back to your most-used chat', 'model-picker': 'Pick the AI model', 'music-studio': 'Music Studio', 'music-player': 'Your music', learning: 'Teach the AI', 'learning-status': 'Learning progress', 'daily-brief': 'Daily briefing', recorder: 'Recorder', compass: 'Compass', 'read-aloud': 'Read aloud', course: 'Opens a course', project: 'Opens a project', practice: 'Practice', review: 'Questions to review', feed: 'The newest offline feed', jobs: 'Job applications', clients: 'Client deadlines', watchers: 'What Atlantis watches', open: 'Opens a screen' };
 /** A widget the person made, shown as a tile like the built-in ones. */
@@ -34,6 +36,7 @@ export const widgetTile = (w: HomeShortcut, index: number): Destination => ({ ke
 const destinations: Destination[] = [
   { key: 'chat', label: 'Chat', hint: 'Talk with your local AI', icon: 'message-circle', tab: 'ChatsTab', ...TILE.sky },
   { key: 'agent', label: 'Agent mode', hint: agentModeSummary(), icon: 'cpu', action: 'agent', ...TILE.rose },
+  { key: 'coding', label: 'Coding', hint: codingModeSummary(), icon: 'code', action: 'coding', ...TILE.green },
   { key: 'call', label: 'Call', hint: 'Talk hands-free with an agent you choose, using a model and project folder you choose', icon: 'phone', screen: 'CallSetup', ...TILE.sky },
   { key: 'music', label: 'Music Studio', hint: 'Pick a style and a small band plays an original tune', icon: 'music', screen: 'MusicStudio', optional: true, ...TILE.pink },
   { key: 'projects', label: 'Projects', hint: 'Your organized work', icon: 'folder', tab: 'ProjectsTab', ...TILE.green },
@@ -84,7 +87,7 @@ const destinations: Destination[] = [
   { key: 'code-workspace', label: 'Code workspace', hint: 'Code editor, sandbox, coding rules and GitHub steps in one place', icon: 'code', screen: 'CodeWorkspace', optional: true, ...TILE.green },
   { key: 'settings', label: 'Settings', hint: 'Personalize Atlantis', icon: 'settings', tab: 'SettingsTab', ...TILE.rose },
 ];
-const FOCUS = ['chat', 'agent', 'language', 'brief'];
+const FOCUS = ['chat', 'agent', 'coding', 'language', 'brief'];
 
 /** Simple, compact, colorful, grid and focus actually change the navigation experience, not just the palette. */
 export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
@@ -138,6 +141,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
     if (item.widget) void launchWidget(item.widget);
     else if (item.action === 'load') setLoadOpen(true);
     else if (item.action === 'agent') { const id = startAgentChat(); if (id) navigation.navigate('Chat', { conversationId: id }); else navigation.navigate('ModelsTab', { initialTab: 'text' }); }
+    else if (item.action === 'coding') { const id = startCodingChat(); if (id) navigation.navigate('Chat', { conversationId: id }); else navigation.navigate('ModelsTab', { initialTab: 'text' }); }
     else if (item.tab) navigation.navigate(item.tab);
     else if (item.screen) navigation.getParent()?.navigate(item.screen);
   };

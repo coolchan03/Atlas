@@ -8,6 +8,7 @@ import { llmService } from '../../services';
 import { createStyles } from './styles';
 import { ConversationActionsSection } from './ConversationActionsSection';
 import { AgentChip } from '../AgentChip';
+import { agentModeSummary } from '../../assistant/agentModeCopy';
 import { useChatStore } from '../../stores/chatStore';
 import { useToolApprovals } from '../../services/tools/toolApprovals';
 import { ChatContextSection } from './ChatContextSection';
@@ -90,7 +91,7 @@ interface GenerationSettingsModalProps {
   onResearchDepthChange?: (depth: ResearchDepth) => void;
   researchBusy?: boolean;
   researchStatus?: string | null;
-  /** Agent mode: the assistant may work this computer like a person, step by step. */
+  /** Agent mode: the assistant may use websites and web tools (and on Windows the computer too), step by step. */
   agentMode?: boolean;
   onAgentModeChange?: (enabled: boolean) => void;
   conversationImageCount?: number;
@@ -196,7 +197,7 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
             <View style={chatRowStyles.agentModeText}>
               <Text style={[chatRowStyles.rowTitle, { color: colors.text }]}>Agent mode</Text>
               <Text style={[chatRowStyles.agentModeHint, { color: colors.textMuted }]}>
-                The assistant works this computer and the web like a person: screen, commands, browser, files, code, long runs and books. Every risky step still asks you first.
+                {agentModeSummary()}
               </Text>
             </View>
             <Switch

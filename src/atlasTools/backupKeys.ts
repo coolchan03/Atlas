@@ -31,6 +31,8 @@ export const RESTORABLE_STORE_KEYS = new Set([
   'atlas-pressure-log', 'atlas-journal', 'atlas-journal-import', 'atlas-therapy-memory', 'atlas-trips', 'atlas-capsules', 'atlas-trails', 'atlas-memory-choice-v1', 'atlas-ask-later', 'atlas-roundtable',
   // Which documents are the official standard, what each is for (teach or reference) and what the first pages of each showed (tax kind and year): the documents come back in an encrypted backup, so these must too.
   'atlas-official-docs', 'atlas-saved-prompts', 'atlas-knowledge-review-policy',
+  // Tools the person hid from the Tools library and Home favorites: a simple list of tool ids, so they stay hidden after a restore.
+  'atlas-hidden-tools',
 ]);
 
 /**

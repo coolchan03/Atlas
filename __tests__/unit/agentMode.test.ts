@@ -1,4 +1,4 @@
-/** Agent mode gives the chat its platform's tools: the computer set on Windows, only the websites and web tools on Android. */
+/** Agent mode gives the chat its platform's tools: the computer set on Windows, only the websites and web tools on Android, iOS and the web. */
 import { AGENT_MODE_TOOL_IDS, toolsForConversation } from '../../src/services/tools/chatTools';
 import { agentModeToolsFor, agentModeSummary, agentModeIsWebOnly } from '../../src/assistant/agentModeCopy';
 import { useChatStore } from '../../src/stores/chatStore';
@@ -6,26 +6,30 @@ import { useAppStore } from '../../src/stores/appStore';
 import { startAgentChat } from '../../src/chats/startAgentChat';
 
 describe('agent mode', () => {
-  it('keeps Agent mode to websites and web tools on Android and the web, and gives Windows the computer tools', () => {
-    expect(agentModeIsWebOnly('android', 'android')).toBe(true);
-    expect(agentModeIsWebOnly('windows', 'android')).toBe(false);
-    const android = agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'android', 'android');
+  it('keeps Agent mode to websites and web tools on Android, iOS and the web, and gives Windows the computer tools', () => {
+    expect(agentModeIsWebOnly('android')).toBe(true);
+    expect(agentModeIsWebOnly('web')).toBe(true);
+    expect(agentModeIsWebOnly('windows')).toBe(false);
+    const android = agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'android');
     expect(android).toEqual(expect.arrayContaining(['browse_open', 'web_search', 'read_url', 'deep_research']));
     expect(android).not.toContain('screen_look');
     expect(android).not.toContain('run_shell');
     expect(android).not.toContain('open_in_vscode');
-    expect(agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'windows', 'android')).toContain('screen_look');
+    const windows = agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'windows');
+    expect(windows).toContain('screen_look');
+    expect(windows).toContain('run_shell');
     expect(agentModeSummary('android')).not.toMatch(/computer|desktop|PowerShell/i);
     expect(agentModeSummary('windows')).toContain('computer');
-    expect(agentModeToolsFor(AGENT_MODE_TOOL_IDS)).toEqual(AGENT_MODE_TOOL_IDS);
+    expect(agentModeToolsFor(AGENT_MODE_TOOL_IDS)).toEqual(android);
   });
 
-  it('adds the agent tools only when agent mode is on', () => {
+  it('adds the website and web tools on Android and the web when agent mode is on', () => {
     expect(AGENT_MODE_TOOL_IDS).toEqual(expect.arrayContaining(['screen_look', 'screen_click', 'run_shell', 'browse_open', 'run_code', 'manage_document', 'work_in_steps', 'step_plan', 'write_book', 'start_long_run', 'schedule_task', 'goal', 'search_chats']));
     const on = toolsForConversation({ enabledTools: [], agentMode: true });
-    expect(on).toEqual(expect.arrayContaining(['screen_look', 'run_shell', 'browse_open', 'run_code', 'manage_document', 'work_in_steps', 'write_book', 'start_long_run', 'schedule_task']));
-    expect(on).toEqual(expect.arrayContaining(['read_url'])); // the chat's own tools stay
-    expect(toolsForConversation({ enabledTools: [] })).not.toContain('screen_look');
+    expect(on).toEqual(expect.arrayContaining(['browse_open', 'browse_click', 'web_search', 'read_url', 'deep_research', 'clipboard_copy', 'share_text']));
+    expect(on).not.toContain('screen_look');
+    expect(on).not.toContain('run_shell');
+    expect(toolsForConversation({ enabledTools: [] })).not.toContain('browse_open');
   });
 
   it('does not add background job tools in a private chat', () => {
@@ -33,7 +37,7 @@ describe('agent mode', () => {
     expect(tools).not.toContain('start_role');
     expect(tools).not.toContain('write_book');
     expect(tools).not.toContain('start_long_run');
-    expect(tools).toContain('screen_look');
+    expect(tools).toContain('browse_open');
   });
 
   it('stores the switch on the conversation and keeps the chat tools untouched', () => {

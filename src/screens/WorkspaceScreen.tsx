@@ -13,6 +13,7 @@ import { PhoneActionSheet } from '../phone/PhoneActionSheet';
 import { useShellNav } from '../design/useShellNav';
 import { tabTopEdges } from '../phone/tabTopEdges';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 
 type WorkspaceSection = 'projects' | 'agents';
 
@@ -119,6 +120,6 @@ const staticStyles = StyleSheet.create({
   h8: { flex: 1 },
   hidden: { display: 'none' },
   divider: { borderLeftWidth: 1 },
-  switch: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: 40 },
+  switch: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget },
   switchText: { ...TYPOGRAPHY.body },
 });

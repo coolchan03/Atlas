@@ -74,3 +74,11 @@ export function getPlaceholderText({
   if (imageOnly) return 'Describe an image…';
   return supportsVision ? 'Type a message or add an image…' : 'Type a message…';
 }
+
+/** The hint inside the message box: an incognito chat says so, a coding chat asks for code; any other chat follows the model state. */
+export function composerPlaceholder(privateChat: boolean, isCoding: boolean, state: PlaceholderTextOptions): string {
+  if (privateChat) return 'Incognito chat · nothing is saved';
+  const base = getPlaceholderText(state);
+  if (!isCoding) return base;
+  return base === 'Type a message…' || base === 'Type a message or add an image…' ? 'Describe what to build or fix…' : base;
+}

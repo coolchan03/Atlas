@@ -65,8 +65,9 @@ describe('project tool preset in toolsForConversation', () => {
     expect(read).not.toContain('browse_click');
     expect(read).not.toContain('open_in_vscode');
     const act = toolsForConversation(conv('act-biz', { agentMode: true }) as never);
-    expect(act).toContain('run_shell');
-    expect(act).toContain('screen_look');
+    expect(act).toContain('browse_click');
+    expect(act).toContain('share_text');
+    expect(act).not.toContain('screen_look');
     const privateChat = toolsForConversation({ id: 'p', projectId: 'read-biz', isPrivate: true, enabledTools: TOOLS } as never);
     const noProject = toolsForConversation({ id: 'n', enabledTools: TOOLS } as never);
     expect(privateChat).toEqual(noProject);

@@ -1,5 +1,4 @@
-/** Platform-aware words and tools for Agent mode: websites and the web on Android and web, the computer on Windows. */
-import { Platform } from 'react-native';
+/** Platform-aware words and tools for Agent mode: websites and the web on every build except Windows, which gets the computer too. */
 import { currentTarget, type BuildTarget } from '../platform/featureSupport';
 
 /** Browser and web tools: the part of Agent mode that works on every build. */
@@ -8,12 +7,12 @@ export const AGENT_MODE_WEB_TOOL_IDS: string[] = [
   'web_search', 'read_url', 'deep_research', 'clipboard_copy', 'share_text',
 ];
 
-/** True on a real Android phone. The Windows web build also reports Android from the shim, so check the target too. */
-export const agentModeIsWebOnly = (target: BuildTarget = currentTarget(), os: string = Platform.OS): boolean => target === 'android' && os === 'android';
+/** True on every build that can use only websites and the web in Agent mode. Only the Windows app can work the whole computer. */
+export const agentModeIsWebOnly = (target: BuildTarget = currentTarget()): boolean => target !== 'windows';
 
-/** The tools Agent mode adds on this build: web only on Android and web, the whole computer set on Windows. */
-export function agentModeToolsFor(all: string[], target: BuildTarget = currentTarget(), os: string = Platform.OS): string[] {
-  return agentModeIsWebOnly(target, os) || target === 'web' ? all.filter((id) => AGENT_MODE_WEB_TOOL_IDS.includes(id)) : all;
+/** The tools Agent mode adds on this build: web only on phones and web, the whole computer set on Windows. */
+export function agentModeToolsFor(all: string[], target: BuildTarget = currentTarget()): string[] {
+  return agentModeIsWebOnly(target) ? all.filter((id) => AGENT_MODE_WEB_TOOL_IDS.includes(id)) : all;
 }
 
 /** One-line summary for the Home card and tiles. */

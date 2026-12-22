@@ -12,6 +12,7 @@ import { useChatStore } from '../../stores/chatStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { shownOnly } from '../../platform/featureSupport';
 import { agentModeSummary } from '../../assistant/agentModeCopy';
+import { codingModeSummary } from '../../coding/codingModeCopy';
 
 /** Home tiles for the offline tools: the feed, the coding rules, a learning path and resume tools. */
 export const TOOLS = [
@@ -24,7 +25,7 @@ export const TOOLS = [
   { screen: 'CodeWorkspace', icon: 'code', title: 'Code workspace', meta: 'Code editor, code sandbox, coding rules and GitHub steps in one place', id: 'home-code-workspace' },
   { screen: 'WidgetStudio', icon: 'layout', title: 'Widgets', meta: 'Make a widget or design a home-screen widget', id: 'home-widgets' },
   { screen: 'Watchers', icon: 'eye', title: 'Watchers', meta: 'Everything Atlantis watches: pages, repos, channels and company results', id: 'home-watchers' },
-  { action: 'coding-chat', icon: 'code', title: 'Coding chat', meta: 'A chat where every message is a coding task', id: 'home-coding-chat' },
+  { action: 'coding-chat', icon: 'code', title: 'Coding', meta: codingModeSummary(), id: 'home-coding-chat' },
   { action: 'agent-chat', icon: 'cpu', title: 'Agent mode', meta: agentModeSummary(), id: 'home-agent-chat' },
   { screen: 'LearningPath', icon: 'map', title: 'Learning path', meta: 'A week-by-week plan for a goal, with checkpoints', id: 'home-learning-path' },
   { screen: 'ResumeTools', icon: 'file-text', title: 'Resume tools', meta: 'Upload a resume or CV, tailor it to a posting, check it', id: 'home-resume-tools' },

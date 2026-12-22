@@ -24,6 +24,7 @@ import { useAgentStore } from '../../stores/agentStore';
 import { currentTarget } from '../../platform/featureSupport';
 import { ShellyArt, shellyVariantFor, type ShellyVariant } from '../../assistant/ShellyArt';
 import { agentModeBannerNote, agentModeShort } from '../../assistant/agentModeCopy';
+import { codingModeBannerNote } from '../../coding/codingModeCopy';
 
 type StylesType = ReturnType<typeof createStyles>;
 type ColorsType = ReturnType<typeof useTheme>['colors'];
@@ -138,6 +139,21 @@ const AgentModeBanner: React.FC<{ colors: ColorsType; onPress?: () => void }> = 
       <Text style={[bannerStyles.note, { color: colors.textSecondary }]}>{agentModeBannerNote()}</Text>
     </View>
   </TouchableOpacity>
+);
+
+/** A band under the header of a coding chat: the Coder plans, writes, tests and fixes code (the note follows the platform). */
+const CodingModeBanner: React.FC<{ colors: ColorsType }> = ({ colors }) => (
+  <View
+    testID="coding-mode-banner" accessible accessibilityRole="text"
+    accessibilityLabel={`Coding mode. ${codingModeBannerNote()}`}
+    style={[bannerStyles.row, bannerStyles.agent, { borderColor: colors.border }]}
+  >
+    <Icon name="code" size={16} color={colors.primary} />
+    <View style={bannerStyles.grow}>
+      <Text style={[bannerStyles.title, { color: colors.text }]}>Coding mode</Text>
+      <Text style={[bannerStyles.note, { color: colors.textSecondary }]}>{codingModeBannerNote()}</Text>
+    </View>
+  </View>
 );
 
 /** A small icon beside the chat title: eye-off for a private chat, code for a coding chat, nothing for a normal one. */
@@ -275,6 +291,7 @@ export const ChatHeader: React.FC<{
       </View>
     </View>
     {activeConversation?.isPrivate && <IncognitoBanner colors={colors} isRemote={isRemote || modelRuntimeState === 'remote'} />}
+    {coderChat && !activeConversation?.isPrivate && <CodingModeBanner colors={colors} />}
     {activeConversation?.agentMode && <AgentModeBanner colors={colors} onPress={() => setShowSettingsPanel(true)} />}
   </View>
   );

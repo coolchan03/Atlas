@@ -26,6 +26,20 @@ describe('incognito chats are unmistakable', () => {
   });
 });
 
+describe('coding chats are unmistakable', () => {
+  it('shows a Coding mode band that says what the Coder does', () => {
+    const { getByTestId, getByText } = render(<ChatHeader {...base} activeConversation={{ title: 'Fix it', kind: 'coding' }} />);
+    expect(getByTestId('coding-mode-banner')).toBeTruthy();
+    expect(getByText('Coding mode')).toBeTruthy();
+    expect(getByText(/The Coder/)).toBeTruthy();
+    expect(getByTestId('coding-chat-indicator')).toBeTruthy();
+  });
+  it('is not shown for an ordinary chat', () => {
+    const { queryByTestId } = render(<ChatHeader {...base} activeConversation={{ title: 'Hello' }} />);
+    expect(queryByTestId('coding-mode-banner')).toBeNull();
+  });
+});
+
 describe('agent mode is visible in the chat', () => {
   it('shows an agent mode band, and pressing it opens chat settings', () => {
     const onOpen = jest.fn();

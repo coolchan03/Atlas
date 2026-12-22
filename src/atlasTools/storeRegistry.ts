@@ -83,6 +83,7 @@ const STORES: Record<string, () => any> = {
   'atlas-memory-choice-v1': () => require('../stores/autoMemory').useAutoMemory,
   'atlas-official-docs': () => require('../standards/officialDocs').useOfficialDocs,
   'atlas-goals': () => require('../goals/goalStore').useGoalStore,
+  'atlas-hidden-tools': () => require('../toolsLibrary/hiddenTools').useHiddenTools,
 };
 
 /** Loads the given stores from storage again (unknown keys and missing stores are skipped). */
