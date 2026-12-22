@@ -29,6 +29,8 @@ const TRIGGERS: Record<string, RegExp> = {
   web_search: ASKS_FACT,
   read_url: /\b(http|www\.|\.com|\.org|link|url|article|page|website|site)\b/i,
   calculator: /\d|\b(calculate|compute|sum|total|percent|percentage|average|divide|multiply|plus|minus|times|tip|convert|squared|root)\b/i,
+  random_number: /\b(random|randomly|coin ?flip|flip a coin|heads or tails|pick a (?:random )?(?:number|name|item|one|card|letter)|lucky number|lottery|shuffle|generate (?:a |an )?(?:random )?(?:number|code|pin|password)|draw (?:a |one )(?:random )?(?:number|card|name))\b/i,
+  roll_dice: /\b(dice|\d*d\d+|roll (?:a |the |two |three |four |five |some )?(?:die|dice|\d*d\d+)|roll for|roll me)\b/i,
   study_math: /\b(mean|median|standard deviation|variance|t-?test|p-?value|regression|correlation|sample size|margin of error|convert|present value|future value|annuity|amortiz\w*|interest|compound|loan|mortgage|days (between|until)|how many days|npv|irr|solve|equation|quadratic|factor\w*|gcd|lcm|prime|permutation|combination|percent\w*|fraction|area|perimeter|volume|circumference|hypotenuse|pythag\w*|calculate|compute)\b/i,
   science_data: /\b(element|periodic table|atomic (mass|number|weight)|molar|mole|moles|molecul\w*|formula|ph of|acid|chemistry|chemical|avogadro|speed of light|gravitational|planck|boltzmann)\b/i,
   study_helpers: /\b(study plan|exam|rubric|apa|mla|reference list|references|citation|cite|literature (review|matrix)|dissertation|syllabus|schedule my studying|readab\w*|reading level|grade level|word count|essay|paragraph|grammar|proofread)\b/i,
@@ -116,13 +118,36 @@ const TRIGGERS: Record<string, RegExp> = {
   github_create_repo: REPO_TALK,
 };
 
-/** Tools worth sending with this message. `used` are tool names already used in the chat. */
-export function relevantTools(message: string, enabled: string[], opts: { used?: string[]; projectHasDocs?: boolean; chatHasAttachments?: boolean; codingChat?: boolean } = {}): string[] {
+/**
+ * Tool names that ran without failing in the last messages of a chat: they stay on offer for a follow-up like "and tomorrow?".
+ * A call whose result says it failed is not carried over, so a tool that did not work is not sent again and again.
+ */
+export function toolsUsedInChat(messages: Array<{ role?: string; content?: unknown; toolCallId?: string; toolCalls?: Array<{ id?: string; name?: string }> }>, lastMessages = 10): string[] {
+  const recent = messages.slice(-lastMessages);
+  const failed = new Set<string>();
+  for (const m of recent) {
+    if (m.role === 'tool' && typeof m.toolCallId === 'string' && typeof m.content === 'string' && /^Tool "[^"]+" failed \(/.test(m.content)) failed.add(m.toolCallId);
+  }
+  const names: string[] = [];
+  for (const m of recent) {
+    for (const call of m.toolCalls ?? []) {
+      if (!call?.name) continue;
+      if (call.id && failed.has(call.id)) continue;
+      names.push(call.name);
+    }
+  }
+  return names;
+}
+
+/** Tools worth sending with this message. `used` are tool names already used in the chat without failing. */
+export function relevantTools(message: string, enabled: string[], opts: { used?: string[]; projectHasDocs?: boolean; chatHasAttachments?: boolean; codingChat?: boolean; gameChat?: boolean } = {}): string[] {
   const used = new Set(opts.used ?? []);
   return enabled.filter((tool) => {
     if (used.has(tool)) return true;
     // A coding chat always has the tools it works with, so short follow-ups like "continue" still work.
     if (opts.codingChat && (tool === 'coding_task' || tool === 'coding_tasks' || tool === 'search_code')) return true;
+    // A game-master chat rolls the dice for story actions, so its own tools stay on offer for every message.
+    if (opts.gameChat && (tool === 'roll_dice' || tool === 'remember')) return true;
     if (tool === 'manage_document' && opts.chatHasAttachments) return true;
     const trigger = TRIGGERS[tool] ?? EXTRA_TRIGGERS[tool];
     if (!trigger) return true; // not a built-in tool: kept (servers' tools are routed on their own)

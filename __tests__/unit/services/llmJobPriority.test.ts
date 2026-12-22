@@ -2,10 +2,11 @@
  * A chat reply goes before background work: a background model call that is writing is stopped, the reply starts at once, and the job asks again
  * after the reply instead of using the cut-off answer. Only the engine is faked.
  */
-const state = { generating: false, stops: 0 };
+const state = { generating: false, stops: 0, loaded: false };
 jest.mock('../../../src/services/llm', () => ({
   llmService: {
     isCurrentlyGenerating: () => state.generating,
+    isModelLoaded: () => state.loaded,
     stopGeneration: jest.fn(async () => { state.stops += 1; state.generating = false; }),
     waitForIdle: jest.fn(async () => true),
   },
@@ -13,8 +14,10 @@ jest.mock('../../../src/services/llm', () => ({
 jest.mock('../../../src/atlasTools/runtimePower', () => ({ holdScreenAwake: jest.fn(), releaseScreenAwake: jest.fn() }));
 
 import { runBackgroundJob, yieldToChat } from '../../../src/services/llmJobQueue';
+import { asChatTool, setChatProbe } from '../../../src/services/backgroundWork';
 
-beforeEach(() => { state.generating = false; state.stops = 0; });
+beforeEach(() => { state.generating = false; state.stops = 0; state.loaded = false; });
+afterEach(() => { setChatProbe(() => false); });
 
 it('does nothing when no background job is writing', async () => {
   expect(await yieldToChat()).toBe(false);
@@ -66,4 +69,42 @@ it('waits for the chat reply that stopped it for longer than the usual limit, ra
   state.generating = true; // the chat reply that took its place is still being written
   setTimeout(() => { state.generating = false; }, 200); // it ends after the usual limit has passed
   await expect(result).resolves.toBe('complete');
+});
+
+describe('a model job started by a chat tool call (ask_specialist, work_in_steps)', () => {
+  it('runs beside the waiting chat reply when the llama engine is loaded and idle', async () => {
+    setChatProbe(() => true); // the chat reply is still being written and waits for the tool
+    state.loaded = true;
+    const job = jest.fn(async () => 'specialist answer');
+    await expect(asChatTool(() => runBackgroundJob(job))).resolves.toBe('specialist answer');
+    expect(job).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for another llama call that is writing, then runs while the chat reply still waits for the tool', async () => {
+    setChatProbe(() => true);
+    state.loaded = true;
+    state.generating = true;
+    const job = jest.fn(async () => 'specialist answer');
+    const pending = asChatTool(() => runBackgroundJob(job, { maxWaitMs: 5000 }));
+    setTimeout(() => { state.generating = false; }, 60);
+    await expect(pending).resolves.toBe('specialist answer');
+  });
+
+  it('gives up at once, not after two minutes, when the reply is written by LiteRT (llama not loaded)', async () => {
+    setChatProbe(() => true);
+    state.loaded = false; // LiteRT holds the one model session and waits for this tool
+    const job = jest.fn(async () => 'never');
+    const started = Date.now();
+    await expect(asChatTool(() => runBackgroundJob(job, { maxWaitMs: 120_000 }))).rejects.toThrow(/cannot run a second call/);
+    expect(job).not.toHaveBeenCalled();
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it('a plain background job (not from a chat tool) still waits for the chat reply', async () => {
+    setChatProbe(() => true);
+    state.loaded = true; // even with an idle llama model, a normal background job waits its turn
+    const job = jest.fn(async () => 'never');
+    await expect(runBackgroundJob(job, { maxWaitMs: 30 })).rejects.toThrow(/busy answering a chat/);
+    expect(job).not.toHaveBeenCalled();
+  });
 });

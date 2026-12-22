@@ -31,6 +31,7 @@ import { parseGemmaNativeToolCalls, parseToolCallsFromText } from './toolCallPar
 import { LIBRARY_TOOL_IDS } from './researchLibrary/tools';
 import { buildDateContext, buildExactTimeNote, nowParts } from './toolLoopTime';
 import { runGatedTool } from './tools/toolGate';
+import { asChatTool } from './backgroundWork';
 import { preApproveToolCalls } from './tools/toolBatchApproval';
 import * as live from './progress/liveProgress';
 import { describeToolCall, describeToolResult } from './progress/toolLines';
@@ -180,9 +181,10 @@ async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefi
     tc.signal = controller.signal;
     const limit = toolTimeoutFor(tc.name);
     // A long coding or shell call keeps going while its live steps and files keep changing; it stops when it stops moving.
-    const raw = await runGatedTool(tc, chatId, () => withIdleTimeout(Promise.resolve(ext ? ext.execute(tc) : executeToolCall(tc)), limit, {
+    // The chat reply is paused and waits for this tool, so a tool that needs the model itself runs its call beside the waiting reply.
+    const raw = await asChatTool(() => runGatedTool(tc, chatId, () => withIdleTimeout(Promise.resolve(ext ? ext.execute(tc) : executeToolCall(tc)), limit, {
       what: `The "${tc.name}" tool`, onTimeout: () => controller.abort(), progress: () => live.progressMark(chatId), maxMs: limit * 3,
-    }));
+    })));
     return normalizeToolResult(tc, raw);
   } catch (err) {
     logger.error(`[ToolLoop] tool "${tc.name}" threw — surfacing as a typed error result`, diagnosticChatError(chatId, err));

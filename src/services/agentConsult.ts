@@ -22,7 +22,9 @@ const HINTS: Record<string, RegExp> = {
   'paperwork-reader': /\b(paperwork|contract|lease|clause|fine print|bill explained|explain this document)\b/i,
 };
 
-const words = (t: string): string[] => t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+/** Everyday words that say nothing about a specialist's subject: sharing only these does not make a message fit an agent. */
+const EVERYDAY = new Set(('about after again against also always another around because been before being between both cannot could did does done down during each even ever every first from further have having here into just know like made make many maybe more most much must need only other over really same should some something still such take tell than that their them then there these they thing think this those through under until very want well were what when where which while will with within without would your yours able going gonna okay yeah please help thanks thank dont didnt im ive youre thats whats lets').split(' '));
+const words = (t: string): string[] => t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !EVERYDAY.has(w));
 
 /** Agents that ship with Atlas. A built-in one is matched by its topic hints only; its description is too general to match words against. */
 const BUILT_IN = new Set(['atlas', 'field-id', 'phone-assistant', 'writer', 'counselor', 'accountant', 'repair-helper', 'home-chef', 'paperwork-reader', 'friend', 'jock-boyfriend', 'girlfriend', 'mentor']);
@@ -32,7 +34,7 @@ export function consultable(agents: Agent[], askerId?: string | null): Agent[] {
   return agents.filter((a) => a.id !== askerId && !NEVER.has(a.id) && a.kind !== 'pal' && a.consultable !== false && !(BUILT_IN.has(a.id) && !HINTS[a.id]) && a.systemPrompt.trim().length > 0);
 }
 
-/** How well an agent fits a question. Built-in agents: their topic hints. Agents the person made: words shared with the name, description and skills (two or more). */
+/** How well an agent fits a question. Built-in agents: their topic hints. Agents the person made: subject words shared with the name, description and skills (two or more, everyday words do not count). */
 function fit(question: string, a: Agent): number {
   const hint = HINTS[a.id];
   if (hint) return (question.match(new RegExp(hint.source, 'gi')) ?? []).length * 3;

@@ -26,6 +26,8 @@ export function backgroundModelId(): string | null {
 
 /** Loads the background model when one is chosen and is not the loaded one. Returns true when a background model is the one to use. */
 export async function useBackgroundModelNow(workload?: BackgroundWorkload): Promise<boolean> {
+  // A chat tool call (ask_specialist, work_in_steps) runs on the chat's loaded model: swapping models would break the reply waiting for it.
+  if (require('../services/backgroundWork').insideChatTool()) return false;
   if (restoreTimer) { clearTimeout(restoreTimer); restoreTimer = null; } // more work is starting: the chat model waits
   const bg = backgroundModelId() ?? (workload ? await recommendBackgroundModel(workload) : null);
   if (!bg) return false;

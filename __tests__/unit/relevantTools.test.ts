@@ -1,4 +1,4 @@
-import { relevantTools } from '../../src/services/tools/relevantTools';
+import { relevantTools, toolsUsedInChat } from '../../src/services/tools/relevantTools';
 import { classifyTool, needsApproval } from '../../src/services/tools/toolPolicy';
 
 const ALL = ['web_search', 'calculator', 'get_current_datetime', 'my_location', 'add_calendar_event', 'write_file', 'draft_message', 'remember', 'search_knowledge_base', 'read_attached_document', 'mcp_server_tool'];
@@ -88,5 +88,50 @@ describe('the draft text or email tool is only offered when the person means to 
   });
   it('is not offered when the person is asking the assistant to answer or tell them something', () => {
     for (const m of ['tell me something interesting', 'tell me about volcanoes', 'can you tell me what a fund is', 'text me the steps here', 'message me back with the answer', 'what is the message of this poem', 'tell us a story', 'Tell Me something fun', 'Message me back', 'explain how to call a function in Python']) expect(offered(m)).toBe(false);
+  });
+});
+
+describe('the random tools and the specialist tool are only sent when the message needs them', () => {
+  const FACTS = ['web_search', 'read_url', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'ask_specialist'];
+  const STORM = 'Tell me about the bad storms hitting soon. Will I be safe driving from Mississippi to Texas tomorrow? Please search the Internet to check.';
+  it('does not send random_number, roll_dice or ask_specialist for a storm and driving question', () => {
+    const picked = relevantTools(STORM, FACTS);
+    expect(picked).toContain('web_search');
+    expect(picked).not.toContain('random_number');
+    expect(picked).not.toContain('roll_dice');
+    expect(picked).not.toContain('ask_specialist');
+  });
+  it('sends random_number when the message asks for a random pick', () => {
+    for (const m of ['pick a random number from 1 to 10', 'flip a coin', 'give me a lucky number', 'shuffle this list']) expect(relevantTools(m, FACTS)).toContain('random_number');
+    expect(relevantTools(STORM, FACTS)).not.toContain('random_number');
+  });
+  it('sends roll_dice when the message asks for a dice roll', () => {
+    for (const m of ['roll a d20 for me', 'roll two dice', 'roll me a die', 'roll for initiative', 'roll 2d6 damage']) expect(relevantTools(m, FACTS)).toContain('roll_dice');
+    expect(relevantTools('what is the weather tomorrow', FACTS)).not.toContain('roll_dice');
+  });
+  it('keeps the dice tool in a game-master chat for story actions', () => {
+    expect(relevantTools('I try to climb the wall', ['roll_dice', 'remember', 'calculator'], { gameChat: true })).toEqual(['roll_dice', 'remember']);
+    expect(relevantTools('I try to climb the wall', ['roll_dice', 'remember', 'calculator'])).toEqual([]);
+  });
+});
+
+describe('a tool that failed is not carried over as used', () => {
+  const FAILED = 'Tool "ask_specialist" failed (internal): The AI is busy answering a chat. Wait for it to finish (or stop it), then try again.';
+  const TURN = [
+    { role: 'assistant', toolCalls: [{ id: 'c1', name: 'web_search' }, { id: 'c2', name: 'ask_specialist' }] },
+    { role: 'tool', toolCallId: 'c1', content: 'Storm warning for the Gulf Coast.' },
+    { role: 'tool', toolCallId: 'c2', content: FAILED },
+  ];
+  const NEXT = 'Ok but I also just need to know if I will be able to drive or what path to take';
+  it('keeps the tools whose calls worked and drops the call whose result says it failed', () => {
+    expect(toolsUsedInChat(TURN)).toEqual(['web_search']);
+  });
+  it('keeps a tool that was called again and worked the second time', () => {
+    const twice = [...TURN, { role: 'assistant', toolCalls: [{ id: 'c3', name: 'ask_specialist' }] }, { role: 'tool', toolCallId: 'c3', content: 'Asked Home Chef. Their answer: ...' }];
+    expect(toolsUsedInChat(twice)).toEqual(['web_search', 'ask_specialist']);
+  });
+  it('does not send ask_specialist on the next message after its call failed', () => {
+    const picked = relevantTools(NEXT, ['web_search', 'random_number', 'roll_dice', 'ask_specialist'], { used: toolsUsedInChat(TURN) });
+    expect(picked).toEqual(['web_search']);
   });
 });

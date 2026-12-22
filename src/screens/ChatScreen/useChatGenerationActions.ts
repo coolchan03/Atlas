@@ -13,7 +13,7 @@ import { useDesktopSettings } from '../../windowsHost/desktopSettings';
 import { desktopExtrasAvailable } from '../../windowsHost/host';
 import { useShellPolicy } from '../../services/tools/shellPolicy';
 import { chatSkillNames, chatSkills } from '../../skills/agentSkills';
-import { relevantTools } from '../../services/tools/relevantTools';
+import { relevantTools, toolsUsedInChat } from '../../services/tools/relevantTools';
 import { calledSlashTool, slashToolNote } from '../../services/tools/slashCommands';
 import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
@@ -532,11 +532,12 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   // Fewer tools means a faster first reply: keep the ones this message could need (and ones already used in this chat).
   // Agent mode sends the whole computer-use set: the person asked the assistant to do the task, not to pick tools for it.
   const enabledTools = deps.settings.trimTools === false || conversation?.agentMode ? allowed : relevantTools(messageText, allowed, {
-    used: (conversation?.messages ?? []).slice(-10).flatMap((m: any) => (m.toolCalls ?? []).map((c: any) => c.name)),
+    used: toolsUsedInChat(conversation?.messages ?? []),
     // A project linked to a GitHub repo reads the repo through the github_* tools; the knowledge base is offered only when the project has documents of its own.
     projectHasDocs: !!projectId && (!project?.githubRepo || projectHasLocalDocs(projectId)),
     chatHasAttachments: (conversation?.messages ?? []).some((m: any) => m.attachments?.some((a: MediaAttachment) => a.type === 'document')),
     codingChat: conversation?.kind === 'coding' || conversation?.agentId === 'coder',
+    gameChat: conversation?.agentId === 'game-master',
   });
 
   // A project with research libraries always carries the library tools: attaching one is the explicit choice to research in it.
