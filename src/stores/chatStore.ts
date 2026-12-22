@@ -100,13 +100,10 @@ function deriveTitle(currentTitle: string, role: string, content: string): strin
 }
 
 /** Map over conversations, applying `updater` only to the one matching `conversationId`. */
-function mapConversation(
-  conversations: Conversation[],
-  conversationId: string,
-  updater: (conv: Conversation) => Conversation,
-): Conversation[] {
-  return conversations.map((conv) => (conv.id === conversationId ? updater(conv) : conv));
-}
+const mapConversation = (
+  conversations: Conversation[], conversationId: string, updater: (conv: Conversation) => Conversation,
+): Conversation[] => conversations.map((conv) => (conv.id === conversationId ? updater(conv) : conv));
+const withoutCompaction = { compactionSummary: undefined, compactionCutoffMessageId: undefined };
 
 interface ChatState {
   conversations: Conversation[];
@@ -317,11 +314,14 @@ export const useChatStore = create<ChatState>()(
       },
 
       updateMessageContent: (conversationId, messageId, content) => {
-        set((state) => ({
-          conversations: mapConversation(state.conversations, conversationId, (conv) =>
-            updateMessageInConv(conv, messageId, (msg) => ({ ...msg, content }))
-          ),
-        }));
+        set((state) => {
+          const prev = state.conversations.find((c) => c.id === conversationId)?.messages.find((m) => m.id === messageId);
+          const changed = !!prev && prev.content !== content; // an old summary must not outlive an edit of the text
+          return { conversations: mapConversation(state.conversations, conversationId, (conv) => {
+            const updated = updateMessageInConv(conv, messageId, (msg) => ({ ...msg, content }));
+            return changed ? { ...updated, ...withoutCompaction } : updated;
+          }) };
+        });
       },
 
       updateMessageThinking: (conversationId, messageId, isThinking) => {
@@ -356,11 +356,8 @@ export const useChatStore = create<ChatState>()(
           conversations: mapConversation(state.conversations, conversationId, (conv) => {
             const messageIndex = conv.messages.findIndex((msg) => msg.id === messageId);
             if (messageIndex === -1) return conv;
-            return {
-              ...conv,
-              messages: conv.messages.slice(0, messageIndex + 1),
-              updatedAt: nextUpdatedAt(conv.updatedAt),
-            };
+            const removed = conv.messages.length > messageIndex + 1; // a summary of the removed tail is stale
+            return { ...conv, messages: conv.messages.slice(0, messageIndex + 1), ...(removed ? withoutCompaction : {}), updatedAt: nextUpdatedAt(conv.updatedAt) };
           }),
         }));
       },

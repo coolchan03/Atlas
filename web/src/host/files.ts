@@ -10,6 +10,8 @@ export interface PickedFile {
   type: string | null;
   size: number;
   path: string;
+  /** For a folder pick: the folder itself (a virtual path). */
+  root?: string;
 }
 
 export interface PickRequest {
@@ -26,7 +28,7 @@ export async function pickFiles(req: PickRequest): Promise<PickedFile[]> {
   if (host?.pickFiles) {
     const res = (await host.pickFiles(req)) as { path: string; name: string; size: number; type: string | null }[] | null;
     if (!res?.length) throw Object.assign(new Error('User canceled'), { code: 'OPERATION_CANCELED' });
-    return res.map((r) => ({ uri: `file://${r.path}`, name: r.name, type: r.type, size: r.size, path: r.path }));
+    return res.map((r) => ({ uri: `file://${r.path}`, name: r.name, type: r.type, size: r.size, path: r.path, ...(req.directory ? { root: r.path } : {}) }));
   }
   files = await new Promise<File[]>((resolve, reject) => {
     const input = document.createElement('input');
@@ -50,9 +52,11 @@ export async function pickFiles(req: PickRequest): Promise<PickedFile[]> {
   const out: PickedFile[] = [];
   const backend = fs();
   await backend.mkdir(CACHE);
+  // One folder pick shares one root, so the folder it came from is still known after copying the files in.
+  const pickRoot = req.directory ? `${CACHE}/${uid()}` : null;
   for (const f of files) {
     const rel = (f as any).webkitRelativePath as string | undefined;
-    const path = `${CACHE}/${uid()}/${rel || f.name}`;
+    const path = pickRoot ? `${pickRoot}/${rel || f.name}` : `${CACHE}/${uid()}/${rel || f.name}`;
     await backend.mkdir(dirName(path));
     const w = await backend.openWriter(path);
     const reader = f.stream().getReader();
@@ -62,7 +66,7 @@ export async function pickFiles(req: PickRequest): Promise<PickedFile[]> {
       await w.write(value);
     }
     await w.close();
-    out.push({ uri: `file://${path}`, name: f.name, type: f.type || null, size: f.size, path });
+    out.push({ uri: `file://${path}`, name: f.name, type: f.type || null, size: f.size, path, ...(pickRoot ? { root: pickRoot } : {}) });
   }
   if (!out.length) throw Object.assign(new Error('User canceled'), { code: 'OPERATION_CANCELED' });
   return out;

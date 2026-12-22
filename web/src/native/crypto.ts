@@ -71,13 +71,24 @@ async function kvDel(k: string) {
     t.onerror = () => res();
   });
 }
-async function storedKey(alias: string, create: boolean): Promise<CryptoKey> {
+const keyCache = new Map<string, Promise<CryptoKey>>();
+async function readKey(alias: string, create: boolean): Promise<CryptoKey> {
   const have = await kvGet(alias);
   if (have) return have;
   if (!create) throw new Error("This item's encryption key is missing");
   const key = await subtle().generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   await kvSet(alias, key);
   return key;
+}
+async function storedKey(alias: string, create: boolean): Promise<CryptoKey> {
+  // Share one key lookup/creation per alias: two callers creating a key at once would overwrite each other.
+  const cached = keyCache.get(alias);
+  if (cached) {
+    try { return await cached; } catch { /* try again below */ }
+  }
+  const pending = readKey(alias, create);
+  keyCache.set(alias, pending);
+  try { return await pending; } catch (e) { if (keyCache.get(alias) === pending) keyCache.delete(alias); throw e; }
 }
 
 async function seal(key: CryptoKey, plain: string, aad: string): Promise<Uint8Array> {
@@ -140,7 +151,9 @@ export async function decryptProtectedItem(kind: string, id: string, blob: strin
 }
 export async function removeProtectedItemKey(kind: string, id: string, pin: string, verifier: string) {
   if (!(await pinMatches(pin, verifier))) throw new Error('Incorrect PIN');
-  await kvDel(alias(kind, id));
+  const name = alias(kind, id);
+  keyCache.delete(name);
+  await kvDel(name);
   return true;
 }
 

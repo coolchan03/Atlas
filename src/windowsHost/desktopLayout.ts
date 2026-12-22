@@ -141,10 +141,13 @@ export const useDesktopLayout = create<DesktopLayout>()(persist((set, get) => ({
     };
   }),
   moveTab: (key, to) => set((s) => ({ tabs: moveTab(s.tabs, key, to) })),
-  setTabs: (tabs) => set((s) => ({
-    tabs: tabs.slice(-MAX_TABS),
-    activeTabKey: tabs.some((t) => tabKey(t) === s.activeTabKey) ? s.activeTabKey : null,
-  })),
+  setTabs: (tabs) => set((s) => {
+    const kept = tabs.slice(-MAX_TABS);
+    return {
+      tabs: kept,
+      activeTabKey: kept.some((t) => tabKey(t) === s.activeTabKey) ? s.activeTabKey : null,
+    };
+  }),
   popClosedTab: () => {
     const [first, ...rest] = get().closedTabs;
     if (!first) return null;

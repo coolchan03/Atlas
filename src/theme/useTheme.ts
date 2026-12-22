@@ -17,6 +17,7 @@ import {
 import type { ThemeShadows } from './palettes';
 import { applyAppearanceColors, applyTypography, shapeOf, type Appearance, type SkinShape } from './appearance';
 import { sanitizeChanged } from './colorSafety';
+import { themeMood, type ThemeMood } from './themeMood';
 
 
 export interface Theme {
@@ -31,6 +32,10 @@ export interface Theme {
   shape: SkinShape;
   /** Set when the person chose a background picture: `solid` is the colour screens would have had. */
   backdrop?: { uri: string; dim: number; solid: string };
+  /** Decorative family for the chosen look (sea motifs on Atlantis, glass and bubbles on Aero, and so on). */
+  mood: ThemeMood;
+  /** Visual effects are on (blur, glow, shadows). Off gives flat boxes and no decorative blur. */
+  effects: boolean;
 }
 
 /** Get theme for a given mode (non-hook, for use outside components) */
@@ -58,7 +63,7 @@ export function getTheme(mode: 'light' | 'dark', appearance?: Appearance): Theme
   const typographyKey = applyTypography(appearance);
   const density = appearance?.density ?? (appearance?.layoutMode === 'compact' ? 'compact' : appearance?.layoutMode === 'simple' ? 'spacious' : 'comfortable');
   const densityScale = density === 'compact' ? 0.8 : density === 'spacious' ? 1.15 : 1;
-  return { colors, shadows, elevation, isDark, typographyKey, densityScale, shape: effects ? shapeWith(appearance) : { ...shapeWith(appearance), shadow: 'none' }, ...(bg ? { backdrop: { uri: bg.uri, dim: Math.min(0.9, Math.max(0, bg.dim)), solid: themed.background } } : {}) };
+  return { colors, shadows, elevation, isDark, typographyKey, densityScale, mood: themeMood(appearance), effects, shape: effects ? shapeWith(appearance) : { ...shapeWith(appearance), shadow: 'none' }, ...(bg ? { backdrop: { uri: bg.uri, dim: Math.min(0.9, Math.max(0, bg.dim)), solid: themed.background } } : {}) };
 }
 
 /** Hook that returns the current theme based on appStore themeMode */

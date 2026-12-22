@@ -21,16 +21,18 @@ export async function pick(opts: { type?: string | string[]; allowMultiSelection
   return files.map((f) => ({ uri: f.uri, name: f.name, type: f.type, size: f.size, hasRequestedType: true, isVirtual: false, convertibleToMimeTypes: null, error: null }));
 }
 export async function pickDirectory(_opts?: unknown) {
-  const files = await pickFiles({ directory: true, multiple: true });
-  const first = files[0]?.path ?? '';
-  // A directory pick imports every file under one folder: report that folder.
-  return { uri: `file://${dirName(first)}` };
+  const files = await pickFiles({ directory: true, multiple: false });
+  const first = files[0];
+  // The picker reports the folder itself (Windows) or the shared scratch root the folder's files went under (browser).
+  const root = first?.root ?? (first ? dirName(first.path) : '');
+  return { uri: `file://${root}` };
 }
+const safeCopyName = (name: string) => String(name || 'file').replace(/[\\/]/g, '_').replace(/\.{2,}/g, '.').replace(/^\.+/, '').trim() || 'file';
 export async function keepLocalCopy(opts: { files: { uri: string; fileName: string }[]; destination?: string }) {
   const out: any[] = [];
-  for (const f of opts.files) {
+  for (const [index, f] of opts.files.entries()) {
     try {
-      const dest = `/atlas/files/${Date.now().toString(36)}-${f.fileName}`;
+      const dest = `/atlas/files/${Date.now().toString(36)}-${index}-${safeCopyName(f.fileName)}`;
       await fs().mkdir(dirName(dest));
       await fs().copy(norm(f.uri), dest);
       out.push({ status: 'success', sourceUri: f.uri, localUri: `file://${dest}` });

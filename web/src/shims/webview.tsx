@@ -28,6 +28,9 @@ export const bootstrapScript = (): string =>
 export function wrapHtml(html: string): string {
   const head = /<head[^>]*>/i.exec(html);
   if (head) return html.slice(0, head.index + head[0].length) + bootstrapScript() + html.slice(head.index + head[0].length);
+  // Keep a doctype first, or the page falls into quirks mode.
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
+  if (doctype) return html.slice(0, doctype[0].length) + bootstrapScript() + html.slice(doctype[0].length);
   return bootstrapScript() + html;
 }
 

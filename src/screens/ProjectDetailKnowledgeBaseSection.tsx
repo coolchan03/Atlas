@@ -20,6 +20,7 @@ import { EmptyState } from '../components/EmptyState';
 import { AddLinkBox } from '../knowledge/AddLinkBox';
 import { AddProjectDocumentMenu } from '../knowledge/AddProjectDocumentMenu';
 import { exportProjectDocument } from '../projects/projectDocumentExport';
+import { usePrivatePickerAuthorization } from './knowledge/usePrivatePickerAuthorization';
 
 const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
@@ -47,6 +48,7 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
   const [addOpen, setAddOpen] = useState(false);
   const isPickingRef = useRef(false);
   const firstFocus = useRef(true);
+  const authorizePickedFile = usePrivatePickerAuthorization(projectId);
 
   const loadKbDocs = useCallback(async () => {
     try { setKbDocs(await ragService.getDocumentsByProject(projectId)); }
@@ -71,6 +73,8 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
         ? await pick({ mode: 'open', allowMultiSelection: true })
         : await pick({ mode: 'import', allowMultiSelection: true });
       if (!files?.length) return;
+      // A protected project's vault may have locked while the system picker was open: ask for the PIN again before indexing.
+      await authorizePickedFile(protectedProject);
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i];

@@ -33,6 +33,7 @@ import { P, appendJsonl, atomicWriteText, deviceId, ensureDir, hashIndex, listDi
 import { effectiveReview, eraseFindings, getFinding, listCycles, markConflict, statusFromReviews } from './cycles';
 import { listProfiles, refreshStats, saveProfile } from './agents';
 import { listDocuments, saveDocument } from './documents';
+import { packageParentDir } from './exchangePaths';
 
 const INTERCHANGE = 'atlas-learning-interchange/1.0';
 const MAX_TEXT_FILE_BYTES = 64 * 1024 * 1024;
@@ -69,7 +70,8 @@ export async function createExport(opts: ExportOptions): Promise<ExportResult> {
   await ensureDir(staging);
   const files: ExportManifest['files'] = [];
   const write = async (path: string, text: string) => {
-    await ensureDir(`${staging}/${path.slice(0, path.lastIndexOf('/'))}`.replace(/\/$/, ''));
+    const dir = packageParentDir(path);
+    if (dir) await ensureDir(`${staging}/${dir}`);
     await RNFS.writeFile(`${staging}/${path}`, text, 'utf8');
     files.push({ path, bytes: utf8Bytes(text), sha256: sha256Text(text) });
   };

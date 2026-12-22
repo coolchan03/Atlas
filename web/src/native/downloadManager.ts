@@ -197,9 +197,10 @@ async function run(r: Row, attempt = 0): Promise<void> {
       persist();
       emitProgress(r);
     } else if (!e?.code && attempt < 4) {
-      ctl.delete(r.downloadId);
+      // Keep the controller while waiting so Cancel can wake us; a deleted row means it was cancelled, not retried.
       await new Promise((res) => setTimeout(res, 1500 * 2 ** attempt));
-      if (rows.get(r.downloadId)?.status === 'cancelled') return;
+      if (abort.signal.aborted || rows.get(r.downloadId) !== r || (r.status as string) === 'cancelled') return;
+      ctl.delete(r.downloadId);
       return run(r, attempt + 1);
     } else {
       r.status = 'failed';

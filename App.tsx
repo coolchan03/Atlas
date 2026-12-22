@@ -47,6 +47,7 @@ import { useNearbyPairingIntent } from './src/services/nearbySync/useNearbyPairi
 import { startShareIntake, flushShare } from './src/share/shareIntake';
 import { UndoBar } from './src/chats/UndoBar';
 import { RootHosts } from './src/components/RootHosts';
+import { ThemeAtmosphere } from './src/components/ThemeAtmosphere';
 import { startScheduler } from './src/schedule/runner';
 import { startWidgetSync } from './src/widgets/sync';
 import { startNextUpWidget } from './src/widgets/nextUp';
@@ -450,6 +451,7 @@ function App() {
         >
           <AppNavigator />
         </NavigationContainer>
+        <ThemeAtmosphere />
         <UndoBar />
         <RootHosts />
       </SafeAreaProvider>

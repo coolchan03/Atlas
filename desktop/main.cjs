@@ -45,6 +45,7 @@ let win = null;
 let tray = null;
 let quitting = false;
 let updating = false; // an update is installing: never hide in the tray or ask about unsaved changes on the way out
+let installingUpdate = false; // an install request is in flight (download/staging), so a second click cannot start a second one
 let busy = false; // the page reports downloads / generation in flight: closing the window then hides it instead of quitting
 let toldAboutTray = false;
 let portableUpdate = null; // the newest release a flash-drive copy was told about
@@ -363,8 +364,14 @@ function registerIpc() {
   ipcMain.on('app:version', (e) => { e.returnValue = app.getVersion(); });
   ipcMain.handle('update:check', async () => checkForUpdates());
   ipcMain.handle('update:install', async () => {
-    if (portableData) return installPortableUpdate();
-    return installedUpdaterFor().install();
+    if (updating || installingUpdate) return { error: 'Atlantis is already installing an update.' };
+    installingUpdate = true;
+    try {
+      if (portableData) return await installPortableUpdate();
+      return await installedUpdaterFor().install();
+    } finally {
+      installingUpdate = false;
+    }
   });
 }
 

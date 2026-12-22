@@ -36,30 +36,60 @@ function registerSchemes() {
   ]);
 }
 
+/** True when file is base itself or inside it (a prefix like /app/web-evil is not inside /app/web). */
+function isInside(base, file) {
+  const rel = path.relative(path.normalize(base), path.normalize(file));
+  return rel === '' || (!path.isAbsolute(rel) && rel.split(path.sep)[0] !== '..');
+}
+
+/** The byte range a single-range Range header asks for, 'invalid' when it cannot be met, or null when there is no usable range. */
+function byteRange(value, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(value || '');
+  if (!m) return null;
+  if (m[1] === '' && m[2] === '') return 'invalid';
+  let start;
+  let end;
+  if (m[1] === '') {
+    const suffix = Number(m[2]);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return 'invalid';
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  }
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < 0 || start > end || start >= size) return 'invalid';
+  return { start, end };
+}
+
 function fileResponse(file, req, extraHeaders = {}) {
   let st;
   try { st = fs.statSync(file); } catch { return new Response('Not found', { status: 404, headers: ISOLATION }); }
   if (!st.isFile()) return new Response('Not found', { status: 404, headers: ISOLATION });
   const headers = { 'Content-Type': mimeFor(file), 'Accept-Ranges': 'bytes', ...ISOLATION, ...extraHeaders };
-  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
-  if (range) {
-    let start = range[1] === '' ? Math.max(0, st.size - Number(range[2])) : Number(range[1]);
-    let end = range[1] === '' || range[2] === '' ? st.size - 1 : Math.min(Number(range[2]), st.size - 1);
-    if (start > end || start >= st.size) return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': `bytes */${st.size}` } });
-    return new Response(Readable.toWeb(fs.createReadStream(file, { start, end })), { status: 206, headers: { ...headers, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': String(end - start + 1) } });
+  const wanted = req.headers.get('range');
+  if (wanted) {
+    const range = byteRange(wanted, st.size);
+    if (range === 'invalid') return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': `bytes */${st.size}` } });
+    if (range) {
+      const { start, end } = range;
+      return new Response(Readable.toWeb(fs.createReadStream(file, { start, end })), { status: 206, headers: { ...headers, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': String(end - start + 1) } });
+    }
   }
   return new Response(Readable.toWeb(fs.createReadStream(file)), { status: 200, headers: { ...headers, 'Content-Length': String(st.size) } });
 }
 
 function registerHandlers(webDir) {
   protocol.handle('app', (req) => {
-    const u = new URL(req.url);
-    let rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
+    let rel;
+    try { rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, ''); }
+    catch { return new Response('Bad request', { status: 400 }); }
     if (!rel) rel = 'index.html';
-    const file = path.normalize(path.join(webDir, rel));
-    if (!file.startsWith(path.normalize(webDir))) return new Response('Forbidden', { status: 403 });
+    const base = path.normalize(webDir);
+    const file = path.normalize(path.join(base, rel));
+    if (!isInside(base, file)) return new Response('Forbidden', { status: 403 });
     // Single page app: unknown paths without an extension fall back to the shell.
-    if (!fs.existsSync(file) && !path.extname(rel)) return fileResponse(path.join(webDir, 'index.html'), req);
+    if (!fs.existsSync(file) && !path.extname(rel)) return fileResponse(path.join(base, 'index.html'), req);
     return fileResponse(file, req);
   });
   protocol.handle('atlas-file', (req) => {
@@ -72,4 +102,4 @@ function registerHandlers(webDir) {
   protocol.handle(SANDBOX_SCHEME, (req) => sandboxPages.respond(req.url));
 }
 
-module.exports = { registerSchemes, registerHandlers, ISOLATION, sandboxPages };
+module.exports = { registerSchemes, registerHandlers, ISOLATION, sandboxPages, isInside, byteRange };

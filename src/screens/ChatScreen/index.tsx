@@ -77,7 +77,8 @@ export const ChatScreen: React.FC = () => {
     const store = useChatStore.getState();
     const conv = store.conversations.find((c) => c.id === store.activeConversationId);
     // A chat with a queued first message is not empty: it is waiting to send.
-    const waiting = !!conv && generationService.getState().queuedMessages.some((m) => m.conversationId === conv.id);
+    const waiting = !!conv && (generationService.getState().queuedMessages.some((m) => m.conversationId === conv.id)
+      || useOfflineSendQueue.getState().items.some((i) => i.conversationId === conv.id));
     if (conv && conv.messages.length === 0 && store.streamingForConversationId !== conv.id && !waiting) store.deleteConversation(conv.id);
   }, []));
   // Find in this chat: the matches are positions in the list as shown; the list jumps to the current one.

@@ -10,6 +10,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import { AtlantisMark } from '../design/AtlantisMark';
+import { aeroGlass } from '../theme/themeMood';
 import { EmergencyShortcut } from './EmergencyShortcut';
 
 interface Props {
@@ -29,15 +30,17 @@ interface Props {
 }
 
 export const ShellTopBar: React.FC<Props> = ({ title, subtitle, actions, emergency = true, safeTop = true, brand = false, onTitleLongPress }) => {
-  const { colors } = useTheme();
+  const { colors, mood } = useTheme();
   const insets = useSafeAreaInsets();
   const sub = subtitle;
   const frame = { paddingTop: safeTop ? insets.top : 0, backgroundColor: colors.surface, borderBottomColor: colors.border };
+  const glass = aeroGlass(colors, mood);
   return (
     <View
       testID="shell-top-bar"
       accessibilityRole="header"
-      style={[styles.bar, frame]}
+      style={[styles.bar, frame, glass.style]}
+      {...(glass.dataSet ? { dataSet: glass.dataSet } as object : {})}
     >
       <AtlantisMark size={SIZES.icon.lg} color={colors.text} accessibilityLabel="" />
       {brand ? (

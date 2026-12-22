@@ -29,8 +29,14 @@ export async function promptInstall(): Promise<'accepted' | 'dismissed' | 'unava
 }
 let waiting: ServiceWorker | null = null;
 export function applyUpdate() {
-  waiting?.postMessage({ type: 'SKIP_WAITING' });
-  location.reload();
+  const sw = waiting;
+  if (!sw) { location.reload(); return; }
+  let reloaded = false;
+  const reload = () => { if (reloaded) return; reloaded = true; location.reload(); };
+  // Reload only once the new worker controls the page; reloading straight away can be answered by the old cache.
+  navigator.serviceWorker?.addEventListener?.('controllerchange', reload, { once: true });
+  sw.postMessage({ type: 'SKIP_WAITING' });
+  setTimeout(reload, 1500);
 }
 
 export function setupInstallEvents() {

@@ -244,6 +244,7 @@ export const useChatScreen = () => {
 
   const effectiveProjectId = activeConversation ? activeConversation.projectId : pendingProjectId;
   const activeProject = effectiveProjectId ? getProject(effectiveProjectId) : null;
+  const freshChatRef = useRef({ activeConversationId, activeProject }); freshChatRef.current = { activeConversationId, activeProject }; // read by memoized message rows
   const activeImageModel = downloadedImageModels.find(m => m.id === activeImageModelId);
   const imageModelLoaded = !!activeImageModel;
   const isGeneratingImage = imageGenState.isGenerating && !!activeConversationId && imageGenState.conversationId === activeConversationId;
@@ -311,6 +312,16 @@ export const useChatScreen = () => {
     const pending = pendingMessageRef.current;
     if (pending && pending.chatId !== activeConversationId) pendingMessageRef.current = null;
   }, [activeConversationId]);
+
+  // Replay the stashed message once the chat has a text model, with the render that carries it (not an old closure).
+  useEffect(() => {
+    const pending = pendingMessageRef.current;
+    if (!pending || !hasTextModel || pending.chatId !== activeConversationId) return;
+    pendingMessageRef.current = null;
+    const fresh = genDepsRef.current ?? genDeps;
+    void handleSendFn(fresh, { text: pending.text, attachments: pending.attachments, imageMode: fresh.researchMode ? 'disabled' : undefined, startGeneration: startGenerationRef.current, setDebugInfo });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when a text model becomes available
+  }, [hasTextModel, activeConversationId, activeModelId]);
 
   useChatImageModelEffects({ setDownloadedImageModels, settings, activeImageModelId, downloadedModels });
   useChatModelStateSync({ activeModelInfo, activeModelId, activeModel, modelDeps, activeRemoteModel, activeRemoteTextModelId, isModelLoading, setSupportsVision, setSupportsToolCalling, setSupportsThinking });
@@ -401,16 +412,7 @@ export const useChatScreen = () => {
     if (!showCodeCheck(message.content, askModel)) askModel(); // calculations are recomputed in code first, not by asking the same model again
   };
 
-  // After picking a text model, replay the stashed message (no retype needed).
-  const handleModelSelect = async (model: DownloadedModel) => {
-    await handleModelSelectFn(modelDeps, model);
-    const pending = pendingMessageRef.current;
-    // Replay only in the chat the message was typed in.
-    if (pending && pending.chatId === useChatStore.getState().activeConversationId) {
-      pendingMessageRef.current = null;
-      handleSend(pending.text, pending.attachments);
-    }
-  };
+  const handleModelSelect = async (model: DownloadedModel) => { await handleModelSelectFn(modelDeps, model); }; // the effect above replays any stashed message
 
 
     // Resending an edit replaces the text and drops the replies after it: remember both so Undo can put them back.
@@ -446,13 +448,10 @@ export const useChatScreen = () => {
       // Stopping a reply belongs only to the chat being deleted; a reply in another chat keeps going.
       handleDeleteConversationFn({ ...genDeps, isStreaming: isStreamingForThisConversation }, { activeConversationId, activeConversation, setAlertState }),
     handleSaveReportToProject: async (message: Message) => {
-      if (!activeConversationId || !activeProject?.id) return;
-      try {
-        const filename = await saveReportToProject(activeProject.id, activeConversationId, message);
-        Alert.alert('Saved to project', `${filename  } has been indexed in the project knowledge base.`);
-      } catch (e: any) {
-        Alert.alert('Could not save report', whatToTry(e));
-      }
+      const { activeConversationId: chatId, activeProject: project } = freshChatRef.current;
+      if (!chatId || !project?.id) return;
+      try { const filename = await saveReportToProject(project.id, chatId, message); Alert.alert('Saved to project', `${filename  } has been indexed in the project knowledge base.`); }
+      catch (e: any) { Alert.alert('Could not save report', whatToTry(e)); }
     },
     handleDeleteMessage: (message: Message) => {
       // Not while Deep Research gathers sources: the turn it is building would lose its question.
@@ -465,12 +464,12 @@ export const useChatScreen = () => {
       ]);
     },
     handleCopyMessage: (_content: string) => { },
-    handleRetryMessage: (message: Message) =>
-      handleRetryMessageFn(message, genDeps, { activeConversationId, hasActiveModel, activeConversation, deleteMessagesAfter, setDebugInfo }),
-    handleEditMessage: (message: Message, newContent: string, opts?: { resend?: boolean }) =>
-      (opts?.resend === false && activeConversationId
-        ? Promise.resolve(updateMessageContent(activeConversationId, message.id, newContent)) // fix the text only: keep the rest of the chat
-        : editAndResendWithUndo({ chatId: activeConversationId ?? null, message, doEdit: () => handleEditMessageFn(genDeps, { message, newContent, activeConversationId, hasActiveModel, activeConversation, updateMessageContent, deleteMessagesAfter, setDebugInfo }) })),
+    handleRetryMessage: (message: Message) => { const f = genDepsRef.current ?? genDeps; return handleRetryMessageFn(message, f, { activeConversationId: f.activeConversationId, hasActiveModel: f.hasActiveModel, activeConversation: f.activeConversation, deleteMessagesAfter, setDebugInfo }); },
+    handleEditMessage: (message: Message, newContent: string, opts?: { resend?: boolean }) => {
+      const f = genDepsRef.current ?? genDeps; // a memoized row can call a handler from an older render
+      if (opts?.resend === false && f.activeConversationId) return Promise.resolve(updateMessageContent(f.activeConversationId, message.id, newContent));
+      return editAndResendWithUndo({ chatId: f.activeConversationId ?? null, message, doEdit: () => handleEditMessageFn(f, { message, newContent, activeConversationId: f.activeConversationId, hasActiveModel: f.hasActiveModel, activeConversation: f.activeConversation, updateMessageContent, deleteMessagesAfter, setDebugInfo }) });
+    },
     handleSelectProject: (project: Project | null) => {
       setPendingProjectId(project?.id);
       if (!activeConversationId) {
@@ -479,8 +478,7 @@ export const useChatScreen = () => {
         handleSelectProjectFn({ activeConversationId, setConversationProject, setShowProjectSelector }, project);
       }
     },
-    handleGenerateImageFromMessage: (prompt: string) =>
-      handleGenerateImageFromMsgFn(prompt, genDeps, { activeConversationId, activeImageModel, setAlertState }),
+    handleGenerateImageFromMessage: (prompt: string) => { const f = genDepsRef.current ?? genDeps; return handleGenerateImageFromMsgFn(prompt, f, { activeConversationId: f.activeConversationId, activeImageModel: f.activeImageModel, setAlertState }); },
     handleImagePress: (uri: string) => setViewerImageUri(uri),
     handleSaveImage: () => {
       // Close the fullscreen viewer FIRST. The "Image Saved" confirmation is an AppSheet

@@ -84,7 +84,8 @@ export async function gatherStoryBible(projectId: string): Promise<string> {
     const docs = await ragService.getDocumentsByProject(id);
     for (const doc of docs as { id: number; name: string }[]) {
       if (!/story bible/i.test(doc.name)) continue;
-      const text = String(await ragService.readDocumentText(id, doc.id)).trim();
+      let text = '';
+      try { text = String(await ragService.readDocumentText(id, doc.id)).trim(); } catch { continue; }
       if (text && !isBlankDocument(text)) return text;
     }
   }

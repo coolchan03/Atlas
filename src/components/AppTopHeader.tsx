@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import { AtlantisMark } from '../design/AtlantisMark';
+import { aeroGlass } from '../theme/themeMood';
 import { ShellTopBar } from '../shell/ShellTopBar';
 
 interface Props {
@@ -33,9 +34,10 @@ export const AppTopHeader: React.FC<Props> = ({ title, actions, onTitleLongPress
 };
 
 const WideTopHeader: React.FC<{ title?: string; actions?: React.ReactNode; testID?: string }> = ({ title, actions, testID }) => {
-  const { colors } = useTheme();
+  const { colors, mood } = useTheme();
+  const glass = aeroGlass(colors, mood);
   return (
-    <View style={[styles.header, { borderBottomColor: colors.border, backgroundColor: colors.surface }]} testID={testID}>
+    <View style={[styles.header, { borderBottomColor: colors.border, backgroundColor: colors.surface }, glass.style]} testID={testID} {...(glass.dataSet ? { dataSet: glass.dataSet } as object : {})}>
       <View style={styles.brand}>
         <AtlantisMark size={SIZES.icon.lg} color={colors.text} accessibilityLabel="" />
         <View style={styles.titles}>

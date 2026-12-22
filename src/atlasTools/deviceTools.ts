@@ -219,7 +219,8 @@ export async function createWebPage(name: string, html: string, conversationId?:
   const ws = await workspaceDir();
   const page = /<html[\s>]/i.test(html) ? html : `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${name}</title></head><body>${html}</body></html>`;
   const res = await writeFile(`${ws}/Sites/${slug}/index.html`, page, conversationId ? { conversationId } : false);
-  if (res.startsWith('The user declined')) return res;
+  // Only a page that really reached disk is previewed: a declined, too-large, unsafe or changed file says so.
+  if (!res.startsWith('Saved ')) return res;
   const path = `${ws}/Sites/${slug}/index.html`;
   return `${res}\n${await tryOpenPreview(path)} Path: ${path}`;
 }

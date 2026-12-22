@@ -56,6 +56,8 @@ export function ProjectDocuments({ projectId, compact }: { projectId: string; co
     loadProjectDocs(projectId).then((d) => { if (live) setDocs(d); }).catch((e: Error) => { if (live) { setDocs([]); setError(e.message); } });
     return () => { live = false; };
   }, [projectId]);
+  // Never show the documents of the project picked before while the newly picked project's list loads.
+  useEffect(() => { setDocs(null); setError(null); }, [projectId]);
   useEffect(load, [load]);
   useOnFocus(load);
 

@@ -13,6 +13,7 @@ function portableDir({ env = process.env, execPath = process.execPath, exists = 
   if (env.ATLAS_DATA_DIR) return path.resolve(env.ATLAS_DATA_DIR);
   // The portable exe unpacks itself to a temp folder; electron-builder tells it where the exe really is.
   if (env.PORTABLE_EXECUTABLE_DIR) return path.join(env.PORTABLE_EXECUTABLE_DIR, DATA_DIR);
+  if (env.PORTABLE_EXECUTABLE_FILE) return path.join(path.dirname(env.PORTABLE_EXECUTABLE_FILE), DATA_DIR);
   const appDir = path.dirname(execPath);
   if (exists(path.join(appDir, MARKER)) || exists(path.join(appDir, DATA_DIR))) return path.join(appDir, DATA_DIR);
   return null;

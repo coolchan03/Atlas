@@ -148,6 +148,9 @@ export async function runCodingTask(task: string, opts: CodingTaskOptions = {}):
 /** A write the person said no to (or did not answer). The run stops there, and the chat says what was and was not written. */
 class DeclinedWrite extends Error {}
 
+/** A write the file layer refused (unsafe to preview, too large, or the file changed after the preview). Nothing reached disk. */
+class WriteNotSaved extends Error {}
+
 interface ProjectFiles {
   read: (path: string) => Promise<string | null>;
   write: (path: string, content: string) => Promise<void>;
@@ -184,8 +187,9 @@ function projectFiles(opts: CodingTaskOptions, approved: boolean): ProjectFiles 
         return;
       }
       const scope = isSessionOnlyChat(opts.conversationId) ? { conversationId: opts.conversationId } : false;
-      const reply = await DT.writeFile(await place(path), content, scope);
-      if (/^The user declined/.test(String(reply))) throw new DeclinedWrite(path);
+      const reply = String(await DT.writeFile(await place(path), content, scope));
+      if (/^The user declined/.test(reply)) throw new DeclinedWrite(path);
+      if (/^(Nothing was written|The file changed after the preview)/.test(reply)) throw new WriteNotSaved(reply);
     },
   };
 }
@@ -314,6 +318,10 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
     if (committed) { chatLines.push(committed); show.note(committed); }
   } catch (error) {
     if (heldMessage) { show.note(`Stopped: ${heldMessage}`); return heldMessage; }
+    if (error instanceof WriteNotSaved) {
+      show.note(`Stopped: ${error.message}`);
+      return `Stopped: ${error.message}`;
+    }
     if (error instanceof DeclinedWrite) {
       show.note(`Stopped: ${error.message} was not written, because the write was declined.`);
       const saved = [...new Set(written.map((f) => f.path))];

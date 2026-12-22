@@ -32,6 +32,7 @@ import { ProjectPinnedSection } from './ProjectPinnedSection';
 import { ProjectSnapshotsSection } from './ProjectSnapshotsSection';
 import { FolderContents } from './FolderContents';
 import { projectDocRoute } from '../artifacts/projectFiles';
+import { exportableProjectChats } from '../projects/projectChatExport';
 import { LanguageCourseCard } from '../language/LanguageCourseCard';
 import { ProjectPinGate } from '../components/ProjectPinGate';
 import { useActiveTextModel } from '../hooks/useActiveTextModel';
@@ -117,7 +118,8 @@ export const ProjectDetailScreen: React.FC = () => {
 
   const saveProjectMarkdown = () => {
     const name = project?.name || 'Project';
-    saveMarkdown(safeFileName(name, 'md'), projectDocumentMarkdown(name, projectChats))
+    const chats = exportableProjectChats(projectChats, isChatUnlocked);
+    saveMarkdown(safeFileName(name, 'md'), projectDocumentMarkdown(name, chats))
       .catch((e) => setAlertState(showAlert('Could not save', whatToTry(e))));
   };
 

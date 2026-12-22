@@ -32,9 +32,11 @@ type RetryCtx = { message: Message; genDeps: GenerationDeps; p: RetryParams; con
  *  carries it, so resend re-runs the SAME pipeline (deterministic) instead of re-classifying. */
 async function retryFromUserMessage({ message, genDeps, p, convId, msgs }: RetryCtx): Promise<void> {
   const idx = msgs.findIndex((m: Message) => m.id === message.id);
+  // The message is gone (the chat changed while the reply was stopping): never regenerate a reply with no question.
+  if (idx === -1) { logger.log('[RESEND-SM] retry BAIL: the user message is no longer in this chat'); return; }
   const recordedKind = recordedTurnKind(msgs, message.id);
-  logger.log(`[RESEND-SM] retry user msg idx=${idx} willDelete=${idx !== -1 && idx < msgs.length - 1} recordedKind=${recordedKind ?? 'none'}`);
-  if (idx !== -1 && idx < msgs.length - 1) p.deleteMessagesAfter(convId, message.id);
+  logger.log(`[RESEND-SM] retry user msg idx=${idx} willDelete=${idx < msgs.length - 1} recordedKind=${recordedKind ?? 'none'}`);
+  if (idx < msgs.length - 1) p.deleteMessagesAfter(convId, message.id);
   await regenerateResponseFn(genDeps, { setDebugInfo: p.setDebugInfo, userMessage: message, recordedKind });
 }
 
@@ -43,6 +45,7 @@ async function retryFromUserMessage({ message, genDeps, p, convId, msgs }: Retry
  *  EITHER the enhanced-prompt or the image-result message of an image turn re-draws the image. */
 async function retryFromAssistantMessage({ message, genDeps, p, convId, msgs }: RetryCtx): Promise<void> {
   const idx = msgs.findIndex((m: Message) => m.id === message.id);
+  if (idx === -1) { logger.log('[RESEND-SM] retry BAIL: the reply is no longer in this chat'); return; }
   const prev = idx > 0 ? msgs.slice(0, idx).reverse().find((m: Message) => m.role === 'user') ?? null : null;
   const recordedKind = prev ? recordedTurnKind(msgs, prev.id) : undefined;
   const privateTurn = diagnosticChatId(convId) === 'session-only';
@@ -56,12 +59,22 @@ async function retryFromAssistantMessage({ message, genDeps, p, convId, msgs }: 
 /** True while a resend is already running, so a second tap cannot start a second reply for the same message. */
 let resendInFlight = false;
 
-/** Stops a reply that is still reading or writing, and waits for it, before the resend replaces it. */
-async function stopReplyIfRunning(genDeps: GenerationDeps): Promise<void> {
-  if (imageGenerationService.getState().isGenerating) {
+/** True while any reply is being generated, in any chat. */
+function generatingAnywhere(): boolean {
+  return generationService.getState().isGenerating || imageGenerationService.getState().isGenerating;
+}
+function alertStillAnswering(genDeps: GenerationDeps): void {
+  genDeps.setAlertState(showAlert('Still answering', 'Wait for the current reply to finish, or press Stop, then try again.'));
+}
+/**
+ * Stops this chat's reply if it is still reading or writing, and waits for it, before a resend replaces it.
+ * A reply running in another chat is left alone; the caller then stops with "Still answering" before changing anything.
+ */
+async function stopReplyIfRunning(genDeps: GenerationDeps, conversationId: string): Promise<void> {
+  if (imageGenerationService.isGeneratingFor(conversationId)) {
     await imageGenerationService.cancelGeneration().catch(logIgnored('cancelling an image reply for a resend'));
   }
-  if (generationService.getState().isGenerating) {
+  if (generationService.isGeneratingFor(conversationId)) {
     await handleStopFn(genDeps);
   }
 }
@@ -91,7 +104,9 @@ export async function handleRetryMessageFn(
     const convId = p.activeConversationId;
     // A reply may still be reading or writing (Resend is often tapped during a slow wait). Stop it first and
     // wait, so the new turn is not dropped and an old reply can never land beside the new one.
-    await stopReplyIfRunning(genDeps);
+    await stopReplyIfRunning(genDeps, convId);
+    // Another chat is still answering: stop before trimming the chat, or its turns would be lost for nothing.
+    if (generatingAnywhere()) { logger.log('[RESEND-SM] retry BAIL: another reply is still running'); alertStillAnswering(genDeps); return; }
     // Read the messages AFTER the stop: it may have saved a partial reply, which the resend now replaces.
     const latest = useChatStore.getState().conversations.find((c) => c.id === convId)?.messages ?? msgs;
     const ctx: RetryCtx = { message, genDeps, p, convId, msgs: latest };
@@ -113,19 +128,30 @@ type EditParams = {
   setDebugInfo: SetState<any>;
 };
 
-export async function handleEditMessageFn(genDeps: GenerationDeps, p: EditParams): Promise<void> {
+/** Returns true when the edit was applied and the reply regenerated; false when nothing was changed. */
+export async function handleEditMessageFn(genDeps: GenerationDeps, p: EditParams): Promise<boolean> {
+  if (resendInFlight) { logger.log('[RESEND-SM] edit ignored: a resend is already running'); return false; }
   // Same as retry: no model loaded → alert instead of a silent no-op.
-  if (!p.hasActiveModel) { genDeps.setAlertState(showAlert('No Model Selected', 'Please select a model first.')); return; }
-  if (!p.activeConversationId) return;
-  // An edit that resends must not race a reply that is still reading or writing.
-  await stopReplyIfRunning(genDeps);
-  // Preserve the turn's modality across an edit: an edited image prompt re-runs the image pipeline
-  // (read BEFORE the update/delete strips the reply that records it), not a re-classification.
-  const msgs = useChatStore.getState().conversations.find((c) => c.id === p.activeConversationId)?.messages ?? p.activeConversation?.messages ?? [];
-  const recordedKind = recordedTurnKind(msgs, p.message.id);
-  p.updateMessageContent(p.activeConversationId, p.message.id, p.newContent);
-  p.deleteMessagesAfter(p.activeConversationId, p.message.id);
-  await regenerateResponseFn(genDeps, { setDebugInfo: p.setDebugInfo, userMessage: { ...p.message, content: p.newContent }, recordedKind });
+  if (!p.hasActiveModel) { genDeps.setAlertState(showAlert('No Model Selected', 'Please select a model first.')); return false; }
+  if (!p.activeConversationId) return false;
+  resendInFlight = true;
+  try {
+    // An edit that resends must not race a reply that is still reading or writing.
+    await stopReplyIfRunning(genDeps, p.activeConversationId);
+    // Another chat is still answering: do not replace the text and drop replies for a turn that cannot run.
+    if (generatingAnywhere()) { logger.log('[RESEND-SM] edit BAIL: another reply is still running'); alertStillAnswering(genDeps); return false; }
+    // Preserve the turn's modality across an edit: an edited image prompt re-runs the image pipeline
+    // (read BEFORE the update/delete strips the reply that records it), not a re-classification.
+    const msgs: Message[] = useChatStore.getState().conversations.find((c) => c.id === p.activeConversationId)?.messages ?? p.activeConversation?.messages ?? [];
+    if (!msgs.some((m) => m.id === p.message.id)) { logger.log('[RESEND-SM] edit BAIL: the message is no longer in this chat'); return false; }
+    const recordedKind = recordedTurnKind(msgs, p.message.id);
+    p.updateMessageContent(p.activeConversationId, p.message.id, p.newContent);
+    p.deleteMessagesAfter(p.activeConversationId, p.message.id);
+    await regenerateResponseFn(genDeps, { setDebugInfo: p.setDebugInfo, userMessage: { ...p.message, content: p.newContent }, recordedKind });
+    return true;
+  } finally {
+    resendInFlight = false;
+  }
 }
 
 export function handleDeleteConversationFn(

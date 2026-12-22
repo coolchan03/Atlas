@@ -144,7 +144,8 @@ export function messageRendererPropsEqual(prev: MessageRendererProps, next: Mess
     && prev.showGenerationDetails === next.showGenerationDetails
     && prev.shellyVariant === next.shellyVariant
     && !!prev.onBranch === !!next.onBranch
-    && !!prev.onCompareBranch === !!next.onCompareBranch;
+    && !!prev.onCompareBranch === !!next.onCompareBranch
+    && !!prev.onSaveToProject === !!next.onSaveToProject;
 }
 
 export const MessageRenderer = React.memo(MessageRendererInner, messageRendererPropsEqual);
