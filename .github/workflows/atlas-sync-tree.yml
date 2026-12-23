@@ -46,6 +46,8 @@ jobs:
             __tests__/unit/researchDraft/replicationPlan.test.ts \
             src/atlasMaps/photoGeoref.ts \
             src/coding/multiRepo.ts \
+            src/components/CommandPalette.tsx \
+            src/components/ShortcutsList.tsx \
             src/language/handwritingCheck.ts \
             src/learning/rejectionRules.ts \
             src/plans/planModel.ts \
