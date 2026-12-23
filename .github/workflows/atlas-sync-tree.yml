@@ -34,6 +34,8 @@ jobs:
       - name: Apply the verified files and push
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::Sync failed at line $LINENO with exit code $rc"; if [ -f /tmp/diag.txt ]; then while IFS= read -r l; do echo "::error::diag ${l:0:700}"; done <<< "$(tail -n 12 /tmp/diag.txt)"; fi' ERR
+          run() { : > /tmp/diag.txt; "$@" >> /tmp/diag.txt 2>&1; }
           tar -xzf /tmp/atlas-sync.tar.gz -C .
           rm -f .github/workflows/atlas-sync-tree.yml
           for path in \
@@ -56,15 +58,17 @@ jobs:
             src/utils/budgets.ts \
             src/vacation/studyPlan.ts \
           ; do rm -f "$path"; done
-          git add -A
-          git status --short > /tmp/status.txt
-          wc -l /tmp/status.txt
-          sed -n '1,12p' /tmp/status.txt
-          git -c user.name='Atlas Release' -c user.email='release@atlas.local' commit -q -m "Sync verified Shelly art, agent gallery, settings and release-gate tree"
-          git show --stat --oneline HEAD > /tmp/commit.txt
-          sed -n '1,8p' /tmp/commit.txt
-          actual="$(git rev-parse 'HEAD^{tree}')"
+          run git add -A
+          run git status --short
+          echo "changed lines: $(wc -l < /tmp/diag.txt)"
+          run git -c user.name='Atlas Release' -c user.email='release@atlas.local' commit -q -m "Sync verified Shelly art, agent gallery, settings and release-gate tree"
+          run git -c user.name='Atlas Release' -c user.email='release@atlas.local' log -1 --oneline
+          run git rev-parse 'HEAD^{tree}'
+          actual="$(cat /tmp/diag.txt)"
           echo "Synced tree: $actual"
           echo "Expected tree: $EXPECTED_TREE"
-          test "$actual" = "$EXPECTED_TREE"
-          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          if [ "$actual" != "$EXPECTED_TREE" ]; then
+            echo "::error::Tree mismatch actual=$actual expected=$EXPECTED_TREE"
+            exit 1
+          fi
+          run git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
