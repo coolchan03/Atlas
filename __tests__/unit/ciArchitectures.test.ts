@@ -27,7 +27,7 @@ describe('the CPU types of a build', () => {
 
   it('is a valid expression that gives every CPU type for a publish or a full build, and 64-bit ARM only otherwise', () => {
     expect(matrixFor({ event: 'workflow_dispatch', publish: true, allAbis: true })).toEqual(ALL);
-    expect(matrixFor({ event: 'workflow_dispatch', publish: true, allAbis: false })).toEqual(['arm64-v8a']);
+    expect(matrixFor({ event: 'workflow_dispatch', publish: true, allAbis: false })).toEqual(ALL);
     expect(matrixFor({ event: 'workflow_dispatch', publish: true, arm64: true })).toEqual(['arm64-v8a']);
     expect(matrixFor({ event: 'workflow_dispatch', arm64: true, test: '[arm64-v8a]' })).toEqual(['arm64-v8a']);
     expect(wf.on.workflow_dispatch.inputs.arm64_only.type).toBe('boolean');
