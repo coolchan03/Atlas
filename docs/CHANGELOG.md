@@ -17,6 +17,21 @@ node scripts/release-manifest.cjs --channel stable --input my-release.json --out
 
 Without `--input`, the script reads the current commit, branch, package version and time, and marks every check `not run`. It never marks a test as passed by itself. Release notes from a manifest show changes, known issues, migrations, checks, tested devices and rollback.
 
+## Final audit pass and preview releases (23 December 2026)
+
+Final audit fixes (commit `3604fb7c01e46ab91f3d2df0fe35da8a60761fed`) and the CI regression fixes (commit `ed263cc8ad9edb4bc6f2c4844fcf20a8725e61d3`, tree `569f7e414afc112fa5067d593db2d93891bfcc4d`) were synced to branch `freebuff/0e20c949530b4fcfbef92472` as commit `a4a9986f5358051fc28f2813f045da707e6af63c`. This documentation commit follows.
+
+- Desktop shell: the main process now uses the exported `createGrants` factory, so the Windows shell starts and the shell-test job passes. The first preview attempt hung because `grantsLib.create` was not a function.
+- Skills: the permission manifest now counts generic API use as a network permission. The skill capability and paging tests load the tool registry as the app does, so `web_search` is recognized.
+- Deep Research: the integration test mocks `readPageForTool` from `webPageReader`, matching the current source.
+- Search and CI tests: the generated settings search index was regenerated; the APK workflow tests pin the release manifest files, finish validation step and push publish command.
+- Preview releases at `a4a9986f`:
+  - Web: run `51439512393` (run 125) succeeded and deployed; https://coolchan03.github.io/Atlas/ serves bundle `assets/index-CkciWKwg.js`.
+  - Windows: run `51439512456` (run 173) succeeded; pre-release `atlas-windows-0.0.601-173` has Setup, Portable, FlashDrive zip, `latest.yml` and the preview release manifest. The stable `atlas-windows-latest` tag was not changed.
+  - Android: run `51439512445` (run 630) succeeded; pre-release `atlas-630` has `Atlantis-630.apk`, `Atlas-630.apk` and the preview release manifest with typecheck, lint, unit tests and integration tests passing.
+  - Core Audit: run `51439512392` (run 1300) succeeded for the same commit.
+- Channel limits: all three are preview builds. No real device evidence file exists, so stable stays blocked. No real phone, Windows app or browser test was run here; the Windows manifest recorded `not-run` for checks because Core Audit was still running when the Windows job read its result.
+
 ## Audit implementation wave 2 (committed `933e9acff5cd521e3aaffd528c70bf86c0718c90`, 23 December 2026)
 
 Code changes are committed on branch `freebuff/0e20c949530b4fcfbef92472`; this changelog sync follows in a documentation commit. Focused local tests pass; real device, Windows, account and browser smoke checks remain pending. CI runs for `933e9acff5cd521e3aaffd528c70bf86c0718c90` were not observed when this entry was written.
