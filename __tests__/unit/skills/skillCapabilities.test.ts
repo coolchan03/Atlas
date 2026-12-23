@@ -4,6 +4,8 @@ import {
   formatSkillValidation, reviewSkillDeep, runSkillSmokeTest, skillDependencyGraph, skillPermissionManifest,
 } from '../../../src/skills/skillValidation';
 import type { ParsedSkill } from '../../../src/skills/parseSkill';
+// The app loads the tool registry at startup, which registers the tool ids that skill analysis reads.
+import '../../../src/services/tools/registry';
 
 const skill = (over: Partial<ParsedSkill> & { name: string; description: string }): ParsedSkill => ({
   body: 'Do the steps.', userInvocable: true, needs: [], ...over,

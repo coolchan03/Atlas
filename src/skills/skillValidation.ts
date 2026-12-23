@@ -66,7 +66,7 @@ export function skillPermissionManifest(skill: ParsedSkill): SkillPermission[] {
     out.push({ kind: 'filesystem', detail: files.length ? `Use its reference files (${files.join(', ')}).` : 'Read or save files as the steps direct.' });
   }
   const networkTools = capability.tools.filter((t) => /search|url|browse|http|github|fetch|research|x_search|email/i.test(t));
-  if (networkTools.length || /\b(https?:\/\/|web ?search|search the web|website|api endpoint|curl|wget)\b/i.test(body)) {
+  if (networkTools.length || /\b(https?:\/\/|web ?search|search the web|website|api endpoint|api|curl|wget)\b/i.test(body)) {
     out.push({ kind: 'network', detail: networkTools.length ? `Use network tools: ${networkTools.join(', ')}.` : 'Read web pages or call a web API as the steps direct.' });
   }
   if (/\b(send|e-?mail|message|post|publish|submit|upload)\b/i.test(body)) {

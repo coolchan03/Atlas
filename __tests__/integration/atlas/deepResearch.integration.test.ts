@@ -1,13 +1,13 @@
 import { buildDeepResearchBrief, cancelDeepResearch, ResearchCancelledError } from '../../../src/services/deepResearch';
 import { searchWeb } from '../../../src/services/tools/webSearchProviders';
-import { readPage } from '../../../src/services/tools/handlers';
+import { readPageForTool } from '../../../src/services/tools/webPageReader';
 import { holdScreenAwake, releaseScreenAwake } from '../../../src/atlasTools/runtimePower';
 jest.mock('../../../src/atlasTools/offGrid', () => ({ offGridOn: () => false }));
 jest.mock('../../../src/services/tools/webSearchProviders', () => ({ searchWeb: jest.fn() }));
-jest.mock('../../../src/services/tools/handlers', () => ({ braveSearch: jest.fn(), readPage: jest.fn() }));
+jest.mock('../../../src/services/tools/webPageReader', () => ({ readPageForTool: jest.fn() }));
 jest.mock('../../../src/atlasTools/runtimePower', () => ({ holdScreenAwake: jest.fn(), releaseScreenAwake: jest.fn() }));
 const search = searchWeb as jest.Mock;
-const read = readPage as jest.Mock;
+const read = readPageForTool as jest.Mock;
 describe('Deep Research evidence is per-turn and source-cited', () => {
   beforeEach(() => {
     jest.clearAllMocks();

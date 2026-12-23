@@ -90,13 +90,17 @@ describe('publishing', () => {
     expect(apk.needs).toEqual(expect.arrayContaining(['prepare']));
     expect(apk.if).toContain("needs.prepare.result == 'skipped'"); // a test build skips `prepare` and must still build
     const add = named(/Add this APK to the release/);
-    expect(add.run).toContain('gh release upload atlas-${{ github.run_number }} out/*.apk --clobber');
+    expect(add.run).toContain('gh release upload atlas-${{ github.run_number }}');
+    expect(add.run).toContain('"${files[@]}" --clobber');
+    expect(add.run).toContain('release-manifest.json release-notes.md');
     expect(add.if).toContain('inputs.publish == true');
     expect(wf.jobs.finish.needs).toEqual(['prepare', 'apk']);
   });
 
   it('needs the 64-bit ARM APK on the release to publish, and only warns about another CPU type that is missing', () => {
-    const run: string = wf.jobs.finish.steps[0].run;
+    const validate = wf.jobs.finish.steps.find((s: any) => s.name === 'Validate release manifest before publishing');
+    expect(validate.run).toContain('release-gate.cjs --validate-only manifest/release-manifest.json');
+    const run: string = wf.jobs.finish.steps.find((s: any) => s.name === 'Publish the release').run;
     expect(run).toContain('Atlantis-${{ github.run_number }}\\.apk$');
     expect(run).toMatch(/exit 1/);
     for (const abi of ['armeabi-v7a', 'x86_64', 'x86']) expect(run).toContain(abi);
@@ -134,7 +138,7 @@ describe('publishing', () => {
   it('still publishes the 64-bit ARM APK on a push to a stable branch, as before', () => {
     const push = named(/Publish release \(a push to a stable branch\)/);
     expect(push.if).toContain("github.event_name == 'push'");
-    expect(push.run).toContain('gh release create atlas-${{ github.run_number }} out/*.apk --latest');
+    expect(push.run).toContain('gh release create atlas-${{ github.run_number }} out/*.apk release-manifest.json release-notes.md --latest');
   });
 
   it('lets only the 64-bit ARM job save the shared Gradle cache', () => {

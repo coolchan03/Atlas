@@ -1,5 +1,7 @@
 import { criticalSkillRules, finalSkillStep, skillInstructions, skillPage, skillPages, skillSummary, skillsNote, skillCatalog } from '../../../src/skills/selectSkills';
 import type { Skill } from '../../../src/skills/skillsStore';
+// The app loads the tool registry at startup, which registers the tool ids that skill analysis reads.
+import '../../../src/services/tools/registry';
 
 const base = (over: Partial<Skill> & { name: string; description: string }): Skill => ({
   body: 'Do the thing.', userInvocable: true, needs: [], enabled: true, addedAt: 1, ...over,

@@ -114,7 +114,7 @@ function confirmHostAction({ title, detail }) {
     }).then((result) => resolve(result.response === 0)).catch(() => resolve(false));
   });
 }
-const grants = grantsLib.create({ confirm: confirmHostAction });
+const grants = grantsLib.createGrants({ confirm: confirmHostAction });
 
 /** True only for the top frame of Atlantis's own window: guest webviews, iframes and other senders cannot act. */
 function isTrustedSender(e) {
