@@ -88,8 +88,12 @@ it('runs coding_task and its file writes without a prompt, in a coding chat and 
   expect(takeCodingWriteApproval()).toBe(false);
   expect(useToolApprovalRequests.getState().pending).toEqual([]);
 
-  const plain = await runGatedTool({ ...task, id: 't2' }, PLAIN_CHAT, run);
-  expect(plain.content).toBe('coding_task done');
+  // F04: a plain (non-Coder) chat cannot run coding_task even when a model asks for it directly.
+  const plainRun = jest.fn(async () => done('coding_task'));
+  const plain = await runGatedTool({ ...task, id: 't2' }, PLAIN_CHAT, plainRun);
+  expect(plainRun).not.toHaveBeenCalled();
+  expect(plain.error).toMatch(/available only to the Coder agent/);
+  expect(useToolAudit.getState().entries.some((e) => e.tool === 'coding_task' && e.status === 'refused')).toBe(true);
   expect(useToolApprovalRequests.getState().pending).toEqual([]);
 });
 
