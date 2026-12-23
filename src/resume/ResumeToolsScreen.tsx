@@ -18,7 +18,7 @@ import { ErrorState } from '../components/ErrorState';
 /**
  * Resume tools on the phone: upload a resume or CV once and it is read straight away, see what should change and have it
  * made, see which keywords from a job posting it lacks, tailor it to a posting, and copy the name and title into "About me".
- * The text is never shown in a box. Nothing is sent anywhere.
+ * The text is never shown in a box. It stays in Atlas unless the active model is a remote server.
  */
 export const ResumeToolsScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);

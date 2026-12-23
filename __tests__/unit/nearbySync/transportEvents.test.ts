@@ -66,9 +66,17 @@ it('uses the desktop host bridge on Windows even though the shim reports android
   expect(callback).toBeUndefined();
   expect(transport.nearbyTransport()).toBe(bridge);
   expect(transport.nearbyTransport()).not.toBe(native);
+  expect(transport.nearbyAvailable).toBe(true);
+});
+
+it('turns sync off in a plain web browser with no desktop host', () => {
+  const { transport } = load({ os: 'web' });
+  expect(transport.nearbyAvailable).toBe(false);
+  expect(() => transport.nearbyTransport()).toThrow(/Windows desktop app/);
 });
 
 it('still uses the native module on Android when the app has no desktop bridge', () => {
-  const { transport, native } = load({ os: 'android', host: { kind: 'other' } });
+  const { transport, native } = load({ os: 'android' });
   expect(transport.nearbyTransport()).toBe(native);
+  expect(transport.nearbyAvailable).toBe(true);
 });

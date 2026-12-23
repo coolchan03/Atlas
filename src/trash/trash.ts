@@ -7,7 +7,8 @@ import {localUniqueId} from '../utils/uniqueId';
 import {livePinScope,recoveryCopies,recoveryScopeAllowed,registerRecoveryReader} from '../pins/privacy';
 
 export const TRASH_DAYS=7;
-type TrashKind='chat'|'course'|'project'|'agent';
+export type TrashKind='chat'|'course'|'project'|'agent';
+const TRASH_KINDS: readonly TrashKind[] = ['chat', 'course', 'project', 'agent'];
 export interface TrashItem {id:string;kind:TrashKind;title:string;originalId:string;deletedAt:number;payload:unknown}
 type Source={id?:string;projectId?:string;pinVerifier?:string;isPrivate?:boolean;protectedBlob?:string};
 interface State {
@@ -59,7 +60,7 @@ function validItem(item:unknown):item is TrashItem {
   if(!item||typeof item!=='object')return false;
   const v=item as TrashItem;
   const payload=sourceOf(v);
-  return typeof v.id==='string'&&typeof v.title==='string'&&Number.isFinite(v.deletedAt)&&(v.kind==='chat'||v.kind==='course')&&!!payload&&!payload.pinVerifier&&!payload.protectedBlob&&!payload.isPrivate;
+  return typeof v.id==='string'&&typeof v.title==='string'&&Number.isFinite(v.deletedAt)&&TRASH_KINDS.includes(v.kind)&&!!payload&&!payload.pinVerifier&&!payload.protectedBlob&&!payload.isPrivate;
 }
 export const useTrash=create<State>()(persist((set,get)=>({
   items:[],

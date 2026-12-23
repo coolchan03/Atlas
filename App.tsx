@@ -64,6 +64,7 @@ import { startAppLinks, flushAppLink } from './src/navigation/appLinks';
 import { startDraftPrune } from './src/chats/draftPrune';
 import { registerAtlasHooks } from './src/bootstrap/atlasHooks';
 import { registerMcpToolExtension } from './src/mcp/toolExtension';
+import { migrateWritingProjects } from './src/projects/projectSetupWriter';
 
 // Atlas: free read-aloud + voice mode + hands-free mode using the phone's own voice.
 registerAtlasVoice();
@@ -340,7 +341,9 @@ function App() {
       }
 
       // Initialize RAG database tables
-      ragService.ensureReady().catch((err) => logger.error('Failed to initialize RAG service on startup', err));
+      ragService.ensureReady()
+        .then(() => migrateWritingProjects())
+        .catch((err) => logger.error('Failed to initialize RAG service on startup', err));
 
       // Show the UI immediately
       setIsInitializing(false);

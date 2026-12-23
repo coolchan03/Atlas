@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { EmptyState } from '../components/EmptyState';
 import { agentActivity, ActivityEntry, ActivityStatus, formatActivity } from '../services/agentActivity';
 import { runSavedSuite } from '../services/sandbox/sandboxTools';
 import { useTestSuites } from '../services/sandbox/testSuites';
@@ -76,7 +77,7 @@ export const AgentActivityScreen: React.FC = () => {
           </>
         )}
         {entries.length === 0 && (
-          <Text style={[styles.description, { color: colors.textSecondary }]} testID="activity-empty">Nothing yet. When the agent opens a page or runs code, it shows here.</Text>
+          <EmptyState icon="activity" title="Nothing yet" body="When the agent opens a page or runs code, it shows here." testID="activity-empty" />
         )}
         {entries.map((e) => <ActivityRow key={e.id} entry={e} />)}
       </ScrollView>

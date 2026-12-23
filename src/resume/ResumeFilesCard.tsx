@@ -9,8 +9,10 @@ import { Button } from '../components/Button';
 import { ErrorState } from '../components/ErrorState';
 import { EmptyState } from '../components/EmptyState';
 import { documentService } from '../services/documentService';
+import { saveExistingFile } from '../study/exportFiles';
 import { useResumeFiles, kindFromName, type ResumeFile } from './resumeStore';
 import { addResumeAndReview } from './resumeReview';
+import { currentTarget } from '../platform/featureSupport';
 
 /** Upload a resume or CV once; it is read at once; pick the one the tools below use; put a copy where a website's file chooser can find it. */
 export const ResumeFilesCard: React.FC<{ selectedId: string | null; onSelect: (file: ResumeFile) => void }> = ({ selectedId, onSelect }) => {
@@ -44,6 +46,12 @@ export const ResumeFilesCard: React.FC<{ selectedId: string | null; onSelect: (f
   const saveToDownloads = async (file: ResumeFile) => {
     setError(null); setNote(null);
     try {
+      if (currentTarget() !== 'android') {
+        const mime = /\.pdf$/i.test(file.name) ? 'application/pdf' : /\.docx$/i.test(file.name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/octet-stream';
+        const saved = await saveExistingFile(file.uri, file.name, mime);
+        if (saved) setNote(`Saved ${saved}. Pick it in the website's upload field.`);
+        return;
+      }
       const dir = RNFS.DownloadDirectoryPath ?? RNFS.DocumentDirectoryPath;
       const target = `${dir}/${file.name}`;
       if (await RNFS.exists(target)) await RNFS.unlink(target);

@@ -17,3 +17,17 @@ it('shows the transfer and stops sending when cancelled', () => {
   act(() => { (nearbySync as any).publish({ transfer: undefined }); });
   expect(screen.queryByTestId('sync-transfer')).toBeNull();
 });
+
+it('says what the other phone deleted and moved to Recently deleted', () => {
+  const RN = require('react-native');
+  RN.Platform.OS = 'android';
+  RN.NativeModules.AtlasNearbySync = { start: jest.fn(), stop: jest.fn(), peers: jest.fn(async () => []), addListener: jest.fn(), removeListeners: jest.fn() };
+  const { NearbySyncSettings } = require('../../../src/components/settings/NearbySyncSettings');
+  const { nearbySync } = require('../../../src/services/nearbySync');
+  const screen = render(<NearbySyncSettings />);
+  expect(screen.queryByTestId('sync-removed')).toBeNull();
+  act(() => { (nearbySync as any).publish({ enabled: true, lastRemoved: 'Moved to Recently deleted: 1 chat (Lease notes).' }); });
+  expect(screen.getByTestId('sync-removed')).toHaveTextContent('Moved to Recently deleted: 1 chat (Lease notes).');
+  act(() => { (nearbySync as any).publish({ lastRemoved: undefined }); });
+  expect(screen.queryByTestId('sync-removed')).toBeNull();
+});

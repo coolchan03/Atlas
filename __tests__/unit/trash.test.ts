@@ -47,6 +47,25 @@ describe('UX-17 durable recently deleted', () => {
   });
 });
 
+it('keeps synced project and agent deletions in saved trash and restores them', () => {
+  const { useAgentStore } = require('../../src/stores/agentStore');
+  useProjectStore.setState({ projects: [] } as any);
+  useAgentStore.setState({ agents: [], activeAgentId: null } as any);
+  useTrash.getState().add({ kind: 'project', originalId: 'p-sync', title: 'Night Ferry', payload: { id: 'p-sync', name: 'Night Ferry' } });
+  useTrash.getState().add({ kind: 'agent', originalId: 'a-sync', title: 'Editor', payload: { id: 'a-sync', name: 'Editor' } });
+  const state = useTrash.getState();
+  const merge = useTrash.persist.getOptions().merge as any;
+  const kept = merge({ items: state.items }, state);
+  expect(kept.items.map((i: any) => i.kind).sort()).toEqual(['agent', 'project']);
+  useTrash.setState({ items: kept.items });
+  const projectItem = kept.items.find((i: any) => i.kind === 'project');
+  const agentItem = kept.items.find((i: any) => i.kind === 'agent');
+  expect(restoreFromTrash(projectItem.id)).toBeNull();
+  expect(useProjectStore.getState().projects.map((p: any) => p.id)).toContain('p-sync');
+  expect(restoreFromTrash(agentItem.id)).toBeNull();
+  expect(useAgentStore.getState().agents.map((a: any) => a.id)).toContain('a-sync');
+});
+
 it('never stores a restricted project chat or restores an item after protection changes',()=>{
  useProjectStore.setState({projects:[{id:'p',name:'Ordinary'} as any]});
  const ordinary=chat({projectId:'p'});

@@ -11,6 +11,8 @@ import { useMcpStore, type McpServer } from '../stores/mcpStore';
 import { parseMcpConfig } from '../mcp/client';
 import { desktopStdioAvailable } from '../mcp/stdio';
 import { McpCatalogCard } from '../mcp/McpCatalogCard';
+import { EmptyState } from '../components/EmptyState';
+import { ErrorState } from '../components/ErrorState';
 
 function statusText(server: McpServer): string {
   if (server.status === 'new') return 'Not checked yet';
@@ -192,7 +194,7 @@ export const McpServersScreen: React.FC = () => {
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>MCP tool servers</Text>
-        <TouchableOpacity accessibilityLabel="Check every server again" accessibilityRole="button" accessibilityState={{ busy: refreshingAll, disabled: refreshingAll }} disabled={refreshingAll} onPress={() => { void refreshEvery(); }} style={[styles.backButton, refreshingAll && styles.buttonDisabled]} testID="mcp-refresh-all">
+        <TouchableOpacity accessibilityLabel="Check every server again" accessibilityRole="button" accessibilityState={{ busy: refreshingAll, disabled: refreshingAll }} disabled={refreshingAll} onPress={() => { void refreshEvery(); }} style={[styles.backButton, refreshingAll && styles.buttonDisabled]} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }} testID="mcp-refresh-all">
           {refreshingAll ? <ActivityIndicator size="small" color={colors.text} /> : <Icon name="refresh-cw" size={18} color={colors.text} />}
         </TouchableOpacity>
       </View>
@@ -229,11 +231,11 @@ export const McpServersScreen: React.FC = () => {
 
         <McpCatalogCard servers={servers} onNote={setNote} onError={setError} />
 
-        {!!error && <Text style={[styles.note, { color: colors.error }]} testID="mcp-error">{error}</Text>}
+        {!!error && <ErrorState message={error} testID="mcp-error" />}
         {!!note && <Text style={[styles.note, { color: colors.primary }]} testID="mcp-note">{note}</Text>}
 
         {servers.length === 0
-          ? <Text style={[styles.empty, { color: colors.textMuted }]} testID="mcp-empty">No tool servers added yet. Add one above to give the AI more tools.</Text>
+          ? <EmptyState icon="server" title="No tool servers added" body="Add one above to give the AI more tools." testID="mcp-empty" />
           : servers.map((server) => (
             <ServerCard
               key={server.id} server={server} colors={colors} busy={busyId === server.id}
@@ -257,7 +259,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, minHeight: 60,
     borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface, ...shadows.small, zIndex: 1,
   },
-  backButton: { width: 36, padding: SPACING.xs },
+  backButton: { width: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerTitle: { ...TYPOGRAPHY.h2, color: colors.text },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 60 },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: SPACING.md, gap: SPACING.sm, backgroundColor: colors.surface },
@@ -272,9 +274,8 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   primaryButton: { backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm + 2, alignItems: 'center' as const, justifyContent: 'center' as const },
   buttonDisabled: { opacity: 0.5 },
   primaryButtonText: { ...TYPOGRAPHY.body, fontWeight: '400' as const },
-  linkButton: { paddingVertical: SPACING.sm },
+  linkButton: { minHeight: 44, justifyContent: 'center' as const, paddingVertical: SPACING.sm },
   linkButtonText: { ...TYPOGRAPHY.bodySmall },
-  smallButton: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, paddingVertical: SPACING.xs, paddingRight: SPACING.sm },
+  smallButton: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, minHeight: 44, paddingRight: SPACING.sm },
   smallButtonText: { ...TYPOGRAPHY.bodySmall },
-  empty: { ...TYPOGRAPHY.bodySmall, textAlign: 'center' as const, paddingVertical: SPACING.xl },
 });

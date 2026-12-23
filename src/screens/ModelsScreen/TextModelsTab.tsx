@@ -36,9 +36,15 @@ function hasNonSortFilters(fs: FilterState): boolean {
 }
 
 function getEmptyText(hasSearched: boolean, hasActiveFilters: boolean): string {
-  if (!hasSearched) return 'No recommended models available.';
-  if (hasActiveFilters) return 'No models match your filters. Try adjusting or clearing them.';
-  return 'No models found. Try a different search term.';
+  if (!hasSearched) return 'No recommended models available';
+  if (hasActiveFilters) return 'No models match your filters';
+  return 'No models found';
+}
+
+function getEmptyBody(hasSearched: boolean, hasActiveFilters: boolean): string {
+  if (!hasSearched) return 'Check the full model list or connect a model server.';
+  if (hasActiveFilters) return 'Clear or change the filters above.';
+  return 'Type a different name in the search box.';
 }
 
 type Props = Pick<ModelsScreenViewModel,
@@ -465,7 +471,7 @@ export const TextModelsTab: React.FC<Props> = (props) => {
           )}
           ListEmptyComponent={
             <Card style={styles.emptyCard}>
-              <Text style={styles.emptyText}>{getEmptyText(hasSearched, hasActiveFilters)}</Text>
+              <EmptyState icon="search" title={getEmptyText(hasSearched, hasActiveFilters)} body={getEmptyBody(hasSearched, hasActiveFilters)} />
             </Card>
           }
         />

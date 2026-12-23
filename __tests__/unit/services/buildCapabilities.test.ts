@@ -1,4 +1,4 @@
-import { capabilitiesFor } from '../../../src/services/buildCapabilities';
+import { buildCapabilities, capabilitiesFor, resetBuildCapabilities } from '../../../src/services/buildCapabilities';
 
 const ARM64 = ['libatlas_sdcli.so', 'libatlas_sdcli_opencl.so', 'libllamakt.so', 'liblitertlm_jni.so', 'libonnxruntime.so', 'libsherpa-onnx-jni.so', 'librnllama.so', 'librnllama_v8.so',
   'librnllama_v8_2_dotprod_i8mm_hexagon_opencl.so', 'librnwhisper.so', 'libstable_diffusion_core.so'];
@@ -34,6 +34,22 @@ describe('what each build of Atlas has', () => {
       const caps = capabilitiesFor(info);
       expect(caps.unknown).toBe(true);
       expect(caps.features.every((f) => f.available)).toBe(true);
+    }
+  });
+
+  it('uses Windows capabilities when the desktop bridge exists even though the shim reports Android', () => {
+    const original = (globalThis as { atlasHost?: unknown }).atlasHost;
+    (globalThis as { atlasHost?: unknown }).atlasHost = { image: { available: true } };
+    try {
+      resetBuildCapabilities();
+      const caps = buildCapabilities();
+      expect(caps.abi).toBe('windows');
+      expect(caps.abiName).toBe('Windows desktop');
+      expect(caps.features.find((f) => f.id === 'imageGeneration')?.available).toBe(true);
+    } finally {
+      if (original === undefined) delete (globalThis as { atlasHost?: unknown }).atlasHost;
+      else (globalThis as { atlasHost?: unknown }).atlasHost = original;
+      resetBuildCapabilities();
     }
   });
 });

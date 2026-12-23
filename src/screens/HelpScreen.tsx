@@ -44,11 +44,11 @@ export const HelpScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="help-screen">
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.backButton} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Help</Text>
-        <TouchableOpacity accessibilityLabel="Open About" onPress={() => navigation.navigate('About')} style={styles.backButton} testID="help-about">
+        <TouchableOpacity accessibilityLabel="Open About" accessibilityRole="button" onPress={() => navigation.navigate('About')} style={styles.backButton} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }} testID="help-about">
           <Icon name="info" size={18} color={colors.text} />
         </TouchableOpacity>
       </View>
@@ -83,7 +83,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, minHeight: 60,
     borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface, ...shadows.small, zIndex: 1,
   },
-  backButton: { width: 36, padding: SPACING.xs },
+  backButton: { width: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerTitle: { ...TYPOGRAPHY.h2, color: colors.text },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 60 },
   wideGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'flex-start' as const },
@@ -92,6 +92,6 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   titleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm },
   title: { ...TYPOGRAPHY.h3 },
   body: { ...TYPOGRAPHY.bodySmall },
-  linkRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, paddingTop: SPACING.xs },
+  linkRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, minHeight: 44 },
   linkText: { ...TYPOGRAPHY.bodySmall },
 });

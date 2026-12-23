@@ -205,21 +205,6 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center' as const,
-    alignItems: 'center' as const,
-  },
-  errorText: {
-    ...TYPOGRAPHY.body,
-    color: colors.textSecondary,
-    marginBottom: SPACING.md,
-  },
-  errorLink: {
-    ...TYPOGRAPHY.body,
-    color: colors.primary,
-    fontWeight: '400' as const,
-  },
   deleteAction: {
     backgroundColor: colors.errorBackground,
     justifyContent: 'center' as const,

@@ -17,6 +17,7 @@ import { startCodingChat } from '../chats/startCodingChat';
 import { ProjectToolsPanel, ProjectMoreToggle, ProjectPinnedTools, ProjectOverview } from '../projects/ProjectWorkspacePanels';
 import { Button } from '../components/Button';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
+import { ErrorState } from '../components/ErrorState';
 import { useTheme, useThemedStyles } from '../theme';
 import { createStyles } from './ProjectDetailScreen.styles';
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
@@ -147,6 +148,8 @@ export const ProjectDetailScreen: React.FC = () => {
     return (
         <TouchableOpacity
           style={styles.chatItem}
+          accessibilityRole="button"
+          accessibilityLabel={item.pinVerifier && !isChatUnlocked(item.id) ? 'Locked conversation' : item.title}
           onPress={() => handleChatPress(item)}
           onLongPress={() => chatOptions.open(item)}
         >
@@ -174,12 +177,7 @@ export const ProjectDetailScreen: React.FC = () => {
   if (!project) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>Project not found</Text>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Text style={styles.errorLink}>Go back</Text>
-          </TouchableOpacity>
-        </View>
+        <ErrorState message="Project not found" retry={{ label: 'Go back', onPress: () => navigation.goBack() }} testID="project-not-found" />
       </SafeAreaView>
     );
   }
@@ -191,7 +189,7 @@ export const ProjectDetailScreen: React.FC = () => {
           <Text style={styles.startsLabel}>{projectType(project.kind).name} quick starts</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.startsRow}>
             {projectType(project.kind).starts.map((q) => (
-              <TouchableOpacity key={q.label} style={styles.start} onPress={() => {
+              <TouchableOpacity key={q.label} style={styles.start} accessibilityRole="button" onPress={() => {
                 if (q.roundtable) {
                   if (project?.pinVerifier && !isProtectedProjectUnlocked(project.id)) { handleNewChat(q.prompt); return; }
                   if (!hasModels) { handleNewChat(q.prompt); return; }
@@ -212,6 +210,8 @@ export const ProjectDetailScreen: React.FC = () => {
       <TouchableOpacity
         onPress={() => navigation.navigate('Study', { projectId })}
         style={[uiStyles.studyBanner, { backgroundColor: colors.primary }]}
+        accessibilityRole="button"
+        accessibilityLabel="Study. Ask with sources, study guide, flashcards, quiz, mind map, podcast, video"
       >
         <Icon name="book-open" size={20} color={ON_COLOR} />
         <View style={uiStyles.bannerText}>

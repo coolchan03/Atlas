@@ -41,6 +41,8 @@ export interface NearbyStatus {
   deviceId: string;
   peers: Peer[];
   lastSync?: string;
+  /** Items the other phone deleted that were moved to Recently deleted on this phone. */
+  lastRemoved?: string;
   lastError?: string;
   syncing: boolean;
   /** A big document moving between the phones; `receiving` is the phone getting it, which does not know how many follow. */
@@ -240,7 +242,7 @@ class NearbySyncService {
       applyTombstones(useProjectStore.getState().projects, combined.projects),
       applyTombstones(remote.projects, combined.projects), isProtectedProjectUnlocked);
     const projectIds = new Set(nextProjects.items.filter(p => !p.pinVerifier && !p.protectedBlob).map(p => p.id));
-    keepRemovedItems(combined);
+    const removed = keepRemovedItems(combined);
     const nextChats = mergeConversations(
       applyTombstones(useChatStore.getState().conversations, combined.conversations),
       applyTombstones(remote.conversations.filter(c => !c.projectId || projectIds.has(c.projectId) || c.pinVerifier),
@@ -262,7 +264,7 @@ class NearbySyncService {
     // API keys last, once the remote servers they belong to are here.
     if (this.shareSecrets) await applySecrets(remote.secrets);
     syncLog(this.deviceId, remote.sourceId, `applied chats=${nextChats.items.length} projects=${nextProjects.items.length} agents=${nextAgents.items.length} files=${remote.files?.length ?? 0}`);
-    this.publish({ lastSync: sharedSyncTime(remote.at), lastError: this.fileNote });
+    this.publish({ lastSync: sharedSyncTime(remote.at), lastRemoved: removed, lastError: this.fileNote });
   }
   private async incoming(message: Incoming) {
     let ownsBusy = false;

@@ -7,6 +7,7 @@ import { ResumeToolsScreen } from '../../../src/resume/ResumeToolsScreen';
 import { useResumeFiles, resumeNote } from '../../../src/resume/resumeStore';
 import { documentService } from '../../../src/services/documentService';
 import { llmService } from '../../../src/services/llm';
+import * as exportFiles from '../../../src/study/exportFiles';
 
 const WORDS = 'Jane Doe\nData Analyst\nExperience\n- Built dashboards used by 40 people';
 const TAILORED = `# Jane Doe\n\n## Experience\n- Built dashboards used by 40 people, with Python and Tableau\n- Led a weekly reporting review for the finance team across three quarters\n\n## Skills\nPython, Tableau, SQL, stakeholder reporting, forecasting, data cleaning`;
@@ -70,6 +71,28 @@ it('keeps an uploaded CV, copies it to Downloads and tells the browser', async (
   fireEvent.press(screen.getByTestId(`resume-remove-${file.id}`));
   expect(useResumeFiles.getState().files).toHaveLength(0);
   expect(screen.getByTestId('resume-files-empty')).toBeTruthy();
+});
+
+it('uses the browser save dialog on web so the file can be picked on a website', async () => {
+  const RN = require('react-native');
+  const originalOS = RN.Platform.OS;
+  const originalDoc = (globalThis as { document?: unknown }).document;
+  RN.Platform.OS = 'android';
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: {} });
+  try {
+    useResumeFiles.setState({ files: [{ id: 'r-web', kind: 'resume', name: 'Resume.pdf', uri: '/atlas/files/Resume.pdf', text: WORDS, addedAt: 1 }] });
+    const save = jest.spyOn(exportFiles, 'saveExistingFile').mockResolvedValue('Resume.pdf');
+    const screen = render(<ResumeToolsScreen />);
+    await act(async () => { fireEvent.press(screen.getByTestId('resume-share-r-web')); });
+    await waitFor(() => expect(screen.getByTestId('resume-note').props.children).toContain('Saved Resume.pdf'));
+    expect(save).toHaveBeenCalledWith('/atlas/files/Resume.pdf', 'Resume.pdf', 'application/pdf');
+    expect((RNFS as any).copyFile).not.toHaveBeenCalled();
+    save.mockRestore();
+  } finally {
+    RN.Platform.OS = originalOS;
+    if (originalDoc === undefined) delete (globalThis as { document?: unknown }).document;
+    else Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDoc });
+  }
 });
 
 it('says so when the file has no readable words', async () => {

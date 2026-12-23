@@ -1,169 +1,48 @@
-# Next version: to do and to fix
+# Next version: open items and notes
 
-Saved list. Nothing here is built yet unless it says so. Sources: the 0.0.261 work, the device check, and the Windows and web drafts.
+Last checked in code: 22 December 2026. This file lists what is still open and what is already built. It does not claim a device, Windows or browser test. See `docs/KNOWN_ISSUES.md` and `docs/RELEASE_AUDIT_2026-12-22.md`.
 
-## Bugs seen on a phone (screenshot, 0.0.261, Writing Helper project)
+## Open bugs and decisions
 
-- [ ] Project screen: the "+ Add" button under Knowledge Base and the "+ New" button under Chats overlap the rows and each other.
-- [ ] "Save chats as Markdown" toggle text overlaps the next line and is cut off.
-- [ ] "No documents added" empty state runs under the red "Delete Project" button at the bottom.
-- [ ] Project screen overall: spacing between the lower sections is uneven. Fix with the shared section layout, not per-screen offsets.
+- Phone project screen (0.0.261 screenshot): check that the Add and New buttons do not overlap rows, the "Save chats as Markdown" label fits, the empty state clears the Delete Project button, and section spacing is even. Needs a phone check.
+- Home screen two-column balance needs a large-screen screenshot. See `docs/KNOWN_ISSUES.md`.
+- Pause the AI reply: Stop exists. Decide whether Pause keeps the partial reply and resumes, or Stop keeps what streamed.
+- More options on long-press and right-click on a chat: not built.
+- Sub-folders in projects and client folders in business projects: needs a screenshot of the project list; `FolderContents` exists.
+- PIN pairing: Kotlin change so the native module accepts a PIN-derived key, then a two-phone test. Parked by request.
+- Sync checks on two phones: incoming deletions go to Trash and the sync screen lists what moved, docmanifest shows what is arriving, both phones show the same last-sync time, and half-received files are cleared. All are in code and need two-phone checks.
+- Long-message crash: cause not found. Needs a crash journal from the phone. Splitting one long message into several chats needs a decision.
+- Coding timeout reported on 0.0.261: a small coding job stopped after 5 minutes with no progress. Needs the device log (`[GEN-SM]` lines) and a slow-model check.
+- Bank statement first-use crash: not diagnosed. `statement_to_csv` is tested on text only, not on a real PDF or phone.
+- Flaky recorder CI test seen once (`recorderFlashcards.rendered.test.tsx`); not reproduced.
+- App-wide default tools (web search, read link, knowledge base, step splitting) are on for every chat. Whether to switch some off by default needs a decision.
+- Empty and error state sweep and raw error text: still in progress in screens outside this round's changes; check `docs/RELEASE_AUDIT_2026-12-22.md` for what this release fixed.
+- Choose the chat type when creating a chat (today it is a second button). There is no rendered test of the send itself in a coding chat yet.
+- Offline feed home-screen widget (`AtlasFeedWidgetProvider.kt`, `src/widgets/feedWidget.ts`): needs a phone check.
+- Android default assistant with a Circle to Search style screen read: not started (see `docs/FUTURE_NOTES.md`).
+- Web: check the Recorder with a browser microphone; voice cloning stays hidden until a WebAssembly engine exists; check that Pages loads the new build after publish. Windows: real PowerShell command, voicebox and local SearXNG checks; the GPU probe row 24; no restricted job object for shell; no remembered shell approval. A one-file-only Windows release is a packaging decision.
+- Open `docs/OPEN_ITEMS.md` items: per-chip QNN libraries, R8 shrinking trial, lint and type cleanup, emulator screen-flow tests in CI, Metro patch, older CPU builds of llama.rn.
 
-## Android (primary)
+## Built and verified in code (not device-tested)
 
-- [ ] Confirm on device, 0.0.261: chat box visible and typing works in every chat.
-- [ ] Confirm on device: pairing two phones (the fix waits for background sync to finish).
-- [ ] Confirm on device: tablet layouts for Chats, Schedule, Models, Setup, Home, Agent activity.
-- [ ] Confirm on device: feedback options in the long-press menu on replies.
-- [ ] Confirm on device: voice cloning still works (nothing changed there).
-- [ ] PIN pairing: Kotlin change so the native module accepts a PIN-derived key, then a two-phone test. Parked by request.
-- [ ] Faster news briefing and music prep (old task #10).
-- [x] Gemma vision projector detach: free the vision part from memory when not in use (old task #14). Already in code: releaseIdleVision and attachPendingVision in src/services/llm.ts; needs a device check.
-- [ ] Remaining empty and error state sweep: bare messages not yet converted to the shared components.
-- [ ] Error states: screens that still show raw error text.
-- [ ] Tablet list-and-detail: Workspace, Backup (Models and Schedule are done in 0.0.261 code).
-- [ ] Chats split pane: check that the back button closes only the pane, not the tab.
-- [ ] Bug audit: the whole app, not just code changed this session.
-- [ ] Design tokens: about 495 hard-coded font sizes move to TYPOGRAPHY. Parked by request.
+- Theme decorations for all 28 palettes (`ac9d2181f`). Typography uses shared styles: only the `TYPOGRAPHY` / `FONT_SIZE` definitions in `src/constants/index.ts` use raw numbers.
+- Screen vision: `screen_look` and `screen_wait` attach a screenshot to the tool result when the model supports vision, and both local and remote message builders include it. Attachments stay in the live loop and are not saved to the chat (`987baeddc`). Browser tools that need a WebView are hidden on the web build, and copy and quality checks match the build.
+- Coding chats: `Conversation.kind`, project and Chats list buttons, composer sends as a coding task, badge and header indicator, Coder-only tool set, plan-first for big tasks, and Test in sandbox.
+- Tools: `ask_person`, `clipboard_copy`, `share_text`, `read_spreadsheet`, `create_spreadsheet`, `edit_spreadsheet`, `add_calendar_event`, `edit_calendar_event`, `draft_message`, `work_in_steps`, `step_plan`. The approval gate, tool audit log and Approvals screen are in code.
+- Resume tools: review, tailor to a posting, fill About me from a resume, apply changes and Save to Downloads.
+- Book pipeline: 10 stages saved as project documents, pause and resume, `BookCard` on Schedule, overnight step support, and a Markdown export with a contents list.
+- Windows: screen control with a vision screenshot; `run_shell` with four modes, folder limits, approval, denylist, streaming, stop and audit; Settings > Backup > Cloned voices (voicebox); local SearXNG setup; portable updater that compares the build number; Setup exe, portable exe and zip builds; side rail, command palette and keyboard shortcuts.
+- Sync: docmanifest and receiving progress; tombstones saved to Trash; compact long chats by size; half-received files cleared; manifest summary.
+- Crash journal in release builds and native exit reasons read at launch (`DeviceMemoryModule.kt`).
+- Long messages: paste chip, numbered parts, refusal above 1,000,000 characters and paging. Tests only.
+- News briefing source cap and last four covered topics.
+- Bank statement tool `statement_to_csv` and `/convert`, `/statement`, `/csv` slash command mapping. Tested on text only.
+- Existing writing projects get the empty "Book so far.md" once at startup (`migrateWritingProjects` in `projectSetupWriter.ts`). Earlier shipped Writer prompts get the book bookkeeping rules without changing custom prompts (`agentStore.ts` migration).
+- Bug fixes in code for the next device check: chat header icon alignment; stable composer key so typing does not stop during a reply; Enter and Ctrl+Enter send on Windows and web; offline feed labels invented people and posts as fiction; Windows GPU probe explains exit 3221225781 (no usable GPU runtime).
+- Tools grouped by section; search covers chats, projects, documents, settings and tools; archive a folder from visible chats; Health inside Self check; offline feed Random feed button; wide screens fill the window; Home and Settings two-column grids balance by height.
 
-## Windows
-
-- [ ] Voice lab and cloner: run the voicebox backend as a sidecar from Electron main, with an `atlasHost.voice` bridge. See docs/WEB_WINDOWS_PARITY.md.
-- [ ] Shell access: full, long-running shell for the coding tools. Current draft is desktop/lib/shell.cjs (30 minute limit, 4 MB output, approval gate).
-- [ ] Shell: Settings switch, per-command approval prompt in the coding tools, denylist, and audit log.
-- [ ] Shell: run a real PowerShell command on Windows (only refusal paths tested so far).
-- [ ] Windows keyboard shortcuts and a desktop layout.
-- [ ] Verify the 0.0.261 Windows release installs and runs.
-
-## Web (trimmed down)
-
-- [ ] Recorder: decide whether to show it (currently shown, needs a browser microphone check).
-- [ ] Verify the live Pages site loads the 0.0.261 build.
-- [ ] Voice cloning needs a WebAssembly engine; hidden until one exists.
-
-## Permanently different (not to-do)
+## Permanently different
 
 - Android: phone sensors, camera, on-device voices, background work.
-- Windows: shell, local model host, our own machine control later. No phone sensors.
-- Web: browser only. No native modules, shell or local models.
-
-## Coding chat type (draft, added after 0.0.261)
-
-- [x] Chat kind: `Conversation.kind` is 'chat' (default) or 'coding'. Stored only for coding chats, so existing chats are unchanged.
-- [x] "New coding chat" button on the project chats screen (testID `new-coding-chat`).
-- [x] In a coding chat the composer sends every message as a coding task, and the separate Coding button is hidden.
-- [x] Start a coding chat from the Chats list (code button, testID `new-coding-chat`) as well as inside a project. Home and the side rail do not have one yet.
-- [x] Show the chat type in the chat list (code icon, testID `coding-badge`) and in the chat header (testID `coding-chat-indicator`).
-- [ ] Choose the chat type when creating a chat (today it is a second button).
-- [x] Rendered test: the code button on the Chats list makes a coding chat and the row shows the badge (`ChatsListScreen.test.tsx`). Still no rendered test of the send itself.
-- [x] A coding chat with no project sends as a normal chat (the model can still write code); inside a project it runs the coding task on that project's files.
-
-## Writing: book and compaction (draft)
-
-- [x] Writing projects get "Book so far.md" as well as "Story bible.md" and "Running summary.md" (new projects only).
-- [x] The Writer agent is told to append each finished chapter to "Book so far.md" and keep the bible and summary current (new agent prompts only; existing saved Writer prompts are not changed).
-- [ ] Existing writing projects do not get "Book so far.md" yet: add it by hand, or add a migration.
-- [ ] Existing saved Writer prompts do not get the bookkeeping paragraph (the upgrade only replaces the untouched old prompt).
-- [x] Nothing checks that the bible or summary has content; compaction only checks that the documents exist by name.
-- [x] Compaction rule comment says "story or writing project" but the check is on the writer agent.
-- [x] Compact the chat after the bible and summary are filled in, and check the book document is not sent with every message.
-
-## Book writing pipeline (not built)
-
-Stages, each saved as a project document so it can be read and edited before the next one runs:
-1. Bible: characters, plot, themes (from the existing Story bible.md).
-2. Outline: beginning, middle, end, and a chapter list.
-3. Rough draft: one page per chapter: what happens and what must happen.
-4. Draft 2: the same chapters, with the must-happens written as scene text.
-5. Draft 3: a choppy full draft of the book.
-6. Draft 4: the final copy.
-7. Strict editor review, then revision from that review (fixed number of rounds).
-8. Final editor review, then final revision, then publish (export the book).
-
-Build order: stage runner and documents, then a screen to start, pause and read stages, then the review loop.
-
-## Sync problems (found, not yet fixed; needs a two-phone check)
-
-- **Start time disagrees.** Each phone records its own clock when a sync starts and shows that time. Fix: the sender stamps the start, and each side shows the sender's stamp, or shows elapsed time instead of a clock time.
-- **Receiver cannot tell what is coming.** Project files go out as chunks (`docfile`), so the receiver does not know the file count or types until pieces arrive. Fix: send a `docmanifest` first (file names, types, sizes, chunk counts), and show "Receiving 3 files: 2 PDF, 1 TXT" from it.
-- Code: `src/services/nearbySync/projectDocs.ts` (`sendMissingDocs`, `receiveDocFile`) and `src/services/nearbySync/index.ts` (message routing around the `docPiece` check).
-
-## Tablet and feed (done in this round)
-
-- Screens no longer sit in a capped, bordered centre column on wide windows. Every screen fills the window, like phone landscape. Screens with their own tablet layout still lay themselves out.
-- Offline feed has a Random feed button. It picks one of 50 themes and generates a feed from it. It is not yet a run through many themes in one go.
-
-## Requests received during the reddit widget round (not yet built)
-
-- **Sync can delete files (high priority, data loss).** Documents only ever append during sync. Deletions do spread, though: a remote deletion (tombstone) removes the local chat, project or agent with no copy kept. Fix: an incoming deletion moves the local item to Trash (`src/trash/trash.ts`) instead of dropping it, and the sync screen says what was removed. Check on two phones before calling it fixed.
-- **Sync start time disagrees.** See the sync section above.
-- **Receiver cannot tell what files are coming.** See the sync section above.
-- **Compact in the sync area picks chats by count.** Choose by length or storage instead: total characters or bytes per chat, largest first, with the size shown in the list.
-- **Settings:** merge Autofill profile and About you into one section; clean up the layout with one consistent row style; merge similar items.
-- **Tools:** group the tool list into named sections (for example Files, Web, Device, Coding) instead of one flat list.
-- **Scheduled tasks and Task center:** merge into one screen.
-- **Health:** move into Self check.
-- **Search:** let the Search button find more kinds of things (chats, projects, documents, settings, tools).
-- **Archive folder from visible chats:** let a folder of chats be archived from the chats list. Check how folders are shown first.
-- **Offline feed cast widget:** built and pushed (see the cast commit), but that was a cast list inside the feed screen, not what was asked.
-- **Offline feed home-screen widget:** drafted. A second widget kind (`AtlasFeedWidgetProvider.kt`, `src/widgets/feedWidget.ts`) shows the newest feed's theme and post titles; a tap opens `atlas://app/feed`. The Kotlin was written without a compiler here, so the CI build is its first compile. Needs a phone check: add the widget from the launcher, generate a feed, confirm the text changes and the tap opens the feed.
-
-## Crash capture (release builds)
-
-- **Done:** a crash journal runs in release builds (`src/utils/crashJournal.ts`, wired by `src/utils/releaseJournal.ts`). It records the state-machine logs, a heartbeat every 15 s, and fatal JS errors. Each launch starts a new journal and keeps the previous one. Settings → Debug logs → "Last launch" shares it.
-- **Limit:** a native crash (in llama.cpp, for example) cannot be caught in JS, so the last second before it may be missing, and the crash itself is not in the journal.
-- **Next (Kotlin, needs a CI build):** on launch, read `ActivityManager.getHistoricalProcessExitReasons` (Android 11+). For a previous native crash it gives the reason and the native trace. Write that into the journal on launch so "Last launch" shows it.
-
-## Status update (this round)
-
-- Receiver now knows what is coming: the sender announces a `docmanifest` first and the receiving phone shows "3 files: 2 PDF, 1 TXT" with the file number. Both phones must be on this version; an older phone ignores the list and fails that document's transfer.
-- Router and NAS login pages no longer show up as model servers in discovery.
-- Stopping sync deletes half-received files; a later piece with no start now tells the sender to resend.
-- Already in code (checked): removals go to Trash, compact picks by size, tools are grouped, search covers chats, projects, documents, settings and tools, archive-a-folder, Health inside Self check, native exit reasons read at launch.
-- Done this round (all need a device or two phones to confirm): both phones now show the same last-sync time (the later of the two snapshot times); the full-screen writing screen wraps its header and box in the keyboard-avoiding view like the chat screen; a restored chat counts as edited now so an old deletion note cannot remove it again; the Home and Settings two-column grid balances its columns by measured height; Windows has a Cloned voices section and the web and Windows builds start (the release journal no longer needs React Native's ErrorUtils).
-- Reviewed: the 172 `as any` casts in `src/` are mostly native-library and SQL-row shapes read with optional chaining (llama context metadata, knowledge database rows, stripping api keys). None found harmful; they stay as a type-safety cleanup.
-- Still open: cause of the long-message crash (needs a crash log from the new five-launch journal), splitting one long message into several chats (needs a decision on how it should behave), the faster news briefing (new Kotlin, first compile happens in CI), bundling the voice server with the Windows installer.
-
-## Status update (long messages, logs, briefing)
-
-- Long messages: text over 20,000 characters pasted into the box is held outside it behind a "Pasted text, N characters" chip, and anything over 12,000 characters is sent as numbered parts ("Part 2 of 6"). The first part tells the assistant how many parts are coming and to wait for the last. Text over 1,000,000 characters is refused with an alert. Long messages on screen are shown in pages with "Show more". The old cut at 150,000 characters is gone. All of this is checked by tests only; the original crash is still not reproduced.
-- Logs: sync and pairing lines carry both devices' short ids so two logs can be matched. The rules are in docs/LOGGING_POLICY.md, with a pointer in CLAUDE.md.
-- News briefing: each story's source text is capped to about 20 seconds of reading at the model's measured speed, and the "already covered" list is the last four topics. This cuts the prompt the slow phone has to read for every story.
-- Future (not started): Atlas as the Android default assistant with a Circle to Search style screen read (see docs/FUTURE_NOTES.md).
-
-## Reported on 0.0.261 (build 468), for a future version
-
-- Simple coding tasks still fail in a coding chat. Screenshot: a coding chat ("Can you create a satirical news website that looks professional?"), model loaded in 9.5 s, then "Stopped waiting: the model made no progress for 5 minutes". Nothing was written.
-  - Likely cause to check first (not confirmed): at about 15 tokens per second reading, a long coding prompt (tool list, project context, rules) takes minutes to read before the first word, and the 5 minute watchdog counts that reading time as "no progress". Check how long the coding prompt is for this model, whether the watchdog should wait for the first token longer than for later ones, and trim the prompt for small and slow models.
-  - Also check the real device log for this run (Debug Logs > Last launch): look for the `[GEN-SM]` lines and the prompt size.
-
-
-## Coding mode (Coder agent, plan first, Test in sandbox)
-
-Built, with tests, not run on a device:
-
-- One agent writes code. The Coder (agent id `coder`) is the only agent that gets `coding_task`, `run_code`, `check_page`, `run_checks`, `plan_worktree`, `pr_checklist`, `build_gate_plan` and `draft_coding_rule`. Every other agent loses them in `toolsForConversation` (`src/coding/codingChat.ts`).
-- A chat is a coding chat when it started as one, when its agent is the Coder, or when its project is linked to a GitHub repository. Opening such a chat moves it onto the Coder, whose system prompt (`src/coding/coderPrompt.ts`) says to plan with `step_plan` first and how to test in the sandbox.
-- Big jobs are planned first. Typed into coding mode, a big job is split into steps and each step runs as its own task (`src/coding/bigTaskPlan.ts`). From the model, a big `coding_task` is refused until `step_plan` has run in that chat.
-- The Test in sandbox button sits above the composer in a coding chat and runs the files the last coding task wrote (`src/coding/sandboxTestRun.ts`). JavaScript, TypeScript, Python and JSON run; HTML loads as a page; CSS and Java are structure checks. Other file types are listed as not testable.
-
-Device checks still open: that a real GitHub-project chat lands on the Coder, and how the plan-first path behaves on a slow model (the 5 minute no-progress stop still applies to each step).
-
-## Tools and therapy scoped to where they belong
-
-- Project chats used to get every project tool, whatever the project. They now get the ones for their kind (`PROJECT_KIND_TOOLS` in `src/services/tools/chatTools.ts`): school gets the maths and science helpers and source lookup, writing gets the continuity check, work gets case and source lookup, general and therapy get only the project's own documents. The Tools screen shows only those.
-- The weekly therapy card on Self check shows only when a project of the kind Therapy exists, and the session chat is filed in it.
-- Still open: app-wide default tools (web search, read link, knowledge base, step splitting) are on for every chat. Switching more of those off by default is a decision for the next round, because a fresh chat with no tools cannot look anything up.
-
-## Flaky test seen in CI, not reproduced
-
-- `__tests__/integration/recorder/recorderFlashcards.rendered.test.tsx` failed once in the publish gate of build 49147853821 with "Cannot read properties of undefined (reading 'getState')" after 294 ms, and passed in the build before and when run alone here. The stack points at a line that does not exist in the file it names (`sourceCheck.ts:157`), so the real source is not known. Likely an import-order problem (a store read before its module finished loading) under the full-suite load. Next step: run the whole suite with `--runInBand` and a log of module load order, or rerun the gate and see if it repeats. Nothing in the recorder code changed between the two builds.
-
-## Bank statement skill: reading is fixed, the first-use crash is not found
-
-- Reading: the skill told the model to read every line itself, and nothing in the app turned the attached PDF into transactions. A new tool, `statement_to_csv` (`src/accounting/statementTool.ts`), now reads the attached document's text with the existing code (`parseStatement`, `toCsv`, `reconcile`), saves `Statements/<name>.csv` (asks first, like any file write) and returns a short report: transactions read, opening and closing balance, whether the total matches, lines it could not read, and the first 40 rows to categorize. A scan with no text says so and asks for photos. The skill and the Accountant agent now call it first. Tested on text only, not on a real PDF.
-- Crash: not diagnosed. Needs the crash journal from the phone (Settings, Debug logs, after the crash). Best guess: a statement is a long document, and the whole text goes to the model with the message, the same class as the long-message crash. Also unchecked: the `/convert` command text may not map to this skill's name, so the skill may not start from `/` at all.
-
-- `/convert bank statements to csv` called no skill at all: a slash command needed the exact skill name. Fixed: `/convert`, `/statement` and `/csv` now mean `bank-statement-to-csv`, and a prefix works when only one skill starts with it.
-
-- The five-minute wait: the whole statement text was pasted into the message, and the phone reads about 18 tokens a second. A statement over 8,000 characters is now held back when the message asks to convert it. The model gets a short note and reads the file through `statement_to_csv`, which uses code. The crash is still unexplained and may have been this long wait; check on the phone.
+- Windows: shell, local model host, screen control; no phone sensors.
+- Web: browser only; no native modules, shell or local models.

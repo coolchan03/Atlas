@@ -163,6 +163,7 @@ export function NearbySyncSettings() {
           </Pressable>
         </View>)}
         {status.lastSync && <Text style={[styles.note, { color: colors.textSecondary }]}>Last sync: {new Date(status.lastSync).toLocaleString()}</Text>}
+        {status.lastRemoved && <Text testID="sync-removed" style={[styles.note, { color: colors.textSecondary }]}>{status.lastRemoved}</Text>}
         {status.transfer && (
           <View testID="sync-transfer">
             <Text style={[styles.note, { color: colors.textSecondary }]}>{status.transfer.receiving ? 'Receiving' : 'Sending'} {status.transfer.label}{status.transfer.receiving ? '' : ` (${status.transfer.doc} of ${status.transfer.docs})`}: {status.transfer.percent}%</Text>

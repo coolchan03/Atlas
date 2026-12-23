@@ -93,7 +93,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
   };
 
   const renderRightActions = (project: Project) => (
-    <TouchableOpacity accessibilityLabel="Delete"
+    <TouchableOpacity accessibilityLabel={`Delete ${project.name}`} accessibilityRole="button"
       style={styles.deleteAction}
       onPress={() => handleDeleteProject(project)}
     >
@@ -135,6 +135,8 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
           style={[styles.projectItem, { marginLeft: row.depth * SPACING.lg }, split && item.id === selectedId && styles.projectItemSelected]}
           onPress={() => handleProjectPress(item)}
           onLongPress={() => setMenuProject(item)}
+          accessibilityRole="button"
+          accessibilityLabel={item.pinVerifier ? 'Locked project' : `${item.name}, ${chatCount} chats`}
           testID={`project-row-${item.id}`}
         >
           <View style={styles.projectIcon}>
@@ -159,13 +161,13 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
               </Text>
             ) : null}
           </View>
-          <TouchableOpacity accessibilityLabel={item.isPinned ? 'Unpin project' : 'Pin project'}
+          <TouchableOpacity accessibilityLabel={item.isPinned ? 'Unpin project' : 'Pin project'} accessibilityRole="button"
             testID={`pin-project-${  item.id}`} style={staticStyles.h1} hitSlop={8}
             onPress={() => togglePin(item)}>
             <Icon name="star" size={16} color={item.isPinned ? colors.primary : colors.textMuted} />
           </TouchableOpacity>
           {row.folder ? (
-            <TouchableOpacity onPress={() => toggleFolder(item.id)} hitSlop={10} accessibilityLabel={`${row.open ? 'Hide' : 'Show'} what is inside ${item.name} (${inside} inside)`} testID={`toggle-folder-${item.id}`}>
+            <TouchableOpacity onPress={() => toggleFolder(item.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`${row.open ? 'Hide' : 'Show'} what is inside ${item.name} (${inside} inside)`} testID={`toggle-folder-${item.id}`}>
               <Icon name={row.open ? 'chevron-down' : 'chevron-right'} size={14} color={colors.textMuted} />
             </TouchableOpacity>
           ) : <Icon name="chevron-right" size={14} color={colors.textMuted} />}
@@ -205,7 +207,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
             </Text>
           </AnimatedEntry>
           <AnimatedEntry index={3} staggerMs={60} trigger={focusTrigger}>
-            <TouchableOpacity style={styles.emptyButton} onPress={handleNewProject}>
+            <TouchableOpacity style={styles.emptyButton} onPress={handleNewProject} accessibilityRole="button" accessibilityLabel="Create project">
               <Icon name="plus" size={14} color={colors.primary} />
               <Text style={styles.emptyButtonText}>Create Project</Text>
             </TouchableOpacity>

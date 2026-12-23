@@ -5,7 +5,8 @@
  * each feature below says which library it needs, so a feature that is not in this build is shown as missing, with the reason, wherever it is offered.
  * The rules are pure (tested); `buildCapabilities()` reads the app once.
  */
-import { NativeModules, Platform } from 'react-native';
+import { NativeModules } from 'react-native';
+import { currentTarget } from '../platform/featureSupport';
 
 export type BuildFeatureId =
   | 'localAi' | 'npu' | 'openclText' | 'imageGeneration' | 'liteRt' | 'neuralVoices' | 'whisper';
@@ -46,7 +47,7 @@ let cached: BuildCapabilities | null = null;
 /** This build's capabilities (read once). iOS builds, and an Android build that cannot list its libraries, mark nothing missing. */
 export function buildCapabilities(): BuildCapabilities {
   if (cached) return cached;
-  if (Platform.OS === 'web' && (globalThis as { atlasHost?: { image?: { available?: boolean } } }).atlasHost) {
+  if (currentTarget() === 'windows') {
     const windowsFeatures: BuildFeature[] = [
       { id: 'localAi', label: 'On-device AI models', available: true, missing: '' },
       { id: 'imageGeneration', label: 'Image generation', available: !!(globalThis as unknown as { atlasHost?: { image?: { available?: boolean } } }).atlasHost?.image?.available, missing: 'Image generation is not bundled or available in this Windows build.' },
@@ -57,7 +58,7 @@ export function buildCapabilities(): BuildCapabilities {
     return cached;
   }
   let info: BuildInfo | null = null;
-  try { if (Platform.OS === 'android') info = (NativeModules.DeviceMemoryModule?.buildInfo as BuildInfo | undefined) ?? null; } catch { info = null; }
+  try { if (currentTarget() === 'android') info = (NativeModules.DeviceMemoryModule?.buildInfo as BuildInfo | undefined) ?? null; } catch { info = null; }
   cached = capabilitiesFor(info);
   return cached;
 }

@@ -195,7 +195,7 @@ describe('McpServersScreen', () => {
     fireEvent.changeText(screen.getByTestId('mcp-add-url'), 'not a url');
     fireEvent.press(screen.getByTestId('mcp-add-button'));
     await waitFor(() => expect(screen.getByTestId('mcp-error')).toBeTruthy());
-    expect(screen.getByTestId('mcp-error').props.children).toMatch(/https:\/\//);
+    expect(screen.getByText(/https:\/\//)).toBeTruthy();
     expect(useMcpStore.getState().servers).toHaveLength(0);
   });
 });

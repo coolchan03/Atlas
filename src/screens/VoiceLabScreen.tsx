@@ -73,7 +73,7 @@ export const VoiceLabScreen: React.FC = () => {
           style={[styles.action, { borderColor: colors.primary }, runDisabled && styles.dim]}>
           {busy ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary }}>Run the test</Text>}
         </TouchableOpacity>
-        {!labAvailable() && <Text style={[styles.small, { color: colors.error }]}>The lab needs the Android app with the cloning voice.</Text>}
+        {!labAvailable() && <ErrorState message="The lab needs the Android app with the cloning voice." />}
         {!!error && <ErrorState message={String(error)} testID="voice-lab-error" />}
 
         {result && (

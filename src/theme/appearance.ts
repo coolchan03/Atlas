@@ -5,6 +5,7 @@
  */
 import { MESSAGE_LOOKS, type MessageLook } from './messageLooks';
 import { Platform } from 'react-native';
+import { currentTarget } from '../platform/featureSupport';
 import { FONTS, TYPOGRAPHY } from '../constants';
 import type { ThemeColors } from './palettes';
 
@@ -215,7 +216,10 @@ export const sectionColor = (route: string, isDark: boolean): string | undefined
  * system look. Other platforms use their system families.
  */
 /** A font shipped with the app: Android names the file, the Windows app (web) loads it with @font-face (web/index.html) and falls back to the system font. */
-const bundled = (file: string, system: string) => (Platform.OS === 'android' ? file : Platform.OS === 'web' ? `${file}, ${system}` : system);
+const bundled = (file: string, system: string) => {
+  if (Platform.OS === 'ios') return system;
+  return currentTarget() === 'android' && Platform.OS === 'android' ? file : `${file}, ${system}`;
+};
 export const FONT_CHOICES: Array<{ id: FontId; name: string; heading: string; body: string }> = [
   // The default: Space Grotesk headings over Inter text (the bundled fonts on Android and in the Windows app).
   { id: 'atlas', name: 'Atlantis (default)', heading: bundled('AtlasGrotesk', 'sans-serif'), body: bundled('AtlasClean', 'sans-serif') },

@@ -144,7 +144,7 @@ export const QualityChecklistScreen: React.FC<{ checks?: Check[]; reviewSuite?: 
           </Card>
         ))}
         {done && results.length > 0 && (
-          <TouchableOpacity onPress={copyReport} testID="quality-check-copy" style={styles.copyButton}>
+          <TouchableOpacity onPress={copyReport} testID="quality-check-copy" style={styles.copyButton} accessibilityRole="button" accessibilityLabel={copied ? 'Report copied' : 'Copy report'}>
             <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy report'}</Text>
           </TouchableOpacity>
         )}
@@ -167,6 +167,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   name: { ...TYPOGRAPHY.h3, color: colors.text, flex: 1 },
   time: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted },
   detail: { color: colors.textSecondary },
-  copyButton: { alignSelf: 'flex-start' as const, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
+  copyButton: { alignSelf: 'flex-start' as const, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: 44, justifyContent: 'center' as const },
   copyText: { ...TYPOGRAPHY.body, color: colors.text },
 });

@@ -153,6 +153,8 @@ export const SettingsScreen: React.FC = () => {
                     staggerMs={40}
                     trigger={focusTrigger}
                     style={[styles.navItem, index === arr.length - 1 && styles.navItemLast]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.title}. ${item.desc}`}
                     onPress={() => (item.params ? (navigation as any).navigate(item.screen, item.params) : (navigation as any).navigate(item.screen))}
                   >
                     <View style={styles.navItemIcon}>
@@ -175,7 +177,7 @@ export const SettingsScreen: React.FC = () => {
         {/* About */}
         <AnimatedEntry index={9} staggerMs={40} trigger={focusTrigger}>
           <View style={styles.navSection}>
-            <TouchableOpacity style={[styles.navItem, styles.navItemLast]} onPress={() => navigation.navigate('About')}>
+            <TouchableOpacity style={[styles.navItem, styles.navItemLast]} onPress={() => navigation.navigate('About')} accessibilityRole="button" accessibilityLabel={`About. Version ${appVersionLabel()}`}>
               <View style={styles.navItemIcon}>
                 <Icon name="info" size={16} color={colors.textSecondary} />
               </View>
@@ -234,7 +236,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   themeToggleLabel: { ...TYPOGRAPHY.body, color: colors.text },
   themeSelector: { flexDirection: 'row' as const, backgroundColor: colors.surfaceLight, borderRadius: 8, padding: 3, gap: 2 },
-  themeSelectorOption: { width: 34, height: 30, borderRadius: 6, alignItems: 'center' as const, justifyContent: 'center' as const },
+  themeSelectorOption: { width: 44, height: 44, borderRadius: 6, alignItems: 'center' as const, justifyContent: 'center' as const },
   themeSelectorOptionActive: { backgroundColor: colors.primary },
   search: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: 48, marginBottom: SPACING.md },
   groupLabel: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginBottom: SPACING.xs },
