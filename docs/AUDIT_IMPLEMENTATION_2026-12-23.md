@@ -264,3 +264,52 @@ The wave 3 art, agent and settings work and the last audit bug fixes were commit
 - `npx tsc --noEmit`: exit 0. `npx eslint src __tests__ --quiet`: exit 0.
 - `node scripts/build-settings-index.cjs --check`: exit 0.
 - `cd desktop && npm test`: exit 0 (all 31 files). `node --check desktop/main.cjs`: exit 0. Loading `desktop/main.cjs` with a local Electron stub: OK.
+
+### Second audit pass: `Atlantis_Current_Development_Finalization_Audit_2026-12-23_v2`
+
+The v2 audit reviewed commit `2cfde89f3e867f2b2388e10fe5b4c67511f9f166`. Several of its P0 items were already resolved by the final pass above: F01 (settings index regenerated), F05 (Core Audit run `51439512392` green with full Jest) and F06 (Android, Windows and web builds passed and published preview releases at `a4a9986f`). The remaining findings were handled as follows. No real phone, Windows PC, browser or real provider account was available here, so all device or provider acceptance tests stay open and no evidence file was created.
+
+| Finding | This pass | Detail and remaining work |
+| --- | --- | --- |
+| F01 settings index | Fixed earlier | `src/search/settingsIndex.generated.ts` regenerated; `node scripts/build-settings-index.cjs --check` passes; Core Audit run `51439512392` passed. |
+| F02 browser tabs host | Implemented in code | `BrowserScreen.tsx` now keeps one WebView per tab with a tab strip (show, close, new tab; accessible labels). The bridge supplies `createTab`, `switchTab`, `closeTab`, `activeTabId` and `tapAt`. `BrowserTabController.ensure(bridge)` uses the host active tab id, so the initial and recreated tabs keep one id. Needs real Android multi-tab test (T11-T13); no device run here. |
+| F03 visual screenshot fallback | Partial, fails closed | `tapAt` is wired with screenshot-pixel to CSS-viewport scaling. `captureScreenshot` and `locateVisual` are not supplied by the UI host: the app has no native WebView screenshot capture or on-device image locator. The visual fallback still throws `VISUAL_UNAVAILABLE` instead of pretending success. Needs a native capture module plus OCR/vision locator and device test (T14-T15). |
+| F04 Agent Mode coding tools | Fixed in code | `toolsForConversation` now adds platform and Agent Mode tools before the final `gateCodingTools` filter. `toolGate.ts` re-checks coding scope at execution (`codingScopeRefusal`): a coding-only tool called by a model in a non-Coder chat is refused and audited. Tests cover list composition and forged calls. A slash call to `debug_code` is now valid only in a Coder chat (test updated). |
+| F05-F06 green full CI and packages | Fixed earlier | Core Audit run `51439512392` and preview builds/runs `51439512393`, `51439512456`, `51439512445` passed at `a4a9986f`. |
+| F07 distinct built-in agent portraits | Open | The attached images are Shelly state art, not separate characters for each agent. `BUILTIN_AGENT_PORTRAITS` still maps roles to Shelly variants; Coder and frontend developer share `coding`. Needs character design and visual sign-off (T33). |
+| F08 Shelly art inspection | Open | The six images attached to the audit request were inline chat images and not files in this workspace; they could not be added to `src/assets/shelly`. The existing 16-state PNG pack is rendered and tested, but no pixel or device visual QA was done. |
+| F09 team model lease | Improved in code | Explicit remote plans now route per turn: `runNativeMemberTurn` passes `modelTarget` (`serverId`, `modelId`) into the tool loop and `generateRemoteWithToolsFallback` loads that target on its provider without changing the global selection. With `concurrentRemote`, remote plans skip the global queue; `targetsCanRunTogether` and `parallelLimitForTeam` allow parallel workers only when every member has an explicit `remote:<server>:<model>` key. Local plans and global/active selections stay serialized. Needs a real two-provider team run (T19-T20). |
+| F10 Agent Mode durable plan | Improved in code | Agent Mode chats now get a larger bounded tool budget (`toolBudgetFor`: remote 12 rounds/24 calls, local 6/12) instead of the 3-round ordinary chat limit. `goal`, `work_plan` and long-run tools remain offered and prompted, but no goal is created automatically without a model or user action, and there is no consent/budget prompt yet. Needs the 25-step model test (T08). |
+| F11 capability copy | Improved in code | Windows and Android Agent Mode copy no longer says "like a person" or "from start to finish". It says email needs a connected mailbox, some sites and apps need the user, and Android cannot control other installed apps. Copy is still a static per-target set, not generated from a live capability registry. |
+| F12 Android installed-app control | Unsupported, now stated in UI copy | Not built. Agent Mode copy states it cannot control other installed apps. Needs a separately granted accessibility layer (B01). |
+| F13 external idempotency | Open | Existing ledger, idempotency keys and no-auto-replay guards are unchanged. No new vendor key integration or kill/restart test. |
+| F14 Windows isolation | Open | Needs real Windows adversarial trials of shell, trusted folders, symlinks and IPC grants. |
+| F15 MCP/connectors | Open | Needs real provider login, refresh, read/write and stdio multi-OS tests. |
+| F16 receipt OCR | Partial | Device OCR/vision adapter exists; the engine runtime packaging and real image tests are not verified. `docs/KNOWN_ISSUES.md` C07 wording was updated to match the code. |
+| F17 reported crashes | Open | Long-message, coding timeout and first bank PDF crashes still need the original input and device logs. |
+| F18 Settings search | Fixed index, device test open | Generator check passes; no new device navigation walkthrough across categories. |
+| F19 Agents screens | Fixed in code | One canonical gallery: `src/shell/AgentsScreen.tsx` accepts `embedded` and `headerAccessory`; `src/screens/AgentsScreen.tsx` re-exports it, so Workspace, the Agents tab and older imports open the same screen with search, filters, portraits and all actions. Rendered agent and Workspace tests pass; no device visual check. |
+| F20 messaging channels | Open | Needs provider-real channel tests and documented per-channel limits. |
+| F21 closed social leads | Open | Public lead sources only; logged-in group access needs authorized connectors. |
+| F22 job submission proof | Open | Existing confirmation flow unchanged; needs real provider/user receipt test. |
+| F23 offline/restart/sync | Open | Needs real two-device kill, reboot, network handoff and merge tests. |
+| F24 sensitive output storage | Open | Encryption branch exists; key rotation, backup, export and retention need device audit. |
+| F25 npm advisories | Triaged, no blanket force | `npm audit`: 21 total (16 moderate, 5 high). Production (`--omit=dev`): 9 total, 2 high (`css-select`/`domutils` via `node-html-parser` and `react-native-svg`; no fix available). Dev highs come from `eslint-plugin-react-compiler` -> `zod`/`zod-validation-error` (fix needs major downgrade). Details in `docs/NPM_AUDIT_TRIAGE.md`. No untested upgrade or `--force` was applied. |
+| F26 Windows visual/DPI | Open | Needs real Windows screens at 100-200% DPI and keyboard/mouse checks. |
+| F27 skills execution | Open | Readiness labels exist; real interpreter dependency execution and malicious package checks are not run. |
+| F28 coding repo acceptance | Open | Needs a real multi-file repository task on Windows with tests and PR handoff. |
+| F29 research quality | Open | Needs live page/citation, paywall, redirect and prompt-injection evaluation. |
+| F30 competitor parity claims | Clarified | No parity claim is made. `docs/CAPABILITY_MATRIX.md` lists implemented/tested, partial, planned and unsupported status by domain. |
+| F31-F32 Settings and complexity UX | Open | Needs end-user walkthrough and usability testing; no new UI change this pass. |
+| F33 performance benchmarks | Open | Needs real device latency, memory, battery and thermal traces. |
+| F34 art surface sweep | Open | Needs screenshot sweep on real devices; attached art could not be added as files. |
+| F35 docs freshness | Improved | `docs/NEXT_VERSION_TODO.md` no longer says the commits are local only; this tracker, changelog and known issues record the tested SHA, CI runs and preview releases. A generated ledger is not built yet. |
+
+**Local checks in the second audit pass**
+
+- `npx tsc --noEmit`: exit 0.
+- `npx eslint src __tests__ --quiet`: exit 0.
+- `node scripts/build-settings-index.cjs --check`: exit 0.
+- Focused Jest: `agentMode`, `toolBudget`, `agentModeWebLimits`, `codingModeCopy`, `browserTabsVisual`, `browserAgent.rendered`, `toolGate`, `teamModelLease` and `atlantisScreens.rendered`: 9 suites, 63 tests passed.
+- Related Jest: `agentGallery.rendered`, `phoneLayouts`, `TabletLayout`, `monkeyScreens2`, `ChatToolsPerChat`, `toolGroups`, `SafeMode`, `effectiveAgent` and `hermesWiring`: 9 suites, 137 tests passed.
+- Not run here: real Android/Windows/browser device tests, native APK/Windows build (CI runs them), or real provider accounts. Preview builds for this pass are reported in `docs/CHANGELOG.md` once the workflows finish.

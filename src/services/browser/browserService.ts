@@ -114,7 +114,7 @@ export class BrowserService {
     this.blocked = null;
     this.currentUrl = url;
     this.last = null;
-    this.tabs.ensure();
+    this.tabs.ensure(this.bridge);
     this.tabs.touch(url, '');
     if (!blank) {
       this.resumed.clear();
@@ -413,7 +413,7 @@ export class BrowserService {
     };
     this.last = snap;
     this.currentUrl = url;
-    this.tabs.ensure();
+    this.tabs.ensure(this.bridge);
     this.tabs.touch(url, snap.title);
     return snap;
   }

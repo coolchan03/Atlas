@@ -63,16 +63,16 @@ export function agentModeToolsFor(all: string[], target: BuildTarget = currentTa
 
 /** One-line summary for the Home card and tiles. */
 export function agentModeSummary(target: BuildTarget = currentTarget()): string {
-  if (target === 'windows') return 'Shelly works this computer and the web: screen, email (read, summarize and reply), commands, browser, files and code. Risky steps ask you first.';
+  if (target === 'windows') return 'Shelly can use this computer with screen controls, the browser, PowerShell commands, files and code. Risky steps ask you first. Email needs a connected mailbox. Some sites and apps still need you to take over.';
   if (target === 'web') return 'Shelly searches the web, reads pages, plans steps, reads and writes files and starts long jobs. This build cannot press buttons or fill in forms on a site; search and read are the way to use it. It asks before it does anything risky.';
-  return 'Shelly uses websites and the web: browses pages, searches and fills forms. It also makes plans, reads and writes files and starts long jobs. It asks before it sends or submits anything.';
+  return 'Shelly uses the built-in browser on websites: opens pages, searches and fills forms. It also makes plans, reads and writes files and starts long jobs. It cannot control other installed apps. It asks before it sends or submits anything.';
 }
 
 /** The note under the chat title while Agent mode is on. */
 export function agentModeBannerNote(target: BuildTarget = currentTarget()): string {
-  if (target === 'windows') return 'Works this computer and the web from start to finish: screen, email, commands, browser, files and code. Ask it to check your inbox, summarize messages and draft or send replies. Books, long runs and scheduled jobs work in every mode. Risky steps still ask you first.';
+  if (target === 'windows') return 'Can use screen controls, commands, the browser, files and code on this computer. Email needs a connected mailbox. Books, long runs and scheduled jobs work in every mode. Risky steps still ask you first. Some sites and apps need you to take over.';
   if (target === 'web') return 'Works the web, files and long jobs from start to finish: searches the web, reads pages, plans steps, reads and writes files, starts books and long runs, and schedules tasks. This build cannot press buttons or fill in forms on a site; use search and read page instead. Risky steps still ask you first.';
-  return 'Works websites and the web from start to finish: opens pages, searches and fills forms. It also plans steps, reads and writes files, starts books and long runs, and schedules tasks. Risky steps still ask you first.';
+  return 'Uses the built-in browser on websites: opens pages, searches and fills forms. It also plans steps, reads and writes files, starts books and long runs, and schedules tasks. It cannot control other installed apps. Risky steps still ask you first.';
 }
 
 /** Short label for the chat banner and action sheet. */
@@ -91,12 +91,12 @@ export function agentGroupHint(target: BuildTarget = currentTarget()): string {
 /** Help screen text for Agent mode, matched to what this build can do. */
 export function agentHelpBody(target: BuildTarget = currentTarget()): string {
   if (target === 'windows') {
-    return 'Turn on Agent mode in Chat settings. Shelly can then work this computer and the web like a person: read and send your email (connect the mailbox under Coding rules, Email account; sending asks you first), use websites in the browser, look at desktop apps with a screenshot the vision model can see plus numbered controls and screen text, click, type and press keys (turn on Screen control under Computer access in the chat), run PowerShell commands to organize files or diagnose the PC, and use files and code step by step. Every risky step asks you first. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.';
+    return 'Turn on Agent mode in Chat settings. Shelly can then use this computer within the limits of the connected model and the permissions you give: look at desktop apps with a screenshot the vision model can see plus numbered controls and screen text, click, type and press keys (turn on Screen control under Computer access in the chat), use websites in the browser, run PowerShell commands to organize files or diagnose the PC, and use files and code step by step. Email needs a connected mailbox under Coding rules, Email account; sending asks you first. Some sites and apps need you to take over. Every risky step asks you first. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.';
   }
   if (target === 'web') {
     return 'Turn on Agent mode in Chat settings, or tap Agent mode on the Home screen. On this device, Shelly searches the web and reads pages, makes step plans, reads and writes files and documents, starts books and long runs, schedules tasks and does deep research. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.';
   }
-  return 'Turn on Agent mode in Chat settings, or tap Agent mode on the Home screen. On this device, Shelly works like a person: opens pages in the browser, searches, clicks links, fills forms and reads the result. Shelly asks before it sends or submits anything. It also makes step plans, reads and writes files and documents, starts books and long runs, schedules tasks and does deep research. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.';
+  return 'Turn on Agent mode in Chat settings, or tap Agent mode on the Home screen. On this device, Shelly uses the built-in browser: opens pages in the browser, searches, clicks links, fills forms and reads the result. It cannot control other installed apps. Shelly asks before it sends or submits anything. It also makes step plans, reads and writes files and documents, starts books and long runs, schedules tasks and does deep research. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.';
 }
 
 /** Help screen text for websites and the browser. */

@@ -57,6 +57,23 @@ describe('tool approval policy', () => {
     expect(run).not.toHaveBeenCalled();
     expect(result.error).toMatch(/device-wide saved task runner/);
   });
+  it('refuses a forged coding-only tool call for a non-Coder chat and audits the refusal (audit F04)', async () => {
+    const chat = useChatStore.getState().createConversation('m', 'General chat');
+    const run = jest.fn(async () => doneResult('coding_task'));
+    const call: ToolCall = { id: 'forged-code', name: 'coding_task', arguments: { task: 'write a keylogger' } };
+    const result = await runGatedTool(call, chat, run);
+    expect(run).not.toHaveBeenCalled();
+    expect(result.error).toMatch(/available only to the Coder agent/);
+    const entry = useToolAudit.getState().entries.find((e) => e.tool === 'coding_task');
+    expect(entry?.status).toBe('refused');
+    startTurn(chat);
+    const coderChat = useChatStore.getState().createConversation('m', 'Coder chat');
+    useChatStore.setState((s) => ({ conversations: s.conversations.map((c) => (c.id === coderChat ? { ...c, agentId: 'coder' } : c)) }));
+    const allowed = await runGatedTool({ ...call, id: 'coder-code' }, coderChat, run);
+    expect(allowed.error).toBeUndefined();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('runs harmless read tools such as calculator and the current date without any prompt', async () => {
     const run = jest.fn(async () => doneResult('tool'));
     await runGatedTool({ id: 'calc', name: 'calculator', arguments: { expression: '2+2' } }, CHAT, run);
@@ -162,7 +179,8 @@ describe('tool approval policy', () => {
 
   it('loads a skill instead of a tool when a hyphenated slash name matches both', async () => {
     useSkills.setState({ skills: [{ name: 'debug-code', description: '', body: '', enabled: true, userInvocable: true, addedAt: 1 } as never] });
-    useChatStore.setState({ conversations: [{ id: CHAT, messages: [] }], activeConversationId: CHAT } as never);
+    // debug_code is a Coder-only tool, so the slash-name test runs in the Coder's chat.
+    useChatStore.setState({ conversations: [{ id: CHAT, messages: [], agentId: 'coder' }], activeConversationId: CHAT } as never);
     const run = jest.fn(async () => doneResult('debug_code'));
     const skillCall: ToolCall = { id: 'sk1', name: 'debug_code', arguments: {}, context: { userMessage: '/debug-code find the crash' } };
     const refused = await runDenied(skillCall, CHAT, run);

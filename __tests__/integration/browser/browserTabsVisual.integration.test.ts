@@ -82,6 +82,34 @@ describe('browser tabs (N09)', () => {
     expect(svc.listTabs()).toEqual([]);
   });
 
+  it('uses the host active tab id so initial and recreated tabs keep one shared id (F02)', async () => {
+    const svc = new BrowserService();
+    let current = 'https://one.example/a';
+    let origin = originOfUrl(current);
+    const shown: string[] = [];
+    const bridge = {
+      load: (url: string) => { current = url; origin = originOfUrl(url); setTimeout(() => svc.pageLoaded(url), 0); },
+      run: (script: string) => {
+        const { id, op, epoch } = scriptMeta(script);
+        const base = op === 'snapshot'
+          ? { ok: true, snapshot: { url: current, title: 'Page', text: 'Text', elements: [] } }
+          : { ok: true };
+        setTimeout(() => svc.receive(JSON.stringify({ atlas: 'browser', requestId: id, action: op, epoch, origin, ...base })), 0);
+      },
+      activeTabId: () => 'host-tab-7',
+      createTab: async (url: string) => { shown.push(url); current = url; origin = originOfUrl(url); setTimeout(() => svc.pageLoaded(url), 0); return 'host-tab-8'; },
+      switchTab: async () => undefined,
+      closeTab: async () => undefined,
+    };
+    svc.attach(bridge);
+    svc.pageLoaded('about:blank');
+    await svc.open('https://one.example/a', () => undefined);
+    expect(svc.listTabs()).toEqual([expect.objectContaining({ id: 'host-tab-7', active: true })]);
+    await svc.openTab('https://two.example/b');
+    expect(svc.listTabs().map((t) => t.id)).toEqual(['host-tab-7', 'host-tab-8']);
+    expect(shown).toEqual(['https://two.example/b']);
+  });
+
   it('reports a clear limitation when the bridge cannot make or switch tabs', async () => {
     const svc = new BrowserService();
     svc.attach({ load: () => undefined, run: () => undefined });

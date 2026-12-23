@@ -80,7 +80,7 @@ export const approvalToolsForTeam = (team: { members: Pick<TeamMember, 'tools'>[
   teamAutoApprovedTools(team.members.flatMap((member) => member.tools))
     .filter((name) => AVAILABLE_TOOLS.some((tool) => tool.name === name));
 
-/** Parallel workers share one active model and one local engine: clamp concurrency when targets differ or use local inference. */
+/** Parallel workers run together only when every member has an explicit remote model server+model (per-turn routing). */
 export function parallelLimitForTeam(team: Pick<Team, 'members' | 'maxParallel'>, agents: Agent[], world: ModelWorld = currentModelWorld()): number {
   const wanted = Math.max(1, Math.floor(team.maxParallel ?? 3));
   const keys = team.members.map((member) => modelTargetKey(member.agentId, world, agents));

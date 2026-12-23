@@ -32,6 +32,18 @@ describe('agent mode', () => {
     expect(toolsForConversation({ enabledTools: [] })).not.toContain('browse_open');
   });
 
+  it('never gives coding-only tools to a non-Coder Agent Mode chat, and keeps them for the Coder (audit F04)', () => {
+    const plain = toolsForConversation({ enabledTools: [], agentMode: true });
+    for (const id of ['coding_task', 'run_code', 'run_checks', 'run_shell', 'debug_code', 'capture_api', 'plan_worktree']) {
+      expect(plain).not.toContain(id);
+    }
+    expect(plain).toEqual(expect.arrayContaining(['browse_open', 'step_plan', 'goal']));
+    const coder = toolsForConversation({ enabledTools: [], agentMode: true, agentId: 'coder' });
+    expect(coder).toEqual(expect.arrayContaining(['coding_task', 'run_code', 'run_checks', 'step_plan']));
+    const preset = toolsForConversation({ enabledTools: [], agentMode: true, projectId: undefined });
+    expect(preset).not.toContain('coding_task');
+  });
+
   it('does not add background job tools in a private chat', () => {
     const tools = toolsForConversation({ enabledTools: [], agentMode: true, isPrivate: true });
     expect(tools).not.toContain('start_role');

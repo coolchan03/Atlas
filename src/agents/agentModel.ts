@@ -26,6 +26,8 @@ interface AgentModelDeps {
   world?: ModelWorld;
   setLocal?: (modelId: string) => void;
   setRemote?: (serverId: string, modelId: string) => Promise<void> | void;
+  /** When the caller routes remote models per turn, remote plans skip the global queue and global selection. */
+  concurrentRemote?: boolean;
 }
 
 const fallbackStore = () => create<{ fallbacks: Record<string, string>; setFallback: (agentId: string, message: string) => void; clearFallback: (agentId: string) => void }>()((set) => ({
@@ -168,11 +170,10 @@ export function modelTargetKey(agentOrId?: string | AgentModelRef, world: ModelW
   return `local:${world.currentLocalModelId ?? 'current'}`;
 }
 
-/** True when two targets need the same single engine or the same global model selection lock. */
+/** True when two explicit remote model targets can run at the same time: each turn routes its own server and model. */
 export function targetsCanRunTogether(a: string, b: string): boolean {
-  if (a === b) return !a.startsWith('local:') && a !== 'fallback';
-  // Two different remote models would swap the process-wide remote selection under each other.
-  return false;
+  // "remote:<server>:<model>" is explicit per-turn routing. Local engines and the global "remote-active" selection stay serialized.
+  return a.startsWith('remote:') && b.startsWith('remote:');
 }
 
 let modelTurnQueue: Promise<unknown> = Promise.resolve();
@@ -185,8 +186,9 @@ export function serializeModelTurn<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Freezes an agent's model for one turn (audit N03): the preferred model is applied inside a serialized lease, then the
- * work runs before any other member can change the active model or use the local engine.
+ * Freezes an agent's model for one turn (audit N03): local plans and shared global selections run inside one serialized
+ * lease. With concurrentRemote, a remote plan is handed to the caller for per-turn routing and does not touch the global
+ * selection, so two remote workers with different models run at the same time (audit F09).
  */
 export async function withFrozenAgentModel<T>(
   agentOrId: string | AgentModelRef | undefined,
@@ -194,11 +196,17 @@ export async function withFrozenAgentModel<T>(
   deps: AgentModelDeps = {},
 ): Promise<T> {
   const world = deps.world ?? currentModelWorld();
-  return serializeModelTurn(async () => {
-    if (!agentOrId) return work(null);
-    const agent = agentRef(agentOrId);
+  const agent = agentOrId ? agentRef(agentOrId) : undefined;
+  const prePlan = agent ? planAgentModel(agent, world) : null;
+  const concurrent = !!deps.concurrentRemote && prePlan?.kind === 'remote';
+  const run = async (): Promise<T> => {
     if (!agent) return work(null);
+    if (concurrent && prePlan) {
+      setFallbackFor(agent.id, null);
+      return work(prePlan);
+    }
     const plan = await applyAgentModel(agent, { ...deps, world });
     return work(plan);
-  });
+  };
+  return concurrent ? run() : serializeModelTurn(run);
 }

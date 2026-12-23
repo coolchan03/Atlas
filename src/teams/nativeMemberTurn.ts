@@ -38,6 +38,8 @@ export interface NativeMemberTurnOptions {
   ledgerJobId?: string;
   isAborted?: () => boolean;
   onPhase?: (phase: TeamPhase) => void;
+  /** Explicit remote server and model for this turn, so parallel remote members do not share one global selection. */
+  modelTarget?: { serverId: string; modelId: string };
 }
 
 /** One shared outcome decides whether a member tool result is ok, refused or an error (audit H30). */
@@ -95,6 +97,7 @@ async function runWithTools(args: { member: TeamMember; prompt: string; opts: Na
       conversationId,
       messages,
       enabledToolIds: tools,
+      ...(opts.modelTarget ? { modelTarget: opts.modelTarget } : {}),
       callbacks: {
         onToolCallStart: (name, callArgs) => {
           state.callIndex += 1;
@@ -126,14 +129,16 @@ async function runWithTools(args: { member: TeamMember; prompt: string; opts: Na
 
 /** Runs one member turn: text only when the member has no allowed tools, else the shared native tool pipeline. */
 export async function runNativeMemberTurn(member: TeamMember, prompt: string, opts: NativeMemberTurnOptions): Promise<string> {
-  // Freeze this member's preferred model (audit AG08/N03) inside a serialized model lease, so parallel workers
-  // cannot swap the active model or use the local engine at the same time as another member.
-  return withFrozenAgentModel(member.agentId, async () => {
-    const scoped = scopeForMember(member, { blockAll: opts.blockAll });
+  const scoped = scopeForMember(member, { blockAll: opts.blockAll });
+  // Freeze this member's preferred model (audit AG08/N03). Remote plans with tools route each turn to their own
+  // server and model, so they run concurrently; local plans and shared global selections stay in one serialized lease.
+  return withFrozenAgentModel(member.agentId, async (plan) => {
     if (scoped.tools.length === 0) {
       opts.onPhase?.('thinking');
       return (await askModel(opts.system, prompt)).trim();
     }
-    return runWithTools({ member, prompt, opts, tools: scoped.tools, budget: scoped.budget });
-  });
+    const modelTarget = plan?.kind === 'remote' && plan.remoteServerId && plan.preferredModelId
+      ? { serverId: plan.remoteServerId, modelId: plan.preferredModelId } : undefined;
+    return runWithTools({ member, prompt, opts: modelTarget ? { ...opts, modelTarget } : opts, tools: scoped.tools, budget: scoped.budget });
+  }, { concurrentRemote: scoped.tools.length > 0 });
 }

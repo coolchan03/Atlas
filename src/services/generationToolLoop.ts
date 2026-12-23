@@ -56,15 +56,31 @@ const RESEARCH_TOTAL_TOOL_CALLS = 12;
 // (token budget) still stop a run that goes nowhere. On the phone each round re-reads the whole context, so the budget is smaller.
 const CODING_TOOL_ITERATIONS = { remote: 24, local: 10 };
 const CODING_TOTAL_TOOL_CALLS = { remote: 40, local: 16 };
+// Agent mode handles longer multi-step work: give it more rounds and calls than an ordinary chat, still bounded.
+const AGENT_MODE_ITERATIONS = { remote: 12, local: 6 };
+const AGENT_MODE_TOTAL_TOOL_CALLS = { remote: 24, local: 12 };
 
 /** How many rounds and tool calls one turn may take. Pure, so the budget is tested without a model. */
-export function toolBudgetFor(enabledToolIds: string[], remote: boolean): { iterations: number; calls: number } {
+export function toolBudgetFor(enabledToolIds: string[], remote: boolean, agentMode = false): { iterations: number; calls: number } {
   if (enabledToolIds.includes('coding_task')) {
     const where = remote ? 'remote' : 'local';
     return { iterations: CODING_TOOL_ITERATIONS[where], calls: CODING_TOTAL_TOOL_CALLS[where] };
   }
+  if (agentMode) {
+    const where = remote ? 'remote' : 'local';
+    return { iterations: AGENT_MODE_ITERATIONS[where], calls: AGENT_MODE_TOTAL_TOOL_CALLS[where] };
+  }
   if (enabledToolIds.some((id) => (LIBRARY_TOOL_IDS as readonly string[]).includes(id))) return { iterations: RESEARCH_TOOL_ITERATIONS, calls: RESEARCH_TOTAL_TOOL_CALLS };
   return { iterations: MAX_TOOL_ITERATIONS, calls: MAX_TOTAL_TOOL_CALLS };
+}
+
+/** True when this chat has Agent mode on. A missing store or chat counts as off. */
+function isAgentModeChat(chatId: string | undefined): boolean {
+  if (!chatId) return false;
+  try {
+    const conv = useChatStore.getState().conversations.find((c) => c.id === chatId);
+    return conv?.agentMode === true;
+  } catch { return false; }
 }
 // On-device: above this many tools, run a fast routing pass to pick the relevant ones
 // before generating (small models can't fit many schemas in context). Tunable.
@@ -105,6 +121,8 @@ export interface ToolLoopContext {
   /** Reports the tool names sent to the model this turn (built-in + routed MCP/ext). */
   onToolsRouted?: (names: string[]) => void;
   forceRemote?: boolean;
+  /** Explicit remote server and model for this turn, so parallel workers do not share one global selection. */
+  modelTarget?: { serverId: string; modelId: string };
 }
 function normalizeStreamChunk(data: StreamChunk): StreamToken {
   return typeof data === 'string' ? { content: data } : data;
@@ -310,9 +328,9 @@ function isNonRetryableError(msg: string): boolean {
  *  and a stream that already showed words is never retried. */
 async function callRemoteLLMWithTools(
   messages: Message[], tools: any[],
-  opts?: { onStream?: (data: StreamToken) => void; disableThinking?: boolean; conversationId?: string },
+  opts?: { onStream?: (data: StreamToken) => void; disableThinking?: boolean; conversationId?: string; modelTarget?: { serverId: string; modelId: string } },
 ): Promise<{ fullResponse: string; toolCalls: ToolCall[] }> {
-  const activeServerId = useRemoteServerStore.getState().activeServerId;
+  const activeServerId = opts?.modelTarget?.serverId ?? useRemoteServerStore.getState().activeServerId;
   if (!activeServerId) throw new Error('No remote provider active');
   const provider = providerRegistry.getProvider(activeServerId);
   if (!provider) throw new Error('Remote provider not found');
@@ -325,6 +343,7 @@ async function callRemoteLLMWithTools(
     onStream,
     conversationId: opts?.conversationId,
     hasOutput: () => outputSeen,
+    ...(opts?.modelTarget ? { target: opts.modelTarget } : {}),
   });
 }
 
@@ -569,7 +588,7 @@ async function callLLMWithRetry(
   // We shallow-copy messages to avoid mutating the caller's array.
   const exts = getToolExtensions();
   const extCount = exts.reduce((n, e) => n + e.enabledToolCount(), 0);
-  const useRemote = isUsingRemote(forceRemote);
+  const useRemote = isUsingRemote(forceRemote) || !!ctx?.modelTarget;
   // LiteRT (OpenApiTool), remote providers, and llama with a Jinja tool template all do
   // native tool calling — the text hint must be suppressed for them (see augmentSystemPromptForTools).
   const nativeToolCalling = (isLiteRTActive() && !!conversationId) || useRemote || llmService.supportsToolCalling();
@@ -586,7 +605,7 @@ async function callLLMWithRetry(
     return callLiteRTForLoop(conversationId, augmentedMessages, { tools, onStream, ctx });
   }
   if (useRemote) {
-    try { return await callRemoteLLMWithTools(augmentedMessages, tools, { onStream, disableThinking, conversationId: ctx?.conversationId ?? conversationId }); }
+    try { return await callRemoteLLMWithTools(augmentedMessages, tools, { onStream, disableThinking, conversationId: ctx?.conversationId ?? conversationId, modelTarget: ctx?.modelTarget }); }
     catch (e: any) { throw new Error(e?.message || String(e) || 'Remote LLM error'); }
   }
   return callLocalWithRetry(augmentedMessages, tools, onStream);
@@ -875,7 +894,7 @@ async function finishConversationExecution(input: { ctx: ToolLoopContext; fallba
 
 /** The round and tool-call limits for an ordinary turn. An active goal adds its rounds in the loop. */
 function loopLimits(ctx: ToolLoopContext): { maxIterations: number; maxToolCalls: number } {
-  const budget = toolBudgetFor(ctx.enabledToolIds, isUsingRemote(ctx.forceRemote));
+  const budget = toolBudgetFor(ctx.enabledToolIds, isUsingRemote(ctx.forceRemote) || !!ctx.modelTarget, isAgentModeChat(ctx.conversationId));
   return { maxIterations: budget.iterations, maxToolCalls: budget.calls };
 }
 
@@ -1038,7 +1057,7 @@ async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> 
     // The pause exists to let an on-device llama context settle between the tool
     // result and the next prefill. Remote providers have no native context to
     // release, so skip the dead time there — it only inflated MCP latency per turn.
-    if (!isUsingRemote(ctx.forceRemote)) {
+    if (!isUsingRemote(ctx.forceRemote) && !ctx.modelTarget) {
       await new Promise<void>(resolve => setTimeout(resolve, CONTEXT_RELEASE_PAUSE_MS));
     }
   }

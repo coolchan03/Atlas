@@ -45,10 +45,11 @@ export class BrowserTabController {
 
   get active(): string | null { return this.activeId; }
 
-  /** Ensures the current page belongs to a tab, so single-tab hosts still see one tab. */
-  ensure(): void {
+  /** Ensures the current page belongs to a tab, so single-tab hosts still see one tab. Uses the host's active id when it gives one. */
+  ensure(bridge?: BrowserBridge | null): void {
     if (this.activeId && this.tabs.has(this.activeId)) return;
-    const id = this.nextId();
+    const hostId = bridge?.activeTabId?.();
+    const id = typeof hostId === 'string' && hostId.trim() ? hostId : this.nextId();
     const state = this.access.read();
     this.tabs.set(id, { id, url: state.currentUrl, title: state.last?.title ?? '', ...state });
     this.activeId = id;
@@ -77,7 +78,7 @@ export class BrowserTabController {
 
   async openTab(url: string, bridge: BrowserBridge | null, wait: () => Promise<void>): Promise<void> {
     if (!bridge?.createTab) throw new Error(TAB_UNAVAILABLE);
-    this.ensure();
+    this.ensure(bridge);
     stalePending(this.access.read());
     this.save();
     const made = await bridge.createTab(url);

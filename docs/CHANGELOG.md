@@ -17,6 +17,20 @@ node scripts/release-manifest.cjs --channel stable --input my-release.json --out
 
 Without `--input`, the script reads the current commit, branch, package version and time, and marks every check `not run`. It never marks a test as passed by itself. Release notes from a manifest show changes, known issues, migrations, checks, tested devices and rollback.
 
+## Second audit pass (23 December 2026)
+
+Findings from `Atlantis_Current_Development_Finalization_Audit_2026-12-23_v2` were reviewed against the current tree. Launching fixes in this pass:
+
+- Agent Mode tool policy: agent tools are merged before the final Coder gate in `toolsForConversation`, and `runGatedTool` refuses coding-only tools for non-Coder chats with an audit entry.
+- Browser tabs: `BrowserScreen` keeps a separate WebView per tab with a tab strip (show, close, new tab), and the bridge supplies real create, switch, close and active-tab methods. `BrowserTabController.ensure` accepts the host tab id.
+- Visual fallback: coordinate taps are wired with screenshot-to-viewport scaling. Screenshot capture and image locating still fail closed with a clear message because the app has no native WebView capture or image locator.
+- Team model routing: explicit remote agent models are routed per turn without changing the global model selection, so two remote workers with different models can run in parallel; local and shared global selections stay serialized.
+- Agent Mode budget: longer bounded tool rounds for Agent Mode chats (remote 12 rounds/24 calls, local 6/12).
+- Truthful capability copy: Windows and Android Agent Mode text no longer promises start-to-finish personal control, states email needs a connected mailbox and that Android cannot control other installed apps.
+- Agents screen: one canonical gallery; the old `src/screens/AgentsScreen.tsx` re-exports `src/shell/AgentsScreen.tsx`.
+- Docs and triage: `docs/NPM_AUDIT_TRIAGE.md` records the npm advisories; `docs/CAPABILITY_MATRIX.md` records capability status without parity claims; audit tracker, TODO and known issues updated.
+- Not done: distinct built-in agent portraits, native screenshot capture/locator, real device/provider checks and the remaining verification findings listed in the tracker.
+
 ## Final audit pass and preview releases (23 December 2026)
 
 Final audit fixes (commit `3604fb7c01e46ab91f3d2df0fe35da8a60761fed`) and the CI regression fixes (commit `ed263cc8ad9edb4bc6f2c4844fcf20a8725e61d3`, tree `569f7e414afc112fa5067d593db2d93891bfcc4d`) were synced to branch `freebuff/0e20c949530b4fcfbef92472` as commit `a4a9986f5358051fc28f2813f045da707e6af63c`. This documentation commit follows.

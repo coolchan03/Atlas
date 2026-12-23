@@ -97,7 +97,7 @@ const ViewToggle: React.FC<{ view: AgentView; onPick: (view: AgentView) => void 
   );
 };
 
-export const AgentsScreen: React.FC = () => {
+export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: React.ReactElement }> = ({ embedded = false, headerAccessory }) => {
   const { colors, shape } = useTheme();
   const shell = useShellNav();
   const { width } = useWindowDimensions();
@@ -124,14 +124,17 @@ export const AgentsScreen: React.FC = () => {
   const editAgent = (id: string) => go('AgentEdit', { agentId: id });
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={tabTopEdges(shell.kind)}>
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : tabTopEdges(shell.kind)}>
       <ScrollView contentContainerStyle={styles.content} testID="agents-screen" keyboardShouldPersistTaps="handled">
         <View style={styles.titleRow}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Agents</Text>
-          <Pressable testID="agent-new" onPress={() => go('AgentEdit', {})} accessibilityRole="button" accessibilityLabel="New agent" style={styles.newBtn}>
-            <Icon name="plus" size={SIZES.icon.md} color={colors.primary} />
-            <Text style={[styles.btnText, { color: colors.primary }]}>New agent</Text>
-          </Pressable>
+          <View style={styles.headActions}>
+            {headerAccessory}
+            <Pressable testID="agent-new" onPress={() => go('AgentEdit', {})} accessibilityRole="button" accessibilityLabel="New agent" style={styles.newBtn}>
+              <Icon name="plus" size={SIZES.icon.md} color={colors.primary} />
+              <Text style={[styles.btnText, { color: colors.primary }]}>New agent</Text>
+            </Pressable>
+          </View>
         </View>
 
         {isScreenShown('Emergency') && <DestinationList items={[
@@ -183,6 +186,7 @@ const styles = StyleSheet.create({
   content: { padding: SPACING.lg, paddingBottom: SPACING.xxl, width: '100%', maxWidth: 1400, alignSelf: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.lg },
   title: { ...TYPOGRAPHY.h1 },
+  headActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   newBtn: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.sm },
   atlas: { borderWidth: 1, padding: SPACING.lg, gap: SPACING.md, marginBottom: SPACING.lg },
   atlasHead: { flexDirection: 'row', gap: SPACING.md, alignItems: 'center' },

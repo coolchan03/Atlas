@@ -168,23 +168,24 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   // saved a chat-specific list, honor it exactly (subject to project kind and coder limits).
   const includeProjectDefaults = !!projectId && !Array.isArray(conv?.enabledTools);
   const effectiveConv = conv ? { ...conv, agentId: ctx.agentId } : conv;
-  const scoped = gateCodingTools(applyProjectScope(canonicalizeToolIds(chosenTools(conv, appDefaults, ctx)), !!projectId, {
+  const scoped = applyProjectScope(canonicalizeToolIds(chosenTools(conv, appDefaults, ctx)), !!projectId, {
     kind: projectKindOf(projectId), includeProjectDefaults,
-  }), effectiveConv);
+  });
   const compatible = projectId && projectKindOf(projectId) !== 'business' ? scoped.filter((t) => t !== 'practice_clients' && t !== 'sales_outreach') : scoped;
   // A project linked to a GitHub repo reads the repo through the GitHub tools, not only the local
   // knowledge base. They are added here, beside the project tools, whatever the project's kind or agent.
   const repo = conv?.isPrivate ? null : projectGithubRepo(projectId);
   const withRepo = repo ? [...compatible, ...GITHUB_PROJECT_TOOL_IDS.filter((t) => !compatible.includes(t))] : compatible;
-  const allowed = sessionOnly ? withRepo.filter((toolId) => !SESSION_ONLY_BACKGROUND_TOOL_IDS.has(toolId)) : withRepo;
-  // The project's tool preset narrows what the model sees. Private chats and chats without a project keep every tool.
-  const preset = projectToolPreset(projectId);
-  // Agent mode: the chat always gets its platform's agent tools on top of whatever else it has. Phones get the
+  // Agent mode: the chat gets its platform's agent tools on top of whatever else it has. Phones get the
   // website and web tools; the web build gets the web tools that work there; Windows gets the whole computer set.
-  if (!conv?.agentMode) return filterToolsByPreset(allowed, preset);
-  const agentIds = agentModeToolsFor(AGENT_MODE_TOOL_IDS);
-  const withAgent = [...allowed, ...agentIds.filter((t) => !allowed.includes(t))];
-  return filterToolsByPreset(sessionOnly ? withAgent.filter((toolId) => !SESSION_ONLY_BACKGROUND_TOOL_IDS.has(toolId)) : withAgent, preset);
+  // Agent additions go in before the final Coder gate, so a non-Coder Agent Mode chat never gains coding-only tools.
+  const agentIds = conv?.agentMode ? agentModeToolsFor(AGENT_MODE_TOOL_IDS) : [];
+  const withAgent = agentIds.length ? [...withRepo, ...agentIds.filter((t) => !withRepo.includes(t))] : withRepo;
+  const allowed = sessionOnly ? withAgent.filter((toolId) => !SESSION_ONLY_BACKGROUND_TOOL_IDS.has(toolId)) : withAgent;
+  // Final policy filter: project kind, session privacy and coding scope all apply to the completed list.
+  const gated = gateCodingTools(allowed, effectiveConv);
+  // The project's tool preset narrows what the model sees. Private chats and chats without a project keep every tool.
+  return filterToolsByPreset(gated, projectToolPreset(projectId));
 }
 
 const LEGACY_DOCUMENT_TOOL_IDS = new Set(['read_file', 'read_attached_document', 'write_file', 'open_file', 'edit_document', 'edit_spreadsheet', 'edit_presentation', 'edit_pdf', 'create_document', 'create_spreadsheet', 'create_presentation', 'read_spreadsheet', 'write_pdf']);

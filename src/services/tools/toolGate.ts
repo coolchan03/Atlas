@@ -22,6 +22,8 @@ import { useSkills } from '../../skills/skillsStore';
 import { useChatStore } from '../../stores/chatStore';
 import { codingRunCoversCall, isCodingChatId, runGrantCoversTool } from '../../coding/codingRunApproval';
 import { approveCodingWrites, clearCodingWriteApprovals } from '../../coding/codingWriteApproval';
+import { CODING_ONLY_TOOLS, isCodingConversation } from '../../coding/codingChat';
+import { resolveLiveEffectiveContext } from '../../agents/effectiveAgentLive';
 
 /** Tool classes that change files, saved data, messages, code or money. */
 const CHANGING_RISKS = new Set<ToolRiskClass>(['edit', 'write', 'send', 'execute']);
@@ -75,8 +77,25 @@ function hasExplicitUserIntent(call: ToolCall, risk: ToolRiskClass, chatId: stri
   return WRITE_INTENT.test(message);
 }
 
+/** Runtime coding-scope check: a coding-only tool is refused for a non-Coder chat even when the model invents the call. */
+function codingScopeRefusal(name: string, chatId: string | undefined): string | undefined {
+  if (!chatId || !CODING_ONLY_TOOLS.includes(name)) return undefined;
+  const chat = useChatStore.getState().conversations.find((c) => c.id === chatId);
+  if (!chat) return undefined;
+  let project: { githubRepo?: string | null; kind?: string | null } | null = null;
+  try {
+    const { useProjectStore } = require('../../stores/projectStore') as typeof import('../../stores/projectStore');
+    project = useProjectStore.getState().projects.find((p) => p.id === chat.projectId) ?? null;
+  } catch { /* project store not ready */ }
+  const effectiveAgentId = resolveLiveEffectiveContext({ chat }).agentId;
+  if (isCodingConversation(chat, project, effectiveAgentId)) return undefined;
+  return `The "${name}" tool is available only to the Coder agent. This chat is not a coding chat, so the tool was not run.`;
+}
+
 function refusalFor(call: ToolCall, risk: ToolRiskClass, chatId: string | undefined): string | undefined {
   const name = call.name;
+  const codingRefusal = codingScopeRefusal(name, chatId);
+  if (codingRefusal) return codingRefusal;
   if (isSessionOnlyChat(chatId) && SESSION_ONLY_BACKGROUND_TOOL_IDS.has(name)) {
     return 'Role tools use one device-wide saved task runner, so they are unavailable in private or protected chats.';
   }

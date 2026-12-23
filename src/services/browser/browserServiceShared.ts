@@ -12,6 +12,8 @@ export interface BrowserBridge {
   switchTab?(tabId: string): void | Promise<void>;
   /** Closes a tab and releases its view. */
   closeTab?(tabId: string): void | Promise<void>;
+  /** Returns the id of the tab the host shows now, so initial and recreated tabs keep one shared id. */
+  activeTabId?(): string | null;
   /** Captures the visible page for screenshot-backed visual fallback. */
   captureScreenshot?(): BrowserScreenshot | Promise<BrowserScreenshot>;
   /** Finds a control by its visible words in the screenshot and returns page coordinates. */

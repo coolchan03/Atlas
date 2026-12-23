@@ -11,7 +11,7 @@ import { useAppStore, useRemoteServerStore } from '../stores';
 import { providerRegistry } from './providers';
 import { createOpenAIProvider } from './providers/openAICompatibleProvider';
 import { getApiKeyImpl } from './remoteServerManagerUtils';
-import { enabledFallbackTargets, runWithFallback, type FallbackAttempt } from './providerFallback';
+import { enabledFallbackTargets, runWithFallback, type FallbackAttempt, type FallbackTarget } from './providerFallback';
 import type { CompletionResult, GenerationOptions, LLMProvider, StreamCallbacks } from './providers/types';
 import type { StreamToken } from './llmStreamTypes';
 import type { ToolCall } from './tools/types';
@@ -194,6 +194,8 @@ export interface ToolGenerationInput {
   hasOutput?: () => boolean;
   /** Longest wait for one answer before the attempt fails and the next key or server is tried. */
   timeoutMs?: number;
+  /** Explicit remote server and model for this turn; overrides the process-wide active selection. */
+  target?: FallbackTarget;
 }
 
 type ToolResult = { fullResponse: string; toolCalls: ToolCall[] };
@@ -296,14 +298,17 @@ async function runToolsAttempt(provider: LLMProvider, input: ToolGenerationInput
 /** One tool-calling generation turn, with key rotation and backup servers. */
 export async function generateRemoteWithToolsFallback(input: ToolGenerationInput): Promise<ToolResult> {
   const activeServerId = useRemoteServerStore.getState().activeServerId;
-  if (!activeServerId) throw new Error('No remote provider active');
-  const fallbacks = enabledFallbackTargets().filter((target) => target.serverId !== activeServerId);
+  const primary = input.target ?? { serverId: activeServerId ?? '' };
+  if (!primary.serverId) throw new Error('No remote provider active');
+  const fallbacks = enabledFallbackTargets().filter((target) => target.serverId !== primary.serverId);
   const outcome = await runWithFallback({
-    primary: { serverId: activeServerId },
+    primary,
     fallbacks,
     hasOutput: input.hasOutput ?? (() => false),
     run: async (attempt) => {
-      const provider = attempt.isFallback || attempt.key
+      // An explicit per-turn target loads its own model on the provider, without changing the global selection.
+      const explicit = !!input.target;
+      const provider = attempt.isFallback || attempt.key || explicit
         ? await resolveFallbackProvider(attempt, input.provider)
         : input.provider;
       return runToolsAttempt(provider, input);
