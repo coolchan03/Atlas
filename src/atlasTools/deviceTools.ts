@@ -269,7 +269,7 @@ export async function calendarEvents(daysAhead = 7, daysBack = 0): Promise<strin
   const ev: any[] = await Native.calendarEvents(start, end);
   if (!ev.length) return 'No events in that period.';
   const f = (ms: number, allDay: boolean) => new Date(ms).toLocaleString(undefined, allDay ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  return ev.map((e) => `- ${f(e.begin, e.allDay)}${e.allDay ? ' (all day)' : ' to '.concat(String(new Date(e.end).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))}: ${e.title}${e.location ? ' @ '.concat(String(e.location)) : ''}`).join('\n');
+  return ev.map((e) => `- ${f(e.begin, e.allDay)}${e.allDay ? ' (all day)' : ' to '.concat(String(new Date(e.end).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))}: ${e.title}${e.location ? ' @ '.concat(String(e.location)) : ''}${e.id ? ` [ref: ${e.id}]` : ''}`).join('\n');
 }
 
 export async function addCalendarEvent(title: string, start: string, more: { end?: string; location?: string; description?: string } = {}): Promise<string> {
@@ -279,6 +279,52 @@ export async function addCalendarEvent(title: string, start: string, more: { end
   const e = end && !isNaN(Date.parse(end)) ? Date.parse(end) : s + 3600000;
   await Native.addCalendarEvent(title, s, e, location, description);
   return 'Opened the calendar with the event filled in. The user confirms and saves it there.';
+}
+
+export interface CalendarEdit { ref?: string; match?: string; title?: string; start?: string; end?: string; location?: string; description?: string }
+
+function calendarTime(value: string | undefined, label: string): number | undefined {
+  const text = String(value ?? '').trim();
+  if (!text) return undefined;
+  const ms = Date.parse(text);
+  if (isNaN(ms)) throw new Error(`Could not understand the ${label} time. Use a format like 2026-10-05T14:00.`);
+  return ms;
+}
+
+interface CalendarRefResult { ref?: string; error?: string }
+
+/** Finds the one nearby event whose title contains the wanted words, and returns its ref or a plain reason. */
+async function calendarRefForTitle(wanted: string): Promise<CalendarRefResult> {
+  if (!(await calendarPermission())) return { error: 'Calendar permission was not granted.' };
+  const now = Date.now();
+  const events: any[] = await Native.calendarEvents(now - 7 * 86400000, now + 365 * 86400000) || [];
+  const needle = wanted.toLowerCase();
+  const hits = events.filter((e) => String(e.title ?? '').toLowerCase().includes(needle));
+  if (!hits.length) return { error: `No event titled "${wanted}" was found in the next year. Call calendar_events to find its ref.` };
+  if (hits.length > 1) return { error: `More than one event matches "${wanted}". Call calendar_events and give the ref of the one to change.` };
+  const ref = String(hits[0].id ?? '').trim();
+  return ref ? { ref } : { error: 'That event has no reference. Call calendar_events and try again.' };
+}
+
+/** Opens the calendar app to edit one event, passing only the fields that change. */
+export async function editCalendarEvent(edit: CalendarEdit): Promise<string> {
+  if (!Native?.editCalendarEvent) return 'This build can read and add calendar events, but it cannot open an existing event for editing. Use the calendar app on your phone to change it.';
+  const title = String(edit.title ?? '').trim();
+  const location = String(edit.location ?? '').trim();
+  const description = String(edit.description ?? '').trim();
+  const start = calendarTime(edit.start, 'start');
+  const end = calendarTime(edit.end, 'end');
+  if (!title && start === undefined && end === undefined && !location && !description) return 'Give at least one new value to change: title, start, end, location or description.';
+  let ref = String(edit.ref ?? '').trim();
+  if (!ref) {
+    const wanted = String(edit.match ?? '').trim();
+    if (!wanted) return 'Call calendar_events first and give the event ref, or give the title of the event to change.';
+    const found = await calendarRefForTitle(wanted);
+    if (found.error || !found.ref) return found.error ?? 'That event has no reference. Call calendar_events and try again.';
+    ref = found.ref;
+  }
+  await Native.editCalendarEvent(ref, title, start ?? 0, end ?? 0, location, description);
+  return 'Opened the calendar event for editing with the new values filled in. The user confirms and saves it there.';
 }
 
 /** Pure: the repeat rule for a daily event, ending on a day (YYYY-MM-DD) when one is given. */

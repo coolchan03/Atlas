@@ -87,6 +87,7 @@ const TRIGGERS: Record<string, RegExp> = {
   open_file: /\b(open|show|view|display)\b/i,
   calendar_events: /\b(calendar|event|events|meeting|schedule|agenda|appointment|busy|free|plans|week|tomorrow|today)\b/i,
   add_calendar_event: /\b(calendar|event|meeting|appointment|schedule|remind|reminder|book|add)\b/i,
+  edit_calendar_event: /\b(calendar|event|meeting|appointment|schedule|move|reschedule|change|cancel|update|edit)\b/i,
   my_location: /\b(where am i|location|gps|near|nearby|how far|direction|which way|camp|car|waypoint|coordinates|altitude)\b/i,
   learned_knowledge: /./, // kept whenever it is switched on: only the talk chat with a learning AI switches it on
   standards_check: /\b(fasb|asu|asc\s*\d{3}|gaap|accounting standards?|standard update|codification|ifrs|out ?of ?date|outdated|latest (rule|standard|guidance)|new (rule|standard)|textbook)\b/i,

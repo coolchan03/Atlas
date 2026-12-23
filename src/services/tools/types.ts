@@ -25,6 +25,8 @@ export interface ToolDefinition {
   windowsOnly?: boolean;
   /** Needs a WebView the agent can drive. The Android and Windows apps have one; the plain web build uses an iframe, so it is not offered there. */
   needsWebView?: boolean;
+  /** Needs the phone calendar app to read or change existing events. Hidden on the web and Windows builds. */
+  deviceCalendar?: boolean;
   /** Retained for old chats and direct calls, but not exposed in the current model or capability picker. */
   hidden?: boolean;
   /** A description built when the tool list is sent (for a tool whose options change, such as which agents can be asked). Falls back to `description`. */

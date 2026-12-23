@@ -61,7 +61,8 @@ export const AGENT_MODE_TOOL_IDS: string[] = [
   'run_shell', 'query_database', 'git_pull_request', 'open_in_vscode', 'clipboard_copy', 'share_text',
   'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill', 'check_page',
   'run_code', 'run_checks', 'build_mini_app', 'create_web_page', 'coding_task', 'queue_for_approval',
-  'manage_document', 'list_files', 'read_spreadsheet', 'search_code', 'debug_code',
+  'calendar_events', 'add_calendar_event', 'edit_calendar_event', 'draft_message', 'ask_person',
+  'manage_document', 'list_files', 'search_code', 'debug_code',
   'work_in_steps', 'step_plan', 'work_plan', 'coding_tasks', 'activate_skill', 'start_role', 'role_status', 'answer_role', 'stop_role',
   'open_widget', 'web_search', 'read_url', 'deep_research', 'goal', 'get_current_datetime',
   'schedule_task', 'write_book', 'start_long_run', 'search_chats', 'read_tool_output', 'save_link', 'find_leads',
@@ -73,11 +74,11 @@ export const AGENT_MODE_TOOL_IDS: string[] = [
  */
 export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
   { id: 'facts', label: 'Check facts and the web', hint: 'Search the web, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'read_url', 'deep_research', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
-  { id: 'calendar', label: 'Calendar', hint: 'Read your events, and add one (asks first)', tools: ['calendar_events', 'add_calendar_event'] },
-  { id: 'files', label: 'Files', hint: 'List and work with files and chat attachments; building pages and coding need no approval, editing documents and opening files ask first', tools: ['list_files', 'manage_document', 'build_mini_app', 'youtube_transcript', 'create_web_page', 'coding_task', 'read_spreadsheet', 'ask_person', 'statement_to_csv'] },
+  { id: 'calendar', label: 'Calendar', hint: 'Read, add and edit your calendar events (add and edit ask first)', tools: ['calendar_events', 'add_calendar_event', 'edit_calendar_event'] },
+  { id: 'files', label: 'Files', hint: 'List and work with files, spreadsheets and chat attachments; building pages need no approval, editing documents and opening files ask first', tools: ['list_files', 'manage_document', 'build_mini_app', 'youtube_transcript', 'create_web_page', 'statement_to_csv'] },
   { id: 'roles', label: 'Roles', hint: 'Start a role that works through a task list under time, step and spending limits, and waits when it needs you', tools: ['start_role', 'role_status', 'answer_role', 'stop_role'] },
   { id: 'music', label: 'Make music', hint: 'Ask for a tune and a hidden composer with dozens of instruments writes and plays it (instrumental only)', tools: ['make_music'] },
-  { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed', tools: ['work_in_steps'] },
+  { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed; step_plan makes a numbered plan and says which step is next', tools: ['work_in_steps', 'step_plan'] },
   { id: 'skills', label: 'Installed skills', hint: 'Let the assistant see enabled skill names and instructions, then load a matching skill for a task', tools: ['activate_skill'] },
   { id: 'agents', label: 'Ask other agents', hint: 'The assistant can ask a specialist (chef, accountant, repair helper) and pass their answer on. In a regular chat Shelly calls the right specialist automatically when a question fits, even if other tools are off. It asks you first, every time', tools: ['ask_specialist'] },
   { id: 'computer', label: 'Computer commands', hint: 'Windows app only: run PowerShell commands to build, test, install, organize files and diagnose this PC (asks before every command, and refuses ones that wipe drives or shut the PC down)', tools: ['run_shell', 'query_database', 'git_pull_request'] },
@@ -85,7 +86,7 @@ export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools
   { id: 'games', label: 'Games', hint: 'A character sheet for text adventures and tabletop games: hit points, items and allies kept outside the chat', tools: ['game_sheet'] },
   { id: 'memory', label: 'Memory', hint: 'Remember things about you', tools: ['remember'] },
   { id: 'agent', label: 'Browse, GitHub and drafts', hint: agentGroupHint(), tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
-  { id: 'phone', label: typeof globalThis !== 'undefined' && (globalThis as { atlasHost?: unknown }).atlasHost ? 'This PC' : 'Phone', hint: 'Location, places on your offline maps, battery and storage, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'draft_message', 'schedule_task', 'make_helper', 'clipboard_copy', 'share_text'] },
+  { id: 'phone', label: typeof globalThis !== 'undefined' && (globalThis as { atlasHost?: unknown }).atlasHost ? 'This PC' : 'Phone', hint: 'Location, places on your offline maps, battery and storage, asking the person a question, copying and sharing text, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'ask_person', 'draft_message', 'schedule_task', 'make_helper', 'clipboard_copy', 'share_text'] },
   ...EXTRA_TOOL_GROUPS,
 ];
 

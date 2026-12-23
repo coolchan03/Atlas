@@ -175,6 +175,23 @@ describe('specialists with built-in knowledge', () => {
     expect(r.systemPrompt).toBe('My own repair prompt'); // a prompt the person changed is left alone
   });
 
+  it('adds the book document rules to the earlier shipped Writer prompt and keeps a custom one', () => {
+    const { merge, DEFAULT_AGENTS } = load();
+    const writer = DEFAULT_AGENTS.find((d: any) => d.id === 'writer');
+    const beforeBook = writer.systemPrompt.slice(0, writer.systemPrompt.indexOf('\n\nBOOK BOOKKEEPING'));
+    expect(beforeBook).toContain('BUILT-IN WRITING BASICS');
+    const out = merge({
+      seenDefaults: DEFAULT_AGENTS.map((d: any) => d.id),
+      agents: [agent({ id: 'writer', systemPrompt: beforeBook }), agent({ id: 'custom-writer-test', systemPrompt: 'my own writing prompt' })],
+    });
+    const upgraded = out.agents.find((a: any) => a.id === 'writer');
+    expect(upgraded.systemPrompt).toContain('BOOK BOOKKEEPING');
+    expect(upgraded.systemPrompt).toContain('Book so far.md');
+    expect(upgraded.systemPrompt).toContain('BUILT-IN WRITING BASICS');
+    expect(upgraded.systemPrompt.match(/BOOK BOOKKEEPING/g)).toHaveLength(1);
+    expect(out.agents.find((a: any) => a.id === 'custom-writer-test').systemPrompt).toBe('my own writing prompt');
+  });
+
   it('removes the old Talk agent from a phone that still has it, and clears it as the active agent', () => {
     const { merge, DEFAULT_AGENTS } = load();
     const out = merge({ seenDefaults: DEFAULT_AGENTS.map((d: any) => d.id), activeAgentId: 'talk', agents: [agent({ id: 'talk', name: 'Talk', lessons: 'kept nothing' }), agent({ id: 'mine' })] });

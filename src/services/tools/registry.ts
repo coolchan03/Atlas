@@ -264,24 +264,9 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       html: { type: 'string', description: 'Complete HTML document', required: true },
     },
   },
-  {
-    id: 'calendar_events', name: 'calendar_events', displayName: 'Read calendar',
-    description: "Read the user's calendar events.", icon: 'calendar',
-    parameters: {
-      days_ahead: { type: 'number', description: 'How many days ahead (default 7)' },
-      days_back: { type: 'number', description: 'How many days back (default 0)' },
-    },
-  },
-  {
-    id: 'add_calendar_event', name: 'add_calendar_event', displayName: 'Add calendar event',
-    description: 'Add an event to the calendar (opens the calendar app filled in for the user to save).', icon: 'calendar',
-    parameters: {
-      title: { type: 'string', description: 'Event title', required: true },
-      start: { type: 'string', description: 'Start, ISO format like 2026-10-05T14:00', required: true },
-      end: { type: 'string', description: 'End, ISO format (optional)' },
-      location: { type: 'string', description: 'Location (optional)' },
-    },
-  },
+  { id: 'calendar_events', name: 'calendar_events', displayName: 'Read calendar', icon: 'calendar', deviceCalendar: true, description: "Read the user's calendar events. Each event ends with its ref, which edit_calendar_event uses.", parameters: { days_ahead: { type: 'number', description: 'How many days ahead (default 7)' }, days_back: { type: 'number', description: 'How many days back (default 0)' } } },
+  { id: 'add_calendar_event', name: 'add_calendar_event', displayName: 'Add calendar event', icon: 'calendar', description: 'Add an event to the calendar. On a phone it opens the calendar app filled in for the user to save; on the web build it downloads an .ics file the user imports.', parameters: { title: { type: 'string', description: 'Event title', required: true }, start: { type: 'string', description: 'Start, ISO format like 2026-10-05T14:00', required: true }, end: { type: 'string', description: 'End, ISO format (optional)' }, location: { type: 'string', description: 'Location (optional)' } } },
+  { id: 'edit_calendar_event', name: 'edit_calendar_event', displayName: 'Edit calendar event', icon: 'calendar', deviceCalendar: true, description: 'Change an existing calendar event. First call calendar_events to get the event ref, then give only the fields to change (title, start, end, location or description); leave the rest empty to keep them. Opens the calendar app for the user to save.', parameters: { ref: { type: 'string', description: 'Event ref from calendar_events (preferred)' }, match_title: { type: 'string', description: 'Title of the event to change when no ref is given; must match one event' }, title: { type: 'string', description: 'New title (optional)' }, start: { type: 'string', description: 'New start, ISO format like 2026-10-05T14:00 (optional)' }, end: { type: 'string', description: 'New end, ISO format (optional)' }, location: { type: 'string', description: 'New location (optional)' }, description: { type: 'string', description: 'New description (optional)' } } },
   {
     id: 'draft_message', name: 'draft_message', displayName: 'Draft text or email',
     description: 'Open the Messages or Email app with a message already written, or the phone app with a number ready, for the user to send or call themselves. Nothing is sent or dialled by Atlantis. Use ONLY when the user asks to text, email or call a particular person or number. Never use it to answer a question, to tell the user something, or to write something for the user to read here in the chat: answer in the chat instead.', icon: 'send',

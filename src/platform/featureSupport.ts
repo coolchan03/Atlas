@@ -15,9 +15,12 @@ export type SupportLevel = 'full' | 'partial' | 'none';
 /** The Windows app is the web build inside the desktop shell, which exposes `atlasHost`. */
 export function currentTarget(): BuildTarget {
   // Desktop web shims intentionally report Android for Android-first native APIs. The Electron bridge
-  // identifies Windows more specifically and must take precedence over that shim value.
+  // identifies Windows more specifically and must take precedence over that shim value. In a plain browser,
+  // the web shim also reports Android, so a real document marks the web build.
   if ((globalThis as { atlasHost?: unknown }).atlasHost) return 'windows';
-  return Platform.OS === 'web' ? 'web' : 'android';
+  if (Platform.OS === 'web') return 'web';
+  if (typeof (globalThis as { document?: unknown }).document !== 'undefined') return 'web';
+  return 'android';
 }
 
 const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel; android?: SupportLevel }> = {

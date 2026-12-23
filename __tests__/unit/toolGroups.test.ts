@@ -1,5 +1,5 @@
 import { useProjectStore } from '../../src/stores/projectStore';
-import { applyProjectScope, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS, toolsForConversation, canonicalizeToolIds } from '../../src/services/tools/chatTools';
+import { applyProjectScope, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS, toolSections, toolsForConversation, canonicalizeToolIds } from '../../src/services/tools/chatTools';
 import { AVAILABLE_TOOLS, getToolsAsOpenAISchema } from '../../src/services/tools';
 
 describe('tool permission groups', () => {
@@ -7,6 +7,13 @@ describe('tool permission groups', () => {
     const ids = AVAILABLE_TOOLS.map((t) => t.id);
     for (const g of TOOL_GROUPS) for (const t of g.tools) expect(ids).toContain(t);
     for (const t of PROJECT_TOOL_IDS) expect(ids).toContain(t);
+  });
+  it('names only visible tools in a group, so its switch matches the saved list', () => {
+    const visible = new Set(AVAILABLE_TOOLS.filter((t) => !t.hidden).map((t) => t.id));
+    for (const g of TOOL_GROUPS) for (const t of g.tools) expect(visible.has(t)).toBe(true);
+    const files = TOOL_GROUPS.find((g) => g.id === 'files')!.tools;
+    expect(canonicalizeToolIds(withGroup([], files, true))).toEqual(files);
+    expect(groupIsOn(files, toolsForConversation({ enabledTools: files }))).toBe(true);
   });
   it('turn a whole group on and off without touching other tools', () => {
     const files = TOOL_GROUPS.find((g) => g.id === 'files')!.tools;
@@ -78,5 +85,13 @@ describe('tool permission groups', () => {
       enabledTools: ['calculator', 'start_role', 'role_status', 'answer_role', 'stop_role', 'needs_person'],
     });
     expect(privateTools).toEqual(['calculator']);
+  });
+  it('shows only groups that have at least one tool offered on this build or screen', () => {
+    const shown = AVAILABLE_TOOLS.filter((t) => !t.hidden && t.id !== 'run_shell' && t.id !== 'query_database' && t.id !== 'git_pull_request');
+    const sections = toolSections(shown);
+    expect(sections.find((s) => s.id === 'computer')).toBeUndefined();
+    const ids = sections.flatMap((s) => s.tools.map((t) => t.id));
+    expect(ids).toContain('manage_document');
+    expect(ids).not.toContain('read_file');
   });
 });

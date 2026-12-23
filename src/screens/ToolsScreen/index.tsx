@@ -10,6 +10,7 @@ import { useTheme, useThemedStyles } from '../../theme';
 import { FONTS, TYPOGRAPHY, SPACING , FONT_SIZE } from '../../constants';
 import { AVAILABLE_TOOLS } from '../../services/tools/registry';
 import { toolOfferedHere } from '../../services/tools/shellTool';
+import { currentTarget } from '../../platform/featureSupport';
 import { useAppStore, useChatStore } from '../../stores';
 import { useAgentStore } from '../../stores/agentStore';
 import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, toolSections, PROJECT_TOOL_IDS, projectKindOf, projectToolIdsFor, canonicalizeToolIds } from '../../services/tools/chatTools';
@@ -198,7 +199,8 @@ export const ToolsScreen: React.FC = () => {
     if (conv) { setChatToolGroup(conv.id, tools, on); return; }
     updateSettings({ enabledTools: withGroup(canonicalizeToolIds(useAppStore.getState().settings.enabledTools || []), tools, on) });
   };
-  const allGroupTools = TOOL_GROUPS.flatMap(g => g.tools);
+  const visibleGroups = toolSections(shownTools).map(g => ({ id: g.id, label: g.label, tools: g.tools.map(t => t.id) }));
+  const allGroupTools = visibleGroups.flatMap(g => g.tools);
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -246,13 +248,13 @@ export const ToolsScreen: React.FC = () => {
             Turn on what this {conv ? 'chat' : 'app'} may use. Atlantis only gives the model the tools a message could need, so you can leave many on.
             {conv && !conv.projectId ? ' Study, maths and project-document tools are used inside projects only.' : ''}
           </Text>
-          {TOOL_GROUPS.map(g => {
+          {visibleGroups.map(g => {
             const on = groupIsOn(g.tools, enabledTools);
             return (
               <View key={g.id} style={styles.toolRow} testID={`tool-group-${g.id}`}>
                 <View style={styles.toolInfo}>
                   <Text style={styles.toolName}>{g.label}</Text>
-                  <Text style={styles.toolDescription}>{g.hint}</Text>
+                  <Text style={styles.toolDescription}>{g.id === 'calendar' && currentTarget() !== 'android' ? 'Add calendar events as a file to import (asks first)' : TOOL_GROUPS.find(group => group.id === g.id)?.hint ?? ''}</Text>
                 </View>
                 <Switch value={on} onValueChange={(v) => toggleGroup(g.tools, v)}
                   trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={on ? colors.primary : colors.textMuted} />

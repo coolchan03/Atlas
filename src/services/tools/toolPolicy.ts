@@ -38,6 +38,8 @@ const NETWORK_PATTERN = /^github_/;
 /** Risk classes that depend on the action in the tool call, or null for the ordinary sets below. */
 function specialRisk(name: string, args?: Record<string, unknown>): ToolRiskClass | null {
   if (name === 'my_location') return 'sensitive-read';
+  // Saving a draft in Approvals sends nothing and asks nothing: the person acts on it there.
+  if (name === 'queue_for_approval') return 'edit';
   // Lead search reads the public web; turning a lead into a record is a local change.
   if (name === 'find_leads') return args?.action === 'search' || args?.action === 'list' ? 'network' : 'write';
   // Email reads and drafts need no yes; sending always asks the person first.

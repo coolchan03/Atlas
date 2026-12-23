@@ -26,6 +26,8 @@ import { VoiceProfileChips } from '../components/VoiceProfileChips';
 import { AgentWorkbench } from '../components/AgentWorkbench';
 import { Switch } from 'react-native';
 import { canonicalizeToolIds } from '../services/tools/chatTools';
+import { AVAILABLE_TOOLS } from '../services/tools/registry';
+import { toolOfferedHere } from '../services/tools/shellTool';
 
 const PAL_PROFILE_FIELDS: Array<{ key: 'age' | 'occupation' | 'origin' | 'appearance'; label: string; placeholder: string }> = [
   { key: 'age', label: 'Age or generation', placeholder: 'e.g. 26, mid-30s' },
@@ -92,7 +94,15 @@ const TOOL_CHOICES: { id: string; label: string }[] = [
   { id: 'create_web_page', label: 'Build web pages' },
   { id: 'calendar_events', label: 'Read calendar' },
   { id: 'add_calendar_event', label: 'Add calendar events' },
+  { id: 'edit_calendar_event', label: 'Edit calendar events (asks first)' },
   { id: 'draft_message', label: 'Draft texts and emails' },
+  { id: 'ask_person', label: 'Ask the person a question' },
+  { id: 'clipboard_copy', label: 'Copy text to the clipboard' },
+  { id: 'share_text', label: 'Share text with other apps' },
+  { id: 'work_plan', label: 'Set a goal and step plan' },
+  { id: 'work_in_steps', label: 'Do big jobs in small steps' },
+  { id: 'step_plan', label: 'Write a numbered step plan' },
+  { id: 'queue_for_approval', label: 'Put a draft in Approvals' },
   { id: 'schedule_task', label: 'Schedule tasks and reminders' },
   { id: 'remember', label: 'Remember things you tell it' },
   { id: 'my_location', label: 'My location (GPS) and saved places' },
@@ -168,6 +178,10 @@ export const AgentEditScreen: React.FC = () => {
   }, [agentId]); // eslint-disable-line react-hooks/exhaustive-deps -- load once per agent, keep unsaved edits
 
   const advFields = () => buildAdvFields(adv);
+  const offeredToolChoices = TOOL_CHOICES.filter((t) => {
+    const tool = AVAILABLE_TOOLS.find((item) => item.id === t.id);
+    return !!tool && toolOfferedHere(tool);
+  });
 
   useEffect(() => {
     if (existingProject) {
@@ -350,7 +364,7 @@ export const AgentEditScreen: React.FC = () => {
             </View>
             <Switch value={adv.toolsCustom} onValueChange={(v) => setAdv({ ...adv, toolsCustom: v })} />
           </View>
-          {adv.toolsCustom && TOOL_CHOICES.map((t) => {
+          {adv.toolsCustom && offeredToolChoices.map((t) => {
             const on = adv.tools.includes(t.id);
             return (
               <View key={t.id} style={styles.toolRow}>

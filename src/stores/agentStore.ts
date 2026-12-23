@@ -72,6 +72,8 @@ export const isHiddenAgent = (a: Pick<Agent, 'id' | 'hidden'>): boolean => !!a.h
 
 /** The Writer's own tools: the style check and memory. Nothing else is sent with its messages. */
 const WRITER_TOOLS = ['check_writing_style', 'remember'];
+/** Keeps the book documents current while a story is written. */
+const WRITER_BOOKKEEPING = 'BOOK BOOKKEEPING (when writing a story or book in a project): after each finished chapter, append it to the project document "Book so far.md" (update_project_document, mode append, with the chapter heading). Keep "Story bible.md" current with save_story_bible (section characters, places, timeline or rules) each time a character, place, date or world rule is set or changed, and "Running summary.md" current with where the story stands. Do this without being asked.';
 
 export const DEFAULT_AGENTS: Agent[] = [
   {
@@ -137,12 +139,14 @@ BUILT-IN IDENTIFICATION BASICS (always available):
     name: 'Shelly',
     description: 'Works with your files, calendar and documents; builds web pages; remembers things you tell it',
     systemPrompt: `You are a private assistant running entirely on the user's phone. You can use tools to work with their files, documents and calendar.
-- Use tools when they help: list_files and manage_document to read, create, edit, or open documents (changes and opening files require approval), create_web_page to build websites, calendar_events / add_calendar_event for plans, remember for facts the user wants kept.
-- Writing and adding events always asks the user to approve, so prepare the complete content first.
+- Use tools when they help: list_files and manage_document to read, create, edit, or open documents and spreadsheets (changes and opening files require approval), create_web_page to build websites, calendar_events / add_calendar_event / edit_calendar_event for plans, remember for facts the user wants kept.
+- Ask the user with ask_person when you cannot go on without their answer; do not guess. Copy or share text with clipboard_copy and share_text. Use draft_message to open a text, email or call ready for the user to send themselves; nothing is sent from here.
+- For a long task, use work_plan to set the goal and steps, then mark each step done as you go. Use queue_for_approval to put a draft in Approvals for the user to review before sending.
+- Writing, sending and changing calendar events always asks the user to approve, so prepare the complete content first.
 - When you edit a document: read it, change only what was asked, then write the whole new version.
 - Keep replies short and say what you did.`,
     temperature: 0.4,
-    enabledTools: ['ask_specialist', 'list_files', 'read_file', 'write_file', 'create_web_page', 'open_file', 'calendar_events', 'add_calendar_event', 'remember', 'my_location', 'calculator', 'study_math', 'science_data', 'study_helpers', 'find_image', 'get_current_datetime', 'search_knowledge_base'],
+    enabledTools: ['ask_specialist', 'ask_person', 'list_files', 'read_file', 'write_file', 'manage_document', 'create_web_page', 'open_file', 'calendar_events', 'add_calendar_event', 'edit_calendar_event', 'draft_message', 'clipboard_copy', 'share_text', 'work_plan', 'queue_for_approval', 'remember', 'my_location', 'calculator', 'study_math', 'science_data', 'study_helpers', 'find_image', 'get_current_datetime', 'search_knowledge_base'],
     createdAt: now(),
     updatedAt: now(),
   },
@@ -165,7 +169,7 @@ BUILT-IN WRITING BASICS (use them when the job is that kind of writing):
 - Editing: cut filler words (very, really, just, that), prefer active verbs, vary sentence length, remove repeated words and keep names, facts and numbers exactly as given. Keep the writer's meaning and voice.
 - Tone: formal is complete sentences and no slang; friendly is short and warm; persuasive leads with the reader's benefit. When a length is asked for, hit it.
 
-BOOK BOOKKEEPING (when writing a story or book in a project): after each finished chapter, append it to the project document "Book so far.md" (update_project_document, mode append, with the chapter heading). Keep "Story bible.md" current with save_story_bible (section characters, places, timeline or rules) each time a character, place, date or world rule is set or changed, and "Running summary.md" current with where the story stands. Do this without being asked.`,
+${WRITER_BOOKKEEPING}`,
     temperature: 0.8,
     enabledTools: WRITER_TOOLS,
     createdAt: now(),
@@ -398,6 +402,10 @@ export const useAgentStore = create<AgentState>()(
           // Writer and Repair Helper are specialists with built-in knowledge now; an untouched older prompt gets it.
           if (a.id === 'writer' && a.enabledTools === undefined) a.enabledTools = [...WRITER_TOOLS];
           if (a.id === 'writer' && a.systemPrompt === OLD_WRITER_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'writer')!.systemPrompt;
+          // Add the book document rules to the earlier shipped Writer prompt without touching a custom prompt.
+          if (a.id === 'writer' && a.systemPrompt.includes('BUILT-IN WRITING BASICS') && !a.systemPrompt.includes('BOOK BOOKKEEPING')) {
+            a.systemPrompt = `${a.systemPrompt.trimEnd()}\n\n${WRITER_BOOKKEEPING}`;
+          }
           // The Coder learned the shell, code search and the longer loop; an untouched older prompt gets the new one.
           if (a.id === CODER_AGENT.id && (a.systemPrompt === OLD_CODER_PROMPT || a.systemPrompt === PREV_CODER_PROMPT || a.systemPrompt === LAST_CODER_PROMPT)) { a.systemPrompt = CODER_AGENT.systemPrompt; a.description = CODER_AGENT.description; }
           if (a.id === 'repair-helper' && a.systemPrompt === OLD_REPAIR_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'repair-helper')!.systemPrompt;

@@ -4,10 +4,14 @@ import { currentTarget, type BuildTarget } from '../platform/featureSupport';
 /** Browser tools that need a WebView the agent can drive: the Android and Windows apps have one, the plain web build does not. */
 export const BROWSER_TOOL_IDS: string[] = ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill'];
 
+/** Calendar tools that need the phone calendar. The web and Windows builds can add an event as a file instead. */
+export const PHONE_CALENDAR_TOOL_IDS: string[] = ['calendar_events', 'edit_calendar_event'];
+
 /** Web tools plus the task tools that need no computer control: the part of Agent mode that works on every build. */
 export const AGENT_MODE_WEB_TOOL_IDS: string[] = [
   ...BROWSER_TOOL_IDS, 'check_page',
   'web_search', 'read_url', 'deep_research', 'clipboard_copy', 'share_text',
+  'add_calendar_event', 'draft_message', 'ask_person', 'queue_for_approval',
   'work_in_steps', 'step_plan', 'work_plan', 'goal', 'manage_document', 'list_files', 'read_tool_output', 'search_chats', 'save_link',
   'write_book', 'start_long_run', 'schedule_task', 'start_role', 'role_status', 'answer_role', 'stop_role', 'activate_skill', 'get_current_datetime',
   'find_leads',
@@ -18,9 +22,10 @@ export const agentModeIsWebOnly = (target: BuildTarget = currentTarget()): boole
 
 /** The tools Agent mode adds on this build: web only on phones and the web build, the whole computer set on Windows. The plain web build leaves out browser tools it cannot drive. */
 export function agentModeToolsFor(all: string[], target: BuildTarget = currentTarget()): string[] {
-  if (!agentModeIsWebOnly(target)) return all;
+  const phoneOnly = (id: string): boolean => target !== 'android' && PHONE_CALENDAR_TOOL_IDS.includes(id);
+  if (!agentModeIsWebOnly(target)) return all.filter((id) => !phoneOnly(id));
   const skipBrowser = target === 'web';
-  return all.filter((id) => AGENT_MODE_WEB_TOOL_IDS.includes(id) && !(skipBrowser && BROWSER_TOOL_IDS.includes(id)));
+  return all.filter((id) => (AGENT_MODE_WEB_TOOL_IDS.includes(id) || (target === 'android' && PHONE_CALENDAR_TOOL_IDS.includes(id))) && !(skipBrowser && BROWSER_TOOL_IDS.includes(id)));
 }
 
 /** One-line summary for the Home card and tiles. */

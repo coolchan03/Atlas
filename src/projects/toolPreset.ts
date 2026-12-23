@@ -50,7 +50,7 @@ const MACHINE_AND_EXEC_CONTROLS = new Set([
  */
 const LOCAL_WRITE_TOOLS = new Set([
   'manage_document', 'update_project_document', 'save_story_bible', 'statement_to_csv', 'create_web_page',
-  'add_calendar_event', 'draft_message', 'schedule_task', 'make_helper', 'remember', 'queue_for_approval', 'write_book', 'start_long_run',
+  'add_calendar_event', 'edit_calendar_event', 'draft_message', 'schedule_task', 'make_helper', 'remember', 'queue_for_approval', 'write_book', 'start_long_run',
   'sales_outreach', 'practice_clients', 'design_canvas_widget', 'pdf_form_fill', 'job_applications',
   'edit_document', 'edit_spreadsheet', 'edit_presentation', 'edit_pdf',
   'create_document', 'create_spreadsheet', 'create_presentation', 'write_pdf', 'write_file', 'append_file',

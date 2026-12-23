@@ -6,7 +6,7 @@ const load = (opts: { allFiles?: boolean } = {}): { tools: Tools; RNFS: any; Ale
   jest.resetModules();
   installNativeBoundary({ fs: true });
   const rn = require('react-native');
-  for (const k of ['hasAllFilesAccess', 'requestAllFilesAccess', 'storageRoot', 'openFile', 'calendarEvents', 'addCalendarEvent', 'addRepeatingCalendarEvent']) native[k] = jest.fn();
+  for (const k of ['hasAllFilesAccess', 'requestAllFilesAccess', 'storageRoot', 'openFile', 'calendarEvents', 'addCalendarEvent', 'editCalendarEvent', 'addRepeatingCalendarEvent']) native[k] = jest.fn();
   native.hasAllFilesAccess.mockResolvedValue(!!opts.allFiles);
   native.storageRoot.mockResolvedValue('/storage/emulated/0');
   native.calendarEvents.mockResolvedValue([]);
@@ -183,9 +183,18 @@ describe('device tools: calendar, drafts and memory', () => {
     expect(await tools.calendarEvents()).toMatch(/not granted/);
     jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
     expect(await tools.calendarEvents(3, 1)).toMatch(/No events/);
-    native.calendarEvents.mockResolvedValue([{ begin: Date.UTC(2026, 10, 14, 15), end: Date.UTC(2026, 10, 14, 16), allDay: false, title: 'Exam', location: 'Hall' }, { begin: Date.UTC(2026, 10, 15), end: Date.UTC(2026, 10, 16), allDay: true, title: 'Holiday' }]);
+    native.calendarEvents.mockResolvedValue([{ id: '42', begin: Date.UTC(2026, 10, 14, 15), end: Date.UTC(2026, 10, 14, 16), allDay: false, title: 'Exam', location: 'Hall' }, { begin: Date.UTC(2026, 10, 15), end: Date.UTC(2026, 10, 16), allDay: true, title: 'Holiday' }]);
     const out = await tools.calendarEvents();
-    expect(out).toMatch(/Exam @ Hall/); expect(out).toMatch(/Holiday/); expect(out).toMatch(/all day/);
+    expect(out).toMatch(/Exam @ Hall/); expect(out).toMatch(/\[ref: 42\]/); expect(out).toMatch(/Holiday/); expect(out).toMatch(/all day/);
+    expect(await tools.editCalendarEvent({ ref: '42', title: 'Final exam' })).toMatch(/Opened the calendar event for editing/);
+    expect(native.editCalendarEvent).toHaveBeenCalledWith('42', 'Final exam', 0, 0, '', '');
+    expect(await tools.editCalendarEvent({ match: 'exam', start: '2026-11-20T10:00' })).toMatch(/Opened the calendar event for editing/);
+    expect(native.editCalendarEvent).toHaveBeenLastCalledWith('42', '', Date.parse('2026-11-20T10:00'), 0, '', '');
+    expect(await tools.editCalendarEvent({ ref: '42' })).toMatch(/at least one new value/);
+    await expect(tools.editCalendarEvent({ ref: '42', start: 'nonsense' })).rejects.toThrow(/start time/);
+    expect(await tools.editCalendarEvent({ match: 'nothing', title: 'New' })).toMatch(/No event titled/);
+    native.calendarEvents.mockResolvedValue([{ id: '1', title: 'Exam A' }, { id: '2', title: 'Exam B' }]);
+    expect(await tools.editCalendarEvent({ match: 'exam', title: 'New' })).toMatch(/More than one event/);
   });
   it('adds an event, a daily reminder and drafts a message without sending anything', async () => {
     const { tools } = load();

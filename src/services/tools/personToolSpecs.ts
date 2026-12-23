@@ -20,7 +20,7 @@ export const PERSON_TOOL_SPECS: ToolDefinition[] = [
     displayName: 'Read a spreadsheet',
     icon: 'grid',
     description:
-      'Read a CSV spreadsheet file from the Atlas folder into rows (one line per row, cells separated by |). Use it when the person asks about the numbers or rows in a sheet. Only CSV is read for now.',
+      'Read a CSV spreadsheet file from the Atlas folder into rows (one line per row, cells separated by |). Use it when the person asks about the numbers or rows in a sheet.',
     parameters: {
       path: { type: 'string', description: 'Path of the CSV file in the Atlas folder', required: true },
       max_rows: { type: 'string', description: 'Most rows to return (default 50)' },
@@ -31,7 +31,7 @@ export const PERSON_TOOL_SPECS: ToolDefinition[] = [
     name: 'clipboard_copy',
     displayName: 'Copy to clipboard',
     icon: 'copy',
-    description: 'Copy text to the phone clipboard so the person can paste it into another app. Nothing is sent anywhere.',
+    description: 'Copy text to the clipboard so the person can paste it into another app. Nothing is sent anywhere.',
     parameters: {
       text: { type: 'string', description: 'The text to copy', required: true },
     },
@@ -42,7 +42,7 @@ export const PERSON_TOOL_SPECS: ToolDefinition[] = [
     displayName: 'Share text',
     icon: 'share-2',
     description:
-      'Open the phone share sheet with text filled in, so the person picks the app to send it with. Nothing is shared until they pick an app and confirm there.',
+      'Open the share sheet with text filled in, so the person picks the app to send it with. Nothing is shared until they pick an app and confirm there.',
     parameters: {
       text: { type: 'string', description: 'The text to share', required: true },
       title: { type: 'string', description: 'A short title for the share sheet' },

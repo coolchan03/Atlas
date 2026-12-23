@@ -134,6 +134,13 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
       : undefined;
     return runCodingTask(task, { projectId: call.context?.projectId, conversationId: chatId, remember, testFirst, review: call.arguments?.review === true });
   }
+  if (call.name === 'edit_calendar_event') {
+    return DT.editCalendarEvent({
+      ref: String(call.arguments?.ref ?? ''), match: String(call.arguments?.match_title ?? ''),
+      title: String(call.arguments?.title ?? ''), start: String(call.arguments?.start ?? ''), end: String(call.arguments?.end ?? ''),
+      location: String(call.arguments?.location ?? ''), description: String(call.arguments?.description ?? ''),
+    });
+  }
   switch (call.name) {
     case 'web_search': {
       const q = requireString(call, 'query');

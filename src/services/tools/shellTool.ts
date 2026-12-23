@@ -21,10 +21,11 @@ const host = (): ShellHost | undefined => (globalThis as { atlasHost?: ShellHost
 /** True when this build can run shell commands (the Windows app). */
 export const shellAvailable = (): boolean => typeof host()?.shell?.run === 'function';
 
-/** True when this build offers the tool: a Windows-only tool is hidden on Android and the web, and a browser tool is hidden on the plain web build, which has no WebView the agent can drive. */
+/** True when this build offers the tool: a Windows-only tool is hidden on Android and the web, a browser tool is hidden on the plain web build (no WebView the agent can drive), and a phone calendar tool is hidden where there is no phone calendar. */
 export const toolOfferedHere = (tool: ToolDefinition): boolean => {
   if (tool.windowsOnly && !shellAvailable()) return false;
   if (tool.needsWebView && currentTarget() === 'web') return false;
+  if (tool.deviceCalendar && currentTarget() !== 'android') return false;
   return true;
 };
 
