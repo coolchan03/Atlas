@@ -23,5 +23,6 @@ it('renders a generated post with the generated label', () => {
     />,
   );
   expect(view.getByText('My starter smells like pears')).toBeTruthy();
+  expect(view.getByTestId('feed-fiction-banner').props.children).toMatch(/invented fiction/i);
   expect(view.getByTestId('feed-generated-label').props.children).toBe(GENERATED_LABEL);
 });

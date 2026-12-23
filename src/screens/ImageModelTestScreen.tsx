@@ -10,6 +10,7 @@ import { useAppStore } from '../stores';
 import { activeModelService } from '../services/activeModelService';
 import { imageGenerationService } from '../services/imageGenerationService';
 import { localDreamGeneratorService, type NativeImageRuntimeStatus } from '../services/localDreamGenerator';
+import { describeGpuProbe, describeGpuProbeError } from '../services/imageGpuProbe';
 import { hardwareService } from '../services/hardware';
 import { selectImageAccelerator, imageComputeMode } from '../services/imageAcceleratorSelection';
 import type { GeneratedImage, ONNXImageModel } from '../types';
@@ -17,6 +18,7 @@ import { imageTestPreset, type ImageTestMode } from '../utils/nativeImageTuning'
 import { isOverridableMemoryError } from '../utils/modelLoadErrors';
 import { getMissingImageSupportGuides, isRunnableNativeModel, imageFamilyDisplay } from '../utils/nativeImageCompatibility';
 import { HUE, ON_COLOR } from '../design/hues';
+import { ErrorState } from '../components/ErrorState';
 import { SPACING, FONT_SIZE } from '../constants';
 
 const COLOR_FFF = ON_COLOR;
@@ -24,7 +26,7 @@ const COLOR_B78A26 = HUE.brass;
 const uiStyles = StyleSheet.create({
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
-  backButton: { padding: 6 },
+  backButton: { padding: 6, minWidth: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerTitle: { fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: SPACING.sm },
   content: { padding: SPACING.md, paddingBottom: 56, maxWidth: 850, width: '100%', alignSelf: 'center' },
   modelName: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
@@ -37,7 +39,7 @@ const uiStyles = StyleSheet.create({
   centeredTop: { marginTop: SPACING.md, alignItems: 'center' },
   buttonLabel: { fontWeight: '400' },
   probeResult: { marginTop: 9 },
-  shareButton: { paddingVertical: 7 },
+  shareButton: { minHeight: 44, justifyContent: 'center' as const },
   centered: { alignItems: 'center' },
   primaryButton: { padding: SPACING.md, borderRadius: 10, marginTop: SPACING.md },
   primaryButtonText: { color: COLOR_FFF, fontWeight: '400' },
@@ -306,13 +308,13 @@ export const ImageModelTestScreen: React.FC = () => {
   return (
     <SafeAreaView style={[uiStyles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={uiStyles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={uiStyles.backButton}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={uiStyles.backButton}>
           <Icon name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={[{ color: colors.text }, uiStyles.headerTitle]}>Test image model</Text>
       </View>
       <ScrollView contentContainerStyle={uiStyles.content}>
-        {!model ? <Text style={{ color: colors.error }}>Image model not found.</Text> : <>
+        {!model ? <ErrorState message="Image model not found" retry={{ label: 'Go back', onPress: () => navigation.goBack() }} /> : <>
           <View style={card}>
             <Text style={[{ color: colors.text }, uiStyles.modelName]}>{model.name}</Text>
             <Text style={[{ color: colors.textSecondary }, uiStyles.testNote]}>Fixed test: yellow smiley face, seed 42, no LLM prompt rewriting.</Text>
@@ -322,7 +324,7 @@ export const ImageModelTestScreen: React.FC = () => {
                 ['quick', 'Short render'],
                 ['quality', 'Quality render'],
               ] as const).map(([key, label]) => (
-                <TouchableOpacity key={key} disabled={running}
+                <TouchableOpacity key={key} disabled={running} accessibilityRole="button" accessibilityState={{ selected: testMode === key }}
                   onPress={() => setTestMode(key)}
                   style={bordered(testMode === key ? colors.primary : colors.border)}>
                   <Text style={{ color: testMode === key ? colors.primary : colors.textSecondary }}>{label}</Text>
@@ -345,7 +347,7 @@ export const ImageModelTestScreen: React.FC = () => {
                 <Switch disabled={running} value={includeUpscaler} onValueChange={setIncludeUpscaler} />
               </View>
               <Text style={[{ color: colors.textMuted }, uiStyles.smallText]}>Both off by default. RealESRGAN_x4plus.pth is a 4x upscaler, not a style LoRA.</Text>
-              <TouchableOpacity disabled={running || probingGpu} onPress={checkGpu}
+              <TouchableOpacity disabled={running || probingGpu} onPress={checkGpu} accessibilityRole="button" accessibilityState={{ disabled: running || probingGpu }}
                 style={[bordered(colors.primary), uiStyles.centeredTop]}>
                 <Text style={[{ color: colors.primary }, uiStyles.buttonLabel]}>
                   {probingGpu ? 'Checking GPU hardware…' : 'Check GPU without loading Anima'}
@@ -354,8 +356,10 @@ export const ImageModelTestScreen: React.FC = () => {
               {gpuDiagnostic && (
                 <View style={uiStyles.probeResult}>
                   <Text selectable style={[{ color: gpuDiagnostic.enumerated ? colors.text : colors.error }, uiStyles.smallText]}>
-                    {gpuDiagnostic.enumerated ? 'GPU device recognized.' : 'GPU probe inconclusive.'}
-                    {' '}Graphics support: {gpuDiagnostic.androidVulkanFeature ? 'yes' : 'not advertised'}.
+                    {describeGpuProbe(gpuDiagnostic)}
+                  </Text>
+                  <Text selectable style={[{ color: colors.textMuted }, uiStyles.smallText]}>
+                    Graphics support: {gpuDiagnostic.androidVulkanFeature ? 'yes' : 'not advertised'}.
                     {' '}Backend: {gpuDiagnostic.backend}.
                     {' '}Native log: {gpuDiagnostic.nativeOutput}
                   </Text>
@@ -363,22 +367,20 @@ export const ImageModelTestScreen: React.FC = () => {
                     void Share.share({ message:
                       `Atlantis GPU probe - ${gpuDiagnostic.detail 
                       }\nDevice list: ${gpuDiagnostic.nativeOutput}` }).catch(() => {});
-                  }} style={uiStyles.shareButton}>
+                  }} style={uiStyles.shareButton} accessibilityRole="button" accessibilityLabel="Share GPU diagnostics">
                     <Text style={[{ color: colors.primary }, uiStyles.smallText]}>Share GPU diagnostics</Text>
                   </TouchableOpacity>
                 </View>
               )}
-              {gpuProbeError && <Text selectable style={[{ color: colors.error }, uiStyles.smallText]}>
-                GPU check error: {gpuProbeError}
-              </Text>}
+              {gpuProbeError && <ErrorState message={`GPU check error: ${describeGpuProbeError(gpuProbeError)}`} retry={{ label: 'Check again', onPress: () => { void checkGpu(); }, disabled: probingGpu }} />}
             </>}
-            <TouchableOpacity onPress={running ? stop : () => doTest()} style={[uiStyles.centered, { backgroundColor: running ? colors.error : colors.primary }, uiStyles.primaryButton]}>
+            <TouchableOpacity onPress={running ? stop : () => doTest()} accessibilityRole="button" accessibilityLabel={running ? 'Cancel test' : decision || failure ? 'Test again' : 'Start test'} style={[uiStyles.centered, { backgroundColor: running ? colors.error : colors.primary }, uiStyles.primaryButton]}>
               <Text style={uiStyles.primaryButtonText}>
                 {running ? `Cancel test · ${fmt(elapsed)}` : decision || failure ? 'Test again' : 'Start test'}
               </Text>
             </TouchableOpacity>
             {canForce && !running && (
-              <TouchableOpacity testID="model-test-load-anyway" onPress={() => doTest(true)} style={[uiStyles.loadAnywayButton, { borderColor: colors.error }, uiStyles.loadAnywayInner]}>
+              <TouchableOpacity testID="model-test-load-anyway" onPress={() => doTest(true)} accessibilityRole="button" style={[uiStyles.loadAnywayButton, { borderColor: colors.error }, uiStyles.loadAnywayInner]}>
                 <Text style={{ color: colors.error }}>Load anyway</Text>
                 <Text style={[{ color: colors.textMuted }, uiStyles.loadAnywayNote]}>May close other apps or crash if memory runs out</Text>
               </TouchableOpacity>
@@ -425,7 +427,7 @@ export const ImageModelTestScreen: React.FC = () => {
               {!!item.detail && <Text style={[{ color: colors.textSecondary }, uiStyles.detailText]}>{item.detail}</Text>}
             </View>
           </View>)}
-          {!!failure && <View style={card}><Text style={{ color: colors.error }}>Test failed: {failure}</Text></View>}
+          {!!failure && <View style={card}><ErrorState message={`Test failed: ${failure}`} /></View>}
           {!!result && <View style={card}>
             <Text style={[{ color: colors.text }, uiStyles.resultTitle]}>Generated image · {fmt(elapsed)}</Text>
             <Image source={{ uri: imageUri }} resizeMode="contain"

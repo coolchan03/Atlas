@@ -159,9 +159,9 @@ const CodingModeBanner: React.FC<{ colors: ColorsType }> = ({ colors }) => (
 
 /** A small icon beside the chat title: eye-off for a private chat, code for a coding chat, nothing for a normal one. */
 function ChatKindIcon({ conversation, styles, colors }: { conversation?: { isPrivate?: boolean; kind?: string; agentId?: string | null } | null; styles: any; colors: any }) {
-  if (conversation?.isPrivate) return <Icon name="eye-off" size={13} color={colors.textMuted} style={styles.remoteIcon} accessibilityLabel="Private chat, not saved" testID="private-chat-indicator" />;
-  if (conversation?.kind === 'agent') return <Icon name="cpu" size={13} color={colors.primary} style={styles.remoteIcon} accessibilityLabel="Agent mode chat" testID="agent-chat-indicator" />;
-  if (conversation?.kind === 'coding' || conversation?.agentId === 'coder') return <Icon name="code" size={13} color={colors.textMuted} style={styles.remoteIcon} accessibilityLabel="Coding chat" testID="coding-chat-indicator" />;
+  if (conversation?.isPrivate) return <Icon name="eye-off" size={13} color={colors.textMuted} style={styles.headerKindIcon} accessibilityLabel="Private chat, not saved" testID="private-chat-indicator" />;
+  if (conversation?.kind === 'agent') return <Icon name="cpu" size={13} color={colors.primary} style={styles.headerKindIcon} accessibilityLabel="Agent mode chat" testID="agent-chat-indicator" />;
+  if (conversation?.kind === 'coding' || conversation?.agentId === 'coder') return <Icon name="code" size={13} color={colors.textMuted} style={styles.headerKindIcon} accessibilityLabel="Coding chat" testID="coding-chat-indicator" />;
   return null;
 }
 

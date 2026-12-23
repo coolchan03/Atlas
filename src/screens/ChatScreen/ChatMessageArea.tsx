@@ -34,6 +34,7 @@ import { LiveShellCard } from '../../coding/LiveShellCard';
 import { ToolsStoppedBanner } from '../../services/tools/ToolsStoppedBanner';
 import { CodingSplit, useCodingPanel } from '../../coding/CodingSidePanel';
 import { FONT_SIZE } from '../../constants';
+import { useStableComposerKey } from './useStableComposerKey';
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -198,6 +199,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const keyboardVisible = useKeyboardVisible();
   const footerPaddingBottom = computeFooterPaddingBottom(keyboardVisible, insets.bottom);
   const scope = composerScope(chat);
+  const composerKey = useStableComposerKey(chat.activeConversationId, scope.key);
   const isAgentChat = isAgentChatOf(chat);
   // An example task tapped in an empty Agent mode chat fills the box once; it is cleared on send and on chat change.
   const [tryAsk, setTryAsk] = useState<{ text: string; for: string | null; nonce: number } | null>(null);
@@ -377,7 +379,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         {!chat.activeModelInfo?.isRemote && <SlowReplyHint />}
         <AttachStep index={[3, 15]} fill>
           <ChatInput
-            key={scope.key}
+            key={composerKey}
             starterText={pickStarter(scope.starter, tryAskText)}
             starterNonce={tryAsk?.nonce}
             onSend={composerSend}

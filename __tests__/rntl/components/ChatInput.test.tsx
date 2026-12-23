@@ -394,6 +394,17 @@ describe('ChatInput', () => {
       expect(getByTestId('stop-button')).toBeTruthy();
     });
 
+    it('keeps the message box editable and accepts typing while the reply streams', () => {
+      const { getByTestId } = render(
+        <ChatInput {...defaultProps} isGenerating={true} onStop={jest.fn()} />
+      );
+      const input = getByTestId('chat-input');
+      expect(input.props.editable).toBe(true);
+      fireEvent.changeText(input, 'next message');
+      expect(input.props.value).toBe('next message');
+      expect(getByTestId('send-button')).toBeTruthy();
+    });
+
     it('calls onStop when stop button is pressed', () => {
       const onStop = jest.fn();
       const { getByTestId } = render(

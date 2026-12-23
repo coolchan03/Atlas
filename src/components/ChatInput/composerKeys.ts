@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { currentTarget } from '../../platform/featureSupport';
 
 export interface ComposerKey {
   key: string;
@@ -10,11 +10,20 @@ export interface ComposerKey {
 }
 
 /**
- * On a keyboard (the Windows app): Enter or Ctrl+Enter sends, Shift+Enter starts a new line. Phones keep Enter as a new line,
- * because their send button is the way to send. Typing with an input method (isComposing) never sends.
+ * The keyboard layout the app is running on. The web build's Platform.OS shim reports 'android' so native modules keep
+ * their Android paths; a real browser or the Windows shell is found from the document or the desktop bridge instead.
  */
-export function sendsOnKey(e: ComposerKey, os: string = Platform.OS): boolean {
-  if (os !== 'web' || e.key !== 'Enter' || e.isComposing) return false;
+function keyboardTarget(): string {
+  if (currentTarget() === 'windows') return 'windows';
+  return typeof (globalThis as { document?: unknown }).document !== 'undefined' ? 'web' : 'android';
+}
+
+/**
+ * On a keyboard (the Windows app or a browser): Enter or Ctrl+Enter sends, Shift+Enter starts a new line. Phones keep
+ * Enter as a new line, because their send button is the way to send. Typing with an input method (isComposing) never sends.
+ */
+export function sendsOnKey(e: ComposerKey, os: string = keyboardTarget()): boolean {
+  if ((os !== 'web' && os !== 'windows') || e.key !== 'Enter' || e.isComposing) return false;
   return !e.shiftKey && !e.altKey;
 }
 

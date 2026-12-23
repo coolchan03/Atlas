@@ -95,9 +95,13 @@ function probe(api) {
   const nativeOutput = summarize(output, r.status ?? -1, !!timedOut);
   const dev = r.status === 0 ? parseDevices(output)[0] : null;
   vulkanDevice = dev ? dev.name : null;
-  return dev
-    ? { enumerated: true, backend: 'GPU', detail: `GPU ${dev.name}: ${dev.description}`, nativeOutput }
-    : { enumerated: false, backend: 'GPU (unverified)', detail: `Native GPU probe inconclusive. ${nativeOutput.slice(-360)}`, nativeOutput };
+  if (dev) return { enumerated: true, backend: 'GPU', detail: `GPU ${dev.name}: ${dev.description}`, nativeOutput };
+  const status = r.status ?? -1;
+  const reason = WINDOWS_EXIT_REASONS[status >>> 0] || WINDOWS_EXIT_REASONS[status];
+  const detail = reason
+    ? `No usable GPU was found. ${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`
+    : `Native GPU probe inconclusive. ${nativeOutput.slice(-360)}`;
+  return { enumerated: false, backend: 'GPU (unverified)', detail, nativeOutput };
 }
 
 // ---- reading sd-cli's output ----------------------------------------------------------------------

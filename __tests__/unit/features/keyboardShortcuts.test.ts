@@ -50,6 +50,7 @@ describe('more Windows shortcuts', () => {
   it('the chat box sends on Enter on Windows, and keeps Shift+Enter and phones as a new line', () => {
     const { sendsOnKey, composerKeyHandler } = require('../../../src/components/ChatInput/composerKeys');
     expect(sendsOnKey({ key: 'Enter' }, 'web')).toBe(true);
+    expect(sendsOnKey({ key: 'Enter' }, 'windows')).toBe(true);
     expect(sendsOnKey({ key: 'Enter', ctrlKey: true }, 'web')).toBe(true);
     expect(sendsOnKey({ key: 'Enter', shiftKey: true }, 'web')).toBe(false);
     expect(sendsOnKey({ key: 'Enter', isComposing: true }, 'web')).toBe(false);
