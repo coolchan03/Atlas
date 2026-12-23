@@ -2,6 +2,8 @@
  * Job applications, as plain data: one entry per job the person is going after, with its posting, stage, dates, a
  * follow-up day, the company notes and the cover letter written for it. Pure, so it is tested without the phone.
  */
+import type { JobApplicationFlow } from './jobFlow';
+
 export type JobStage = 'saved' | 'applied' | 'interview' | 'offer' | 'rejected' | 'withdrawn';
 
 export const JOB_STAGES: Array<{ id: JobStage; label: string }> = [
@@ -30,6 +32,8 @@ export interface Job {
   coverLetter?: string;
   /** The tailored resume kept in Resume tools. */
   resumeId?: string;
+  /** Recorded application steps: tailoring, cover letter, review, approval and recorded submission. */
+  application?: JobApplicationFlow;
   createdAt: number;
   updatedAt: number;
 }

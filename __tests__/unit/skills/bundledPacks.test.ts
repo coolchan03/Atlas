@@ -12,7 +12,7 @@ describe('bundled full skill packs', () => {
     expect(SOCIAL_SKILLS).toHaveLength(106);
     expect(SELLBIRD_SKILLS).toHaveLength(22);
     expect(EASEL_SKILLS).toHaveLength(119);
-    expect(PACK_SKILLS).toHaveLength(248);
+    expect(PACK_SKILLS).toHaveLength(591);
     expect(SELLBIRD_RESOURCES).toHaveLength(22);
   });
 

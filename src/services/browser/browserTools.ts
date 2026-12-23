@@ -24,6 +24,7 @@ function browserSummary(name: string, args: Record<string, unknown>): string {
   if (name === 'browse_scroll') return `scrolled ${String(args.direction ?? 'down')}`;
   if (name === 'browse_back') return 'went back one page';
   if (name === 'browse_key') return `pressed ${String(args.key ?? '?')}`;
+  if (name === 'browse_resume') return 'resumed after the person acted';
   return 'read the page';
 }
 
@@ -44,7 +45,9 @@ async function autofill(jobName = ''): Promise<string> {
     if (!job) return `No single saved job matches "${jobName}". Use job_applications list to see them, or leave out job to fill only your profile.`;
     coverLetter = job.coverLetter;
   }
-  const plan = planAutofill((await browserService.read()).elements, useAutofillProfile.getState().profile, { coverLetter });
+  const page = await browserService.read();
+  if (page.handoff?.active && page.handoff.blocking) return `${page.handoff.message} Nothing was filled.`;
+  const plan = planAutofill(page.elements, useAutofillProfile.getState().profile, { coverLetter });
   if (plan.length === 0) return 'No empty field on this page matches the autofill profile. Type into the fields with browse_type instead.';
   const filled: string[] = [];
   const declined: string[] = [];
@@ -87,8 +90,14 @@ async function dispatchBrowserTool(name: string, args: Record<string, unknown>):
       const snap = await browserService.open(normalizeBrowseUrl(raw), requestOpen);
       return formatSnapshot(snap);
     }
-    case 'browse_read':
-      return formatSnapshot(await browserService.read());
+    case 'browse_read': {
+      const page = Number(args.page);
+      const find = String(args.find ?? '').trim();
+      const options = { page: Number.isInteger(page) && page > 0 ? page : undefined, find };
+      return formatSnapshot(await browserService.read(options), options);
+    }
+    case 'browse_resume':
+      return browserService.resumeHandoff();
     case 'browse_click': {
       const id = Number(args.id);
       if (!Number.isInteger(id)) throw new Error('Give the number of the thing to press, from the page you read.');

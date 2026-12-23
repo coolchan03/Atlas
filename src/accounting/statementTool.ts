@@ -8,6 +8,9 @@ import { emptyRules } from './bankStatements/classify';
 import { readStatementOnDevice } from './bankStatements/readOnDevice';
 import { processStatement, type StatementResult } from './bankStatements/processStatement';
 import { yearFromName } from './bankStatements/readStatement';
+import {
+  formatStatementEvidence, getLastStatementRunLog, statementEvidence, statementEvidenceJson,
+} from './bankStatements/statementAudit';
 import { documentService } from '../services/documentService';
 import { useChatStore } from '../stores/chatStore';
 import type { ToolDefinition } from '../services/tools/types';
@@ -134,7 +137,17 @@ async function statementFromAttachment(found: NonNullable<ReturnType<typeof atta
   if (found.uri && (found.name.toLowerCase().endsWith('.pdf') || found.type === 'image' || STATEMENT_IMAGE.test(found.name))) {
     // Always use the page reader for PDFs. A non-empty PDF can still mix selectable and
     // scanned pages; collapsing it to one text string skipped OCR and hid missing pages.
-    return documentService.withLocalCopy(found.uri, found.name, (path) => readStatementOnDevice({ name: found.name, path }, { year: sourceYear }));
+    try {
+      return await documentService.withLocalCopy(found.uri, found.name, (path) => readStatementOnDevice({ name: found.name, path }, { year: sourceYear }));
+    } catch (error) {
+      // First-use native PDF conversion can be unavailable. Fall back to the saved text when the document
+      // reader can supply enough of it; otherwise keep the original error so the person gets a truthful reason.
+      const fallback = found.uri ? await documentService.textFromPicked(found.uri, found.name, WHOLE_FILE_CHARS).catch(() => '') : '';
+      if (fallback && fallback.replace(/\s/g, '').length >= 40) {
+        return processStatement({ fileName: found.name, pages: [{ text: fallback, source: 'text' }] }, emptyRules(), { year: sourceYear });
+      }
+      throw error;
+    }
   }
   const text = await wholeText(found);
   if (text.replace(/\s/g, '').length < 40) throw new Error(`"${found.name}" has no readable text. Attach the PDF or page image to this chat so Atlantis can run OCR, then use a vision model only if the balance check still fails.`);
@@ -155,11 +168,16 @@ export async function runStatementTool(args: Record<string, unknown>, conversati
   }
   if (!statement.rows.length) {
     const notes = statement.notes.length ? `\n\n${statement.notes.join('\n')}` : '';
-    return `Found no transactions in "${found.name}". The statement may not contain readable transaction lines.${notes}`;
+    const failedStages = getLastStatementRunLog()?.stages.filter((stage) => !stage.ok).map((stage) => stage.stage) ?? [];
+    const trace = failedStages.length ? `\n\nFailed steps: ${failedStages.join(', ')}.` : '';
+    return `Found no transactions in "${found.name}". The statement may not contain readable transaction lines.${notes}${trace}`;
   }
   const stem = (found.name.replace(/\.[^.]+$/, '') || 'statement').replace(/[^\w.-]+/g, '_');
   const DT = require('../atlasTools/deviceTools') as typeof import('../atlasTools/deviceTools');
   const csv = statementCsvForChat(statement);
   const saved = await DT.writeFile(`Statements/${stem}.csv`, csv, conversationId ? { conversationId } : false).catch((e: unknown) => `The CSV could not be saved: ${e instanceof Error ? e.message : 'unknown error'}.`);
-  return `${describeProcessedStatement(found.name, statement)}\n\n${saved}`;
+  const evidence = statementEvidence(statement, { rawText: pasted });
+  const evidenceSaved = await DT.writeFile(`Statements/${stem}.evidence.json`, statementEvidenceJson(statement, evidence), conversationId ? { conversationId } : false)
+    .then(() => `Statements/${stem}.evidence.json`).catch(() => null);
+  return `${describeProcessedStatement(found.name, statement)}\n\n${saved}\n\n${formatStatementEvidence(evidence)}${evidenceSaved ? `\nEvidence file: ${evidenceSaved}` : ''}`;
 }

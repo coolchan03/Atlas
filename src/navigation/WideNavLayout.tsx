@@ -7,7 +7,7 @@ import { TelegramBridgeHost } from '../messaging/TelegramBridgeHost';
 import { currentTarget } from '../platform/featureSupport';
 import { useShell } from '../design/useShell';
 import { useShellPrefs } from '../design/shellPrefs';
-import { SIZES } from '../design/tokens';
+import { computeWindowGeometry, INSPECTOR_DEFAULT } from '../workspace/windowLayout';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 import { PaneDivider } from '../windowsHost/PaneDivider';
 import { DesktopNav } from '../windowsHost/DesktopNav';
@@ -15,10 +15,9 @@ import { DesktopInspector } from '../windowsHost/DesktopInspector';
 import { WorkspaceTabs } from '../windowsHost/WorkspaceTabs';
 import { ExpandedItem } from '../windowsHost/ExpandedItem';
 import { LayoutsSheet } from '../windowsHost/LayoutsSheet';
-import { SIDEBAR_DEFAULT, SPLIT_DEFAULT, SPLIT_MIN, useDesktopLayout } from '../windowsHost/desktopLayout';
+import { SIDEBAR_DEFAULT, SPLIT_DEFAULT, useDesktopLayout } from '../windowsHost/desktopLayout';
 import { setWorkspacePresenter } from '../widgets/host';
 import { DesktopSplitPane } from './DesktopSplitPane';
-import { INSPECTOR_DEFAULT } from '../windowsHost/savedLayouts';
 import { showTab } from '../windowsHost/workspaceActions';
 import { tabKey } from '../windowsHost/workspaceTabs';
 import { storesReady } from '../windowsHost/storesReady';
@@ -60,18 +59,20 @@ export const openOnChat = (tries = 100): void => openOnStart(true, tries);
 /** For tests: lets openOnStart run again. */
 export const resetOpenOnChat = (): void => { started = false; };
 
-/** The pane beside the main tab, kept so the main tab never gets narrower than SIZES.minPane. 0 when it does not fit. */
+/** The pane beside the main tab, kept so the main tab never gets narrower than the minimum pane width. 0 when it does not fit. */
 export function fitSplit(wanted: number, area: number): number {
-  const room = area - SIZES.minPane;
-  if (room < SPLIT_MIN) return 0;
-  return Math.max(SPLIT_MIN, Math.min(wanted, room));
+  return computeWindowGeometry({
+    availableWidth: area, sidebarWidth: 0, sidebarCollapsed: true, inspectorOpen: false,
+    inspectorWidth: INSPECTOR_DEFAULT, inspectorDock: 'right', splitOpen: true, splitWidth: wanted,
+  }).beside;
 }
 
-/** The inspector's width, kept so the main pane never gets narrower than SIZES.minPane. 0 when it does not fit. */
+/** The inspector's width, kept so the main pane never gets narrower than the minimum pane width. 0 when it does not fit. */
 export function fitInspector(wanted: number, area: number): number {
-  const room = area - SIZES.minPane;
-  if (room < SIZES.inspector.min) return 0;
-  return Math.max(SIZES.inspector.min, Math.min(wanted, room, SIZES.inspector.max));
+  return computeWindowGeometry({
+    availableWidth: area, sidebarWidth: 0, sidebarCollapsed: true, inspectorOpen: true,
+    inspectorWidth: wanted, inspectorDock: 'right', splitOpen: false, splitWidth: 0,
+  }).inspector;
 }
 
 /**
@@ -96,6 +97,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
   const setSidebarWidth = useDesktopLayout((s) => s.setSidebarWidth);
   const inspectorWidth = useDesktopLayout((s) => s.inspectorWidth);
   const setInspectorWidth = useDesktopLayout((s) => s.setInspectorWidth);
+  const inspectorDock = useDesktopLayout((s) => s.inspectorDock);
   const inspectorOpen = useShellPrefs((s) => s.inspectorOpen);
   const split = useDesktopLayout((s) => !!s.split);
   const splitWidth = useDesktopLayout((s) => s.splitWidth);
@@ -119,36 +121,48 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
     </>
   );
   if (shell.kind !== 'desktop') return <View style={styles.fill}>{children}{common}</View>;
+  // The shared window rules decide the sidebar, inspector, split pane and main pane widths and which side the inspector docks on.
   const area = Math.max(0, (shell.panes[0]?.width ?? 0) + (shell.panes[1]?.width ?? 0));
-  const inspector = inspectorOpen ? fitInspector(inspectorWidth, area) : 0;
-  const beside = split ? fitSplit(splitWidth, area - inspector) : 0;
+  const windowWidth = area + shell.navWidth;
+  const availableWidth = Math.max(0, windowWidth - (shell.navCollapsed ? shell.navWidth : 0));
+  const geometry = computeWindowGeometry({
+    availableWidth, sidebarWidth: shell.navCollapsed ? SIDEBAR_DEFAULT : shell.navWidth, sidebarCollapsed: shell.navCollapsed,
+    inspectorOpen, inspectorWidth, inspectorDock, splitOpen: split, splitWidth,
+  });
+  const inspector = geometry.inspectorVisible ? geometry.inspector : 0;
+  const beside = geometry.besideVisible ? geometry.beside : 0;
+  const inspectorPane = inspector ? (
+    <>
+      <PaneDivider width={inspector} invert onResize={setInspectorWidth} onReset={() => setInspectorWidth(INSPECTOR_DEFAULT)}
+        accessibilityLabel="Drag to resize the inspector" testID="inspector-divider" />
+      <DesktopInspector width={inspector} />
+    </>
+  ) : null;
+  const workspace = (
+    <View style={styles.fill} testID="desktop-workspace">
+      <WorkspaceTabs />
+      <View style={styles.row}>
+        <WideFrameContext.Provider value><View style={styles.fill}>{children}</View></WideFrameContext.Provider>
+        {beside ? (
+          <>
+            <PaneDivider width={beside} invert onResize={setSplitWidth} onReset={() => setSplitWidth(SPLIT_DEFAULT)}
+              accessibilityLabel="Drag to resize the pane beside" testID="split-divider" />
+            <DesktopSplitPane width={beside} />
+          </>
+        ) : null}
+      </View>
+    </View>
+  );
   return (
     <View style={styles.row} testID="desktop-shell">
       <DesktopNav />
-      {shell.navCollapsed ? null : (
+      {geometry.sidebarVisible ? (
         <PaneDivider width={sidebarWidth} onResize={setSidebarWidth} onReset={() => setSidebarWidth(SIDEBAR_DEFAULT)}
           accessibilityLabel="Drag to resize the sidebar" testID="sidebar-divider" />
-      )}
-      <View style={styles.fill} testID="desktop-workspace">
-        <WorkspaceTabs />
-        <View style={styles.row}>
-          <WideFrameContext.Provider value><View style={styles.fill}>{children}</View></WideFrameContext.Provider>
-          {beside ? (
-            <>
-              <PaneDivider width={beside} invert onResize={setSplitWidth} onReset={() => setSplitWidth(SPLIT_DEFAULT)}
-                accessibilityLabel="Drag to resize the pane beside" testID="split-divider" />
-              <DesktopSplitPane width={beside} />
-            </>
-          ) : null}
-        </View>
-      </View>
-      {inspector ? (
-        <>
-          <PaneDivider width={inspector} invert onResize={setInspectorWidth} onReset={() => setInspectorWidth(INSPECTOR_DEFAULT)}
-            accessibilityLabel="Drag to resize the inspector" testID="inspector-divider" />
-          <DesktopInspector width={inspector} />
-        </>
       ) : null}
+      {inspectorPane && geometry.inspectorDock === 'left' ? <View style={styles.row} testID="inspector-slot-left">{inspectorPane}</View> : null}
+      {workspace}
+      {inspectorPane && geometry.inspectorDock === 'right' ? <View style={styles.row} testID="inspector-slot-right">{inspectorPane}</View> : null}
       <ExpandedItem />
       <LayoutsSheet />
       {common}

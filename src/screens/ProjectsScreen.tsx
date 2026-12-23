@@ -4,6 +4,7 @@ import {
   View,
   Text,
   FlatList,
+  TextInput,
   TouchableOpacity,
   Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -28,7 +29,8 @@ import { TYPOGRAPHY, SPACING } from '../constants';
 import { useProjectStore, useChatStore } from '../stores';
 import { deleteProjectWithUndo } from '../projects/undoProjectDelete';
 import { Project } from '../types';
-import { listRows, type Row } from '../stores/projectTree';
+import { listRows, searchProjects, type Row } from '../stores/projectTree';
+import { projectPaneLayout } from '../projects/projectLayout';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { ProjectPreviewPane } from '../projects/ProjectPreviewPane';
 import { ShellyArt } from '../assistant/ShellyArt';
@@ -37,6 +39,14 @@ type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'ProjectsTab'>,
   NativeStackNavigationProp<RootStackParamList>
 >;
+
+/** The folder path shown under a project row only when a search is active and the project sits inside a folder. */
+const searchPathText = (pathText?: string): string | undefined => (pathText && pathText.includes(' / ') ? pathText : undefined);
+/** Screen-reader label for one project row. */
+const projectRowLabel = (item: Project, chatCount: number, pathText?: string): string => {
+  if (item.pinVerifier) return 'Locked project';
+  return `${item.name}${pathText ? `, in ${pathText}` : ''}, ${chatCount} chats`;
+};
 
 export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after New (the phone's More actions). */ headerAccessory?: React.ReactNode }> = ({ embedded = false, headerAccessory }) => {
   const navigation = useNavigation<NavigationProp>();
@@ -47,7 +57,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
   // The room this screen really has (a desktop split pane can be far narrower than the window). A list beside a preview
   // needs the list's width plus a readable preview; below that the preview would shrink to a sliver, so show the list alone.
   const [roomWidth, setRoomWidth] = useState(0);
-  const split = roomWidth >= SPLIT_MIN_WIDTH;
+  const split = projectPaneLayout(roomWidth).split;
   const styles = useThemedStyles(createStyles);
   const { projects: everyProject, updateProject } = useProjectStore();
   // Learn a language has its own tab and screen: its chats are reached from there.
@@ -58,6 +68,14 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
   const [openFolders, setOpenFolders] = useState<Set<string>>(new Set());
   const [menuProject, setMenuProject] = useState<Project | null>(null);
   const toggleFolder = (id: string) => setOpenFolders((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  // Search looks inside every folder at any depth, even folders that are closed (audit E05).
+  const [query, setQuery] = useState('');
+  const searching = query.trim().length > 0;
+  const hits = searching ? searchProjects(projects, query) : [];
+  const searchPaths = new Map<string, string>(hits.map((hit): [string, string] => [hit.project.id, hit.path.join(' / ')]));
+  const rows: Row<Project>[] = searching
+    ? hits.map((hit) => ({ project: hit.project, depth: 0, folder: false, open: false }))
+    : listRows(projects, openFolders, (a, b) => Number(!!b.isPinned) - Number(!!a.isPinned) || b.updatedAt.localeCompare(a.updatedAt));
 
   // Get chat count for a project
   const getChatCount = (projectId: string) => {
@@ -122,6 +140,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
     const item = row.project;
     const chatCount = getChatCount(item.id);
     const inside = projects.filter((p) => p.parentId === item.id).length;
+    const pathText = searchPathText(searching ? searchPaths.get(item.id) : undefined);
 
     return (
       <Swipeable
@@ -136,7 +155,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
           onPress={() => handleProjectPress(item)}
           onLongPress={() => setMenuProject(item)}
           accessibilityRole="button"
-          accessibilityLabel={item.pinVerifier ? 'Locked project' : `${item.name}, ${chatCount} chats`}
+          accessibilityLabel={projectRowLabel(item, chatCount, pathText)}
           testID={`project-row-${item.id}`}
         >
           <View style={styles.projectIcon}>
@@ -158,6 +177,11 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
             {item.description && !item.pinVerifier ? (
               <Text style={styles.projectDescription} numberOfLines={1}>
                 {item.description}
+              </Text>
+            ) : null}
+            {pathText ? (
+              <Text style={styles.projectPath} numberOfLines={1} testID={`project-path-${item.id}`}>
+                {pathText}
               </Text>
             ) : null}
           </View>
@@ -191,6 +215,29 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
         Projects group related chats with shared context and instructions.
       </Text>
 
+      {projects.length > 0 && (
+        <View style={[styles.searchBar, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <Icon name="search" size={16} color={colors.textMuted} />
+          <TextInput
+            testID="projects-search"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search projects and folders"
+            placeholderTextColor={colors.textMuted}
+            style={[styles.searchInput, { color: colors.text }]}
+            accessibilityLabel="Search projects and folders"
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+          {query.length > 0 && (
+            <TouchableOpacity onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear project search" testID="projects-search-clear" hitSlop={8}>
+              <Icon name="x" size={16} color={colors.textMuted} />
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+
       {projects.length === 0 ? (
         <View style={styles.emptyState}>
           <AnimatedEntry index={0} staggerMs={60} trigger={focusTrigger}>
@@ -215,17 +262,24 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
         </View>
       ) : (
         <View testID="projects-body" onLayout={(e) => setRoomWidth(Math.round(e.nativeEvent.layout.width))} style={split ? [staticStyles.split, wide.column] : [staticStyles.fill, wide.column]}>
-          <FlatList
-            style={split ? staticStyles.listPane : undefined}
-            data={listRows(projects, openFolders, (a, b) => Number(!!b.isPinned) - Number(!!a.isPinned) || b.updatedAt.localeCompare(a.updatedAt))}
-            renderItem={renderProject}
-            keyExtractor={(row) => row.project.id}
-            extraData={[openFolders, selectedId]}
-            contentContainerStyle={styles.list}
-            showsVerticalScrollIndicator={false}
-            removeClippedSubviews={Platform.OS !== 'android'}
-          />
-          {split && (
+          {searching && rows.length === 0 ? (
+            <View style={styles.searchEmpty} testID="projects-search-empty">
+              <Text style={styles.searchEmptyText}>No projects match &quot;{query.trim()}&quot;. Check the spelling, or clear the search to see every folder.</Text>
+            </View>
+          ) : (
+            <FlatList
+              style={split ? staticStyles.listPane : undefined}
+              data={rows}
+              renderItem={renderProject}
+              keyExtractor={(row) => row.project.id}
+              extraData={[openFolders, selectedId, searching, query]}
+              contentContainerStyle={styles.list}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              removeClippedSubviews={Platform.OS !== 'android'}
+            />
+          )}
+          {split && !(searching && rows.length === 0) && (
             <ProjectPreviewPane project={projects.find((p) => p.id === selectedId) ?? null} conversations={conversations}
               onOpenProject={openProject} onOpenChat={(conversationId) => navigation.navigate('Chat', { conversationId })} />
           )}
@@ -272,6 +326,35 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
     paddingBottom: SPACING.sm,
+  },
+  searchBar: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: SPACING.sm,
+    marginHorizontal: SPACING.lg,
+    marginBottom: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    borderWidth: 1,
+    borderRadius: 10,
+  },
+  searchInput: {
+    flex: 1,
+    ...TYPOGRAPHY.bodySmall,
+    paddingVertical: SPACING.xs,
+  },
+  searchEmpty: {
+    flex: 1,
+    padding: SPACING.lg,
+  },
+  searchEmptyText: {
+    ...TYPOGRAPHY.bodySmall,
+    color: colors.textSecondary,
+  },
+  projectPath: {
+    ...TYPOGRAPHY.meta,
+    color: colors.textMuted,
+    marginTop: 1,
   },
   list: {
     padding: SPACING.lg,
@@ -391,7 +474,6 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
 });
 
 /** The list pane (420) plus a preview wide enough to read (about 320) and the screen's side padding. */
-const SPLIT_MIN_WIDTH = 420 + 320 + 2 * 16;
 
 const staticStyles = StyleSheet.create({
   h1: { padding: 10 },

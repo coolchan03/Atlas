@@ -11,6 +11,8 @@ const MAX_PENDING = 8;
 
 export interface McpOAuthInfo {
   clientId: string;
+  /** Some sign-in servers give the app a client secret; it is sent with the token requests when present. */
+  clientSecret?: string;
   tokenEndpoint: string;
   authorizationEndpoint?: string;
   resource?: string;
@@ -24,6 +26,7 @@ interface PendingOAuth {
   tokenEndpoint: string;
   authorizationEndpoint: string;
   clientId: string;
+  clientSecret?: string;
   resource?: string;
   createdAt: number;
 }
@@ -143,7 +146,7 @@ export async function discoverOAuth(serverUrl: string): Promise<OAuthMetadata> {
   };
 }
 
-async function registerClient(endpoint: string, redirectUri: string): Promise<string> {
+async function registerClient(endpoint: string, redirectUri: string): Promise<{ clientId: string; clientSecret?: string }> {
   const body = {
     client_name: 'Atlantis',
     redirect_uris: [redirectUri],
@@ -160,7 +163,7 @@ async function registerClient(endpoint: string, redirectUri: string): Promise<st
   if (!res.ok || typeof data?.client_id !== 'string') {
     throw new Error('This server did not allow the app to sign in. Paste an access token instead.');
   }
-  return data.client_id;
+  return { clientId: data.client_id, ...(typeof data.client_secret === 'string' && data.client_secret ? { clientSecret: data.client_secret } : {}) };
 }
 
 function formBody(fields: Array<[string, string | undefined]>): string {
@@ -176,7 +179,8 @@ export async function startMcpOAuth(input: { serverId: string; name: string; url
   if (!meta.registrationEndpoint) {
     throw new Error('This server does not offer automatic sign-in. Paste an access token instead.');
   }
-  const clientId = await registerClient(meta.registrationEndpoint, MCP_OAUTH_REDIRECT);
+  const registered = await registerClient(meta.registrationEndpoint, MCP_OAUTH_REDIRECT);
+  const clientId = registered.clientId;
   const { verifier, challenge } = createPkce();
   const state = base64Url(randomBytes(24));
   pending.set(state, {
@@ -185,6 +189,7 @@ export async function startMcpOAuth(input: { serverId: string; name: string; url
     tokenEndpoint: meta.tokenEndpoint,
     authorizationEndpoint: meta.authorizationEndpoint,
     clientId,
+    ...(registered.clientSecret ? { clientSecret: registered.clientSecret } : {}),
     resource: meta.resource,
     createdAt: Date.now(),
   });
@@ -206,7 +211,7 @@ export async function startMcpOAuth(input: { serverId: string; name: string; url
 }
 
 /** The access token and sign-in details from a token endpoint reply. */
-function tokenReply(data: any, base: { clientId: string; tokenEndpoint: string; authorizationEndpoint?: string; resource?: string }): { token: string; oauth: McpOAuthInfo } {
+function tokenReply(data: any, base: { clientId: string; clientSecret?: string; tokenEndpoint: string; authorizationEndpoint?: string; resource?: string }): { token: string; oauth: McpOAuthInfo } {
   if (typeof data?.access_token !== 'string' || !data.access_token) throw new Error('The server did not send an access token.');
   return {
     token: data.access_token,
@@ -236,6 +241,7 @@ export async function completeMcpOAuth(callbackUrl: string): Promise<{ serverId:
     ['code', code],
     ['redirect_uri', MCP_OAUTH_REDIRECT],
     ['client_id', item.clientId],
+    ['client_secret', item.clientSecret],
     ['code_verifier', item.verifier],
     ['resource', item.resource],
   ]);
@@ -248,6 +254,7 @@ export async function completeMcpOAuth(callbackUrl: string): Promise<{ serverId:
   const data = parseJson(await res.text());
   const result = tokenReply(data, {
     clientId: item.clientId,
+    ...(item.clientSecret ? { clientSecret: item.clientSecret } : {}),
     tokenEndpoint: item.tokenEndpoint,
     authorizationEndpoint: item.authorizationEndpoint,
     resource: item.resource,
@@ -262,6 +269,7 @@ export async function refreshOAuthAccessToken(oauth: McpOAuthInfo): Promise<{ to
     ['grant_type', 'refresh_token'],
     ['refresh_token', oauth.refreshToken],
     ['client_id', oauth.clientId],
+    ['client_secret', oauth.clientSecret],
     ['resource', oauth.resource],
   ]);
   const res = await fetch(oauth.tokenEndpoint, {
@@ -273,6 +281,7 @@ export async function refreshOAuthAccessToken(oauth: McpOAuthInfo): Promise<{ to
   const data = parseJson(await res.text());
   const result = tokenReply(data, {
     clientId: oauth.clientId,
+    ...(oauth.clientSecret ? { clientSecret: oauth.clientSecret } : {}),
     tokenEndpoint: oauth.tokenEndpoint,
     authorizationEndpoint: oauth.authorizationEndpoint,
     resource: oauth.resource,

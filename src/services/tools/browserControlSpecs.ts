@@ -18,6 +18,12 @@ export const BROWSER_CONTROL_TOOL_SPECS: ToolDefinition[] = [
     parameters: {},
   },
   {
+    id: 'browse_resume', name: 'browse_resume', displayName: 'Continue after the person acted', icon: 'play',
+    description: 'Continue after the person finished a step Atlantis cannot do: typing a password, entering a verification code, solving a CAPTCHA, choosing an upload file or completing a payment. Ask the person to do it in the browser window, then call this and read the page again.',
+    needsWebView: true,
+    parameters: {},
+  },
+  {
     id: 'browse_key', name: 'browse_key', displayName: 'Press a key in the browser', icon: 'command',
     description: 'Press a key on the focused field in the browser page, such as Enter, Tab, Escape, arrow keys or Backspace. The person is asked first.',
     needsWebView: true,

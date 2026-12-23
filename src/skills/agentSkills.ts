@@ -5,16 +5,23 @@
  * tools that load a skill (activate_skill and work_in_steps), so a skill the prompt offers is always one those tools can load.
  */
 import { useAgentStore } from '../stores/agentStore';
+import { effectiveAgentIdForChat } from '../agents/effectiveAgent';
 import { projectType } from '../projects/projectTypes';
 import { SKILL_LIBRARY } from './library';
+import { ACCOUNTANT_SKILL_NAMES } from './packs';
 import { useSkills, type Skill } from './skillsStore';
 
 /** What is needed of a chat to decide its skills. */
 export type SkillChat = { agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | null | undefined;
 
+/** The built-in Accountant agent also specialises in every bundled accounting and tax skill. */
+export const ACCOUNTANT_AGENT_ID = 'accountant';
+
 /** Names of the skills this agent specialises in (none for an ordinary agent). */
-export const agentSkillNames = (agentId: string | null | undefined): string[] =>
-  (agentId ? useAgentStore.getState().getAgent(agentId)?.skills : undefined) ?? [];
+export const agentSkillNames = (agentId: string | null | undefined): string[] => {
+  const own = (agentId ? useAgentStore.getState().getAgent(agentId)?.skills : undefined) ?? [];
+  return agentId === ACCOUNTANT_AGENT_ID ? [...new Set([...own, ...ACCOUNTANT_SKILL_NAMES])] : own;
+};
 
 /** Names of the skills the chat's kind of project specialises in. A private chat is not treated as part of a project. */
 export function projectSkillNames(chat: SkillChat): string[] {
@@ -28,7 +35,7 @@ export function projectSkillNames(chat: SkillChat): string[] {
 
 /** The agent's specialties first, then the project kind's, without repeats. */
 export const chatSkillNames = (chat: SkillChat): string[] =>
-  [...new Set([...agentSkillNames(chat?.agentId), ...projectSkillNames(chat)])];
+  [...new Set([...agentSkillNames(effectiveAgentIdForChat(chat ?? null)), ...projectSkillNames(chat)])];
 
 /** The installed skills, plus the library skills the given specialties name that are not installed yet (those are always on). */
 function withSpecialties(names: string[]): Skill[] {

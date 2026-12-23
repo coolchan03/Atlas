@@ -1,0 +1,177 @@
+/**
+ * What an imported skill really needs: plain instructions, app tools, programs, scripts or MCP servers.
+ * A SKILL.md file is text. It cannot bring a program, a script or a server with it, so a skill is labelled
+ * "instructions only" unless the things it needs are present in the running session. A skill with a missing
+ * dependency is blocked with a concrete reason instead of being promised as runnable. Pure, no device access.
+ */
+import type { ParsedSkill } from './parseSkill';
+
+/** What the current session can actually run. Unknown fields mean "not confirmed". */
+export interface SkillRuntime {
+  availableTools?: readonly string[];
+  availablePrograms?: readonly string[];
+  hasMcp?: boolean;
+  platform?: string;
+}
+
+export type SkillCapabilityKind = 'instructions-only' | 'tool-assisted' | 'blocked';
+
+export interface SkillCapability {
+  kind: SkillCapabilityKind;
+  /** True only for text-only instructions with no programs, scripts, tools or servers needed. */
+  instructionOnly: boolean;
+  programs: string[];
+  scripts: string[];
+  tools: string[];
+  mcpServers: string[];
+  missingPrograms: string[];
+  missingTools: string[];
+  missingMcp: boolean;
+  blocked: boolean;
+  /** Short label for lists (catalog, import preview). */
+  label: string;
+  /** One or more full sentences for the model or the person. */
+  explanation: string;
+}
+
+const SCRIPT_PATTERN = /\bscripts\/[\w./-]+\.(?:py|sh|js|mjs|cjs|ts|rb|pl|ps1|bat|cmd)\b/gi;
+const MCP_PATTERN = /\bmcp__([a-z0-9_-]+)|(\bMCP\s+(?:server|tool|connector)\b)/i;
+const SCRIPT_LABELS = new Set(['its scripts', 'scripts', 'script']);
+
+let cachedRegistryTools: string[] | undefined;
+
+/** Tool ids the app knows about, loaded on demand so a unit test of skills does not load every tool module early. */
+function registryToolIds(): string[] {
+  if (cachedRegistryTools) return cachedRegistryTools;
+  try {
+    const registry = require('../services/tools/registry') as { AVAILABLE_TOOLS?: Array<{ id?: string }> };
+    cachedRegistryTools = (registry.AVAILABLE_TOOLS ?? [])
+      .map((tool) => String(tool.id ?? ''))
+      .filter((id) => /^[a-z][a-z0-9_]{2,}$/.test(id));
+  } catch {
+    cachedRegistryTools = [];
+  }
+  return cachedRegistryTools;
+}
+
+const baseName = (program: string): string => program.trim().toLowerCase().replace(/^.*[\\/]/, '').replace(/\.exe$/, '');
+
+/** The runtime of this session: tools in the app registry, and shell programs only when the Windows host shell exists. */
+export function defaultSkillRuntime(): SkillRuntime {
+  const host = (globalThis as { atlasHost?: { shell?: { run?: unknown } } }).atlasHost;
+  const shell = typeof host?.shell?.run === 'function';
+  return {
+    availableTools: registryToolIds(),
+    availablePrograms: shell ? ['powershell', 'pwsh', 'cmd', 'node', 'git', 'curl'] : [],
+    hasMcp: false,
+    platform: 'current session',
+  };
+}
+
+/** Tool names the skill's text points at (in backticks, or a full built-in tool id written in plain text). */
+function referencedTools(body: string, known: string[]): string[] {
+  const found = new Set<string>();
+  const knownSet = new Set(known);
+  const tokens = new Set<string>();
+  for (const match of body.matchAll(/[a-z][a-z0-9_]{2,}/g)) {
+    if (knownSet.has(match[0])) tokens.add(match[0]);
+  }
+  for (const match of body.matchAll(/`([a-z][a-z0-9_]{2,})`/g)) {
+    if (knownSet.has(match[1])) tokens.add(match[1]);
+  }
+  for (const id of known) {
+    if (id.length >= 5 && tokens.has(id)) found.add(id);
+  }
+  return [...found].sort();
+}
+
+function scriptsIn(body: string): string[] {
+  const found = new Set<string>();
+  for (const match of body.matchAll(SCRIPT_PATTERN)) found.add(match[0].toLowerCase());
+  return [...found].sort();
+}
+
+function mcpServersIn(body: string): string[] {
+  const names = new Set<string>();
+  for (const match of body.matchAll(/\bmcp__([a-z0-9_-]+)/gi)) names.add(match[1].toLowerCase());
+  if (!names.size && MCP_PATTERN.test(body)) names.add('MCP server');
+  return [...names];
+}
+
+function programsIn(skill: ParsedSkill): string[] {
+  const found = new Set<string>();
+  for (const raw of skill.needs ?? []) {
+    const name = baseName(String(raw));
+    if (name && !SCRIPT_LABELS.has(name)) found.add(name);
+  }
+  return [...found].sort();
+}
+
+interface CapabilityTextParts { missing: string[]; tools: string[]; programs: string[]; instructionOnly: boolean; blocked: boolean }
+
+function capabilityText(parts: CapabilityTextParts): { label: string; explanation: string } {
+  if (parts.blocked) {
+    return { label: `blocked: ${parts.missing.join('; ')}`, explanation: parts.missing.join(' ') };
+  }
+  if (parts.instructionOnly) {
+    return {
+      label: 'instructions only',
+      explanation: 'Instructions only: plain text with no scripts, programs or extra tools required.',
+    };
+  }
+  const uses = [
+    parts.tools.length ? `app tools (${parts.tools.join(', ')})` : '',
+    parts.programs.length ? `program (${parts.programs.join(', ')})` : '',
+  ].filter(Boolean).join(' and ');
+  return {
+    label: `uses ${uses}`,
+    explanation: `Instructions plus ${uses}. Use them only as the skill directs; the app still asks before gated actions.`,
+  };
+}
+
+/**
+ * The capability report of one skill in the given runtime. Missing dependencies block the skill; a skill that
+ * needs no executable thing is labelled instruction-only. Checks are deterministic and never guess that a
+ * missing program or script exists.
+ */
+export function analyzeSkillCapability(skill: ParsedSkill, runtime: SkillRuntime = {}): SkillCapability {
+  const rt = { ...defaultSkillRuntime(), ...runtime };
+  const availableTools = rt.availableTools ?? [];
+  const availablePrograms = (rt.availablePrograms ?? []).map(baseName);
+  const programs = programsIn(skill);
+  const scripts = scriptsIn(skill.body ?? '');
+  const known = Array.from(new Set([...registryToolIds(), ...availableTools]));
+  const tools = referencedTools(skill.body ?? '', known);
+  const mcpServers = mcpServersIn(skill.body ?? '');
+  const missingPrograms = programs.filter((name) => !availablePrograms.includes(name));
+  const missingTools = tools.filter((name) => !availableTools.includes(name));
+  const missingMcp = mcpServers.length > 0 && rt.hasMcp !== true;
+  const problems: string[] = [];
+  if (missingPrograms.length) problems.push(`This skill needs program ${missingPrograms.map((p) => `"${p}"`).join(', ')}, which this session cannot run.`);
+  if (scripts.length) problems.push(`This skill needs its own script (${scripts.join(', ')}), which Atlantis does not install or run.`);
+  if (missingTools.length) problems.push(`This skill needs tool ${missingTools.map((t) => `"${t}"`).join(', ')}, which is not available in this chat.`);
+  if (missingMcp) problems.push('This skill needs an MCP server connection, which is not set up in this chat.');
+  const blocked = problems.length > 0;
+  const instructionOnly = !blocked && tools.length === 0 && programs.length === 0 && scripts.length === 0 && mcpServers.length === 0;
+  const kind: SkillCapabilityKind = blocked ? 'blocked' : instructionOnly ? 'instructions-only' : 'tool-assisted';
+  const text = capabilityText({ missing: problems, tools, programs, instructionOnly, blocked });
+  return {
+    kind, instructionOnly, programs, scripts, tools, mcpServers,
+    missingPrograms, missingTools, missingMcp, blocked,
+    label: text.label, explanation: text.explanation,
+  };
+}
+
+/** One short tag for a skill list: instruction-only, the tools it uses, or what blocks it. */
+export function shortCapabilityLabel(capability: SkillCapability): string {
+  if (capability.kind === 'blocked') return `blocked: ${capability.missingPrograms.concat(capability.missingTools).join(', ') || 'missing dependency'}`;
+  if (capability.instructionOnly) return 'instructions only';
+  if (capability.tools.length) return `tools: ${capability.tools.join(', ')}`;
+  return `program: ${capability.programs.join(', ')}`;
+}
+
+/** A note for the model when a blocked skill is the best match: it must not pretend the skill ran. */
+export function blockedSkillNote(capability: SkillCapability): string {
+  if (!capability.blocked) return '';
+  return `[CAPABILITY: BLOCKED - ${capability.explanation} Do not claim this skill ran. Tell the person exactly what is missing. You may explain the instructions, but do not act as if the missing program, script or tool exists.]\n`;
+}

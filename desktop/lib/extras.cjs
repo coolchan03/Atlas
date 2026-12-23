@@ -69,7 +69,19 @@ function ocrScreenText(result, read) {
 const MAIL_CONFIG_KEY = 'mail.config';
 const MAIL_PASS_KEY = 'mail.password';
 
-function register({ ipcMain, electron, diskfs, userData, send, secrets }) {
+/**
+ * Extra channels that act on the PC or the outside world and therefore need a native, single-use approval grant
+ * (audit D02, lib/grants.cjs). `screen:frame` is left out on purpose: it is the video-call preview/frame path, not a
+ * model action tool. The renderer's own `approved` flag is ignored: the host sets it only after the grant is consumed.
+ */
+const HOST_APPROVAL_ACTIONS = {
+  'screen:look': 'screen:look', 'screen:click': 'screen:click', 'screen:type': 'screen:type', 'screen:key': 'screen:key',
+  'screen:scroll': 'screen:scroll', 'screen:drag': 'screen:drag', 'screen:launch': 'screen:launch', 'screen:focus': 'screen:focus',
+  'screen:wait': 'screen:wait', 'file:open': 'file:open', 'mail:send': 'mail:send', 'vscode:open': 'vscode:open',
+};
+const SCREEN_APPROVAL_ACTION = /^screen:(look|click|type|key|scroll|drag|launch|focus|wait)$/;
+
+function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, isTrustedSender }) {
   const secretStore = secrets || { get: () => null, set: () => { throw new Error('The secrets store is not ready.'); }, remove: () => {} };
   const mailConfig = () => {
     const raw = secretStore.get(MAIL_CONFIG_KEY);
@@ -140,8 +152,24 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets }) {
     'mail:send': async (req) => { const { config, password } = mailAuth(); return mailLib.smtpSend({ config, password, to: req.to, cc: req.cc, subject: req.subject, body: req.body, inReplyTo: req.inReplyTo, references: req.references }); },
   };
   for (const [name, fn] of Object.entries(handlers)) {
-    ipcMain.handle(`ext:${name}`, async (_e, req) => {
-      try { return await fn(req || {}); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+    ipcMain.handle(`ext:${name}`, async (e, rawReq) => {
+      try {
+        let req = rawReq && typeof rawReq === 'object' ? rawReq : {};
+        const action = HOST_APPROVAL_ACTIONS[name];
+        if (action) {
+          if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can ask for this action.');
+          const screenAction = SCREEN_APPROVAL_ACTION.test(name);
+          // Screen control turned off in settings is refused by screen.cjs without a dialog. Everything else asks first.
+          if (!screenAction || req.enabled === true) {
+            if (!grants || typeof grants.authorize !== 'function') throw new Error('Host approvals are not ready, so the action was not run.');
+            await grants.authorize({ action, params: req, senderId: e && e.sender ? e.sender.id : undefined, grantId: req.grantId });
+            if (screenAction) req = { ...req, approved: true };
+          }
+        }
+        return await fn(req);
+      } catch (err) {
+        return { __err: { message: String(err && err.message || err), code: err && err.code } };
+      }
     });
   }
   // The Windows app sets local SearXNG up by itself on first run, so search works without a manual step.
@@ -155,4 +183,4 @@ function stopAll() {
   try { mcpStdio?.stopAll(); } catch { /* already stopped */ }
 }
 
-module.exports = { register, stopAll, captureScreen, screenFrame, ocrScreenText, MAIL_CONFIG_KEY, MAIL_PASS_KEY };
+module.exports = { register, stopAll, captureScreen, screenFrame, ocrScreenText, MAIL_CONFIG_KEY, MAIL_PASS_KEY, HOST_APPROVAL_ACTIONS };

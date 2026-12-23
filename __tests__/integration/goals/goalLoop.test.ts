@@ -65,7 +65,9 @@ beforeEach(() => {
 });
 
 it('continues after a plain answer until the model marks the goal complete', async () => {
-  useGoalStore.setState({ goals: { [CHAT]: { text: 'Build the site', status: 'active', note: '', createdAt: 1, updatedAt: 1, rounds: 0 } } });
+  // Start the goal now so it is inside the default time budget while the loop runs.
+  const now = Date.now();
+  useGoalStore.setState({ goals: { [CHAT]: { text: 'Build the site', status: 'active', note: '', createdAt: now, updatedAt: now, rounds: 0 } } });
   generate
     .mockResolvedValueOnce({ fullResponse: 'I am done for now.', toolCalls: [] })
     .mockResolvedValueOnce({ fullResponse: '', toolCalls: [{ id: 'g1', name: 'goal', arguments: { action: 'complete', text: 'Built and tested' } }] })

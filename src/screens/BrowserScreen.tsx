@@ -9,6 +9,8 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { browserService, normalizeBrowseUrl, BrowserBridge } from '../services/browser/browserService';
 import { loadPageScript } from '../services/browser/pageScript';
 import { useSiteGrants } from '../services/browser/siteGrants';
+import { useBrowserHandoff } from '../services/browser/browserHandoff';
+import { isAllowedBrowserNavigation } from '../services/tools/urlSafety';
 import { ApplySitesSection } from './ApplySitesSection';
 
 const START_PAGE = 'about:blank';
@@ -26,6 +28,7 @@ export const BrowserScreen: React.FC = () => {
   // Select the stored object, not a fresh array: a new array on every read would re-render forever.
   const sites = Object.keys(useSiteGrants((st) => st.sites));
   const revoke = useSiteGrants((st) => st.revoke);
+  const handoff = useBrowserHandoff();
 
   useEffect(() => {
     const bridge: BrowserBridge = {
@@ -78,6 +81,16 @@ export const BrowserScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
       {note ? <Text style={[styles.description, { color: colors.error }]} testID="browser-note">{note}</Text> : null}
+      {handoff.active && (
+        <View style={[styles.handoff, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="browser-handoff">
+          <Text style={[styles.description, { color: colors.text }]}>{handoff.message}</Text>
+          {!handoff.blocking && (
+            <TouchableOpacity onPress={() => browserService.resumeHandoff()} accessibilityRole="button" accessibilityLabel="Resume browser work" style={styles.resume} testID="browser-handoff-resume">
+              <Text style={[styles.action, { color: colors.primary }]}>I finished this step</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
       {sites.length > 0 && (
         <View style={[styles.sites, { borderColor: colors.border }]} testID="browser-sites">
           <Text style={[styles.description, { color: colors.textSecondary }]}>
@@ -107,6 +120,7 @@ export const BrowserScreen: React.FC = () => {
         onLoadStart={() => setLoading(true)}
         onLoadEnd={(e) => { setLoading(false); browserService.pageLoaded(e.nativeEvent.url); }}
         onNavigationStateChange={onNavigation}
+        onShouldStartLoadWithRequest={(req) => isAllowedBrowserNavigation(req.url)}
         onMessage={onMessage}
         testID="browser-web"
       />
@@ -122,6 +136,8 @@ const styles = StyleSheet.create({
   go: { padding: SPACING.md },
   spinner: { marginVertical: SPACING.xs },
   sites: { marginHorizontal: SPACING.lg, borderWidth: 1, paddingBottom: SPACING.sm },
+  handoff: { marginHorizontal: SPACING.lg, marginBottom: SPACING.sm, borderWidth: 1, borderRadius: 8, paddingBottom: SPACING.xs },
+  resume: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.xs },
   siteRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs },
   siteHost: { ...TYPOGRAPHY.bodySmall },
   action: { ...TYPOGRAPHY.bodySmall },

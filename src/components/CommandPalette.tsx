@@ -1,18 +1,27 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useCommandPaletteOpen } from '../navigation/commandPaletteOpen';
 import { PALETTE_ITEMS, runPaletteItem, shortcutLabel } from '../navigation/shortcutActions';
-import { KIND_LABELS, itemEntries, rankPaletteItems, stepSelection, type PaletteItem } from '../navigation/commandPalette';
+import {
+  KIND_LABELS, PALETTE_SCOPES, filterByScope, itemEntries, rankPaletteItems, stepSelection,
+  type PaletteItem, type PaletteScope,
+} from '../navigation/commandPalette';
 import { useChatStore } from '../stores/chatStore';
 import { useProjectStore } from '../stores/projectStore';
 import { useArtifacts } from '../artifacts/store';
+import { useAgentStore } from '../stores/agentStore';
+import { useSkills } from '../skills/skillsStore';
+import { AVAILABLE_TOOLS } from '../services/tools/registry';
+import { useAppStore } from '../stores/appStore';
+import { listSettings } from '../search/searchIndex';
 import { useChatPrefs, useVaultSession, visibleConversations } from '../atlasTools/chatPrefs';
 
 /**
- * Keyboard-opened list of app actions and screens that also finds chats, projects and artifacts by name. Filters as you type;
- * the arrow keys move the highlight, Enter runs it, a click runs any row. Actions show their keyboard shortcut.
+ * Keyboard-opened list of app actions, screens, chats, projects, files, agents, skills, tools, models and settings.
+ * Scope chips narrow the list to one kind. Filters as you type; the arrow keys move the highlight, Enter runs it, a
+ * click runs any row. Actions show their keyboard shortcut.
  */
 export const CommandPalette: React.FC = () => {
   const { colors } = useTheme();
@@ -20,21 +29,36 @@ export const CommandPalette: React.FC = () => {
   const setOpen = useCommandPaletteOpen((s) => s.setOpen);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
+  const [scope, setScope] = useState<PaletteScope>('all');
   const conversations = useChatStore((s) => s.conversations);
   const hideLocked = useChatPrefs((s) => s.hideLockedChats);
   const vaultOpen = useVaultSession((s) => s.open);
   const projects = useProjectStore((s) => s.projects);
   const artifacts = useArtifacts((s) => s.artifacts);
+  const agents = useAgentStore((s) => s.agents);
+  const skills = useSkills((s) => s.skills);
+  const downloadedModels = useAppStore((s) => s.downloadedModels);
+  const settingsEntries = useMemo(() => listSettings(), []);
   const rows = useMemo(() => {
     if (!open) return [];
-    // Chats and the rest are found only by typing, so the opening list stays the short list of commands.
-    const items = query.trim() ? [...PALETTE_ITEMS, ...itemEntries({ chats: visibleConversations(conversations, hideLocked, vaultOpen), projects, artifacts })] : PALETTE_ITEMS;
-    return rankPaletteItems(items, query);
-  }, [open, query, conversations, hideLocked, vaultOpen, projects, artifacts]);
+    const showExtras = query.trim().length > 0 || scope !== 'all';
+    // Chats and the rest are found only by typing (or by picking their scope), so the opening list stays the commands.
+    const items = showExtras
+      ? [...PALETTE_ITEMS, ...itemEntries({
+          chats: visibleConversations(conversations, hideLocked, vaultOpen), projects, artifacts, agents,
+          skills: skills.map((s) => ({ name: s.name })),
+          tools: AVAILABLE_TOOLS.filter((t) => !t.hidden).map((t) => ({ id: t.id, displayName: t.displayName })),
+          models: downloadedModels.map((m) => ({ id: m.id, name: m.name || m.id })),
+          settings: settingsEntries,
+        })]
+      : PALETTE_ITEMS;
+    return rankPaletteItems(filterByScope(items, scope), query, 30);
+  }, [open, query, scope, conversations, hideLocked, vaultOpen, projects, artifacts, agents, skills, downloadedModels, settingsEntries]);
 
   const close = () => {
     setQuery('');
     setSelected(0);
+    setScope('all');
     setOpen(false);
   };
 
@@ -50,6 +74,11 @@ export const CommandPalette: React.FC = () => {
     else if (key === 'Escape') close();
   };
 
+  const pickScope = (next: PaletteScope) => {
+    setScope(next);
+    setSelected(0);
+  };
+
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
       <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={close} testID="command-palette-backdrop">
@@ -59,13 +88,31 @@ export const CommandPalette: React.FC = () => {
             onChangeText={(q) => { setQuery(q); setSelected(0); }}
             onKeyPress={(e) => onKey(e.nativeEvent.key)}
             onSubmitEditing={() => run(rows[selected])}
-            accessibilityLabel="Type a command, or the name of a chat, project or artifact"
+            accessibilityLabel="Type a command, or the name of a chat, project, file, agent, skill, tool, model or setting"
             placeholder="Type a command or a name"
             placeholderTextColor={colors.textMuted}
             autoFocus
             style={[styles.input, { color: colors.text, borderColor: colors.border }]}
             testID="command-palette-input"
           />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scopes} keyboardShouldPersistTaps="handled" testID="command-palette-scopes">
+            {PALETTE_SCOPES.map((option) => {
+              const on = scope === option.id;
+              return (
+                <TouchableOpacity
+                  key={option.id}
+                  testID={`palette-scope-${option.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Show ${option.label}`}
+                  accessibilityState={{ selected: on }}
+                  onPress={() => pickScope(option.id)}
+                  style={[styles.scope, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.background }]}
+                >
+                  <Text style={[styles.scopeText, { color: on ? colors.surface : colors.textSecondary }]}>{option.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
           <FlatList
             data={rows}
             keyExtractor={(item) => item.id}
@@ -93,6 +140,9 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', paddingTop: SPACING.xl },
   panel: { width: '90%', maxWidth: 520, maxHeight: '70%', borderWidth: 1, padding: SPACING.md },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.sm },
+  scopes: { gap: SPACING.xs, paddingBottom: SPACING.sm },
+  scope: { borderWidth: 1, borderRadius: 999, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: 30, justifyContent: 'center' },
+  scopeText: { ...TYPOGRAPHY.meta },
   item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: SPACING.sm, paddingHorizontal: SPACING.xs },
   itemText: { ...TYPOGRAPHY.body, flexShrink: 1, marginRight: SPACING.sm },
   meta: { ...TYPOGRAPHY.meta },

@@ -8,7 +8,10 @@ import { handleUpdate, type BridgeDeps } from './telegramBridge';
 import { registerRemoteAsker } from './remoteApprovals';
 import { useTelegram } from './telegramStore';
 
-const ASK_SYSTEM = 'You are Shelly, answering a message the person sent from Telegram on their phone. Answer in plain text, briefly, with no tables. You cannot use tools from here; if the task needs files, commands or the web, say what to do on the computer.';
+/** Telegram is conversational only: no tools run from a Telegram message, and polling runs only while the app is open or "Always on" allows it (audit C13). */
+export const TELEGRAM_TOOL_SCOPE = 'conversational' as const;
+export const TELEGRAM_BACKGROUND = 'app-open-or-always-on' as const;
+export const TELEGRAM_ASK_SYSTEM = 'You are Shelly, answering a message the person sent from Telegram on their phone. Answer in plain text, briefly, with no tables. You cannot use tools from here; if the task needs files, commands or the web, say what to do on the computer.';
 
 function newId(): string {
   const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
@@ -25,7 +28,8 @@ function keepInChat(question: string, answer: string): void {
   const telegram = useTelegram.getState();
   // Only the chat this loop made is reused, never a chat the person named "Telegram" themselves.
   const known = telegram.keepChatId ? chat.conversations.find((c: { id: string }) => c.id === telegram.keepChatId) : undefined;
-  const id = known?.id ?? chat.createConversation(app.activeModelId ?? app.loadedTextModelId ?? app.downloadedModels[0]?.id ?? '', 'Telegram');
+  // Quiet: a chat made by an incoming Telegram message is history, not a chat the person started, so session hooks stay off.
+  const id = known?.id ?? chat.createConversation(app.activeModelId ?? app.loadedTextModelId ?? app.downloadedModels[0]?.id ?? '', 'Telegram', undefined, false, undefined, true);
   if (!known) telegram.set({ keepChatId: id });
   chat.addMessage(id, { role: 'user', content: question });
   chat.addMessage(id, { role: 'assistant', content: answer });
@@ -62,7 +66,7 @@ export async function runTelegramLoop(opts: LoopOptions): Promise<void> {
     send,
     answerCallback: (id, text) => tgCall(bot, 'answerCallbackQuery', { callback_query_id: id, text }),
     editText,
-    ask: (text) => require('../study/engine').askModel(ASK_SYSTEM, text),
+    ask: (text) => require('../study/engine').askModel(TELEGRAM_ASK_SYSTEM, text),
     keep: keepInChat,
     resolveApproval: desk.resolveApproval,
     pendingApprovals: desk.pending,

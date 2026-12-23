@@ -38,6 +38,10 @@ interface ToolParameter {
   description: string;
   required?: boolean;
   enum?: string[];
+  /** Nested JSON-schema fields for object and array parameters; kept by schemaRepair and the model adapters. */
+  properties?: Record<string, ToolParameter>;
+  items?: ToolParameter;
+  additionalProperties?: boolean;
 }
 
 export interface ToolCall {

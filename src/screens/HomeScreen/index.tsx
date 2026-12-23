@@ -40,6 +40,7 @@ import { startAgentChat } from '../../chats/startAgentChat';
 import { startCodingChat } from '../../chats/startCodingChat';
 import { AppTopHeader } from '../../components/AppTopHeader';
 import { ChatModeCard } from './ChatModeCard';
+import { HomeGuidedWorkflows } from './HomeGuidedWorkflows';
 import { HomeAgentsSection, HomeCustomizePanel, HomeProjectsSection, HomeTasksSection, HomeToolsSection } from './HomeSections';
 import { arrangeHomeSections, useHomeLayout, type HomeSectionId } from './homeSections';
 import { useShellNav } from '../../design/useShellNav';
@@ -297,6 +298,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           )}
 
           <ChatModeCard onChat={startNewChat} onAgent={openAgentChat} onCoding={() => openWith(startCodingChat)} />
+
+          <HomeGuidedWorkflows navigation={navigation as any} />
 
           <TileGrid wide={wide.isWide}>
           {homeSections.map((id) => <React.Fragment key={id}>{renderSection(id)}</React.Fragment>)}

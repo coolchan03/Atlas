@@ -1,0 +1,150 @@
+/**
+ * Durable execution ledger types. Every autonomous flow (chat turns, Goal Mode, long runs, teams, roles,
+ * coding jobs and scheduled work) records one job here, so a restarted app can tell committed work from
+ * unfinished work and can never repeat a side effect that already has a receipt.
+ */
+export type JobStatus = 'queued' | 'running' | 'waiting_approval' | 'paused' | 'done' | 'failed' | 'stopped' | 'blocked';
+export type JobKind = 'chat' | 'goal' | 'longrun' | 'team' | 'role' | 'coding' | 'schedule';
+export type StepStatus = 'queued' | 'running' | 'done' | 'failed' | 'skipped';
+export type ApprovalStatus = 'waiting' | 'approved' | 'denied' | 'timed_out';
+
+/** Proof that one step finished. Kept even if the process dies right after the side effect ran. */
+export interface CompletionReceipt {
+  stepId: string;
+  idempotencyKey: string;
+  committedAt: number;
+  digest: string;
+  summary: string;
+  ok: boolean;
+}
+
+/** Saved before a tool runs: what will run and with what exact input digest. */
+export interface StepIntent {
+  tool: string;
+  argsHash: string;
+  idempotencyKey: string;
+  argsPreview?: string;
+  recordedAt: number;
+}
+
+export interface JobStep {
+  id: string;
+  title: string;
+  status: StepStatus;
+  tool?: string;
+  intent?: StepIntent;
+  receipt?: CompletionReceipt;
+  /** Bounded intermediate output, enough to tell what happened without storing giant results. */
+  output?: string;
+  /** Id of a large tool result kept in durable output storage. */
+  outputRef?: string;
+  checkpointVersion?: number;
+  error?: string;
+  attempts: number;
+  startedAt?: number;
+  finishedAt?: number;
+}
+
+export interface JobBudget {
+  maxSteps?: number;
+  maxToolCalls?: number;
+  maxDurationMs?: number;
+  maxTokens?: number;
+}
+
+export interface JobUsage {
+  steps: number;
+  toolCalls: number;
+  tokens: number;
+}
+
+export interface JobApproval {
+  requestId: string;
+  state: ApprovalStatus;
+  tool: string;
+  scope: string;
+  requestedAt: number;
+  answeredAt?: number;
+  grantId?: string;
+  idempotencyKey?: string;
+}
+
+export interface ScopedGrant {
+  id: string;
+  jobId: string;
+  tool: string;
+  scope: string;
+  issuedAt: number;
+  expiresAt?: number;
+  usedAt?: number;
+}
+
+export interface ApprovalRecord extends JobApproval {
+  jobId?: string;
+  chatId?: string;
+  inputSummary?: string;
+    timeoutMs?: number;
+}
+
+export interface DurableJob {
+  id: string;
+  kind: JobKind;
+  title: string;
+  status: JobStatus;
+  createdAt: number;
+  updatedAt: number;
+  owner?: { agentId?: string; chatId?: string; projectId?: string };
+  steps: JobStep[];
+  budget?: JobBudget;
+  usage: JobUsage;
+  checkpointVersion: number;
+  /** Last saved checkpoint data (bounded), used to resume without redoing committed work. */
+  checkpoint?: Record<string, string | number | boolean | undefined>;
+  activity?: string;
+  activityLog?: string[];
+  note?: string;
+  error?: string;
+  result?: string;
+  evidence?: string[];
+  artifact?: string;
+  approval?: JobApproval;
+  attempts: number;
+  nextRetryAt?: number;
+  /** Set when a recovered job is taken up again; side-effect dedupe applies after this. */
+  resumedAt?: number;
+  recoveredAt?: number;
+  /** Plain text about whether this task can continue in the background on this device. */
+  background?: string;
+  meta?: Record<string, string | number | boolean | undefined>;
+}
+
+export interface LedgerState {
+  version: 1;
+  jobs: DurableJob[];
+  approvals: Record<string, ApprovalRecord>;
+  grants: Record<string, ScopedGrant>;
+}
+
+export interface LedgerStorage {
+  getItem: (key: string) => Promise<string | null>;
+  setItem: (key: string, value: string) => Promise<void>;
+  removeItem?: (key: string) => Promise<void>;
+}
+
+export interface StepOnceResult<T> {
+  reused: boolean;
+  value?: T;
+  receipt?: CompletionReceipt;
+}
+
+export interface StepRunInput {
+  id: string;
+  title: string;
+  tool?: string;
+  /** Key stored on the intent and used for the at-most-once check of this step call. */
+  idempotencyKey?: string;
+  /** Optional canonical key stored on the completion receipt (for example tool + argument hash) so a later resumed run can match it. */
+  receiptKey?: string;
+  argsHash?: string;
+  argsPreview?: string;
+}

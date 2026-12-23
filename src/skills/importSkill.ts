@@ -4,6 +4,7 @@ import RNFS from 'react-native-fs';
 import { pick, types } from '@react-native-documents/picker';
 import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
 import { limitResources, parseSkill, SkillFormatError, type ParsedSkill, type SkillResource } from './parseSkill';
+import { analyzeSkillCapability, defaultSkillRuntime, type SkillCapability, type SkillRuntime } from './skillCapabilities';
 
 /** A skill is instructions: anything bigger than this is not one. */
 const MAX_BYTES = 200 * 1024;
@@ -56,7 +57,38 @@ async function readResources(dir: string, root = dir, depth = 0): Promise<SkillR
   return out;
 }
 
-/** The skill in a picked SKILL.md (or any .md / .txt) file, or in a zipped skill folder with the text files that sit with it. Scripts are not run. */
+export interface SkillImportReadiness {
+  skill: string;
+  label: string;
+  blocked: boolean;
+  instructionOnly: boolean;
+  capability: SkillCapability;
+  /** Plain lines to show before the skill is added or switched on. */
+  notes: string[];
+}
+
+/**
+ * What an imported skill can really do in this session. Importing a SKILL.md brings text only: scripts, programs,
+ * MCP servers and tools named in it are not installed. A missing dependency blocks the skill with a concrete note.
+ */
+export function skillImportReadiness(skill: ParsedSkill, runtime: SkillRuntime = defaultSkillRuntime()): SkillImportReadiness {
+  const capability = analyzeSkillCapability(skill, runtime);
+  const notes = [
+    'Imported SKILL.md text is instructions only. Atlantis does not install or run scripts, programs or MCP servers named in it.',
+    capability.explanation,
+  ];
+  if (capability.blocked) notes.push('This skill is blocked until the missing dependency is available.');
+  return {
+    skill: skill.name,
+    label: capability.label,
+    blocked: capability.blocked,
+    instructionOnly: capability.instructionOnly,
+    capability,
+    notes,
+  };
+}
+
+/** The skill in a picked SKILL.md (or any .md / .txt) file, or in a zipped skill folder with the text files that sit with it. Scripts are not run; check skillImportReadiness before promising it can run. */
 async function readSkillFile(uri: string, name: string): Promise<ParsedSkill> {
   const local = (await resolvePickedFileUri(uri, name || 'skill.md')).replace(/^file:\/\//, '');
   if (!/\.zip$/i.test(name)) return parseSkill(await readText(local));

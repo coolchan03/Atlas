@@ -12,6 +12,7 @@ import { fitPrompt } from '../services/llmJobQueue';
 import { STEP_SYSTEM } from '../workflows/stepPrompt';
 import type { LongJob, LongUnit, RunDeps, UnitResult } from './types';
 import { resultTaskNote } from './format';
+import { splitWithOffsets } from './largeDocument';
 
 const UNIT_SYSTEM = `${STEP_SYSTEM} You write for a reader with no legal training: plain words, short sentences, no jargon. Keep every name, number, date and deadline exactly as written. Support each key point with a short exact quote from the document in "quotation marks". Only quote words that are in the document.`;
 /** The passes written after the last document, each from the summaries of all of them. */
@@ -59,14 +60,59 @@ export function unverifiedFigures(summary: string, source: string): string[] {
   return [...new Set(figuresOf(summary))].filter((n) => !known.has(flat(n)));
 }
 
+const MAX_DIGEST_PAGES = 80;
+
+/** Reads one page of a long document into notes, keeping checkpoints separate per page. */
+function pageCheckpoint(deps: RunDeps, unit: LongUnit, part: number) {
+  const base = deps.checkpoint?.(unit.id);
+  if (!base) return undefined;
+  return {
+    read: (key: string) => base.read(`p${part}-${key}`),
+    write: (key: string, notes: string) => base.write(`p${part}-${key}`, notes),
+    ...(base.restored ? { restored: base.restored } : {}),
+  };
+}
+
+/**
+ * Turns a whole document into notes that fit a prompt. A very long document is split into pages with exact
+ * character ranges; every page is read and its notes are kept. When the joined notes are still too long they are
+ * read again, so a page near the end is never silently cut off.
+ */
+async function digestSource(input: { job: LongJob; unit: LongUnit; source: string; deps: RunDeps }): Promise<string> {
+  const { job, unit, source, deps } = input;
+  const ask = (s: string, u: string, label: string) => deps.ask(s, u, `${unit.name}: ${label}`);
+  const partChars = Math.max(800, Math.floor(deps.budget * 0.55));
+  const pageChars = Math.max(4000, partChars * 120);
+  if (source.length <= pageChars) {
+    const checkpoint = pageCheckpoint(deps, unit, 1);
+    return digestText(job.instruction, source, { budget: deps.budget, maxParts: 200, ...(checkpoint ? { checkpoint } : {}), ask });
+  }
+  const ranges = splitWithOffsets(source, pageChars);
+  if (ranges.length > MAX_DIGEST_PAGES) throw new Error(`This document is too long to read in one go (${source.length} characters; the limit is ${MAX_DIGEST_PAGES * pageChars}). Split it into smaller documents.`);
+  const notes: string[] = [];
+  for (let i = 0; i < ranges.length; i += 1) {
+    if (deps.shouldStop()) throw new Error('stopped');
+    deps.activity?.(`Reading ${unit.name}: part ${i + 1} of ${ranges.length} (characters ${ranges[i].start}–${ranges[i].end})`);
+    const checkpoint = pageCheckpoint(deps, unit, i + 1);
+    const note = await digestText(`${job.instruction} (document part ${i + 1} of ${ranges.length})`, ranges[i].text, { budget: deps.budget, maxParts: 200, ...(checkpoint ? { checkpoint } : {}), ask });
+    notes.push(`Part ${i + 1} of ${ranges.length} (characters ${ranges[i].start} to ${ranges[i].end}):\n${note}`);
+  }
+  const joined = notes.join('\n\n');
+  const fit = Math.round(deps.budget * 0.7);
+  if (joined.length <= fit) return joined;
+  const merged = await digestText(`${job.instruction} (all document parts together)`, joined, { budget: deps.budget, maxParts: 200, ask });
+  return merged.length <= fit ? merged : fitPrompt(merged, fit);
+}
+
 async function summariseUnit(job: LongJob, at: { unit: LongUnit; index: number }, deps: RunDeps): Promise<UnitResult> {
   const { unit, index } = at;
   deps.activity?.(`Opening ${unit.name}`);
   let source: string;
   try { source = (await deps.readText(unit)).trim(); } catch (e) { return { error: `Could not open this file: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}`, unreadable: true }; }
   if (source.length < 40) return { error: 'There is hardly any text in this document.' };
+  try { await deps.onSource?.(unit, source); } catch { /* the searchable index is optional; it never stops the run */ }
   const where = `${index + 1} of ${job.units.length}`;
-  const material = await digestText(job.instruction, source, { budget: deps.budget, maxParts: 200, checkpoint: deps.checkpoint?.(unit.id), ask: (s, u, label) => deps.ask(s, u, `${unit.name}: ${label}`) });
+  const material = await digestSource({ job, unit, source, deps });
   const user = `Instruction: ${job.instruction.slice(0, 600)}\n\nDocument: ${unit.name}\n\n${material.length < source.length ? 'Notes taken from the whole document:\n' : 'Text:\n'}${fitPrompt(material, Math.round(deps.budget * 0.8))}\n\nWrite the result now.`;
   let last = 'The AI gave no answer.';
   for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {

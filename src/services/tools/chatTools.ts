@@ -3,20 +3,21 @@
  * sends: the chat's own choice if it has one, else its agent's default tools, else the app-wide
  * defaults from Settings -> Tools. Turning a tool on or off inside a chat changes only that chat.
  */
-import { useAppStore, STUDY_TOOL_IDS } from '../../stores/appStore';
+import { STUDY_TOOL_IDS } from '../../stores/appStore';
 import { agentGroupHint, agentModeToolsFor } from '../../assistant/agentModeCopy';
-import { useAgentStore } from '../../stores/agentStore';
 import { useChatStore } from '../../stores/chatStore';
 import { gateCodingTools } from '../../coding/codingChat';
 import { EXTRA_TOOL_GROUPS } from './extraTools';
 import { isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from './chatPrivacy';
 import { GITHUB_TOOL_SPECS } from '../github/githubToolSpecs';
 import { filterToolsByPreset, toolPresetOf, type ToolPreset } from '../../projects/toolPreset';
+import { resolveEffectiveContext } from '../../agents/effectiveAgent';
+import { sharedAgentContext } from '../shared';
 
 /** Every GitHub tool. A project linked to a GitHub repo gets these beside its project tools, whatever its kind. */
 export const GITHUB_PROJECT_TOOL_IDS: string[] = GITHUB_TOOL_SPECS.map((t) => t.id);
 
-type ChatLike = { id?: string; enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean; agentMode?: boolean } | null | undefined;
+type ChatLike = { id?: string; enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean; agentMode?: boolean; pinVerifier?: string; protectedBlob?: string } | null | undefined;
 
 /**
  * Tools that only make sense inside a project: the maths, science and study helpers, and the ones that read and
@@ -59,13 +60,14 @@ export const PROJECT_DEFAULT_TOOL_IDS = ['manage_document', 'list_files', 'remem
 export const AGENT_MODE_TOOL_IDS: string[] = [
   'screen_look', 'screen_launch', 'screen_focus', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag', 'email',
   'run_shell', 'query_database', 'git_pull_request', 'open_in_vscode', 'clipboard_copy', 'share_text',
-  'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill', 'check_page',
+  'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_autofill', 'check_page',
   'run_code', 'run_checks', 'build_mini_app', 'create_web_page', 'coding_task', 'queue_for_approval',
   'calendar_events', 'add_calendar_event', 'edit_calendar_event', 'draft_message', 'ask_person',
   'manage_document', 'list_files', 'search_code', 'debug_code',
-  'work_in_steps', 'step_plan', 'work_plan', 'coding_tasks', 'activate_skill', 'start_role', 'role_status', 'answer_role', 'stop_role',
+  'work_in_steps', 'step_plan', 'work_plan', 'coding_tasks', 'activate_skill', 'save_skill', 'delegate_task', 'start_role', 'role_status', 'answer_role', 'stop_role',
   'open_widget', 'web_search', 'read_url', 'deep_research', 'goal', 'get_current_datetime',
   'schedule_task', 'write_book', 'start_long_run', 'search_chats', 'read_tool_output', 'save_link', 'find_leads',
+  'list_checkpoints', 'checkpoint_diff', 'restore_checkpoint', 'export_trajectory', 'improve_skill', 'x_search', 'ssh_hosts', 'ssh_exec', 'ssh_transfer',
 ];
 
 /**
@@ -73,19 +75,23 @@ export const AGENT_MODE_TOOL_IDS: string[] = [
  * (relevantTools.ts), so turning a whole group on does not slow replies down.
  */
 export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
-  { id: 'facts', label: 'Check facts and the web', hint: 'Search the web, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'read_url', 'deep_research', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
+  { id: 'facts', label: 'Check facts and the web', hint: 'Search the web and X, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'x_search', 'read_url', 'deep_research', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
   { id: 'calendar', label: 'Calendar', hint: 'Read, add and edit your calendar events (add and edit ask first)', tools: ['calendar_events', 'add_calendar_event', 'edit_calendar_event'] },
-  { id: 'files', label: 'Files', hint: 'List and work with files, spreadsheets and chat attachments; building pages need no approval, editing documents and opening files ask first', tools: ['list_files', 'manage_document', 'build_mini_app', 'youtube_transcript', 'create_web_page', 'statement_to_csv'] },
+  { id: 'files', label: 'Files', hint: 'List and work with files, spreadsheets and chat attachments; building pages need no approval, editing documents and opening files ask first', tools: ['list_files', 'manage_document', 'build_mini_app', 'youtube_transcript', 'create_web_page', 'statement_to_csv', 'export_trajectory'] },
+  { id: 'checkpoints', label: 'File checkpoints', hint: 'See saved copies of files before Atlas changed them, compare a file with a saved copy, and put a file back (restoring asks first)', tools: ['list_checkpoints', 'checkpoint_diff', 'restore_checkpoint'] },
   { id: 'roles', label: 'Roles', hint: 'Start a role that works through a task list under time, step and spending limits, and waits when it needs you', tools: ['start_role', 'role_status', 'answer_role', 'stop_role'] },
   { id: 'music', label: 'Make music', hint: 'Ask for a tune and a hidden composer with dozens of instruments writes and plays it (instrumental only)', tools: ['make_music'] },
   { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed; step_plan makes a numbered plan and says which step is next', tools: ['work_in_steps', 'step_plan'] },
   { id: 'skills', label: 'Installed skills', hint: 'Let the assistant see enabled skill names and instructions, then load a matching skill for a task', tools: ['activate_skill'] },
+  { id: 'skillsave', label: 'Save new skills', hint: 'Let the assistant write a reusable skill after a task or when you ask, and add lessons to a skill it used. It shows you the change and asks before saving', tools: ['save_skill', 'improve_skill'] },
+  { id: 'helpers', label: 'Helper agents', hint: 'Give separate tasks to helper agents that work in their own chats with read-only tools and return short answers', tools: ['delegate_task'] },
   { id: 'agents', label: 'Ask other agents', hint: 'The assistant can ask a specialist (chef, accountant, repair helper) and pass their answer on. In a regular chat Shelly calls the right specialist automatically when a question fits, even if other tools are off. It asks you first, every time', tools: ['ask_specialist'] },
   { id: 'computer', label: 'Computer commands', hint: 'Windows app only: run PowerShell commands to build, test, install, organize files and diagnose this PC (asks before every command, and refuses ones that wipe drives or shut the PC down)', tools: ['run_shell', 'query_database', 'git_pull_request'] },
+  { id: 'remote', label: 'Remote computers (SSH)', hint: 'Windows app only: save remote computers, run a command and send or fetch files over SFTP with OpenSSH. Use a key file or a password saved in Settings > SSH hosts (never in the chat), and every action asks first', tools: ['ssh_hosts', 'ssh_exec', 'ssh_transfer'] },
   { id: 'people', label: 'People to keep in touch with', hint: 'A private list of people: who they are, what was said, what to do next, and who is due for a check-in. Stays on this device', tools: ['people_crm'] },
   { id: 'games', label: 'Games', hint: 'A character sheet for text adventures and tabletop games: hit points, items and allies kept outside the chat', tools: ['game_sheet'] },
   { id: 'memory', label: 'Memory', hint: 'Remember things about you', tools: ['remember'] },
-  { id: 'agent', label: 'Browse, GitHub and drafts', hint: agentGroupHint(), tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_autofill', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
+  { id: 'agent', label: 'Browse, GitHub and drafts', hint: agentGroupHint(), tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_autofill', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
   { id: 'phone', label: typeof globalThis !== 'undefined' && (globalThis as { atlasHost?: unknown }).atlasHost ? 'This PC' : 'Phone', hint: 'Location, places on your offline maps, battery and storage, asking the person a question, copying and sharing text, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'ask_person', 'draft_message', 'schedule_task', 'make_helper', 'clipboard_copy', 'share_text'] },
   ...EXTRA_TOOL_GROUPS,
 ];
@@ -143,26 +149,28 @@ export function projectGithubRepo(projectId: string | null | undefined): string 
   return useProjectStore.getState().projects.find((p) => p.id === projectId)?.githubRepo || null;
 }
 
-/** Where a chat's tools come from, for the label on the tools screen. */
+/** Where a chat's tools come from, for the label on the tools screen. Uses the same effective-agent resolver as the prompt. */
 export function toolSourceFor(conv: ChatLike): 'chat' | 'agent' | 'app' {
-  if (Array.isArray(conv?.enabledTools)) return 'chat';
-  const agent = conv?.agentId ? useAgentStore.getState().agents.find((a) => a.id === conv.agentId) : null;
-  return Array.isArray(agent?.enabledTools) ? 'agent' : 'app';
+  // The shared agent context gives the same tool source for chat, team, role and scheduled runs (audit H30).
+  return sharedAgentContext(resolveEffectiveContext({ chat: conv })).toolSource;
 }
 
 /** `appDefaults` lets a caller that already holds the settings pass them in. */
 export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): string[] {
+  // One resolver decides the effective agent for the prompt and the tools (audit AG01/AG15).
+  const ctx = resolveEffectiveContext(appDefaults !== undefined ? { chat: conv, appDefaults } : { chat: conv });
   // Safe mode: no tools at all, in the tool list and in what a turn sends (both read this function).
-  if (useAppStore.getState().settings.safeMode) return [];
+  if (ctx.safeMode) return [];
   // Only the Coder writes or runs code: every other agent loses the coding tools, and the Coder always has its core set.
-  const projectId = conv?.isPrivate ? undefined : conv?.projectId;
+  const projectId = ctx.projectId ?? undefined;
   const sessionOnly = !!conv?.isPrivate || (!!conv?.id && isSessionOnlyChat(conv.id));
   // Project capabilities are defaults, not a permission override. Once the user has
   // saved a chat-specific list, honor it exactly (subject to project kind and coder limits).
   const includeProjectDefaults = !!projectId && !Array.isArray(conv?.enabledTools);
-  const scoped = gateCodingTools(applyProjectScope(canonicalizeToolIds(chosenTools(conv, appDefaults)), !!projectId, {
+  const effectiveConv = conv ? { ...conv, agentId: ctx.agentId } : conv;
+  const scoped = gateCodingTools(applyProjectScope(canonicalizeToolIds(chosenTools(conv, appDefaults, ctx)), !!projectId, {
     kind: projectKindOf(projectId), includeProjectDefaults,
-  }), conv);
+  }), effectiveConv);
   const compatible = projectId && projectKindOf(projectId) !== 'business' ? scoped.filter((t) => t !== 'practice_clients' && t !== 'sales_outreach') : scoped;
   // A project linked to a GitHub repo reads the repo through the GitHub tools, not only the local
   // knowledge base. They are added here, beside the project tools, whatever the project's kind or agent.
@@ -190,11 +198,11 @@ export function canonicalizeToolIds(ids: string[]): string[] {
   return migrated;
 }
 
-function chosenTools(conv: ChatLike, appDefaults?: string[]): string[] {
-  if (Array.isArray(conv?.enabledTools)) return conv!.enabledTools!;
-  const agent = conv?.agentId ? useAgentStore.getState().agents.find((a) => a.id === conv.agentId) : null;
-  if (Array.isArray(agent?.enabledTools)) return agent!.enabledTools!;
-  return appDefaults ?? useAppStore.getState().settings.enabledTools ?? [];
+function chosenTools(conv: ChatLike, appDefaults?: string[], resolved?: ReturnType<typeof resolveEffectiveContext>): string[] {
+  // One resolver decides the agent for the prompt, tools, skills, model and memory (audit AG01); the shared context
+  // adapter applies the same chat, agent and app-default order on every path (audit H30).
+  const ctx = sharedAgentContext(resolved ?? resolveEffectiveContext(appDefaults !== undefined ? { chat: conv, appDefaults } : { chat: conv }));
+  return [...ctx.tools];
 }
 
 const conversation = (id: string) => useChatStore.getState().conversations.find((c) => c.id === id);

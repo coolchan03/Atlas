@@ -74,7 +74,7 @@ export const LeadsCard: React.FC<Props> = ({ kind = 'jobs', projectId, defaultQu
   return (
     <View style={styles.card} testID="leads-card">
       <Text style={styles.title}>{TITLES[kind]}</Text>
-      <Text style={styles.hint}>Searches public posts and listings on Reddit, Hacker News, Craigslist (with an area){kind === 'jobs' ? ', Remotive job listings' : ''} and public Facebook and LinkedIn results. It never logs in and never contacts anyone; you decide whether to reach out.</Text>
+      <Text style={styles.hint}>Searches public posts and listings on Reddit, Hacker News, Craigslist (with an area){kind === 'jobs' ? ', Remotive job listings' : ''} and public web search results (including public Facebook and LinkedIn pages indexed by search). It does not log in, does not read private groups, and never sends outreach automatically. Any outreach needs a connected account and a draft you approve.</Text>
       <TextInput value={query} onChangeText={changeQuery} placeholder={kind === 'jobs' ? 'Job words, for example: remote customer support' : 'Who you want as clients, for example: bookkeeping for trades'}
         style={styles.input} accessibilityLabel="Lead search" testID="leads-query" />
       <TextInput value={area} onChangeText={setArea} placeholder="Craigslist area, for example: newyork (optional)"

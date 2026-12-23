@@ -1,4 +1,5 @@
 import { ToolDefinition } from './types'; import { EXTRA_TOOL_SPECS } from './extraTools'; import { ATTACHMENT_TOOL_SPECS } from './attachmentToolSpecs';
+import { openAIFunctionSchema } from './schemaRepair';
 import { GITHUB_TOOL_SPECS } from '../github/githubToolSpecs';
 import { SANDBOX_TOOL_SPECS } from '../sandbox/sandboxToolSpecs';
 import { DRAFT_TOOL_SPECS } from './draftToolSpecs';
@@ -6,6 +7,13 @@ import { PERSON_TOOL_SPECS } from './personToolSpecs';
 import { RESUME_TOOL_SPECS } from './resumeToolSpecs';
 import { WORK_TOOL_SPECS } from './workToolSpecs';
 import { SKILL_TOOL_SPECS } from '../../skills/skillToolSpec';
+import { SAVE_SKILL_TOOL_SPECS } from '../../skills/saveSkillTool';
+import { DELEGATE_TOOL_SPECS } from '../../agents/delegateToolSpec';
+import { CHECKPOINT_TOOL_SPECS } from './checkpointTool';
+import { SSH_TOOL_SPECS } from '../../remote/sshTool';
+import { X_SEARCH_TOOL_SPECS } from './xSearch';
+import { IMPROVE_SKILL_TOOL_SPECS } from '../../skills/improveSkillTool';
+import { EXPORT_TRAJECTORY_TOOL_SPECS } from './exportTrajectoryTool';
 import { MANAGE_DOCUMENT_TOOL } from '../../documents/manageDocument';
 import { LEGACY_FILE_TOOL_SPECS } from './legacyFileToolSpecs';
 import { ROLE_TOOL_SPECS } from './roleToolSpecs';
@@ -17,6 +25,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   MANAGE_DOCUMENT_TOOL,
   ...WORK_TOOL_SPECS,
   ...ROLE_TOOL_SPECS,
+  ...DELEGATE_TOOL_SPECS,
   {
     id: 'web_search',
     name: 'web_search',
@@ -337,6 +346,12 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     parameters: { name: { type: 'string', description: 'The medicine, brand or generic name, for example ibuprofen or Advil', required: true } },
   },
   ...SKILL_TOOL_SPECS,
+  ...SAVE_SKILL_TOOL_SPECS,
+  ...CHECKPOINT_TOOL_SPECS,
+  ...SSH_TOOL_SPECS,
+  ...X_SEARCH_TOOL_SPECS,
+  ...IMPROVE_SKILL_TOOL_SPECS,
+  ...EXPORT_TRAJECTORY_TOOL_SPECS,
   {
     id: 'work_in_steps', name: 'work_in_steps', displayName: 'Do a big job in steps', icon: 'list',
     description: "Do a job that has several parts, or that works on a long text, in small steps instead of all at once. The job is split into short steps and each is done on its own, so nothing is forgotten or cut off. Use it when the user asks for several things in one message (for example summarise, then list the actions, then write an email), or gives a long text and wants more than one thing done with it. Pass the job in the user's words, and the text when there is one.",
@@ -354,6 +369,10 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       question: { type: 'string', description: 'The question, written so it makes sense on its own (the other agent does not see this chat)', required: true },
       agent: { type: 'string', description: 'The name of the agent to ask, when you know which one fits' },
       stay: { type: 'string', description: "'false' to hand the whole conversation over to that agent (when the user is clearly starting a long chat about their subject). Leave out to ask one question and stay in this chat", enum: ['true', 'false'] },
+      mode: { type: 'string', description: "'research' to let the specialist use its own tools on sources you pass, with a budget. Leave out for a quick one-hop answer with no tools", enum: ['quick', 'research'] },
+      sources: { type: 'array', description: 'For research mode: short source excerpts the specialist may use, each as { title, text }', items: { type: 'object', description: 'One source excerpt', properties: { title: { type: 'string', description: 'Source title' }, text: { type: 'string', description: 'Source text' } } } },
+      budgetChars: { type: 'number', description: 'For research mode: the most source text the specialist may read (default 6000)' },
+      network: { type: 'string', description: "'true' to allow the specialist network tools in research mode (the person approves this)", enum: ['true', 'false'] },
     },
   },
   {
@@ -426,8 +445,11 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   {
     id: 'browse_read', name: 'browse_read', displayName: 'Read the browser page', icon: 'file-text',
-    description: 'Read the page open in Atlantis\'s browser: its text and its numbered buttons, links and fields. Call it after a page changes. The numbers belong to the page you last read.', needsWebView: true,
-    parameters: {},
+    description: 'Read the page open in Atlantis\'s browser: its text in cited parts and its numbered buttons, links and fields. Call it after a page changes. The numbers belong to the page you last read. Use find to search the whole page, including parts below the current view, and page to read another part.', needsWebView: true,
+    parameters: {
+      find: { type: 'string', description: 'Text to look for anywhere on the page; returns matching excerpts with their part numbers' },
+      page: { type: 'number', description: 'Which part of the page text to read (starts at 1). Leave out for the main view' },
+    },
   },
   {
     id: 'browse_click', name: 'browse_click', displayName: 'Press in the browser', icon: 'mouse-pointer',
@@ -453,29 +475,7 @@ AVAILABLE_TOOLS.forEach((tool) => { if (LEGACY_DOCUMENT_TOOLS.has(tool.id)) tool
 export function getToolsAsOpenAISchema(enabledToolIds: string[]) {
   return AVAILABLE_TOOLS
     .filter(tool => !tool.hidden && enabledToolIds.includes(tool.id) && toolOfferedHere(tool))
-    .map(tool => ({
-      type: 'function' as const,
-      function: {
-        name: tool.name,
-        description: tool.describe?.() ?? tool.description,
-        parameters: {
-          type: 'object',
-          properties: Object.fromEntries(
-            Object.entries(tool.parameters).map(([key, param]) => [
-              key,
-              {
-                type: param.type,
-                description: param.description,
-                ...(param.enum ? { enum: param.enum } : {}),
-              },
-            ]),
-          ),
-          required: Object.entries(tool.parameters)
-            .filter(([_, param]) => param.required)
-            .map(([key]) => key),
-        },
-      },
-    }));
+    .map(tool => openAIFunctionSchema(tool));
 }
 export function buildToolSystemPromptHint(enabledToolIds: string[]): string {
   const enabledTools = AVAILABLE_TOOLS.filter(t => !t.hidden && enabledToolIds.includes(t.id) && toolOfferedHere(t));

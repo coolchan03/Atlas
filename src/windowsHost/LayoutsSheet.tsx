@@ -11,7 +11,8 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import { useLayoutsSheetOpen } from '../navigation/commandPaletteOpen';
 import { useDesktopLayout } from './desktopLayout';
-import { BUILT_IN_LAYOUTS, MAX_LAYOUT_NAME } from './savedLayouts';
+import { BUILT_IN_WINDOW_LAYOUTS } from './savedLayouts';
+import { LAYOUT_NAME_MAX } from '../workspace/windowLayout';
 
 function LayoutRow({ label, own, onApply }: { label: string; own?: boolean; onApply: (name: string) => void }) {
   const { colors } = useTheme();
@@ -36,6 +37,7 @@ export const LayoutsSheet: React.FC = () => {
   const open = useLayoutsSheetOpen((s) => s.open);
   const layouts = useDesktopLayout((s) => s.layouts);
   const restore = useDesktopLayout((s) => s.restoreSession);
+  const dock = useDesktopLayout((s) => s.inspectorDock);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const close = () => { setError(''); useLayoutsSheetOpen.getState().setOpen(false); };
@@ -56,13 +58,13 @@ export const LayoutsSheet: React.FC = () => {
           <Text style={[styles.title, { color: colors.text }]}>Layouts</Text>
           <ScrollView>
             <Text style={[styles.heading, { color: colors.textMuted }]}>Built in</Text>
-            {BUILT_IN_LAYOUTS.map((l) => <LayoutRow key={l.name} label={l.name} onApply={apply} />)}
+            {BUILT_IN_WINDOW_LAYOUTS.map((l) => <LayoutRow key={l.name} label={l.name} onApply={apply} />)}
             {layouts.length ? <Text style={[styles.heading, { color: colors.textMuted }]}>Yours</Text> : null}
             {layouts.map((l) => <LayoutRow key={l.name} label={l.name} own onApply={apply} />)}
           </ScrollView>
           <Text style={[styles.heading, { color: colors.textMuted }]}>Save the current layout</Text>
           <View style={styles.row}>
-            <TextInput value={name} onChangeText={setName} onSubmitEditing={save} maxLength={MAX_LAYOUT_NAME} placeholder="Layout name"
+            <TextInput value={name} onChangeText={setName} onSubmitEditing={save} maxLength={LAYOUT_NAME_MAX} placeholder="Layout name"
               placeholderTextColor={colors.textMuted} accessibilityLabel="Layout name" testID="layout-name"
               style={[styles.input, styles.fill, { color: colors.text, borderColor: colors.border }]} />
             <TouchableOpacity accessibilityRole="button" onPress={save} testID="layout-save" style={styles.action}>
@@ -70,6 +72,16 @@ export const LayoutsSheet: React.FC = () => {
             </TouchableOpacity>
           </View>
           {error ? <Text style={[styles.meta, { color: colors.error }]} testID="layout-error">{error}</Text> : null}
+          <Text style={[styles.heading, { color: colors.textMuted }]}>Inspector side</Text>
+          <View style={styles.row}>
+            {(['left', 'right'] as const).map((side) => (
+              <TouchableOpacity key={side} accessibilityRole="button" accessibilityLabel={`Dock the inspector on the ${side}`}
+                accessibilityState={{ selected: dock === side }} onPress={() => useDesktopLayout.getState().setInspectorDock(side)}
+                testID={`layout-dock-${side}`} style={[styles.dockBtn, { borderColor: dock === side ? colors.primary : colors.border }]}>
+                <Text style={[styles.label, { color: dock === side ? colors.primary : colors.text }]}>{side === 'left' ? 'Left' : 'Right'}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
           <View style={[styles.row, styles.restore]}>
             <Text style={[styles.label, styles.fill, { color: colors.text }]}>Reopen my tabs when Atlantis starts</Text>
             <Switch value={restore} onValueChange={(on) => useDesktopLayout.getState().setRestoreSession(on)} accessibilityLabel="Reopen my tabs when Atlantis starts" testID="layout-restore" />
@@ -95,6 +107,7 @@ const styles = StyleSheet.create({
   meta: { ...TYPOGRAPHY.meta, marginTop: SPACING.xs },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs },
   action: { paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs },
+  dockBtn: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, minHeight: SIZES.pointerTarget, justifyContent: 'center' },
   restore: { marginTop: SPACING.md },
   close: { alignSelf: 'flex-end', paddingTop: SPACING.md },
 });

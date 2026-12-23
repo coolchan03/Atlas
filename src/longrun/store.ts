@@ -27,3 +27,9 @@ export const useLongRuns = create<LongRunsState>()(persist((set) => ({
 
 // The guard can read the live store without importing it or starting hydration.
 registerLongRunReader(() => useLongRuns.getState().jobs);
+
+// After the store opens, mirror every saved run into the shared execution ledger so a run paused by an app close is
+// visible as paused there and keeps the receipts of the documents already finished (audit A01/A03).
+useLongRuns.persist.onFinishHydration(() => {
+  void require('./executionSync').recoverLongRunLedger(useLongRuns.getState().jobs).catch(() => undefined);
+});

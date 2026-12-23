@@ -8,9 +8,15 @@ const { stopEnginesWhenPageResets } = require('./lib/pageReset.cjs');
 const sd = require('./lib/sd.cjs');
 const nearbyLib = require('./lib/nearby.cjs');
 const shellRun = require('./lib/shell.cjs');
+const grantsLib = require('./lib/grants.cjs');
 const dbBrowse = require('./lib/dbbrowse.cjs');
 const voicebox = require('./lib/voicebox.cjs');
+const apiServerLib = require('./lib/apiServer.cjs');
+const crypto = require('node:crypto');
 let nearby = null; // created once the secrets store is ready
+let apiServer = null; // local OpenAI-compatible API, started on request from Settings
+const pendingApiRequests = new Map();
+const API_REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
 const secrets = require('./lib/secrets.cjs');
 const windowState = require('./lib/windowState.cjs');
 const proto = require('./lib/protocol.cjs');
@@ -94,6 +100,68 @@ function showWindow() {
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
+}
+
+/** The native Windows yes/no prompt used for every host-approved action. The default button is Deny. */
+function confirmHostAction({ title, detail }) {
+  return new Promise((resolve) => {
+    if (!win || win.isDestroyed()) { resolve(false); return; }
+    dialog.showMessageBox(win, {
+      type: 'question', buttons: ['Allow once', 'Deny'], defaultId: 1, cancelId: 1, noLink: true,
+      title: 'Atlantis needs your approval', message: title, detail,
+    }).then((result) => resolve(result.response === 0)).catch(() => resolve(false));
+  });
+}
+const grants = grantsLib.create({ confirm: confirmHostAction });
+
+/** True only for the top frame of Atlantis's own window: guest webviews, iframes and other senders cannot act. */
+function isTrustedSender(e) {
+  try {
+    return !!e && !!win && !win.isDestroyed() && !!e.sender && e.sender === win.webContents
+      && !!e.senderFrame && e.senderFrame === e.sender.mainFrame;
+  } catch { return false; }
+}
+
+/** The bearer token for the local API. Made once and kept in the encrypted secrets store. */
+function apiToken() {
+  let token = secrets.get('api.token');
+  if (!token) { token = crypto.randomBytes(24).toString('hex'); secrets.set('api.token', token); }
+  return token;
+}
+
+/** Sends one API request (chat or model list) to the page and waits for its answer, with live tokens for chat. */
+function askRenderer(kind, payload, onToken) {
+  return new Promise((resolve, reject) => {
+    if (!win || win.isDestroyed()) { reject(new Error('Atlantis is not open, so no model can answer.')); return; }
+    const id = crypto.randomUUID();
+    const timer = setTimeout(() => { pendingApiRequests.delete(id); reject(new Error('The model did not answer in time.')); }, API_REQUEST_TIMEOUT_MS);
+    pendingApiRequests.set(id, {
+      resolve: (value) => { clearTimeout(timer); resolve(value); },
+      reject: (error) => { clearTimeout(timer); reject(error); },
+      onToken,
+    });
+    win.webContents.send('api:request', { id, kind, payload });
+  });
+}
+
+function apiStatus() {
+  if (apiServer) return apiServer.status();
+  return { running: false, host: apiServerLib.HOST, port: apiServerLib.DEFAULT_PORT, url: `http://${apiServerLib.HOST}:${apiServerLib.DEFAULT_PORT}/v1` };
+}
+
+/** Makes the local API server on first use. The page answers its chat and model requests. */
+function ensureApiServer() {
+  if (apiServer) return apiServer;
+  apiServer = apiServerLib.create({
+    token: () => apiToken(),
+    chat: (request, onToken) => askRenderer('chat', request, onToken),
+    models: async () => {
+      try { const answer = await askRenderer('models', {}); return Array.isArray(answer && answer.models) ? answer.models : []; }
+      catch { return []; }
+    },
+    log: (line) => console.log(line),
+  });
+  return apiServer;
 }
 
 function createTray() {
@@ -284,28 +352,76 @@ function registerIpc() {
   ipcMain.handle('db:schema', dbCall((file) => ({ tables: dbBrowse.schema(file) })));
   ipcMain.handle('db:preview', dbCall((file, table, page) => dbBrowse.preview(file, table, page)));
   ipcMain.handle('db:query', dbCall((file, sql, page) => dbBrowse.query(file, sql, page)));
-  const shellReq = (req) => ({ ...req, cwd: req.cwd || require('node:os').homedir(), enabled: req.enabled === true, approved: req.approved === true, folders: Array.isArray(req.folders) ? req.folders : [] });
-  ipcMain.handle('shell:run', async (_e, req = {}) => {
-    try { return await shellRun.runShell(shellReq(req)); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+  // Shell access for the coding tools (audit D02): the renderer's `approved` flag is ignored. The top frame of the
+  // Atlantis window asks the person in a native dialog; the host consumes a single-use grant for the exact command,
+  // folder and budgets before the shell starts.
+  const hostShellReq = (req) => ({
+    command: req.command,
+    cwd: req.cwd || require('node:os').homedir(),
+    enabled: req.enabled === true,
+    approved: true, // set by the trusted host after the grant; never copied from the renderer
+    folders: Array.isArray(req.folders) ? req.folders.filter((f) => typeof f === 'string') : [],
+    ...(Number.isFinite(req.timeoutMs) ? { timeoutMs: req.timeoutMs } : {}),
+    ...(Number.isFinite(req.memoryLimitMb) ? { memoryLimitMb: req.memoryLimitMb } : {}),
+    ...(Number.isFinite(req.cpuLimitMs) ? { cpuLimitMs: req.cpuLimitMs } : {}),
+    ...(Number.isFinite(req.maxProcesses) ? { maxProcesses: req.maxProcesses } : {}),
+    // Only the one allowlisted variable for SSH password login; never copy any other env key from the page.
+    ...(req.env && typeof req.env === 'object' && typeof req.env.ATLAS_SSH_PASSWORD === 'string' && req.env.ATLAS_SSH_PASSWORD
+      ? { env: { ATLAS_SSH_PASSWORD: req.env.ATLAS_SSH_PASSWORD } } : {}),
+  });
+  const shellApproval = async (e, action, req) => {
+    if (!isTrustedSender(e)) throw new Error('Only the Atlantis window can run a shell command.');
+    await grants.authorize({ action, params: req, senderId: e.sender.id, grantId: req.grantId });
+  };
+  ipcMain.handle('shell:run', async (e, req = {}) => {
+    try {
+      const input = req && typeof req === 'object' ? req : {};
+      await shellApproval(e, 'shell:run', input);
+      return await shellRun.runShell(hostShellReq(input));
+    } catch (err) { return { __err: { message: String(err && err.message || err), code: err && err.code } }; }
   });
   // The live command view: output is sent to the page as it arrives, and the Stop button ends the command by its id.
   const runningShells = new Map();
   ipcMain.handle('shell:start', async (e, req = {}) => {
-    const id = String(req.id || '');
-    if (!id || runningShells.has(id)) return { __err: { message: 'Each command needs its own id.' } };
-    const sender = e.sender;
-    const job = shellRun.startShell(shellReq(req), (chunk) => { if (!sender.isDestroyed()) sender.send('shell:data', id, chunk); });
-    runningShells.set(id, job);
-    try { return await job.done; } catch (err) { return { __err: { message: String(err && err.message || err) } }; } finally { runningShells.delete(id); }
+    try {
+      const input = req && typeof req === 'object' ? req : {};
+      const id = String(input.id || '');
+      if (!id || runningShells.has(id)) return { __err: { message: 'Each command needs its own id.' } };
+      await shellApproval(e, 'shell:start', input);
+      const sender = e.sender;
+      const job = shellRun.startShell(hostShellReq(input), (chunk) => { if (!sender.isDestroyed()) sender.send('shell:data', id, chunk); });
+      runningShells.set(id, job);
+      try { return await job.done; } finally { runningShells.delete(id); }
+    } catch (err) { return { __err: { message: String(err && err.message || err), code: err && err.code } }; }
   });
-  ipcMain.handle('shell:stop', (_e, id) => { const job = runningShells.get(String(id)); return job ? job.stop() : false; });
+  ipcMain.handle('shell:stop', (e, id) => {
+    if (!isTrustedSender(e)) return false;
+    const job = runningShells.get(String(id));
+    return job ? job.stop() : false;
+  });
+  // Optional first step for a caller that wants the native approval before building its request. The grant is
+  // single-use and tied to this sender, the action and the exact params (lib/grants.cjs).
+  ipcMain.handle('grant:request', async (e, req = {}) => {
+    try {
+      if (!isTrustedSender(e)) throw new Error('Only the Atlantis window can ask for this approval.');
+      const input = req && typeof req === 'object' ? req : {};
+      const params = input.params && typeof input.params === 'object' ? input.params : {};
+      const grant = await grants.issue({ action: input.action, params, senderId: e.sender.id });
+      return { grantId: grant.id, expiresAt: grant.expiresAt };
+    } catch (err) { return { __err: { message: String(err && err.message || err), code: err && err.code } }; }
+  });
   // Voice lab and cloner: the voicebox server runs only when the renderer says voice is on, and is reached through allowed routes only.
   ipcMain.handle('voice:status', () => voicebox.status());
   ipcMain.handle('voice:install', async () => {
     try { return await voicebox.install(); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
   });
-  ipcMain.handle('voice:start', async (_e, req = {}) => {
-    try { if (req.enabled !== true) throw new Error('The voice lab is off. Turn it on in Settings first.'); return await voicebox.start({ command: req.command, args: Array.isArray(req.args) ? req.args : [], dataDir: req.dataDir }); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+  ipcMain.handle('voice:start', async (e, req = {}) => {
+    try {
+      if (req.enabled !== true) throw new Error('The voice lab is off. Turn it on in Settings first.');
+      if (!isTrustedSender(e)) throw new Error('Only the Atlantis window can start the voice service.');
+      await grants.authorize({ action: 'voice:start', params: req, senderId: e.sender.id, grantId: req.grantId });
+      return await voicebox.start({ command: req.command, args: Array.isArray(req.args) ? req.args : [], dataDir: req.dataDir });
+    } catch (err) { return { __err: { message: String(err && err.message || err), code: err && err.code } }; }
   });
   ipcMain.handle('voice:request', async (_e, req = {}) => {
     try { return await voicebox.request(req); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
@@ -362,6 +478,27 @@ function registerIpc() {
   ipcMain.handle('win:close', () => win?.close());
   ipcMain.handle('win:titlebar', () => undefined);
   ipcMain.on('app:version', (e) => { e.returnValue = app.getVersion(); });
+  // Local API server: the page answers each forwarded chat or model request by id.
+  ipcMain.on('api:respond', (_e, id, result = {}) => {
+    const pending = pendingApiRequests.get(String(id));
+    if (!pending) return;
+    pendingApiRequests.delete(String(id));
+    if (result && result.error) pending.reject(new Error(String(result.error)));
+    else pending.resolve(result || {});
+  });
+  ipcMain.on('api:token', (_e, id, token) => {
+    const pending = pendingApiRequests.get(String(id));
+    if (pending && typeof token === 'string' && typeof pending.onToken === 'function') pending.onToken(token);
+  });
+  ipcMain.handle('api:status', () => ({ ...apiStatus(), token: apiToken() }));
+  ipcMain.handle('api:start', async () => {
+    try { const status = await ensureApiServer().start(); return { ok: true, ...status, token: apiToken() }; }
+    catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
+  ipcMain.handle('api:stop', async () => {
+    try { if (apiServer) await apiServer.stop(); return { ok: true, ...apiStatus() }; }
+    catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
   ipcMain.handle('update:check', async () => checkForUpdates());
   ipcMain.handle('update:install', async () => {
     if (updating || installingUpdate) return { error: 'Atlantis is already installing an update.' };
@@ -447,7 +584,7 @@ app.whenReady().then(async () => {
   proto.registerHandlers(webDir());
   setupSession();
   registerIpc();
-  extras.register({ ipcMain, electron: require('electron'), diskfs, userData: data, send: (ch, ev) => win?.webContents.send(ch, ev), secrets });
+  extras.register({ ipcMain, electron: require('electron'), diskfs, userData: data, send: (ch, ev) => win?.webContents.send(ch, ev), secrets, grants, isTrustedSender });
   buildMenu();
   createWindow();
   if (!isDev) setTimeout(() => void checkForUpdates(), 15000);
@@ -461,10 +598,11 @@ app.on('window-all-closed', () => {
 });
 registerGracefulShutdown(app, async () => {
   quitting = true;
+  grants.revokeAll();
   const shellStops = [...runningShells.values()].map(async (job) => { job.stop(); await job.done; });
   const results = await Promise.allSettled([
     llama.shutdown(), Promise.resolve().then(() => sd.stopAll()),
-    Promise.resolve().then(() => nearby?.stop()), ...shellStops,
+    Promise.resolve().then(() => nearby?.stop()), Promise.resolve().then(() => apiServer?.stop()), ...shellStops,
   ]);
   voicebox.stop(); extras.stopAll();
   for (const result of results) {

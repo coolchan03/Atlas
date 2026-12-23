@@ -30,6 +30,7 @@ import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { appVersionLabel } from '../utils/appVersion';
 import { SETTINGS_CATEGORIES } from '../settings/settingsCategories';
 import { SettingsSearchResults } from '../settings/SettingsSearchResults';
+import { SettingsPresetsCard } from '../components/SettingsPresetsCard';
 import { ON_COLOR } from '../design/hues';
 import { useInWideFrame } from '../components/WideFrameContext';
 import { useShellNav } from '../design/useShellNav';
@@ -59,6 +60,9 @@ export const SettingsScreen: React.FC = () => {
   const resetChecklist = useAppStore((s) => s.resetChecklist);
   const [showDebugLogs, setShowDebugLogs] = useState(false);
   const [query, setQuery] = useState('');
+  const [hideAdvanced, setHideAdvanced] = useState(false);
+  const advancedIds = ['performance', 'advanced', 'diagnostics'];
+  const visibleCategories = hideAdvanced ? SETTINGS_CATEGORIES.filter((cat) => !advancedIds.includes(cat.id)) : SETTINGS_CATEGORIES;
 
   useEffect(() => {
     completeChecklistStep('exploredSettings');
@@ -96,7 +100,23 @@ export const SettingsScreen: React.FC = () => {
           accessibilityLabel="Search settings"
           style={[styles.search, { color: colors.text, borderColor: colors.border }]}
         />
-        {query.trim() ? <SettingsSearchResults query={query} onOpen={(screen, params) => (navigation as any).navigate(screen, params)} /> : SETTINGS_CATEGORIES.map((cat, catIndex) => {
+        {!query.trim() && <SettingsPresetsCard />}
+        {!query.trim() && (
+          <TouchableOpacity
+            testID="settings-toggle-advanced"
+            accessibilityRole="button"
+            accessibilityLabel={hideAdvanced ? 'Show advanced settings groups' : 'Hide advanced settings groups'}
+            accessibilityState={{ expanded: !hideAdvanced }}
+            onPress={() => setHideAdvanced((v) => !v)}
+            style={[styles.advancedToggle, { borderColor: colors.border, backgroundColor: colors.surface }]}
+          >
+            <Icon name={hideAdvanced ? 'chevron-down' : 'chevron-up'} size={14} color={colors.textSecondary} />
+            <Text style={[styles.advancedToggleText, { color: colors.textSecondary }]}>
+              {hideAdvanced ? 'Show advanced groups (performance, backup, diagnostics)' : 'Hide advanced groups'}
+            </Text>
+          </TouchableOpacity>
+        )}
+        {query.trim() ? <SettingsSearchResults query={query} onOpen={(screen, params) => (navigation as any).navigate(screen, params)} /> : visibleCategories.map((cat, catIndex) => {
             const section = (
             <View key={cat.id} style={styles.section} testID={`settings-cat-${cat.id}`}>
               <Text style={styles.groupLabel} accessibilityRole="header">{cat.label}</Text>
@@ -280,6 +300,8 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: SPACING.md,
   },
   section: { marginBottom: SPACING.lg },
+  advancedToggle: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, minHeight: 36 },
+  advancedToggleText: { ...TYPOGRAPHY.meta },
   aboutRow: {
     flexDirection: 'row' as const, justifyContent: 'space-between' as const,
     alignItems: 'center' as const, marginBottom: SPACING.sm,

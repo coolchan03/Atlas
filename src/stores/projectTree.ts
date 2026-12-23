@@ -35,6 +35,52 @@ export function descendantsOf<T extends TreeNode>(projects: T[], id: string, see
   return out;
 }
 
+/** One project and all the folders above it, from the top-level folder down to the project itself. */
+export function projectPath<T extends TreeNode>(projects: T[], id: string): T[] {
+  const byId = new Map(projects.map((p) => [p.id, p]));
+  const self = byId.get(id);
+  if (!self) return [];
+  const parents = ancestorsOf(projects, id).reverse().map((ancestorId) => byId.get(ancestorId)).filter((p): p is T => !!p);
+  return [...parents, self];
+}
+
+/** Folder names from the top level down to this project, with a plain fallback for an unnamed record. */
+export function projectPathNames(projects: Array<TreeNode & { name?: string }>, id: string): string[] {
+  return projectPath(projects, id).map((p) => (p.name ?? '').trim() || 'Untitled project');
+}
+
+export interface ProjectSearchHit<T> {
+  project: T;
+  /** Folder names from the top level down to this project. */
+  path: string[];
+  depth: number;
+}
+
+/**
+ * Finds projects at any depth whose name, description or folder path matches every word in the query.
+ * The flat result shows nested projects even while their folders are closed, so nothing stays hidden in a search.
+ */
+export function searchProjects<T extends TreeNode & { name?: string; description?: string }>(projects: T[], query: string): ProjectSearchHit<T>[] {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return [];
+  const out: ProjectSearchHit<T>[] = [];
+  for (const project of projects) {
+    const id = project.id;
+    const path = projectPathNames(projects, id);
+    const haystack = `${project.name ?? ''} ${project.description ?? ''} ${path.join(' ')}`.toLowerCase();
+    if (!terms.every((term) => haystack.includes(term))) continue;
+    out.push({ project, path, depth: Math.max(0, path.length - 1) });
+  }
+  return out.sort((a, b) => a.depth - b.depth
+    || String(a.project.name ?? '').localeCompare(String(b.project.name ?? ''))
+    || a.project.id.localeCompare(b.project.id));
+}
+
+/** How many projects sit directly inside a folder, and how many sit anywhere below it. */
+export function folderCounts<T extends TreeNode>(projects: T[], id: string): { children: number; descendants: number } {
+  return { children: childrenOf(projects, id).length, descendants: descendantsOf(projects, id).length };
+}
+
 export interface Row<T> { project: T; depth: number; folder: boolean; open: boolean }
 
 /**

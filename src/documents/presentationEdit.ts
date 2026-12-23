@@ -10,6 +10,8 @@ import { readEdits } from './readEdits';
 import { editSlides, type SlideFiles } from './slideXml';
 import { reserveEditedCopyPath } from './editedCopyPath';
 import { confirmEditedCopy } from './editApproval';
+import { atomicCopyFile } from './atomicSave';
+import { visibleEditDiff } from './editSummary';
 
 /** Replaces exact text on the slides and speaker notes and saves a copy. Returns what to tell the person. */
 export async function editPresentation(path: string, rawEdits: unknown): Promise<string> {
@@ -41,8 +43,9 @@ export async function editPresentation(path: string, rawEdits: unknown): Promise
     await zip(temp, built);
     const output = await reserveEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
     const target = output.path;
-    try { await RNFS.copyFile(built, target); } finally { output.release(); }
-    return `Changed ${result.changed} piece${result.changed === 1 ? '' : 's'} of slide or notes text and saved a copy: ${target}. The original is unchanged. Layout and pictures are kept.`;
+    try { await atomicCopyFile(built, target); } finally { output.release(); }
+    const diff = visibleEditDiff(edits.map((edit) => ({ oldText: edit.old, newText: edit.new })));
+    return `Changed ${result.changed} piece${result.changed === 1 ? '' : 's'} of slide or notes text and saved a copy: ${target}. The original is unchanged. Layout and pictures are kept.${diff ? `\n\n${diff}` : ''}`;
   } finally {
     await RNFS.unlink(temp).catch(() => undefined);
     await RNFS.unlink(built).catch(() => undefined);

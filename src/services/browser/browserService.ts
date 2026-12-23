@@ -4,10 +4,17 @@
  * the screen only displays what it is told.
  */
 import { PageCommand, PageReply, pageScript } from './pageScript';
-import { PageElement, PageSnapshot, capText, isPasswordField, isSensitive, riskReason } from './pageSnapshot';
+import { PageElement, PageSnapshot, SnapshotReadOptions, capText, isPasswordField, riskForElement } from './pageSnapshot';
+import { buildPageDocument } from './pageDocument';
 import { isGranted, useSiteGrants, applyAllowed } from './siteGrants';
-import { forceHttps, isBlockedUrl } from '../tools/urlSafety';
+import { hostOf as siteHost, isAllowedBrowserNavigation, originOf } from '../tools/urlSafety';
 import { agentActivity, STOPPED_MESSAGE } from '../agentActivity';
+import { RequestSession } from './browserSession';
+import { clickResultMessage, typeResultMessage } from './browserMessages';
+import {
+  HANDOFF_TEXT, HandoffKind, HandoffRequest, currentHandoff, detectPageHandoff, handoffForElement,
+  isBlockingHandoff, useBrowserHandoff,
+} from './browserHandoff';
 
 /** The device boundary: the WebView the browser screen provides. */
 export interface BrowserBridge {
@@ -26,23 +33,30 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 export const BROWSER_TIMEOUTS = { load: 30_000, reply: 10_000 };
 
 const NOT_OPEN = 'The browser is not open. Use browse_open with a web address to open it.';
+const PRIVATE_STOP = 'The browser stopped: the page tried to go to a private or local network address.';
 
-/** A web address the browser may open: https (http is upgraded), never a private network. */
-export function normalizeBrowseUrl(raw: string): string {
-  const trimmed = raw.trim();
-  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  const url = forceHttps(withScheme);
-  if (!/^https:\/\//i.test(url)) throw new Error('Only web addresses (http or https) can be opened.');
-  if (isBlockedUrl(url)) throw new Error('That address is on a private network, so the browser cannot open it.');
-  return url;
-}
+export { normalizeBrowseUrl } from './browserUrl';
 
 /** How the person and the model name an element: its label when it has one, else its number. */
 const nameOf = (el: PageElement, id: number): string => (el.label ? `"${el.label}"` : `[${id}]`);
 
-const hostOf = (url: string): string => url.replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
-
 interface LoadWaiter { resolve: () => void; reject: (e: Error) => void }
+
+interface PressReview {
+  id: number;
+  el: PageElement;
+  action: 'click' | 'submit';
+  risk: string | null;
+  sensitive: boolean;
+  neverAuto: boolean;
+}
+
+interface AllowedPress {
+  el: PageElement;
+  risk: string;
+  sensitive: boolean;
+  neverAuto: boolean;
+}
 
 export class BrowserService {
   private bridge: BrowserBridge | null = null;
@@ -51,11 +65,14 @@ export class BrowserService {
   private ready = false;
   private readyWaiters: Array<() => void> = [];
   private expectingTarget = false;
-  private replies = new Map<string, (reply: PageReply) => void>();
-  private seq = 0;
-  /** The numbered elements the model was last shown. Numbers only mean something for this page. */
+  private session = new RequestSession();
   private last: PageSnapshot | null = null;
   private currentUrl = '';
+  private blocked: { url: string; reason: string } | null = null;
+  /** Handoff kinds the person already handled on the current page. */
+  private resumed = new Set<HandoffKind>();
+  /** The hidden page Atlas uses when the person chose not to watch it. The Browser screen takes over while it is open. */
+  private fallback: BrowserBridge | null = null;
 
   constructor() {
     // Pressing Stop ends whatever this browser is waiting for.
@@ -69,11 +86,12 @@ export class BrowserService {
 
   /** Whether the attached page has finished its first load and can accept a page script. */
   isPageReady(): boolean {
-    return this.bridge !== null && this.ready;
+    return this.bridge !== null && this.ready && this.blockedReason() === null;
   }
 
-  /** The hidden page Atlas uses when the person chose not to watch it. The Browser screen takes over while it is open. */
-  private fallback: BrowserBridge | null = null;
+  private blockedReason(): string | null {
+    return this.blocked ? this.blocked.reason : null;
+  }
 
   attachFallback(bridge: BrowserBridge): void {
     this.fallback = bridge;
@@ -109,8 +127,28 @@ export class BrowserService {
 
   /** Called by the WebView when a page has finished loading. */
   pageLoaded(url: string): void {
+    const blank = /^about:blank\/?$/i.test(url || '');
+    if (!blank && !isAllowedBrowserNavigation(url || '')) {
+      this.stopOnPrivate(url || 'about:blank');
+      return;
+    }
+    const orphaned = this.session.invalidate();
+    const navigated = !blank && /^https?:\/\//i.test(url || '');
+    const actionOps = new Set(['click', 'type', 'key', 'back']);
+    orphaned.forEach((entry) => {
+      if (navigated && actionOps.has(entry.op)) {
+        entry.resolve({ ok: true, action: entry.op, navigated: true, observed: { navigated: true, urlChanged: true, url } });
+      } else {
+        entry.resolve({ ok: false, error: 'stale' });
+      }
+    });
+    this.blocked = null;
     this.currentUrl = url;
     this.last = null;
+    if (!blank) {
+      this.resumed.clear();
+      useBrowserHandoff.getState().resume();
+    }
     if (!this.ready) {
       this.ready = true;
       const waiting = this.readyWaiters;
@@ -118,25 +156,24 @@ export class BrowserService {
       waiting.forEach((w) => w());
     }
     // A late about:blank load from a new WebView must not count as the target page finishing.
-    if (this.expectingTarget && /^about:blank\/?$/i.test(url)) return;
+    if (this.expectingTarget && blank) return;
     const waiters = this.loadWaiters;
     this.loadWaiters = [];
     waiters.forEach((w) => w.resolve());
   }
 
-  /** Called by the WebView with each message a page script posts. */
-  receive(raw: string): void {
-    let reply: PageReply;
-    try { reply = JSON.parse(raw) as PageReply; } catch { return; }
-    if (reply.atlas !== 'browser' || !reply.requestId) return;
-    const done = this.replies.get(reply.requestId);
-    if (done) {
-      this.replies.delete(reply.requestId);
-      done(reply);
-    }
+  /** Called by the WebView with each message a page script posts. Returns true only for a valid reply to our request. */
+  receive(raw: string, meta: { url?: string } = {}): boolean {
+    let parsed: unknown;
+    try { parsed = JSON.parse(raw); } catch { return false; }
+    const result = this.session.accept(parsed, meta);
+    if (!result.accepted) return false;
+    result.entry.resolve(parsed as PageReply);
+    return true;
   }
 
   async open(url: string, requestOpen: (url: string) => void): Promise<PageSnapshot> {
+    this.blocked = null;
     if (!this.bridge) {
       // The screen that owns the WebView is not mounted yet; attach() loads the queued address once its page is ready.
       this.queued = url;
@@ -158,8 +195,10 @@ export class BrowserService {
     try {
       await loadOnce();
     } catch (e) {
-      // A script injected just as the WebView starts can be lost. Try the address once more before giving up.
+      const reason = this.blockedReason();
+      if (reason) throw new Error(reason);
       if (!this.bridge) throw e;
+      // A script injected just as the WebView starts can be lost. Try the address once more before giving up.
       try {
         await loadOnce();
       } finally {
@@ -180,41 +219,69 @@ export class BrowserService {
     });
   }
 
-  async read(): Promise<PageSnapshot> {
-    return this.snapshot();
+  /** Reads the page. Optional page or find arguments page through long text and locate off-screen controls. */
+  async read(options: SnapshotReadOptions = {}): Promise<PageSnapshot> {
+    const snap = await this.snapshot();
+    const find = (options.find ?? '').trim();
+    if (find) await this.locateElement(find, snap);
+    return snap;
+  }
+
+  private async locateElement(find: string, snap: PageSnapshot): Promise<void> {
+    const reply = await this.ask({ op: 'find', text: find });
+    if (!reply.ok || !reply.found || !reply.element) return;
+    const found = reply.element;
+    const at = snap.elements.findIndex((el) => el.id === found.id);
+    if (at >= 0) snap.elements[at] = found;
+    else snap.elements.push(found);
+    this.last = snap;
   }
 
   async click(id: number, confirm: Confirm): Promise<string> {
     const el = this.elementFor(id);
     const name = nameOf(el, id);
-    if (!(await this.review({ id, el, action: 'click', risk: riskReason(el, 'click') }, confirm))) return 'The person did not allow it. Nothing was pressed.';
-    this.failIfNotDone(await this.ask({ op: 'click', id }), name);
-    return `Pressed ${name}. Call browse_read to see the page now.`;
+    const blocked = this.blockedByHandoff();
+    if (blocked) return blocked;
+    const need = handoffForElement(el);
+    if (need) { this.noteHandoff(need); return need.message; }
+    const risk = riskForElement(el, 'click');
+    const review: PressReview = { id, el, action: 'click', risk: risk.reason, sensitive: risk.sensitive, neverAuto: risk.neverAuto };
+    if (!(await this.review(review, confirm))) return 'The person did not allow it. Nothing was pressed.';
+    const reply = await this.ask({ op: 'click', id });
+    this.failIfNotDone(reply, name);
+    return clickResultMessage(name, reply);
   }
 
   async type(target: { id: number; text: string; submit: boolean }, confirm: Confirm): Promise<string> {
     const { id, text, submit } = target;
     const el = this.elementFor(id);
     const name = nameOf(el, id);
-    if (isPasswordField(el)) return 'That is a password field. The person types passwords in the browser window themselves. Ask them to type it, then carry on.';
-    const action = submit ? 'submit' : 'click';
-    if (!(await this.review({ id, el, action, risk: submit ? riskReason(el, 'submit') : null }, confirm))) return 'The person did not allow it. Nothing was typed or sent.';
-    this.failIfNotDone(await this.ask({ op: 'type', id, text, submit }), name);
-    return submit
-      ? `Typed into ${name} and sent the form. Call browse_read to see the result.`
-      : `Typed into ${name}. Carry on with the next field, or call browse_read to see the page.`;
+    const blocked = this.blockedByHandoff();
+    if (blocked) return blocked;
+    const need = handoffForElement(el);
+    if (need) { this.noteHandoff(need); return need.message; }
+    if (isPasswordField(el)) return HANDOFF_TEXT.passwordElement;
+    if (submit) {
+      const review: PressReview = { id, el, action: 'submit', risk: 'submit this form', sensitive: true, neverAuto: true };
+      if (!(await this.review(review, confirm))) return 'The person did not allow it. Nothing was typed or sent.';
+    }
+    const reply = await this.ask({ op: 'type', id, text, submit });
+    this.failIfNotDone(reply, name);
+    return typeResultMessage(name, reply, { submit, text });
   }
 
   /** Scrolls the page up or down by a number of pixels. */
   async scroll(direction: 'up' | 'down', amount: number): Promise<string> {
     const pixels = Math.max(100, Math.min(3000, Math.round(Number(amount) || 700)));
-    this.failIfNotDone(await this.ask({ op: 'scroll', direction, amount: pixels }), 'the scroll');
+    const reply = await this.ask({ op: 'scroll', direction, amount: pixels });
+    this.failIfNotDone(reply, 'the scroll');
     return `Scrolled ${direction} ${pixels} pixels. Call browse_read to see the page now.`;
   }
 
   /** Goes back one page in the browser history. */
   async back(): Promise<string> {
-    this.failIfNotDone(await this.ask({ op: 'back' }), 'going back');
+    const reply = await this.ask({ op: 'back' });
+    this.failIfNotDone(reply, 'going back');
     return 'Went back one page. Call browse_read to see the page now.';
   }
 
@@ -223,32 +290,47 @@ export class BrowserService {
     const allowed = ['Enter', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Space'];
     const chosen = allowed.find((k) => k.toLowerCase() === key.trim().toLowerCase());
     if (!chosen) throw new Error(`Atlantis can press ${allowed.join(', ')}.`);
-    this.failIfNotDone(await this.ask({ op: 'key', key: chosen === 'Space' ? ' ' : chosen }), `the ${chosen} key`);
+    const blocked = this.blockedByHandoff();
+    if (blocked && chosen !== 'Escape') return blocked;
+    const reply = await this.ask({ op: 'key', key: chosen === 'Space' ? ' ' : chosen });
+    this.failIfNotDone(reply, `the ${chosen} key`);
     return `Pressed ${chosen}. Call browse_read to see the page now.`;
+  }
+
+  /** The person finished a handoff step (password, code, CAPTCHA, upload or payment). Continue on the same page. */
+  resumeHandoff(): string {
+    const state = useBrowserHandoff.getState();
+    if (state.kind) this.resumed.add(state.kind);
+    useBrowserHandoff.getState().resume();
+    return 'Handoff cleared. Atlantis can continue on this page. Call browse_read to check the page before the next action.';
   }
 
   /**
    * Shows the element first, then decides whether Atlas may act on it. The outline stays on while the person decides,
    * and is removed once the decision is made.
    */
-  private async review(press: { id: number; el: PageElement; action: 'click' | 'submit'; risk: string | null }, confirm: Confirm): Promise<boolean> {
-    const { id, el, action, risk } = press;
+  private async review(press: PressReview, confirm: Confirm): Promise<boolean> {
+    const { id, risk } = press;
     await this.ask({ op: 'highlight', id });
     await pause(HIGHLIGHT_MS);
     try {
-      return risk ? await this.allowed({ el, action, risk }, confirm) : true;
+      if (!risk) return true;
+      const allowed: AllowedPress = { el: press.el, risk, sensitive: press.sensitive, neverAuto: press.neverAuto };
+      return await this.allowedPress(allowed, confirm);
     } finally {
       await this.ask({ op: 'clear' }).catch(() => undefined);
     }
   }
 
-  /** Whether the person lets this press through: a routine press on a granted site does, anything else asks. */
-  private async allowed(press: { el: PageElement; action: 'click' | 'submit'; risk: string }, confirm: Confirm): Promise<boolean> {
-    const { el, action, risk } = press;
-    const host = hostOf(this.currentUrl);
-    const sensitive = isSensitive(el, action);
+  /** Whether the person lets this press through: routine on a granted site does; risky or ungranted presses ask. */
+  private async allowedPress(press: AllowedPress, confirm: Confirm): Promise<boolean> {
+    const { el, risk, sensitive, neverAuto } = press;
+    const host = siteHost(this.currentUrl) || '';
     if (!sensitive && isGranted(host)) return true;
-    if (applyAllowed(host, el.label, isPasswordField(el))) { useSiteGrants.getState().noteSubmission(host, risk); return true; }
+    if (!neverAuto && applyAllowed(host, el.label, isPasswordField(el))) {
+      useSiteGrants.getState().noteSubmission(host, risk);
+      return true;
+    }
     const decision = await confirm(
       'Let Atlantis continue?',
       `Atlantis wants to ${risk} on ${host || 'the page you are on'}.\n\nOnly allow this if you asked for it.`,
@@ -256,6 +338,24 @@ export class BrowserService {
     );
     if (decision === 'site' && !sensitive && host) useSiteGrants.getState().grant(host);
     return decision !== 'deny';
+  }
+
+  private blockedByHandoff(): string | null {
+    if (!isBlockingHandoff()) return null;
+    const state = useBrowserHandoff.getState();
+    return `Waiting for the person: ${state.message} Atlantis cannot act on the page until they finish and call browse_resume.`;
+  }
+
+  private noteHandoff(handoff: HandoffRequest): void {
+    useBrowserHandoff.getState().request(handoff, this.currentUrl);
+  }
+
+  private applyHandoff(detected: HandoffRequest | null, url: string): void {
+    if (!detected) return;
+    const current = useBrowserHandoff.getState();
+    if (current.active && current.kind === detected.kind) return;
+    if (current.active && current.blocking && !detected.blocking) return;
+    useBrowserHandoff.getState().request(detected, url);
   }
 
   /** Test seam: drop everything back to a closed browser. */
@@ -267,48 +367,82 @@ export class BrowserService {
     this.readyWaiters = [];
     this.ready = false;
     this.expectingTarget = false;
-    this.replies.clear();
+    this.session = new RequestSession();
     this.last = null;
     this.currentUrl = '';
+    this.blocked = null;
+    this.resumed.clear();
+    useBrowserHandoff.getState().resume();
   }
 
   private async snapshot(): Promise<PageSnapshot> {
     const reply = await this.ask({ op: 'snapshot' });
-    if (!reply.snapshot) throw new Error('The page did not answer. Call browse_read again.');
+    if (!reply.snapshot) {
+      if (reply.error === 'blocked') throw new Error(reply.message || PRIVATE_STOP);
+      throw new Error('The page did not answer. Call browse_read again.');
+    }
+    const raw = reply.snapshot;
+    const url = raw.url || this.currentUrl;
+    if (!/^about:blank\/?$/i.test(url) && !isAllowedBrowserNavigation(url)) {
+      this.stopOnPrivate(url);
+      throw new Error(this.blockedReason() ?? PRIVATE_STOP);
+    }
+    const elements: PageElement[] = Array.isArray(raw.elements) ? raw.elements : [];
+    const document = buildPageDocument({ url, title: raw.title || '', text: raw.text || '', blocks: raw.blocks, links: raw.links });
+    const detected = detectPageHandoff({ text: raw.text || '', elements, dismissed: this.resumed });
+    this.applyHandoff(detected, url);
     const snap: PageSnapshot = {
-      url: reply.snapshot.url || this.currentUrl,
-      title: reply.snapshot.title,
-      text: capText(reply.snapshot.text),
-      elements: reply.snapshot.elements as PageElement[],
+      url,
+      title: raw.title || '',
+      text: document.chunks[0]?.text ?? capText(raw.text || ''),
+      elements,
+      document,
+      viewport: raw.viewport,
+      totalElements: raw.totalElements,
+      hiddenElements: raw.hiddenElements,
+      links: document.links,
+      handoff: currentHandoff(),
     };
     this.last = snap;
-    this.currentUrl = snap.url;
+    this.currentUrl = url;
     return snap;
   }
 
   private async ask(cmd: PageCommand): Promise<PageReply> {
     const bridge = this.bridge;
     if (!bridge) throw new Error(NOT_OPEN);
-    const requestId = `b${++this.seq}`;
+    const reason = this.blockedReason();
+    if (reason) throw new Error(reason);
     return new Promise<PageReply>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.replies.delete(requestId);
-        reject(new Error('The page did not answer in time. It may still be loading: call browse_read.'));
-      }, BROWSER_TIMEOUTS.reply);
-      this.replies.set(requestId, (reply) => {
-        clearTimeout(timer);
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const entry = this.session.create(cmd.op, originOf(this.currentUrl), (reply) => {
+        if (timer) clearTimeout(timer);
         if (reply.error === 'stopped') reject(new Error(STOPPED_MESSAGE));
         else resolve(reply);
       });
-      bridge.run(pageScript(requestId, cmd));
+      timer = setTimeout(() => {
+        this.session.remove(entry.id);
+        reject(new Error('The page did not answer in time. It may still be loading: call browse_read.'));
+      }, BROWSER_TIMEOUTS.reply);
+      bridge.run(pageScript(entry.id, cmd, { epoch: entry.epoch }));
     });
+  }
+
+  private stopOnPrivate(url: string): void {
+    const reason = PRIVATE_STOP;
+    this.blocked = { url, reason };
+    this.last = null;
+    const stale = this.session.invalidate();
+    stale.forEach((entry) => entry.resolve({ ok: false, error: 'blocked', message: reason }));
+    const waiters = this.loadWaiters;
+    this.loadWaiters = [];
+    waiters.forEach((w) => w.reject(new Error(reason)));
   }
 
   /** Ends every command and page load in progress, as a Stop does. */
   private cancelPending(): void {
-    const replies = [...this.replies.values()];
-    this.replies.clear();
-    replies.forEach((cb) => cb({ ok: false, error: 'stopped' }));
+    const pending = this.session.invalidate();
+    pending.forEach((entry) => entry.resolve({ ok: false, error: 'stopped' }));
     const waiters = this.loadWaiters;
     this.loadWaiters = [];
     waiters.forEach((w) => w.reject(new Error(STOPPED_MESSAGE)));
@@ -338,7 +472,10 @@ export class BrowserService {
   private failIfNotDone(reply: PageReply, name: string): void {
     if (reply.ok) return;
     if (reply.error === 'stale') throw new Error('The page changed, so that number is gone. Call browse_read to see the page again.');
-    if (reply.error === 'password') throw new Error('That is a password field. The person types passwords in the browser window themselves.');
+    if (reply.error === 'password') throw new Error(HANDOFF_TEXT.passwordElement);
+    if (reply.error === 'handoff') throw new Error(HANDOFF_TEXT.upload);
+    if (reply.error === 'payment') throw new Error(HANDOFF_TEXT.payment);
+    if (reply.error === 'blocked') throw new Error(reply.message || PRIVATE_STOP);
     throw new Error(`The page did not accept ${name}.`);
   }
 }

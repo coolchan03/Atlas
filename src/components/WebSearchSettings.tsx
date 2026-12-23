@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
 import { PROVIDERS, useSearchSettings, searchWeb } from '../services/tools/webSearchProviders';
+import { DEFAULT_X_SEARCH_MODEL, useXSearchSettings } from '../services/tools/xSearch';
 import { desktopExtrasAvailable } from '../windowsHost/host';
 import { LocalSearxngPanel } from '../windowsHost/LocalSearxngPanel';
 import { ON_COLOR } from '../design/hues';
@@ -17,6 +18,7 @@ export function WebSearchSettings() {
   const [test, setTest] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const current = PROVIDERS.find((p) => p.id === s.provider)!;
+  const x = useXSearchSettings();
 
   const runTest = async () => {
     setBusy(true);
@@ -34,6 +36,7 @@ export function WebSearchSettings() {
   };
 
   return (
+    <>
     <View style={[st.card, { backgroundColor: colors.surface }]}>
       <Text style={[st.h, { color: colors.text }]}>Web search provider</Text>
       <Text style={[st.p, { color: colors.textSecondary }]}>Used by the Web search tool. If your choice fails, the built-in metasearch, then DuckDuckGo, then Brave are tried.</Text>
@@ -83,6 +86,49 @@ export function WebSearchSettings() {
       </View>
       {!!test && <Text style={[st.p, [{ color: colors.textSecondary }, st.note]]}>{test}</Text>}
     </View>
+    <View style={[st.card, { backgroundColor: colors.surface }]}>
+      <Text style={[st.h, { color: colors.text }]}>X search</Text>
+      <Text style={[st.p, { color: colors.textSecondary }]}>Used by the x_search tool to find public posts on X. Needs an xAI API key. The key stays in this device&apos;s secure store.</Text>
+      <TextInput
+        style={[st.input, { color: colors.text, backgroundColor: colors.background }]}
+        value={x.apiKey}
+        onChangeText={x.setKey}
+        placeholder="xAI API key"
+        placeholderTextColor={colors.textMuted}
+        autoCapitalize="none"
+        autoCorrect={false}
+        secureTextEntry
+      />
+      {x.keyStatus !== 'idle' && (
+        <Text
+          testID="x-search-key-status"
+          style={[st.p, { color: x.keyError ? colors.error : colors.textSecondary }, st.note]}
+        >
+          {x.keyError || (x.keyStatus === 'saving' ? 'Saving the key...' : 'Key saved in the secure store.')}
+        </Text>
+      )}
+      {!!x.keyError && (
+        <TouchableOpacity
+          testID="x-search-key-retry"
+          accessibilityRole="button"
+          accessibilityLabel="Save the X search key again"
+          onPress={() => { void x.saveKey(); }}
+          style={[st.retry, { borderColor: colors.primary }]}
+        >
+          <Text style={{ color: colors.primary }}>Save key again</Text>
+        </TouchableOpacity>
+      )}
+      <TextInput
+        style={[st.input, { color: colors.text, backgroundColor: colors.background }]}
+        value={x.model}
+        onChangeText={x.setModel}
+        placeholder={DEFAULT_X_SEARCH_MODEL}
+        placeholderTextColor={colors.textMuted}
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+    </View>
+    </>
   );
 }
 
@@ -98,4 +144,5 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' },
   small: { width: 34, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   test: { marginLeft: 'auto', borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 6 },
+  retry: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 6, marginTop: 8 },
 });

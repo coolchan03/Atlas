@@ -12,7 +12,8 @@ import { effectiveCacheType } from './llmHelpers';
 import { modelInputImageUris, modelInputAudioUris } from './modelMedia';
 import { clearModelFailure } from './modelFailureHandler';
 import type { ToolResult } from './tools/types';
-import type { GenerationOptions, CompletionResult } from './providers/types';
+import type { GenerationOptions, CompletionResult, StreamCallbacks } from './providers/types';
+import { generateStreamWithFallback } from './remoteFallback';
 import logger from '../utils/logger';
 import { reconcileStreamedAnswer } from './streamReconcile';
 import { lessonsUsedThisTurn } from '../learning/learnedNote';
@@ -436,7 +437,9 @@ export async function generateRemoteResponseImpl(
   };
 
   try {
-    await provider.generate(messages, options, {
+    // Key rotation and backup servers run inside the fallback runner. An error here means every attempt failed;
+    // the catch below logs it and keeps whatever words already reached the screen.
+    const callbacks: StreamCallbacks = {
       onToken: (token: string) => {
         if (generationSignal.aborted) return;
         if (!firstTokenReceived) {
@@ -469,12 +472,12 @@ export async function generateRemoteResponseImpl(
         svc.checkSharePrompt();
         svc.resetState();
       },
-      onError: (error: Error) => {
-        if (generationSignal.aborted) return;
-        logger.error('[GenerationService] Remote generation error:', diagnosticChatError(conversationId, error));
-        keepShownPartialOnError(svc, conversationId);
-        throw error;
-      },
+      onError: () => { /* The runner rejects with this error; the catch below handles it once. */ },
+    };
+    await generateStreamWithFallback({
+      provider, messages, options, callbacks,
+      thinkingRequested: thinkingEnabled,
+      hasOutput: () => firstTokenReceived,
     });
   } catch (error) {
     if (generationSignal.aborted) return;

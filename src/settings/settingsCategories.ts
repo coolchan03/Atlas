@@ -18,20 +18,24 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     { icon: 'package', title: 'My models', desc: 'Delete models, move them to an SD card, add vision files', screen: 'MyModels' },
     { icon: 'sliders', title: 'Model Settings', desc: 'System prompt, generation, and performance', screen: 'ModelSettings' },
     { icon: 'wifi', title: 'Remote Servers', desc: 'Use models running on a computer on your Wi-Fi (Ollama, LM Studio...)', screen: 'RemoteServers' },
+    { icon: 'repeat', title: 'Backup servers', desc: 'Try another remote server and rotate API keys when the active server fails', screen: 'BackupServers' },
   ] },
   { id: 'agents', label: 'Agents', items: [
     { icon: 'users', title: 'Agent directory', desc: 'Every agent, what it can do, and its settings', screen: 'AgentsTab' },
     { icon: 'life-buoy', title: 'Atlas agent', desc: 'Emergency help, the offline library and off-grid mode, all offline', screen: 'AtlasHub' },
     { icon: 'zap', title: 'Skills', desc: 'Reusable instructions in the SKILL.md format: import, switch on or off, call with /name', screen: 'Skills' },
+    { icon: 'anchor', title: 'Hooks', desc: 'Run a shell command before or after a tool call, or when a chat starts or ends', screen: 'Hooks' },
     { icon: 'check-square', title: 'Approvals', desc: 'Drafts Atlantis prepared for you. Nothing is sent before you share it', screen: 'Approvals' },
   ] },
   { id: 'projects', label: 'Projects', items: [
     { icon: 'folder', title: 'Projects', desc: 'Your projects and their files, chats and tools', screen: 'ProjectsTab' },
     { icon: 'github', title: 'GitHub', desc: 'Let Atlantis read your repos and change its own branches, with your yes for each change', screen: 'GitHub' },
     { icon: 'code', title: 'Code workspace', desc: 'Coding rules, the code sandbox, the editor and the GitHub steps', screen: 'CodeWorkspace' },
+    { icon: 'box', title: 'Code sandbox', desc: 'Choose the built-in sandbox, Docker on Windows or a saved SSH host for run_code', screen: 'SandboxBackend' },
   ] },
   { id: 'memory', label: 'Memory', items: [
     { icon: 'database', title: 'Memory and knowledge', desc: 'What is remembered, where it came from, and which chats can use it', screen: 'MemoryCenter' },
+    { icon: 'cloud', title: 'Memory provider', desc: 'Store and recall facts on this device, Mem0, Supermemory or your own memory server', screen: 'MemoryProvider' },
     { icon: 'user', title: 'About you', desc: 'Your details, standing instructions, saved memories, and web form autofill', screen: 'AboutYou' },
     { icon: 'bookmark', title: 'Pinned', desc: 'Answers you pinned from any chat, in one place', screen: 'Pins' },
     { icon: 'share-2', title: 'People, projects and places', desc: 'Who and what comes up across your chats, and how they connect', screen: 'Ontology' },
@@ -42,6 +46,8 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     { icon: 'plug', title: 'MCP tool servers', desc: 'Connect tool servers from other apps (MCP): list their tools and let the AI call them, with your yes each time', screen: 'McpServers' },
     { icon: 'eye', title: 'Watchers', desc: 'Web pages, GitHub repos, channels, company results and news Atlantis checks', screen: 'Watchers' },
     { icon: 'send', title: 'Telegram', desc: 'Message Atlantis from your Windows desktop and approve commands from there', screen: 'Telegram' },
+    { icon: 'message-square', title: 'Chat channels', desc: 'Answer from Discord, Slack, WhatsApp and Signal with plain text', screen: 'Channels' },
+    { icon: 'terminal', title: 'SSH hosts', desc: 'Saved remote computers with key or password login, SSH commands and SFTP file transfer', screen: 'SshHosts' },
   ] },
   { id: 'privacy', label: 'Privacy', items: [
     { icon: 'lock', title: 'Security', desc: 'Passphrase and app lock', screen: 'SecuritySettings' },
@@ -56,10 +62,12 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
   ] },
   { id: 'advanced', label: 'Advanced', items: [
     { icon: 'save', title: 'Backup & sync', desc: 'Back up and restore; sync with nearby devices', screen: 'Backup' },
+    { icon: 'terminal', title: 'Local API', desc: 'Let other programs on this Windows PC use the active model (OpenAI-compatible and ACP)', screen: 'LocalApi' },
     { icon: 'smartphone', title: 'Device Information', desc: 'Hardware and compatibility', screen: 'DeviceInfo' },
   ] },
   { id: 'diagnostics', label: 'Diagnostics', items: [
     { icon: 'activity', title: 'Self-check', desc: 'Test what works on this device, and see backup, sync, storage and model fit', screen: 'SelfCheck' },
+    { icon: 'activity', title: 'Work center', desc: 'All running, waiting, blocked, failed and finished work, with approvals, outputs, model fit and offline drafts', screen: 'WorkCenter' },
     { icon: 'list', title: 'Tasks', desc: 'Scheduled tasks, and running, waiting and failed jobs you can cancel or retry', screen: 'TaskCenter' },
     { icon: 'clipboard', title: 'Tool activity', desc: 'Which tools agents ran, when, and what they returned', screen: 'ToolAudit' },
   ] },

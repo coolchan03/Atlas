@@ -18,13 +18,13 @@ import { addSource, findUpdates, resolverFor } from '../../standards/updates';
 import { caseStatus } from '../../standards/caseStatus';
 import { profileFor } from '../../standards/profiles';
 export { braveSearch };
-import { forceHttps, isBlockedUrl } from './urlSafety';
+import { fetchPublicUrl, forceHttps, isBlockedUrl } from './urlSafety';
 import { evaluateExpression } from '../../utils/arithmetic';
 import { runCodingTask } from '../../coding/codingTool';
 import { runCodingTests } from '../../coding/sandboxTestRunner';
 import { PERSON_TOOL_NAMES } from './personTools';
 import { RESUME_TOOL_IDS, runResumeTool } from '../../resume/resumeTools';
-import { WORK_TOOL_IDS, runWorkTool } from './workTools';
+import { WORK_TOOL_IDS, runReceiptImageTool, runReviewSkillDeepTool, runWorkTool } from './workTools';
 import { ROLE_TOOL_IDS, runRoleTool } from '../../roles/roleTools';
 import { markPlanned } from '../../coding/bigTaskPlan';
 import { pathForChat } from '../../coding/workFolder';
@@ -32,6 +32,12 @@ import { EXTRA_TOOL_IDS, runExtraTool } from './extraTools';
 import { runManageDocument } from '../../documents/manageDocument';
 import { STORY_BIBLE_TOOL_IDS, runStoryBibleTool } from './storyBibleTool';
 import { runDeepResearchTool } from '../deepResearch';
+import { runDelegateTask } from '../../agents/delegateTask';
+import { runSaveSkillTool } from '../../skills/saveSkillTool';
+import { CHECKPOINT_TOOL_IDS, runCheckpointTool } from './checkpointTool';
+import { SSH_TOOL_IDS, runSshTool } from '../../remote/sshTool';
+import { X_SEARCH_TOOL_IDS, runXSearchTool } from './xSearch';
+import { EXPORT_TRAJECTORY_TOOL_IDS, runExportTrajectoryTool } from './exportTrajectoryTool';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string; attachments?: ToolAttachment[] }): ToolResult {
   const durationMs = Date.now() - start;
@@ -62,6 +68,13 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
     return 'Off-grid mode is on, so internet tools are off. Answer from the offline library and what you know, and say the answer was not checked online.';
   }
   if (call.name === 'deep_research') return runDeepResearchTool(call.arguments ?? {});
+  if (call.name === 'delegate_task') return runDelegateTask(call.arguments ?? {}, { conversationId: call.context?.conversationId, projectId: call.context?.projectId, signal: call.signal });
+  if (call.name === 'save_skill') return runSaveSkillTool(call.arguments ?? {});
+  if (call.name === 'improve_skill') return runImproveSkill(call);
+  if (CHECKPOINT_TOOL_IDS.has(call.name)) return runCheckpointTool(call.name, call.arguments ?? {});
+  if (SSH_TOOL_IDS.has(call.name)) return runSshTool(call.name, call.arguments ?? {});
+  if (X_SEARCH_TOOL_IDS.has(call.name)) return runXSearchTool(call.arguments ?? {});
+  if (EXPORT_TRAJECTORY_TOOL_IDS.has(call.name)) return runExportTrajectoryTool(call.arguments ?? {}, call.context?.conversationId);
   if (call.name === 'write_book' || call.name === 'start_long_run') {
     return (await import('../../assistant/longTaskTools')).runLongTaskTool(call.name, call.arguments ?? {}, call.context);
   }
@@ -80,6 +93,8 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
     markPlanned(call.context?.conversationId);
     return plan;
   }
+  if (call.name === 'review_skill') return runReviewSkillDeepTool(String(call.arguments?.text ?? ''));
+  if (call.name === 'read_receipt' && (call.arguments?.image || call.arguments?.image_base64)) return runReceiptImageTool(call.arguments ?? {});
   if (WORK_TOOL_IDS.has(call.name)) return runWorkTool(call.name, call.arguments ?? {});
   if (ROLE_TOOL_IDS.has(call.name)) return runRoleTool(call.name, call.arguments ?? {});
   if (STORY_BIBLE_TOOL_IDS.has(call.name)) return runStoryBibleTool(call);
@@ -101,6 +116,8 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
     if (!conversation) throw new Error('This chat no longer exists; no skill was loaded.');
     const skill = (require('../../skills/agentSkills') as typeof import('../../skills/agentSkills')).findChatSkill(conversation, name);
     if (!skill) throw new Error(`The skill "${name}" is not enabled for this chat.`);
+    const page = Number(call.arguments?.page);
+    if (Number.isFinite(page) && page > 0) return require('../../skills/selectSkills').skillPage(skill, page);
     return require('../../skills/selectSkills').skillInstructions(
       skill, String(call.arguments?.request ?? ''),
       require('../../stores/appStore').useAppStore.getState().settings.contextLength || 4096,
@@ -287,7 +304,8 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
     case 'remember': {
       const f = requireString(call, 'fact');
       if (!f) throw new Error('Missing required parameter: fact');
-      return call.context?.projectId ? DT.rememberFact(f, call.context.projectId) : DT.rememberFact(f);
+      const localReply = call.context?.projectId ? await DT.rememberFact(f, call.context.projectId) : await DT.rememberFact(f);
+      return rememberInExternal(f, localReply);
     }
     case 'read_url': {
       const url = requireString(call, 'url');
@@ -301,6 +319,36 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
     }
     default:
       throw new Error(`Unknown tool: ${call.name}`);
+  }
+}
+
+/** Asks the loaded model to write short lessons for an installed skill; the person confirms before it is saved. */
+async function runImproveSkill(call: ToolCall): Promise<string> {
+  const { runImproveSkillTool } = require('../../skills/improveSkillTool') as typeof import('../../skills/improveSkillTool'); // NOSONAR
+  const { useChatStore } = require('../../stores/chatStore') as typeof import('../../stores/chatStore'); // NOSONAR
+  const convo = useChatStore.getState().conversations.find((c) => c.id === call.context?.conversationId);
+  const messages = (convo?.messages ?? [])
+    .filter((m) => m.role === 'user' || m.role === 'assistant')
+    .map((m) => ({ role: m.role as string, content: typeof m.content === 'string' ? m.content : '' }));
+  const { askActiveModel } = require('../activeModel') as typeof import('../activeModel'); // NOSONAR
+  const ask = async (system: string, user: string): Promise<string> => (await askActiveModel([
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ])).content;
+  return runImproveSkillTool(call.arguments ?? {}, { messages, ask });
+}
+
+/** Also saves a remembered fact in the chosen external memory provider. Local memory is already saved, so it is skipped. */
+async function rememberInExternal(fact: string, localReply: string): Promise<string> {
+  const failed = (reason: string): string =>
+    `${localReply}\nThe external memory provider did not save this fact: ${reason}`;
+  try {
+    const memory = require('../../memory/memoryProviders') as typeof import('../../memory/memoryProviders'); // NOSONAR
+    if (memory.useMemoryProviderSettings.getState().provider === 'local') return localReply;
+    const outcome = await memory.rememberExternal(fact);
+    return outcome.ok ? `${localReply}\n${outcome.note}` : failed(outcome.note || 'the provider gave no reason.');
+  } catch (error) {
+    return failed(error instanceof Error ? error.message : String(error));
   }
 }
 
@@ -461,14 +509,15 @@ async function handleReadUrl(rawUrl: string, MAX_CHARS = 4000, signal?: AbortSig
   const timeout = setTimeout(() => controller.abort(), 15000);
   signal?.addEventListener?.('abort', () => controller.abort());
   try {
-    // On-device fetch + parse (privacy-preserving — no third-party proxy)
-    const response = await fetch(url, {
+    // On-device fetch + parse (privacy-preserving — no third-party proxy). Every DNS answer and redirect hop
+    // is checked by the same public-address rules as the browser tools (audit D04).
+    const response = await fetchPublicUrl(url, {
       signal: controller.signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
         'Accept': 'text/html, text/plain, */*',
       },
-    });
+    }, { resolveDns: true });
     // A public page can redirect to a private address: refuse what came from there.
     if (response.url && isBlockedUrl(response.url)) throw new Error('Blocked: the page redirected to a private or local network address');
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);

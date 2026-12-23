@@ -1,6 +1,7 @@
 import { composerKeyHandler } from './composerKeys';
 import React, { useState, useRef, useEffect } from 'react';
 import { useChatDrafts, recoverDraft, NEW_CHAT_DRAFT } from '../../chats/draftStore';
+import { clearHeldPaste } from '../../chats/longPasteStore';
 import { useQuoteDraft } from '../../utils/quoteDraft';
 import { insertSavedPrompt } from '../../prompts/policy';
 import { RewriteButton } from '../RewriteButton';
@@ -179,7 +180,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [message, setMessage] = useState(() => starterText ?? (privateChat ? '' : recoverDraft(draftKey)));
   const previousPrivate = useRef(privateChat);
   const previousDraftKey = useRef(draftKey);
-  const longPaste = useLongPaste(() => setAlertState(showAlert('Too long', 'That is more than a million characters in one message. Put it in a file instead.', [{ text: 'OK', onPress: () => setAlertState(hideAlert()) }])));
+  const longPaste = useLongPaste(() => setAlertState(showAlert('Too long', 'That is more than a million characters in one message. Put it in a file instead.', [{ text: 'OK', onPress: () => setAlertState(hideAlert()) }])), privateChat ? undefined : draftKey);
   const onType = (text: string) => setMessage(longPaste.take(text) ? '' : text);
   useEffect(() => { if (starterText) setMessage(starterText); }, [starterText, starterNonce]);
   useEffect(() => {
@@ -187,8 +188,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       if (!previousPrivate.current) {
         setMessage(starterText ?? '');
         useChatDrafts.getState().setDraft(previousDraftKey.current, '');
+        void clearHeldPaste(previousDraftKey.current);
       }
       useChatDrafts.getState().setDraft(draftKey, '');
+      void clearHeldPaste(draftKey);
     } else if (previousPrivate.current) {
       setMessage(starterText ?? '');
       useChatDrafts.getState().setDraft(draftKey, '');

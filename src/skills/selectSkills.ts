@@ -6,6 +6,7 @@
  */
 import type { Skill } from './skillsStore';
 import { skillSteps } from './skillSteps';
+import { analyzeSkillCapability, blockedSkillNote, shortCapabilityLabel } from './skillCapabilities';
 
 const STOP = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'you', 'your', 'use', 'when', 'from', 'are', 'can', 'will', 'has', 'have', 'not', 'any', 'all', 'how', 'what', 'please', 'about', 'into', 'its', 'they', 'them', 'then', 'also', 'such', 'like', 'make', 'just', 'does', 'did']);
 const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w));
@@ -43,29 +44,115 @@ export function relevance(message: string, skill: Skill): number {
 /** Skill text that fits: the model's context decides how much room there is. */
 export const skillBudgetChars = (contextTokens: number) => (contextTokens <= 4096 ? 1500 : contextTokens <= 8192 ? 3500 : 6000);
 
+const CRITICAL_LINE = /\b(must|never|always|do not|don't|mandatory|critical|safety|refuse|must not|stop and ask|warning)\b/i;
+
+/** Lines with mandatory or safety rules, in order, with repeats removed and short enough to survive truncation. Pure. */
+export function criticalSkillRules(body: string, limit = 4): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of body.split(/\r?\n/)) {
+    const line = raw.trim().replace(/^[-*]\s+/, '').replace(/^\d{1,2}[.)]\s+/, '');
+    if (!line || line.length > 220 || !CRITICAL_LINE.test(line)) continue;
+    const key = line.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(line);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** The last step (or last paragraph) of a skill, so truncation never drops the final required action. Pure. */
+export function finalSkillStep(body: string, limit = 240): string {
+  const steps = skillSteps(body);
+  const last = steps.length ? steps[steps.length - 1] : (body.trim().split(/\n\s*\n/).filter(Boolean).pop() ?? '');
+  return last.trim().replace(/\s+/g, ' ').slice(0, limit);
+}
+
+/** The body cut to `room` characters, keeping mandatory safety rules, the final step and a clear note about what was left out. Pure. */
+function truncatedBody(body: string, room: number, pages: number): string {
+  const fallback = `\n[... the rest of this skill was left out to fit the model's memory]`;
+  if (room <= fallback.length + 90) return `${body.slice(0, Math.max(0, room - fallback.length)).trimEnd()}${fallback}`;
+  const suffix = `\n[... the rest of this skill was left out to fit the model's memory; page 1 of ${pages}.]`;
+  const rules = criticalSkillRules(body);
+  const rulesRoom = Math.min(Math.floor(room * 0.35), room - suffix.length - 120);
+  let keptRules = '';
+  if (rules.length && rulesRoom >= 70) {
+    const label = '\n\nMANDATORY RULES (kept from the full skill):\n';
+    keptRules = `${label}${rules.join('\n').slice(0, Math.max(0, rulesRoom - label.length)).trimEnd()}`;
+  }
+  const final = finalSkillStep(body);
+  const finalRoom = Math.min(Math.floor(room * 0.25), room - suffix.length - keptRules.length - 60);
+  let keptFinal = '';
+  if (final && finalRoom >= 50) {
+    const label = '\n\nFINAL STEP:\n';
+    keptFinal = `${label}${final.slice(0, Math.max(0, finalRoom - label.length)).trimEnd()}`;
+  }
+  const headRoom = room - suffix.length - keptRules.length - keptFinal.length;
+  const head = headRoom > 40 ? body.slice(0, headRoom).trimEnd() : '';
+  const out = `${head}${keptRules}${keptFinal}${suffix}`;
+  return out.length <= room ? out : `${out.slice(0, Math.max(0, room - suffix.length)).trimEnd()}${suffix}`;
+}
+
+/** A skill's body split into numbered pages for on-demand loading (none longer than about `size` characters). Pure. */
+export function skillPages(skill: Skill, size = 1200): string[] {
+  const pieces = referencePieces(skill.body, size);
+  return pieces.length ? pieces : [skill.body];
+}
+
+/** One page of a long skill, loaded on demand so the model can read the rest without crowding the chat. Pure. */
+export function skillPage(skill: Skill, page: number, size = 1200): string {
+  const pages = skillPages(skill, size);
+  const index = Math.min(Math.max(0, Math.floor(page) - 1), pages.length - 1);
+  return `SKILL "${skill.name}" page ${index + 1} of ${pages.length}:\n${pages[index]}`;
+}
+
+/** A short structured summary: capability, steps, mandatory rules and reference files. Survives context cuts better than raw text. Pure. */
+export function skillSummary(skill: Skill): string {
+  const steps = skillSteps(skill.body);
+  const rules = criticalSkillRules(skill.body);
+  const capability = analyzeSkillCapability(skill);
+  const lines = [
+    `/${skill.name}: ${skill.description.replace(/\s+/g, ' ').slice(0, 160)}`,
+    `Capability: ${shortCapabilityLabel(capability)}.`,
+    steps.length ? `Steps (${steps.length}): ${steps.map((step, index) => `${index + 1}. ${step.slice(0, 80)}`).join(' ')}` : 'Not written as numbered steps; follow the text.',
+    rules.length ? `Mandatory rules: ${rules.join(' | ')}` : '',
+    skill.resources?.length ? `Reference files: ${skill.resources.map((r) => r.name).join(', ')}` : '',
+  ];
+  return lines.filter(Boolean).join('\n');
+}
+
 /** Bounded instructions and only the reference passages relevant to this request. */
 export function skillInstructions(skill: Skill, message: string, contextTokens: number): string {
   const room = skillBudgetChars(contextTokens);
   const files = skill.resources ?? [];
-  const bodyRoom = files.length ? Math.round(room * 0.65) : room;
-  const body = skill.body.length > bodyRoom ? `${skill.body.slice(0, bodyRoom).trimEnd()}\n[... the rest of this skill was left out to fit the model's memory]` : skill.body;
-  const refs = files.length ? relevantReferences(message, files, room - body.length) : [];
+  const capability = analyzeSkillCapability(skill);
+  const capNote = capability.blocked
+    ? blockedSkillNote(capability)
+    : capability.instructionOnly
+      ? '[CAPABILITY: instructions only - plain text, no scripts or extra tools needed.]\n'
+      : `[CAPABILITY: instructions plus app tools (${capability.tools.join(', ') || capability.programs.join(', ')}). Use them only as the skill directs.]\n`;
+  const header = `SKILL "${skill.name}" (instructions the user enabled; follow them for this request):\n${capNote}`;
+  const bodyRoom = Math.max(120, (files.length ? Math.round(room * 0.65) : room) - capNote.length);
+  const pages = skillPages(skill).length;
+  const body = skill.body.length > bodyRoom ? truncatedBody(skill.body, bodyRoom, pages) : skill.body;
+  const refs = files.length ? relevantReferences(message, files, Math.max(0, room - header.length - body.length)) : [];
   const references = refs.length ? `\n\nFROM THE SKILL'S REFERENCE FILES (${files.map((f) => f.name).join(', ')}; only the parts that match the request):\n${refs.join('\n\n')}` : '';
   const hint = skill.body.length > bodyRoom && skillSteps(skill.body).length >= 2 ? `\n[This skill is long. To do the whole job, call work_in_steps with skill "${skill.name}" and the job in the user's words.]` : '';
-  return `SKILL "${skill.name}" (instructions the user enabled; follow them for this request):\n${body}${references}${hint}`;
+  return `${header}${body}${references}${hint}`;
 }
 
 /** The most skills listed in the prompt, so a large installed pack cannot crowd out the chat. */
 export const SKILL_CATALOG_LIMIT = 40;
 
-/** All enabled skills, with short descriptions so the model can choose without loading every instruction file. */
+/** All enabled skills, with short descriptions and capability labels so the model can choose without loading every instruction file. */
 export function skillCatalog(skills: Skill[]): string {
   const enabled = skills.filter((s) => s.enabled);
   if (!enabled.length) return '';
-  const lines = enabled.slice(0, SKILL_CATALOG_LIMIT).map((s) => `- /${s.name}: ${s.description.replace(/\s+/g, ' ').slice(0, 48)}`);
+  const lines = enabled.slice(0, SKILL_CATALOG_LIMIT).map((s) => `- /${s.name}: ${s.description.replace(/\s+/g, ' ').slice(0, 48)} (${shortCapabilityLabel(analyzeSkillCapability(s))})`);
   const rest = enabled.length - lines.length;
   if (rest > 0) lines.push(`- and ${rest} more enabled skill${rest === 1 ? '' : 's'}`);
-  return `\n\nEnabled skills (instructions the user installed; skills are not tools and need no permission. Read the matching skill and follow it automatically when it fits the request. If activate_skill is in your tools, use it to load the full instructions of a listed skill):\n${lines.join('\n')}`;
+  return `\n\nEnabled skills (instructions the user installed; skills are not tools and need no permission. Read the matching skill and follow it automatically when it fits the request. If activate_skill is in your tools, use it to load the full instructions of a listed skill. A skill marked "blocked" needs a program, script, tool or MCP server that is not available: tell the person what is missing instead of claiming it ran):\n${lines.join('\n')}`;
 }
 
 /** Needs a clear match: a name word, or three description words. */

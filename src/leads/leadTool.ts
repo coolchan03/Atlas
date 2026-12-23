@@ -92,14 +92,15 @@ async function searchAction(args: Record<string, unknown>, projectId?: string): 
     return `No public leads matched "${query}".${failed}\nOnly public pages are read: no login, nothing sent. Try other words or a Craigslist area.`;
   }
   const lines = formatLeadLines(result.found);
-  return `Found ${result.found.length} public leads for "${query}" (${result.fresh.length} new, saved on this device).\n\n${lines}${failed}\n\nPublic posts only. Use action save with a lead id to save one as a client, prospect or job, or action watch to check every day.`;
+  return `Found ${result.found.length} public leads for "${query}" (${result.fresh.length} new, saved on this device).\n\n${lines}${failed}\n\nPublic and search-indexed sources only: no logged-in access, no private groups, no automatic outreach. Use action save with a lead id to save one as a client, prospect or job, or action watch to check every day.`;
 }
 
 function listAction(projectId?: string): string {
   const leads = useLeads.getState().leads(projectId).filter((l) => l.status !== 'dismissed');
   if (!leads.length) return 'No saved leads yet. Use action search with who you want as clients or the job you want.';
-  const lines = leads.slice(0, 20).map((l, i) => `${i + 1}. [${l.status}${l.savedAs ? ` as ${l.savedAs}` : ''}] ${l.title}\n   ${l.url} (${leadSourceLabel(l.source)}${l.place ? `, ${l.place}` : ''})`);
-  return `Saved leads (${leads.length}):\n${lines.join('\n')}`;
+  const when = (at: number): string => (Number.isFinite(at) ? new Date(at).toISOString().slice(0, 10) : 'date unknown');
+  const lines = leads.slice(0, 20).map((l, i) => `${i + 1}. [${l.status}${l.savedAs ? ` as ${l.savedAs}` : ''}] ${l.title}\n   ${l.url} (origin: ${leadSourceLabel(l.source)}${l.place ? `, ${l.place}` : ''}; found ${when(l.foundAt)}; query "${l.query.slice(0, 40)}")`);
+  return `Saved leads (${leads.length}) with their origin:\n${lines.join('\n')}`;
 }
 
 function watchAction(args: Record<string, unknown>, projectId?: string): string {
@@ -142,7 +143,7 @@ export async function runLeadTool(args: Record<string, unknown>, projectId?: str
 export const LEAD_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'find_leads', name: 'find_leads', displayName: 'Find clients and job leads', icon: 'search',
-    description: 'Find real client leads or job leads on the public web: Reddit, Hacker News, Craigslist (with an area), Remotive job listings and public Facebook and LinkedIn search results. It reads public posts only: it never logs in, posts, emails or contacts anyone. Actions: search (query = who they want as clients or the job/role words; kind clients or jobs; optional area for Craigslist), list (saved leads), save (id, as client, prospect or job; kind jobs defaults to job, clients defaults to client), status (id, status new, saved or dismissed), watch (query, kind, area, time like 08:00 to check every day and tell the person about new leads), clear (drops dismissed leads). A daily watch saves new leads and shows a chat and a notice. When the query is empty it uses the Business project ideal client or the saved job wishes. Never invent leads: only use links the tool returns, and read a public page with read_url before describing details that are not in the result.',
+    description: 'Find real client leads or job leads from public, search-indexed sources: Reddit public posts, Hacker News, Craigslist (with an area), Remotive job listings and public web search results (including public Facebook and LinkedIn pages that web search has indexed). It reads public pages only: it never logs in, never enters private groups or closed social communities, and never posts, emails, messages or contacts anyone automatically. Outreach is separate: it needs a connected account and a draft the person approves before anything is sent. Actions: search (query = who they want as clients or the job/role words; kind clients or jobs; optional area for Craigslist), list (saved leads), save (id, as client, prospect or job; kind jobs defaults to job, clients defaults to client), status (id, status new, saved or dismissed), watch (query, kind, area, time like 08:00 to check every day and tell the person about new leads), clear (drops dismissed leads). A daily watch saves new leads and shows a chat and a notice. When the query is empty it uses the Business project ideal client or the saved job wishes. Never invent leads: only use links the tool returns, and read a public page with read_url before describing details that are not in the result.',
     parameters: {
       action: { type: 'string', description: 'search, list, save, status, watch or clear (default search)' },
       query: { type: 'string', description: 'Who they want as clients or the job words to search for' },

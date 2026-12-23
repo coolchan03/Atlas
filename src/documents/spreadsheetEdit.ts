@@ -10,6 +10,8 @@ import { safeUnzip } from '../utils/safeExtract';
 import { readCellEdits, readRowEdits, resolveSheetPath, setCells } from './sheetXml';
 import { reserveEditedCopyPath } from './editedCopyPath';
 import { confirmEditedCopy } from './editApproval';
+import { atomicCopyFile } from './atomicSave';
+import { visibleEditDiff } from './editSummary';
 
 export interface SpreadsheetEditOptions {
   /** Worksheet number counted from 1, or its name. Empty means the first sheet. */
@@ -75,9 +77,10 @@ export async function editSpreadsheet(path: string, rawCells: unknown, options: 
     await zip(temp, built);
     const output = await reserveEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
     const target = output.path;
-    try { await RNFS.copyFile(built, target); } finally { output.release(); }
+    try { await atomicCopyFile(built, target); } finally { output.release(); }
     const where = typeof choice === 'string' ? `worksheet "${choice}"` : `worksheet ${choice}`;
-    return `Set ${edits.length} cell${edits.length === 1 ? '' : 's'} on ${where} and saved a copy: ${target}. The original is unchanged. Formulas show their old result until the copy is opened in Excel.`;
+    const diff = visibleEditDiff(edits.map((edit) => ({ cell: edit.cell, value: edit.value })));
+    return `Set ${edits.length} cell${edits.length === 1 ? '' : 's'} on ${where} and saved a copy: ${target}. The original is unchanged. Formulas show their old result until the copy is opened in Excel.${diff ? `\n\n${diff}` : ''}`;
   } finally {
     await RNFS.unlink(temp).catch(() => undefined);
     await RNFS.unlink(built).catch(() => undefined);

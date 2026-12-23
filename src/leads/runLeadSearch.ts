@@ -84,7 +84,7 @@ export function formatLeadReport(result: LeadSearchResult): string {
   const lines = result.fresh.length ? `\n\n${formatLeadLines(result.fresh)}` : '';
   const failed = result.failed.length ? `\n\nCould not read: ${result.failed.join(', ')}.` : '';
   const next = result.fresh.length
-    ? '\n\nOpen Find clients or Job applications to save a lead. Public posts only; Atlantis did not contact anyone.'
+    ? '\n\nOpen Find clients or Job applications to save a lead. Public and search-indexed sources only; no private groups; Atlantis did not contact anyone.'
     : '';
   return `${heading}${lines}${failed}${next}`;
 }
@@ -112,5 +112,5 @@ export function createLeadWatch(input: { query?: string; kind?: LeadKind; area?:
     name, kind: 'leads', prompt: query, repeat: 'daily', hour: clock.hour, minute: clock.minute,
     lead: { kind, ...(area ? { area } : {}), ...(input.projectId ? { projectId: input.projectId } : {}) },
   });
-  return `Saved a daily lead check for "${query}" at ${timeText}. Each day it searches public posts on Reddit, Hacker News${kind === 'jobs' ? ', Remotive' : ''}, Craigslist when an area is set, and public Facebook and LinkedIn results. It tells you when new leads match.`;
+  return `Saved a daily lead check for "${query}" at ${timeText}. Each day it searches public posts on Reddit, Hacker News${kind === 'jobs' ? ', Remotive' : ''}, Craigslist when an area is set, and public search-indexed results. It does not log in, read private groups or send outreach; it tells you when new public leads match.`;
 }

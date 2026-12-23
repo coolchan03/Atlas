@@ -24,6 +24,14 @@ it('runs every model tool call through the gate', () => {
       if (!line.includes('runGatedTool(')) ungated.push(where);
     });
   }
-  expect(callers.length).toBeGreaterThanOrEqual(3);
+  expect(callers.length).toBeGreaterThanOrEqual(2);
   expect(ungated).toEqual([]);
+  // Team members now run through runToolLoop (nativeMemberTurn), so count the gated runner itself too.
+  const gated: string[] = [];
+  for (const file of sources(path.join(__dirname, '../../../../src'))) {
+    fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+      if (/\brunGatedTool\(/.test(line) && !/export (async )?function runGatedTool/.test(line)) gated.push(`${file}:${i + 1}`);
+    });
+  }
+  expect(gated.length).toBeGreaterThanOrEqual(3);
 });

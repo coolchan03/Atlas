@@ -35,6 +35,8 @@ import { ToolsStoppedBanner } from '../../services/tools/ToolsStoppedBanner';
 import { CodingSplit, useCodingPanel } from '../../coding/CodingSidePanel';
 import { FONT_SIZE } from '../../constants';
 import { useStableComposerKey } from './useStableComposerKey';
+import { ReplyControlPanel } from '../../workcenter/ReplyControlPanel';
+import { useReplyControl } from '../../workcenter/replyControl';
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -151,6 +153,21 @@ function useScrollResetOnChatSwitch(chatId: string | null | undefined, flatListR
 function isGeneratingHere(chat: Pick<ChatMessageAreaProps['chat'], 'activeConversationId' | 'isStreamingForThisConversation' | 'isGeneratingForThisConversation' | 'researchStatus'>): boolean {
   return (!!chat.activeConversationId && chat.isStreamingForThisConversation) || !!chat.isGeneratingForThisConversation || !!chat.researchStatus;
 }
+
+/** True when the composer should show reply pause/resume: a chat is open and its reply is running or paused. */
+export function shouldShowComposerReplyControl(chatId: string | null | undefined, generating: boolean, paused: boolean): boolean {
+  return !!chatId && (generating || paused);
+}
+
+/**
+ * Pause/resume and context budget for the reply in the open chat (audit E06). Hidden on an idle or empty chat so the
+ * composer stays quiet; it stays visible while a reply is paused so Resume is always one tap away.
+ */
+export const ComposerReplyControl: React.FC<{ chatId: string | null | undefined; generating: boolean }> = ({ chatId, generating }) => {
+  const paused = useReplyControl((state) => (chatId ? !!state.paused[chatId] : false));
+  if (!shouldShowComposerReplyControl(chatId, generating, paused)) return null;
+  return <ReplyControlPanel compact />;
+};
 
 /** True for an Agent mode chat. */
 export function isAgentChatOf(chat: Pick<ChatMessageAreaProps['chat'], 'activeConversation'>): boolean {
@@ -375,6 +392,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         {!codingPanel && <LiveShellCard />}
         <CodingTestBar conversationId={activeChatId} show={isCodingChat} />
         <LiveProgressPanel runKey={activeChatId} phaseAlone={!!chat.activeModelInfo?.isRemote} />
+        <ComposerReplyControl chatId={activeChatId} generating={isGeneratingHere(chat) || isStreaming} />
         <ReplyEta remote={!!chat.activeModelInfo?.isRemote} />
         {!chat.activeModelInfo?.isRemote && <SlowReplyHint />}
         <AttachStep index={[3, 15]} fill>

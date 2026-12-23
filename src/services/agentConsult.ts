@@ -67,8 +67,145 @@ export function specialistRoster(): string {
 
 const NO_FIT = 'No other agent fits this question, so answer it yourself.';
 
+export interface ConsultArgs {
+  question?: unknown;
+  agent?: unknown;
+  stay?: unknown;
+  /** 'quick' (default): one hop, no tools, only the question. 'research': a consented scoped job with sources. */
+  mode?: unknown;
+  /** Scoped sources for research mode: strings or { name, text } objects. Project knowledge is searched when omitted. */
+  sources?: unknown;
+  budgetChars?: unknown;
+  network?: unknown;
+}
+
+export interface ConsultSource { name: string; text: string; kind: 'project-document' | 'provided' }
+
+const RESEARCH_DEFAULT_BUDGET = 8000;
+const RESEARCH_MAX_SOURCES = 6;
+const RESEARCH_MIN_BUDGET = 500;
+const RESEARCH_MAX_BUDGET = 30000;
+
+function clampBudget(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n) || n <= 0) return RESEARCH_DEFAULT_BUDGET;
+  return Math.max(RESEARCH_MIN_BUDGET, Math.min(RESEARCH_MAX_BUDGET, Math.floor(n)));
+}
+
+/** Normalize raw sources and cut them to the job's character budget. Pure, so every limit is testable. */
+export function fitSourcesToBudget(raw: Array<string | { name?: unknown; text?: unknown; kind?: unknown }>, budgetChars = RESEARCH_DEFAULT_BUDGET): { sources: ConsultSource[]; charsUsed: number; truncated: boolean } {
+  const sources: ConsultSource[] = [];
+  let left = clampBudget(budgetChars);
+  let truncated = false;
+  for (const item of raw) {
+    if (sources.length >= RESEARCH_MAX_SOURCES || left <= 0) { truncated = true; break; }
+    const name = typeof item === 'string' ? `Source ${sources.length + 1}` : String(item?.name ?? `Source ${sources.length + 1}`);
+    const text = (typeof item === 'string' ? item : String(item?.text ?? '')).replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const cut = text.length > left;
+    const marker = ' [cut to fit the source budget]';
+    const fitting = cut ? Math.max(0, left - marker.length) : text.length;
+    if (cut) truncated = true;
+    if (fitting <= 0) { truncated = true; break; }
+    const kept = text.slice(0, fitting).trimEnd();
+    const finalText = cut ? `${kept}${marker}` : kept;
+    sources.push({ name, text: finalText, kind: typeof item === 'string' || item.kind !== 'project-document' ? 'provided' : 'project-document' });
+    left -= finalText.length;
+  }
+  const charsUsed = sources.reduce((sum, s) => sum + s.text.length, 0);
+  return { sources, charsUsed, truncated };
+}
+
+/** Retrieve scoped project knowledge for the asking chat (never private chats). */
+async function projectSources(projectId: string | null | undefined, question: string): Promise<Array<{ name: string; text: string; kind: string }>> {
+  if (!projectId) return [];
+  try {
+    const { ragService } = require('./rag') as typeof import('./rag');
+    const result = await ragService.searchProject(projectId, question);
+    return result.chunks.map((chunk: { name: string; content: string; position?: number }) => {
+      const part = typeof chunk.position === 'number' ? ` (part ${chunk.position + 1})` : '';
+      return { name: `${chunk.name}${part}`, text: chunk.content, kind: 'project-document' };
+    });
+  } catch { return []; }
+}
+
+export interface ScopedPromptInput { specialistPrompt: string; question: string; sources: ConsultSource[]; budgetChars: number }
+
+/** Prompt for a scoped specialist job: only the question and the approved sources, no unrelated memories. Pure. */
+export function buildScopedConsultPrompt({ specialistPrompt, question, sources, budgetChars }: ScopedPromptInput): { system: string; user: string } {
+  const plural = sources.length === 1 ? '' : 's';
+  const rules = `\n\nSCOPED CONSULT JOB: You are asked one question by another agent. You receive ONLY the question and the scoped sources below (${sources.length} source${plural}, up to ${budgetChars} characters). You get no other chat history, no personal memories and no tools. Answer from the question and these sources, cite each source by its number, and say plainly what the sources do not cover.`;
+  const body = sources.length
+    ? sources.map((s, i) => `[${i + 1}] ${s.name}:\n${s.text}`).join('\n\n')
+    : 'No scoped sources were provided.';
+  return {
+    system: `${specialistPrompt}${rules}`,
+    user: `Question: ${question}\n\nScoped sources:\n${body}`,
+  };
+}
+
+function rawSourcesFor(args: ConsultArgs, projectRaw: Array<{ name?: unknown; text?: unknown; kind?: unknown }>): Array<string | { name?: unknown; text?: unknown; kind?: unknown }> {
+  const list: Array<string | { name?: unknown; text?: unknown; kind?: unknown }> = [...projectRaw];
+  if (Array.isArray(args.sources)) list.push(...(args.sources as Array<string | { name?: unknown; text?: unknown }>));
+  return list;
+}
+
+interface ConsentTextInput { specialistName: string; question: string; fitted: ReturnType<typeof fitSourcesToBudget>; budgetChars: number; networkNote: string }
+
+function scopedConsentText({ specialistName, question, fitted, budgetChars, networkNote }: ConsentTextInput): string {
+  const names = fitted.sources.map((s) => s.name).join(', ') || 'none';
+  const label = fitted.sources.length === 1 ? 'source' : 'sources';
+  return `The assistant wants ${specialistName} to answer:\n\n"${question.slice(0, 400)}"\n\nScoped job: sees only this question and ${fitted.sources.length} ${label} (${names}), up to ${budgetChars} characters. No unrelated memories.${networkNote}`;
+}
+
+export interface ScopedConsultDeps {
+  confirmChoice?: (title: string, message: string, ok: string) => Promise<boolean>;
+  ask?: (system: string, user: string) => Promise<string>;
+  projectId?: string | null;
+  agents?: Agent[];
+  activeAgentId?: string | null;
+  projectSources?: Array<{ name: string; text: string; kind?: string }>;
+}
+
+/** A consented specialist job with scoped sources, a character budget and no unrelated memories (audit AG07/AG18). */
+export async function runScopedConsult(args: ConsultArgs, signal?: AbortSignal, deps: ScopedConsultDeps = {}): Promise<string> {
+  const question = String(args.question ?? '').trim();
+  if (!question) throw new Error('Missing required parameter: question');
+  const live = useAgentStore.getState();
+  const agents = deps.agents ?? live.agents;
+  const asker = deps.activeAgentId !== undefined ? deps.activeAgentId : live.activeAgentId;
+  const specialist = pickSpecialist(question, typeof args.agent === 'string' ? args.agent : undefined, consultable(agents, asker));
+  if (!specialist) return NO_FIT;
+  const chatStore = require('../stores').useChatStore.getState();
+  const askingChat = chatStore.activeConversationId;
+  const chat = chatStore.conversations.find((c: { id: string }) => c.id === askingChat);
+  const projectId = deps.projectId !== undefined ? deps.projectId : (chat?.isPrivate ? null : chat?.projectId ?? null);
+  const budgetChars = clampBudget(args.budgetChars);
+  const projectRaw = deps.projectSources ?? await projectSources(projectId, question);
+  const fitted = fitSourcesToBudget(rawSourcesFor(args, projectRaw), budgetChars);
+  const networkNote = args.network === true ? ' Network access: asked for, but this one-turn job has no network tool.' : ' Network access: none.';
+  const askPerson = deps.confirmChoice ?? confirm;
+  const ok = await askPerson(
+    `Ask ${specialist.name} to research?`,
+    scopedConsentText({ specialistName: specialist.name, question, fitted, budgetChars, networkNote }),
+    'Research',
+  );
+  if (signal?.aborted) throw new Error('The question was cancelled before it was asked.');
+  if (!ok) return `The user did not want to ask ${specialist.name}. Answer it yourself and do not offer again.`;
+  if (!fitted.sources.length) return `${specialist.name} had no scoped sources to research for this question. Ask for the needed document or add it to the project first.`;
+  const prompt = buildScopedConsultPrompt({ specialistPrompt: agentPromptWithLessons(specialist, [], question), question, sources: fitted.sources, budgetChars });
+  const sourceNames = fitted.sources.map((s) => s.name).join(', ');
+  const ask = deps.ask ?? ((system: string, user: string) => askModel(system, user));
+  const reply = (await ask(prompt.system, prompt.user)).trim();
+  if (signal?.aborted) throw new Error('The question was cancelled before the answer came back.');
+  if (!reply) return `${specialist.name} did not answer. Answer it yourself.`;
+  const truncatedNote = fitted.truncated ? ' Some source text was cut to fit the budget.' : '';
+  return `Asked ${specialist.name} to research scoped sources (${fitted.sources.length}: ${sourceNames}; ${fitted.charsUsed} characters used of ${budgetChars}).${truncatedNote}\n\nTheir answer:\n${reply}\n\nGive this to the user as ${specialist.name}'s answer with the source numbers. Keep numbers, amounts and safety steps exactly as written.`;
+}
+
 /** The tool: choose the specialist, ask the person, ask the specialist, hand the answer back with where it came from. */
-export async function consultSpecialist(args: { question?: unknown; agent?: unknown; stay?: unknown }, signal?: AbortSignal): Promise<string> {
+export async function consultSpecialist(args: ConsultArgs, signal?: AbortSignal): Promise<string> {
+  if (args.mode === 'research' || args.mode === 'scoped') return runScopedConsult(args, signal);
   const question = String(args.question ?? '').trim();
   if (!question) throw new Error('Missing required parameter: question');
   const { agents, activeAgentId } = useAgentStore.getState();

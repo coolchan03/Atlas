@@ -6,6 +6,10 @@
 import type { McpStdioConfig } from './stdio';
 import { stdioRpc } from './stdio';
 import { refreshOAuthAccessToken, type McpOAuthInfo } from './oauth';
+import { markHealthError, markHealthOk } from './health';
+
+export { mcpHealthSnapshot, mcpServerHealth, mcpServerHealthLine, resetMcpHealth } from './health';
+export type { McpAuthState, McpServerHealth, McpTransport } from './health';
 
 export interface McpToolInfo {
   name: string;
@@ -110,10 +114,25 @@ export function cacheAccessToken(connection: McpConnection, token: string): void
 }
 
 async function renewToken(connection: McpConnection, key: string): Promise<void> {
-  if (!connection.oauth) throw new Error('The server needs a new sign-in. Open MCP tool servers and sign in again.');
-  const fresh = await refreshOAuthAccessToken(connection.oauth);
-  renewedTokens.set(key, fresh.token);
-  sessions.delete(key);
+  if (!connection.oauth) throw new Error('The server answered with status 401 and needs a new sign-in. Open MCP tool servers and sign in again.');
+  try {
+    const fresh = await refreshOAuthAccessToken(connection.oauth);
+    renewedTokens.set(key, fresh.token);
+    sessions.delete(key);
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    throw new Error(`The server answered with status 401 and the sign-in could not be renewed: ${why} Open MCP tool servers and sign in again.`);
+  }
+}
+
+/** A plain, actionable message for a failed HTTP status. */
+export function httpStatusError(status: number): string {
+  if (status === 401) return 'The server answered with status 401: the sign-in is missing or expired. Open MCP tool servers and sign in again.';
+  if (status === 403) return 'The server answered with status 403: this sign-in does not have the permission the action needs. Check the token scopes or reconnect.';
+  if (status === 404) return 'The server answered with status 404: check the server address, or sign in again if the server moved.';
+  if (status === 429) return 'The server answered with status 429: it is limiting how often Atlantis may call. Wait a moment and try again.';
+  if (status >= 500) return `The server answered with status ${status}: the server had an internal error. Try again later and check the server health.`;
+  return `The server answered with status ${status}. Check the address and the token.`;
 }
 
 /** JSON-RPC result from a reply that may be plain JSON or a stream of server-sent events. */
@@ -143,7 +162,7 @@ async function sendStdio(stdio: McpStdioConfig, payload: Record<string, unknown>
 
 function readHttpReply(res: Response, payload: Record<string, unknown>, key: string): any {
   if (payload.id === undefined) return undefined; // a notification: no reply is expected
-  if (!res.ok) throw new Error(`The server answered with status ${res.status}. Check the address and the token.`);
+  if (!res.ok) throw new Error(httpStatusError(res.status));
   return res.text().then((text) => {
     if (!text.trim()) throw new Error('The server sent an empty reply.');
     const contentType = res.headers?.get?.('content-type') || '';
@@ -188,8 +207,14 @@ async function sendHttp(connection: McpConnection, payload: Record<string, unkno
 }
 
 async function send(connection: McpConnection, payload: Record<string, unknown>, signal?: AbortSignal): Promise<any> {
-  if (connection.stdio) return sendStdio(connection.stdio, payload);
-  return sendHttp(connection, payload, signal);
+  try {
+    const result = connection.stdio ? await sendStdio(connection.stdio, payload) : await sendHttp(connection, payload, signal);
+    markHealthOk(connection);
+    return result;
+  } catch (error) {
+    markHealthError(connection, error);
+    throw error;
+  }
 }
 
 /** Opens a session with a server: the first call any MCP server expects. */

@@ -4,6 +4,7 @@ import WebView from 'react-native-webview';
 import { browserService, BrowserBridge } from '../services/browser/browserService';
 import { loadPageScript } from '../services/browser/pageScript';
 import { useSiteGrants } from '../services/browser/siteGrants';
+import { isAllowedBrowserNavigation } from '../services/tools/urlSafety';
 
 /**
  * The page Atlas works on when the person chose not to watch. It is hidden and shares the Browser screen's cookies, so a login done
@@ -35,6 +36,7 @@ const HiddenPage: React.FC = () => {
         sharedCookiesEnabled
         thirdPartyCookiesEnabled
         onLoadEnd={(e) => browserService.pageLoaded(e.nativeEvent.url)}
+        onShouldStartLoadWithRequest={(req) => isAllowedBrowserNavigation(req.url)}
         onMessage={(e) => browserService.receive(e.nativeEvent.data)}
         style={styles.hidden}
       />

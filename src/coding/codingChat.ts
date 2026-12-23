@@ -23,13 +23,13 @@ interface ChatLike { kind?: string; agentId?: string | null }
 interface ProjectLike { githubRepo?: string | null; kind?: string | null }
 
 /** True for a chat that started as a coding chat, one run by the Coder, or one inside a GitHub project or a Coding project. */
-export function isCodingConversation(conv: ChatLike | null | undefined, project?: ProjectLike | null): boolean {
-  return conv?.kind === 'coding' || conv?.agentId === CODER_AGENT_ID || !!project?.githubRepo || project?.kind === 'coding';
+export function isCodingConversation(conv: ChatLike | null | undefined, project?: ProjectLike | null, effectiveAgentId?: string | null): boolean {
+  return conv?.kind === 'coding' || (conv?.agentId ?? effectiveAgentId) === CODER_AGENT_ID || !!project?.githubRepo || project?.kind === 'coding';
 }
 
 /** The tool list for a chat after the coding rule: the Coder keeps its core tools, everyone else loses the coding tools. */
-export function gateCodingTools(tools: string[], conv: ChatLike | null | undefined): string[] {
-  if (conv?.agentId === CODER_AGENT_ID) return [...tools, ...CODER_CORE_TOOLS.filter((t) => !tools.includes(t))];
+export function gateCodingTools(tools: string[], conv: ChatLike | null | undefined, effectiveAgentId?: string | null): string[] {
+  if ((conv?.agentId ?? effectiveAgentId) === CODER_AGENT_ID) return [...tools, ...CODER_CORE_TOOLS.filter((t) => !tools.includes(t))];
   return tools.filter((t) => !CODING_ONLY_TOOLS.includes(t));
 }
 

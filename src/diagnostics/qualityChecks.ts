@@ -240,7 +240,7 @@ function checkAgentSwitch(): Check {
         {
           id: 'accountant',
           name: 'Accountant',
-          prompt: /careful bookkeeper/i,
+          prompt: /business accountant/i,
           tool: 'calculator',
           answer: /bookkeep|account|bank|money|statement|csv|tax|bill/i,
         },

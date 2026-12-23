@@ -24,10 +24,13 @@ import { assertRunnablePlan, reviseLongRunPlan, type LongRunPlanEdit } from './p
 import { withLocalBackground } from '../services/backgroundWork';
 import { applyLocalRoute, chooseJobRoute } from '../services/modelRouting';
 import { useModelRouting } from '../stores/modelRoutingStore';
+import { beginLongRunLedger, syncLongRunLedger } from './executionSync';
+import { formatPassage, indexLongDocument, removeDocumentIndexes, retrieveDocumentPassages } from './largeDocument';
 
-/** Runs being driven right now (the engine is alive in this app session), with whether the person asked it to stop. */
-/** The most characters read from one document (about 140 pages). A longer one is cut at this point. */
+/** Legacy display constant. Reads no longer cut a document at this length (audit A07). */
 export const MAX_DOC_CHARS = 280000;
+/** Passing this as the read limit asks the document reader for the whole text; the engine pages long documents. */
+export const FULL_DOC_READ_CHARS = Number.MAX_SAFE_INTEGER;
 
 const driving = new Map<string, { stop: boolean; cancel: boolean }>();
 let starting = false;
@@ -93,6 +96,7 @@ async function drive(id: string): Promise<void> {
   if (!flags || !start) return;
   let latest = start;
   let pauseReason: string | undefined;
+  await beginLongRunLedger({ ...start, status: 'running' });
   const shouldStop = () => {
     pauseReason = pauseReason ?? currentPowerPause(start.pauseOnPowerPressure);
     return flags.stop || !!pauseReason;
@@ -128,11 +132,12 @@ async function drive(id: string): Promise<void> {
         } });
       } finally { active = false; live.clearDraft(id); }
     },
-    readText: (u) => u.origin === 'file' ? documentService.textFromPicked(u.path, u.name.slice(u.name.lastIndexOf('/') + 1), MAX_DOC_CHARS) : readUnitText(u.path, start.privateRun),
+    readText: (u) => u.origin === 'file' ? documentService.textFromPicked(u.path, u.name.slice(u.name.lastIndexOf('/') + 1), FULL_DOC_READ_CHARS) : readUnitText(u.path, start.privateRun),
+    onSource: async (u, source) => { await indexLongDocument({ jobId: id, unit: { id: u.id, name: u.name }, text: source, privateRun: start.privateRun }); },
     shouldStop,
     budget: currentStepBudget(),
     // The engine knows nothing of the chat: `posted` is owned here, so a copy the engine carries is replaced by the real one.
-    save: (job) => { latest = syncChat({ ...job, posted: latest.posted, activity: job.status === 'running' ? latest.activity : undefined, activityLog: latest.activityLog }); put(latest); },
+    save: (job) => { latest = syncChat({ ...job, posted: latest.posted, activity: job.status === 'running' ? latest.activity : undefined, activityLog: latest.activityLog }); put(latest); void syncLongRunLedger(latest); },
   };
   try {
     const end = await runLongJob(start, deps);
@@ -141,17 +146,21 @@ async function drive(id: string): Promise<void> {
     latest = final;
     put(final);
     await flushLongRunStorage();
+    void syncLongRunLedger(final);
     if (status === 'done' && !start.privateRun) {
       const reportPath = await saveReport(final);
       latest = syncChat({ ...final, activity: undefined, ...(reportPath ? { reportPath } : { note: 'Could not save report. Tap Save as Word to retry.' }) });
       put(latest);
       await flushLongRunStorage();
+      void syncLongRunLedger(latest);
     }
     // Failed copied inputs must stay on disk for Retry failed.
     if (status === 'cancelled' || (status === 'done' && !final.units.some((u) => final.results[u.id]?.error))) await removeRunFiles(id);
   } catch (e) {
     // The engine does not throw; this is a failure outside it (the chat store, the disk). The run stays resumable.
-    put({ ...latest, status: 'paused', activity: undefined, note: `Stopped: ${String((e as Error)?.message ?? e).slice(0, 160)}. Tap Resume to try again.` });
+    const failedRun = { ...latest, status: 'paused' as const, activity: undefined, note: `Stopped: ${String((e as Error)?.message ?? e).slice(0, 160)}. Tap Resume to try again.` };
+    put(failedRun);
+    void syncLongRunLedger(failedRun);
   } finally { driving.delete(id); }
 }
 
@@ -368,13 +377,15 @@ export function cancelLongRun(id: string): void {
   if (f) { f.stop = true; f.cancel = true; return; }
   const job = useLongRuns.getState().jobs.find((j) => j.id === id);
   if (!job || job.status === 'done' || job.status === 'cancelled') return;
-  put(syncChat({ ...job, status: 'cancelled', savedDraft: undefined, note: undefined }));
+  const cancelled = syncChat({ ...job, status: 'cancelled', savedDraft: undefined, note: undefined });
+  put(cancelled);
+  void syncLongRunLedger(cancelled);
   void removeRunFiles(id);
 }
 
 export function removeLongRun(id: string): void {
   if (driving.has(id) || editing.has(id)) return;
-  cancelLongRun(id); useLongRuns.getState().remove(id); void removeRunFiles(id);
+  cancelLongRun(id); useLongRuns.getState().remove(id); void removeRunFiles(id); void removeDocumentIndexes(id);
 }
 
 /** Protected projects must not be copied into the unencrypted Long Run store. */
@@ -386,7 +397,7 @@ export async function projectDocuments(projectId: string): Promise<Array<{ name:
   const { ragService } = require('../services/rag');
   const docs = (await ragService.getDocumentsByProject(projectId)).filter((d: { enabled?: number }) => d.enabled !== 0);
   const out: Array<{ name: string; text: string; sourceProjectId: string }> = [];
-  for (const d of docs) { checkProtection(); out.push({ name: d.name, text: (await ragService.readDocumentText(projectId, d.id)).slice(0, MAX_DOC_CHARS), sourceProjectId: projectId }); }
+  for (const d of docs) { checkProtection(); out.push({ name: d.name, text: await ragService.readDocumentText(projectId, d.id), sourceProjectId: projectId }); }
   checkProtection();
   return out;
 }
@@ -456,12 +467,15 @@ export async function askLongRun(id: string, question: string): Promise<string> 
   const chat = useChatStore.getState();
   if (mayWriteRunChat(job)) chat.addMessage(job.conversationId, { role: 'user', content: q });
   const near = require('../services/rag/lexicalRank').lexicalRank(q, chunks, SUMMARIES_PER_QUESTION) as typeof chunks;
+  // Long documents keep a durable chunk index with exact character ranges, so a fact near the end is found and cited.
+  const passages = await retrieveDocumentPassages({ jobId: id, units: job.units, query: q, privateRun: !!job.privateRun });
+  const parts = [...near.map((c) => `${c.name} (summary):\n${c.content}`), ...passages.map(formatPassage)];
   let answer: string;
-  if (!near.length) answer = 'I could not find anything about that in the summaries of this run.';
+  if (!parts.length) answer = 'I could not find anything about that in this run. Try words that appear in the document.';
   else {
-    const evidence = near.map((c) => `${c.name}:\n${c.content}`).join('\n\n');
+    const evidence = parts.join('\n\n');
     try {
-      answer = (await model('Answer using ONLY the summaries given. Name the document each fact comes from. If they do not cover the question, say so. Never invent facts.', `${evidence}\n\nQuestion: ${q}`, { label: 'Answering from the run', localOnly: job.privateRun, remoteAllowed: !!job.routeRemote })).trim();
+      answer = (await model('Answer using ONLY the evidence given. Name the document each fact comes from; for document passages give the part or character range too. If the evidence does not cover the question, say so. Never invent facts.', `${evidence}\n\nQuestion: ${q}`, { label: 'Answering from the run', localOnly: job.privateRun, remoteAllowed: !!job.routeRemote })).trim();
     } catch (e) { answer = `The AI could not answer: ${String((e as Error)?.message ?? e).slice(0, 160)}`; }
   }
   if (mayWriteRunChat(job)) chat.addMessage(job.conversationId, { role: 'assistant', content: answer });

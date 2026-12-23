@@ -16,6 +16,7 @@ import { enforceForageSafety } from '../utils/forageSafety'; import { finishForC
 import { registerChatStore } from './storeRefs';
 import { auditProjectReply } from '../study/sourceAudit';
 import { considerConversationMemory } from './autoMemory';
+import { applyChatAgentModel, applyEffectiveAgentModelForChat, reassignAgentConversations } from '../agents/chatAgentSync';
 /** Field ID replies get the code-enforced foraging safety net. */
 function isFieldIdConversation(conv: Conversation | undefined): boolean {
   if (conv?.agentId) return conv.agentId === 'field-id' || conv.agentId === 'atlas';
@@ -58,7 +59,6 @@ export function skipUnchangedChatWrites(inner: PersistStorage<PersistedChats>): 
     }),
   };
 }
-
 /** Update a single message inside a conversation's messages array. */
 function updateMessageInConv(
   conv: Conversation,
@@ -71,7 +71,6 @@ function updateMessageInConv(
     updatedAt: nextUpdatedAt(conv.updatedAt),
   };
 }
-
 /**
  * The portion of the in-progress stream that is safe to SPEAK in voice mode —
  * never the reasoning/thinking. Models that stream reasoning on a separate
@@ -91,7 +90,6 @@ function speakableStreamingAnswer(streamingMessage: string, streamingReasoning: 
   const { useAppStore } = require('./appStore');
   return useAppStore.getState().settings?.thinkingEnabled ? '' : streamingMessage;
 }
-
 /** Derive conversation title from the first user message. */
 function deriveTitle(currentTitle: string, role: string, content: string): string {
   if (currentTitle !== 'New Conversation' || role !== 'user') return currentTitle;
@@ -113,7 +111,7 @@ interface ChatState {
   streamingForConversationId: string | null;
   isStreaming: boolean;
   isThinking: boolean;
-  createConversation: (modelId: string, title?: string, projectId?: string, privateChat?: boolean, kind?: ConversationKind) => string;
+  createConversation: (modelId: string, title?: string, projectId?: string, privateChat?: boolean, kind?: ConversationKind, silent?: boolean) => string;
   deleteConversation: (conversationId: string) => void;
   /** Put back a conversation that was just deleted (the Undo bar). It counts as edited now, so a deletion note that already reached the other phone cannot remove it again. */
   restoreConversation: (conversation: Conversation) => void;
@@ -126,6 +124,7 @@ interface ChatState {
   renameConversation: (conversationId: string, title: string) => void;
   setConversationPinVerifier: (conversationId: string, verifier: string | null) => void;
   setConversationAgent: (conversationId: string, agentId: string | null) => void;
+  reassignConversations: (fromAgentId: string, toAgentId: string | null) => void;
   setConversationVoiceProfile: (conversationId: string, voiceProfileId: string | undefined) => void;
   setConversationTone: (conversationId: string, tone: import('../services/chatTone').ChatTonePreset) => void;
   /** Tools for this chat only; null = back to the agent's or app's defaults. */
@@ -167,7 +166,7 @@ export const useChatStore = create<ChatState>()(
       isStreaming: false,
       isThinking: false,
       // Preserve the existing four-argument API until chat callers migrate to options.
-      createConversation: (modelId, title, projectId, privateChat = false, kind) => {
+      createConversation: (modelId, title, projectId, privateChat = false, kind, silent = false) => {
         if (privateChat && projectId) throw new Error('Temporary private chats cannot be created inside a project.');
         const project = projectId ? require('./projectStore').useProjectStore.getState().getProject(projectId) : undefined; const protectedProject = !!project?.pinVerifier;
         if (protectedProject && !require('./protectedProjectStorage').isProtectedProjectUnlocked(projectId)) {
@@ -183,18 +182,19 @@ export const useChatStore = create<ChatState>()(
           updatedAt: new Date().toISOString(),
           projectId: projectId,
           isPrivate: privateChat,
-          ...(kind === 'coding' || kind === 'agent' ? { kind } : {}),
+          ...(kind === 'coding' || kind === 'agent' ? { kind } : {}), ...(silent ? { internal: true } : {}),
           agentId: require('./projectDefaults').defaultAgentFor(project, require('./agentStore').useAgentStore.getState().agents.map((a: { id: string }) => a.id)),
         };
-
         set((state) => ({ conversations: [conversation, ...withoutBlankChats(state.conversations, id, state.streamingForConversationId)], activeConversationId: id }));
         // A chat in a protected project is sealed with the project's PIN as soon as it is saved.
         if (protectedProject && !privateChat) require('./protectedProjectStorage').sealNewProjectChat(id, projectId);
-
+        // Private, temporary and quiet history chats (teams, roles, helpers, channel and Telegram history) never start or end a person's session hooks.
+        if (!privateChat && !silent) void require('../extensions/hookRunner').runHooks('session_start', { chatId: id, projectId: projectId ?? '' }).catch(() => {});
         return id;
       },
-
       deleteConversation: (conversationId) => {
+        const removed = get().conversations.find((c) => c.id === conversationId); // only an existing ordinary chat runs session_end
+        if (removed && !removed.isPrivate && !removed.internal) void require('../extensions/hookRunner').runHooks('session_end', { chatId: conversationId, ...(removed.projectId ? { projectId: removed.projectId } : {}) }).catch(() => {});
         require('../services/tools/toolAudit').useToolAudit.getState().forgetChat(conversationId); require('../services/tools/toolApprovals').useToolApprovals.getState().forgetChat(conversationId); require('../services/chat/offlineSendQueue').useOfflineSendQueue.getState().removeChat(conversationId); require('../services/replyFeedback').useReplyFeedback.getState().forgetChat(conversationId); require('./privacyLogStore').usePrivacyLogStore.getState().forgetChat(conversationId); require('../goals/goalStore').useGoalStore.getState().clear(conversationId); set((state) => ({
           conversations: state.conversations.filter((c) => c.id !== conversationId),
           activeConversationId: state.activeConversationId === conversationId ? null : state.activeConversationId,
@@ -209,6 +209,7 @@ export const useChatStore = create<ChatState>()(
 
       setActiveConversation: (conversationId) => {
         set((state) => ({ activeConversationId: conversationId, conversations: withoutBlankChats(state.conversations, conversationId, state.streamingForConversationId) }));
+        applyEffectiveAgentModelForChat(get().conversations.find((c) => c.id === conversationId)); // existing chats honour the agent's model too (audit AG08)
       },
 
       pruneBlankChats: (keepActive = true) => set((state) => pruneBlankState(state, keepActive)),
@@ -217,7 +218,9 @@ export const useChatStore = create<ChatState>()(
       setConversationAgent: (conversationId, agentId) => {
         set((state) => ({ conversations: mapConversation(state.conversations, conversationId,
           (conv) => ({ ...conv, agentId: agentId ?? undefined, projectId: conv.projectId ?? agentProjectFolder(agentId), updatedAt: nextUpdatedAt(conv.updatedAt) })) }));
+        applyChatAgentModel(agentId); // the agent's preferred model applies right away, with a visible fallback (audit AG08)
       },
+      reassignConversations: (fromAgentId, toAgentId) => set((state) => ({ conversations: reassignAgentConversations(state.conversations, fromAgentId, toAgentId) })),
 
       setConversationVoiceProfile: (conversationId, voiceProfileId) => {
         set((state) => ({ conversations: mapConversation(state.conversations, conversationId,

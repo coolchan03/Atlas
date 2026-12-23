@@ -68,6 +68,17 @@ export function agentCapabilities(
   return { usesChatSettings: !agent.enabledTools, shown: group(shownTools), more: group(moreTools) };
 }
 
+export interface RoleCopy { id: 'agent' | 'specialist' | 'worker' | 'team' | 'pal'; label: string; hint: string; detail: string }
+
+/** Plain words for each kind of helper, so the Agent editor says what will run and what it may use (audit AG17). */
+export const AGENT_ROLE_COPY: RoleCopy[] = [
+  { id: 'agent', label: 'Agent', hint: 'A saved assistant you pick for a chat', detail: 'Runs its own instructions, chosen tools and assigned skills in any chat you pick it for.' },
+  { id: 'specialist', label: 'Specialist', hint: 'An expert other agents ask for help', detail: 'Kept out of the chat picker. Other agents ask it one question at a time, and you approve every request.' },
+  { id: 'worker', label: 'Worker (helper)', hint: 'Used by delegate_task inside a task', detail: 'Gets a temporary chat with read-only or safe web tools and returns one short answer. It cannot send, change files or ask you things.' },
+  { id: 'team', label: 'Team member', hint: 'A role inside a Team run', detail: 'Coordinates through the Teams feature: each member has its own role, tools and limits, and the team lead merges the output.' },
+  { id: 'pal', label: 'Pal', hint: 'A character to talk or role-play with', detail: 'For conversation and role-play only; pals are never consulted by other agents and get no work tools by default.' },
+];
+
 /** A short line for a directory card: the first few capability groups, e.g. "Files, Memory, Phone". */
 export function capabilitySummary(view: CapabilityView, max = 3): string {
   if (view.usesChatSettings && !view.shown.length) return 'Uses your chat tool settings';

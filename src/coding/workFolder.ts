@@ -77,7 +77,8 @@ export async function pathForChat(path: string, conversationId: string | undefin
   const { useChatStore } = require('../stores/chatStore') as typeof import('../stores/chatStore');
   const { isCodingConversation } = require('./codingChat') as typeof import('./codingChat');
   const conv = useChatStore.getState().conversations.find((c) => c.id === conversationId);
-  if (!isCodingConversation(conv)) return path;
+  const { effectiveAgentIdForChat } = require('../agents/effectiveAgent') as typeof import('../agents/effectiveAgent');
+  if (!isCodingConversation(conv, null, effectiveAgentIdForChat(conv ?? null))) return path;
   // A folder that cannot be opened (a flash drive that is out, or got another drive letter) must not send the files to the app's
   // own storage while commands still run in the folder, so the chat is told plainly instead.
   if (!(await grant(folder))) throw new Error(`The work folder ${folder} could not be opened. If it is on a flash drive, plug it in, or choose the folder again in Coding rules.`);
@@ -98,7 +99,8 @@ export async function workRootForChat(conversationId: string | undefined): Promi
   const { useChatStore } = require('../stores/chatStore') as typeof import('../stores/chatStore');
   const { isCodingConversation } = require('./codingChat') as typeof import('./codingChat');
   const conv = useChatStore.getState().conversations.find((c) => c.id === conversationId);
-  if (!isCodingConversation(conv)) return null;
+  const { effectiveAgentIdForChat } = require('../agents/effectiveAgent') as typeof import('../agents/effectiveAgent');
+  if (!isCodingConversation(conv, null, effectiveAgentIdForChat(conv ?? null))) return null;
   return (await grant(folder)) ? virtualFolder(folder) : null;
 }
 

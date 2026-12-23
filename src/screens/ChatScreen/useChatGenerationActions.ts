@@ -13,7 +13,7 @@ import { useDesktopSettings } from '../../windowsHost/desktopSettings';
 import { desktopExtrasAvailable } from '../../windowsHost/host';
 import { useShellPolicy } from '../../services/tools/shellPolicy';
 import { chatSkillNames, chatSkills } from '../../skills/agentSkills';
-import { relevantTools, toolsUsedInChat } from '../../services/tools/relevantTools';
+import { relevantTools, toolsUsedInChat, webResearchDirective } from '../../services/tools/relevantTools';
 import { calledSlashTool, slashToolNote } from '../../services/tools/slashCommands';
 import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
@@ -22,6 +22,9 @@ import { LIBRARY_TOOL_IDS } from '../../services/researchLibrary/tools';
 import { chartNote } from '../../study/chart';
 import { pictureNote } from '../../study/images';
 import { skillsNote } from '../../skills/selectSkills';
+import { loadContextFiles } from '../../workspace/contextFiles';
+import { expandAtReferences } from '../../workspace/atReferences';
+import { externalMemoryPrompt } from '../../memory/memoryProviders';
 import { approvedSkillFor } from '../../skills/skillMeaning';
 import { pastedGitHubCode, forgetPastedCode } from './pasteCodeTurn';
 import type { Skill } from '../../skills/skillsStore';
@@ -581,6 +584,10 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
     + agentModeNote(conversation)
     + learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate, context: lastTurnDocText(conversation) })
     + skillsNote(messageText, skills, { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved })
+    + (enabledTools.includes('improve_skill')
+      ? '\n\nIf this reply uses an enabled skill and you learned a concrete lesson that would make that skill work better next time, call improve_skill with that skill and the lessons before you finish, so the person can approve the change.'
+      : '')
+    + (canUseTools && !sessionOnly ? webResearchDirective(messageText, enabledTools) : '')
     + slashToolNote(directTool)
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
   return { enabledTools, rawPrompt, localToolSupport };
@@ -643,11 +650,16 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   const conversation = useChatStore.getState().conversations.find(c => c.id === targetConversationId);
   const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
   const sessionOnly = !!conversation?.isPrivate;
+  // Context files (ATLAS.md, AGENTS.md) and recalled external memory go in the system prompt. Both fail soft.
+  const contextBlock = await loadContextFiles({ conversationId: targetConversationId }).then((r) => r.text).catch(() => '');
+  const memoryBlock = await externalMemoryPrompt(messageText).catch(() => '');
   const rawPrompt = promptBase
     + await expertKnowledgeNote(messageText, { sessionOnly })
     + chartNote(messageText)
     + pictureNote(messageText, enabledTools ?? [], offGridOn())
-    + await pastedGitHubCode(messageText, targetConversationId, { persist: !sessionOnly });
+    + await pastedGitHubCode(messageText, targetConversationId, { persist: !sessionOnly })
+    + contextBlock
+    + (memoryBlock ? `\n\n${memoryBlock}` : '');
   let researchMessage = messageText;
   let usedOfflineProjectEvidence = false;
   if (deps.researchMode) {
@@ -675,6 +687,9 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     }
     researchInFlight = false;
   }
+  // @path in the message pulls in the text of workspace files for this turn only; the saved message is unchanged.
+  const referenced = await expandAtReferences(messageText, { conversationId: targetConversationId }).catch(() => null);
+  if (referenced?.text) researchMessage = `${researchMessage}\n\n${referenced.text}`;
   offerLongRun(deps, targetConversationId, messageText, sessionOnly);
   // A message that asks for several things, or is long next to the model's memory, is done in small steps first and the model writes its
   // answer from that work (the saved message is unchanged). Otherwise a message longer than the model can hold is read in parts as notes.
@@ -1032,11 +1047,17 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
   const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
   const sessionOnly = !!conversation?.isPrivate;
+  const contextBlock = await loadContextFiles({ conversationId: targetConversationId }).then((r) => r.text).catch(() => '');
+  const memoryBlock = await externalMemoryPrompt(messageText).catch(() => '');
+  const referenced = await expandAtReferences(messageText, { conversationId: targetConversationId }).catch(() => null);
   const rawPrompt = promptBase
     + await expertKnowledgeNote(messageText, { sessionOnly })
     + chartNote(messageText)
     + pictureNote(messageText, enabledTools ?? [], offGridOn())
-    + await pastedGitHubCode(messageText, targetConversationId, { persist: !sessionOnly });
+    + await pastedGitHubCode(messageText, targetConversationId, { persist: !sessionOnly })
+    + contextBlock
+    + (memoryBlock ? `\n\n${memoryBlock}` : '')
+    + (referenced?.text ? `\n\n${referenced.text}` : '');
   const isRemote = !!useRemoteServerStore.getState().activeRemoteTextModelId;
   const activeTools = enabledTools;
   const basePrompt = await injectRagContext(conversation?.projectId, followUpQuery(messageText, conversation?.messages), rawPrompt, enabledTools, !!conversation?.isPrivate);

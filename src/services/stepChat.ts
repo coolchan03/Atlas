@@ -13,6 +13,7 @@ import { workThroughSteps } from './stepRunner';
 import type { StepResult } from './stepRunner';
 import { isSessionOnlyChat } from './tools/chatPrivacy';
 import { enterSessionOnlyDiagnostics } from '../utils/diagnosticPrivacy';
+import { beforeToolCall, afterToolCall } from '../extensions/toolHooks';
 
 /** The tools this chat may use: the chat's own list when it has one, else the app's, and only tools that exist. */
 export function enabledToolsFor(conversation: { enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | undefined): string[] {
@@ -55,9 +56,17 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
           onProgress: (done, total, title) => ctl.progress({ stage: title, completed: done, total }),
           tool: async (name, args) => {
             const call = { id: `step-${Date.now()}`, name, arguments: args, context: { projectId, conversationId, userMessage: text }, signal: abort.signal };
-            const result = await runGatedTool(call, conversationId, () => executeToolCall(call));
-            if (result.error) throw new Error(result.error);
-            return result.content;
+            // Step tools go through the same lifecycle hooks as ordinary chat tools.
+            await beforeToolCall(name, args as Record<string, unknown>, conversationId);
+            let ok = false;
+            try {
+              const result = await runGatedTool(call, conversationId, () => executeToolCall(call));
+              if (result.error) throw new Error(result.error);
+              ok = true;
+              return result.content;
+            } finally {
+              await afterToolCall(name, ok, conversationId);
+            }
           },
         });
       } finally { clearInterval(poll); stoppedByPerson = ctl.cancelled(); }

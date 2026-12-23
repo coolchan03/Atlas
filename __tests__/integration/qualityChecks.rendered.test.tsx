@@ -128,7 +128,7 @@ function scriptFakeModel(llmService: Record<string, unknown>): void {
     }
     if (prompt.includes('say which agent you are')) {
       if (/skilled writing partner/i.test(system)) return { fullResponse: 'I am a writing partner.', toolCalls: [] };
-      if (/careful bookkeeper/i.test(system)) return { fullResponse: 'I am a careful bookkeeper.', toolCalls: [] };
+      if (/business accountant/i.test(system)) return { fullResponse: 'I am a careful bookkeeper.', toolCalls: [] };
       return { fullResponse: 'I am a general helper.', toolCalls: [] };
     }
     if (prompt.includes('single word OK')) return { fullResponse: 'OK', toolCalls: [] };

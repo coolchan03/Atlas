@@ -4,6 +4,7 @@ import { Alert, NativeModules, PermissionsAndroid } from 'react-native';
 import { askRemotely } from '../messaging/remoteApprovals';
 import RNFS from 'react-native-fs';
 import { rememberBeforeChange } from '../services/undo/undoLog';
+import { saveFileCheckpoint } from '../services/checkpoints/fileCheckpoints';
 import { isSessionOnlyChat } from '../services/tools/chatPrivacy';
 import { changesText } from '../coding/lineDiff';
 
@@ -191,6 +192,8 @@ export async function writeFile(path: string, content: string, options: boolean 
   if (!ok) return 'The user declined, or did not answer in time. Nothing was written.';
   if (!(await sameAsPreview(p, exists, preview.before))) return 'The file changed after the preview. Nothing was written; ask again to review the current file.';
   const change = await rememberBeforeChange(p, append ? 'Added to' : exists ? 'Replaced' : 'Created', conversationId);
+  // Keep a version copy before this write, beside the one-step undo, so older versions can be restored later.
+  await saveFileCheckpoint(p, { note: append ? 'Before adding to' : exists ? 'Before replace' : 'Before create', ...(conversationId ? { conversationId } : {}) });
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
   if (append && exists) await RNFS.appendFile(p, content, 'utf8');
   else await RNFS.writeFile(p, content, 'utf8');
@@ -208,6 +211,7 @@ export async function writeApprovedFile(path: string, content: string, options: 
   const exists = await RNFS.exists(p);
   const append = !!options.append && exists;
   const change = await rememberBeforeChange(p, append ? 'Added to' : exists ? 'Replaced' : 'Created', options.conversationId);
+  await saveFileCheckpoint(p, { note: append ? 'Before adding to' : exists ? 'Before replace' : 'Before create', ...(options.conversationId ? { conversationId: options.conversationId } : {}) });
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
   if (append) await RNFS.appendFile(p, content, 'utf8');
   else await RNFS.writeFile(p, content, 'utf8');

@@ -100,6 +100,19 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-privacy-log': 'the log of what left this phone for remote servers, kept on this phone for the person to read',
   'atlas-remote-usage': 'token and cost counts for remote model calls made from this phone',
   'atlas-mcp-servers': 'MCP server addresses and any tokens belong to this device; a token must be entered again by hand on another device, so the list is not carried over',
+  'atlas-extension-hooks': 'hooks run shell commands on this device; restoring them on another device would run commands the person did not set up there',
+  'atlas-file-checkpoints': 'saved copies of files before tool edits on this device; their paths and sizes are device-bound',
+  'atlas-key-pool': 'extra provider API keys for rotation on this device; keys must be entered again by hand on another device',
+  'atlas-provider-fallback': 'backup AI servers and model IDs are set up per device; their keys live in the Keychain',
+  'atlas-sandbox-backend': 'the chosen Docker or SSH code sandbox belongs to this device and its network',
+  'atlas-ssh-hosts': 'SSH host addresses, users and key names belong to this device; keys stay in the secure store',
+  'atlas-channels': 'chat channel connections and allowed contacts on this phone; tokens live in the secure store and each device is paired again by hand',
+  'atlas-memory-provider-v1': 'the external memory provider and its account id; the key lives in the Keychain and is entered again on another device',
+  'atlas-x-search-settings': 'the xAI X-search model choice for this device; the xAI key stays in the Keychain and is entered again by hand',
+  'atlas-model-measurements': 'measured speed and tool accuracy of models on this device, used to recommend models here',
+  'atlas-output-artifacts': 'generated output files with local paths on this device; export the files themselves',
+  'atlas-reply-drafts': 'reply drafts waiting for a decision quote private chat text, so they stay on this device',
+  'atlas-retry-queue': 'queued retries can quote private chat text and act on this device, so they are not carried over',
 };
 // Never export or restore credentials, vault contents, or authentication state.
 export const EXCLUDED_BACKUP_KEYS = /auth|passphrase|lock|vault|keychain|credential|secret|token|api.?key|atlas-search-settings/i;

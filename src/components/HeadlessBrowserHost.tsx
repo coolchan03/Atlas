@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import WebView from 'react-native-webview';
 import { headlessBrowser, BrowserBridge } from '../services/browser/browserService';
 import { loadPageScript } from '../services/browser/pageScript';
+import { isAllowedBrowserNavigation } from '../services/tools/urlSafety';
 
 /** The hidden browser for scheduled reads. It is never shown, and it only reads pages: nothing is pressed or typed here. */
 export const HeadlessBrowserHost: React.FC = () => {
@@ -28,6 +29,7 @@ export const HeadlessBrowserHost: React.FC = () => {
         sharedCookiesEnabled
         thirdPartyCookiesEnabled
         onLoadEnd={(e) => headlessBrowser.pageLoaded(e.nativeEvent.url)}
+        onShouldStartLoadWithRequest={(req) => isAllowedBrowserNavigation(req.url)}
         onMessage={(e) => headlessBrowser.receive(e.nativeEvent.data)}
         style={styles.hidden}
       />

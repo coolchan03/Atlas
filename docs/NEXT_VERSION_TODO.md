@@ -1,6 +1,24 @@
 # Next version: open items and notes
 
-Last checked in code: 22 December 2026. This file lists what is still open and what is already built. It does not claim a device, Windows or browser test. See `docs/KNOWN_ISSUES.md` and `docs/RELEASE_AUDIT_2026-12-22.md`.
+Last checked in code: 22 December 2026 for the list below. Audit work on 23 December 2026 is in the section at the top and in `docs/AUDIT_IMPLEMENTATION_2026-12-23.md`. This file lists what is still open and what is already built. It does not claim a device, Windows or browser test. See `docs/KNOWN_ISSUES.md`, `docs/CHANGELOG.md` and `docs/RELEASE_AUDIT_2026-12-22.md`.
+
+## Audit implementation, 23 December 2026 (uncommitted, branch `freebuff/0e20c949530b4fcfbef92472`)
+
+Status per item is in `docs/AUDIT_IMPLEMENTATION_2026-12-23.md`. Full Jest, root typecheck, ESLint, web and desktop builds, desktop Node tests and a web preview check were run (results are at the end of the tracker). Android, iOS and Windows installer builds could not run in this Linux workspace (no Java/Android SDK, Xcode, wine or real Windows PC). No phone or two-device test was run.
+
+Built in code and tested with focused suites:
+
+- Durable execution: `src/execution/*` job ledger, restart recovery with completion receipts, Goal Mode budgets, per-platform background rules, durable large tool results, paged long documents, approval wait states. Teams, roles and coding now write jobs, steps and final status to the shared ledger (`A01` wired, `A02`, `A03`, `A04`, `A06`, `A07`, `A08`).
+- Browser and web safety: element discovery with scroll and stable locators, cited page parts, verified outcomes, semantic action risk, authenticated bridge messages, handoff states and `browse_resume`, shared private-address and redirect-hop checks for `read_url` (`B03`-`B09`, `B11`, `D04`; B05 partial: no multi-tab or screenshot fallback).
+- Windows native boundary: Job Object shell launcher and folder checks, single-use host grants that ignore renderer `approved: true`, structured screen tool errors, audit detail fields (`D01`, `D02`, `B09`, `D05`). Needs a real Windows check.
+- Agents, roles and teams: one effective-agent resolver, per-agent model plan, searchable tool/skill pickers in the Agent editor, built-in agent fixes, Agent Lab workflows, reviewable agent memory, agent deletion choices, action roles with gated writes, parallel team workstreams, TeamDetail Review/Parallel switch and worker/reviewer controls, team journal checkpoints, shared native tool loop for members, canonical deliverable, scoped specialist research, and encrypted agent memory sync connected to nearby sync (`AG01`-`AG20`; AG14 sync transport connected).
+- Skills, tools and research: instructions-only/blocked labels, skill dependency graph and smoke test, paged skill loading, explicit web research routing, nested tool schemas, research breadth/logs/citation checks, receipt OCR boundary, untrusted-content guard (`C01`-`C07`, `D03`; C02/C07 partial).
+- Release and product modules added this round: `scripts/packaging-report.cjs` (`E09`), `scripts/lib/release-manifest.cjs` and `scripts/release-manifest.cjs` with `docs/CHANGELOG.md` (`H26`), `src/services/performance/*` (`H27`), `src/services/researchEvidence/citations.ts` (`H17`), `src/services/shared/*` (`H30`), `src/workspace/windowLayout.ts` (`H02`).
+- Parallel workers added workcenter, projects/folders, documents, backup, settings, diagnostics, coding, accounting, leads, jobs, MCP, long-message, sync merge and design changes in the same branch, with focused tests; check the tracker for each file and test, and run those suites before release.
+
+- Follow-up fixes in the same tree: shared permission and outcome adapters are called by chat, team, role and scheduled paths (`H24`, `H30`); ReplyControlPanel is mounted in the chat composer while a reply runs or is paused and in Work center (`E06`, viewed in the web preview); GuidedWorkflowsCard is mounted on Home (`H29`, viewed in the web preview); Windows window-layout helpers are wired into `src/windowsHost` (`H02`); TeamDetail can switch an existing team to Parallel (`AG03`, viewed in the web preview).
+
+Still needs real hardware or input: `B01` Android app control, `B10` Windows computer use, `E03` device matrix, `E07` Windows local integrations, `E08` model/device compatibility, and device logs for the long-message, coder timeout and bank statement PDF crashes (`E01`, `E02`, `C08`).
 
 ## Open bugs and decisions
 
@@ -20,7 +38,7 @@ Last checked in code: 22 December 2026. This file lists what is still open and w
 - Choose the chat type when creating a chat (today it is a second button). There is no rendered test of the send itself in a coding chat yet.
 - Offline feed home-screen widget (`AtlasFeedWidgetProvider.kt`, `src/widgets/feedWidget.ts`): needs a phone check.
 - Android default assistant with a Circle to Search style screen read: not started (see `docs/FUTURE_NOTES.md`).
-- Web: check the Recorder with a browser microphone; voice cloning stays hidden until a WebAssembly engine exists; check that Pages loads the new build after publish. Windows: real PowerShell command, voicebox and local SearXNG checks; the GPU probe row 24; no restricted job object for shell; no remembered shell approval. A one-file-only Windows release is a packaging decision.
+- Web: check the Recorder with a browser microphone; voice cloning stays hidden until a WebAssembly engine exists; check that Pages loads the new build after publish. Windows: real PowerShell command, voicebox and local SearXNG checks; the GPU probe row 24. Shell now runs through a Job Object launcher and native host grants in code (audit D01/D02), and both need a real Windows check. A one-file-only Windows release is a packaging decision.
 - Open `docs/OPEN_ITEMS.md` items: per-chip QNN libraries, R8 shrinking trial, lint and type cleanup, emulator screen-flow tests in CI, Metro patch, older CPU builds of llama.rn.
 
 ## Built and verified in code (not device-tested)

@@ -83,6 +83,11 @@ interface TaskResult { chatId?: string; warning?: string; lastText?: string }
 /** A coding task: the coding agent runs the saved task. Its file writes are tagged with a run, so Agent activity can undo the whole run. Dependency changes are still held for approval. */
 async function runScheduledCoding(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
   const { runCodingTask } = require('../coding/codingTool') as typeof import('../coding/codingTool');
+  // One shared permission decision for the scheduled path (audit H24/H30): an edit runs unattended; anything that
+  // needs a person's yes is refused in plain words.
+  const { sharedPermission } = require('../services/shared') as typeof import('../services/shared');
+  const decision = sharedPermission({ tool: 'coding_task', args: { task: task.prompt }, path: 'schedule', unattended: true });
+  if (!decision.allowed) throw new Error(decision.reason);
   // A scheduled run has nobody to approve each file, so its files are held as one change to approve later.
   const reply = (await runCodingTask(task.prompt, { unattended: true })).trim();
   if (!reply) throw new Error('The coding agent gave an empty reply.');

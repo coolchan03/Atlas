@@ -7,6 +7,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from './Button';
 import { answerToolApproval, useToolApprovalRequests } from '../services/tools/toolApprovalRequests';
 import type { ToolRiskClass } from '../services/tools/toolPolicy';
+import { explainPendingApproval } from '../workcenter/approvals';
 
 const RISK_COPY: Record<Exclude<ToolRiskClass, 'read' | 'edit' | 'network'>, string> = {
   write: 'It can change files or saved data on this phone.',
@@ -33,6 +34,10 @@ export const ToolApprovalHost: React.FC = () => {
   const items = request.items ?? [];
   const risks = [...new Set(items.map((item) => riskCopyFor(item.risk)).filter((copy): copy is string => !!copy))];
   const singleRisk = riskCopyFor(request.risk);
+  const explanation = explainPendingApproval({
+    tool: request.tool, risk: request.risk, inputSummary: request.inputSummary, chatId: request.chatId,
+    items: items.map((item) => ({ tool: item.tool, inputSummary: item.inputSummary })),
+  });
   return (
     <View style={[styles.wrap, { bottom: insets.bottom + SPACING.md }]} pointerEvents="box-none">
       <View style={styles.card} accessibilityRole="alert" testID="tool-approval">
@@ -55,6 +60,10 @@ export const ToolApprovalHost: React.FC = () => {
           </>
         )}
         {risks.map((copy) => <Text key={copy} style={styles.meta}>{copy}</Text>)}
+        <Text style={styles.meta} testID="tool-approval-resource">{`What: ${explanation.resource}`}</Text>
+        <Text style={styles.meta}>{`Side effect: ${explanation.sideEffect}`}</Text>
+        <Text style={styles.meta}>{`Scope: ${explanation.scope}`}</Text>
+        <Text style={styles.meta}>{`Duration: ${explanation.duration}`}</Text>
         {request.allowRun && <Text style={styles.meta}>One tap lets the Coder build, edit files, run code, tests and commands in this chat without asking again. Sending, GitHub changes and token MCP servers still ask. Turn it off in Chat settings or Tools.</Text>}
         {waitingMore > 0 && <Text style={styles.meta}>{`${waitingMore} more waiting`}</Text>}
         <View style={styles.row}>

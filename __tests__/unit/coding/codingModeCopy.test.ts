@@ -29,7 +29,8 @@ describe('mode copy follows the build', () => {
     for (const text of web) expect(text).not.toMatch(/fills forms|browse pages|uses websites|opens pages in the browser/i);
     expect(agentModeSummary('web')).toMatch(/searches the web/i);
     expect(agentHelpBody('web')).toMatch(/long runs/);
-    expect(browserHelpBody('web')).toMatch(/Browser/);
+    expect(browserHelpBody('web')).toMatch(/search the web|read the text of a page/i);
+    expect(browserHelpBody('web')).not.toMatch(/open the Browser screen/i);
   });
 
   it('the composer placeholder names the task for a coding chat and keeps the rest', () => {

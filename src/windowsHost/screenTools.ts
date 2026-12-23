@@ -51,7 +51,10 @@ export function describeLook(look: Look): string {
     const cy = Math.round(e.y + e.h / 2);
     lines.push(`${i + 1}. ${e.type} "${e.name}" at ${cx},${cy}${e.enabled === false ? ' (greyed out)' : ''}`);
   });
-  if (look.windows.length) lines.push(`Open windows: ${look.windows.map((w, i) => `${i + 1}. ${w.title} (${w.app})`).join('; ')}`);
+  if (look.windows.length) {
+    const openWindows = look.windows.map((w, i) => `${i + 1}. ${w.title} (${w.app})`).join('; ');
+    lines.push(`Open windows: ${openWindows}`);
+  }
   if (look.screenText) lines.push(`Text seen on the screen (with screen x,y of each part): ${look.screenText}`);
   if (look.image?.path) lines.push(screenshotLine(look.image));
   lines.push('Click a control by its number with screen_click, or a point from the attached picture. Look again after anything changes.');
@@ -62,7 +65,9 @@ const call = async (name: string, req: Record<string, unknown>) =>
   callDesktop(name, { ...req, enabled: useDesktopSettings.getState().screenControl, approved: true });
 
 export async function runScreenToolOutput(name: string, args: Record<string, unknown>): Promise<ToolOutput> {
-  if (!useDesktopSettings.getState().screenControl) return { content: OFF };
+  // Failures are thrown, not returned as text (audit B09): the tool dispatcher then makes a real error ToolResult,
+  // so the model, the UI and the audit log all see a failure instead of a success-shaped sentence.
+  if (!useDesktopSettings.getState().screenControl) throw new Error(OFF);
   try {
     if (name === 'screen_look') return lookOutput(await call('screen:look', {}));
     if (name === 'screen_click') {
@@ -93,14 +98,23 @@ export async function runScreenToolOutput(name: string, args: Record<string, unk
       return { ...out, content: `Waited ${r.seconds} seconds. ${out.content}` };
     }
   } catch (e) {
-    return { content: `That did not happen: ${e instanceof Error ? e.message : String(e)}` };
+    // Re-throw as a real Error: the dispatcher builds the structured failed ToolResult (which already names the tool).
+    throw e instanceof Error ? e : new Error(String(e));
   }
   throw new Error(`Unknown screen tool: ${name}`);
 }
 
-/** The screen tool as plain text (tests and text-only callers); the tool loop uses runScreenToolOutput so the screenshot goes with it. */
+/**
+ * The screen tool as plain text (tests and text-only callers); the tool loop uses runScreenToolOutput, which throws
+ * on failure so the tool result carries the error status. This helper keeps the old readable sentence for callers
+ * that only want text.
+ */
 export async function runScreenTool(name: string, args: Record<string, unknown>): Promise<string> {
-  return (await runScreenToolOutput(name, args)).content;
+  try {
+    return (await runScreenToolOutput(name, args)).content;
+  } catch (e) {
+    return `That did not happen: ${e instanceof Error ? e.message : String(e)}`;
+  }
 }
 
 export const SCREEN_TOOL_SPECS: ToolDefinition[] = [

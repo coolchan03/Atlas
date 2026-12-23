@@ -9,7 +9,7 @@ import { Button } from '../components/Button';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { documentService } from '../services/documentService';
 import { useProjectStore } from '../stores/projectStore';
-import { askLongRun, cancelLongRun, editLongRun, exportLongRun, MAX_DOC_CHARS, pauseLongRun, projectDocuments, removeLongRun, resumeLongRun, retryFailedLongRun, saveLongRunDraft, startLongRun, type LongDoc } from './service';
+import { askLongRun, cancelLongRun, editLongRun, exportLongRun, FULL_DOC_READ_CHARS, pauseLongRun, projectDocuments, removeLongRun, resumeLongRun, retryFailedLongRun, saveLongRunDraft, startLongRun, type LongDoc } from './service';
 import { atlasFolder, listFolder, pickFolder, type FolderListing } from './folder';
 import { useLongRuns } from './store';
 import type { LongJob } from './types';
@@ -38,7 +38,7 @@ const AskBox: React.FC<{ job: LongJob; onError: (m: string) => void }> = ({ job,
   );
 };
 
-const MAX_CHARS = MAX_DOC_CHARS;
+const MAX_CHARS = FULL_DOC_READ_CHARS;
 const megabytes = (bytes: number): string => `${(bytes / 1_000_000).toFixed(1)} MB`;
 const HOW = [
   'Choose a folder of documents (or pick files, or a project).',

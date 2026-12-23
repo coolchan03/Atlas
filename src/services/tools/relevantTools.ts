@@ -9,6 +9,26 @@ import { EXTRA_TRIGGERS } from './extraTools';
 
 const ASKS_FACT = /\b(who|what|when|where|which|how many|how much|latest|news|today|tonight|now|current|price|cost|score|weather|forecast|search|look up|find out|google|http|www\.|\.com)\b/i;
 
+/** Wording that explicitly asks the assistant to use the web, even when the topic itself has no time word. */
+const EXPLICIT_WEB_RESEARCH = /\b(?:search|look(?:\s+(?:it|this|that|them))?\s+up|check|browse|scan|read)\b[^.\n]{0,40}\b(?:the\s+)?(?:web|internet|online|google|webpages?|websites?|sources?)\b|\b(?:web\s*search|search\s+online|search\s+the\s+internet|google\s+(?:it|this|for))\b|\bfind\b[^.\n]{0,30}\b(?:sources?|articles?|webpages?|links?|evidence)\b|\b(?:verify|fact[- ]?check|double[- ]?check)\b[^.\n]{0,30}\b(?:online|on the web|with sources?)\b|\bresearch\b[^.\n]{0,40}\b(?:online|on the web|with sources?|sources?)\b|\buse\s+(?:the\s+)?web\s+(?:search|to)\b/i;
+
+/** True when the person plainly asked for web research. Pure, so every provider can be tested with it. */
+export function mustUseWebResearch(message: string): boolean {
+  return EXPLICIT_WEB_RESEARCH.test(message);
+}
+
+/**
+ * A note for the prompt when the person asked for web research and a research tool is enabled. It stops a model
+ * from refusing to browse or answering from memory, and requires a precise tool failure instead of invented facts.
+ */
+export function webResearchDirective(message: string, enabledTools: string[]): string {
+  if (!mustUseWebResearch(message)) return '';
+  const tools = ['web_search', 'deep_research', 'x_search'].filter((tool) => enabledTools.includes(tool));
+  if (!tools.length) return '';
+  const names = tools.map((tool) => `"${tool}"`).join(' or ');
+  return `\n\nWEB RESEARCH REQUEST: The person explicitly asked for web research. You must call ${names} before you answer facts that depend on current or external information. Do not say you cannot browse or refuse because you are offline while these tools are listed. If the tool fails, report the exact tool failure; never invent results or sources.`;
+}
+
 /**
  * Whether a message means to reach another person: "text my wife", "email Sam", "send a message to...", "tell him I am late", "call mum", "reply to Dana".
  * Not "tell me something", "text me the steps", "message me back" or "how to call a function": those ask the assistant to answer in the chat.
@@ -42,7 +62,7 @@ const isBuiltInTool = (name: string): boolean => (builtInToolIds ??= new Set((re
 const TRIGGERS: Record<string, RegExp> = {
   manage_document: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?|spreadsheet|excel|word|powerpoint|save|write|edit|create|attachment|attached)\b/i,
   activate_skill: /./, // the model chooses from the enabled skill catalog for this task
-  web_search: ASKS_FACT,
+  web_search: { test: (message: string) => ASKS_FACT.test(message) || mustUseWebResearch(message) } as unknown as RegExp,
   read_url: /\b(http|www\.|\.com|\.org|link|url|article|page|website|site)\b/i,
   calculator: /(?:\d[\d,.]*\s*(?:[+\-*/×÷^%]|percent\b)|\b(?:calculate|compute|sum|total|percent|percentage|average|divide|multiply|plus|minus|times|tip|convert|squared|square root|root of)\b|\d\s*[x×]\s*\d)/i,
   random_number: /\b(random|randomly|coin ?flip|flip a coin|heads or tails|pick a (?:random )?(?:number|name|item|one|card|letter)|lucky number|lottery|shuffle|generate (?:a |an )?(?:random )?(?:number|code|pin|password)|draw (?:a |one )(?:random )?(?:number|card|name))\b/i,
@@ -130,6 +150,7 @@ const TRIGGERS: Record<string, RegExp> = {
   browse_autofill: BROWSER_TALK,
   browse_scroll: BROWSER_TALK,
   browse_back: BROWSER_TALK,
+  browse_resume: /\b(continue|resume|done|finished|typed|entered|captcha|verification code|password|upload|payment|ready)\b/i,
   morning_digest: /\b(morning|digest|briefing|daily brief|catch me up|what'?s new|today'?s (?:news|plan|summary)|summary of (?:my|the) day)\b/i,
   queue_for_approval: /\b(queue|approve|approval|outbox|send later|review (?:it|this|the draft))\b/i,
   write_pdf: /\b(pdf|save as pdf|export|printable)\b/i,

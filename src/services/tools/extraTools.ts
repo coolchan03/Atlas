@@ -127,6 +127,17 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   goal: /\b(goal|keep going|don't stop|do not stop|until (it|the|you)|work on .*until|keep working|finish (it|this) completely|no matter what)\b/i,
   write_book: /\b(book|novel|memoir|write a book|write me a book|whole book|chapters?|story bible|manuscript)\b/i,
   start_long_run: /\b(long run|all (the |my )?(documents|files)|every (document|file)|hundreds of|many documents|go through (the |all )?(documents|files)|summari[sz]e (each|all|every)|report at the end)\b/i,
+  delegate_task: /\b(delegate|helper agents?|sub-?agents?|in parallel|side by side|several things at once|split (this|the) (work|task)|independent tasks?)\b/i,
+  save_skill: /\b(save|make|write|create|turn|keep)\b[^.?!]{0,50}\bskills?\b|\bskills?\b[^.?!]{0,40}\b(save|remember|reuse|reusable)\b|\breusable skill\b/i,
+  improve_skill: /\b(improve|update|train|teach)\b[^.?!]{0,40}\bskills?\b|\bskills?\b[^.?!]{0,30}\b(improve|update|learned|lesson)\b/i,
+  x_search: /\b(x\.com|twitter|tweets?|posts? on x|search x|on x\b|\bx posts?\b)\b/i,
+  list_checkpoints: /\b(checkpoints?|older version|previous version|file history|rollback|restore (a |the )?file|undo (the |a )?(change|edit|file))\b/i,
+  checkpoint_diff: /\b(checkpoints?|older version|previous version|what changed|diff)\b/i,
+  restore_checkpoint: /\b(checkpoints?|older version|previous version|rollback|restore (a |the )?file)\b/i,
+  ssh_hosts: /\b(ssh|remote (server|host|machine|computer)|open ?ssh)\b/i,
+  ssh_exec: /\b(ssh|remote (server|host|machine|computer)|open ?ssh)\b/i,
+  ssh_transfer: /\b(ssh|sftp|remote (server|host|machine|computer)|open ?ssh)\b/i,
+  export_trajectory: /\b(export|download|save|share)\b[^.?!]{0,40}\b(chat|conversation|trajectory|transcript|history|messages)\b/i,
 };
 
 export const EXTRA_TOOL_IDS = new Set(EXTRA_TOOL_SPECS.map((s) => s.id));

@@ -11,7 +11,7 @@ import { shownOnly } from '../platform/featureSupport';
 import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
-type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram' | 'PhoneDocuments' | 'WidgetStudio' | 'CodeWorkspace' | 'DocumentsWorkspace';
+type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram' | 'Channels' | 'PhoneDocuments' | 'WidgetStudio' | 'CodeWorkspace' | 'DocumentsWorkspace' | 'WorkCenter' | 'Hooks' | 'MemoryProvider' | 'BackupServers' | 'SandboxBackend' | 'SshHosts' | 'LocalApi';
 interface Destination { title: string; route: keyof RootStackParamList | RegisteredRoute; params?: object; icon: string; keywords: string }
 
 /** Screens and settings pages, with the words people use for them. */
@@ -118,6 +118,14 @@ const DESTINATIONS: Destination[] = [
   { title: 'People', route: 'People', icon: 'users', keywords: 'crm contacts keep in touch friends follow up birthday reminders relationships' },
   { title: 'Literature review', route: 'LiteratureReview', icon: 'book', keywords: 'papers literature review research citations sources compare table academic' },
   { title: 'Telegram', route: 'Telegram', icon: 'send', keywords: 'telegram phone message remote approve approvals whatsapp signal bot chat from phone away' },
+  { title: 'Chat channels', route: 'Channels', icon: 'message-square', keywords: 'discord slack whatsapp signal channels bridge bot message from phone away' },
+  { title: 'Hooks', route: 'Hooks', icon: 'anchor', keywords: 'hooks pre_tool_call post_tool_call session_start session_end shell command lifecycle hermes' },
+  { title: 'Memory provider', route: 'MemoryProvider', icon: 'cloud', keywords: 'memory mem0 supermemory custom provider external facts recall remember api key' },
+  { title: 'Backup servers', route: 'BackupServers', icon: 'repeat', keywords: 'backup fallback provider servers key pool rotate api keys remote rotation' },
+  { title: 'Code sandbox', route: 'SandboxBackend', icon: 'box', keywords: 'sandbox docker ssh run_code backend container code python javascript' },
+  { title: 'SSH hosts', route: 'SshHosts', icon: 'terminal', keywords: 'ssh sftp remote host server password key openssh transfer upload download' },
+  { title: 'Local API', route: 'LocalApi', icon: 'terminal', keywords: 'local api server openai compatible acp token 127.0.0.1 other programs windows' },
+  { title: 'Work center', route: 'WorkCenter', icon: 'activity', keywords: 'work center jobs tasks running waiting blocked approval failed done paused retry stop resume progress checkpoints artifacts outputs capabilities permissions model suitability offline drafts' },
   { title: 'GitHub', route: 'GitHub', icon: 'github', keywords: 'github repo issues pull requests code git' },
   { title: 'Browser', route: 'Browser', icon: 'globe', keywords: 'browser website sign in log in web page agent' },
   { title: 'Teams', route: 'Teams', icon: 'users', keywords: 'team agents roles group several agents work together' },

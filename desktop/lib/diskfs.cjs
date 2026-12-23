@@ -34,8 +34,19 @@ function real(virtual) {
     if (!isAllowed(abs)) throw Object.assign(new Error(`Access to ${abs} has not been granted`), { code: 'EACCES' });
     return canonicalPath(abs);
   }
-  // POSIX absolute paths from a dialog (macOS / Linux dev runs) are treated the same way.
-  if (path.isAbsolute(virtual) && !p.startsWith('/atlas') && allowedHas(p)) return canonicalPath(p);
+  // POSIX absolute paths from a dialog (macOS / Linux dev runs) are treated the same way when they name a real file.
+  // Other absolute paths are virtual paths under the data folder (for example "/escape/x" is tested for symlink escapes).
+  if (path.isAbsolute(virtual) && !p.startsWith('/atlas')) {
+    const onDisk = canonicalPath(p);
+    if (fs.existsSync(onDisk)) {
+      if (isWithin(root, onDisk) || allowedHas(p)) return onDisk;
+      throw Object.assign(new Error(`Access to ${p} has not been granted`), { code: 'EACCES' });
+    }
+    const target = path.join(root, ...p.split('/').filter(Boolean));
+    const canonical = canonicalPath(target);
+    if (!isWithin(root, canonical)) throw Object.assign(new Error('The requested path leaves Atlas data.'), { code: 'EACCES' });
+    return canonical;
+  }
   const target = path.join(root, ...p.split('/').filter(Boolean));
   const canonical = canonicalPath(target);
   if (!isWithin(root, canonical)) throw Object.assign(new Error('The requested path leaves Atlas data.'), { code: 'EACCES' });

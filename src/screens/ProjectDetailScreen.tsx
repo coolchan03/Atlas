@@ -30,6 +30,7 @@ import { RootStackParamList } from '../navigation/types';
 import { KnowledgeBaseSection } from './ProjectDetailKnowledgeBaseSection';
 import { ProjectActionsSection } from './ProjectActionsSection';
 import { ProjectPinnedSection } from './ProjectPinnedSection';
+import { ProjectContextCard } from '../projects/ProjectContextCard';
 import { ProjectSnapshotsSection } from './ProjectSnapshotsSection';
 import { FolderContents } from './FolderContents';
 import { projectDocRoute } from '../artifacts/projectFiles';
@@ -326,7 +327,7 @@ export const ProjectDetailScreen: React.FC = () => {
   const toolsPanel = <ProjectToolsPanel title={layout.title} tools={layout.tools} onOpen={openProjectTool} />;
   const panel = (id: ProjectPanel): React.ReactNode => {
     switch (id) {
-      case 'overview': return <ProjectOverview projectId={projectId} />;
+      case 'overview': return <><ProjectOverview projectId={projectId} /><ProjectContextCard projectId={projectId} /></>;
       case 'tools': return toolsPanel;
       case 'widgets': return <ProjectPinnedTools projectId={projectId} projectName={project.name} />;
       case 'starts': return startsPanel;

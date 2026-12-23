@@ -13,6 +13,8 @@ export interface ParsedSkill {
   userInvocable: boolean;
   /** Programs the skill expects (curl, python...): Atlas cannot run them. */
   needs: string[];
+  /** The header exactly as written, so keys Atlas does not read (metadata, allowed-tools...) survive a rebuild. */
+  frontmatter?: string;
   /** Text files that came with it (references, examples). */
   resources?: SkillResource[];
 }
@@ -96,5 +98,6 @@ export function parseSkill(text: string): ParsedSkill {
     name, description: description.slice(0, 1024), body,
     userInvocable: !/^false$/i.test(header['user-invocable'] ?? ''),
     needs: neededPrograms(header, body),
+    frontmatter: m[1],
   };
 }

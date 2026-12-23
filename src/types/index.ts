@@ -303,8 +303,8 @@ export interface Conversation {
   branchOrigin?: { conversationId: string; messageId: string; copiedMessageId: string; role: 'user' | 'assistant' };
   /** Atlas private chat: never written to storage, gone when the app closes. */
   isPrivate?: boolean;
-  isArchived?: boolean;
-  isPinned?: boolean;
+  internal?: boolean; // saved channel or Telegram history chat (not started by the person): session hooks stay off
+  isArchived?: boolean; isPinned?: boolean;
   agentId?: string | null;
   /** Writing chats only. 'brainstorm' (the default) lets older turns be compressed into organized story notes; 'draft' keeps the chapter text whole. */
   storyMode?: 'brainstorm' | 'draft';

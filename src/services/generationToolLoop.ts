@@ -2,7 +2,6 @@ import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-lines */
 /** Tool-calling generation loop. Extracted to keep generationService.ts under the max-lines limit. */
 import { llmService } from './llm';
-import { activeAgentOverrides } from '../stores/agentStore';
 import type { StreamToken } from './llm';
 import { liteRTService } from './litert';
 import { useChatStore, useRemoteServerStore, useAppStore } from '../stores';
@@ -24,13 +23,14 @@ import { isMcpEnabled } from './mcpContextBoost';
 import { selectToolsByEmbedding } from './toolEmbeddingRouter';
 import { providerRegistry } from './providers';
 import { getActiveEngineService, isRemoteTextModelActive } from './engines';
-import type { GenerationOptions, CompletionResult } from './providers/types';
+import { generateRemoteWithToolsFallback } from './remoteFallback';
 import logger from '../utils/logger';
 import { diagnosticChatError, isSessionOnlyChat } from './tools/chatPrivacy';
 import { parseGemmaNativeToolCalls, parseToolCallsFromText } from './toolCallParsing';
 import { LIBRARY_TOOL_IDS } from './researchLibrary/tools';
 import { buildDateContext, buildExactTimeNote, nowParts } from './toolLoopTime';
 import { runGatedTool } from './tools/toolGate';
+import { runHooks, blockedToolMessage } from '../extensions/hookRunner';
 import { asChatTool } from './backgroundWork';
 import { preApproveToolCalls } from './tools/toolBatchApproval';
 import * as live from './progress/liveProgress';
@@ -38,9 +38,13 @@ import { describeToolCall, describeToolResult } from './progress/toolLines';
 import { formatStreamActivity } from './progress/streamActivity';
 import { startTurn } from './tools/fetchedText';
 import { trackToolAbort } from './tools/killSwitch';
-import { parseRecord } from '../utils/parseRecord';
-import { goalContinueMessage, MAX_GOAL_ROUNDS } from '../goals/goal';
-import { getActiveGoal, stopGoalAtLimit, useGoalStore } from '../goals/goalStore';
+import { waitWhilePaused } from '../workcenter/replyControl';
+import { goalBackoffRemaining, goalBudgetReason, goalContinueMessage, MAX_GOAL_ROUNDS } from '../goals/goal';
+import { getActiveGoal, getGoal, stopGoalAtLimit, useGoalStore } from '../goals/goalStore';
+import { executionLedger } from '../execution';
+import { activateChatJob, activeJobIdFor, beginChatExecution, checkpointGoalRound, ensureGoalExecution, finishChatExecution, retireChatJob, runRecordedToolCall, updateGoalExecution } from '../execution/chatExecution';
+import { currentBackgroundNote } from '../execution/background';
+import { hydrateOutputStash } from './tools/outputStash';
 export { parseToolCallsFromText };
 const MAX_TOOL_ITERATIONS = 3;
 const MAX_TOTAL_TOOL_CALLS = 5;
@@ -121,7 +125,7 @@ function getLastUserQuery(messages: Message[]): string {
 export const TOOL_TIMEOUT_MS = 3 * 60 * 1000;
 /** Tools that legitimately run for minutes (they search and read many pages, or make media). */
 // Coding tools write, review and test in one call, and a shell command can be a full build or test run.
-const LONG_TOOL = /research|podcast|image|video|download|sync|backup|steps|coding|debug|shell/i;
+const LONG_TOOL = /research|podcast|image|video|download|sync|backup|steps|coding|debug|shell|delegate/i;
 export const toolTimeoutFor = (name: string): number => (LONG_TOOL.test(name) ? 10 * 60 * 1000 : TOOL_TIMEOUT_MS);
 
 /** Read on first use, not at module load: the tool registry can load after this module through an import cycle. */
@@ -180,29 +184,39 @@ async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefi
     logger.warn(`[ToolLoop] refused "${tc.name}": arguments do not match its schema`);
     return toolErrorResult(tc, new Error(`The "${tc.name}" tool was not run: ${schemaProblem}. Call it again with arguments that match its parameters.`), start);
   }
+  // Saved hooks run before the tool: a pre_tool_call hook that exits with an error blocks the call. Hooks never throw.
+  const hookPayload = { tool: tc.name, arguments: (tc.arguments ?? {}) as Record<string, unknown>, conversationId: chatId };
+  const beforeHook = await runHooks('pre_tool_call', hookPayload);
+  if (beforeHook.blocked) return toolErrorResult(tc, new Error(blockedToolMessage(beforeHook, tc.name)), start);
   const controller = new AbortController();
   const untrack = trackToolAbort(controller);
   try {
     tc.signal = controller.signal;
+    // Pause holds the reply between tool steps; Stop aborts the signal and ends the wait (audit E06).
+    await waitWhilePaused(chatId, tc.signal);
     const limit = toolTimeoutFor(tc.name);
     // A long coding or shell call keeps going while its live steps and files keep changing; it stops when it stops moving.
     // The chat reply is paused and waits for this tool, so a tool that needs the model itself runs its call beside the waiting reply.
     const raw = await asChatTool(() => runGatedTool(tc, chatId, () => withIdleTimeout(Promise.resolve(ext ? ext.execute(tc) : executeToolCall(tc)), limit, {
       what: `The "${tc.name}" tool`, onTimeout: () => controller.abort(), progress: () => live.progressMark(chatId), maxMs: limit * 3,
     })));
-    return normalizeToolResult(tc, raw);
+    const result = normalizeToolResult(tc, raw);
+    await runHooks('post_tool_call', { tool: tc.name, ok: result.status === 'ok', conversationId: chatId });
+    return result;
   } catch (err) {
     logger.error(`[ToolLoop] tool "${tc.name}" threw — surfacing as a typed error result`, diagnosticChatError(chatId, err));
+    await runHooks('post_tool_call', { tool: tc.name, ok: false, conversationId: chatId });
     return toolErrorResult(tc, err, start);
   } finally {
     untrack();
   }
 }
 
-/** Runs one tool call and adds its outcome to this turn's receipt. */
+/** Runs one tool call under the durable ledger and adds its outcome to this turn's receipt. */
 async function executeToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefined, chatId: string): Promise<ToolResult> {
-  const result = await runToolCallSafely(tc, enabledToolIds, chatId);
+  const result = await runRecordedToolCall(tc, chatId, () => runToolCallSafely(tc, enabledToolIds, chatId));
   recordToolReceipt(tc.name, result);
+  try { if (getActiveGoal(chatId)) useGoalStore.getState().countToolCall(chatId); } catch { /* goal store not available */ }
   return result;
 }
 
@@ -290,62 +304,9 @@ function isNonRetryableError(msg: string): boolean {
     // user and the loading state clears at once.
     || /failed to decode|evaluate chunks|invalid token/i.test(msg);
 }
-/** A server rejected the request because it couldn't compile the tool schemas into a
- *  grammar (llama.cpp: "failed to parse grammar" / "failed to initialize samplers").
- *  We can't know a server's grammar-compiler limits up front, so we detect it from the
- *  error and retry without tools rather than hard-failing the turn. Exported for tests. */
-function isToolGrammarError(msg: string): boolean {
-  return /parse grammar|initialize samplers/i.test(msg);
-}
-
-/** One remote generation attempt with the given tool set. */
-/** A stream that emitted at least one token before failing — carried on the rejection so
- *  callers know a retry would DUPLICATE already-streamed output into the same consumer. */
-type StreamedError = Error & { streamed?: boolean };
-
-function remoteGenerateOnce(
-  provider: any,
-  args: { messages: Message[]; tools: any[]; thinkingEnabled: boolean; onStream?: (data: StreamToken) => void; conversationId?: string },
-): Promise<{ fullResponse: string; toolCalls: ToolCall[] }> {
-  const { messages, tools, thinkingEnabled, onStream, conversationId } = args;
-  const settings = useAppStore.getState().settings;
-  const ov = activeAgentOverrides();
-  const options: GenerationOptions = { temperature: ov.temperature ?? settings.temperature, maxTokens: ov.maxTokens ?? settings.maxTokens, topP: ov.topP ?? settings.topP, tools, enableThinking: thinkingEnabled };
-  let _fullContent = '';
-  let streamed = false;
-  let toolCalls: ToolCall[] = [];
-  return new Promise((resolve, reject) => {
-    provider.generate(messages, options, {
-      onToken: (token: string) => { _fullContent += token; streamed = true; onStream?.({ content: token }); },
-      onReasoning: (content: string) => { streamed = true; onStream?.({ reasoningContent: content }); },
-      onComplete: (result: CompletionResult) => {
-        // A throw in this callback never reaches the promise, so the turn would hang. Reject instead.
-        try {
-          if (result.toolCalls && result.toolCalls.length > 0) {
-            toolCalls = result.toolCalls.map(tc => ({
-              id: tc.id || `call-${Date.now()}`,
-              name: tc.name,
-              arguments: typeof tc.arguments === 'string'
-                ? parseRecord(tc.arguments, `The arguments for the ${tc.name} tool`) as Record<string, any>
-                : tc.arguments,
-            }));
-          }
-        } catch (error) {
-          reject(error);
-          return;
-        }
-        resolve({ fullResponse: result.content, toolCalls });
-      },
-      onError: (error: Error) => {
-        logger.error('[ToolLoop] provider generation failed', diagnosticChatError(conversationId, error));
-        (error as StreamedError).streamed = streamed;
-        reject(error);
-      },
-    });
-  });
-}
-
-/** Call remote LLM provider with tools */
+/** Call remote LLM provider with tools. Key rotation and backup servers run inside the fallback runner: a grammar
+ *  rejection retries once without tools on the same server; a bad key or down server moves to the next key or server;
+ *  and a stream that already showed words is never retried. */
 async function callRemoteLLMWithTools(
   messages: Message[], tools: any[],
   opts?: { onStream?: (data: StreamToken) => void; disableThinking?: boolean; conversationId?: string },
@@ -355,24 +316,15 @@ async function callRemoteLLMWithTools(
   const provider = providerRegistry.getProvider(activeServerId);
   if (!provider) throw new Error('Remote provider not found');
   const settings = useAppStore.getState().settings;
-  const thinkingEnabled = !opts?.disableThinking && settings.thinkingEnabled && provider.capabilities.supportsThinking;
-  try {
-    return await remoteGenerateOnce(provider, { messages, tools, thinkingEnabled, onStream: opts?.onStream, conversationId: opts?.conversationId });
-  } catch (e: any) {
-    const msg = e?.message || String(e) || '';
-    // The server couldn't compile our tool schemas into a grammar. Rather than strand the
-    // turn on a "Generation Error", retry once WITHOUT tools so the user still gets an
-    // answer. (The real fix is sending grammar-safe schemas — see pruneToolNoise — this
-    // is the safety net for a schema/server combo we didn't anticipate.)
-    // Only retry if the failed attempt streamed NOTHING — otherwise the retry would
-    // stream a second answer into the same consumer, duplicating/corrupting the output.
-    // A grammar 400 fails at request time (before any token), so the common case is clean.
-    if (tools.length > 0 && isToolGrammarError(msg) && !(e as StreamedError).streamed) {
-      logger.warn('[ToolLoop] remote rejected tool grammar; retrying without tools', diagnosticChatError(opts?.conversationId, new Error(msg)));
-      return remoteGenerateOnce(provider, { messages, tools: [], thinkingEnabled, onStream: opts?.onStream, conversationId: opts?.conversationId });
-    }
-    throw e;
-  }
+  let outputSeen = false;
+  const onStream = opts?.onStream ? (data: StreamToken) => { outputSeen = true; opts.onStream?.(data); } : undefined;
+  return generateRemoteWithToolsFallback({
+    provider, messages, tools,
+    thinkingRequested: !opts?.disableThinking && settings.thinkingEnabled,
+    onStream,
+    conversationId: opts?.conversationId,
+    hasOutput: () => outputSeen,
+  });
 }
 
 async function callLocalWithRetry(
@@ -608,6 +560,8 @@ async function callLLMWithRetry(
   tools: any[],
   { onStream, forceRemote, disableThinking, conversationId, ctx }: CallLLMOptions = {},
 ): Promise<{ fullResponse: string; toolCalls: ToolCall[]; interrupted?: boolean }> {
+  // A paused reply waits here before the next model call, so Pause really holds the turn (audit E06).
+  await waitWhilePaused(ctx?.conversationId ?? conversationId);
   // Append tool-use behavioral guidance to the system prompt when tools are present.
   // Only covers the "when and how" — schemas are injected separately by each engine.
   // Also append extension system-prompt hints so the model knows about extension tools.
@@ -816,24 +770,106 @@ interface GoalTurn {
   answer: string;
 }
 
-function keepGoingForGoal({ ctx, loopMessages, state, iteration, chatStore, answer }: GoalTurn): boolean {
-  const goal = getActiveGoal(ctx.conversationId);
-  if (!goal || ctx.isAborted()) return false;
-  if (goal.rounds >= MAX_GOAL_ROUNDS) {
-    stopGoalAtLimit(ctx.conversationId, 'Stopped after the most automatic rounds one goal may add.');
+/** When a goal closed, record an independent proof check and copy the result and evidence into its ledger job. */
+async function settleFinishedGoal(chatId: string): Promise<void> {
+  const finished = getGoal(chatId);
+  if (!finished) return;
+  if (finished.status === 'done' && !finished.verification) {
+    const proof = (finished.note ?? '').trim();
+    const ok = proof.length >= 8;
+    const checked = useGoalStore.getState().verify(chatId, { verifiedBy: 'goal proof check', ok, note: ok ? 'Goal closed with recorded proof.' : 'Goal closed without enough proof.' });
+    await updateGoalExecution(chatId, checked ?? finished);
+    return;
+  }
+  await updateGoalExecution(chatId, finished);
+}
+
+/** One automatic goal round: checks the budget, saves a checkpoint, counts the round and injects the nudge. */
+async function continueGoalRound(input: GoalTurn & { chatId: string }): Promise<boolean> {
+  const { ctx, chatId, loopMessages, state, iteration, chatStore, answer } = input;
+  const goal = getActiveGoal(chatId);
+  if (!goal) return false;
+  const wait = goalBackoffRemaining(goal);
+  if (wait > 0) {
+    live.note(chatId, `Goal is waiting ${Math.ceil(wait / 1000)} seconds before the next round. Continue the goal when ready.`);
     return false;
   }
-  useGoalStore.getState().countRound(ctx.conversationId);
-  const counted = getActiveGoal(ctx.conversationId);
-  if (!counted) return false;
+  const limit = goalBudgetReason(goal);
+  if (limit) {
+    stopGoalAtLimit(chatId, limit);
+    live.note(chatId, `Goal stopped: ${limit}`);
+    const stopped = getGoal(chatId);
+    if (stopped) await updateGoalExecution(chatId, stopped);
+    return false;
+  }
+  useGoalStore.getState().countRound(chatId);
+  const counted = getActiveGoal(chatId);
+  if (!counted) { await settleFinishedGoal(chatId); return false; }
+  await checkpointGoalRound(chatId, counted, answer);
   if (state.streamedContent) { ctx.onStreamReset?.(); chatStore.setStreamingMessage(''); }
   loopMessages.push({ id: `goal-answer-${Date.now()}-${iteration}`, role: 'assistant', content: answer, timestamp: Date.now() });
   loopMessages.push({ id: `goal-nudge-${Date.now()}-${iteration}`, role: 'user', content: goalContinueMessage(counted), timestamp: Date.now() });
   state.streamedContent = '';
   state.reasoningContent = '';
   state.firstTokenFired = false;
-  live.note(ctx.conversationId, `Goal not done yet. Continuing (round ${counted.rounds}).`);
+  live.note(chatId, `Goal not done yet. Continuing (round ${counted.rounds} of ${counted.budget?.maxRounds ?? MAX_GOAL_ROUNDS}).`);
+  await updateGoalExecution(chatId, counted);
   return true;
+}
+
+async function keepGoingForGoal(input: GoalTurn): Promise<boolean> {
+  const { ctx } = input;
+  const chatId = ctx.conversationId;
+  const goal = getActiveGoal(chatId);
+  if (!goal) { await settleFinishedGoal(chatId); return false; }
+  if (ctx.isAborted()) return false;
+  // A goal set during this turn gets its own ledger job; a later round reuses that job and keeps its receipts.
+  const goalJob = await ensureGoalExecution(chatId, goal, currentBackgroundNote());
+  if (goalJob) {
+    const current = activeJobIdFor(chatId);
+    if (current && current !== goalJob) { await retireChatJob(current, 'Turn continued as goal job.'); activateChatJob(chatId, goalJob); }
+    await updateGoalExecution(chatId, goal, goalJob);
+  }
+  return continueGoalRound({ ...input, chatId });
+}
+
+/** Opens the turn's ledger job (a goal job when a goal is active, otherwise a chat job). Never blocks the turn. */
+async function beginConversationExecution(ctx: ToolLoopContext): Promise<string | undefined> {
+  if (!ctx.conversationId) return undefined;
+  try {
+    const background = currentBackgroundNote();
+    const goal = getActiveGoal(ctx.conversationId);
+    if (goal) return await ensureGoalExecution(ctx.conversationId, goal, background);
+    const raw = getLastUserQuery(ctx.messages);
+    return await beginChatExecution({
+      chatId: ctx.conversationId, kind: 'chat', title: raw ? `Chat: ${raw.slice(0, 60)}` : 'Chat turn', background,
+      ...(ctx.projectId ? { projectId: ctx.projectId } : {}),
+    });
+  } catch { return undefined; }
+}
+
+/** Closes the turn's ledger job with truthful status and keeps a paused goal's job paused with its checkpoint. */
+async function finishConversationExecution(input: { ctx: ToolLoopContext; fallbackJobId?: string; outcome: ToolLoopOutcome; failed?: boolean }): Promise<void> {
+  const { ctx, fallbackJobId, outcome, failed } = input;
+  try {
+    const chatId = ctx.conversationId;
+    const jobId = activeJobIdFor(chatId) ?? fallbackJobId;
+    if (!jobId) return;
+    const goal = getGoal(chatId);
+    if (jobId.startsWith('goal:') && goal) {
+      await updateGoalExecution(chatId, goal, jobId);
+      if (goal.status === 'active') {
+        await executionLedger.updateJob(jobId, {
+          status: 'paused', activity: undefined,
+          note: outcome.interrupted || ctx.isAborted() ? 'Stopped before the goal finished. Resume to carry on.' : failed ? 'The turn failed before the goal finished. Resume to try again.' : 'Waiting for the next round.',
+        });
+      }
+      return;
+    }
+    const status = failed ? 'failed' : outcome.interrupted || ctx.isAborted() ? 'paused' : 'done';
+    const note = status === 'paused' ? 'Stopped before this turn finished; saved work is kept.' : status === 'failed' ? 'The turn ended with an error.' : undefined;
+    await finishChatExecution(chatId, jobId, { status, ...(note ? { note } : {}) });
+  } catch { /* ledger failures must not break the turn */ }
 }
 
 /** The round and tool-call limits for an ordinary turn. An active goal adds its rounds in the loop. */
@@ -844,8 +880,11 @@ function loopLimits(ctx: ToolLoopContext): { maxIterations: number; maxToolCalls
 
 /** Adds the goal rounds once when a goal is active, so a turn with no goal keeps its ordinary budget. */
 function admitGoalRoom(ctx: ToolLoopContext, limits: { maxIterations: number; maxToolCalls: number }, added: boolean): { maxIterations: number; maxToolCalls: number; added: boolean } {
-  if (added || !ctx.enabledToolIds.includes('goal') || !getActiveGoal(ctx.conversationId)) return { ...limits, added };
-  return { maxIterations: limits.maxIterations + MAX_GOAL_ROUNDS, maxToolCalls: limits.maxToolCalls + MAX_GOAL_ROUNDS * 4, added: true };
+  const goal = ctx.conversationId ? getActiveGoal(ctx.conversationId) : null;
+  if (added || !ctx.enabledToolIds.includes('goal') || !goal) return { ...limits, added };
+  // The user-controlled goal budget (default 12 rounds) decides how many rounds the loop may add; HARD_CAP keeps runaway loops out.
+  const rounds = Math.min(goal.budget?.maxRounds ?? MAX_GOAL_ROUNDS, 200);
+  return { maxIterations: limits.maxIterations + rounds, maxToolCalls: limits.maxToolCalls + rounds * 4, added: true };
 }
 
 /** Empty response with tools: retries once without tools (some models choke on tool schemas). Returns true when it answered. */
@@ -875,10 +914,22 @@ export interface ToolLoopOutcome { interrupted: boolean }
 export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome> {
   live.beginRun(ctx.conversationId);
   let outcome: ToolLoopOutcome = { interrupted: false };
+  let jobId: string | undefined;
+  let failed = false;
+  // A flow (team member turn, role step) that already opened its shared ledger job owns that job: keep it and let
+  // the flow set the final status (audit A01). An ordinary chat turn opens its own job below.
+  const flowJobId = ctx.conversationId ? activeJobIdFor(ctx.conversationId) : undefined;
   try {
+    jobId = flowJobId ?? await beginConversationExecution(ctx);
+    // A recovered job may need a large result it stashed before the app closed; load its saved results first.
+    await hydrateOutputStash(jobId ? { jobId } : {}).catch(() => 0);
     outcome = await runToolLoopSteps(ctx);
     return outcome;
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
+    if (!flowJobId) await finishConversationExecution({ ctx, ...(jobId ? { fallbackJobId: jobId } : {}), outcome, failed });
     live.endRun(ctx.conversationId, { left: openPlanSteps(ctx.conversationId), ...(outcome.interrupted || ctx.isAborted() ? { stopped: 'You stopped it.' } : {}) });
   }
 }
@@ -953,7 +1004,7 @@ async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> 
 
     // No tool calls → model gave a final text response
     if (cappedToolCalls.length === 0) {
-      if (keepGoingForGoal({ ctx, loopMessages, state, iteration, chatStore, answer: displayResponse || state.streamedContent || '' })) continue;
+      if (await keepGoingForGoal({ ctx, loopMessages, state, iteration, chatStore, answer: displayResponse || state.streamedContent || '' })) continue;
       // Empty response with tools — retry once without tools (some models choke on tool schemas).
       // Never after an abort: this retry is a FULL generation, the exact zombie a stop must kill.
       if (await answerEmptyWithoutTools({ ctx, state, loopMessages, displayResponse })) return { interrupted: false };

@@ -8,8 +8,13 @@ const BASE_WORK_TOOL_SPECS: ToolDefinition[] = [
     name: 'read_receipt',
     displayName: 'Read receipt',
     icon: 'file-text',
-    description: 'Read the vendor, date, total, tax and category from the text of one receipt (typed or copied from a scan). Fields that cannot be read are listed as missing; ask the person for them. Never guess a total. If the person attached a photo of a receipt, first write out the printed text you can read from the image (vendor, date, each line total, tax, total), then call this tool with that text. Do not guess a field you cannot read.',
-    parameters: { text: { type: 'string', description: 'The receipt text', required: true } },
+    description: 'Read the vendor, date, total, tax and category from the TEXT of one receipt (typed or pasted). This tool reads text only and cannot read images by itself: a receipt photo is read only through the image or image_base64 parameter when a real OCR or vision reader is installed on this device. If no image reader is available, ask the person to paste the printed receipt text. Never make up text from a photo and never guess a total. Fields that cannot be read are listed as missing; ask the person for them.',
+    parameters: {
+      text: { type: 'string', description: 'The receipt text (typed or pasted). Leave out when an image is given' },
+      image: { type: 'string', description: 'Path or data link of a receipt photo, read only when an OCR or vision reader is available' },
+      image_base64: { type: 'string', description: 'Base64 image data of a receipt photo, read only when an OCR or vision reader is available' },
+      file_name: { type: 'string', description: 'Optional file name of the receipt image' },
+    },
   },
   {
     id: 'check_expense',
@@ -117,9 +122,23 @@ const BASE_WORK_TOOL_SPECS: ToolDefinition[] = [
     name: 'review_skill',
     displayName: 'Review a skill',
     icon: 'file-text',
-    description: 'Check a skill file (its text, with name and description frontmatter) and report each check as pass or fail with the fix. Report each failing check; do not invent a score.',
+    description: 'Check a skill file (its text, with name and description frontmatter) deeply: format checks, its dependency graph, permission manifest and a smoke test of required tools. Report each check as pass or fail and the overall status (functional, blocked or failed). A skill is not functional until every required operation passes. Report each failing check; do not invent a score.',
     parameters: {
       text: { type: 'string', description: 'The full skill file text', required: true },
+    },
+  },
+  {
+    id: 'statement_reconcile',
+    name: 'statement_reconcile',
+    displayName: 'Reconcile a bank statement with a ledger',
+    icon: 'check-square',
+    description: 'Match bank statement rows to ledger entries by amount and date window, map each row to a ledger account and list every exception for human review: missing from ledger, missing from statement, amount differs or sign diff, duplicates, guessed signs and guessed categories. Keep every match and exception with its evidence. It never changes the ledger and never adjusts a figure. Give bank_rows and ledger as JSON arrays of {date, description, cents} (amount like "12.50" is also accepted); optional account_rules as [{match, account}], date_window_days (default 3) and file_name.',
+    parameters: {
+      bank_rows: { type: 'string', description: 'JSON array of bank transactions: [{date, description, cents}]', required: true },
+      ledger: { type: 'string', description: 'JSON array of ledger entries: [{id, date, description, cents, account}]', required: true },
+      account_rules: { type: 'string', description: 'Optional JSON array of [{match, account}] rules, first match wins' },
+      date_window_days: { type: 'number', description: 'How many days apart a bank row and ledger entry may be (0 to 30, default 3)' },
+      file_name: { type: 'string', description: 'Statement name shown in the report' },
     },
   },
   {
