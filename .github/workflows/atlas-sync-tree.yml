@@ -33,8 +33,8 @@ jobs:
           echo "$ARCHIVE_SHA256  /tmp/atlas-sync.tar.gz" | sha256sum -c -
       - name: Apply the verified files and push
         run: |
-          set -euo pipefail
-          trap 'rc=$?; echo "::error::Sync failed at line $LINENO with exit code $rc"; if [ -f /tmp/diag.txt ]; then while IFS= read -r l; do echo "::error::diag ${l:0:700}"; done <<< "$(tail -n 12 /tmp/diag.txt)"; fi' ERR
+          set -Eeuo pipefail
+          trap 'rc=$?; echo "::error::Sync failed with exit code $rc"; if [ -f /tmp/diag.txt ]; then while IFS= read -r l; do echo "::error::diag ${l:0:700}"; done <<< "$(tail -n 12 /tmp/diag.txt)"; fi; exit $rc' ERR
           run() { : > /tmp/diag.txt; "$@" >> /tmp/diag.txt 2>&1; }
           tar -xzf /tmp/atlas-sync.tar.gz -C .
           rm -f .github/workflows/atlas-sync-tree.yml
