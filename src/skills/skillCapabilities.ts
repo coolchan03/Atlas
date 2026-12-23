@@ -5,6 +5,7 @@
  * dependency is blocked with a concrete reason instead of being promised as runnable. Pure, no device access.
  */
 import type { ParsedSkill } from './parseSkill';
+import { knownToolIds } from '../services/tools/toolIdRegistry';
 
 /** What the current session can actually run. Unknown fields mean "not confirmed". */
 export interface SkillRuntime {
@@ -38,21 +39,7 @@ const SCRIPT_PATTERN = /\bscripts\/[\w./-]+\.(?:py|sh|js|mjs|cjs|ts|rb|pl|ps1|ba
 const MCP_PATTERN = /\bmcp__([a-z0-9_-]+)|(\bMCP\s+(?:server|tool|connector)\b)/i;
 const SCRIPT_LABELS = new Set(['its scripts', 'scripts', 'script']);
 
-let cachedRegistryTools: string[] | undefined;
-
-/** Tool ids the app knows about, loaded on demand so a unit test of skills does not load every tool module early. */
-function registryToolIds(): string[] {
-  if (cachedRegistryTools) return cachedRegistryTools;
-  try {
-    const registry = require('../services/tools/registry') as { AVAILABLE_TOOLS?: Array<{ id?: string }> };
-    cachedRegistryTools = (registry.AVAILABLE_TOOLS ?? [])
-      .map((tool) => String(tool.id ?? ''))
-      .filter((id) => /^[a-z][a-z0-9_]{2,}$/.test(id));
-  } catch {
-    cachedRegistryTools = [];
-  }
-  return cachedRegistryTools;
-}
+function registryToolIds(): string[] { return knownToolIds(); }
 
 const baseName = (program: string): string => program.trim().toLowerCase().replace(/^.*[\\/]/, '').replace(/\.exe$/, '');
 

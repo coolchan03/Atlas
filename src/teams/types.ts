@@ -79,11 +79,45 @@ export interface TranscriptEntry {
   text: string;
 }
 
+/** Where a test result came from. Only a deterministic check or a real executor receipt counts as evidence. */
+export type TeamTestProvenance = 'check' | 'executor' | 'model-claim' | 'worker-claim';
+
 /** One test or check result on the final deliverable. */
 export interface TeamTestResult {
   name: string;
   passed: boolean;
   detail?: string;
+  /** 'check' and 'executor' are trusted; 'model-claim' and 'worker-claim' come from model text and never verify a deliverable. */
+  provenance?: TeamTestProvenance;
+  /** True only when a real check or executor ran the test. */
+  executed?: boolean;
+  /** Captured log or receipt id for an executed test. */
+  evidence?: string;
+}
+
+/** A durable file written for one artifact during atomic export. */
+export interface TeamArtifactFileHandle {
+  workspaceRoot: string;
+  relativePath: string;
+  absolutePath: string;
+  checksum: string;
+  bytes: number;
+  exportedAt: string;
+  /** True when this export replaced a file that already existed in the workspace. */
+  replaced: boolean;
+  /** Backup path inside the export folder used to undo a replaced file. */
+  backupPath?: string;
+}
+
+/** One atomic artifact export: every handle and the root used for rollback. */
+export interface TeamArtifactExport {
+  id: string;
+  workspaceRoot: string;
+  exportRoot: string;
+  exportedAt: string;
+  handles: TeamArtifactFileHandle[];
+  rolledBackAt?: string;
+  error?: string;
 }
 
 /** A file an artifact carries after a merge. */
@@ -92,6 +126,8 @@ export interface TeamArtifact {
   content: string;
   /** The member whose version this is, after any reviewer resolution. */
   from?: string;
+  /** Durable file handle after atomic export to the team workspace. */
+  fileHandle?: TeamArtifactFileHandle;
 }
 
 /** The final product of a team run: what was made, how it was checked and what is still open. */
@@ -102,11 +138,14 @@ export interface TeamDeliverable {
   content: string;
   /** Starts at 1 and goes up with each resolved merge or revision of the final product. */
   revision: number;
-  status: 'verified' | 'partial' | 'blocked';
+  /** 'verified' needs at least one executed passing check or executor receipt and no open point. */
+  status: 'verified' | 'reviewed' | 'unverified' | 'draft' | 'partial' | 'blocked';
   verifiedBy: 'checks' | 'reviewer' | 'none';
   tests: TeamTestResult[];
   openFindings: string[];
   artifacts: TeamArtifact[];
+  /** Durable export record when artifacts were written to a scoped workspace. */
+  artifactExport?: TeamArtifactExport;
   createdAt: string;
 }
 

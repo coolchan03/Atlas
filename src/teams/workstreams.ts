@@ -128,9 +128,14 @@ export function parseWorkstreamArtifact(text: string): WorkstreamArtifact {
           .filter((f): f is Record<string, unknown> => !!f && typeof f === 'object')
           .map((f) => ({ path: textOf(f.path), content: typeof f.content === 'string' ? f.content : '' }))
           .filter((f) => f.path.length > 0);
+        // Worker-written tests are model claims until a real executor runs them (audit N02).
         const tests = (Array.isArray(v.tests) ? v.tests : [])
           .filter((t): t is Record<string, unknown> => !!t && typeof t === 'object' && typeof (t as Record<string, unknown>).name === 'string')
-          .map((t) => ({ name: String(t.name), passed: t.passed === true, ...(typeof t.detail === 'string' ? { detail: t.detail } : {}) }));
+          .map((t) => ({
+            name: String(t.name), passed: t.passed === true,
+            ...(typeof t.detail === 'string' ? { detail: t.detail } : {}),
+            provenance: 'worker-claim' as const, executed: false,
+          }));
         return { files, report: textOf(v.report), tests };
       }
     } catch { /* not JSON: treat as a plain report */ }
@@ -157,6 +162,7 @@ const workerPrompt = (args: { task: string; ws: Workstream; member: TeamMember; 
     `Source excerpts:\n${sourceText}`,
     `Results from earlier subtasks (shared artifacts only):\n${depText}`,
     'Reply with the report, or with JSON only in this shape: {"report": "<text>", "files": [{"path": "<approved path>", "content": "<text>"}], "tests": [{"name": "<test>", "passed": true}]}',
+    'Tests you list are claims only: they are marked unverified until a real executor runs them.',
   ].join('\n');
 };
 
@@ -244,7 +250,7 @@ async function runWorkers(args: {
       };
       transcript.push({
         id: `t${transcript.length + 1}`, round: 1, speakerId: member.id, speakerName: member.name, kind: 'workstream',
-        text: [artifact.report, kept.length ? `Files: ${kept.map((f) => f.path).join(', ')}` : '', artifact.tests.length ? `Tests: ${artifact.tests.map((t) => `${t.name} ${t.passed ? 'passed' : 'failed'}`).join(', ')}` : ''].filter(Boolean).join('\n') || '(no report)',
+        text: [artifact.report, kept.length ? `Files: ${kept.map((f) => f.path).join(', ')}` : '', artifact.tests.length ? `Model-claimed tests (not executed): ${artifact.tests.map((t) => `${t.name} ${t.passed ? 'claimed passed' : 'claimed failed'}`).join(', ')}` : ''].filter(Boolean).join('\n') || '(no report)',
       });
       completed.set(ws.id, { summary, artifact: { ...artifact, files: kept } });
     }));

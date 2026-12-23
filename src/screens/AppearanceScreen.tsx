@@ -3,6 +3,7 @@ import { ChatFirstSetting } from '../windowsHost/ChatFirstSetting';
 import React from 'react';
 import { StyleSheet, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Button } from '../components/Button';
+import { CharacterIdentitySettings, type CharacterIdentityAppearance } from '../components/CharacterIdentitySettings';
 import { pick as pickDocument, keepLocalCopy, types, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -50,6 +51,26 @@ function Chips<T extends string | boolean | undefined>({ options, value, onPick,
 
 const pick = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
+const SECTION_FOLDS: Record<string, string> = {
+  accessibility: 'colors',
+  colors: 'colors',
+  ai: 'ai',
+  identity: 'identity',
+};
+
+/** Reads a deep-link section from the navigation state. Safe when a screen is rendered without a navigator. */
+function sectionFromNavigation(navigation: any): string | undefined {
+  try {
+    const routeSection = navigation?.route?.params?.section;
+    if (typeof routeSection === 'string') return routeSection;
+    const state = navigation?.getState?.();
+    const route = state?.routes?.[state.index ?? state.routes.length - 1];
+    return typeof route?.params?.section === 'string' ? route.params.section : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** One group of options that opens and closes, so the screen starts short and every option is still one tap away. */
 function Fold({ id, title, open, onToggle, children }: { id: string; title: string; open: boolean; onToggle: (id: string) => void; children: React.ReactNode }) {
   const styles = useThemedStyles(createStyles);
@@ -66,7 +87,7 @@ function Fold({ id, title, open, onToggle, children }: { id: string; title: stri
 }
 
 export const AppearanceScreen: React.FC = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const themeMode = useAppStore(s => s.themeMode);
@@ -96,8 +117,12 @@ export const AppearanceScreen: React.FC = () => {
   const units = useUnits();
   const setImperial = useMaps((s) => s.setImperial);
   const setAi = (patch: Partial<AiStyle>) => updateSettings({ aiStyle: { ...ai, ...patch } });
-  // Which groups are open. Only the quick look at the top is open to begin with.
-  const [openFolds, setOpenFolds] = React.useState<Record<string, boolean>>({});
+  // Which groups are open. Only the quick look at the top is open, unless a Settings deep link names a section.
+  const [openFolds, setOpenFolds] = React.useState<Record<string, boolean>>(() => {
+    const section = sectionFromNavigation(navigation);
+    const foldId = section ? SECTION_FOLDS[section] : undefined;
+    return foldId ? { [foldId]: true } : {};
+  });
   const toggleFold = (id: string) => setOpenFolds((o) => ({ ...o, [id]: !o[id] }));
   const fold = (id: string, title: string, children: React.ReactNode) => <Fold id={id} title={title} open={!!openFolds[id]} onToggle={toggleFold}>{children}</Fold>;
 
@@ -246,6 +271,13 @@ export const AppearanceScreen: React.FC = () => {
             <Text style={styles.chipText}>Reset the look</Text>
           </TouchableOpacity>
         </View>
+
+        {fold('identity', 'Identity & Mascots', <>
+        <CharacterIdentitySettings
+          appearance={appearance as CharacterIdentityAppearance}
+          onChange={(patch) => setLook({ ...patch } as Partial<Appearance>)}
+        />
+        </>)}
 
         {fold('bar', 'Bottom bar', <>
         <NavBarSettings />

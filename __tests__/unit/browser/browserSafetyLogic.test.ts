@@ -1,4 +1,4 @@
-import { randomRequestId, RequestSession } from '../../../src/services/browser/browserSession';
+import { randomRequestId, RequestSession, secureRandomAvailable } from '../../../src/services/browser/browserSession';
 import { verifyClick, verifyTyped } from '../../../src/services/browser/browserVerify';
 import {
   detectPageHandoff, handoffForElement, HANDOFF_TEXT, useBrowserHandoff,
@@ -58,6 +58,43 @@ describe('browser bridge request checks (B06)', () => {
       expect(id.length).toBeGreaterThanOrEqual(12);
     }
   });
+
+  it('requires action, epoch and origin on every reply and rejects missing metadata', () => {
+    const session = new RequestSession();
+    const entry = session.create('snapshot', 'https://example.com', () => undefined);
+    expect(session.accept({ atlas: 'browser', requestId: entry.id, ok: true })).toEqual({ accepted: false, reason: 'wrong-action' });
+    expect(session.accept(validReply(entry.id, entry.epoch, { action: undefined }))).toEqual({ accepted: false, reason: 'wrong-action' });
+    expect(session.accept(validReply(entry.id, entry.epoch, { epoch: undefined }))).toEqual({ accepted: false, reason: 'stale-epoch' });
+    expect(session.accept(validReply(entry.id, entry.epoch, { epoch: '0' }))).toEqual({ accepted: false, reason: 'stale-epoch' });
+    expect(session.accept(validReply(entry.id, entry.epoch, { origin: undefined }))).toEqual({ accepted: false, reason: 'wrong-origin' });
+    expect(session.accept(validReply(entry.id, entry.epoch, { origin: '' }))).toEqual({ accepted: false, reason: 'wrong-origin' });
+    expect(session.pendingCount()).toBe(1);
+    expect(session.accept(validReply(entry.id, entry.epoch)).accepted).toBe(true);
+  });
+
+  it('requires the native sender URL in strict mode and rejects a different or missing sender', () => {
+    const session = new RequestSession({ requireSender: true });
+    const entry = session.create('click', 'https://example.com', () => undefined);
+    expect(session.accept(validReply(entry.id, entry.epoch, { action: 'click' }))).toEqual({ accepted: false, reason: 'wrong-sender' });
+    expect(session.accept(validReply(entry.id, entry.epoch, { action: 'click' }), { url: 'https://evil.example/page' })).toEqual({ accepted: false, reason: 'wrong-sender' });
+    expect(session.pendingCount()).toBe(1);
+    expect(session.accept(validReply(entry.id, entry.epoch, { action: 'click' }), { url: 'https://example.com/page' }).accepted).toBe(true);
+  });
+
+  it('fails closed when the runtime has no secure random source', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+    const session = new RequestSession();
+    Object.defineProperty(globalThis, 'crypto', { value: undefined, configurable: true, writable: true });
+    try {
+      expect(secureRandomAvailable()).toBe(false);
+      expect(() => randomRequestId()).toThrow(/secure random/);
+      expect(() => session.create('click', 'https://example.com', () => undefined)).toThrow(/secure random/);
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, 'crypto', descriptor);
+    }
+    expect(secureRandomAvailable()).toBe(true);
+    expect(session.create('snapshot', 'https://example.com', () => undefined).id).toMatch(/^r[0-9a-f]{32}$/);
+  });
 });
 
 describe('page script hardening and control support (B03/B05/B06/B08)', () => {
@@ -69,6 +106,7 @@ describe('page script hardening and control support (B03/B05/B06/B08)', () => {
     expect(script).toContain('o.action = OP');
     expect(script).toContain('o.epoch = EPOCH');
     expect(script).toContain('location.origin');
+    expect(script).toContain('o.origin = originOfPage();');
     expect(script).toContain('post({ ok: true, snapshot: {');
   });
 

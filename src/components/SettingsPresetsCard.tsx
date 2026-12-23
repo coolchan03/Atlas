@@ -1,6 +1,7 @@
 /**
- * Settings presets (audit H28): Simple, Standard and Advanced buttons that change only the noisy controls (reply
- * detail, thinking, step planner, tool trimming and safe mode). The current mix shows as Custom when changed by hand.
+ * Interface presets (W01-04): Simple, Standard and Advanced buttons that change only the noisy interface controls
+ * (reply detail, thinking, step planning and tool-list trimming). Tools, permissions and safe mode stay as set in
+ * Tools. The current mix shows as Custom when changed by hand.
  */
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -16,15 +17,15 @@ export const SettingsPresetsCard: React.FC = () => {
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const active = presetFor(presetValuesOf(settings));
-  const apply = (preset: SettingsPreset) => updateSettings(preset.patch as any);
+  const apply = (preset: SettingsPreset) => updateSettings(preset.patch);
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="settings-presets">
       <View style={styles.head}>
         <Icon name="sliders" size={SIZES.icon.sm} color={colors.primary} />
-        <Text style={[styles.title, { color: colors.text }]}>Quick setup</Text>
+        <Text style={[styles.title, { color: colors.text }]}>Quick interface setup</Text>
       </View>
       <Text style={[styles.note, { color: colors.textSecondary }]}>
-        Changes only reply detail, thinking, step planning, tool trimming and tools on or off. Models, data, privacy and appearance stay as they are.
+        Changes only the interface: reply detail, thinking, step planning and tool-list trimming. Tools, permissions and safety stay as you set them in Tools.
       </Text>
       <View style={styles.row}>
         {SETTINGS_PRESETS.map((preset) => {
@@ -34,7 +35,7 @@ export const SettingsPresetsCard: React.FC = () => {
               key={preset.id}
               testID={`settings-preset-${preset.id}`}
               accessibilityRole="button"
-              accessibilityLabel={`${preset.label} preset`}
+              accessibilityLabel={`${preset.label} interface preset`}
               accessibilityHint={preset.description}
               accessibilityState={{ selected: on }}
               onPress={() => apply(preset)}

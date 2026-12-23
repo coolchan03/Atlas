@@ -37,7 +37,19 @@ export type SkinId = 'atlantis' | 'classic' | 'aero' | 'retro' | 'terminal' | 'm
 export interface Skin { id: SkinId; name: string; hint: string; look: Partial<Appearance>; shape: SkinShape }
 const SKIN_DEFAULT_SHAPE: SkinShape = { radius: 1, minBorder: 0, shadow: 'none' };
 
-export interface Appearance {
+/** How much character art to show: full illustrations, standard portraits, or a quieter minimal identity. */
+export type CharacterArtMode = 'full' | 'standard' | 'minimal';
+
+/** Character art choices shared by Appearance, the identity settings and the art resolver. */
+export interface CharacterIdentityAppearance {
+  characterArtMode?: CharacterArtMode;
+  /** Show large mascot illustrations. Turning this off keeps small identity art in cards and controls. */
+  mascotVisible?: boolean;
+  /** Animate state changes in character art. Reduced-motion settings still win. */
+  characterMotion?: boolean;
+}
+
+export interface Appearance extends CharacterIdentityAppearance {
   /** A whole look chosen at once (colors, font, chat style and the shape of boxes); the pieces can still be changed. */
   skin?: SkinId;
   palette?: PaletteId;

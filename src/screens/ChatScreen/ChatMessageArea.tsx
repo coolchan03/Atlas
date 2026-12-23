@@ -33,7 +33,8 @@ import { CodingTestBar } from '../../coding/CodingTestBar';
 import { LiveShellCard } from '../../coding/LiveShellCard';
 import { ToolsStoppedBanner } from '../../services/tools/ToolsStoppedBanner';
 import { CodingSplit, useCodingPanel } from '../../coding/CodingSidePanel';
-import { FONT_SIZE } from '../../constants';
+import { FONT_SIZE, SPACING } from '../../constants';
+import { AgentStatusBadge } from '../../components/AgentStatusBadge';
 import { useStableComposerKey } from './useStableComposerKey';
 import { ReplyControlPanel } from '../../workcenter/ReplyControlPanel';
 import { useReplyControl } from '../../workcenter/replyControl';
@@ -166,7 +167,19 @@ export function shouldShowComposerReplyControl(chatId: string | null | undefined
 export const ComposerReplyControl: React.FC<{ chatId: string | null | undefined; generating: boolean }> = ({ chatId, generating }) => {
   const paused = useReplyControl((state) => (chatId ? !!state.paused[chatId] : false));
   if (!shouldShowComposerReplyControl(chatId, generating, paused)) return null;
-  return <ReplyControlPanel compact />;
+  return (
+    <>
+      <View style={staticStyles.replyStatus}>
+        <AgentStatusBadge
+          compact
+          status={paused ? 'paused' : 'working'}
+          detail={paused ? 'Resume to continue.' : 'Reply in progress.'}
+          testID="composer-reply-status"
+        />
+      </View>
+      <ReplyControlPanel compact />
+    </>
+  );
 };
 
 /** True for an Agent mode chat. */
@@ -443,6 +456,7 @@ const hiddenStyle = StyleSheet.create({
 const staticStyles = StyleSheet.create({
   messageList: { flex: 1, minHeight: 0 },
   composer: { flexShrink: 0 },
+  replyStatus: { paddingHorizontal: SPACING.md, paddingTop: SPACING.xs },
   h1: { paddingHorizontal: 10, paddingVertical: 4 },
   h2: { fontSize: FONT_SIZE.small },
 });

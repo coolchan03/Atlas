@@ -69,6 +69,7 @@ export async function runFlowStep<T>(
     try { exists = !!(await executionLedger.getJob(jobId)); } catch { exists = false; }
     if (exists) {
       const outcome = await executionLedger.runStepOnce(jobId, step, action);
+      if (outcome.blocked) throw new Error(outcome.reason ?? 'This step waits for review before it can run.');
       return outcome.value as T;
     }
   }

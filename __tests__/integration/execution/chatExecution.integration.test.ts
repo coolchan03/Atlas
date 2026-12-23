@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  LEDGER_STORAGE_KEY, createDurableJob, executionLedger, getDurableJob, updateDurableJob,
+  LEDGER_STORAGE_KEY, createDurableJob, executionLedger, getDurableJob, hashInput, listPendingReconciliations, reconcileJobStep, recordStepIntent, updateDurableJob,
 } from '../../../src/execution';
 import { beginChatExecution, clearActiveJobFor, finishChatExecution, runRecordedToolCall } from '../../../src/execution/chatExecution';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
@@ -85,5 +85,62 @@ describe('chat execution ledger integration', () => {
     const retry = jest.fn(async () => okResult(call, 'Email sent to a@example.test'));
     expect((await runRecordedToolCall(call, chatId, retry)).content).toBe('Email sent to a@example.test');
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops for review when the app closes after an external action starts and before its receipt is saved, and never replays it', async () => {
+    const chatId = 'chat-exec-3';
+    const jobId = 'chat:chat-exec-3:crash';
+    await createDurableJob({ id: jobId, kind: 'chat', title: 'Send payment', owner: { chatId } });
+    await updateDurableJob(jobId, { status: 'running' });
+    const call: ToolCall = { id: 'pay-1', name: 'payment', arguments: { amount: 50, to: 'vendor@example.test' } };
+    await recordStepIntent(jobId, {
+      id: 'tool-pay-1', title: 'payment (send)', tool: call.name, idempotencyKey: `${jobId}:tool-pay-1`,
+      receiptKey: `payment:${hashInput(call.arguments)}`, argsHash: hashInput(call.arguments), argsPreview: JSON.stringify(call.arguments), irreversible: true,
+    });
+
+    // Force close right after the external action ran, before a receipt could be saved.
+    await executionLedger.reload();
+    const recovered = await getDurableJob(jobId);
+    expect(recovered?.status).toBe('blocked');
+    expect(recovered?.steps[0].status).toBe('pending_reconciliation');
+    expect(recovered?.steps[0].receipt).toBeUndefined();
+    const pending = await listPendingReconciliations(jobId);
+    expect(pending).toHaveLength(1);
+    expect(pending[0].idempotencyToken).toBe(recovered?.steps[0].intent?.idempotencyToken);
+
+    // Opening the chat keeps the job blocked and refuses every tool until the outcome is checked.
+    expect(await beginChatExecution({ chatId, jobId, kind: 'chat', title: 'Send payment' })).toBe(jobId);
+    expect((await getDurableJob(jobId))?.status).toBe('blocked');
+    const pay = jest.fn(async () => okResult(call, 'Payment sent'));
+    const held = await runRecordedToolCall(call, chatId, pay);
+    expect(held.status).toBe('error');
+    expect(held.error).toContain('Check it');
+    expect(pay).not.toHaveBeenCalled();
+
+    // A person confirms it did complete: no call runs again after resume.
+    await reconcileJobStep(jobId, 'tool-pay-1', { committed: true, summary: 'Payment is in the bank feed.' });
+    expect((await getDurableJob(jobId))?.status).toBe('paused');
+    await beginChatExecution({ chatId, jobId, kind: 'chat', title: 'Send payment' });
+    const replay = await runRecordedToolCall(call, chatId, pay);
+    expect(pay).not.toHaveBeenCalled();
+    expect(replay.content).toContain('Not run again');
+    await finishChatExecution(chatId, jobId, { status: 'done' });
+    expect((await getDurableJob(jobId))?.status).toBe('done');
+  });
+
+  it('retries a safe read-only step after a restart', async () => {
+    const chatId = 'chat-exec-4';
+    const jobId = 'chat:chat-exec-4:read';
+    await createDurableJob({ id: jobId, kind: 'chat', title: 'Read a file', owner: { chatId } });
+    await updateDurableJob(jobId, { status: 'running' });
+    await recordStepIntent(jobId, { id: 'tool-read', title: 'read_file (read)', tool: 'read_file', argsHash: 'rh', argsPreview: '{"path":"notes.txt"}' });
+    await executionLedger.reload();
+    expect((await getDurableJob(jobId))?.status).toBe('paused');
+    expect((await getDurableJob(jobId))?.steps[0].status).toBe('queued');
+    await beginChatExecution({ chatId, jobId, kind: 'chat', title: 'Read a file' });
+    const readCall: ToolCall = { id: 'read-1', name: 'read_file', arguments: { path: 'notes.txt' } };
+    const read = jest.fn(async () => okResult(readCall, 'notes'));
+    expect((await runRecordedToolCall(readCall, chatId, read)).content).toBe('notes');
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });

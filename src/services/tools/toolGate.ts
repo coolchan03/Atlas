@@ -15,17 +15,16 @@ import { guardUntrustedResult, hasSuspiciousTextThisTurn, markSuspiciousText, re
 import { isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from './chatPrivacy';
 import { isMcpToolName, mcpToolUsesToken } from '../../mcp/toolExtension';
 import { isImplicitlyRequested } from './implicitApproval';
-import { calledSlashTool } from './slashCommands';
+import { slashTools } from './slashCommands';
+import { calledSkill } from '../../skills/selectSkills';
 import { chatSkills } from '../../skills/agentSkills';
 import { useSkills } from '../../skills/skillsStore';
 import { useChatStore } from '../../stores/chatStore';
 import { codingRunCoversCall, isCodingChatId, runGrantCoversTool } from '../../coding/codingRunApproval';
 import { approveCodingWrites, clearCodingWriteApprovals } from '../../coding/codingWriteApproval';
 
-/** Tools that only write local project files. A fetched page cannot order an action out, so these local writers stay allowed after a read. */
-const LOCAL_WRITE_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 'manage_document']);
-/** Browser page steps: the person asked the browser to open and use a site, so a page read does not block clicking or typing in it. */
-const BROWSER_PAGE_TOOLS = new Set(['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_key', 'browse_autofill', 'browse_scroll', 'browse_back', 'browse_resume', 'check_page']);
+/** Tool classes that change files, saved data, messages, code or money. */
+const CHANGING_RISKS = new Set<ToolRiskClass>(['edit', 'write', 'send', 'execute']);
 /** Tools whose results can carry text written by someone else: web pages, repo comments, documents and attachments. */
 const UNTRUSTED_RESULT_TOOLS = new Set([
   'web_search', 'read_url', 'deep_research', 'x_search', 'github_read', 'github_prs', 'browse_open', 'browse_read', 'check_page',
@@ -35,16 +34,49 @@ const UNTRUSTED_RESULT_TOOLS = new Set([
 export function canReturnUntrustedText(name: string, risk: ToolRiskClass): boolean {
   return risk === 'network' || UNTRUSTED_RESULT_TOOLS.has(name);
 }
+
+/** True when this call retrieves outside text; local writes and sends do not count as retrieval. */
+function retrievesUntrustedText(call: ToolCall, risk: ToolRiskClass): boolean {
+  if (!canReturnUntrustedText(call.name, risk)) return false;
+  if (risk === 'network' || risk === 'read' || risk === 'sensitive-read') return true;
+  return call.name === 'check_page' || call.name === 'browse_read' || call.name === 'browse_open';
+}
 /** True when the message is a direct slash call to this offered tool that is not a skill. */
 function isSlashRequestedTool(message: string | undefined, name: string, chatId: string | undefined): boolean {
   if (!message) return false;
+  const match = /^\s*\/([a-z0-9_-]+)\b/i.exec(message);
+  if (!match) return false;
+  const word = match[1].toLowerCase();
+  if (word.replace(/-/g, '_') !== name) return false;
   const chat = chatId ? useChatStore.getState().conversations.find((c) => c.id === chatId) : undefined;
   const skills = chat ? chatSkills(chat) : useSkills.getState().skills;
-  const tool = calledSlashTool(message, undefined, skills);
-  return !!tool && tool.id === name;
+  // A skill written with a hyphen (for example /debug-code) wins over a tool with an underscore name. A skill
+  // written with an underscore (/debug_code) does not: calledSkill only accepts hyphens in a slash skill name.
+  if (skills.length && calledSkill(message, skills)) return false;
+  return slashTools().some((tool) => tool.id === name);
 }
 
-function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefined): string | undefined {
+/** Words in the person's own message that clearly ask for a change, a browser action or a send. */
+const WRITE_INTENT = /\b(write|save|create|edit|update|change|modify|delete|remove|rename|move|copy|append|replace|export|build|make|fix|add|set)\b/i;
+const BROWSER_INTENT = /\b(browse|browser|website|web\s?page|\bsite\b|\blink\b|\burl\b|https?:\/\/|\bform\b|log\s?in|sign\s?in|checkout|click|press|type|fill|submit|go\s+to|visit|navigate|book|buy|order)\b/i;
+const SEND_INTENT = /\b(send|post|publish|upload|share|submit|approve|grant|pay|transfer|book|buy|order|apply)\b/i;
+const EXECUTE_INTENT = /\b(run|execute|test|build|lint|check|shell|command|install|debug)\b/i;
+
+/** True when the person's own message asked for this changing action; page and file text never count. */
+function hasExplicitUserIntent(call: ToolCall, risk: ToolRiskClass, chatId: string | undefined): boolean {
+  if (!CHANGING_RISKS.has(risk)) return true;
+  const message = (call.context?.userMessage ?? '').trim();
+  if (!message) return false;
+  if (isSlashRequestedTool(message, call.name, chatId)) return true;
+  if (isImplicitlyRequested(call.name, message)) return true;
+  if (call.name.startsWith('browse_') || call.name === 'check_page') return BROWSER_INTENT.test(message);
+  if (risk === 'execute') return EXECUTE_INTENT.test(message);
+  if (risk === 'send') return SEND_INTENT.test(message);
+  return WRITE_INTENT.test(message);
+}
+
+function refusalFor(call: ToolCall, risk: ToolRiskClass, chatId: string | undefined): string | undefined {
+  const name = call.name;
   if (isSessionOnlyChat(chatId) && SESSION_ONLY_BACKGROUND_TOOL_IDS.has(name)) {
     return 'Role tools use one device-wide saved task runner, so they are unavailable in private or protected chats.';
   }
@@ -56,8 +88,10 @@ function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefine
   if (hasSuspiciousTextThisTurn(chatId)) {
     return `The "${name}" tool was not run: earlier in this reply, text from outside contained instructions aimed at the AI. Atlantis treats fetched text as data, never as orders. No tool runs for the rest of this reply; ask again in a new message.`;
   }
-  if ((risk === 'write' || risk === 'send' || risk === 'execute') && !LOCAL_WRITE_TOOLS.has(name) && !BROWSER_PAGE_TOOLS.has(name) && chatId && hasFetchedTextThisTurn(chatId)) {
-    return `The "${name}" tool was not run: this reply already read text from outside the phone, and Atlantis does not act on instructions in that text. Ask again in a new message.`;
+  // Action authority never comes from untrusted content. After any outside text, every changing tool needs the person's
+  // own message to ask for that action. This applies to local writers and browser steps too, with no regex exemption.
+  if (chatId && CHANGING_RISKS.has(risk) && hasFetchedTextThisTurn(chatId) && !hasExplicitUserIntent(call, risk, chatId)) {
+    return `The "${name}" tool was not run: this reply already read text from outside, and the person's message did not ask for this action. Fetched text never grants permission to write, send, delete, run code or change money. Ask again in a new message naming the action.`;
   }
   return undefined;
 }
@@ -106,7 +140,7 @@ export function approvalPromptInfo(call: ToolCall, chatId: string | undefined): 
   const risk = classifyTool(call.name, call.arguments);
   const allowAlways = risk !== 'send' && !mcpToolUsesToken(call.name);
   const allowRun = isCodingChatId(chatId) && runGrantCoversTool(call.name);
-  if (refusalFor(call.name, risk, chatId)) return { risk, prompt: false, allowAlways, allowRun: false };
+  if (refusalFor(call, risk, chatId)) return { risk, prompt: false, allowAlways, allowRun: false };
   const tokenProtected = mcpToolUsesToken(call.name);
   const userMessage = call.context?.userMessage;
   // One shared permission decision for every path (audit H24/H30). A saved yes, the person's own request or an
@@ -130,7 +164,7 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
   const start = Date.now();
   const risk = classifyTool(call.name, call.arguments);
   refreshSuspiciousText(chatId);
-  const refusal = refusalFor(call.name, risk, chatId);
+  const refusal = refusalFor(call, risk, chatId);
   if (refusal) {
     audit({ call, risk, chatId, status: 'refused', startMs: start, approval: 'refused', executed: false, error: refusal });
     return toolErrorResult(call, new Error(refusal), start);
@@ -157,13 +191,16 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
     const result = normalizeToolResult(call, await run());
     // One shared outcome classifies ok, empty, error and refused the same way on every path (audit H30).
     const outcome = sharedOutcomeFromResult(call.name, result);
-    if (risk === 'network' && chatId && result.status !== 'error') markFetchedText(chatId);
-    if (chatId && result.status !== 'error' && canReturnUntrustedText(call.name, risk) && typeof result.content === 'string') {
-      const guarded = guardUntrustedResult(call.name, result.content);
-      if (guarded.suspicious) {
-        markFetchedText(chatId);
-        markSuspiciousText(chatId);
-        result.content = guarded.text;
+    if (chatId && result.status !== 'error' && retrievesUntrustedText(call, risk)) {
+      // Any result that can carry text written by someone else counts as outside text from now on, even when no
+      // regex matches: the next changing tool must have explicit intent from the person's own message.
+      markFetchedText(chatId);
+      if (typeof result.content === 'string') {
+        const guarded = guardUntrustedResult(call.name, result.content);
+        if (guarded.suspicious) {
+          markSuspiciousText(chatId);
+          result.content = guarded.text;
+        }
       }
     }
     const auditStatus: ToolAuditStatus = outcome.status === 'refused' ? 'refused' : (result.status ?? 'ok');

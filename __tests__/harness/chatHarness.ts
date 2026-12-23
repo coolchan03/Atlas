@@ -117,7 +117,7 @@ export async function setupChatScreen(opts: ChatHarnessOptions) {
 
   // GESTURE: with the model now selected, tap "New Chat" on Home — the real way a user starts a chat. A new
   // chat has NO conversation yet; it is created on the first message (real app behavior). No createConversation.
-  rtl.fireEvent.press(await rtl.waitFor(() => home.getByTestId('new-chat-button')));
+  rtl.fireEvent.press(await rtl.waitFor(() => home.getByTestId('home-assistant-chat')));
   home.unmount();
 
   // Load via the REAL load path (the app loads lazily on the first send; we trigger the same path so the

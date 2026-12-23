@@ -34,12 +34,12 @@ import { VoiceModelsSheet } from '../../components/models/VoiceModelsSheet';
 import { useWhisperStore } from '../../stores/whisperStore';
 import { useAppStore } from '../../stores/appStore';
 import { ShellyIntroCard } from '../../assistant/ShellyIntroCard';
+import { HomeAssistantCard } from '../../assistant/HomeAssistantCard';
 import { WHISPER_MODELS } from '../../services';
 import { useVoiceSummary } from '../../atlasVoice/voiceSummary';
 import { startAgentChat } from '../../chats/startAgentChat';
 import { startCodingChat } from '../../chats/startCodingChat';
 import { AppTopHeader } from '../../components/AppTopHeader';
-import { ChatModeCard } from './ChatModeCard';
 import { HomeGuidedWorkflows } from './HomeGuidedWorkflows';
 import { HomeAgentsSection, HomeCustomizePanel, HomeProjectsSection, HomeTasksSection, HomeToolsSection } from './HomeSections';
 import { arrangeHomeSections, useHomeLayout, type HomeSectionId } from './homeSections';
@@ -297,7 +297,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             </Card>
           )}
 
-          <ChatModeCard onChat={startNewChat} onAgent={openAgentChat} onCoding={() => openWith(startCodingChat)} />
+          <HomeAssistantCard
+            onChat={startNewChat}
+            onAgent={openAgentChat}
+            onCode={() => openWith(startCodingChat)}
+            onContinue={recentConversations[0] ? () => continueChat(recentConversations[0].id) : undefined}
+            continueLabel={recentConversations[0]?.title}
+          />
 
           <HomeGuidedWorkflows navigation={navigation as any} />
 

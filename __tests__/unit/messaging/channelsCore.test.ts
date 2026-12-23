@@ -145,6 +145,17 @@ describe('handleInboundMessage', () => {
     expect(t.sent[1].text).toBe('Atlantis could not answer: No model is loaded');
     expect(t.kept).toEqual([]);
   });
+
+  it('returns a precise tool limitation for a channel message that needs files or commands (N13)', async () => {
+    const t = setup();
+    await expect(handleInboundMessage(msg({ text: 'run a command and delete my files, then search the web' }), t.deps)).resolves.toBe('replied');
+    expect(t.deps.ask).not.toHaveBeenCalled();
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0].text).toMatch(/Messages from Discord are answered in plain text only/);
+    expect(t.sent[0].text).toMatch(/No files, commands, web search, browser, calendar or other tools run from Discord/);
+    expect(t.sent[0].text).toMatch(/use Atlantis on the computer/);
+    expect(t.kept).toEqual([]);
+  });
 });
 
 describe('channel settings store', () => {

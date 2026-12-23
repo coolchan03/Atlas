@@ -1,6 +1,7 @@
 import { allowToolsForChat } from '../services/tools/toolApprovals';
 import { AVAILABLE_TOOLS } from '../services/tools/registry';
-import { classifyTool, needsApproval } from '../services/tools/toolPolicy';
+import { currentModelWorld, modelTargetKey, targetsCanRunTogether, type ModelWorld } from '../agents/agentModel';
+import { exportArtifactsWithHandles } from './artifactFiles';
 /**
  * The imperative side of a team run: opens the project chat, gives each member turn its scoped system prompt and the
  * shared tool pipeline (nativeMemberTurn.ts), runs the review loop or the parallel workstreams, and saves every
@@ -19,7 +20,7 @@ import { runWorkstreamsTeam } from './workstreams';
 import { projectDocumentNames } from './projectDocuments';
 import { useTeamStore, type TeamCheckpointMark, type TeamRunRecord } from './store';
 import { createRunJournal, type RunJournalSnapshot } from './journal';
-import { isProtectedProject, scopeForMember } from './scope';
+import { isProtectedProject, scopeForMember, teamAutoApprovedTools } from './scope';
 import { createOrResumeFlowJob, updateFlowJob } from '../execution/flowJobs';
 import type { DurableJob, JobStatus } from '../execution/types';
 import type { Team, TeamCheckpoint, TeamMember, TeamRunResult, TranscriptEntry } from './types';
@@ -74,10 +75,19 @@ function saveTranscript({ conversationId, entries, open }: SaveInput): void {
   chats.addMessage(conversationId, { role: 'assistant', content: tail });
 }
 
-/** Only pre-authorize tools explicitly assigned to team members, never the entire tool catalog. */
+/** Only pre-authorize safe reversible tools assigned to team members; sensitive tools keep asking the person. */
 export const approvalToolsForTeam = (team: { members: Pick<TeamMember, 'tools'>[] }): string[] =>
-  [...new Set(team.members.flatMap((member) => member.tools))]
-    .filter((name) => AVAILABLE_TOOLS.some((tool) => tool.name === name) && needsApproval(classifyTool(name)));
+  teamAutoApprovedTools(team.members.flatMap((member) => member.tools))
+    .filter((name) => AVAILABLE_TOOLS.some((tool) => tool.name === name));
+
+/** Parallel workers share one active model and one local engine: clamp concurrency when targets differ or use local inference. */
+export function parallelLimitForTeam(team: Pick<Team, 'members' | 'maxParallel'>, agents: Agent[], world: ModelWorld = currentModelWorld()): number {
+  const wanted = Math.max(1, Math.floor(team.maxParallel ?? 3));
+  const keys = team.members.map((member) => modelTargetKey(member.agentId, world, agents));
+  if (keys.some((key) => key.startsWith('local') || key === 'fallback')) return 1;
+  const first = keys[0];
+  return keys.every((key) => targetsCanRunTogether(first, key)) ? wanted : 1;
+}
 
 /** Runs that are active now, with a stop flag the loops check between steps. */
 const activeRuns = new Map<string, { stop: boolean }>();
@@ -269,8 +279,23 @@ export async function runTeamInProject(teamId: string, task: string, options: { 
     };
     const sources = (draft: string) => sourcesForDraft(draft, team.projectId);
     const result = team.mode === 'parallel'
-      ? await runWorkstreamsTeam({ team, task, call, documents, sources, journal, isAborted: () => token.stop })
+      ? await runWorkstreamsTeam({ team, task, call, documents, sources, journal, isAborted: () => token.stop, maxParallel: parallelLimitForTeam(team, agents) })
       : await runTeam({ team, task, call, documents, sources, journal, isAborted: () => token.stop });
+    if (result.deliverable?.artifacts?.length) {
+      // Persist merged artifacts to a scoped workspace and attach durable handles (audit N05).
+      try {
+        const exported = await exportArtifactsWithHandles({ teamId: team.id, revision: result.deliverable.revision, artifacts: result.deliverable.artifacts });
+        result.deliverable.artifacts = exported.artifacts;
+        result.deliverable.artifactExport = exported.exportRecord;
+      } catch (error) {
+        result.deliverable.artifactExport = {
+          id: `artifact-export-failed-${Date.now()}`, workspaceRoot: '', exportRoot: '', exportedAt: new Date().toISOString(), handles: [],
+          error: error instanceof Error ? error.message : String(error),
+        };
+        if (result.deliverable.status === 'verified' || result.deliverable.status === 'reviewed') result.deliverable.status = 'unverified';
+        result.deliverable.verifiedBy = 'none';
+      }
+    }
     const snapshot = journal.snapshot();
     marks = addMark(marks, snapshot.checkpoint);
     if (conversationId) saveTranscript({ conversationId, entries: result.transcript, open: result.openFindings });

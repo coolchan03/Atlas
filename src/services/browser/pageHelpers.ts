@@ -10,8 +10,7 @@ export const PAGE_HELPERS_JS = `
   function originOfPage() { try { return location.origin && location.origin !== 'null' ? location.origin : ''; } catch (e) { return ''; } }
   function post(o) {
     o.atlas = 'browser'; o.requestId = REQ; o.action = OP; o.epoch = EPOCH;
-    var org = originOfPage();
-    if (org) o.origin = org;
+    o.origin = originOfPage();
     try { window.ReactNativeWebView.postMessage(JSON.stringify(o)); } catch (e) {}
   }
   function atlasState() {

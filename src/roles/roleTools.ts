@@ -9,14 +9,14 @@ import type { RoleRunState } from './roleRunner';
 
 export const ROLE_TOOL_IDS = new Set(['start_role', 'role_status', 'answer_role', 'stop_role', 'needs_person']);
 
-/** The role's own hand-off tool: a step calls it to ask the person. Offered to every step; see roleStep.ts. */
-export const ROLE_QUESTION_TOOL = 'needs_person';
 
 /** Tools a role may use when the person does not list any. Only read-class tools are offered to a step (see roleStep.ts). */
 const DEFAULT_ROLE_TOOLS = ['calculator', 'get_current_datetime'];
 const DEFAULT_LIMITS = { maxMinutes: 30, maxActions: 20, maxSpendCents: 100 };
 
 import { REFACTOR_ROLE_ID } from './refactorStep';
+import { ROLE_QUESTION_TOOL } from './roleConstants';
+export { ROLE_QUESTION_TOOL } from './roleConstants';
 
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 

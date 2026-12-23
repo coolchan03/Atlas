@@ -95,11 +95,12 @@ export async function mapWithLimit<T, R>(items: T[], limit: number, fn: (item: T
   return results;
 }
 
-const HELPER_SYSTEM = [
+export const HELPER_SYSTEM = [
   'You are a helper agent working on one task for another assistant.',
   'You cannot see the main chat and cannot ask the person questions.',
   'Use the tools you have when they help. Do not change files, send messages, use the calendar, or delegate to another helper.',
   'If something is missing, say what is missing and give the best answer you can from the facts you have.',
+  'Never claim you searched the web, opened a page or ran a tool unless that tool actually ran for this task and returned the result. Cite the result with its source when you use it.',
   'Do not invent facts you did not check. Finish with a short, clear answer for the main assistant.',
 ].join('\n');
 
@@ -122,8 +123,8 @@ async function runHelper(
   let reply = '';
   const now = Date.now();
   try {
-    const { runToolLoop } = require('../services/generationToolLoop') as typeof import('../services/generationToolLoop');
-    await runToolLoop({
+    const { runRegisteredToolLoop } = require('../services/toolLoopRegistry') as typeof import('../services/toolLoopRegistry');
+    await runRegisteredToolLoop({
       conversationId,
       messages: [
         { id: `helper-sys-${conversationId}`, role: 'system', content: HELPER_SYSTEM, timestamp: now },
@@ -134,7 +135,7 @@ async function runHelper(
       callbacks: {},
       isAborted: () => opts.signal?.aborted === true,
       onThinkingDone: () => undefined,
-      onFinalResponse: (content) => { reply = String(content ?? '').trim(); },
+      onFinalResponse: (content: string) => { reply = String(content ?? '').trim(); },
     });
   } catch (error) {
     const fallback = helperFailure(conversationId, opts.signal);

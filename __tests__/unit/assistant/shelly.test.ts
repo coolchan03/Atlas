@@ -3,6 +3,7 @@ import path from 'path';
 import { APP_CONFIG, ONBOARDING_SLIDES } from '../../../src/constants';
 import { DEFAULT_SETTINGS } from '../../../src/stores/appStore';
 import { SHELLY_NAME, SHELLY_VARIANTS, shellyVariantFor } from '../../../src/assistant/ShellyArt';
+import { SHELLY_STATE_IDS, shellyStateFromPhase } from '../../../src/design/shellyStates';
 
 describe('Shelly is the assistant; Atlantis stays the app', () => {
   it('uses the name Shelly in the assistant prompts', () => {
@@ -33,5 +34,27 @@ describe('Shelly is the assistant; Atlantis stays the app', () => {
     expect(shellyVariantFor({ agentId: 'coder' })).toBe('coding');
     expect(shellyVariantFor({ agentId: 'writer' })).toBe('writing');
     expect(shellyVariantFor({ agentId: 'writer', research: true })).toBe('research');
+  });
+
+  it('maps live phase words to the 18 Shelly states', () => {
+    expect(SHELLY_STATE_IDS).toHaveLength(18);
+    expect(shellyStateFromPhase('')).toBe('idle');
+    expect(shellyStateFromPhase('Planning the steps')).toBe('planning');
+    expect(shellyStateFromPhase('Thinking about the answer')).toBe('thinking');
+    expect(shellyStateFromPhase('Searching the web')).toBe('searching');
+    expect(shellyStateFromPhase('Reading the page')).toBe('reading');
+    expect(shellyStateFromPhase('Writing the report')).toBe('writing');
+    expect(shellyStateFromPhase('Running tests')).toBe('coding');
+    expect(shellyStateFromPhase('Syncing files')).toBe('syncing');
+    expect(shellyStateFromPhase('Voice call')).toBe('voice');
+    expect(shellyStateFromPhase('Explaining the topic')).toBe('learning');
+    expect(shellyStateFromPhase('Organizing settings')).toBe('settings');
+    expect(shellyStateFromPhase('Waiting for approval')).toBe('approval');
+    expect(shellyStateFromPhase('Needs attention')).toBe('warning');
+    expect(shellyStateFromPhase('The task failed')).toBe('error');
+    expect(shellyStateFromPhase('Offline')).toBe('offline');
+    expect(shellyStateFromPhase('Paused')).toBe('paused');
+    expect(shellyStateFromPhase('Done')).toBe('done');
+    expect(shellyStateFromPhase('Using a tool')).toBe('working');
   });
 });

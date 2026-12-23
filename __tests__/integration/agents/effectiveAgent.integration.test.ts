@@ -4,7 +4,7 @@ import { useChatStore } from '../../../src/stores/chatStore';
 import { useProjectStore } from '../../../src/stores/projectStore';
 import { resolveAgentPrompt } from '../../../src/services/agentPrompt';
 import { toolsForConversation, toolSourceFor } from '../../../src/services/tools/chatTools';
-import { liveEffectiveContext } from '../../../src/agents/effectiveAgent';
+import { liveEffectiveContext } from '../../../src/agents/effectiveAgentLive';
 import { useAgentModelFallbacks } from '../../../src/agents/agentModel';
 
 const reset = () => {

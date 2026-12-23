@@ -1,7 +1,8 @@
 import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable complexity -- Research covers source failures, cancellation, and link reading without hiding cases. */
 import { searchWeb } from './tools/webSearchProviders';
-import { braveSearch, readPage } from './tools/handlers';
+import { braveSearch } from './tools/braveSearch';
+import { readPageForTool } from './tools/webPageReader';
 import { offGridOn } from '../atlasTools/offGrid';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { buildOfflineProjectResearch } from './offlineProjectResearch';
@@ -190,7 +191,7 @@ export async function buildDeepResearchBrief(question: string, opts: ResearchOpt
       check();
       opts.onStatus?.(`Reading linked webpage (${index + 1}/${directLinks.length})…`);
       try {
-        const content = await readPage(url, 1600);
+        const content = await readPageForTool(url, 1600);
         check();
         if (content.trim()) {
           found.set(url, { title: 'User-provided webpage', url, snippet: content.trim(), wasRead: true, publishedAt: extractResearchDate(content, url) });
@@ -247,7 +248,7 @@ export async function buildDeepResearchBrief(question: string, opts: ResearchOpt
       if (source.evidenceType === 'webpage') continue;
       opts.onStatus?.(`Reading source (${index + 1}/${Math.min(sources.length, readLimit)})…`);
       try {
-        const content = await readPage(source.url, 1300);
+        const content = await readPageForTool(source.url, 1300);
         if (content.trim()) {
           source.excerpt = content.trim().slice(0, 1300);
           source.evidenceType = 'webpage';

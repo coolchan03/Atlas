@@ -113,7 +113,7 @@ export async function runWorkPlanTool(args: Record<string, unknown>, context?: {
   if (String(args.action) === 'show') return planText(next!);
   store.save(id, next);
   // A written plan counts as the plan a big coding job needs first, so coding_task does not ask for step_plan as well.
-  if (String(args.action) === 'set' && context?.conversationId) (require('../coding/bigTaskPlan') as typeof import('../coding/bigTaskPlan')).markPlanned(context.conversationId);
+  if (String(args.action) === 'set' && context?.conversationId) (require('./planMark') as typeof import('./planMark')).markPlanned(context.conversationId);
   let saved = '';
   if (context?.projectId) {
     try { await mirrorToProject(context.projectId, next); saved = '\nSaved to the project document "Plan".'; } catch { saved = '\nThe project document "Plan" could not be updated; the plan is still kept for this chat.'; }

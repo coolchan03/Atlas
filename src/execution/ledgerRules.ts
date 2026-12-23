@@ -3,7 +3,7 @@
  * idempotency lookups. No storage or React Native code here, so tests run without a device.
  */
 import type {
-  CompletionReceipt, DurableJob, JobBudget, JobKind, JobStatus, JobStep, LedgerState, StepRunInput, StepStatus,
+  CompletionReceipt, DurableJob, JobBudget, JobKind, JobStatus, JobStep, LedgerState, StepIntent, StepRunInput, StepStatus,
 } from './types';
 import { classifyTool } from '../services/tools/toolPolicy';
 
@@ -48,6 +48,31 @@ export const isSideEffectTool = (name: string, args?: Record<string, unknown>): 
   try { return SIDE_EFFECT_RISKS.has(classifyTool(name, args)); } catch { return true; }
 };
 
+/** Names that are external or financial even when a tool is unknown or has no action argument. */
+const IRREVERSIBLE_NAME = /(send|email|mail|message|payment|pay\b|purchase|order|transfer|withdraw|trade|refund|invoice|billing|charge|payout|delete|remove|submit|apply|publish|upload|outreach)/i;
+
+/** True for actions that must not replay blindly after an uncertain crash: sends, payments, financial writes, shells and unknown writes. */
+export function isIrreversibleTool(name: string, args?: Record<string, unknown>): boolean {
+  try {
+    const risk = classifyTool(name, args);
+    if (risk === 'send' || risk === 'execute' || risk === 'write') return true;
+    return risk === 'edit' ? false : IRREVERSIBLE_NAME.test(name);
+  } catch { return true; }
+}
+
+/** Whether a saved step intent needs review before another try. Old intents without the flag are checked by tool name and preview. */
+export function intentIrreversible(intent: Pick<StepIntent, 'tool' | 'irreversible' | 'argsPreview'>): boolean {
+  if (typeof intent.irreversible === 'boolean') return intent.irreversible;
+  let args: Record<string, unknown> | undefined;
+  if (intent.argsPreview) {
+    try {
+      const parsed = JSON.parse(intent.argsPreview);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) args = parsed as Record<string, unknown>;
+    } catch { /* a cut preview is checked by tool name alone */ }
+  }
+  return isIrreversibleTool(intent.tool, args) || (args === undefined && IRREVERSIBLE_NAME.test(intent.tool));
+}
+
 const freshUsage = () => ({ steps: 0, toolCalls: 0, tokens: 0 });
 
 /** Builds a new job record. Pure. */
@@ -78,6 +103,12 @@ export function budgetExceeded(job: DurableJob, now: number): string {
 export const committedReceipt = (job: DurableJob, idempotencyKey: string): CompletionReceipt | undefined =>
   job.steps.find((s) => s.receipt?.ok && s.receipt.idempotencyKey === idempotencyKey)?.receipt;
 
+/** Steps whose external action may have run before the app closed and still needs a person to check the outcome. */
+export const pendingReconciliationSteps = (job: DurableJob): JobStep[] =>
+  job.steps.filter((s) => s.status === 'pending_reconciliation');
+
+export const hasPendingReconciliation = (job: DurableJob): boolean => pendingReconciliationSteps(job).length > 0;
+
 export const pushLog = (job: DurableJob, label: string): string[] => [...(job.activityLog ?? []), clipText(label, 160)].slice(-MAX_LOG);
 export const touch = (job: DurableJob, now: number): DurableJob => ({ ...job, updatedAt: now });
 
@@ -105,16 +136,25 @@ export function recoverInterrupted(state: LedgerState, now: number): { state: Le
   const recovered: string[] = [];
   const expiredApprovals: string[] = [];
   const approvals = { ...state.approvals };
+  const RECONCILE_NOTE = 'Stopped for review: an external action may have completed before the app closed. Check it and record the outcome before resuming.';
   const jobs = state.jobs.map((job) => {
     let next = job;
-    const steps = job.steps.map((step) => step.status === 'running' ? { ...step, status: 'queued' as StepStatus } : step);
+    const steps = job.steps.map((step) => {
+      if (step.status !== 'running') return step;
+      // An external action with an intent but no receipt has an unknown outcome: stop it for review, never replay it.
+      if (step.intent && intentIrreversible(step.intent)) {
+        return { ...step, status: 'pending_reconciliation' as StepStatus, pendingReason: RECONCILE_NOTE };
+      }
+      return { ...step, status: 'queued' as StepStatus };
+    });
     if (steps.some((s, i) => s !== job.steps[i])) next = { ...next, steps };
+    const needsReview = steps.some((s) => s.status === 'pending_reconciliation');
     if (['running', 'queued'].includes(job.status)) {
       recovered.push(job.id);
       next = {
-        ...next, status: 'paused', activity: undefined, recoveredAt: now, updatedAt: now,
-        note: 'Paused when the app was closed. Resume to carry on from the last saved step.',
-        activityLog: pushLog(next, 'Recovered after restart'),
+        ...next, status: needsReview ? 'blocked' : 'paused', activity: undefined, recoveredAt: now, updatedAt: now,
+        note: needsReview ? RECONCILE_NOTE : 'Paused when the app was closed. Resume to carry on from the last saved step.',
+        activityLog: pushLog(next, needsReview ? 'Stopped after restart: action outcome needs review' : 'Recovered after restart'),
       };
     } else if (job.status === 'waiting_approval') {
       const requestId = job.approval?.requestId;
@@ -124,11 +164,13 @@ export function recoverInterrupted(state: LedgerState, now: number): { state: Le
         expiredApprovals.push(requestId);
       }
       next = {
-        ...next, status: 'paused', activity: undefined, recoveredAt: now, updatedAt: now,
+        ...next, status: needsReview ? 'blocked' : 'paused', activity: undefined, recoveredAt: now, updatedAt: now,
         approval: job.approval ? { ...job.approval, state: 'timed_out', answeredAt: now } : undefined,
-        note: 'Paused when the app was closed while waiting for approval. Ask again, then resume.',
-        activityLog: pushLog(next, 'Approval request timed out after restart'),
+        note: needsReview ? RECONCILE_NOTE : 'Paused when the app was closed while waiting for approval. Ask again, then resume.',
+        activityLog: pushLog(next, needsReview ? 'Stopped after restart: action outcome needs review' : 'Approval request timed out after restart'),
       };
+    } else if (needsReview && job.status !== 'blocked') {
+      next = { ...next, status: 'blocked', activity: undefined, note: RECONCILE_NOTE, updatedAt: now };
     }
     return next;
   });
@@ -150,6 +192,8 @@ export function describeJobProgress(job: DurableJob): string {
   const parts = [job.status.replace('_', ' '), job.steps.length ? `${done} of ${job.steps.length} steps done` : 'no steps'];
   if (failed) parts.push(`${failed} failed`);
   if (job.approval?.state === 'waiting') parts.push('waiting for approval');
+  const pending = job.steps.filter((s) => s.status === 'pending_reconciliation').length;
+  if (pending) parts.push(`${pending} ${pending === 1 ? 'action needs' : 'actions need'} review`);
   if (job.nextRetryAt) parts.push(`next try at ${new Date(job.nextRetryAt).toISOString()}`);
   return parts.join(' · ');
 }

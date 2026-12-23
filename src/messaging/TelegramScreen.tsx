@@ -51,7 +51,7 @@ export const TelegramScreen: React.FC = () => {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="telegram-screen">
       <ScreenHeader title="Telegram" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.note}>Message Atlantis from your phone, and approve commands and file changes from there when you are away from the computer. Atlantis must be open on the computer to answer.</Text>
+        <Text style={styles.note}>Message Atlantis from your phone for plain-text answers. You can also answer approval questions from there when you are away from the computer. Messages cannot run tools. Atlantis must be open on the computer to answer.</Text>
 
         <Text style={styles.section}>1. Make your own bot</Text>
         <Text style={styles.note}>In Telegram, open @BotFather, send /newbot and follow its two questions. It replies with a bot token. Paste it here. The token stays in this device's secure store.</Text>

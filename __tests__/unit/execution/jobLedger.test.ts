@@ -32,7 +32,7 @@ describe('durable execution ledger rules', () => {
     expect(budgetExceeded(job, 1001)).toContain('Time budget');
   });
 
-  it('recovers an interrupted job as paused, keeps receipts, and keeps unfinished intents uncommitted', () => {
+  it('recovers a read step as paused and holds an interrupted external action for review', () => {
     const base = makeJob({ id: 'j1', kind: 'longrun', title: 'Read files' }, 100);
     const state = {
       ...emptyLedgerState(),
@@ -40,7 +40,7 @@ describe('durable execution ledger rules', () => {
         ...base, status: 'running' as const,
         steps: [
           { id: 's1', title: 'one', status: 'done' as const, attempts: 1, receipt: { stepId: 's1', idempotencyKey: 'k1', committedAt: 150, digest: 'd', summary: 'ok', ok: true } },
-          { id: 's2', title: 'two', status: 'running' as const, attempts: 1, intent: { tool: 'email', argsHash: 'h', idempotencyKey: 'k2', recordedAt: 160 } },
+          { id: 's2', title: 'two', status: 'running' as const, attempts: 1, intent: { tool: 'read_file', argsHash: 'h', idempotencyKey: 'k2', recordedAt: 160 } },
         ],
       }],
     };
@@ -53,6 +53,26 @@ describe('durable execution ledger rules', () => {
     expect(next.jobs[0].steps[1].intent?.idempotencyKey).toBe('k2');
     expect(committedReceipt(next.jobs[0], 'k1')?.ok).toBe(true);
     expect(committedReceipt(next.jobs[0], 'k2')).toBeUndefined();
+  });
+
+  it('marks a running send with intent and no receipt as pending reconciliation and blocks the job', () => {
+    const base = makeJob({ id: 'j-send', kind: 'chat', title: 'Send invoice' }, 100);
+    const state = {
+      ...emptyLedgerState(),
+      jobs: [{
+        ...base, status: 'running' as const,
+        steps: [{
+          id: 's1', title: 'email (send)', status: 'running' as const, attempts: 1,
+          intent: { tool: 'email', argsHash: 'h', idempotencyKey: 'job:s1', argsPreview: '{"action":"send"}', recordedAt: 160 },
+        }],
+      }],
+    };
+    const { state: next, recovered } = recoverInterrupted(state, 500);
+    expect(recovered).toEqual(['j-send']);
+    expect(next.jobs[0].status).toBe('blocked');
+    expect(next.jobs[0].steps[0].status).toBe('pending_reconciliation');
+    expect(next.jobs[0].steps[0].pendingReason).toContain('review');
+    expect(next.jobs[0].note).toContain('Check it');
   });
 
   it('marks waiting approvals as timed out on restart so they do not block forever', () => {
@@ -121,6 +141,87 @@ describe('ExecutionLedger persistence and exactly-once steps', () => {
     await ledger.updateJob('job-2', { status: 'running' });
     await ledger.setBudget('job-2', { maxSteps: 1 });
     expect(budgetExceeded((await ledger.getJob('job-2'))!, 500)).toContain('Step budget');
+  });
+
+  it('reuses the saved operation token and requires reconciliation before an uncertain action can resume', async () => {
+    const { storage, map } = memoryStorage();
+    const ledger = createExecutionLedger(storage, { now: () => 1000 });
+    await ledger.createJob({ id: 'job-recon', kind: 'chat', title: 'Pay invoice', owner: { chatId: 'chat-r' } });
+    await ledger.updateJob('job-recon', { status: 'running' });
+    await ledger.recordStepIntent('job-recon', {
+      id: 'pay-1', title: 'pay (send)', tool: 'payment', argsHash: 'ah', idempotencyKey: 'job-recon:pay-1',
+      receiptKey: 'payment:ah', argsPreview: '{"amount":50}', irreversible: true,
+    });
+    const withIntent = await ledger.getJob('job-recon');
+    expect(withIntent?.steps[0].intent?.idempotencyToken).toMatch(/^op-/);
+    expect(withIntent?.steps[0].intent?.irreversible).toBe(true);
+    expect(withIntent?.steps[0].intent?.receiptKey).toBe('payment:ah');
+
+    // Simulate a crash after the external action ran but before its receipt was saved.
+    const raw = JSON.parse(map.get('atlas-execution-ledger-v1')!);
+    expect(raw.jobs[0].steps[0].status).toBe('running');
+    const restarted = createExecutionLedger(storage, { now: () => 2000 });
+    const recovered = await restarted.getJob('job-recon');
+    expect(recovered?.status).toBe('blocked');
+    expect(recovered?.steps[0].status).toBe('pending_reconciliation');
+    expect(recovered?.steps[0].receipt).toBeUndefined();
+    await expect(restarted.resumeJob('job-recon')).rejects.toThrow('Check the outcome');
+    expect((await restarted.retryJob('job-recon'))?.status).toBe('blocked');
+
+    const pending = await restarted.listPendingReconciliations('job-recon');
+    expect(pending).toHaveLength(1);
+    expect(pending[0]).toMatchObject({ tool: 'payment', stepId: 'pay-1' });
+    expect(pending[0].idempotencyToken).toBe(withIntent?.steps[0].intent?.idempotencyToken);
+
+    // Never replay while pending.
+    const payAgain = jest.fn(async () => ({ value: 'paid' }));
+    const blocked = await restarted.runStepOnce('job-recon', {
+      id: 'pay-1', title: 'pay', tool: 'payment', idempotencyKey: 'job-recon:pay-1', receiptKey: 'payment:ah', argsHash: 'ah', irreversible: true,
+    }, payAgain);
+    expect(blocked.blocked).toBe(true);
+    expect(payAgain).not.toHaveBeenCalled();
+
+    // A person confirms it did complete: a reconciled receipt is saved and resume works.
+    const reconciled = await restarted.reconcileStep('job-recon', 'pay-1', { committed: true, summary: 'Payment appears in the bank feed.' });
+    expect(reconciled?.status).toBe('paused');
+    expect(reconciled?.steps[0].receipt?.ok).toBe(true);
+    expect(reconciled?.steps[0].receipt?.reconciled).toBe(true);
+    expect(reconciled?.steps[0].receipt?.idempotencyKey).toBe('payment:ah');
+    expect(reconciled?.steps[0].reconciledOutcome).toBe('committed');
+    expect(await restarted.listPendingReconciliations('job-recon')).toEqual([]);
+    await restarted.resumeJob('job-recon');
+    const reused = await restarted.runStepOnce('job-recon', {
+      id: 'pay-1', title: 'pay', tool: 'payment', idempotencyKey: 'job-recon:pay-1', receiptKey: 'payment:ah', argsHash: 'ah', irreversible: true,
+    }, payAgain);
+    expect(reused.reused).toBe(true);
+    expect(payAgain).not.toHaveBeenCalled();
+  });
+
+  it('lets a person mark an uncertain action as not committed so one safe retry can run', async () => {
+    const { storage } = memoryStorage();
+    const ledger = createExecutionLedger(storage, { now: () => 1000 });
+    await ledger.createJob({ id: 'job-retry', kind: 'chat', title: 'Send report' });
+    await ledger.updateJob('job-retry', { status: 'running' });
+    await ledger.recordStepIntent('job-retry', {
+      id: 'send-1', title: 'email (send)', tool: 'email', argsHash: 'ah2', idempotencyKey: 'job-retry:send-1',
+      receiptKey: 'email:ah2', argsPreview: '{"action":"send"}', irreversible: true,
+    });
+    const restarted = createExecutionLedger(storage, { now: () => 2000 });
+    await restarted.getJob('job-retry');
+    const reconciled = await restarted.reconcileStep('job-retry', 'send-1', { committed: false, summary: 'Nothing arrived.' });
+    expect(reconciled?.status).toBe('paused');
+    expect(reconciled?.steps[0].status).toBe('failed');
+    expect(reconciled?.steps[0].receipt?.ok).toBe(false);
+    expect(reconciled?.steps[0].reconciledOutcome).toBe('not_committed');
+    await restarted.resumeJob('job-retry');
+    const send = jest.fn(async () => ({ value: 'sent', summary: 'Sent once.' }));
+    const retried = await restarted.runStepOnce('job-retry', {
+      id: 'send-2', title: 'email (send)', tool: 'email', idempotencyKey: 'job-retry:send-2',
+      receiptKey: 'email:ah2', argsHash: 'ah2', argsPreview: '{"action":"send"}', irreversible: true,
+    }, send);
+    expect(retried.reused).toBe(false);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(retried.receipt?.idempotencyKey).toBe('email:ah2');
   });
 
   it('records approval states in the ledger and resumes only with the matching scoped grant', async () => {

@@ -36,7 +36,7 @@ describe('AG03 parallel workstreams', () => {
 
   it('parses worker artifacts, keeping JSON files and tests, and plain text as a report', () => {
     const artifact = parseWorkstreamArtifact('Here:\n{"report":"Done","files":[{"path":"a.md","content":"A"}],"tests":[{"name":"unit","passed":true}]}');
-    expect(artifact).toMatchObject({ report: 'Done', files: [{ path: 'a.md', content: 'A' }], tests: [{ name: 'unit', passed: true }] });
+    expect(artifact).toMatchObject({ report: 'Done', files: [{ path: 'a.md', content: 'A' }], tests: [{ name: 'unit', passed: true, provenance: 'worker-claim', executed: false }] });
     expect(parseWorkstreamArtifact('A plain report.')).toEqual({ files: [], report: 'A plain report.', tests: [] });
     const merged = mergeArtifacts([
       { path: 'a.md', content: 'same', workerId: 'w1', memberId: 'm1' },
@@ -77,11 +77,15 @@ describe('AG03 parallel workstreams', () => {
     const d = out.deliverable!;
     expect(d.kind).toBe('diff');
     expect(d.status).toBe('verified');
-    expect(d.verifiedBy).toBe('reviewer');
+    expect(d.verifiedBy).toBe('checks');
     expect(d.revision).toBe(2);
     expect(d.artifacts.find((a) => a.path === 'report.md')).toMatchObject({ content: 'merged by reviewer', from: 'r' });
     expect(d.content).toContain('merged by reviewer');
-    expect(d.tests).toEqual(expect.arrayContaining([{ name: 'Banned words', passed: true }, { name: 'note test', passed: true }]));
+    // The team's deterministic check verifies the deliverable; the worker's claimed test is shown as a model claim.
+    expect(d.tests).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'Banned words', passed: true, provenance: 'check', executed: true }),
+      expect.objectContaining({ name: 'note test', passed: true, provenance: 'worker-claim', executed: false }),
+    ]));
     expect(seen.some((s) => s.startsWith('r:Review'))).toBe(true);
   });
 
@@ -113,6 +117,22 @@ describe('AG03 parallel workstreams', () => {
     const chainedOut = await runWorkstreamsTeam({ team: team2, task: 'Chain', call: chained, plan: depends });
     expect(chainedOut.status).toBe('clean');
     expect(prompts.find((p) => p.startsWith('w2|'))).toContain('w1 report');
+  });
+
+  it('does not verify a team that has no real checks when a worker only claims its tests passed (N02)', async () => {
+    const team = parallelTeam({ checks: [] });
+    const call: MemberCall = async (member, prompt) => {
+      if (member.id === 'r') return prompt.includes('changed the same files differently')
+        ? '{"resolutions":[{"path":"report.md","content":"final","reason":"ok"}]}' : '{"findings":[]}';
+      if (member.id === 'w1') return JSON.stringify({ report: 'Wrote note', files: [{ path: 'note.md', content: 'note' }], tests: [{ name: 'claimed unit test', passed: true }] });
+      if (member.id === 'w2') return JSON.stringify({ report: 'Wrote summary', files: [{ path: 'summary.md', content: 'summary' }, { path: 'report.md', content: 'two' }] });
+      return JSON.stringify({ report: 'Checked', files: [{ path: 'report.md', content: 'one' }] });
+    };
+    const out = await runWorkstreamsTeam({ team, task: 'Write a report', call, plan });
+    const d = out.deliverable!;
+    expect(d.status).toBe('reviewed');
+    expect(d.verifiedBy).toBe('reviewer');
+    expect(d.tests.find((t) => t.name === 'claimed unit test')).toMatchObject({ provenance: 'worker-claim', executed: false });
   });
 
   it('resumes from the journal without calling workers or the reviewer again', async () => {

@@ -15,49 +15,18 @@ import {
   HANDOFF_TEXT, HandoffKind, HandoffRequest, currentHandoff, detectPageHandoff, handoffForElement,
   isBlockingHandoff, useBrowserHandoff,
 } from './browserHandoff';
-
-/** The device boundary: the WebView the browser screen provides. */
-export interface BrowserBridge {
-  load(url: string): void;
-  run(script: string): void;
-}
-
+import {
+  type AllowedPress, type BrowserBridge, type Confirm, type LoadWaiter, type PressReview,
+  BROWSER_TIMEOUTS, HIGHLIGHT_MS, NOT_OPEN, PRIVATE_STOP, nameOf, pause,
+} from './browserServiceShared';
+import { BrowserTabController, type BrowserTabInfo, type TabActiveState } from './browserTabs';
+import { VISUAL_UNAVAILABLE, captureVisual, locateVisualPoint, type BrowserScreenshot, type VisualPoint } from './browserVisual';
+export type { BrowserBridge, Confirm } from './browserServiceShared';
 export type { Decision } from '../confirmChoice';
-import type { Decision } from '../confirmChoice';
-export type Confirm = (title: string, message: string, options: { allowSite: boolean }) => Promise<Decision>;
-
-/** How long an element is outlined before Atlas presses or types into it, so the person can see it. */
-export const HIGHLIGHT_MS = 400;
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-export const BROWSER_TIMEOUTS = { load: 30_000, reply: 10_000 };
-
-const NOT_OPEN = 'The browser is not open. Use browse_open with a web address to open it.';
-const PRIVATE_STOP = 'The browser stopped: the page tried to go to a private or local network address.';
-
+export type { BrowserTabInfo } from './browserTabs';
+export type { BrowserScreenshot, VisualPoint } from './browserVisual';
+export { HIGHLIGHT_MS, BROWSER_TIMEOUTS } from './browserServiceShared';
 export { normalizeBrowseUrl } from './browserUrl';
-
-/** How the person and the model name an element: its label when it has one, else its number. */
-const nameOf = (el: PageElement, id: number): string => (el.label ? `"${el.label}"` : `[${id}]`);
-
-interface LoadWaiter { resolve: () => void; reject: (e: Error) => void }
-
-interface PressReview {
-  id: number;
-  el: PageElement;
-  action: 'click' | 'submit';
-  risk: string | null;
-  sensitive: boolean;
-  neverAuto: boolean;
-}
-
-interface AllowedPress {
-  el: PageElement;
-  risk: string;
-  sensitive: boolean;
-  neverAuto: boolean;
-}
-
 export class BrowserService {
   private bridge: BrowserBridge | null = null;
   private queued: string | null = null;
@@ -65,7 +34,9 @@ export class BrowserService {
   private ready = false;
   private readyWaiters: Array<() => void> = [];
   private expectingTarget = false;
-  private session = new RequestSession();
+  private session: RequestSession;
+  private readonly tabs: BrowserTabController;
+  private readonly requireSender: boolean;
   private last: PageSnapshot | null = null;
   private currentUrl = '';
   private blocked: { url: string; reason: string } | null = null;
@@ -73,37 +44,37 @@ export class BrowserService {
   private resumed = new Set<HandoffKind>();
   /** The hidden page Atlas uses when the person chose not to watch it. The Browser screen takes over while it is open. */
   private fallback: BrowserBridge | null = null;
-
-  constructor() {
+  constructor(options: { requireSender?: boolean } = {}) {
+    this.requireSender = options.requireSender === true;
+    this.session = new RequestSession({ requireSender: this.requireSender });
+    this.tabs = new BrowserTabController({
+      read: () => ({ session: this.session, last: this.last, currentUrl: this.currentUrl, blocked: this.blocked, resumed: this.resumed, ready: this.ready }),
+      write: (state: TabActiveState) => { this.session = state.session; this.last = state.last; this.currentUrl = state.currentUrl; this.blocked = state.blocked; this.resumed = state.resumed; this.ready = state.ready; },
+      newSession: () => new RequestSession({ requireSender: this.requireSender }),
+    });
     // Pressing Stop ends whatever this browser is waiting for.
     agentActivity.onStop(() => this.cancelPending());
   }
-
   /** Whether a WebView is attached right now (the browser screen, or the hidden one). */
   isReady(): boolean {
     return this.bridge !== null;
   }
-
   /** Whether the attached page has finished its first load and can accept a page script. */
   isPageReady(): boolean {
     return this.bridge !== null && this.ready && this.blockedReason() === null;
   }
-
   private blockedReason(): string | null {
     return this.blocked ? this.blocked.reason : null;
   }
-
   attachFallback(bridge: BrowserBridge): void {
     this.fallback = bridge;
     if (!this.bridge) this.attach(bridge);
   }
-
   detachFallback(bridge: BrowserBridge): void {
     if (this.fallback !== bridge) return;
     this.fallback = null;
     this.detach(bridge);
   }
-
   attach(bridge: BrowserBridge): void {
     this.bridge = bridge;
     this.ready = false;
@@ -115,7 +86,6 @@ export class BrowserService {
       void this.waitForPageReady().then(() => { if (this.bridge === bridge) bridge.load(url); });
     }
   }
-
   detach(bridge: BrowserBridge): void {
     if (this.bridge !== bridge) return;
     this.bridge = this.fallback;
@@ -124,7 +94,6 @@ export class BrowserService {
     this.expectingTarget = false;
     this.last = null;
   }
-
   /** Called by the WebView when a page has finished loading. */
   pageLoaded(url: string): void {
     const blank = /^about:blank\/?$/i.test(url || '');
@@ -145,6 +114,8 @@ export class BrowserService {
     this.blocked = null;
     this.currentUrl = url;
     this.last = null;
+    this.tabs.ensure();
+    this.tabs.touch(url, '');
     if (!blank) {
       this.resumed.clear();
       useBrowserHandoff.getState().resume();
@@ -161,7 +132,6 @@ export class BrowserService {
     this.loadWaiters = [];
     waiters.forEach((w) => w.resolve());
   }
-
   /** Called by the WebView with each message a page script posts. Returns true only for a valid reply to our request. */
   receive(raw: string, meta: { url?: string } = {}): boolean {
     let parsed: unknown;
@@ -171,7 +141,34 @@ export class BrowserService {
     result.entry.resolve(parsed as PageReply);
     return true;
   }
-
+  /** Opens a URL in a new tab. Needs a bridge with createTab; otherwise it fails with a clear message. */
+  async openTab(url: string): Promise<PageSnapshot> {
+    this.blocked = null;
+    await this.tabs.openTab(url, this.bridge, () => this.waitForLoad());
+    return this.snapshot();
+  }
+  /** Shows another open tab. */
+  async switchTab(id: string): Promise<BrowserTabInfo[]> {
+    await this.tabs.switchTab(id, this.bridge);
+    return this.listTabs();
+  }
+  /** Closes a tab and cleans up its state. */
+  async closeTab(id: string): Promise<BrowserTabInfo[]> {
+    await this.tabs.closeTab(id, this.bridge);
+    return this.listTabs();
+  }
+  /** Lists tabs and which one is active. */
+  listTabs(): BrowserTabInfo[] {
+    return this.tabs.list();
+  }
+  /** Captures the page for the visual fallback. Throws a clear message when the bridge cannot take screenshots. */
+  async captureScreenshot(): Promise<BrowserScreenshot> {
+    return captureVisual(this.bridge);
+  }
+  /** Finds a control by its visible words in a screenshot; null when unavailable or not found. */
+  async visualLocate(query: string): Promise<VisualPoint | null> {
+    return locateVisualPoint(this.bridge, query);
+  }
   async open(url: string, requestOpen: (url: string) => void): Promise<PageSnapshot> {
     this.blocked = null;
     if (!this.bridge) {
@@ -208,7 +205,6 @@ export class BrowserService {
     this.expectingTarget = false;
     return this.snapshot();
   }
-
   /** Waits a short time for the attached WebView's first page; older WebViews may never report about:blank. */
   private waitForPageReady(ms = 4000): Promise<void> {
     if (this.ready || !this.bridge) return Promise.resolve();
@@ -218,7 +214,6 @@ export class BrowserService {
       this.readyWaiters.push(finish);
     });
   }
-
   /** Reads the page. Optional page or find arguments page through long text and locate off-screen controls. */
   async read(options: SnapshotReadOptions = {}): Promise<PageSnapshot> {
     const snap = await this.snapshot();
@@ -226,19 +221,26 @@ export class BrowserService {
     if (find) await this.locateElement(find, snap);
     return snap;
   }
-
   private async locateElement(find: string, snap: PageSnapshot): Promise<void> {
     const reply = await this.ask({ op: 'find', text: find });
-    if (!reply.ok || !reply.found || !reply.element) return;
-    const found = reply.element;
-    const at = snap.elements.findIndex((el) => el.id === found.id);
-    if (at >= 0) snap.elements[at] = found;
-    else snap.elements.push(found);
+    if (reply.ok && reply.found && reply.element) {
+      const found = reply.element;
+      const at = snap.elements.findIndex((el) => el.id === found.id);
+      if (at >= 0) snap.elements[at] = found;
+      else snap.elements.push(found);
+      this.last = snap;
+      return;
+    }
+    // DOM pass could not resolve the control: ask the host to find it in a screenshot and tap its coordinates.
+    const point = await locateVisualPoint(this.bridge, find);
+    if (!point) return;
+    const id = snap.elements.reduce((max, el) => Math.max(max, el.id), 0) + 1;
+    snap.elements.push({ id, kind: 'button', label: find, inViewport: true, visualTarget: point });
     this.last = snap;
   }
-
   async click(id: number, confirm: Confirm): Promise<string> {
     const el = this.elementFor(id);
+    if (el.visualTarget) return this.visualClick(el, el.visualTarget, confirm);
     const name = nameOf(el, id);
     const blocked = this.blockedByHandoff();
     if (blocked) return blocked;
@@ -251,7 +253,6 @@ export class BrowserService {
     this.failIfNotDone(reply, name);
     return clickResultMessage(name, reply);
   }
-
   async type(target: { id: number; text: string; submit: boolean }, confirm: Confirm): Promise<string> {
     const { id, text, submit } = target;
     const el = this.elementFor(id);
@@ -269,7 +270,6 @@ export class BrowserService {
     this.failIfNotDone(reply, name);
     return typeResultMessage(name, reply, { submit, text });
   }
-
   /** Scrolls the page up or down by a number of pixels. */
   async scroll(direction: 'up' | 'down', amount: number): Promise<string> {
     const pixels = Math.max(100, Math.min(3000, Math.round(Number(amount) || 700)));
@@ -277,14 +277,12 @@ export class BrowserService {
     this.failIfNotDone(reply, 'the scroll');
     return `Scrolled ${direction} ${pixels} pixels. Call browse_read to see the page now.`;
   }
-
   /** Goes back one page in the browser history. */
   async back(): Promise<string> {
     const reply = await this.ask({ op: 'back' });
     this.failIfNotDone(reply, 'going back');
     return 'Went back one page. Call browse_read to see the page now.';
   }
-
   /** Presses a key on the focused field (for example Enter or Tab). */
   async pressKey(key: string): Promise<string> {
     const allowed = ['Enter', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Space'];
@@ -296,7 +294,6 @@ export class BrowserService {
     this.failIfNotDone(reply, `the ${chosen} key`);
     return `Pressed ${chosen}. Call browse_read to see the page now.`;
   }
-
   /** The person finished a handoff step (password, code, CAPTCHA, upload or payment). Continue on the same page. */
   resumeHandoff(): string {
     const state = useBrowserHandoff.getState();
@@ -304,24 +301,39 @@ export class BrowserService {
     useBrowserHandoff.getState().resume();
     return 'Handoff cleared. Atlantis can continue on this page. Call browse_read to check the page before the next action.';
   }
-
   /**
    * Shows the element first, then decides whether Atlas may act on it. The outline stays on while the person decides,
    * and is removed once the decision is made.
    */
   private async review(press: PressReview, confirm: Confirm): Promise<boolean> {
     const { id, risk } = press;
-    await this.ask({ op: 'highlight', id });
+    const visual = !!press.el.visualTarget;
+    if (!visual) await this.ask({ op: 'highlight', id });
     await pause(HIGHLIGHT_MS);
     try {
       if (!risk) return true;
       const allowed: AllowedPress = { el: press.el, risk, sensitive: press.sensitive, neverAuto: press.neverAuto };
       return await this.allowedPress(allowed, confirm);
     } finally {
-      await this.ask({ op: 'clear' }).catch(() => undefined);
+      if (!visual) await this.ask({ op: 'clear' }).catch(() => undefined);
     }
   }
-
+  /** Screenshot-backed click: always asks the person, then taps the coordinates the host found. */
+  private async visualClick(el: PageElement, point: VisualPoint, confirm: Confirm): Promise<string> {
+    const bridge = this.bridge;
+    if (!bridge) throw new Error(NOT_OPEN);
+    if (typeof bridge.tapAt !== 'function') throw new Error(VISUAL_UNAVAILABLE);
+    const blocked = this.blockedByHandoff();
+    if (blocked) return blocked;
+    const name = nameOf(el, el.id);
+    const review: PressReview = {
+      id: el.id, el, action: 'click', sensitive: true, neverAuto: true,
+      risk: `press ${name} at ${Math.round(point.x)},${Math.round(point.y)} using the screenshot fallback`,
+    };
+    if (!(await this.review(review, confirm))) return 'The person did not allow it. Nothing was pressed.';
+    await bridge.tapAt(point.x, point.y);
+    return `Tapped ${name} using the screenshot fallback at (${Math.round(point.x)}, ${Math.round(point.y)}). Call browse_read to check the page.`;
+  }
   /** Whether the person lets this press through: routine on a granted site does; risky or ungranted presses ask. */
   private async allowedPress(press: AllowedPress, confirm: Confirm): Promise<boolean> {
     const { el, risk, sensitive, neverAuto } = press;
@@ -339,17 +351,14 @@ export class BrowserService {
     if (decision === 'site' && !sensitive && host) useSiteGrants.getState().grant(host);
     return decision !== 'deny';
   }
-
   private blockedByHandoff(): string | null {
     if (!isBlockingHandoff()) return null;
     const state = useBrowserHandoff.getState();
     return `Waiting for the person: ${state.message} Atlantis cannot act on the page until they finish and call browse_resume.`;
   }
-
   private noteHandoff(handoff: HandoffRequest): void {
     useBrowserHandoff.getState().request(handoff, this.currentUrl);
   }
-
   private applyHandoff(detected: HandoffRequest | null, url: string): void {
     if (!detected) return;
     const current = useBrowserHandoff.getState();
@@ -357,7 +366,6 @@ export class BrowserService {
     if (current.active && current.blocking && !detected.blocking) return;
     useBrowserHandoff.getState().request(detected, url);
   }
-
   /** Test seam: drop everything back to a closed browser. */
   reset(): void {
     this.bridge = null;
@@ -367,14 +375,14 @@ export class BrowserService {
     this.readyWaiters = [];
     this.ready = false;
     this.expectingTarget = false;
-    this.session = new RequestSession();
+    this.session = new RequestSession({ requireSender: this.requireSender });
+    this.tabs.clear();
     this.last = null;
     this.currentUrl = '';
     this.blocked = null;
     this.resumed.clear();
     useBrowserHandoff.getState().resume();
   }
-
   private async snapshot(): Promise<PageSnapshot> {
     const reply = await this.ask({ op: 'snapshot' });
     if (!reply.snapshot) {
@@ -405,9 +413,10 @@ export class BrowserService {
     };
     this.last = snap;
     this.currentUrl = url;
+    this.tabs.ensure();
+    this.tabs.touch(url, snap.title);
     return snap;
   }
-
   private async ask(cmd: PageCommand): Promise<PageReply> {
     const bridge = this.bridge;
     if (!bridge) throw new Error(NOT_OPEN);
@@ -427,7 +436,6 @@ export class BrowserService {
       bridge.run(pageScript(entry.id, cmd, { epoch: entry.epoch }));
     });
   }
-
   private stopOnPrivate(url: string): void {
     const reason = PRIVATE_STOP;
     this.blocked = { url, reason };
@@ -438,7 +446,6 @@ export class BrowserService {
     this.loadWaiters = [];
     waiters.forEach((w) => w.reject(new Error(reason)));
   }
-
   /** Ends every command and page load in progress, as a Stop does. */
   private cancelPending(): void {
     const pending = this.session.invalidate();
@@ -447,7 +454,6 @@ export class BrowserService {
     this.loadWaiters = [];
     waiters.forEach((w) => w.reject(new Error(STOPPED_MESSAGE)));
   }
-
   private waitForLoad(): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       const waiter: LoadWaiter = {
@@ -461,14 +467,12 @@ export class BrowserService {
       this.loadWaiters.push(waiter);
     });
   }
-
   private elementFor(id: number): PageElement {
     if (!this.last) throw new Error('Read the page first with browse_read: the numbers belong to the page you last read.');
     const el = this.last.elements.find((e) => e.id === id);
     if (!el) throw new Error(`There is no [${id}] on this page. Read the page again with browse_read.`);
     return el;
   }
-
   private failIfNotDone(reply: PageReply, name: string): void {
     if (reply.ok) return;
     if (reply.error === 'stale') throw new Error('The page changed, so that number is gone. Call browse_read to see the page again.');
@@ -479,7 +483,6 @@ export class BrowserService {
     throw new Error(`The page did not accept ${name}.`);
   }
 }
-
 /** The browser the person sees. */
 export const browserService = new BrowserService();
 /** A second, hidden browser for scheduled reads that run while no browser screen is open. Reads only. */

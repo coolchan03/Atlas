@@ -12,7 +12,7 @@ import { agentPromptWithLessons } from '../stores/agentStore';
 import { memoryNotesForPrompt, type PromptContext } from './memoryPrompt';
 import { replyRulesNote, useReplyFeedback } from './replyFeedback';
 import { lowPowerActive, heatLimited, batteryLimited, LOW_POWER_NOTE, HEAT_NOTE } from '../atlasTools/lowPowerState';
-import { resolveEffectiveContext } from '../agents/effectiveAgent';
+import { resolveLiveEffectiveContext } from '../agents/effectiveAgentLive';
 import { sessionFactsNote } from '../agents/sessionFacts';
 
 function lowPowerNote(): string {
@@ -55,7 +55,7 @@ function styleNote(currentProject: { chatOverrides?: { answerStyle?: string } } 
 /** The system prompt for a chat: the effective agent's, plus project notes and session facts underneath. */
 export function resolveAgentPrompt(projectPrompt: string | undefined, fallback: string, context: PromptContext = {}): string {
   const chatState = require('../stores/chatStore').useChatStore.getState();
-  const resolved = resolveEffectiveContext({ conversationId: context.conversationId });
+  const resolved = resolveLiveEffectiveContext({ conversationId: context.conversationId });
   const currentChat = chatState.conversations.find((c: any) => c.id === (context.conversationId ?? chatState.activeConversationId));
   const agent = resolved.agent;
   const phoneMode = require('../stores/uiModeStore').useUiModeStore.getState().interfaceMode === 'audio';

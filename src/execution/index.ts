@@ -8,11 +8,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ExecutionLedger } from './ledgerCore';
 import type {
   ApprovalRecord, ApprovalStatus, DurableJob, JobBudget, JobKind, JobStatus, LedgerState,
-  LedgerStorage, StepOnceResult, StepRunInput,
+  LedgerStorage, ReconciliationItem, StepActionContext, StepOnceResult, StepRunInput,
 } from './types';
 
 export * from './types';
-export { clipText, describeJobProgress, LEDGER_STORAGE_KEY, MAX_JOB_STEPS, budgetExceeded, committedReceipt, hashInput, isSideEffectTool } from './ledgerCore';
+export { clipText, describeJobProgress, hasPendingReconciliation, LEDGER_STORAGE_KEY, MAX_JOB_STEPS, budgetExceeded, committedReceipt, hashInput, intentIrreversible, isIrreversibleTool, isSideEffectTool, pendingReconciliationSteps } from './ledgerCore';
 
 interface LedgerView {
   jobs: DurableJob[];
@@ -65,8 +65,14 @@ export function saveJobCheckpoint(id: string, checkpoint: Record<string, string 
   return withRefresh(executionLedger.saveCheckpoint(id, checkpoint, stepId));
 }
 export function recordStepIntent(jobId: string, step: StepRunInput): Promise<void> { return withRefresh(executionLedger.recordStepIntent(jobId, step)); }
-export function runJobStepOnce<T>(jobId: string, step: StepRunInput, action: () => Promise<{ value: T; summary?: string; output?: string; outputRef?: string; ok?: boolean }>): Promise<StepOnceResult<T>> {
+export function runJobStepOnce<T>(jobId: string, step: StepRunInput, action: (context: StepActionContext) => Promise<{ value: T; summary?: string; output?: string; outputRef?: string; ok?: boolean }>): Promise<StepOnceResult<T>> {
   return withRefresh(executionLedger.runStepOnce(jobId, step, action));
+}
+export function listPendingReconciliations(jobId?: string): Promise<ReconciliationItem[]> {
+  return withRefresh(executionLedger.listPendingReconciliations(jobId));
+}
+export function reconcileJobStep(jobId: string, stepId: string, input: { committed: boolean; summary?: string }): Promise<DurableJob | undefined> {
+  return withRefresh(executionLedger.reconcileStep(jobId, stepId, input));
 }
 export function requestJobApproval(input: Parameters<ExecutionLedger['requestApproval']>[0]): Promise<void> {
   return withRefresh(executionLedger.requestApproval(input));

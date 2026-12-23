@@ -39,6 +39,8 @@ export interface PageElement {
   inForm?: boolean;
   formHasPayment?: boolean;
   formHasPassword?: boolean;
+  /** Page coordinates found by the screenshot fallback when the DOM pass could not resolve the control. */
+  visualTarget?: { x: number; y: number };
 }
 
 export interface PageViewport {

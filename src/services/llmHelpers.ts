@@ -1,6 +1,6 @@
 import { logIgnored } from '../utils/logIgnored';
 import { initLlama, LlamaContext } from 'llama.rn';
-import { activeAgentOverrides } from '../stores/agentStore';
+import { activeAgentOverrides } from '../agents/activeAgentOverrides';
 import RNFS from 'react-native-fs';
 import { Platform } from 'react-native';
 import { APP_CONFIG } from '../constants';

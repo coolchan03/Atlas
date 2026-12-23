@@ -27,10 +27,10 @@ describe('AG06 deliverable and AG04 checkpoints in the review loop', () => {
     const out = await runTeam({ team: team(), task: 'Describe the pump.', call: cleanCall(), journal });
     expect(out.status).toBe('clean');
     const d = out.deliverable!;
-    expect(d).toMatchObject({ kind: 'document', status: 'verified', verifiedBy: 'reviewer', revision: 2 });
+    expect(d).toMatchObject({ kind: 'document', status: 'verified', verifiedBy: 'checks', revision: 2 });
     expect(d.title).toBe('Pair: Describe the pump.');
     expect(d.content).toBe('We run the pump.');
-    expect(d.tests).toEqual([{ name: 'Banned words', passed: true }]);
+    expect(d.tests).toEqual([expect.objectContaining({ name: 'Banned words', passed: true, provenance: 'check', executed: true })]);
     expect(d.openFindings).toEqual([]);
     expect(d.createdAt).toBeTruthy();
     expect(journal.snapshot().checkpoint.deliverable).toEqual(d);
@@ -49,7 +49,7 @@ describe('AG06 deliverable and AG04 checkpoints in the review loop', () => {
     expect(out.paused).toBe(true);
     expect(out.status).toBe('open');
     expect(out.phase).toBe('paused');
-    expect(out.deliverable).toMatchObject({ status: 'partial', verifiedBy: 'reviewer' });
+    expect(out.deliverable).toMatchObject({ status: 'partial', verifiedBy: 'none' });
     expect(snapshots.some((s) => s.checkpoint.phase === 'thinking')).toBe(true);
     const pausedSnap = snapshots[snapshots.length - 1];
     expect(pausedSnap.checkpoint.phase).toBe('paused');

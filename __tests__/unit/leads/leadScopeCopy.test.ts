@@ -17,7 +17,8 @@ describe('lead discovery limits are stated plainly', () => {
   it('says so in the scheduled lead report and keeps each lead origin', () => {
     const lead: StoredLead = {
       id: 'l1', title: 'Bookkeeper wanted', url: 'https://www.reddit.com/r/smallbusiness/comments/x', source: 'reddit', place: '',
-      query: 'bookkeeper', foundAt: 1_700_000_000_000, status: 'new',
+      query: 'bookkeeper', foundAt: 1_700_000_000_000, retrievedAt: 1_700_000_000_000, status: 'new',
+      accessScope: 'public-only', qualification: { query: 'bookkeeper', matchedTerms: ['bookkeeper'], score: 1, basis: 'query-match' },
     };
     const report = formatLeadReport({ query: 'bookkeeper', kind: 'clients', found: [lead], fresh: [lead], failed: [], receivedAt: 1 });
     expect(report).toContain('Public and search-indexed sources only; no private groups; Atlantis did not contact anyone.');

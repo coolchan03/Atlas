@@ -3,7 +3,7 @@
  * information architecture, permission scopes, atomic edits and guided workflows.
  */
 import { DENSITY, BRAND_RULES, STATUS_TONE_KEYS, toneColorKey, spacingFor, typeFor, TYPE_ROLES } from '../../../src/design/system';
-import { AGENT_STATUS_META, AGENT_STATUS_ORDER, statusFromPhase, statusLabel, usesWorkingAttire, type AgentStatus } from '../../../src/design/shellyStates';
+import { AGENT_STATUS_META, AGENT_STATUS_ORDER, SHELLY_STATE_META, statusFromPhase, statusLabel, usesWorkingAttire, type AgentStatus } from '../../../src/design/shellyStates';
 import { ERROR_CATEGORIES, classifyError, errorLine, formatStageTrace } from '../../../src/design/errorUx';
 import { a11yButton, a11yHeader, fitsLines, focusOrder, hitSlopFor, supportedFontScale, valueLabel } from '../../../src/design/a11y';
 import { planResponsiveLayout } from '../../../src/design/responsive';
@@ -38,6 +38,10 @@ describe('Shelly states (H05)', () => {
       expect(meta.hint.length).toBeGreaterThan(5);
       expect(meta.variant.length).toBeGreaterThan(2);
       expect(statusLabel(status)).toBe(meta.label);
+      // The short status table is derived from the 18-state table, so shared states always agree.
+      expect(meta.label).toBe(SHELLY_STATE_META[status].label);
+      expect(meta.variant).toBe(SHELLY_STATE_META[status].variant);
+      expect(meta.tone).toBe(SHELLY_STATE_META[status].tone);
     }
   });
   it('uses working attire only in active working states', () => {
@@ -53,6 +57,9 @@ describe('Shelly states (H05)', () => {
     expect(statusFromPhase('Done')).toBe('done');
     expect(statusFromPhase(null)).toBe('idle');
     expect(statusFromPhase('Running a tool')).toBe('working');
+    expect(statusFromPhase('Coding the patch')).toBe('working');
+    expect(statusFromPhase('Searching the web')).toBe('reading');
+    expect(statusFromPhase('Needs attention')).toBe('approval');
   });
 });
 

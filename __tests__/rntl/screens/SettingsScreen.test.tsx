@@ -1,22 +1,20 @@
 /**
- * SettingsScreen Tests
- *
- * Tests for the settings screen including:
- * - Title and version display
- * - Navigation items
- * - Theme selector
- * - Privacy section
+ * SettingsScreen tests: settings ownership, category/detail layout on wide windows, search and navigation.
  */
-
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
-// Import the SAME shared URL constants the screen uses, so the tap assertions ride on the
-// single source of truth (test-side DRY) rather than re-hardcoding the URL strings.
-
-// Navigation is globally mocked in jest.setup.ts
 
 jest.mock('../../../src/hooks/useFocusTrigger', () => ({
   useFocusTrigger: () => 0,
+}));
+
+let mockIsWide = false;
+jest.mock('../../../src/hooks/useWideLayout', () => ({
+  useWideLayout: () => ({
+    isWide: mockIsWide,
+    width: mockIsWide ? 1400 : 390,
+    column: mockIsWide ? { width: '100%', maxWidth: 1180, alignSelf: 'center' } : {},
+  }),
 }));
 
 jest.mock('../../../src/components', () => ({
@@ -60,6 +58,8 @@ jest.mock('../../../src/stores', () => {
       setThemeMode: mockSetThemeMode,
       completeChecklistStep: mockCompleteChecklistStep,
       resetChecklist: mockResetChecklist,
+      settings: { userName: '' },
+      updateSettings: jest.fn(),
     };
     return selector ? selector(state) : state;
   });
@@ -87,6 +87,7 @@ jest.mock('@react-navigation/native', () => ({
 describe('SettingsScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockIsWide = false;
   });
 
   it('renders "Settings" title', () => {
@@ -148,7 +149,7 @@ describe('SettingsScreen', () => {
 
   it('renders theme selector with system/light/dark options', () => {
     const { getByText } = render(<SettingsScreen />);
-    expect(getByText('Appearance')).toBeTruthy();
+    expect(getByText('Appearance & AI style')).toBeTruthy();
   });
 
   it('calls setThemeMode when a labelled theme option is pressed', () => {
@@ -165,7 +166,6 @@ describe('SettingsScreen', () => {
     expect(getByText(/Version/)).toBeTruthy();
   });
 
-  // Atlas removed the upstream Off Grid social links (X, Slack).
   it('does not render the upstream Stay in the loop card', () => {
     const { queryByTestId } = render(<SettingsScreen />);
     expect(queryByTestId('follow-on-x')).toBeNull();
@@ -190,16 +190,66 @@ describe('SettingsScreen', () => {
     expect(mockDispatch).toHaveBeenCalled();
   });
 
-  it('groups settings into eleven categories and finds pages and single settings by search', () => {
-    const { getByTestId, queryByTestId, getAllByTestId } = render(<SettingsScreen />);
-    ['appearance', 'models', 'agents', 'projects', 'memory', 'tools', 'privacy', 'performance', 'accessibility', 'advanced', 'diagnostics']
+  it('groups settings into the new categories, keeps places out of primary rows and finds pages and settings by search', () => {
+    const { getByTestId, queryByTestId, getAllByTestId, queryByText } = render(<SettingsScreen />);
+    ['personalize', 'models', 'memory', 'tools', 'connections', 'privacy', 'data', 'notifications', 'accessibility', 'desktop', 'advanced']
       .forEach((id) => expect(getByTestId(`settings-cat-${id}`)).toBeTruthy());
+    expect(queryByTestId('settings-cat-agents')).toBeNull();
+    expect(queryByTestId('settings-cat-projects')).toBeNull();
+    expect(queryByText('Agent directory')).toBeNull();
+    expect(queryByText('Work center')).toBeNull();
+    expect(queryByText('Projects')).toBeNull();
     fireEvent.changeText(getByTestId('settings-search'), 'temperature');
     expect(getByTestId('settings-results')).toBeTruthy();
     expect(queryByTestId('settings-cat-models')).toBeNull();
     fireEvent.press(getAllByTestId(/^settings-result-/)[0]);
     expect(mockNavigate).toHaveBeenCalled();
+    fireEvent.changeText(getByTestId('settings-search'), 'agent directory');
+    expect(getByTestId('settings-results')).toBeTruthy();
+    fireEvent.press(getAllByTestId(/^settings-result-/)[0]);
+    expect(mockNavigate).toHaveBeenCalledWith('AgentsTab');
     fireEvent.changeText(getByTestId('settings-search'), 'qqzzx');
     expect(getByTestId('settings-no-match')).toBeTruthy();
+  });
+
+  it('uses a two-pane category/detail layout on wide windows and lets the person select a category', () => {
+    mockIsWide = true;
+    const { getByTestId, queryByTestId, getByText, queryByText, getAllByTestId } = render(<SettingsScreen />);
+
+    expect(getByTestId('settings-category-browser')).toBeTruthy();
+    expect(getByTestId('settings-rail-personalize').props.accessibilityState).toMatchObject({ selected: true });
+    expect(getByTestId('settings-breadcrumb').props.children.join('')).toBe('Settings / Personalize');
+    expect(queryByTestId('settings-cat-models')).toBeNull();
+    expect(queryByText('Agent directory')).toBeNull();
+
+    fireEvent.press(getByTestId('settings-rail-models'));
+    expect(getByTestId('settings-rail-models').props.accessibilityState).toMatchObject({ selected: true });
+    expect(getByTestId('settings-breadcrumb').props.children.join('')).toBe('Settings / Models & Inference');
+    expect(getByTestId('settings-cat-models')).toBeTruthy();
+    expect(getByText('Model Settings')).toBeTruthy();
+
+    fireEvent.press(getByTestId('settings-rail-connections'));
+    expect(getByTestId('settings-breadcrumb').props.children.join('')).toBe('Settings / Connections & Channels');
+    expect(getByText('GitHub')).toBeTruthy();
+    expect(getByText('Chat channels')).toBeTruthy();
+
+    // Search takes precedence over the category panes in the wide layout.
+    fireEvent.changeText(getByTestId('settings-search'), 'work center');
+    expect(getByTestId('settings-results')).toBeTruthy();
+    expect(queryByTestId('settings-breadcrumb')).toBeNull();
+    fireEvent.press(getAllByTestId(/^settings-result-/)[0]);
+    expect(mockNavigate).toHaveBeenCalledWith('WorkCenter');
+  });
+
+  it('hides advanced categories on wide and narrow layouts and keeps the selected category valid', () => {
+    mockIsWide = true;
+    const { getByTestId, queryByTestId } = render(<SettingsScreen />);
+    expect(getByTestId('settings-rail-advanced')).toBeTruthy();
+    fireEvent.press(getByTestId('settings-rail-advanced'));
+    expect(getByTestId('settings-rail-advanced').props.accessibilityState).toMatchObject({ selected: true });
+    fireEvent.press(getByTestId('settings-toggle-advanced'));
+    expect(queryByTestId('settings-rail-advanced')).toBeNull();
+    expect(queryByTestId('settings-rail-desktop')).toBeNull();
+    expect(getByTestId('settings-rail-personalize').props.accessibilityState).toMatchObject({ selected: true });
   });
 });

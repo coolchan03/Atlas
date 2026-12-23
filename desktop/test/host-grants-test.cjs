@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createGrants, describeAction, fingerprint, ACTIONS } = require('../lib/grants.cjs');
+const { protectIpc } = require('../lib/ipcGuard.cjs');
+const trustedFoldersLib = require('../lib/trustedFolders.cjs');
 
 (async () => {
   // Dialog text is written by the host: renderer-supplied title/detail keys are ignored.
@@ -26,6 +28,14 @@ const { createGrants, describeAction, fingerprint, ACTIONS } = require('../lib/g
     createGrants().authorize({ action: 'shell:run', params: { command: 'echo x' }, senderId: 1 }),
     (e) => e.code === 'APPROVAL_DENIED',
   );
+  // A request without a sender can never be bound to a grant.
+  await assert.rejects(
+    createGrants({ confirm: async () => true }).issue({ action: 'shell:run', params: { command: 'echo x' } }),
+    (e) => e.code === 'APPROVAL_UNSUPPORTED',
+  );
+  assert.match(describeAction('screen:frame', {}).title, /Share your screen/);
+  assert.match(describeAction('screen:frame', {}).detail, /2 minutes/);
+  assert.match(describeAction('shell:run', { command: 'npm test', cwd: 'C:\\work', folders: ['C:\\work'] }).detail, /AppContainer/);
 
   let at = 1000;
   const asks = [];
@@ -132,6 +142,24 @@ const { createGrants, describeAction, fingerprint, ACTIONS } = require('../lib/g
   assert.match(r.__err.message, /did not allow/);
   assert.strictEqual(opened.length, 0, 'denied file:open never opens the file');
 
+  // Screen frames for a video call need a native approval first; one approval opens a bounded 2-minute session for
+  // that sender, and an untrusted sender never reaches the frame capture.
+  allow = true;
+  calls.length = 0;
+  r = await handlers['ext:screen:frame']({ trusted: false, sender: { id: 9 } }, { previewOnly: true });
+  assert.match(r.__err.message, /Only the Atlantis window/);
+  assert.strictEqual(calls.length, 0, 'untrusted sender cannot capture screen frames');
+  r = await handlers['ext:screen:frame'](trusted, { previewOnly: true });
+  assert.strictEqual(calls.length, 1, 'first screen frame asks for approval');
+  assert.strictEqual(calls[0].action, 'screen:frame');
+  assert.strictEqual(calls[0].senderId, 4);
+  r = await handlers['ext:screen:frame'](trusted, { previewOnly: false });
+  assert.strictEqual(calls.length, 1, 'a second frame in the same session reuses the approval');
+  allow = false;
+  r = await handlers['ext:screen:frame'](trusted, { previewOnly: true });
+  assert.strictEqual(calls.length, 1, 'session still active even if later grants would be denied');
+  allow = true;
+
   allow = true;
   calls.length = 0;
   r = await handlers['ext:file:open'](trusted, { path: '/atlas/notes.txt' });
@@ -146,15 +174,69 @@ const { createGrants, describeAction, fingerprint, ACTIONS } = require('../lib/g
   for (const channel of ['ext:screen:click', 'ext:screen:type', 'ext:screen:key', 'ext:screen:scroll', 'ext:screen:drag', 'ext:screen:launch', 'ext:screen:focus', 'ext:screen:wait', 'ext:mail:send', 'ext:vscode:open']) {
     assert.ok(handlers[channel], `registered: ${channel}`);
   }
-  for (const action of ['screen:click', 'screen:type', 'screen:key', 'screen:scroll', 'screen:drag', 'screen:launch', 'screen:focus', 'screen:wait', 'file:open', 'mail:send', 'vscode:open']) {
+  for (const action of ['screen:click', 'screen:type', 'screen:key', 'screen:scroll', 'screen:drag', 'screen:launch', 'screen:focus', 'screen:wait', 'screen:frame', 'file:open', 'mail:send', 'vscode:open']) {
     assert.ok(extras.HOST_APPROVAL_ACTIONS[action], `needs a grant: ${action}`);
   }
   extras.stopAll();
+
+  // Every IPC channel registered in main is wrapped: an untrusted sender cannot invoke or send to any of them.
+  const rawHandlers = new Map();
+  const rawListeners = new Map();
+  const fakeIpc = {
+    handle: (channel, fn) => rawHandlers.set(channel, fn),
+    on: (channel, fn) => rawListeners.set(channel, fn),
+  };
+  protectIpc(fakeIpc, (event) => !!event && event.trusted === true);
+  protectIpc(fakeIpc, (event) => !!event && event.trusted === true); // repeated call does not wrap twice
+  let ran = 0;
+  fakeIpc.handle('secret:read', (_e, value) => { ran += 1; return value; });
+  fakeIpc.on('secret:event', () => { ran += 10; });
+  assert.throws(() => rawHandlers.get('secret:read')({ trusted: false }, 'x'), /Only the Atlantis window/);
+  assert.strictEqual(ran, 0, 'untrusted invoke never runs the handler');
+  assert.strictEqual(rawHandlers.get('secret:read')({ trusted: true }, 'ok'), 'ok');
+  assert.strictEqual(ran, 1);
+  rawListeners.get('secret:event')({ trusted: false });
+  assert.strictEqual(ran, 1, 'untrusted event is ignored');
+  rawListeners.get('secret:event')({ trusted: true });
+  assert.strictEqual(ran, 11);
+
+  // Native-dialog folders: a path picked in the dialog can be reopened; an arbitrary renderer path is refused.
+  const folderTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-trusted-'));
+  const picked = path.join(folderTmp, 'picked');
+  const other = path.join(folderTmp, 'other');
+  fs.mkdirSync(picked);
+  fs.mkdirSync(other);
+  const folderStore = path.join(folderTmp, 'trusted-folders.json');
+  const folders = trustedFoldersLib.create({ storeFile: folderStore, fs, path, platform: process.platform });
+  assert.strictEqual(folders.includes(other), false);
+  assert.throws(() => folders.remember(path.join(folderTmp, 'missing')), /not found/);
+  folders.remember(picked);
+  assert.strictEqual(folders.includes(picked), true);
+  assert.strictEqual(folders.includes(other), false, 'a renderer path that was never picked is refused');
+  // Reloading from disk keeps the pick; a symlink swapped to another folder does not reuse the grant.
+  const reloaded = trustedFoldersLib.create({ storeFile: folderStore, fs, path, platform: process.platform });
+  assert.strictEqual(reloaded.includes(picked), true);
+  const link = path.join(folderTmp, 'link');
+  try {
+    fs.symlinkSync(picked, link, 'dir');
+    assert.strictEqual(reloaded.includes(link), true, 'a symlink to the picked folder resolves to the picked real path');
+    fs.unlinkSync(link);
+    fs.symlinkSync(other, link, 'dir');
+    assert.strictEqual(reloaded.includes(link), false, 'a swapped symlink cannot reuse the pick');
+  } catch { /* symlink creation may need extra rights on Windows */ }
+  fs.rmSync(folderTmp, { recursive: true, force: true });
 
   // Static checks: the IPC endpoints go through grants and never copy a renderer approval.
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8');
   const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.cjs'), 'utf8');
   const extrasSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'extras.cjs'), 'utf8');
+  assert.match(main, /protectIpc\(ipcMain, isTrustedSender\)/);
+  assert.match(main, /trustedFolders\.remember\(diskfs\.allowFolder/);
+  assert.match(main, /trustedFolders\.includes\(dir\)/);
+  assert.match(main, /const pickedDb = \(file\) =>/);
+  assert.match(main, /rendererSecretKey = \(k\) =>/);
+  assert.match(main, /path\.basename\(String\(fileName/);
+  assert.match(main, /const refusal = shellRun\.refusalFor\(req, process\.platform\)/);
   assert.match(main, /grants\.authorize\(\{ action, params: req/);
   assert.match(main, /shellApproval\(e, 'shell:run', input\)/);
   assert.match(main, /shellApproval\(e, 'shell:start', input\)/);

@@ -3,28 +3,8 @@
  * cover letter, reviewing them, approving the submission and recording that the person submitted it in the
  * browser. Atlantis never submits an application by itself. Every step is recorded with its time and note.
  */
-import { setStage, type Job } from './jobs';
-
-export type JobFlowPhase = 'collected' | 'preparing' | 'ready-for-review' | 'approved' | 'submitted';
-export type JobFlowStep = 'resume_tailored' | 'cover_letter_ready' | 'reviewed' | 'approved' | 'submitted';
-
-export interface JobFlowEvent {
-  at: number;
-  step: string;
-  note?: string;
-}
-
-export interface JobApplicationFlow {
-  phase: JobFlowPhase;
-  resumeTailored?: boolean;
-  coverLetterReady?: boolean;
-  reviewedAt?: number;
-  reviewNote?: string;
-  approvedAt?: number;
-  submittedAt?: number;
-  confirmation?: string;
-  history: JobFlowEvent[];
-}
+import { setStage, type Job, type JobApplicationFlow, type JobFlowEvent, type JobFlowPhase, type JobFlowStep } from './jobs';
+export type { JobApplicationFlow, JobFlowEvent, JobFlowPhase, JobFlowStep } from './jobs';
 
 export const JOB_FLOW_STEPS: Array<{ id: JobFlowStep; label: string }> = [
   { id: 'resume_tailored', label: 'Resume tailored for this job' },
@@ -77,6 +57,24 @@ export interface FlowStepOutcome {
 
 const clean = (value: string | undefined, max = 500): string => (value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
+const PLACEHOLDER_CONFIRMATION = /^(x+|n\/?a|none|null|unknown|tbd|todo|pending|-+|test|dummy|placeholder|yes|submitted)$/i;
+
+/** A real confirmation identifier from the site, or a plain reason it cannot be recorded. Never accepts a placeholder. */
+export function confirmationProblem(confirmation: string | undefined): string | null {
+  const c = clean(confirmation);
+  if (!c) return 'Give the confirmation or evidence from the site (for example the confirmation text or reference).';
+  if (c.length < 3 || PLACEHOLDER_CONFIRMATION.test(c) || !/[a-z0-9]/i.test(c)) {
+    return 'Give the real confirmation identifier from the site (at least 3 characters, such as a reference number or confirmation text). Do not enter a placeholder.';
+  }
+  return null;
+}
+
+/** True only when a submission was recorded with a real confirmation identifier. */
+export function hasSubmissionEvidence(job: Job): boolean {
+  const flow = flowOf(job);
+  return flow.submittedAt !== undefined && confirmationProblem(flow.confirmation) === null;
+}
+
 /** What must happen before this step, in plain words. Empty when the step may run now. */
 export function flowBlocker(flow: JobApplicationFlow, step: JobFlowStep): string {
   if (step === 'reviewed' && (!flow.resumeTailored || !flow.coverLetterReady)) {
@@ -121,10 +119,11 @@ function applyFlowStep(args: { job: Job; flow: JobApplicationFlow; step: JobFlow
     next.approvedAt = now;
     message = 'Submission approved. Atlantis still does not submit by itself: the person submits in the browser (browse_autofill can fill the form), then records the confirmation.';
   } else {
-    if (!confirmation) return { ok: false, job, message: 'Not recorded. Give the confirmation or evidence from the site (for example the confirmation text or reference).' };
+    const problem = confirmationProblem(confirmation);
+    if (problem) return { ok: false, job, message: `Not recorded. ${problem}` };
     next.submittedAt = now;
     next.confirmation = confirmation;
-    message = 'Submission recorded with its confirmation. The job is now marked applied.';
+    message = 'Submission recorded with its confirmation identifier. The job is now marked applied. Atlantis did not send the application: the person submitted it in the browser and gave this confirmation.';
   }
   next.phase = phaseAfter(next);
   next.history = pushEvent(next.history, { at: now, step, ...(note ? { note } : {}) });
@@ -148,7 +147,7 @@ export function jobFlowSummary(job: Job): string {
     flow.reviewNote ? `Review note: ${flow.reviewNote}` : '',
     flow.confirmation ? `Submission confirmation: ${flow.confirmation}` : '',
     next ? `Next step: ${next}.` : 'All steps are recorded.',
-    'Atlantis does not submit job applications by itself. The person submits in the browser; this flow only records each step and needs a review and approval before a submission is recorded.',
+    'Atlantis does not submit job applications by itself. The person submits in the browser; browse_autofill can fill form fields but does not submit. This flow only records each step, and a submitted status needs a review, approval and a real confirmation identifier from the site.',
   ];
   return lines.filter(Boolean).join('\n');
 }

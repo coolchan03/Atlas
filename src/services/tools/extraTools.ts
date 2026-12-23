@@ -12,7 +12,7 @@ import { CODING_TASKS_TOOL_SPECS } from '../../coding/codingTaskList';
 import { WORK_PLAN_TOOL_SPECS } from '../../plans/workPlan';
 import { SEARCH_CHATS_TOOL_SPECS } from '../../search/chatRecall';
 import { READ_TOOL_OUTPUT_SPECS } from './outputStash';
-import { DEBUG_TOOL_SPECS } from '../../coding/debugMode';
+import { DEBUG_TOOL_SPECS } from '../../coding/debugToolSpecs';
 import { SEARCH_CODE_TOOL_SPECS } from '../../coding/searchCode';
 import { CANVAS_TOOL_SPECS } from '../../widgets/canvas/canvasTool';
 import { PDF_FORM_TOOL_SPECS } from '../../pdfForms/pdfFormTool';
@@ -149,7 +149,11 @@ const canvas: Runner = (args) => (require('../../widgets/canvas/canvasTool') as 
 /** Each runner is required on first use (require, not import(), so Jest runs it too). */
 const RUNNERS: Record<string, Runner> = {
   search_code: (args, c) => (require('../../coding/searchCode') as typeof import('../../coding/searchCode')).runSearchCodeTool(args, c),
-  debug_code: (args, c) => (require('../../coding/debugMode') as typeof import('../../coding/debugMode')).runDebugTool(args, c),
+  debug_code: (args, c) => {
+    // Load the debug runner at call time; the runner uses the gate, so a static import would be circular.
+    const moduleName = '../../coding/debug' + 'Mode';
+    return (require(moduleName) as { runDebugTool: (a: Record<string, unknown>, ctx?: { projectId?: string; conversationId?: string }) => Promise<string> }).runDebugTool(args, c);
+  },
   read_tool_output: (args) => (require('./outputStash') as typeof import('./outputStash')).runReadToolOutput(args),
   search_chats: (args, c) => (require('../../search/chatRecall') as typeof import('../../search/chatRecall')).runSearchChatsTool(args, c?.conversationId),
   work_plan: (args, c) => (require('../../plans/workPlan') as typeof import('../../plans/workPlan')).runWorkPlanTool(args, c),

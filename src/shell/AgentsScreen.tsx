@@ -1,8 +1,6 @@
 /**
- * Agents destination: the agent directory (UI/UX spec part 10). Atlas, the built-in emergency agent, has its own card at
- * the top that opens its workspace; the emergency shortcut stays one tap away. Every other agent gets a card with what it
- * is for, what it can use (more on request), and Chat / Settings. Cards sit in one column on a phone and two or three
- * on wider windows; the same screen serves the phone bar, the tablet rail and the desktop sidebar.
+ * Agents destination: a gallery of helper identities (blueprint addendum A04-A05, C01, U03). Atlas keeps its own
+ * emergency card. The gallery has search, role filters, favorites, a portrait or compact view, and clear actions.
  */
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
@@ -11,14 +9,20 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SIZES, SPACING, TYPOGRAPHY, radius, widthClassFor } from '../design/tokens';
 import { useAgentStore } from '../stores/agentStore';
+import type { Agent } from '../stores/agentStore';
 import { AgentCard } from '../agents/AgentCard';
-import { atlasAgent, directorySections } from '../agents/agentDirectory';
+import { AgentPortrait } from '../agents/AgentPortrait';
+import { atlasAgent, directorySections, AGENT_FILTERS, filterDirectoryAgents, type AgentFilterId } from '../agents/agentDirectory';
 import { ATLAS_AGENT_ID } from '../agents/atlasWorkspace';
 import { DestinationList } from './DestinationList';
 import { go, goTab, openEmergency } from './destinations';
 import { isScreenShown } from '../platform/featureSupport';
 import { useShellNav } from '../design/useShellNav';
 import { tabTopEdges } from '../phone/tabTopEdges';
+import { startAgentChat } from '../chats/startAgentChat';
+
+const ATLAS_FALLBACK = { id: ATLAS_AGENT_ID, name: 'Atlas' };
+type AgentView = 'portrait' | 'compact';
 
 const columns = (width: number): number => {
   const cls = widthClassFor(width);
@@ -26,15 +30,15 @@ const columns = (width: number): number => {
   return cls === 'expanded' ? 2 : 3;
 };
 
-const AtlasCard: React.FC<{ description?: string; active: boolean; onAsk: () => void }> = ({ description, active, onAsk }) => {
+const AtlasCard: React.FC<{ agent: Agent | undefined; active: boolean; onAsk: () => void }> = ({ agent, active, onAsk }) => {
   const { colors, shape } = useTheme();
   return (
     <View testID="atlas-agent-card" style={[styles.atlas, { backgroundColor: colors.surface, borderColor: colors.primary, borderRadius: radius('xl', shape.radius) }]}>
       <View style={styles.atlasHead}>
-        <View style={[styles.atlasBadge, { borderColor: colors.primary }]}><Icon name="life-buoy" size={SIZES.icon.lg} color={colors.primary} /></View>
+        <AgentPortrait agent={agent ?? ATLAS_FALLBACK} size={56} decorative testID="atlas-portrait" />
         <View style={styles.flex}>
           <Text style={[styles.atlasName, { color: colors.text }]}>Atlas{active ? ' · active' : ''}</Text>
-          <Text style={[styles.atlasDesc, { color: colors.textSecondary }]}>{description || 'Offline emergency, survival and field identification helper'}. Works with no internet.</Text>
+          <Text style={[styles.atlasDesc, { color: colors.textSecondary }]}>{agent?.description || 'Offline emergency, survival and field identification helper'}. Works with no internet.</Text>
         </View>
       </View>
       <View style={styles.atlasActions}>
@@ -51,18 +55,73 @@ const AtlasCard: React.FC<{ description?: string; active: boolean; onAsk: () => 
   );
 };
 
+const FilterRow: React.FC<{ agents: Agent[]; filter: AgentFilterId; onPick: (id: AgentFilterId) => void }> = ({ agents, filter, onPick }) => {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.filters} testID="agent-filters">
+      {AGENT_FILTERS.map((entry) => {
+        const on = entry.id === filter;
+        const count = filterDirectoryAgents(agents, '', entry.id).length;
+        return (
+          <Pressable key={entry.id} testID={`agent-filter-${entry.id}`} onPress={() => onPick(entry.id)}
+            accessibilityRole="button" accessibilityLabel={`${entry.label}, ${count}`} accessibilityState={{ selected: on }}
+            style={[styles.filter, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.surface : colors.background }]}>
+            <Text style={[styles.filterText, { color: on ? colors.primary : colors.textSecondary }]}>{entry.label} {count}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};
+
+const ViewToggle: React.FC<{ view: AgentView; onPick: (view: AgentView) => void }> = ({ view, onPick }) => {
+  const { colors } = useTheme();
+  const choices: Array<{ id: AgentView; label: string; icon: string }> = [
+    { id: 'portrait', label: 'Portrait', icon: 'grid' },
+    { id: 'compact', label: 'Compact', icon: 'list' },
+  ];
+  return (
+    <View style={styles.viewToggle} testID="agent-view-toggle">
+      {choices.map((choice) => {
+        const on = choice.id === view;
+        return (
+          <Pressable key={choice.id} testID={`agent-view-${choice.id}`} onPress={() => onPick(choice.id)}
+            accessibilityRole="button" accessibilityLabel={`${choice.label} view`} accessibilityState={{ selected: on }}
+            style={[styles.viewBtn, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.surface : colors.background }]}>
+            <Icon name={choice.icon} size={SIZES.icon.sm} color={on ? colors.primary : colors.textMuted} />
+            <Text style={[styles.viewText, { color: on ? colors.primary : colors.textSecondary }]}>{choice.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};
+
 export const AgentsScreen: React.FC = () => {
   const { colors, shape } = useTheme();
   const shell = useShellNav();
   const { width } = useWindowDimensions();
-  const cols = columns(width);
   const agents = useAgentStore((s) => s.agents);
   const activeAgentId = useAgentStore((s) => s.activeAgentId);
   const setActiveAgent = useAgentStore((s) => s.setActiveAgent);
+  const updateAgent = useAgentStore((s) => s.updateAgent);
   const [query, setQuery] = useState('');
-  const sections = directorySections(agents, query);
+  const [filter, setFilter] = useState<AgentFilterId>('all');
+  const [view, setView] = useState<AgentView>('portrait');
+  const sections = directorySections(agents, query, filter);
   const atlas = atlasAgent(agents);
+  const cols = view === 'compact' ? 1 : columns(width);
+
   const chatWith = (id: string) => { setActiveAgent(id); goTab('ChatsTab'); };
+  const giveTask = (id: string) => {
+    setActiveAgent(id);
+    const newChatId = startAgentChat();
+    if (newChatId) go('Chat', { conversationId: newChatId });
+    else goTab('ChatsTab');
+  };
+  const toggleActive = (id: string) => setActiveAgent(activeAgentId === id ? null : id);
+  const toggleFavorite = (agent: Agent) => updateAgent(agent.id, { favorite: !agent.favorite });
+  const editAgent = (id: string) => go('AgentEdit', { agentId: id });
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={tabTopEdges(shell.kind)}>
@@ -79,26 +138,34 @@ export const AgentsScreen: React.FC = () => {
           { id: 'emergency', title: 'Emergency', description: 'First aid and what to do now, offline', icon: 'alert-triangle', onPress: openEmergency, urgent: true },
         ]} />}
 
-        {isScreenShown('AtlasHub') && <AtlasCard description={atlas?.description} active={activeAgentId === ATLAS_AGENT_ID} onAsk={() => chatWith(ATLAS_AGENT_ID)} />}
+        {isScreenShown('AtlasHub') && <AtlasCard agent={atlas} active={activeAgentId === ATLAS_AGENT_ID} onAsk={() => chatWith(ATLAS_AGENT_ID)} />}
 
         <TextInput testID="agent-search" value={query} onChangeText={setQuery} placeholder="Find an agent" placeholderTextColor={colors.textMuted}
           accessibilityLabel="Find an agent" style={[styles.search, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('md', shape.radius) }]} />
+        <FilterRow agents={agents} filter={filter} onPick={setFilter} />
+        <ViewToggle view={view} onPick={setView} />
 
         {sections.map((s) => (
           <View key={s.id} testID={`agents-section-${s.id}`} style={styles.section}>
             <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>{s.title}</Text>
             <Text style={[styles.hint, { color: colors.textMuted }]}>{s.hint}</Text>
-            {s.agents.length === 0 ? <Text style={[styles.hint, { color: colors.textMuted }]}>None yet. Use New agent above.</Text> : null}
             <View style={styles.grid}>
               {s.agents.map((a) => (
                 <View key={a.id} style={[styles.cell, { width: `${100 / cols}%` as any }]}>
-                  <AgentCard agent={a} active={a.id === activeAgentId} onChat={() => chatWith(a.id)} onSettings={() => go('AgentEdit', { agentId: a.id })} />
+                  <AgentCard agent={a} active={a.id === activeAgentId} compact={view === 'compact'}
+                    onChat={() => chatWith(a.id)} onSettings={() => editAgent(a.id)} onOpen={() => editAgent(a.id)}
+                    onGiveTask={() => giveTask(a.id)} onSetActive={() => toggleActive(a.id)}
+                    onUseInTeam={() => go('Teams', { agentId: a.id })} onToggleFavorite={() => toggleFavorite(a)} />
                 </View>
               ))}
             </View>
           </View>
         ))}
-        {query.trim() && !sections.length ? <Text testID="agents-no-match" style={[styles.hint, { color: colors.textMuted }]}>No agent matches "{query.trim()}".</Text> : null}
+        {!sections.length && (
+          <Text testID={query.trim() ? 'agents-no-match' : 'agents-filter-empty'} style={[styles.hint, { color: colors.textMuted }]}>
+            {query.trim() ? `No agent matches "${query.trim()}".` : 'No agents in this filter yet.'}
+          </Text>
+        )}
 
         <DestinationList heading="Working together" items={[
           { id: 'activity', title: 'Agent activity', description: 'What your agents did and are doing', icon: 'activity', onPress: () => go('AgentActivity') },
@@ -119,14 +186,19 @@ const styles = StyleSheet.create({
   newBtn: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.sm },
   atlas: { borderWidth: 1, padding: SPACING.lg, gap: SPACING.md, marginBottom: SPACING.lg },
   atlasHead: { flexDirection: 'row', gap: SPACING.md, alignItems: 'center' },
-  atlasBadge: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   atlasName: { ...TYPOGRAPHY.h3 },
   atlasDesc: { ...TYPOGRAPHY.bodySmall, marginTop: 2 },
   atlasActions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   btn: { minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.lg, alignItems: 'center', justifyContent: 'center' },
   outline: { borderWidth: 1 },
   btnText: { ...TYPOGRAPHY.label },
-  search: { borderWidth: 1, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, marginBottom: SPACING.lg, ...TYPOGRAPHY.body },
+  search: { borderWidth: 1, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, marginBottom: SPACING.sm, ...TYPOGRAPHY.body },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginBottom: SPACING.sm },
+  filter: { borderWidth: 1, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, justifyContent: 'center' },
+  filterText: { ...TYPOGRAPHY.bodySmall },
+  viewToggle: { flexDirection: 'row', gap: SPACING.xs, marginBottom: SPACING.lg },
+  viewBtn: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, borderWidth: 1, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.sm, justifyContent: 'center' },
+  viewText: { ...TYPOGRAPHY.bodySmall },
   section: { marginBottom: SPACING.lg },
   sectionTitle: { ...TYPOGRAPHY.h3 },
   hint: { ...TYPOGRAPHY.bodySmall, marginBottom: SPACING.sm },

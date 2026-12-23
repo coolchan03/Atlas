@@ -5,17 +5,21 @@
  */
 export type JobStatus = 'queued' | 'running' | 'waiting_approval' | 'paused' | 'done' | 'failed' | 'stopped' | 'blocked';
 export type JobKind = 'chat' | 'goal' | 'longrun' | 'team' | 'role' | 'coding' | 'schedule';
-export type StepStatus = 'queued' | 'running' | 'done' | 'failed' | 'skipped';
+export type StepStatus = 'queued' | 'running' | 'pending_reconciliation' | 'done' | 'failed' | 'skipped';
 export type ApprovalStatus = 'waiting' | 'approved' | 'denied' | 'timed_out';
 
 /** Proof that one step finished. Kept even if the process dies right after the side effect ran. */
 export interface CompletionReceipt {
   stepId: string;
   idempotencyKey: string;
+  /** Operation token sent to APIs that support idempotency keys. Stored so a retry after review reuses the same token. */
+  idempotencyToken?: string;
   committedAt: number;
   digest: string;
   summary: string;
   ok: boolean;
+  /** True when a person or a verifier confirmed the outcome after an uncertain crash. */
+  reconciled?: boolean;
 }
 
 /** Saved before a tool runs: what will run and with what exact input digest. */
@@ -23,6 +27,12 @@ export interface StepIntent {
   tool: string;
   argsHash: string;
   idempotencyKey: string;
+  /** Canonical key stored on the receipt (for example tool + argument hash) so recovery finds the same action. */
+  receiptKey?: string;
+  /** Operation-level token for supported APIs, saved before the action starts. */
+  idempotencyToken?: string;
+  /** True for sends, payments, financial writes, shell commands and other actions that must not replay blindly. */
+  irreversible?: boolean;
   argsPreview?: string;
   recordedAt: number;
 }
@@ -43,6 +53,10 @@ export interface JobStep {
   attempts: number;
   startedAt?: number;
   finishedAt?: number;
+  /** Why this step waits for review: the app closed after an external action started, before its receipt was saved. */
+  pendingReason?: string;
+  reconciledAt?: number;
+  reconciledOutcome?: 'committed' | 'not_committed';
 }
 
 export interface JobBudget {
@@ -135,6 +149,26 @@ export interface StepOnceResult<T> {
   reused: boolean;
   value?: T;
   receipt?: CompletionReceipt;
+  /** True when the step did not run because an earlier external action needs reconciliation first. */
+  blocked?: boolean;
+  reason?: string;
+}
+
+export interface StepActionContext {
+  jobId: string;
+  stepId: string;
+  idempotencyKey: string;
+  idempotencyToken: string;
+}
+
+export interface ReconciliationItem {
+  jobId: string;
+  stepId: string;
+  title: string;
+  tool: string;
+  idempotencyToken?: string;
+  reason?: string;
+  recordedAt?: number;
 }
 
 export interface StepRunInput {
@@ -147,4 +181,8 @@ export interface StepRunInput {
   receiptKey?: string;
   argsHash?: string;
   argsPreview?: string;
+  /** Explicit operation idempotency token; a stable token is generated and saved when omitted. */
+  idempotencyToken?: string;
+  /** True when this step must not run again after an uncertain crash until a person checks the outcome. */
+  irreversible?: boolean;
 }

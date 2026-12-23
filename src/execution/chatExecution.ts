@@ -6,7 +6,7 @@
 import type { ToolCall, ToolResult } from '../services/tools/types';
 import { classifyTool } from '../services/tools/toolPolicy';
 import { executionLedger, createDurableJob } from './index';
-import { clipText, committedReceipt, hashInput, isSideEffectTool } from './ledgerCore';
+import { clipText, committedReceipt, hasPendingReconciliation, hashInput, isIrreversibleTool, isSideEffectTool, pendingReconciliationSteps } from './ledgerCore';
 import { bindOutputStashJob } from '../services/tools/outputStash';
 import { goalElapsedMs, type ChatGoal } from '../goals/goal';
 import type { JobStatus } from './types';
@@ -63,6 +63,10 @@ export async function beginChatExecution(input: BeginExecutionInput): Promise<st
         ...(input.background ? { background: input.background } : {}),
       });
       await executionLedger.updateJob(id, { status: 'running' });
+    } else if (hasPendingReconciliation(existing)) {
+      // Keep the job blocked for review. The active job id stays bound so no tool can bypass the ledger.
+      activeJobs.set(input.chatId, id);
+      return id;
     } else if (existing.status === 'paused' || existing.status === 'blocked') {
       const grantId = existing.approval?.state === 'approved' ? existing.approval.grantId : undefined;
       await executionLedger.resumeJob(id, grantId ? { grantId } : {});
@@ -82,6 +86,10 @@ export async function finishChatExecution(chatId: string, jobId: string | undefi
   try {
     const job = await executionLedger.getJob(jobId);
     if (!job || job.status === 'waiting_approval') return;
+    if (hasPendingReconciliation(job)) {
+      await executionLedger.updateJob(jobId, { status: 'blocked', activity: undefined, note: job.note ?? 'Stopped for review: an external action may have completed before the app closed.' });
+      return;
+    }
     await executionLedger.updateJob(jobId, { status, activity: undefined, ...(note ? { note } : {}), ...(status === 'paused' ? { recoveredAt: undefined } : {}) });
   } catch { /* ledger failures must not break chat */ }
 }
@@ -93,6 +101,14 @@ function reusedResult(toolCall: ToolCall, summary: string): ToolResult {
 
 function argsPreview(args: Record<string, unknown> | undefined): string {
   try { return clipText(JSON.stringify(args ?? {}), 300); } catch { return '{}'; }
+}
+
+/** A truthful failed result for a call that was held back for review and never run. */
+function reconciliationResult(toolCall: ToolCall, reason: string): ToolResult {
+  return {
+    ...(toolCall.id ? { toolCallId: toolCall.id } : {}), name: toolCall.name, status: 'error',
+    error: reason, content: '', durationMs: 0,
+  };
 }
 
 /**
@@ -111,6 +127,12 @@ export async function runRecordedToolCall(toolCall: ToolCall, chatId: string | u
   const sideEffect = isSideEffectTool(toolCall.name, toolCall.arguments);
   const resumed = job.resumedAt !== undefined || job.recoveredAt !== undefined;
   const dedupeKey = `${toolCall.name}:${argsHash}`;
+  if (hasPendingReconciliation(job)) {
+    const first = pendingReconciliationSteps(job)[0];
+    const reason = first.pendingReason ?? 'An external action may have completed before the app closed. Check it and record the outcome before running more tools. This action was not run.';
+    await executionLedger.updateJob(jobId, { status: 'blocked', activity: undefined, note: reason }).catch(() => undefined);
+    return reconciliationResult(toolCall, reason);
+  }
   if (sideEffect && resumed) {
     const done = committedReceipt(job, dedupeKey);
     if (done) return reusedResult(toolCall, done.summary);
@@ -123,6 +145,7 @@ export async function runRecordedToolCall(toolCall: ToolCall, chatId: string | u
       // The step key is unique per call; a side effect also stores the canonical tool+args key on its receipt for resumed dedupe.
       id: stepId, title: `${toolCall.name} (${risk})`, tool: toolCall.name, idempotencyKey: `${jobId}:${stepId}`,
       ...(sideEffect ? { receiptKey: dedupeKey } : {}), argsHash, argsPreview: argsPreview(toolCall.arguments),
+      irreversible: isIrreversibleTool(toolCall.name, toolCall.arguments),
     }, async () => {
       const result = await run();
       const ref = /kept as "(out-\d+)"/.exec(result.content)?.[1];
@@ -132,6 +155,7 @@ export async function runRecordedToolCall(toolCall: ToolCall, chatId: string | u
         output: clipText(result.content ?? '', 2000), ...(ref ? { outputRef: ref } : {}),
       };
     });
+    if (outcome.blocked) return reconciliationResult(toolCall, outcome.reason ?? 'This action waits for review. It was not run.');
     if (outcome.reused) return reusedResult(toolCall, outcome.receipt?.summary ?? '');
     return (outcome.value as ToolResult | undefined) ?? { ...(toolCall.id ? { toolCallId: toolCall.id } : {}), name: toolCall.name, content: outcome.receipt?.summary ?? 'Done', status: 'ok', durationMs: 0 };
   } finally {

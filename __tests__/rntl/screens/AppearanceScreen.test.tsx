@@ -1,21 +1,30 @@
 /**
- * Settings > Appearance & AI style: picking an accent recolors the screen, and the AI style
- * the user picks ends up in every chat's system prompt.
+ * Settings > Appearance & AI style: picking an accent recolors the screen, the AI style goes into prompts,
+ * Identity & Mascots controls update the appearance, and route params open the matching fold.
  */
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+
+let mockSection: string | undefined;
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({
+    goBack: jest.fn(),
+    navigate: jest.fn(),
+    getState: () => mockSection
+      ? { index: 1, routes: [{ name: 'SettingsTab' }, { name: 'Appearance', params: { section: mockSection } }] }
+      : undefined,
+  }),
+}));
+
 import { AppearanceScreen } from '../../../src/screens/AppearanceScreen';
 import { useAppStore } from '../../../src/stores/appStore';
 import { resolveAgentPrompt } from '../../../src/services/agentPrompt';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ goBack: jest.fn(), navigate: jest.fn() }),
-}));
-
 describe('AppearanceScreen', () => {
   beforeEach(() => {
+    mockSection = undefined;
     useAppStore.setState({ themeMode: 'light', settings: { ...useAppStore.getState().settings, appearance: undefined, aiStyle: undefined } });
   });
 
@@ -75,9 +84,50 @@ describe('AppearanceScreen', () => {
     expect(prompt).toMatch(/Keep answers short/);
     expect(prompt).toMatch(/playful/i);
   });
+
+  it('shows Identity & Mascots controls and saves density, mascot visibility and motion choices', () => {
+    const view = render(<AppearanceScreen />);
+    expect(view.queryByTestId('identity-mode-standard')).toBeNull();
+    fireEvent.press(view.getByTestId('fold-identity'));
+    expect(view.getByTestId('appearance-identity')).toBeTruthy();
+    expect(view.getByTestId('identity-mode-standard').props.accessibilityState).toMatchObject({ selected: true });
+    fireEvent.press(view.getByTestId('identity-mode-minimal'));
+    fireEvent.press(view.getByTestId('identity-mode-full'));
+    expect((useAppStore.getState().settings.appearance as any)?.characterArtMode).toBe('full');
+    fireEvent.press(view.getByTestId('identity-mode-minimal'));
+    expect((useAppStore.getState().settings.appearance as any)?.characterArtMode).toBe('minimal');
+
+    fireEvent.press(view.getByTestId('identity-mascot-visible-off'));
+    expect((useAppStore.getState().settings.appearance as any)?.mascotVisible).toBe(false);
+    fireEvent.press(view.getByTestId('identity-mascot-visible-on'));
+    expect((useAppStore.getState().settings.appearance as any)?.mascotVisible).toBe(true);
+
+    fireEvent.press(view.getByTestId('identity-motion-off'));
+    expect((useAppStore.getState().settings.appearance as any)?.characterMotion).toBe(false);
+    fireEvent.press(view.getByTestId('identity-motion-on'));
+    expect((useAppStore.getState().settings.appearance as any)?.characterMotion).toBe(true);
+    expect(view.getByTestId('identity-pack').props.children).toContain('Shelly illustrated pack');
+  });
+
+  it('opens the matching fold from a Settings section deep link', () => {
+    mockSection = 'identity';
+    const view = render(<AppearanceScreen />);
+    expect(view.getByTestId('fold-identity').props.accessibilityState).toMatchObject({ expanded: true });
+    expect(view.getByTestId('identity-mode-standard')).toBeTruthy();
+    view.unmount();
+
+    mockSection = 'accessibility';
+    const second = render(<AppearanceScreen />);
+    expect(second.getByTestId('fold-colors').props.accessibilityState).toMatchObject({ expanded: true });
+    expect(second.getByTestId('accent-blue')).toBeTruthy();
+  });
 });
 
 describe('AppearanceScreen effects and motion', () => {
+  beforeEach(() => {
+    mockSection = undefined;
+  });
+
   it('turns shadows off and sets motion, and the defaults show as Atlantis and tide', () => {
     const view = render(<AppearanceScreen />);
     fireEvent.press(view.getByTestId('fold-colors'));

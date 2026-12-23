@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { CommandPalette } from '../components/CommandPalette';
-import { ShortcutsList } from '../components/ShortcutsList';
+import { CommandPalette } from './CommandPalette';
+import { ShortcutsList } from './ShortcutsList';
 import { FindOnPageBar } from '../components/FindOnPageBar';
 import { TelegramBridgeHost } from '../messaging/TelegramBridgeHost';
 import { currentTarget } from '../platform/featureSupport';

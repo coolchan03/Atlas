@@ -1,5 +1,6 @@
 import { liveCameraActive } from '../atlasVoice/liveCameraActivity';
 /** GenerationService - Handles LLM generation independently of UI lifecycle */
+import { setChatBusyProbe } from './chatBusy';
 import { setChatProbe } from './backgroundWork';
 import { llmService } from './llm';
 import { liteRTService } from './litert';
@@ -483,3 +484,4 @@ class GenerationService {
 
 export const generationService = new GenerationService();
 setChatProbe(() => generationService.getState().isGenerating);
+setChatBusyProbe(() => generationService.getState().isGenerating);

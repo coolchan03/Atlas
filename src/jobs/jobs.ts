@@ -2,7 +2,28 @@
  * Job applications, as plain data: one entry per job the person is going after, with its posting, stage, dates, a
  * follow-up day, the company notes and the cover letter written for it. Pure, so it is tested without the phone.
  */
-import type { JobApplicationFlow } from './jobFlow';
+
+export type JobFlowPhase = 'collected' | 'preparing' | 'ready-for-review' | 'approved' | 'submitted';
+export type JobFlowStep = 'resume_tailored' | 'cover_letter_ready' | 'reviewed' | 'approved' | 'submitted';
+
+export interface JobFlowEvent {
+  at: number;
+  step: string;
+  note?: string;
+}
+
+export interface JobApplicationFlow {
+  phase: JobFlowPhase;
+  resumeTailored?: boolean;
+  coverLetterReady?: boolean;
+  reviewedAt?: number;
+  reviewNote?: string;
+  approvedAt?: number;
+  submittedAt?: number;
+  confirmation?: string;
+  history: JobFlowEvent[];
+}
+
 
 export type JobStage = 'saved' | 'applied' | 'interview' | 'offer' | 'rejected' | 'withdrawn';
 

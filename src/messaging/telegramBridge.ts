@@ -10,6 +10,7 @@
  */
 import { checkPairing, type PendingPairing } from '../pairing/pairingCode';
 import { splitForTelegram, type TgButton, type TgCallback, type TgMessage, type TgUpdate } from './telegramApi';
+import { messageRequestsComputerTools, toolLimitationFor } from './toolScope';
 
 export interface BridgeState { chatId: number | null; pairing: PendingPairing | null; answer: boolean }
 
@@ -30,9 +31,10 @@ export interface BridgeDeps {
 
 export const HELP_TEXT = [
   'Send me a message and Atlantis answers it here, using the model on your computer.',
-  'When Atlantis wants to run a command or change a file on your computer, I send you Approve and Decline buttons.',
+  'If Atlantis asks for your yes on the computer, the question can also appear here with Approve and Decline buttons.',
   '/approvals lists questions that are waiting.',
-  'Answers from here are plain text: Atlantis does not use its tools for messages sent from Telegram.',
+  'Answers from here are plain text: Atlantis does not use its tools for messages sent from Telegram. No files, commands, web search, browser or calendar actions run from here.',
+  toolLimitationFor('Telegram'),
 ].join('\n');
 
 /** "/start ABCD-2345", "/start@bot ABCD2345" or just the code. */
@@ -67,6 +69,7 @@ async function answerMessage(msg: TgMessage, deps: BridgeDeps): Promise<void> {
     return;
   }
   if (!deps.state().answer) { await deps.send(chat, 'Answering messages from Telegram is turned off in Atlantis.'); return; }
+  if (messageRequestsComputerTools(text)) { await deps.send(chat, toolLimitationFor('Telegram')); return; }
   await deps.send(chat, 'Got it. Atlantis is writing an answer on your computer.');
   let answer: string;
   try {

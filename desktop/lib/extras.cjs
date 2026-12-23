@@ -71,17 +71,20 @@ const MAIL_PASS_KEY = 'mail.password';
 
 /**
  * Extra channels that act on the PC or the outside world and therefore need a native, single-use approval grant
- * (audit D02, lib/grants.cjs). `screen:frame` is left out on purpose: it is the video-call preview/frame path, not a
- * model action tool. The renderer's own `approved` flag is ignored: the host sets it only after the grant is consumed.
+ * (audit D02/N17, lib/grants.cjs). `screen:frame` is the video-call preview/frame path: a native approval opens a
+ * bounded 2-minute screen-sharing session for that sender so every frame is not a new prompt (audit N17). The
+ * renderer's own `approved` flag is ignored: the host sets it only after the grant is consumed.
  */
 const HOST_APPROVAL_ACTIONS = {
   'screen:look': 'screen:look', 'screen:click': 'screen:click', 'screen:type': 'screen:type', 'screen:key': 'screen:key',
   'screen:scroll': 'screen:scroll', 'screen:drag': 'screen:drag', 'screen:launch': 'screen:launch', 'screen:focus': 'screen:focus',
-  'screen:wait': 'screen:wait', 'file:open': 'file:open', 'mail:send': 'mail:send', 'vscode:open': 'vscode:open',
+  'screen:wait': 'screen:wait', 'screen:frame': 'screen:frame', 'file:open': 'file:open', 'mail:send': 'mail:send', 'vscode:open': 'vscode:open',
 };
 const SCREEN_APPROVAL_ACTION = /^screen:(look|click|type|key|scroll|drag|launch|focus|wait)$/;
+const FRAME_SESSION_MS = 2 * 60 * 1000;
 
 function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, isTrustedSender }) {
+  let frameSession = null;
   const secretStore = secrets || { get: () => null, set: () => { throw new Error('The secrets store is not ready.'); }, remove: () => {} };
   const mailConfig = () => {
     const raw = secretStore.get(MAIL_CONFIG_KEY);
@@ -156,6 +159,16 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
       try {
         let req = rawReq && typeof rawReq === 'object' ? rawReq : {};
         const action = HOST_APPROVAL_ACTIONS[name];
+        if (name === 'screen:frame') {
+          if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can ask for this action.');
+          const senderId = e && e.sender ? e.sender.id : undefined;
+          if (!frameSession || frameSession.senderId !== senderId || frameSession.until <= Date.now()) {
+            if (!grants || typeof grants.authorize !== 'function') throw new Error('Host approvals are not ready, so the action was not run.');
+            await grants.authorize({ action: 'screen:frame', params: req, senderId, grantId: req.grantId });
+            frameSession = { senderId, until: Date.now() + FRAME_SESSION_MS };
+          }
+          return await fn(req);
+        }
         if (action) {
           if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can ask for this action.');
           const screenAction = SCREEN_APPROVAL_ACTION.test(name);

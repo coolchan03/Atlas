@@ -5,15 +5,48 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Lead } from './publicLeads';
+import { leadPageKey, type Lead, type LeadAccessScope } from './publicLeads';
 
 export type LeadStatus = 'new' | 'saved' | 'dismissed';
 export type LeadSavedAs = 'client' | 'prospect' | 'job';
 
+/** Why a lead matched the search: the words and a plain score. Never a guarantee that the poster is buying. */
+export interface LeadQualification {
+  query: string;
+  matchedTerms: string[];
+  score: number;
+  basis: 'query-match' | 'source-result';
+}
+
+/** Honest scope label: only public pages were read, without login or private groups. */
+export const LEAD_ACCESS_SCOPE: LeadAccessScope = 'public-only';
+
+const STOP_WORDS = new Set(['the', 'and', 'for', 'with', 'you', 'your', 'are', 'who', 'want', 'need', 'needs', 'from', 'that', 'this', 'have', 'has', 'our', 'their', 'looking', 'hire', 'hiring']);
+
+/** Matches the search words against the lead title, snippet and place. Pure. */
+export function qualifyLead(lead: Lead, query: string): LeadQualification {
+  const terms = [...new Set(query.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP_WORDS.has(w)))];
+  const haystack = `${lead.title} ${lead.snippet ?? ''} ${lead.place}`.toLowerCase();
+  const matchedTerms = terms.filter((term) => haystack.includes(term));
+  return {
+    query,
+    matchedTerms,
+    score: terms.length ? Number((matchedTerms.length / terms.length).toFixed(2)) : 0,
+    basis: matchedTerms.length ? 'query-match' : 'source-result',
+  };
+}
+
 export interface StoredLead extends Lead {
   /** The search words that found this lead. */
   query: string;
+  /** When this device found the lead. */
   foundAt: number;
+  /** When this device read and stored the lead; always present for new records. */
+  retrievedAt: number;
+  /** Public source scope; logged-in groups and private chats are never read. */
+  accessScope: LeadAccessScope;
+  /** Why this lead matched the search. */
+  qualification: LeadQualification;
   status: LeadStatus;
   savedAs?: LeadSavedAs;
 }
@@ -25,7 +58,6 @@ export const leadScope = (projectId?: string): string => projectId || 'device';
 export const leadsOf = (byProject: Record<string, StoredLead[]>, projectId?: string): StoredLead[] =>
   byProject[leadScope(projectId)] ?? EMPTY;
 
-const pageKey = (url: string): string => url.replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
 
 interface LeadState {
   byProject: Record<string, StoredLead[]>;
@@ -47,15 +79,23 @@ export const useLeads = create<LeadState>()(persist((set, get) => ({
     const key = leadScope(meta.projectId);
     const existing = leadsOf(get().byProject, meta.projectId);
     const ids = new Set(existing.map((l) => l.id));
-    const urls = new Set(existing.map((l) => pageKey(l.url)));
+    const urls = new Set(existing.map((l) => leadPageKey(l.url)));
     const now = meta.now ?? Date.now();
     const fresh: StoredLead[] = [];
     for (const lead of incoming) {
-      const url = pageKey(lead.url);
-      if (ids.has(lead.id) || urls.has(url)) continue;
+      const url = leadPageKey(lead.url);
+      if (ids.has(lead.id) || (url && urls.has(url))) continue;
       ids.add(lead.id);
       if (url) urls.add(url);
-      fresh.push({ ...lead, query: meta.query, foundAt: now, status: 'new' });
+      fresh.push({
+        ...lead,
+        query: meta.query,
+        foundAt: now,
+        retrievedAt: now,
+        accessScope: LEAD_ACCESS_SCOPE,
+        qualification: qualifyLead(lead, meta.query),
+        status: 'new',
+      });
     }
     if (fresh.length) {
       const next = [...fresh, ...existing];

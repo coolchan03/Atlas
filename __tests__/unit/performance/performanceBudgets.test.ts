@@ -1,5 +1,6 @@
 import {
-  buildBaselines, buildPerformanceReport, checkSample, detectRegressions, summariseValues, validateSamples,
+  buildBaselines, buildDeviceModelDashboard, buildPerformanceProvenance, buildPerformanceReport, checkSample,
+  detectRegressions, summariseValues, samplesFromMeasuredTrace, validateSamples,
   DEVICE_CLASSES, METRIC_IDS, PERFORMANCE_METRICS, PROVISIONAL_BUDGETS,
   type PerformanceSample,
 } from '../../../src/services/performance';
@@ -11,7 +12,7 @@ const sample = (over: Partial<PerformanceSample> = {}): PerformanceSample => ({
 describe('performance metrics and budgets (H27)', () => {
   it('defines all seven audit metrics and proposes a budget for every metric and device class', () => {
     expect(METRIC_IDS).toEqual([
-      'cold_start_ms', 'prompt_first_token_ms', 'tool_success_rate', 'memory_mb',
+      'cold_start_ms', 'prompt_first_token_ms', 'tool_success_rate', 'tool_latency_ms', 'memory_mb',
       'thermal_throttles_per_hour', 'battery_pct_per_hour', 'crash_free_rate',
     ]);
     expect(DEVICE_CLASSES).toHaveLength(5);
@@ -136,7 +137,7 @@ describe('regression checks and release report (H27)', () => {
     expect(report.proposedBudgets).toBe(true);
     expect(report.samples).toHaveLength(6);
     expect(report.rejected).toHaveLength(1);
-    expect(report.metricsWithoutSamples).toEqual(['prompt_first_token_ms', 'memory_mb', 'thermal_throttles_per_hour', 'battery_pct_per_hour', 'crash_free_rate']);
+    expect(report.metricsWithoutSamples).toEqual(['prompt_first_token_ms', 'tool_latency_ms', 'memory_mb', 'thermal_throttles_per_hour', 'battery_pct_per_hour', 'crash_free_rate']);
     expect(report.deviceClassesWithoutSamples).toEqual(['phone-mid', 'phone-high', 'tablet']);
 
     const coldRow = report.budgets.find((r) => r.metric === 'cold_start_ms' && r.deviceClass === 'phone-low');
@@ -164,5 +165,48 @@ describe('regression checks and release report (H27)', () => {
     expect(empty.regressions.regressions).toEqual([]);
     expect(empty.markdown).toContain('Recorded samples: 0 valid, 0 rejected.');
     expect(empty.markdown).toContain('No regression was found');
+  });
+});
+
+describe('per-device/model dashboard and trace provenance (N21)', () => {
+  it('groups samples by device, model and backend and keeps all provenance fields', () => {
+    const samples: PerformanceSample[] = [
+      sample({ metric: 'cold_start_ms', value: 5000, deviceClass: 'phone-mid', device: 'Pixel 9', model: 'qwen-7b', backend: 'cpu', build: '0.0.601', osVersion: 'Android 16', dataset: 'bench-a' }),
+      sample({ metric: 'cold_start_ms', value: 5400, deviceClass: 'phone-mid', device: 'Pixel 9', model: 'qwen-7b', backend: 'cpu', build: '0.0.601', osVersion: 'Android 16', dataset: 'bench-a' }),
+      sample({ metric: 'memory_mb', value: 1800, deviceClass: 'phone-mid', device: 'Pixel 9', model: 'qwen-7b', backend: 'cpu', build: '0.0.601', osVersion: 'Android 16', dataset: 'bench-a' }),
+      sample({ metric: 'cold_start_ms', value: 3000, deviceClass: 'phone-mid', model: 'gemma-4b', backend: 'cpu', build: '0.0.601', source: 'imported' }),
+    ];
+    const rows = buildDeviceModelDashboard(samples);
+    expect(rows).toHaveLength(2);
+    const qwen = rows.find((row) => row.model === 'qwen-7b')!;
+    expect(qwen).toMatchObject({ device: 'Pixel 9', backend: 'cpu', build: '0.0.601', osVersion: 'Android 16', datasets: ['bench-a'], samples: 3, measuredSamples: 3, importedSamples: 0 });
+    expect(qwen.metrics.find((item) => item.metric === 'cold_start_ms')).toMatchObject({ samples: 2, measuredSamples: 2, importedSamples: 0 });
+    expect(qwen.metrics.find((item) => item.metric === 'cold_start_ms')?.stats.median).toBe(5200);
+    expect(qwen.missingMetrics).toContain('tool_latency_ms');
+    const imported = rows.find((row) => row.model === 'gemma-4b')!;
+    expect(imported).toMatchObject({ importedSamples: 1, measuredSamples: 0, device: 'Unknown device' });
+    const provenance = buildPerformanceProvenance(samples);
+    expect(provenance).toMatchObject({ totalSamples: 4, measuredSamples: 3, importedSamples: 1, devices: ['Pixel 9'], models: ['gemma-4b', 'qwen-7b'], datasets: ['bench-a'] });
+    const report = buildPerformanceReport({ samples });
+    expect(report.markdown).toContain('## Per-device and model dashboard');
+    expect(report.markdown).toContain('Pixel 9 / qwen-7b / cpu');
+    expect(report.markdown).toContain('Datasets: bench-a');
+    expect(report.markdown).toContain('### Provenance');
+    const empty = buildPerformanceReport({ samples: [] });
+    expect(empty.deviceModels).toEqual([]);
+    expect(empty.markdown).toContain('No measured device/model traces have been recorded yet');
+  });
+
+  it('turns only present, valid measured trace fields into samples', () => {
+    const samples = samplesFromMeasuredTrace({
+      deviceClass: 'phone-high', device: 'Pixel 10', model: 'qwen-7b', backend: 'gpu', build: '0.0.601',
+      osVersion: 'Android 16', dataset: 'nightly-1', at: '2026-12-22T10:00:00.000Z',
+      coldStartMs: 3200, promptFirstTokenMs: 450, toolLatencyMs: 120, toolSuccessRate: 0.96,
+      peakMemoryMb: 2400, crashFreeRate: 0.99, batteryPctPerHour: -1,
+    });
+    expect(samples).toHaveLength(6);
+    expect(samples.every((item) => item.source === 'measured' && item.dataset === 'nightly-1' && item.osVersion === 'Android 16')).toBe(true);
+    expect(samples.find((item) => item.metric === 'tool_latency_ms')).toMatchObject({ value: 120, model: 'qwen-7b' });
+    expect(samples.some((item) => item.metric === 'battery_pct_per_hour')).toBe(false);
   });
 });

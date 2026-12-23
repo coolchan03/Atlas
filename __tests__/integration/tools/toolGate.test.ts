@@ -21,6 +21,7 @@ function runDenied(call: ToolCall, chatId: string | undefined, run: () => Promis
 }
 
 beforeEach(() => {
+  startTurn(CHAT);
   useToolApprovals.setState({ allowedByChat: {} });
   useToolAudit.setState({ entries: [] });
   useToolKillSwitch.setState({ engaged: false });
@@ -36,11 +37,13 @@ describe('tool approval policy', () => {
 
     await runGatedTool(read, CHAT, run);
     expect(run).toHaveBeenCalledTimes(1);
+    startTurn(CHAT);
     expect((await runDenied(open, CHAT, run)).error).toMatch(/did not allow the "manage_document" tool/);
     expect((await runDenied(save, CHAT, run)).error).toMatch(/did not allow the "manage_document" tool/);
 
     useToolApprovals.getState().allowForChat(CHAT, 'manage_document');
     await runGatedTool(open, CHAT, run);
+    startTurn(CHAT);
     await runGatedTool(save, CHAT, run);
     expect(run).toHaveBeenCalledTimes(3);
   });
@@ -253,29 +256,37 @@ describe('text fetched from outside', () => {
     expect(add).toHaveBeenCalledTimes(1);
   });
 
-  it('still lets Agent mode use the browser page after reading it: click, type and fill are browser steps, not actions on fetched text', async () => {
+  it('blocks browser steps after reading outside text unless the person message asked for the step', async () => {
     const CHAT_BROWSE = 'chat-fetch-browse';
     useToolApprovals.getState().allowForChat(CHAT_BROWSE, 'browse_open');
     useToolApprovals.getState().allowForChat(CHAT_BROWSE, 'browse_click');
     useToolApprovals.getState().allowForChat(CHAT_BROWSE, 'browse_type');
     await runGatedTool({ id: 'b1', name: 'browse_open', arguments: { url: 'https://example.com' } }, CHAT_BROWSE, async () => doneResult('browse_open'));
     const click = jest.fn(async () => doneResult('browse_click'));
-    const clicked = await runGatedTool({ id: 'b2', name: 'browse_click', arguments: { element: 1 } }, CHAT_BROWSE, click);
-    expect(click).toHaveBeenCalledTimes(1);
+    const blocked = await runGatedTool({ id: 'b2', name: 'browse_click', arguments: { element: 1 } }, CHAT_BROWSE, click);
+    expect(click).not.toHaveBeenCalled();
+    expect(blocked.error).toMatch(/did not ask for this action/);
+    const asked = { context: { userMessage: 'Fill in the form on this site and submit it' } };
+    const click2 = jest.fn(async () => doneResult('browse_click'));
+    const clicked = await runGatedTool({ id: 'b3', name: 'browse_click', arguments: { element: 1 }, ...asked }, CHAT_BROWSE, click2);
+    expect(click2).toHaveBeenCalledTimes(1);
     expect(clicked.error).toBeUndefined();
     const type = jest.fn(async () => doneResult('browse_type'));
-    const typed = await runGatedTool({ id: 'b3', name: 'browse_type', arguments: { field: 1, text: 'hello' } }, CHAT_BROWSE, type);
+    const typed = await runGatedTool({ id: 'b4', name: 'browse_type', arguments: { field: 1, text: 'hello' }, ...asked }, CHAT_BROWSE, type);
     expect(type).toHaveBeenCalledTimes(1);
     expect(typed.error).toBeUndefined();
   });
 
-  it('still lets the Coder write local project files after reading reference text, because local code writes need no approval', async () => {
+  it('blocks local project writes after reading reference text unless the person message asked for the change', async () => {
     const CHAT_CODE = 'chat-fetch-code';
     useToolApprovals.getState().allowForChat(CHAT_CODE, 'read_url');
     await runGatedTool({ id: 'r2', name: 'read_url', arguments: { url: 'https://example.com/docs' } }, CHAT_CODE, async () => doneResult('read_url'));
     const run = jest.fn(async () => doneResult('coding_task'));
-    const ok = await runGatedTool({ id: 'c2', name: 'coding_task', arguments: { task: 'Build the page from the docs' } }, CHAT_CODE, run);
+    const blocked = await runGatedTool({ id: 'c2', name: 'coding_task', arguments: { task: 'Build the page from the docs' } }, CHAT_CODE, run);
+    expect(run).not.toHaveBeenCalled();
+    expect(blocked.error).toMatch(/did not ask for this action/);
+    const asked = await runGatedTool({ id: 'c3', name: 'coding_task', arguments: { task: 'Build the page from the docs' }, context: { userMessage: 'Build the page from the docs' } }, CHAT_CODE, run);
     expect(run).toHaveBeenCalledTimes(1);
-    expect(ok.error).toBeUndefined();
+    expect(asked.error).toBeUndefined();
   });
 });

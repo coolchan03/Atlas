@@ -236,3 +236,6 @@ export function matchPairs(items: Item[], n = 5): Item[] {
   }
   return out;
 }
+
+/** What the learner has picked so far, and whether the answer was checked. */
+export interface Attempt { value: string; checked: boolean }

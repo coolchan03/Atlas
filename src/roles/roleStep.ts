@@ -9,11 +9,11 @@ import { useChatStore } from '../stores/chatStore';
 import type { Message } from '../types';
 import { classifyTool } from '../services/tools/toolPolicy';
 import { sharedOutcomeFromResult, sharedPermission } from '../services/shared';
-import { runToolLoop } from '../services/generationToolLoop';
+import { runRegisteredToolLoop } from '../services/toolLoopRegistry';
 import { activateChatJob, clearActiveJobFor } from '../execution/chatExecution';
 import { getActiveRoleJobId } from './roleJobContext';
 import type { ToolResult } from '../services/tools/types';
-import { ROLE_QUESTION_TOOL } from './roleTools';
+import { ROLE_QUESTION_TOOL } from './roleConstants';
 import { isActionRole, type RoleProfile } from './roleProfile';
 import type { StepExecutor, StepResult } from './roleRunner';
 import { argsHash, receiptPreview, type RoleReceipt } from './roleReceipts';
@@ -56,14 +56,14 @@ async function reviewTurn(taskId: string, goal: string, result: string): Promise
   const conversationId = chat.createConversation('role', 'Role review', undefined, true);
   let reply = '';
   try {
-    await runToolLoop({
+    await runRegisteredToolLoop({
       conversationId,
       messages: [{ id: `role-review-${taskId}`, role: 'user', content: reviewPrompt(goal, result), timestamp: Date.now() }],
       enabledToolIds: [],
       callbacks: {},
       isAborted: () => false,
       onThinkingDone: () => {},
-      onFinalResponse: (content) => { reply = content; },
+      onFinalResponse: (content: string) => { reply = content; },
     });
   } finally {
     chat.deleteConversation(conversationId);
@@ -127,17 +127,17 @@ export function makeStepExecutor(deps: StepExecutorDeps = {}): StepExecutor {
       { id: `role-user-${task.id}`, role: 'user', content: userText, timestamp: now },
     ];
     try {
-      await runToolLoop({
+      await runRegisteredToolLoop({
         conversationId,
         messages,
         enabledToolIds: allowedStepTools(profile),
         callbacks: {
-          onToolCallStart: (name, args) => {
+          onToolCallStart: (name: string, args: Record<string, any>) => {
             if (name === ROLE_QUESTION_TOOL) seen.question = String(args?.question ?? '').trim() || 'The role needs your answer.';
             else receiptState.open = { name, argsHash: argsHash(args), risk: classifyTool(name, args) };
             deps.onTool?.(name);
           },
-          onToolCallComplete: (name, result) => {
+          onToolCallComplete: (name: string, result: ToolResult) => {
             deps.onTool?.(null);
             if (name === ROLE_QUESTION_TOOL) return;
             receiptState.call += 1;
@@ -150,7 +150,7 @@ export function makeStepExecutor(deps: StepExecutorDeps = {}): StepExecutor {
         // Ends the turn after the hand-off call, so the model does not keep going past its question.
         isAborted: () => seen.question !== null,
         onThinkingDone: () => {},
-        onFinalResponse: (content) => { seen.answer = content.trim(); },
+        onFinalResponse: (content: string) => { seen.answer = content.trim(); },
       });
     } finally {
       if (ledgerJobId) clearActiveJobFor(conversationId);

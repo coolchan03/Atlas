@@ -7,11 +7,14 @@ import { createApprovalDesk } from './telegramApprovals';
 import { handleUpdate, type BridgeDeps } from './telegramBridge';
 import { registerRemoteAsker } from './remoteApprovals';
 import { useTelegram } from './telegramStore';
+import { CHANNEL_TOOL_SCOPE, messageRequestsComputerTools, toolLimitationFor } from './toolScope';
 
-/** Telegram is conversational only: no tools run from a Telegram message, and polling runs only while the app is open or "Always on" allows it (audit C13). */
-export const TELEGRAM_TOOL_SCOPE = 'conversational' as const;
+/** Telegram is conversational only: no tools run from a Telegram message, and polling runs only while the app is open or "Always on" allows it (audit C13/N13). */
+export const TELEGRAM_TOOL_SCOPE = CHANNEL_TOOL_SCOPE;
 export const TELEGRAM_BACKGROUND = 'app-open-or-always-on' as const;
-export const TELEGRAM_ASK_SYSTEM = 'You are Shelly, answering a message the person sent from Telegram on their phone. Answer in plain text, briefly, with no tables. You cannot use tools from here; if the task needs files, commands or the web, say what to do on the computer.';
+export const TELEGRAM_TOOL_LIMITATION = toolLimitationFor('Telegram');
+export const telegramMessageNeedsTools = messageRequestsComputerTools;
+export const TELEGRAM_ASK_SYSTEM = `${TELEGRAM_TOOL_LIMITATION} You answer in plain text, briefly, with no tables. You cannot use tools from here; if the task needs files, commands, the web, the browser or the calendar, say plainly that Telegram messages cannot run tools and tell the person to use Atlantis on the computer.`;
 
 function newId(): string {
   const chars = 'abcdefghijkmnpqrstuvwxyz23456789';

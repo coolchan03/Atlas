@@ -17,6 +17,7 @@ import { applySecrets, localSecrets } from './secrets';
 import { audioOnPhone, receiveAudio, sendMissingAudio } from './audio';
 import { audioChunk, docPiece, voiceRefChunk } from './payloads';
 import { syncLog } from './syncLog';
+import { registerForgetDeletion } from './undoRegistry';
 import { receiveVoiceRef, sendMissingVoiceRefs, voiceRefsOnPhone } from './voiceReferences';
 import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, receiveDocInfo, sendMissingDocs, INLINE_BYTES } from './projectDocs';
 import { useRecordings } from '../../atlasRecorder/store';
@@ -478,6 +479,7 @@ class NearbySyncService {
   }
 }
 export const nearbySync = new NearbySyncService();
+registerForgetDeletion((kind, id) => nearbySync.forgetDeletion(kind, id));
 
 export const qrScanAvailable = Platform.OS === 'android' && Boolean(NativeModules.AtlasQrScanner);
 

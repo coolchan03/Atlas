@@ -8,7 +8,9 @@ function attachWithReply(svc: BrowserService, loads: string[]) {
     load: (url) => loads.push(url),
     run: (script) => {
       const requestId = /var REQ = "([^"]+)"/.exec(script)?.[1];
-      if (requestId) queueMicrotask(() => svc.receive(JSON.stringify({ atlas: 'browser', requestId, ok: true, snapshot: SNAPSHOT })));
+      const action = /var OP = "([^"]+)"/.exec(script)?.[1];
+      const epoch = Number(/var EPOCH = (\d+)/.exec(script)?.[1] ?? 0);
+      if (requestId) queueMicrotask(() => svc.receive(JSON.stringify({ atlas: 'browser', requestId, action, epoch, origin: 'https://example.com', ok: true, snapshot: SNAPSHOT })));
     },
   });
 }

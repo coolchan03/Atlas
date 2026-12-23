@@ -28,7 +28,7 @@ const IGNORED_KEYS = new Set(['approved', 'enabled', 'grantId', 'id']);
 const ACTIONS = new Set([
   'shell:run', 'shell:start',
   'screen:look', 'screen:click', 'screen:type', 'screen:key', 'screen:scroll', 'screen:drag',
-  'screen:launch', 'screen:focus', 'screen:wait',
+  'screen:launch', 'screen:focus', 'screen:wait', 'screen:frame',
   'file:open', 'mail:send', 'vscode:open', 'voice:start',
 ]);
 
@@ -58,7 +58,7 @@ function describeAction(action, rawParams) {
           `Command:\n${command || '(empty)'}`,
           `Folder:\n${cwd || '(home folder)'}`,
           folders ? `Allowed folders: ${folders}` : 'Allowed folders: no limit was set in the app.',
-          'Atlantis will run it in PowerShell inside a Windows job with memory, CPU, process-count and time limits. Commands that wipe drives, change security settings or shut down the PC are refused.',
+          'Atlantis will run it in PowerShell inside a Windows job and AppContainer sandbox with memory, CPU, process-count and time limits. The container can use only the trusted folders shown above (the working folder when no list is set) plus a private temp folder; system folders stay readable through Windows. Commands that wipe drives, change security settings or shut down the PC are refused.',
         ].join('\n\n'),
       };
     case 'screen:look':
@@ -84,6 +84,8 @@ function describeAction(action, rawParams) {
       return { title: 'Switch to another window?', detail: `Atlantis will bring window number ${clean(p.window, 12)} from the last look to the front.` };
     case 'screen:wait':
       return { title: 'Wait on the screen?', detail: `Atlantis will wait ${clean(p.seconds ?? 1, 12)} seconds, then look at the screen.` };
+    case 'screen:frame':
+      return { title: 'Share your screen with Atlantis?', detail: 'Atlantis will capture a small screen preview and one frame for the video call. Screen sharing in this call stops after 2 minutes and asks again after that.' };
     case 'file:open':
       return { title: 'Open this file or folder?', detail: `Atlantis will open it in its Windows app:\n\n${clean(p.path, 600)}` };
     case 'vscode:open':
@@ -98,7 +100,7 @@ function describeAction(action, rawParams) {
         ].join('\n\n'),
       };
     case 'voice:start':
-      return { title: 'Start the voice service?', detail: `Atlantis will start:\n\n${clean(p.command, 400) || '(default voice program)'} ${list(Array.isArray(p.args) ? p.args : [])}` };
+      return { title: 'Start the voice service?', detail: `Atlantis will start:\n\n${clean(p.command, 400) || '(default voice program)'} ${list(Array.isArray(p.args) ? p.args : [])}\n\nData folder:\n${clean(p.dataDir, 500) || '(the Atlantis voice folder)'}` };
     default:
       throw grantError('This action cannot be approved by the host.', 'APPROVAL_UNSUPPORTED');
   }
@@ -180,10 +182,17 @@ function createGrants({ confirm, now = Date.now, ttlMs = DEFAULT_TTL_MS } = {}) 
     if (typeof action !== 'string' || !ACTIONS.has(action)) throw grantError('This action cannot be approved by the host.', 'APPROVAL_UNSUPPORTED');
   }
 
+  function checkSender(senderId) {
+    if (typeof senderId !== 'string' && typeof senderId !== 'number') {
+      throw grantError('The sender of this action is not known.', 'APPROVAL_UNSUPPORTED');
+    }
+  }
+
   /** Asks the person now and returns one unused single-use grant. */
   async function issue({ action, params = {}, senderId } = {}) {
     prune();
     checkAction(action);
+    checkSender(senderId);
     const description = { ...describeAction(action, params), action };
     if (!(await ask(description))) throw grantError('The person did not allow this action.', 'APPROVAL_DENIED');
     return addGrantsMap(action, params, senderId, now());
@@ -197,6 +206,7 @@ function createGrants({ confirm, now = Date.now, ttlMs = DEFAULT_TTL_MS } = {}) 
   async function authorize({ action, params = {}, senderId, grantId } = {}) {
     prune();
     checkAction(action);
+    checkSender(senderId);
     if (grantId !== undefined && grantId !== null && grantId !== '') {
       const grant = typeof grantId === 'string' ? grants.get(grantId) : undefined;
       if (!grant || grant.used || grant.expiresAt <= now() || grant.senderId !== senderId

@@ -8,7 +8,7 @@
  * A saved receipt with a side-effecting tool call stops a resumed turn instead of repeating the change.
  */
 import { askModel } from '../study/engine';
-import { applyAgentModel } from '../agents/agentModel';
+import { withFrozenAgentModel } from '../agents/agentModel';
 import { runToolLoop } from '../services/generationToolLoop';
 import { useAppStore } from '../stores/appStore';
 import { useChatStore } from '../stores/chatStore';
@@ -21,7 +21,7 @@ import type { Message } from '../types';
 import { argsHash, isSideEffectRisk, receiptPreview } from '../roles/roleReceipts';
 import type { RunJournal } from './journal';
 import { TeamReplyError } from './jsonReply';
-import { scopeForMember, toolReceiptKey } from './scope';
+import { isAutoApprovedTeamTool, scopeForMember, teamAutoApprovedTools, toolReceiptKey } from './scope';
 import type { TeamMember, TeamPhase, TeamReceipt } from './types';
 
 export interface NativeMemberTurnOptions {
@@ -66,8 +66,9 @@ async function runWithTools(args: { member: TeamMember; prompt: string; opts: Na
   const conversationId = chat.createConversation(useAppStore.getState().activeModelId ?? '', 'Team member turn', undefined, true);
   if (opts.ledgerJobId) activateChatJob(conversationId, opts.ledgerJobId);
   if (opts.allowApproval) {
-    // Use the one shared permission rule to find which tools need a yes, then pre-approve them for this turn.
-    const preApproved = tools.filter((name) => sharedPermission({ tool: name, path: 'team', allowedTools: tools }).needsApproval);
+    // Only safe reversible writes are pre-approved by the team toggle. Sends, finance, deletes and commands keep
+    // asking the person, and the tool gate writes the audit entry (audit N20).
+    const preApproved = teamAutoApprovedTools(tools);
     if (preApproved.length > 0) allowToolsForChat(conversationId, preApproved);
   }
   const now = Date.now();
@@ -101,7 +102,8 @@ async function runWithTools(args: { member: TeamMember; prompt: string; opts: Na
           state.last = { name, argsHash: argsHash(callArgs), risk, index: state.callIndex };
           opts.journal?.setActive({ memberId: member.id, tool: name });
           const needsPerson = sharedPermission({ tool: name, args: callArgs, path: 'team', allowedTools: tools }).needsApproval;
-          opts.onPhase?.(needsPerson && !opts.allowApproval ? 'awaiting_permission' : 'running');
+          const autoApproved = !!opts.allowApproval && isAutoApprovedTeamTool(name);
+          opts.onPhase?.(needsPerson && !autoApproved ? 'awaiting_permission' : 'running');
         },
         onToolCallComplete: (name, result) => {
           recordResult(name, result);
@@ -124,12 +126,14 @@ async function runWithTools(args: { member: TeamMember; prompt: string; opts: Na
 
 /** Runs one member turn: text only when the member has no allowed tools, else the shared native tool pipeline. */
 export async function runNativeMemberTurn(member: TeamMember, prompt: string, opts: NativeMemberTurnOptions): Promise<string> {
-  // A team member that names an agent runs on that agent's preferred model when it can be loaded (audit AG08).
-  if (member.agentId) await applyAgentModel(member.agentId);
-  const scoped = scopeForMember(member, { blockAll: opts.blockAll });
-  if (scoped.tools.length === 0) {
-    opts.onPhase?.('thinking');
-    return (await askModel(opts.system, prompt)).trim();
-  }
-  return runWithTools({ member, prompt, opts, tools: scoped.tools, budget: scoped.budget });
+  // Freeze this member's preferred model (audit AG08/N03) inside a serialized model lease, so parallel workers
+  // cannot swap the active model or use the local engine at the same time as another member.
+  return withFrozenAgentModel(member.agentId, async () => {
+    const scoped = scopeForMember(member, { blockAll: opts.blockAll });
+    if (scoped.tools.length === 0) {
+      opts.onPhase?.('thinking');
+      return (await askModel(opts.system, prompt)).trim();
+    }
+    return runWithTools({ member, prompt, opts, tools: scoped.tools, budget: scoped.budget });
+  });
 }

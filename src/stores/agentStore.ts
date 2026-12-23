@@ -13,7 +13,10 @@ import { normalizeProjectChatOverrides, replyLengthTokens, type ProjectChatOverr
 import { inBackgroundWork } from '../services/backgroundWork';
 import { AGENT_LESSONS_CHARS, relevantLessons } from '../learning/experts';
 import { neutralizePhoneClaims } from '../agents/sessionFacts';
-import type { AgentMemoryRecord } from '../agents/agentMemory';
+import { registerActiveAgentOverrides } from '../agents/activeAgentOverrides';
+import { registerAgentModelRuntime } from '../agents/agentModelRuntime';
+
+export { isHiddenAgent, isPal } from '../agents/agentRules';
 
 /**
  * Agents (Atlas): reusable personas, each with its own system prompt.
@@ -21,57 +24,10 @@ import type { AgentMemoryRecord } from '../agents/agentMemory';
  * WHO answers and HOW. The active agent's prompt is used in every chat; a project's
  * own instructions (if any) are added underneath.
  */
-export interface Agent {
-  id: string;
-  name: string;
-  description: string;
-  systemPrompt: string;
-  /** Learned by learning mode (manager-approved). Added under the system prompt. Editable. */
-  lessons?: string;
-  /** Per-agent model settings. Unset = use the global settings. */
-  temperature?: number;
-  topP?: number;
-  maxTokens?: number;
-  repeatPenalty?: number;
-  /** Context length takes effect when the model next loads (it is set when the agent is chosen). */
-  contextLength?: number;
-  /** Facts the user asked this agent to remember (on this phone only). Kept in sync with memoryRecords. */
-  memories?: string[];
-  /** Reviewable memory records: provenance, owner agent, retention, approval and sync flags (audit AG14). */
-  memoryRecords?: AgentMemoryRecord[];
-  configurationHistory?: import('../configuration/checkpoints').AgentCheckpoint[];
-  labCase?: import('../learning/agentLab').LabCase;
-  labRuns?: import('../learning/agentLab').LabRun[];
-  /** Preferred text model: chosen automatically when this agent is picked. Unset = keep the current model. */
-  modelId?: string;
-  /** Voice profile used to read this agent's replies aloud. Unset = the saved voice. */
-  voiceProfileId?: string;
-  /** Per-agent tool list (e.g. web_search). Unset = use the global tool toggles. */
-  enabledTools?: string[];
-  /** Whether other agents may ask this one (the Assistant asks, with the person's OK each time). Unset = yes for working agents, never for pals and the Therapist. */
-  consultable?: boolean;
-  /** A specialist: kept out of the chat and Home pickers, listed under Specialists on the Agents screen. Only agents whose prompt really changes the answers (safety facts, citing exact words) are shipped this way. */
-  hidden?: boolean;
-  /** 'pal' = a character to talk to or role-play with (Friend, Jake). Unset = a working agent, except the two pals Atlas ships. */
-  kind?: 'agent' | 'pal';
-  /** A project folder whose documents this agent uses in every new chat (a chat that is already in a project keeps its own). */
-  projectId?: string;
-  /** Names of Skills (from the skill library) this agent specialises in. They apply even if the person never added them to Skills. */
-  skills?: string[];
-  /** Quick facts about the pal character for reference (shown on their edit screen). */
-  palProfile?: { age?: string; occupation?: string; origin?: string; appearance?: string };
-  createdAt: string;
-  updatedAt: string;
-}
+import type { Agent } from '../agents/agentTypes';
+export type { Agent } from '../agents/agentTypes';
 
 const now = () => new Date().toISOString();
-
-const SHIPPED_PALS = ['friend', 'jock-boyfriend'];
-/** Pals are characters for role-play and company; agents are for getting work done. */
-export const isPal = (a: Pick<Agent, 'id' | 'kind'>): boolean => (a.kind ? a.kind === 'pal' : SHIPPED_PALS.includes(a.id));
-
-/** Specialists are kept out of the chat and Home pickers. */
-export const isHiddenAgent = (a: Pick<Agent, 'id' | 'hidden'>): boolean => !!a.hidden || a.id === 'field-id';
 
 /** The Writer's own tools: the style check and memory. Nothing else is sent with its messages. */
 const WRITER_TOOLS = ['check_writing_style', 'remember'];
@@ -397,7 +353,7 @@ export const useAgentStore = create<AgentState>()(
         set({ agents: remaining, archivedAgents, activeAgentId: s.activeAgentId === id ? null : s.activeAgentId });
         if (mode === 'archive') return; // chats keep their agentId and resolve the archived snapshot
         try {
-          const chats = require('./chatStore').useChatStore.getState();
+          const chats = require('./storeRefs').chatStoreRef().getState();
           const next = mode === 'reassign' && options?.reassignTo && remaining.some((x) => x.id === options.reassignTo) ? options.reassignTo : null;
           chats.reassignConversations(id, next);
         } catch (skippedError) { logIgnored('agentStore.ts deleteAgent')(skippedError); }
@@ -553,7 +509,18 @@ export function agentPromptWithLessons(agent: Agent, selectedMemories?: string[]
   const haystack = context ?? `${agent.name}\n${agent.systemPrompt}`;
   const lessons = relevantLessons(agent.lessons?.trim() ?? '', haystack, AGENT_LESSONS_CHARS);
   let p = lessons ? `${base}\n\nLessons learned from practice (follow these):\n${lessons}` : base;
-  const memories: string[] = selectedMemories ?? require('../services/memoryPrompt').defaultAgentMemories(agent);
+  let memories: string[];
+  if (selectedMemories !== undefined) memories = selectedMemories;
+  else {
+    let chat: any; let project: any;
+    try {
+      const refs = require('./storeRefs');
+      const cs = refs.chatStoreRef().getState();
+      chat = cs.conversations.find((c: { id: string }) => c.id === cs.activeConversationId);
+      project = chat?.projectId ? refs.projectStoreRef().getState().getProject(chat.projectId) : undefined;
+    } catch { /* stores not ready */ }
+    memories = require('../services/memoryPrompt').defaultAgentMemories(agent, { chat, project, conversationId: chat?.id });
+  }
   if (memories.length) p += `\n\nWhat you know about the user (they asked you to remember):\n${memories.map((m: string) => '- '.concat(String(m))).join('\n')}`;
   return p;
 }
@@ -616,8 +583,22 @@ export function activeAgentOverrides(): { temperature?: number; topP?: number; m
 /** Tools for the effective agent, or null to use the app-wide toggles. @public */
 export function activeAgentTools(): string[] | null {
   try {
-    const { liveEffectiveContext } = require('../agents/effectiveAgent') as typeof import('../agents/effectiveAgent');
-    const ctx = liveEffectiveContext();
+    const refs = require('./storeRefs');
+    const chatState = refs.chatStoreRef().getState();
+    const open = chatState.conversations.find((c: { id: string }) => c.id === chatState.activeConversationId);
+    const project = open?.projectId ? refs.projectStoreRef().getState().getProject(open.projectId) : undefined;
+    const state = useAgentStore.getState();
+    let safeMode = false; let appDefaults: string[] = [];
+    try {
+      const settings = require('./appStore').useAppStore.getState().settings;
+      safeMode = !!settings?.safeMode;
+      appDefaults = settings?.enabledTools ?? [];
+    } catch { /* app store not ready */ }
+    const { resolveEffectiveContext } = require('../agents/effectiveAgent') as typeof import('../agents/effectiveAgent');
+    const ctx = resolveEffectiveContext({
+      chat: open ?? null, project: project ?? null, agents: state.agents,
+      activeAgentId: state.activeAgentId, archivedAgents: state.archivedAgents, safeMode, appDefaults,
+    });
     return ctx.agentTools ? [...ctx.agentTools] : null;
   } catch {
     const { activeAgentId, agents } = useAgentStore.getState();
@@ -659,3 +640,48 @@ function applyContextLength(ctx: number): void {
   } catch (skippedError) { /* ignore */ logIgnored('agentStore.ts line 515')(skippedError); }
 }
 
+
+
+/*
+ * Store-owned runtime hooks. The services and agent model helper read these registries, so they do not
+ * import the stores and create dependency cycles.
+ */
+try { require('./storeRefs').registerAgentStore(useAgentStore); } catch { /* store refs not ready */ }
+registerActiveAgentOverrides(activeAgentOverrides);
+registerAgentModelRuntime({
+  world: () => {
+    let localModels: Array<{ id: string; name?: string }> = [];
+    let currentLocalModelId: string | null = null;
+    try {
+      const app = require('./appStore').useAppStore.getState();
+      localModels = app.downloadedModels.map((m: { id: string; name?: string }) => ({ id: m.id, name: m.name }));
+      currentLocalModelId = app.activeModelId;
+    } catch { /* app store not ready */ }
+    let activeRemoteModelId: string | null = null;
+    let servers: Array<{ id: string; name?: string }> = [];
+    let discoveredModels: Record<string, Array<{ id: string; name?: string }>> = {};
+    try {
+      const remote = require('./remoteServerStore').useRemoteServerStore.getState();
+      activeRemoteModelId = remote.activeRemoteTextModelId;
+      servers = remote.servers.map((server: { id: string; name?: string }) => ({ id: server.id, name: server.name }));
+      discoveredModels = remote.discoveredModels as Record<string, Array<{ id: string; name?: string }>>;
+    } catch { /* remote store not ready */ }
+    return { localModels, currentLocalModelId, activeRemoteModelId, servers, discoveredModels };
+  },
+  findAgent: (id) => {
+    const live = useAgentStore.getState();
+    return live.agents.find((a) => a.id === id) ?? live.archivedAgents?.[id];
+  },
+  setLocal: (modelId) => {
+    try { require('./remoteServerStore').useRemoteServerStore.getState().setActiveRemoteTextModelId(null); } catch { /* remote store not ready */ }
+    require('./appStore').useAppStore.getState().setActiveModelId(modelId);
+    try {
+      const hooks = require('../bootstrap/hookRegistry');
+      hooks.callHook(hooks.HOOKS.agentModelChosen, modelId);
+    } catch { /* hook registry not loaded */ }
+  },
+  setRemote: async (serverId, modelId) => {
+    const manager = require('../services/remoteServerManager') as typeof import('../services/remoteServerManager');
+    await manager.remoteServerManager.setActiveRemoteTextModel(serverId, modelId);
+  },
+});

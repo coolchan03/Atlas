@@ -10,8 +10,23 @@ import { isHiddenAgent, isPal, type Agent } from '../stores/agentStore';
 import { applyProjectScope, toolSections } from '../services/tools/chatTools';
 import type { ToolDefinition } from '../services/tools/types';
 import { ATLAS_AGENT_ID } from './atlasWorkspace';
+import { isBuiltInAgent } from './agentArt';
 
 export interface DirectorySection { id: 'agents' | 'specialists' | 'pals'; title: string; hint: string; agents: Agent[] }
+
+export type AgentFilterId = 'all' | 'agents' | 'specialists' | 'pals' | 'favorites' | 'builtin' | 'custom';
+export interface AgentFilter { id: AgentFilterId; label: string }
+
+/** Gallery filter chips (blueprint addendum C01). */
+export const AGENT_FILTERS: AgentFilter[] = [
+  { id: 'all', label: 'All' },
+  { id: 'agents', label: 'Agents' },
+  { id: 'specialists', label: 'Specialists' },
+  { id: 'pals', label: 'Pals' },
+  { id: 'favorites', label: 'Favorites' },
+  { id: 'builtin', label: 'Built-in' },
+  { id: 'custom', label: 'Custom' },
+];
 
 const byName = (a: Agent, b: Agent) => a.name.localeCompare(b.name);
 
@@ -20,18 +35,39 @@ const matches = (a: Agent, query: string): boolean => {
   return !q || a.name.toLowerCase().includes(q) || (a.description ?? '').toLowerCase().includes(q);
 };
 
+/** True when an agent fits a gallery filter. Pure, so the screen and tests agree. */
+export function agentMatchesFilter(agent: Agent, filter: AgentFilterId): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'agents') return !isPal(agent) && !isHiddenAgent(agent);
+  if (filter === 'specialists') return !isPal(agent) && isHiddenAgent(agent);
+  if (filter === 'pals') return isPal(agent);
+  if (filter === 'favorites') return agent.favorite === true;
+  if (filter === 'builtin') return isBuiltInAgent(agent.id);
+  return !isBuiltInAgent(agent.id);
+}
+
+/** Flat list for counts and tests: Atlas is left out because it has its own card. */
+export function filterDirectoryAgents(agents: Agent[], query = '', filter: AgentFilterId = 'all'): Agent[] {
+  return agents
+    .filter((a) => a.id !== ATLAS_AGENT_ID && agentMatchesFilter(a, filter) && matches(a, query))
+    .sort(byName);
+}
+
 /**
  * The directory's lists. Atlas is left out of them: it has its own card at the top (its own presentation). Empty sections
- * are kept only when there is no search, so the person sees where a new agent or pal would go.
+ * are kept only when there is no search or filter, so the person sees where a new agent or pal would go.
  */
-export function directorySections(agents: Agent[], query = ''): DirectorySection[] {
-  const listed = agents.filter((a) => a.id !== ATLAS_AGENT_ID && matches(a, query));
+export function directorySections(agents: Agent[], query = '', filter: AgentFilterId = 'all'): DirectorySection[] {
+  const listed = filterDirectoryAgents(agents, query, filter);
   const sections: DirectorySection[] = [
-    { id: 'agents', title: 'Agents', hint: 'Get work done', agents: listed.filter((a) => !isPal(a) && !isHiddenAgent(a)).sort(byName) },
-    { id: 'specialists', title: 'Specialists', hint: 'Experts other agents and the helpers can ask', agents: listed.filter((a) => !isPal(a) && isHiddenAgent(a)).sort(byName) },
-    { id: 'pals', title: 'Pals', hint: 'Characters to talk or role-play with', agents: listed.filter(isPal).sort(byName) },
+    { id: 'agents', title: 'Agents', hint: 'Get work done', agents: listed.filter((a) => !isPal(a) && !isHiddenAgent(a)) },
+    { id: 'specialists', title: 'Specialists', hint: 'Experts other agents and the helpers can ask', agents: listed.filter((a) => !isPal(a) && isHiddenAgent(a)) },
+    { id: 'pals', title: 'Pals', hint: 'Characters to talk or role-play with', agents: listed.filter(isPal) },
   ];
-  return query.trim() ? sections.filter((s) => s.agents.length) : sections.filter((s) => s.id !== 'specialists' || s.agents.length);
+  const narrowed = !!query.trim() || filter !== 'all';
+  if (!narrowed) return sections.filter((s) => s.id !== 'specialists' || s.agents.length);
+  const roleSection = filter === 'agents' ? 'agents' : filter === 'specialists' ? 'specialists' : filter === 'pals' ? 'pals' : null;
+  return (roleSection ? sections.filter((s) => s.id === roleSection) : sections).filter((s) => s.agents.length);
 }
 
 /** Atlas, if the store has it (it ships with the app); shown even when a search does not match, because it is the emergency agent. */

@@ -5,10 +5,12 @@ beforeEach(() => useJobs.setState({ jobs: [] }));
 
 it('saves a posting, moves it along and lists it', async () => {
   expect(await runJobTool({ action: 'add', posting: 'Staff Accountant at Lakeside Health\nGAAP' })).toMatch(/Saved Staff Accountant at Lakeside Health/);
-  expect(await runJobTool({ action: 'stage', job: 'Lakeside', stage: 'applied' })).toMatch(/applied/);
-  const [job] = useJobs.getState().jobs;
-  expect(job.appliedAt).toBeDefined();
-  expect(await runJobTool({ action: 'list' })).toMatch(/Applied/);
+  // N11: the applied stage cannot bypass the recorded submission and its real confirmation identifier.
+  await expect(runJobTool({ action: 'stage', job: 'Lakeside', stage: 'applied' })).rejects.toThrow(/recorded submission with a real confirmation identifier/);
+  expect(useJobs.getState().jobs[0].stage).not.toBe('applied');
+  expect(useJobs.getState().jobs[0].appliedAt).toBeUndefined();
+  expect(await runJobTool({ action: 'stage', job: 'Lakeside', stage: 'interview' })).toMatch(/interview/);
+  expect(await runJobTool({ action: 'list' })).toMatch(/Interview/);
   expect(await runJobTool({ action: 'follow_up', job: 'Lakeside Health', date: '2026-12-20' })).toMatch(/2026-12-20/);
   expect(new Date(useJobs.getState().jobs[0].followUpAt!).getDate()).toBe(20);
 });

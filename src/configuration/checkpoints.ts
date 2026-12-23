@@ -1,18 +1,14 @@
 import type { Agent } from '../stores/agentStore';
-import type { Project } from '../types';
+import type { AgentCheckpointSettings, Checkpoint, Project, ProjectCheckpointSettings } from '../types';
 
-type AgentSettings = Pick<Agent, 'name' | 'description' | 'systemPrompt' | 'lessons' | 'temperature' | 'topP' | 'maxTokens' | 'repeatPenalty' | 'contextLength' | 'modelId' | 'voiceProfileId' | 'enabledTools' | 'consultable' | 'projectId' | 'skills'>;
-type ProjectSettings = Pick<Project, 'name' | 'description' | 'systemPrompt' | 'defaultAgentId' | 'answerLength' | 'chatOverrides' | 'citeBooks' | 'verifiedAnswers' | 'sourceRules' | 'sourceGuide' | 'profileId' | 'customProfile' | 'allowLearningActivities'>;
-export interface Checkpoint<T> { id: string; at: number; settings: T }
-export type AgentCheckpoint = Checkpoint<AgentSettings>;
-export type ProjectCheckpoint = Checkpoint<ProjectSettings>;
+export type { AgentCheckpoint, AgentCheckpointSettings, Checkpoint, ProjectCheckpoint, ProjectCheckpointSettings } from '../types';
 
-export function agentSettings(a: Agent): AgentSettings {
+export function agentSettings(a: Agent): AgentCheckpointSettings {
   // Explicit allowlist: never include identity, private memories, history or credentials.
   const { name, description, systemPrompt, lessons, temperature, topP, maxTokens, repeatPenalty, contextLength, modelId, voiceProfileId, enabledTools, consultable, projectId, skills } = a;
   return { name, description, systemPrompt, lessons, temperature, topP, maxTokens, repeatPenalty, contextLength, modelId, voiceProfileId, enabledTools: enabledTools?.slice(), consultable, projectId, skills: skills?.slice() };
 }
-export function projectSettings(p: Project): ProjectSettings {
+export function projectSettings(p: Project): ProjectCheckpointSettings {
   const { name, description, systemPrompt, defaultAgentId, answerLength, chatOverrides, citeBooks, verifiedAnswers, sourceRules, sourceGuide, profileId, customProfile, allowLearningActivities } = p;
   return { name, description, systemPrompt, defaultAgentId, answerLength, chatOverrides: chatOverrides ? { ...chatOverrides } : undefined, citeBooks, verifiedAnswers, sourceRules, sourceGuide, profileId, customProfile, allowLearningActivities };
 }

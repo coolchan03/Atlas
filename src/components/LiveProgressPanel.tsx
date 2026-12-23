@@ -14,6 +14,8 @@ import { StepProgressList } from '../workflows/StepProgressList';
 import type { ProgressItem } from '../workflows/stepProgress';
 import { usePlanStore } from '../plans/workPlan';
 import { ShellyArt } from '../assistant/ShellyArt';
+import { AgentStatusBadge } from './AgentStatusBadge';
+import { statusFromPhase } from '../design/shellyStates';
 
 /** Finished lines kept in view while the run goes on; older ones fold into a count. */
 const SHOWN = 4;
@@ -45,6 +47,15 @@ const StepLine: React.FC<{ step: LiveStep; colors: any; now: number }> = ({ step
   );
 };
 
+/** The plain status for an active run: derived from the running step or phase, never from a made-up percent. */
+function runStatus(run: LiveRun, step?: LiveStep): { status: ReturnType<typeof statusFromPhase>; detail?: string } {
+  const text = step?.text ?? run.phase ?? '';
+  return {
+    status: text.trim() ? statusFromPhase(text) : 'working',
+    detail: step?.detail || run.detail,
+  };
+}
+
 /** The live view of one run. Shows nothing when there is no run, or it ended. */
 export const LiveProgressPanel: React.FC<{
   runKey: string | null | undefined; planChatId?: string | null; testID?: string;
@@ -70,8 +81,10 @@ export const LiveProgressPanel: React.FC<{
   const shown = open ? finished : finished.slice(-SHOWN);
   const hidden = finished.length - shown.length;
   const phaseStuck = phaseStuckHint(run, now);
+  const current = runStatus(run, running[0]);
   return (
     <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={testID} accessibilityLiveRegion="polite">
+      <AgentStatusBadge compact status={current.status} detail={current.detail} testID={`${testID}-status`} />
       {hidden > 0 && (
         <TouchableOpacity onPress={() => setOpen(true)} accessibilityRole="button" testID={`${testID}-more`}>
           <Text style={[styles.why, { color: colors.primary }]}>{hidden} earlier {hidden === 1 ? 'step' : 'steps'}; show all</Text>
@@ -121,7 +134,7 @@ export const RunSummaryCard: React.FC<{ runKey: string | null | undefined; testI
     <View style={[styles.summary, { borderColor: colors.border }]} testID={testID}>
       <TouchableOpacity style={styles.row} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={`${testID}-toggle`}>
         {failed.length || run.stopped
-          ? <Icon name="alert-circle" size={14} color={colors.error} />
+          ? <ShellyArt size={24} variant="alert" decorative testID="shelly-alert-art" />
           : <ShellyArt size={24} variant="celebrate" testID="shelly-celebrate-art" />}
         <Text style={[styles.line, styles.grow, { color: colors.textSecondary }]}>{line}</Text>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={13} color={colors.textMuted} />

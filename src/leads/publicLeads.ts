@@ -6,6 +6,7 @@
  */
 
 export type LeadSource = 'reddit' | 'craigslist' | 'hackernews' | 'remotive' | 'web';
+export type LeadAccessScope = 'public-only';
 
 export interface Lead {
   id: string;
@@ -185,12 +186,20 @@ export function leadsFromWebResults(results: WebHit[], platforms?: readonly stri
   return leads;
 }
 
-/** Drops duplicates by id or by page address, keeps the first, and keeps the list in the order it was read. */
+/** Stable key for a lead page: ignores scheme, www, tracking query words, hash and a trailing slash, but keeps identifying query words such as id or v. */
+export function leadPageKey(url: string): string {
+  const clean = String(url ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/#.*$/, '');
+  const [base, query = ''] = clean.split('?');
+  const kept = query.split('&').filter((part) => part && !/^(utm_[^=]*|fbclid|gclid|mc_[^=]*|ref|source|si)=/.test(part)).join('&');
+  return (kept ? `${base}?${kept}` : base).replace(/\/+$/, '');
+}
+
+/** Drops duplicates by id or normalized page address, keeps the first and the original order. */
 export function uniqueLeads(leads: Lead[]): Lead[] {
   const seenIds = new Set<string>();
   const seenUrls = new Set<string>();
   return leads.filter((l) => {
-    const url = l.url.replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+    const url = leadPageKey(l.url);
     if (seenIds.has(l.id) || (url && seenUrls.has(url))) return false;
     seenIds.add(l.id);
     if (url) seenUrls.add(url);

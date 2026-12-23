@@ -1,9 +1,15 @@
 /**
  * Builds the canonical deliverable of a team run: the final text or files, a revision number, the real test results, the
  * open findings and who verified it. Pure, so the workbench and tests read the same truth as the runner.
+ *
+ * Verification is evidence-based (audit N02): deterministic checks and real executor receipts count. Tests written by a
+ * model or claimed in a worker reply are shown with their provenance but can never make a deliverable "verified".
  */
 import { runCheck } from './checks';
-import type { CheckHit, Finding, TeamArtifact, TeamCheck, TeamDeliverable, TeamMode, TeamTestResult, WorkstreamSummary } from './types';
+import type {
+  CheckHit, Finding, TeamArtifact, TeamArtifactExport, TeamCheck, TeamDeliverable, TeamMode, TeamTestProvenance,
+  TeamTestResult, WorkstreamSummary,
+} from './types';
 
 export interface DeliverableInput {
   teamName: string;
@@ -22,6 +28,25 @@ export interface DeliverableInput {
   reviewerUsed?: boolean;
   paused?: boolean;
   error?: string;
+  artifactExport?: TeamArtifactExport;
+}
+
+const EXECUTED_PROVENANCE: readonly TeamTestProvenance[] = ['check', 'executor'];
+
+/** True only for a test that really ran: a deterministic check or an executor receipt with captured evidence. */
+export function isExecutedTest(test: TeamTestResult): boolean {
+  if (test.executed !== true) return false;
+  if (test.provenance === 'check') return true;
+  return test.provenance === 'executor' && !!test.evidence?.trim();
+}
+
+/** Normalizes tests supplied by a caller: tests without a real receipt are marked as model claims. */
+export function normalizeWorkerTests(extra: TeamTestResult[]): TeamTestResult[] {
+  return extra.map((test) => {
+    if (isExecutedTest(test)) return { ...test, executed: true };
+    const claim = test.provenance === 'worker-claim' ? 'worker-claim' : 'model-claim';
+    return { ...test, provenance: claim, executed: false };
+  });
 }
 
 /** Runs every deterministic check on the final text and turns each into a pass/fail test result. */
@@ -29,12 +54,13 @@ export function testsForDeliverable(args: { checks: TeamCheck[]; draft: string; 
   const { checks, draft, documents = [], claimHits = [], extra = [] } = args;
   const tests: TeamTestResult[] = checks.map((check) => {
     const hits = runCheck(check, draft, documents);
+    const base = { name: check.name, provenance: 'check' as const, executed: true, evidence: `deterministic check ${check.id}` };
     return hits.length === 0
-      ? { name: check.name, passed: true }
-      : { name: check.name, passed: false, detail: hits.map((h) => h.issue).join('; ') };
+      ? { ...base, passed: true }
+      : { ...base, passed: false, detail: hits.map((h) => h.issue).join('; ') };
   });
-  if (claimHits.length > 0) tests.push({ name: 'Claim check', passed: false, detail: claimHits.map((h) => h.issue).join('; ') });
-  return [...tests, ...extra];
+  if (claimHits.length > 0) tests.push({ name: 'Claim check', passed: false, detail: claimHits.map((h) => h.issue).join('; '), provenance: 'check', executed: true, evidence: 'claim check' });
+  return [...tests, ...normalizeWorkerTests(extra)];
 }
 
 /** The text of the final deliverable: merged files when there are files, else reports, else the draft. */
@@ -56,15 +82,21 @@ const shortTitle = (teamName: string, task: string): string => {
 
 function deliverableStatus(args: { input: DeliverableInput; open: string[]; tests: TeamTestResult[]; content: string }): TeamDeliverable['status'] {
   const { input, open, tests, content } = args;
-  if (input.status === 'error' || input.error) return content.trim() && (input.draft?.trim() || input.workstreams?.length) ? 'partial' : 'blocked';
-  if (open.length > 0 || tests.some((t) => !t.passed) || input.paused) return 'partial';
-  return 'verified';
+  const hasContent = content.trim().length > 0;
+  if (input.status === 'error' || input.error) return hasContent && (input.draft?.trim() || input.workstreams?.length || input.artifacts?.length) ? 'partial' : 'blocked';
+  if (open.length > 0 || input.paused || tests.some((t) => !t.passed)) return 'partial';
+  const executed = tests.filter((t) => isExecutedTest(t) && EXECUTED_PROVENANCE.includes(t.provenance as TeamTestProvenance));
+  if (executed.length > 0 && executed.every((t) => t.passed)) return 'verified';
+  if (input.reviewerUsed) return 'reviewed';
+  const claimsOnly = tests.some((t) => !isExecutedTest(t));
+  if (claimsOnly || (input.artifacts?.length ?? 0) > 0) return 'unverified';
+  return hasContent ? 'draft' : 'unverified';
 }
 
-function verifiedByFor(input: DeliverableInput, status: TeamDeliverable['status'], tests: TeamTestResult[]): TeamDeliverable['verifiedBy'] {
-  if (status === 'blocked') return 'none';
-  if (input.reviewerUsed || input.mode !== 'parallel') return 'reviewer';
-  return tests.length > 0 && tests.every((t) => t.passed) ? 'checks' : 'none';
+function verifiedByFor(status: TeamDeliverable['status']): TeamDeliverable['verifiedBy'] {
+  if (status === 'verified') return 'checks';
+  if (status === 'reviewed') return 'reviewer';
+  return 'none';
 }
 
 /** Builds the canonical deliverable for a finished, paused or failed team run. */
@@ -75,7 +107,7 @@ export function buildTeamDeliverable(input: DeliverableInput): TeamDeliverable {
   const content = deliverableContent(input);
   const status = deliverableStatus({ input, open, tests, content });
   const kind: TeamDeliverable['kind'] = artifacts.length > 0 ? 'diff' : input.workstreams?.length ? 'report' : 'document';
-  const verifiedBy = verifiedByFor(input, status, tests);
+  const verifiedBy = verifiedByFor(status);
   return {
     id: `deliverable-${Date.now()}`,
     kind,
@@ -87,6 +119,7 @@ export function buildTeamDeliverable(input: DeliverableInput): TeamDeliverable {
     tests,
     openFindings: open,
     artifacts,
+    ...(input.artifactExport ? { artifactExport: input.artifactExport } : {}),
     createdAt: new Date().toISOString(),
   };
 }

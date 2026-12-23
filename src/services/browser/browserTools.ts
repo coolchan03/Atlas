@@ -78,18 +78,38 @@ async function browserPageControl(name: string, args: Record<string, unknown>): 
   return null;
 }
 
+const tabLine = (tabs: Array<{ id: string; url: string; title: string; active: boolean }>): string =>
+  tabs.map((t) => `${t.active ? '*' : '-'} ${t.id} ${t.title || t.url || '(blank)'}`).join('\n') || 'No tabs are open.';
+
+async function openPage(args: Record<string, unknown>): Promise<string> {
+  const raw = String(args.url ?? '').trim();
+  if (!raw) throw new Error('Missing required parameter: url');
+  const newTab = args.newTab === true || args.newTab === 'true';
+  const url = normalizeBrowseUrl(raw);
+  const snap = newTab ? await browserService.openTab(url) : await browserService.open(url, requestOpen);
+  return formatSnapshot(snap);
+}
+
+async function tabControl(args: Record<string, unknown>): Promise<string> {
+  const action = String(args.action ?? 'list');
+  if (action === 'list') return tabLine(browserService.listTabs());
+  const id = String(args.id ?? '').trim();
+  if (!id) throw new Error('Give the id of the tab from browse_tabs list.');
+  if (action === 'close') return tabLine(await browserService.closeTab(id));
+  if (action === 'switch') return tabLine(await browserService.switchTab(id));
+  throw new Error('Say list, switch or close for the tab action.');
+}
+
 async function dispatchBrowserTool(name: string, args: Record<string, unknown>): Promise<string> {
   const pageControl = await browserPageControl(name, args);
   if (pageControl !== null) return pageControl;
   switch (name) {
     case 'browse_autofill':
       return autofill(String(args.job ?? '').trim());
-    case 'browse_open': {
-      const raw = String(args.url ?? '').trim();
-      if (!raw) throw new Error('Missing required parameter: url');
-      const snap = await browserService.open(normalizeBrowseUrl(raw), requestOpen);
-      return formatSnapshot(snap);
-    }
+    case 'browse_open':
+      return openPage(args);
+    case 'browse_tabs':
+      return tabControl(args);
     case 'browse_read': {
       const page = Number(args.page);
       const find = String(args.find ?? '').trim();

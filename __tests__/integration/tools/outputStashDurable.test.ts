@@ -12,7 +12,7 @@ jest.mock('react-native-fs', () => ({
 }));
 
 import {
-  bindOutputStashJob, clearStash, hydrateOutputStash, outputStashHydrated, runReadToolOutput, stashOutput, stashedOutput,
+  bindOutputStashJob, clearStash, hydrateOutputStash, outputStashHydrated, outputStashStatus, runReadToolOutput, stashOutput, stashedOutput,
 } from '../../../src/services/tools/outputStash';
 
 describe('durable large tool results (A06)', () => {
@@ -39,9 +39,34 @@ describe('durable large tool results (A06)', () => {
     expect(outputStashHydrated()).toBe(true);
     expect(stashedOutput(id)?.text).toContain('TOTAL owed 42');
     expect(runReadToolOutput({ id, offset: 0 })).toContain('Next: offset 8000');
+    // Retention and encryption state are explicit for a durable entry.
+    expect(outputStashStatus(id)).toMatchObject({ durable: true, retention: 'durable', sensitive: false, encryption: 'none' });
+    expect(outputStashStatus(id)?.persistedAt).toBeGreaterThan(0);
 
     // The same tool call id maps to the same stored result after a restart.
     expect(stashOutput('read_file', text, 'call-stash-1')).toBe(id);
+  });
+
+  it('refuses durable plaintext for a sensitive result when device encryption is unavailable', async () => {
+    const secretText = `rows\napi_key=sk-live-secret-value\n${'x'.repeat(200)}`;
+    const id = stashOutput('email', secretText, 'call-secret');
+    await hydrateOutputStash();
+    const status = outputStashStatus(id);
+    expect(status).toMatchObject({ durable: false, retention: 'session', sensitive: true, encryption: 'refused' });
+    expect(status?.refusedReason).toContain('Device encryption is unavailable');
+    expect([...mockFiles.keys()].some((path) => path.includes(id))).toBe(false);
+    // The session copy still works and says plainly that it will not be saved.
+    expect(runReadToolOutput({ id, offset: 0 })).toContain('Not saved for recovery');
+    expect(runReadToolOutput({ id, query: 'api_key' })).toContain('Not saved for recovery');
+    // After a restart nothing sensitive comes back from disk.
+    clearStash();
+    expect(await hydrateOutputStash()).toBe(0);
+    expect(stashedOutput(id)).toBeUndefined();
+  });
+
+  it('marks an explicit sensitive flag as refused without relying on text patterns', async () => {
+    const id = stashOutput('read_file', 'ordinary looking notes', { callId: 'call-explicit', sensitive: true });
+    expect(outputStashStatus(id)).toMatchObject({ sensitive: true, encryption: 'refused', durable: false });
   });
 
   it('can load one exact result id for a recovered job even when it is not the newest entry', async () => {

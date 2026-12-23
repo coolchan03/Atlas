@@ -4,11 +4,10 @@
  */
 import DeviceInfo from 'react-native-device-info';
 import { CUSTOM_SOURCES } from '../customSources';
-import type { DataSource, Permission } from '../design';
-import type { FormulaContext } from './values';
+import type { DataSource } from '../design';
+import type { CanvasPermission, FormulaContext } from './canvasTypes';
+export type { CanvasPermission } from './canvasTypes';
 
-/** The canvas widget adds one permission to the designer's: showing chat titles on the home screen. */
-export type CanvasPermission = Permission | 'chats' | 'web';
 export interface CanvasSource { id: string; label: string; needs: CanvasPermission[]; read: () => Promise<string[]> }
 
 const WEATHER_MS = 30 * 60 * 1000;

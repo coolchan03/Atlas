@@ -134,7 +134,7 @@ const AgentModeBanner: React.FC<{ colors: ColorsType; onPress?: () => void }> = 
     accessibilityLabel={`Agent mode is on. Shelly can use ${agentModeShort()}. Open chat settings to turn it off.`}
     style={[bannerStyles.row, bannerStyles.agent, { borderColor: colors.primary }]}
   >
-    <Icon name="cpu" size={16} color={colors.primary} />
+    <ShellyArt size={24} variant="desk" decorative testID="agent-mode-shelly-art" />
     <View style={bannerStyles.grow}>
       <Text style={[bannerStyles.title, { color: colors.primary }]}>Agent mode</Text>
       <Text style={[bannerStyles.note, { color: colors.textSecondary }]}>{agentModeBannerNote()}</Text>
@@ -149,7 +149,7 @@ const CodingModeBanner: React.FC<{ colors: ColorsType }> = ({ colors }) => (
     accessibilityLabel={`Coding mode. ${codingModeBannerNote()}`}
     style={[bannerStyles.row, bannerStyles.agent, { borderColor: colors.border }]}
   >
-    <Icon name="code" size={16} color={colors.primary} />
+    <ShellyArt size={24} variant="coding" decorative testID="coding-mode-shelly-art" />
     <View style={bannerStyles.grow}>
       <Text style={[bannerStyles.title, { color: colors.text }]}>Coding mode</Text>
       <Text style={[bannerStyles.note, { color: colors.textSecondary }]}>{codingModeBannerNote()}</Text>

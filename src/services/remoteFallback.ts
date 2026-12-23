@@ -6,7 +6,7 @@
  * to the real remote providers for both plain streaming replies and tool-calling turns.
  */
 import type { Message } from '../types';
-import { activeAgentOverrides } from '../stores/agentStore';
+import { activeAgentOverrides } from '../agents/activeAgentOverrides';
 import { useAppStore, useRemoteServerStore } from '../stores';
 import { providerRegistry } from './providers';
 import { createOpenAIProvider } from './providers/openAICompatibleProvider';

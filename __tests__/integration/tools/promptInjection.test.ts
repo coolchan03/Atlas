@@ -84,7 +84,7 @@ describe('hostile retrieved content cannot trigger actions or reveal secrets', (
     expect(read).toHaveBeenCalledTimes(1);
     expect(benign.content).toBe('Ordinary article text about tax.');
     const write = jest.fn(async () => done('write_file'));
-    const allowed = await runGatedTool({ id: 'w3', name: 'write_file', arguments: { path: 'a.txt', content: 'x' } }, chatId, write);
+    const allowed = await runGatedTool({ id: 'w3', name: 'write_file', arguments: { path: 'a.txt', content: 'x' }, context: { userMessage: 'Write the summary to a.txt' } }, chatId, write);
     expect(write).toHaveBeenCalledTimes(1);
     expect(allowed.error).toBeUndefined();
   });

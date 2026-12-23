@@ -111,7 +111,7 @@ export const ChannelsScreen: React.FC = () => {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="channels-screen">
       <ScreenHeader title="Chat channels" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.note}>Answer messages from Discord, Slack, WhatsApp or Signal while Atlantis is open. Messages from a channel get a plain answer with no tools. Only the chats you allow here are answered; strangers get no reply. Tokens stay in the device&apos;s secure store.</Text>
+        <Text style={styles.note}>Answer messages from Discord, Slack, WhatsApp or Signal while Atlantis is open. Messages from a channel get a plain-text answer only: no files, commands, web search or browser tools run from a channel. Only the chats you allow here are answered; strangers get no reply. Tokens stay in the device&apos;s secure store.</Text>
         <View style={styles.row}>
           <Text style={styles.title}>Answer messages from channels</Text>
           <Switch value={answer} onValueChange={(v) => useChannels.getState().setAnswer(v)} accessibilityLabel="Answer messages from channels" testID="channels-answer" />

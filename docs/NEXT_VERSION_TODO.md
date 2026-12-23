@@ -2,9 +2,14 @@
 
 Last checked in code: 22 December 2026 for the list below. Audit work on 23 December 2026 is in the section at the top and in `docs/AUDIT_IMPLEMENTATION_2026-12-23.md`. This file lists what is still open and what is already built. It does not claim a device, Windows or browser test. See `docs/KNOWN_ISSUES.md`, `docs/CHANGELOG.md` and `docs/RELEASE_AUDIT_2026-12-22.md`.
 
-## Audit implementation, 23 December 2026 (uncommitted, branch `freebuff/0e20c949530b4fcfbef92472`)
+## Audit implementation, 23 December 2026 (wave 1 committed `95ff705e3`; wave 2 committed `933e9acf`, branch `freebuff/0e20c949530b4fcfbef92472`)
 
-Status per item is in `docs/AUDIT_IMPLEMENTATION_2026-12-23.md`. Full Jest, root typecheck, ESLint, web and desktop builds, desktop Node tests and a web preview check were run (results are at the end of the tracker). Android, iOS and Windows installer builds could not run in this Linux workspace (no Java/Android SDK, Xcode, wine or real Windows PC). No phone or two-device test was run.
+Status per item is in `docs/AUDIT_IMPLEMENTATION_2026-12-23.md`. Wave 1 and wave 2 code changes are committed; wave 2 focused local checks passed (root typecheck, ESLint 0 errors, dependency-cruiser 0 violations, focused unit/integration/rendered suites, desktop Node tests). Android, iOS and Windows installer builds still cannot run in this Linux workspace (no Java/Android SDK, Xcode, wine or real Windows PC). No phone, real Windows, real account or two-device test was run. The commits are local only (the pre-push hook runs 1,563 related test suites and exceeded the 5-minute cloud command limit), so the remote branch remained at `95ff705e3`; the repaired Playwright web smoke and new CI runs for `933e9acf` were not triggered yet.
+
+Wave 2 (live development deep audit N01-N22) adds: zero dependency cycles and direct `@pdf-lib/standard-fonts` dependency; truthful Team deliverables and artifact diff/rollback controls; per-member model clamp; ledger reconciliation with idempotency and no auto-replay for external effects; Windows AppContainer/trusted grants and IPC adversarial tests; fail-closed encrypted output stash; browser tabs and visual fallback; scoped specialist research tools; truthful OCR unavailable state; honest job submission confirmation; lead qualification/provenance; channel limitations; release manifest gate in all publishers; per-device/model performance dashboard and measured trace store; expanded release smoke matrix; and web/PWA nearby smoke navigation repair.
+
+Still pending before any stable release: real device performance traces for the dashboard, real Windows AppContainer/IPC run, real phone/account/two-device checks, Playwright web smoke pass in CI, new Core Audit run pass on `933e9acf`, and real `docs/release-evidence/<platform>.json` files. Do not add fake evidence.
+
 
 Built in code and tested with focused suites:
 

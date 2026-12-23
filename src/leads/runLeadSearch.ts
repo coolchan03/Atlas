@@ -66,12 +66,18 @@ export async function runLeadSearch(input: FindLeadsInput): Promise<LeadSearchRe
 
 const clip = (text: string, n: number): string => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
 
-/** Plain lines for one lead: source, title, link and a short piece of the post. */
+/** Plain lines for one lead: source, title, link, a short piece of the post, access scope and match details. */
 export function formatLeadLines(leads: Array<Lead | StoredLead>, limit = 12): string {
   return leads.slice(0, limit).map((lead, i) => {
     const where = lead.source === 'web' ? `${leadSourceLabel(lead.source)} (${lead.place})` : leadSourceLabel(lead.source);
     const snippet = lead.snippet ? `\n   ${clip(lead.snippet, 180)}` : '';
-    return `${i + 1}. [${where}] ${lead.title}\n   ${lead.url}${snippet}`;
+    const stored = lead as StoredLead;
+    const scope = stored.accessScope ?? 'public-only';
+    const found = typeof stored.foundAt === 'number' && Number.isFinite(stored.foundAt) ? new Date(stored.foundAt).toISOString().slice(0, 10) : 'unknown';
+    const match = stored.qualification
+      ? `; match: ${stored.qualification.matchedTerms.join(', ') || 'source result'} (${Math.round(stored.qualification.score * 100)}%)`
+      : '';
+    return `${i + 1}. [${where}] ${lead.title}\n   ${lead.url}${snippet}\n   Access: ${scope}; found: ${found}${match}`;
   }).join('\n');
 }
 

@@ -2,7 +2,7 @@
  * Scope rules for a team member: what it may reach and spend in one turn. Pure: the runner passes the results to the
  * model pipeline, and the legacy turn adapter and native pipeline check them before a tool runs.
  */
-import { classifyTool } from '../services/tools/toolPolicy';
+import { classifyTool, needsApproval } from '../services/tools/toolPolicy';
 import { sharedPermission } from '../services/shared/permission';
 import { useProjectStore } from '../stores/projectStore';
 import { argsHash } from '../roles/roleReceipts';
@@ -115,6 +115,22 @@ export function isProtectedProject(projectId: string | undefined): boolean {
   } catch {
     return false;
   }
+}
+
+/** Tools a broad team member-tools toggle must never pre-approve: sends, finance, deletes and commands always ask a person. */
+const SENSITIVE_TEAM_TOOL = /(^|_)(delete|remove|trash|destroy|drop|overwrite|pay|payment|purchase|transfer|bank|finance|financial|invoice|receipt|statement|tax|reconcile|email|send|post|comment|upload|publish|merge|pull|push|write|shell|ssh|exec|run|browse_click|browse_type|browse_key|autofill|submit|approve)($|_)/i;
+const NEVER_AUTO_APPROVED = new Set(['manage_document']);
+
+/** True when a team toggle may pre-approve this tool for its chat. Only reversible local writes qualify. */
+export function isAutoApprovedTeamTool(name: string): boolean {
+  if (NEVER_AUTO_APPROVED.has(name) || SENSITIVE_TEAM_TOOL.test(name)) return false;
+  const risk = classifyTool(name);
+  return needsApproval(risk) && risk === 'write';
+}
+
+/** Deduplicated safe tools a team toggle can pre-approve; sensitive tools keep asking the person. */
+export function teamAutoApprovedTools(tools: readonly string[]): string[] {
+  return [...new Set(tools)].filter(isAutoApprovedTeamTool);
 }
 
 /** A stable key for a tool call receipt inside one member turn. */

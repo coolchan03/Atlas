@@ -1,7 +1,7 @@
 import { buildJournalContext } from '../journal/journalContext';
 import { memoryCharBudget, selectMemories, type MemoryMode } from './memorySelection';
 import { approvedMemoriesFor, reviewAgentMemories } from '../agents/agentMemory';
-import type { Agent } from '../stores/agentStore';
+import type { Agent } from '../agents/agentTypes';
 import type { Conversation, Project } from '../types';
 
 const JOURNAL_PROMPT_CHARS = 1500;
@@ -43,13 +43,8 @@ export function memoryNotesForPrompt(context: PromptContext, scope: Scope): { ab
     return { about: mode === 'off' ? about : appendJournal(about, budget), agentMemories };
   } catch { return { about: '', agentMemories: [] }; }
 }
-export function defaultAgentMemories(agent: Agent): string[] {
-  try {
-    const cs = require('../stores/chatStore').useChatStore.getState();
-    const chat: Conversation | undefined = cs.conversations.find((c: Conversation) => c.id === cs.activeConversationId);
-    const project = chat?.projectId ? require('../stores/projectStore').useProjectStore.getState().getProject(chat.projectId) : undefined;
-    return memoryNotesForPrompt({ conversationId: cs.activeConversationId ?? undefined }, { chat, project, agent }).agentMemories;
-  } catch { return []; }
+export function defaultAgentMemories(agent: Agent, context: { chat?: Conversation | null; project?: Project | null; conversationId?: string } = {}): string[] {
+  try { return memoryNotesForPrompt({ conversationId: context.conversationId }, { chat: context.chat, project: context.project, agent }).agentMemories; } catch { return []; }
 }
 
 /** One memory scope line: what it holds, whether this chat uses it, and how to inspect or delete it (audit H21). */

@@ -14,7 +14,9 @@ jest.mock('react-native-webview', () => {
     React.useImperativeHandle(ref, () => ({
       injectJavaScript: (script: string) => {
         const requestId = /var REQ = "([^"]+)"/.exec(script)?.[1];
-        const reply = (body: object) => setTimeout(() => props.onMessage?.({ nativeEvent: { data: JSON.stringify({ atlas: 'browser', requestId, ...body }) } }), 0);
+        const action = /var OP = "([^"]+)"/.exec(script)?.[1];
+        const epoch = Number(/var EPOCH = (\d+)/.exec(script)?.[1] ?? 0);
+        const reply = (body: object) => setTimeout(() => props.onMessage?.({ nativeEvent: { data: JSON.stringify({ atlas: 'browser', requestId, action, epoch, origin: 'https://shop.example.com', ...body }) } }), 0);
         if (script.startsWith('window.location.href')) return setTimeout(() => props.onLoadEnd?.({ nativeEvent: { url: 'https://shop.example.com/item' } }), 0);
         if (script.includes('post({ ok: true, snapshot')) {
           return reply({ ok: true, snapshot: { url: 'https://shop.example.com/item', title: 'Item', text: mockPageText, elements: [] } });

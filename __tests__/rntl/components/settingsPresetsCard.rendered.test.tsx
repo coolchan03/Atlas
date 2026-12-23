@@ -27,7 +27,8 @@ describe('SettingsPresetsCard', () => {
     expect(queryByTestId('settings-preset-custom')).toBeNull();
 
     fireEvent.press(getByTestId('settings-preset-simple'));
-    expect(useAppStore.getState().settings.safeMode).toBe(true);
+    expect(useAppStore.getState().settings.safeMode).toBe(false);
     expect(useAppStore.getState().settings).toMatchObject(presetById('simple').patch);
+    expect(presetById('simple').patch).not.toHaveProperty('safeMode');
   });
 });

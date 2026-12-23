@@ -1,4 +1,4 @@
-import type { Agent } from './agentStore';
+import type { Agent } from '../agents/agentTypes';
 
 const at = new Date(0).toISOString();
 

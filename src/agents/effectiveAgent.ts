@@ -11,7 +11,8 @@
  *
  * The result is frozen: it is the effective context for one turn and nothing can change it halfway through a reply.
  */
-import type { Agent } from '../stores/agentStore';
+import type { Agent } from './agentTypes';
+import { toolPresetOf } from '../projects/toolPreset';
 
 export type EffectiveChatLike = {
   id?: string;
@@ -85,64 +86,14 @@ interface LiveAgentState {
   archivedAgents: Record<string, Agent>;
 }
 
-function liveAgents(input: EffectiveAgentInput): LiveAgentState {
-  if (input.agents !== undefined && input.activeAgentId !== undefined && input.archivedAgents !== undefined) {
-    return { agents: input.agents, activeAgentId: input.activeAgentId, archivedAgents: input.archivedAgents };
-  }
-  try {
-    const live = (require('../stores/agentStore') as typeof import('../stores/agentStore')).useAgentStore.getState();
-    return {
-      agents: input.agents ?? live.agents,
-      activeAgentId: input.activeAgentId !== undefined ? input.activeAgentId : live.activeAgentId,
-      archivedAgents: input.archivedAgents ?? live.archivedAgents ?? {},
-    };
-  } catch {
-    return { agents: input.agents ?? [], activeAgentId: input.activeAgentId ?? null, archivedAgents: input.archivedAgents ?? {} };
-  }
-}
-
-function liveChat(input: EffectiveAgentInput): EffectiveChatLike | null {
-  if (input.chat !== undefined) return input.chat;
-  try {
-    const chat = (require('../stores/chatStore') as typeof import('../stores/chatStore')).useChatStore.getState();
-    const id = input.conversationId ?? chat.activeConversationId;
-    return chat.conversations.find((c: { id: string }) => c.id === id) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function liveProject(chat: EffectiveChatLike | null, input: EffectiveAgentInput): EffectiveProjectLike | null {
-  if (input.project !== undefined) return input.project;
-  if (input.projectKind !== undefined) return { kind: input.projectKind };
-  if (!chat?.projectId || chat.isPrivate) return null;
-  try {
-    return (require('../stores/projectStore') as typeof import('../stores/projectStore')).useProjectStore.getState().getProject(chat.projectId) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function liveDefaults(input: EffectiveAgentInput): { safeMode: boolean; appDefaults: string[] } {
-  if (input.safeMode !== undefined && input.appDefaults !== undefined) return { safeMode: input.safeMode, appDefaults: input.appDefaults };
-  try {
-    const settings = (require('../stores/appStore') as typeof import('../stores/appStore')).useAppStore.getState().settings;
-    return {
-      safeMode: input.safeMode ?? !!settings?.safeMode,
-      appDefaults: input.appDefaults ?? settings?.enabledTools ?? [],
-    };
-  } catch {
-    return { safeMode: input.safeMode ?? false, appDefaults: input.appDefaults ?? [] };
-  }
+interface LiveAgentState {
+  agents: Agent[];
+  activeAgentId: string | null;
+  archivedAgents: Record<string, Agent>;
 }
 
 function presetOf(project: EffectiveProjectLike | null): string {
-  try {
-    const { toolPresetOf } = require('../projects/toolPreset') as typeof import('../projects/toolPreset');
-    return toolPresetOf(project?.toolPreset);
-  } catch {
-    return project?.toolPreset || 'act';
-  }
+  return toolPresetOf(project?.toolPreset);
 }
 
 interface Identity {
@@ -222,10 +173,10 @@ function reasoningFor(identity: Identity, toolSource: 'chat' | 'agent' | 'app', 
 
 /** The immutable effective context for a chat, a synthetic chat object, or the open chat. */
 export function resolveEffectiveContext(input: EffectiveAgentInput = {}): EffectiveAgentContext {
-  const chat = liveChat(input);
-  const state = liveAgents(input);
-  const project = liveProject(chat, input);
-  const defaults = liveDefaults(input);
+  const chat = input.chat ?? null;
+  const state: LiveAgentState = { agents: input.agents ?? [], activeAgentId: input.activeAgentId ?? null, archivedAgents: input.archivedAgents ?? {} };
+  const project = input.project !== undefined ? input.project : input.projectKind !== undefined ? { kind: input.projectKind } : null;
+  const defaults = { safeMode: input.safeMode ?? false, appDefaults: input.appDefaults ?? [] };
   const identity = resolveIdentity(chat, state);
   const scope = scopeFlags(chat, project, input);
   const lists = toolListsFor(chat, identity.agent);
@@ -259,11 +210,6 @@ export function resolveEffectiveContext(input: EffectiveAgentInput = {}): Effect
     preferredModelId: identity.agent?.modelId ?? null,
     reasoning: Object.freeze(reasoningFor(identity, lists.toolSource, scope.privateMemory)),
   });
-}
-
-/** Resolve the open chat, or a named chat, from the live stores. */
-export function liveEffectiveContext(conversationId?: string): EffectiveAgentContext {
-  return resolveEffectiveContext(conversationId ? { conversationId } : {});
 }
 
 /** The tool list base for a chat: its own list, else the effective agent's list, else the app defaults. */

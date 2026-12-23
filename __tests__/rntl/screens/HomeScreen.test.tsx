@@ -425,7 +425,7 @@ describe('HomeScreen', () => {
       });
 
       const { getByTestId } = renderHomeScreen();
-      expect(getByTestId('new-chat-button')).toBeTruthy();
+      expect(getByTestId('home-assistant-chat')).toBeTruthy();
     });
 
     it('shows setup card when no text model active and models exist', () => {
@@ -472,7 +472,7 @@ describe('HomeScreen', () => {
       jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(() => undefined);
       const { getByTestId } = renderHomeScreen();
       const alertSpy = jest.spyOn(require('react-native').Alert, 'alert');
-      fireEvent.press(getByTestId('new-chat-button'));
+      fireEvent.press(getByTestId('home-assistant-chat'));
 
       expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
       expect(alertSpy).not.toHaveBeenCalled(); // Privacy is selected later from Chat options.
@@ -487,7 +487,7 @@ describe('HomeScreen', () => {
       });
 
       const { getByTestId } = renderHomeScreen();
-      fireEvent.press(getByTestId('new-chat-button'));
+      fireEvent.press(getByTestId('home-assistant-chat'));
 
       // Conversation is created lazily on first send, not on navigation
       const conversations = useChatStore.getState().conversations;

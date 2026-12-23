@@ -8,13 +8,16 @@ import { isTeamRunRunning, resumeTeamInProject, runTeamInProject, stopTeamRun } 
 import type { Team, TeamDeliverable, TeamPhase, WorkstreamSummary } from '../teams/types';
 import { ErrorState } from '../components/ErrorState';
 import { phaseFromTeamPhase, phaseReport } from '../workcenter/progress';
+import { previewTeamArtifactDiff, rollbackTeamArtifacts } from '../teams/artifactFiles';
 
 const KIND_LABEL: Record<string, string> = { draft: 'Draft', checks: 'Checks', review: 'Review', reply: 'Reply', revision: 'Revised draft', workstream: 'Workstream' };
 const PHASE_LABEL: Record<TeamPhase, string> = {
   idle: 'Idle', thinking: 'Thinking', running: 'Running', awaiting_permission: 'Waiting for your permission',
   paused: 'Paused', failed: 'Failed', done: 'Done',
 };
-const DELIVERABLE_LABEL: Record<string, string> = { verified: 'Verified', partial: 'Partial', blocked: 'Blocked' };
+const DELIVERABLE_LABEL: Record<string, string> = {
+  verified: 'Verified', reviewed: 'Reviewed', unverified: 'Unverified', draft: 'Draft', partial: 'Partial', blocked: 'Blocked',
+};
 const VERIFIED_BY: Record<string, string> = { checks: 'by checks', reviewer: 'by the reviewer', none: 'not verified' };
 
 const timeText = (iso: string): string => {
@@ -94,17 +97,60 @@ function CheckpointsCard({ marks, styles }: { marks: { at: string; label: string
 }
 
 function DeliverableCard({ deliverable, styles }: { deliverable: TeamDeliverable; styles: PanelStyles }) {
+  const [diff, setDiff] = useState<Awaited<ReturnType<typeof previewTeamArtifactDiff>> | null>(null);
+  const [fileNote, setFileNote] = useState<string | null>(null);
+  const [fileBusy, setFileBusy] = useState(false);
+  const exportRecord = deliverable.artifactExport;
+  const showDiff = async () => {
+    if (!exportRecord) return;
+    setFileBusy(true);
+    setFileNote(null);
+    try { setDiff(await previewTeamArtifactDiff(deliverable.artifacts, exportRecord)); } catch (e) {
+      setFileNote(e instanceof Error ? e.message : 'The files could not be compared.');
+    } finally { setFileBusy(false); }
+  };
+  const rollback = async () => {
+    if (!exportRecord) return;
+    setFileBusy(true);
+    setFileNote(null);
+    try {
+      const done = await rollbackTeamArtifacts(exportRecord);
+      setFileNote(`Rolled back ${done.restored} replaced file(s) and removed ${done.removed} new file(s).`);
+    } catch (e) {
+      setFileNote(e instanceof Error ? e.message : 'The files could not be rolled back.');
+    } finally { setFileBusy(false); }
+  };
   return (
     <View testID="team-deliverable" style={styles.card}>
       <Text style={styles.cardTitle}>{deliverable.title}</Text>
       <Text testID="team-deliverable-status" style={styles.meta}>
-        {DELIVERABLE_LABEL[deliverable.status]} · revision {deliverable.revision} · {VERIFIED_BY[deliverable.verifiedBy]} · {deliverable.kind}
+        {DELIVERABLE_LABEL[deliverable.status] ?? deliverable.status} · revision {deliverable.revision} · {VERIFIED_BY[deliverable.verifiedBy] ?? deliverable.verifiedBy} · {deliverable.kind}
       </Text>
       {deliverable.tests.map((t, i) => (
         <Text key={`${t.name}-${i}`} style={styles.body}>{t.passed ? 'Passed' : 'Failed'}: {t.name}{t.detail ? ` - ${t.detail}` : ''}</Text>
       ))}
       {deliverable.tests.length === 0 && <Text style={styles.meta}>No checks ran on this deliverable.</Text>}
       {deliverable.openFindings.length > 0 && <Text style={styles.body}>Still open: {deliverable.openFindings.join('; ')}</Text>}
+      {deliverable.artifacts.map((artifact) => (
+        <Text key={artifact.path} testID={`team-artifact-${artifact.path}`} style={styles.meta}>
+          {artifact.path} · {artifact.fileHandle ? `saved at ${artifact.fileHandle.absolutePath} · ${artifact.fileHandle.checksum}` : 'not saved to a file yet'}
+        </Text>
+      ))}
+      {exportRecord && (
+        <>
+          <Text style={styles.meta}>
+            Export: {exportRecord.rolledBackAt ? `rolled back at ${exportRecord.rolledBackAt}` : exportRecord.exportRoot}
+          </Text>
+          <View style={styles.row}>
+            <PanelButton testID="team-artifact-diff" label={fileBusy ? 'Working...' : 'Show file diff'} styles={styles} onPress={showDiff} disabled={fileBusy} />
+            {!exportRecord.rolledBackAt && <PanelButton testID="team-artifact-rollback" label="Rollback files" styles={styles} onPress={rollback} disabled={fileBusy} />}
+          </View>
+          {fileNote && <Text style={styles.meta}>{fileNote}</Text>}
+          {diff?.map((item) => (
+            <Text key={item.path} style={styles.meta}>{item.path}: {item.status}, +{item.linesAdded} -{item.linesRemoved}</Text>
+          ))}
+        </>
+      )}
       <Text style={styles.deliverableText}>{deliverable.content}</Text>
     </View>
   );

@@ -21,10 +21,7 @@ export function installReleaseJournal(logger: Logger): void {
   logger.log = tap('log');
   logger.warn = tap('warn');
   logger.error = tap('error');
-  setJournalMemoryProbe(async () => {
-    const info = await require('../services/hardware').hardwareService.getDeviceInfo();
-    return `${(info.availableMemory / 1024 ** 3).toFixed(1)} GB free of ${(info.totalMemory / 1024 ** 3).toFixed(1)} GB`;
-  });
+  setJournalMemoryProbe(async () => 'Memory information is not available in this build.');
   startCrashJournal(appVersionLabel()).catch(() => undefined);
   // React Native has a global ErrorUtils; the web and Windows builds do not, so they listen for window errors instead.
   const utils = (globalThis as { ErrorUtils?: { getGlobalHandler?: () => ((e: unknown, fatal?: boolean) => void) | undefined; setGlobalHandler?: (h: (e: unknown, fatal?: boolean) => void) => void } }).ErrorUtils;

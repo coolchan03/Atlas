@@ -20,6 +20,7 @@ import { ROLE_TOOL_SPECS } from './roleToolSpecs';
 import { CODING_TOOL_DEF } from '../../coding/codingToolSpec';
 import { GAME_SHEET_TOOL_SPECS } from '../../game/gameSheetTool'; import { STATEMENT_TOOL_SPECS } from '../../accounting/statementTool'; import { PDF_TOOL_SPECS } from '../pdf/pdfTool'; import { toolOfferedHere, SHELL_TOOL_SPECS } from './shellTool'; import { DATABASE_TOOL_SPECS } from '../../database/dbTool'; import { CRM_TOOL_SPECS } from '../../crm/crmTool'; import { DOCUMENT_EDIT_TOOL_SPECS } from '../../documents/documentEdit'; import { OFFICE_CREATE_TOOL_SPECS } from '../../documents/officeCreate'; import { PDF_EDIT_TOOL_SPECS } from '../../pdfEdit/pdfEditTool'; import { GIT_STEPS_TOOL_SPECS } from '../../coding/gitStepsTool'; import { REVERSE_API_TOOL_SPECS } from '../../coding/reverseApiTool'; import { MINI_APP_TOOL_SPECS } from '../../miniapp/miniApp'; import { YOUTUBE_TOOL_SPECS } from '../../youtube/fetchTranscript';
 import { BROWSER_CONTROL_TOOL_SPECS } from './browserControlSpecs';
+import { registerToolIdProvider } from './toolIdRegistry';
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   ...RESUME_TOOL_SPECS, ...ATTACHMENT_TOOL_SPECS,
   MANAGE_DOCUMENT_TOOL,
@@ -483,3 +484,5 @@ export function buildToolSystemPromptHint(enabledToolIds: string[]): string {
   const toolList = enabledTools.map(t => `- ${t.name}: ${t.describe?.() ?? t.description}`).join('\n');
   return `\n\nTools available:\n${toolList}\nUse these tools proactively and precisely - call the right tool at the right moment rather than guessing or saying you cannot help.`;
 }
+
+registerToolIdProvider(() => AVAILABLE_TOOLS.map((t) => t.id));

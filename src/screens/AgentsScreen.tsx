@@ -8,6 +8,8 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { isHiddenAgent, isPal, useAgentStore, Agent } from '../stores/agentStore';
+import { AgentPortrait } from '../agents/AgentPortrait';
+import { agentCategoryLabel } from '../agents/agentArt';
 
 /** Agents and pals: personas with their own system prompts. Agents get work done; pals are characters to talk or role-play with. Tap the circle to make one active. */
 export const AgentsScreen: React.FC<{
@@ -31,7 +33,7 @@ export const AgentsScreen: React.FC<{
   const byName = (a: Agent, b: Agent) => a.name.localeCompare(b.name);
   const sections = [
     { title: 'Agents', hint: 'Get work done', data: agents.filter((a) => !isPal(a) && !isHiddenAgent(a)).sort(byName) },
-    { title: 'Specialists', hint: 'Used by the multi-step helpers; their prompts hold built-in facts: food safety temperatures, repair safety, writing basics', data: agents.filter((a) => !isPal(a) && isHiddenAgent(a) && a.id !== 'field-id').sort(byName) },
+    { title: 'Specialists', hint: 'Experts the helpers can ask for a focused answer', data: agents.filter((a) => !isPal(a) && isHiddenAgent(a) && a.id !== 'field-id').sort(byName) },
     { title: 'Pals', hint: 'Characters to talk or role-play with', data: agents.filter(isPal).sort(byName) },
   ];
 
@@ -39,14 +41,15 @@ export const AgentsScreen: React.FC<{
     const active = item.id === activeAgentId;
     return (
       <TouchableOpacity style={styles.card} onPress={() => navigation.navigate('AgentEdit', { agentId: item.id })} activeOpacity={0.75}>
+        <AgentPortrait agent={item} size={44} decorative testID={`agent-portrait-${item.id}`} />
+        <View style={styles.cardText}>
+          <Text style={styles.name}>{item.name}{active ? '  (active)' : ''}</Text>
+          <Text style={styles.category}>{agentCategoryLabel(item)}</Text>
+          {!!item.description && <Text style={styles.desc} numberOfLines={2}>{item.description}</Text>}
+        </View>
         <TouchableOpacity onPress={() => setActiveAgent(active ? null : item.id)} hitSlop={10} style={styles.radioWrap} accessibilityLabel={active ? 'Active agent' : 'Use this agent'}>
           <Icon name={active ? 'check-circle' : 'circle'} size={22} color={active ? colors.primary : colors.textMuted} />
         </TouchableOpacity>
-        <View style={styles.cardText}>
-          <Text style={styles.name}>{item.name}{active ? '  (active)' : ''}</Text>
-          {!!item.description && <Text style={styles.desc} numberOfLines={1}>{item.description}</Text>}
-          <Text style={styles.prompt} numberOfLines={2}>{item.systemPrompt}</Text>
-        </View>
         <Icon name="chevron-right" size={18} color={colors.textMuted} />
       </TouchableOpacity>
     );
@@ -69,7 +72,7 @@ export const AgentsScreen: React.FC<{
         </View>
       </View>
       <Text style={styles.help} numberOfLines={shortHelp ? 2 : undefined}>
-        {shortHelp ? 'Tap the circle to choose who answers in every chat. Tap an agent to change it.' : <>An agent gets work done (its system prompt says how). A pal is a character to talk or role-play with.
+        {shortHelp ? 'Tap the circle to choose who answers in every chat. Tap an agent to change it.' : <>An agent gets work done (its instructions say how). A pal is a character to talk or role-play with.
         Projects hold your chats and documents. Tap the circle to choose who answers in every chat. Tap again for none.</>}
       </Text>
       <SectionList sections={sections} ListHeaderComponent={listHeader} keyExtractor={(a) => a.id} renderItem={renderItem} stickySectionHeadersEnabled={false}
@@ -97,10 +100,10 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   sectionTitle: { ...TYPOGRAPHY.h2, color: colors.text },
   sectionHint: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginBottom: SPACING.sm },
   list: { padding: SPACING.lg, paddingBottom: 120 },
-  card: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: colors.surface, borderRadius: 10, padding: SPACING.md, marginBottom: SPACING.md, ...shadows.small },
-  radioWrap: { marginRight: SPACING.md },
+  card: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, backgroundColor: colors.surface, borderRadius: 10, padding: SPACING.md, marginBottom: SPACING.md, ...shadows.small },
+  radioWrap: { marginRight: SPACING.xs },
   cardText: { flex: 1 },
   name: { ...TYPOGRAPHY.body, color: colors.text, fontWeight: '400' as const },
+  category: { ...TYPOGRAPHY.meta, color: colors.textMuted, marginTop: 2 },
   desc: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: 2 },
-  prompt: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 4 },
 });

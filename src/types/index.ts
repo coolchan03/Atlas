@@ -1,5 +1,14 @@
 import type { PracticeWorkspace } from '../practice/types';
 
+// Checkpoint types live in the leaf type module so configuration and stores do not cycle.
+export interface Checkpoint<T> { id: string; at: number; settings: T }
+export interface AgentCheckpointSettings {
+  name: string; description: string; systemPrompt: string; lessons?: string; temperature?: number; topP?: number; maxTokens?: number; repeatPenalty?: number; contextLength?: number; modelId?: string; voiceProfileId?: string; enabledTools?: string[]; consultable?: boolean; projectId?: string; skills?: string[];
+}
+export type AgentCheckpoint = Checkpoint<AgentCheckpointSettings>;
+export type ProjectCheckpointSettings = Pick<Project, 'name' | 'description' | 'systemPrompt' | 'defaultAgentId' | 'answerLength' | 'chatOverrides' | 'citeBooks' | 'verifiedAnswers' | 'sourceRules' | 'sourceGuide' | 'profileId' | 'customProfile' | 'allowLearningActivities'>;
+export type ProjectCheckpoint = Checkpoint<ProjectCheckpointSettings>;
+
 // Model source and credibility types
 export type ModelSource = 'lmstudio' | 'official' | 'verified-quantizer' | 'community';
 
@@ -118,7 +127,6 @@ export type DownloadedModel = LlamaDownloadedModel | LiteRTDownloadedModel;
 export function isLiteRTModel(m: DownloadedModel): m is LiteRTDownloadedModel {
   return m.engine === 'litert';
 }
-
 export interface PersistedDownloadInfo {
   modelId: string;
   fileName: string;
@@ -139,7 +147,6 @@ export interface PersistedDownloadInfo {
   imageModelRepo?: string;
   imageDownloadType?: 'zip' | 'multifile';
 }
-
 export interface DownloadProgress {
   downloadId?: string;
   modelId: string;
@@ -157,7 +164,6 @@ export interface SoCInfo {
   qnnVariant?: '8gen2' | '8gen1' | 'min'; qnnSdxlCapable?: boolean;
   appleChip?: 'A14' | 'A15' | 'A16' | 'A17Pro' | 'A18';
 }
-
 export interface ImageModelRecommendation {
   recommendedBackend: 'qnn' | 'mnn' | 'coreml' | 'sdcpp' | 'all';
   qnnVariant?: '8gen2' | '8gen1' | 'min'; qnnSdxl?: boolean;
@@ -178,7 +184,6 @@ export interface DeviceInfo {
   systemVersion: string;
   isEmulator: boolean;
 }
-
 export interface ModelRecommendation {
   maxParameters: number;
   recommendedQuantization: string;
@@ -282,7 +287,6 @@ export interface Message {
 }
 
 export type ConversationKind = 'chat' | 'coding' | 'agent';
-
 export interface Conversation {
   id: string;
   /** Source of a selected imported transcript, not an Atlas inference model. */
@@ -324,7 +328,6 @@ export interface Conversation {
   agentMode?: boolean;
 }
 
-
 // Hugging Face API types
 export interface HFModelSearchResult {
   _id: string;
@@ -357,8 +360,6 @@ interface HFModelFile {
     pointerSize: number;
   };
 }
-
-
 export interface ONNXImageModel {
   id: string;
   name: string;
@@ -394,7 +395,6 @@ export const INFERENCE_BACKENDS = {
 } as const;
 /** 'auto' = smart detect, 'force' = always generate image, 'disabled' = never */
 export type ImageModeState = 'auto' | 'force' | 'disabled';
-
 export interface GeneratedImage {
   id: string;
   prompt: string;
@@ -408,7 +408,6 @@ export interface GeneratedImage {
   createdAt: string;
   conversationId?: string;
 }
-
 export interface ImageGenerationParams {
   prompt: string;
   negativePrompt?: string;
@@ -444,7 +443,7 @@ export interface Project {
   citeBooks?: boolean;
   /** Ask for source-only answers and report citation coverage, not a proof of accuracy. */
   verifiedAnswers?: boolean;
-  configurationHistory?: import('../configuration/checkpoints').ProjectCheckpoint[];
+  configurationHistory?: ProjectCheckpoint[];
   /** The person's own rules for reading this project's documents (which source wins, what binds), replacing the built-in order of authority. */
   sourceRules?: string;
   /** How to use each document, in the person's own words (take only the general rules of one, all of another, one is the newest). Code reads which document each sentence names; see standards/guide.ts. */

@@ -1,3 +1,4 @@
+import { registerToolLoopRunner } from './toolLoopRegistry';
 import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-lines */
 /** Tool-calling generation loop. Extracted to keep generationService.ts under the max-lines limit. */
@@ -1044,3 +1045,5 @@ async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> 
   // Reached only via the top-of-iteration abort break or iteration exhaustion.
   return { interrupted: ctx.isAborted() };
 }
+
+registerToolLoopRunner(runToolLoop);

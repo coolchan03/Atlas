@@ -11,7 +11,7 @@ import { EXTRA_TOOL_GROUPS } from './extraTools';
 import { isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from './chatPrivacy';
 import { GITHUB_TOOL_SPECS } from '../github/githubToolSpecs';
 import { filterToolsByPreset, toolPresetOf, type ToolPreset } from '../../projects/toolPreset';
-import { resolveEffectiveContext } from '../../agents/effectiveAgent';
+import { resolveLiveEffectiveContext } from '../../agents/effectiveAgentLive';
 import { sharedAgentContext } from '../shared';
 
 /** Every GitHub tool. A project linked to a GitHub repo gets these beside its project tools, whatever its kind. */
@@ -152,13 +152,13 @@ export function projectGithubRepo(projectId: string | null | undefined): string 
 /** Where a chat's tools come from, for the label on the tools screen. Uses the same effective-agent resolver as the prompt. */
 export function toolSourceFor(conv: ChatLike): 'chat' | 'agent' | 'app' {
   // The shared agent context gives the same tool source for chat, team, role and scheduled runs (audit H30).
-  return sharedAgentContext(resolveEffectiveContext({ chat: conv })).toolSource;
+  return sharedAgentContext(resolveLiveEffectiveContext({ chat: conv })).toolSource;
 }
 
 /** `appDefaults` lets a caller that already holds the settings pass them in. */
 export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): string[] {
   // One resolver decides the effective agent for the prompt and the tools (audit AG01/AG15).
-  const ctx = resolveEffectiveContext(appDefaults !== undefined ? { chat: conv, appDefaults } : { chat: conv });
+  const ctx = resolveLiveEffectiveContext(appDefaults !== undefined ? { chat: conv, appDefaults } : { chat: conv });
   // Safe mode: no tools at all, in the tool list and in what a turn sends (both read this function).
   if (ctx.safeMode) return [];
   // Only the Coder writes or runs code: every other agent loses the coding tools, and the Coder always has its core set.
@@ -198,10 +198,10 @@ export function canonicalizeToolIds(ids: string[]): string[] {
   return migrated;
 }
 
-function chosenTools(conv: ChatLike, appDefaults?: string[], resolved?: ReturnType<typeof resolveEffectiveContext>): string[] {
+function chosenTools(conv: ChatLike, appDefaults?: string[], resolved?: ReturnType<typeof resolveLiveEffectiveContext>): string[] {
   // One resolver decides the agent for the prompt, tools, skills, model and memory (audit AG01); the shared context
   // adapter applies the same chat, agent and app-default order on every path (audit H30).
-  const ctx = sharedAgentContext(resolved ?? resolveEffectiveContext(appDefaults !== undefined ? { chat: conv, appDefaults } : { chat: conv }));
+  const ctx = sharedAgentContext(resolved ?? resolveLiveEffectiveContext(appDefaults !== undefined ? { chat: conv, appDefaults } : { chat: conv }));
   return [...ctx.tools];
 }
 

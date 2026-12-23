@@ -55,6 +55,7 @@ function buildReleaseManifest(input) {
     .map((item) => ({
       platform: text(item.platform).toLowerCase(), device: text(item.device), os: text(item.os),
       model: text(item.model), result: text(item.result).toLowerCase(), notes: text(item.notes),
+      scenario: text(item.scenario), logs: text(item.logs), screenshots: [...new Set(strings(item.screenshots))],
     }));
   const rollbackIn = raw.rollback && typeof raw.rollback === 'object' ? raw.rollback : {};
   const buildText = typeof raw.build === 'number' && Number.isFinite(raw.build) ? String(raw.build) : text(raw.build);
@@ -62,9 +63,12 @@ function buildReleaseManifest(input) {
     version: text(raw.version),
     build: buildText || null,
     channel: text(raw.channel).toLowerCase(),
+    platform: text(raw.platform).toLowerCase(),
     commit: text(raw.commit).toLowerCase(),
     branch: text(raw.branch),
     builtAt: text(raw.builtAt),
+    workflow: text(raw.workflow),
+    runUrl: text(raw.runUrl),
     changelog: [...new Set(strings(raw.changelog))],
     knownIssues: [...new Set(strings(raw.knownIssues))],
     migrations,
@@ -179,6 +183,19 @@ function formatDeviceTable(devices) {
   return ['| Platform | Device | OS | Model | Result | Notes |', '| --- | --- | --- | --- | --- | --- |', ...rows];
 }
 
+function formatSmokeMatrix(devices) {
+  const recorded = (Array.isArray(devices) ? devices : []).filter((device) => device.scenario || device.logs || device.screenshots.length > 0);
+  if (recorded.length === 0) return [];
+  const lines = ['### Smoke matrix', ''];
+  for (const device of recorded) {
+    const evidence = [];
+    if (device.logs) evidence.push(`logs: ${device.logs}`);
+    if (device.screenshots.length > 0) evidence.push(`screenshots: ${device.screenshots.join(', ')}`);
+    lines.push(`- ${device.platform} / ${device.device}: ${device.scenario || 'scenario not named'}${evidence.length ? ` (${evidence.join('; ')})` : ''}`);
+  }
+  return lines;
+}
+
 function formatMigrationList(migrations) {
   if (migrations.length === 0) return ['- No data migration.'];
   return migrations.map((migration) => `- ${migration.id}: ${migration.description} (tested: ${migration.tested ? 'yes' : 'no'})`);
@@ -192,12 +209,14 @@ function formatReleaseNotes(manifest) {
   const lines = [
     `## ${manifest.version}${build} - ${rules ? rules.label : manifest.channel || 'Unknown channel'}`, '',
     `Built: ${manifest.builtAt || 'not recorded'}`,
-    `Source: ${manifest.branch || 'unknown branch'} at ${commit}`, '',
+    `Source: ${manifest.branch || 'unknown branch'} at ${commit}`,
+    `Platform: ${manifest.platform || 'not recorded'}${manifest.workflow ? `; workflow: ${manifest.workflow}` : ''}${manifest.runUrl ? `; run: ${manifest.runUrl}` : ''}`, '',
     '### Changes', '', ...bulletList(manifest.changelog, 'No changelog entries were recorded.'), '',
     '### Known issues', '', ...bulletList(manifest.knownIssues, 'None listed.'), '',
     '### Migrations', '', ...formatMigrationList(manifest.migrations), '',
     '### Checks', '', ...CHECK_NAMES.map((name) => `- ${name}: ${statusMark(manifest.checks[name])}`), '',
     '### Tested devices', '', ...formatDeviceTable(manifest.testedDevices), '',
+    ...formatSmokeMatrix(manifest.testedDevices), '',
     '### Rollback', '', manifest.rollback.notes ? manifest.rollback.notes : 'No rollback notes were recorded.',
   ];
   if (manifest.rollback.artifacts.length > 0) lines.push('', `Rollback artifacts: ${manifest.rollback.artifacts.join(', ')}`);

@@ -11,15 +11,14 @@ import { parsePlanTitles, planPrompt } from './codingChat';
 import { classifyTaskSize } from './taskSize';
 import { runStagedTask, type StageHooks } from './taskStages';
 
-const planned = new Set<string>();
-/** Notes that this chat has a plan, so a later big coding_task call in it goes through. */
-export const markPlanned = (conversationId: string | undefined): void => { if (conversationId) planned.add(conversationId); };
+import { isMarkedPlanned, markPlanned } from '../plans/planMark';
+export { markPlanned } from '../plans/planMark';
 /**
  * True when this chat has a plan: one made this run, or a saved work plan with steps still open. The saved plan outlives a restart,
  * so a big job planned yesterday is not asked for a plan again today.
  */
 export function hasPlan(conversationId: string): boolean {
-  if (planned.has(conversationId)) return true;
+  if (isMarkedPlanned(conversationId)) return true;
   const { usePlanStore } = require('../plans/workPlan') as typeof import('../plans/workPlan');
   const plan = usePlanStore.getState().plans[conversationId];
   return !!plan && plan.steps.some((s) => !s.done);

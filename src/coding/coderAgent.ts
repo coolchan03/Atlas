@@ -1,4 +1,4 @@
-import type { Agent } from '../stores/agentStore';
+import type { Agent } from '../agents/agentTypes';
 import { CODER_AGENT_ID, CODER_CORE_TOOLS } from './codingChat';
 import { CODER_PROMPT } from './coderPrompt';
 

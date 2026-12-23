@@ -3,13 +3,24 @@
  * re-exported here so existing imports keep working.
  */
 import type {
-  ApprovalRecord, ApprovalStatus, CompletionReceipt, DurableJob, JobApproval, JobBudget, JobKind, JobStatus, LedgerState,
-  LedgerStorage, ScopedGrant, StepIntent, StepOnceResult, StepRunInput,
+  ApprovalRecord, ApprovalStatus, CompletionReceipt, DurableJob, JobApproval, JobBudget, JobKind, JobStatus, JobStep, LedgerState,
+  LedgerStorage, ReconciliationItem, ScopedGrant, StepActionContext, StepIntent, StepOnceResult, StepRunInput,
 } from './types';
 import {
   GRANT_TTL_MS, LEDGER_STORAGE_KEY, MAX_APPROVAL_AGE_MS, MAX_JOB_TEXT, MAX_LEDGER_JOBS, clipText, committedReceipt,
-  emptyLedgerState, hashInput, makeJob, nextStatusForControl, pushLog, recoverInterrupted, setStep, touch, trimJobs, upsertStep,
+  emptyLedgerState, hasPendingReconciliation, hashInput, intentIrreversible, makeJob, nextStatusForControl, pushLog,
+  recoverInterrupted, setStep, touch, trimJobs, upsertStep,
 } from './ledgerRules';
+
+const RECONCILE_NOTE = 'Stopped for review: an external action may have completed before the app closed. Check it and record the outcome before resuming.';
+const actionToken = (jobId: string, key: string, tool: string): string => `op-${hashInput({ jobId, key, tool }).slice(0, 16)}`;
+
+/** A pending review step, or an earlier uncertain irreversible attempt of this step, that must stop a replay. */
+function uncertainStepFor(job: DurableJob, stepId: string): JobStep | undefined {
+  const pending = job.steps.find((s) => s.status === 'pending_reconciliation');
+  if (pending) return pending;
+  return job.steps.find((s) => s.id === stepId && !s.receipt && s.status !== 'failed' && !!s.intent && intentIrreversible(s.intent));
+}
 
 export * from './ledgerRules';
 
@@ -186,13 +197,14 @@ export class ExecutionLedger {
     });
   }
 
-  /** Resumes a paused job. If it waited for approval, only the matching scoped grant is accepted. */
+  /** Resumes a paused job. If it waited for approval, only the matching scoped grant is accepted. Uncertain actions block resume until reviewed. */
   resumeJob(id: string, options: { grantId?: string } = {}): Promise<DurableJob> {
     return this.enqueue(async () => {
       await this.ensureReady();
       const now = this.now();
       const job = this.peekJob(id);
       if (!job) throw new Error('This job is no longer in the ledger.');
+      if (hasPendingReconciliation(job)) throw new Error('An action may have completed before the app closed. Check the outcome and record it before resuming.');
       if (job.approval && job.approval.state !== 'approved' && job.approval.state !== 'denied' && job.status === 'paused' && job.recoveredAt) {
         throw new Error('This job waits for approval. Ask again for the action, then resume.');
       }
@@ -212,8 +224,11 @@ export class ExecutionLedger {
     });
   }
 
-  retryJob(id: string): Promise<DurableJob | undefined> {
-    return this.updateJob(id, { status: 'queued', error: undefined, note: 'Queued to try again.', nextRetryAt: undefined, attempts: (this.peekJob(id)?.attempts ?? 0) + 1 });
+  async retryJob(id: string): Promise<DurableJob | undefined> {
+    const job = await this.getJob(id);
+    if (!job) return undefined;
+    if (hasPendingReconciliation(job)) return this.updateJob(id, { status: 'blocked', note: 'Resolve the uncertain action before retrying.' });
+    return this.updateJob(id, { status: 'queued', error: undefined, note: 'Queued to try again.', nextRetryAt: undefined, attempts: job.attempts + 1 });
   }
 
   saveCheckpoint(id: string, checkpoint: Record<string, string | number | boolean | undefined>, stepId?: string): Promise<void> {
@@ -233,16 +248,23 @@ export class ExecutionLedger {
       const job = state.jobs.find((j) => j.id === jobId);
       if (!job) return;
       const idempotencyKey = step.idempotencyKey ?? `${jobId}:${step.id}`;
-      const intent: StepIntent = { tool: step.tool ?? 'step', argsHash: step.argsHash ?? hashInput({ step: step.id }), idempotencyKey, recordedAt: now, ...(step.argsPreview ? { argsPreview: clipText(step.argsPreview, 300) } : {}) };
+      const tool = step.tool ?? 'step';
+      const argsPreview = step.argsPreview ? clipText(step.argsPreview, 300) : undefined;
+      const token = step.idempotencyToken ?? actionToken(jobId, idempotencyKey, tool);
+      const irreversible = step.irreversible ?? intentIrreversible({ tool, ...(argsPreview ? { argsPreview } : {}) });
+      const intent: StepIntent = {
+        tool, argsHash: step.argsHash ?? hashInput({ step: step.id }), idempotencyKey, idempotencyToken: token, irreversible, recordedAt: now,
+        ...(step.receiptKey ? { receiptKey: step.receiptKey } : {}), ...(argsPreview ? { argsPreview } : {}),
+      };
       const previous = job.steps.find((s) => s.id === step.id);
       if (!previous || previous.attempts === 0) job.usage = { ...job.usage, steps: job.usage.steps + 1 };
       job.steps = upsertStep(job, { id: step.id, title: step.title, ...(step.tool ? { tool: step.tool } : {}) });
-      job.steps = setStep(job, step.id, (s) => ({ ...s, title: clipText(step.title, 200), tool: step.tool ?? s.tool, status: 'running', intent, startedAt: s.startedAt ?? now, attempts: s.attempts + 1, error: undefined }));
+      job.steps = setStep(job, step.id, (s) => ({ ...s, title: clipText(step.title, 200), tool: step.tool ?? s.tool, status: 'running', intent, startedAt: s.startedAt ?? now, attempts: s.attempts + 1, error: undefined, pendingReason: undefined }));
       job.updatedAt = now;
     });
   }
 
-  recordStepReceipt(jobId: string, stepId: string, input: { idempotencyKey: string; receiptKey?: string; summary: string; ok: boolean; output?: string; outputRef?: string }): Promise<CompletionReceipt | undefined> {
+  recordStepReceipt(jobId: string, stepId: string, input: { idempotencyKey: string; receiptKey?: string; idempotencyToken?: string; summary: string; ok: boolean; output?: string; outputRef?: string }): Promise<CompletionReceipt | undefined> {
     return this.enqueue(async () => {
       await this.ensureReady();
       const now = this.now();
@@ -250,8 +272,9 @@ export class ExecutionLedger {
       if (!job) return undefined;
       const intent = job.steps.find((s) => s.id === stepId)?.intent;
       const receiptKey = input.receiptKey ?? input.idempotencyKey;
+      const token = input.idempotencyToken ?? intent?.idempotencyToken;
       const receipt: CompletionReceipt = {
-        stepId, idempotencyKey: receiptKey, committedAt: now, ok: input.ok,
+        stepId, idempotencyKey: receiptKey, committedAt: now, ok: input.ok, ...(token ? { idempotencyToken: token } : {}),
         summary: clipText(input.summary, 1500), digest: hashInput({ idempotencyKey: receiptKey, summary: input.summary, ok: input.ok }),
       };
       const updated: DurableJob = {
@@ -279,18 +302,88 @@ export class ExecutionLedger {
     });
   }
 
+  /** Marks a step with an uncertain external outcome as waiting for review and blocks its job. */
+  markPendingReconciliation(jobId: string, stepId: string, reason = RECONCILE_NOTE): Promise<void> {
+    return this.mutate((state, now) => {
+      const job = state.jobs.find((j) => j.id === jobId);
+      if (!job) return;
+      job.steps = setStep(job, stepId, (s) => ({ ...s, status: 'pending_reconciliation', pendingReason: reason, error: undefined }));
+      job.status = 'blocked';
+      job.activity = undefined;
+      job.note = reason;
+      job.updatedAt = now;
+      job.activityLog = pushLog(job, 'Stopped for review: action outcome unknown');
+    });
+  }
+
+  /** Lists actions that wait for a person to confirm whether they completed. */
+  listPendingReconciliations(jobId?: string): Promise<ReconciliationItem[]> {
+    return this.enqueue(async () => {
+      await this.ensureReady();
+      return this.state.jobs
+        .filter((job) => !jobId || job.id === jobId)
+        .flatMap((job) => job.steps.filter((s) => s.status === 'pending_reconciliation').map((s) => ({
+          jobId: job.id, stepId: s.id, title: s.title, tool: s.intent?.tool ?? s.tool ?? 'step',
+          ...(s.intent?.idempotencyToken ? { idempotencyToken: s.intent.idempotencyToken } : {}),
+          ...(s.pendingReason ? { reason: s.pendingReason } : {}), ...(s.intent ? { recordedAt: s.intent.recordedAt } : {}),
+        })));
+    });
+  }
+
+  /** Records what a person checked: committed saves a receipt, not committed unlocks a safe retry. */
+  reconcileStep(jobId: string, stepId: string, input: { committed: boolean; summary?: string }): Promise<DurableJob | undefined> {
+    return this.enqueue(async () => {
+      await this.ensureReady();
+      const now = this.now();
+      const job = this.peekJob(jobId);
+      const step = job?.steps.find((s) => s.id === stepId);
+      if (!job || !step) return job;
+      const intent = step.intent;
+      const receiptKey = intent?.receiptKey ?? intent?.idempotencyKey ?? `reconcile:${jobId}:${stepId}`;
+      const summary = clipText(input.summary ?? (input.committed ? 'Confirmed completed after review.' : 'Confirmed not completed after review.'), 1500);
+      const receipt: CompletionReceipt = {
+        stepId, idempotencyKey: receiptKey, committedAt: now, ok: input.committed, reconciled: true,
+        ...(intent?.idempotencyToken ? { idempotencyToken: intent.idempotencyToken } : {}),
+        summary, digest: hashInput({ idempotencyKey: receiptKey, summary, ok: input.committed, reconciled: true }),
+      };
+      const steps = setStep(job, stepId, (s): JobStep => ({
+        ...s, status: input.committed ? 'done' : 'failed', receipt, finishedAt: now,
+        error: input.committed ? undefined : 'Action confirmed not completed. It can be tried again.',
+        pendingReason: undefined, reconciledAt: now, reconciledOutcome: input.committed ? 'committed' : 'not_committed',
+      }));
+      const stillPending = steps.some((s) => s.status === 'pending_reconciliation');
+      const updated = touch({
+        ...job, steps, status: stillPending ? 'blocked' : 'paused', activity: undefined,
+        note: stillPending ? RECONCILE_NOTE : 'Action outcome recorded. Resume to continue.',
+        activityLog: pushLog(job, input.committed ? `Reviewed: ${step.title} completed` : `Reviewed: ${step.title} did not complete`),
+      }, now);
+      this.state.jobs = this.state.jobs.map((j) => j.id === jobId ? updated : j);
+      await this.persist();
+      return updated;
+    });
+  }
+
   /** Runs a step at most once. A prior committed receipt is returned and the action is not called again. */
-  async runStepOnce<T>(jobId: string, step: StepRunInput, action: () => Promise<{ value: T; summary?: string; output?: string; outputRef?: string; ok?: boolean }>): Promise<StepOnceResult<T>> {
+  async runStepOnce<T>(jobId: string, step: StepRunInput, action: (context: StepActionContext) => Promise<{ value: T; summary?: string; output?: string; outputRef?: string; ok?: boolean }>): Promise<StepOnceResult<T>> {
     const job = await this.getJob(jobId);
     if (!job) throw new Error('This job is no longer in the ledger.');
     const key = step.idempotencyKey ?? `${jobId}:${step.id}`;
-    const done = committedReceipt(job, key);
+    const uncertain = uncertainStepFor(job, step.id);
+    if (uncertain) {
+      const reason = uncertain.pendingReason ?? RECONCILE_NOTE;
+      if (uncertain.status !== 'pending_reconciliation') await this.markPendingReconciliation(jobId, uncertain.id, reason);
+      return { reused: false, blocked: true, reason };
+    }
+    const done = committedReceipt(job, key) ?? (step.receiptKey ? committedReceipt(job, step.receiptKey) : undefined);
     if (done) return { reused: true, receipt: done };
-    await this.recordStepIntent(jobId, { ...step, idempotencyKey: key });
+    const token = step.idempotencyToken ?? actionToken(jobId, key, step.tool ?? 'step');
+    await this.recordStepIntent(jobId, { ...step, idempotencyKey: key, idempotencyToken: token });
     try {
-      const out = await action();
+      const context: StepActionContext = { jobId, stepId: step.id, idempotencyKey: key, idempotencyToken: token };
+      const out = await action(context);
       const receipt = await this.recordStepReceipt(jobId, step.id, {
-        idempotencyKey: key, ...(step.receiptKey ? { receiptKey: step.receiptKey } : {}), ok: out.ok ?? true, summary: out.summary ?? (typeof out.value === 'string' ? out.value : 'Done'),
+        idempotencyKey: key, idempotencyToken: token, ...(step.receiptKey ? { receiptKey: step.receiptKey } : {}), ok: out.ok ?? true,
+        summary: out.summary ?? (typeof out.value === 'string' ? out.value : 'Done'),
         ...(out.output !== undefined ? { output: out.output } : {}), ...(out.outputRef !== undefined ? { outputRef: out.outputRef } : {}),
       });
       return { reused: false, value: out.value, ...(receipt ? { receipt } : {}) };

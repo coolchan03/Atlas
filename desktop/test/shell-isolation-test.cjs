@@ -24,8 +24,15 @@ const shell = require('../lib/shell.cjs');
   for (const needle of ['CreateJobObject', 'SetInformationJobObject', 'AssignProcessToJobObject', 'GetCurrentProcess', '0x2000', '0x0200', '0x0004', '0x0008', 'ATLAS_SHELL_COMMAND', 'ATLAS_JOB_SPEC']) {
     assert.ok(script.includes(needle), `launcher must contain ${needle}`);
   }
+  for (const needle of ['CreateAppContainerProfile', 'DeriveAppContainerSidFromAppContainerName', 'UpdateProcThreadAttribute', '0x20009', 'CreateProcessW', 'ATLAS_TRUSTED_ROOTS', 'icacls.exe', 'S-1-15-3-1', 'S-1-15-3-3']) {
+    assert.ok(script.includes(needle), `launcher must contain AppContainer boundary ${needle}`);
+  }
+  // The launcher must fail closed: if the AppContainer or its ACL cannot be made, it exits 125 and never runs the command unsandboxed.
+  assert.match(script, /could not start the sandboxed command/);
+  assert.match(script, /exit 125/);
   assert.match(shell.ISOLATION.windows, /Job Object/);
-  assert.match(shell.ISOLATION.windows, /Not a filesystem sandbox/);
+  assert.match(shell.ISOLATION.windows, /AppContainer/);
+  assert.match(shell.ISOLATION.windows, /Needs a real Windows host test/);
 
   // The child environment loses the app's own ATLAS_* variables but keeps the command and job limits.
   process.env.ATLAS_TEST_SECRET = 'do-not-leak';
@@ -53,6 +60,37 @@ const shell = require('../lib/shell.cjs');
   // A real command still runs inside the allowed folder and leaves no active child behind.
   const inside = path.join(allowed, 'project');
   fs.mkdirSync(inside);
+  fs.writeFileSync(path.join(inside, 'notes.txt'), 'inside');
+  fs.writeFileSync(path.join(outside, 'private.txt'), 'private');
+
+  // Simulated Windows platform (audit N07): a command that changes cwd or names a non-granted private file is denied
+  // before PowerShell starts. On a real Windows host the AppContainer ACL gives the same denial inside the OS.
+  assert.deepStrictEqual(shell.trustedRootsFor([], inside), [shell.resolveFolder(inside)], 'the working folder is the fallback trusted root');
+  assert.strictEqual(shell.refusalFor({ command: 'Get-ChildItem', cwd: inside, enabled: true, approved: true, folders: [allowed] }, 'win32'), null);
+  assert.strictEqual(shell.refusalFor({ command: 'Get-Content notes.txt', cwd: inside, enabled: true, approved: true, folders: [allowed] }, 'win32'), null);
+  const privateFile = path.join(outside, 'private.txt');
+  for (const escape of [
+    `cd ${outside} && Get-Content ${privateFile}`,
+    `Get-Content ${privateFile}`,
+    'cd .. && Get-Content ../outside/private.txt',
+    'Set-Location ..\\.. && Get-Content secret.txt',
+  ]) {
+    assert.ok(shell.refusalFor({ command: escape, cwd: inside, enabled: true, approved: true, folders: [allowed] }, 'win32'), `must deny on simulated Windows: ${escape}`);
+  }
+  const quotedPrivate = `cd ${outside} && Get-Content "${privateFile}"`;
+  assert.match(shell.refusalFor({ command: quotedPrivate, cwd: inside, enabled: true, approved: true, folders: [allowed] }, 'win32'), /outside the trusted folders/);
+  await assert.rejects(
+    shell.startShell({ command: quotedPrivate, cwd: inside, enabled: true, approved: true, folders: [allowed] }, () => {}, 'win32').done,
+    /outside the trusted folders/,
+    'a simulated Windows read of a non-granted file is denied even after cd',
+  );
+  // A broad root (whole drive or system folder) is refused; the effective trusted reach stays a project folder.
+  assert.strictEqual(shell.tooBroadRoot('C:\\', 'win32'), true);
+  assert.strictEqual(shell.tooBroadRoot('C:\\Users', 'win32'), true);
+  assert.strictEqual(shell.tooBroadRoot('C:\\Windows\\System32', 'win32'), true);
+  assert.strictEqual(shell.tooBroadRoot(allowed, 'win32'), false);
+  const winEnv = shell.childEnv('echo hi', shell.budgetsFor({}), 'win32', undefined, shell.trustedRootsFor([allowed], inside));
+  assert.deepStrictEqual(JSON.parse(winEnv.ATLAS_TRUSTED_ROOTS), shell.trustedRootsFor([allowed], inside));
   const echo = process.platform === 'win32' ? 'Write-Output iso' : 'echo iso';
   const ran = await shell.runShell({ command: echo, cwd: inside, enabled: true, approved: true, folders: [allowed] });
   assert.strictEqual(ran.code, 0);

@@ -5,7 +5,7 @@ import { llmService } from './llm';
 import { liteRTService } from './litert';
 import { getActiveEngineService } from './engines';
 import { useAppStore, useChatStore, useRemoteServerStore } from '../stores';
-import { activeAgentOverrides } from '../stores/agentStore';
+import { activeAgentOverrides } from '../agents/activeAgentOverrides';
 import type { Message, GenerationMeta } from '../types';
 import { runToolLoop, buildLiteRTHistory, toolReceiptThisTurn } from './generationToolLoop';
 import { effectiveCacheType } from './llmHelpers';

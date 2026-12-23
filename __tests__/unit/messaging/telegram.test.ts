@@ -120,6 +120,16 @@ describe('messages from the paired chat', () => {
     await handleUpdate(msg(PAIRED, 'hi'), t.deps);
     expect(t.sent[1].text).toBe('Atlantis could not answer: No model is loaded');
   });
+  it('returns a precise tool limitation instead of pretending when a message asks for a command or web search (N13)', async () => {
+    const t = setup({ chatId: PAIRED });
+    await handleUpdate(msg(PAIRED, 'run a command to delete my file and search the web'), t.deps);
+    expect(t.deps.ask).not.toHaveBeenCalled();
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0].text).toMatch(/Messages from Telegram are answered in plain text only/);
+    expect(t.sent[0].text).toMatch(/No files, commands, web search, browser, calendar or other tools run from Telegram/);
+    expect(t.sent[0].text).toMatch(/use Atlantis on the computer/);
+    expect(t.kept).toEqual([]);
+  });
 });
 
 describe('approval buttons', () => {

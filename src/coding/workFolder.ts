@@ -55,6 +55,18 @@ export function inWorkFolder(path: string, folder: string): string {
   return rel.split('/').includes('..') ? path : `${virtualFolder(folder)}/${rel}`;
 }
 
+function effectiveAgentId(conv: { agentId?: string | null; projectId?: string | null } | null | undefined): string | null {
+  try {
+    const refs = require('../stores/storeRefs');
+    const state = refs.agentStoreRef().getState();
+    const project = conv?.projectId ? refs.projectStoreRef().getState().getProject(conv.projectId) ?? null : null;
+    const { effectiveAgentIdForChat } = require('../agents/effectiveAgent') as typeof import('../agents/effectiveAgent');
+    return effectiveAgentIdForChat(conv ?? null, {
+      agents: state.agents, activeAgentId: state.activeAgentId, archivedAgents: state.archivedAgents ?? {}, project,
+    });
+  } catch { return conv?.agentId ?? null; }
+}
+
 let granted = '';
 /** Opens the saved folder to the file layer once per run, so a folder chosen last time works after a restart. */
 async function grant(folder: string): Promise<boolean> {
@@ -73,12 +85,10 @@ export async function pathForChat(path: string, conversationId: string | undefin
   const folder = useWorkFolder.getState().folder;
   if (!folder || !workFolderAvailable() || !conversationId) return path;
   const anchored = isAnchored(path);
-  // require, as other modules do for the chat store, keeps the import cycle out of the module graph.
-  const { useChatStore } = require('../stores/chatStore') as typeof import('../stores/chatStore');
+  const refs = require('../stores/storeRefs');
   const { isCodingConversation } = require('./codingChat') as typeof import('./codingChat');
-  const conv = useChatStore.getState().conversations.find((c) => c.id === conversationId);
-  const { effectiveAgentIdForChat } = require('../agents/effectiveAgent') as typeof import('../agents/effectiveAgent');
-  if (!isCodingConversation(conv, null, effectiveAgentIdForChat(conv ?? null))) return path;
+  const conv = refs.chatStoreRef().getState().conversations.find((c: { id: string }) => c.id === conversationId);
+  if (!isCodingConversation(conv, null, effectiveAgentId(conv))) return path;
   // A folder that cannot be opened (a flash drive that is out, or got another drive letter) must not send the files to the app's
   // own storage while commands still run in the folder, so the chat is told plainly instead.
   if (!(await grant(folder))) throw new Error(`The work folder ${folder} could not be opened. If it is on a flash drive, plug it in, or choose the folder again in Coding rules.`);
@@ -96,11 +106,10 @@ export async function pathForChat(path: string, conversationId: string | undefin
 export async function workRootForChat(conversationId: string | undefined): Promise<string | null> {
   const folder = useWorkFolder.getState().folder;
   if (!folder || !workFolderAvailable() || !conversationId) return null;
-  const { useChatStore } = require('../stores/chatStore') as typeof import('../stores/chatStore');
+  const refs = require('../stores/storeRefs');
   const { isCodingConversation } = require('./codingChat') as typeof import('./codingChat');
-  const conv = useChatStore.getState().conversations.find((c) => c.id === conversationId);
-  const { effectiveAgentIdForChat } = require('../agents/effectiveAgent') as typeof import('../agents/effectiveAgent');
-  if (!isCodingConversation(conv, null, effectiveAgentIdForChat(conv ?? null))) return null;
+  const conv = refs.chatStoreRef().getState().conversations.find((c: { id: string }) => c.id === conversationId);
+  if (!isCodingConversation(conv, null, effectiveAgentId(conv))) return null;
   return (await grant(folder)) ? virtualFolder(folder) : null;
 }
 

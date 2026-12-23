@@ -30,6 +30,8 @@ const ocr = require('./lib/ocr.cjs'); // text in pictures with the reader built 
 const { createApplicationMenu } = require('./lib/applicationMenu.cjs');
 const { allowDroppedFile } = require('./lib/droppedFile.cjs');
 const { registerGracefulShutdown } = require('./lib/gracefulShutdown.cjs');
+const { protectIpc } = require('./lib/ipcGuard.cjs');
+const trustedFoldersLib = require('./lib/trustedFolders.cjs');
 
 // Flash-drive mode moves every folder Atlantis writes to beside the app. It has to run before anything reads them.
 const portableData = portable.setup(app);
@@ -275,6 +277,9 @@ function setupSession() {
 }
 
 function registerIpc() {
+  // Every channel below is limited to the top frame of Atlantis's own window (audit N17).
+  protectIpc(ipcMain, isTrustedSender);
+  const trustedFolders = trustedFoldersLib.create({ storeFile: path.join(app.getPath('userData'), 'trusted-folders.json'), fs, path });
   ipcMain.on('app:initial-url', (e) => { e.returnValue = launchUrl; });
   const ops = diskfs.ops;
   for (const name of ['read', 'readRange', 'write', 'append', 'stat', 'exists', 'mkdir', 'readdir', 'unlink', 'move', 'copy', 'hash', 'writerOpen', 'writerWrite', 'writerClose', 'usage']) {
@@ -311,7 +316,7 @@ function registerIpc() {
     if (r.canceled || !r.filePaths.length) return null;
     const out = [];
     for (const p of r.filePaths) {
-      if (req.directory) diskfs.allowFolder(p);
+      if (req.directory) trustedFolders.remember(diskfs.allowFolder(p));
       else diskfs.allow(p);
       let size = 0;
       try { size = fs.statSync(p).size; } catch { /* folder */ }
@@ -319,10 +324,13 @@ function registerIpc() {
     }
     return out;
   });
-  ipcMain.handle('dialog:save', async (_e, { path: src, fileName }) => {
-    const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), fileName) });
+  ipcMain.handle('dialog:save', async (_e, { path: src, fileName } = {}) => {
+    const safeName = path.basename(String(fileName || 'file'));
+    if (!safeName || safeName === '.' || safeName === '..') throw new Error('Give the file a name.');
+    const from = diskfs.real(src);
+    const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), safeName) });
     if (r.canceled || !r.filePath) return null;
-    fs.copyFileSync(diskfs.real(src), r.filePath);
+    fs.copyFileSync(from, r.filePath);
     return diskfs.virtualFor(r.filePath);
   });
   ipcMain.handle('shell:showItem', (_e, p) => { try { shell.showItemInFolder(diskfs.real(p)); } catch { /* ignore */ } });
@@ -333,10 +341,16 @@ function registerIpc() {
   ipcMain.handle('dev:pickFolder', async () => {
     const r = await dialog.showOpenDialog({ title: 'Choose the folder to code in', properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled || !r.filePaths[0]) return null;
-    return diskfs.allowFolder(r.filePaths[0]);
+    return trustedFolders.remember(diskfs.allowFolder(r.filePaths[0]));
   });
-  // A folder chosen in an earlier session is opened again without a dialog; the file layer checks it is still a folder.
-  ipcMain.handle('dev:grantFolder', (_e, dir) => { try { return { ok: true, folder: diskfs.allowFolder(dir) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } });
+  // A folder chosen in an earlier native dialog may be opened again without a dialog (audit N17). A renderer path that
+  // was never picked by the person is refused, so the page cannot grant itself access to another folder.
+  ipcMain.handle('dev:grantFolder', (_e, dir) => {
+    try {
+      if (!trustedFolders.includes(dir)) throw new Error('Pick this folder in the folder dialog first. Only folders the person picked can be opened.');
+      return { ok: true, folder: diskfs.allowFolder(dir) };
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
   const pickedDatabases = new Set();
   ipcMain.handle('db:pick', async () => {
     const r = await dialog.showOpenDialog({ title: 'Open a database', properties: ['openFile'], filters: [{ name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3', 'db3'] }, { name: 'All files', extensions: ['*'] }] });
@@ -349,9 +363,10 @@ function registerIpc() {
     if (!pickedDatabases.has(file)) throw new Error('Open this database in the Database screen first. Only a file you picked there can be changed.');
     return dbBrowse.change(file, sql, require('node:path').join(app.getPath('userData'), 'database-backups'));
   }));
-  ipcMain.handle('db:schema', dbCall((file) => ({ tables: dbBrowse.schema(file) })));
-  ipcMain.handle('db:preview', dbCall((file, table, page) => dbBrowse.preview(file, table, page)));
-  ipcMain.handle('db:query', dbCall((file, sql, page) => dbBrowse.query(file, sql, page)));
+  const pickedDb = (file) => { if (!pickedDatabases.has(file)) throw new Error('Open this database in the Database screen first. Only a file you picked there can be read.'); };
+  ipcMain.handle('db:schema', dbCall((file) => { pickedDb(file); return { tables: dbBrowse.schema(file) }; }));
+  ipcMain.handle('db:preview', dbCall((file, table, page) => { pickedDb(file); return dbBrowse.preview(file, table, page); }));
+  ipcMain.handle('db:query', dbCall((file, sql, page) => { pickedDb(file); return dbBrowse.query(file, sql, page); }));
   // Shell access for the coding tools (audit D02): the renderer's `approved` flag is ignored. The top frame of the
   // Atlantis window asks the person in a native dialog; the host consumes a single-use grant for the exact command,
   // folder and budgets before the shell starts.
@@ -369,15 +384,20 @@ function registerIpc() {
     ...(req.env && typeof req.env === 'object' && typeof req.env.ATLAS_SSH_PASSWORD === 'string' && req.env.ATLAS_SSH_PASSWORD
       ? { env: { ATLAS_SSH_PASSWORD: req.env.ATLAS_SSH_PASSWORD } } : {}),
   });
-  const shellApproval = async (e, action, req) => {
+  const shellApproval = async (e, action, raw) => {
     if (!isTrustedSender(e)) throw new Error('Only the Atlantis window can run a shell command.');
-    await grants.authorize({ action, params: req, senderId: e.sender.id, grantId: req.grantId });
+    const req = hostShellReq(raw && typeof raw === 'object' ? raw : {});
+    // Refuse a command that the shell module will reject before the person is asked to approve it.
+    const refusal = shellRun.refusalFor(req, process.platform);
+    if (refusal) throw new Error(refusal);
+    await grants.authorize({ action, params: req, senderId: e.sender.id, grantId: raw && raw.grantId });
+    return req;
   };
   ipcMain.handle('shell:run', async (e, req = {}) => {
     try {
       const input = req && typeof req === 'object' ? req : {};
-      await shellApproval(e, 'shell:run', input);
-      return await shellRun.runShell(hostShellReq(input));
+      const approvedReq = await shellApproval(e, 'shell:run', input);
+      return await shellRun.runShell(approvedReq);
     } catch (err) { return { __err: { message: String(err && err.message || err), code: err && err.code } }; }
   });
   // The live command view: output is sent to the page as it arrives, and the Stop button ends the command by its id.
@@ -387,9 +407,9 @@ function registerIpc() {
       const input = req && typeof req === 'object' ? req : {};
       const id = String(input.id || '');
       if (!id || runningShells.has(id)) return { __err: { message: 'Each command needs its own id.' } };
-      await shellApproval(e, 'shell:start', input);
+      const approvedReq = await shellApproval(e, 'shell:start', input);
       const sender = e.sender;
-      const job = shellRun.startShell(hostShellReq(input), (chunk) => { if (!sender.isDestroyed()) sender.send('shell:data', id, chunk); });
+      const job = shellRun.startShell(approvedReq, (chunk) => { if (!sender.isDestroyed()) sender.send('shell:data', id, chunk); });
       runningShells.set(id, job);
       try { return await job.done; } finally { runningShells.delete(id); }
     } catch (err) { return { __err: { message: String(err && err.message || err), code: err && err.code } }; }
@@ -405,7 +425,13 @@ function registerIpc() {
     try {
       if (!isTrustedSender(e)) throw new Error('Only the Atlantis window can ask for this approval.');
       const input = req && typeof req === 'object' ? req : {};
-      const params = input.params && typeof input.params === 'object' ? input.params : {};
+      const rawParams = input.params && typeof input.params === 'object' ? input.params : {};
+      // Shell requests are bound to the same host-normalized fields that shell:run / shell:start execute.
+      const params = input.action === 'shell:run' || input.action === 'shell:start' ? hostShellReq(rawParams) : rawParams;
+      if (input.action === 'shell:run' || input.action === 'shell:start') {
+        const refusal = shellRun.refusalFor(params, process.platform);
+        if (refusal) throw new Error(refusal);
+      }
       const grant = await grants.issue({ action: input.action, params, senderId: e.sender.id });
       return { grantId: grant.id, expiresAt: grant.expiresAt };
     } catch (err) { return { __err: { message: String(err && err.message || err), code: err && err.code } }; }
@@ -427,9 +453,14 @@ function registerIpc() {
     try { return await voicebox.request(req); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
   });
   ipcMain.handle('voice:stop', () => { voicebox.stop(); return true; });
-  ipcMain.handle('secrets:get', (_e, k) => secrets.get(k));
-  ipcMain.handle('secrets:set', (_e, k, v) => secrets.set(k, v));
-  ipcMain.handle('secrets:remove', (_e, k) => secrets.remove(k));
+  // The page can use only its own keychain slots (atlas.kc.*), never host-only secrets such as the local API token or mail password.
+  const rendererSecretKey = (k) => typeof k === 'string' && /^atlas\.kc\.[\x20-\x7e]{1,160}$/.test(k);
+  ipcMain.handle('secrets:get', (_e, k) => (rendererSecretKey(k) ? secrets.get(k) : null));
+  ipcMain.handle('secrets:set', (_e, k, v) => {
+    if (!rendererSecretKey(k) || typeof v !== 'string' || v.length > 200000) throw new Error('That secret name or value is not allowed.');
+    secrets.set(k, v);
+  });
+  ipcMain.handle('secrets:remove', (_e, k) => { if (rendererSecretKey(k)) secrets.remove(k); });
   ipcMain.handle('llama:capabilities', () => llama.capabilities());
   ipcMain.handle('llama:start', (_e, o) => {
     // Model and projector paths come in as virtual paths: resolve them to real files for the engine process.

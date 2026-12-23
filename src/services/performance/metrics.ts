@@ -10,6 +10,7 @@ export type PerformanceMetric =
   | 'cold_start_ms'
   | 'prompt_first_token_ms'
   | 'tool_success_rate'
+  | 'tool_latency_ms'
   | 'memory_mb'
   | 'thermal_throttles_per_hour'
   | 'battery_pct_per_hour'
@@ -33,6 +34,7 @@ export const PERFORMANCE_METRICS: readonly MetricDefinition[] = [
   { id: 'cold_start_ms', label: 'Cold start', unit: 'ms', direction: 'lower-is-better', rate: false, description: 'Time from app launch until the first usable screen.' },
   { id: 'prompt_first_token_ms', label: 'Prompt to first token', unit: 'ms', direction: 'lower-is-better', rate: false, description: 'Time from sending a prompt until the first streamed token.' },
   { id: 'tool_success_rate', label: 'Tool success rate', unit: 'ratio', direction: 'higher-is-better', rate: true, description: 'Share of tool calls that finished with status ok, from 0 to 1.' },
+  { id: 'tool_latency_ms', label: 'Tool latency', unit: 'ms', direction: 'lower-is-better', rate: false, description: 'Time from a tool call starting until its result is ready.' },
   { id: 'memory_mb', label: 'Memory use', unit: 'MB', direction: 'lower-is-better', rate: false, description: 'Peak process memory while a normal chat and a loaded model run.' },
   { id: 'thermal_throttles_per_hour', label: 'Thermal throttles', unit: 'per hour', direction: 'lower-is-better', rate: false, description: 'How often the system slows the app because of heat in one hour of use.' },
   { id: 'battery_pct_per_hour', label: 'Battery use', unit: '% per hour', direction: 'lower-is-better', rate: false, description: 'Battery percentage points used in one hour of active use.' },
@@ -57,23 +59,23 @@ export type BudgetTable = Record<DeviceClass, Partial<Record<PerformanceMetric, 
  */
 export const PROVISIONAL_BUDGETS: BudgetTable = {
   'phone-low': {
-    cold_start_ms: 8000, prompt_first_token_ms: 12000, tool_success_rate: 0.90, memory_mb: 2048,
+    cold_start_ms: 8000, prompt_first_token_ms: 12000, tool_success_rate: 0.90, tool_latency_ms: 3500, memory_mb: 2048,
     thermal_throttles_per_hour: 1, battery_pct_per_hour: 12, crash_free_rate: 0.99,
   },
   'phone-mid': {
-    cold_start_ms: 6000, prompt_first_token_ms: 8000, tool_success_rate: 0.93, memory_mb: 3072,
+    cold_start_ms: 6000, prompt_first_token_ms: 8000, tool_success_rate: 0.93, tool_latency_ms: 2500, memory_mb: 3072,
     thermal_throttles_per_hour: 1, battery_pct_per_hour: 10, crash_free_rate: 0.99,
   },
   'phone-high': {
-    cold_start_ms: 4500, prompt_first_token_ms: 5000, tool_success_rate: 0.95, memory_mb: 4096,
+    cold_start_ms: 4500, prompt_first_token_ms: 5000, tool_success_rate: 0.95, tool_latency_ms: 1500, memory_mb: 4096,
     thermal_throttles_per_hour: 0.5, battery_pct_per_hour: 8, crash_free_rate: 0.99,
   },
   tablet: {
-    cold_start_ms: 5000, prompt_first_token_ms: 6000, tool_success_rate: 0.95, memory_mb: 4096,
+    cold_start_ms: 5000, prompt_first_token_ms: 6000, tool_success_rate: 0.95, tool_latency_ms: 2000, memory_mb: 4096,
     thermal_throttles_per_hour: 0.5, battery_pct_per_hour: 9, crash_free_rate: 0.99,
   },
   'windows-web': {
-    cold_start_ms: 3500, prompt_first_token_ms: 4000, tool_success_rate: 0.95, memory_mb: 2048,
+    cold_start_ms: 3500, prompt_first_token_ms: 4000, tool_success_rate: 0.95, tool_latency_ms: 1200, memory_mb: 2048,
     thermal_throttles_per_hour: 0, battery_pct_per_hour: 6, crash_free_rate: 0.99,
   },
 };
@@ -97,6 +99,10 @@ export interface PerformanceSample {
   model?: string;
   backend?: string;
   build?: string;
+  /** Operating system and version of the test device. */
+  osVersion?: string;
+  /** Name of the dataset or benchmark run that produced the sample. */
+  dataset?: string;
   /** ISO date or date-time of the run. */
   at: string;
   /** Where the number came from. Only `measured` samples are used for baselines; `imported` samples are reported but not trusted as a baseline. */
@@ -153,6 +159,8 @@ export function validateSamples(input: unknown[]): ValidatedSamples {
       ...(typeof raw.model === 'string' && raw.model.trim() ? { model: raw.model.trim().slice(0, 80) } : {}),
       ...(typeof raw.backend === 'string' && raw.backend.trim() ? { backend: raw.backend.trim().slice(0, 40) } : {}),
       ...(typeof raw.build === 'string' && raw.build.trim() ? { build: raw.build.trim().slice(0, 40) } : {}),
+      ...(typeof raw.osVersion === 'string' && raw.osVersion.trim() ? { osVersion: raw.osVersion.trim().slice(0, 80) } : {}),
+      ...(typeof raw.dataset === 'string' && raw.dataset.trim() ? { dataset: raw.dataset.trim().slice(0, 120) } : {}),
     });
   });
   return { samples, rejected };

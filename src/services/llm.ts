@@ -23,7 +23,7 @@ const VISION_IDLE_MS = 3 * 60_000;
 import { APP_CONFIG } from '../constants';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { useAppStore } from '../stores/appStore';
-import { activeAgentOverrides } from '../stores/agentStore';
+import { activeAgentOverrides } from '../agents/activeAgentOverrides';
 import {
   initContextWithFallback, captureGpuInfo, logContextMetadata, getModelMaxContext,
   initMultimodal, checkContextMultimodal, recordGenerationStats, getStreamingDelta, nextStreamedContent,

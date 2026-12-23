@@ -2,6 +2,7 @@ import { executeToolCall } from '../../../src/services/tools/handlers';
 import { runGatedTool } from '../../../src/services/tools/toolGate';
 import { setToolAllowedForChat } from '../../../src/services/tools/toolApprovals';
 import { runMemberTurn } from '../../../src/teams/memberTurn';
+import { startTurn } from '../../../src/services/tools/fetchedText';
 import { answerApprovalPrompt } from '../../helpers/answerApprovalPrompt';
 import type { TeamMember } from '../../../src/teams/types';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
@@ -25,7 +26,7 @@ const deps = (replies: string[]) => {
 const call = (name: string, args: Record<string, unknown>) => `<tool_call>${JSON.stringify({ name, arguments: args })}</tool_call>`;
 const ok = (name: string, content: string): ToolResult => ({ name, content, durationMs: 0, status: 'ok' });
 
-beforeEach(() => { executed.mockReset(); });
+beforeEach(() => { executed.mockReset(); startTurn(CHAT); });
 
 it('a member runs its allowed read tool and answers with what the tool returned', async () => {
   executed.mockResolvedValue(ok('read_file', 'The pump runs at 40 psi.'));

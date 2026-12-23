@@ -24,8 +24,10 @@ export function isCodingChatId(chatId: string | undefined): boolean {
     const project = conv.projectId
       ? (require('../stores/projectStore') as typeof import('../stores/projectStore')).useProjectStore.getState().getProject(conv.projectId)
       : null;
-    const { effectiveAgentIdForChat } = require('../agents/effectiveAgent') as typeof import('../agents/effectiveAgent');
-    return isCodingConversation(conv, project, effectiveAgentIdForChat(conv));
+    const state = (require('../stores/agentStore') as typeof import('../stores/agentStore')).useAgentStore.getState();
+    const { resolveEffectiveContext } = require('../agents/effectiveAgent') as typeof import('../agents/effectiveAgent');
+    const ctx = resolveEffectiveContext({ chat: conv, project: project ?? null, agents: state.agents, activeAgentId: state.activeAgentId, archivedAgents: state.archivedAgents ?? {} });
+    return isCodingConversation(conv, project, ctx.agentId);
   } catch {
     return false;
   }

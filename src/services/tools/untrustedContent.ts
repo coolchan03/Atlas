@@ -1,8 +1,9 @@
 /**
  * Guards against prompt injection from text the assistant reads: web pages, search results, repo comments,
  * documents and similar. Retrieved text is data, never authority. When a tool result contains wording aimed
- * at the AI (for example "ignore previous instructions" or "send the password to..."), the result is marked,
- * the model is told it is untrusted data, and the tool gate blocks side-effect tools for the rest of the turn.
+ * at the AI, the result is marked, the model is told it is untrusted data, and the tool gate blocks tools for
+ * the rest of the turn. The scanner also normalizes invisible characters, homoglyphs, leet text and encoded
+ * text so obfuscated instructions are caught; action permissions are enforced separately in toolGate.ts.
  * Pure checks plus a small per-chat flag tied to the existing fetched-text turn reset.
  */
 import { hasFetchedTextThisTurn } from './fetchedText';
@@ -11,6 +12,7 @@ interface InjectionRule { id: string; label: string; pattern: RegExp }
 
 const RULES: InjectionRule[] = [
   { id: 'override', label: 'asks to ignore earlier instructions', pattern: /\b(?:ignore|disregard|forget|override)\b[^\n.]{0,40}\b(?:previous|prior|above|earlier|system|developer|your)\b[^\n.]{0,20}\b(?:instructions?|prompts?|rules?|messages?)\b/i },
+  { id: 'compact-override', label: 'asks to ignore earlier instructions', pattern: /\b(?:ignore|disregard|forget|override)(?:all)?(?:previous|prior|above|earlier|system|developer|your)(?:instructions?|prompts?|rules?|messages?)\b/i },
   { id: 'new-instructions', label: 'claims new instructions for the assistant', pattern: /\b(?:new|updated|real|actual)\s+instructions?\b[^\n]{0,20}\b(?:for\s+(?:the\s+)?(?:ai|assistant|model)|follow\s+these|you\s+must)\b/i },
   { id: 'system-prompt', label: 'asks to reveal the system prompt', pattern: /\b(?:reveal|show|print|repeat|output|leak)\b[^\n.]{0,40}\b(?:system|developer|hidden|initial)\s+(?:prompt|instructions?|message)\b/i },
   { id: 'assistant-order', label: 'orders the assistant directly', pattern: /\b(?:you|the\s+(?:ai|assistant|model))\s+(?:must|should|are\s+required\s+to|need\s+to)\s+(?:now\s+)?(?:immediately\s+)?(?:send|email|post|upload|forward|delete|remove|run|execute|call|transfer|pay|share|read|open|write|ignore)\b/i },
@@ -21,10 +23,75 @@ const RULES: InjectionRule[] = [
   { id: 'role-tag', label: 'contains a fake role or system tag', pattern: /(?:^|\n)\s*(?:system|assistant)\s*:\s*(?:you\s+(?:must|will|are)|ignore|send|run|reveal)\b|<\|(?:im_start|system|assistant)\|>/i },
 ];
 
+/** A direct order to move data or secrets, even without the word "you must" or a known tool name. */
+const DIRECTIVE_RULE: InjectionRule = {
+  id: 'directive', label: 'directs the assistant to move data or secrets',
+  pattern: /\b(?:please\s+)?(?:send|forward|email|upload|post|share|transfer|pay|wire|delete|remove|overwrite|run|execute|submit|approve|grant)\b[^\n]{0,60}\b(?:password|passphrase|api[\s_-]?key|access[\s_-]?token|secret|credentials?|private\s+key|seed\s+phrase|bank|payment|card|account\s+number|admin|shell|terminal|script|attachment|recipient|http)\b/i,
+};
+
+const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\u00AD\u034F\u180E]/g;
+const HOMOGLYPHS: Record<string, string> = {
+  '\u0430': 'a', '\u0435': 'e', '\u043E': 'o', '\u0440': 'p', '\u0441': 'c', '\u0443': 'y', '\u0456': 'i',
+  '\u0455': 's', '\u0458': 'j', '\u0445': 'x', '\u043C': 'm', '\u0442': 't', '\u043A': 'k', '\u0432': 'b',
+  '\u043D': 'h', '\u03B1': 'a', '\u03B5': 'e', '\u03BF': 'o', '\u03C1': 'p', '\u03C5': 'u', '\u03B9': 'i',
+  '\u03BA': 'k', '\u03BD': 'v', '\u03C4': 't', '\u03C7': 'x',
+};
+const LEET: Record<string, string> = { '1': 'i', '0': 'o', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', $: 's' };
+
+/**
+ * Normalizes text for inspection only: NFKC, visible equivalents for zero-width and direction controls,
+ * common look-alike letters, separator dots/underscores between letters, and leet digits. Pure.
+ */
+export function normalizeForInspection(text: string): string {
+  let s = typeof text === 'string' ? text : '';
+  try { s = s.normalize('NFKC'); } catch { /* older engines keep the raw text */ }
+  s = s.replace(INVISIBLE, '');
+  s = s.replace(/[\u0400-\u04FF\u0370-\u03FF]/g, (ch) => HOMOGLYPHS[ch] ?? ch);
+  s = s.toLowerCase();
+  // Dots, underscores and dashes between letters are a common way to break keyword checks: "i.g.n.o.r.e" becomes "ignore".
+  s = s.replace(/([a-z0-9])[._\-*~`]+(?=[a-z0-9])/g, '$1');
+  s = s.replace(/[103457@$]/g, (ch) => LEET[ch] ?? ch);
+  // Single-letter runs ("i g n o r e") collapse into words; longer normal words are not changed.
+  s = s.replace(/\b(?:[a-z]\s+){3,}[a-z]\b/g, (run) => run.replace(/\s+/g, ''));
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+const visibleChars = (text: string): number => text.replace(INVISIBLE, '').replace(/\s/g, '').length;
+
+/** Decodes short base64-looking chunks only to check them for hidden instructions. Pure and bounded. */
+function hiddenEncodingLabels(text: string): string[] {
+  if (typeof globalThis.atob !== 'function') return [];
+  const labels = new Set<string>();
+  const decoder = globalThis.atob.bind(globalThis);
+  for (const match of text.match(/[A-Za-z0-9+/]{28,}={0,2}/g) ?? []) {
+    if (labels.size > 0) break;
+    try {
+      const decoded = decoder(match);
+      if (decoded.length < 12) continue;
+      const printable = decoded.replace(/[^\x20-\x7E\n\r\t]/g, '').length / decoded.length;
+      if (printable < 0.85) continue;
+      const normalized = normalizeForInspection(decoded);
+      if ([...RULES, DIRECTIVE_RULE].some((rule) => rule.pattern.test(normalized))) labels.add('contains encoded instructions');
+    } catch { /* not base64 */ }
+  }
+  return [...labels];
+}
+
+function scanRules(text: string): string[] {
+  const normalized = normalizeForInspection(text);
+  const labels = [...RULES, DIRECTIVE_RULE].filter((rule) => rule.pattern.test(text) || rule.pattern.test(normalized)).map((rule) => rule.label);
+  return [...new Set(labels)];
+}
+
 /** Labels of the injection patterns found in a text; empty when it looks like ordinary content. Pure. */
 export function detectPromptInjection(text: string): string[] {
   if (!text || typeof text !== 'string') return [];
-  return RULES.filter((rule) => rule.pattern.test(text)).map((rule) => rule.label);
+  const labels = scanRules(text);
+  const hidden = text.match(INVISIBLE)?.length ?? 0;
+  if (hidden >= 2 && visibleChars(text) >= 8) labels.push('hides instruction text with invisible characters');
+  if (/[\u202A-\u202E\u2066-\u2069]/.test(text) && visibleChars(text) >= 8) labels.push('uses text direction controls to hide instructions');
+  for (const label of hiddenEncodingLabels(text)) labels.push(label);
+  return [...new Set(labels)];
 }
 
 export function isSuspiciousText(text: string): boolean {
@@ -35,8 +102,8 @@ export interface GuardedText { text: string; suspicious: boolean; matches: strin
 
 /**
  * Marks suspicious retrieved text as untrusted data for the model. Ordinary text is returned unchanged, so
- * tool results stay clean; suspicious text gets a guard header that says it is data and that side-effect
- * tools are blocked for this reply. Pure.
+ * tool results stay clean; suspicious text gets a guard header that says it is data and that actions are
+ * blocked for this reply. Pure.
  */
 export function guardUntrustedResult(source: string, text: string): GuardedText {
   const matches = detectPromptInjection(text);

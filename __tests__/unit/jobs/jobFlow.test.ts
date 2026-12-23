@@ -1,7 +1,7 @@
 import { runJobTool } from '../../../src/jobs/jobTool';
 import { useJobs } from '../../../src/jobs/jobStore';
 import { newJob } from '../../../src/jobs/jobs';
-import { advanceJobFlow, flowBlocker, flowOf, jobFlowSummary, newJobFlow, nextFlowStep } from '../../../src/jobs/jobFlow';
+import { advanceJobFlow, confirmationProblem, flowBlocker, flowOf, hasSubmissionEvidence, jobFlowSummary, newJobFlow, nextFlowStep } from '../../../src/jobs/jobFlow';
 
 const NOW = Date.UTC(2026, 11, 20);
 
@@ -34,12 +34,18 @@ describe('job application flow (C12)', () => {
     const noEvidence = advanceJobFlow(approved.job, 'submitted');
     expect(noEvidence.ok).toBe(false);
     expect(noEvidence.message).toMatch(/confirmation or evidence/);
+    const placeholder = advanceJobFlow(approved.job, 'submitted', { confirmation: 'x' });
+    expect(placeholder.ok).toBe(false);
+    expect(placeholder.message).toMatch(/real confirmation identifier/);
+    expect(hasSubmissionEvidence(placeholder.job)).toBe(false);
 
     const submitted = advanceJobFlow(approved.job, 'submitted', { confirmation: 'Reference ABC-123 email', now: NOW + 5 });
     expect(submitted.ok).toBe(true);
     expect(submitted.job.stage).toBe('applied');
     expect(submitted.job.appliedAt).toBe(NOW + 5);
     expect(flowOf(submitted.job)).toMatchObject({ phase: 'submitted', confirmation: 'Reference ABC-123 email' });
+    expect(hasSubmissionEvidence(submitted.job)).toBe(true);
+    expect(submitted.message).toMatch(/Atlantis did not send the application/);
     expect(submitted.job.application?.history.map((event) => event.step)).toEqual([
       'collected', 'resume_tailored', 'cover_letter_ready', 'reviewed', 'approved', 'submitted',
     ]);
@@ -48,6 +54,15 @@ describe('job application flow (C12)', () => {
     expect(again.ok).toBe(true);
     expect(again.message).toMatch(/already recorded/);
     expect(again.job.application?.history).toHaveLength(6);
+  });
+
+  it('rejects placeholder confirmation values but accepts a real site reference', () => {
+    expect(confirmationProblem('')).toMatch(/confirmation or evidence/);
+    expect(confirmationProblem('x')).toMatch(/real confirmation identifier/);
+    expect(confirmationProblem('N/A')).toMatch(/real confirmation identifier/);
+    expect(confirmationProblem('pending')).toMatch(/real confirmation identifier/);
+    expect(confirmationProblem('ABC-123')).toBeNull();
+    expect(confirmationProblem('Application submitted, ref 98765')).toBeNull();
   });
 
   it('blocks approval before review and submission before approval', () => {

@@ -87,7 +87,7 @@ describe('Home guided workflows host', () => {
     expect(fromRemote).toEqual({ tools: [], hasModel: true, hasProject: true, hasGithubProject: true, agents: 1 });
   });
 
-  it('is mounted on the Home screen after the mode card', () => {
+  it('is mounted on the Home screen with the assistant card', () => {
     const rtl = requireRTL();
     const React = require('react');
     const { HomeScreen } = require('../../src/screens/HomeScreen');
@@ -97,7 +97,7 @@ describe('Home guided workflows host', () => {
 
     expect(view.getByTestId('home-guided-workflows-section')).toBeTruthy();
     expect(view.getByTestId('home-guided-workflows')).toBeTruthy();
-    expect(view.getByTestId('home-modes')).toBeTruthy();
+    expect(view.getByTestId('home-assistant-card')).toBeTruthy();
     view.unmount();
   });
 });

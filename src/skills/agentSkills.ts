@@ -5,7 +5,7 @@
  * tools that load a skill (activate_skill and work_in_steps), so a skill the prompt offers is always one those tools can load.
  */
 import { useAgentStore } from '../stores/agentStore';
-import { effectiveAgentIdForChat } from '../agents/effectiveAgent';
+import { effectiveAgentIdForChatLive } from '../agents/effectiveAgentLive';
 import { projectType } from '../projects/projectTypes';
 import { SKILL_LIBRARY } from './library';
 import { ACCOUNTANT_SKILL_NAMES } from './packs';
@@ -35,7 +35,7 @@ export function projectSkillNames(chat: SkillChat): string[] {
 
 /** The agent's specialties first, then the project kind's, without repeats. */
 export const chatSkillNames = (chat: SkillChat): string[] =>
-  [...new Set([...agentSkillNames(effectiveAgentIdForChat(chat ?? null)), ...projectSkillNames(chat)])];
+  [...new Set([...agentSkillNames(effectiveAgentIdForChatLive(chat ?? null)), ...projectSkillNames(chat)])];
 
 /** The installed skills, plus the library skills the given specialties name that are not installed yet (those are always on). */
 function withSpecialties(names: string[]): Skill[] {

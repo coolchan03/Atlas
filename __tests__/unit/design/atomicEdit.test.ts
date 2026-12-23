@@ -63,18 +63,25 @@ describe('atomicEditFile', () => {
   });
 });
 
-describe('settings presets (H28)', () => {
-  it('has simple, standard and advanced with distinct patches', () => {
+describe('interface presets (W01-04)', () => {
+  it('has simple, standard and advanced with distinct interface patches and no safety switches', () => {
     expect(SETTINGS_PRESETS.map((p) => p.id)).toEqual(['simple', 'standard', 'advanced']);
-    expect(presetById('simple').patch.safeMode).toBe(true);
-    expect(presetById('standard').patch.safeMode).toBe(false);
-    expect(presetById('advanced').patch.trimTools).toBe(false);
+    for (const preset of SETTINGS_PRESETS) expect(preset.patch).not.toHaveProperty('safeMode');
+    expect(presetById('simple').patch.thinkingEnabled).toBe(false);
+    expect(presetById('simple').patch.trimTools).toBe(false);
+    expect(presetById('standard').patch.trimTools).toBe(true);
+    expect(presetById('advanced').patch.thinkingEnabled).toBe(true);
   });
   it('detects the active preset and treats mixed values as custom', () => {
     expect(presetFor(presetValuesOf({}))).toBe('standard');
     expect(presetFor(presetById('simple').patch)).toBe('simple');
     expect(presetFor(presetById('advanced').patch)).toBe('advanced');
     expect(presetFor({ ...presetById('standard').patch, thinkingEnabled: true })).toBe('custom');
+  });
+  it('ignores safe mode when matching and filling preset values', () => {
+    const values = presetValuesOf({ safeMode: true } as any);
+    expect(values).not.toHaveProperty('safeMode');
+    expect(presetFor({ ...presetById('simple').patch, safeMode: true } as any)).toBe('simple');
   });
 });
 

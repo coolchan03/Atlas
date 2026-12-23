@@ -6,6 +6,9 @@
  * - Long answers are cut into parts the channel accepts, at a line break where possible.
  */
 import type { ChannelId, ChannelMessage } from './types';
+import { messageRequestsComputerTools, toolLimitationFor } from '../toolScope';
+
+export { CHANNEL_TOOL_SCOPE } from '../toolScope';
 
 export const CHANNEL_MAX_CHARS: Record<ChannelId, number> = {
   discord: 2000, slack: 3800, whatsapp: 4000, signal: 4000,
@@ -67,8 +70,13 @@ export function parseCommand(text: string): ChannelCommand | null {
 export const HELP_TEXT: string[] = [
   'Send me a message and Atlantis answers it here, using the model on your computer.',
   '/status shows whether Atlantis is connected and answering.',
-  'Answers from here are plain text: Atlantis does not use its tools for messages sent from a channel.',
+  'Answers from here are plain text: Atlantis does not use its tools for messages sent from a channel. No files, commands, web search, browser or calendar actions run from here.',
 ];
+
+/** The precise limitation for a channel message that asks for computer tools. */
+export function channelToolLimitation(channel: ChannelId): string {
+  return toolLimitationFor(CHANNEL_LABEL[channel]);
+}
 
 /** What the person is told about approvals on a channel that can only carry plain text. */
 export function approvalNoticeText(channel: ChannelId): string {
@@ -76,7 +84,7 @@ export function approvalNoticeText(channel: ChannelId): string {
 }
 
 export function channelHelpText(channel: ChannelId): string {
-  return [...HELP_TEXT, approvalNoticeText(channel)].join('\n');
+  return [...HELP_TEXT, channelToolLimitation(channel), approvalNoticeText(channel)].join('\n');
 }
 
 export function channelStatusText(channel: ChannelId, state: { answer: boolean; status?: string }): string {
@@ -152,6 +160,10 @@ export async function handleInboundMessage(msg: ChannelMessage, deps: ChannelHan
   if (command) return replyCommand(msg, command, deps);
   if (!deps.answer) {
     await deps.send(msg.chatId, `Answering messages from ${CHANNEL_LABEL[msg.channel]} is turned off in Atlantis.`);
+    return 'replied';
+  }
+  if (messageRequestsComputerTools(text)) {
+    await deps.send(msg.chatId, channelToolLimitation(msg.channel));
     return 'replied';
   }
   return answerMessage({ ...msg, text }, deps);

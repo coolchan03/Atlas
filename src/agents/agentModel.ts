@@ -7,20 +7,9 @@
  * useAgentModelFallbacks.getState().fallbacks[agentId] to show a fallback notice.
  */
 import { create } from 'zustand';
-import type { Agent } from '../stores/agentStore';
 import { routeSharedModel } from '../services/shared';
-
-export interface LocalModelLike { id: string; name?: string }
-export interface RemoteServerLike { id: string; name?: string }
-export interface RemoteModelLike { id: string; name?: string }
-
-export interface ModelWorld {
-  localModels: LocalModelLike[];
-  currentLocalModelId: string | null;
-  activeRemoteModelId: string | null;
-  servers: RemoteServerLike[];
-  discoveredModels: Record<string, RemoteModelLike[]>;
-}
+import { getAgentModelRuntime, type AgentModelRef, type ModelWorld } from './agentModelRuntime';
+export type { AgentModelRef, LocalModelLike, ModelWorld, RemoteModelLike, RemoteServerLike } from './agentModelRuntime';
 
 export interface AgentModelPlan {
   agentId: string;
@@ -32,8 +21,6 @@ export interface AgentModelPlan {
   /** Set when the preferred model cannot be used; the current model stays selected. */
   fallbackMessage: string | null;
 }
-
-type AgentModelRef = Pick<Agent, 'id' | 'name' | 'modelId'>;
 
 interface AgentModelDeps {
   world?: ModelWorld;
@@ -55,25 +42,13 @@ const fallbackStore = () => create<{ fallbacks: Record<string, string>; setFallb
 /** Non-persisted fallback notices keyed by agent id. */
 export const useAgentModelFallbacks = fallbackStore();
 
-/** The live local and remote model lists, read safely when stores are not ready. */
+/** The live local and remote model lists, read through the registered runtime when stores are ready. */
 export function currentModelWorld(): ModelWorld {
-  let localModels: LocalModelLike[] = [];
-  let currentLocalModelId: string | null = null;
   try {
-    const app = (require('../stores/appStore') as typeof import('../stores/appStore')).useAppStore.getState();
-    localModels = app.downloadedModels.map((m: LocalModelLike) => ({ id: m.id, name: m.name }));
-    currentLocalModelId = app.activeModelId;
-  } catch { /* no app store yet */ }
-  let activeRemoteModelId: string | null = null;
-  let servers: RemoteServerLike[] = [];
-  let discoveredModels: Record<string, RemoteModelLike[]> = {};
-  try {
-    const remote = (require('../stores/remoteServerStore') as typeof import('../stores/remoteServerStore')).useRemoteServerStore.getState();
-    activeRemoteModelId = remote.activeRemoteTextModelId;
-    servers = remote.servers.map((s: RemoteServerLike) => ({ id: s.id, name: s.name }));
-    discoveredModels = remote.discoveredModels as Record<string, RemoteModelLike[]>;
-  } catch { /* no remote store yet */ }
-  return { localModels, currentLocalModelId, activeRemoteModelId, servers, discoveredModels };
+    const runtime = getAgentModelRuntime();
+    if (runtime) return runtime.world();
+  } catch { /* no runtime yet */ }
+  return { localModels: [], currentLocalModelId: null, activeRemoteModelId: null, servers: [], discoveredModels: {} };
 }
 
 /** Find the remote server that lists this model id, if any. */
@@ -119,27 +94,22 @@ function setFallbackFor(agentId: string, message: string | null): void {
 }
 
 function liveSetLocal(modelId: string): void {
-  const app = require('../stores/appStore') as typeof import('../stores/appStore');
-  const remote = require('../stores/remoteServerStore') as typeof import('../stores/remoteServerStore');
-  if (remote.useRemoteServerStore.getState().activeRemoteTextModelId) remote.useRemoteServerStore.getState().setActiveRemoteTextModelId(null);
-  app.useAppStore.getState().setActiveModelId(modelId);
-  // Existing app wiring loads the chosen local model in the background (hookRegistry: agent.modelChosen).
-  try { require('../bootstrap/hookRegistry').callHook(require('../bootstrap/hookRegistry').HOOKS.agentModelChosen, modelId); } catch { /* hook registry not loaded */ }
+  const runtime = getAgentModelRuntime();
+  if (!runtime) throw new Error('Agent model runtime is not ready.');
+  runtime.setLocal(modelId);
 }
 
 async function liveSetRemote(serverId: string, modelId: string): Promise<void> {
-  const manager = require('../services/remoteServerManager') as typeof import('../services/remoteServerManager');
-  await manager.remoteServerManager.setActiveRemoteTextModel(serverId, modelId);
+  const runtime = getAgentModelRuntime();
+  if (!runtime) throw new Error('Agent model runtime is not ready.');
+  await runtime.setRemote(serverId, modelId);
 }
 
 /** Resolve an agent object from an id (live store) or accept the object itself. */
-function agentRef(agentOrId: string | AgentModelRef, agents?: Agent[]): AgentModelRef | undefined {
+function agentRef(agentOrId: string | AgentModelRef, agents?: AgentModelRef[]): AgentModelRef | undefined {
   if (typeof agentOrId !== 'string') return agentOrId;
   if (agents) return agents.find((a) => a.id === agentOrId);
-  try {
-    const live = (require('../stores/agentStore') as typeof import('../stores/agentStore')).useAgentStore.getState();
-    return live.agents.find((a) => a.id === agentOrId) ?? live.archivedAgents?.[agentOrId];
-  } catch { return undefined; }
+  try { return getAgentModelRuntime()?.findAgent(agentOrId); } catch { return undefined; }
 }
 
 /** Apply the agent's preferred model (or record why it cannot be applied). */
@@ -173,7 +143,7 @@ export async function applyAgentModel(agentOrId: string | AgentModelRef, deps: A
 }
 
 /** Plan only (pure against the given world), for Teams, roles and tests. */
-export function agentModelPlan(agentOrId: string | AgentModelRef, world: ModelWorld = currentModelWorld(), agents?: Agent[]): AgentModelPlan | null {
+export function agentModelPlan(agentOrId: string | AgentModelRef, world: ModelWorld = currentModelWorld(), agents?: AgentModelRef[]): AgentModelPlan | null {
   const agent = agentRef(agentOrId, agents);
   return agent ? planAgentModel(agent, world) : null;
 }
@@ -181,4 +151,54 @@ export function agentModelPlan(agentOrId: string | AgentModelRef, world: ModelWo
 /** The fallback notice for an agent, or null when its preferred model is in use or it has none. */
 export function agentModelFallback(agentId: string): string | null {
   return useAgentModelFallbacks.getState().fallbacks[agentId] ?? null;
+}
+
+/**
+ * The engine/model target a member turn would use (audit N03). Local inference is one shared engine and all model
+ * selection is process-wide, so turns with different targets must not overlap.
+ */
+export function modelTargetKey(agentOrId?: string | AgentModelRef, world: ModelWorld = currentModelWorld(), agents?: AgentModelRef[]): string {
+  if (agentOrId) {
+    const plan = agentModelPlan(agentOrId, world, agents);
+    if (plan?.kind === 'local') return `local:${plan.preferredModelId}`;
+    if (plan?.kind === 'remote') return `remote:${plan.remoteServerId}:${plan.preferredModelId}`;
+    if (plan?.kind === 'missing') return 'fallback';
+  }
+  if (world.activeRemoteModelId) return `remote-active:${world.activeRemoteModelId}`;
+  return `local:${world.currentLocalModelId ?? 'current'}`;
+}
+
+/** True when two targets need the same single engine or the same global model selection lock. */
+export function targetsCanRunTogether(a: string, b: string): boolean {
+  if (a === b) return !a.startsWith('local:') && a !== 'fallback';
+  // Two different remote models would swap the process-wide remote selection under each other.
+  return false;
+}
+
+let modelTurnQueue: Promise<unknown> = Promise.resolve();
+
+/** Runs one model turn after all earlier model turns finish. Every target shares this queue because selection is global. */
+export function serializeModelTurn<T>(work: () => Promise<T>): Promise<T> {
+  const next = modelTurnQueue.then(work, work);
+  modelTurnQueue = next.then(() => undefined, () => undefined);
+  return next;
+}
+
+/**
+ * Freezes an agent's model for one turn (audit N03): the preferred model is applied inside a serialized lease, then the
+ * work runs before any other member can change the active model or use the local engine.
+ */
+export async function withFrozenAgentModel<T>(
+  agentOrId: string | AgentModelRef | undefined,
+  work: (plan: AgentModelPlan | null) => Promise<T>,
+  deps: AgentModelDeps = {},
+): Promise<T> {
+  const world = deps.world ?? currentModelWorld();
+  return serializeModelTurn(async () => {
+    if (!agentOrId) return work(null);
+    const agent = agentRef(agentOrId);
+    if (!agent) return work(null);
+    const plan = await applyAgentModel(agent, { ...deps, world });
+    return work(plan);
+  });
 }

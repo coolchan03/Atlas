@@ -47,7 +47,10 @@ jest.mock('react-native-webview', () => {
     React.useImperativeHandle(ref, () => ({
       injectJavaScript: (script: string) => {
         const requestId = /var REQ = "([^"]+)"/.exec(script)?.[1];
-        const reply = (body: object) => setTimeout(() => props.onMessage?.({ nativeEvent: { data: JSON.stringify({ atlas: 'browser', requestId, ...body }) } }), 0);
+        const action = /var OP = "([^"]+)"/.exec(script)?.[1];
+        const epoch = Number(/var EPOCH = (\d+)/.exec(script)?.[1] ?? 0);
+        const origin = page.url.replace(/^(https?:\/\/[^/]+).*$/, '$1');
+        const reply = (body: object) => setTimeout(() => props.onMessage?.({ nativeEvent: { data: JSON.stringify({ atlas: 'browser', requestId, action, epoch, origin, ...body }) } }), 0);
         if (script.startsWith('window.location.href')) {
           const match = /window\.location\.href = (".*?");/.exec(script);
           const url = match ? JSON.parse(match[1]) : examplePage.url;
@@ -66,7 +69,7 @@ jest.mock('react-native-webview', () => {
           reply({ ok: true });
           return;
         }
-        const win = { ReactNativeWebView: { postMessage: (raw: string) => setTimeout(() => props.onMessage?.({ nativeEvent: { data: raw } }), 0) } };
+        const win = { location: { href: page.url, origin: page.url.replace(/^(https?:\/\/[^/]+).*$/, '$1') }, ReactNativeWebView: { postMessage: (raw: string) => setTimeout(() => props.onMessage?.({ nativeEvent: { data: raw } }), 0) } };
         new Function('window', script)(win);
       },
     }));

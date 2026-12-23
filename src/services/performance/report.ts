@@ -70,6 +70,119 @@ export function buildBaselines(samples: PerformanceSample[], minSamples = 3): Ba
 
 export const baselineKey = (metric: PerformanceMetric, deviceClass: DeviceClass): string => sampleKey(metric, deviceClass);
 
+export interface DeviceModelMetric {
+  metric: PerformanceMetric;
+  stats: MetricStats;
+  samples: number;
+  measuredSamples: number;
+  importedSamples: number;
+}
+
+/** One measured device/model group for the per-device performance dashboard. */
+export interface DeviceModelRow {
+  key: string;
+  deviceClass: DeviceClass;
+  device: string;
+  model: string;
+  backend: string;
+  build: string;
+  osVersion: string;
+  datasets: string[];
+  samples: number;
+  measuredSamples: number;
+  importedSamples: number;
+  firstAt: string;
+  lastAt: string;
+  metrics: DeviceModelMetric[];
+  missingMetrics: PerformanceMetric[];
+}
+
+export interface PerformanceProvenance {
+  totalSamples: number;
+  measuredSamples: number;
+  importedSamples: number;
+  devices: string[];
+  models: string[];
+  backends: string[];
+  builds: string[];
+  osVersions: string[];
+  datasets: string[];
+  earliestAt: string | null;
+  latestAt: string | null;
+}
+
+const uniqueSorted = (values: Array<string | undefined>): string[] =>
+  [...new Set(values.filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b));
+
+const deviceGroupKey = (sample: PerformanceSample): string =>
+  [sample.deviceClass, sample.device ?? '', sample.model ?? '', sample.backend ?? '', sample.build ?? '']
+    .map((part) => part || '-').join('|');
+
+const metricsForGroup = (group: PerformanceSample[]): DeviceModelMetric[] => {
+  const byMetric = new Map<PerformanceMetric, PerformanceSample[]>();
+  for (const sample of group) byMetric.set(sample.metric, [...(byMetric.get(sample.metric) ?? []), sample]);
+  const metrics: DeviceModelMetric[] = [];
+  for (const def of PERFORMANCE_METRICS) {
+    const entries = byMetric.get(def.id) ?? [];
+    const stats = summariseValues(entries.map((entry) => entry.value));
+    if (stats) {
+      metrics.push({
+        metric: def.id, stats,
+        samples: entries.length,
+        measuredSamples: entries.filter((entry) => (entry.source ?? 'measured') === 'measured').length,
+        importedSamples: entries.filter((entry) => entry.source === 'imported').length,
+      });
+    }
+  }
+  return metrics;
+};
+
+/** Groups measured traces by device, model, backend and build. Nothing is filled in when a field is absent. */
+export function buildDeviceModelDashboard(samples: PerformanceSample[]): DeviceModelRow[] {
+  const groups = new Map<string, PerformanceSample[]>();
+  for (const sample of samples) {
+    const key = deviceGroupKey(sample);
+    groups.set(key, [...(groups.get(key) ?? []), sample]);
+  }
+  const rows: DeviceModelRow[] = [];
+  for (const [key, group] of groups.entries()) {
+    const first = group[0];
+    const dates = group.map((entry) => entry.at).sort();
+    rows.push({
+      key, deviceClass: first.deviceClass,
+      device: first.device ?? 'Unknown device', model: first.model ?? 'Unknown model',
+      backend: first.backend ?? 'Unknown backend', build: first.build ?? 'Unknown build',
+      osVersion: uniqueSorted(group.map((entry) => entry.osVersion)).join(', ') || 'Unknown OS',
+      datasets: uniqueSorted(group.map((entry) => entry.dataset)),
+      samples: group.length,
+      measuredSamples: group.filter((entry) => (entry.source ?? 'measured') === 'measured').length,
+      importedSamples: group.filter((entry) => entry.source === 'imported').length,
+      firstAt: dates[0], lastAt: dates[dates.length - 1],
+      metrics: metricsForGroup(group),
+      missingMetrics: METRIC_IDS.filter((metric) => !group.some((entry) => entry.metric === metric)),
+    });
+  }
+  return rows.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** Lists where the samples came from so every dashboard number has hardware and dataset provenance. */
+export function buildPerformanceProvenance(samples: PerformanceSample[]): PerformanceProvenance {
+  const dates = samples.map((sample) => sample.at).sort();
+  return {
+    totalSamples: samples.length,
+    measuredSamples: samples.filter((sample) => (sample.source ?? 'measured') === 'measured').length,
+    importedSamples: samples.filter((sample) => sample.source === 'imported').length,
+    devices: uniqueSorted(samples.map((sample) => sample.device)),
+    models: uniqueSorted(samples.map((sample) => sample.model)),
+    backends: uniqueSorted(samples.map((sample) => sample.backend)),
+    builds: uniqueSorted(samples.map((sample) => sample.build)),
+    osVersions: uniqueSorted(samples.map((sample) => sample.osVersion)),
+    datasets: uniqueSorted(samples.map((sample) => sample.dataset)),
+    earliestAt: dates[0] ?? null,
+    latestAt: dates[dates.length - 1] ?? null,
+  };
+}
+
 export interface RegressionFinding {
   metric: PerformanceMetric;
   deviceClass: DeviceClass;
@@ -175,6 +288,8 @@ export interface PerformanceReport {
   regressions: RegressionResult;
   metricsWithoutSamples: PerformanceMetric[];
   deviceClassesWithoutSamples: DeviceClass[];
+  deviceModels: DeviceModelRow[];
+  provenance: PerformanceProvenance;
   proposedBudgets: boolean;
   markdown: string;
 }
@@ -224,6 +339,38 @@ const formatValue = (metric: PerformanceMetric, value: number | null): string =>
   return def.rate ? `${(value * 100).toFixed(1)}%` : `${value} ${def.unit}`;
 };
 
+function pushDashboardMarkdown(lines: string[], report: Omit<PerformanceReport, 'markdown'>): void {
+  lines.push('', '## Per-device and model dashboard', '');
+  if (report.deviceModels.length === 0) lines.push('No measured device/model traces have been recorded yet. Not a single number is shown until a real trace exists.');
+  for (const row of report.deviceModels) {
+    lines.push(`### ${row.device} / ${row.model} / ${row.backend} (${row.build}, ${row.osVersion})`, '');
+    lines.push(`Device class: ${DEVICE_CLASS_LABELS[row.deviceClass]}. Samples: ${row.samples} (${row.measuredSamples} measured, ${row.importedSamples} imported). Dates: ${row.firstAt} to ${row.lastAt}. Datasets: ${row.datasets.length ? row.datasets.join(', ') : 'not stated'}.`, '');
+    lines.push('| Metric | Samples | Median | P90 | Measured | Imported |', '| --- | ---: | --- | --- | ---: | ---: |');
+    for (const item of row.metrics) {
+      const def = metricDefinition(item.metric);
+      lines.push(`| ${def.label} | ${item.samples} | ${formatValue(item.metric, item.stats.median)} | ${formatValue(item.metric, item.stats.p90)} | ${item.measuredSamples} | ${item.importedSamples} |`);
+    }
+    if (row.missingMetrics.length) lines.push('', `Not recorded yet: ${row.missingMetrics.map((metric) => metricDefinition(metric).label).join(', ')}.`);
+    lines.push('');
+  }
+  pushProvenanceMarkdown(lines, report.provenance);
+}
+
+const provenanceLine = (label: string, values: string[]): string =>
+  `- ${label}: ${values.length ? values.join(', ') : 'none recorded'}.`;
+
+function pushProvenanceMarkdown(lines: string[], provenance: PerformanceProvenance): void {
+  lines.push('### Provenance', '');
+  lines.push(`- Samples: ${provenance.totalSamples} total, ${provenance.measuredSamples} measured, ${provenance.importedSamples} imported.`);
+  lines.push(provenanceLine('Devices', provenance.devices));
+  lines.push(provenanceLine('Models', provenance.models));
+  lines.push(provenanceLine('Backends', provenance.backends));
+  lines.push(provenanceLine('Builds', provenance.builds));
+  lines.push(provenanceLine('Operating systems', provenance.osVersions));
+  lines.push(provenanceLine('Datasets', provenance.datasets));
+  lines.push(`- Sample dates: ${provenance.earliestAt ?? 'none'} to ${provenance.latestAt ?? 'none'}.`);
+}
+
 function buildMarkdown(report: Omit<PerformanceReport, 'markdown'>, baselines: Baseline[]): string {
   const lines: string[] = [];
   lines.push('# Performance report (audit H27)', '');
@@ -243,6 +390,7 @@ function buildMarkdown(report: Omit<PerformanceReport, 'markdown'>, baselines: B
   }
   for (const item of report.regressions.unassessed) lines.push(`- Not assessed: ${item.message}`);
   lines.push('', `Baselines: ${baselines.length} group(s); compared groups: ${report.regressions.assessed}.`);
+  pushDashboardMarkdown(lines, report);
   lines.push('', '## Data still missing', '');
   lines.push(`- Metrics with no samples: ${report.metricsWithoutSamples.length ? report.metricsWithoutSamples.join(', ') : 'none'}.`);
   lines.push(`- Device classes with no samples: ${report.deviceClassesWithoutSamples.length ? report.deviceClassesWithoutSamples.join(', ') : 'none'}.`);
@@ -270,7 +418,10 @@ export function buildPerformanceReport(input: PerformanceReportInput): Performan
   const deviceClassesWithoutSamples = DEVICE_CLASSES.filter((deviceClass) => !validated.samples.some((sample) => sample.deviceClass === deviceClass));
   const partial: Omit<PerformanceReport, 'markdown'> = {
     samples: validated.samples, rejected: validated.rejected, budgets: budgetRows, baselines, regressions,
-    metricsWithoutSamples, deviceClassesWithoutSamples, proposedBudgets: input.budgets === undefined,
+    metricsWithoutSamples, deviceClassesWithoutSamples,
+    deviceModels: buildDeviceModelDashboard(validated.samples),
+    provenance: buildPerformanceProvenance(validated.samples),
+    proposedBudgets: input.budgets === undefined,
   };
   return { ...partial, markdown: buildMarkdown(partial, baselines) };
 }

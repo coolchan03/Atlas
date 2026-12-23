@@ -1,5 +1,6 @@
 import {
   DELEGATE_MAX_TASKS,
+  HELPER_SYSTEM,
   formatDelegationResults,
   helperToolIds,
   mapWithLimit,
@@ -34,6 +35,8 @@ describe('helper agent tasks', () => {
   it('gives helpers only read and safe web tools, never changes or asks', () => {
     const ids = helperToolIds(['delegate_task', 'calculator', 'web_search', 'save_skill', 'ask_person', 'run_shell', 'calendar_events', 'github_write', 'manage_document', 'search_chats']);
     expect(ids).toEqual(['calculator', 'web_search', 'calendar_events']);
+    expect(HELPER_SYSTEM).toMatch(/Never claim you searched the web/i);
+    expect(HELPER_SYSTEM).toMatch(/unless that tool actually ran for this task/i);
   });
 
   it('runs with a limit in order and reports every answer or failure', async () => {

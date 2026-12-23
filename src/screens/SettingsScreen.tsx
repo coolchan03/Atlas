@@ -1,15 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { LowPowerCard } from '../components/LowPowerCard';
 import { useWideLayout } from '../hooks/useWideLayout';
-import { shownOnly } from '../platform/featureSupport';
-import { TileGrid } from '../components/TileGrid';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-} from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenBackground } from '../components/ScreenBackground';
 import Icon from 'react-native-vector-icons/Feather';
@@ -18,9 +9,9 @@ import { useNavigation, CommonActions, CompositeNavigationProp } from '@react-na
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { AnimatedEntry } from '../components/AnimatedEntry';
-import { AnimatedListItem } from '../components/AnimatedListItem';
 import { DebugLogsScreen } from '../components/DebugLogsScreen';
 import { useSettingsSections } from '../components/settings/sectionRegistry';
+import { SettingsCategoryBrowser, SettingsCategorySection } from '../components/settings/SettingsCategoryBrowser';
 import { useFocusTrigger } from '../hooks/useFocusTrigger';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
@@ -31,7 +22,6 @@ import { appVersionLabel } from '../utils/appVersion';
 import { SETTINGS_CATEGORIES } from '../settings/settingsCategories';
 import { SettingsSearchResults } from '../settings/SettingsSearchResults';
 import { SettingsPresetsCard } from '../components/SettingsPresetsCard';
-import { ON_COLOR } from '../design/hues';
 import { useInWideFrame } from '../components/WideFrameContext';
 import { useShellNav } from '../design/useShellNav';
 import { tabTopEdges } from '../phone/tabTopEdges';
@@ -40,6 +30,8 @@ type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'SettingsTab'>,
   NativeStackNavigationProp<RootStackParamList>
 >;
+
+const ADVANCED_IDS = ['desktop', 'advanced'];
 
 export const SettingsScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
@@ -61,8 +53,9 @@ export const SettingsScreen: React.FC = () => {
   const [showDebugLogs, setShowDebugLogs] = useState(false);
   const [query, setQuery] = useState('');
   const [hideAdvanced, setHideAdvanced] = useState(false);
-  const advancedIds = ['performance', 'advanced', 'diagnostics'];
-  const visibleCategories = hideAdvanced ? SETTINGS_CATEGORIES.filter((cat) => !advancedIds.includes(cat.id)) : SETTINGS_CATEGORIES;
+  const [selectedCategoryId, setSelectedCategoryId] = useState(SETTINGS_CATEGORIES[0].id);
+  const visibleCategories = hideAdvanced ? SETTINGS_CATEGORIES.filter((cat) => !ADVANCED_IDS.includes(cat.id)) : SETTINGS_CATEGORIES;
+  const activeCategory = visibleCategories.find((cat) => cat.id === selectedCategoryId) ?? visibleCategories[0];
 
   useEffect(() => {
     completeChecklistStep('exploredSettings');
@@ -71,8 +64,7 @@ export const SettingsScreen: React.FC = () => {
   const handleResetOnboarding = () => {
     setOnboardingComplete(false);
     useAppStore.setState({ shellyIntroDismissed: false });
-    // Navigate to root stack and reset to Onboarding
-    // getParent() reaches the RootStack from inside the Tab navigator
+    // Navigate to root stack and reset to Onboarding.
     navigation.getParent()?.dispatch(
       CommonActions.reset({
         index: 0,
@@ -80,6 +72,31 @@ export const SettingsScreen: React.FC = () => {
       })
     );
   };
+
+  const openScreen = (screen: string, params?: object) => (params ? (navigation as any).navigate(screen, params) : (navigation as any).navigate(screen));
+  const toggleAdvanced = () => {
+    const next = !hideAdvanced;
+    setHideAdvanced(next);
+    if (next && ADVANCED_IDS.includes(selectedCategoryId)) {
+      const first = SETTINGS_CATEGORIES.find((category) => !ADVANCED_IDS.includes(category.id));
+      if (first) setSelectedCategoryId(first.id);
+    }
+  };
+  const sectionFor = (category: typeof SETTINGS_CATEGORIES[number], showBreadcrumb: boolean) => (
+    <SettingsCategorySection
+      key={category.id}
+      category={category}
+      navigation={{ navigate: openScreen }}
+      focusTrigger={focusTrigger}
+      themeMode={themeMode}
+      onThemeMode={(mode) => setThemeMode(mode)}
+      userName={userName}
+      onUserNameChange={(name) => updateSettings({ userName: name.slice(0, 40) } as any)}
+      testID={`settings-cat-${category.id}`}
+      showBreadcrumb={showBreadcrumb}
+    />
+  );
+  const searching = !!query.trim();
 
   return (
     <SafeAreaView style={styles.container} edges={tabTopEdges(shell.kind)}>
@@ -90,7 +107,6 @@ export const SettingsScreen: React.FC = () => {
         </View>
       )}
       <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
-        <TileGrid wide={wide.isWide}>
         <TextInput
           testID="settings-search"
           value={query}
@@ -100,99 +116,43 @@ export const SettingsScreen: React.FC = () => {
           accessibilityLabel="Search settings"
           style={[styles.search, { color: colors.text, borderColor: colors.border }]}
         />
-        {!query.trim() && <SettingsPresetsCard />}
-        {!query.trim() && (
+        {!searching && <SettingsPresetsCard />}
+        {!searching && (
           <TouchableOpacity
             testID="settings-toggle-advanced"
             accessibilityRole="button"
             accessibilityLabel={hideAdvanced ? 'Show advanced settings groups' : 'Hide advanced settings groups'}
             accessibilityState={{ expanded: !hideAdvanced }}
-            onPress={() => setHideAdvanced((v) => !v)}
+            onPress={toggleAdvanced}
             style={[styles.advancedToggle, { borderColor: colors.border, backgroundColor: colors.surface }]}
           >
             <Icon name={hideAdvanced ? 'chevron-down' : 'chevron-up'} size={14} color={colors.textSecondary} />
             <Text style={[styles.advancedToggleText, { color: colors.textSecondary }]}>
-              {hideAdvanced ? 'Show advanced groups (performance, backup, diagnostics)' : 'Hide advanced groups'}
+              {hideAdvanced ? 'Show advanced groups (desktop and diagnostics)' : 'Hide advanced groups'}
             </Text>
           </TouchableOpacity>
         )}
-        {query.trim() ? <SettingsSearchResults query={query} onOpen={(screen, params) => (navigation as any).navigate(screen, params)} /> : visibleCategories.map((cat, catIndex) => {
-            const section = (
-            <View key={cat.id} style={styles.section} testID={`settings-cat-${cat.id}`}>
-              <Text style={styles.groupLabel} accessibilityRole="header">{cat.label}</Text>
-              {cat.id === 'appearance' && (
-          <View style={styles.themeToggleRow}>
-            <Text style={styles.themeToggleLabel}>Theme</Text>
-            <View style={styles.themeSelector}>
-              {([
-                { mode: 'system' as const, icon: 'monitor', label: 'Theme: match device' },
-                { mode: 'light' as const, icon: 'sun', label: 'Theme: light' },
-                { mode: 'dark' as const, icon: 'moon', label: 'Theme: dark' },
-              ]).map(({ mode, icon, label }) => (
-                <TouchableOpacity
-                  key={mode}
-                  testID={`theme-option-${mode}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  accessibilityState={{ selected: themeMode === mode }}
-                  style={[
-                    styles.themeSelectorOption,
-                    themeMode === mode && styles.themeSelectorOptionActive,
-                  ]}
-                  onPress={() => setThemeMode(mode)}
-                >
-                  <Icon
-                    name={icon}
-                    size={16}
-                    color={themeMode === mode ? colors.background : colors.textMuted}
-                  />
-                </TouchableOpacity>
-              ))}
-            </View>
+
+        {searching ? (
+          <View testID="settings-search-view">
+            <SettingsSearchResults query={query} onOpen={openScreen} />
           </View>
-              )}
-              {cat.id === 'memory' && (
-        <View style={styles.themeToggleRow}>
-          <Text style={styles.themeToggleLabel}>Your name</Text>
-          <TextInput
-            value={userName}
-            onChangeText={(v) => updateSettings({ userName: v.slice(0, 40) } as any)}
-            placeholder="What agents call you"
-            placeholderTextColor={colors.textMuted}
-            accessibilityLabel="Your name, used by agents"
-            style={[styles.nameInput, { color: colors.text }]}
-          />
-        </View>
-              )}
-              {cat.id === 'performance' && <LowPowerCard />}
-              <View style={styles.navSection}>
-                {shownOnly(cat.items, (i) => String(i.screen)).map((item, index, arr) => (
-                  <AnimatedListItem
-                    key={item.title}
-                    index={index + 1}
-                    staggerMs={40}
-                    trigger={focusTrigger}
-                    style={[styles.navItem, index === arr.length - 1 && styles.navItemLast]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${item.title}. ${item.desc}`}
-                    onPress={() => (item.params ? (navigation as any).navigate(item.screen, item.params) : (navigation as any).navigate(item.screen))}
-                  >
-                    <View style={styles.navItemIcon}>
-                      <Icon name={item.icon} size={16} color={colors.textSecondary} />
-                    </View>
-                    <View style={styles.navItemContent}>
-                      <Text style={styles.navItemTitle}>{item.title}</Text>
-                      <Text style={styles.navItemDesc}>{item.desc}</Text>
-                    </View>
-                    <Icon name="chevron-right" size={16} color={colors.textMuted} />
-                  </AnimatedListItem>
-                ))}
-              </View>
-            </View>
-            );
-            // The spotlight tour anchors to the first group only.
-            return catIndex === 0 ? <AttachStep key={cat.id} index={5} fill>{section}</AttachStep> : section;
-          })}
+        ) : wide.isWide && activeCategory ? (
+          <AttachStep index={5} fill>
+            <SettingsCategoryBrowser
+              categories={visibleCategories}
+              selectedId={activeCategory.id}
+              onSelect={setSelectedCategoryId}
+              renderCategory={(category) => sectionFor(category, true)}
+            />
+          </AttachStep>
+        ) : (
+          visibleCategories.map((category, index) => {
+            const section = sectionFor(category, false);
+            // The spotlight tour anchors to the first group only on narrow screens.
+            return index === 0 ? <AttachStep key={category.id} index={5} fill>{section}</AttachStep> : section;
+          })
+        )}
 
         {/* About */}
         <AnimatedEntry index={9} staggerMs={40} trigger={focusTrigger}>
@@ -211,7 +171,7 @@ export const SettingsScreen: React.FC = () => {
         </AnimatedEntry>
 
         {/* Sections registered at runtime through the settings section registry */}
-        {settingsSections.map((Section, i) => <Section key={Section.displayName ?? String(i)} />)}
+        {settingsSections.map((Section, index) => <Section key={Section.displayName ?? String(index)} />)}
 
         {/* Dev-only tooling - stripped from release builds */}
         {__DEV__ && (
@@ -233,7 +193,6 @@ export const SettingsScreen: React.FC = () => {
           </AnimatedEntry>
         )}
 
-        </TileGrid>
         {__DEV__ && <DebugLogsScreen visible={showDebugLogs} onClose={() => setShowDebugLogs(false)} />}
       </ScrollView>
     </SafeAreaView>
@@ -250,23 +209,16 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   title: { ...TYPOGRAPHY.h2, color: colors.text },
   scrollView: { flex: 1 },
   content: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: SPACING.xxl },
-  themeToggleRow: {
-    flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const,
-    backgroundColor: colors.surface, borderRadius: 8, padding: SPACING.md, marginBottom: SPACING.lg, ...shadows.small,
-  },
-  themeToggleLabel: { ...TYPOGRAPHY.body, color: colors.text },
-  themeSelector: { flexDirection: 'row' as const, backgroundColor: colors.surfaceLight, borderRadius: 8, padding: 3, gap: 2 },
-  themeSelectorOption: { width: 44, height: 44, borderRadius: 6, alignItems: 'center' as const, justifyContent: 'center' as const },
-  themeSelectorOptionActive: { backgroundColor: colors.primary },
   search: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: 48, marginBottom: SPACING.md },
-  groupLabel: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginBottom: SPACING.xs },
-  nameInput: { ...TYPOGRAPHY.body, minWidth: 150, textAlign: 'right' as const, paddingVertical: SPACING.xs },
+  advancedToggle: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, minHeight: 36 },
+  advancedToggleText: { ...TYPOGRAPHY.meta },
   navSection: {
     backgroundColor: colors.surface,
     borderRadius: 8,
     marginBottom: SPACING.lg,
     overflow: 'hidden' as const,
-    ...shadows.small,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   navItem: {
     flexDirection: 'row' as const,
@@ -283,39 +235,6 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   navItemContent: { flex: 1 },
   navItemTitle: { ...TYPOGRAPHY.body, fontWeight: '400' as const, color: colors.text },
   navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 2 },
-  followSection: {
-    backgroundColor: colors.surface,
-    borderRadius: 8,
-    marginBottom: SPACING.lg,
-    overflow: 'hidden' as const,
-    borderWidth: 1,
-    borderColor: `${colors.primary}40`, // emerald accent so it stands out above About
-    ...shadows.small,
-  },
-  followHeader: { padding: SPACING.md, borderBottomWidth: 1, borderBottomColor: colors.border },
-  followHeaderTitle: { ...TYPOGRAPHY.body, fontWeight: '400' as const, color: colors.primary },
-  followHeaderDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 4, lineHeight: 18 },
-  followItemIcon: {
-    width: 28, height: 28, borderRadius: 6, backgroundColor: `${colors.primary}1A`,
-    alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: SPACING.md,
-  },
-  section: { marginBottom: SPACING.lg },
-  advancedToggle: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, minHeight: 36 },
-  advancedToggleText: { ...TYPOGRAPHY.meta },
-  aboutRow: {
-    flexDirection: 'row' as const, justifyContent: 'space-between' as const,
-    alignItems: 'center' as const, marginBottom: SPACING.sm,
-  },
-  aboutLabel: { ...TYPOGRAPHY.body, color: colors.textSecondary },
-  aboutValue: { ...TYPOGRAPHY.body, fontWeight: '400' as const, color: colors.text },
-  aboutText: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, lineHeight: 18 },
-  privacyCard: { alignItems: 'center' as const, backgroundColor: colors.surface },
-  privacyIconContainer: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: 'transparent',
-    alignItems: 'center' as const, justifyContent: 'center' as const, marginBottom: SPACING.md,
-  },
-  privacyTitle: { ...TYPOGRAPHY.h3, color: colors.text, marginBottom: SPACING.sm },
-  privacyText: { ...TYPOGRAPHY.body, color: colors.textSecondary, textAlign: 'center' as const, lineHeight: 20 },
   devButton: {
     flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const,
     gap: SPACING.sm, paddingVertical: SPACING.md, marginTop: SPACING.lg,
@@ -323,24 +242,4 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   devButtonGroup: { gap: 12 },
   devButtonText: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted },
-  proCardText: { flex: 1 },
-  proTitleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, marginBottom: 2 },
-  proBadge: { backgroundColor: colors.primary, borderRadius: 20, paddingHorizontal: SPACING.sm, paddingVertical: 2 },
-  proBadgeText: { ...TYPOGRAPHY.labelSmall, color: ON_COLOR, letterSpacing: 0.5 },
-  proDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
-  proIconContainer: { width: 44, height: 44, borderRadius: 22, backgroundColor: `${colors.primary}1A`, alignItems: 'center' as const, justifyContent: 'center' as const },
-  proNavButton: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    backgroundColor: colors.surface,
-    borderRadius: 8,
-    padding: SPACING.md,
-    gap: SPACING.md,
-    marginBottom: SPACING.lg,
-    ...shadows.small,
-  },
-  proNavTitle: {
-    ...TYPOGRAPHY.body,
-    color: colors.text,
-  },
 });

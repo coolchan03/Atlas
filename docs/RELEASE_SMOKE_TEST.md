@@ -2,6 +2,27 @@
 
 Run these checks before each Android, Windows and web release. Keep the list short. Record the build number and the device or browser used.
 
+## Release smoke matrix (audit N18)
+
+Before a stable release, record one evidence file per platform at `docs/release-evidence/android.json`, `docs/release-evidence/windows.json` and `docs/release-evidence/web.json`. The release gate checks the file for the platform, commit, channel, scenario, device, OS, model, observable outcome, logs and screenshots. It fails closed when the file or a required result is missing. Never write a result that was not observed.
+
+| Surface | Device / OS | Model / build | Scenario | Steps | Observable outcome | Evidence to record | Status at `933e9acf` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Android | Real phone or tablet; state model and OS version | Real local model; release build number | Clean install and upgrade | Install the new APK over the previous build, open it, update to the next build | Chats, projects and models are kept; About shows the new version and build | Device, OS, model, build, log file and before/after screenshots | Not run |
+| Android | Real phone or tablet | Real local model; release build number | Encrypted backup and restore | Export a password-protected backup, fresh-install the app, restore it | Data returns; wrong password fails plainly; no plaintext backup secret | Device, log and screenshots of export and restore | Not run |
+| Android | Two real phones on the same network | Real local model; release build number | Two-device nearby sync and conflict | Pair the phones, edit the same chat or file on both, then sync | Pairing works; conflict is resolved without silent loss; Trash state matches | Both devices, OS, logs, pairing and conflict screenshots | Not run |
+| Android | Real phone or tablet | Real local model; release build number | On-device coding | Ask for a small file change, approve it, run the tests | Real files are written in the workspace; diff and test result are shown; rollback works | Device, model, command log and screenshots of diff/tests | Not run |
+| Android | Real phone or tablet | Real local model; release build number | Network interruption | Start a remote call or sync, turn the network off, turn it back on | Draft is kept; no external send is repeated; status says what happened | Logs and screenshots before/after reconnect | Not run |
+| Android | Real phone or tablet | Real local model; release build number | Team artifact files | Run a small Team task, open the deliverable, show file diff and rollback | Every artifact path is saved, diff matches disk, rollback restores old files | Device, log and screenshots of diff/rollback | Not run |
+| Windows | Real Windows PC; state Windows version and hardware | Real local model; installer build number | Installer / portable / upgrade | Run Setup exe, portable exe and zip; run the in-app update check | Each starts; update check is truthful; About shows the new build | PC model, Windows version, build, logs and screenshots | Not run |
+| Windows | Real Windows PC | Real local model; installer build number | Shell sandbox and trusted folder | Approve a harmless command in a granted folder, then try to read a private non-granted folder | Command runs in the granted folder; non-granted access is denied by the OS; stop works | Windows version, command logs, denial output and screenshot | Not run |
+| Windows | Real Windows PC | Real local model; installer build number | Encrypted backup, restore and coding | Export backup, fresh restore, run one coding task and its tests | Backup restores; coding writes real files and test receipts are shown | Logs and screenshots | Not run |
+| Web/PWA | Desktop and phone browsers; state browser, OS and SHA | Real model if offered; Pages build | Install, offline reload and Settings | Open HTTPS site, install or reload offline, open Settings and run nearby pairing UI | Settings opens reliably; pairing workflow completes; refresh keeps the shell | Browser, OS, build, logs, screenshot and Playwright artifact | Not run (Playwright smoke pending in CI) |
+| Web/PWA | Desktop and phone browsers | Real model if offered; Pages build | Real browser forms and browsing | Open a site, read a page, fill and submit a test form only after explicit approval | Only supported reader/browser actions run; approval and outcome are truthful | Browser, OS, logs and screenshots | Not run |
+| Web/PWA | Desktop and phone browsers | Real model if offered; Pages build | Network interruption | Start a prompt or sync, go offline, reconnect | Draft is kept; no send repeats; status is truthful | Logs and screenshots | Not run |
+
+The existing short checklist below is the quick manual pass. The matrix above is the release evidence required for stable.
+
 ## Every release
 
 - Open the release page. Confirm the build number is new and the install file downloads.

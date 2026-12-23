@@ -1,3 +1,4 @@
+import { registerWebPageReader } from './webPageReader';
 import { logIgnored } from '../../utils/logIgnored';
 import { randomNumber, rollDice } from './randomTool';
 import { Platform } from 'react-native';
@@ -595,3 +596,5 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
   return bytes < 1024 ** 3 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
+
+registerWebPageReader(readPage);

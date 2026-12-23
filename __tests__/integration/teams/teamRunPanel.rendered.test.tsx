@@ -58,3 +58,19 @@ test('shows an interrupted run as paused with a Resume button and an open point'
   expect(screen.getByTestId('open-finding-f1')).toBeTruthy();
   expect(screen.queryByTestId('team-stop')).toBeNull();
 });
+
+test('shows honest reviewed, unverified and draft labels and artifact file handles', () => {
+  const base = record().deliverable!;
+  const exportRecord = {
+    id: 'artifact-export-team-p-r1', workspaceRoot: '/docs/team-workspaces/team-p', exportRoot: '/docs/team-workspaces/team-p/.atlasexports/x',
+    exportedAt: '2026-01-01T00:00:00.000Z', handles: [],
+  };
+  useTeamStore.setState({ runs: { [team.id]: record({ deliverable: { ...base, status: 'unverified', verifiedBy: 'none',
+    artifacts: [{ path: 'note.md', content: 'Final note', fileHandle: { workspaceRoot: '/docs/team-workspaces/team-p', relativePath: 'note.md', absolutePath: '/docs/team-workspaces/team-p/note.md', checksum: 'fnv1a-1', bytes: 10, exportedAt: '2026-01-01T00:00:00.000Z', replaced: false } }],
+    artifactExport: exportRecord } }) } });
+  const screen = render(<TeamRunPanel team={team} />);
+  expect(screen.getByTestId('team-deliverable-status')).toHaveTextContent(/Unverified · revision 2 · not verified · diff/);
+  expect(screen.getByTestId('team-artifact-note.md')).toHaveTextContent(/saved at \/docs\/team-workspaces\/team-p\/note.md · fnv1a-1/);
+  expect(screen.getByTestId('team-artifact-diff')).toBeTruthy();
+  expect(screen.getByTestId('team-artifact-rollback')).toBeTruthy();
+});

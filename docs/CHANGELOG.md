@@ -17,9 +17,22 @@ node scripts/release-manifest.cjs --channel stable --input my-release.json --out
 
 Without `--input`, the script reads the current commit, branch, package version and time, and marks every check `not run`. It never marks a test as passed by itself. Release notes from a manifest show changes, known issues, migrations, checks, tested devices and rollback.
 
-## Unreleased - audit implementation (23 December 2026, branch `freebuff/0e20c949530b4fcfbef92472`)
+## Audit implementation wave 2 (committed `933e9acff5cd521e3aaffd528c70bf86c0718c90`, 23 December 2026)
 
-All items are uncommitted in the working tree. Focused unit and integration tests pass in code; device checks are still pending.
+Code changes are committed on branch `freebuff/0e20c949530b4fcfbef92472`; this changelog sync follows in a documentation commit. Focused local tests pass; real device, Windows, account and browser smoke checks remain pending. CI runs for `933e9acff5cd521e3aaffd528c70bf86c0718c90` were not observed when this entry was written.
+
+- Dependency graph: removed all 126 new dependency violations without adding baseline exceptions; direct dependency added for `@pdf-lib/standard-fonts`; `depcruise` reports 0 violations.
+- Teams: verified status now needs real executed checks or executor receipts; reviewed/unverified/draft/partial/blocked labels; per-member frozen model with local inference clamp; durable artifact files with checksum, disk diff and rollback, plus Team panel controls; team approval toggle does not pre-authorize sensitive tools.
+- Execution and safety: ledger reconciliation for unknown external outcomes, idempotency tokens and no automatic replay for sends/purchases/finance writes; fail-closed encrypted output stash; explicit retention state.
+- Browser and research: multi-tab tracking and visual fallback, strict browser token metadata, requirement for explicit user intent after fetched text (regex independent), scoped tool-enabled specialist delegation, truthful local OCR unavailable status, honest job submission state, lead provenance and qualification, messaging channel limitations.
+- Windows: OS-enforced sandbox path and trusted folder grants, IPC guard, adversarial desktop tests (real Windows run still pending).
+- Release and observability: release gate wired into Android, Windows, web and stable publish workflows with fail-closed evidence files; per-device/model performance dashboard with measured trace store, latency metric and hardware/dataset provenance; release smoke matrix expanded; web/PWA nearby smoke uses stable navigation, keeps pairing assertion and captures a failure screenshot.
+- Known gaps: no real device performance samples yet (dashboard shows none), no real Windows/phone/account runs, no stable evidence JSON added, and the repaired Playwright smoke must pass in CI before publish.
+
+## Audit implementation wave 1 (committed `95ff705e3`, 23 December 2026, branch `freebuff/0e20c949530b4fcfbef92472`)
+
+These items were committed as `95ff705e3` and pushed to PR #113. This entry records the first audit wave; it does not claim device tests. CI at that commit failed Core Audit (126 dependency violations) and the web smoke; wave 2 above repairs those gates.
+
 
 - Durable execution ledger (`src/execution/`): persisted jobs, steps, tool intents and completion receipts; restart recovery skips a side-effecting call that already succeeded; Goal Mode budgets, checkpoints, pause/resume and completion proof; per-platform background rules; large tool results saved in durable storage; paged long documents; approval wait states with idempotency keys.
 - Browser tools: viewport-aware element discovery with scrolling and stable locators; cited page parts with headings, tables and links; shadow DOM and same-origin frames; authenticated bridge messages; semantic action risk; verified/inconclusive/failed outcomes; human handoff states with a visible Resume banner and `browse_resume` tool; private-address and redirect-hop checks shared with `read_url`.

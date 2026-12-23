@@ -27,6 +27,7 @@ import { Switch } from 'react-native';
 import { canonicalizeToolIds } from '../services/tools/chatTools';
 import { AgentSkillsSection, AgentToolsSection } from '../agents/AgentEditorPickers';
 import { AgentModelFallbackNotice, AgentRoleHelp, DeleteAgentSection, SpecialistToggle } from '../agents/AgentEditorExtras';
+import { AgentPortraitEditor, type AgentPortraitValues } from '../agents/AgentPortraitEditor';
 
 const PAL_PROFILE_FIELDS: Array<{ key: 'age' | 'occupation' | 'origin' | 'appearance'; label: string; placeholder: string }> = [
   { key: 'age', label: 'Age or generation', placeholder: 'e.g. 26, mid-30s' },
@@ -108,6 +109,7 @@ export const AgentEditScreen: React.FC = () => {
     systemPrompt: '',
   });
   const [palProfile, setPalProfile] = useState({ age: '', occupation: '', origin: '', appearance: '' });
+  const [portrait, setPortrait] = useState<AgentPortraitValues>({});
 
   const g = useAppStore.getState().settings as any;
   const [adv, setAdv] = useState({
@@ -161,6 +163,7 @@ export const AgentEditScreen: React.FC = () => {
         systemPrompt: existingProject.systemPrompt,
       });
       setPalProfile(loadPalProfile(existingProject.palProfile));
+      setPortrait({ portraitId: existingProject.portraitId, portraitUri: existingProject.portraitUri, portraitStyle: existingProject.portraitStyle, favorite: existingProject.favorite });
     }
   }, [agentId]); // eslint-disable-line react-hooks/exhaustive-deps -- load once per agent, keep unsaved edits
 
@@ -182,6 +185,7 @@ export const AgentEditScreen: React.FC = () => {
         systemPrompt: formData.systemPrompt.trim(),
         kind,
         palProfile: palProfileData,
+        ...portrait,
         ...advFields(),
       });
       if (useAgentStore.getState().activeAgentId === existingProject.id) setActiveAgent(existingProject.id);
@@ -192,6 +196,7 @@ export const AgentEditScreen: React.FC = () => {
         systemPrompt: formData.systemPrompt.trim(),
         kind,
         palProfile: palProfileData,
+        ...portrait,
         ...advFields(),
       });
       setActiveAgent(created.id);
@@ -258,6 +263,11 @@ export const AgentEditScreen: React.FC = () => {
 
           {/* Pal profile fields */}
           <PalSection kind={kind} profile={palProfile} onChange={setPalProfile} styles={styles} colors={colors} />
+
+          <AgentPortraitEditor
+            agent={{ id: existingProject?.id ?? 'new-agent', name: formData.name || 'New agent', kind, hidden: adv.hidden, description: formData.description, ...portrait }}
+            onChange={(patch) => setPortrait((p) => ({ ...p, ...patch }))}
+          />
 
           {/* System Prompt */}
           <Text style={styles.label}>System Prompt *</Text>
