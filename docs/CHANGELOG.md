@@ -19,7 +19,7 @@ Without `--input`, the script reads the current commit, branch, package version 
 
 ## Second audit pass (23 December 2026)
 
-Findings from `Atlantis_Current_Development_Finalization_Audit_2026-12-23_v2` were reviewed against the current tree. Launching fixes in this pass:
+Findings from `Atlantis_Current_Development_Finalization_Audit_2026-12-23_v2` were reviewed against the current tree. Fixes in this pass:
 
 - Agent Mode tool policy: agent tools are merged before the final Coder gate in `toolsForConversation`, and `runGatedTool` refuses coding-only tools for non-Coder chats with an audit entry.
 - Browser tabs: `BrowserScreen` keeps a separate WebView per tab with a tab strip (show, close, new tab), and the bridge supplies real create, switch, close and active-tab methods. `BrowserTabController.ensure` accepts the host tab id.
@@ -30,6 +30,8 @@ Findings from `Atlantis_Current_Development_Finalization_Audit_2026-12-23_v2` we
 - Agents screen: one canonical gallery; the old `src/screens/AgentsScreen.tsx` re-exports `src/shell/AgentsScreen.tsx`.
 - Docs and triage: `docs/NPM_AUDIT_TRIAGE.md` records the npm advisories; `docs/CAPABILITY_MATRIX.md` records capability status without parity claims; audit tracker, TODO and known issues updated.
 - Not done: distinct built-in agent portraits, native screenshot capture/locator, real device/provider checks and the remaining verification findings listed in the tracker.
+
+Preview releases at `822ec5be` (synced branch commit, same tree as local test-fix commit `9312b605`): Core Audit run `51462337722` (run 1308), web run `51465317905` (run 127, live bundle `assets/index-CbT6AUEp.js`), Windows run `51465317752` (run 175, pre-release `atlas-windows-0.0.601-175`) and Android run `51465317736` (run 632, pre-release `atlas-632`, arm64-v8a APK) all passed. The first Core Audit run failed on one stale `codingRunApproval` test that expected `coding_task` to run in a plain chat; the test now checks the new F04 refusal. All three releases are preview builds with passing typecheck, lint, unit and integration checks in their manifests, device tests not run, and no stable evidence file; `atlas-windows-latest` was not changed.
 
 ## Final audit pass and preview releases (23 December 2026)
 

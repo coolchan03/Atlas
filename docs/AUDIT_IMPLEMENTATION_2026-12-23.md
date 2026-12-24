@@ -312,4 +312,15 @@ The v2 audit reviewed commit `2cfde89f3e867f2b2388e10fe5b4c67511f9f166`. Several
 - `node scripts/build-settings-index.cjs --check`: exit 0.
 - Focused Jest: `agentMode`, `toolBudget`, `agentModeWebLimits`, `codingModeCopy`, `browserTabsVisual`, `browserAgent.rendered`, `toolGate`, `teamModelLease` and `atlantisScreens.rendered`: 9 suites, 63 tests passed.
 - Related Jest: `agentGallery.rendered`, `phoneLayouts`, `TabletLayout`, `monkeyScreens2`, `ChatToolsPerChat`, `toolGroups`, `SafeMode`, `effectiveAgent` and `hermesWiring`: 9 suites, 137 tests passed.
-- Not run here: real Android/Windows/browser device tests, native APK/Windows build (CI runs them), or real provider accounts. Preview builds for this pass are reported in `docs/CHANGELOG.md` once the workflows finish.
+- Not run here: real Android/Windows/browser device tests, native APK/Windows build (CI runs them), or real provider accounts.
+
+**Preview releases for the second audit pass (23-24 December 2026)**
+
+The v2 audit code was synced to branch `freebuff/0e20c949530b4fcfbef92472` as commit `822ec5be6045e51138b6aec278e496711114cc10` (tree `7252ef515e406a321c3546a717001caa4115b15e`; local code commit `9312b605` has the same tree). This documentation commit follows on the same branch.
+
+- First Core Audit run `51458083289` (run 1305) failed at the full Jest step: one stale test in `__tests__/integration/tools/codingRunApproval.test.ts` still expected `coding_task` to run in a plain chat. F04 now refuses coding-only tools for non-Coder chats, so the test was updated to check the refusal error, the audit entry and that the tool did not run. The canceled Android run `51458083521` (run 631) and its draft release `atlas-631` were removed.
+- Core Audit run `51462337722` (run 1308): success at `822ec5be`. Type check, lint, dependency check, settings index check and full Jest passed.
+- Web run `51465317905` (run 127): success and deployed; https://coolchan03.github.io/Atlas/ serves bundle `assets/index-CbT6AUEp.js`.
+- Windows run `51465317752` (run 175): success. Pre-release `atlas-windows-0.0.601-175` ("Atlantis for Windows 0.0.601 (preview build 175)", published 2026-12-23T23:53:47Z) has `Atlantis-0.0.601-Setup.exe`, `Atlantis-0.0.601-Portable.exe`, `Atlantis-0.0.601-FlashDrive.zip`, `latest.yml`, `release-manifest.json` and `release-notes.md`. Its manifest is preview at commit `822ec5be` with typecheck, lint, unit tests and integration tests `pass`, device tests `not-run`, no tested devices, and warnings for missing evidence, changelog, rollback notes and known issues. The stable `atlas-windows-latest` tag was not changed.
+- Android run `51465317736` (run 632): success. Pre-release `atlas-632` ("Atlantis build 632", published 2026-12-24T00:04:26Z) has an arm64-v8a APK as `Atlantis-632.apk` and `Atlas-632.apk`, plus `release-manifest.json` and `release-notes.md`. Its manifest is preview at commit `822ec5be` with typecheck, lint, unit tests and integration tests `pass`, device tests `not-run`, no tested devices, and the same warning categories.
+- Channel and evidence: no `docs/release-evidence/<platform>.json` file exists, so all releases are preview builds and stable publishing stays blocked. No real phone, Windows app, browser or provider account test was done here.
