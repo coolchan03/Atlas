@@ -48,4 +48,14 @@ jobs:
       - name: Check module boundaries and dependency cycles
         run: npm run depcruise
       - name: Verify generated settings search index
-        run: node scripts/build-settings-search-index.cjs --check
+        run: node scripts/build-settings-index.cjs --check
+      - name: Run all available core regression tests
+        run: |
+          set -o pipefail
+          ./node_modules/.bin/jest --ci --maxWorkers=3 --coverage=false --silent 2>&1 | tee /tmp/jest-core.log
+      - name: Report leaked Jest worker handles
+        if: always()
+        run: |
+          if [ -f /tmp/jest-core.log ] && grep -q "A worker process has failed to exit gracefully" /tmp/jest-core.log; then
+            echo "::warning::Jest reported a worker that did not exit cleanly. Check for leaked timers or handles before release."
+          fi
