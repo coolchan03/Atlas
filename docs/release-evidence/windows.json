@@ -1,15 +1,16 @@
 {
   "changelog": [
-    "Windows OCR probe, structured OCR status in screen looks, display-aware capture with origin and physical mapping, and stale observation, window change and display layout rejection for screen actions.",
-    "Windows builds show the version and build number like Android (0.0.603 (build N)); the web PWA shows 0.0.603. Tools library capability filtering, scoped AI Tool chats, guided workflow chat tools, new labels and hidden Calculator by default are included.",
-    "CRM tests use a frozen clock and cover 20 and 24 December and the year end. Core Audit run 1341 at code commit 89cdcd252 passed 2,064 suites and 15,096 tests in 780.037 s.",
-    "Version 0.0.603 Windows installer, portable exe and flash-drive zip with the bundled llama-server.exe engine."
+    "Follow-up audit fixes: the Windows OCR probe must read the ATLAS sample and reports not ready on a miss; Deep Research chat answers append the real source list and citation audit; research date extraction accepts only real calendar dates and keeps looking after an invalid date; Agent Mode background, overnight or paid/costly work needs a separate Start run confirmation before any model or tool work starts.",
+    "New-build reaudit fixes: an open Android and web chat has a floating New chat button above the composer that hides while the keyboard is open; Actions and phone action sheets scroll so lower rows are not clipped; the Work center is task-first with approvals first and a collapsed Advanced details panel, and model suitability refreshes after a model switch.",
+    "Local model tool budget: models below 1B get no tools in ordinary chat (at most one safe explicit slash tool), models from 1B to 2B get at most three relevant tools, full Agent Mode applies only to standard models, and tiny models get a short direct-answer note without external or MCP tool catalogs. Core Audit run 1356 at code commit da820386 passed 2,067 suites and 15,111 tests in 673.436 s.",
+    "Version 0.0.604 Windows installer, portable exe and flash-drive zip with the bundled llama-server.exe engine."
   ],
   "knownIssues": [
-    "Physical Windows PC checks were not run: installation, update, rollback, DPI, multi-monitor and human desktop use are unverified.",
+    "Physical Windows PC checks were not run: installation, update, rollback, DPI, multi-monitor and human desktop use are unverified. The 0.0.604 chat and Work center UI changes were not viewed in a Windows window.",
     "The OCR probe, structured OCR status, display-aware capture and stale-state checks are covered by unit tests with stand-ins, but live screen capture and OCR were not exercised on a real Windows desktop session with an OCR language pack.",
     "OCR auto-provisioning is not shipped: the default build uses Windows OCR only and does not download a fallback OCR engine or checksum manifest.",
-    "Physical Android phone checks were not run; the Android evidence file describes an Android emulator smoke test only."
+    "Physical Android phone checks were not run; the Android evidence file describes an Android emulator smoke test only.",
+    "Still open from the 24 December new-build reaudit: sync conflict discovery, Models Manager duplication and consolidation, offline custom-topic feed, debate judge, Resume Roast upload, Android widgets that are too small, consolidation of Files/learning/knowledge/Hooks settings, remaining Windows Agent Mode W01-W03 and W05-W06, OCR auto-provisioning and fallback, and the larger capability registry."
   ],
   "migrations": [],
   "testedDevices": [
@@ -17,13 +18,13 @@
       "platform": "windows",
       "device": "GitHub Actions windows-latest runner (cloud Windows Server, not a physical PC)",
       "os": "Windows Server 2025 (windows-latest)",
-      "model": "Atlantis 0.0.603 Windows x64 packaged Electron shell with bundled llama-server.exe CPU build (preview build 180)",
+      "model": "Atlantis 0.0.604 Windows x64 packaged Electron shell with bundled llama-server.exe CPU build (preview build 183)",
       "result": "pass",
-      "notes": "Packaged shell self-tests passed: page start-up, sandbox code runners (JavaScript, Python, TypeScript, network block), a real small WASM model, stand-in llama-server and image engine, and bundled llama-server.exe CPU reply (SELFTEST PASSED). Preview release atlas-windows-0.0.603-180 was published as a prerelease at 89cdcd252 before the final evidence commit; the stable release gate validates the Core Audit on the evidence commit. Automated cloud runner only; no human install, update, DPI or live OCR check was run.",
-      "scenario": "Windows preview run 180 (51631379891) at commit 89cdcd252c0bf1b56f173d469d40b84c2b5b48fd: shell-test job and packaged win-unpacked Atlantis.exe self-tests with ATLAS_SELFTEST, ATLAS_SELFTEST_SANDBOX and ATLAS_SELFTEST_LLM (bundled llama-server.exe); installer, portable exe and flash-drive zip built; preview release atlas-windows-0.0.603-180 created.",
-      "logs": "https://github.com/coolchan03/Atlas/actions/runs/51631379891",
+      "notes": "Packaged shell self-tests passed: page start-up, sandbox code runners (JavaScript, Python, TypeScript, network block), a real small WASM model, stand-in llama-server and image engine, and bundled llama-server.exe CPU reply (SELFTEST PASSED). Preview release atlas-windows-0.0.604-183 was published as a prerelease at 342b138371d2 before the test-only fix commit 667da7db6474 and the final evidence commit; the stable release gate validates Core Audit at the evidence commit. Automated cloud runner only; no human install, update, DPI or live OCR check was run.",
+      "scenario": "Windows preview run 183 (51666702271) at commit 342b138371d250f1a3d039a2692222c245c4562e: shell-test job and packaged win-unpacked Atlantis.exe self-tests with ATLAS_SELFTEST, ATLAS_SELFTEST_SANDBOX and ATLAS_SELFTEST_LLM (bundled llama-server.exe); installer, portable exe and flash-drive zip built; preview release atlas-windows-0.0.604-183 created (gate line: Release gate passed: windows preview 0.0.604 (342b138371d2)).",
+      "logs": "https://github.com/coolchan03/Atlas/actions/runs/51666702271",
       "screenshots": [
-        "GitHub Actions artifact atlas-windows-selftest (id 17788066373) from run 51631379891 (desktop/selftest.png)"
+        "GitHub Actions artifact atlas-windows-selftest (id 17800529734) from run 51666702271 (desktop/selftest.png)"
       ]
     }
   ],
@@ -36,9 +37,9 @@
   },
   "rollback": {
     "artifacts": [
-      "GitHub release atlas-windows-0.0.602-179 (release id 495749990, target 568fdebcf567c46954de3af87d18e37d0cf979b3): Atlantis-0.0.602-Setup.exe, Atlantis-0.0.602-Portable.exe, Atlantis-0.0.602-FlashDrive.zip, latest.yml",
-      "Previous stable atlas-windows-latest release 495750458 (target 568fdebcf567c46954de3af87d18e37d0cf979b3) assets saved before the 0.0.603 replacement"
+      "GitHub release atlas-windows-0.0.603-181 (release id 496487194, target b8f925c1b5b4fa56fbb2c35cf205fdec66400afe): Atlantis-0.0.603-Setup.exe, Atlantis-0.0.603-Portable.exe, Atlantis-0.0.603-FlashDrive.zip, latest.yml, release-manifest.json, release-notes.md",
+      "Saved previous stable atlas-windows-latest release 496488194 (target b8f925c1b5b4fa56fbb2c35cf205fdec66400afe) assets saved before the 0.0.604 replacement"
     ],
-    "notes": "Install Atlantis-0.0.602-Setup.exe from release atlas-windows-0.0.602-179 (or the saved previous atlas-windows-latest assets) over 0.0.603, and restore latest.yml from that release to the atlas-windows-latest release so the updater feed points back to 0.0.602. No data migration is added in 0.0.603; chats and settings in the user data folder remain compatible with 0.0.602."
+    "notes": "Install Atlantis-0.0.603-Setup.exe from release atlas-windows-0.0.603-181 (or the saved previous atlas-windows-latest assets) over 0.0.604, and restore latest.yml from that release to the atlas-windows-latest release so the updater feed points back to 0.0.603. No data migration is added in 0.0.604; chats and settings in the user data folder remain compatible with 0.0.603."
   }
 }

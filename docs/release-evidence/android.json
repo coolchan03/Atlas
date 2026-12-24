@@ -1,14 +1,16 @@
 {
   "changelog": [
-    "Audit update 0.0.603: Tools library, search and command palette show only tools this build can offer; AI Tool cards start a chat with that tool scoped to the chat; guided workflows add their tools to the new chat instead of blocking on switched-off tools; labels are Mini App, AI Tool, Skill and Agent; More has one Settings entry; Calculator is hidden by default for new installs.",
-    "CRM tests use a frozen clock and cover 20 and 24 December and the year end; the web PWA shows 0.0.603; Windows builds show version and build number like Android. Core Audit run 1341 at code commit 89cdcd252 passed 2,064 suites and 15,096 tests in 780.037 s.",
-    "Version 0.0.603 Android app with Windows OCR status and screen-observation fixes included in the shared code."
+    "Follow-up audit fixes: the Windows OCR probe must read the ATLAS sample and reports not ready on a miss; Deep Research chat answers append the real source list and citation audit; research date extraction accepts only real calendar dates and keeps looking after an invalid date; Agent Mode background, overnight or paid/costly work needs a separate Start run confirmation before any model or tool work starts.",
+    "New-build reaudit fixes: an open Android and web chat has a floating New chat button above the composer that hides while the keyboard is open; Actions and phone action sheets scroll so lower rows are not clipped; the Work center is task-first with approvals first and a collapsed Advanced details panel, and model suitability refreshes after a model switch.",
+    "Local model tool budget: models below 1B get no tools in ordinary chat (at most one safe explicit slash tool), models from 1B to 2B get at most three relevant tools, full Agent Mode applies only to standard models, and tiny models get a short direct-answer note without external or MCP tool catalogs. Core Audit run 1356 at code commit da820386 passed 2,067 suites and 15,111 tests in 673.436 s.",
+    "Version 0.0.604 Android app with the Windows OCR status and screen-observation fixes included in the shared code."
   ],
   "knownIssues": [
     "The Android device evidence is an automated x86_64 emulator smoke test on GitHub Actions, not a physical phone. Real phone installation, update, rollback, performance and battery checks were not run.",
-    "The emulator smoke test installs and launches the app, waits 15 seconds, checks the process and resumed activity, captures a screenshot and checks logcat for app fatal errors. It does not exercise live WebView screenshot or OCR on a real page.",
+    "The emulator smoke test installs and launches the app, waits 15 seconds, checks the process and resumed activity, captures a screenshot and checks logcat for app fatal errors. It does not exercise the new floating New chat button, scrollable action sheets, Work center accordion or small-model tool budget, and it does not exercise live WebView screenshot or OCR on a real page.",
     "The x86_64 test APK is used for the emulator smoke; the arm64-v8a release APK was built by CI but was not installed on a phone.",
-    "Windows OCR auto-provisioning is not shipped, and live Windows desktop OCR was not exercised."
+    "Windows OCR auto-provisioning is not shipped, and live Windows desktop OCR was not exercised.",
+    "Still open from the 24 December new-build reaudit: sync conflict discovery, Models Manager duplication and consolidation, offline custom-topic feed, debate judge, Resume Roast upload, Android widgets that are too small, consolidation of Files/learning/knowledge/Hooks settings, remaining Windows Agent Mode W01-W03 and W05-W06, OCR auto-provisioning and fallback, and the larger capability registry."
   ],
   "migrations": [],
   "testedDevices": [
@@ -16,13 +18,13 @@
       "platform": "android",
       "device": "Android emulator (x86_64) on GitHub Actions ubuntu-latest",
       "os": "Android 11 (API 30), google_apis x86_64 system image",
-      "model": "Atlantis 0.0.603 x86_64 test APK (Atlantis-639-x86_64.apk) on a Pixel 2 AVD",
+      "model": "Atlantis 0.0.604 x86_64 test APK (Atlantis-643-x86_64.apk) on a Pixel 2 AVD",
       "result": "pass",
-      "notes": "Streamed install returned Success. The launcher resolved ai.offgridmobile.atlas/ai.offgridmobile.MainActivity. Cold start returned Status: ok in 1083 ms. After 15 seconds the process PID 5432 was alive and MainActivity was the resumed activity. Screenshot emulator-screen.png is a 1080x1920 PNG. Logcat contained no FATAL EXCEPTION for the app. Automated emulator only; live OCR in a real WebView was not run.",
-      "scenario": "Android emulator smoke run 1 (51639315896) at trigger commit bdb78b02ccfcfcfa831554e0bd9bab761507c095 (same code tree as 89cdcd252c0bf1b56f173d469d40b84c2b5b48fd with only the temporary workflow trigger changed), using the x86_64 test APK from Build Atlantis APK run 639 (51631127637) at commit 89cdcd252c0bf1b56f173d469d40b84c2b5b48fd (Atlantis-639-x86_64.apk, versionName 0.0.603 (build 639), versionCode 1804544948): install APK, launch main activity, wait 15 seconds, check PID and resumed activity, capture screenshot, collect logcat and check for fatal errors.",
-      "logs": "https://github.com/coolchan03/Atlas/actions/runs/51639315896",
+      "notes": "Streamed install returned Success. The launcher resolved ai.offgridmobile.atlas/ai.offgridmobile.MainActivity. Cold start returned Status: ok with TotalTime 874 ms. After 15 seconds the process PID 5043 was alive and MainActivity was the resumed activity. Screenshot emulator-screen.png is a 1080x1920 PNG (173,687 bytes). Logcat contained 0 FATAL EXCEPTION lines for the app. Automated emulator only; it does not exercise the new chat, action-sheet, Work center or small-model flows, and live OCR in a real WebView was not run.",
+      "scenario": "Android emulator smoke run 2 (51673064107) at temporary trigger commit 71f5ed27d16cc61abaa43bdad0548ec116899982 (parent da820386d3001c69c7edf29984bd0c1a51dff4d2, whose tree e22543c36de661f3e425f9f41816468a70575db3 matches local code commit 667da7db6474d5b569aab8886737d6db5ed3518d; the temporary trigger was removed by 9b6744a3f8970df68409803f44292c1511abf149 and the workflow restored by 6d6007b58ebc1e42d39b5aff54e38b3fc5790512 with the same code tree), using the x86_64 test APK from Build Atlantis APK run 643 (51669033730) at commit da820386d3001c69c7edf29984bd0c1a51dff4d2 (Atlantis-643-x86_64.apk, versionName 0.0.604 (build 643), versionCode 1804544952; Core regression gate reused green Core Audit run 51669033257; Kotlin compile gate, release native runtime check and release identity check passed; APK size gate recorded 170.7 MB): install APK, launch main activity, wait 15 seconds, check PID and resumed activity, capture screenshot, collect logcat and check for fatal errors.",
+      "logs": "https://github.com/coolchan03/Atlas/actions/runs/51673064107",
       "screenshots": [
-        "GitHub Actions artifact android-emulator-smoke (id 17790850257, 195,889 bytes) from run 51639315896 (emulator-screen.png 1080x1920, logcat.txt, install.log, launch.log, activity.log, process.log, emulator.log, avd-list.log)"
+        "GitHub Actions artifact android-emulator-smoke (id 17802863335, 188,625 bytes) from run 51673064107 (emulator-screen.png 1080x1920, logcat.txt, install.log, launch.log, activity.log, process.log, emulator.log, avd-list.log)"
       ]
     }
   ],
@@ -35,8 +37,8 @@
   },
   "rollback": {
     "artifacts": [
-      "GitHub release atlas-637 (release id 495738546, target 568fdebcf567c46954de3af87d18e37d0cf979b3): Atlantis-637.apk and Atlas-637.apk (version 0.0.602, arm64-v8a, 341,149,766 bytes each)"
+      "GitHub release atlas-640 (release id 496476229, target b8f925c1b5b4fa56fbb2c35cf205fdec66400afe): Atlantis-640.apk and Atlas-640.apk (version 0.0.603, arm64-v8a, 341,152,042 bytes each), release-manifest.json, release-notes.md"
     ],
-    "notes": "The 0.0.603 APK uses a higher Android version code than atlas-637. To roll back, back up chats and settings, uninstall the 0.0.603 app (uninstalling removes local app data), then install Atlantis-637.apk from release atlas-637. No data migration is added in 0.0.603."
+    "notes": "The 0.0.604 APK uses a higher Android version code than atlas-640. To roll back, back up chats and settings, uninstall the 0.0.604 app (uninstalling removes local app data), then install Atlantis-640.apk from release atlas-640. No data migration is added in 0.0.604."
   }
 }
