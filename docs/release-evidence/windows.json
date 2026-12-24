@@ -1,12 +1,14 @@
 {
   "changelog": [
-    "Windows desktop guest webview capturePage screenshot and trusted Windows OCR bridge; the browser visual fallback locates controls by OCR words and taps with screenshot-scaled coordinates, while plain web iframes fail closed.",
-    "Jest cleanup now clears leftover timers so worker processes exit without a force-exit warning; Core Audit run 1326 passed 2064 suites and 15090 tests.",
-    "Version 0.0.602 Windows installer, portable exe and flash-drive zip with the bundled llama-server.exe engine."
+    "Windows OCR probe, structured OCR status in screen looks, display-aware capture with origin and physical mapping, and stale observation, window change and display layout rejection for screen actions.",
+    "Windows builds show the version and build number like Android (0.0.603 (build N)); the web PWA shows 0.0.603. Tools library capability filtering, scoped AI Tool chats, guided workflow chat tools, new labels and hidden Calculator by default are included.",
+    "CRM tests use a frozen clock and cover 20 and 24 December and the year end. Core Audit run 1341 at code commit 89cdcd252 passed 2,064 suites and 15,096 tests in 780.037 s.",
+    "Version 0.0.603 Windows installer, portable exe and flash-drive zip with the bundled llama-server.exe engine."
   ],
   "knownIssues": [
     "Physical Windows PC checks were not run: installation, update, rollback, DPI, multi-monitor and human desktop use are unverified.",
-    "The Windows guest webview OCR path is covered by unit tests in CI but was not exercised inside a real Windows desktop window with a live OCR language pack.",
+    "The OCR probe, structured OCR status, display-aware capture and stale-state checks are covered by unit tests with stand-ins, but live screen capture and OCR were not exercised on a real Windows desktop session with an OCR language pack.",
+    "OCR auto-provisioning is not shipped: the default build uses Windows OCR only and does not download a fallback OCR engine or checksum manifest.",
     "Physical Android phone checks were not run; the Android evidence file describes an Android emulator smoke test only."
   ],
   "migrations": [],
@@ -15,13 +17,13 @@
       "platform": "windows",
       "device": "GitHub Actions windows-latest runner (cloud Windows Server, not a physical PC)",
       "os": "Windows Server 2025 (windows-latest)",
-      "model": "Atlantis 0.0.602 Windows x64 packaged Electron shell with bundled llama-server.exe CPU build",
+      "model": "Atlantis 0.0.603 Windows x64 packaged Electron shell with bundled llama-server.exe CPU build (preview build 180)",
       "result": "pass",
-      "notes": "Packaged shell self-tests passed: page start-up, sandbox code runners (JavaScript, Python, TypeScript, network block) and bundled llama-server.exe reply, plus installer, portable exe and zip build. Automated cloud runner only; no human install, update or DPI check was run.",
-      "scenario": "Windows preview run 178 (51511695131) at commit 88d35e399609e269c41467ecb4d2f4bceee3f0ea: packaged win-unpacked Atlantis.exe self-tests with ATLAS_SELFTEST, ATLAS_SELFTEST_SANDBOX and ATLAS_SELFTEST_LLM (bundled llama-server.exe); installer, portable exe and flash-drive zip built.",
-      "logs": "https://github.com/coolchan03/Atlas/actions/runs/51511695131",
+      "notes": "Packaged shell self-tests passed: page start-up, sandbox code runners (JavaScript, Python, TypeScript, network block), a real small WASM model, stand-in llama-server and image engine, and bundled llama-server.exe CPU reply (SELFTEST PASSED). Preview release atlas-windows-0.0.603-180 was published as a prerelease at 89cdcd252 before the final evidence commit; the stable release gate validates the Core Audit on the evidence commit. Automated cloud runner only; no human install, update, DPI or live OCR check was run.",
+      "scenario": "Windows preview run 180 (51631379891) at commit 89cdcd252c0bf1b56f173d469d40b84c2b5b48fd: shell-test job and packaged win-unpacked Atlantis.exe self-tests with ATLAS_SELFTEST, ATLAS_SELFTEST_SANDBOX and ATLAS_SELFTEST_LLM (bundled llama-server.exe); installer, portable exe and flash-drive zip built; preview release atlas-windows-0.0.603-180 created.",
+      "logs": "https://github.com/coolchan03/Atlas/actions/runs/51631379891",
       "screenshots": [
-        "GitHub Actions artifact atlas-windows-selftest from run 51511695131 (desktop/selftest.png)"
+        "GitHub Actions artifact atlas-windows-selftest (id 17788066373) from run 51631379891 (desktop/selftest.png)"
       ]
     }
   ],
@@ -34,9 +36,9 @@
   },
   "rollback": {
     "artifacts": [
-      "GitHub release atlas-windows-0.0.601-177 (release 495554869, target f10599a08d1f8169fe3202bf3b61f644dad007b5): Atlantis-0.0.601-Setup.exe, Atlantis-0.0.601-Portable.exe, Atlantis-0.0.601-FlashDrive.zip, latest.yml",
-      "Previous stable atlas-windows-latest release 493813349 (target 3fb193c7706af35668c8407be28a900d950519a2) assets saved before the 0.0.602 replacement"
+      "GitHub release atlas-windows-0.0.602-179 (release id 495749990, target 568fdebcf567c46954de3af87d18e37d0cf979b3): Atlantis-0.0.602-Setup.exe, Atlantis-0.0.602-Portable.exe, Atlantis-0.0.602-FlashDrive.zip, latest.yml",
+      "Previous stable atlas-windows-latest release 495750458 (target 568fdebcf567c46954de3af87d18e37d0cf979b3) assets saved before the 0.0.603 replacement"
     ],
-    "notes": "Install Atlantis-0.0.601-Setup.exe from release atlas-windows-0.0.601-177 (or the saved previous atlas-windows-latest assets) over 0.0.602, and restore latest.yml from that release to the atlas-windows-latest release so the updater feed points back to 0.0.601. No data migration is added in 0.0.602; chats and settings in the user data folder remain compatible with 0.0.601."
+    "notes": "Install Atlantis-0.0.602-Setup.exe from release atlas-windows-0.0.602-179 (or the saved previous atlas-windows-latest assets) over 0.0.603, and restore latest.yml from that release to the atlas-windows-latest release so the updater feed points back to 0.0.602. No data migration is added in 0.0.603; chats and settings in the user data folder remain compatible with 0.0.602."
   }
 }

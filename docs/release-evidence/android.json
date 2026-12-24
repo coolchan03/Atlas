@@ -1,13 +1,14 @@
 {
   "changelog": [
-    "Android WebView browser visual fallback: the native AtlasBrowserVisual module captures the WebView with PixelCopy (with a capturePicture fallback) and reads lines with ML Kit text recognition, then a shared word matcher returns screenshot coordinates for calibrated one-shot taps.",
-    "Jest cleanup now clears leftover timers so worker processes exit without a force-exit warning; Core Audit run 1326 passed 2064 suites and 15090 tests.",
-    "Version 0.0.602 Android app with Kotlin compile gate passing after the PixelCopy and activity reference fix."
+    "Audit update 0.0.603: Tools library, search and command palette show only tools this build can offer; AI Tool cards start a chat with that tool scoped to the chat; guided workflows add their tools to the new chat instead of blocking on switched-off tools; labels are Mini App, AI Tool, Skill and Agent; More has one Settings entry; Calculator is hidden by default for new installs.",
+    "CRM tests use a frozen clock and cover 20 and 24 December and the year end; the web PWA shows 0.0.603; Windows builds show version and build number like Android. Core Audit run 1341 at code commit 89cdcd252 passed 2,064 suites and 15,096 tests in 780.037 s.",
+    "Version 0.0.603 Android app with Windows OCR status and screen-observation fixes included in the shared code."
   ],
   "knownIssues": [
     "The Android device evidence is an automated x86_64 emulator smoke test on GitHub Actions, not a physical phone. Real phone installation, update, rollback, performance and battery checks were not run.",
     "The emulator smoke test installs and launches the app, waits 15 seconds, checks the process and resumed activity, captures a screenshot and checks logcat for app fatal errors. It does not exercise live WebView screenshot or OCR on a real page.",
-    "The x86_64 test APK is used for the emulator smoke; the arm64-v8a release APK was built by CI but was not installed on a phone."
+    "The x86_64 test APK is used for the emulator smoke; the arm64-v8a release APK was built by CI but was not installed on a phone.",
+    "Windows OCR auto-provisioning is not shipped, and live Windows desktop OCR was not exercised."
   ],
   "migrations": [],
   "testedDevices": [
@@ -15,13 +16,13 @@
       "platform": "android",
       "device": "Android emulator (x86_64) on GitHub Actions ubuntu-latest",
       "os": "Android 11 (API 30), google_apis x86_64 system image",
-      "model": "Atlantis 0.0.602 x86_64 test APK (Atlantis-636-x86_64.apk) on a Pixel 2 AVD",
+      "model": "Atlantis 0.0.603 x86_64 test APK (Atlantis-639-x86_64.apk) on a Pixel 2 AVD",
       "result": "pass",
-      "notes": "Streamed install returned Success. The launcher resolved ai.offgridmobile.atlas/ai.offgridmobile.MainActivity. Cold start returned Status: ok in 1099 ms. After 15 seconds the process PID 5303 was alive and MainActivity was the resumed activity. Screenshot emulator-screen.png is a 1080x1920 PNG. Logcat contained no FATAL EXCEPTION for the app. Automated emulator only; live OCR in a real WebView was not run.",
-      "scenario": "Android emulator smoke run 3 (51527248678) at commit 263a8326895fe50f752308fb4ae9bf6279b15c4b, using the x86_64 test APK from Build Atlantis APK run 636 (51515216185) at commit 283843676b96bb24931657b76fc188886c4e0177: install APK, launch main activity, wait 15 seconds, check PID and resumed activity, capture screenshot, collect logcat and check for fatal errors.",
-      "logs": "https://github.com/coolchan03/Atlas/actions/runs/51527248678",
+      "notes": "Streamed install returned Success. The launcher resolved ai.offgridmobile.atlas/ai.offgridmobile.MainActivity. Cold start returned Status: ok in 1083 ms. After 15 seconds the process PID 5432 was alive and MainActivity was the resumed activity. Screenshot emulator-screen.png is a 1080x1920 PNG. Logcat contained no FATAL EXCEPTION for the app. Automated emulator only; live OCR in a real WebView was not run.",
+      "scenario": "Android emulator smoke run 1 (51639315896) at trigger commit bdb78b02ccfcfcfa831554e0bd9bab761507c095 (same code tree as 89cdcd252c0bf1b56f173d469d40b84c2b5b48fd with only the temporary workflow trigger changed), using the x86_64 test APK from Build Atlantis APK run 639 (51631127637) at commit 89cdcd252c0bf1b56f173d469d40b84c2b5b48fd (Atlantis-639-x86_64.apk, versionName 0.0.603 (build 639), versionCode 1804544948): install APK, launch main activity, wait 15 seconds, check PID and resumed activity, capture screenshot, collect logcat and check for fatal errors.",
+      "logs": "https://github.com/coolchan03/Atlas/actions/runs/51639315896",
       "screenshots": [
-        "GitHub Actions artifact android-emulator-smoke from run 51527248678 (emulator-screen.png 1080x1920, logcat.txt, install.log, launch.log, activity.log, process.log, emulator.log, avd-list.log)"
+        "GitHub Actions artifact android-emulator-smoke (id 17790850257, 195,889 bytes) from run 51639315896 (emulator-screen.png 1080x1920, logcat.txt, install.log, launch.log, activity.log, process.log, emulator.log, avd-list.log)"
       ]
     }
   ],
@@ -34,8 +35,8 @@
   },
   "rollback": {
     "artifacts": [
-      "GitHub release atlas-634 (release id 51495191788, target f10599a08d1f8169fe3202bf3b61f644dad007b5): Atlantis-634.apk and Atlas-634.apk (version 0.0.601, arm64-v8a, 341,141,374 bytes each)"
+      "GitHub release atlas-637 (release id 495738546, target 568fdebcf567c46954de3af87d18e37d0cf979b3): Atlantis-637.apk and Atlas-637.apk (version 0.0.602, arm64-v8a, 341,149,766 bytes each)"
     ],
-    "notes": "The 0.0.602 APK uses a higher Android version code than atlas-634. To roll back, back up chats and settings, uninstall the 0.0.602 app (uninstalling removes local app data), then install Atlantis-634.apk from release atlas-634. No data migration is added in 0.0.602."
+    "notes": "The 0.0.603 APK uses a higher Android version code than atlas-637. To roll back, back up chats and settings, uninstall the 0.0.603 app (uninstalling removes local app data), then install Atlantis-637.apk from release atlas-637. No data migration is added in 0.0.603."
   }
 }
