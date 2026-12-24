@@ -199,8 +199,8 @@ describe('Local API screen', () => {
 });
 
 describe('Hermes settings are reachable', () => {
-  it('lists the six new pages in settings categories, search destinations and the tools library', () => {
-    const { SETTINGS_CATEGORIES } = require('../../src/settings/settingsCategories');
+  it('lists the new pages in settings categories, search destinations and the tools library, with model backup in the Models hub', () => {
+    const { SETTINGS_CATEGORIES, searchSettings, settingsPageTitle } = require('../../src/settings/settingsCategories');
     const { listDestinations } = require('../../src/search/searchIndex');
     const { APP_UTILITIES } = require('../../src/toolsLibrary/appUtilities');
     const routes = ['Hooks', 'MemoryProvider', 'BackupServers', 'SandboxBackend', 'SshHosts', 'LocalApi'];
@@ -208,10 +208,14 @@ describe('Hermes settings are reachable', () => {
     const destinations = listDestinations().map((d: { route: string }) => d.route);
     const library = APP_UTILITIES.map((u: { route: string }) => u.route);
     for (const route of routes) {
-      expect(pages).toContain(route);
+      // Backup servers moved into the Models hub; it must be reachable from Settings through the backup tab.
+      if (route === 'BackupServers') expect(pages).toContain('ModelHub');
+      else expect(pages).toContain(route);
       expect(destinations).toContain(route);
       expect(library).toContain(route);
     }
+    const backupFromSettings = searchSettings('backup servers', [], settingsPageTitle);
+    expect(backupFromSettings.pages.some((p: { screen: string; params?: { tab?: string } }) => p.screen === 'ModelHub' && p.params?.tab === 'backup')).toBe(true);
     const search = require('../../src/search/searchIndex').searchEverything('backup servers', { conversations: [], projects: [], models: [] }, 20);
     expect(search.some((h: { route: string }) => h.route === 'BackupServers')).toBe(true);
   });

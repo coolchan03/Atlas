@@ -623,7 +623,10 @@ afterEach(() => {
 // replace these globals while active and restore them afterwards, so timer tests keep their own behaviour.
 const realSetInterval = globalThis.setInterval.bind(globalThis) as typeof setInterval;
 const realClearInterval = globalThis.clearInterval.bind(globalThis) as typeof clearInterval;
+const realSetTimeout = globalThis.setTimeout.bind(globalThis) as typeof setTimeout;
+const realClearTimeout = globalThis.clearTimeout.bind(globalThis) as typeof clearTimeout;
 const trackedIntervals = new Set<ReturnType<typeof setInterval>>();
+const trackedTimeouts = new Set<ReturnType<typeof setTimeout>>();
 globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
   const handle = realSetInterval(...args);
   trackedIntervals.add(handle);
@@ -635,7 +638,20 @@ globalThis.clearInterval = ((handle?: ReturnType<typeof setInterval>) => {
     realClearInterval(handle);
   }
 }) as typeof clearInterval;
+globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => {
+  const handle = realSetTimeout(...args);
+  trackedTimeouts.add(handle);
+  return handle;
+}) as typeof setTimeout;
+globalThis.clearTimeout = ((handle?: ReturnType<typeof setTimeout>) => {
+  if (handle !== undefined) {
+    trackedTimeouts.delete(handle);
+    realClearTimeout(handle);
+  }
+}) as typeof clearTimeout;
 afterAll(() => {
   for (const handle of trackedIntervals) realClearInterval(handle);
+  for (const handle of trackedTimeouts) realClearTimeout(handle);
   trackedIntervals.clear();
+  trackedTimeouts.clear();
 });

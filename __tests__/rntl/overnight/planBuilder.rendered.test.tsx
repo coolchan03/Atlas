@@ -48,8 +48,8 @@ test('holding a project, or tapping it again, starts a book from its chats and f
   const { getByTestId, getByText } = render(<OvernightCard actions={actions} />);
 
   fireEvent(getByTestId('overnight-add-summaries-p1'), 'longPress');
-  await waitFor(() => expect(getByTestId('overnight-book-note')).toBeTruthy());
-  expect(getByText(/Started the book "Court cases" from 2 chats and 1 file/)).toBeTruthy();
+  await waitFor(() => expect(getByText(/Started the book "Court cases" from 2 chats and 1 file/)).toBeTruthy());
+  expect(getByTestId('overnight-book-note')).toBeTruthy();
   expect(getByText('1. Book: Court cases')).toBeTruthy();
 
   fireEvent.press(getByTestId('overnight-add-summaries-p1'));
