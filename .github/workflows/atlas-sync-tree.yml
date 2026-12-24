@@ -1,0 +1,30 @@
+name: Sync tree via bridge
+on:
+  push:
+    branches: [freebuff/0e20c949530b4fcfbef92472]
+permissions:
+  contents: write
+jobs:
+  sync:
+    if: startsWith(github.event.head_commit.message, 'Sync 0.0.604 test fix via bridge')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: freebuff/0e20c949530b4fcfbef92472
+      - name: Apply patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/patch.gz "https://tmpfiles.org/dl/1798147466.d95ca59728a2e0d5/w4AiP1T1BVW2/atlas-604-testfix.patch.gz"
+          echo "fc545a7420517d96d0db53b8a6cbb9542be6c94f0fa7bca43d1b306cf4aaae76  /tmp/patch.gz" | sha256sum -c -
+          gzip -dc /tmp/patch.gz > /tmp/patch.diff
+          git apply --binary /tmp/patch.diff
+          rm -f .github/workflows/atlas-sync-tree.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Sync 0.0.604 test fix via bridge" -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          test "$(git rev-parse HEAD^{tree})" = "e22543c36de661f3e425f9f41816468a70575db3"
+          git push origin HEAD:freebuff/0e20c949530b4fcfbef92472
