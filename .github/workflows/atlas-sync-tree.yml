@@ -33,8 +33,7 @@ jobs:
           git config user.name "Atlas Release Bot"
           git config user.email "release@atlas.local"
           git add -A
-          git commit -m "Sync 0.0.604 audit fixes via bridge" -m "🤖 Generated with Freebuff
-Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git commit -m "Sync 0.0.604 audit fixes via bridge" -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
           TREE="$(git rev-parse 'HEAD^{tree}')"
           echo "Synced tree: $TREE"
           test "$TREE" = "$EXPECTED_TREE"
