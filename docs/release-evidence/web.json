@@ -1,0 +1,42 @@
+{
+  "changelog": [
+    "Browser visual fallback for Windows and Android: Android WebView captures a screenshot with PixelCopy and reads lines with ML Kit OCR, the Windows desktop guest webview captures a page and reads it with Windows OCR, and both use a shared word matcher for screenshot-scaled taps; plain web iframes fail closed with VISUAL_UNAVAILABLE.",
+    "Jest cleanup now clears leftover timers so worker processes exit without a force-exit warning; Core Audit run 1326 passed 2064 suites and 15090 tests.",
+    "Version 0.0.602 for the web PWA, Windows app and Android app."
+  ],
+  "knownIssues": [
+    "Plain web iframes cannot take screenshots or run OCR, so the browser visual fallback stays unavailable there and uses manual handoff.",
+    "The tested web device is an automated headless Chromium run on GitHub Actions, not a human browser profile. The informational WebGPU step logged a software-GPU device-lost message and is not a hardware GPU test.",
+    "Physical Android phone and Windows PC install/update/rollback checks were not run; the Android and Windows evidence files describe automated CI emulator and cloud Windows runner checks only."
+  ],
+  "migrations": [],
+  "testedDevices": [
+    {
+      "platform": "web",
+      "device": "Chromium headless via Playwright on GitHub Actions ubuntu-latest",
+      "os": "Ubuntu runner (ubuntu-latest)",
+      "model": "Atlas web PWA 0.0.602 production build served on localhost:4173",
+      "result": "pass",
+      "notes": "PWA boot, service worker, offline reload and isolation, server backend, LLM reply, voice, ZIM library, map, video, nearby UI and fatal-screen checks passed. Automated CI browser run only, not a human browser profile.",
+      "scenario": "Web preview run 130 (51511695307) at commit 88d35e399609e269c41467ecb4d2f4bceee3f0ea: pwa-check.mjs, smoke.mjs, server-backend-test.mjs, llm-e2e.mjs, voice-e2e.mjs, zim-test.mjs, map-test.mjs, video-test.mjs, nearby-ui-test.mjs and fatal-test.mjs against the 0.0.602 production build.",
+      "logs": "https://github.com/coolchan03/Atlas/actions/runs/51511695307",
+      "screenshots": [
+        "GitHub Actions artifact atlas-web-smoke from run 51511695307 (web/smoke.png, web/nearby-smoke.png)"
+      ]
+    }
+  ],
+  "checks": {
+    "typecheck": "pass",
+    "lint": "pass",
+    "unitTests": "pass",
+    "integrationTests": "pass",
+    "deviceTests": "pass"
+  },
+  "rollback": {
+    "artifacts": [
+      "GitHub Actions artifact atlas-web from run 51495191649 (web build at f10599a08d1f8169fe3202bf3b61f644dad007b5)",
+      "Previous GitHub Pages deployment at f10599a08d1f8169fe3202bf3b61f644dad007b5 (index-SsU4wY3O.js)"
+    ],
+    "notes": "Redeploy the saved atlas-web artifact from run 51495191649 or dispatch Build Atlas web (PWA) at f10599a08d1f8169fe3202bf3b61f644dad007b5 with deploy=true and preview=true; Core Audit run 1320 succeeded at that commit. No stored-data migration is added in 0.0.602; browser chats and settings stay in local storage and remain compatible with 0.0.601."
+  }
+}

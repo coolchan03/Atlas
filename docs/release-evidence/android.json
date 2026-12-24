@@ -1,0 +1,41 @@
+{
+  "changelog": [
+    "Android WebView browser visual fallback: the native AtlasBrowserVisual module captures the WebView with PixelCopy (with a capturePicture fallback) and reads lines with ML Kit text recognition, then a shared word matcher returns screenshot coordinates for calibrated one-shot taps.",
+    "Jest cleanup now clears leftover timers so worker processes exit without a force-exit warning; Core Audit run 1326 passed 2064 suites and 15090 tests.",
+    "Version 0.0.602 Android app with Kotlin compile gate passing after the PixelCopy and activity reference fix."
+  ],
+  "knownIssues": [
+    "The Android device evidence is an automated x86_64 emulator smoke test on GitHub Actions, not a physical phone. Real phone installation, update, rollback, performance and battery checks were not run.",
+    "The emulator smoke test installs and launches the app, waits 15 seconds, checks the process and resumed activity, captures a screenshot and checks logcat for app fatal errors. It does not exercise live WebView screenshot or OCR on a real page.",
+    "The x86_64 test APK is used for the emulator smoke; the arm64-v8a release APK was built by CI but was not installed on a phone."
+  ],
+  "migrations": [],
+  "testedDevices": [
+    {
+      "platform": "android",
+      "device": "Android emulator (x86_64) on GitHub Actions ubuntu-latest",
+      "os": "Android 11 (API 30), google_apis x86_64 system image",
+      "model": "Atlantis 0.0.602 x86_64 test APK (Atlantis-636-x86_64.apk) on a Pixel 2 AVD",
+      "result": "pass",
+      "notes": "Streamed install returned Success. The launcher resolved ai.offgridmobile.atlas/ai.offgridmobile.MainActivity. Cold start returned Status: ok in 1099 ms. After 15 seconds the process PID 5303 was alive and MainActivity was the resumed activity. Screenshot emulator-screen.png is a 1080x1920 PNG. Logcat contained no FATAL EXCEPTION for the app. Automated emulator only; live OCR in a real WebView was not run.",
+      "scenario": "Android emulator smoke run 3 (51527248678) at commit 263a8326895fe50f752308fb4ae9bf6279b15c4b, using the x86_64 test APK from Build Atlantis APK run 636 (51515216185) at commit 283843676b96bb24931657b76fc188886c4e0177: install APK, launch main activity, wait 15 seconds, check PID and resumed activity, capture screenshot, collect logcat and check for fatal errors.",
+      "logs": "https://github.com/coolchan03/Atlas/actions/runs/51527248678",
+      "screenshots": [
+        "GitHub Actions artifact android-emulator-smoke from run 51527248678 (emulator-screen.png 1080x1920, logcat.txt, install.log, launch.log, activity.log, process.log, emulator.log, avd-list.log)"
+      ]
+    }
+  ],
+  "checks": {
+    "typecheck": "pass",
+    "lint": "pass",
+    "unitTests": "pass",
+    "integrationTests": "pass",
+    "deviceTests": "pass"
+  },
+  "rollback": {
+    "artifacts": [
+      "GitHub release atlas-634 (release id 51495191788, target f10599a08d1f8169fe3202bf3b61f644dad007b5): Atlantis-634.apk and Atlas-634.apk (version 0.0.601, arm64-v8a, 341,141,374 bytes each)"
+    ],
+    "notes": "The 0.0.602 APK uses a higher Android version code than atlas-634. To roll back, back up chats and settings, uninstall the 0.0.602 app (uninstalling removes local app data), then install Atlantis-634.apk from release atlas-634. No data migration is added in 0.0.602."
+  }
+}

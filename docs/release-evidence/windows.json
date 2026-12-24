@@ -1,0 +1,42 @@
+{
+  "changelog": [
+    "Windows desktop guest webview capturePage screenshot and trusted Windows OCR bridge; the browser visual fallback locates controls by OCR words and taps with screenshot-scaled coordinates, while plain web iframes fail closed.",
+    "Jest cleanup now clears leftover timers so worker processes exit without a force-exit warning; Core Audit run 1326 passed 2064 suites and 15090 tests.",
+    "Version 0.0.602 Windows installer, portable exe and flash-drive zip with the bundled llama-server.exe engine."
+  ],
+  "knownIssues": [
+    "Physical Windows PC checks were not run: installation, update, rollback, DPI, multi-monitor and human desktop use are unverified.",
+    "The Windows guest webview OCR path is covered by unit tests in CI but was not exercised inside a real Windows desktop window with a live OCR language pack.",
+    "Physical Android phone checks were not run; the Android evidence file describes an Android emulator smoke test only."
+  ],
+  "migrations": [],
+  "testedDevices": [
+    {
+      "platform": "windows",
+      "device": "GitHub Actions windows-latest runner (cloud Windows Server, not a physical PC)",
+      "os": "Windows Server 2025 (windows-latest)",
+      "model": "Atlantis 0.0.602 Windows x64 packaged Electron shell with bundled llama-server.exe CPU build",
+      "result": "pass",
+      "notes": "Packaged shell self-tests passed: page start-up, sandbox code runners (JavaScript, Python, TypeScript, network block) and bundled llama-server.exe reply, plus installer, portable exe and zip build. Automated cloud runner only; no human install, update or DPI check was run.",
+      "scenario": "Windows preview run 178 (51511695131) at commit 88d35e399609e269c41467ecb4d2f4bceee3f0ea: packaged win-unpacked Atlantis.exe self-tests with ATLAS_SELFTEST, ATLAS_SELFTEST_SANDBOX and ATLAS_SELFTEST_LLM (bundled llama-server.exe); installer, portable exe and flash-drive zip built.",
+      "logs": "https://github.com/coolchan03/Atlas/actions/runs/51511695131",
+      "screenshots": [
+        "GitHub Actions artifact atlas-windows-selftest from run 51511695131 (desktop/selftest.png)"
+      ]
+    }
+  ],
+  "checks": {
+    "typecheck": "pass",
+    "lint": "pass",
+    "unitTests": "pass",
+    "integrationTests": "pass",
+    "deviceTests": "pass"
+  },
+  "rollback": {
+    "artifacts": [
+      "GitHub release atlas-windows-0.0.601-177 (release 495554869, target f10599a08d1f8169fe3202bf3b61f644dad007b5): Atlantis-0.0.601-Setup.exe, Atlantis-0.0.601-Portable.exe, Atlantis-0.0.601-FlashDrive.zip, latest.yml",
+      "Previous stable atlas-windows-latest release 493813349 (target 3fb193c7706af35668c8407be28a900d950519a2) assets saved before the 0.0.602 replacement"
+    ],
+    "notes": "Install Atlantis-0.0.601-Setup.exe from release atlas-windows-0.0.601-177 (or the saved previous atlas-windows-latest assets) over 0.0.602, and restore latest.yml from that release to the atlas-windows-latest release so the updater feed points back to 0.0.601. No data migration is added in 0.0.602; chats and settings in the user data folder remain compatible with 0.0.601."
+  }
+}
