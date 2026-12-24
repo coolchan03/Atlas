@@ -3,6 +3,8 @@ name: Android emulator smoke
 # Runs a real Android emulator smoke test of an x86_64 test APK built by "Build Atlantis APK".
 # Used only to record truthful device evidence for stable releases; this workflow publishes nothing.
 on:
+  push:
+    branches: [freebuff/0e20c949530b4fcfbef92472]
   workflow_dispatch:
     inputs:
       apk_run_id:
@@ -29,7 +31,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |-
           set -euo pipefail
-          gh run download "${{ inputs.apk_run_id }}" -R "$GITHUB_REPOSITORY" -n Atlas-apk-x86_64 -D apk
+          gh run download "51669033730" -R "$GITHUB_REPOSITORY" -n Atlas-apk-x86_64 -D apk
           find apk -name '*.apk' -print
           APK="$(find apk -name '*.apk' -print -quit)"
           test -n "$APK"
