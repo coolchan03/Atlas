@@ -34,6 +34,7 @@ import { ProjectContextCard } from '../projects/ProjectContextCard';
 import { ProjectSnapshotsSection } from './ProjectSnapshotsSection';
 import { FolderContents } from './FolderContents';
 import { projectDocRoute } from '../artifacts/projectFiles';
+import { projectIconName } from '../projects/projectIcons';
 import { exportableProjectChats } from '../projects/projectChatExport';
 import { LanguageCourseCard } from '../language/LanguageCourseCard';
 import { ProjectPinGate } from '../components/ProjectPinGate';
@@ -50,11 +51,11 @@ import { SPACING } from '../constants';
 const COLOR_FFF = ON_COLOR;
 const COLOR_RGBA_255_255_255_0_85 = glaze(0.85);
 const uiStyles = StyleSheet.create({
-  studyBanner: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginTop: SPACING.md, padding: 14, borderRadius: 12 },
+  studyBanner: { flexDirection: 'row', alignItems: 'center', marginHorizontal: SPACING.lg, marginTop: SPACING.md, padding: SPACING.md, borderRadius: 12 },
   bannerText: { marginLeft: SPACING.md, flex: 1 },
   bannerTitle: { color: COLOR_FFF, fontWeight: '400', fontSize: FONT_SIZE.bodyLarge },
   bannerDetail: { color: COLOR_RGBA_255_255_255_0_85, fontSize: FONT_SIZE.small },
-  actionCard: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginTop: SPACING.sm, padding: 14, borderRadius: 12, borderWidth: 1 },
+  actionCard: { flexDirection: 'row', alignItems: 'center', marginHorizontal: SPACING.lg, marginTop: SPACING.sm, padding: SPACING.md, borderRadius: 12, borderWidth: 1 },
   actionTitle: { fontSize: FONT_SIZE.bodyLarge },
   actionDetail: { fontSize: FONT_SIZE.small },
 });
@@ -72,7 +73,7 @@ export const ProjectDetailScreen: React.FC = () => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  const { getProject } = useProjectStore();
+  const { getProject, updateProject } = useProjectStore();
   const { conversations, setActiveConversation, createConversation } = useChatStore();
   const hideLocked = useChatPrefs(s => s.hideLockedChats);
   const vaultOpen = useVaultSession(s => s.open);
@@ -324,6 +325,7 @@ export const ProjectDetailScreen: React.FC = () => {
     </>
   );
   const layout = projectLayout(project.kind);
+  const headerIcon = projectIconName(project);
   const toolsPanel = <ProjectToolsPanel title={layout.title} tools={layout.tools} onOpen={openProjectTool} />;
   const panel = (id: ProjectPanel): React.ReactNode => {
     switch (id) {
@@ -358,9 +360,9 @@ export const ProjectDetailScreen: React.FC = () => {
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <View style={styles.projectIcon}>
-            <Text style={styles.projectIconText}>
-              {project.name.charAt(0).toUpperCase()}
-            </Text>
+            {headerIcon ? <Icon name={headerIcon} size={16} color={colors.primary} testID="project-header-icon" /> : (
+              <Text style={styles.projectIconText}>{project.name.charAt(0).toUpperCase()}</Text>
+            )}
           </View>
           <Text style={styles.headerTitle} numberOfLines={1}>{project.name}</Text>
         </View>
@@ -389,6 +391,9 @@ export const ProjectDetailScreen: React.FC = () => {
             icon={<Icon name="file-text" size={16} color={colors.primary} />}
           />
         )}
+        <Button title={project.isArchived ? 'Unarchive project' : 'Archive project'} variant="ghost" size="medium" numberOfLines={2}
+          onPress={() => updateProject(project.id, { isArchived: !project.isArchived })}
+          icon={<Icon name={project.isArchived ? 'inbox' : 'archive'} size={16} color={colors.primary} />} testID="project-archive-toggle" />
         <Button
           title="Delete Project"
           variant="ghost"

@@ -2,9 +2,9 @@ import type { Agent } from '../agents/agentTypes';
 
 const at = new Date(0).toISOString();
 
-const agent = (a: Omit<Agent, 'createdAt' | 'updatedAt' | 'hidden'>): Agent => ({ ...a, hidden: true, createdAt: at, updatedAt: at });
+const agent = (a: Omit<Agent, 'createdAt' | 'updatedAt' | 'hidden'>, hidden = true): Agent => ({ ...a, hidden, createdAt: at, updatedAt: at });
 
-/** Working specialists added Dec 14: listed under Specialists on the Agents screen, kept out of the chat picker. */
+/** Working specialists added Dec 14: listed under Specialists on the Agents screen, except Cody who is an Agent. */
 export const EXTRA_AGENTS: Agent[] = [
   agent({
     id: 'product-manager',
@@ -22,7 +22,7 @@ export const EXTRA_AGENTS: Agent[] = [
     skills: ['debug-code'],
     enabledTools: ['manage_document', 'web_search', 'remember'],
     temperature: 0.2,
-  }),
+  }, false),
   agent({
     id: 'frontend-developer',
     name: 'Frontend Developer',

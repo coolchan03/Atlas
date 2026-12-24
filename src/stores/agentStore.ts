@@ -405,11 +405,19 @@ export const useAgentStore = create<AgentState>()(
         if (talk >= 0) agents.splice(talk, 1);
         const droppedActive = p.activeAgentId && Object.keys(DROPPED).includes(p.activeAgentId) ? p.activeAgentId : p.activeAgentId === 'talk' ? 'talk' : null;
         const added = DEFAULT_AGENTS.filter((d) => !seen.includes(d.id) && !agents.some((a) => a.id === d.id));
+        const archivedAgents = (p.archivedAgents && typeof p.archivedAgents === 'object' ? p.archivedAgents : {}) as Record<string, Agent>;
+        // Shelly and Cody are working Agents. Restore them if an older install lost them, unless the person archived them.
+        for (const id of ['phone-assistant', 'security-reviewer']) {
+          if (agents.some((a) => a.id === id) || added.some((a) => a.id === id) || archivedAgents[id]) continue;
+          const def = DEFAULT_AGENTS.find((d) => d.id === id);
+          if (def) agents.push({ ...def, hidden: false, createdAt: now(), updatedAt: now() });
+        }
         // Built-in prompt updates (only if the user never edited that agent's prompt).
         const fid = DEFAULT_AGENTS.find((d) => d.id === 'field-id')!;
         for (const a of agents) {
           // Migrate legacy per-agent tool ids (for example read_file/write_file) to manage_document (audit AG11).
           if (Array.isArray(a.enabledTools)) a.enabledTools = migrateAgentToolIds(a.enabledTools);
+          if (a.id === 'phone-assistant' || a.id === 'security-reviewer') a.hidden = false;
           if (a.id === 'phone-assistant' && (a.name === 'Phone Assistant' || a.name === 'Assistant')) a.name = 'Shelly';
           if (a.id === 'phone-assistant' && a.systemPrompt === OLD_SHELLY_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'phone-assistant')!.systemPrompt;
           // The code and security reviewer specialist is now named Cody; an untouched older one gets the new name and description.
@@ -465,7 +473,7 @@ export const useAgentStore = create<AgentState>()(
           activeAgentId: droppedActive ? (droppedActive === 'assistant' ? 'phone-assistant' : null) : !p.noAgentDefaultMigrated && p.activeAgentId === 'atlas' ? null : (p.activeAgentId ?? null),
           noAgentDefaultMigrated: true,
           agents: [...agents, ...added], seenDefaults: DEFAULT_AGENTS.map((d) => d.id),
-          archivedAgents: (p.archivedAgents && typeof p.archivedAgents === 'object' ? p.archivedAgents : {}) as Record<string, Agent>,
+          archivedAgents,
         };
       },
     },

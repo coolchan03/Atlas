@@ -13,6 +13,7 @@ import { TYPOGRAPHY, SPACING, FONT_SIZE } from '../constants';
 import { Project } from '../types';
 import { isProtectedProjectUnlocked } from '../stores/protectedProjectStorage';
 import { projectType } from '../projects/projectTypes';
+import { projectIconName } from '../projects/projectIcons';
 
 
 /** A protected project accepts chats only while it is unlocked. */
@@ -83,7 +84,7 @@ export const ProjectSelectorSheet: React.FC<ProjectSelectorSheetProps> = ({
             onPress={() => handleSelect(project)}
           >
             <View style={styles.projectOptionIcon}>
-              <Icon name={projectType(project.kind).icon} size={19} color={colors.primary} testID={`project-icon-${project.id}`} />
+              <Icon name={projectIconName(project, !!project.githubFolder) ?? projectType(project.kind).icon} size={19} color={colors.primary} testID={`project-icon-${project.id}`} />
             </View>
             <View style={styles.projectOptionInfo}>
               <Text style={styles.projectOptionName}>{project.name}</Text>

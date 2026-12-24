@@ -172,6 +172,13 @@ describe('ProjectEditScreen', () => {
       expect(mockUpdateProject).toHaveBeenCalledWith('proj1', expect.objectContaining({ shareContentWithParent: true }));
     });
 
+    it('saves the chosen project icon', () => {
+      const screen = render(<ProjectEditScreen />);
+      fireEvent.press(screen.getByTestId('project-icon-option-book'));
+      fireEvent.press(screen.getByText('Save'));
+      expect(mockUpdateProject).toHaveBeenCalledWith('proj1', expect.objectContaining({ iconName: 'book' }));
+    });
+
     it('shows labels for all fields', () => {
       const { getByText } = render(<ProjectEditScreen />);
       expect(getByText('Name *')).toBeTruthy();

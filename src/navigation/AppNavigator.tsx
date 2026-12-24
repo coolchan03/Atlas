@@ -17,6 +17,7 @@ import { sectionColor } from '../theme/appearance';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { triggerHaptic } from '../services/haptics';
 import { useAppStore } from '../stores';
+import { GlobalNewChatFab, useMainTabFab } from './GlobalNewChatFab';
 import { createSpotlightSteps } from '../components/onboarding/spotlightConfig';
 import {
   OnboardingScreen,
@@ -255,13 +256,14 @@ const MainTabs: React.FC = () => {
       paddingTop: density === 'compact' ? 4 : density === 'spacious' ? 13 : 10,
       ...shadows.medium,
     };
-
+  const fab = useMainTabFab(visible, (id) => !!TAB_PAGES[id as NavItemId], desktopNav);
   return (
     <View style={mainTabsStyles.container}>
       <Tab.Navigator
         // Start on the first shown tab that is a real page (a shortcut has no page of its own).
-        initialRouteName={(NAV_ITEMS.find((i) => visible.includes(i.id) && TAB_PAGES[i.id]) ?? NAV_ITEMS[0]).route as keyof MainTabParamList}
+        initialRouteName={fab.initialTab as keyof MainTabParamList}
         backBehavior="history"
+        screenListeners={({ route }) => ({ focus: () => fab.onTabFocus(route.name) })}
         screenOptions={({ route }) => ({
           headerShown: false,
           animation: still ? 'none' : 'fade',
@@ -316,6 +318,7 @@ const MainTabs: React.FC = () => {
           );
         })}
       </Tab.Navigator>
+      <GlobalNewChatFab show={fab.show} bottom={navigationRail ? Math.max(insets.bottom, 16) + 12 : tabBarHeight + 16} />
     </View >
   );
 };

@@ -17,6 +17,16 @@ node scripts/release-manifest.cjs --channel stable --input my-release.json --out
 
 Without `--input`, the script reads the current commit, branch, package version and time, and marks every check `not run`. It never marks a test as passed by itself. Release notes from a manifest show changes, known issues, migrations, checks, tested devices and rollback.
 
+## Version 0.0.605 (24 December 2026)
+
+- Agents: Shelly and Cody appear in the Agents list and are restored unless the person archived them. Older saves that hid them as specialists are corrected.
+- Project documents: full-screen editing and viewing for shared documents and protected read-only documents. The full-screen bar uses safe-area padding, hides the normal header, keeps a Preview/Edit toggle, and uses larger preview controls.
+- Books: project actions export PDF, Word, Markdown and plain text with a title page, summary, chapter pages, section headings and subheadings. Stories export only the final published story; unfinished writing with no usable document says so plainly. A new Book preview shows title, summary, word count, chapter count, heading count and the chapter list before export.
+- Projects and folders: choose a Feather icon in the edit screen; it shows in the list, project detail, project selector, preview pane and folder contents. Swipe or long press a project or folder to archive, unarchive or delete it; the project page has an Archive/Unarchive button and the Projects list has an Archived projects view with search.
+- Navigation: phone and tablet main pages have an anchored New chat button that opens a fresh chat; it stays hidden on Chats, which keeps its own button, and on desktop.
+- UI consistency: shared 48dp touch targets for small buttons, project rows, header and edit controls, quick starts, breadcrumbs, context links, knowledge-base rows, document preview controls, chat long-press Archive/Delete/Cancel, action sheets and sheet close controls. Project detail hard-coded spacing now uses shared spacing tokens, and the project actions and quick starts have side padding so content does not touch the screen edge.
+- Tests and verification: local TypeScript, ESLint and focused Jest suites passed. CI runs, release evidence and publication results are recorded in `docs/RELEASE_0.0.605_LEDGER_2026-12-24.md`. No physical phone, tablet or Windows PC was available; visual layout and touch sizes were not viewed on a real device.
+
 ## Follow-up audit update (24 December 2026)
 
 Version 0.0.604 fixes the next audit findings after 0.0.603 and the top user-visible findings from the 24 December new-build reaudit with screenshots. Detail is in `docs/AUDIT_2026-12-24_0.0.604.md`.

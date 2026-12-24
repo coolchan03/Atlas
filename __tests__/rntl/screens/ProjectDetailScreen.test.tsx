@@ -37,6 +37,7 @@ jest.mock('@react-navigation/native', () => {
 });
 
 const mockDeleteProject = jest.fn();
+const mockUpdateProject = jest.fn();
 const mockDeleteConversation = jest.fn();
 const mockSetActiveConversation = jest.fn();
 const mockCreateConversation = jest.fn(() => 'new-conv-1');
@@ -62,6 +63,7 @@ jest.mock('../../../src/stores', () => ({
   }),
   useProjectStore: jest.fn(() => ({
     getProject: jest.fn(() => mockProject),
+    updateProject: mockUpdateProject,
     deleteProject: mockDeleteProject,
   })),
   useChatStore: jest.fn(() => ({
@@ -245,6 +247,18 @@ describe('ProjectDetailScreen', () => {
     it('shows Delete Project button', () => {
       const { getByText } = render(<ProjectDetailScreen />);
       expect(getByText('Delete Project')).toBeTruthy();
+    });
+
+    it('archives the project from its page and offers to unarchive an archived project', () => {
+      const view = render(<ProjectDetailScreen />);
+      fireEvent.press(view.getByText('Archive project'));
+      expect(mockUpdateProject).toHaveBeenCalledWith('proj1', { isArchived: true });
+      mockProject = { ...mockProject, isArchived: true };
+      view.unmount();
+      const archived = render(<ProjectDetailScreen />);
+      expect(archived.getByText('Unarchive project')).toBeTruthy();
+      fireEvent.press(archived.getByText('Unarchive project'));
+      expect(mockUpdateProject).toHaveBeenLastCalledWith('proj1', { isArchived: false });
     });
   });
 

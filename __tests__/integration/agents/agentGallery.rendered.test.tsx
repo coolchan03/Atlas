@@ -35,6 +35,9 @@ it('shows agent portraits and lets the person filter, favor, switch view and act
   expect(view.getByTestId('atlas-portrait')).toBeTruthy();
   expect(view.getByTestId('agent-portrait-coder')).toBeTruthy();
   expect(view.getByTestId('agent-portrait-phone-assistant')).toBeTruthy();
+  const agentsSection = view.getByTestId('agents-section-agents');
+  expect(rtl.within(agentsSection).getByTestId('agent-card-phone-assistant')).toBeTruthy(); // Shelly
+  expect(rtl.within(agentsSection).getByTestId('agent-card-security-reviewer')).toBeTruthy(); // Cody
   const coder = useAgentStore.getState().agents.find((agent: any) => agent.id === 'coder');
   expect(view.queryByText(coder.systemPrompt)).toBeNull();
 

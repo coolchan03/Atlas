@@ -9,6 +9,7 @@ import { Button } from '../components/Button';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useTheme } from '../theme';
 import type { Conversation, Project } from '../types';
+import { projectIconName } from './projectIcons';
 
 const MAX_CHATS = 10;
 
@@ -42,7 +43,10 @@ export const ProjectPreviewPane: React.FC<Props> = ({ project, conversations, on
   const chats = locked ? [] : latestChats(conversations, project.id);
   return (
     <ScrollView style={pane} contentContainerStyle={styles.body} testID="project-preview">
-      <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>{locked ? 'Locked project' : project.name}</Text>
+      <View style={styles.titleRow}>
+        {(() => { const icon = projectIconName(project, !!project.githubFolder); return icon ? <Icon name={icon} size={18} color={colors.primary} /> : null; })()}
+        <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>{locked ? 'Locked project' : project.name}</Text>
+      </View>
       {locked ? <Text style={[styles.meta, { color: colors.textMuted }]}>Open it and enter its PIN to see what is inside.</Text> : null}
       {!locked && project.description ? <Text style={[styles.text, { color: colors.textSecondary }]}>{project.description}</Text> : null}
       {!locked && project.systemPrompt ? (
@@ -74,7 +78,8 @@ const styles = StyleSheet.create({
   pane: { flex: 1, borderWidth: 1, borderRadius: 12, marginLeft: SPACING.md, marginVertical: SPACING.lg },
   empty: { alignItems: 'center', justifyContent: 'center', gap: SPACING.sm, padding: SPACING.lg },
   body: { padding: SPACING.lg, gap: SPACING.sm },
-  title: { ...TYPOGRAPHY.h3 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  title: { ...TYPOGRAPHY.h3, flex: 1 },
   label: { ...TYPOGRAPHY.meta, marginTop: SPACING.sm },
   text: { ...TYPOGRAPHY.bodySmall },
   meta: { ...TYPOGRAPHY.meta },

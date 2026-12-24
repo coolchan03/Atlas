@@ -14,9 +14,29 @@ describe('merging saved agents with the built-in ones', () => {
     const { merge, DEFAULT_AGENTS } = load();
     const first = merge({ agents: [agent({ id: 'mine' })], seenDefaults: [] });
     expect(first.agents.length).toBe(1 + DEFAULT_AGENTS.length);
-    const second = merge({ agents: [agent({ id: 'mine' })], seenDefaults: DEFAULT_AGENTS.map((d: any) => d.id) });
-    expect(second.agents.map((a: any) => a.id)).toEqual(['mine']);
+    // Shelly and Cody are always restored as Agents unless the person archived them; other deleted built-ins stay deleted.
+    const seen = DEFAULT_AGENTS.map((d: any) => d.id);
+    const second = merge({ agents: [agent({ id: 'mine' })], seenDefaults: seen });
+    expect(second.agents.map((a: any) => a.id)).toEqual(['mine', 'phone-assistant', 'security-reviewer']);
+    const archived = merge({ agents: [agent({ id: 'mine' })], seenDefaults: seen, archivedAgents: { 'phone-assistant': agent({ id: 'phone-assistant' }), 'security-reviewer': agent({ id: 'security-reviewer' }) } });
+    expect(archived.agents.map((a: any) => a.id)).toEqual(['mine']);
     expect(merge(undefined).agents.length).toBeGreaterThan(0);
+  });
+
+  it('lists Shelly and Cody as Agents even when an older save marked them as hidden specialists', () => {
+    const { merge, DEFAULT_AGENTS, isHiddenAgent } = load();
+    const seen = DEFAULT_AGENTS.map((d: any) => d.id);
+    const out = merge({
+      seenDefaults: seen,
+      agents: [
+        agent({ id: 'phone-assistant', name: 'Shelly', hidden: true }),
+        agent({ id: 'security-reviewer', name: 'Cody', hidden: true }),
+      ],
+    });
+    expect(out.agents.find((a: any) => a.id === 'phone-assistant').hidden).toBe(false);
+    expect(out.agents.find((a: any) => a.id === 'security-reviewer').hidden).toBe(false);
+    expect(isHiddenAgent(out.agents.find((a: any) => a.id === 'phone-assistant'))).toBe(false);
+    expect(isHiddenAgent(out.agents.find((a: any) => a.id === 'security-reviewer'))).toBe(false);
   });
 
   it('renames the old Assistant agent to Shelly and the untouched Security Reviewer to Cody', () => {
@@ -195,7 +215,7 @@ describe('specialists with built-in knowledge', () => {
   it('removes the old Talk agent from a phone that still has it, and clears it as the active agent', () => {
     const { merge, DEFAULT_AGENTS } = load();
     const out = merge({ seenDefaults: DEFAULT_AGENTS.map((d: any) => d.id), activeAgentId: 'talk', agents: [agent({ id: 'talk', name: 'Talk', lessons: 'kept nothing' }), agent({ id: 'mine' })] });
-    expect(out.agents.map((a: any) => a.id)).toEqual(['mine']);
+    expect(out.agents.map((a: any) => a.id)).toEqual(['mine', 'phone-assistant', 'security-reviewer']);
     expect(out.activeAgentId).toBeNull();
   });
 });

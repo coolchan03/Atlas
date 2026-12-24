@@ -39,6 +39,7 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   list: {
     padding: SPACING.lg,
+    paddingBottom: 96,
   },
   chatItem: {
     flexDirection: 'row' as const,

@@ -22,6 +22,7 @@ import { consumePendingSpotlight } from '../components/onboarding/spotlightState
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useProjectStore } from '../stores';
 import { isHiddenAgent, useAgentStore } from '../stores/agentStore';
 import { ChipPicker } from '../components/GenerationSettingsModal/ChatPickers';
@@ -30,6 +31,7 @@ import { ProjectPinGate } from '../components/ProjectPinGate';
 import { ConfigurationCheckpoints } from '../components/ConfigurationCheckpoints';
 import { projectSettings } from '../configuration/checkpoints';
 import { FolderPicker } from '../components/FolderPicker';
+import { ProjectIconPicker } from '../components/ProjectIconPicker';
 import { protectProject, permanentlyUnprotectProject } from '../stores/protectedProjectStorage';
 import { PROJECT_TYPES, isStarterAgent, isStarterInstructions, projectType, type ProjectKind } from '../projects/projectTypes';
 import { TOOL_PRESETS, toolPresetOf, type ToolPreset } from '../projects/toolPreset';
@@ -44,15 +46,16 @@ const uiStyles = StyleSheet.create({
   settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACING.md },
   settingLabel: { flex: 1, marginBottom: 0 },
   protectSection: { marginTop: 20, gap: SPACING.sm },
-  protectToggle: { padding: 13, borderRadius: 10 },
+  protectToggle: { minHeight: SIZES.touchTarget, justifyContent: 'center', padding: SPACING.md, borderRadius: 10 },
   bordered: { borderWidth: 1 },
   optionText: { fontWeight: '400' },
   modalBackdrop: { flex: 1, justifyContent: 'center', padding: SPACING.xl, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_5 },
   modalCard: { borderRadius: 14, padding: 20, gap: 14 },
   modalTitle: { fontSize: FONT_SIZE.title, fontWeight: '400' },
   pinInput: { padding: SPACING.md, borderRadius: 8 },
-  confirmButton: { padding: 13, borderRadius: 9 },
+  confirmButton: { minHeight: SIZES.touchTarget, justifyContent: 'center', padding: SPACING.md, borderRadius: 9 },
   confirmText: { color: COLOR_FFF, textAlign: 'center' },
+  modalCancel: { minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   cancelText: { textAlign: 'center' },
 });
 
@@ -94,6 +97,7 @@ export const ProjectEditScreen: React.FC = () => {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
+    iconName: '',
     systemPrompt: '',
     allowLearningActivities: true,
     shareDocumentsWithChildren: false,
@@ -111,6 +115,7 @@ export const ProjectEditScreen: React.FC = () => {
       setFormData({
         name: existingProject.name,
         description: existingProject.description,
+        iconName: existingProject.iconName ?? '',
         systemPrompt: existingProject.systemPrompt,
         allowLearningActivities: existingProject.allowLearningActivities !== false,
         // Older folder trees intentionally shared knowledge by nesting; preserve that behavior until changed.
@@ -148,6 +153,7 @@ export const ProjectEditScreen: React.FC = () => {
       updateProject(existingProject.id, {
         name: formData.name.trim(),
         description: formData.description.trim(),
+        iconName: formData.iconName || undefined,
         systemPrompt: formData.systemPrompt.trim(),
         allowLearningActivities: formData.allowLearningActivities,
         shareDocumentsWithChildren: formData.shareDocumentsWithChildren,
@@ -163,6 +169,7 @@ export const ProjectEditScreen: React.FC = () => {
       const created = createProject({
         name: formData.name.trim(),
         description: formData.description.trim(),
+        ...(formData.iconName ? { iconName: formData.iconName } : {}),
         systemPrompt: formData.systemPrompt.trim(),
         allowLearningActivities: formData.allowLearningActivities,
         shareDocumentsWithChildren: formData.shareDocumentsWithChildren,
@@ -256,6 +263,8 @@ export const ProjectEditScreen: React.FC = () => {
             placeholder="Brief description of this project"
             placeholderTextColor={colors.textMuted}
           />
+
+          <ProjectIconPicker value={formData.iconName} onChange={(iconName) => setFormData((f) => ({ ...f, iconName }))} />
 
           {/* System Prompt */}
           <Text style={styles.label}>Project notes (optional)</Text>
@@ -355,7 +364,7 @@ export const ProjectEditScreen: React.FC = () => {
             <TextInput value={protectPin} onChangeText={v => setProtectPin(v.replace(/\D/g,'').slice(0,12))} secureTextEntry keyboardType="number-pad" placeholder="4–12 digits" placeholderTextColor={colors.textMuted} style={[uiStyles.bordered, { borderColor: colors.border }, uiStyles.pinInput, { color: colors.text }]} />
             {protectAction === 'protect' && <TextInput value={protectPin2} onChangeText={v => setProtectPin2(v.replace(/\D/g,'').slice(0,12))} secureTextEntry keyboardType="number-pad" placeholder="Type the PIN again" placeholderTextColor={colors.textMuted} style={[uiStyles.bordered, { borderColor: colors.border }, uiStyles.pinInput, { color: colors.text }]} />}
             <TouchableOpacity disabled={protectBusy} onPress={applyProjectProtection} style={[uiStyles.confirmButton, { backgroundColor: colors.primary }]}><Text style={uiStyles.confirmText}>{protectBusy ? 'Working…' : 'Confirm'}</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => { setProtectAction(null); setProtectPin(''); setProtectPin2(''); }}><Text style={[{ color: colors.text }, uiStyles.cancelText]}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => { setProtectAction(null); setProtectPin(''); setProtectPin2(''); }} style={uiStyles.modalCancel}><Text style={[{ color: colors.text }, uiStyles.cancelText]}>Cancel</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -367,8 +376,8 @@ export const ProjectEditScreen: React.FC = () => {
 const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   typeRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.sm, marginBottom: SPACING.xs },
   typeChip: {
-    flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs,
-    paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: 18, borderWidth: 1, borderColor: colors.border,
+    flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: SPACING.xs,
+    minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: 18, borderWidth: 1, borderColor: colors.border,
   },
   typeChipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   typeChipText: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
@@ -393,7 +402,11 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     zIndex: 1,
   },
   headerButton: {
-    padding: SPACING.xs,
+    minWidth: 64,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: SPACING.xs,
   },
   cancelText: {
     ...TYPOGRAPHY.body,

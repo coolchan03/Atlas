@@ -36,6 +36,7 @@ import { closeBeside, useWorkspace } from '../tablet/workspaceStore';
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
 import { archiveVisibleFolder } from '../chats/archiveFolder';
 import { projectType } from '../projects/projectTypes';
+import { projectIconName } from '../projects/projectIcons';
 import { useChatSelection } from '../chats/useChatSelection';
 import { ChatBulkBar } from '../chats/ChatBulkBar';
 import { useAgentStore } from '../stores/agentStore';
@@ -99,7 +100,8 @@ function ProjectFolderRow({ row, open, selecting, picked, showingArchived, style
   row: Extract<ChatListRow, { kind: 'folder' }>; open: boolean; selecting: boolean; picked: boolean; showingArchived: boolean;
   styles: any; colors: any; onPress: () => void; onToggle: () => void; onLongPress: () => void; onArchive: () => void;
 }) {
-  const icon = row.locked ? 'lock' : projectType(row.projectKind).icon;
+  const project = useProjectStore((s) => s.projects.find((p) => p.id === row.projectId));
+  const icon = row.locked ? 'lock' : (project ? projectIconName(project) : null) ?? projectType(row.projectKind).icon;
   return (
     <View style={[styles.chatItem, { gap: SPACING.sm, borderWidth: BORDER, borderColor: colors.border }]}>
       <TouchableOpacity testID={`project-chat-folder-${row.projectId}`} style={staticStyles.folderMain}

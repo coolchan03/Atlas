@@ -63,8 +63,8 @@ const styles = StyleSheet.create({
   button: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   list: { flexShrink: 1 },
   listContent: { paddingBottom: SPACING.lg },
-  row: { minHeight: SIZES.touchTarget, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },
+  row: { minHeight: SIZES.touchTarget + 8, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },
   text: { flex: 1 },
-  label: { ...TYPOGRAPHY.body },
+  label: { ...TYPOGRAPHY.body, fontSize: 16 },
   hint: { ...TYPOGRAPHY.bodySmall, marginTop: 2 },
 });

@@ -11,6 +11,7 @@ import { SIZES } from '../design/tokens';
 import { useProjectStore } from '../stores/projectStore';
 import { useAgentStore } from '../stores/agentStore';
 import { go } from '../shell/destinations';
+import { projectIconName } from './projectIcons';
 
 export interface ProjectContextCardProps {
   projectId: string;
@@ -34,7 +35,7 @@ export const ProjectContextCard: React.FC<ProjectContextCardProps> = ({ projectI
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="project-context">
       <View style={styles.row}>
-        <Icon name="folder" size={SIZES.icon.sm} color={colors.primary} />
+        <Icon name={projectIconName(project, !!project.githubFolder) ?? 'folder'} size={SIZES.icon.sm} color={colors.primary} />
         <Text style={[styles.title, { color: colors.text }]}>Working location</Text>
       </View>
       <Text style={[styles.line, { color: colors.textSecondary }]} testID="project-working-location">{location}</Text>
@@ -59,7 +60,7 @@ const styles = StyleSheet.create({
   title: { ...TYPOGRAPHY.body },
   line: { ...TYPOGRAPHY.bodySmall },
   meta: { ...TYPOGRAPHY.meta },
-  links: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.xs },
-  link: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: 36 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.sm },
+  link: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget },
   linkText: { ...TYPOGRAPHY.meta },
 });

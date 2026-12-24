@@ -128,7 +128,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     borderColor: colors.primary,
   },
   button_small: {
-    minHeight: 44, // touch target
+    minHeight: 48, // touch target
     paddingVertical: 10,
     paddingHorizontal: SPACING.md,
   },
