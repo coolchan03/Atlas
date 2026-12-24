@@ -40,42 +40,63 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -la /dev/kvm
-      - name: Install Android emulator image
+      - name: Install Android emulator image and create AVD
         run: |-
           set -euo pipefail
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
-          echo "no" | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n atlas-smoke -k "system-images;android-30;google_apis;x86_64" --force
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n atlas-smoke -k "system-images;android-30;google_apis;x86_64" --device "pixel_2" --force
+          ls -la "$ANDROID_AVD_HOME"
+          test -f "$ANDROID_AVD_HOME/atlas-smoke.ini"
       - name: Boot emulator, install APK, launch app, capture screen and logcat
+        timeout-minutes: 20
         run: |-
           set -euo pipefail
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
           ADB="$SDK/platform-tools/adb"
-          "$SDK/emulator/emulator" -avd atlas-smoke -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel on > emulator.log 2>&1 &
+          "$ADB" start-server
+          "$SDK/emulator/emulator" -list-avds | tee avd-list.log
+          grep -qx atlas-smoke avd-list.log
+          "$SDK/emulator/emulator" -avd atlas-smoke -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics -accel on -memory 4096 -cores 2 > emulator.log 2>&1 &
           EMU_PID=$!
           trap 'kill $EMU_PID 2>/dev/null || true' EXIT
-          "$ADB" wait-for-device
+          CONNECTED=0
+          for i in $(seq 1 120); do
+            if ! kill -0 "$EMU_PID" 2>/dev/null; then
+              echo "Emulator process exited early"
+              cat emulator.log || true
+              exit 1
+            fi
+            if "$ADB" devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device'; then CONNECTED=1; break; fi
+            sleep 2
+          done
+          echo "adb_connected=$CONNECTED"
+          test "$CONNECTED" = "1"
           BOOTED=0
           for i in $(seq 1 180); do
             if [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then BOOTED=1; break; fi
             sleep 2
           done
+          echo "booted=$BOOTED"
           test "$BOOTED" = "1"
           "$ADB" shell input keyevent 82 || true
-          "$ADB" install -r "$APK" | tee install.log
-          ACTIVITY="$("$ADB" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER ai.offgridmobile.atlas | tail -1 | tr -d '\r')"
+          timeout 300 "$ADB" install -r "$APK" | tee install.log
+          ACTIVITY="$(timeout 60 "$ADB" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER ai.offgridmobile.atlas | tail -1 | tr -d '\r')"
           echo "launcher_activity=$ACTIVITY" | tee launch.log
           test -n "$ACTIVITY"
-          "$ADB" shell am start -W -n "$ACTIVITY" | tee -a launch.log
+          timeout 90 "$ADB" shell am start -W -n "$ACTIVITY" | tee -a launch.log
           sleep 15
-          PID="$("$ADB" shell pidof ai.offgridmobile.atlas | tr -d '\r' || true)"
+          PID="$(timeout 30 "$ADB" shell pidof ai.offgridmobile.atlas | tr -d '\r' || true)"
           echo "pid_after_15s=$PID" | tee process.log
           test -n "$PID"
-          "$ADB" shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tee activity.log || true
-          "$ADB" exec-out screencap -p > emulator-screen.png
+          timeout 30 "$ADB" shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tee activity.log || true
+          timeout 60 "$ADB" exec-out screencap -p > emulator-screen.png
           test -s emulator-screen.png
-          "$ADB" logcat -d -t 800 > logcat.txt
+          timeout 60 "$ADB" logcat -d -t 800 > logcat.txt
           ! grep -E "FATAL EXCEPTION|AndroidRuntime: Process: ai.offgridmobile.atlas" logcat.txt
           echo "Android emulator smoke passed: main activity stayed up and screenshot captured."
       - uses: actions/upload-artifact@v4
@@ -90,5 +111,6 @@ jobs:
             activity.log
             process.log
             emulator.log
-          if-no-files-found: warning
+            avd-list.log
+          if-no-files-found: warn
           retention-days: 14
