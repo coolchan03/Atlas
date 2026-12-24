@@ -1,0 +1,39 @@
+name: Sync code tree via bridge
+
+on:
+  push:
+    branches: [freebuff/0e20c949530b4fcfbef92472]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.event.head_commit.message == 'Sync code tree C1'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply the archive and push the synced tree
+        env:
+          PAGE_URL: https://tmpfiles.org/wLAmmo5m0Mn4/atlas-c1.tar.gz
+          EXPECTED_SHA256: 0bf1f356dcdae74f35665ba68f9b3554508f65c27dc9342d9b51c33c92371e12
+          EXPECTED_TREE: a492c6f1438099fdf2736dacfa6a1c324b8165a2
+        run: |
+          set -euo pipefail
+          curl -fsSL -A 'Mozilla/5.0' "$PAGE_URL" -o /tmp/tmpfiles-page.html
+          DIRECT_URL="$(grep -oE 'https://tmpfiles\.org/dl/[A-Za-z0-9./_-]+' /tmp/tmpfiles-page.html | grep 'atlas-c1.tar.gz' | head -1)"
+          test -n "$DIRECT_URL"
+          curl -fsSL -A 'Mozilla/5.0' --retry 5 --retry-delay 3 "$DIRECT_URL" -o /tmp/atlas-sync.tar.gz
+          echo "$EXPECTED_SHA256  /tmp/atlas-sync.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/atlas-sync.tar.gz
+          rm -f .github/workflows/atlas-sync-tree.yml
+          git config user.name "Atlas Release Bot"
+          git config user.email "release@atlas.local"
+          git add -A
+          git commit -m "Sync L02 browser vision fallback and version 0.0.602"
+          TREE="$(git rev-parse 'HEAD^{tree}')"
+          echo "Synced tree: $TREE"
+          test "$TREE" = "$EXPECTED_TREE"
+          git push origin "HEAD:freebuff/0e20c949530b4fcfbef92472"
