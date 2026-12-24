@@ -12,4 +12,13 @@ assert.match(main, /about:blank\|https\?:/);
 const extras = fs.readFileSync(path.join(__dirname, '..', 'lib', 'extras.cjs'), 'utf8');
 assert.match(extras, /'screen:look': \(req\) => lookWithText\(req\)/);
 assert.match(extras, /ocrLib\.readPictures/);
+// Browser visual fallback: only the main window may ask the main process to OCR a guest screenshot.
+assert.match(main, /ipcMain\.handle\('browser:ocr'/);
+assert.match(main, /browserVisual\.decodeScreenshotDataUrl\(dataUrl\)/);
+assert.match(main, /Only the Atlantis window can read browser screenshots/);
+const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.cjs'), 'utf8');
+assert.match(preload, /readDataUrl: \(dataUrl\) => inv\('browser:ocr', dataUrl\)/);
+const shim = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'src', 'shims', 'webview.tsx'), 'utf8');
+assert.match(shim, /el\.capturePage\(\)/);
+assert.match(shim, /host\.readDataUrl\(dataUrl\)/);
 console.log('browser-webview-test ok');

@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, Notification, powerSaveBlocker, nativeTheme, Tray, nativeImage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const diskfs = require('./lib/diskfs.cjs');
 const llama = require('./lib/llama.cjs');
 const { stopEnginesWhenPageResets } = require('./lib/pageReset.cjs');
@@ -27,6 +28,7 @@ const portable = require('./lib/portable.cjs');
 const portableUpdateLib = require('./lib/portableUpdate.cjs');
 const appUpdater = require('./lib/appUpdater.cjs');
 const ocr = require('./lib/ocr.cjs'); // text in pictures with the reader built into Windows
+const browserVisual = require('./lib/browserVisual.cjs'); // browser screenshot validation for OCR
 const { createApplicationMenu } = require('./lib/applicationMenu.cjs');
 const { allowDroppedFile } = require('./lib/droppedFile.cjs');
 const { registerGracefulShutdown } = require('./lib/gracefulShutdown.cjs');
@@ -477,6 +479,26 @@ function registerIpc() {
       const list = (Array.isArray(uris) ? uris : [uris]).map((u) => diskfs.real(decodeURI(String(u).replace(/^file:\/\//i, ''))));
       return await ocr.readPictures(list, { language: opts && opts.language });
     } catch (e) { return { __err: { message: String(e && e.message || e), code: 'OCR' } }; }
+  });
+  // Browser visual fallback: the guest webview sends a screenshot data URL, OCR reads it from a temporary PNG
+  // that is removed at once. Only the main Atlantis window can call this.
+  ipcMain.handle('browser:ocr', async (e, dataUrl) => {
+    try {
+      if (!isTrustedSender(e)) throw new Error('Only the Atlantis window can read browser screenshots.');
+      if (!ocr.available()) throw new Error('Screenshot text reading is only available on Windows.');
+      const decoded = browserVisual.decodeScreenshotDataUrl(dataUrl);
+      if (decoded.error) throw new Error(decoded.error);
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-browser-ocr-'));
+      try {
+        const file = path.join(dir, `screen.${decoded.ext}`);
+        fs.writeFileSync(file, decoded.bytes, { mode: 0o600 });
+        const [read] = await ocr.readPictures([file]);
+        if (!read || read.error) throw new Error(read?.error || 'The screenshot text could not be read.');
+        return read;
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    } catch (err) { return { __err: { message: String(err && err.message || err), code: 'OCR' } }; }
   });
   // Image generation (stable-diffusion.cpp). `available` is read synchronously at startup: it decides whether the app offers image models at all.
   ipcMain.on('image:available', (e) => { e.returnValue = sd.available(); });

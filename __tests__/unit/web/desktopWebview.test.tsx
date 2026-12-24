@@ -15,6 +15,10 @@ it('queues browser page scripts until dom-ready, returns their reply, and report
     removeEventListener: (name: string, fn: () => void) => { listeners[name] = (listeners[name] || []).filter((f) => f !== fn); },
     executeJavaScript: jest.fn(async (script: string) => { scripts.push(script); return JSON.stringify({ atlas: 'browser', ok: true }); }),
     getURL: () => 'https://example.com/checkout',
+    capturePage: jest.fn(async () => ({
+      getSize: () => ({ width: 800, height: 600 }),
+      toDataURL: () => 'data:image/png;base64,AAAA',
+    })),
   };
   const onMessage = jest.fn();
   const onLoadEnd = jest.fn();
@@ -43,6 +47,32 @@ it('queues browser page scripts until dom-ready, returns their reply, and report
 
   await act(async () => { ref.current?.injectJavaScript('1 + 1;'); });
   expect(guest.executeJavaScript).toHaveBeenCalledTimes(2);
+
+  const readDataUrl = jest.fn(async () => ({
+    width: 800, height: 600,
+    lines: [{ text: 'Save changes', left: 0.25, top: 0.5, width: 0.25, height: 0.1 }],
+  }));
+  (globalThis as any).atlasHost = { platform: 'win32', ocr: { readDataUrl } };
+  const shot = await ref.current?.captureScreenshot?.();
+  expect(shot).toMatchObject({ dataUrl: 'data:image/png;base64,AAAA', width: 800, height: 600 });
+  expect(typeof shot?.capturedAt).toBe('number');
+  expect(await ref.current?.locateVisual?.('Save changes', shot!)).toEqual({ x: 300, y: 330 });
+  expect(readDataUrl).toHaveBeenCalledWith('data:image/png;base64,AAAA');
+  readDataUrl.mockResolvedValueOnce({ __err: { message: 'Windows OCR is not ready.' } } as never);
+  await expect(ref.current?.locateVisual?.('Save changes', shot!)).rejects.toThrow('Windows OCR is not ready.');
+
   renderer.unmount();
   delete (globalThis as any).atlasHost;
+});
+
+it('fails closed with no screenshot or locator methods on a plain web iframe', async () => {
+  delete (globalThis as any).atlasHost;
+  const ref = React.createRef<WebViewHandle>();
+  let renderer!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = TestRenderer.create(<WebView ref={ref} source={{ uri: 'about:blank' }} />);
+  });
+  expect(ref.current?.captureScreenshot).toBeUndefined();
+  expect(ref.current?.locateVisual).toBeUndefined();
+  renderer.unmount();
 });

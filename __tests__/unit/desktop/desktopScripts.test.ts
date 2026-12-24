@@ -20,4 +20,8 @@ describe('Windows app scripts', () => {
   it('reads the running llama-server memory for Diagnostics without pasting ids into the script', () => {
     expect(run('llama-memory-test.cjs')).toContain('llama-memory-test ok');
   });
+  it('allows the browser guest webview and validates screenshot data URLs for OCR', () => {
+    expect(run('browser-webview-test.cjs')).toContain('browser-webview-test ok');
+    expect(run('browser-visual-test.cjs')).toContain('browser-visual-test ok');
+  });
 });

@@ -1,7 +1,7 @@
 {
   "name": "atlas-desktop",
   "productName": "Atlantis",
-  "version": "0.0.601",
+  "version": "0.0.602",
   "private": true,
   "description": "Atlantis for Windows: a local-first AI workspace with on-device models and connected tools.",
   "author": "Atlantis",
@@ -14,7 +14,7 @@
     "sd": "node scripts/fetch-sd.mjs",
     "pack": "electron-builder --win --dir",
     "dist": "electron-builder --win nsis portable",
-    "test": "node test/lifecycle-test.cjs && node test/llama-args-test.cjs && node test/llama-progress-test.cjs && node test/page-reset-test.cjs && node test/llama-memory-test.cjs && node test/application-menu-test.cjs && node test/session-permissions-test.cjs && node test/session-permissions-integration-test.cjs && node test/frame-navigation-test.cjs && node test/file-url-test.cjs && node test/dropped-file-test.cjs && node test/attachment-durability-test.cjs && node test/nearby-test.cjs && node test/sd-test.cjs && node test/sd-exit-reason-test.cjs && node test/shell-test.cjs && node test/shell-isolation-test.cjs && node test/host-grants-test.cjs && node --no-warnings test/dbbrowse-test.cjs && node test/workfolder-test.cjs && node test/voicebox-test.cjs && node test/extras-test.cjs && node test/mcp-stdio-test.cjs && node test/portable-test.cjs && node test/portable-update-test.cjs && node test/app-updater-test.cjs && node test/ocr-test.cjs && node test/sandbox-pages-test.cjs && node test/browser-webview-test.cjs && node test/api-server-test.cjs && node test/acp-agent-test.cjs"
+    "test": "node test/lifecycle-test.cjs && node test/llama-args-test.cjs && node test/llama-progress-test.cjs && node test/page-reset-test.cjs && node test/llama-memory-test.cjs && node test/application-menu-test.cjs && node test/session-permissions-test.cjs && node test/session-permissions-integration-test.cjs && node test/frame-navigation-test.cjs && node test/file-url-test.cjs && node test/dropped-file-test.cjs && node test/attachment-durability-test.cjs && node test/nearby-test.cjs && node test/sd-test.cjs && node test/sd-exit-reason-test.cjs && node test/shell-test.cjs && node test/shell-isolation-test.cjs && node test/host-grants-test.cjs && node --no-warnings test/dbbrowse-test.cjs && node test/workfolder-test.cjs && node test/voicebox-test.cjs && node test/extras-test.cjs && node test/mcp-stdio-test.cjs && node test/portable-test.cjs && node test/portable-update-test.cjs && node test/app-updater-test.cjs && node test/ocr-test.cjs && node test/browser-visual-test.cjs && node test/sandbox-pages-test.cjs && node test/browser-webview-test.cjs && node test/api-server-test.cjs && node test/acp-agent-test.cjs"
   },
   "dependencies": {
     "electron-updater": "^6.6.2"

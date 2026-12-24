@@ -14,6 +14,8 @@
  * browse_open, browse_read, browse_click and browse_type work on Windows as they do in the Android WebView.
  */
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { VISUAL_UNAVAILABLE, type BrowserScreenshot, type VisualPoint } from '../../../src/services/browser/browserVisual';
+import { matchVisualPoint } from '../../../src/services/browser/visualLocator';
 
 const TAG = 'atlas-webview';
 const BROWSER_PARTITION = 'persist:atlas-browser';
@@ -64,7 +66,13 @@ export function iframeSandbox(props: Pick<WebViewProps, 'javaScriptEnabled' | 's
   return 'allow-scripts allow-forms allow-popups';
 }
 
-export interface WebViewHandle { injectJavaScript: (script: string) => void }
+export interface WebViewHandle {
+  injectJavaScript: (script: string) => void;
+  /** Windows guest webview only: captures the page for the visual fallback. Plain web iframes do not have it. */
+  captureScreenshot?: () => Promise<BrowserScreenshot>;
+  /** Windows guest webview only: reads the screenshot with Windows OCR and finds a control's words. */
+  locateVisual?: (query: string, screenshot: BrowserScreenshot) => Promise<VisualPoint | null>;
+}
 
 /** Wraps a page script for Electron's executeJavaScript: defines the bridge, runs the script, and returns the page reply. */
 export function desktopBridgeScript(script: string): string {
@@ -128,7 +136,31 @@ const DesktopWebView = forwardRef<WebViewHandle, WebViewProps>(function DesktopW
   const url = () => {
     try { return String(guest.current?.getURL?.() || propsRef.current.source?.uri || 'about:blank'); } catch { return String(propsRef.current.source?.uri || 'about:blank'); }
   };
-  useImperativeHandle(ref, () => ({ injectJavaScript: run }), []);
+  const captureScreenshot = async (): Promise<BrowserScreenshot> => {
+    const el = guest.current;
+    if (!el || !ready.current || typeof el.capturePage !== 'function') throw new Error(VISUAL_UNAVAILABLE);
+    let image: any;
+    try { image = await el.capturePage(); } catch { throw new Error(VISUAL_UNAVAILABLE); }
+    const size = image && typeof image.getSize === 'function' ? image.getSize() : null;
+    const dataUrl = image && typeof image.toDataURL === 'function' ? image.toDataURL() : '';
+    const width = Number(size?.width);
+    const height = Number(size?.height);
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0 || typeof dataUrl !== 'string' || dataUrl.length === 0) {
+      throw new Error(VISUAL_UNAVAILABLE);
+    }
+    return { dataUrl, width, height, capturedAt: Date.now() };
+  };
+  const locateVisual = async (query: string, screenshot: BrowserScreenshot): Promise<VisualPoint | null> => {
+    type OcrHost = { ocr?: { readDataUrl?: (dataUrl: string) => Promise<unknown> } };
+    const host = (globalThis as { atlasHost?: OcrHost }).atlasHost?.ocr;
+    if (!host || typeof host.readDataUrl !== 'function') return null;
+    const dataUrl = screenshot.dataUrl ?? (screenshot.data ? `data:image/png;base64,${screenshot.data}` : '');
+    if (!dataUrl) return null;
+    const page = await host.readDataUrl(dataUrl) as { lines?: unknown; __err?: { message?: string } } | null;
+    if (page && page.__err) throw new Error(page.__err.message || 'The screenshot text could not be read.');
+    return matchVisualPoint(query, page?.lines, { width: screenshot.width, height: screenshot.height });
+  };
+  useImperativeHandle(ref, () => ({ injectJavaScript: run, captureScreenshot, locateVisual }), []);
   useEffect(() => {
     const el = guest.current;
     if (!el) return undefined;

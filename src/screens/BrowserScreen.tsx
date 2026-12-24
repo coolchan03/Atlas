@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, NativeModules, StyleSheet, Text, TextInput, TouchableOpacity, View, findNodeHandle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import WebView, { WebViewMessageEvent, WebViewNavigation } from 'react-native-webview';
 import Icon from 'react-native-vector-icons/Feather';
@@ -9,6 +9,8 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { browserService, normalizeBrowseUrl, BrowserBridge } from '../services/browser/browserService';
 import { loadPageScript } from '../services/browser/pageScript';
 import { tapScript } from '../services/browser/browserTap';
+import { VISUAL_UNAVAILABLE, type BrowserScreenshot, type VisualPoint } from '../services/browser/browserVisual';
+import { matchVisualPoint } from '../services/browser/visualLocator';
 import { useSiteGrants } from '../services/browser/siteGrants';
 import { useBrowserHandoff } from '../services/browser/browserHandoff';
 import { isAllowedBrowserNavigation } from '../services/tools/urlSafety';
@@ -28,6 +30,7 @@ interface BrowserTabView { id: string; url: string; title: string }
 export const BrowserScreen: React.FC = () => {
   const { colors } = useTheme();
   const webRefs = useRef<Record<string, any>>({});
+  const lastShotSize = useRef<{ width: number; height: number } | null>(null);
   const [tabs, setTabs] = useState<BrowserTabView[]>([INITIAL_TAB]);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
@@ -52,7 +55,10 @@ export const BrowserScreen: React.FC = () => {
     setActiveId(id);
     setAddress(tab.url === START_PAGE ? '' : tab.url);
     setNote('');
-    if (changed) browserService.tabChanged(tab.url);
+    if (changed) {
+      lastShotSize.current = null;
+      browserService.tabChanged(tab.url);
+    }
   };
 
   const closeTab = (id: string) => {
@@ -81,6 +87,42 @@ export const BrowserScreen: React.FC = () => {
 
   useEffect(() => {
     const activeWeb = () => webRefs.current[activeIdRef.current];
+    const rememberShot = (shot: BrowserScreenshot) => {
+      const width = Number(shot?.width);
+      const height = Number(shot?.height);
+      if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) lastShotSize.current = { width, height };
+    };
+    // The visible WebView supplies screenshots and OCR on Windows; Android uses the native module with the WebView's tag.
+    // Plain web iframes have neither, so the visual fallback fails closed with VISUAL_UNAVAILABLE.
+    const captureScreenshot = async (): Promise<BrowserScreenshot> => {
+      const web = activeWeb();
+      if (!web) throw new Error(VISUAL_UNAVAILABLE);
+      if (typeof web.captureScreenshot === 'function') {
+        const shot = await web.captureScreenshot() as BrowserScreenshot;
+        rememberShot(shot);
+        return shot;
+      }
+      const native = NativeModules.AtlasBrowserVisual;
+      if (native && typeof native.capture === 'function') {
+        const tag = findNodeHandle(web);
+        if (tag == null) throw new Error(VISUAL_UNAVAILABLE);
+        const raw = await native.capture(tag) as { data?: unknown; width?: unknown; height?: unknown };
+        const shot: BrowserScreenshot = { data: String(raw?.data ?? ''), width: Number(raw?.width), height: Number(raw?.height), capturedAt: Date.now() };
+        rememberShot(shot);
+        return shot;
+      }
+      throw new Error(VISUAL_UNAVAILABLE);
+    };
+    const locateVisual = async (query: string, screenshot: BrowserScreenshot): Promise<VisualPoint | null> => {
+      const web = activeWeb();
+      if (web && typeof web.locateVisual === 'function') return await web.locateVisual(query, screenshot) as VisualPoint | null;
+      const native = NativeModules.AtlasBrowserVisual;
+      if (!native || typeof native.readLines !== 'function') return null;
+      const encoded = screenshot.data ?? screenshot.dataUrl;
+      if (!encoded) return null;
+      const page = await native.readLines(encoded) as { lines?: unknown };
+      return matchVisualPoint(query, page?.lines, { width: screenshot.width, height: screenshot.height });
+    };
     const bridge: BrowserBridge = {
       load: (url) => activeWeb()?.injectJavaScript(loadPageScript(url)),
       run: (script) => activeWeb()?.injectJavaScript(script),
@@ -96,8 +138,13 @@ export const BrowserScreen: React.FC = () => {
       switchTab: (id) => showTab(id),
       closeTab,
       activeTabId: () => activeIdRef.current,
+      captureScreenshot,
+      locateVisual,
       tapAt: (x, y) => {
-        activeWeb()?.injectJavaScript(tapScript(x, y));
+        const web = activeWeb();
+        const shot = lastShotSize.current;
+        if (!web || !shot) throw new Error(VISUAL_UNAVAILABLE);
+        web.injectJavaScript(tapScript(x, y, shot));
       },
     };
     browserService.attach(bridge);
