@@ -4,12 +4,12 @@ import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.PixelCopy
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
+import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -39,7 +39,7 @@ class AtlasBrowserVisualModule(private val ctx: ReactApplicationContext) : React
 
     @ReactMethod
     fun capture(tag: Double, promise: Promise) {
-        val activity = currentActivity ?: run {
+        val activity = ctx.currentActivity ?: run {
             promise.reject("unavailable", "The browser window is not open, so a screenshot is not available.")
             return
         }
