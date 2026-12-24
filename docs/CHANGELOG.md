@@ -28,6 +28,7 @@ Version 0.0.604 fixes the next audit findings after 0.0.603 and the top user-vis
 - Work center: the work list and approvals come first. Reply controls, artifacts, capability, model suitability and offline recovery sit under one collapsed Advanced details control. Model suitability now refreshes after a model switch.
 - Small local models: models below 1B get no tools in ordinary chat (at most one safe explicit slash tool), models from 1B through 2B get at most three relevant tools, and full Agent Mode applies only to standard models. Tiny models get a short direct-answer note and no external or MCP tool catalogs.
 - Still open or unverified: sync conflicts, Models Manager duplication, offline custom-topic feed, debate judge, Resume Roast upload, widget sizing, settings consolidation, full Windows Agent Mode W01-W06 and OCR auto-provisioning remain open. No physical phone or Windows PC was available; live Windows OCR and desktop checks, physical install/update/rollback and live research/provider checks remain unverified.
+- Stable releases published from evidence commit `68a3e6642` (Core Audit run 1360 passed): web run 136 deployed to GitHub Pages with bundle `assets/index-DaeF8WNJ.js`; Windows run 184 created `atlas-windows-0.0.604-184` and replaced `atlas-windows-latest`; Android run 644 published `atlas-644` as the latest release. Evidence details are in `docs/RELEASE_0.0.604_LEDGER_2026-12-24.md`.
 
 ## Cross-platform Windows, Agent Mode and OCR audit update (24 December 2026)
 
