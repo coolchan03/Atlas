@@ -75,11 +75,11 @@ try {
   if ($arg.language) { try { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globalization.Language]::new([string]$arg.language)) } catch { $engine = $null } }
   if (-not $engine) { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages() }
   if (-not $engine) { throw 'Windows has no text recognition language installed. Add a language with its optical character recognition part in Settings > Time and language > Language.' }
-  $bmp = New-Object System.Drawing.Bitmap 240, 96
+  $bmp = New-Object System.Drawing.Bitmap 360, 96
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.Clear([System.Drawing.Color]::White)
   $font = New-Object System.Drawing.Font 'Arial', 36
-  $g.DrawString('Ok', $font, [System.Drawing.Brushes]::Black, 20, 20)
+  $g.DrawString('ATLAS', $font, [System.Drawing.Brushes]::Black, 20, 20)
   $g.Dispose(); $font.Dispose(); $bmp.Save($sample, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
   $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($sample)) ([Windows.Storage.StorageFile])
   $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
@@ -87,7 +87,8 @@ try {
   $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
   $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
   $stream.Dispose()
-  $read = @($result.Lines | ForEach-Object { $_.Text }) -join ' '
+  $read = (@($result.Lines | ForEach-Object { $_.Text }) -join ' ').Trim()
+  if ($read -notmatch '(?i)atlas') { throw "Windows text recognition could not read the test picture (got '$read'). Check the OCR language for the system language in Settings > Time and language > Language." }
   $langs = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object { [string]$_.LanguageTag })
   [pscustomobject]@{ ok = $true; engine = 'windows-media-ocr'; language = [string]$engine.RecognizerLanguage.LanguageTag; languages = $langs; maxImageDimension = [int][Windows.Media.Ocr.OcrEngine]::MaxImageDimension; sample = $read } | ConvertTo-Json -Depth 4 -Compress
 } catch {
@@ -175,7 +176,12 @@ async function probe({ language = '', run = runPs } = {}) {
       if (!json || typeof json !== 'object') {
         value = { ok: false, engine: 'windows-media-ocr', error: 'Windows text recognition returned no answer.' };
       } else if (json.ok === true) {
-        value = { ok: true, engine: String(json.engine || 'windows-media-ocr'), language: String(json.language || ''), ...(Array.isArray(json.languages) ? { languages: json.languages.map(String) } : {}), ...(Number(json.maxImageDimension) ? { maxImageDimension: Number(json.maxImageDimension) } : {}) };
+        const sample = String(json.sample || '');
+        if (!/atlas/i.test(sample)) {
+          value = { ok: false, engine: String(json.engine || 'windows-media-ocr'), error: 'Windows text recognition did not read the test picture. Check that its OCR language matches the system language.' };
+        } else {
+          value = { ok: true, engine: String(json.engine || 'windows-media-ocr'), language: String(json.language || ''), ...(Array.isArray(json.languages) ? { languages: json.languages.map(String) } : {}), ...(Number(json.maxImageDimension) ? { maxImageDimension: Number(json.maxImageDimension) } : {}) };
+        }
       } else {
         value = { ok: false, engine: String(json.engine || 'windows-media-ocr'), error: String(json.error || 'Windows text recognition did not start.') };
       }

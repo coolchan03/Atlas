@@ -229,6 +229,7 @@ class GenerationService {
     options: {
       enabledToolIds: string[];
       projectId?: string;
+      agentConsentApproved?: boolean;
       onToolCallStart?: (name: string, args: Record<string, any>) => void;
       onToolCallComplete?: (name: string, result: ToolResult) => void;
       onFirstToken?: () => void;
@@ -240,7 +241,7 @@ class GenerationService {
       return this.generateRemoteWithTools(conversationId, messages, options);
     }
     // Local generation with tools
-    const { enabledToolIds, projectId, ...callbacks } = options;
+    const { enabledToolIds, projectId, agentConsentApproved, ...callbacks } = options;
     await yieldToChat(); // a background lesson or report that is writing steps aside for this reply
     if (!(await this.prepareGeneration(conversationId))) return;
 
@@ -250,6 +251,7 @@ class GenerationService {
         messages,
         enabledToolIds,
         projectId,
+        agentConsentApproved,
         callbacks,
         ...this.buildToolLoopHandlers(),
       });

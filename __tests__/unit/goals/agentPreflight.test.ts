@@ -1,5 +1,5 @@
 /** Deterministic Agent Mode preflight and managed plan rules (candidate audit L04). */
-import { managedPlanNote, preflightAgentRequest, preflightGoalArgs } from '../../../src/goals/agentPreflight';
+import { agentConsentMessage, managedPlanNote, preflightAgentRequest, preflightGoalArgs } from '../../../src/goals/agentPreflight';
 
 const base = {
   agentMode: true,
@@ -51,11 +51,35 @@ describe('Agent Mode preflight', () => {
     expect(plain.backgroundRequested).toBe(false);
     expect(plain.costlyRequested).toBe(false);
     expect(plain.requiresConsent).toBe(false);
+    expect(plain.consentNeeded).toBe(false);
 
     const asked = preflightAgentRequest({ ...base, text: 'Run this overnight in the background and use the paid cloud model as long as it takes.' });
     expect(asked.backgroundRequested).toBe(true);
     expect(asked.costlyRequested).toBe(true);
     expect(asked.requiresConsent).toBe(true);
+    expect(asked.consentNeeded).toBe(true);
+    expect(asked.blocker).toContain('No work has started');
+    expect(asked.shouldManage).toBe(false);
+  });
+
+  it('prepares the managed plan only after the person approves background or costly work', () => {
+    const text = 'Run this overnight in the background, then compare the sources, write a report and save it as a document.';
+    const asked = preflightAgentRequest({ ...base, text });
+    expect(asked.requiresConsent).toBe(true);
+    expect(asked.consentNeeded).toBe(true);
+    expect(asked.shouldManage).toBe(false);
+    expect(asked.blocker).toContain('Planned steps:');
+    expect(asked.blocker).toContain('No work has started');
+    const message = agentConsentMessage(asked);
+    expect(message).toMatch(/background/);
+    expect(message).toMatch(/No work has started/);
+
+    const approved = preflightAgentRequest({ ...base, text, consentApproved: true });
+    expect(approved.requiresConsent).toBe(true);
+    expect(approved.consentNeeded).toBe(false);
+    expect(approved.blocker).toBeNull();
+    expect(approved.shouldManage).toBe(true);
+    expect(approved.plan.length).toBeGreaterThanOrEqual(1);
   });
 
   it('returns one plain blocker and remedy when a needed capability is missing', () => {

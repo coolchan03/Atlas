@@ -1,5 +1,16 @@
 # Audit response: cross-platform Windows, Agent Mode and OCR audit (24 December 2026)
 
+## Follow-up in 0.0.604
+
+A follow-up audit pass fixed four items that were open after 0.0.603. Full detail is in `docs/AUDIT_2026-12-24_0.0.604.md`.
+
+- The Windows OCR readiness probe now checks that it actually read its test word `ATLAS`; an unread sample is not reported as ready.
+- Deep Research chat replies now always show the deterministic source and evidence appendix and citation check.
+- Research date extraction rejects impossible calendar dates and continues to a later valid date.
+- Agent Mode background or costly requests now show a separate Start run prompt and do not start until the person confirms; the tool loop also refuses the run without that approval.
+
+The remaining open items below are unchanged unless a later evidence file records a physical device, live Windows desktop or provider check.
+
 This file records what version 0.0.603 changes from the attached audit and what is still open. It does not claim a physical device, live Windows desktop, provider or browser profile test unless a later evidence file records one.
 
 ## Addressed in 0.0.603

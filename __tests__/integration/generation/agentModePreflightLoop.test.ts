@@ -118,3 +118,29 @@ it('leaves a one-step Agent Mode question as an ordinary turn with no managed go
   expect(getGoal(chatId)).toBeNull();
   expect(ctx.onFinalResponse).toHaveBeenCalledWith('Paris.');
 });
+
+it('blocks background or costly work without Start run consent, then runs after approval', async () => {
+  const chatId = makeAgentChat();
+  const text = 'Research three sources in the background overnight, compare them, write a report and save it as a document.';
+  const blocked = context(chatId, text);
+  await runToolLoop(blocked);
+
+  expect(generate).not.toHaveBeenCalled();
+  expect(getGoal(chatId)).toBeNull();
+  expect(blocked.onFinalResponse).toHaveBeenCalledWith(expect.stringContaining('No work has started'));
+  expect(blocked.onFinalResponse).toHaveBeenCalledWith(expect.stringContaining('Start run'));
+
+  mockExecuteToolCall.mockImplementation(async (call: { id: string; name: string; arguments: Record<string, unknown> }) => {
+    const result = useGoalStore.getState().run(chatId, call.arguments).text;
+    return { toolCallId: call.id, name: call.name, content: result, durationMs: 1 };
+  });
+  generate
+    .mockResolvedValueOnce({ fullResponse: '', toolCalls: [{ id: 'g1', name: 'goal', arguments: { action: 'complete', text: 'Report saved and checked', evidence: ['report.md'] } }] })
+    .mockResolvedValueOnce({ fullResponse: 'Done.', toolCalls: [] });
+  const approved = { ...context(chatId, text), agentConsentApproved: true };
+  await runToolLoop(approved);
+
+  expect(generate).toHaveBeenCalledTimes(2);
+  expect(getGoal(chatId)).toMatchObject({ status: 'done', managed: true });
+  expect(approved.onFinalResponse).toHaveBeenCalledWith('Done.');
+});

@@ -17,6 +17,15 @@ node scripts/release-manifest.cjs --channel stable --input my-release.json --out
 
 Without `--input`, the script reads the current commit, branch, package version and time, and marks every check `not run`. It never marks a test as passed by itself. Release notes from a manifest show changes, known issues, migrations, checks, tested devices and rollback.
 
+## Follow-up audit update (24 December 2026)
+
+Version 0.0.604 fixes the next audit findings after 0.0.603. Detail is in `docs/AUDIT_2026-12-24_0.0.604.md`.
+
+- Windows OCR probe: the sample read must contain the drawn word ATLAS in both the PowerShell probe and the host wrapper. A probe that reports success without reading the sample is now `ok: false` with a plain OCR language reason, so a silent failure cannot be reported as ready.
+- Deep Research evidence: the chat path now appends the deterministic source list and citation audit to the finished assistant reply, including source links, full-page versus snippet labels, publication and retrieval dates, unknown citation numbers and uncited sources. Research date extraction now accepts only real calendar dates, including leap-year checks, and continues to later dates when an earlier candidate is invalid.
+- Agent Mode consent: background, overnight or paid/costly requests now need a separate Start run confirmation. The alert shows the planned steps, no model or tool work starts until Start run is pressed, and the tool loop refuses the run without the approval in both local and remote paths.
+- Still open or unverified: no physical phone or Windows PC was available; live Windows OCR and desktop checks, physical install/update/rollback and live research/provider checks remain unverified. OCR auto-provisioning and the rest of the larger audit items remain open as listed in `docs/AUDIT_RESPONSE_2026-12-24.md`.
+
 ## Cross-platform Windows, Agent Mode and OCR audit update (24 December 2026)
 
 Version 0.0.603 responds to `Atlantis_Deep_Cross_Platform_Windows_Agent_OCR_Final_Engineering_Audit_2026-12-24.md`. Per-item detail and open items are in `docs/AUDIT_RESPONSE_2026-12-24.md`.

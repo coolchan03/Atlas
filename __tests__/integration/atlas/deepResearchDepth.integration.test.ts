@@ -2,7 +2,7 @@
  * Deep research now carries dates, a source comparison, a research log and a citation verifier.
  * Web search and page reading are faked so the test is reproducible without a network.
  */
-import { buildDeepResearchBrief, extractResearchDate, verifyResearchCitations } from '../../../src/services/deepResearch';
+import { appendResearchEvidence, buildDeepResearchBrief, extractResearchDate, verifyResearchCitations } from '../../../src/services/deepResearch';
 import { searchWeb } from '../../../src/services/tools/webSearchProviders';
 import { readPage } from '../../../src/services/tools/handlers';
 
@@ -71,5 +71,28 @@ describe('deep research depth matches its name', () => {
 
   it('extracts dates from links and read pages consistently', () => {
     expect(extractResearchDate('Released 2026-02-03')).toBe('2026-02-03');
+  });
+
+  it('accepts only real calendar dates and keeps looking after an invalid one', () => {
+    expect(extractResearchDate('Draft 2026-02-31, update 2026-03-01')).toBe('2026-03-01');
+    expect(extractResearchDate('Impossible 2026-02-31 only')).toBeUndefined();
+    expect(extractResearchDate('Leap day 2024-02-29')).toBe('2024-02-29');
+    expect(extractResearchDate('Not a leap day 2025-02-29')).toBeUndefined();
+    expect(extractResearchDate('February 30, 2026; March 1, 2026')).toBe('2026-03-01');
+    expect(extractResearchDate('31 April 2026')).toBeUndefined();
+    expect(extractResearchDate('Link date', 'https://example.org/2026/02/31/story')).toBeUndefined();
+    expect(extractResearchDate('Link date', 'https://example.org/2024/02/29/story')).toBe('2024-02-29');
+  });
+
+  it('adds the source list and citation audit to a finished research answer', () => {
+    const sources = [{
+      id: 1, title: 'Official report', url: 'https://gov.example.org/report', excerpt: 'The fee is 20 percent.',
+      evidenceType: 'webpage' as const, publishedAt: '2026-11-02', retrievedAt: '2026-12-24T10:00:00.000Z',
+    }];
+    const answer = appendResearchEvidence('The fee is 20 percent [1].', sources);
+    expect(answer).toContain('The fee is 20 percent [1].');
+    expect(answer).toContain('## Sources and evidence');
+    expect(answer).toContain('[1] Official report <https://gov.example.org/report> — Full page read; published 2026-11-02; retrieved 2026-12-24');
+    expect(answer).toContain('Cited sources: [1].');
   });
 });

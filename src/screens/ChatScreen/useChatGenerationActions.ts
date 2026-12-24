@@ -67,7 +67,8 @@ import logger from '../../utils/logger';
 import { useOfflineSendQueue } from '../../services/chat/offlineSendQueue';
 import { inUndoRun } from '../../services/undo/undoLog';
 import { resetToolReceipt } from '../../services/generationToolLoop';
-import { buildDeepResearchBrief, cancelDeepResearch, ResearchCancelledError } from '../../services/deepResearch';
+import { appendResearchEvidence, buildDeepResearchBrief, cancelDeepResearch, ResearchCancelledError, type ResearchBrief } from '../../services/deepResearch';
+import { agentConsentMessage, preflightAgentRequest } from '../../goals/agentPreflight';
 import { answerInSteps } from '../../workflows/answerInSteps';
 import { cancelWorkInSteps, StepsCancelledError } from '../../workflows/autoSteps';
 import { wantsSteps } from '../../workflows/bigRequest';
@@ -340,7 +341,7 @@ export async function handleImageGenerationFn(
   // Image gen finishes outside generationService — release any queued messages.
   generationService.drainQueue();
 }
-export type StartGenerationCall = { setDebugInfo: SetState<any>; targetConversationId: string; messageText: string };
+export type StartGenerationCall = { setDebugInfo: SetState<any>; targetConversationId: string; messageText: string; agentConsentApproved?: boolean };
 async function prepareContext(setDebugInfo: SetState<any>, systemPrompt: string, messages: Message[]): Promise<void> {
   try {
     const contextDebug = await llmService.getContextDebugInfo(messages);
@@ -361,6 +362,7 @@ async function generateWithCompactionRetry(
   projectId?: string,
   ephemeralContext = false,
   sessionOnly = false,
+  agentConsentApproved = false,
 ): Promise<boolean> {
   const extCount = getToolExtensions().reduce((n, e) => n + e.enabledToolCount(), 0);
   logger.log(`[GEN-SM] generateWithCompactionRetry conv=${diagnosticChatId(opts.id)} msgs=${opts.messages.length} tools=${enabledTools.length} ext=${extCount}`);
@@ -368,7 +370,7 @@ async function generateWithCompactionRetry(
   resetToolReceipt();
   const runId = `turn-${Date.now()}`;
   const gen = (msgs: Message[]) => (enabledTools.length > 0 || extCount > 0)
-    ? inUndoRun(runId, () => generationService.generateWithTools(opts.id, msgs, { enabledToolIds: enabledTools, projectId }))
+    ? inUndoRun(runId, () => generationService.generateWithTools(opts.id, msgs, { enabledToolIds: enabledTools, projectId, ...(agentConsentApproved ? { agentConsentApproved: true } : {}) }))
     : generationService.generateResponse(opts.id, msgs);
   let turnInterrupted = false; // PER-TURN stop truth from the loop outcome (returned to the caller)
   // Atlas: compress older messages BEFORE the context is full, so long chats keep going smoothly.
@@ -596,6 +598,25 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
  *  queued like sends during a generation, instead of starting a second, racing research turn. */
 let researchInFlight = false;
 
+/** Adds the source list and citation audit to the finished Deep Research reply in the chat. */
+function attachResearchEvidence(targetConversationId: string, brief: ResearchBrief | undefined): void {
+  if (!brief) return;
+  const state = useChatStore.getState() as any;
+  const conversation = state.conversations?.find((c: any) => c.id === targetConversationId);
+  const messages: Message[] = conversation?.messages ?? [];
+  let lastUser = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === 'user') { lastUser = i; break; }
+  }
+  if (lastUser < 0) return;
+  let reply: Message | undefined;
+  for (let i = messages.length - 1; i > lastUser; i--) {
+    if (messages[i].role === 'assistant' && !messages[i].isSystemInfo && String(messages[i].content || '').trim()) { reply = messages[i]; break; }
+  }
+  if (!reply || typeof state.updateMessageContent !== 'function') return;
+  state.updateMessageContent(targetConversationId, reply.id, appendResearchEvidence(reply.content, brief.sources));
+}
+
 /** Reads a very long message in parts with the loaded model; returns the shorter text for the model, or the message itself. */
 async function condenseLongMessage(text: string, deps: GenerationDeps, conversationId: string): Promise<string> {
   const contextTokens = llmService.getPerformanceSettings?.()?.contextLength || useAppStore.getState().settings.contextLength || 4096;
@@ -660,8 +681,32 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     + await pastedGitHubCode(messageText, targetConversationId, { persist: !sessionOnly })
     + contextBlock
     + (memoryBlock ? `\n\n${memoryBlock}` : '');
+  if (conversation?.agentMode === true && call.agentConsentApproved !== true) {
+    const preflight = preflightAgentRequest({
+      text: messageText, agentMode: true, hasGoal: !!getActiveGoal(conversation.id),
+      enabledTools, platform: currentTarget(),
+      remote: !!deps.activeModelInfo?.isRemote || !!useRemoteServerStore.getState().activeRemoteTextModelId,
+    });
+    if (preflight.requiresConsent) {
+      generationSession.end('consent-required');
+      deps.setAlertState(showAlert(
+        'Start Agent run?',
+        agentConsentMessage(preflight),
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Start run', onPress: () => {
+            deps.setAlertState(hideAlert());
+            void startGenerationFn(deps, { ...call, agentConsentApproved: true });
+          } },
+        ],
+      ));
+      generationService.drainQueue();
+      return;
+    }
+  }
   let researchMessage = messageText;
   let usedOfflineProjectEvidence = false;
+  let researchBrief: ResearchBrief | undefined;
   if (deps.researchMode) {
     researchInFlight = true;
     try {
@@ -672,6 +717,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
         depth: deps.researchDepth ?? 'deep',
         projectId: sessionOnly ? undefined : conversation?.projectId,
       });
+      researchBrief = brief;
       usedOfflineProjectEvidence = brief.sources.some(s => s.evidenceType === 'project document');
       // The evidence pack exists only inside this inference context, never in saved user messages.
       researchMessage = `${messageText  }\n\n${  brief.context}`;
@@ -758,6 +804,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
           conversation?.isPrivate ? undefined : conversation?.projectId,
           !!deps.researchMode || !!conversation?.isPrivate,
           !!conversation?.isPrivate,
+          call.agentConsentApproved === true,
         );
       }
     } finally { if(frame)await camera.releaseCameraFrame(frame.uri); }
@@ -804,6 +851,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     generationSession.end('error');
     return;
   }
+  if (!turnStopped && !generationService.wasAborted()) attachResearchEvidence(targetConversationId, researchBrief);
   // The model produced NO output (0 tokens) — finalizeStreamingMessage only appends an
   // assistant message when there's content/reasoning, so an empty turn leaves the user
   // message last. Don't strand the user staring at their message: surface a retry (this

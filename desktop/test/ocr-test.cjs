@@ -43,11 +43,12 @@ const { appVersionLabel } = require('../lib/versionLabel.cjs');
 
   // Probe: runs a real sample read on Windows, reports engine and language, and returns a plain reason on failure.
   let probed = null;
-  const ready = await probe({ language: 'en-US', run: async (script, input) => { probed = { script, input }; return { code: 0, out: JSON.stringify({ ok: true, engine: 'windows-media-ocr', language: 'en-US', languages: ['en-US', 'de-DE'], maxImageDimension: 2600 }) }; } });
+  const ready = await probe({ language: 'en-US', run: async (script, input) => { probed = { script, input }; return { code: 0, out: JSON.stringify({ ok: true, engine: 'windows-media-ocr', language: 'en-US', languages: ['en-US', 'de-DE'], maxImageDimension: 2600, sample: 'ATLAS' }) }; } });
   assert.strictEqual(probed.script, PROBE_SCRIPT);
   assert.deepStrictEqual(probed.input, { language: 'en-US' });
-  assert.match(PROBE_SCRIPT, /DrawString\('Ok'/);
+  assert.match(PROBE_SCRIPT, /DrawString\('ATLAS'/);
   assert.match(PROBE_SCRIPT, /RecognizeAsync\(\$bitmap\)/);
+  assert.match(PROBE_SCRIPT, /\$read -notmatch '\(\?i\)atlas'/);
   assert.strictEqual(ready.ok, true);
   assert.strictEqual(ready.engine, 'windows-media-ocr');
   assert.strictEqual(ready.language, 'en-US');
@@ -56,13 +57,18 @@ const { appVersionLabel } = require('../lib/versionLabel.cjs');
   const noLanguage = await probe({ run: async () => ({ code: 0, out: JSON.stringify({ ok: false, engine: 'windows-media-ocr', error: 'Windows has no text recognition language installed.' }) }) });
   assert.strictEqual(noLanguage.ok, false);
   assert.match(noLanguage.error, /no text recognition language/);
+  // A probe that threw no error but did not read the sample picture is not ready.
+  const unread = await probe({ run: async () => ({ code: 0, out: JSON.stringify({ ok: true, engine: 'windows-media-ocr', language: 'en-US', sample: '' }) }) });
+  assert.strictEqual(unread.ok, false);
+  assert.match(unread.error, /did not read the test picture/);
   const broken = await probe({ run: async () => ({ code: 1, out: '', err: 'Boom at line 1' }) });
   assert.strictEqual(broken.ok, false);
   assert.match(broken.error, /Boom/);
 
   // Version label: matches the Windows release title when a build number is present, and stays plain otherwise.
-  assert.strictEqual(appVersionLabel('0.0.603', 180), '0.0.603 (build 180)');
-  assert.strictEqual(appVersionLabel('0.0.603', undefined), '0.0.603');
-  assert.strictEqual(appVersionLabel('0.0.603', 'x'), '0.0.603');
+  const version = require('../package.json').version;
+  assert.strictEqual(appVersionLabel(version, 180), `${version} (build 180)`);
+  assert.strictEqual(appVersionLabel(version, undefined), version);
+  assert.strictEqual(appVersionLabel(version, 'x'), version);
   console.log('ocr tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });

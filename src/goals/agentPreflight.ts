@@ -15,6 +15,8 @@ export interface AgentPreflightInput {
   /** Platform.OS value: android, ios, windows, web or another host name. */
   platform?: string;
   remote?: boolean;
+  /** True after the person pressed Start run in the separate consent prompt. */
+  consentApproved?: boolean;
 }
 
 export interface AgentPreflight {
@@ -26,6 +28,8 @@ export interface AgentPreflight {
   backgroundRequested: boolean;
   costlyRequested: boolean;
   requiresConsent: boolean;
+  /** True while background or costly work still needs the person's Start run confirmation. */
+  consentNeeded: boolean;
   sideEffectRequested: boolean;
   maxRounds: number;
   maxToolCalls: number;
@@ -148,29 +152,47 @@ function planFor(intent: AgentPreflightIntent, parts: string[]): string[] {
   return plans[intent];
 }
 
+/** Plain words for the separate Start run prompt that background or costly Agent Mode work needs. */
+export function agentConsentMessage(preflight: Pick<AgentPreflight, 'backgroundRequested' | 'costlyRequested' | 'plan'>): string {
+  const parts: string[] = [];
+  if (preflight.backgroundRequested) parts.push('run in the background or keep working while the app is closed');
+  if (preflight.costlyRequested) parts.push('use paid, cloud or possibly expensive resources');
+  const reason = parts.length ? `asks to ${parts.join(' and to ')}` : 'needs your confirmation before it starts';
+  const steps = preflight.plan?.length
+    ? `\n\nPlanned steps:\n${preflight.plan.map((step, index) => `${index + 1}. ${step}`).join('\n')}`
+    : '';
+  return `This Agent Mode request ${reason}. No work has started. Press Start run only if you agree to let it run and use those resources.${steps}`;
+}
+
+function consentFlags(text: string, approved?: boolean): Pick<AgentPreflight, 'backgroundRequested' | 'costlyRequested' | 'requiresConsent' | 'consentNeeded'> {
+  const backgroundRequested = BACKGROUND_WORDS.test(text);
+  const costlyRequested = COSTLY_WORDS.test(text);
+  const requiresConsent = backgroundRequested || costlyRequested;
+  return { backgroundRequested, costlyRequested, requiresConsent, consentNeeded: requiresConsent && approved !== true };
+}
+
 /** Classifies one Agent Mode request without side effects. Pure. */
 export function preflightAgentRequest(input: AgentPreflightInput): AgentPreflight {
   const text = (input.text ?? '').trim();
   const intent = text ? detectIntent(text) : 'general';
-  const blocker = text && input.agentMode ? blockerFor(intent, input, text) : null;
+  const capabilityBlocker = text && input.agentMode ? blockerFor(intent, input, text) : null;
   const parts = splitStepText(text);
   const actions = distinctActions(text);
   const explicitSequence = EXPLICIT_SEQUENCE.test(text);
   const multiStep = parts.length >= 2 || actions.length >= 3 || (actions.length >= 2 && explicitSequence);
+  const consent = consentFlags(text, input.consentApproved);
+  const plan = input.agentMode && !capabilityBlocker && multiStep ? planFor(intent, parts) : [];
+  const consentBlocker = input.agentMode && consent.consentNeeded ? agentConsentMessage({ ...consent, plan }) : null;
+  const blocker = capabilityBlocker ?? consentBlocker;
   const shouldManage = input.agentMode && !input.hasGoal && !blocker && multiStep;
-  const backgroundRequested = BACKGROUND_WORDS.test(text);
-  const costlyRequested = COSTLY_WORDS.test(text);
   const remote = input.remote === true;
-  const plan = shouldManage ? planFor(intent, parts) : [];
   return {
     shouldManage,
     goalText: clip(`Complete the requested task: ${text}`, MAX_GOAL_TEXT),
-    plan,
+    plan: shouldManage ? plan : [],
     intent,
     blocker,
-    backgroundRequested,
-    costlyRequested,
-    requiresConsent: backgroundRequested || costlyRequested,
+    ...consent,
     sideEffectRequested: SIDE_EFFECT_WORDS.test(text),
     maxRounds: remote ? 12 : 6,
     maxToolCalls: remote ? 30 : 14,

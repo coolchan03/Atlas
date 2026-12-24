@@ -845,6 +845,35 @@ describe('startGenerationFn', () => {
     expect(mockGenerateResponse).not.toHaveBeenCalled();
   });
 
+  it('asks for Start run before background or costly Agent Mode work begins, then runs with consent', async () => {
+    (llmService.supportsToolCalling as jest.Mock).mockReturnValue(true);
+    const text = 'Research three sources in the background overnight, compare them, write a report and save it as a document.';
+    const tools = ['goal', 'web_search', 'read_url', 'manage_document'];
+    const conversation = {
+      id: 'conv-1', agentMode: true, enabledTools: tools,
+      messages: [{ id: 'u1', role: 'user', content: text, timestamp: 1 }],
+    };
+    mockChatStoreGetState.mockReturnValue({ conversations: [conversation], activeConversationId: 'conv-1', updateCompactionState: jest.fn() } as any);
+    mockProjectStoreGetProject.mockReturnValue(null);
+    const deps = makeGenerationDeps({
+      activeConversationId: 'conv-1', activeConversation: conversation,
+      settings: { ...makeGenerationDeps().settings, enabledTools: tools },
+    });
+    await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: text });
+
+    expect(mockGenerateWithTools).not.toHaveBeenCalled();
+    expect(mockGenerateResponse).not.toHaveBeenCalled();
+    const alert = deps.setAlertState.mock.calls.at(-1)?.[0];
+    expect(alert?.title).toBe('Start Agent run?');
+    expect(alert?.message).toMatch(/No work has started/);
+    const start = alert?.buttons?.find((button: { text: string }) => button.text === 'Start run');
+    expect(start).toBeDefined();
+
+    start.onPress();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mockGenerateWithTools).toHaveBeenCalledWith('conv-1', expect.any(Array), expect.objectContaining({ agentConsentApproved: true }));
+  });
+
   it('never routes to image — image-vs-text is decided upstream in dispatch', async () => {
     // Regression: startGenerationFn is a pure text executor. Even with an image
     // model loaded and the text model not resident in RAM, it must generate text,

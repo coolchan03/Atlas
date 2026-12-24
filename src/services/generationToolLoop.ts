@@ -95,6 +95,7 @@ function agentPreflightFor(ctx: ToolLoopContext): AgentPreflight | null {
     return preflightAgentRequest({
       text: getLastUserQuery(ctx.messages), agentMode: true, hasGoal,
       enabledTools: ctx.enabledToolIds, platform: Platform.OS, remote,
+      consentApproved: ctx.agentConsentApproved === true,
     });
   } catch { return null; }
 }
@@ -162,6 +163,8 @@ export interface ToolLoopContext {
   forceRemote?: boolean;
   /** Explicit remote server and model for this turn, so parallel workers do not share one global selection. */
   modelTarget?: { serverId: string; modelId: string };
+  /** True after the person pressed Start run in the separate background or cost consent prompt. */
+  agentConsentApproved?: boolean;
 }
 function normalizeStreamChunk(data: StreamChunk): StreamToken {
   return typeof data === 'string' ? { content: data } : data;

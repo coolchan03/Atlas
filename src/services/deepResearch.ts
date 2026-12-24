@@ -10,6 +10,13 @@ import { MAX_RESEARCH_SEARCHES, DEFAULT_RESEARCH_SEARCHES, DEEP_RESEARCH_TOOL_SP
 import { buildEvidenceAppendix } from './researchEvidence/citations';
 export { MAX_RESEARCH_SEARCHES, DEFAULT_RESEARCH_SEARCHES, DEEP_RESEARCH_TOOL_SPECS };
 
+/** Adds the checkable source list and citation audit to a finished Deep Research answer. Pure. */
+export function appendResearchEvidence(answer: string, sources: ResearchSource[]): string {
+  const body = String(answer ?? '').trimEnd();
+  const appendix = buildEvidenceAppendix(sources, body, { heading: 'Sources and evidence' });
+  return body ? `${body}\n\n${appendix}` : appendix;
+}
+
 type ResearchStatus = (status: string | null) => void;
 export type ResearchSource = {
   id: number; title: string; url: string; excerpt: string;
@@ -59,26 +66,35 @@ const MONTH_DAY = MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join('|');
 
 function validDate(year: number, month: number, day: number): string | null {
   if (year < 1990 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-/** The first clear date in a text or link (YYYY-MM-DD), or undefined when none is stated. Pure. */
+function monthNumber(name: string): number {
+  const short = name.toLowerCase().slice(0, 3);
+  return MONTHS.findIndex((m) => m.startsWith(short)) + 1;
+}
+
+/** The first real calendar date in a text or link (YYYY-MM-DD), or undefined when none is stated. Pure. */
 export function extractResearchDate(text: string, url = ''): string | undefined {
   const haystack = `${text}\n${url}`;
-  const iso = /\b(19\d{2}|20\d{2})-(\d{2})-(\d{2})\b/.exec(haystack);
-  if (iso) { const value = validDate(Number(iso[1]), Number(iso[2]), Number(iso[3])); if (value) return value; }
-  const slash = /\/(19\d{2}|20\d{2})\/(\d{1,2})\/(\d{1,2})(?:\/|$)/.exec(url);
-  if (slash) { const value = validDate(Number(slash[1]), Number(slash[2]), Number(slash[3])); if (value) return value; }
-  const monthFirst = new RegExp(`\\b(${MONTH_DAY})\\.?\\s+(\\d{1,2}),?\\s+(19\\d{2}|20\\d{2})\\b`, 'i').exec(haystack);
-  if (monthFirst) {
-    const month = MONTHS.findIndex((m) => m.startsWith(monthFirst[1].toLowerCase().slice(0, 3))) + 1;
-    const value = validDate(Number(monthFirst[3]), month, Number(monthFirst[2]));
+  for (const iso of haystack.matchAll(/\b(19\d{2}|20\d{2})-(\d{2})-(\d{2})\b/g)) {
+    const value = validDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
     if (value) return value;
   }
-  const dayFirst = new RegExp(`\\b(\\d{1,2})\\s+(${MONTH_DAY})\\.?\\s+(19\\d{2}|20\\d{2})\\b`, 'i').exec(haystack);
-  if (dayFirst) {
-    const month = MONTHS.findIndex((m) => m.startsWith(dayFirst[2].toLowerCase().slice(0, 3))) + 1;
-    const value = validDate(Number(dayFirst[3]), month, Number(dayFirst[1]));
+  for (const slash of url.matchAll(/\/(19\d{2}|20\d{2})\/(\d{1,2})\/(\d{1,2})(?:\/|$)/g)) {
+    const value = validDate(Number(slash[1]), Number(slash[2]), Number(slash[3]));
+    if (value) return value;
+  }
+  const monthFirst = new RegExp(`\\b(${MONTH_DAY})\\.?\\s+(\\d{1,2}),?\\s+(19\\d{2}|20\\d{2})\\b`, 'gi');
+  for (const match of haystack.matchAll(monthFirst)) {
+    const value = validDate(Number(match[3]), monthNumber(match[1]), Number(match[2]));
+    if (value) return value;
+  }
+  const dayFirst = new RegExp(`\\b(\\d{1,2})\\s+(${MONTH_DAY})\\.?\\s+(19\\d{2}|20\\d{2})\\b`, 'gi');
+  for (const match of haystack.matchAll(dayFirst)) {
+    const value = validDate(Number(match[3]), monthNumber(match[2]), Number(match[1]));
     if (value) return value;
   }
   return undefined;
