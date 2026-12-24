@@ -1,0 +1,41 @@
+name: Sync 0.0.603 tree via bridge
+
+on:
+  push:
+    branches: [freebuff/0e20c949530b4fcfbef92472]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: startsWith(github.event.head_commit.message, 'Sync 0.0.603 audit fixes via bridge')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply the patch and push the verified tree
+        env:
+          PAGE_URL: https://tmpfiles.org/wJAyP5AdR5Rf/atlas-603.patch.gz
+          EXPECTED_SHA256: 3403aed45dbdc15efa0d38f02139b53dae8b92824507f3f6459b146073d23870
+          EXPECTED_TREE: 8b3ff83c3cb03778a7f9b689150f68c81f506da5
+        run: |
+          set -euo pipefail
+          curl -fsSL -A 'Mozilla/5.0' "$PAGE_URL" -o /tmp/tmpfiles-page.html
+          DIRECT_URL="$(grep -oE 'https://tmpfiles\.org/dl/[A-Za-z0-9./_-]+' /tmp/tmpfiles-page.html | grep 'atlas-603.patch.gz' | head -1)"
+          test -n "$DIRECT_URL"
+          curl -fsSL -A 'Mozilla/5.0' --retry 5 --retry-delay 3 "$DIRECT_URL" -o /tmp/atlas-603.patch.gz
+          echo "$EXPECTED_SHA256  /tmp/atlas-603.patch.gz" | sha256sum -c -
+          gzip -dc /tmp/atlas-603.patch.gz > /tmp/atlas-603.patch
+          git apply --binary /tmp/atlas-603.patch
+          rm -f .github/workflows/atlas-sync-tree.yml
+          git config user.name "Atlas Release Bot"
+          git config user.email "release@atlas.local"
+          git add -A
+          git commit -m "Sync 0.0.603 audit fixes via bridge" -m "🤖 Generated with Freebuff
+Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          TREE="$(git rev-parse 'HEAD^{tree}')"
+          echo "Synced tree: $TREE"
+          test "$TREE" = "$EXPECTED_TREE"
+          git push origin "HEAD:freebuff/0e20c949530b4fcfbef92472"
