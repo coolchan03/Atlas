@@ -143,4 +143,40 @@ describe('chat execution ledger integration', () => {
     expect((await runRecordedToolCall(readCall, chatId, read)).content).toBe('notes');
     expect(read).toHaveBeenCalledTimes(1);
   });
+
+  it('returns a truthful review error and never replays when an irreversible tool throws after it starts (L05)', async () => {
+    const chatId = 'chat-exec-5';
+    const jobId = 'chat:chat-exec-5:throw';
+    await createDurableJob({ id: jobId, kind: 'chat', title: 'Send payment', owner: { chatId } });
+    await updateDurableJob(jobId, { status: 'running' });
+    await beginChatExecution({ chatId, jobId, kind: 'chat', title: 'Send payment' });
+    const call: ToolCall = { id: 'pay-throw', name: 'payment', arguments: { amount: 50, to: 'vendor@example.test' } };
+    const pay = jest.fn(async () => { throw new Error('connection closed after request was accepted'); });
+    const held = await runRecordedToolCall(call, chatId, pay);
+    expect(pay).toHaveBeenCalledTimes(1);
+    expect(held.status).toBe('error');
+    expect(held.error).toContain('outcome is unknown');
+
+    const job = await getDurableJob(jobId);
+    expect(job?.status).toBe('blocked');
+    expect(job?.steps[0].status).toBe('pending_reconciliation');
+    expect(job?.steps[0].receipt).toBeUndefined();
+
+    // A fresh process still blocks the job and does not run the action again.
+    clearActiveJobFor(chatId);
+    await executionLedger.reload();
+    await beginChatExecution({ chatId, jobId, kind: 'chat', title: 'Send payment' });
+    const replay = jest.fn(async () => okResult(call, 'Payment sent again'));
+    const blocked = await runRecordedToolCall(call, chatId, replay);
+    expect(blocked.status).toBe('error');
+    expect(replay).not.toHaveBeenCalled();
+
+    // After a person confirms it committed, no call runs again on resume.
+    await reconcileJobStep(jobId, job?.steps[0].id ?? 'tool-1', { committed: true, summary: 'Payment appears in the bank feed.' });
+    await beginChatExecution({ chatId, jobId, kind: 'chat', title: 'Send payment' });
+    const reused = await runRecordedToolCall(call, chatId, replay);
+    expect(reused.content).toContain('Not run again');
+    expect(replay).not.toHaveBeenCalled();
+    await finishChatExecution(chatId, jobId, { status: 'done' });
+  });
 });

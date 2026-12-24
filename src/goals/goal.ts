@@ -25,6 +25,10 @@ export interface ChatGoal {
   nextRoundAt?: number;
   evidence?: string[];
   verification?: GoalVerification;
+  /** True when the deterministic Agent Mode preflight prepared this goal, not the person or the model. */
+  managed?: boolean;
+  /** Reviewable steps prepared for a managed run. */
+  plan?: string[];
 }
 export interface GoalActionResult { goal: ChatGoal | null; text: string }
 
@@ -138,8 +142,16 @@ function applyAction(input: { current: ChatGoal | null; action: string; args: Re
   if (action === 'set') {
     if (!text) throw new Error('Say what the goal is. A goal must be one clear result you can check.');
     const budget = parseGoalBudget(args);
-    const next: ChatGoal = { text, status: 'active', note: '', createdAt: now, updatedAt: now, rounds: 0, budget };
-    return { goal: next, text: `Goal set: ${text}\nBudget: up to ${budget.maxRounds} automatic rounds and ${Math.round(budget.maxDurationMs / 60000)} minutes. The app keeps the work going until you mark it complete, or blocked with a real reason.` };
+    const plan = Array.isArray(args.plan)
+      ? args.plan.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim().slice(0, 140)).slice(0, 10)
+      : [];
+    const managed = args.managed === true;
+    const next: ChatGoal = {
+      text, status: 'active', note: '', createdAt: now, updatedAt: now, rounds: 0, budget,
+      ...(managed ? { managed: true } : {}), ...(plan.length ? { plan } : {}),
+    };
+    const planText = plan.length ? `\nPlan:\n${plan.map((step, index) => `${index + 1}. ${step}`).join('\n')}` : '';
+    return { goal: next, text: `Goal set: ${text}\nBudget: up to ${budget.maxRounds} automatic rounds and ${Math.round(budget.maxDurationMs / 60000)} minutes. The app keeps the work going until you mark it complete, or blocked with a real reason.${planText}` };
   }
   if (action === 'clear') return { goal: null, text: current ? `Goal cleared: ${current.text}` : 'There is no goal in this chat.' };
   if (action === 'status') {
@@ -176,9 +188,10 @@ export function applyGoalAction(goal: ChatGoal | null, args: Record<string, unkn
 export function goalContinueMessage(goal: ChatGoal): string {
   const budget = goal.budget ?? DEFAULT_GOAL_BUDGET;
   const left = Math.max(0, budget.maxRounds - goal.rounds);
+  const plan = goal.plan?.length ? ` Planned steps: ${goal.plan.map((step, index) => `${index + 1}. ${step}`).join(' ')}` : '';
   return [
     `GOAL MODE: the goal is not done yet: "${goal.text}".`,
-    `Progress: round ${goal.rounds} of ${budget.maxRounds} (${left} automatic rounds left).`,
+    `Progress: round ${goal.rounds} of ${budget.maxRounds} (${left} automatic rounds left).${plan}`,
     'Do not stop with a text answer. Continue working on it now.',
     'Call the goal tool with action "complete" only when the goal is reached and checked, with proof in text and evidence.',
     'Call the goal tool with action "blocked" only when something cannot be fixed here, such as a missing password or payment, access you do not have, or a request that is impossible. Give the reason in reason.',
@@ -198,5 +211,6 @@ export const GOAL_TOOL_SPECS: ToolDefinition[] = [{
     maxRounds: { type: 'number', description: 'For set or budget: most automatic rounds (1 to 200)' },
     maxDurationMinutes: { type: 'number', description: 'For set or budget: time limit in minutes (1 to 4320)' },
     maxToolCalls: { type: 'number', description: 'For set or budget: most tool calls for this goal' },
+    evidence: { type: 'array', description: 'For complete: short proof items such as the checked file, test log or source', items: { type: 'string', description: 'One proof item' } },
   },
 }];

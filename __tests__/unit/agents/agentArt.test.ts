@@ -3,6 +3,7 @@ import {
   AGENT_PORTRAIT_VARIANTS, BUILT_IN_AGENT_IDS, BUILTIN_AGENT_PORTRAITS, PORTRAIT_LABELS,
   agentCategoryLabel, agentPortraitId, agentPortraitVariant, isBuiltInAgent, isValidPortraitId, resolveAgentPortrait,
 } from '../../../src/agents/agentArt';
+import { BUILTIN_AGENT_PORTRAIT_ART } from '../../../src/agents/builtinPortraitArt';
 
 describe('agent portrait manifest', () => {
   it('covers every shipped agent and uses only known variants', () => {
@@ -12,7 +13,7 @@ describe('agent portrait manifest', () => {
       expect(isBuiltInAgent(id)).toBe(true);
     }
     expect(isBuiltInAgent('made-up-agent')).toBe(false);
-    expect(AGENT_PORTRAIT_VARIANTS).toHaveLength(16);
+    expect(AGENT_PORTRAIT_VARIANTS).toHaveLength(17);
     expect(Object.keys(PORTRAIT_LABELS).sort()).toEqual([...AGENT_PORTRAIT_VARIANTS].sort());
   });
 
@@ -20,6 +21,18 @@ describe('agent portrait manifest', () => {
     const { DEFAULT_AGENTS } = require('../../../src/stores/agentStore');
     const shipped = (DEFAULT_AGENTS as Array<{ id: string }>).map((a) => a.id).sort();
     expect([...BUILT_IN_AGENT_IDS].sort()).toEqual(shipped);
+  });
+
+  it('gives every built-in agent except the Shelly phone assistant a dedicated distinct picture', () => {
+    const dedicated = BUILT_IN_AGENT_IDS.filter((id) => id !== 'phone-assistant');
+    const sources = dedicated.map((id) => BUILTIN_AGENT_PORTRAIT_ART[id]);
+    expect(sources.every(Boolean)).toBe(true);
+    expect(new Set(sources).size).toBe(dedicated.length);
+    for (const id of dedicated) {
+      expect(resolveAgentPortrait({ id, name: id }).bundledSource).toBe(BUILTIN_AGENT_PORTRAIT_ART[id]);
+    }
+    expect(resolveAgentPortrait({ id: 'phone-assistant', name: 'Shelly' }).bundledSource).toBeUndefined();
+    expect(resolveAgentPortrait({ id: 'coder', name: 'Coder', portraitId: 'research' }).bundledSource).toBeUndefined();
   });
 
   it('gives each prominent work agent and each pal a different picture', () => {

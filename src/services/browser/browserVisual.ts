@@ -16,6 +16,8 @@ export interface BrowserScreenshot {
 export interface VisualPoint { x: number; y: number }
 
 export const VISUAL_UNAVAILABLE = 'This browser view cannot take screenshots or find controls by image, so the visual fallback is not available. Ask the person to use the browser window.';
+export const VISUAL_STALE = 'The screenshot is too old to use safely. Take a new screenshot and find the control again.';
+const MAX_SCREENSHOT_AGE_MS = 30_000;
 
 /** Checks a screenshot from the bridge. Throws a clear error when it is missing or unusable. */
 export function validateScreenshot(raw: unknown): BrowserScreenshot {
@@ -56,5 +58,8 @@ export async function captureVisual(bridge: VisualBridge | null): Promise<Browse
 export async function locateVisualPoint(bridge: VisualBridge | null, query: string): Promise<VisualPoint | null> {
   if (!bridge?.captureScreenshot || !bridge.locateVisual) return null;
   const screenshot = await captureVisual(bridge);
+  if (screenshot.capturedAt !== undefined && Date.now() - screenshot.capturedAt > MAX_SCREENSHOT_AGE_MS) {
+    throw new Error(VISUAL_STALE);
+  }
   return validateVisualPoint(await bridge.locateVisual(query, screenshot), screenshot);
 }

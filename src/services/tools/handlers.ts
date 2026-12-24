@@ -20,6 +20,7 @@ import { caseStatus } from '../../standards/caseStatus';
 import { profileFor } from '../../standards/profiles';
 export { braveSearch };
 import { fetchPublicUrl, forceHttps, isBlockedUrl } from './urlSafety';
+import { parseBoundedHtml, readResponseTextCapped } from '../../utils/boundedHtml';
 import { evaluateExpression } from '../../utils/arithmetic';
 import { runCodingTask } from '../../coding/codingTool';
 import { runCodingTests } from '../../coding/sandboxTestRunner';
@@ -456,12 +457,17 @@ async function handleGetDeviceInfo(infoType = 'all'): Promise<string> {
 }
 
 /** Block SSRF: reject private/loopback/link-local/cloud-metadata URLs. */
-function nodeToText(node: any): string {
+const SKIP_TEXT_TAGS = new Set(['script','style','nav','header','footer','aside','noscript','iframe','form','button','figure','picture','img','video','audio','svg','canvas']);
+const MAX_TEXT_NODES = 80_000;
+const MAX_TEXT_DEPTH = 80;
+
+function nodeToText(node: any, budget = { nodes: 0 }, depth = 0): string {
+  budget.nodes += 1;
+  if (budget.nodes > MAX_TEXT_NODES || depth > MAX_TEXT_DEPTH) return '';
   if (node.nodeType === 3) return node.text ?? '';
   const tag = (node.tagName ?? '').toLowerCase();
-  const skip = ['script','style','nav','header','footer','aside','noscript','iframe','form','button','figure','picture','img','video','audio','svg','canvas'];
-  if (skip.includes(tag)) return '';
-  const children = (node.childNodes ?? []).map(nodeToText).join('');
+  if (SKIP_TEXT_TAGS.has(tag)) return '';
+  const children = (node.childNodes ?? []).map((child: any) => nodeToText(child, budget, depth + 1)).join('');
   if (['h1','h2','h3'].includes(tag)) return `\n\n## ${children.trim()}\n`;
   if (tag === 'h4' || tag === 'h5' || tag === 'h6') return `\n\n### ${children.trim()}\n`;
   if (tag === 'p') return `\n\n${children.trim()}`;
@@ -473,8 +479,7 @@ function nodeToText(node: any): string {
 }
 
 function htmlToMarkdown(html: string): string {
-  const { parse } = require('node-html-parser'); // NOSONAR
-  const root = parse(html);
+  const root = parseBoundedHtml(html);
 
   // strip boilerplate
   ['script','style','nav','header','footer','aside','noscript','iframe','form','button'].forEach(
@@ -489,7 +494,7 @@ function htmlToMarkdown(html: string): string {
     ?? root.querySelector('body')
     ?? root;
 
-  return nodeToText(content)
+  return nodeToText(content, { nodes: 0 }, 0)
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
@@ -522,7 +527,7 @@ async function handleReadUrl(rawUrl: string, MAX_CHARS = 4000, signal?: AbortSig
     // A public page can redirect to a private address: refuse what came from there.
     if (response.url && isBlockedUrl(response.url)) throw new Error('Blocked: the page redirected to a private or local network address');
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    const html = await response.text();
+    const html = await readResponseTextCapped(response);
     const text = htmlToMarkdown(html);
 
     if (!text) return `The page at ${url} returned no readable content.`;

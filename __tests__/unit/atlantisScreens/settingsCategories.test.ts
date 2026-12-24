@@ -31,8 +31,7 @@ describe('settings categories', () => {
     expect(new Set(keys).size).toBe(keys.length);
     const screens = new Set(all.map((i) => i.screen));
     const expected = [
-      'Appearance', 'BackgroundSettings', 'ModelManager', 'ModelsTab', 'MyModels', 'ModelSettings', 'RemoteServers',
-      'BackupServers', 'MemoryCenter', 'MemoryProvider', 'AboutYou', 'Pins', 'Ontology', 'ToolsLibrary', 'Tools',
+      'Appearance', 'BackgroundSettings', 'ModelHub', 'MemoryCenter', 'MemoryProvider', 'AboutYou', 'Pins', 'Ontology', 'ToolsLibrary', 'Tools',
       'McpServers', 'Skills', 'Hooks', 'SandboxBackend', 'SshHosts', 'GitHub', 'Telegram', 'Channels',
       'SecuritySettings', 'AssistantAccess', 'Help', 'StorageSettings', 'Backup', 'Schedule', 'DeviceInfo', 'LocalApi',
       'SelfCheck', 'ToolAudit', 'AgentsTab', 'AtlasHub', 'Approvals', 'ProjectsTab', 'CodeWorkspace', 'WorkCenter',
@@ -41,11 +40,37 @@ describe('settings categories', () => {
     for (const screen of expected) expect(screens.has(screen)).toBe(true);
   });
 
-  it('keeps the Hermes settings pages as primary rows', () => {
+  it('keeps the Hermes settings pages as primary rows, with model backup servers inside the Models hub', () => {
     const primary = SETTINGS_CATEGORIES.flatMap((c) => c.items.map((i) => i.screen));
-    for (const route of ['Hooks', 'MemoryProvider', 'BackupServers', 'SandboxBackend', 'SshHosts', 'LocalApi']) {
+    for (const route of ['Hooks', 'MemoryProvider', 'SandboxBackend', 'SshHosts', 'LocalApi']) {
       expect(primary).toContain(route);
     }
+    expect(primary).toContain('ModelHub');
+    const modelRows = SETTINGS_CATEGORIES.find((c) => c.id === 'models')!.items;
+    expect(modelRows.map((i) => i.title)).toEqual(['Models']);
+    for (const old of ['ModelManager', 'ModelsTab', 'MyModels', 'ModelSettings', 'RemoteServers', 'BackupServers']) {
+      expect(modelRows.map((i) => i.screen)).not.toContain(old);
+    }
+  });
+
+  it('routes task-based model searches to the right Models hub tab', () => {
+    const index: Array<{ label: string; route: string }> = [];
+    const download = searchSettings('download model', index, settingsPageTitle).pages;
+    expect(download.some((p) => p.screen === 'ModelHub' && (p.params as { tab?: string })?.tab === 'discover')).toBe(true);
+    const ollama = searchSettings('use Ollama', index, settingsPageTitle).pages;
+    expect(ollama.some((p) => p.screen === 'ModelHub' && (p.params as { tab?: string })?.tab === 'providers')).toBe(true);
+    const perf = searchSettings('model settings', index, settingsPageTitle).pages;
+    expect(perf.some((p) => p.screen === 'ModelHub' && (p.params as { tab?: string })?.tab === 'performance')).toBe(true);
+    expect(searchSettings('backup servers', index, settingsPageTitle).pages.some((p) => p.screen === 'ModelHub' && (p.params as { tab?: string })?.tab === 'backup')).toBe(true);
+    expect(searchSettings('my models', index, settingsPageTitle).pages.some((p) => p.screen === 'ModelHub' && (p.params as { tab?: string })?.tab === 'installed')).toBe(true);
+    expect(settingsPageTitle('ModelSettings')).toBe('Models > Performance');
+    expect(settingsPageTitle('RemoteServers')).toBe('Models > Providers');
+  });
+
+  it('finds voice and OCR tasks in Settings search', () => {
+    const index: Array<{ label: string; route: string }> = [];
+    expect(searchSettings('voice', index, settingsPageTitle).pages.map((p) => p.screen)).toContain('CallSetup');
+    expect(searchSettings('OCR', index, settingsPageTitle).pages.map((p) => p.screen)).toContain('ToolsLibrary');
   });
 
   it('finds pages by name or description and individual settings by label', () => {

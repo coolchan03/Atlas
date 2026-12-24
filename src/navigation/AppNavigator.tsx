@@ -57,6 +57,7 @@ import {
 } from '../screens';
 import { KnowledgeScreen } from '../knowledge/KnowledgeScreen';
 import { BackupScreen } from '../screens/BackupScreen';
+import { ModelHubScreen } from '../settings/ModelHubScreen';
 import { AssistantAccessScreen } from '../screens/AssistantAccessScreen';
 import { BackgroundSettingsScreen } from '../screens/BackgroundSettingsScreen';
 import { TranslatorScreen } from '../translator/TranslatorScreen';
@@ -416,6 +417,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Compass" component={CompassScreen} />
         <RootStack.Screen name="Maps" component={MapsScreen} />
         <RootStack.Screen name="AtlasHub" component={AtlasHubScreen} />
+        <RootStack.Screen name="ModelHub" component={ModelHubScreen} />
         <RootStack.Screen name="MyModels" component={MyModelsScreen} />
         <RootStack.Screen name="ModelTest" component={ModelTestScreen} />
         <RootStack.Screen name="DailyBrief" component={DailyBriefScreen} />

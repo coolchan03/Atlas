@@ -71,7 +71,7 @@ export const SHELLY_STATE_META: Record<ShellyStateId, ShellyStateMeta> = {
   planning: { id: 'planning', label: 'Planning', hint: 'Breaking the task into steps and checking the approach.', tone: 'info', variant: 'planning', workingAttire: true },
   approval: { id: 'approval', label: 'Waiting for your approval', hint: 'Atlantis asked before doing something. Say yes or no in the prompt.', tone: 'warning', variant: 'warning', workingAttire: false },
   paused: { id: 'paused', label: 'Paused', hint: 'The task is stopped for now. Resume it when you are ready.', tone: 'warning', variant: 'sleeping', workingAttire: false },
-  offline: { id: 'offline', label: 'Offline', hint: 'No internet connection. On-device features still work.', tone: 'neutral', variant: 'sleeping', workingAttire: false },
+  offline: { id: 'offline', label: 'Offline', hint: 'No internet connection. On-device features still work.', tone: 'neutral', variant: 'offline', workingAttire: false },
   warning: { id: 'warning', label: 'Warning', hint: 'Check the message before you continue.', tone: 'warning', variant: 'urgent', workingAttire: false },
   error: { id: 'error', label: 'Failed', hint: 'Something failed. Read the message and try again.', tone: 'error', variant: 'alert', workingAttire: false },
   done: { id: 'done', label: 'Done', hint: 'The task finished.', tone: 'success', variant: 'celebrate', workingAttire: false },

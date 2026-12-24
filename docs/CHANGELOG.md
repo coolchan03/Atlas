@@ -17,6 +17,19 @@ node scripts/release-manifest.cjs --channel stable --input my-release.json --out
 
 Without `--input`, the script reads the current commit, branch, package version and time, and marks every check `not run`. It never marks a test as passed by itself. Release notes from a manifest show changes, known issues, migrations, checks, tested devices and rollback.
 
+## Final candidate audit pass (24 December 2026)
+
+Code commit `7f95de3db76e3790a71196e27358ba180572b5d8` addresses findings L01-L35 from `Atlantis_Final_Candidate_Release_Audit_and_Last_Build_Instructions_2026-12-23.md`. Per-finding status is in `docs/FINAL_CANDIDATE_AUDIT_2026-12-24.md`; all 65 golden scenarios remain Not run as real user workflows and are listed in `docs/FINAL_CANDIDATE_ACCEPTANCE_2026-12-24.md`.
+
+- Browser: one activation primitive in `browserTap.ts`; visual fallback rejects stale shots and needs one-time consent; tab messages are bound to tab id and epoch; switching tabs cancels pending work; risky-action consent shows a safe destination without query, fragment or credentials.
+- Agent Mode and execution: deterministic preflight creates a managed goal and plan for clear multi-step requests, returns plain blockers for missing capability, and keeps one-step requests normal. A thrown irreversible side-effect step becomes `pending_reconciliation` and is not replayed after resume. Coding-only tools now require the effective Coder agent in both the tool list and runtime gate.
+- HTML limits: `parseBoundedHtml` checks 2M characters, depth 64, 30k elements and 16k tag characters, removes scripts/styles/comments and reads responses with a hard ceiling. Used for `read_url` and Gemini/external history import. npm lockfile is unchanged; advisories remain triaged.
+- Models and settings: one Models hub with Installed, Discover, Providers, Backup and Performance tabs; Settings keeps one Models row plus task-based shortcuts; app search finds the hub.
+- Work and runtime state: persistent Work indicator on Home and Chat with task drawer actions; runtime capability panel in Help shows Available, Setup Needed, Unsupported, Temporarily Unavailable and Requires Approval from local facts.
+- Art: ten Shelly states now use new generated art matching the supplied pictures (approved, warning, planning, writing, research, review, offline, sleeping, settings, desk). Offline is a separate variant, making 17 variants and 51 asset files. Eighteen built-in work, specialist and pal agents have distinct generated 256x256 portraits; the phone assistant keeps Shelly. Provenance is in `docs/SHELLY_ART_PROVENANCE.md`.
+- Tests and hygiene: `jest.setup.ts` clears leftover real intervals after each test file and Core Audit warns if a worker still exits uncleanly. Added browser, preflight, reconciliation, HTML limit, Models hub, Work overview, runtime capability and art tests. Local checks: TypeScript, ESLint, generated Settings index, dependency-cruiser and focused Jest batches passed. Full Core Audit result and preview build IDs are recorded in `docs/FINAL_CANDIDATE_RELEASE_LEDGER_2026-12-24.md`.
+- Still open or unverified: native browser screenshot capture and image locator, background/costly consent gate and 25-step kill/resume run, real device/provider/two-device/Windows checks, lockfile dependency upgrades, on-device visual review, chat context menu, one-file Windows packaging and real stable evidence files.
+
 ## Second audit pass (23 December 2026)
 
 Findings from `Atlantis_Current_Development_Finalization_Audit_2026-12-23_v2` were reviewed against the current tree. Fixes in this pass:

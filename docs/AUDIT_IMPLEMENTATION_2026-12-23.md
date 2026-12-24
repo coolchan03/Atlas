@@ -13,6 +13,12 @@ Wave 2 commit: `933e9acff5cd521e3aaffd528c70bf86c0718c90`; this documentation sy
 - Test folders: `__tests__/unit/<area>` and `__tests__/integration/<area>`. Paths below are relative to the repository root.
 - `.hermes-ref` was removed before wave 1. Wave 1 was committed as `95ff705e3`. Wave 2 was committed as `933e9acf`; CI runs for that commit had not been observed when this file was updated. The wave 2 status is at the end of this file.
 
+## Final candidate pass (24 December 2026)
+
+Source: `Atlantis_Final_Candidate_Release_Audit_and_Last_Build_Instructions_2026-12-23.md` (L01-L35, G01-G65). Code commit: `7f95de3db76e3790a71196e27358ba180572b5d8`. Per-finding status with tests is in `docs/FINAL_CANDIDATE_AUDIT_2026-12-24.md`; the 65-scenario sheet and device-feedback sheet are in `docs/FINAL_CANDIDATE_ACCEPTANCE_2026-12-24.md`; preview run IDs are in `docs/FINAL_CANDIDATE_RELEASE_LEDGER_2026-12-24.md`. No G scenario is marked Pass and no stable release is claimed.
+
+The earlier tables below record waves 1 and 2 and v2. Where this pass supersedes them: distinct built-in agent portraits (L08) are now bundled; browser one-shot tap and tab binding (L01, L06) are fixed in code; Agent Mode preflight/plan and uncertain-side-effect reconciliation (L04, L05) exist; coding policy requires the effective Coder (L15); HTML parsing is bounded (L17); one Models hub (L24), Work indicator (L33) and Help runtime capability panel (L29) are added; Pause/Stop semantics are decided. Real device, provider, crash, visual and performance evidence is still missing.
+
 ## A. Autonomous work and durable execution
 
 | ID | Requirement | Status | Files and evidence | Residual risk / next step |

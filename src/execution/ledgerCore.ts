@@ -7,23 +7,34 @@ import type {
   LedgerStorage, ReconciliationItem, ScopedGrant, StepActionContext, StepIntent, StepOnceResult, StepRunInput,
 } from './types';
 import {
-  GRANT_TTL_MS, LEDGER_STORAGE_KEY, MAX_APPROVAL_AGE_MS, MAX_JOB_TEXT, MAX_LEDGER_JOBS, clipText, committedReceipt,
-  emptyLedgerState, hasPendingReconciliation, hashInput, intentIrreversible, makeJob, nextStatusForControl, pushLog,
-  recoverInterrupted, setStep, touch, trimJobs, upsertStep,
+  GRANT_TTL_MS, LEDGER_STORAGE_KEY, MAX_APPROVAL_AGE_MS, MAX_JOB_TEXT, MAX_LEDGER_JOBS, RECONCILE_NOTE, actionToken, clipText, committedReceipt,
+  emptyLedgerState, hasPendingReconciliation, hashInput, intentIrreversible, isIrreversibleTool, makeJob, nextStatusForControl, pushLog,
+  recoverInterrupted, setStep, touch, trimJobs, uncertainStepFor, upsertStep,
 } from './ledgerRules';
-
-const RECONCILE_NOTE = 'Stopped for review: an external action may have completed before the app closed. Check it and record the outcome before resuming.';
-const actionToken = (jobId: string, key: string, tool: string): string => `op-${hashInput({ jobId, key, tool }).slice(0, 16)}`;
-
-/** A pending review step, or an earlier uncertain irreversible attempt of this step, that must stop a replay. */
-function uncertainStepFor(job: DurableJob, stepId: string): JobStep | undefined {
-  const pending = job.steps.find((s) => s.status === 'pending_reconciliation');
-  if (pending) return pending;
-  return job.steps.find((s) => s.id === stepId && !s.receipt && s.status !== 'failed' && !!s.intent && intentIrreversible(s.intent));
-}
 
 export * from './ledgerRules';
 
+/** Records a thrown step safely: an irreversible action stops for review, while a safe step becomes a retryable failure. */
+async function recordStepFailure(ledger: ExecutionLedger, failure: { jobId: string; stepId: string; error: unknown }): Promise<void> {
+  const message = failure.error instanceof Error ? failure.error.message : String(failure.error);
+  const current = await ledger.getJob(failure.jobId);
+  const recorded = current?.steps.find((s) => s.id === failure.stepId);
+  if (recorded?.intent && intentIrreversible(recorded.intent)) {
+    // The action started and then failed or was interrupted. Its external outcome is unknown, so never retry it blindly.
+    await ledger.markPendingReconciliation(failure.jobId, failure.stepId, `The action stopped with an error after it started (${clipText(message, 200)}). Its outcome is unknown. Check whether it completed before trying again.`);
+    return;
+  }
+  await ledger.failStep(failure.jobId, failure.stepId, message);
+}
+
+/** Returns a blocked result when an earlier uncertain external action must be reviewed first. */
+async function pendingStepResult<T>(ledger: ExecutionLedger, input: { jobId: string; job: DurableJob; stepId: string }): Promise<StepOnceResult<T> | null> {
+  const uncertain = uncertainStepFor(input.job, input.stepId); // reviewed steps never replay
+  if (!uncertain) return null;
+  const reason = uncertain.pendingReason ?? RECONCILE_NOTE;
+  if (uncertain.status !== 'pending_reconciliation') await ledger.markPendingReconciliation(input.jobId, uncertain.id, reason);
+  return { reused: false, blocked: true, reason };
+}
 let grantSequence = 0;
 
 /** Persisted ledger with serialized writes and restart recovery. */
@@ -368,16 +379,14 @@ export class ExecutionLedger {
     const job = await this.getJob(jobId);
     if (!job) throw new Error('This job is no longer in the ledger.');
     const key = step.idempotencyKey ?? `${jobId}:${step.id}`;
-    const uncertain = uncertainStepFor(job, step.id);
-    if (uncertain) {
-      const reason = uncertain.pendingReason ?? RECONCILE_NOTE;
-      if (uncertain.status !== 'pending_reconciliation') await this.markPendingReconciliation(jobId, uncertain.id, reason);
-      return { reused: false, blocked: true, reason };
-    }
+    const blocked = await pendingStepResult<T>(this, { jobId, job, stepId: step.id });
+    if (blocked) return blocked;
     const done = committedReceipt(job, key) ?? (step.receiptKey ? committedReceipt(job, step.receiptKey) : undefined);
     if (done) return { reused: true, receipt: done };
     const token = step.idempotencyToken ?? actionToken(jobId, key, step.tool ?? 'step');
-    await this.recordStepIntent(jobId, { ...step, idempotencyKey: key, idempotencyToken: token });
+    // A generic step with no tool is a safe local step. A named tool uses its own side-effect rule unless the caller set one.
+    const irreversible = step.irreversible ?? (step.tool ? isIrreversibleTool(step.tool) : false);
+    await this.recordStepIntent(jobId, { ...step, irreversible, idempotencyKey: key, idempotencyToken: token });
     try {
       const context: StepActionContext = { jobId, stepId: step.id, idempotencyKey: key, idempotencyToken: token };
       const out = await action(context);
@@ -388,7 +397,7 @@ export class ExecutionLedger {
       });
       return { reused: false, value: out.value, ...(receipt ? { receipt } : {}) };
     } catch (error) {
-      await this.failStep(jobId, step.id, error instanceof Error ? error.message : String(error));
+      await recordStepFailure(this, { jobId, stepId: step.id, error });
       throw error;
     }
   }

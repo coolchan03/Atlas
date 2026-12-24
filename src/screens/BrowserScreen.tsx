@@ -8,6 +8,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { browserService, normalizeBrowseUrl, BrowserBridge } from '../services/browser/browserService';
 import { loadPageScript } from '../services/browser/pageScript';
+import { tapScript } from '../services/browser/browserTap';
 import { useSiteGrants } from '../services/browser/siteGrants';
 import { useBrowserHandoff } from '../services/browser/browserHandoff';
 import { isAllowedBrowserNavigation } from '../services/tools/urlSafety';
@@ -18,14 +19,6 @@ const INITIAL_TAB = { id: 'tab-1', url: START_PAGE, title: '' };
 const BLANK_PAGE = /^about:blank\/?$/i;
 
 interface BrowserTabView { id: string; url: string; title: string }
-
-/** Builds a coordinate tap script. Screenshot pixels are scaled to the page's CSS viewport before the tap. */
-function tapScript(x: number, y: number, shot?: { width: number; height: number } | null): string {
-  const scale = shot && shot.width > 0 && shot.height > 0
-    ? `var cx = ${x} * ((window.innerWidth || ${shot.width}) / ${shot.width}); var cy = ${y} * ((window.innerHeight || ${shot.height}) / ${shot.height});`
-    : `var cx = ${x}; var cy = ${y};`;
-  return `(function(){try{${scale} var el=document.elementFromPoint(cx,cy); if(!el){return;} try{el.scrollIntoView({block:'center',inline:'nearest'});}catch(e0){} var r=el.getBoundingClientRect(); var tx=r.left+r.width/2, ty=r.top+r.height/2; ['mousedown','mouseup','click'].forEach(function(t){el.dispatchEvent(new MouseEvent(t,{bubbles:true,clientX:tx,clientY:ty}));}); if(typeof el.click==='function') el.click();}catch(e){}})(); true;`;
-}
 
 /**
  * The browser Atlas can use for you. The person sees and drives it too: log in to a site here
@@ -43,7 +36,6 @@ export const BrowserScreen: React.FC = () => {
   activeIdRef.current = activeId;
   const nextId = useRef(1);
   const loaded = useRef<Set<string>>(new Set([INITIAL_TAB.id]));
-  const shotSize = useRef<{ width: number; height: number } | null>(null);
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState('');
@@ -52,16 +44,43 @@ export const BrowserScreen: React.FC = () => {
   const revoke = useSiteGrants((st) => st.revoke);
   const handoff = useBrowserHandoff();
 
+  const showTab = (id: string) => {
+    const tab = tabsRef.current.find((t) => t.id === id);
+    if (!tab) return;
+    const changed = activeIdRef.current !== id;
+    activeIdRef.current = id;
+    setActiveId(id);
+    setAddress(tab.url === START_PAGE ? '' : tab.url);
+    setNote('');
+    if (changed) browserService.tabChanged(tab.url);
+  };
+
+  const closeTab = (id: string) => {
+    delete webRefs.current[id];
+    loaded.current.delete(id);
+    let remaining = tabsRef.current.filter((t) => t.id !== id);
+    if (remaining.length === 0) {
+      const blank: BrowserTabView = { id: `tab-${(nextId.current += 1)}`, url: START_PAGE, title: '' };
+      loaded.current.add(blank.id);
+      remaining = [blank];
+    }
+    tabsRef.current = remaining;
+    setTabs(remaining);
+    browserService.hostTabClosed(id);
+    if (activeIdRef.current === id) showTab(remaining[0].id);
+  };
+
+  const addBlankTab = () => {
+    const id = `tab-${(nextId.current += 1)}`;
+    const tab: BrowserTabView = { id, url: START_PAGE, title: '' };
+    const next = [...tabsRef.current, tab];
+    tabsRef.current = next;
+    setTabs(next);
+    showTab(id);
+  };
+
   useEffect(() => {
     const activeWeb = () => webRefs.current[activeIdRef.current];
-    const showTab = (id: string) => {
-      const tab = tabsRef.current.find((t) => t.id === id);
-      if (!tab) return;
-      activeIdRef.current = id;
-      setActiveId(id);
-      setAddress(tab.url === START_PAGE ? '' : tab.url);
-      setNote('');
-    };
     const bridge: BrowserBridge = {
       load: (url) => activeWeb()?.injectJavaScript(loadPageScript(url)),
       run: (script) => activeWeb()?.injectJavaScript(script),
@@ -75,24 +94,10 @@ export const BrowserScreen: React.FC = () => {
         return id;
       },
       switchTab: (id) => showTab(id),
-      closeTab: (id) => {
-        delete webRefs.current[id];
-        loaded.current.delete(id);
-        let remaining = tabsRef.current.filter((t) => t.id !== id);
-        if (remaining.length === 0) {
-          const blank: BrowserTabView = { id: `tab-${(nextId.current += 1)}`, url: START_PAGE, title: '' };
-          loaded.current.add(blank.id);
-          remaining = [blank];
-        }
-        tabsRef.current = remaining;
-        setTabs(remaining);
-        if (activeIdRef.current === id) showTab(remaining[0].id);
-      },
+      closeTab,
       activeTabId: () => activeIdRef.current,
       tapAt: (x, y) => {
-        const web = activeWeb();
-        const script = tapScript(x, y, shotSize.current);
-        web?.injectJavaScript(script);
+        activeWeb()?.injectJavaScript(tapScript(x, y));
       },
     };
     browserService.attach(bridge);
@@ -132,7 +137,10 @@ export const BrowserScreen: React.FC = () => {
     browserService.pageLoaded(url);
   };
 
-  const onMessage = (event: WebViewMessageEvent) => browserService.receive(event.nativeEvent.data);
+  const onMessage = (tab: BrowserTabView, event: WebViewMessageEvent) => {
+    const senderUrl = (event.nativeEvent as { url?: string }).url || (tab.url !== START_PAGE ? tab.url : '');
+    browserService.receive(event.nativeEvent.data, { tabId: tab.id, ...(senderUrl ? { url: senderUrl } : {}) });
+  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="browser-screen">
@@ -166,12 +174,7 @@ export const BrowserScreen: React.FC = () => {
           return (
             <View key={tab.id} style={[styles.tab, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.surface : colors.background }]}>
               <TouchableOpacity
-                onPress={() => {
-                  activeIdRef.current = tab.id;
-                  setActiveId(tab.id);
-                  setAddress(tab.url === START_PAGE ? '' : tab.url);
-                  setNote('');
-                }}
+                onPress={() => showTab(tab.id)}
                 accessibilityRole="button"
                 accessibilityLabel={`Show tab: ${label}`}
                 accessibilityState={{ selected }}
@@ -181,24 +184,7 @@ export const BrowserScreen: React.FC = () => {
                 <Text numberOfLines={1} style={[styles.tabText, { color: selected ? colors.text : colors.textSecondary }]}>{label}</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => {
-                  delete webRefs.current[tab.id];
-                  loaded.current.delete(tab.id);
-                  let remaining = tabsRef.current.filter((t) => t.id !== tab.id);
-                  if (remaining.length === 0) {
-                    const blank: BrowserTabView = { id: `tab-${(nextId.current += 1)}`, url: START_PAGE, title: '' };
-                    loaded.current.add(blank.id);
-                    remaining = [blank];
-                  }
-                  tabsRef.current = remaining;
-                  setTabs(remaining);
-                  if (activeIdRef.current === tab.id) {
-                    const pick = remaining[0];
-                    activeIdRef.current = pick.id;
-                    setActiveId(pick.id);
-                    setAddress(pick.url === START_PAGE ? '' : pick.url);
-                  }
-                }}
+                onPress={() => closeTab(tab.id)}
                 accessibilityRole="button"
                 accessibilityLabel={`Close tab: ${label}`}
                 hitSlop={8}
@@ -211,17 +197,7 @@ export const BrowserScreen: React.FC = () => {
           );
         })}
         <TouchableOpacity
-          onPress={() => {
-            const id = `tab-${(nextId.current += 1)}`;
-            const tab: BrowserTabView = { id, url: START_PAGE, title: '' };
-            const next = [...tabsRef.current, tab];
-            tabsRef.current = next;
-            setTabs(next);
-            activeIdRef.current = id;
-            setActiveId(id);
-            setAddress('');
-            setNote('');
-          }}
+          onPress={addBlankTab}
           accessibilityRole="button"
           accessibilityLabel="New tab"
           style={styles.newTab}
@@ -273,7 +249,7 @@ export const BrowserScreen: React.FC = () => {
             onLoadEnd={(e) => onLoadEnd(tab, e.nativeEvent.url)}
             onNavigationStateChange={(nav) => onNavigation(tab, nav)}
             onShouldStartLoadWithRequest={(req) => isAllowedBrowserNavigation(req.url)}
-            onMessage={onMessage}
+            onMessage={(event) => onMessage(tab, event)}
             testID={index === 0 ? 'browser-web' : `browser-web-${tab.id}`}
             accessibilityLabel={`Browser page ${index + 1}`}
           />

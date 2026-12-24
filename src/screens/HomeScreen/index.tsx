@@ -41,6 +41,7 @@ import { startAgentChat } from '../../chats/startAgentChat';
 import { startCodingChat } from '../../chats/startCodingChat';
 import { AppTopHeader } from '../../components/AppTopHeader';
 import { HomeGuidedWorkflows } from './HomeGuidedWorkflows';
+import { WorkIndicator } from '../../workcenter/WorkIndicator';
 import { HomeAgentsSection, HomeCustomizePanel, HomeProjectsSection, HomeTasksSection, HomeToolsSection } from './HomeSections';
 import { arrangeHomeSections, useHomeLayout, type HomeSectionId } from './homeSections';
 import { useShellNav } from '../../design/useShellNav';
@@ -303,6 +304,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             onCode={() => openWith(startCodingChat)}
             onContinue={recentConversations[0] ? () => continueChat(recentConversations[0].id) : undefined}
             continueLabel={recentConversations[0]?.title}
+          />
+
+          <WorkIndicator
+            testID="home-work-indicator"
+            onNavigate={(screen, params) => (navigation.navigate as (name: string, args?: Record<string, unknown>) => void)(screen, params)}
           />
 
           <HomeGuidedWorkflows navigation={navigation as any} />

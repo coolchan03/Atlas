@@ -19,6 +19,17 @@ const SIDE_EFFECT_RISKS = new Set(['write', 'send', 'edit', 'execute']);
 
 export const emptyLedgerState = (): LedgerState => ({ version: 1, jobs: [], approvals: {}, grants: {} });
 
+export const RECONCILE_NOTE = 'Stopped for review: an external action may have completed before the app closed. Check it and record the outcome before resuming.';
+
+export const actionToken = (jobId: string, key: string, tool: string): string => `op-${hashInput({ jobId, key, tool }).slice(0, 16)}`;
+
+/** A pending review step, or an earlier uncertain irreversible attempt of this step, that must stop a replay. */
+export function uncertainStepFor(job: DurableJob, stepId: string): JobStep | undefined {
+  const pending = job.steps.find((s) => s.status === 'pending_reconciliation');
+  if (pending) return pending;
+  return job.steps.find((s) => s.id === stepId && !s.receipt && s.status !== 'failed' && !!s.intent && intentIrreversible(s.intent));
+}
+
 export const clipText = (text: string, max = MAX_JOB_TEXT): string => text.length > max ? `${text.slice(0, max)}…` : text;
 
 /** Stable hash for tool arguments (order-independent keys), so the same call gets the same idempotency key. Pure. */
@@ -136,7 +147,6 @@ export function recoverInterrupted(state: LedgerState, now: number): { state: Le
   const recovered: string[] = [];
   const expiredApprovals: string[] = [];
   const approvals = { ...state.approvals };
-  const RECONCILE_NOTE = 'Stopped for review: an external action may have completed before the app closed. Check it and record the outcome before resuming.';
   const jobs = state.jobs.map((job) => {
     let next = job;
     const steps = job.steps.map((step) => {

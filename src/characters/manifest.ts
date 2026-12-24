@@ -32,6 +32,7 @@ const MAIN_STATE: Record<ShellyVariant, ShellyStateId | null> = {
   desk: 'working',
   sleeping: 'paused',
   joyful: 'voice',
+  offline: 'offline',
 };
 
 const assetId = (variant: ShellyVariant, sizeClass: CharacterSizeClass): string =>

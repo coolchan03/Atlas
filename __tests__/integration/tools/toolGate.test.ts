@@ -74,6 +74,27 @@ describe('tool approval policy', () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it('uses one coding rule for a coding workspace with a non-Coder agent, and allows the Coder (L15)', async () => {
+    useChatStore.setState({
+      conversations: [{ id: 'coding-workspace-chat', kind: 'coding', agentId: 'writer', messages: [] }],
+      activeConversationId: null,
+    } as never);
+    const run = jest.fn(async () => doneResult('coding_task'));
+    const call: ToolCall = { id: 'ws-code', name: 'coding_task', arguments: { task: 'write a small file' } };
+    const refused = await runGatedTool(call, 'coding-workspace-chat', run);
+    expect(run).not.toHaveBeenCalled();
+    expect(refused.error).toMatch(/available only to the Coder agent/);
+
+    useChatStore.setState({
+      conversations: [{ id: 'coding-workspace-chat', kind: 'coding', agentId: 'coder', messages: [] }],
+      activeConversationId: null,
+    } as never);
+    startTurn('coding-workspace-chat');
+    const allowed = await runGatedTool(call, 'coding-workspace-chat', run);
+    expect(allowed.error).toBeUndefined();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('runs harmless read tools such as calculator and the current date without any prompt', async () => {
     const run = jest.fn(async () => doneResult('tool'));
     await runGatedTool({ id: 'calc', name: 'calculator', arguments: { expression: '2+2' } }, CHAT, run);

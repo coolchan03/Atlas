@@ -3,21 +3,23 @@
  * illustration from the shared Shelly art pack. A custom portrait or chosen portrait id wins first, then the
  * built-in role map, then the category fallback, and finally the product mascot.
  */
+import type { ImageSourcePropType } from 'react-native';
 import type { ShellyVariant } from '../assistant/ShellyArt';
 import type { Agent } from './agentTypes';
 import { BUILT_IN_AGENT_IDS, isHiddenAgent, isPal } from './agentRules';
+import { BUILTIN_AGENT_PORTRAIT_ART } from './builtinPortraitArt';
 
 export { BUILT_IN_AGENT_IDS } from './agentRules';
 
 export const AGENT_PORTRAIT_VARIANTS: readonly ShellyVariant[] = [
   'mascot', 'research', 'coding', 'learning', 'planning', 'celebrate', 'review', 'writing',
-  'alert', 'warning', 'urgent', 'approved', 'settings', 'desk', 'sleeping', 'joyful',
+  'alert', 'warning', 'urgent', 'approved', 'settings', 'desk', 'sleeping', 'joyful', 'offline',
 ];
 
 export const PORTRAIT_LABELS: Record<ShellyVariant, string> = {
   mascot: 'Default', research: 'Research', coding: 'Coding', learning: 'Learning', planning: 'Planning',
   celebrate: 'Celebrate', review: 'Review', writing: 'Writing', alert: 'Alert', warning: 'Warning',
-  urgent: 'Urgent', approved: 'Approved', settings: 'Settings', desk: 'Desk', sleeping: 'Sleeping', joyful: 'Joyful',
+  urgent: 'Urgent', approved: 'Approved', settings: 'Settings', desk: 'Desk', sleeping: 'Sleeping', joyful: 'Joyful', offline: 'Offline',
 };
 
 /** Every prominent built-in work agent and pal has a different picture. Hidden specialists may reuse a template. */
@@ -53,6 +55,8 @@ export interface ResolvedAgentPortrait {
   variant: ShellyVariant;
   portraitId: string;
   style: 'mascot' | 'portrait';
+  /** Dedicated bundled picture for this built-in agent, when it has one and no portrait id override is set. */
+  bundledSource?: ImageSourcePropType;
 }
 
 const BUILT_IN_IDS = new Set(BUILT_IN_AGENT_IDS);
@@ -90,11 +94,13 @@ export function agentPortraitVariant(agent: AgentPortraitLike): ShellyVariant {
   return agentPortraitId(agent) as ShellyVariant;
 }
 
-/** Resolve a custom image, its fallback variant and framing in one place. */
+/** Resolve a custom image, a chosen variant, dedicated built-in art, or the fallback variant. */
 export function resolveAgentPortrait(agent: AgentPortraitLike): ResolvedAgentPortrait {
   const variant = agentPortraitVariant(agent);
   const style = agent.portraitStyle === 'portrait' ? 'portrait' : 'mascot';
+  const wantsDedicated = !isValidPortraitId(agent.portraitId) && isBuiltInAgent(agent.id);
+  const bundledSource = wantsDedicated ? BUILTIN_AGENT_PORTRAIT_ART[agent.id] : undefined;
   const uri = typeof agent.portraitUri === 'string' ? agent.portraitUri.trim() : '';
-  if (uri) return { custom: true, uri, variant, portraitId: variant, style };
-  return { custom: false, variant, portraitId: variant, style };
+  if (uri) return { custom: true, uri, variant, portraitId: variant, style, bundledSource };
+  return { custom: false, variant, portraitId: variant, style, bundledSource };
 }

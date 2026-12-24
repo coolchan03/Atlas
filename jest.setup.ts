@@ -616,3 +616,26 @@ afterEach(() => {
   const g = globalThis as unknown as { __RTL_CLEANUP__?: () => void };
   if (g.__RTL_CLEANUP__) { try { g.__RTL_CLEANUP__(); } catch { /* already torn down */ } g.__RTL_CLEANUP__ = undefined; }
 });
+
+// L16: long-running app timers (the crash journal heartbeat, live alert poller and similar singletons) can be
+// started by module imports or mounted screens during a test. Track real intervals and clear any left over at the
+// end of the test file so a worker can exit cleanly without relying on Jest's forced worker shutdown. Fake timers
+// replace these globals while active and restore them afterwards, so timer tests keep their own behaviour.
+const realSetInterval = globalThis.setInterval.bind(globalThis) as typeof setInterval;
+const realClearInterval = globalThis.clearInterval.bind(globalThis) as typeof clearInterval;
+const trackedIntervals = new Set<ReturnType<typeof setInterval>>();
+globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
+  const handle = realSetInterval(...args);
+  trackedIntervals.add(handle);
+  return handle;
+}) as typeof setInterval;
+globalThis.clearInterval = ((handle?: ReturnType<typeof setInterval>) => {
+  if (handle !== undefined) {
+    trackedIntervals.delete(handle);
+    realClearInterval(handle);
+  }
+}) as typeof clearInterval;
+afterAll(() => {
+  for (const handle of trackedIntervals) realClearInterval(handle);
+  trackedIntervals.clear();
+});

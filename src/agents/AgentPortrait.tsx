@@ -28,7 +28,9 @@ export const AgentPortrait: React.FC<AgentPortraitProps> = ({
 
   const art = showCustom
     ? <Image testID={`${testID}-image`} source={{ uri: resolved.uri }} onError={() => setFailedUri(resolved.uri ?? null)} resizeMode={resolved.style === 'portrait' ? 'cover' : 'contain'} style={{ width: size, height: size, borderRadius: radius }} />
-    : <ShellyArt size={size} variant={resolved.variant} decorative testID={`${testID}-art`} />;
+    : resolved.bundledSource
+      ? <Image testID={`${testID}-art`} source={resolved.bundledSource} resizeMode="contain" style={{ width: size, height: size, borderRadius: radius }} />
+      : <ShellyArt size={size} variant={resolved.variant} decorative testID={`${testID}-art`} />;
 
   if (decorative) {
     return <View testID={testID} style={[styles.box, { width: size, height: size, borderRadius: radius }]}>{art}</View>;

@@ -10,6 +10,7 @@ import { useWideLayout } from '../hooks/useWideLayout';
 import { agentHelpBody, browserHelpBody } from '../assistant/agentModeCopy';
 import { codingHelpBody } from '../coding/codingModeCopy';
 import { currentTarget } from '../platform/featureSupport';
+import { RuntimeCapabilityPanel } from '../capabilities/RuntimeCapabilityPanel';
 
 /** What Agent mode can do here, named on the Start here card. */
 function startHelpBody(): string {
@@ -54,6 +55,7 @@ export const HelpScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={[styles.content, wide.column, wide.isWide && styles.wideGrid]}>
+        <RuntimeCapabilityPanel fullWidth={wide.isWide} />
         {SECTIONS.map((base) => ({
           ...base,
           body: base.id === 'agent' ? agentHelpBody() : base.id === 'browser' ? browserHelpBody() : base.id === 'coding' ? codingHelpBody() : base.id === 'start' ? startHelpBody() : base.body,

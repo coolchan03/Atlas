@@ -24,17 +24,17 @@ Tested on: Windows PC, Android phone, and the web app. Items are open unless not
 | 4 | Windows | Real SearXNG and voice cloner servers need to be added to the desktop app. | Built in code; not tested on a PC |
 | 5 | Both | Let the user save a resume and CV in the app so it can be uploaded to a job application. | Built in code (Resume tools, save to Downloads); needs a device check |
 | 6 | Both | "Convert bank statement to CSV" does not work: the AI only describes the steps instead of doing them. | Part fixed: statement_to_csv reads the file; tested on text only, needs a real PDF check |
-| 7 | Both | When the user asks the AI explicitly to look something up, it refuses to use the web tool. | Open |
+| 7 | Both | When the user asks the AI explicitly to look something up, it refuses to use the web tool. | Fixed in code (research routing and prompt directive); needs a live model check |
 | 8 | Both | Typing while the AI is replying stops the user from typing again until they tap the text box. | Fixed in code (stable composer key); needs a device check |
-| 9 | Both | A Pause AI button is needed. | Open |
+| 9 | Both | A Pause AI button is needed. | Fixed in code (Pause keeps the partial reply and resumes; Stop cancels); needs a device check |
 | 10 | Both | Long-press (phone) and right-click (Windows) on a chat need more options. | Open |
 | 11 | Both | Agent mode, where the AI takes control of the computer, is missing. | Partly built: Windows screen tools; needs a Windows check. Android control is not built |
 | 12 | Both | Syncing with a new device flags the default folders as a conflict, even though they are empty on one device. | Open |
 | 13 | Android | The home screen on large screens has two columns, one very long and one very short. | Open |
 | 14 | Windows | The Chats screen needs a more modern, sleeker look. | Open |
-| 15 | Both | Sub-folders inside projects cannot be seen. | Open |
+| 15 | Both | Sub-folders inside projects cannot be seen. | Built in code (nested folder drilldown); needs a device check |
 | 16 | Both | Job Applications needs to be rebuilt. (1) Read an uploaded resume, cover letter or CV automatically, say what should change, and offer to make the change, without showing the text in a box. (2) Combine with an automatic job search and a short quiz on positions, pay type and similar, with suggested job titles. (3) Auto-apply and tailor the resume to each job, asking the user questions when needed. (4) Its own business folder type to track each company and position applied for. (5) Research a company and find someone senior to send a polite email to about the job. | Open |
-| 17 | Both | Each client needs a sub-folder inside the business project. | Open |
+| 17 | Both | Each client needs a sub-folder inside the business project. | Built in code (nested folder drilldown and project layout); needs a device check |
 | 18 | Both | Project folder: the name shows one character per line, and the top has two cluttered headers. | Open |
 | 19 | Both | Coding agent is blocked by the remove/pause-all-tools control, so the user cannot code while it is on. | Part fixed; needs a phone check |
 | 20 | Windows | Android home-screen widgets appear in the Windows version. They should not. | Open |

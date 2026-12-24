@@ -1,4 +1,4 @@
-import { classifyAction, isAlwaysSensitive, labelRisk } from '../../../src/services/browser/actionRisk';
+import { actionDestination, classifyAction, isAlwaysSensitive, labelRisk } from '../../../src/services/browser/actionRisk';
 import { isSensitive, riskReason, type PageElement } from '../../../src/services/browser/pageSnapshot';
 
 const el = (over: Partial<PageElement>): PageElement => ({ id: 1, kind: 'button', label: '', ...over });
@@ -53,6 +53,19 @@ describe('semantic web action risk (B07)', () => {
     const typed = classifyAction(el({ kind: 'field', label: 'Email', inputType: 'email', inForm: true, formAction: 'https://example.com/login' }), 'click');
     expect(typed.reason).toBeNull();
     expect(classifyAction(el({ kind: 'choice', label: 'Remember me', inputType: 'checkbox', inForm: true, formAction: 'https://example.com/login' }), 'click').reason).toBeNull();
+  });
+
+  it('shows a safe destination for sensitive targets without leaking query values', () => {
+    expect(actionDestination({ kind: 'link', label: 'Pay', href: 'https://shop.example/checkout?token=secret#pay' })).toBe('https://shop.example/checkout');
+    expect(actionDestination({ kind: 'link', label: 'Write', href: 'mailto:help@example.com' })).toBe('mailto:help@example.com');
+    expect(actionDestination({ kind: 'button', label: 'Pay', formAction: 'https://shop.example/checkout?session=abc' })).toBe('https://shop.example/checkout');
+    expect(actionDestination({ kind: 'link', label: 'Buy', href: 'javascript:alert(1)' })).toBe('');
+    expect(classifyAction(el({ kind: 'link', label: 'Delete account', href: 'https://shop.example/account/delete?key=secret' }), 'click')).toMatchObject({
+      category: 'delete', sensitive: true, neverAuto: true, destination: 'https://shop.example/account/delete',
+    });
+    expect(classifyAction(el({ kind: 'field', label: 'Email', inputType: 'email', formAction: 'https://shop.example/delete?token=x' }), 'submit')).toMatchObject({
+      destination: 'https://shop.example/delete',
+    });
   });
 
   it('exposes matching snapshot helpers and always asks for form submits', () => {

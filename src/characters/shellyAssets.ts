@@ -86,4 +86,9 @@ export const SHELLY_VARIANT_SOURCES: Record<ShellyVariant, ShellyVariantSources>
     card: require('../assets/shelly/card/joyful.png'),
     hero: require('../assets/shelly/joyful.png'),
   },
+  offline: {
+    tiny: require('../assets/shelly/tiny/offline.png'),
+    card: require('../assets/shelly/card/offline.png'),
+    hero: require('../assets/shelly/offline.png'),
+  },
 };

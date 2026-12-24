@@ -68,6 +68,7 @@ export type RootStackParamList = {
   Maps: undefined;
   AtlasHub: undefined;
   MyModels: undefined;
+  ModelHub: { tab?: 'installed' | 'discover' | 'providers' | 'backup' | 'performance' } | undefined;
   ModelTest: { modelId: string };
   ProjectChats: { projectId: string };
   KnowledgeBase: { projectId: string };

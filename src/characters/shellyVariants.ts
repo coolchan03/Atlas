@@ -17,7 +17,8 @@ export type ShellyVariant =
   | 'settings'
   | 'desk'
   | 'sleeping'
-  | 'joyful';
+  | 'joyful'
+  | 'offline';
 
 export const SHELLY_VARIANTS: ShellyVariant[] = [
   'mascot',
@@ -36,4 +37,5 @@ export const SHELLY_VARIANTS: ShellyVariant[] = [
   'desk',
   'sleeping',
   'joyful',
+  'offline',
 ];

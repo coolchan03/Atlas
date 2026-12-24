@@ -28,10 +28,10 @@ describe('character art assets and manifest', () => {
     }
   });
 
-  it('covers all 16 variants and all 18 states with unique ids', () => {
-    expect(SHELLY_VARIANTS).toHaveLength(16);
-    expect(new Set(CHARACTER_MANIFEST.assets.map((asset) => asset.variant)).size).toBe(16);
-    expect(CHARACTER_MANIFEST.assets).toHaveLength(48);
+  it('covers all 17 variants and all 18 states with unique ids', () => {
+    expect(SHELLY_VARIANTS).toHaveLength(17);
+    expect(new Set(CHARACTER_MANIFEST.assets.map((asset) => asset.variant)).size).toBe(17);
+    expect(CHARACTER_MANIFEST.assets).toHaveLength(51);
     expect(CHARACTER_MANIFEST.states).toHaveLength(18);
     expect(CHARACTER_MANIFEST.states.map((entry) => entry.id)).toEqual(SHELLY_STATE_IDS);
     const ids = CHARACTER_MANIFEST.assets.map((asset) => asset.id);
@@ -110,7 +110,7 @@ describe('character art resolver', () => {
     expect(resting.variant).toBe('warning');
     expect(resting.usedFallback).toBe(true);
     const offline = resolveShellyArt({ state: 'offline', variant: 'research', requestedSize: 96 });
-    expect(offline.variant).toBe('sleeping');
+    expect(offline.variant).toBe('offline');
     const voice = resolveShellyArt({ state: 'voice', variant: 'desk' });
     expect(voice.variant).toBe('joyful');
     expect(voice.accessibilityLabel).toBe('Shelly: Voice mode');

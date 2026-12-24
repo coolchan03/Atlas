@@ -2,6 +2,14 @@
 
 Last checked in code: 22 December 2026 for the list below. Audit work on 23 December 2026 is in the section at the top and in `docs/AUDIT_IMPLEMENTATION_2026-12-23.md`. This file lists what is still open and what is already built. It does not claim a device, Windows or browser test. See `docs/KNOWN_ISSUES.md`, `docs/CHANGELOG.md` and `docs/RELEASE_AUDIT_2026-12-22.md`.
 
+## Final candidate pass, 24 December 2026 (code commit `7f95de3db76e3790a71196e27358ba180572b5d8`)
+
+Status per L01-L35 is in `docs/FINAL_CANDIDATE_AUDIT_2026-12-24.md`; the G01-G65 and device-feedback sheets are in `docs/FINAL_CANDIDATE_ACCEPTANCE_2026-12-24.md`; preview run IDs are in `docs/FINAL_CANDIDATE_RELEASE_LEDGER_2026-12-24.md`.
+
+- Built in code with focused tests: browser one-shot activation, tab id/epoch binding and cancel on switch, safe consent destination; Agent Mode deterministic preflight, automatic managed goal and plan for multi-step tasks, plain blockers and uncertain irreversible step reconciliation; coding tools require the effective Coder in list and runtime gate; bounded HTML parsing and response ceiling; one Models hub with task search; Work indicator on Home and Chat; Help runtime capability panel; ten new Shelly state pictures (with separate offline variant) and eighteen distinct built-in agent portraits.
+- Decided: Pause keeps the partial reply and resumes; Stop cancels. Folder drilldown uses the existing nested folder code. Chat long-press/right-click menu and one-file Windows packaging remain open product decisions.
+- Still open, partial or unverified: native WebView screenshot capture and vision image locator (fail closed); background/costly Start consent gate; runtime panel on every tool list, agent picker and onboarding; real device, Windows, provider, two-device, model, pixel-review and performance checks; lockfile advisories (21 total, 9 production, 2 high, bounded parser mitigation only). Some audit items remain partial as listed in the tracker. The v2 line saying distinct agent portraits are not implemented is superseded by this section. Do not add fake evidence files.
+
 ## Audit implementation, 23 December 2026 (wave 1 committed `95ff705e3`; wave 2 committed `933e9acf`, branch `freebuff/0e20c949530b4fcfbef92472`)
 
 Status per item is in `docs/AUDIT_IMPLEMENTATION_2026-12-23.md`. Wave 1 and wave 2 code changes were synced to branch `freebuff/0e20c949530b4fcfbef92472` (docs commit `541e7b3a`, tree `efba7277`). Core Audit run `51439512392` and the web, Windows and Android preview builds at `a4a9986f` passed; preview releases `atlas-windows-0.0.601-173` and `atlas-630` and the live web bundle were published. Android, iOS and Windows installer builds still cannot run in this Linux workspace (no Java/Android SDK, Xcode, wine or real Windows PC); CI performs the Android and Windows builds. No phone, real Windows, real account or two-device test was run. The second audit pass adds F04 tool-policy/execution fixes, F02 browser tabs, F03 coordinate tap, F09 remote model routing, F10 Agent Mode budget, F11/F12 truthful copy and F19 one Agents gallery; see the v2 section in the tracker for open items. The second audit pass code was synced as `822ec5be`; Core Audit run `51462337722` and web run `51465317905`, Windows run `51465317752` (`atlas-windows-0.0.601-175`) and Android run `51465317736` (`atlas-632`) passed and published preview builds. No real device check or stable evidence file exists. A generated status ledger is still not built (F35).
@@ -29,9 +37,9 @@ Still needs real hardware or input: `B01` Android app control, `B10` Windows com
 
 - Phone project screen (0.0.261 screenshot): check that the Add and New buttons do not overlap rows, the "Save chats as Markdown" label fits, the empty state clears the Delete Project button, and section spacing is even. Needs a phone check.
 - Home screen two-column balance needs a large-screen screenshot. See `docs/KNOWN_ISSUES.md`.
-- Pause the AI reply: Stop exists. Decide whether Pause keeps the partial reply and resumes, or Stop keeps what streamed.
-- More options on long-press and right-click on a chat: not built.
-- Sub-folders in projects and client folders in business projects: needs a screenshot of the project list; `FolderContents` exists.
+- Pause the AI reply: decided and built in code — Pause keeps the partial reply and resumes; Stop cancels. Needs a real phone check (open issue row 9).
+- More options on long-press and right-click on a chat: not built; open product decision.
+- Sub-folders in projects and client folders in business projects: nested folder drilldown is built in code; needs a phone and desktop check.
 - PIN pairing: Kotlin change so the native module accepts a PIN-derived key, then a two-phone test. Parked by request.
 - Sync checks on two phones: incoming deletions go to Trash and the sync screen lists what moved, docmanifest shows what is arriving, both phones show the same last-sync time, and half-received files are cleared. All are in code and need two-phone checks.
 - Long-message crash: cause not found. Needs a crash journal from the phone. Splitting one long message into several chats needs a decision.

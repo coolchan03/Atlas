@@ -42,6 +42,7 @@ import { trackToolAbort } from './tools/killSwitch';
 import { waitWhilePaused } from '../workcenter/replyControl';
 import { goalBackoffRemaining, goalBudgetReason, goalContinueMessage, MAX_GOAL_ROUNDS } from '../goals/goal';
 import { getActiveGoal, getGoal, stopGoalAtLimit, useGoalStore } from '../goals/goalStore';
+import { managedPlanNote, preflightAgentRequest, preflightGoalArgs, type AgentPreflight } from '../goals/agentPreflight';
 import { executionLedger } from '../execution';
 import { activateChatJob, activeJobIdFor, beginChatExecution, checkpointGoalRound, ensureGoalExecution, finishChatExecution, retireChatJob, runRecordedToolCall, updateGoalExecution } from '../execution/chatExecution';
 import { currentBackgroundNote } from '../execution/background';
@@ -81,6 +82,44 @@ function isAgentModeChat(chatId: string | undefined): boolean {
     const conv = useChatStore.getState().conversations.find((c) => c.id === chatId);
     return conv?.agentMode === true;
   } catch { return false; }
+}
+
+/** Runs the deterministic capability and planning preflight for an Agent Mode chat (candidate audit L04). */
+function agentPreflightFor(ctx: ToolLoopContext): AgentPreflight | null {
+  if (!ctx.conversationId || !isAgentModeChat(ctx.conversationId)) return null;
+  try {
+    let hasGoal = false;
+    let remote = false;
+    try { hasGoal = !!getGoal(ctx.conversationId); } catch { /* goal store not ready */ }
+    try { remote = isUsingRemote(ctx.forceRemote) || !!ctx.modelTarget; } catch { /* engine state not ready */ }
+    return preflightAgentRequest({
+      text: getLastUserQuery(ctx.messages), agentMode: true, hasGoal,
+      enabledTools: ctx.enabledToolIds, platform: Platform.OS, remote,
+    });
+  } catch { return null; }
+}
+
+/** Prepares a goal-backed managed run for a clear multi-step Agent Mode request. Returns the preflight for this turn. */
+function prepareAgentRun(ctx: ToolLoopContext): AgentPreflight | null {
+  const preflight = agentPreflightFor(ctx);
+  if (!preflight?.shouldManage || !ctx.conversationId) return preflight;
+  try {
+    const result = useGoalStore.getState().run(ctx.conversationId, preflightGoalArgs(preflight));
+    if (result.goal) {
+      live.note(ctx.conversationId, `Managed plan ready with ${preflight.plan.length} steps. Budget: ${preflight.maxRounds} rounds and ${preflight.maxToolCalls} tool calls.`);
+    }
+  } catch { /* keep the ordinary Agent Mode loop if the goal store is not ready */ }
+  return preflight;
+}
+
+/** Adds the managed plan guidance as a system note without changing the visible chat or the person's message. */
+function withManagedPlan(messages: Message[], preflight: AgentPreflight | null): Message[] {
+  const note = preflight ? managedPlanNote(preflight) : '';
+  if (!note) return messages;
+  const message: Message = { id: `managed-plan-${Date.now()}`, role: 'system', content: note, timestamp: Date.now() };
+  const sysIndex = messages.findIndex((item) => item.role === 'system');
+  if (sysIndex < 0) return [message, ...messages];
+  return [...messages.slice(0, sysIndex + 1), message, ...messages.slice(sysIndex + 1)];
 }
 // On-device: above this many tools, run a fast routing pass to pick the relevant ones
 // before generating (small models can't fit many schemas in context). Tunable.
@@ -886,8 +925,10 @@ async function finishConversationExecution(input: { ctx: ToolLoopContext; fallba
       }
       return;
     }
-    const status = failed ? 'failed' : outcome.interrupted || ctx.isAborted() ? 'paused' : 'done';
-    const note = status === 'paused' ? 'Stopped before this turn finished; saved work is kept.' : status === 'failed' ? 'The turn ended with an error.' : undefined;
+    const status = failed ? 'failed' : outcome.blockedReason ? 'blocked' : outcome.interrupted || ctx.isAborted() || outcome.budgetLimited ? 'paused' : 'done';
+    const note = outcome.blockedReason
+      ?? (outcome.budgetLimited ? 'Stopped at the tool budget. Saved work is kept. Resume the task or ask to continue.'
+        : status === 'paused' ? 'Stopped before this turn finished; saved work is kept.' : status === 'failed' ? 'The turn ended with an error.' : undefined);
     await finishChatExecution(chatId, jobId, { status, ...(note ? { note } : {}) });
   } catch { /* ledger failures must not break the turn */ }
 }
@@ -929,7 +970,7 @@ async function answerEmptyWithoutTools(empty: { ctx: ToolLoopContext; state: Too
 /** Outcome of a tool-loop turn. `interrupted` is PER-TURN truth (a user stop landed on this
  *  turn's completion) — callers must use it instead of the service's shared abort flag, which a
  *  CONCURRENT next turn resets (the race that painted 'No response' on a user-stopped turn). */
-export interface ToolLoopOutcome { interrupted: boolean }
+export interface ToolLoopOutcome { interrupted: boolean; budgetLimited?: boolean; blockedReason?: string }
 
 export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome> {
   live.beginRun(ctx.conversationId);
@@ -940,10 +981,14 @@ export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome
   // the flow set the final status (audit A01). An ordinary chat turn opens its own job below.
   const flowJobId = ctx.conversationId ? activeJobIdFor(ctx.conversationId) : undefined;
   try {
+    // A shared flow job keeps its own goal and budget; ordinary chats run the deterministic Agent Mode preflight here.
+    const preflight = flowJobId ? null : prepareAgentRun(ctx);
     jobId = flowJobId ?? await beginConversationExecution(ctx);
     // A recovered job may need a large result it stashed before the app closed; load its saved results first.
     await hydrateOutputStash(jobId ? { jobId } : {}).catch(() => 0);
-    outcome = await runToolLoopSteps(ctx);
+    const blocked = preflightBlockedOutcome(ctx, preflight);
+    if (blocked) { outcome = blocked; return outcome; }
+    outcome = await runToolLoopSteps(ctx, preflight);
     return outcome;
   } catch (error) {
     failed = true;
@@ -962,7 +1007,49 @@ function openPlanSteps(chatId: string): string[] {
   } catch { return []; }
 }
 
-async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> {
+/** Capability preflight failed: state the blocker and remedy without calling the model or pretending to run. */
+function preflightBlockedOutcome(ctx: ToolLoopContext, preflight: AgentPreflight | null): ToolLoopOutcome | null {
+  if (!preflight?.blocker) return null;
+  live.setPhase(ctx.conversationId, 'Checking what this device can do');
+  ctx.onThinkingDone();
+  ctx.onFinalResponse(preflight.blocker);
+  return { interrupted: false, blockedReason: preflight.blocker };
+}
+
+interface ToolCapInput { ctx: ToolLoopContext; state: ToolLoopState; loopMessages: Message[]; totalToolCalls: number }
+
+/** At the tool cap, managed and Agent Mode runs keep saved work and ask for an honest partial report. */
+async function stopAtBudget(input: ToolCapInput): Promise<ToolLoopOutcome | null> {
+  const { ctx, state, loopMessages, totalToolCalls } = input;
+  if (!getActiveGoal(ctx.conversationId) && !isAgentModeChat(ctx.conversationId)) return null;
+  const budgetNote = `Stopped at the tool budget (${totalToolCalls} tool calls). The work so far is saved. Resume the task or ask to continue.`;
+  if (getActiveGoal(ctx.conversationId)) {
+    stopGoalAtLimit(ctx.conversationId, budgetNote);
+    live.note(ctx.conversationId, `Goal stopped: ${budgetNote}`);
+  } else {
+    live.note(ctx.conversationId, budgetNote);
+  }
+  loopMessages.push({
+    id: `budget-note-${Date.now()}`, role: 'user',
+    content: 'TOOL BUDGET REACHED. Give a short partial report now: what is done, what is left, and which result files exist. Do not claim unfinished work is done.',
+    timestamp: Date.now(),
+  });
+  await forceFinalTextResponse(ctx, state, loopMessages);
+  return { interrupted: false, budgetLimited: true };
+}
+
+/** Ends a turn that reached its tool cap with the old ordinary behavior or the managed partial report. */
+async function finishAtToolCap(input: ToolCapInput): Promise<ToolLoopOutcome> {
+  const managed = await stopAtBudget(input);
+  if (managed) return managed;
+  const { ctx, state, loopMessages, totalToolCalls } = input;
+  stopUnfinishedGoal(ctx.conversationId);
+  live.note(ctx.conversationId, `Reached the most tool calls one answer may make (${totalToolCalls}), so the model now answers with what it found.`);
+  await forceFinalTextResponse(ctx, state, loopMessages);
+  return { interrupted: false };
+}
+
+async function runToolLoopSteps(ctx: ToolLoopContext, preflight: AgentPreflight | null = null): Promise<ToolLoopOutcome> {
   startTurn(ctx.conversationId);
   resetToolReceipt();
   const chatStore = useChatStore.getState();
@@ -977,7 +1064,7 @@ async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> 
   // Researching in a library and coding take many rounds; the tool results are bounded, so the loop may run longer than an ordinary turn.
   let { maxIterations, maxToolCalls } = loopLimits(ctx);
   let goalRoomAdded = false;
-  const loopMessages = [...ctx.messages];
+  const loopMessages = withManagedPlan([...ctx.messages], preflight);
   const brakes: RunBrakes = { loopGuard: createLoopGuard(), costBrake: createCostBrake() };
   let totalToolCalls = 0;
   const state: ToolLoopState = { firstTokenFired: false, thinkingDoneFired: false, streamedContent: '', reasoningContent: '' };
@@ -989,12 +1076,9 @@ async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> 
     const room = admitGoalRoom(ctx, { maxIterations, maxToolCalls }, goalRoomAdded);
     maxIterations = room.maxIterations; maxToolCalls = room.maxToolCalls; goalRoomAdded = room.added;
 
-    // Hit iteration or total-call cap — force one final text-only generation (no tools)
+    // Hit iteration or total-call cap — force one final text-only generation (no tools) with an honest partial report.
     if (iteration === maxIterations - 1 || totalToolCalls >= maxToolCalls) {
-      stopUnfinishedGoal(ctx.conversationId);
-      live.note(ctx.conversationId, `Reached the most tool calls one answer may make (${totalToolCalls}), so the model now answers with what it found.`);
-      await forceFinalTextResponse(ctx, state, loopMessages);
-      return { interrupted: false };
+      return finishAtToolCap({ ctx, state, loopMessages, totalToolCalls });
     }
 
     state.streamedContent = '';

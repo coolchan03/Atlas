@@ -1,7 +1,8 @@
 /**
- * Which chats write code, and who may. One agent, the Coder, is the only one that writes or runs code. A chat is a coding chat when it was
- * started as one, when its agent is the Coder, or when it belongs to a project linked to a GitHub repository. Every other agent has
- * the coding tools taken away, so nothing else in the app writes code by accident. Pure: no stores, so it is easy to test.
+ * Which chats write code, and who may. One agent, the Coder, is the only one that writes or runs code. A chat is a coding workspace
+ * when it was started as a coding chat, when its agent is the Coder, or when it belongs to a project linked to a GitHub repository or
+ * marked as a coding project. The coding-only tools are offered and executed only when the effective agent is the Coder, so a coding
+ * project with another agent still cannot run code by accident. Pure: no stores, so it is easy to test.
  */
 import { classifyTaskSize } from './taskSize';
 
@@ -27,9 +28,14 @@ export function isCodingConversation(conv: ChatLike | null | undefined, project?
   return conv?.kind === 'coding' || (conv?.agentId ?? effectiveAgentId) === CODER_AGENT_ID || !!project?.githubRepo || project?.kind === 'coding';
 }
 
+/** True only when the effective agent for this chat is the Coder. Tool lists and the runtime gate use this same rule. */
+export function canUseCodingTools(effectiveAgentId: string | null | undefined): boolean {
+  return effectiveAgentId === CODER_AGENT_ID;
+}
+
 /** The tool list for a chat after the coding rule: the Coder keeps its core tools, everyone else loses the coding tools. */
 export function gateCodingTools(tools: string[], conv: ChatLike | null | undefined, effectiveAgentId?: string | null): string[] {
-  if ((conv?.agentId ?? effectiveAgentId) === CODER_AGENT_ID) return [...tools, ...CODER_CORE_TOOLS.filter((t) => !tools.includes(t))];
+  if (canUseCodingTools(conv?.agentId ?? effectiveAgentId)) return [...tools, ...CODER_CORE_TOOLS.filter((t) => !tools.includes(t))];
   return tools.filter((t) => !CODING_ONLY_TOOLS.includes(t));
 }
 

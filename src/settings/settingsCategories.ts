@@ -3,7 +3,7 @@
  * The primary categories below hold those controls. Pages that belong to Agents, Projects or Work stay reachable from
  * their primary areas and from Settings search through SETTINGS_PLACES. Pure, so the screen and search share it.
  */
-export interface SettingsItem { icon: string; title: string; desc: string; screen: string; params?: object }
+export interface SettingsItem { icon: string; title: string; desc: string; screen: string; params?: object; keywords?: string }
 export interface SettingsCategory {
   id: string;
   label: string;
@@ -34,14 +34,9 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     id: 'models',
     label: 'Models & Inference',
     icon: 'cpu',
-    description: 'Default models, local and remote providers, fallback and generation settings.',
+    description: 'One Models hub for installed models, downloads, remote providers, backup providers and performance.',
     items: [
-      { icon: 'cpu', title: 'Model manager', desc: 'Installed models, loading, memory use and troubleshooting', screen: 'ModelManager' },
-      { icon: 'download', title: 'Models', desc: 'Browse, download and load text, image and voice models', screen: 'ModelsTab' },
-      { icon: 'package', title: 'My models', desc: 'Delete models, move them to an SD card, add vision files', screen: 'MyModels' },
-      { icon: 'sliders', title: 'Model Settings', desc: 'System prompt, generation, and performance', screen: 'ModelSettings' },
-      { icon: 'wifi', title: 'Remote Servers', desc: 'Use models running on a computer on your Wi-Fi (Ollama, LM Studio...)', screen: 'RemoteServers' },
-      { icon: 'repeat', title: 'Backup servers', desc: 'Try another remote server and rotate API keys when the active server fails', screen: 'BackupServers' },
+      { icon: 'cpu', title: 'Models', desc: 'Installed models, downloads, remote providers, backup and performance in one place', screen: 'ModelHub', keywords: 'model models download ollama lm studio remote server backup servers installed my models model manager model settings performance context gpu threads temperature inference' },
     ],
   },
   {
@@ -147,6 +142,20 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
 ];
 
 /**
+ * Task-based shortcuts shown only in Settings search. They open the right Models hub tab or the right tool page
+ * without adding more rows to the Settings page (L24/L25).
+ */
+export const SETTINGS_SHORTCUTS: SettingsItem[] = [
+  { icon: 'download', title: 'Download or browse models', desc: 'Open Discover in the Models hub to find text, image, voice and transcription models', screen: 'ModelHub', params: { tab: 'discover' }, keywords: 'download model get model browse models add model text image voice transcription' },
+  { icon: 'package', title: 'Installed models and files', desc: 'Open Installed in the Models hub to load, test, move or delete models', screen: 'ModelHub', params: { tab: 'installed' }, keywords: 'installed models my models storage delete model sd card model manager load model unload memory' },
+  { icon: 'wifi', title: 'Use Ollama or LM Studio', desc: 'Open Providers in the Models hub to connect a remote model server', screen: 'ModelHub', params: { tab: 'providers' }, keywords: 'use ollama lm studio remote model server provider api key network connect remote' },
+  { icon: 'repeat', title: 'Backup servers for remote models', desc: 'Open Backup in the Models hub to add a fallback remote server or API key', screen: 'ModelHub', params: { tab: 'backup' }, keywords: 'backup servers fallback server rotate api key remote backup model' },
+  { icon: 'sliders', title: 'Advanced model and performance settings', desc: 'Open Performance in the Models hub for generation, context, GPU and speed tuning', screen: 'ModelHub', params: { tab: 'performance' }, keywords: 'model settings performance generation context gpu threads temperature speed tuning advanced' },
+  { icon: 'phone', title: 'Voice, speech and calls', desc: 'Set up voice replies, speech input and hands-free calls', screen: 'CallSetup', keywords: 'voice speech text to speech tts talk call microphone' },
+  { icon: 'camera', title: 'OCR, receipts and text from images', desc: 'Find the receipt and image text tools in the Tools library', screen: 'ToolsLibrary', keywords: 'ocr receipt scan scan photo image text reader read receipt' },
+];
+
+/**
  * Pages that live in their primary app area, not as primary Settings rows. They stay searchable from Settings so a
  * person who looks for them here still finds the right place.
  */
@@ -169,10 +178,11 @@ export function searchSettings(query: string, index: ReadonlyArray<{ label: stri
   if (!words.length) return { pages: [] as SettingsItem[], settings: [] as Array<{ label: string; route: string; page: string }> };
   const hit = (text: string) => words.every((w) => text.toLowerCase().includes(w));
   const primaryPages = SETTINGS_CATEGORIES.flatMap((c) => c.items.map((i) => ({ ...i, category: c.label })));
+  const shortcutPages = SETTINGS_SHORTCUTS.map((i) => ({ ...i, category: 'Task shortcuts' }));
   const placePages = SETTINGS_PLACES.map((i) => ({ ...i, category: 'App places' }));
   const seenPages = new Set<string>();
-  const pages = [...primaryPages, ...placePages]
-    .filter((i) => hit(`${i.title} ${i.desc} ${i.category} ${i.screen}`))
+  const pages = [...primaryPages, ...placePages, ...shortcutPages]
+    .filter((i) => hit(`${i.title} ${i.desc} ${i.category} ${i.screen} ${i.keywords ?? ''}`))
     .filter((i) => { const key = pageKey(i); if (seenPages.has(key)) return false; seenPages.add(key); return true; });
   const seen = new Set<string>();
   const settings = index.filter((s) => hit(s.label)).filter((s) => { const k = `${s.label}|${s.route}`; if (seen.has(k)) return false; seen.add(k); return true; })
@@ -180,9 +190,20 @@ export function searchSettings(query: string, index: ReadonlyArray<{ label: stri
   return { pages, settings };
 }
 
+/** Where an older single-purpose model screen now lives inside the Models hub. */
+const MODEL_HUB_ROUTE_LABELS: Record<string, string> = {
+  ModelManager: 'Models > Installed',
+  MyModels: 'Models > Installed',
+  ModelsTab: 'Models > Discover',
+  RemoteServers: 'Models > Providers',
+  BackupServers: 'Models > Backup',
+  ModelSettings: 'Models > Performance',
+};
+
 /** The page name to show beside a single setting: the primary item or search-only place when there is one. */
 export function settingsPageTitle(route: string): string | undefined {
   for (const c of SETTINGS_CATEGORIES) for (const i of c.items) if (i.screen === route) return i.title;
-  for (const i of SETTINGS_PLACES) if (i.screen === route) return i.title;
+  if (MODEL_HUB_ROUTE_LABELS[route]) return MODEL_HUB_ROUTE_LABELS[route];
+  for (const i of [...SETTINGS_PLACES, ...SETTINGS_SHORTCUTS]) if (i.screen === route) return i.title;
   return undefined;
 }

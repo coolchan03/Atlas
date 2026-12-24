@@ -262,4 +262,53 @@ describe('ExecutionLedger persistence and exactly-once steps', () => {
     expect(ledger.peekApprovals()['req-3']?.state).toBe('timed_out');
     expect((await ledger.getJob('job-5'))?.status).toBe('blocked');
   });
+
+  it('holds an irreversible step that throws after intent was recorded for review and never replays it', async () => {
+    const { storage } = memoryStorage();
+    const ledger = createExecutionLedger(storage, { now: () => 1000 });
+    await ledger.createJob({ id: 'job-throw', kind: 'chat', title: 'Send invoice', owner: { chatId: 'chat-t' } });
+    await ledger.updateJob('job-throw', { status: 'running' });
+    const step = { id: 'send-1', title: 'email (send)', tool: 'email', idempotencyKey: 'job-throw:send-1', receiptKey: 'email:th', argsHash: 'th', argsPreview: '{"action":"send"}', irreversible: true };
+    const send = jest.fn(async () => { throw new Error('socket closed after write'); });
+    await expect(ledger.runStepOnce('job-throw', step, send)).rejects.toThrow('socket closed after write');
+    expect(send).toHaveBeenCalledTimes(1);
+
+    const held = await ledger.getJob('job-throw');
+    expect(held?.status).toBe('blocked');
+    expect(held?.steps[0].status).toBe('pending_reconciliation');
+    expect(held?.steps[0].pendingReason).toContain('outcome is unknown');
+    expect(held?.steps[0].receipt).toBeUndefined();
+    expect(held?.steps[0].intent?.irreversible).toBe(true);
+    await expect(ledger.resumeJob('job-throw')).rejects.toThrow('Check the outcome');
+
+    const again = jest.fn(async () => ({ value: 'sent again' }));
+    const blocked = await ledger.runStepOnce('job-throw', step, again);
+    expect(blocked.blocked).toBe(true);
+    expect(again).not.toHaveBeenCalled();
+
+    await ledger.reconcileStep('job-throw', 'send-1', { committed: true, summary: 'Mail server shows one sent item.' });
+    await ledger.resumeJob('job-throw');
+    const reused = await ledger.runStepOnce('job-throw', step, again);
+    expect(reused.reused).toBe(true);
+    expect(again).not.toHaveBeenCalled();
+  });
+
+  it('keeps a thrown read-only step as a normal failure that can be retried', async () => {
+    const { storage } = memoryStorage();
+    const ledger = createExecutionLedger(storage, { now: () => 1000 });
+    await ledger.createJob({ id: 'job-read', kind: 'chat', title: 'Read notes' });
+    await ledger.updateJob('job-read', { status: 'running' });
+    const step = { id: 'read-1', title: 'read_file (read)', tool: 'read_file', idempotencyKey: 'job-read:read-1', argsHash: 'rh', argsPreview: '{"path":"notes.txt"}' };
+    const read = jest.fn(async () => { throw new Error('file lock'); });
+    await expect(ledger.runStepOnce('job-read', step, read)).rejects.toThrow('file lock');
+    const failed = await ledger.getJob('job-read');
+    expect(failed?.status).toBe('running');
+    expect(failed?.steps[0].status).toBe('failed');
+    expect(failed?.steps[0].error).toBe('file lock');
+    expect(failed?.steps[0].intent?.irreversible).toBe(false);
+    const retry = jest.fn(async () => ({ value: 'notes', summary: 'Read notes.' }));
+    const second = await ledger.runStepOnce('job-read', step, retry);
+    expect(second.reused).toBe(false);
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
 });

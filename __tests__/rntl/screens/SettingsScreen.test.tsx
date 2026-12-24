@@ -100,10 +100,13 @@ describe('SettingsScreen', () => {
     expect(getByText(/Version 1\.0\.0/)).toBeTruthy();
   });
 
-  it('renders navigation items', () => {
-    const { getByText } = render(<SettingsScreen />);
-    expect(getByText('Model Settings')).toBeTruthy();
-    expect(getByText('Remote Servers')).toBeTruthy();
+  it('renders navigation items and one Models hub entry', () => {
+    const { getByText, queryByText } = render(<SettingsScreen />);
+    expect(getByText('Models')).toBeTruthy();
+    expect(queryByText('Model Settings')).toBeNull();
+    expect(queryByText('Remote Servers')).toBeNull();
+    expect(queryByText('Backup servers')).toBeNull();
+    expect(queryByText('My models')).toBeNull();
     expect(getByText('Security')).toBeTruthy();
     expect(getByText('Device Information')).toBeTruthy();
     expect(getByText('Storage')).toBeTruthy();
@@ -118,24 +121,20 @@ describe('SettingsScreen', () => {
 
   it('renders navigation item descriptions', () => {
     const { getByText } = render(<SettingsScreen />);
-    expect(getByText('System prompt, generation, and performance')).toBeTruthy();
-    expect(getByText('Use models running on a computer on your Wi-Fi (Ollama, LM Studio...)')).toBeTruthy();
+    expect(getByText('Installed models, downloads, remote providers, backup and performance in one place')).toBeTruthy();
     expect(getByText('Passphrase and app lock')).toBeTruthy();
     expect(getByText('Hardware and compatibility')).toBeTruthy();
     expect(getByText('Models and data usage')).toBeTruthy();
   });
 
-  it('navigates to correct screen when nav item is pressed', () => {
+  it('navigates to the Models hub when the Models row is pressed', () => {
     const { getByText } = render(<SettingsScreen />);
-    fireEvent.press(getByText('Model Settings'));
-    expect(mockNavigate).toHaveBeenCalledWith('ModelSettings');
+    fireEvent.press(getByText('Models'));
+    expect(mockNavigate).toHaveBeenCalledWith('ModelHub');
   });
 
   it('navigates to each settings screen', () => {
     const { getByText } = render(<SettingsScreen />);
-
-    fireEvent.press(getByText('Remote Servers'));
-    expect(mockNavigate).toHaveBeenCalledWith('RemoteServers');
 
     fireEvent.press(getByText('Security'));
     expect(mockNavigate).toHaveBeenCalledWith('SecuritySettings');
@@ -226,7 +225,7 @@ describe('SettingsScreen', () => {
     expect(getByTestId('settings-rail-models').props.accessibilityState).toMatchObject({ selected: true });
     expect(getByTestId('settings-breadcrumb').props.children.join('')).toBe('Settings / Models & Inference');
     expect(getByTestId('settings-cat-models')).toBeTruthy();
-    expect(getByText('Model Settings')).toBeTruthy();
+    expect(getByText('Models')).toBeTruthy();
 
     fireEvent.press(getByTestId('settings-rail-connections'));
     expect(getByTestId('settings-breadcrumb').props.children.join('')).toBe('Settings / Connections & Channels');
@@ -239,6 +238,21 @@ describe('SettingsScreen', () => {
     expect(queryByTestId('settings-breadcrumb')).toBeNull();
     fireEvent.press(getAllByTestId(/^settings-result-/)[0]);
     expect(mockNavigate).toHaveBeenCalledWith('WorkCenter');
+  });
+
+  it('finds task-based model shortcuts and opens the right Models hub tab', () => {
+    const { getByTestId, getByText } = render(<SettingsScreen />);
+    fireEvent.changeText(getByTestId('settings-search'), 'use Ollama');
+    fireEvent.press(getByText('Use Ollama or LM Studio'));
+    expect(mockNavigate).toHaveBeenCalledWith('ModelHub', { tab: 'providers' });
+    mockNavigate.mockClear();
+    fireEvent.changeText(getByTestId('settings-search'), 'download model');
+    fireEvent.press(getByText('Download or browse models'));
+    expect(mockNavigate).toHaveBeenCalledWith('ModelHub', { tab: 'discover' });
+    mockNavigate.mockClear();
+    fireEvent.changeText(getByTestId('settings-search'), 'model settings');
+    fireEvent.press(getByText('Advanced model and performance settings'));
+    expect(mockNavigate).toHaveBeenCalledWith('ModelHub', { tab: 'performance' });
   });
 
   it('hides advanced categories on wide and narrow layouts and keeps the selected category valid', () => {

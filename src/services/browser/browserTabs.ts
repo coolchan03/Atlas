@@ -45,14 +45,33 @@ export class BrowserTabController {
 
   get active(): string | null { return this.activeId; }
 
-  /** Ensures the current page belongs to a tab, so single-tab hosts still see one tab. Uses the host's active id when it gives one. */
+  /** Ensures the current page belongs to a tab and follows the host's visible tab. */
   ensure(bridge?: BrowserBridge | null): void {
-    if (this.activeId && this.tabs.has(this.activeId)) return;
-    const hostId = bridge?.activeTabId?.();
-    const id = typeof hostId === 'string' && hostId.trim() ? hostId : this.nextId();
+    const rawHostId = bridge?.activeTabId?.();
+    const hostId = typeof rawHostId === 'string' && rawHostId.trim() ? rawHostId : null;
+    if (this.activeId && this.tabs.has(this.activeId)) {
+      if (!hostId || hostId === this.activeId) return;
+      const existing = this.tabs.get(hostId);
+      if (existing) {
+        this.activeId = hostId;
+        this.access.write(existing);
+        return;
+      }
+      const state = this.access.read();
+      this.tabs.set(hostId, { id: hostId, url: state.currentUrl, title: state.last?.title ?? '', ...state });
+      this.activeId = hostId;
+      return;
+    }
+    const id = hostId ?? this.nextId();
     const state = this.access.read();
     this.tabs.set(id, { id, url: state.currentUrl, title: state.last?.title ?? '', ...state });
     this.activeId = id;
+  }
+
+  /** Drops a tab that the visible host closed, so the tab list cannot show a ghost. */
+  remove(id: string): void {
+    this.tabs.delete(id);
+    if (this.activeId === id) this.activeId = null;
   }
 
   private nextId(): string {

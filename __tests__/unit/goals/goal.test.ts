@@ -34,4 +34,15 @@ describe('goal mode rules', () => {
     expect(GOAL_TOOL_SPECS[0].id).toBe('goal');
     expect(MAX_GOAL_ROUNDS).toBeGreaterThan(0);
   });
+
+  it('keeps a managed preflight plan on the goal and in the continue nudge', () => {
+    const { goal, text } = applyGoalAction(null, {
+      action: 'set', text: 'Research, compare and save a report', managed: true,
+      plan: ['Find sources', 'Compare claims', 'Save the report'], maxRounds: 5,
+    });
+    expect(goal).toMatchObject({ managed: true, plan: ['Find sources', 'Compare claims', 'Save the report'] });
+    expect(text).toContain('Plan:');
+    expect(text).toContain('Save the report');
+    expect(goalContinueMessage({ ...goal!, rounds: 1 })).toContain('Planned steps: 1. Find sources');
+  });
 });

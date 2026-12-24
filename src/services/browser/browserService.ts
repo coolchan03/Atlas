@@ -5,22 +5,22 @@
  */
 import { PageCommand, PageReply, pageScript } from './pageScript';
 import { PageElement, PageSnapshot, SnapshotReadOptions, capText, isPasswordField, riskForElement } from './pageSnapshot';
+import { actionDestination } from './actionRisk';
 import { buildPageDocument } from './pageDocument';
 import { isGranted, useSiteGrants, applyAllowed } from './siteGrants';
 import { hostOf as siteHost, isAllowedBrowserNavigation, originOf } from '../tools/urlSafety';
 import { agentActivity, STOPPED_MESSAGE } from '../agentActivity';
 import { RequestSession } from './browserSession';
 import { clickResultMessage, typeResultMessage } from './browserMessages';
-import {
-  HANDOFF_TEXT, HandoffKind, HandoffRequest, currentHandoff, detectPageHandoff, handoffForElement,
-  isBlockingHandoff, useBrowserHandoff,
-} from './browserHandoff';
+import { HANDOFF_TEXT, HandoffKind, currentHandoff, detectPageHandoff, handoffForElement, useBrowserHandoff } from './browserHandoff';
+import { applyHandoffRequest, blockedByHandoffMessage, noteHandoffRequest } from './browserServiceHandoff';
+import { performVisualClick } from './browserServiceVisual';
 import {
   type AllowedPress, type BrowserBridge, type Confirm, type LoadWaiter, type PressReview,
   BROWSER_TIMEOUTS, HIGHLIGHT_MS, NOT_OPEN, PRIVATE_STOP, nameOf, pause,
 } from './browserServiceShared';
 import { BrowserTabController, type BrowserTabInfo, type TabActiveState } from './browserTabs';
-import { VISUAL_UNAVAILABLE, captureVisual, locateVisualPoint, type BrowserScreenshot, type VisualPoint } from './browserVisual';
+import { captureVisual, locateVisualPoint, type BrowserScreenshot, type VisualPoint } from './browserVisual';
 export type { BrowserBridge, Confirm } from './browserServiceShared';
 export type { Decision } from '../confirmChoice';
 export type { BrowserTabInfo } from './browserTabs';
@@ -44,6 +44,8 @@ export class BrowserService {
   private resumed = new Set<HandoffKind>();
   /** The hidden page Atlas uses when the person chose not to watch it. The Browser screen takes over while it is open. */
   private fallback: BrowserBridge | null = null;
+  /** Visual targets already tapped on this page. A second tap of the same target needs a fresh page read. */
+  private visualTaps = new Map<number, string>();
   constructor(options: { requireSender?: boolean } = {}) {
     this.requireSender = options.requireSender === true;
     this.session = new RequestSession({ requireSender: this.requireSender });
@@ -94,6 +96,26 @@ export class BrowserService {
     this.expectingTarget = false;
     this.last = null;
   }
+  /**
+   * Called when the visible tab changes outside the browser service (the person switched, opened or closed a tab).
+   * Pending page replies belong to the old tab, so they are cancelled. No reply from the old tab can resolve a new request.
+   */
+  tabChanged(url = ''): void {
+    const pending = this.session.invalidate();
+    pending.forEach((entry) => entry.resolve({ ok: false, error: 'stale' }));
+    const waiters = this.loadWaiters;
+    this.loadWaiters = [];
+    waiters.forEach((w) => w.reject(new Error('The tab changed before the page finished loading.')));
+    this.last = null;
+    this.readyWaiters = [];
+    this.expectingTarget = false;
+    this.blocked = null;
+    this.resumed.clear();
+    this.visualTaps.clear();
+    this.currentUrl = !url || /^about:blank\/?$/i.test(url) ? '' : url;
+    this.tabs.ensure(this.bridge);
+  }
+  hostTabClosed(id: string): void { this.tabs.remove(id); }
   /** Called by the WebView when a page has finished loading. */
   pageLoaded(url: string): void {
     const blank = /^about:blank\/?$/i.test(url || '');
@@ -114,7 +136,7 @@ export class BrowserService {
     this.blocked = null;
     this.currentUrl = url;
     this.last = null;
-    this.tabs.ensure(this.bridge);
+    this.visualTaps.clear(); this.tabs.ensure(this.bridge);
     this.tabs.touch(url, '');
     if (!blank) {
       this.resumed.clear();
@@ -132,11 +154,18 @@ export class BrowserService {
     this.loadWaiters = [];
     waiters.forEach((w) => w.resolve());
   }
-  /** Called by the WebView with each message a page script posts. Returns true only for a valid reply to our request. */
-  receive(raw: string, meta: { url?: string } = {}): boolean {
+  /**
+   * Called by the WebView with each message a page script posts. Returns true only for a valid reply to our request.
+   * A message from a tab that is not the visible active tab is refused before it can resolve anything.
+   */
+  receive(raw: string, meta: { url?: string; tabId?: string } = {}): boolean {
+    if (meta.tabId !== undefined) {
+      const active = this.bridge?.activeTabId?.();
+      if (typeof active === 'string' && active !== meta.tabId) return false;
+    }
     let parsed: unknown;
     try { parsed = JSON.parse(raw); } catch { return false; }
-    const result = this.session.accept(parsed, meta);
+    const result = this.session.accept(parsed, meta.url !== undefined ? { url: meta.url } : {});
     if (!result.accepted) return false;
     result.entry.resolve(parsed as PageReply);
     return true;
@@ -242,10 +271,10 @@ export class BrowserService {
     const el = this.elementFor(id);
     if (el.visualTarget) return this.visualClick(el, el.visualTarget, confirm);
     const name = nameOf(el, id);
-    const blocked = this.blockedByHandoff();
+    const blocked = blockedByHandoffMessage();
     if (blocked) return blocked;
     const need = handoffForElement(el);
-    if (need) { this.noteHandoff(need); return need.message; }
+    if (need) { noteHandoffRequest(need, this.currentUrl); return need.message; }
     const risk = riskForElement(el, 'click');
     const review: PressReview = { id, el, action: 'click', risk: risk.reason, sensitive: risk.sensitive, neverAuto: risk.neverAuto };
     if (!(await this.review(review, confirm))) return 'The person did not allow it. Nothing was pressed.';
@@ -257,10 +286,10 @@ export class BrowserService {
     const { id, text, submit } = target;
     const el = this.elementFor(id);
     const name = nameOf(el, id);
-    const blocked = this.blockedByHandoff();
+    const blocked = blockedByHandoffMessage();
     if (blocked) return blocked;
     const need = handoffForElement(el);
-    if (need) { this.noteHandoff(need); return need.message; }
+    if (need) { noteHandoffRequest(need, this.currentUrl); return need.message; }
     if (isPasswordField(el)) return HANDOFF_TEXT.passwordElement;
     if (submit) {
       const review: PressReview = { id, el, action: 'submit', risk: 'submit this form', sensitive: true, neverAuto: true };
@@ -288,7 +317,7 @@ export class BrowserService {
     const allowed = ['Enter', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Space'];
     const chosen = allowed.find((k) => k.toLowerCase() === key.trim().toLowerCase());
     if (!chosen) throw new Error(`Atlantis can press ${allowed.join(', ')}.`);
-    const blocked = this.blockedByHandoff();
+    const blocked = blockedByHandoffMessage();
     if (blocked && chosen !== 'Escape') return blocked;
     const reply = await this.ask({ op: 'key', key: chosen === 'Space' ? ' ' : chosen });
     this.failIfNotDone(reply, `the ${chosen} key`);
@@ -318,21 +347,15 @@ export class BrowserService {
       if (!visual) await this.ask({ op: 'clear' }).catch(() => undefined);
     }
   }
-  /** Screenshot-backed click: always asks the person, then taps the coordinates the host found. */
+  /** Screenshot-backed click: always asks the person, then taps the coordinates once. */
   private async visualClick(el: PageElement, point: VisualPoint, confirm: Confirm): Promise<string> {
-    const bridge = this.bridge;
-    if (!bridge) throw new Error(NOT_OPEN);
-    if (typeof bridge.tapAt !== 'function') throw new Error(VISUAL_UNAVAILABLE);
-    const blocked = this.blockedByHandoff();
-    if (blocked) return blocked;
-    const name = nameOf(el, el.id);
-    const review: PressReview = {
-      id: el.id, el, action: 'click', sensitive: true, neverAuto: true,
-      risk: `press ${name} at ${Math.round(point.x)},${Math.round(point.y)} using the screenshot fallback`,
-    };
-    if (!(await this.review(review, confirm))) return 'The person did not allow it. Nothing was pressed.';
-    await bridge.tapAt(point.x, point.y);
-    return `Tapped ${name} using the screenshot fallback at (${Math.round(point.x)}, ${Math.round(point.y)}). Call browse_read to check the page.`;
+    const tapKey = `${this.currentUrl}|${el.id}|${Math.round(point.x)},${Math.round(point.y)}`;
+    return performVisualClick({
+      bridge: this.bridge, el, point, name: nameOf(el, el.id), currentUrl: this.currentUrl,
+      alreadyTapped: this.visualTaps.get(el.id) === tapKey,
+      review: (press, ask) => this.review(press, ask),
+      markTapped: () => { this.visualTaps.set(el.id, tapKey); },
+    }, confirm);
   }
   /** Whether the person lets this press through: routine on a granted site does; risky or ungranted presses ask. */
   private async allowedPress(press: AllowedPress, confirm: Confirm): Promise<boolean> {
@@ -343,28 +366,15 @@ export class BrowserService {
       useSiteGrants.getState().noteSubmission(host, risk);
       return true;
     }
+    const destination = actionDestination(el);
+    const destinationLine = destination ? `\nDestination: ${destination}` : '';
     const decision = await confirm(
       'Let Atlantis continue?',
-      `Atlantis wants to ${risk} on ${host || 'the page you are on'}.\n\nOnly allow this if you asked for it.`,
+      `Atlantis wants to ${risk} on ${host || 'the page you are on'}.${destinationLine}\nPage: ${this.currentUrl || host}\n\nOnly allow this if you asked for it.`,
       { allowSite: !sensitive && host !== '' },
     );
     if (decision === 'site' && !sensitive && host) useSiteGrants.getState().grant(host);
     return decision !== 'deny';
-  }
-  private blockedByHandoff(): string | null {
-    if (!isBlockingHandoff()) return null;
-    const state = useBrowserHandoff.getState();
-    return `Waiting for the person: ${state.message} Atlantis cannot act on the page until they finish and call browse_resume.`;
-  }
-  private noteHandoff(handoff: HandoffRequest): void {
-    useBrowserHandoff.getState().request(handoff, this.currentUrl);
-  }
-  private applyHandoff(detected: HandoffRequest | null, url: string): void {
-    if (!detected) return;
-    const current = useBrowserHandoff.getState();
-    if (current.active && current.kind === detected.kind) return;
-    if (current.active && current.blocking && !detected.blocking) return;
-    useBrowserHandoff.getState().request(detected, url);
   }
   /** Test seam: drop everything back to a closed browser. */
   reset(): void {
@@ -381,6 +391,7 @@ export class BrowserService {
     this.currentUrl = '';
     this.blocked = null;
     this.resumed.clear();
+    this.visualTaps.clear();
     useBrowserHandoff.getState().resume();
   }
   private async snapshot(): Promise<PageSnapshot> {
@@ -398,7 +409,7 @@ export class BrowserService {
     const elements: PageElement[] = Array.isArray(raw.elements) ? raw.elements : [];
     const document = buildPageDocument({ url, title: raw.title || '', text: raw.text || '', blocks: raw.blocks, links: raw.links });
     const detected = detectPageHandoff({ text: raw.text || '', elements, dismissed: this.resumed });
-    this.applyHandoff(detected, url);
+    applyHandoffRequest(detected, url);
     const snap: PageSnapshot = {
       url,
       title: raw.title || '',

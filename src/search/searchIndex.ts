@@ -30,6 +30,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Device info', route: 'DeviceInfo', icon: 'smartphone', keywords: 'ram memory phone specs hardware battery' },
   { title: 'Downloads', route: 'DownloadManager', icon: 'download', keywords: 'download progress models queue' },
   { title: 'My models', route: 'MyModels', icon: 'layers', keywords: 'downloaded models speed test delete' },
+  { title: 'Models hub', route: 'ModelHub', icon: 'box', keywords: 'models download model use ollama install switch local remote providers backup servers performance find model manage' },
   { title: 'Image gallery', route: 'Gallery', icon: 'image', keywords: 'pictures generated images photos' },
   { title: 'Documents workspace', route: 'DocumentsWorkspace', icon: 'file-text', keywords: 'documents document editor write edit word powerpoint slides pptx presentation deck pdf form fill database sqlite tables query browser' },
   { title: 'Maps', route: 'Maps', icon: 'map', keywords: 'offline map places navigation' },

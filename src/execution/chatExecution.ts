@@ -111,6 +111,23 @@ function reconciliationResult(toolCall: ToolCall, reason: string): ToolResult {
   };
 }
 
+/** Turns a pending review into a truthful error result before more tools run. */
+async function pendingReviewResult(toolCall: ToolCall, jobId: string, job: import('./types').DurableJob): Promise<ToolResult | null> {
+  if (!hasPendingReconciliation(job)) return null;
+  const first = pendingReconciliationSteps(job)[0];
+  const reason = first.pendingReason ?? 'An external action may have completed before the app closed. Check it and record the outcome before running more tools. This action was not run.';
+  await executionLedger.updateJob(jobId, { status: 'blocked', activity: undefined, note: reason }).catch(() => undefined);
+  return reconciliationResult(toolCall, reason);
+}
+
+/** A thrown irreversible step is now pending reconciliation. Tell the model plainly and keep the job blocked. */
+async function failedStepResult(toolCall: ToolCall, jobId: string): Promise<ToolResult | null> {
+  const after = await executionLedger.getJob(jobId).catch(() => undefined);
+  if (!after || !hasPendingReconciliation(after)) return null;
+  const first = pendingReconciliationSteps(after)[0];
+  return reconciliationResult(toolCall, first?.pendingReason ?? 'The action outcome is unknown. Check it before trying again. This action was not run.');
+}
+
 /**
  * Wraps one tool call with ledger intent/receipt recording. A resumed job skips a side-effecting tool
  * whose exact call already has a committed receipt. A ledger failure falls back to running the tool.
@@ -127,12 +144,8 @@ export async function runRecordedToolCall(toolCall: ToolCall, chatId: string | u
   const sideEffect = isSideEffectTool(toolCall.name, toolCall.arguments);
   const resumed = job.resumedAt !== undefined || job.recoveredAt !== undefined;
   const dedupeKey = `${toolCall.name}:${argsHash}`;
-  if (hasPendingReconciliation(job)) {
-    const first = pendingReconciliationSteps(job)[0];
-    const reason = first.pendingReason ?? 'An external action may have completed before the app closed. Check it and record the outcome before running more tools. This action was not run.';
-    await executionLedger.updateJob(jobId, { status: 'blocked', activity: undefined, note: reason }).catch(() => undefined);
-    return reconciliationResult(toolCall, reason);
-  }
+  const pending = await pendingReviewResult(toolCall, jobId, job);
+  if (pending) return pending;
   if (sideEffect && resumed) {
     const done = committedReceipt(job, dedupeKey);
     if (done) return reusedResult(toolCall, done.summary);
@@ -158,6 +171,10 @@ export async function runRecordedToolCall(toolCall: ToolCall, chatId: string | u
     if (outcome.blocked) return reconciliationResult(toolCall, outcome.reason ?? 'This action waits for review. It was not run.');
     if (outcome.reused) return reusedResult(toolCall, outcome.receipt?.summary ?? '');
     return (outcome.value as ToolResult | undefined) ?? { ...(toolCall.id ? { toolCallId: toolCall.id } : {}), name: toolCall.name, content: outcome.receipt?.summary ?? 'Done', status: 'ok', durationMs: 0 };
+  } catch (error) {
+    const reviewed = await failedStepResult(toolCall, jobId);
+    if (reviewed) return reviewed;
+    throw error;
   } finally {
     bindOutputStashJob(undefined);
   }

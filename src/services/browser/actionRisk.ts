@@ -28,6 +28,8 @@ export interface RiskTarget {
 
 export interface ActionRisk {
   category: RiskCategory;
+  /** Safe destination shown in the consent prompt (origin and path, without query or fragment). */
+  destination?: string;
   /** The person must say yes every time. A site grant does not cover it. */
   sensitive: boolean;
   /** An "apply to this site" grant must never cover it. */
@@ -36,6 +38,21 @@ export interface ActionRisk {
   reason: string | null;
   /** Short explanation when the risk comes from the form or target, not the label. */
   why?: string;
+}
+
+/** Origin and path of a link or form target, without query, fragment or credentials. Empty when none is known. */
+export function actionDestination(el: RiskTarget): string {
+  const raw = (el.href || el.formAction || '').trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'mailto:') return `mailto:${parsed.pathname.slice(0, 80)}`;
+    if (parsed.protocol === 'sms:' || parsed.protocol === 'tel:') return `${parsed.protocol}${parsed.pathname.slice(0, 80)}`;
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return `${parsed.origin}${parsed.pathname}`.slice(0, 160);
+  } catch {
+    return '';
+  }
 }
 
 const PAYMENT_LABEL = /\b(buy|buy now|purchase|pay|payment|checkout|check out|order|place order|donate|subscribe|book|reserve|renew|upgrade|deposit|withdraw|tip|transfer|billing|add to cart|card details)\b/i;
@@ -93,9 +110,11 @@ function clickLike(el: RiskTarget): boolean {
 function riskFor(el: RiskTarget, category: RiskCategory, why?: string): ActionRisk {
   const label = (el.label || '').trim();
   const press = `press "${label || 'this control'}"`;
+  const destination = actionDestination(el);
+  const withDestination = destination && category !== 'form' && category !== 'routine' ? { destination } : {};
   if (category === 'upload') {
     const forLabel = label ? ` for "${label}"` : '';
-    return { category, sensitive: true, neverAuto: true, reason: `choose a file${forLabel} (${why ?? 'it uploads a file'})` };
+    return { category, sensitive: true, neverAuto: true, reason: `choose a file${forLabel} (${why ?? 'it uploads a file'})`, ...withDestination };
   }
   const base = labelRisk(label);
   const reason = base === category || !why ? press : `${press} (${why})`;
@@ -103,14 +122,17 @@ function riskFor(el: RiskTarget, category: RiskCategory, why?: string): ActionRi
     return { category, sensitive: false, neverAuto: false, reason: press };
   }
   const whyNote = why ?? `${category} action`;
-  return { category, sensitive: true, neverAuto: true, reason, why: whyNote };
+  return { category, sensitive: true, neverAuto: true, reason, why: whyNote, ...withDestination };
+}
+
+function submitRisk(el: RiskTarget): ActionRisk {
+  const destination = actionDestination(el);
+  return { category: 'form', sensitive: true, neverAuto: true, reason: 'submit this form', why: 'it sends a form', ...(destination ? { destination } : {}) };
 }
 
 /** Classifies one click or form submit from the label, form, target and context. */
 export function classifyAction(el: RiskTarget, action: ClickAction): ActionRisk {
-  if (action === 'submit') {
-    return { category: 'form', sensitive: true, neverAuto: true, reason: 'submit this form', why: 'it sends a form' };
-  }
+  if (action === 'submit') return submitRisk(el);
   if (el.kind === 'file' || el.inputType === 'file') return riskFor(el, 'upload');
   const label = (el.label || '').trim();
   const byLabel = labelRisk(label);

@@ -66,7 +66,7 @@ describe('Shelly in the empty chat and the assistant card', () => {
   });
 
   it('shows a different picture for each activity, with Shelly named for screen readers', () => {
-    for (const variant of ['mascot', 'research', 'coding', 'learning', 'planning', 'celebrate', 'review', 'writing', 'alert', 'warning', 'urgent', 'approved', 'settings', 'desk', 'sleeping', 'joyful'] as const) {
+    for (const variant of ['mascot', 'research', 'coding', 'learning', 'planning', 'celebrate', 'review', 'writing', 'alert', 'warning', 'urgent', 'approved', 'settings', 'desk', 'sleeping', 'joyful', 'offline'] as const) {
       const view = render(<ShellyArt variant={variant} size={64} />);
       const art = view.getByTestId('shelly-art');
       expect(art.props.accessibilityLabel).toBe('Shelly');

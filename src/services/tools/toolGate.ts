@@ -22,7 +22,7 @@ import { useSkills } from '../../skills/skillsStore';
 import { useChatStore } from '../../stores/chatStore';
 import { codingRunCoversCall, isCodingChatId, runGrantCoversTool } from '../../coding/codingRunApproval';
 import { approveCodingWrites, clearCodingWriteApprovals } from '../../coding/codingWriteApproval';
-import { CODING_ONLY_TOOLS, isCodingConversation } from '../../coding/codingChat';
+import { CODING_ONLY_TOOLS, canUseCodingTools } from '../../coding/codingChat';
 import { resolveLiveEffectiveContext } from '../../agents/effectiveAgentLive';
 
 /** Tool classes that change files, saved data, messages, code or money. */
@@ -77,19 +77,17 @@ function hasExplicitUserIntent(call: ToolCall, risk: ToolRiskClass, chatId: stri
   return WRITE_INTENT.test(message);
 }
 
-/** Runtime coding-scope check: a coding-only tool is refused for a non-Coder chat even when the model invents the call. */
+/**
+ * Runtime coding-scope check: a coding-only tool is refused unless the effective agent is the Coder, even when the
+ * model invents the call in a coding project or a coding chat that uses another agent. This matches the tool list gate.
+ */
 function codingScopeRefusal(name: string, chatId: string | undefined): string | undefined {
   if (!chatId || !CODING_ONLY_TOOLS.includes(name)) return undefined;
   const chat = useChatStore.getState().conversations.find((c) => c.id === chatId);
   if (!chat) return undefined;
-  let project: { githubRepo?: string | null; kind?: string | null } | null = null;
-  try {
-    const { useProjectStore } = require('../../stores/projectStore') as typeof import('../../stores/projectStore');
-    project = useProjectStore.getState().projects.find((p) => p.id === chat.projectId) ?? null;
-  } catch { /* project store not ready */ }
   const effectiveAgentId = resolveLiveEffectiveContext({ chat }).agentId;
-  if (isCodingConversation(chat, project, effectiveAgentId)) return undefined;
-  return `The "${name}" tool is available only to the Coder agent. This chat is not a coding chat, so the tool was not run.`;
+  if (canUseCodingTools(effectiveAgentId)) return undefined;
+  return `The "${name}" tool is available only to the Coder agent. Select the Coder agent for this chat to use it. The tool was not run.`;
 }
 
 function refusalFor(call: ToolCall, risk: ToolRiskClass, chatId: string | undefined): string | undefined {

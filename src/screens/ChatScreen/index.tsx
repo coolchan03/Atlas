@@ -60,6 +60,8 @@ import { formatRemoteRuntimeStatus, formatTextRuntimeStatus } from '../../servic
 import { speedHealthLabel, useSpeedStats } from '../../atlasTools/speed';
 import { confirmRewind } from './rewindMessage';
 import { SIZES } from '../../design/tokens';
+import { SPACING } from '../../constants';
+import { WorkIndicator } from '../../workcenter/WorkIndicator';
 
 function countConversationImages(conv: Conversation | undefined): number {
   return (conv?.messages || []).reduce((n: number, m: Message) =>
@@ -422,6 +424,11 @@ export const ChatScreen: React.FC = () => {
           modelRuntimeState={textRuntime.state}
           onToggleAgentMode={chat.activeConversation ? () => { const conv = chat.activeConversation; if (conv) useChatStore.getState().setConversationAgentMode(conv.id, !conv.agentMode); } : undefined}
           onOpenLongTasks={chat.activeConversation ? () => setLongTasksOpen(true) : undefined}
+        />
+        <WorkIndicator
+          testID="chat-work-indicator"
+          style={{ marginHorizontal: SPACING.lg }}
+          onNavigate={(screen, params) => (rootNavigation.navigate as (name: string, args?: Record<string, unknown>) => void)(screen, params)}
         />
         <OfflineNote mode="status" />
         <OfflineBanner />
