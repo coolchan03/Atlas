@@ -1,0 +1,91 @@
+name: Android emulator smoke (temporary trigger)
+
+on:
+  push:
+    branches:
+      - freebuff/0e20c949530b4fcfbef92472
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: atlas-android-emulator
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APK_RUN_ID: "51515216185"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the x86_64 test APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |-
+          set -euo pipefail
+          gh run download "$APK_RUN_ID" -R "$GITHUB_REPOSITORY" -n Atlas-apk-x86_64 -D apk
+          find apk -name '*.apk' -print
+          APK="$(find apk -name '*.apk' -print -quit)"
+          test -n "$APK"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+      - name: Enable KVM access
+        run: |-
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -la /dev/kvm
+      - name: Install Android emulator image
+        run: |-
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+          echo "no" | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n atlas-smoke -k "system-images;android-30;google_apis;x86_64" --force
+      - name: Boot emulator, install APK, launch app, capture screen and logcat
+        run: |-
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          ADB="$SDK/platform-tools/adb"
+          "$SDK/emulator/emulator" -avd atlas-smoke -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel on > emulator.log 2>&1 &
+          EMU_PID=$!
+          trap 'kill $EMU_PID 2>/dev/null || true' EXIT
+          "$ADB" wait-for-device
+          BOOTED=0
+          for i in $(seq 1 180); do
+            if [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then BOOTED=1; break; fi
+            sleep 2
+          done
+          test "$BOOTED" = "1"
+          "$ADB" shell input keyevent 82 || true
+          "$ADB" install -r "$APK" | tee install.log
+          ACTIVITY="$("$ADB" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER ai.offgridmobile.atlas | tail -1 | tr -d '\r')"
+          echo "launcher_activity=$ACTIVITY" | tee launch.log
+          test -n "$ACTIVITY"
+          "$ADB" shell am start -W -n "$ACTIVITY" | tee -a launch.log
+          sleep 15
+          PID="$("$ADB" shell pidof ai.offgridmobile.atlas | tr -d '\r' || true)"
+          echo "pid_after_15s=$PID" | tee process.log
+          test -n "$PID"
+          "$ADB" shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tee activity.log || true
+          "$ADB" exec-out screencap -p > emulator-screen.png
+          test -s emulator-screen.png
+          "$ADB" logcat -d -t 800 > logcat.txt
+          ! grep -E "FATAL EXCEPTION|AndroidRuntime: Process: ai.offgridmobile.atlas" logcat.txt
+          echo "Android emulator smoke passed: main activity stayed up and screenshot captured."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-emulator-smoke
+          path: |-
+            emulator-screen.png
+            logcat.txt
+            install.log
+            launch.log
+            activity.log
+            process.log
+            emulator.log
+          if-no-files-found: warning
+          retention-days: 14
