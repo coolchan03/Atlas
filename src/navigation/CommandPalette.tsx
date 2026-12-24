@@ -14,6 +14,7 @@ import { useArtifacts } from '../artifacts/store';
 import { useAgentStore } from '../stores/agentStore';
 import { useSkills } from '../skills/skillsStore';
 import { AVAILABLE_TOOLS } from '../services/tools/registry';
+import { toolOfferedHere } from '../services/tools/shellTool';
 import { useAppStore } from '../stores/appStore';
 import { listSettings } from '../search/searchIndex';
 import { useChatPrefs, useVaultSession, visibleConversations } from '../atlasTools/chatPrefs';
@@ -47,7 +48,7 @@ export const CommandPalette: React.FC = () => {
       ? [...PALETTE_ITEMS, ...itemEntries({
           chats: visibleConversations(conversations, hideLocked, vaultOpen), projects, artifacts, agents,
           skills: skills.map((s) => ({ name: s.name })),
-          tools: AVAILABLE_TOOLS.filter((t) => !t.hidden).map((t) => ({ id: t.id, displayName: t.displayName })),
+          tools: AVAILABLE_TOOLS.filter((t) => !t.hidden && toolOfferedHere(t)).map((t) => ({ id: t.id, displayName: t.displayName })),
           models: downloadedModels.map((m) => ({ id: m.id, name: m.name || m.id })),
           settings: settingsEntries,
         })]

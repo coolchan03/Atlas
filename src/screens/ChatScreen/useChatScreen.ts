@@ -174,15 +174,16 @@ export const useChatScreen = () => {
     streamingForConversationId, isStreaming, isThinking, clearStreamingMessage,
     deleteConversation, setActiveConversation, setConversationProject,
   } = useChatStore();
-
   const { projects, getProject } = useProjectStore();
-
   // A new chat saves normally. Individual saved conversations can be encrypted later
   // from Chat options without interrupting the initial conversation creation.
-  const createConversation = (modelId: string, title?: string, projectId?: string) =>
-    storeCreateConversation(modelId, title, projectId,
-      !!route.params?.privateChat && !route.params?.conversationId);
-
+  const createConversation = (modelId: string, title?: string, projectId?: string) => {
+    const id = storeCreateConversation(modelId, title, projectId, !!route.params?.privateChat && !route.params?.conversationId);
+    // A guided workflow or an AI tool card adds its tools to this new chat only; settings are not changed.
+    const scoped = route.params?.conversationId ? [] : route.params?.scopedTools || [];
+    if (scoped.length) useChatStore.getState().setConversationTools(id, Array.from(new Set([...(settings.enabledTools || []), ...scoped])));
+    return id;
+  };
   const activeConversation = conversations.find(c => c.id === activeConversationId);
   useEffect(() => {
     if (activeConversationId) {

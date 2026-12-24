@@ -28,6 +28,7 @@ const portable = require('./lib/portable.cjs');
 const portableUpdateLib = require('./lib/portableUpdate.cjs');
 const appUpdater = require('./lib/appUpdater.cjs');
 const ocr = require('./lib/ocr.cjs'); // text in pictures with the reader built into Windows
+const { appVersionLabel } = require('./lib/versionLabel.cjs'); // version shown in the app, matching the release title
 const browserVisual = require('./lib/browserVisual.cjs'); // browser screenshot validation for OCR
 const { createApplicationMenu } = require('./lib/applicationMenu.cjs');
 const { allowDroppedFile } = require('./lib/droppedFile.cjs');
@@ -474,6 +475,7 @@ function registerIpc() {
   ipcMain.handle('system:info', () => llama.systemInfo());
   // Text in pictures (scanned statements, receipts): Windows' own reader, no download. Paths come in as virtual paths or file URIs.
   ipcMain.on('ocr:available', (e) => { e.returnValue = ocr.available(); });
+  ipcMain.handle('ocr:probe', async (_e, opts = {}) => ocr.probe({ language: opts && opts.language }));
   ipcMain.handle('ocr:read', async (_e, uris, opts = {}) => {
     try {
       const list = (Array.isArray(uris) ? uris : [uris]).map((u) => diskfs.real(decodeURI(String(u).replace(/^file:\/\//i, ''))));
@@ -485,7 +487,8 @@ function registerIpc() {
   ipcMain.handle('browser:ocr', async (e, dataUrl) => {
     try {
       if (!isTrustedSender(e)) throw new Error('Only the Atlantis window can read browser screenshots.');
-      if (!ocr.available()) throw new Error('Screenshot text reading is only available on Windows.');
+      const ready = await ocr.probe();
+      if (!ready.ok) throw new Error(`Screenshot text reading is not ready: ${ready.error || 'Windows text recognition is unavailable.'}`);
       const decoded = browserVisual.decodeScreenshotDataUrl(dataUrl);
       if (decoded.error) throw new Error(decoded.error);
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-browser-ocr-'));
@@ -530,7 +533,10 @@ function registerIpc() {
   ipcMain.handle('win:maximize', () => (win?.isMaximized() ? win.unmaximize() : win?.maximize()));
   ipcMain.handle('win:close', () => win?.close());
   ipcMain.handle('win:titlebar', () => undefined);
-  ipcMain.on('app:version', (e) => { e.returnValue = app.getVersion(); });
+  ipcMain.on('app:version', (e) => {
+    const build = Number(require('./package.json').atlasBuild);
+    e.returnValue = appVersionLabel(app.getVersion(), build);
+  });
   // Local API server: the page answers each forwarded chat or model request by id.
   ipcMain.on('api:respond', (_e, id, result = {}) => {
     const pending = pendingApiRequests.get(String(id));

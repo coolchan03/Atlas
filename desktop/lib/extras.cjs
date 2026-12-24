@@ -16,12 +16,53 @@ const mailLib = require('./mail.cjs');
 let searx = null;
 let mcpStdio = null;
 
-/** A screenshot of the main screen, saved under the data folder; returns its virtual path. */
-async function captureScreen(electron, diskfs) {
-  const { desktopCapturer, screen } = electron;
-  const d = screen.getPrimaryDisplay();
-  const scale = Math.min(1, 1920 / (d.size.width * d.scaleFactor));
-  const size = { width: Math.round(d.size.width * d.scaleFactor * scale), height: Math.round(d.size.height * d.scaleFactor * scale) };
+/** The display's physical pixel rectangle in the Windows virtual screen (DIP bounds and size times scale factor). */
+function displayPhysicalRect(d) {
+  const sf = Number(d?.scaleFactor) || 1;
+  const b = d?.bounds || { x: 0, y: 0, width: 0, height: 0 };
+  const s = d?.size || { width: b.width || 0, height: b.height || 0 };
+  return { x: Math.round((b.x || 0) * sf), y: Math.round((b.y || 0) * sf), w: Math.round((s.width || 0) * sf), h: Math.round((s.height || 0) * sf) };
+}
+
+function overlapArea(a, b) {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const right = Math.min(a.x + a.w, b.x + b.w);
+  const bottom = Math.min(a.y + a.h, b.y + b.h);
+  return Math.max(0, right - x) * Math.max(0, bottom - y);
+}
+
+/** The display holding the active window from the last look, or the primary display when there is no window rectangle. */
+function chooseDisplay(electron, look) {
+  const { screen } = electron;
+  const displays = typeof screen.getAllDisplays === 'function' ? screen.getAllDisplays() : [];
+  const primary = typeof screen.getPrimaryDisplay === 'function' ? screen.getPrimaryDisplay() : displays[0];
+  const list = displays.length ? displays : primary ? [primary] : [];
+  const wb = look?.windowBounds;
+  if (wb && wb.w > 0 && wb.h > 0 && list.length > 1) {
+    let best = null;
+    let bestArea = 0;
+    for (const d of list) {
+      const area = overlapArea(wb, displayPhysicalRect(d));
+      if (area > bestArea) { bestArea = area; best = d; }
+    }
+    if (best) return best;
+  }
+  return primary || list[0] || null;
+}
+
+/**
+ * A screenshot of the display with the active window, saved under the data folder. Reports the display id, its physical
+ * rectangle and origin so OCR points map back to the same screen coordinates as click and element points.
+ */
+async function captureScreen(electron, diskfs, look = null) {
+  const { desktopCapturer } = electron;
+  const d = chooseDisplay(electron, look);
+  if (!d) return null;
+  const phys = displayPhysicalRect(d);
+  if (!phys.w || !phys.h) return null;
+  const scale = Math.min(1, 1920 / phys.w);
+  const size = { width: Math.max(1, Math.round(phys.w * scale)), height: Math.max(1, Math.round(phys.h * scale)) };
   const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
   const src = sources.find((s) => String(s.display_id) === String(d.id)) || sources[0];
   if (!src) return null;
@@ -29,7 +70,7 @@ async function captureScreen(electron, diskfs) {
   const real = diskfs.real(virtual);
   fs.mkdirSync(path.dirname(real), { recursive: true });
   fs.writeFileSync(real, src.thumbnail.toPNG());
-  return { path: virtual, width: size.width, height: size.height, scale };
+  return { path: virtual, width: size.width, height: size.height, scale, displayId: d.id, displayPhysical: phys, origin: { x: phys.x, y: phys.y } };
 }
 
 /**
@@ -53,17 +94,50 @@ async function screenFrame(electron, diskfs, req) {
   return { path: virtual, preview };
 }
 
-/** OCR lines as short text with screen x,y, so the model can read a window and click what it names. */
+/** OCR lines as short text with screen x,y, mapped through the captured display's physical rectangle and origin. */
 function ocrScreenText(result, read) {
-  const w = result?.screen?.w || 0;
-  const h = result?.screen?.h || 0;
+  const area = result?.image?.displayPhysical || result?.screen || null;
+  const w = area?.w || 0;
+  const h = area?.h || 0;
+  const ox = area?.x || 0;
+  const oy = area?.y || 0;
   const pieces = Array.isArray(read?.lines) ? read.lines.filter((p) => p && p.text) : [];
   const lines = pieces.slice(0, 60).map((p) => {
-    const cx = w ? Math.round((p.left + p.width / 2) * w) : 0;
-    const cy = h ? Math.round((p.top + p.height / 2) * h) : 0;
-    return cx && cy ? `${p.text} at ${cx},${cy}` : p.text;
+    if (!w || !h) return p.text;
+    const cx = Math.round(ox + (p.left + p.width / 2) * w);
+    const cy = Math.round(oy + (p.top + p.height / 2) * h);
+    return `${p.text} at ${cx},${cy}`;
   });
   return lines.join(' | ').slice(0, 4000);
+}
+
+/**
+ * Adds a structured OCR result to a screen look. The result always says what happened: ok, unavailable (with the
+ * reason from the probe) or error. A failed read is never hidden, and no text is claimed when none was found.
+ */
+async function readScreenText(result, ocr = ocrLib, realPath = (p) => p) {
+  const engine = 'windows-media-ocr';
+  if (!result?.image?.path) {
+    return { ...result, ocr: { status: 'unavailable', engine, error: 'No screenshot was captured.' } };
+  }
+  let ready;
+  try {
+    ready = await ocr.probe();
+  } catch (error) {
+    ready = { ok: false, error: String(error && error.message || error) };
+  }
+  if (!ready || !ready.ok) {
+    return { ...result, ocr: { status: 'unavailable', engine: ready?.engine || engine, error: String(ready?.error || 'Windows text recognition is not available.') } };
+  }
+  try {
+    const [read] = await ocr.readPictures([realPath(result.image.path)], { language: ready.language || '' });
+    if (!read || read.error) throw new Error(read?.error || 'The screenshot text could not be read.');
+    const text = ocrScreenText(result, read);
+    const lines = Array.isArray(read.lines) ? read.lines.length : 0;
+    return { ...result, ...(text ? { screenText: text } : {}), ocr: { status: 'ok', engine: ready.engine || engine, language: ready.language || '', lines, textFound: !!text } };
+  } catch (error) {
+    return { ...result, ocr: { status: 'error', engine: ready.engine || engine, language: ready.language || '', error: String(error && error.message || error) } };
+  }
 }
 
 const MAIL_CONFIG_KEY = 'mail.config';
@@ -98,17 +172,8 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
     if (!password) throw new Error('Add your mail app password under Coding rules, then Email account.');
     return { config, password };
   };
-  const screen = screenLib.create({ capture: () => captureScreen(electron, diskfs) });
-  const lookWithText = async (req) => {
-    const result = await screen.look(req);
-    if (!result?.image?.path || !ocrLib.available()) return result;
-    try {
-      const [read] = await ocrLib.readPictures([diskfs.real(result.image.path)]);
-      const text = ocrScreenText(result, read);
-      if (text) result.screenText = text;
-    } catch { /* OCR is extra detail; the controls and screenshot still work */ }
-    return result;
-  };
+  const screen = screenLib.create({ capture: (current) => captureScreen(electron, diskfs, current) });
+  const lookWithText = async (req) => readScreenText(await screen.look(req), ocrLib, (p) => diskfs.real(p));
   searx = searxngLib.create({ dir: path.join(userData, 'searxng'), onLog: (line) => send('ext:event', { kind: 'searxng', line }) });
   mcpStdio = mcpStdioLib.create();
   const handlers = {
@@ -196,4 +261,4 @@ function stopAll() {
   try { mcpStdio?.stopAll(); } catch { /* already stopped */ }
 }
 
-module.exports = { register, stopAll, captureScreen, screenFrame, ocrScreenText, MAIL_CONFIG_KEY, MAIL_PASS_KEY, HOST_APPROVAL_ACTIONS };
+module.exports = { register, stopAll, captureScreen, screenFrame, ocrScreenText, readScreenText, displayPhysicalRect, chooseDisplay, MAIL_CONFIG_KEY, MAIL_PASS_KEY, HOST_APPROVAL_ACTIONS };

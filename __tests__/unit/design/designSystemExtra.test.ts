@@ -9,7 +9,7 @@ import { a11yButton, a11yHeader, fitsLines, focusOrder, hitSlopFor, supportedFon
 import { planResponsiveLayout } from '../../../src/design/responsive';
 import { DESTINATION_HOME, HOME_AREAS, areaForFeature, homeArea, sharedFeatureWords } from '../../../src/design/informationArchitecture';
 import { PERMISSION_SCOPES, hasScopes, scopeSummary, scopesForRisk, scopesForTool } from '../../../src/design/permissions';
-import { GUIDED_WORKFLOWS, missingPrerequisites, missingWorkflowTools, workflowById, workflowReadiness } from '../../../src/design/guidedWorkflows';
+import { GUIDED_WORKFLOWS, missingPrerequisites, missingWorkflowTools, workflowById, workflowChatParams, workflowReadiness } from '../../../src/design/guidedWorkflows';
 import { SIZES, SPACING } from '../../../src/design/tokens';
 import { COLORS_LIGHT } from '../../../src/theme/palettes';
 
@@ -164,19 +164,28 @@ describe('guided workflows (H29)', () => {
       expect(workflow.scopes.length).toBeGreaterThan(0);
     }
   });
-  it('reports exactly what is missing', () => {
+  it('reports exactly what is missing and does not block on switched-off tools', () => {
     const research = workflowById('research');
     const empty = { tools: [], hasModel: false, hasProject: false, agents: 0 };
     const missing = missingPrerequisites(research, empty);
-    expect(missing).toEqual(expect.arrayContaining(['Download and select a model', 'Turn on these tools: web_search, read_url']));
+    expect(missing).toEqual(['Download and select a model']);
     expect(workflowReadiness(research, empty).ready).toBe(false);
-    const ready = { tools: ['web_search', 'read_url', 'deep_research'], hasModel: true, hasProject: false, agents: 1 };
+    const ready = { tools: [], hasModel: true, hasProject: false, agents: 1 };
     expect(workflowReadiness(research, ready)).toEqual({ ready: true, missing: [] });
-    expect(missingWorkflowTools(research, ready)).toEqual([]);
+    expect(missingWorkflowTools(research, ready)).toEqual(['web_search', 'read_url', 'deep_research']);
+    expect(workflowReadiness(workflowById('research'), { ...ready, tools: ['web_search', 'read_url', 'deep_research'] }).ready).toBe(true);
+    expect(workflowReadiness(workflowById('coding'), ready).ready).toBe(true);
+    expect(workflowReadiness(workflowById('bank-statement'), ready).ready).toBe(true);
     expect(workflowReadiness(workflowById('agent-team'), { ...ready, agents: 1 }).missing).toEqual(['Have at least two agents available']);
     expect(workflowReadiness(workflowById('agent-team'), { ...ready, agents: 2 }).ready).toBe(true);
-    expect(workflowReadiness(workflowById('documents'), ready).missing).toContain('Open or create a project');
-    expect(workflowReadiness(workflowById('documents'), { ...ready, hasProject: true, tools: ['manage_document'] }).ready).toBe(true);
+    expect(workflowReadiness(workflowById('documents'), ready).missing).toEqual(['Open or create a project']);
+    expect(workflowReadiness(workflowById('documents'), { ...ready, hasProject: true }).ready).toBe(true);
+  });
+  it('starts a workflow with its tools added for that chat only', () => {
+    const research = workflowById('research');
+    expect(workflowChatParams(research)).toEqual({ starter: research.starter, scopedTools: ['web_search', 'read_url', 'deep_research'] });
+    const team = workflowById('agent-team');
+    expect(workflowChatParams(team)).toEqual({ starter: team.starter });
   });
   it('uses real tool ids', () => {
     const { AVAILABLE_TOOLS } = require('../../../src/services/tools/registry');

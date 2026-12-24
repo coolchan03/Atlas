@@ -51,7 +51,10 @@ describe('Home guided workflows host', () => {
 
     rtl.fireEvent.press(start);
     expect(navigation.navigate).toHaveBeenCalledTimes(1);
-    expect(navigation.navigate).toHaveBeenCalledWith('Chat', { starter: workflowById('research').starter });
+    expect(navigation.navigate).toHaveBeenCalledWith('Chat', {
+      starter: workflowById('research').starter,
+      scopedTools: ['web_search', 'read_url', 'deep_research'],
+    });
   });
 
   it('opens Projects when a project is the first missing prerequisite', () => {
@@ -73,12 +76,13 @@ describe('Home guided workflows host', () => {
   it('picks the fix screen from the first missing prerequisite, in order', () => {
     const { guidedWorkflowFixDestination, guidedWorkflowHostState } = require('../../src/screens/HomeScreen/HomeGuidedWorkflows');
     const { workflowById } = require('../../src/design/guidedWorkflows');
-    const state = { tools: ['web_search', 'read_url', 'manage_document'], hasModel: true, hasProject: true, agents: 1 };
+    const state = { tools: [], hasModel: true, hasProject: true, agents: 1 };
     expect(guidedWorkflowFixDestination(workflowById('research'), { ...state, hasModel: false })).toBe('ModelsTab');
-    expect(guidedWorkflowFixDestination(workflowById('research'), { ...state, tools: [] })).toBe('Tools');
+    // A switched-off tool is not a prerequisite any more, so this workflow needs no trip to Tools.
+    expect(guidedWorkflowFixDestination(workflowById('research'), { ...state, tools: [] })).toBeNull();
     expect(guidedWorkflowFixDestination(workflowById('documents'), { ...state, hasProject: false })).toBe('ProjectsTab');
     expect(guidedWorkflowFixDestination(workflowById('agent-team'), state)).toBe('AgentsTab');
-    expect(guidedWorkflowFixDestination(workflowById('bank-statement'), state)).toBe('Tools');
+    expect(guidedWorkflowFixDestination(workflowById('bank-statement'), state)).toBeNull();
 
     const fromRemote = guidedWorkflowHostState({
       tools: [], localModelCount: 0, remoteModelCount: 0, activeTextModelId: null, activeRemoteTextModelId: 'remote-1',

@@ -11,7 +11,8 @@ assert.match(main, /webPreferences\.nodeIntegration = false/);
 assert.match(main, /about:blank\|https\?:/);
 const extras = fs.readFileSync(path.join(__dirname, '..', 'lib', 'extras.cjs'), 'utf8');
 assert.match(extras, /'screen:look': \(req\) => lookWithText\(req\)/);
-assert.match(extras, /ocrLib\.readPictures/);
+assert.match(extras, /ocr\.probe\(\)/);
+assert.match(extras, /ocr\.readPictures/);
 // Browser visual fallback: only the main window may ask the main process to OCR a guest screenshot.
 assert.match(main, /ipcMain\.handle\('browser:ocr'/);
 assert.match(main, /browserVisual\.decodeScreenshotDataUrl\(dataUrl\)/);

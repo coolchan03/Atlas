@@ -13,14 +13,14 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { TOOL_CATEGORIES } from '../widgets/host/types';
 import { useWidgetInstances } from '../widgets/host/instances';
 import { Fold } from '../components/Fold';
-import { KIND_FILTERS, filterCatalog, groupByCategory, isUnusual, isUsable, pickByIds, type LibraryItem, type LibraryKind } from './catalog';
+import { KIND_FILTERS, filterCatalog, groupByCategory, isUnusual, isUsable, pickByIds, type LibraryItem, type LibraryFilter } from './catalog';
 import { ToolRow } from './ToolRow';
 import { WidgetsShelf } from './WidgetsShelf';
 import { openLibraryItem, useToolsLibrary } from './useToolsLibrary';
 import { useHiddenTools } from './hiddenTools';
 
-const KIND_NOTES: Partial<Record<LibraryKind, string>> = {
-  background: 'Agents use these inside chats. You switch them on or off in Tools settings; tap one to go there.',
+const KIND_NOTES: Partial<Record<LibraryFilter, string>> = {
+  background: 'Tools the model can use inside a chat. Tap one to start a chat with that tool added for the chat only.',
   skill: 'Step-by-step instructions an agent follows when a chat needs them. Tap one to manage skills.',
   agent: 'Someone to talk to, each with its own tools. Tap one to open the agent directory.',
 };
@@ -34,7 +34,7 @@ export const ToolsLibraryScreen: React.FC<{ phoneTab?: boolean }> = ({ phoneTab 
   const hideTool = useHiddenTools((s) => s.hide);
   const showTool = useHiddenTools((s) => s.show);
   const [query, setQuery] = useState('');
-  const [kind, setKind] = useState<LibraryKind | 'all'>('all');
+  const [kind, setKind] = useState<LibraryFilter>('all');
   const shown = filterCatalog(items, { query, kind });
   const browsing = !query.trim() && (kind === 'all');
   const unusual = items.filter((i) => isUnusual(i) && isUsable(i));
@@ -95,7 +95,7 @@ export const ToolsLibraryScreen: React.FC<{ phoneTab?: boolean }> = ({ phoneTab 
                 </View>
               </Fold>
             ) : null}
-            <Text style={[styles.note, { color: colors.textMuted }]}>Agent tools, skills and agents are under the filters at the top.</Text>
+            <Text style={[styles.note, { color: colors.textMuted }]}>Mini Apps, AI Tools, Skills and Agents are under the filters at the top.</Text>
           </>
         ) : shown.length ? group('tools-results', `${shown.length} found`, shown) : (
           <Text testID="tools-no-match" style={[styles.note, { color: colors.textSecondary }]}>Nothing matches. Try other words, or pick All.</Text>

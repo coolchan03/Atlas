@@ -32,9 +32,8 @@ export const PHONE_PLACES: PhonePlace[] = [
 ];
 
 export const PHONE_SETTINGS: PhonePlace[] = [
+  // Appearance and Diagnostics live inside Settings, so More keeps one Settings entry instead of listing them again.
   { id: 'settings', navId: 'settings', tab: 'SettingsTab', icon: 'settings', title: 'Settings', description: 'Appearance, models, privacy and more' },
-  { id: 'appearance', screen: 'Appearance', icon: 'droplet', title: 'Appearance', description: 'Theme, chat look and layout' },
-  { id: 'diagnostics', screen: 'SelfCheck', icon: 'activity', title: 'Diagnostics', description: 'Check that everything works' },
 ];
 
 /** The places not already one tap away on the bar. */

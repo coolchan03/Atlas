@@ -8,7 +8,7 @@ export type RootStackParamList = {
   ModelDownload: undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
   // Former ChatsStack
-  Chat: { conversationId?: string; projectId?: string; privateChat?: boolean; /** Words from the search screen: the chat opens its find bar on them. */ find?: string; /** Text typed in the message box when the chat opens (a quick start). */ starter?: string };
+  Chat: { conversationId?: string; projectId?: string; privateChat?: boolean; /** Words from the search screen: the chat opens its find bar on them. */ find?: string; /** Text typed in the message box when the chat opens (a quick start). */ starter?: string; /** Tools added to a new chat for that chat only (a guided workflow or an AI tool card). */ scopedTools?: string[] };
   // Former ProjectsStack
   ProjectDetail: { projectId: string };
   ProjectEdit: { projectId?: string; /** A new project goes inside this folder. */ parentId?: string };

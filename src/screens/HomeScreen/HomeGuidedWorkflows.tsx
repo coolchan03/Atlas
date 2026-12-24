@@ -1,8 +1,8 @@
 /**
  * Home host for the guided example workflows (audit H29). The prerequisite state comes from the real stores:
- * the tools a chat would get, the available text model, the projects and the available agents. Start opens a
- * new chat with the starter text in the message box to edit; nothing is sent by itself. "Set it up" opens the
- * screen that fixes the first missing prerequisite of that workflow.
+ * the available text model, the projects and the available agents. A switched-off tool does not block a workflow:
+ * Start opens a new chat with the starter text and that workflow's tools added for the chat only. Nothing is sent by
+ * itself. "Set it up" opens the screen that fixes the first missing model, project or agent.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -11,7 +11,7 @@ import { SPACING, TYPOGRAPHY } from '../../constants';
 import { radius } from '../../design/tokens';
 import { GuidedWorkflowsCard } from '../../components/GuidedWorkflowsCard';
 import {
-  workflowReadiness, type GuidedWorkflow, type GuidedWorkflowState,
+  workflowChatParams, workflowReadiness, type GuidedWorkflow, type GuidedWorkflowState,
 } from '../../design/guidedWorkflows';
 import { useAppStore } from '../../stores/appStore';
 import { useChatStore } from '../../stores/chatStore';
@@ -48,19 +48,18 @@ export function guidedWorkflowHostState(facts: GuidedWorkflowHostFacts): GuidedW
   };
 }
 
-export type GuidedFixScreen = 'ModelsTab' | 'ProjectsTab' | 'Tools' | 'AgentsTab';
+export type GuidedFixScreen = 'ModelsTab' | 'ProjectsTab' | 'AgentsTab';
 
 const FIX_SCREEN: Record<string, GuidedFixScreen> = {
   model: 'ModelsTab',
   project: 'ProjectsTab',
-  tools: 'Tools',
   agents: 'AgentsTab',
 };
 
-/** The screen that fixes the first unmet prerequisite of a workflow, in the prerequisite's own order. */
-export function guidedWorkflowFixDestination(workflow: GuidedWorkflow, state: GuidedWorkflowState): GuidedFixScreen {
+/** The screen that fixes the first unmet prerequisite of a workflow, or null when nothing is missing. */
+export function guidedWorkflowFixDestination(workflow: GuidedWorkflow, state: GuidedWorkflowState): GuidedFixScreen | null {
   const missing = workflow.prerequisites.find((item) => !item.ok(state));
-  return (missing && FIX_SCREEN[missing.id]) || 'Tools';
+  return (missing && FIX_SCREEN[missing.id]) || null;
 }
 
 export const HomeGuidedWorkflows: React.FC<{ navigation: GuidedWorkflowNav }> = ({ navigation }) => {
@@ -90,7 +89,7 @@ export const HomeGuidedWorkflows: React.FC<{ navigation: GuidedWorkflowNav }> = 
 
   const start = (workflow: GuidedWorkflow) => {
     if (!workflowReadiness(workflow, state).ready) return;
-    navigation.navigate('Chat', { starter: workflow.starter });
+    navigation.navigate('Chat', workflowChatParams(workflow));
   };
 
   const fix = (workflow: GuidedWorkflow) => {
@@ -98,7 +97,6 @@ export const HomeGuidedWorkflows: React.FC<{ navigation: GuidedWorkflowNav }> = 
     if (destination === 'ModelsTab') navigation.navigate('ModelsTab', { initialTab: 'text' });
     else if (destination === 'ProjectsTab') navigation.navigate('ProjectsTab');
     else if (destination === 'AgentsTab') navigation.navigate('AgentsTab');
-    else navigation.navigate('Tools');
   };
 
   return (

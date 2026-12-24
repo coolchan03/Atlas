@@ -37,7 +37,7 @@ const OPENED_ELSEWHERE: Record<string, string> = {
   ToolsLibrary: 'the Tools tab or sidebar item', PhoneDocuments: 'More on a phone', AtlasHub: 'Agents (the Atlas workspace)',
   Emergency: 'the emergency shortcut on every shell', Health: 'nothing (a reserved name with no screen)',
   // Settings pages
-  About: 'Settings', AboutYou: 'Settings', Appearance: 'Settings and More', AssistantAccess: 'Settings', BackgroundSettings: 'Settings',
+  About: 'Settings', AboutYou: 'Settings', Appearance: 'Settings', AssistantAccess: 'Settings', BackgroundSettings: 'Settings',
   Backup: 'Settings', DeviceInfo: 'Settings', SecuritySettings: 'Settings', StorageSettings: 'Settings', RemoteServers: 'Settings',
   Tools: 'Settings (which tools the model may use) and the library notes', ToolAudit: 'Settings', ModelSettings: 'Models',
   MyModels: 'Models', ModelDownload: 'Models', ModelTest: 'Models', ModelHub: 'Settings (Models hub) and the Models entry',

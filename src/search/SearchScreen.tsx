@@ -13,6 +13,7 @@ import { useFindOnPage } from './findOnPage';
 import { searchDocuments } from './documentSearch';
 import { useAgentStore } from '../stores/agentStore';
 import { AVAILABLE_TOOLS } from '../services/tools/registry';
+import { toolOfferedHere } from '../services/tools/shellTool';
 import { FONT_SIZE } from '../constants';
 
 const HEADINGS: Record<SearchKind, string> = { screen: 'Pages', setting: 'Settings', chat: 'Chats', project: 'Projects', model: 'Models', document: 'Documents', agent: 'Agents', tool: 'Tools' };
@@ -31,7 +32,7 @@ export const SearchScreen: React.FC = () => {
   const recent = useCommandPalette(s => s.recent);
   const commandMode = !query.trim() || query.trimStart().startsWith('>');
   const hits = useMemo(
-    () => commandMode ? commandHits(query, favorites, recent) : [...searchEverything(query, { conversations, projects, agents, tools: AVAILABLE_TOOLS.filter(t => !t.hidden), models: models.map((m) => ({ id: m.id, name: m.name })) }), ...searchDocuments(query, projects)],
+    () => commandMode ? commandHits(query, favorites, recent) : [...searchEverything(query, { conversations, projects, agents, tools: AVAILABLE_TOOLS.filter(t => !t.hidden && toolOfferedHere(t)), models: models.map((m) => ({ id: m.id, name: m.name })) }), ...searchDocuments(query, projects)],
     [query, commandMode, favorites, recent, conversations, projects, models, agents],
   );
   const [suggested, setSuggested] = useState<{ query: string; hits: SearchHit[] } | null>(null);

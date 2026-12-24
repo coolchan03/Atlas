@@ -21,6 +21,7 @@ export interface Destination {
 
 export const DestinationList: React.FC<{ items: Destination[]; heading?: string; testID?: string }> = ({ items, heading, testID }) => {
   const { colors, shape } = useTheme();
+  if (!items.length) return null; // an empty group (for example Settings while it sits on the bar) takes no space
   return (
     <View testID={testID} style={styles.group}>
       {heading ? <Text accessibilityRole="header" style={[styles.heading, { color: colors.textMuted }]}>{heading}</Text> : null}

@@ -17,6 +17,15 @@ node scripts/release-manifest.cjs --channel stable --input my-release.json --out
 
 Without `--input`, the script reads the current commit, branch, package version and time, and marks every check `not run`. It never marks a test as passed by itself. Release notes from a manifest show changes, known issues, migrations, checks, tested devices and rollback.
 
+## Cross-platform Windows, Agent Mode and OCR audit update (24 December 2026)
+
+Version 0.0.603 responds to `Atlantis_Deep_Cross_Platform_Windows_Agent_OCR_Final_Engineering_Audit_2026-12-24.md`. Per-item detail and open items are in `docs/AUDIT_RESPONSE_2026-12-24.md`.
+
+- Windows OCR: added a real sample-image probe, structured `ok`/`unavailable`/`error` status in screen looks, and clear messages instead of silent failure. The default build still uses Windows OCR only; no fallback OCR engine is downloaded.
+- Windows screen actions: capture follows the active window's display and records origin and physical bounds; OCR points map through them; looks get an observation id; the host rejects old observation ids, changed foreground windows and changed display layout; every screen-changing action clears the old look. Focus and window bounds now have the needed user32 declarations.
+- Tools and workflows: unsupported tools and utilities are filtered from the library, search and command palette; AI Tool cards start a chat with that tool scoped to the chat; guided workflows no longer need tool switches, because their tools are added to the new chat; labels are Mini App, AI Tool, Skill and Agent; More has one Settings entry; Calculator is hidden by default for new installs; empty destination groups render nothing.
+- Tests and labels: CRM tests use a frozen clock and cover 20 December, 24 December and the year end; web builds show the package version; Windows builds show `version (build N)` like Android. Automated CI results are recorded in `docs/FINAL_CANDIDATE_RELEASE_LEDGER_2026-12-24.md`. Physical phone and Windows PC checks, live desktop OCR and the rest of the audit's larger items remain open.
+
 ## Final candidate audit pass (24 December 2026)
 
 Code commits `7f95de3db76e3790a71196e27358ba180572b5d8`, `88d35e399609e269c41467ecb4d2f4bceee3f0ea`, `283843676b96bb24931657b76fc188886c4e0177` and evidence commit `568fdebcf567c46954de3af87d18e37d0cf979b3` address findings L01-L35 from `Atlantis_Final_Candidate_Release_Audit_and_Last_Build_Instructions_2026-12-23.md`. Per-finding status is in `docs/FINAL_CANDIDATE_AUDIT_2026-12-24.md`; user-level golden scenarios remain Not run except the automated G62 CI exit check, and all are listed in `docs/FINAL_CANDIDATE_ACCEPTANCE_2026-12-24.md`.

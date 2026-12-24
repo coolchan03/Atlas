@@ -10,7 +10,8 @@ interface HiddenToolsState {
 }
 
 export const useHiddenTools = create<HiddenToolsState>()(persist((set) => ({
-  hidden: [],
+  // The basic calculator is hidden for new installs; saved lists keep whatever the person chose.
+  hidden: ['calculator'],
   hide: (id) => set((s) => ({ hidden: s.hidden.includes(id) ? s.hidden : [...s.hidden, id] })),
   show: (id) => set((s) => ({ hidden: s.hidden.filter((x) => x !== id) })),
 }), { name: 'atlas-hidden-tools', version: 1, storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ hidden: s.hidden }) }));

@@ -1,4 +1,4 @@
-import { buildCatalog, filterCatalog, groupByCategory, pickByIds, isUsable } from '../../../src/toolsLibrary/catalog';
+import { buildCatalog, filterCatalog, groupByCategory, isUsable, KIND_FILTERS, KIND_LABELS, pickByIds } from '../../../src/toolsLibrary/catalog';
 import { TOOL_CATEGORIES } from '../../../src/widgets/host/types';
 import { memoryLine, modelState, sortModels, speedLine } from '../../../src/modelManager/modelManager';
 import { memoryEntries, searchMemory, projectKnowledgeRows } from '../../../src/memoryCenter/memoryCenter';
@@ -27,7 +27,15 @@ describe('Tools library catalog', () => {
   it('searches every word and filters by kind', () => {
     expect(filterCatalog(catalog, { query: 'sqlite tables' }).map((i) => i.id)).toEqual(['app:Database']);
     expect(filterCatalog(catalog, { kind: 'agent' }).map((i) => i.id)).toEqual(['agent:atlas']);
+    expect(filterCatalog(catalog, { kind: 'mini-app' }).map((i) => i.id)).toEqual(['calculator', 'app:Database']);
+    expect(filterCatalog(catalog, { kind: 'background' }).map((i) => i.id)).toEqual(['tool:web_search']);
     expect(filterCatalog(catalog, { query: 'nothing like this' })).toEqual([]);
+  });
+  it('labels Mini Apps, AI Tools, Skills and Agents with one set of filters', () => {
+    expect(KIND_LABELS.widget).toBe('Mini App');
+    expect(KIND_LABELS.utility).toBe('Mini App');
+    expect(KIND_LABELS.background).toBe('AI Tool');
+    expect(KIND_FILTERS.map((f) => `${f.id}:${f.label}`)).toEqual(['all:All', 'mini-app:Mini Apps', 'background:AI Tools', 'skill:Skills', 'agent:Agents']);
   });
   it('orders favorites as kept and groups only usable items by category', () => {
     expect(pickByIds(catalog, ['app:Database', 'gone', 'calculator']).map((i) => i.id)).toEqual(['app:Database', 'calculator']);

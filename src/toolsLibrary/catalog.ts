@@ -20,19 +20,20 @@ export interface LibraryItem {
   unavailable?: string;
 }
 
+export type LibraryFilter = 'all' | 'mini-app' | 'background' | 'skill' | 'agent';
+
 export const KIND_LABELS: Record<LibraryKind, string> = {
-  widget: 'Tool',
-  utility: 'App',
-  background: 'Agent tool',
+  widget: 'Mini App',
+  utility: 'Mini App',
+  background: 'AI Tool',
   skill: 'Skill',
   agent: 'Agent',
 };
 
-export const KIND_FILTERS: Array<{ id: LibraryKind | 'all'; label: string }> = [
+export const KIND_FILTERS: Array<{ id: LibraryFilter; label: string }> = [
   { id: 'all', label: 'All' },
-  { id: 'widget', label: 'Tools' },
-  { id: 'utility', label: 'Apps' },
-  { id: 'background', label: 'Agent tools' },
+  { id: 'mini-app', label: 'Mini Apps' },
+  { id: 'background', label: 'AI Tools' },
   { id: 'skill', label: 'Skills' },
   { id: 'agent', label: 'Agents' },
 ];
@@ -70,9 +71,10 @@ export function buildCatalog({ widgets, agentTools, skills, agents }: Sources): 
 }
 
 /** Matches every word of the query against the title and description, in any order. */
-export function filterCatalog(items: LibraryItem[], { query = '', kind = 'all' }: { query?: string; kind?: LibraryKind | 'all' }): LibraryItem[] {
+export function filterCatalog(items: LibraryItem[], { query = '', kind = 'all' }: { query?: string; kind?: LibraryFilter }): LibraryItem[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return items.filter((i) => (kind === 'all' || i.kind === kind)
+  const kindOk = (i: LibraryItem) => kind === 'all' || (kind === 'mini-app' ? isUsable(i) : i.kind === kind);
+  return items.filter((i) => kindOk(i)
     && words.every((w) => `${i.title} ${i.description}`.toLowerCase().includes(w)));
 }
 

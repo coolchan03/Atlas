@@ -45,14 +45,6 @@ export interface GuidedWorkflow {
 const needsModel: WorkflowPrerequisite = { id: 'model', label: 'Download and select a model', ok: (s) => s.hasModel };
 const needsProject: WorkflowPrerequisite = { id: 'project', label: 'Open or create a project', ok: (s) => s.hasProject };
 
-function needsTools(ids: string[]): WorkflowPrerequisite {
-  return {
-    id: 'tools',
-    label: `Turn on these tools: ${ids.join(', ')}`,
-    ok: (state) => ids.every((id) => state.tools.includes(id)),
-  };
-}
-
 const needsTwoAgents: WorkflowPrerequisite = {
   id: 'agents',
   label: 'Have at least two agents available',
@@ -66,9 +58,9 @@ export const GUIDED_WORKFLOWS: GuidedWorkflow[] = [
     goal: 'Get an answer that names where each fact came from.',
     detail: 'Searches the web, reads the pages and compares them. Quick research is clearly marked as bounded; deep research reads more sources and lists them.',
     tools: ['web_search', 'read_url', 'deep_research'],
-    steps: ['Turn on web search, read link and deep research.', 'Ask one clear question.', 'Open the cited pages to check key claims.'],
+    steps: ['Start this chat; web search, read link and deep research are added for this chat.', 'Ask one clear question.', 'Open the cited pages to check key claims.'],
     starter: 'Research this question and cite your sources for each main point: ',
-    prerequisites: [needsModel, needsTools(['web_search', 'read_url'])],
+    prerequisites: [needsModel],
     scopes: ['read'],
   },
   {
@@ -77,9 +69,9 @@ export const GUIDED_WORKFLOWS: GuidedWorkflow[] = [
     goal: 'Change a project file and see the checks pass or fail with the real output.',
     detail: 'Uses the Coder tools: plan, search, edit, run checks. Each command that runs on your computer asks first.',
     tools: ['coding_task', 'run_code', 'run_checks'],
-    steps: ['Start a coding chat or use the Coder agent.', 'Describe one small change and the expected result.', 'Read the changed files and the test output.'],
+    steps: ['Start this chat; the Coder tools are added for this chat, or use the Coder agent.', 'Describe one small change and the expected result.', 'Read the changed files and the test output.'],
     starter: 'Make this small change and run the checks: ',
-    prerequisites: [needsModel, needsTools(['coding_task', 'run_code'])],
+    prerequisites: [needsModel],
     scopes: ['modify', 'execute'],
   },
   {
@@ -90,7 +82,7 @@ export const GUIDED_WORKFLOWS: GuidedWorkflow[] = [
     tools: ['manage_document'],
     steps: ['Open a project and add or pick a document.', 'Ask for the change in plain words.', 'Check the preview or diff before you keep it.'],
     starter: 'Edit this project document and show me what changed: ',
-    prerequisites: [needsModel, needsProject, needsTools(['manage_document'])],
+    prerequisites: [needsModel, needsProject],
     scopes: ['read', 'modify'],
   },
   {
@@ -112,7 +104,7 @@ export const GUIDED_WORKFLOWS: GuidedWorkflow[] = [
     tools: ['statement_to_csv', 'manage_document'],
     steps: ['Paste the statement text or attach a text-readable file.', 'Ask for the table and the closing balance check.', 'Review flagged or unmatched rows before using them.'],
     starter: 'Convert this bank statement to rows and check the totals: ',
-    prerequisites: [needsModel, needsTools(['statement_to_csv'])],
+    prerequisites: [needsModel],
     scopes: ['read', 'modify', 'finance'],
   },
 ];
@@ -130,6 +122,13 @@ export function workflowReadiness(workflow: GuidedWorkflow, state: GuidedWorkflo
 /** The workflow's tools that are missing from the state, in the order the workflow lists them. */
 export function missingWorkflowTools(workflow: GuidedWorkflow, state: GuidedWorkflowState): string[] {
   return workflow.tools.filter((id) => !state.tools.includes(id));
+}
+
+/** The Chat route params for a workflow: its starter text, plus its tools added for that chat only. */
+export function workflowChatParams(workflow: GuidedWorkflow): { starter: string; scopedTools?: string[] } {
+  return workflow.tools.length
+    ? { starter: workflow.starter, scopedTools: [...workflow.tools] }
+    : { starter: workflow.starter };
 }
 
 export const workflowById = (id: GuidedWorkflowId): GuidedWorkflow => GUIDED_WORKFLOWS.find((w) => w.id === id)!;
