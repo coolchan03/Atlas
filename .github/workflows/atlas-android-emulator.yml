@@ -93,7 +93,7 @@ jobs:
           PID="$(timeout 30 "$ADB" shell pidof ai.offgridmobile.atlas | tr -d '\r' || true)"
           echo "pid_after_15s=$PID" | tee process.log
           test -n "$PID"
-          timeout 60 "$ADB" shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tee activity.log || true
+          timeout 30 "$ADB" shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tee activity.log || true
           timeout 60 "$ADB" exec-out screencap -p > emulator-screen.png
           test -s emulator-screen.png
           timeout 60 "$ADB" logcat -d -t 800 > logcat.txt
