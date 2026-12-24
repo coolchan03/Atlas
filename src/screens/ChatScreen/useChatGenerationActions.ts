@@ -14,6 +14,7 @@ import { desktopExtrasAvailable } from '../../windowsHost/host';
 import { useShellPolicy } from '../../services/tools/shellPolicy';
 import { chatSkillNames, chatSkills } from '../../skills/agentSkills';
 import { relevantTools, toolsUsedInChat, webResearchDirective } from '../../services/tools/relevantTools';
+import { compactModelNote, limitToolsForModel, modelTierFor, type ModelTier } from '../../services/tools/modelToolBudget';
 import { calledSlashTool, slashToolNote } from '../../services/tools/slashCommands';
 import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
@@ -357,7 +358,7 @@ async function prepareContext(setDebugInfo: SetState<any>, systemPrompt: string,
 }
 /** Run generation; if context is full, compact old messages and retry once. */
 async function generateWithCompactionRetry(
-  opts: { id: string; prompt: string; messages: Message[] },
+  opts: { id: string; prompt: string; messages: Message[]; modelTier?: ModelTier },
   enabledTools: string[],
   projectId?: string,
   ephemeralContext = false,
@@ -369,8 +370,13 @@ async function generateWithCompactionRetry(
   // Every file change made during this turn is tagged with one run id, so "Undo this run" can take the whole turn back.
   resetToolReceipt();
   const runId = `turn-${Date.now()}`;
-  const gen = (msgs: Message[]) => (enabledTools.length > 0 || extCount > 0)
-    ? inUndoRun(runId, () => generationService.generateWithTools(opts.id, msgs, { enabledToolIds: enabledTools, projectId, ...(agentConsentApproved ? { agentConsentApproved: true } : {}) }))
+  // Tiny models never get external tool catalogs by default; only a turn with a kept explicit tool enters the loop.
+  const useTools = enabledTools.length > 0 || (opts.modelTier !== 'tiny' && extCount > 0);
+  const gen = (msgs: Message[]) => useTools
+    ? inUndoRun(runId, () => generationService.generateWithTools(opts.id, msgs, {
+      enabledToolIds: enabledTools, projectId, modelTier: opts.modelTier ?? 'standard',
+      ...(agentConsentApproved ? { agentConsentApproved: true } : {}),
+    }))
     : generationService.generateResponse(opts.id, msgs);
   let turnInterrupted = false; // PER-TURN stop truth from the loop outcome (returned to the caller)
   // Atlas: compress older messages BEFORE the context is full, so long chats keep going smoothly.
@@ -515,11 +521,15 @@ function lastTurnDocText(conversation: any): string {
     .trim();
 }
 
-function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { text: string; approved?: Skill }): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean } {
+function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { text: string; approved?: Skill }): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean; modelTier: ModelTier } {
   const messageText = turn.text;
   const projectId = conversation?.isPrivate ? undefined : conversation?.projectId;
   const project = projectId ? useProjectStore.getState().getProject(projectId) : null;
   const { activeServerId, activeRemoteTextModelId } = useRemoteServerStore.getState();
+  const remoteModelActive = !!(activeServerId && activeRemoteTextModelId);
+  // W04: tiny (<1B) and small (1-2B) local models get a compact tool budget; remote models are never capped.
+  const modelTier = modelTierFor(deps.activeModel, remoteModelActive || !!deps.activeModelInfo?.isRemote);
+  const fullAgentMode = !!conversation?.agentMode && modelTier === 'standard';
   // Native tool-calling of the ACTIVE LOCAL engine (llama Jinja support / LiteRT loaded), resolved
   // by the engine registry — no engine === 'litert' branch here (OCP: add a backend in engines.ts).
   const localToolSupport = activeLocalTextCapabilities(deps.activeModel).tools;
@@ -541,8 +551,8 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   const usable = liteRtChat ? allowed.filter((t: string) => !MODEL_CALLING_TOOL_IDS.has(t)) : allowed;
   // Fewer tools means a faster first reply: keep the ones this message could need (and ones already used in this chat).
   // Agent mode always keeps its own platform tools (websites, plans, files, long jobs); the other tools follow the message.
-  const agentKeep = conversation?.agentMode ? agentModeToolsFor(AGENT_MODE_TOOL_IDS) : [];
-  const enabledTools = deps.settings.trimTools === false ? usable : relevantTools(messageText, usable, {
+  const agentKeep = fullAgentMode ? agentModeToolsFor(AGENT_MODE_TOOL_IDS) : [];
+  let enabledTools = deps.settings.trimTools === false ? usable : relevantTools(messageText, usable, {
     used: toolsUsedInChat(conversation?.messages ?? []),
     forceKeep: agentKeep,
     // A project linked to a GitHub repo reads the repo through the github_* tools; the knowledge base is offered only when the project has documents of its own.
@@ -553,7 +563,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   });
 
   // A project with research libraries always carries the library tools: attaching one is the explicit choice to research in it.
-  if (canUseTools && project?.researchLibraryIds?.length) for (const id of LIBRARY_TOOL_IDS) if (!enabledTools.includes(id)) enabledTools.push(id);
+  if (canUseTools && project?.researchLibraryIds?.length && modelTier !== 'tiny') for (const id of LIBRARY_TOOL_IDS) if (!enabledTools.includes(id)) enabledTools.push(id);
 
   // A tool the person calls with a slash command is added for this turn, even if it is not switched on in Settings.
   // A skill with the same name wins. Safe mode, the project's tool preset, the coding gate, the kill switch and private-chat limits still apply.
@@ -566,15 +576,19 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
     && !(sessionOnly && SESSION_ONLY_BACKGROUND_TOOL_IDS.has(called.id)) ? called : undefined;
   if (directTool && !enabledTools.includes(directTool.id)) enabledTools.push(directTool.id);
   // An active goal stays operable on later turns, so the model can finish it, mark it blocked or clear it.
-  if (canUseTools && getActiveGoal(conversation?.id) && !enabledTools.includes('goal')) enabledTools.push('goal');
+  if (canUseTools && modelTier !== 'tiny' && getActiveGoal(conversation?.id) && !enabledTools.includes('goal')) enabledTools.push('goal');
   // A specialist tool (calculator or ask_specialist) may be added for THIS turn only. Safe mode, the kill switch and
   // private chats keep tools out; the chat's saved tool list, agent and model stay as chosen.
   // A slash command or skill picks what runs this turn, so it never adds an automatic specialist tool.
-  const routed = canUseTools && !safeMode && !isToolKillSwitchEngaged() && !messageText.trim().startsWith('/')
+  const routed = canUseTools && modelTier !== 'tiny' && !safeMode && !isToolKillSwitchEngaged() && !messageText.trim().startsWith('/')
     ? routeSpecialists(messageText, enabledTools, { allowSpecialist: !sessionOnly && !conversation?.isPrivate && !liteRtChat })
     : [];
   for (const id of routed) if (!enabledTools.includes(id)) enabledTools.push(id);
   noteRouted(conversation?.id ?? '', routed);
+  // W04: tiny gets 0 tools in ordinary chat (one safe explicit tool at most); small keeps at most 3 relevant tools.
+  const limited = limitToolsForModel({ tools: enabledTools, model: deps.activeModel, remote: remoteModelActive || !!deps.activeModelInfo?.isRemote, explicitToolId: directTool?.id });
+  enabledTools = limited.tools;
+  const allowedDirect = directTool && enabledTools.includes(directTool.id) ? directTool : undefined;
 
   const rawNote: unknown = (conversation as { instructions?: unknown } | undefined)?.instructions;
   const chatNote = typeof rawNote === 'string' ? rawNote.trim() : '';
@@ -583,16 +597,17 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   })
     + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
     + locationNote()
-    + agentModeNote(conversation)
-    + learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate, context: lastTurnDocText(conversation) })
-    + skillsNote(messageText, skills, { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved })
+    + (fullAgentMode ? agentModeNote(conversation) : '')
+    + compactModelNote(modelTier)
+    + (modelTier === 'tiny' ? '' : learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate, context: lastTurnDocText(conversation) }))
+    + (modelTier === 'tiny' ? '' : skillsNote(messageText, skills, { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved }))
     + (enabledTools.includes('improve_skill')
       ? '\n\nIf this reply uses an enabled skill and you learned a concrete lesson that would make that skill work better next time, call improve_skill with that skill and the lessons before you finish, so the person can approve the change.'
       : '')
     + (canUseTools && !sessionOnly ? webResearchDirective(messageText, enabledTools) : '')
-    + slashToolNote(directTool)
+    + slashToolNote(allowedDirect)
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
-  return { enabledTools, rawPrompt, localToolSupport };
+  return { enabledTools, rawPrompt, localToolSupport, modelTier };
 }
 /** True while Deep Research is gathering sources (before generation starts). Sends made then are
  *  queued like sends during a generation, instead of starting a second, racing research turn. */
@@ -669,7 +684,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     return;
   }
   const conversation = useChatStore.getState().conversations.find(c => c.id === targetConversationId);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
+  const { enabledTools, rawPrompt: promptBase, localToolSupport, modelTier } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
   const sessionOnly = !!conversation?.isPrivate;
   // Context files (ATLAS.md, AGENTS.md) and recalled external memory go in the system prompt. Both fail soft.
   const contextBlock = await loadContextFiles({ conversationId: targetConversationId }).then((r) => r.text).catch(() => '');
@@ -681,7 +696,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     + await pastedGitHubCode(messageText, targetConversationId, { persist: !sessionOnly })
     + contextBlock
     + (memoryBlock ? `\n\n${memoryBlock}` : '');
-  if (conversation?.agentMode === true && call.agentConsentApproved !== true) {
+  if (conversation?.agentMode === true && modelTier === 'standard' && call.agentConsentApproved !== true) {
     const preflight = preflightAgentRequest({
       text: messageText, agentMode: true, hasGoal: !!getActiveGoal(conversation.id),
       enabledTools, platform: currentTarget(),
@@ -799,7 +814,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
         await generationService.generateLocalCameraResponse(targetConversationId,camera.withCameraFrame(messagesForContext,frame));
       } else {
         turnStopped = await generateWithCompactionRetry(
-          { id: targetConversationId, prompt: systemPrompt, messages: messagesForContext },
+          { id: targetConversationId, prompt: systemPrompt, messages: messagesForContext, modelTier },
           activeTools,
           conversation?.isPrivate ? undefined : conversation?.projectId,
           !!deps.researchMode || !!conversation?.isPrivate,
@@ -1093,7 +1108,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const messages = (conversation?.messages || []).filter((m: Message) => !m.isSystemInfo);
   const messagesUpToUser = messages.slice(0, messages.findIndex((m: Message) => m.id === userMessage.id) + 1)
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
+  const { enabledTools, rawPrompt: promptBase, localToolSupport, modelTier } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
   const sessionOnly = !!conversation?.isPrivate;
   const contextBlock = await loadContextFiles({ conversationId: targetConversationId }).then((r) => r.text).catch(() => '');
   const memoryBlock = await externalMemoryPrompt(messageText).catch(() => '');
@@ -1122,7 +1137,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const { prefix, filtered } = applyCompactionPrefix(conversation, systemPrompt, messagesUpToUser);
   try {
     await generateWithCompactionRetry(
-      { id: targetConversationId, prompt: systemPrompt, messages: [...prefix, ...filtered] },
+      { id: targetConversationId, prompt: systemPrompt, messages: [...prefix, ...filtered], modelTier },
       activeTools,
       conversation?.isPrivate ? undefined : conversation?.projectId,
       !!conversation?.isPrivate,

@@ -19,12 +19,15 @@ Without `--input`, the script reads the current commit, branch, package version 
 
 ## Follow-up audit update (24 December 2026)
 
-Version 0.0.604 fixes the next audit findings after 0.0.603. Detail is in `docs/AUDIT_2026-12-24_0.0.604.md`.
+Version 0.0.604 fixes the next audit findings after 0.0.603 and the top user-visible findings from the 24 December new-build reaudit with screenshots. Detail is in `docs/AUDIT_2026-12-24_0.0.604.md`.
 
 - Windows OCR probe: the sample read must contain the drawn word ATLAS in both the PowerShell probe and the host wrapper. A probe that reports success without reading the sample is now `ok: false` with a plain OCR language reason, so a silent failure cannot be reported as ready.
 - Deep Research evidence: the chat path now appends the deterministic source list and citation audit to the finished assistant reply, including source links, full-page versus snippet labels, publication and retrieval dates, unknown citation numbers and uncited sources. Research date extraction now accepts only real calendar dates, including leap-year checks, and continues to later dates when an earlier candidate is invalid.
 - Agent Mode consent: background, overnight or paid/costly requests now need a separate Start run confirmation. The alert shows the planned steps, no model or tool work starts until Start run is pressed, and the tool loop refuses the run without the approval in both local and remote paths.
-- Still open or unverified: no physical phone or Windows PC was available; live Windows OCR and desktop checks, physical install/update/rollback and live research/provider checks remain unverified. OCR auto-provisioning and the rest of the larger audit items remain open as listed in `docs/AUDIT_RESPONSE_2026-12-24.md`.
+- Chat: an open chat on Android and web has a floating New chat button above the composer. It hides while the keyboard is visible and moves the scroll-to-bottom button aside. Actions and phone action sheets scroll inside their sheet so lower rows are never clipped.
+- Work center: the work list and approvals come first. Reply controls, artifacts, capability, model suitability and offline recovery sit under one collapsed Advanced details control. Model suitability now refreshes after a model switch.
+- Small local models: models below 1B get no tools in ordinary chat (at most one safe explicit slash tool), models from 1B through 2B get at most three relevant tools, and full Agent Mode applies only to standard models. Tiny models get a short direct-answer note and no external or MCP tool catalogs.
+- Still open or unverified: sync conflicts, Models Manager duplication, offline custom-topic feed, debate judge, Resume Roast upload, widget sizing, settings consolidation, full Windows Agent Mode W01-W06 and OCR auto-provisioning remain open. No physical phone or Windows PC was available; live Windows OCR and desktop checks, physical install/update/rollback and live research/provider checks remain unverified.
 
 ## Cross-platform Windows, Agent Mode and OCR audit update (24 December 2026)
 

@@ -38,6 +38,7 @@ import { AgentStatusBadge } from '../../components/AgentStatusBadge';
 import { useStableComposerKey } from './useStableComposerKey';
 import { ReplyControlPanel } from '../../workcenter/ReplyControlPanel';
 import { useReplyControl } from '../../workcenter/replyControl';
+import { FloatingAddButton } from '../../components/FloatingAddButton';
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -48,6 +49,9 @@ export type ChatMessageAreaProps = {
   handleScroll: (event: any) => void;
   renderItem: (info: { item: any; index: number }) => React.JSX.Element;
   chatSpotlight: number | null;
+  /** Shows the one-tap New chat button above the composer on a conversation. */
+  showNewChatFab?: boolean;
+  onNewChat?: () => void;
 };
 
 // The bottom gap below the input controls should visually MATCH the top gap
@@ -207,8 +211,22 @@ function composerSendFor(input: {
     ? (text: string) => input.codingHandler!(text) : input.normal;
 }
 
+/** Places the floating New chat button and keeps it clear of the scroll-to-bottom control. */
+function newChatFabVisible(show: boolean | undefined, keyboard: boolean): boolean {
+  return !!show && !keyboard;
+}
+
+function scrollToBottomPlacement(inputHeight: number, fabVisible: boolean): { bottom: number; right: number } {
+  return { bottom: inputHeight + 8, right: fabVisible ? 84 : 16 };
+}
+
+const ChatNewChatFab: React.FC<{ visible: boolean; bottom: number; onPress?: () => void }> = ({ visible, bottom, onPress }) => {
+  if (!visible || !onPress) return null;
+  return <FloatingAddButton onPress={onPress} label="New chat" testID="chat-new-chat-fab" style={{ bottom }} />;
+};
+
 export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
-  flatListRef, isNearBottomRef, chat, styles, colors, handleScroll, renderItem, chatSpotlight,
+  flatListRef, isNearBottomRef, chat, styles, colors, handleScroll, renderItem, chatSpotlight, showNewChatFab, onNewChat,
 }) => {
   // Hide FlatList until initial layout + scroll is complete to prevent visible scroll jump
   const [isListReady, setIsListReady] = useState(false);
@@ -247,9 +265,10 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const handleRepairVision = activeModelRepoId
     ? () => tabNav.navigate('DownloadManager')
     : undefined;
+  const fabVisible = newChatFabVisible(showNewChatFab, keyboardVisible);
   const scrollToBottomStyle = useMemo(
-    () => [styles.scrollToBottomContainer, { bottom: inputHeight + 8 }],
-    [styles.scrollToBottomContainer, inputHeight],
+    () => [styles.scrollToBottomContainer, scrollToBottomPlacement(inputHeight, fabVisible)],
+    [styles.scrollToBottomContainer, inputHeight, fabVisible],
   );
   // A coding chat sends every message as a coding task on its project; a normal chat is unchanged.
   // A coding chat always runs on the Coder agent (see useCodingChat).
@@ -333,6 +352,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           </AnimatedPressable>
         </Animated.View>
       )}
+      <ChatNewChatFab visible={fabVisible} bottom={inputHeight + 12} onPress={onNewChat} />
       {chat.isGeneratingImage && (
         <ImageProgressIndicator
           styles={styles} colors={colors}

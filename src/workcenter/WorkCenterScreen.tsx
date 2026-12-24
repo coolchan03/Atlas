@@ -46,6 +46,7 @@ export const WorkCenterScreen: React.FC = () => {
   const [filter, setFilter] = useState<WorkFilter>('all');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   useEffect(() => {
     if (!useExecutionLedger.getState().ready) void ensureExecutionLedger().catch(() => undefined);
@@ -74,7 +75,7 @@ export const WorkCenterScreen: React.FC = () => {
       <ScreenHeader title="Work center" />
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={[styles.intro, { color: colors.textSecondary }]}>
-          One list for all autonomous work: chat turns, goals, long runs, teams, roles and device tasks. Every item shows its owner, checkpoint, progress and proof of completion.
+          Current tasks, results and approvals in one list. Open Advanced details for reply controls, artifacts and model diagnostics.
         </Text>
         <View style={styles.filters} testID="work-filters">
           {FILTERS.map((entry) => {
@@ -105,11 +106,28 @@ export const WorkCenterScreen: React.FC = () => {
           <WorkItemCard key={item.id} item={item} busyKey={busyKey} onAction={(target, kind) => { void onAction(target, kind); }} />
         ))}
         <ApprovalsPanel />
-        <ReplyControlPanel />
-        <ArtifactCenterPanel items={items} />
-        <CapabilityPanel />
-        <ModelSuitabilityPanel />
-        <OfflineRecoveryPanel />
+        <View style={styles.advancedBlock}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={advancedOpen ? 'Hide advanced details' : 'Show advanced details'}
+            accessibilityState={{ expanded: advancedOpen }}
+            testID="work-advanced-toggle"
+            onPress={() => setAdvancedOpen((open) => !open)}
+            style={[styles.advancedToggle, { borderColor: colors.border, backgroundColor: colors.surface }]}
+          >
+            <Text style={[styles.advancedTitle, { color: colors.text }]}>Advanced details</Text>
+            <Text style={[styles.meta, { color: colors.primary }]}>{advancedOpen ? 'Hide' : 'Show'}</Text>
+          </TouchableOpacity>
+          {advancedOpen && (
+            <View style={styles.advancedPanel} testID="work-advanced-panel">
+              <ReplyControlPanel />
+              <ArtifactCenterPanel items={items} />
+              <CapabilityPanel />
+              <ModelSuitabilityPanel />
+              <OfflineRecoveryPanel />
+            </View>
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -123,4 +141,8 @@ const styles = StyleSheet.create({
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   filter: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, minHeight: 36, justifyContent: 'center' },
   note: { ...TYPOGRAPHY.bodySmall },
+  advancedBlock: { gap: SPACING.md },
+  advancedToggle: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  advancedTitle: { ...TYPOGRAPHY.h3 },
+  advancedPanel: { gap: SPACING.md },
 });

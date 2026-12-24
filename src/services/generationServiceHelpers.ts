@@ -58,6 +58,7 @@ export interface GenerationWithToolsRequest {
     enabledToolIds: string[];
     projectId?: string;
     agentConsentApproved?: boolean;
+    modelTier?: import('./tools/modelToolBudget').ModelTier;
     onToolCallStart?: (name: string, args: Record<string, any>) => void;
     onToolCallComplete?: (name: string, result: ToolResult) => void;
     onFirstToken?: () => void;
@@ -507,12 +508,12 @@ export async function generateRemoteWithToolsImpl(
   if (!provider) { svc.resetState(); throw new Error('No remote provider available'); }
   logger.log(`[GenService][DEBUG] Provider ready — type=${provider.type}, capabilities=${JSON.stringify(provider.capabilities)}`);
 
-  const { enabledToolIds, projectId, agentConsentApproved, ...callbacks } = options;
+  const { enabledToolIds, projectId, agentConsentApproved, modelTier, ...callbacks } = options;
 
   try {
     // Use the same tool loop but with remote provider
     await runToolLoop({
-      conversationId, messages, enabledToolIds, projectId, callbacks, agentConsentApproved,
+      conversationId, messages, enabledToolIds, projectId, callbacks, agentConsentApproved, modelTier,
       ...buildToolLoopHandlersImpl(svc),
       forceRemote: true,
     });

@@ -1038,6 +1038,17 @@ describe('ChatScreen', () => {
       expect(input).toBeTruthy();
     });
 
+    it('offers one-tap New chat on an open conversation and resets to a fresh chat', () => {
+      const { conversationId } = setupFullChat();
+      mockRoute.params = { conversationId };
+      const { getByTestId } = renderChatScreen();
+      const fab = getByTestId('chat-new-chat-fab');
+      expect(fab.props.accessibilityLabel).toBe('New chat');
+      fireEvent.press(fab);
+      expect(useChatStore.getState().activeConversationId).toBeNull();
+      expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
+    });
+
     it('shows NoModelScreen when no model selected', () => {
       // Setup with no active model
       useAppStore.setState({

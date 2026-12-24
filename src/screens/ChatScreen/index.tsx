@@ -3,6 +3,8 @@ import { isBranchableText } from '../../services/chatBranchPolicy';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOfflineSendQueue } from '../../services/chat/offlineSendQueue';
 import { useChatStore } from '../../stores';
+import { useAgentStore } from '../../stores/agentStore';
+import { currentTarget } from '../../platform/featureSupport';
 import { logIgnored } from '../../utils/logIgnored';
 import { useWideLayout } from '../../hooks/useWideLayout';
 import { isProtectedProjectUnlocked } from '../../stores/protectedProjectStorage';
@@ -91,6 +93,19 @@ export const ChatScreen: React.FC = () => {
   const [matchIndex, setMatchIndex] = useState(0);
   const route = useRoute();
   const findFromRoute = (route.params as { find?: string } | undefined)?.find;
+  // One-tap fresh chat while reading an open conversation. Hidden on Windows, where the tab bar already has New.
+  const showNewChatFab = !!chat.activeConversationId && currentTarget() !== 'windows';
+  const startNewChat = useCallback(() => {
+    useAgentStore.getState().setActiveAgent(null);
+    useChatStore.getState().setActiveConversation(null);
+    if (route.key?.startsWith('pane-')) {
+      const { useWorkspace } = require('../../tablet/workspaceStore') as typeof import('../../tablet/workspaceStore');
+      useWorkspace.getState().setChat({});
+      return;
+    }
+    const nav = chat.navigation as unknown as { navigate?: (name: string, params?: object) => void };
+    nav.navigate?.('Chat', {});
+  }, [chat.navigation, route.key]);
   // A different chat starts at the newest message, with no old find bar or scroll button; a find request still opens the bar.
   const findChatIdRef = useRef(chat.activeConversationId);
   useEffect(() => {
@@ -481,6 +496,8 @@ export const ChatScreen: React.FC = () => {
           handleScroll={handleScroll}
           renderItem={renderItem}
           chatSpotlight={chatSpotlight}
+          showNewChatFab={showNewChatFab}
+          onNewChat={startNewChat}
         />
         </View>
         </TabletDocumentPane>

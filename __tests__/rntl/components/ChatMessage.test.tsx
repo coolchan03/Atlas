@@ -512,8 +512,9 @@ describe('ChatMessage', () => {
 
       fireEvent(getByTestId('assistant-message'), 'longPress');
 
-      // Action menu should appear
+      // Action menu should appear in a scrollable sheet so lower rows stay reachable.
       expect(getByTestId('action-menu')).toBeTruthy();
+      expect(getByTestId('action-menu').props.nestedScrollEnabled).toBe(true);
       expect(getByText('Copy')).toBeTruthy();
     });
 

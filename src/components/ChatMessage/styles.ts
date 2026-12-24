@@ -330,6 +330,9 @@ const createThinkingStyles = (colors: ThemeColors) => ({
 });
 
 const createActionStyles = (colors: ThemeColors) => ({
+  actionSheetScroll: {
+    flexShrink: 1,
+  },
   actionSheetContent: {
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.xl,

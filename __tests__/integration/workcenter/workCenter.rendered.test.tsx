@@ -67,8 +67,8 @@ describe('WorkCenterScreen', () => {
     seed();
   });
 
-  it('shows all work with one status, progress, proof, controls and the support panels', () => {
-    const { render } = requireRTL();
+  it('shows all work with one status, progress, proof, controls and advanced support panels on demand', () => {
+    const { render, fireEvent } = requireRTL();
     const React = require('react');
     const { WorkCenterScreen } = require('../../../src/workcenter/WorkCenterScreen');
     const screen = render(React.createElement(WorkCenterScreen));
@@ -89,6 +89,17 @@ describe('WorkCenterScreen', () => {
     expect(screen.getByTestId('work-completion-status-team-team1')).toHaveTextContent('Verified done');
     expect(screen.getByTestId('work-status-task-t1')).toHaveTextContent('Waiting');
 
+    // Task list and approvals stay in front; reply, artifact and diagnostic cards live under Advanced details.
+    expect(screen.queryByTestId('reply-control')).toBeNull();
+    expect(screen.queryByTestId('artifact-center')).toBeNull();
+    expect(screen.queryByTestId('capability-panel')).toBeNull();
+    expect(screen.queryByTestId('model-suitability')).toBeNull();
+    expect(screen.queryByTestId('offline-panel')).toBeNull();
+    expect(screen.getByTestId('work-advanced-toggle').props.accessibilityState.expanded).toBe(false);
+    fireEvent.press(screen.getByTestId('work-advanced-toggle'));
+    expect(screen.getByTestId('work-advanced-toggle').props.accessibilityState.expanded).toBe(true);
+    expect(screen.getByTestId('work-advanced-panel')).toBeTruthy();
+    expect(screen.getByTestId('reply-control')).toBeTruthy();
     expect(screen.getByTestId('capability-panel')).toBeTruthy();
     expect(screen.getByTestId('capability-model')).toBeTruthy();
     expect(screen.getByTestId('capability-permissions')).toBeTruthy();
@@ -97,6 +108,28 @@ describe('WorkCenterScreen', () => {
     expect(screen.getByTestId('draft-0')).toHaveTextContent(/Unsent note about the invoice/);
     expect(screen.getByTestId('retry-safe-0')).toHaveTextContent(/Read the bank page/);
     expect(screen.getByTestId('retry-review-0')).toHaveTextContent(/Send the invoice email/);
+  });
+
+  it('refreshes model suitability when the loaded model changes', () => {
+    const { render, fireEvent, act } = requireRTL();
+    const React = require('react');
+    const { useAppStore } = require('../../../src/stores/appStore');
+    const { WorkCenterScreen } = require('../../../src/workcenter/WorkCenterScreen');
+    const base = { author: 'test', filePath: '/m/a.gguf', fileName: 'a.gguf', downloadedAt: new Date(NOW).toISOString(), engine: 'llama' };
+    useAppStore.setState({
+      downloadedModels: [
+        { ...base, id: 'tiny-a', name: 'SmolLM2-360M', fileSize: 300_000_000, quantization: 'Q4_K_M' },
+        { ...base, id: 'small-b', name: 'Qwen2.5-1.5B', fileSize: 1_100_000_000, quantization: 'Q4_K_M' },
+      ],
+      loadedTextModelId: 'tiny-a',
+    });
+    const screen = render(React.createElement(WorkCenterScreen));
+    fireEvent.press(screen.getByTestId('work-advanced-toggle'));
+    expect(screen.getByTestId('suitability-row-tiny-a')).toHaveTextContent(/loaded now/);
+    expect(screen.getByTestId('suitability-row-small-b')).not.toHaveTextContent(/loaded now/);
+    act(() => { useAppStore.setState({ loadedTextModelId: 'small-b' }); });
+    expect(screen.getByTestId('suitability-row-small-b')).toHaveTextContent(/loaded now/);
+    expect(screen.getByTestId('suitability-row-tiny-a')).not.toHaveTextContent(/loaded now/);
   });
 
   it('explains a pending approval and revokes a saved grant', () => {
@@ -143,6 +176,7 @@ describe('WorkCenterScreen', () => {
     const { WorkCenterScreen } = require('../../../src/workcenter/WorkCenterScreen');
     const { isReplyPaused } = require('../../../src/workcenter/replyControl');
     const screen = render(React.createElement(WorkCenterScreen));
+    fireEvent.press(screen.getByTestId('work-advanced-toggle'));
 
     expect(screen.getByTestId('artifact-row-0')).toHaveTextContent(/Books report/);
     fireEvent.press(screen.getByTestId('artifact-toggle-0'));

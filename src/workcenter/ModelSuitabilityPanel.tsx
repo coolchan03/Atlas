@@ -1,17 +1,22 @@
 /** Model and backend suitability: loaded state, memory, context, quantization, platform fit and measured reliability (H13). */
-import React, { useMemo } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useAppStore } from '../stores/appStore';
 import { useRemoteServerStore } from '../stores/remoteServerStore';
+import { useModelMeasurements } from '../agents/modelRouting';
 import { describeModelSuitability, liveSuitabilityInput, suitabilityNotes } from './modelSuitability';
 
 export const ModelSuitabilityPanel: React.FC = () => {
   const { colors } = useTheme();
+  // Subscriptions make the panel re-render and recompute after a model switch; the old useMemo([]) kept stale rows.
   useAppStore((state) => state.loadedTextModelId);
+  useAppStore((state) => state.downloadedModels);
   useRemoteServerStore((state) => state.activeRemoteTextModelId);
-  const input = useMemo(() => liveSuitabilityInput(), []);
+  useRemoteServerStore((state) => state.discoveredModels);
+  useModelMeasurements((state) => state.models);
+  const input = liveSuitabilityInput();
   const rows = describeModelSuitability(input);
   const notes = suitabilityNotes(input.recommendation);
   return (

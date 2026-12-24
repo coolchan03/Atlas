@@ -47,6 +47,7 @@ import { executionLedger } from '../execution';
 import { activateChatJob, activeJobIdFor, beginChatExecution, checkpointGoalRound, ensureGoalExecution, finishChatExecution, retireChatJob, runRecordedToolCall, updateGoalExecution } from '../execution/chatExecution';
 import { currentBackgroundNote } from '../execution/background';
 import { hydrateOutputStash } from './tools/outputStash';
+import { budgetForTier, type ModelTier } from './tools/modelToolBudget';
 export { parseToolCallsFromText };
 const MAX_TOOL_ITERATIONS = 3;
 const MAX_TOTAL_TOOL_CALLS = 5;
@@ -86,6 +87,7 @@ function isAgentModeChat(chatId: string | undefined): boolean {
 
 /** Runs the deterministic capability and planning preflight for an Agent Mode chat (candidate audit L04). */
 function agentPreflightFor(ctx: ToolLoopContext): AgentPreflight | null {
+  if (ctx.modelTier === 'tiny' || ctx.modelTier === 'small') return null;
   if (!ctx.conversationId || !isAgentModeChat(ctx.conversationId)) return null;
   try {
     let hasGoal = false;
@@ -165,6 +167,8 @@ export interface ToolLoopContext {
   modelTarget?: { serverId: string; modelId: string };
   /** True after the person pressed Start run in the separate background or cost consent prompt. */
   agentConsentApproved?: boolean;
+  /** W04 local model size tier; tiny and small models get fewer tools and no full Agent Mode. */
+  modelTier?: ModelTier;
 }
 function normalizeStreamChunk(data: StreamChunk): StreamToken {
   return typeof data === 'string' ? { content: data } : data;
@@ -230,7 +234,9 @@ async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefi
   tc.context = { ...tc.context, conversationId: chatId }; // so a tool can tell which chat it runs in (the plan-first rule uses it)
   // Authorization at the execution boundary: a built-in tool the model asks for that is not enabled for this chat is refused,
   // even if the model invented the call (the tool list sent to the model is only a hint, not the permission).
-  if (!ext && enabledToolIds && isBuiltInTool(tc.name) && !enabledToolIds.includes(tc.name)) {
+  const compactModel = (tc.context as { modelTier?: ModelTier } | undefined)?.modelTier === 'tiny'
+    || (tc.context as { modelTier?: ModelTier } | undefined)?.modelTier === 'small';
+  if (enabledToolIds && !enabledToolIds.includes(tc.name) && (isBuiltInTool(tc.name) || compactModel)) {
     logger.warn(`[ToolLoop] refused "${tc.name}": not enabled for this chat`);
     return toolErrorResult(tc, new Error(`The "${tc.name}" tool is not enabled for this chat, so it was not run.`), start);
   }
@@ -318,7 +324,7 @@ async function executeToolCalls(ctx: ToolLoopContext, toolCalls: import('./tools
   const chatStore = useChatStore.getState();
   const userMessage = getLastUserQuery(loopMessages);
   for (const tc of toolCalls) {
-    tc.context = { ...tc.context, ...(ctx.projectId ? { projectId: ctx.projectId } : {}), conversationId: ctx.conversationId, userMessage };
+    tc.context = { ...tc.context, ...(ctx.projectId ? { projectId: ctx.projectId } : {}), conversationId: ctx.conversationId, userMessage, modelTier: ctx.modelTier } as typeof tc.context;
   }
   // Several tool calls in one reply get one approval prompt, and a call the person's own message asked for runs without one.
   const batchController = new AbortController();
@@ -772,6 +778,8 @@ async function forceFinalTextResponse(ctx: ToolLoopContext, state: ToolLoopState
  * models keep the full set. Routing never enters chat/context.
  */
 async function selectEffectiveSchemas(ctx: ToolLoopContext, builtInSchemas: any[], extSchemas: any[]): Promise<any[]> {
+  // Compact local models never receive external/MCP catalogs; built-ins already respect the small tool budget.
+  if (ctx.modelTier === 'tiny' || ctx.modelTier === 'small') return builtInSchemas;
   const all = [...builtInSchemas, ...extSchemas];
   const litertActive = isLiteRTActive();
   const llamaIosNative = !litertActive && Platform.OS === 'ios' && llmService.supportsToolCalling();
@@ -938,6 +946,8 @@ async function finishConversationExecution(input: { ctx: ToolLoopContext; fallba
 
 /** The round and tool-call limits for an ordinary turn. An active goal adds its rounds in the loop. */
 function loopLimits(ctx: ToolLoopContext): { maxIterations: number; maxToolCalls: number } {
+  if (ctx.modelTier === 'tiny') return { maxIterations: 2, maxToolCalls: 2 };
+  if (ctx.modelTier === 'small') return { maxIterations: budgetForTier('small').maxCalls, maxToolCalls: budgetForTier('small').maxCalls };
   const budget = toolBudgetFor(ctx.enabledToolIds, isUsingRemote(ctx.forceRemote) || !!ctx.modelTarget, isAgentModeChat(ctx.conversationId));
   return { maxIterations: budget.iterations, maxToolCalls: budget.calls };
 }
@@ -1024,7 +1034,8 @@ interface ToolCapInput { ctx: ToolLoopContext; state: ToolLoopState; loopMessage
 /** At the tool cap, managed and Agent Mode runs keep saved work and ask for an honest partial report. */
 async function stopAtBudget(input: ToolCapInput): Promise<ToolLoopOutcome | null> {
   const { ctx, state, loopMessages, totalToolCalls } = input;
-  if (!getActiveGoal(ctx.conversationId) && !isAgentModeChat(ctx.conversationId)) return null;
+  const compact = ctx.modelTier === 'tiny' || ctx.modelTier === 'small';
+  if (!getActiveGoal(ctx.conversationId) && (!isAgentModeChat(ctx.conversationId) || compact)) return null;
   const budgetNote = `Stopped at the tool budget (${totalToolCalls} tool calls). The work so far is saved. Resume the task or ask to continue.`;
   if (getActiveGoal(ctx.conversationId)) {
     stopGoalAtLimit(ctx.conversationId, budgetNote);

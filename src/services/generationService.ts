@@ -8,6 +8,7 @@ import { stopAllTextEngines } from './engines';
 import { useAppStore, useChatStore, useRemoteServerStore } from '../stores';
 import { Message, GenerationMeta, MediaAttachment } from '../types';
 import { runToolLoop } from './generationToolLoop';
+import type { ModelTier } from './tools/modelToolBudget';
 import type { ToolResult } from './tools/types';
 import { providerRegistry } from './providers';
 import logger from '../utils/logger';
@@ -230,6 +231,7 @@ class GenerationService {
       enabledToolIds: string[];
       projectId?: string;
       agentConsentApproved?: boolean;
+      modelTier?: ModelTier;
       onToolCallStart?: (name: string, args: Record<string, any>) => void;
       onToolCallComplete?: (name: string, result: ToolResult) => void;
       onFirstToken?: () => void;
@@ -241,7 +243,7 @@ class GenerationService {
       return this.generateRemoteWithTools(conversationId, messages, options);
     }
     // Local generation with tools
-    const { enabledToolIds, projectId, agentConsentApproved, ...callbacks } = options;
+    const { enabledToolIds, projectId, agentConsentApproved, modelTier, ...callbacks } = options;
     await yieldToChat(); // a background lesson or report that is writing steps aside for this reply
     if (!(await this.prepareGeneration(conversationId))) return;
 
@@ -252,6 +254,7 @@ class GenerationService {
         enabledToolIds,
         projectId,
         agentConsentApproved,
+        modelTier,
         callbacks,
         ...this.buildToolLoopHandlers(),
       });
