@@ -1,6 +1,6 @@
 # Final candidate acceptance sheet, 24 December 2026
 
-Code commit: `7f95de3db76e3790a71196e27358ba180572b5d8`. This sheet covers the 65 golden scenarios G01-G65 from `Atlantis_Final_Candidate_Release_Audit_and_Last_Build_Instructions_2026-12-23.md` and the device-feedback rows. No real phone, Windows PC, real browser profile, provider account, two-device pair or user study was available in this workspace. **Every golden scenario is Not run as a user-level workflow.** An automated check named in the last column is not a Pass.
+Final synced code commit: `f10599a08d1f8169fe3202bf3b61f644dad007b5` (initial code commit `f10599a0876e3790a71196e27358ba180572b5d8`, CI follow-up `c85706f86`). This sheet covers the 65 golden scenarios G01-G65 from `Atlantis_Final_Candidate_Release_Audit_and_Last_Build_Instructions_2026-12-23.md` and the device-feedback rows. No real phone, Windows PC, real browser profile, provider account, two-device pair or user study was available in this workspace. **Every golden scenario is Not run as a user-level workflow.** An automated check named in the last column is not a Pass.
 
 ## Golden scenarios G01-G65
 
@@ -67,7 +67,7 @@ Code commit: `7f95de3db76e3790a71196e27358ba180572b5d8`. This sheet covers the 6
 | G59 | Blocked or denied tool gives plain message and remedy | Not run — needs app check | Tool gate error tests |
 | G60 | Screen reader reads avatar status, sidebar, tabs, approval and download | Not run — needs TalkBack/Narrator | Accessibility label tests only |
 | G61 | Hostile nested/big HTML stays within CPU and memory budget | Not run — needs production parser stress | `boundedHtml.test.ts`, `readUrlHtmlLimits.test.ts` |
-| G62 | Full Jest suite exits cleanly on the same SHA as release | Not run — Core Audit result in release ledger | Local focused suites only |
+| G62 | Full Jest suite exits cleanly on the same SHA as release | Not clean — Core Audit run 1320 passed 2,063 suites and 15,082 tests at `f10599a`, but Jest reported a worker that failed to exit gracefully | `.github/workflows/atlas-core-audit.yml`; run `51495191613` logs |
 | G63 | Android APK and Windows signed binaries install/update/rollback | Not run — needs real devices | Preview workflow only |
 | G64 | Menu and navigation claims match runtime matrix | Not run — needs platform walkthrough | Navigation tests and `CAPABILITY_MATRIX.md` |
 | G65 | Final artifacts, diffs, logs and receipts open after restart | Not run — needs device and real run | Artifact tests only |
@@ -78,40 +78,40 @@ Owner for every row: Release QA (human tester). Test column names code tests or 
 
 | Row | Observed result | Owner | SHA | Test or next check |
 | --- | --- | --- | --- | --- |
-| 1 | Not run — open; top gap check pending | Release QA | `7f95de3db` | None; phone walkthrough |
-| 2 | Not run — open; emergency prominence design pending | Release QA | `7f95de3db` | None; phone walkthrough |
-| 3 | Fixed in code, not device-checked | Release QA | `7f95de3db` | Chat header styles; phone and Windows check |
-| 4 | Built in code, not Windows-tested | Release QA | `7f95de3db` | SearXNG/voicebox tests; Windows smoke |
-| 5 | Built in code, not device-checked | Release QA | `7f95de3db` | Resume tools tests; phone save dialog |
-| 6 | Partial: text path tested; real PDF pending | Release QA | `7f95de3db` | `statementResilience.test.ts`; G35 |
-| 7 | Fixed in code (wave 1 research routing), live model check pending | Release QA | `7f95de3db` | Relevant-tools tests; live prompt check |
-| 8 | Fixed in code, phone check pending | Release QA | `7f95de3db` | Composer tests; typing during reply |
-| 9 | Fixed in code: Pause keeps partial reply and resumes; Stop cancels; phone check pending | Release QA | `7f95de3db` | Reply control tests; G53 |
-| 10 | Open decision: chat long-press/right-click menu not built | Product owner | `7f95de3db` | None; decision and build |
-| 11 | Partial: Windows tools in code; Android unsupported | Release QA | `7f95de3db` | Windows screen tool tests; G49 |
-| 12 | Not run — open; sync default-folder conflict | Release QA | `7f95de3db` | Sync tests only; two-phone check |
-| 13 | Code verified, large-screen screenshot still needed | Release QA | `7f95de3db` | Tile balance test; tablet screenshot |
-| 14 | Open: Chats redesign not done | Design owner | `7f95de3db` | None |
-| 15 | Built in code (nested folder drilldown), device check pending | Release QA | `7f95de3db` | Folder/project tests; phone and desktop walkthrough |
-| 16 | Partial: job application flow has truthful states; full five-part rebuild not done | Product owner | `7f95de3db` | Job flow tests; product decision |
-| 17 | Built in code (business subfolders), device check pending | Release QA | `7f95de3db` | Project layout tests; business project walkthrough |
-| 18 | Not run — open; project folder title wrap and headers | Release QA | `7f95de3db` | None; phone screenshot check |
-| 19 | Part fixed, phone check pending | Release QA | `7f95de3db` | Coding approval tests; phone coding task |
-| 20 | Not run — open; Android widgets on Windows | Release QA | `7f95de3db` | None; Windows menu check |
-| 21 | Fixed in code, Windows check pending | Release QA | `7f95de3db` | Composer key tests; Windows check |
-| 22 | Built in code, Windows wording check pending | Release QA | `7f95de3db` | Build label checks; Windows check |
-| 23 | Built in code, device approval check pending | Release QA | `7f95de3db` | Tool gate tests; phone and Windows check |
-| 24 | Explained in code, real Windows GPU check pending | Release QA | `7f95de3db` | GPU probe tests; Windows check |
-| 25 | Not run — open; Chats back button | Release QA | `7f95de3db` | None; Windows UI check |
-| 26 | Part fixed (fiction labels), device check pending | Release QA | `7f95de3db` | Offline feed tests; phone check |
-| 27 | Built in code, Windows check pending | Release QA | `7f95de3db` | Feature support tests; Windows check |
-| 28 | Built in code, Windows check pending | Release QA | `7f95de3db` | Feature support tests; Windows check |
-| 29 | Open: blank chat/call auto-delete | Product owner | `7f95de3db` | None |
-| 30 | Open product decision: People tools | Product owner | `7f95de3db` | None |
-| 31 | Open product decision: document tool inside chat | Product owner | `7f95de3db` | None |
-| 32 | Partial: runtime capability panel added; tool awareness still open | Release QA | `7f95de3db` | `runtimeCapabilities.test.ts`; model tool check |
-| 33 | Built in code, Windows check pending | Release QA | `7f95de3db` | Screen tool tests; G49 |
-| 34 | Not run — open; About me sync | Release QA | `7f95de3db` | None; two-device check |
-| 35 | Open packaging decision: multi-file Windows release | Product owner | `7f95de3db` | None; packaging decision |
-| 36 | Open: study Bible story bible | Product owner | `7f95de3db` | None |
-| 37 | Built in code, real GPU check pending | Release QA | `7f95de3db` | WebGPU backend code only; browser GPU check |
+| 1 | Not run — open; top gap check pending | Release QA | `f10599a08` | None; phone walkthrough |
+| 2 | Not run — open; emergency prominence design pending | Release QA | `f10599a08` | None; phone walkthrough |
+| 3 | Fixed in code, not device-checked | Release QA | `f10599a08` | Chat header styles; phone and Windows check |
+| 4 | Built in code, not Windows-tested | Release QA | `f10599a08` | SearXNG/voicebox tests; Windows smoke |
+| 5 | Built in code, not device-checked | Release QA | `f10599a08` | Resume tools tests; phone save dialog |
+| 6 | Partial: text path tested; real PDF pending | Release QA | `f10599a08` | `statementResilience.test.ts`; G35 |
+| 7 | Fixed in code (wave 1 research routing), live model check pending | Release QA | `f10599a08` | Relevant-tools tests; live prompt check |
+| 8 | Fixed in code, phone check pending | Release QA | `f10599a08` | Composer tests; typing during reply |
+| 9 | Fixed in code: Pause keeps partial reply and resumes; Stop cancels; phone check pending | Release QA | `f10599a08` | Reply control tests; G53 |
+| 10 | Open decision: chat long-press/right-click menu not built | Product owner | `f10599a08` | None; decision and build |
+| 11 | Partial: Windows tools in code; Android unsupported | Release QA | `f10599a08` | Windows screen tool tests; G49 |
+| 12 | Not run — open; sync default-folder conflict | Release QA | `f10599a08` | Sync tests only; two-phone check |
+| 13 | Code verified, large-screen screenshot still needed | Release QA | `f10599a08` | Tile balance test; tablet screenshot |
+| 14 | Open: Chats redesign not done | Design owner | `f10599a08` | None |
+| 15 | Built in code (nested folder drilldown), device check pending | Release QA | `f10599a08` | Folder/project tests; phone and desktop walkthrough |
+| 16 | Partial: job application flow has truthful states; full five-part rebuild not done | Product owner | `f10599a08` | Job flow tests; product decision |
+| 17 | Built in code (business subfolders), device check pending | Release QA | `f10599a08` | Project layout tests; business project walkthrough |
+| 18 | Not run — open; project folder title wrap and headers | Release QA | `f10599a08` | None; phone screenshot check |
+| 19 | Part fixed, phone check pending | Release QA | `f10599a08` | Coding approval tests; phone coding task |
+| 20 | Not run — open; Android widgets on Windows | Release QA | `f10599a08` | None; Windows menu check |
+| 21 | Fixed in code, Windows check pending | Release QA | `f10599a08` | Composer key tests; Windows check |
+| 22 | Built in code, Windows wording check pending | Release QA | `f10599a08` | Build label checks; Windows check |
+| 23 | Built in code, device approval check pending | Release QA | `f10599a08` | Tool gate tests; phone and Windows check |
+| 24 | Explained in code, real Windows GPU check pending | Release QA | `f10599a08` | GPU probe tests; Windows check |
+| 25 | Not run — open; Chats back button | Release QA | `f10599a08` | None; Windows UI check |
+| 26 | Part fixed (fiction labels), device check pending | Release QA | `f10599a08` | Offline feed tests; phone check |
+| 27 | Built in code, Windows check pending | Release QA | `f10599a08` | Feature support tests; Windows check |
+| 28 | Built in code, Windows check pending | Release QA | `f10599a08` | Feature support tests; Windows check |
+| 29 | Open: blank chat/call auto-delete | Product owner | `f10599a08` | None |
+| 30 | Open product decision: People tools | Product owner | `f10599a08` | None |
+| 31 | Open product decision: document tool inside chat | Product owner | `f10599a08` | None |
+| 32 | Partial: runtime capability panel added; tool awareness still open | Release QA | `f10599a08` | `runtimeCapabilities.test.ts`; model tool check |
+| 33 | Built in code, Windows check pending | Release QA | `f10599a08` | Screen tool tests; G49 |
+| 34 | Not run — open; About me sync | Release QA | `f10599a08` | None; two-device check |
+| 35 | Open packaging decision: multi-file Windows release | Product owner | `f10599a08` | None; packaging decision |
+| 36 | Open: study Bible story bible | Product owner | `f10599a08` | None |
+| 37 | Built in code, real GPU check pending | Release QA | `f10599a08` | WebGPU backend code only; browser GPU check |

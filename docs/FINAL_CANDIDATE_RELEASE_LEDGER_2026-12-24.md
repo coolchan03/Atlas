@@ -1,12 +1,12 @@
 # Final candidate release ledger, 24 December 2026
 
-Status: source and docs prepared; preview workflow runs pending.
+Status: preview builds verified at the synced code commit; stable release remains blocked.
 
-- Code commit: `7f95de3db76e3790a71196e27358ba180572b5d8`.
-- Synced branch commit: pending.
-- Core Audit run: pending.
-- Web preview run and live bundle: pending.
-- Windows preview run and tag: pending.
-- Android preview run and tag: pending.
-- Stable `atlas-windows-latest`: unchanged by this pass (`3fb193c7706af35668c8407be28a900d950519a2` at the start of this pass).
+- Final code commit: `f10599a08d1f8169fe3202bf3b61f644dad007b5` (tree `cfd0f1a4003422c62e3191cdf33fd57b5815494f`). Local history commit `c85706f86` holds the two CI follow-up edits: the Hermes reachability test now accepts model backup servers inside the Models hub, the plan-builder test waits for the final book note, and Jest clears leftover timeouts and unrefs background timers.
+- Superseded sync commit: `78f10c1629e111d818391ea68bebb5bc7531660e`. Core Audit run 1317 failed 2 tests at that commit; both were fixed in `f10599a`.
+- Core Audit run 1320 (`51495191613`), success at `f10599a`: 2,063 suites and 15,082 tests passed in 913.5 s. Known warning: Jest still printed one "A worker process has failed to exit gracefully" message and the workflow emitted a warning. Therefore L16 remains partial and G62 is not a clean exit.
+- Web preview run 129 (`51495191649`), success at `f10599a`. Live site `https://coolchan03.github.io/Atlas/` returned HTTP 200 with `last-modified: Thu, 24 Dec 2026 03:08:29 GMT`. The page loads `assets/index-SsU4wY3O.js` (HTTP 200, 633,591 bytes); `manifest.webmanifest` and `sw.js` also returned HTTP 200. No real browser profile check was done here.
+- Windows preview run 177 (`51495191764`), success at `f10599a`. Release tag `atlas-windows-0.0.601-177` (release id `495554869`), target `f10599a`, prerelease. Assets: `Atlantis-0.0.601-Setup.exe` (245,977,678 bytes), `Atlantis-0.0.601-Portable.exe` (211,985,379), `Atlantis-0.0.601-FlashDrive.zip` (314,438,433), blockmap, `latest.yml`, `release-manifest.json` and `release-notes.md`. The published manifest records version `0.0.601`, build `177`, channel `preview`, commit `f10599a`, and validation `ok: true` with warnings for missing `docs/release-evidence/windows.json`, empty changelog/known issues, missing rollback notes and unrecorded type/lint/unit check metadata. Installation and install/update were not tested on Windows.
+- Android preview run 634 (`51495191788`), success at `f10599a`. Release tag `atlas-634`, target `f10599a`, prerelease, name `Atlantis build 634`. Assets: `Atlantis-634.apk` and `Atlas-634.apk` (both 341,141,374 bytes, arm64-v8a), `release-manifest.json` and `release-notes.md`. The published manifest records version `0.0.601`, build `634`, channel `preview`, commit `f10599a`, checks typecheck/lint/unit/integration `pass`, deviceTests `not-run`, and validation `ok: true` with warnings for missing `docs/release-evidence/android.json`, empty changelog/known issues/rollback notes and no tested devices. Installation and update were not tested on a phone.
+- Stable `atlas-windows-latest`: unchanged by this pass. Tag target is `3fb193c7706af35668c8407be28a900d950519a2` (release id `493813349`, assets unchanged).
 - Stable release gate: blocked by design until real `docs/release-evidence/<platform>.json` files exist. No evidence file was added.

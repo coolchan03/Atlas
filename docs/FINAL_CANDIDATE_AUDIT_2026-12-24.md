@@ -1,8 +1,8 @@
 # Final candidate audit status, 24 December 2026
 
 Source audit: `Atlantis_Final_Candidate_Release_Audit_and_Last_Build_Instructions_2026-12-23.md` (L01-L35 and G01-G65).
-Code commit for this pass: `7f95de3db76e3790a71196e27358ba180572b5d8` on branch `freebuff/0e20c949530b4fcfbef92472`.
-The branch tree also includes this documentation commit. Check the final release ledger for the synced branch commit, CI run IDs and preview release tags.
+Final synced code commit for this pass: `f10599a08d1f8169fe3202bf3b61f644dad007b5` on branch `freebuff/0e20c949530b4fcfbef92472` (local history commit `c85706f86`; initial code commit `7f95de3db76e3790a71196e27358ba180572b5d8`).
+The branch also includes the documentation commit. Check the final release ledger for the synced branch commit, CI run IDs and preview release tags.
 
 This pass used five parallel code workers, then integrated and checked their changes in one tree. No real Android phone, Windows PC, real browser profile, provider account, two-device pair or trained model was available. Therefore **no golden scenario G01-G65 is marked Pass** and **no stable release is claimed**. Automated tests and preview CI do not replace device evidence.
 
@@ -27,7 +27,7 @@ Status words: **Code fixed** means the defect or gap has a source change and foc
 | L13 | Parallel teams need real-provider race test | Unverified | Per-turn remote routing and local serialization remain from the prior pass; runtime panel does not claim throughput. | No two-provider run. G19-G22 not run. |
 | L14 | Effective agent identity parity in all paths | Partial | One resolver remains and capability/art screens display runtime state. No new live parity run across chat, schedule, team, role and delegated task. | Existing effective-agent suites. |
 | L15 | Coding authorization policy ambiguity | Code fixed | Decision: coding-only tools require the effective agent to be the Coder. Tool list gate and runtime gate use the same `canUseCodingTools` rule and the refusal names the remedy. Slash, MCP, team and resumed paths were not re-run on a device. | `codingChat.ts`, `toolGate.ts`; `__tests__/integration/tools/toolGate.test.ts`. |
-| L16 | Jest worker fails to exit cleanly | Mitigated; full result in CI | `jest.setup.ts` tracks real intervals and clears leftovers at file end. Core Audit logs full Jest output and prints a warning if the leak message still appears. Full 2,000+ suite run must confirm it. | `.github/workflows/atlas-core-audit.yml`, `jest.setup.ts`. |
+| L16 | Jest worker fails to exit cleanly | Partial | `jest.setup.ts` now tracks real intervals and timeouts and clears leftovers at file end; background heartbeat and live-alert timers call `unref()` when available. Full Core Audit run 1320 passed all 2,063 suites and 15,082 tests, but Jest still printed one "A worker process has failed to exit gracefully" message. The leaked handle is not identified; CI needs a `--detectOpenHandles` run or further handle audit. | `.github/workflows/atlas-core-audit.yml`, `jest.setup.ts`, `src/utils/crashJournal.ts`, `src/digest/liveAlerts.ts`; run `51495191613` logs. |
 | L17 | High npm advisories in production graph | Partial / accepted risk | Untrusted HTML now passes a linear size/depth/element/tag limit before `node-html-parser`, and scripts/styles/comments are stripped for `read_url` and external history import. Lockfile is unchanged: 21 advisories, 9 production (2 high). | `src/utils/boundedHtml.ts`, `handlers.ts`, `externalHistory.ts`; `boundedHtml.test.ts`, `readUrlHtmlLimits.test.ts`; `docs/NPM_AUDIT_TRIAGE.md`. |
 | L18 | Device crashes lack reproduction evidence | Unverified | Long message, coding stall and first-use bank PDF mitigations remain; original inputs and device logs are still missing. | None of the three was replayed on hardware. |
 | L19 | Receipt OCR runtime and accuracy | Unverified | Capability panel reports Setup Needed until a reader is ready; low-confidence review remains. No real receipt images or Android/Windows packaging test. | `runtimeCapabilities.ts`, `receiptDeviceReader.ts`. G36 not run. |
@@ -50,7 +50,7 @@ Status words: **Code fixed** means the defect or gap has a source change and foc
 
 ## Local checks in this pass
 
-All commands ran on code commit `7f95de3db76e3790a71196e27358ba180572b5d8` with no known local failure at commit time.
+Local commands below ran during this pass at code commit `7f95de3db76e3790a71196e27358ba180572b5d8` and on the follow-up fix commit `c85706f86` (synced as `f10599a`). The full Core Audit result is in the release ledger.
 
 - `npx tsc --noEmit`: exit 0.
 - `npx eslint src __tests__ --quiet`: exit 0.
@@ -59,7 +59,9 @@ All commands ran on code commit `7f95de3db76e3790a71196e27358ba180572b5d8` with 
 - Focused integration batch: 40 suites, 484 tests passed (browser, goals, execution, generation preflight, Agent Mode, tool gate, Work center, capabilities, Help, Home, Chat, Settings, Model hub).
 - Art and agent suites: 7 suites, 30 tests passed. Agent editor and gallery/navigation suites: all passed after adding ModelHub search and route entries.
 - Earlier worker batch before the art additions: 29 suites, 178 tests passed.
+- Follow-up CI fixes: `npx tsc --noEmit`, `npx eslint src __tests__ jest.setup.ts --quiet`, settings index check and 11 focused suites (59 tests) passed after timer cleanup; the 5 settings, search and plan-builder suites (43 tests) passed after test alignment.
+- Full Core Audit run 1320 at synced code commit `f10599a`: 2,063 suites and 15,082 tests passed (913.5 s). The worker exit warning remains as stated in L16.
 
 ## Remaining release blockers
 
-Stable release remains blocked on purpose by missing real `docs/release-evidence/<platform>.json` files. Preview installers and the web deploy can be verified only at the synced commit; see the release ledger. Device, account, two-device, real-model and pixel-review results are still not available.
+Stable release remains blocked on purpose by missing real `docs/release-evidence/<platform>.json` files. Preview installers and the web deploy were verified at synced code commit `f10599a`; see the release ledger. Device, account, two-device, real-model and pixel-review results are still not available. The Jest worker force-exit warning also remains open in L16.
