@@ -1,7 +1,7 @@
 # Atlantis current audit status (2026-12-25)
 
 Date: 2026-12-25
-Current code commit: pending this pass (source commit recorded after commit; branch `fix/audit-nbug-updates`, PR #114)
+Current code commit: `66afd6fad044bc59c87b74ef3d0f87ec18d602d7` (this pass; this ledger is a follow-up docs commit; branch `fix/audit-nbug-updates`, PR #114)
 Previous PR #114 head: `546b344f4c355b6e191ee55cd163d6b9d126bb91`
 Audit source: `Atlantis_COMPLETE_POST_UPDATE_CODE_AUDIT_AND_REMAINING_FIXES_2026-12-24.md` (Part 1, F01 to F28). The appendix is historical NBUG material already covered in the previous pass.
 Earlier release baseline: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605`). Existing `0.0.605` artifacts predate both audit passes.

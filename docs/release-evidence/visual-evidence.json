@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "note": "Per-route visual evidence receipts. Empty receipts mean not checked on a real device. Web screenshots are web regression evidence only and never prove Android or Windows. Validate with node scripts/visual-evidence.cjs.",
-  "sourceCommit": "546b344f4c355b6e191ee55cd163d6b9d126bb91",
+  "sourceCommit": "66afd6fad044bc59c87b74ef3d0f87ec18d602d7",
   "routes": {
     "About": {
       "status": "pending",
