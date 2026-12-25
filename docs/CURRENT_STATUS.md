@@ -1,7 +1,7 @@
 # Atlantis current audit status (2026-12-25)
 
 Date: 2026-12-25
-Current code commit: `6daf9f73ab0128b37383c7aa2cc127dda03ca8d3` (branch `fix/audit-nbug-updates`, PR #114)
+Current code commit: `054b834d4ce35b87c6a31588eb09d33da8ed0bc8` (audit source is `6daf9f73ab0128b37383c7aa2cc127dda03ca8d3`; later commits update the ledger, fix test lint and update one stale model profile test; branch `fix/audit-nbug-updates`, PR #114)
 Previous PR #114 head: `4afccaac3e0233e1f93935a7c4a1b7ec5b6a1e02` (NBUG-01 to NBUG-19 pass)
 Audit source: `Atlantis_COMPLETE_POST_UPDATE_CODE_AUDIT_AND_REMAINING_FIXES_2026-12-24.md` (Part 1, F01 to F28). The appendix is historical NBUG material already covered in the previous pass.
 Earlier release baseline: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605`). Existing `0.0.605` artifacts predate both audit passes.
@@ -10,14 +10,15 @@ Earlier release baseline: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605`)
 
 - `fixed-in-source` means code and focused tests are in the named commit. It does not mean CI passed, a signed release exists, or a physical device has the change.
 - `partial-source` means only part of the finding is implemented in source. `blocked` means the finding needs hardware, external providers, licensed assets, signed builds or a person's visual review that was not available here.
-- The previous pass (NBUG-01 to NBUG-19) remains in `4afccaac`. Its device blockers still hold. The Core Audit run `51709490798` failed at `4afccaac` on the `TypeScript and Jest` check because `Statistics` was missing from the Tools library (`everyToolReachable`). That source cause is fixed in `6daf9f73a`; a new CI run on this commit has not completed yet.
+- The previous pass (NBUG-01 to NBUG-19) remains in `4afccaac`. Its device blockers still hold. The Core Audit run `51709490798` failed at `4afccaac` on the `TypeScript and Jest` check because `Statistics` was missing from the Tools library (`everyToolReachable`). That source cause is fixed in `6daf9f73a`.
+- Core Audit run `51726242926` (manual dispatch on `df8e2c435`) passed version check, type check, full ESLint, dependency boundaries and settings index, but failed the full Jest step on one stale test: `__tests__/unit/services/modelProfile.test.ts` still expected remote models never to be capped. That test is updated to the F13 rule in `054b834d4`. A local full Jest run on `6daf9f73a` found the same single failure: 2105 suites passed, 1 failed. After the test update, the focused model profile and tool budget suites pass (18 tests). CI results for `054b834d4` are reported after this push.
 - No physical Android phone or tablet, physical Windows PC, mixed-DPI hardware, signed OCR package, real Aera/Taxora server, licensed song catalog, real external provider or signed release was available. No row below is device-verified.
 
 ## Post-update audit findings (F01 to F28)
 
 | ID | Finding | Status | Source evidence and focused tests | Still needed |
 | --- | --- | --- | --- | --- |
-| F01 | CI failure: Statistics missing from Tools library | fixed-in-source | `Statistics` added to `APP_UTILITIES` in `src/toolsLibrary/appUtilities.tsx`; search/settings index regenerated (`src/search/settingsIndex.generated.ts`); `everyToolReachable.test.ts` passes. | New PR #114 CI run on `6daf9f73a`. |
+| F01 | CI failure: Statistics missing from Tools library | fixed-in-source | `Statistics` added to `APP_UTILITIES` in `src/toolsLibrary/appUtilities.tsx`; search/settings index regenerated (`src/search/settingsIndex.generated.ts`); `everyToolReachable.test.ts` passes. CI type check, ESLint, depcruise and settings index pass on `df8e2c435`. | Full Jest CI result on `054b834d4`. |
 | F02 | OCR cached package trusted from marker alone | fixed-in-source (cache side) | `desktop/lib/ocrProvisioning.cjs` verifies marker schema, package id, version, pinned SHA-256, byte count, binary presence, size and binary hash; corrupt caches are cleared; `readiness` fails closed unless a verified `probeCached` loader passes a smoke test. `desktop/test/ocr-test.cjs` covers valid, missing binary, bad marker, bad version/hash, loader failure and no-loader cases. | No signed local OCR package or loader is bundled; native Windows OCR remains first choice. Real Windows cache/offline run blocked. |
 | F03 | Windows computer-use hardware gate | blocked | Not changed beyond existing observation/coordinate guards. | Real Windows 2-monitor mixed-DPI UIA/OCR/click/keyboard/drag run. |
 | F04 | Protected Aera/Taxora MCP policy | partial-source | `desktop/lib/connectedProjects.cjs` keeps read/propose-only MCP allow list, hides fuzzy grants, expands file/shell path checks (nested keys, python/ssh/archive tools) and fails closed without an explicit binding. `connected-projects-test.cjs` passes. | Real Aera/Taxora MCP servers and client fixtures were not available. |
@@ -35,7 +36,7 @@ Earlier release baseline: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605`)
 | F16 | Resume Roast lacked direct attachment and draft restore | fixed-in-source | `ResumeRoastIntake.tsx` adds a direct PDF/DOCX/text picker that stores the file in Resume tools and selects it without leaving setup; `resumeRoastDraft.ts` saves and restores the intake draft in AsyncStorage. Unit and rendered tests cover attach, remount restore and malformed stored data. | Real device picker, OCR of scanned files and visual check. |
 | F17 | Labor-market claims without dated sources | partial-source | `resumeRoast.ts` now labels an unsourced market as unknown and forbids citing figures, recruiter response rates, hiring freezes or holiday claims; judge rules keep the same limit. Unit and rendered tests updated. | Opt-in live official/employer vacancy lookup with timestamped citations and location/seniority/industry fields was not added. |
 | F18 | Now Playing song recognition not implemented | blocked (honest flag) | `songRecognition.ts` still reports not implemented with blockers; no fake microphone action. | Licensed offline fingerprint catalog, matcher, permission lifecycle and device measurements. |
-| F19 | Current status ledger outdated | complete (this file) | This ledger records the new code commit SHA, date, prior CI failure, new fixes, checks, blockers and device limits. | CI run result on `6daf9f73a`, release provenance and device receipts must be added after they exist. |
+| F19 | Current status ledger outdated | complete (this file) | This ledger records the new code commit SHA, date, prior CI failure, new fixes, checks, blockers and device limits. | Final CI run result on `054b834d4`, release provenance and device receipts must be added after they exist. |
 | F20 | No signed release built from audit head | blocked | No new Windows, Android or web artifact was built in this environment. Existing artifacts are older. | Build signed Windows/Android/web artifacts from the same HEAD with manifests and checksums. |
 | F21 | 155+ screen visual validation | blocked | `scripts/audit-screen-navigation.cjs --json` exits 0 with 151 routes; static only, no device-verified route. | Per-screen physical/desktop visual, scroll, keyboard, Back and accessibility receipts. |
 | F22 | Feature capability fallback permissive for undeclared screens | open | Existing `featureSupport.ts` fallback was not replaced with a full per-operation registry in this pass. | Explicit capability registry and filters across navigation, Tools, Search, Settings and tool schema, with platform tests. |
@@ -56,18 +57,20 @@ Earlier release baseline: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605`)
 - Run view (`RoundtableScreen.tsx`): shows a required-point checklist with Said / Not said / Not yet and a per-turn note when a required point was still missing after retries.
 - Tests: unit tests cover matching, normalization, negation, short points, cleaning, status/prompts, engine retry, honest failure, judge check, round limits and debate rules. Rendered tests cover typing 5 rounds, adding Pro/Con points, running a 1-round burrito debate, status labels, retry prompt and saved session points. Existing roundtable debate, writer/editor, game, follow-scroll and resume-roast tests still pass.
 
-## Checks observed on `6daf9f73a` (working tree checks before commit; ledger commit only changes this file)
+## Checks observed on the audit work (code `6daf9f73a`; later commits are ledger, lint and test-only)
 
 - `npx tsc --noEmit -p .` — exit 0.
 - ESLint on changed TypeScript files (including `StatisticsResults.tsx`) — exit 0 (0 errors, `--quiet`).
 - `node scripts/build-settings-index.cjs --check` — exit 0 after regenerating the index.
 - `node scripts/audit-screen-navigation.cjs --json` — exit 0, 151 routes reported; static only.
-- Focused Jest suites: roundtable (required points, engine, resume roast, draft, rendered, resume-roast rendered, follow), statistics (parse, engine, matrix, export, regression integration, rendered), model tool budget, skill capabilities, study export, desktop frames and `everyToolReachable` — all passing after fixing two test assertions. Related Formula, Music Studio, skills status and live-camera suites also pass.
+- Focused Jest suites: 26 suites, 151 tests passed (roundtable, statistics, model tool budget, skill capabilities, study export, desktop frames, `everyToolReachable`, Formula, Music Studio, skills status, live camera).
+- Full local Jest run (`--ci --maxWorkers=3 --coverage=false --silent`): 2105 suites passed, 1 failed (`modelProfile.test.ts` stale remote-cap expectation), 15290 tests passed, 1 failed. After updating that test, `modelProfile.test.ts` and `modelToolBudget.test.ts` pass (18 tests); ESLint and `tsc --noEmit` pass.
+- CI Core Audit run `51726242926` on `df8e2c435`: version check, `tsc --noEmit`, full `eslint . --quiet`, `npm run depcruise` and settings index check passed; full Jest failed only on the stale `modelProfile.test.ts` test, fixed in `054b834d4`.
 - Desktop Node tests: `node desktop/test/ocr-test.cjs`, `node desktop/test/extras-test.cjs`, `node desktop/test/connected-projects-test.cjs` — exit 0.
 - `npm run depcruise` — exit 0, no dependency violations.
 - `git diff --check` — exit 0.
 
-These are local, focused, synthetic checks. They do not prove an installed build, CI success, a real OCR package, real multi-monitor capture, real MCP providers, real device exports or a visual layout review. The full Jest suite and release builds were not run in this environment.
+These are local and CI synthetic checks. They do not prove an installed build, a real OCR package, real multi-monitor capture, real MCP providers, real device exports or a visual layout review. Release builds were not run in this environment.
 
 ## Device and release evidence
 
