@@ -10,7 +10,8 @@ function openDb(): Promise<IDBDatabase> {
     r.onerror = () => rej(r.error);
   });
 }
-async function getKey(): Promise<CryptoKey> {
+let masterKey: Promise<CryptoKey> | null = null;
+async function readOrCreateKey(): Promise<CryptoKey> {
   const db = await openDb();
   const existing = await new Promise<CryptoKey | undefined>((res) => {
     const q = db.transaction('keys').objectStore('keys').get('master');
@@ -19,13 +20,18 @@ async function getKey(): Promise<CryptoKey> {
   });
   if (existing) return existing;
   const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  await new Promise<void>((res) => {
+  await new Promise<void>((res, rej) => {
     const t = db.transaction('keys', 'readwrite');
     t.objectStore('keys').put(key, 'master');
     t.oncomplete = () => res();
-    t.onerror = () => res();
+    t.onerror = () => rej(t.error ?? new Error('Could not save the key.'));
   });
   return key;
+}
+function getKey(): Promise<CryptoKey> {
+  // One key for every caller: two callers creating keys at once would overwrite each other and lose the first secret.
+  masterKey ??= readOrCreateKey().catch((e) => { masterKey = null; throw e; });
+  return masterKey;
 }
 const slot = (service?: string) => `atlas.kc.${service || 'default'}`;
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
@@ -55,8 +61,12 @@ export async function getGenericPassword(opts?: { service?: string }) {
   if (host) {
     const raw = await host.get(slot(opts?.service));
     if (!raw) return false;
-    const { username, password } = JSON.parse(raw);
-    return { username, password, service: opts?.service ?? 'default', storage: 'host' };
+    try {
+      const { username, password } = JSON.parse(raw);
+      return { username, password, service: opts?.service ?? 'default', storage: 'host' };
+    } catch {
+      return false;
+    }
   }
   const raw = localStorage.getItem(slot(opts?.service));
   if (!raw) return false;

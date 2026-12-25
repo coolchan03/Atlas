@@ -23,6 +23,7 @@ import { ScheduleConditionPicker, ScheduleConditionStatus } from './ScheduleCond
 import type { RunCondition } from './conditions';
 import { ScheduleDependencyPicker, ScheduleDependencyStatus } from './ScheduleDependencyControls';
 import { dependencyChoice } from './dependencies';
+import { FONT_SIZE } from '../constants';
 
 const REPEATS: { id: Repeat; label: string }[] = [
   { id: 'once', label: 'Once' }, { id: 'daily', label: 'Every day' }, { id: 'weekdays', label: 'Weekdays' }, { id: 'weekly', label: 'Weekly' },
@@ -41,12 +42,13 @@ const IDEAS: { name: string; kind: TaskKind; prompt: string; repeat: Repeat; hou
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-type Draft = { id?: string; name: string; kind: TaskKind; prompt: string; url?: string; repeat: Repeat; hour: number; minute: number; weekday: number; saveAudio?: boolean; condition?: RunCondition; afterTaskId?: string };
+type Draft = { id?: string; name: string; kind: TaskKind; prompt: string; url?: string; repeat: Repeat; hour: number; minute: number; weekday: number; saveAudio?: boolean; condition?: RunCondition; afterTaskId?: string; lead?: ScheduledTask['lead'] };
 /** What the text box asks for, by kind. A routine's steps are one per line; a watch's text says what to tell the person. */
 const PROMPT_HINT: Partial<Record<TaskKind, string>> = {
   prompt: 'What should the AI do? Start with /skill-name to use a skill, e.g. "/summarize the top tech news"',
   routine: 'The steps, one per line. Each step gets the answer of the step before.',
   watch: 'What to tell you when the page changes, e.g. "the new price" (optional)',
+  leads: 'Who to look for, e.g. "bookkeeping for trades in Leeds" or "remote customer support"',
 };
 /** Whether the text is a web address the browser may open (https, not a private network). */
 const webAddressOk = (raw: string | undefined): boolean => {
@@ -78,7 +80,7 @@ function Stepper({ label, value, onChange, testID }: { label: string; value: num
 
 /** Tasks the AI runs for you at a time you choose, while Atlas is open: a daily briefing, a plan, anything you can ask. */
 /** Overnight plans are made on the Task center screen (their steps are chosen there), so they are shown but not edited here. */
-const taskLabel = (t: ScheduledTask) => (t.kind === 'briefing' ? 'Daily briefing' : t.kind === 'overnight' ? 'Overnight plan' : t.kind === 'routine' ? 'Routine' : t.kind === 'watch' ? 'Watching a page' : t.kind === 'github' ? 'GitHub pull requests and checks' : t.kind === 'coding' ? 'Coding task' : 'Ask the AI');
+const taskLabel = (t: ScheduledTask) => (t.kind === 'briefing' ? 'Daily briefing' : t.kind === 'overnight' ? 'Overnight plan' : t.kind === 'routine' ? 'Routine' : t.kind === 'watch' ? 'Watching a page' : t.kind === 'github' ? 'GitHub pull requests and checks' : t.kind === 'coding' ? 'Coding task' : t.kind === 'leads' ? 'Lead search' : 'Ask the AI');
 
 /**
  * One scroll view on a phone (intro, settings, tasks, editor, in that order). On expanded layouts the tasks sit on the
@@ -113,6 +115,7 @@ export const ScheduleScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       repeat: draft.repeat, hour: draft.hour, minute: draft.minute,
       weekday: draft.repeat === 'weekly' ? draft.weekday : undefined,
       saveAudio: draft.kind === 'briefing' ? !!draft.saveAudio : undefined,
+      lead: draft.kind === 'leads' ? draft.lead : undefined,
       onceAt: draft.repeat === 'once' ? nextTimeOfDay(draft.hour, draft.minute, Date.now()) : undefined,
     };
     if (draft.id) update(draft.id, { ...fields, enabled: true, lastError: undefined });
@@ -137,7 +140,7 @@ export const ScheduleScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const confirmDelete = (t: ScheduledTask) => Alert.alert('Delete this task?', t.name, [
     { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => remove(t.id) },
   ]);
-  const edit = (t: ScheduledTask) => setDraft({ id: t.id, name: t.name, kind: t.kind, prompt: t.prompt, url: t.url, repeat: t.repeat, hour: t.hour, minute: t.minute, weekday: t.weekday ?? 1, saveAudio: t.saveAudio, condition: t.condition, afterTaskId: t.afterTaskId });
+  const edit = (t: ScheduledTask) => setDraft({ id: t.id, name: t.name, kind: t.kind, prompt: t.prompt, url: t.url, repeat: t.repeat, hour: t.hour, minute: t.minute, weekday: t.weekday ?? 1, saveAudio: t.saveAudio, condition: t.condition, afterTaskId: t.afterTaskId, lead: t.lead });
   const bump = (field: 'hour' | 'minute', by: number) => setDraft((d) => {
     if (!d) return d;
     return field === 'hour' ? { ...d, hour: (d.hour + by + 24) % 24 } : { ...d, minute: (d.minute + by * 5 + 60) % 60 };
@@ -223,7 +226,7 @@ export const ScheduleScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                 <Chip label="Also save it as an audio file" on={!!draft.saveAudio} onPress={() => setDraft({ ...draft, saveAudio: !draft.saveAudio })} testID="task-save-audio" />
               </View>
             )}
-            {(draft.kind === 'prompt' || draft.kind === 'routine' || draft.kind === 'watch') && (
+            {(draft.kind === 'prompt' || draft.kind === 'routine' || draft.kind === 'watch' || draft.kind === 'leads') && (
               <TextInput value={draft.prompt} onChangeText={(prompt) => setDraft({ ...draft, prompt })} multiline testID="task-prompt"
                 placeholder={PROMPT_HINT[draft.kind]} placeholderTextColor={colors.textMuted}
                 style={[styles.input, styles.multi, { color: colors.text, borderColor: colors.border }]} />
@@ -268,19 +271,19 @@ export const ScheduleScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  title: { fontSize: 22, fontWeight: '400' },
+  title: { fontSize: FONT_SIZE.display, fontWeight: '400' },
   body: { padding: 16, gap: 12, paddingBottom: 60 },
-  meta: { fontSize: 13 },
+  meta: { fontSize: FONT_SIZE.compact },
   card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, justifyContent: 'space-between' },
   flex: { flex: 1 },
-  name: { fontSize: 16, fontWeight: '400' },
+  name: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
   input: { borderWidth: 1, borderRadius: 8, padding: 10 },
   multi: { minHeight: 90, textAlignVertical: 'top' },
-  big: { fontSize: 22, minWidth: 36, textAlign: 'center' },
+  big: { fontSize: FONT_SIZE.display, minWidth: 36, textAlign: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   twoPane: { flex: 1, flexDirection: 'row' as const, gap: 16 },
   paneHalf: { flex: 1 },

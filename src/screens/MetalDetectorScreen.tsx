@@ -16,7 +16,7 @@ import { useTheme } from '../theme';
 import { useEmergencyColors, useOffGrid } from '../atlasTools/offGrid';
 import { ScreenBackground } from '../components/ScreenBackground';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { TYPOGRAPHY, SPACING } from '../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { HUE, NIGHT } from '../design/hues';
 
 const Native: any = NativeModules.AtlasSensor;
@@ -29,26 +29,26 @@ function alertLabel(mag: number, baseline: number | null): { text: string; color
   return { text: 'Normal', color: HUE.green600 };
 }
 
-const literalStyles = StyleSheet.create({
-  s1: { flex: 1 },
-  s5: { flex: 1, alignItems: 'center', paddingVertical: 24, paddingHorizontal: 16 },
-  s6: { width: '80%', height: 20, borderRadius: 10, overflow: 'hidden', marginBottom: 24 },
-  s7: { position: 'absolute', left: 0, top: 0, bottom: 0 },
-  s8: { fontSize: 56 },
-  s9: { marginTop: 4 },
-  s10: { marginTop: 8, fontSize: 20 },
-  s11: { marginTop: 20, flexDirection: 'row', gap: 12 },
-  s12: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10, alignItems: 'center', borderWidth: 1 },
-  s13: { fontSize: 14 },
-  s14: { marginTop: 24, padding: 16, borderRadius: 10, borderWidth: 1, width: '100%' },
-  s15: { fontSize: 11, marginBottom: 6 },
-  s16: { flexDirection: 'row', justifyContent: 'space-between' },
-  s17: { fontSize: 12 },
-  s18: { marginTop: 8, fontSize: 12, textAlign: 'center' },
+const uiStyles = StyleSheet.create({
+  flexOne: { flex: 1 },
+  content: { flex: 1, alignItems: 'center', paddingVertical: SPACING.xl, paddingHorizontal: SPACING.lg },
+  meterBar: { width: '80%', height: 20, borderRadius: 10, overflow: 'hidden', marginBottom: SPACING.xl },
+  meterFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  meterValue: { fontSize: FONT_SIZE.display4xl },
+  topTight: { marginTop: SPACING.xs },
+  meterLabel: { marginTop: SPACING.sm, fontSize: FONT_SIZE.heading },
+  actionRow: { marginTop: 20, flexDirection: 'row', gap: SPACING.md },
+  button: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10, alignItems: 'center', borderWidth: 1 },
+  buttonText: { fontSize: FONT_SIZE.body },
+  infoCard: { marginTop: SPACING.xl, padding: SPACING.lg, borderRadius: 10, borderWidth: 1, width: '100%' },
+  infoTitle: { fontSize: FONT_SIZE.caption, marginBottom: 6 },
+  spreadRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  small: { fontSize: FONT_SIZE.small },
+  hint: { marginTop: SPACING.sm, fontSize: FONT_SIZE.small, textAlign: 'center' },
   centerContent: { justifyContent: 'center' },
   centerText: { textAlign: 'center' },
   outlined: { borderWidth: 1 },
-  alertText: { marginTop: SPACING.md, fontSize: 18 },
+  alertText: { marginTop: SPACING.md, fontSize: FONT_SIZE.title },
   axisCell: { alignItems: 'center' },
 });
 
@@ -75,10 +75,10 @@ export const MetalDetectorScreen: React.FC = () => {
 
   if (!Native) {
     return (
-      <SafeAreaView style={[literalStyles.s1, { backgroundColor: colors.background }]}>
+      <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]}>
       <ScreenHeader title="Metal Detector" colors={colors} />
-        <View style={[literalStyles.s5, literalStyles.centerContent]}>
-          <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.body }, literalStyles.centerText]}>
+        <View style={[uiStyles.content, uiStyles.centerContent]}>
+          <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.body }, uiStyles.centerText]}>
             Magnetometer not available on this device.
           </Text>
         </View>
@@ -94,57 +94,57 @@ export const MetalDetectorScreen: React.FC = () => {
   const barColor = alert.color;
 
   return (
-    <SafeAreaView style={[literalStyles.s1, { backgroundColor: colors.background }]}>
+    <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]}>
       <ScreenBackground screenKey="MetalDetector" />
       <ScreenHeader title="Metal Detector" colors={colors} />
-      <ScrollView contentContainerStyle={literalStyles.s5}>
-        <View style={[literalStyles.s6, literalStyles.outlined, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Animated.View style={[literalStyles.s7, { width: barWidth, backgroundColor: barColor }]} />
+      <ScrollView contentContainerStyle={uiStyles.content}>
+        <View style={[uiStyles.meterBar, uiStyles.outlined, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Animated.View style={[uiStyles.meterFill, { width: barWidth, backgroundColor: barColor }]} />
         </View>
-        <Text style={[{ color: colors.text, ...TYPOGRAPHY.body }, literalStyles.s8]}>
+        <Text style={[{ color: colors.text, ...TYPOGRAPHY.body }, uiStyles.meterValue]}>
           {mag ? `${magnitude.toFixed(1)}` : '--'}
         </Text>
-        <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }, literalStyles.s9]}>
+        <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }, uiStyles.topTight]}>
           {mag ? 'µT total field' : 'Starting…'}
         </Text>
         {delta !== null && (
-          <Text style={[{ color: colors.text, ...TYPOGRAPHY.body }, literalStyles.s10]}>
+          <Text style={[{ color: colors.text, ...TYPOGRAPHY.body }, uiStyles.meterLabel]}>
             {delta >= 0 ? '+' : ''}{delta.toFixed(1)} µT from baseline
           </Text>
         )}
-        <Text style={[{ color: alert.color, ...TYPOGRAPHY.body }, literalStyles.alertText]}>
+        <Text style={[{ color: alert.color, ...TYPOGRAPHY.body }, uiStyles.alertText]}>
           {alert.text}
         </Text>
-        <View style={literalStyles.s11}>
+        <View style={uiStyles.actionRow}>
           <TouchableOpacity
             onPress={() => setBaseline(magnitude)}
-            style={[literalStyles.s12, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            style={[uiStyles.button, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Icon name="target" size={16} color={accent} />
-            <Text style={[{ color: colors.text, marginTop: SPACING.xs }, literalStyles.s13]}>Set baseline</Text>
+            <Text style={[{ color: colors.text, marginTop: SPACING.xs }, uiStyles.buttonText]}>Set baseline</Text>
           </TouchableOpacity>
           {baseline !== null && (
             <TouchableOpacity
               onPress={() => setBaseline(null)}
-              style={[literalStyles.s12, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              style={[uiStyles.button, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Icon name="x" size={16} color={colors.textMuted} />
-              <Text style={[{ color: colors.textMuted, marginTop: SPACING.xs }, literalStyles.s13]}>Clear</Text>
+              <Text style={[{ color: colors.textMuted, marginTop: SPACING.xs }, uiStyles.buttonText]}>Clear</Text>
             </TouchableOpacity>
           )}
         </View>
         {mag && (
-          <View style={[literalStyles.s14, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[{ color: colors.textSecondary }, literalStyles.s15]}>RAW FIELD (µT)</Text>
-            <View style={literalStyles.s16}>
+          <View style={[uiStyles.infoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[{ color: colors.textSecondary }, uiStyles.infoTitle]}>RAW FIELD (µT)</Text>
+            <View style={uiStyles.spreadRow}>
               {(['x', 'y', 'z'] as const).map((axis) => (
-                <View key={axis} style={literalStyles.axisCell}>
+                <View key={axis} style={uiStyles.axisCell}>
                   <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.label }}>{axis.toUpperCase()}</Text>
-                  <Text style={[{ color: colors.text }, literalStyles.s17]}>{mag[axis].toFixed(1)}</Text>
+                  <Text style={[{ color: colors.text }, uiStyles.small]}>{mag[axis].toFixed(1)}</Text>
                 </View>
               ))}
             </View>
           </View>
         )}
-        <Text style={[{ color: colors.textMuted }, literalStyles.s18]}>
+        <Text style={[{ color: colors.textMuted }, uiStyles.hint]}>
           Earth's field is 25-65 µT. Metal objects disturb the local field above that range.
         </Text>
       </ScrollView>

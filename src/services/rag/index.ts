@@ -16,7 +16,7 @@ import logger from '../../utils/logger';
 import RNFS from 'react-native-fs';
 import { protectedVault, isVaultDocId, newVaultDocId, type VaultDoc } from '../../stores/protectedProjectVault';
 import { isProtectedProject } from './knowledgeSource';
-import { projectNoteTarget, type ProjectNoteTarget } from './projectNoteTarget';
+import { projectNoteFileName, projectNoteTarget, type ProjectNoteTarget } from './projectNoteTarget';
 import { localUniqueId } from '../../utils/uniqueId';
 
 /** Files Atlas wrote itself (saved research reports) go when their document is removed;
@@ -334,7 +334,7 @@ class RagService {
       const tmp = `${RNFS.CachesDirectoryPath}/${localUniqueId('atlas-note')}.md`;
       await RNFS.writeFile(tmp, text, 'utf8');
       try {
-        id = await this.indexDocument({ projectId, filePath: tmp, fileName: name.endsWith('.md') ? name : `${name}.md`, fileSize: text.length, replaceExisting: true, sharedNote: true });
+        id = await this.indexDocument({ projectId, filePath: tmp, fileName: projectNoteFileName(name), fileSize: text.length, replaceExisting: true, sharedNote: true });
       } finally { await RNFS.unlink(tmp).catch(() => undefined); }
     }
     // Remove the previous version only once the new one is stored (also the old name after a rename).

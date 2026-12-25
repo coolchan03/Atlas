@@ -7,10 +7,8 @@ import { wmoDescription } from '../../atlasTools/weather';
 import { weatherIcon } from './canvasSources';
 import { FormulaError, type Value } from './values';
 
-export interface WeatherHour { at: number; temp: number; flik: number; uv: number; rain: number; code: number; wspeed: number; hum: number }
-export interface WeatherDay { at: number; max: number; min: number; code: number; uv: number; rain: number; wspeed: number; sunrise: number; sunset: number }
-export interface WeatherNow { temp: number; flik: number; hum: number; code: number; wspeed: number; wdir: number; press: number; clouds: number; precip: number; uv: number }
-export interface WeatherSnapshot { now: WeatherNow; hours: WeatherHour[]; days: WeatherDay[] }
+import type { WeatherDay, WeatherHour, WeatherNow, WeatherSnapshot } from './canvasTypes';
+export type { WeatherDay, WeatherHour, WeatherNow, WeatherSnapshot } from './canvasTypes';
 
 const CACHE_MS = 30 * 60 * 1000;
 let cache: { key: string; at: number; data: WeatherSnapshot } | null = null;

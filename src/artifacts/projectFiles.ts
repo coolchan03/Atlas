@@ -8,7 +8,7 @@
 import type { Artifact } from './model';
 import { isTextDocument } from '../services/rag/textDocument';
 
-interface ProjectLike { id: string; name: string; pinVerifier?: string; githubFolder?: boolean }
+interface ProjectLike { id: string; name: string; kind?: string; pinVerifier?: string; githubFolder?: boolean }
 
 function projectStore(): { getState: () => { projects: ProjectLike[] } } {
   return require('../stores/projectStore').useProjectStore;

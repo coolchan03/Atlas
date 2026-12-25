@@ -69,6 +69,8 @@ jest.mock('../../../src/stores/debugLogsStore', () => ({
 jest.mock('../../../src/services/generationToolLoop', () => ({
   runToolLoop: jest.fn(() => Promise.resolve()),
   buildLiteRTHistory: jest.fn(() => []),
+  toolReceiptThisTurn: jest.fn(() => []),
+  resetToolReceipt: jest.fn(),
 }));
 
 jest.mock('../../../src/utils/logger', () => ({

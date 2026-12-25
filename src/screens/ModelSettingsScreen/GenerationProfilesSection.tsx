@@ -6,6 +6,8 @@ import { useAppStore } from '../../stores/appStore';
 import { useGenerationProfiles } from '../../stores/generationProfileStore';
 import type { GenerationProfile } from '../../services/generationProfiles';
 import { EmptyState } from '../../components/EmptyState';
+import { FONT_SIZE } from '../../constants';
+
 function ProfileRow({profile,selected,edit}:{profile:GenerationProfile;selected:boolean;edit:()=>void}) {
   const {colors}=useTheme();
   const apply=()=>{try { useGenerationProfiles.getState().apply(profile.id); Alert.alert('Profile applied','Sampling settings are updated. Reload your model if its context settings changed.'); } catch(e) { Alert.alert('Cannot apply profile',String((e as Error).message)); }};
@@ -57,7 +59,7 @@ export function GenerationProfilesSection() {
 const styles=StyleSheet.create({
   card:{padding:12,borderWidth:1,borderRadius:10,gap:9,marginVertical:6},
   row:{flexDirection:'row',gap:8,flexWrap:'wrap'},
-  title:{fontSize:15,fontWeight:'400'},
-  note:{fontSize:13,lineHeight:18},
+  title:{fontSize: FONT_SIZE.bodyLarge,fontWeight:'400'},
+  note:{fontSize: FONT_SIZE.compact,lineHeight:18},
   input:{borderWidth:1,borderRadius:8,padding:10},
 });

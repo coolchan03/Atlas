@@ -51,6 +51,7 @@ describe('T011 (rendered) — >5MB document is rejected from the knowledge base'
 
     // Real gesture: tap "Add Document" → the whole real attach→index pipeline runs over the boundary.
     rtl.fireEvent.press(view.getByText('Add Document'));
+    rtl.fireEvent.press(view.getByTestId('menu-files-device'));
 
     // The user is told the file is too large — on the on-screen index-error card (the artifact they see).
     await rtl.waitFor(() => {
@@ -64,6 +65,7 @@ describe('T011 (rendered) — >5MB document is rejected from the knowledge base'
   it('falsify: a <5MB file does NOT surface the 5MB rejection', async () => {
     const { view, rtl } = await mountKbWithPickedFile(1 * MB); // under the limit
     rtl.fireEvent.press(view.getByText('Add Document'));
+    rtl.fireEvent.press(view.getByTestId('menu-files-device'));
     // Whatever happens downstream (e.g. no embedding model present), the size guard did NOT fire — the
     // 5MB rejection message is never shown (the guard is size-specific).
     await rtl.waitFor(() => { expect(view.queryByTestId('kb-index-error-card')).not.toBeNull(); }).catch(() => {});

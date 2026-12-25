@@ -4,50 +4,8 @@
  * persona. A format never decides how a turn is run: adding one is a new entry here and nothing else.
  */
 import { CAREER_FORMATS } from './careerFormats';
-
-export interface Role {
-  id: string;
-  name: string;
-  persona: string;
-  /** The person takes this role: the session waits for them at its steps. */
-  human?: boolean;
-  /** This role's turns can be drawn as a picture (a narrator's scene), when the person turns pictures on. */
-  draws?: boolean;
-}
-
-type StepKind = 'say' | 'player' | 'hidden';
-
-export interface Step {
-  role: string;
-  kind: StepKind;
-  instruction: string;
-  /** A reply that matches this ends the discussion early: the session jumps to its closing step. */
-  endsIf?: string;
-  /** The closing step: where "wrap up" and an early end land. */
-  closing?: boolean;
-  /** Most sentences the speaker may use. */
-  sentences?: number;
-  /** This turn can be drawn when pictures are on, whatever its role (a tutor's example, a memory written up). */
-  draws?: boolean;
-  /** A second-pass check: this step's role reviews the latest turn of the role named here. Its reply begins APPROVED, or lists what is still wrong. */
-  reviews?: string;
-}
-
-export interface RoundtableFormat {
-  id: string;
-  label: string;
-  blurb: string;
-  /** What to type in the topic box. */
-  topicHint: string;
-  roles: (topic: string) => Role[];
-  plan: (rounds: number) => Step[];
-  /** Rules every role follows in this format. */
-  rules: string;
-  defaultRounds: number;
-  maxRounds: number;
-  /** A shared state kept by a hidden role and shown to the others (a game's inventory and place). */
-  state?: boolean;
-}
+import type { RoundtableFormat, Step } from './types';
+export type { Role, RoundtableFormat, Step } from './types';
 
 const say = (role: string, instruction: string, more: Partial<Step> = {}): Step => ({ role, kind: 'say', instruction, ...more });
 const times = <T>(n: number, make: (i: number) => T[]): T[] => Array.from({ length: n }, (_, i) => make(i)).flat();

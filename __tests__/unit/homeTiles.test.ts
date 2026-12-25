@@ -1,4 +1,4 @@
-import { arrangeTiles, moveTile, moveTileTo, toggleTile } from '../../src/screens/HomeScreen/homeTiles';
+import { arrangeTiles, defaultHiddenTiles, moveTile, moveTileTo, toggleFavoriteTile, toggleTile } from '../../src/screens/HomeScreen/homeTiles';
 
 const keys = ['chat', 'projects', 'models', 'settings'];
 
@@ -24,6 +24,22 @@ describe('home tiles', () => {
     expect(hidden.hidden).toEqual(['chat']);
     expect(toggleTile(hidden, 'chat').hidden).toEqual([]);
     expect(toggleTile(undefined, 'settings')).toEqual({});
+  });
+  it('hides everything by default except core tiles, favorites and widgets the person made', () => {
+    const all = ['chat', 'projects', 'models', 'settings', 'jobs', 'journal', 'widget-w1'];
+    expect(defaultHiddenTiles(all)).toEqual(['jobs', 'journal']);
+    expect(defaultHiddenTiles(all, ['journal'])).toEqual(['jobs']);
+  });
+  it('a favorite shows a hidden tile and removing the favorite hides it again', () => {
+    const hidden = { hidden: ['jobs', 'chat'], favorites: [] as string[] };
+    const on = toggleFavoriteTile(hidden, 'jobs');
+    expect(on.favorites).toEqual(['jobs']);
+    expect(on.hidden).toEqual(['chat']);
+    const off = toggleFavoriteTile(on, 'jobs');
+    expect(off.favorites).toEqual([]);
+    expect(off.hidden).toEqual(['chat', 'jobs']);
+    // A core tile stays shown when it stops being a favorite.
+    expect(toggleFavoriteTile(toggleFavoriteTile(undefined, 'chat'), 'chat').hidden).toEqual([]);
   });
 });
 

@@ -11,6 +11,7 @@ import { Card } from '../components';
 import { NO_AGENT } from '../learning/agents';
 import { defaultLearnConfig, useLearningStore } from '../learning/store';
 import { isLearning } from '../learning/engine';
+import { ShellyArt } from '../assistant/ShellyArt';
 
 /** Teach the AI, as a list of subjects like Projects: each is a card that opens its own page. */
 export const LearningListScreen: React.FC = () => {
@@ -77,6 +78,11 @@ export const LearningListScreen: React.FC = () => {
             </TouchableOpacity>
           );
         })}
+        {experts.length === 0 && (
+          <View style={styles.emptyArt}>
+            <ShellyArt size={88} variant="learning" testID="shelly-learning-art" />
+          </View>
+        )}
         {experts.length === 0 && <Text style={[styles.note, { color: colors.textSecondary }]} testID="no-experts-hint">No subjects yet besides General. Type one below (Taxes, Law, Psychology) so the AI learns one field at a time.</Text>}
         <View style={styles.row}>
           <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} value={name} onChangeText={setName}
@@ -104,4 +110,5 @@ const styles = StyleSheet.create({
   input: { flex: 1, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
   add: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9 },
   dim: { opacity: 0.5 },
+  emptyArt: { alignItems: 'center', marginBottom: SPACING.md },
 });

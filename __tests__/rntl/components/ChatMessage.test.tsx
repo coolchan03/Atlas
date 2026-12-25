@@ -118,6 +118,14 @@ describe('ChatMessage', () => {
 
       expect(getByTestId('assistant-message')).toBeTruthy();
     });
+
+    it('shows a small Shelly beside each assistant reply and not beside your own message', () => {
+      const assistant = render(<ChatMessage message={createAssistantMessage('Hello there')} shellyVariant="coding" />);
+      expect(assistant.getByTestId('shelly-reply-art')).toBeTruthy();
+      assistant.unmount();
+      const user = render(<ChatMessage message={createUserMessage('Hi')} />);
+      expect(user.queryByTestId('shelly-reply-art')).toBeNull();
+    });
   });
 
   // ============================================================================
@@ -504,8 +512,9 @@ describe('ChatMessage', () => {
 
       fireEvent(getByTestId('assistant-message'), 'longPress');
 
-      // Action menu should appear
+      // Action menu should appear in a scrollable sheet so lower rows stay reachable.
       expect(getByTestId('action-menu')).toBeTruthy();
+      expect(getByTestId('action-menu').props.nestedScrollEnabled).toBe(true);
       expect(getByText('Copy')).toBeTruthy();
     });
 

@@ -15,6 +15,8 @@ const root = path.resolve(here, '..');
 const slash = (p: string) => p.replace(/\\/g, '/');
 const shim = (name: string) => path.resolve(here, 'src/shims', name);
 const webModules = path.resolve(here, 'node_modules');
+// The web app shows the same version as its package and release title, not a placeholder.
+const appVersion: string = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 
 // Native packages replaced by web implementations. Key = import specifier (exact or `pkg/...` prefix).
 const SHIMS: Record<string, string> = {
@@ -155,6 +157,7 @@ export default defineConfig(({ mode }) => {
     },
     define: {
       __DEV__: JSON.stringify(dev),
+      __ATLAS_VERSION__: JSON.stringify(appVersion),
       global: 'globalThis',
       'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production'),
       'process.env.ATLAS_TARGET': JSON.stringify(desktop ? 'desktop' : 'web'),

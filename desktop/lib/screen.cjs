@@ -25,6 +25,12 @@ public class AtlasM {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int n);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+  public static int[] WindowRect(IntPtr h) { RECT r; GetWindowRect(h, out r); return new int[] { r.Left, r.Top, r.Right, r.Bottom }; }
 }
 "@
 [AtlasM]::SetProcessDPIAware() | Out-Null
@@ -35,6 +41,8 @@ const LOOK_SCRIPT = `${DPI}
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
 $h = [AtlasM]::GetForegroundWindow()
+$wr = [AtlasM]::WindowRect($h)
+$wb = @{ x = $wr[0]; y = $wr[1]; w = ($wr[2] - $wr[0]); h = ($wr[3] - $wr[1]) }
 $root = [System.Windows.Automation.AutomationElement]::FromHandle($h)
 $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
 $els = New-Object System.Collections.ArrayList
@@ -48,19 +56,82 @@ foreach ($e in $all) {
   if (-not $c.Name -and $t -notin @('Edit','Button','ComboBox','CheckBox')) { continue }
   [void]$els.Add([pscustomobject]@{ name = [string]$c.Name; type = $t; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; enabled = [bool]$c.IsEnabled })
 }
-$wins = Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -First 30 | ForEach-Object { [pscustomobject]@{ app = $_.ProcessName; title = $_.MainWindowTitle } }
-[pscustomobject]@{ window = [string]$root.Current.Name; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; elements = @($els); windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
+$wins = Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -First 30 | ForEach-Object { [pscustomobject]@{ app = $_.ProcessName; title = $_.MainWindowTitle; hwnd = [int64]$_.MainWindowHandle } }
+[pscustomobject]@{ window = [string]$root.Current.Name; hwnd = [int64]$h; windowBounds = $wb; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; elements = @($els); windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
 
 /** Moves the mouse to the point and presses the button (once or twice). */
 const CLICK_SCRIPT = `${DPI}
 $a = $env:ATLAS_ARG | ConvertFrom-Json
 $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+if ($a.screen -and (($vs.X -ne [int]$a.screen.x) -or ($vs.Y -ne [int]$a.screen.y) -or ($vs.Width -ne [int]$a.screen.w) -or ($vs.Height -ne [int]$a.screen.h))) { throw 'The screen layout changed since the last look. Look at the screen again first.' }
+if ($a.hwnd -and ([int64][AtlasM]::GetForegroundWindow() -ne [int64]$a.hwnd)) { throw 'The active window changed since the last look. Look at the screen again first.' }
 if ($a.x -lt $vs.X -or $a.y -lt $vs.Y -or $a.x -ge ($vs.X + $vs.Width) -or $a.y -ge ($vs.Y + $vs.Height)) { throw 'The point is off the screen.' }
 [AtlasM]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null
 Start-Sleep -Milliseconds 60
 $down = 0x02; $up = 0x04
 if ($a.button -eq 'right') { $down = 0x08; $up = 0x10 }
 for ($i = 0; $i -lt [int]$a.times; $i++) { [AtlasM]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); [AtlasM]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
+'{"ok":true}'`;
+
+/** Moves the mouse to a point (when given) and turns the wheel: one notch per repeat. Delta 120 is up, 4294967176 (unsigned -120) is down. */
+const SCROLL_SCRIPT = `${DPI}
+$a = $env:ATLAS_ARG | ConvertFrom-Json
+$vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+if ($a.screen -and (($vs.X -ne [int]$a.screen.x) -or ($vs.Y -ne [int]$a.screen.y) -or ($vs.Width -ne [int]$a.screen.w) -or ($vs.Height -ne [int]$a.screen.h))) { throw 'The screen layout changed since that look. Look at the screen again first.' }
+if ($a.hwnd -and ([int64][AtlasM]::GetForegroundWindow() -ne [int64]$a.hwnd)) { throw 'The active window changed since that look. Look at the screen again first.' }
+if ($null -ne $a.x -and $null -ne $a.y) {
+  $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  if ($a.x -lt $vs.X -or $a.y -lt $vs.Y -or $a.x -ge ($vs.X + $vs.Width) -or $a.y -ge ($vs.Y + $vs.Height)) { throw 'The point is off the screen.' }
+  [AtlasM]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null
+  Start-Sleep -Milliseconds 60
+}
+for ($i = 0; $i -lt [int]$a.times; $i++) {
+  [AtlasM]::mouse_event(0x0800, 0, 0, [uint32]$a.delta, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 50
+}
+'{"ok":true}'`;
+
+/** Holds the left button at the first point, moves in small steps to the second, and lets go. */
+const DRAG_SCRIPT = `${DPI}
+$a = $env:ATLAS_ARG | ConvertFrom-Json
+$vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+if ($a.screen -and (($vs.X -ne [int]$a.screen.x) -or ($vs.Y -ne [int]$a.screen.y) -or ($vs.Width -ne [int]$a.screen.w) -or ($vs.Height -ne [int]$a.screen.h))) { throw 'The screen layout changed since the last look. Look at the screen again first.' }
+if ($a.hwnd -and ([int64][AtlasM]::GetForegroundWindow() -ne [int64]$a.hwnd)) { throw 'The active window changed since the last look. Look at the screen again first.' }
+foreach ($pt in @(@([int]$a.fromX, [int]$a.fromY), @([int]$a.toX, [int]$a.toY))) {
+  if ($pt[0] -lt $vs.X -or $pt[1] -lt $vs.Y -or $pt[0] -ge ($vs.X + $vs.Width) -or $pt[1] -ge ($vs.Y + $vs.Height)) { throw 'The point is off the screen.' }
+}
+[AtlasM]::SetCursorPos([int]$a.fromX, [int]$a.fromY) | Out-Null
+Start-Sleep -Milliseconds 80
+[AtlasM]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 80
+$steps = 12
+for ($i = 1; $i -le $steps; $i++) {
+  $x = [int]($a.fromX + ($a.toX - $a.fromX) * $i / $steps)
+  $y = [int]($a.fromY + ($a.toY - $a.fromY) * $i / $steps)
+  [AtlasM]::SetCursorPos($x, $y) | Out-Null
+  Start-Sleep -Milliseconds 25
+}
+Start-Sleep -Milliseconds 80
+[AtlasM]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+'{"ok":true}'`;
+
+/** Opens an app, file, folder or web address with the Windows default handler. No arguments are passed. */
+const LAUNCH_SCRIPT = `$a = $env:ATLAS_ARG | ConvertFrom-Json
+Start-Process -FilePath ([string]$a.target)
+'{"ok":true}'`;
+
+/** Brings an open window from the last look to the front, restoring it when it was minimized. */
+const FOCUS_SCRIPT = `${DPI}
+$a = $env:ATLAS_ARG | ConvertFrom-Json
+$h = [IntPtr]([int64]$a.hwnd)
+if ([AtlasM]::IsIconic($h)) { [AtlasM]::ShowWindowAsync($h, 9) | Out-Null } else { [AtlasM]::ShowWindowAsync($h, 5) | Out-Null }
+Start-Sleep -Milliseconds 120
+if (-not [AtlasM]::SetForegroundWindow($h)) { throw 'Windows did not let Atlas bring that window to the front. Click it yourself, then look again.' }
+'{"ok":true}'`;
+
+/** Waits a short time, for a page, menu or app to finish opening. */
+const WAIT_SCRIPT = `$a = $env:ATLAS_ARG | ConvertFrom-Json
+Start-Sleep -Milliseconds ([int]$a.ms)
 '{"ok":true}'`;
 
 /** Sends keys to the window that has the focus. The renderer-side code has already turned the text into a SendKeys string. */
@@ -97,6 +168,27 @@ function comboKeys(combo) {
   return null;
 }
 
+/** A target for launch: an app name, path or web address, with no arguments or control characters. */
+function launchTarget(req) {
+  const target = typeof req?.target === 'string' ? req.target.trim() : '';
+  if (!target) throw new Error('Give an app, file, folder or web address to open.');
+  if (target.length > 500) throw new Error('That target is too long to open.');
+  if (/[\x00-\x1f\x7f]/.test(target)) throw new Error('That target has characters Atlas does not send.');
+  if (/^-/.test(target)) throw new Error('Give an app name, path or web address, not an option.');
+  return target;
+}
+
+/** The open window to focus by its number in the last look. */
+function windowTarget(look, req, now = Date.now()) {
+  if (!look) throw new Error('Look at the screen first (screen_look), then choose an open window.');
+  if (now - look.at > LOOK_MAX_AGE_MS) throw new Error('The last look is more than two minutes old. Look at the screen again first.');
+  const n = Number(req?.window);
+  const win = Number.isInteger(n) ? (look.windows || [])[n - 1] : undefined;
+  if (!win) throw new Error(`There is no open window ${req?.window} in the last look.`);
+  if (!win.hwnd) throw new Error(`Window "${win.title}" has no handle to focus.`);
+  return { index: n, title: String(win.title || ''), app: String(win.app || ''), hwnd: win.hwnd };
+}
+
 /** Where a click goes: an element from the last look (its centre) or a point, checked against that look's screen. */
 function clickTarget(look, req, now = Date.now()) {
   if (!look) throw new Error('Look at the screen first (screen_look), then click.');
@@ -127,35 +219,98 @@ function clickTarget(look, req, now = Date.now()) {
 
 function create({ run = runPs, capture } = {}) {
   let look = null;
+  let obsCount = 0;
   const guard = (req) => {
     if (!req || req.enabled !== true) throw new Error('Screen control is off. Turn it on under Coding rules first.');
     if (req.approved !== true) throw new Error('The person has not approved this action.');
+  };
+  const checkObservation = (req) => {
+    if (!req || req.observationId === undefined || req.observationId === null || req.observationId === '') return;
+    if (!look || String(req.observationId) !== look.observationId) throw new Error('The screen changed since that look. Look at the screen again first.');
   };
   return {
     async look(req) {
       guard(req);
       const data = lastJson(await run(LOOK_SCRIPT, {}, { timeoutMs: 30000 }));
-      look = { ...data, elements: Array.isArray(data.elements) ? data.elements : [], windows: Array.isArray(data.windows) ? data.windows : [], at: Date.now() };
-      const image = capture ? await capture().catch(() => null) : null;
+      look = { ...data, observationId: `obs-${Date.now()}-${++obsCount}`, elements: Array.isArray(data.elements) ? data.elements : [], windows: Array.isArray(data.windows) ? data.windows : [], at: Date.now() };
+      const image = capture ? await capture(look).catch(() => null) : null;
       return { ...look, image };
+    },
+    async launch(req) {
+      guard(req);
+      checkObservation(req);
+      const target = launchTarget(req);
+      lastJson(await run(LAUNCH_SCRIPT, { target }, { timeoutMs: 20000 }));
+      look = null; // a new window may cover the screen: the next click needs a fresh look
+      return { launched: target };
+    },
+    async focus(req) {
+      guard(req);
+      checkObservation(req);
+      const win = windowTarget(look, req);
+      lastJson(await run(FOCUS_SCRIPT, { hwnd: win.hwnd }, { timeoutMs: 15000 }));
+      look = null; // the screen changed to another window
+      return { focused: win.title, app: win.app };
+    },
+    async wait(req) {
+      guard(req);
+      const seconds = req.seconds === undefined || req.seconds === null || req.seconds === '' ? 1 : Number(req.seconds);
+      if (!Number.isFinite(seconds) || seconds < 0 || seconds > 10) throw new Error('seconds must be from 0 to 10.');
+      const ms = Math.round(seconds * 1000);
+      if (ms > 0) lastJson(await run(WAIT_SCRIPT, { ms }, { timeoutMs: 15000 }));
+      return { seconds };
     },
     async click(req) {
       guard(req);
-      const t = clickTarget(look, req);
-      lastJson(await run(CLICK_SCRIPT, { x: t.x, y: t.y, button: t.button, times: t.times }));
+      checkObservation(req);
+      const current = look;
+      const t = clickTarget(current, req);
+      lastJson(await run(CLICK_SCRIPT, { x: t.x, y: t.y, button: t.button, times: t.times, hwnd: current.hwnd, screen: current.screen }));
       look = null; // the screen has changed: the next click needs a fresh look
       return { clicked: t.label, x: t.x, y: t.y, button: t.button, times: t.times };
     },
+    async scroll(req) {
+      guard(req);
+      checkObservation(req);
+      const direction = req.direction === 'up' ? 'up' : req.direction === 'down' ? 'down' : null;
+      if (!direction) throw new Error('Say up or down.');
+      const times = req.times === undefined || req.times === null || req.times === '' ? 3 : Number(req.times);
+      if (!Number.isInteger(times) || times < 1 || times > 20) throw new Error('times must be a whole number from 1 to 20.');
+      const current = look;
+      let x;
+      let y;
+      if (req.x !== undefined || req.y !== undefined) {
+        const t = clickTarget(current, { x: req.x, y: req.y });
+        x = t.x;
+        y = t.y;
+      }
+      lastJson(await run(SCROLL_SCRIPT, { x, y, times, delta: direction === 'up' ? 120 : 4294967176, hwnd: current?.hwnd, screen: current?.screen }));
+      look = null; // the content may have moved: the next action needs a fresh look
+      return { scrolled: direction, times };
+    },
+    async drag(req) {
+      guard(req);
+      checkObservation(req);
+      const current = look;
+      const from = clickTarget(current, { x: req.fromX, y: req.fromY });
+      const to = clickTarget(current, { x: req.toX, y: req.toY });
+      lastJson(await run(DRAG_SCRIPT, { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, hwnd: current.hwnd, screen: current.screen }));
+      look = null; // the screen has changed: the next action needs a fresh look
+      return { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y };
+    },
     async type(req) {
       guard(req);
+      checkObservation(req);
       const text = String(req.text ?? '');
       if (!text) throw new Error('Nothing to type.');
       if (text.length > MAX_TYPE) throw new Error(`That is more than ${MAX_TYPE} characters. Type it in parts.`);
       lastJson(await run(KEYS_SCRIPT, { keys: literalKeys(text) }));
+      look = null; // typed text can change the window: the next action needs a fresh look
       return { typed: text.length };
     },
     async key(req) {
       guard(req);
+      checkObservation(req);
       const keys = comboKeys(req.combo);
       if (!keys) throw new Error(`"${req.combo}" is not a key Atlas presses. Use Enter, Tab, Esc, arrows, F1 to F12, or ctrl/shift/alt with a letter or digit.`);
       lastJson(await run(KEYS_SCRIPT, { keys }));
@@ -165,4 +320,4 @@ function create({ run = runPs, capture } = {}) {
   };
 }
 
-module.exports = { create, clickTarget, comboKeys, literalKeys, LOOK_MAX_AGE_MS, MAX_TYPE };
+module.exports = { create, clickTarget, comboKeys, literalKeys, launchTarget, windowTarget, LOOK_MAX_AGE_MS, MAX_TYPE };

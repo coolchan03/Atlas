@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { levelPose, type LevelPose } from '../../atlasTools/levelMath';
 import { HUE, ON_COLOR, scrim } from '../../design/hues';
+import { FONT_SIZE } from '../../constants';
 
 // The level is a fixed black screen with white ink, like the old iOS level: it stays readable in any theme or night mode.
 const INK = ON_COLOR;
@@ -75,6 +76,6 @@ const styles = StyleSheet.create({
   middle: { top: '50%' },
   ring: { position: 'absolute', borderWidth: 3, borderColor: RING },
   tiltBack: { backgroundColor: LABEL_BACKING, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 2 },
-  tilt: { color: INK, fontSize: 72, fontWeight: '300' },
-  caption: { color: INK_DIM, fontSize: 14, marginTop: 8 },
+  tilt: { color: INK, fontSize: FONT_SIZE.display4xl, fontWeight: '300' },
+  caption: { color: INK_DIM, fontSize: FONT_SIZE.body, marginTop: 8 },
 });

@@ -18,7 +18,20 @@ import { FolderHelperScreen } from './folders/FolderHelperScreen';
 import { JobsScreen } from './jobs/JobsScreen';
 import { PracticeScreen } from './practice/PracticeScreen';
 import { TelegramScreen } from './messaging/TelegramScreen';
+import { ChannelsScreen } from './messaging/channels/ChannelsScreen';
 import { DocumentsHubScreen } from './phone/DocumentsHubScreen';
+import { WidgetStudioScreen } from './hub/WidgetStudioScreen';
+import { CodeWorkspaceScreen } from './hub/CodeWorkspaceScreen';
+import { DocumentsWorkspaceScreen } from './hub/DocumentsWorkspaceScreen';
+import { McpServersScreen } from './screens/McpServersScreen';
+import { HelpScreen } from './screens/HelpScreen';
+import { WorkCenterScreen } from './workcenter/WorkCenterScreen';
+import { HooksScreen } from './settings/HooksScreen';
+import { MemoryProviderScreen } from './settings/MemoryProviderScreen';
+import { BackupServersScreen } from './settings/BackupServersScreen';
+import { SandboxBackendScreen } from './settings/SandboxBackendScreen';
+import { SshHostsScreen } from './settings/SshHostsScreen';
+import { LocalApiScreen } from './settings/LocalApiScreen';
 import './widgets/host/builtin';
 import './artifacts/editors/register';
 import './toolsLibrary/register';
@@ -41,8 +54,24 @@ registerScreen({ name: 'FolderHelper', component: FolderHelperScreen });
 registerScreen({ name: 'Jobs', component: JobsScreen });
 registerScreen({ name: 'MyPractice', component: PracticeScreen });
 registerScreen({ name: 'Telegram', component: TelegramScreen });
+registerScreen({ name: 'Channels', component: ChannelsScreen });
 // Documents across projects, reached from More on a phone.
 registerScreen({ name: 'PhoneDocuments', component: DocumentsHubScreen });
+// Combined screens: widgets, code tools and documents, each in one screen with tabs.
+registerScreen({ name: 'WidgetStudio', component: WidgetStudioScreen });
+registerScreen({ name: 'CodeWorkspace', component: CodeWorkspaceScreen });
+registerScreen({ name: 'DocumentsWorkspace', component: DocumentsWorkspaceScreen });
+registerScreen({ name: 'McpServers', component: McpServersScreen });
+registerScreen({ name: 'Help', component: HelpScreen });
+// One Work center for all autonomous work: chat turns, goals, long runs, teams, roles and device tasks (audit H07).
+registerScreen({ name: 'WorkCenter', component: WorkCenterScreen });
+// Hermes-agent settings: hooks, memory provider, backup servers and key pools, code sandbox backend, SSH hosts and local API.
+registerScreen({ name: 'Hooks', component: HooksScreen });
+registerScreen({ name: 'MemoryProvider', component: MemoryProviderScreen });
+registerScreen({ name: 'BackupServers', component: BackupServersScreen });
+registerScreen({ name: 'SandboxBackend', component: SandboxBackendScreen });
+registerScreen({ name: 'SshHosts', component: SshHostsScreen });
+registerScreen({ name: 'LocalApi', component: LocalApiScreen });
 
 // The canvas widget redraws itself on the phone; this keeps its data sources current while the app runs. Off without widget support.
 startCanvasWidget();

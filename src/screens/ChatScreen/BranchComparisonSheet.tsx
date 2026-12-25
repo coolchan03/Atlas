@@ -5,6 +5,7 @@ import { useTheme } from '../../theme';
 import { useChatStore } from '../../stores/chatStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { branchComparison } from '../../services/chatBranches';
+import { FONT_SIZE } from '../../constants';
 
 export function BranchComparisonSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const { colors } = useTheme();
@@ -33,6 +34,6 @@ export function BranchComparisonSheet({ id, onClose }: { id: string; onClose: ()
 }
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 12 },
-  heading: { fontWeight: '400', fontSize: 18 },
+  heading: { fontWeight: '400', fontSize: FONT_SIZE.title },
   answer: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
 });

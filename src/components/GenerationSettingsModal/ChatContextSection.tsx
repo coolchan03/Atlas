@@ -14,6 +14,7 @@ import { useAgentStore } from '../../stores/agentStore';
 import { MemoryReviewCard } from '../MemoryReviewCard';
 import { ChatPickers } from './ChatPickers';
 import { whatToTry } from '../../utils/whatToTry';
+import { FONT_SIZE } from '../../constants';
 
 /** Chat settings: this chat's own instructions, and compressing older messages so long chats keep going. */
 export const ChatContextSection: React.FC = () => {
@@ -200,13 +201,13 @@ const makeStyles = (colors: ThemeColors) => {
   return {
     box: { backgroundColor: colors.surface, borderRadius: 10, padding: 12, marginBottom: 12 },
     title: { color: colors.text, fontWeight: '400' as const },
-    hint: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-    small: { color: colors.textMuted, fontSize: 11, marginTop: 6 },
+    hint: { color: colors.textMuted, fontSize: FONT_SIZE.small, marginTop: 2 },
+    small: { color: colors.textMuted, fontSize: FONT_SIZE.caption, marginTop: 6 },
     chipRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, marginTop: 8, gap: 8 },
     chip: { ...chip, backgroundColor: colors.background },
     chipOn: { ...chip, backgroundColor: colors.primary },
-    chipText: { color: colors.text, fontSize: 13 },
-    chipTextOn: { color: colors.background, fontSize: 13 },
+    chipText: { color: colors.text, fontSize: FONT_SIZE.compact },
+    chipTextOn: { color: colors.background, fontSize: FONT_SIZE.compact },
     autoOn: { ...chip, alignSelf: 'flex-start' as const, marginTop: 8, paddingVertical: 8, backgroundColor: colors.primary },
     autoOff: { ...chip, alignSelf: 'flex-start' as const, marginTop: 8, paddingVertical: 8, backgroundColor: colors.background },
     subTitle: { color: colors.text, fontWeight: '400' as const, marginTop: 12 },
@@ -221,6 +222,6 @@ const makeStyles = (colors: ThemeColors) => {
     compressText: { color: colors.primary, marginLeft: 6 },
     secondary: { color: colors.textSecondary },
     muted: { color: colors.textMuted },
-    summary: { color: colors.textSecondary, fontSize: 13, marginTop: 8 },
+    summary: { color: colors.textSecondary, fontSize: FONT_SIZE.compact, marginTop: 8 },
   };
 };

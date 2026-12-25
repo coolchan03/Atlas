@@ -4,6 +4,7 @@ import { useTheme } from '../../theme';
 import { useAppStore } from '../../stores';
 import { useModelRouting } from '../../stores/modelRoutingStore';
 import { EmptyState } from '../../components/EmptyState';
+import { FONT_SIZE } from '../../constants';
 
 export function ModelRoutingSection() {
   const { colors } = useTheme();
@@ -38,7 +39,7 @@ const s = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 12, marginVertical: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1 },
-  heading: { fontSize: 15, fontWeight: '400' },
-  note: { fontSize: 13, lineHeight: 18 },
+  heading: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
+  note: { fontSize: FONT_SIZE.compact, lineHeight: 18 },
   choices: { gap: 12, paddingVertical: 8 },
 });

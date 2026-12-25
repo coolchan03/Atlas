@@ -50,7 +50,8 @@ const TASKS: ProjectTool = { id: 'tasks', label: 'Tasks', sub: 'Running, waiting
 
 const TOOLS: Record<ProjectFocus, ProjectTool[]> = {
   business: [
-    { id: 'clients', label: 'Clients and leads', sub: 'A project-only pipeline, deadlines, time, invoices, letters and pricing', icon: 'briefcase', route: 'MyPractice', testID: 'project-business-practice' },
+    { id: 'clients', label: 'My practice', sub: 'Clients and leads, deadlines, time, invoices, letters and pricing for this business only', icon: 'briefcase', route: 'MyPractice', testID: 'project-business-practice' },
+    { id: 'outreach', label: 'Sales outreach', sub: 'Find prospects, draft personal email and track replies; nothing sends without your OK', icon: 'send', route: 'Outreach', testID: 'project-business-outreach' },
     { id: 'books', label: 'Import statements', sub: 'Bank and card statements into the books, checked against their balances', icon: 'dollar-sign', route: 'Workflows', params: { job: 'accountant' } },
     { id: 'reports', label: 'Reports and decks', sub: 'Financial reports and presentations, exported to PDF', icon: 'bar-chart-2', route: 'Presentations' },
     TASKS,
@@ -79,7 +80,10 @@ const TITLES: Record<ProjectFocus, string> = { business: 'Business workspace', c
 
 export function projectLayout(kind?: ProjectKind | string): ProjectLayout {
   const focus = focusFor(kind);
-  const primary = PRIMARY[focus].filter((p) => p !== 'tools' || TOOLS[focus].length > 0);
+  // A writing project shows its actions up front, so a book can be started from the project page.
+  const base = PRIMARY[focus];
+  const ordered = kind === 'writing' ? base.flatMap((p) => (p === 'overview' ? [p, 'actions' as const] : [p])) : base;
+  const primary = ordered.filter((p) => p !== 'tools' || TOOLS[focus].length > 0);
   return {
     focus,
     title: TITLES[focus],

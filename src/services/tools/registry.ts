@@ -1,4 +1,5 @@
 import { ToolDefinition } from './types'; import { EXTRA_TOOL_SPECS } from './extraTools'; import { ATTACHMENT_TOOL_SPECS } from './attachmentToolSpecs';
+import { openAIFunctionSchema } from './schemaRepair';
 import { GITHUB_TOOL_SPECS } from '../github/githubToolSpecs';
 import { SANDBOX_TOOL_SPECS } from '../sandbox/sandboxToolSpecs';
 import { DRAFT_TOOL_SPECS } from './draftToolSpecs';
@@ -6,16 +7,26 @@ import { PERSON_TOOL_SPECS } from './personToolSpecs';
 import { RESUME_TOOL_SPECS } from './resumeToolSpecs';
 import { WORK_TOOL_SPECS } from './workToolSpecs';
 import { SKILL_TOOL_SPECS } from '../../skills/skillToolSpec';
+import { SAVE_SKILL_TOOL_SPECS } from '../../skills/saveSkillTool';
+import { DELEGATE_TOOL_SPECS } from '../../agents/delegateToolSpec';
+import { CHECKPOINT_TOOL_SPECS } from './checkpointTool';
+import { SSH_TOOL_SPECS } from '../../remote/sshTool';
+import { X_SEARCH_TOOL_SPECS } from './xSearch';
+import { IMPROVE_SKILL_TOOL_SPECS } from '../../skills/improveSkillTool';
+import { EXPORT_TRAJECTORY_TOOL_SPECS } from './exportTrajectoryTool';
 import { MANAGE_DOCUMENT_TOOL } from '../../documents/manageDocument';
 import { LEGACY_FILE_TOOL_SPECS } from './legacyFileToolSpecs';
 import { ROLE_TOOL_SPECS } from './roleToolSpecs';
-import { CODING_TOOL_DEF } from '../../coding/codingTool';
+import { CODING_TOOL_DEF } from '../../coding/codingToolSpec';
 import { GAME_SHEET_TOOL_SPECS } from '../../game/gameSheetTool'; import { STATEMENT_TOOL_SPECS } from '../../accounting/statementTool'; import { PDF_TOOL_SPECS } from '../pdf/pdfTool'; import { toolOfferedHere, SHELL_TOOL_SPECS } from './shellTool'; import { DATABASE_TOOL_SPECS } from '../../database/dbTool'; import { CRM_TOOL_SPECS } from '../../crm/crmTool'; import { DOCUMENT_EDIT_TOOL_SPECS } from '../../documents/documentEdit'; import { OFFICE_CREATE_TOOL_SPECS } from '../../documents/officeCreate'; import { PDF_EDIT_TOOL_SPECS } from '../../pdfEdit/pdfEditTool'; import { GIT_STEPS_TOOL_SPECS } from '../../coding/gitStepsTool'; import { REVERSE_API_TOOL_SPECS } from '../../coding/reverseApiTool'; import { MINI_APP_TOOL_SPECS } from '../../miniapp/miniApp'; import { YOUTUBE_TOOL_SPECS } from '../../youtube/fetchTranscript';
+import { BROWSER_CONTROL_TOOL_SPECS } from './browserControlSpecs';
+import { registerToolIdProvider } from './toolIdRegistry';
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   ...RESUME_TOOL_SPECS, ...ATTACHMENT_TOOL_SPECS,
   MANAGE_DOCUMENT_TOOL,
   ...WORK_TOOL_SPECS,
   ...ROLE_TOOL_SPECS,
+  ...DELEGATE_TOOL_SPECS,
   {
     id: 'web_search',
     name: 'web_search',
@@ -263,24 +274,9 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       html: { type: 'string', description: 'Complete HTML document', required: true },
     },
   },
-  {
-    id: 'calendar_events', name: 'calendar_events', displayName: 'Read calendar',
-    description: "Read the user's calendar events.", icon: 'calendar',
-    parameters: {
-      days_ahead: { type: 'number', description: 'How many days ahead (default 7)' },
-      days_back: { type: 'number', description: 'How many days back (default 0)' },
-    },
-  },
-  {
-    id: 'add_calendar_event', name: 'add_calendar_event', displayName: 'Add calendar event',
-    description: 'Add an event to the calendar (opens the calendar app filled in for the user to save).', icon: 'calendar',
-    parameters: {
-      title: { type: 'string', description: 'Event title', required: true },
-      start: { type: 'string', description: 'Start, ISO format like 2026-10-05T14:00', required: true },
-      end: { type: 'string', description: 'End, ISO format (optional)' },
-      location: { type: 'string', description: 'Location (optional)' },
-    },
-  },
+  { id: 'calendar_events', name: 'calendar_events', displayName: 'Read calendar', icon: 'calendar', deviceCalendar: true, description: "Read the user's calendar events. Each event ends with its ref, which edit_calendar_event uses.", parameters: { days_ahead: { type: 'number', description: 'How many days ahead (default 7)' }, days_back: { type: 'number', description: 'How many days back (default 0)' } } },
+  { id: 'add_calendar_event', name: 'add_calendar_event', displayName: 'Add calendar event', icon: 'calendar', description: 'Add an event to the calendar. On a phone it opens the calendar app filled in for the user to save; on the web build it downloads an .ics file the user imports.', parameters: { title: { type: 'string', description: 'Event title', required: true }, start: { type: 'string', description: 'Start, ISO format like 2026-10-05T14:00', required: true }, end: { type: 'string', description: 'End, ISO format (optional)' }, location: { type: 'string', description: 'Location (optional)' } } },
+  { id: 'edit_calendar_event', name: 'edit_calendar_event', displayName: 'Edit calendar event', icon: 'calendar', deviceCalendar: true, description: 'Change an existing calendar event. First call calendar_events to get the event ref, then give only the fields to change (title, start, end, location or description); leave the rest empty to keep them. Opens the calendar app for the user to save.', parameters: { ref: { type: 'string', description: 'Event ref from calendar_events (preferred)' }, match_title: { type: 'string', description: 'Title of the event to change when no ref is given; must match one event' }, title: { type: 'string', description: 'New title (optional)' }, start: { type: 'string', description: 'New start, ISO format like 2026-10-05T14:00 (optional)' }, end: { type: 'string', description: 'New end, ISO format (optional)' }, location: { type: 'string', description: 'New location (optional)' }, description: { type: 'string', description: 'New description (optional)' } } },
   {
     id: 'draft_message', name: 'draft_message', displayName: 'Draft text or email',
     description: 'Open the Messages or Email app with a message already written, or the phone app with a number ready, for the user to send or call themselves. Nothing is sent or dialled by Atlantis. Use ONLY when the user asks to text, email or call a particular person or number. Never use it to answer a question, to tell the user something, or to write something for the user to read here in the chat: answer in the chat instead.', icon: 'send',
@@ -299,7 +295,8 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       time: { type: 'string', description: 'Time of day, like 07:30 or 7am', required: true },
       repeat: { type: 'string', description: 'once, daily, weekdays or weekly', enum: ['once', 'daily', 'weekdays', 'weekly'], required: true },
       weekday: { type: 'string', description: 'For weekly: monday ... sunday' },
-      kind: { type: 'string', description: 'briefing for the daily news briefing; routine for several steps run in order; watch to tell the person when a web page changes; github to tell the person about new pull requests and failed checks on the listed repos; otherwise prompt', enum: ['prompt', 'briefing', 'routine', 'watch', 'github'] },
+      kind: { type: 'string', description: 'briefing for the daily news briefing; routine for several steps run in order; watch to tell the person when a web page changes; github to tell the person about new pull requests and failed checks on the listed repos; leads to search public posts for client or job leads and tell the person about new ones; otherwise prompt', enum: ['prompt', 'briefing', 'routine', 'watch', 'github', 'leads'] },
+      lead_kind: { type: 'string', description: 'For kind leads: clients (default) or jobs', enum: ['clients', 'jobs'] }, area: { type: 'string', description: 'For kind leads: Craigslist area like newyork or leeds (optional)' }, project_id: { type: 'string', description: 'For kind leads: the Business project whose ideal client or leads list it uses (optional)' },
       steps: { type: 'string', description: 'For a routine: the steps in order, one per line. Each step is given the answer of the step before.' },
       name: { type: 'string', description: 'Short name (optional)' },
       url: { type: 'string', description: 'A web page to read first, when the task is about a website (text only; nothing is pressed). Atlantis must be open at the time.' },
@@ -350,6 +347,12 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     parameters: { name: { type: 'string', description: 'The medicine, brand or generic name, for example ibuprofen or Advil', required: true } },
   },
   ...SKILL_TOOL_SPECS,
+  ...SAVE_SKILL_TOOL_SPECS,
+  ...CHECKPOINT_TOOL_SPECS,
+  ...SSH_TOOL_SPECS,
+  ...X_SEARCH_TOOL_SPECS,
+  ...IMPROVE_SKILL_TOOL_SPECS,
+  ...EXPORT_TRAJECTORY_TOOL_SPECS,
   {
     id: 'work_in_steps', name: 'work_in_steps', displayName: 'Do a big job in steps', icon: 'list',
     description: "Do a job that has several parts, or that works on a long text, in small steps instead of all at once. The job is split into short steps and each is done on its own, so nothing is forgotten or cut off. Use it when the user asks for several things in one message (for example summarise, then list the actions, then write an email), or gives a long text and wants more than one thing done with it. Pass the job in the user's words, and the text when there is one.",
@@ -361,12 +364,16 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   {
     id: 'ask_specialist', name: 'ask_specialist', displayName: 'Ask another agent', icon: 'users',
-    description: "Ask another agent who knows the subject better (a chef for cooking, an accountant for tax and bookkeeping, a repair helper for fixing things) and pass their answer on. The user is asked to approve each time. Use it for a question that clearly belongs to one of them; answer everything else yourself.",
-    describe: () => { const roster = require('../agentConsult').specialistRoster(); return `Ask another agent who knows the subject better and pass their answer on. The user is asked to approve each time. Use it for a question that clearly belongs to one of them; answer everything else yourself.${roster ? ' Agents you can ask: '.concat(String(roster), '.') : ''}`; },
+    description: "Ask another agent who knows the subject better and pass their answer on. Call this instead of guessing when a question is about cooking (ask the chef), tax or bookkeeping (accountant), household repairs (repair helper), paperwork or first aid. It is added automatically for a message that fits a specialist, even when the chat's other tools are off. The user is asked to approve each time; answer everything else yourself.",
+    describe: () => { const roster = require('../agentConsult').specialistRoster(); return `Ask another agent who knows the subject better and pass their answer on. Call this instead of guessing when a question fits a specialist, even if the chat's other tools are off. The user is asked to approve each time; answer everything else yourself.${roster ? ' Agents you can ask: '.concat(String(roster), '.') : ''}`; },
     parameters: {
       question: { type: 'string', description: 'The question, written so it makes sense on its own (the other agent does not see this chat)', required: true },
       agent: { type: 'string', description: 'The name of the agent to ask, when you know which one fits' },
       stay: { type: 'string', description: "'false' to hand the whole conversation over to that agent (when the user is clearly starting a long chat about their subject). Leave out to ask one question and stay in this chat", enum: ['true', 'false'] },
+      mode: { type: 'string', description: "'research' to let the specialist use its own tools on sources you pass, with a budget. Leave out for a quick one-hop answer with no tools", enum: ['quick', 'research'] },
+      sources: { type: 'array', description: 'For research mode: short source excerpts the specialist may use, each as { title, text }', items: { type: 'object', description: 'One source excerpt', properties: { title: { type: 'string', description: 'Source title' }, text: { type: 'string', description: 'Source text' } } } },
+      budgetChars: { type: 'number', description: 'For research mode: the most source text the specialist may read (default 6000)' },
+      network: { type: 'string', description: "'true' to allow the specialist network tools in research mode (the person approves this)", enum: ['true', 'false'] },
     },
   },
   {
@@ -434,28 +441,32 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   {
     id: 'browse_open', name: 'browse_open', displayName: 'Browse websites', icon: 'globe',
     description: "Open a web page in Atlantis's browser so you can read it and act on it: fill in a form, press a button, follow a link. The person sees the page and can log in to a site there themselves; you never see their password. Returns the page text and a numbered list of what you can use. Use it when the person asks you to do something on a website.",
-    requiresNetwork: true,
+    requiresNetwork: true, needsWebView: true,
     parameters: { url: { type: 'string', description: 'The web address, e.g. https://example.com/form', required: true } },
   },
   {
     id: 'browse_read', name: 'browse_read', displayName: 'Read the browser page', icon: 'file-text',
-    description: 'Read the page open in Atlantis\'s browser: its text and its numbered buttons, links and fields. Call it after a page changes. The numbers belong to the page you last read.',
-    parameters: {},
+    description: 'Read the page open in Atlantis\'s browser: its text in cited parts and its numbered buttons, links and fields. Call it after a page changes. The numbers belong to the page you last read. Use find to search the whole page, including parts below the current view, and page to read another part.', needsWebView: true,
+    parameters: {
+      find: { type: 'string', description: 'Text to look for anywhere on the page; returns matching excerpts with their part numbers' },
+      page: { type: 'number', description: 'Which part of the page text to read (starts at 1). Leave out for the main view' },
+    },
   },
   {
     id: 'browse_click', name: 'browse_click', displayName: 'Press in the browser', icon: 'mouse-pointer',
-    description: 'Press a numbered button or link on the open page. Pressing something that sends, buys, pays, deletes or submits a form is shown to the person first, and only happens if they say yes.',
+    description: 'Press a numbered button or link on the open page. Pressing something that sends, buys, pays, deletes or submits a form is shown to the person first, and only happens if they say yes.', needsWebView: true,
     parameters: { id: { type: 'number', description: 'The number of the button or link, from the page you read', required: true } },
   },
   {
     id: 'browse_type', name: 'browse_type', displayName: 'Type in the browser', icon: 'edit-3',
-    description: 'Type text into a numbered field on the open page. submit="true" also sends the form, and the person is asked first. Never type a password: ask the person to type it into the browser window themselves.',
+    description: 'Type text into a numbered field on the open page. submit="true" also sends the form, and the person is asked first. Never type a password: ask the person to type it into the browser window themselves.', needsWebView: true,
     parameters: {
       id: { type: 'number', description: 'The number of the field, from the page you read', required: true },
       text: { type: 'string', description: 'The text to type', required: true },
       submit: { type: 'string', description: 'true to send the form after typing (the person is asked first)', enum: ['true', 'false'] },
     },
   },
+  ...BROWSER_CONTROL_TOOL_SPECS,
   CODING_TOOL_DEF, ...EXTRA_TOOL_SPECS,
 ];
 
@@ -465,33 +476,13 @@ AVAILABLE_TOOLS.forEach((tool) => { if (LEGACY_DOCUMENT_TOOLS.has(tool.id)) tool
 export function getToolsAsOpenAISchema(enabledToolIds: string[]) {
   return AVAILABLE_TOOLS
     .filter(tool => !tool.hidden && enabledToolIds.includes(tool.id) && toolOfferedHere(tool))
-    .map(tool => ({
-      type: 'function' as const,
-      function: {
-        name: tool.name,
-        description: tool.describe?.() ?? tool.description,
-        parameters: {
-          type: 'object',
-          properties: Object.fromEntries(
-            Object.entries(tool.parameters).map(([key, param]) => [
-              key,
-              {
-                type: param.type,
-                description: param.description,
-                ...(param.enum ? { enum: param.enum } : {}),
-              },
-            ]),
-          ),
-          required: Object.entries(tool.parameters)
-            .filter(([_, param]) => param.required)
-            .map(([key]) => key),
-        },
-      },
-    }));
+    .map(tool => openAIFunctionSchema(tool));
 }
 export function buildToolSystemPromptHint(enabledToolIds: string[]): string {
-  const enabledTools = AVAILABLE_TOOLS.filter(t => !t.hidden && enabledToolIds.includes(t.id));
+  const enabledTools = AVAILABLE_TOOLS.filter(t => !t.hidden && enabledToolIds.includes(t.id) && toolOfferedHere(t));
   if (enabledTools.length === 0) return '';
   const toolList = enabledTools.map(t => `- ${t.name}: ${t.describe?.() ?? t.description}`).join('\n');
   return `\n\nTools available:\n${toolList}\nUse these tools proactively and precisely - call the right tool at the right moment rather than guessing or saying you cannot help.`;
 }
+
+registerToolIdProvider(() => AVAILABLE_TOOLS.map((t) => t.id));

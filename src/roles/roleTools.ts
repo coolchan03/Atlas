@@ -9,14 +9,14 @@ import type { RoleRunState } from './roleRunner';
 
 export const ROLE_TOOL_IDS = new Set(['start_role', 'role_status', 'answer_role', 'stop_role', 'needs_person']);
 
-/** The role's own hand-off tool: a step calls it to ask the person. Offered to every step; see roleStep.ts. */
-export const ROLE_QUESTION_TOOL = 'needs_person';
 
 /** Tools a role may use when the person does not list any. Only read-class tools are offered to a step (see roleStep.ts). */
 const DEFAULT_ROLE_TOOLS = ['calculator', 'get_current_datetime'];
 const DEFAULT_LIMITS = { maxMinutes: 30, maxActions: 20, maxSpendCents: 100 };
 
 import { REFACTOR_ROLE_ID } from './refactorStep';
+import { ROLE_QUESTION_TOOL } from './roleConstants';
+export { ROLE_QUESTION_TOOL } from './roleConstants';
 
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
@@ -28,6 +28,22 @@ const numberArg = (v: unknown, fallback: number): number => {
 
 const splitTasks = (raw: string): string[] => raw.split(/\n|;/).map((s) => s.trim()).filter(Boolean);
 
+/** Tools from a start_role argument: a list, or a comma/newline separated string. Unset = the safe default tools. */
+function toolsFrom(raw: unknown): string[] {
+  if (raw === undefined || raw === null || raw === '') return DEFAULT_ROLE_TOOLS;
+  if (Array.isArray(raw)) return raw.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter(Boolean);
+  if (typeof raw === 'string') return raw.split(/[\n,;]/).map((t) => t.trim()).filter(Boolean);
+  return [];
+}
+
+/** The mode from a start_role argument. Every role is read-only unless the caller asks for "action". */
+function modeFrom(raw: unknown): 'read-only' | 'action' | string {
+  const textValue = text(raw).toLowerCase();
+  if (!textValue || textValue === 'read-only' || textValue === 'readonly') return 'read-only';
+  if (textValue === 'action') return 'action';
+  return textValue;
+}
+
 function profileFrom(args: Record<string, unknown>): RoleProfile {
   const result = makeRoleProfile({
     id: text(args.kind) === REFACTOR_ROLE_ID ? REFACTOR_ROLE_ID : 'role',
@@ -37,7 +53,8 @@ function profileFrom(args: Record<string, unknown>): RoleProfile {
       maxActions: numberArg(args.max_actions, DEFAULT_LIMITS.maxActions),
       maxSpendCents: numberArg(args.max_spend_cents, DEFAULT_LIMITS.maxSpendCents),
     },
-    tools: DEFAULT_ROLE_TOOLS,
+    tools: toolsFrom(args.tools),
+    mode: modeFrom(args.mode),
   });
   if (!result.ok) throw new Error(result.error);
   return result.profile;
@@ -56,8 +73,9 @@ export function roleStatusText(state: RoleRunState | null): string {
     const result = kept ? [`  Result: ${kept}`] : [];
     return [`- ${t.id} [${t.status}] ${goal}${extra}`, ...result].join('\n');
   });
-  const lines = [`Role ${s.profile.name}: ${phase}.`, used, ...tasks];
+  const lines = [`Role ${s.profile.name}: ${phase}.`, `Mode: ${s.profile.mode === 'action' ? 'action' : 'read-only'}. ${used}`, ...tasks];
   if (s.stopReason) lines.push(`Why it stopped: ${s.stopReason}`);
+  if (s.lastTool) lines.push(`Last tool used: ${s.lastTool}.`);
   return lines.join('\n');
 }
 

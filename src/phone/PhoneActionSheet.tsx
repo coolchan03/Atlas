@@ -3,11 +3,12 @@
  * keeps a single control where a wide window shows a row of them. Rows are touch-target tall and labelled.
  */
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { AppSheet } from '../components/AppSheet';
 import { SIZES, SPACING, TYPOGRAPHY } from '../design/tokens';
+import { FONT_SIZE } from '../constants';
 
 export interface PhoneAction {
   id: string;
@@ -23,7 +24,7 @@ export interface PhoneAction {
 export const PhoneActionList: React.FC<{ actions: PhoneAction[]; onDone: () => void }> = ({ actions, onDone }) => {
   const { colors } = useTheme();
   return (
-    <View style={styles.list}>
+    <ScrollView style={styles.list} contentContainerStyle={styles.listContent} nestedScrollEnabled showsVerticalScrollIndicator={false}>
       {actions.map((a) => (
         <Pressable key={a.id} testID={`phone-action-${a.id}`} accessibilityRole="button" accessibilityLabel={a.label} accessibilityHint={a.hint}
           onPress={() => { onDone(); a.onPress(); }}
@@ -35,7 +36,7 @@ export const PhoneActionList: React.FC<{ actions: PhoneAction[]; onDone: () => v
           </View>
         </Pressable>
       ))}
-    </View>
+    </ScrollView>
   );
 };
 
@@ -61,9 +62,10 @@ export const PhoneActionSheet: React.FC<{ actions: PhoneAction[]; title?: string
 
 const styles = StyleSheet.create({
   button: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
-  list: { paddingBottom: SPACING.lg },
-  row: { minHeight: SIZES.touchTarget, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },
+  list: { flexShrink: 1 },
+  listContent: { paddingBottom: SPACING.lg },
+  row: { minHeight: SIZES.touchTarget + 8, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },
   text: { flex: 1 },
-  label: { ...TYPOGRAPHY.body },
+  label: { ...TYPOGRAPHY.body, fontSize: FONT_SIZE.subtitle },
   hint: { ...TYPOGRAPHY.bodySmall, marginTop: 2 },
 });

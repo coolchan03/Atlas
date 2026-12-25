@@ -17,6 +17,7 @@ import { startCodingChat } from '../chats/startCodingChat';
 import { ProjectToolsPanel, ProjectMoreToggle, ProjectPinnedTools, ProjectOverview } from '../projects/ProjectWorkspacePanels';
 import { Button } from '../components/Button';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
+import { ErrorState } from '../components/ErrorState';
 import { useTheme, useThemedStyles } from '../theme';
 import { createStyles } from './ProjectDetailScreen.styles';
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
@@ -29,9 +30,12 @@ import { RootStackParamList } from '../navigation/types';
 import { KnowledgeBaseSection } from './ProjectDetailKnowledgeBaseSection';
 import { ProjectActionsSection } from './ProjectActionsSection';
 import { ProjectPinnedSection } from './ProjectPinnedSection';
+import { ProjectContextCard } from '../projects/ProjectContextCard';
 import { ProjectSnapshotsSection } from './ProjectSnapshotsSection';
 import { FolderContents } from './FolderContents';
-import { isTextDocument } from '../services/rag/textDocument';
+import { projectDocRoute } from '../artifacts/projectFiles';
+import { projectIconName } from '../projects/projectIcons';
+import { exportableProjectChats } from '../projects/projectChatExport';
 import { LanguageCourseCard } from '../language/LanguageCourseCard';
 import { ProjectPinGate } from '../components/ProjectPinGate';
 import { useActiveTextModel } from '../hooks/useActiveTextModel';
@@ -41,16 +45,19 @@ import { projectDocumentMarkdown } from '../services/chatDocument';
 import { safeFileName, saveMarkdown } from '../study/exportFiles';
 import { whatToTry } from '../utils/whatToTry';
 import { ON_COLOR, glaze } from '../design/hues';
+import { FONT_SIZE } from '../constants';
+import { SPACING } from '../constants';
+
 const COLOR_FFF = ON_COLOR;
 const COLOR_RGBA_255_255_255_0_85 = glaze(0.85);
-const literalStyles = StyleSheet.create({
-  s1: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 12 },
-  s2: { marginLeft: 12, flex: 1 },
-  s3: { color: COLOR_FFF, fontWeight: '700', fontSize: 15 },
-  s4: { color: COLOR_RGBA_255_255_255_0_85, fontSize: 12 },
-  s5: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginTop: 8, padding: 14, borderRadius: 12, borderWidth: 1 },
-  s6: { fontSize: 15 },
-  s7: { fontSize: 12 },
+const uiStyles = StyleSheet.create({
+  studyBanner: { flexDirection: 'row', alignItems: 'center', marginHorizontal: SPACING.lg, marginTop: SPACING.md, padding: SPACING.md, borderRadius: 12 },
+  bannerText: { marginLeft: SPACING.md, flex: 1 },
+  bannerTitle: { color: COLOR_FFF, fontWeight: '400', fontSize: FONT_SIZE.bodyLarge },
+  bannerDetail: { color: COLOR_RGBA_255_255_255_0_85, fontSize: FONT_SIZE.small },
+  actionCard: { flexDirection: 'row', alignItems: 'center', marginHorizontal: SPACING.lg, marginTop: SPACING.sm, padding: SPACING.md, borderRadius: 12, borderWidth: 1 },
+  actionTitle: { fontSize: FONT_SIZE.bodyLarge },
+  actionDetail: { fontSize: FONT_SIZE.small },
 });
 
 
@@ -66,7 +73,7 @@ export const ProjectDetailScreen: React.FC = () => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  const { getProject } = useProjectStore();
+  const { getProject, updateProject } = useProjectStore();
   const { conversations, setActiveConversation, createConversation } = useChatStore();
   const hideLocked = useChatPrefs(s => s.hideLockedChats);
   const vaultOpen = useVaultSession(s => s.open);
@@ -114,7 +121,8 @@ export const ProjectDetailScreen: React.FC = () => {
 
   const saveProjectMarkdown = () => {
     const name = project?.name || 'Project';
-    saveMarkdown(safeFileName(name, 'md'), projectDocumentMarkdown(name, projectChats))
+    const chats = exportableProjectChats(projectChats, isChatUnlocked);
+    saveMarkdown(safeFileName(name, 'md'), projectDocumentMarkdown(name, chats))
       .catch((e) => setAlertState(showAlert('Could not save', whatToTry(e))));
   };
 
@@ -136,14 +144,14 @@ export const ProjectDetailScreen: React.FC = () => {
     ));
   };
 
-
-
   const renderChat = ({ item }: { item: Conversation }) => {
     const lastMessage = item.messages[item.messages.length - 1];
 
     return (
         <TouchableOpacity
           style={styles.chatItem}
+          accessibilityRole="button"
+          accessibilityLabel={item.pinVerifier && !isChatUnlocked(item.id) ? 'Locked conversation' : item.title}
           onPress={() => handleChatPress(item)}
           onLongPress={() => chatOptions.open(item)}
         >
@@ -171,12 +179,7 @@ export const ProjectDetailScreen: React.FC = () => {
   if (!project) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>Project not found</Text>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Text style={styles.errorLink}>Go back</Text>
-          </TouchableOpacity>
-        </View>
+        <ErrorState message="Project not found" retry={{ label: 'Go back', onPress: () => navigation.goBack() }} testID="project-not-found" />
       </SafeAreaView>
     );
   }
@@ -188,7 +191,7 @@ export const ProjectDetailScreen: React.FC = () => {
           <Text style={styles.startsLabel}>{projectType(project.kind).name} quick starts</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.startsRow}>
             {projectType(project.kind).starts.map((q) => (
-              <TouchableOpacity key={q.label} style={styles.start} onPress={() => {
+              <TouchableOpacity key={q.label} style={styles.start} accessibilityRole="button" onPress={() => {
                 if (q.roundtable) {
                   if (project?.pinVerifier && !isProtectedProjectUnlocked(project.id)) { handleNewChat(q.prompt); return; }
                   if (!hasModels) { handleNewChat(q.prompt); return; }
@@ -208,12 +211,14 @@ export const ProjectDetailScreen: React.FC = () => {
     <>
       <TouchableOpacity
         onPress={() => navigation.navigate('Study', { projectId })}
-        style={[literalStyles.s1, { backgroundColor: colors.primary }]}
+        style={[uiStyles.studyBanner, { backgroundColor: colors.primary }]}
+        accessibilityRole="button"
+        accessibilityLabel="Study. Ask with sources, study guide, flashcards, quiz, mind map, podcast, video"
       >
         <Icon name="book-open" size={20} color={ON_COLOR} />
-        <View style={literalStyles.s2}>
-          <Text style={literalStyles.s3}>Study</Text>
-          <Text style={literalStyles.s4}>Ask with sources, study guide, flashcards, quiz, mind map, podcast, video</Text>
+        <View style={uiStyles.bannerText}>
+          <Text style={uiStyles.bannerTitle}>Study</Text>
+          <Text style={uiStyles.bannerDetail}>Ask with sources, study guide, flashcards, quiz, mind map, podcast, video</Text>
         </View>
         <Icon name="chevron-right" size={18} color={ON_COLOR} />
       </TouchableOpacity>
@@ -223,13 +228,13 @@ export const ProjectDetailScreen: React.FC = () => {
     <>
       <TouchableOpacity
         onPress={() => navigation.navigate('ProjectDocument', { projectId, name: `Research notebook ${new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-')}`, template: 'research-notebook' })}
-        style={[literalStyles.s5, { borderColor: colors.primary }]}
+        style={[uiStyles.actionCard, { borderColor: colors.primary }]}
         accessibilityRole="button" testID="project-new-research-notebook"
       >
         <Icon name="file-text" size={20} color={colors.primary} />
-        <View style={literalStyles.s2}>
-          <Text style={[{ color: colors.text }, literalStyles.s6]}>New research notebook</Text>
-          <Text style={[{ color: colors.textSecondary }, literalStyles.s7]}>Keep findings, sources, calculations and open questions in this project</Text>
+        <View style={uiStyles.bannerText}>
+          <Text style={[{ color: colors.text }, uiStyles.actionTitle]}>New research notebook</Text>
+          <Text style={[{ color: colors.textSecondary }, uiStyles.actionDetail]}>Keep findings, sources, calculations and open questions in this project</Text>
         </View>
         <Icon name="chevron-right" size={18} color={colors.textMuted} />
       </TouchableOpacity>
@@ -239,13 +244,13 @@ export const ProjectDetailScreen: React.FC = () => {
     <>
       <TouchableOpacity
         onPress={() => navigation.navigate('Topics', { projectId, topic: project?.name })}
-        style={[literalStyles.s5, { borderColor: colors.primary }]}
+        style={[uiStyles.actionCard, { borderColor: colors.primary }]}
         testID="project-courses"
       >
         <Icon name="compass" size={20} color={colors.primary} />
-        <View style={literalStyles.s2}>
-          <Text style={[{ color: colors.text }, literalStyles.s6]}>Courses{projectCourses ? ` (${projectCourses})` : ''}</Text>
-          <Text style={[{ color: colors.textSecondary }, literalStyles.s7]}>Learn this subject on a board, built from the documents in this project</Text>
+        <View style={uiStyles.bannerText}>
+          <Text style={[{ color: colors.text }, uiStyles.actionTitle]}>Courses{projectCourses ? ` (${projectCourses})` : ''}</Text>
+          <Text style={[{ color: colors.textSecondary }, uiStyles.actionDetail]}>Learn this subject on a board, built from the documents in this project</Text>
         </View>
         <Icon name="chevron-right" size={18} color={colors.textMuted} />
       </TouchableOpacity>
@@ -261,9 +266,8 @@ export const ProjectDetailScreen: React.FC = () => {
             styles={styles}
             setAlertState={setAlertState}
             onNavigateToKb={() => navigation.navigate('KnowledgeBase', { projectId })}
-            onDocumentPress={(doc) => (isTextDocument(doc)
-              ? navigation.navigate('ProjectDocument', { projectId, docId: doc.id, name: doc.name })
-              : navigation.navigate('DocumentPreview', { filePath: doc.path, fileName: doc.name, fileSize: doc.size }))}
+            onCreateDocument={(name) => navigation.navigate('ProjectDocument', { projectId, name })}
+            onDocumentPress={(doc) => { const r = projectDocRoute(projectId, { id: doc.id, name: doc.name, path: doc.path, size: doc.size }); (navigation.navigate as any)(r.screen, r.params); }}
           />
         </View>
     </>
@@ -272,17 +276,13 @@ export const ProjectDetailScreen: React.FC = () => {
     <>
         {/* Chats Section */}
         <View style={styles.sectionHalf}>
-          <TouchableOpacity
-            style={styles.sectionHeader}
-            onPress={() => navigation.navigate('ProjectChats', { projectId })}
-            activeOpacity={0.7}
-          >
-            <View style={styles.sectionTitleRow}>
+          <View style={styles.sectionHeader}>
+            <TouchableOpacity style={styles.sectionTitleRow} onPress={() => navigation.navigate('ProjectChats', { projectId })} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Open chats">
               <Text style={styles.sectionTitle}>Chats</Text>
               {projectChats.length > 0 && (
                 <Text style={styles.sectionCount}>{projectChats.length}</Text>
               )}
-            </View>
+            </TouchableOpacity>
             <View style={styles.sectionActions}>
               <Button
                 title="New"
@@ -292,14 +292,11 @@ export const ProjectDetailScreen: React.FC = () => {
                 disabled={!hasModels}
                 icon={<Icon name="plus" size={16} color={hasModels ? colors.primary : colors.textDisabled} />}
               />
-              <Icon
-                name="chevron-right"
-                size={16}
-                color={colors.textMuted}
-                style={styles.navIcon}
-              />
+              <TouchableOpacity onPress={() => navigation.navigate('ProjectChats', { projectId })} accessibilityRole="button" accessibilityLabel="Open chats" style={styles.navIcon}>
+                <Icon name="chevron-right" size={16} color={colors.textMuted} />
+              </TouchableOpacity>
             </View>
-          </TouchableOpacity>
+          </View>
 
           <ScrollView style={styles.sectionList} nestedScrollEnabled>
             {projectChats.length === 0 ? (
@@ -328,10 +325,11 @@ export const ProjectDetailScreen: React.FC = () => {
     </>
   );
   const layout = projectLayout(project.kind);
+  const headerIcon = projectIconName(project);
   const toolsPanel = <ProjectToolsPanel title={layout.title} tools={layout.tools} onOpen={openProjectTool} />;
   const panel = (id: ProjectPanel): React.ReactNode => {
     switch (id) {
-      case 'overview': return <ProjectOverview projectId={projectId} />;
+      case 'overview': return <><ProjectOverview projectId={projectId} /><ProjectContextCard projectId={projectId} /></>;
       case 'tools': return toolsPanel;
       case 'widgets': return <ProjectPinnedTools projectId={projectId} projectName={project.name} />;
       case 'starts': return startsPanel;
@@ -362,9 +360,9 @@ export const ProjectDetailScreen: React.FC = () => {
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <View style={styles.projectIcon}>
-            <Text style={styles.projectIconText}>
-              {project.name.charAt(0).toUpperCase()}
-            </Text>
+            {headerIcon ? <Icon name={headerIcon} size={16} color={colors.primary} testID="project-header-icon" /> : (
+              <Text style={styles.projectIconText}>{project.name.charAt(0).toUpperCase()}</Text>
+            )}
           </View>
           <Text style={styles.headerTitle} numberOfLines={1}>{project.name}</Text>
         </View>
@@ -388,14 +386,19 @@ export const ProjectDetailScreen: React.FC = () => {
             title="Save chats as Markdown"
             variant="ghost"
             size="medium"
+            numberOfLines={2}
             onPress={saveProjectMarkdown}
             icon={<Icon name="file-text" size={16} color={colors.primary} />}
           />
         )}
+        <Button title={project.isArchived ? 'Unarchive project' : 'Archive project'} variant="ghost" size="medium" numberOfLines={2}
+          onPress={() => updateProject(project.id, { isArchived: !project.isArchived })}
+          icon={<Icon name={project.isArchived ? 'inbox' : 'archive'} size={16} color={colors.primary} />} testID="project-archive-toggle" />
         <Button
           title="Delete Project"
           variant="ghost"
           size="medium"
+          numberOfLines={2}
           onPress={handleDeleteProject}
           icon={<Icon name="trash-2" size={16} color={colors.error} />}
           textStyle={{ color: colors.error }}

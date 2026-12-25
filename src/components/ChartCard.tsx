@@ -4,17 +4,15 @@ import Svg, { Circle, Line, Path, Polyline } from 'react-native-svg';
 import { useTheme } from '../theme';
 import { chartCaption, parseChart, shares, type ChartSeries, type ChartSpec } from '../study/chart';
 import { HUE } from '../design/hues';
-const literalStyles = StyleSheet.create({
-  s1: { height: 10, borderRadius: 5 },
-});
+import { FONT_SIZE } from '../constants';
 
 
 const PALETTE = [HUE.blue600, HUE.amber600, HUE.green600, HUE.red600, HUE.violet600, HUE.cyan600, HUE.pink600, HUE.lime600];
 const st = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 10, padding: 12, marginVertical: 8 }, title: { fontWeight: '600', marginBottom: 8 },
+  card: { borderWidth: 1, borderRadius: 10, padding: 12, marginVertical: 8 }, title: { fontWeight: '400', marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', marginTop: 6 }, dot: { width: 10, height: 10, borderRadius: 5, marginRight: 8 },
-  barTrack: { flex: 1, height: 10, borderRadius: 5, marginHorizontal: 8 }, cap: { fontSize: 12, marginTop: 8 }, pie: { alignItems: 'center' },
-  ends: { flexDirection: 'row', justifyContent: 'space-between' }, group: { marginTop: 8 },
+  barTrack: { flex: 1, height: 10, borderRadius: 5, marginHorizontal: 8 }, cap: { fontSize: FONT_SIZE.small, marginTop: 8 }, pie: { alignItems: 'center' },
+  ends: { flexDirection: 'row', justifyContent: 'space-between' }, group: { marginTop: 8 }, barFill: { height: 10, borderRadius: 5 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 4 }, legendItem: { flexDirection: 'row', alignItems: 'center' },
 });
 
@@ -99,10 +97,10 @@ export const ChartCard: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
         <View key={i} style={many && spec.type === 'bar' ? st.group : st.row}>
           {!many && <View style={[st.dot, { backgroundColor: PALETTE[i % PALETTE.length] }]} />}
           <Text style={{ color: colors.text }}>{l}</Text>
-          {spec.type === 'bar' && !many && <View style={[st.barTrack, { backgroundColor: colors.surfaceLight }]}><View style={[{ width: `${Math.max(2, (Math.abs(spec.values[i]) / max) * 100)}%` }, literalStyles.s1, { backgroundColor: PALETTE[i % PALETTE.length] }]} /></View>}
+          {spec.type === 'bar' && !many && <View style={[st.barTrack, { backgroundColor: colors.surfaceLight }]}><View style={[{ width: `${Math.max(2, (Math.abs(spec.values[i]) / max) * 100)}%` }, st.barFill, { backgroundColor: PALETTE[i % PALETTE.length] }]} /></View>}
           {spec.type === 'bar' && many && all.map((s, k) => (
             <View key={k} style={st.row}>
-              <View style={[st.barTrack, { backgroundColor: colors.surfaceLight }]}><View style={[{ width: `${Math.max(2, (Math.abs(s.values[i]) / max) * 100)}%` }, literalStyles.s1, { backgroundColor: PALETTE[k % PALETTE.length] }]} /></View>
+              <View style={[st.barTrack, { backgroundColor: colors.surfaceLight }]}><View style={[{ width: `${Math.max(2, (Math.abs(s.values[i]) / max) * 100)}%` }, st.barFill, { backgroundColor: PALETTE[k % PALETTE.length] }]} /></View>
               <Text style={{ color: colors.textSecondary }}>{fmt(s.values[i])}</Text>
             </View>
           ))}

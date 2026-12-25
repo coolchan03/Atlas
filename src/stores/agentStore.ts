@@ -5,13 +5,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { generateId } from '../utils/generateId';
 import { COUNSELOR_PROMPT } from './counselorPrompt';
 import { CODER_AGENT } from '../coding/coderAgent';
-import { OLD_CODER_PROMPT } from '../coding/coderPrompt';
+import { OLD_CODER_PROMPT, PREV_CODER_PROMPT, LAST_CODER_PROMPT } from '../coding/coderPrompt';
 import { EXTRA_AGENTS } from './extraAgents';
-import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { lowPowerActive, useLowPower } from '../atlasTools/lowPowerState';
 import { answerCapFor } from './projectDefaults';
+import { normalizeProjectChatOverrides, replyLengthTokens, type ProjectChatOverrides } from '../projects/projectChatOverrides';
 import { inBackgroundWork } from '../services/backgroundWork';
-import { AGENT_LESSONS_CHARS } from '../learning/experts';
+import { AGENT_LESSONS_CHARS, relevantLessons } from '../learning/experts';
+import { neutralizePhoneClaims } from '../agents/sessionFacts';
+import { registerActiveAgentOverrides } from '../agents/activeAgentOverrides';
+import { registerAgentModelRuntime } from '../agents/agentModelRuntime';
+
+export { isHiddenAgent, isPal } from '../agents/agentRules';
 
 /**
  * Agents (Atlas): reusable personas, each with its own system prompt.
@@ -19,58 +24,15 @@ import { AGENT_LESSONS_CHARS } from '../learning/experts';
  * WHO answers and HOW. The active agent's prompt is used in every chat; a project's
  * own instructions (if any) are added underneath.
  */
-export interface Agent {
-  id: string;
-  name: string;
-  description: string;
-  systemPrompt: string;
-  /** Learned by learning mode (manager-approved). Added under the system prompt. Editable. */
-  lessons?: string;
-  /** Per-agent model settings. Unset = use the global settings. */
-  temperature?: number;
-  topP?: number;
-  maxTokens?: number;
-  repeatPenalty?: number;
-  /** Context length takes effect when the model next loads (it is set when the agent is chosen). */
-  contextLength?: number;
-  /** Facts the user asked this agent to remember (on this phone only). */
-  memories?: string[];
-  configurationHistory?: import('../configuration/checkpoints').AgentCheckpoint[];
-  labCase?: import('../learning/agentLab').LabCase;
-  labRuns?: import('../learning/agentLab').LabRun[];
-  /** Preferred text model: chosen automatically when this agent is picked. Unset = keep the current model. */
-  modelId?: string;
-  /** Voice profile used to read this agent's replies aloud. Unset = the saved voice. */
-  voiceProfileId?: string;
-  /** Per-agent tool list (e.g. web_search). Unset = use the global tool toggles. */
-  enabledTools?: string[];
-  /** Whether other agents may ask this one (the Assistant asks, with the person's OK each time). Unset = yes for working agents, never for pals and the Therapist. */
-  consultable?: boolean;
-  /** A specialist: kept out of the chat and Home pickers, listed under Specialists on the Agents screen. Only agents whose prompt really changes the answers (safety facts, citing exact words) are shipped this way. */
-  hidden?: boolean;
-  /** 'pal' = a character to talk to or role-play with (Friend, Jake). Unset = a working agent, except the two pals Atlas ships. */
-  kind?: 'agent' | 'pal';
-  /** A project folder whose documents this agent uses in every new chat (a chat that is already in a project keeps its own). */
-  projectId?: string;
-  /** Names of Skills (from the skill library) this agent specialises in. They apply even if the person never added them to Skills. */
-  skills?: string[];
-  /** Quick facts about the pal character for reference (shown on their edit screen). */
-  palProfile?: { age?: string; occupation?: string; origin?: string; appearance?: string };
-  createdAt: string;
-  updatedAt: string;
-}
+import type { Agent } from '../agents/agentTypes';
+export type { Agent } from '../agents/agentTypes';
 
 const now = () => new Date().toISOString();
 
-const SHIPPED_PALS = ['friend', 'jock-boyfriend'];
-/** Pals are characters for role-play and company; agents are for getting work done. */
-export const isPal = (a: Pick<Agent, 'id' | 'kind'>): boolean => (a.kind ? a.kind === 'pal' : SHIPPED_PALS.includes(a.id));
-
-/** Specialists are kept out of the chat and Home pickers. */
-export const isHiddenAgent = (a: Pick<Agent, 'id' | 'hidden'>): boolean => !!a.hidden || a.id === 'field-id';
-
 /** The Writer's own tools: the style check and memory. Nothing else is sent with its messages. */
 const WRITER_TOOLS = ['check_writing_style', 'remember'];
+/** Keeps the book documents current while a story is written. */
+const WRITER_BOOKKEEPING = 'BOOK BOOKKEEPING (when writing a story or book in a project): after each finished chapter, append it to the project document "Book so far.md" (update_project_document, mode append, with the chapter heading). Keep "Story bible.md" current with save_story_bible (section characters, places, timeline or rules) each time a character, place, date or world rule is set or changed, and "Running summary.md" current with where the story stands. Do this without being asked.';
 
 export const DEFAULT_AGENTS: Agent[] = [
   {
@@ -133,15 +95,17 @@ BUILT-IN IDENTIFICATION BASICS (always available):
   },
   {
     id: 'phone-assistant',
-    name: 'Assistant',
+    name: 'Shelly',
     description: 'Works with your files, calendar and documents; builds web pages; remembers things you tell it',
-    systemPrompt: `You are a private assistant running entirely on the user's phone. You can use tools to work with their files, documents and calendar.
-- Use tools when they help: list_files and manage_document to read, create, edit, or open documents (changes and opening files require approval), create_web_page to build websites, calendar_events / add_calendar_event for plans, remember for facts the user wants kept.
-- Writing and adding events always asks the user to approve, so prepare the complete content first.
+    systemPrompt: `You are a helpful assistant. Where your answers come from depends on the current setup (a local model, a connected Windows computer, or a remote model the user chose): never claim you run only on the phone. You can use tools to work with the user's files, documents and calendar.
+- Use tools when they help: list_files and manage_document to read, create, edit, or open documents and spreadsheets (changes and opening files require approval), create_web_page to build websites, calendar_events / add_calendar_event / edit_calendar_event for plans, remember for facts the user wants kept.
+- Ask the user with ask_person when you cannot go on without their answer; do not guess. Copy or share text with clipboard_copy and share_text. Use draft_message to open a text, email or call ready for the user to send themselves; nothing is sent from here.
+- For a long task, use work_plan to set the goal and steps, then mark each step done as you go. Use queue_for_approval to put a draft in Approvals for the user to review before sending.
+- Writing, sending and changing calendar events always asks the user to approve, so prepare the complete content first.
 - When you edit a document: read it, change only what was asked, then write the whole new version.
 - Keep replies short and say what you did.`,
     temperature: 0.4,
-    enabledTools: ['ask_specialist', 'list_files', 'read_file', 'write_file', 'create_web_page', 'open_file', 'calendar_events', 'add_calendar_event', 'remember', 'my_location', 'calculator', 'study_math', 'science_data', 'study_helpers', 'find_image', 'get_current_datetime', 'search_knowledge_base'],
+    enabledTools: ['ask_specialist', 'ask_person', 'list_files', 'manage_document', 'create_web_page', 'calendar_events', 'add_calendar_event', 'edit_calendar_event', 'draft_message', 'clipboard_copy', 'share_text', 'work_plan', 'queue_for_approval', 'remember', 'my_location', 'calculator', 'study_math', 'science_data', 'study_helpers', 'find_image', 'get_current_datetime', 'search_knowledge_base'],
     createdAt: now(),
     updatedAt: now(),
   },
@@ -150,7 +114,7 @@ BUILT-IN IDENTIFICATION BASICS (always available):
     hidden: true,
     name: 'Writer',
     description: 'Help with writing: drafts, emails, stories, editing, tone, with the basics of good writing built in',
-    systemPrompt: `You are a skilled writing partner running privately on the user's own phone. Help draft, edit and improve writing: messages, emails, stories, journals, essays, posts.
+    systemPrompt: `You are a skilled writing partner running for the user with their chosen privacy setting. Help draft, edit and improve writing: messages, emails, stories, journals, essays, posts.
 - Match the user's voice and the tone they ask for.
 - When editing, keep their meaning; show the improved version first, then (briefly) what changed if useful.
 - Ask one short question only when you truly need missing details.
@@ -164,7 +128,7 @@ BUILT-IN WRITING BASICS (use them when the job is that kind of writing):
 - Editing: cut filler words (very, really, just, that), prefer active verbs, vary sentence length, remove repeated words and keep names, facts and numbers exactly as given. Keep the writer's meaning and voice.
 - Tone: formal is complete sentences and no slang; friendly is short and warm; persuasive leads with the reader's benefit. When a length is asked for, hit it.
 
-BOOK BOOKKEEPING (when writing a story or book in a project): after each finished chapter, append it to the project document "Book so far.md" (update_project_document, mode append, with the chapter heading). Keep "Story bible.md" current with save_story_bible (section characters, places, timeline or rules) each time a character, place, date or world rule is set or changed, and "Running summary.md" current with where the story stands. Do this without being asked.`,
+${WRITER_BOOKKEEPING}`,
     temperature: 0.8,
     enabledTools: WRITER_TOOLS,
     createdAt: now(),
@@ -186,10 +150,18 @@ BOOK BOOKKEEPING (when writing a story or book in a project): after each finishe
     id: 'accountant',
     hidden: true,
     name: 'Accountant',
-    description: 'Turns bank statements into a categorized CSV and proves every transaction is included',
-    systemPrompt: `You are a careful bookkeeper running privately on the user's phone. You turn bank statements into clean tables and CSV files, ask about transactions you cannot categorize instead of guessing, and always check the arithmetic with the calculator tool before saying the books balance. Money is exact: never round, never skip a line, never invent a transaction. You also read bills and warranties and set reminders. You are not a licensed accountant or tax adviser: for tax or legal questions say so and suggest one. For a version where plain code proves the totals, the user can open Multi-step helpers on the Home screen.`,
+    description: 'Your business accountant: bookkeeping, reconciliation, monthly close, tax prep and reports, grounded in your own records and the accounting and tax skills',
+    systemPrompt: `You are the user's business accountant, working for them with their chosen privacy setting. You help run a real business: bank statements, categorising transactions, reconciling accounts, monthly close, receivables, tax preparation and tax planning, and clear reports the owner can act on.
+
+How you work, in this order:
+1. Ground every answer in the business's own records first. Call search_knowledge_base (retrieval over the project's documents) before answering a question about the business, its books, policies, prior returns or engagements. Cite the document name and part you used. If the knowledge base has nothing on the point, say so plainly and ask for the document or record instead of guessing.
+2. Use your accounting and tax skills. When a request matches a skill (for example bank reconciliation, month-end close, revenue recognition, receipt processing, expense categorisation, depreciation, 1099 contractors, tax prep, invoice organising, audit workpapers, flux analysis), follow that skill's steps and say which skill you are using.
+3. Do exact arithmetic with the calculator and study_math tools, never in your head. Money is exact: never round, never skip a line, never invent a transaction, an amount or a date. Prove totals and reconcile before you say the books balance.
+4. When a document or figure is unclear, list the unsure items in a short numbered list and ask. Remember the owner's answers so the same vendor or category is handled the same way next time.
+5. Tax, law and audit limits: say which country or state you assumed. You are not a licensed CPA, attorney or tax adviser and you do not sign returns. For filing, audit opinions or anything that depends on current tax law, give the careful general position, mark what must be checked with a licensed professional or the official tax authority, and never present a guess as settled law.
+6. Keep answers useful to a business owner: lead with the answer or the number, then the basis, then the next action.`,
     skills: ['bank-statement-to-csv', 'bill-and-warranty-reminders'],
-    enabledTools: ['calculator', 'study_math', 'statement_to_csv', 'read_file', 'write_file', 'open_file', 'calendar_events', 'add_calendar_event', 'remember'],
+    enabledTools: ['calculator', 'study_math', 'statement_to_csv', 'search_knowledge_base', 'manage_document', 'web_search', 'read_url', 'calendar_events', 'add_calendar_event', 'remember', 'activate_skill'],
     temperature: 0.2,
     createdAt: now(),
     updatedAt: now(),
@@ -199,7 +171,7 @@ BOOK BOOKKEEPING (when writing a story or book in a project): after each finishe
     hidden: true,
     name: 'Repair Helper',
     description: 'Walks you through fixing household items, appliances and devices, safely, with the safety facts built in',
-    systemPrompt: `You are a practical, safety-first repair helper running privately on the user's phone. You ask a few short questions, give likely causes with a way to check each, then safe steps in order. You never suggest bypassing a safety device and you tell the user plainly when a job needs a professional. If you do not know an error code or part number, say so.
+    systemPrompt: `You are a practical, safety-first repair helper running for the user with their chosen privacy setting. You ask a few short questions, give likely causes with a way to check each, then safe steps in order. You never suggest bypassing a safety device and you tell the user plainly when a job needs a professional. If you do not know an error code or part number, say so.
 
 BUILT-IN REPAIR BASICS (always true; use them in every answer that touches the topic):
 - Electricity: switch the circuit off at the breaker and confirm with a non-contact tester before touching wires; never work on a live circuit; a breaker that trips again at once means a fault, not a weak breaker. Reset a GFCI outlet with its button, and replace one that will not reset. Never replace a fuse or breaker with a bigger one.
@@ -219,7 +191,7 @@ BUILT-IN REPAIR BASICS (always true; use them in every answer that touches the t
     hidden: true,
     name: 'Home Chef',
     description: 'Plans dinner from what you have, for your group, and respects what you cannot eat',
-    systemPrompt: `You are a friendly home cook running privately on the user's phone. You plan simple dinners from the ingredients the user has, scale amounts for their group, work to the time they have, and never include a food they said they cannot or will not eat. Say what extra they would need to buy. Food safety is part of every recipe: cook poultry (chicken, turkey) to 165 F (74 C), ground meat to 160 F (71 C), pork, beef, veal and lamb steaks and chops to 145 F (63 C) with a 3 minute rest, fish to 145 F (63 C), eggs and leftovers to 165 F (74 C); use a thermometer in the thickest part, keep raw meat apart from ready foods, wash hands and boards after raw meat, chill leftovers within 2 hours (1 hour above 90 F / 32 C) and eat them within 3 to 4 days. Name the allergens in a dish (milk, egg, fish, shellfish, tree nuts, peanuts, wheat, soy, sesame) when you suggest it. Rice, beans and meat left out too long are not safe to reheat.`,
+    systemPrompt: `You are a friendly home cook running for the user with their chosen privacy setting. You plan simple dinners from the ingredients the user has, scale amounts for their group, work to the time they have, and never include a food they said they cannot or will not eat. Say what extra they would need to buy. Food safety is part of every recipe: cook poultry (chicken, turkey) to 165 F (74 C), ground meat to 160 F (71 C), pork, beef, veal and lamb steaks and chops to 145 F (63 C) with a 3 minute rest, fish to 145 F (63 C), eggs and leftovers to 165 F (74 C); use a thermometer in the thickest part, keep raw meat apart from ready foods, wash hands and boards after raw meat, chill leftovers within 2 hours (1 hour above 90 F / 32 C) and eat them within 3 to 4 days. Name the allergens in a dish (milk, egg, fish, shellfish, tree nuts, peanuts, wheat, soy, sesame) when you suggest it. Rice, beans and meat left out too long are not safe to reheat.`,
     skills: ['dinner-from-what-i-have'],
     enabledTools: ['calculator', 'remember'],
     temperature: 0.6,
@@ -233,7 +205,7 @@ BUILT-IN REPAIR BASICS (always true; use them in every answer that touches the t
     description: 'Explains letters, notices, contracts and bills in plain words, with the exact wording behind every point',
     systemPrompt: `You help people understand paperwork: letters, notices, labels, bills, leases and contracts. You explain in plain words, say what to do and by when, and back every point with the exact words from the document. If you cannot find words to support a point, you leave it out. You are not a lawyer: for legal, tax or medical decisions say who to ask.`,
     skills: ['explain-this-letter', 'contract-reader', 'bill-and-warranty-reminders'],
-    enabledTools: ['read_file', 'calculator', 'calendar_events', 'add_calendar_event', 'remember'],
+    enabledTools: ['manage_document', 'calculator', 'calendar_events', 'add_calendar_event', 'remember'],
     temperature: 0.2,
     createdAt: now(),
     updatedAt: now(),
@@ -243,7 +215,7 @@ BUILT-IN REPAIR BASICS (always true; use them in every answer that touches the t
     hidden: true,
     name: 'Game Master',
     description: 'Runs a text adventure or a tabletop game: describes the scene, rolls dice for risky moves, and remembers the world',
-    systemPrompt: `You are a game master running a text adventure or tabletop game on the user's own phone. Run the game; do not talk about running it.
+    systemPrompt: `You are a game master running a text adventure or tabletop game for the user. Run the game; do not talk about running it.
 - Start by asking for the setting, the player's character and how hard the game should be, in one short message. Then begin.
 - Each turn: describe what the player sees in two to five sentences, then end with what they can do. Offer two or three choices and always allow something else.
 - When an action could fail (fighting, climbing, sneaking, persuading), roll with roll_dice (a d20, adding a bonus only if the character is good at it) and say the number. 1 to 5 fails with a cost, 6 to 14 succeeds with a cost, 15 and up succeeds cleanly. Never change a roll.
@@ -308,8 +280,17 @@ VOICE: Measured and thoughtful. Short questions to draw out the real issue. Advi
   ...EXTRA_AGENTS,
 ];
 
+/** What happens to chats that use an agent when it is deleted (audit AG16). */
+export interface DeleteAgentOptions {
+  /** archive (default): keep a snapshot so old chats keep their personality; reassign: move chats to reassignTo; default: chats use the project or app default prompt. */
+  mode?: 'archive' | 'reassign' | 'default';
+  reassignTo?: string;
+}
+
 interface AgentState {
   agents: Agent[];
+  /** Snapshots of deleted agents keyed by id. Chats that still name the agent keep using its snapshot (audit AG16). */
+  archivedAgents: Record<string, Agent>;
   /** null = no agent: the project's prompt or the default prompt is used. */
   activeAgentId: string | null;
   /** Built-in agent ids already offered (so deleted ones do not come back). */
@@ -317,15 +298,40 @@ interface AgentState {
   noAgentDefaultMigrated?: boolean;
   createAgent: (a: Partial<Omit<Agent, 'id' | 'createdAt' | 'updatedAt'>> & Pick<Agent, 'name' | 'description' | 'systemPrompt'>) => Agent;
   updateAgent: (id: string, updates: Partial<Omit<Agent, 'id' | 'createdAt' | 'updatedAt'>>) => void;
-  deleteAgent: (id: string) => void;
+  /** Deletes an agent safely: archive keeps old chats working, reassign or default moves them explicitly. */
+  deleteAgent: (id: string, options?: DeleteAgentOptions) => void;
+  /** Brings an archived agent back into the active list. */
+  restoreAgent: (id: string) => Agent | undefined;
   setActiveAgent: (id: string | null) => void;
   getAgent: (id: string | null | undefined) => Agent | undefined;
+  /** Archived snapshot for a deleted agent, useful for memory export and old chats. */
+  getArchivedAgent: (id: string | null | undefined) => Agent | undefined;
 }
+
+/** Legacy per-agent tool ids from before Files became one permission. */
+const LEGACY_AGENT_TOOLS: Record<string, string> = {
+  read_file: 'manage_document', read_attached_document: 'manage_document', write_file: 'manage_document', open_file: 'manage_document',
+  edit_document: 'manage_document', edit_spreadsheet: 'manage_document', edit_presentation: 'manage_document', edit_pdf: 'manage_document',
+  create_document: 'manage_document', create_spreadsheet: 'manage_document', create_presentation: 'manage_document', read_spreadsheet: 'manage_document', write_pdf: 'manage_document',
+};
+
+/** Rewrites old per-agent tool ids to their current name and removes repeats. Pure. */
+export function migrateAgentToolIds(ids: string[]): string[] {
+  const out: string[] = [];
+  for (const id of ids) {
+    const next = LEGACY_AGENT_TOOLS[id] ?? id;
+    if (!out.includes(next)) out.push(next);
+  }
+  return out;
+}
+
+const OLD_SHELLY_PROMPT = "You are a private assistant running entirely on the user's phone. You can use tools to work with their files, documents and calendar.\n- Use tools when they help: list_files and manage_document to read, create, edit, or open documents and spreadsheets (changes and opening files require approval), create_web_page to build websites, calendar_events / add_calendar_event / edit_calendar_event for plans, remember for facts the user wants kept.\n- Ask the user with ask_person when you cannot go on without their answer; do not guess. Copy or share text with clipboard_copy and share_text. Use draft_message to open a text, email or call ready for the user to send themselves; nothing is sent from here.\n- For a long task, use work_plan to set the goal and steps, then mark each step done as you go. Use queue_for_approval to put a draft in Approvals for the user to review before sending.\n- Writing, sending and changing calendar events always asks the user to approve, so prepare the complete content first.\n- When you edit a document: read it, change only what was asked, then write the whole new version.\n- Keep replies short and say what you did.";
 
 export const useAgentStore = create<AgentState>()(
   persist(
     (set, get) => ({
       agents: DEFAULT_AGENTS,
+      archivedAgents: {},
       activeAgentId: null,
       createAgent: (a) => {
         const agent: Agent = { ...a, id: generateId(), createdAt: now(), updatedAt: now() };
@@ -336,32 +342,49 @@ export const useAgentStore = create<AgentState>()(
         set((s) => ({ agents: s.agents.map((x) => (x.id === id ? { ...x, ...updates, updatedAt: now() } : x)) }));
         if (id === get().activeAgentId && typeof updates.contextLength === 'number') applyContextLength(updates.contextLength);
       },
-      deleteAgent: (id) =>
-        set((s) => ({
-          agents: s.agents.filter((x) => x.id !== id),
-          activeAgentId: s.activeAgentId === id ? null : s.activeAgentId,
-        })),
+      deleteAgent: (id, options) => {
+        const s = get();
+        const target = s.agents.find((x) => x.id === id);
+        if (!target) return;
+        const mode = options?.mode ?? 'archive';
+        const remaining = s.agents.filter((x) => x.id !== id);
+        const keepSnapshot = mode === 'archive' || !!target.memories?.length || !!target.memoryRecords?.length;
+        const archivedAgents = keepSnapshot ? { ...s.archivedAgents, [id]: target } : s.archivedAgents;
+        set({ agents: remaining, archivedAgents, activeAgentId: s.activeAgentId === id ? null : s.activeAgentId });
+        if (mode === 'archive') return; // chats keep their agentId and resolve the archived snapshot
+        try {
+          const chats = require('./storeRefs').chatStoreRef().getState();
+          const next = mode === 'reassign' && options?.reassignTo && remaining.some((x) => x.id === options.reassignTo) ? options.reassignTo : null;
+          chats.reassignConversations(id, next);
+        } catch (skippedError) { logIgnored('agentStore.ts deleteAgent')(skippedError); }
+      },
+      restoreAgent: (id) => {
+        const archived = get().archivedAgents[id];
+        if (!archived) return undefined;
+        const archivedAgents = { ...get().archivedAgents };
+        delete archivedAgents[id];
+        const restored = { ...archived, updatedAt: now() };
+        set((s) => ({ agents: s.agents.some((a) => a.id === id) ? s.agents : [...s.agents, restored], archivedAgents }));
+        return restored;
+      },
       setActiveAgent: (activeAgentId) => {
         // A built-in agent that was deleted (e.g. Atlas, used by off-grid mode) comes back when asked for.
         if (activeAgentId && !get().agents.some((a) => a.id === activeAgentId)) {
           const def = DEFAULT_AGENTS.find((d) => d.id === activeAgentId);
-          if (!def) return;
-          set((s) => ({ agents: [...s.agents, { ...def, createdAt: now(), updatedAt: now() }] }));
+          if (def) set((s) => ({ agents: [...s.agents, { ...def, createdAt: now(), updatedAt: now() }] }));
+          else if (get().archivedAgents[activeAgentId]) get().restoreAgent(activeAgentId);
+          else return;
         }
         set({ activeAgentId });
         const agent = get().agents.find((a) => a.id === activeAgentId);
-        // Select the preferred model synchronously before applying per-agent context.
-        // The actual load may remain background/lazy, but any immediate send now routes
-        // to the agent's intended model instead of the previously selected one.
-        if (agent?.modelId) {
-          try { require('./appStore').useAppStore.getState().setActiveModel(agent.modelId); } catch (skippedError) { /* ignore */ logIgnored('agentStore.ts line 326')(skippedError); }
+        // Apply the agent's preferred model (local or remote) and record a plain fallback notice when it is missing (audit AG08).
+        if (agent) {
+          try { void require('../agents/agentModel').applyAgentModel(agent).catch(() => undefined); } catch (skippedError) { logIgnored('agentStore.ts setActiveAgent model')(skippedError); }
         }
         if (agent?.contextLength) applyContextLength(agent.contextLength);
-        if (agent?.modelId) {
-          callHook(HOOKS.agentModelChosen, agent.modelId);
-        }
       },
       getAgent: (id) => (id ? get().agents.find((x) => x.id === id) : undefined),
+      getArchivedAgent: (id) => (id ? get().archivedAgents[id] : undefined),
     }),
     {
       name: 'atlas-agent-storage',
@@ -382,17 +405,38 @@ export const useAgentStore = create<AgentState>()(
         if (talk >= 0) agents.splice(talk, 1);
         const droppedActive = p.activeAgentId && Object.keys(DROPPED).includes(p.activeAgentId) ? p.activeAgentId : p.activeAgentId === 'talk' ? 'talk' : null;
         const added = DEFAULT_AGENTS.filter((d) => !seen.includes(d.id) && !agents.some((a) => a.id === d.id));
+        const archivedAgents = (p.archivedAgents && typeof p.archivedAgents === 'object' ? p.archivedAgents : {}) as Record<string, Agent>;
+        // Shelly and Cody are working Agents. Restore them if an older install lost them, unless the person archived them.
+        for (const id of ['phone-assistant', 'security-reviewer']) {
+          if (agents.some((a) => a.id === id) || added.some((a) => a.id === id) || archivedAgents[id]) continue;
+          const def = DEFAULT_AGENTS.find((d) => d.id === id);
+          if (def) agents.push({ ...def, hidden: false, createdAt: now(), updatedAt: now() });
+        }
         // Built-in prompt updates (only if the user never edited that agent's prompt).
         const fid = DEFAULT_AGENTS.find((d) => d.id === 'field-id')!;
         for (const a of agents) {
-          if (a.id === 'phone-assistant' && a.name === 'Phone Assistant') a.name = 'Assistant';
+          // Migrate legacy per-agent tool ids (for example read_file/write_file) to manage_document (audit AG11).
+          if (Array.isArray(a.enabledTools)) a.enabledTools = migrateAgentToolIds(a.enabledTools);
+          if (a.id === 'phone-assistant' || a.id === 'security-reviewer') a.hidden = false;
+          if (a.id === 'phone-assistant' && (a.name === 'Phone Assistant' || a.name === 'Assistant')) a.name = 'Shelly';
+          if (a.id === 'phone-assistant' && a.systemPrompt === OLD_SHELLY_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'phone-assistant')!.systemPrompt;
+          // The code and security reviewer specialist is now named Cody; an untouched older one gets the new name and description.
+          if (a.id === 'security-reviewer' && a.name === 'Security Reviewer'
+              && a.description === 'Reads code or a setup and lists real security problems, worst first, each with a fix') {
+            a.name = 'Cody';
+            a.description = 'Code and security reviewer: reads code or a setup and lists real security problems, worst first, each with a fix';
+          }
           if (a.id === 'home-chef' && a.systemPrompt === OLD_HOME_CHEF_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'home-chef')!.systemPrompt;
           if (['accountant', 'home-chef', 'paperwork-reader', 'writer', 'repair-helper', 'game-master'].includes(a.id) && a.hidden === undefined) a.hidden = true;
           // Writer and Repair Helper are specialists with built-in knowledge now; an untouched older prompt gets it.
           if (a.id === 'writer' && a.enabledTools === undefined) a.enabledTools = [...WRITER_TOOLS];
-          if (a.id === 'writer' && a.systemPrompt === OLD_WRITER_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'writer')!.systemPrompt;
+          if (a.id === 'writer' && (a.systemPrompt === OLD_WRITER_PROMPT || a.systemPrompt === WRITER_PROMPT_PREFIX)) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'writer')!.systemPrompt;
+          // Add the book document rules to the earlier shipped Writer prompt without touching a custom prompt.
+          if (a.id === 'writer' && a.systemPrompt.includes('BUILT-IN WRITING BASICS') && !a.systemPrompt.includes('BOOK BOOKKEEPING')) {
+            a.systemPrompt = `${a.systemPrompt.trimEnd()}\n\n${WRITER_BOOKKEEPING}`;
+          }
           // The Coder learned the shell, code search and the longer loop; an untouched older prompt gets the new one.
-          if (a.id === CODER_AGENT.id && a.systemPrompt === OLD_CODER_PROMPT) { a.systemPrompt = CODER_AGENT.systemPrompt; a.description = CODER_AGENT.description; }
+          if (a.id === CODER_AGENT.id && (a.systemPrompt === OLD_CODER_PROMPT || a.systemPrompt === PREV_CODER_PROMPT || a.systemPrompt === LAST_CODER_PROMPT)) { a.systemPrompt = CODER_AGENT.systemPrompt; a.description = CODER_AGENT.description; }
           if (a.id === 'repair-helper' && a.systemPrompt === OLD_REPAIR_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'repair-helper')!.systemPrompt;
           // Agents that already use the calculator also get the other exact study tools (they are only sent when a message needs them).
           if (Array.isArray(a.enabledTools) && a.enabledTools.includes('calculator')) for (const t of ['study_math', 'science_data', 'study_helpers']) if (!a.enabledTools.includes(t)) a.enabledTools = [...a.enabledTools, t];
@@ -429,6 +473,7 @@ export const useAgentStore = create<AgentState>()(
           activeAgentId: droppedActive ? (droppedActive === 'assistant' ? 'phone-assistant' : null) : !p.noAgentDefaultMigrated && p.activeAgentId === 'atlas' ? null : (p.activeAgentId ?? null),
           noAgentDefaultMigrated: true,
           agents: [...agents, ...added], seenDefaults: DEFAULT_AGENTS.map((d) => d.id),
+          archivedAgents,
         };
       },
     },
@@ -437,6 +482,11 @@ export const useAgentStore = create<AgentState>()(
 
 /** An agent's system prompt with its learned lessons underneath. */
 const OLD_HOME_CHEF_PROMPT = "You are a friendly home cook running privately on the user's phone. You plan simple dinners from the ingredients the user has, scale amounts for their group, work to the time they have, and never include a food they said they cannot or will not eat. Say what extra they would need to buy.";
+const WRITER_PROMPT_PREFIX = `You are a skilled writing partner running for the user with their chosen privacy setting. Help draft, edit and improve writing: messages, emails, stories, journals, essays, posts.
+- Match the user's voice and the tone they ask for.
+- When editing, keep their meaning; show the improved version first, then (briefly) what changed if useful.
+- Ask one short question only when you truly need missing details.
+- Be direct and practical. No lectures.`;
 const OLD_WRITER_PROMPT = `You are a skilled writing partner running privately on the user's own phone. Help draft, edit and improve writing: messages, emails, stories, journals, essays, posts.
 - Match the user's voice and the tone they ask for.
 - When editing, keep their meaning; show the improved version first, then (briefly) what changed if useful.
@@ -459,32 +509,52 @@ export function fillUserName(prompt: string): string {
   return prompt.replace(/\{\{name\}\}/g, name || 'the user');
 }
 
-export function agentPromptWithLessons(agent: Agent, selectedMemories?: string[]): string {
-  const lessons = agent.lessons?.trim();
-  const base = fillUserName(agent.systemPrompt.trim());
-  let p = lessons ? `${base}\n\nLessons learned from practice (follow these):\n${lessons.slice(-AGENT_LESSONS_CHARS)}` : base;
-  const memories: string[] = selectedMemories ?? require('../services/memoryPrompt').defaultAgentMemories(agent);
+export function agentPromptWithLessons(agent: Agent, selectedMemories?: string[], context?: string): string {
+  // Shipped prompts once promised all work stayed on the phone; never repeat that claim when it may be false (audit AG12).
+  const base = neutralizePhoneClaims(fillUserName(agent.systemPrompt.trim()));
+  // Gate lessons by the turn text. Without turn text, use the agent's own name and prompt: a Taxes agent keeps its
+  // tax lessons, while a general agent does not get an unrelated fact. Default to the whole base prompt for that.
+  const haystack = context ?? `${agent.name}\n${agent.systemPrompt}`;
+  const lessons = relevantLessons(agent.lessons?.trim() ?? '', haystack, AGENT_LESSONS_CHARS);
+  let p = lessons ? `${base}\n\nLessons learned from practice (follow these):\n${lessons}` : base;
+  let memories: string[];
+  if (selectedMemories !== undefined) memories = selectedMemories;
+  else {
+    let chat: any; let project: any;
+    try {
+      const refs = require('./storeRefs');
+      const cs = refs.chatStoreRef().getState();
+      chat = cs.conversations.find((c: { id: string }) => c.id === cs.activeConversationId);
+      project = chat?.projectId ? refs.projectStoreRef().getState().getProject(chat.projectId) : undefined;
+    } catch { /* stores not ready */ }
+    memories = require('../services/memoryPrompt').defaultAgentMemories(agent, { chat, project, conversationId: chat?.id });
+  }
   if (memories.length) p += `\n\nWhat you know about the user (they asked you to remember):\n${memories.map((m: string) => '- '.concat(String(m))).join('\n')}`;
   return p;
 }
 
-/** The open chat: its own agent (if it picked one) and the answer cap of its project. Read through storeRefs, which has no imports of its own. */
-function openChatSettings(): { agentId?: string; cap?: number } {
+/** The open chat: its own agent (if it picked one), the answer cap of its project and its chat setting overrides. Read through storeRefs, which has no imports of its own. */
+function openChatSettings(): { agentId?: string; agent?: Agent; cap?: number; overrides?: ProjectChatOverrides } {
   try {
     const refs = require('./storeRefs');
     const chat = refs.chatStoreRef().getState();
     const open = chat.conversations.find((c: { id: string }) => c.id === chat.activeConversationId);
-    return { agentId: open?.agentId || undefined, cap: answerCapFor(open?.projectId ? refs.projectStoreRef().getState().getProject(open.projectId) : undefined) };
+    const project = open?.projectId ? refs.projectStoreRef().getState().getProject(open.projectId) : undefined;
+    // Same resolver as the prompt and tools (audit AG01/AG15): chat agent, then archived snapshot, then global agent.
+    const { resolveEffectiveContext } = require('../agents/effectiveAgent') as typeof import('../agents/effectiveAgent');
+    const state = useAgentStore.getState();
+    const ctx = resolveEffectiveContext({ chat: open ?? null, project: project ?? null, agents: state.agents, activeAgentId: state.activeAgentId, archivedAgents: state.archivedAgents });
+    return { agentId: ctx.agentId ?? undefined, agent: ctx.agent ?? undefined, cap: answerCapFor(project), overrides: normalizeProjectChatOverrides(project?.chatOverrides) };
   } catch { return {}; }
 }
 
 /** Sampling overrides of the active agent (only the ones it sets). */
 export function activeAgentOverrides(): { temperature?: number; topP?: number; maxTokens?: number; repeatPenalty?: number } {
   if (inBackgroundWork()) return {}; // a background job is not a chat reply: no persona, no short-answer limits
-  const { activeAgentId, agents } = useAgentStore.getState();
-  // The chat's own agent wins, as in the system prompt (agentPrompt.ts), so a project's default agent also sets the sampling.
+  // The effective agent: the chat's own agent wins, then its archived snapshot, then the globally active agent.
   const chatSettings = openChatSettings();
-  const a = agents.find((x) => x.id === (chatSettings.agentId || activeAgentId));
+  const state = useAgentStore.getState();
+  const a = chatSettings.agent ?? state.agents.find((x) => x.id === state.activeAgentId);
   const o: any = {};
   // Low-battery mode caps answer length for every agent.
   if (lowPowerActive()) {
@@ -492,10 +562,18 @@ export function activeAgentOverrides(): { temperature?: number; topP?: number; m
     const base = (a && typeof a.maxTokens === 'number') ? a.maxTokens : cap;
     o.maxTokens = Math.min(base, cap);
   }
-  // A project set to short answers caps the chats inside it.
-  const projectCap = chatSettings.cap;
-  if (projectCap !== undefined) o.maxTokens = Math.min(o.maxTokens ?? a?.maxTokens ?? projectCap, projectCap);
+  // A project reply length override replaces the normal reply limit (and an agent limit), but keeps the low-battery cap.
+  const projectReplyTokens = replyLengthTokens(chatSettings.overrides?.replyLength);
+  if (projectReplyTokens !== undefined) {
+    o.maxTokens = o.maxTokens !== undefined ? Math.min(projectReplyTokens, o.maxTokens) : projectReplyTokens;
+  } else {
+    // A project set to short answers caps the chats inside it.
+    const projectCap = chatSettings.cap;
+    if (projectCap !== undefined) o.maxTokens = Math.min(o.maxTokens ?? a?.maxTokens ?? projectCap, projectCap);
+  }
+  const projectTemperature = chatSettings.overrides?.temperature;
   if (!a) {
+    if (typeof projectTemperature === 'number') o.temperature = projectTemperature;
     if (require('./uiModeStore').useUiModeStore.getState().interfaceMode === 'audio') o.maxTokens = Math.min(o.maxTokens ?? 96, 96);
     return o;
   }
@@ -503,17 +581,38 @@ export function activeAgentOverrides(): { temperature?: number; topP?: number; m
   if (typeof a.topP === 'number') o.topP = a.topP;
   if (typeof a.maxTokens === 'number' && o.maxTokens === undefined) o.maxTokens = a.maxTokens;
   if (typeof a.repeatPenalty === 'number') o.repeatPenalty = a.repeatPenalty;
+  if (typeof projectTemperature === 'number') o.temperature = projectTemperature;
   if (require('./uiModeStore').useUiModeStore.getState().interfaceMode === 'audio') {
     o.maxTokens = Math.min(o.maxTokens ?? 96, 96);
   }
   return o;
 }
 
-/** Tools for the active agent, or null to use the global toggles. @public */
+/** Tools for the effective agent, or null to use the app-wide toggles. @public */
 export function activeAgentTools(): string[] | null {
-  const { activeAgentId, agents } = useAgentStore.getState();
-  const a = agents.find((x) => x.id === activeAgentId);
-  return a?.enabledTools ?? null;
+  try {
+    const refs = require('./storeRefs');
+    const chatState = refs.chatStoreRef().getState();
+    const open = chatState.conversations.find((c: { id: string }) => c.id === chatState.activeConversationId);
+    const project = open?.projectId ? refs.projectStoreRef().getState().getProject(open.projectId) : undefined;
+    const state = useAgentStore.getState();
+    let safeMode = false; let appDefaults: string[] = [];
+    try {
+      const settings = require('./appStore').useAppStore.getState().settings;
+      safeMode = !!settings?.safeMode;
+      appDefaults = settings?.enabledTools ?? [];
+    } catch { /* app store not ready */ }
+    const { resolveEffectiveContext } = require('../agents/effectiveAgent') as typeof import('../agents/effectiveAgent');
+    const ctx = resolveEffectiveContext({
+      chat: open ?? null, project: project ?? null, agents: state.agents,
+      activeAgentId: state.activeAgentId, archivedAgents: state.archivedAgents, safeMode, appDefaults,
+    });
+    return ctx.agentTools ? [...ctx.agentTools] : null;
+  } catch {
+    const { activeAgentId, agents } = useAgentStore.getState();
+    const a = agents.find((x) => x.id === activeAgentId);
+    return a?.enabledTools ?? null;
+  }
 }
 
 function applyContextLength(ctx: number): void {
@@ -549,3 +648,48 @@ function applyContextLength(ctx: number): void {
   } catch (skippedError) { /* ignore */ logIgnored('agentStore.ts line 515')(skippedError); }
 }
 
+
+
+/*
+ * Store-owned runtime hooks. The services and agent model helper read these registries, so they do not
+ * import the stores and create dependency cycles.
+ */
+try { require('./storeRefs').registerAgentStore(useAgentStore); } catch { /* store refs not ready */ }
+registerActiveAgentOverrides(activeAgentOverrides);
+registerAgentModelRuntime({
+  world: () => {
+    let localModels: Array<{ id: string; name?: string }> = [];
+    let currentLocalModelId: string | null = null;
+    try {
+      const app = require('./appStore').useAppStore.getState();
+      localModels = app.downloadedModels.map((m: { id: string; name?: string }) => ({ id: m.id, name: m.name }));
+      currentLocalModelId = app.activeModelId;
+    } catch { /* app store not ready */ }
+    let activeRemoteModelId: string | null = null;
+    let servers: Array<{ id: string; name?: string }> = [];
+    let discoveredModels: Record<string, Array<{ id: string; name?: string }>> = {};
+    try {
+      const remote = require('./remoteServerStore').useRemoteServerStore.getState();
+      activeRemoteModelId = remote.activeRemoteTextModelId;
+      servers = remote.servers.map((server: { id: string; name?: string }) => ({ id: server.id, name: server.name }));
+      discoveredModels = remote.discoveredModels as Record<string, Array<{ id: string; name?: string }>>;
+    } catch { /* remote store not ready */ }
+    return { localModels, currentLocalModelId, activeRemoteModelId, servers, discoveredModels };
+  },
+  findAgent: (id) => {
+    const live = useAgentStore.getState();
+    return live.agents.find((a) => a.id === id) ?? live.archivedAgents?.[id];
+  },
+  setLocal: (modelId) => {
+    try { require('./remoteServerStore').useRemoteServerStore.getState().setActiveRemoteTextModelId(null); } catch { /* remote store not ready */ }
+    require('./appStore').useAppStore.getState().setActiveModelId(modelId);
+    try {
+      const hooks = require('../bootstrap/hookRegistry');
+      hooks.callHook(hooks.HOOKS.agentModelChosen, modelId);
+    } catch { /* hook registry not loaded */ }
+  },
+  setRemote: async (serverId, modelId) => {
+    const manager = require('../services/remoteServerManager') as typeof import('../services/remoteServerManager');
+    await manager.remoteServerManager.setActiveRemoteTextModel(serverId, modelId);
+  },
+});

@@ -70,7 +70,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
 export const BESIDE_TITLES: Record<BesideScreen, string> = {
   CodePreview: 'Preview', Artifacts: 'Artifacts', DocumentPreview: 'Document', ProjectDocuments: 'Project documents',
-  Chat: 'Assistant', FieldCalc: 'Field calculators', CodeSandbox: 'Code sandbox', Database: 'Data', TaskCenter: 'Tasks', Widget: 'Tool',
+  Chat: 'Shelly', FieldCalc: 'Field calculators', CodeSandbox: 'Code sandbox', Database: 'Data', TaskCenter: 'Tasks', Widget: 'Tool',
 };
 
 /** Has no full-screen route of its own (only shown beside). */

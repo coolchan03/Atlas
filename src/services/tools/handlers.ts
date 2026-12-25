@@ -1,10 +1,11 @@
+import { registerWebPageReader } from './webPageReader';
 import { logIgnored } from '../../utils/logIgnored';
 import { randomNumber, rollDice } from './randomTool';
 import { Platform } from 'react-native';
 import { runStudyTool } from '../../study/studyTools';
 import { noteStage } from '../../atlasTools/stageTimes';
 import DeviceInfo from 'react-native-device-info';
-import { ToolCall, ToolResult } from './types';
+import { ToolCall, ToolResult, ToolOutput, ToolAttachment } from './types';
 import type { RagSearchResult } from '../rag';
 import logger from '../../utils/logger';
 import { diagnosticChatError } from './chatPrivacy';
@@ -18,44 +19,66 @@ import { addSource, findUpdates, resolverFor } from '../../standards/updates';
 import { caseStatus } from '../../standards/caseStatus';
 import { profileFor } from '../../standards/profiles';
 export { braveSearch };
-import { forceHttps, isBlockedUrl } from './urlSafety';
+import { fetchPublicUrl, forceHttps, isBlockedUrl } from './urlSafety';
+import { parseBoundedHtml, readResponseTextCapped } from '../../utils/boundedHtml';
 import { evaluateExpression } from '../../utils/arithmetic';
 import { runCodingTask } from '../../coding/codingTool';
 import { runCodingTests } from '../../coding/sandboxTestRunner';
 import { PERSON_TOOL_NAMES } from './personTools';
 import { RESUME_TOOL_IDS, runResumeTool } from '../../resume/resumeTools';
-import { WORK_TOOL_IDS, runWorkTool } from './workTools';
+import { WORK_TOOL_IDS, runReceiptImageTool, runReviewSkillDeepTool, runWorkTool } from './workTools';
 import { ROLE_TOOL_IDS, runRoleTool } from '../../roles/roleTools';
-import { PLAN_FIRST_MESSAGE, hasPlan, markPlanned } from '../../coding/bigTaskPlan';
-import { isBigTask } from '../../coding/codingChat';
+import { markPlanned } from '../../coding/bigTaskPlan';
 import { pathForChat } from '../../coding/workFolder';
 import { EXTRA_TOOL_IDS, runExtraTool } from './extraTools';
 import { runManageDocument } from '../../documents/manageDocument';
 import { STORY_BIBLE_TOOL_IDS, runStoryBibleTool } from './storyBibleTool';
+import { runDeepResearchTool } from '../deepResearch';
+import { runDelegateTask } from '../../agents/delegateTask';
+import { runSaveSkillTool } from '../../skills/saveSkillTool';
+import { CHECKPOINT_TOOL_IDS, runCheckpointTool } from './checkpointTool';
+import { SSH_TOOL_IDS, runSshTool } from '../../remote/sshTool';
+import { X_SEARCH_TOOL_IDS, runXSearchTool } from './xSearch';
+import { EXPORT_TRAJECTORY_TOOL_IDS, runExportTrajectoryTool } from './exportTrajectoryTool';
 
-function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
+function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string; attachments?: ToolAttachment[] }): ToolResult {
   const durationMs = Date.now() - start;
   noteStage('tools', durationMs);
-  return { toolCallId: call.id, name: call.name, content: opts.content, error: opts.error, durationMs };
+  return {
+    toolCallId: call.id, name: call.name, content: opts.content, error: opts.error, durationMs,
+    ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
+  };
 }
 
 export async function executeToolCall(call: ToolCall): Promise<ToolResult> {
   const start = Date.now();
   try {
-    const content = await dispatchTool(call);
-    return makeResult(call, start, { content });
+    const out = await dispatchTool(call);
+    if (typeof out === 'string') return makeResult(call, start, { content: out });
+    return makeResult(call, start, { content: out.content, attachments: out.attachments });
   } catch (error: any) {
     logger.error(`[Tools] Error executing ${call.name}:`, diagnosticChatError(call.context?.conversationId, error));
     return makeResult(call, start, { content: '', error: error.message || 'Tool execution failed' });
   }
 }
 
-async function dispatchTool(call: ToolCall): Promise<string> {
+async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   // Off-grid mode is enforced here, where tools actually run, not only when a
   // chat builds its tool list (remote providers, learning and other callers too).
   if (call.signal?.aborted) throw new Error(`The "${call.name}" tool was cancelled before it ran.`);
   if (NETWORK_TOOLS.includes(call.name) && offGridOn()) {
     return 'Off-grid mode is on, so internet tools are off. Answer from the offline library and what you know, and say the answer was not checked online.';
+  }
+  if (call.name === 'deep_research') return runDeepResearchTool(call.arguments ?? {});
+  if (call.name === 'delegate_task') return runDelegateTask(call.arguments ?? {}, { conversationId: call.context?.conversationId, projectId: call.context?.projectId, signal: call.signal });
+  if (call.name === 'save_skill') return runSaveSkillTool(call.arguments ?? {});
+  if (call.name === 'improve_skill') return runImproveSkill(call);
+  if (CHECKPOINT_TOOL_IDS.has(call.name)) return runCheckpointTool(call.name, call.arguments ?? {});
+  if (SSH_TOOL_IDS.has(call.name)) return runSshTool(call.name, call.arguments ?? {});
+  if (X_SEARCH_TOOL_IDS.has(call.name)) return runXSearchTool(call.arguments ?? {});
+  if (EXPORT_TRAJECTORY_TOOL_IDS.has(call.name)) return runExportTrajectoryTool(call.arguments ?? {}, call.context?.conversationId);
+  if (call.name === 'write_book' || call.name === 'start_long_run') {
+    return (await import('../../assistant/longTaskTools')).runLongTaskTool(call.name, call.arguments ?? {}, call.context);
   }
   if (EXTRA_TOOL_IDS.has(call.name)) return runExtraTool(call.name, call.arguments ?? {}, call.context);
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
@@ -66,7 +89,14 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'morning_digest') return (await import('../../digest/gather')).morningDigestText();
   if (PERSON_TOOL_NAMES.has(call.name)) return (await import('./personTools')).runPersonTool(call);
   if (RESUME_TOOL_IDS.has(call.name)) return runResumeTool(call.name, call.arguments ?? {});
-  if (call.name === 'step_plan') markPlanned(call.context?.conversationId); // the plan-first rule for coding_task reads this
+  if (call.name === 'step_plan') {
+    const plan = runWorkTool(call.name, call.arguments ?? {});
+    // Only a saved plan counts for the plan-first rule; a refused plan must not unlock a big coding_task.
+    markPlanned(call.context?.conversationId);
+    return plan;
+  }
+  if (call.name === 'review_skill') return runReviewSkillDeepTool(String(call.arguments?.text ?? ''));
+  if (call.name === 'read_receipt' && (call.arguments?.image || call.arguments?.image_base64)) return runReceiptImageTool(call.arguments ?? {});
   if (WORK_TOOL_IDS.has(call.name)) return runWorkTool(call.name, call.arguments ?? {});
   if (ROLE_TOOL_IDS.has(call.name)) return runRoleTool(call.name, call.arguments ?? {});
   if (STORY_BIBLE_TOOL_IDS.has(call.name)) return runStoryBibleTool(call);
@@ -88,6 +118,8 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     if (!conversation) throw new Error('This chat no longer exists; no skill was loaded.');
     const skill = (require('../../skills/agentSkills') as typeof import('../../skills/agentSkills')).findChatSkill(conversation, name);
     if (!skill) throw new Error(`The skill "${name}" is not enabled for this chat.`);
+    const page = Number(call.arguments?.page);
+    if (Number.isFinite(page) && page > 0) return require('../../skills/selectSkills').skillPage(skill, page);
     return require('../../skills/selectSkills').skillInstructions(
       skill, String(call.arguments?.request ?? ''),
       require('../../stores/appStore').useAppStore.getState().settings.contextLength || 4096,
@@ -114,14 +146,19 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'coding_task') {
     const task = requireString(call, 'task');
     if (!task) throw new Error('Missing required parameter: task');
-    // A big job needs a plan first. Without a chat there is nothing to plan in, so the rule applies to chats only.
     const chatId = call.context?.conversationId;
-    if (chatId && isBigTask(task) && !hasPlan(chatId)) return PLAN_FIRST_MESSAGE;
     const remember = typeof call.arguments?.remember === 'string' ? call.arguments.remember : undefined;
     const testFirst = call.arguments?.test_first === true
       ? { command: typeof call.arguments.test_command === 'string' ? call.arguments.test_command : '', runTests: (command: string) => runCodingTests(command, chatId) }
       : undefined;
     return runCodingTask(task, { projectId: call.context?.projectId, conversationId: chatId, remember, testFirst, review: call.arguments?.review === true });
+  }
+  if (call.name === 'edit_calendar_event') {
+    return DT.editCalendarEvent({
+      ref: String(call.arguments?.ref ?? ''), match: String(call.arguments?.match_title ?? ''),
+      title: String(call.arguments?.title ?? ''), start: String(call.arguments?.start ?? ''), end: String(call.arguments?.end ?? ''),
+      location: String(call.arguments?.location ?? ''), description: String(call.arguments?.description ?? ''),
+    });
   }
   switch (call.name) {
     case 'web_search': {
@@ -269,7 +306,8 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     case 'remember': {
       const f = requireString(call, 'fact');
       if (!f) throw new Error('Missing required parameter: fact');
-      return call.context?.projectId ? DT.rememberFact(f, call.context.projectId) : DT.rememberFact(f);
+      const localReply = call.context?.projectId ? await DT.rememberFact(f, call.context.projectId) : await DT.rememberFact(f);
+      return rememberInExternal(f, localReply);
     }
     case 'read_url': {
       const url = requireString(call, 'url');
@@ -283,6 +321,36 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     }
     default:
       throw new Error(`Unknown tool: ${call.name}`);
+  }
+}
+
+/** Asks the loaded model to write short lessons for an installed skill; the person confirms before it is saved. */
+async function runImproveSkill(call: ToolCall): Promise<string> {
+  const { runImproveSkillTool } = require('../../skills/improveSkillTool') as typeof import('../../skills/improveSkillTool'); // NOSONAR
+  const { useChatStore } = require('../../stores/chatStore') as typeof import('../../stores/chatStore'); // NOSONAR
+  const convo = useChatStore.getState().conversations.find((c) => c.id === call.context?.conversationId);
+  const messages = (convo?.messages ?? [])
+    .filter((m) => m.role === 'user' || m.role === 'assistant')
+    .map((m) => ({ role: m.role as string, content: typeof m.content === 'string' ? m.content : '' }));
+  const { askActiveModel } = require('../activeModel') as typeof import('../activeModel'); // NOSONAR
+  const ask = async (system: string, user: string): Promise<string> => (await askActiveModel([
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ])).content;
+  return runImproveSkillTool(call.arguments ?? {}, { messages, ask });
+}
+
+/** Also saves a remembered fact in the chosen external memory provider. Local memory is already saved, so it is skipped. */
+async function rememberInExternal(fact: string, localReply: string): Promise<string> {
+  const failed = (reason: string): string =>
+    `${localReply}\nThe external memory provider did not save this fact: ${reason}`;
+  try {
+    const memory = require('../../memory/memoryProviders') as typeof import('../../memory/memoryProviders'); // NOSONAR
+    if (memory.useMemoryProviderSettings.getState().provider === 'local') return localReply;
+    const outcome = await memory.rememberExternal(fact);
+    return outcome.ok ? `${localReply}\n${outcome.note}` : failed(outcome.note || 'the provider gave no reason.');
+  } catch (error) {
+    return failed(error instanceof Error ? error.message : String(error));
   }
 }
 
@@ -389,12 +457,17 @@ async function handleGetDeviceInfo(infoType = 'all'): Promise<string> {
 }
 
 /** Block SSRF: reject private/loopback/link-local/cloud-metadata URLs. */
-function nodeToText(node: any): string {
+const SKIP_TEXT_TAGS = new Set(['script','style','nav','header','footer','aside','noscript','iframe','form','button','figure','picture','img','video','audio','svg','canvas']);
+const MAX_TEXT_NODES = 80_000;
+const MAX_TEXT_DEPTH = 80;
+
+function nodeToText(node: any, budget = { nodes: 0 }, depth = 0): string {
+  budget.nodes += 1;
+  if (budget.nodes > MAX_TEXT_NODES || depth > MAX_TEXT_DEPTH) return '';
   if (node.nodeType === 3) return node.text ?? '';
   const tag = (node.tagName ?? '').toLowerCase();
-  const skip = ['script','style','nav','header','footer','aside','noscript','iframe','form','button','figure','picture','img','video','audio','svg','canvas'];
-  if (skip.includes(tag)) return '';
-  const children = (node.childNodes ?? []).map(nodeToText).join('');
+  if (SKIP_TEXT_TAGS.has(tag)) return '';
+  const children = (node.childNodes ?? []).map((child: any) => nodeToText(child, budget, depth + 1)).join('');
   if (['h1','h2','h3'].includes(tag)) return `\n\n## ${children.trim()}\n`;
   if (tag === 'h4' || tag === 'h5' || tag === 'h6') return `\n\n### ${children.trim()}\n`;
   if (tag === 'p') return `\n\n${children.trim()}`;
@@ -406,8 +479,7 @@ function nodeToText(node: any): string {
 }
 
 function htmlToMarkdown(html: string): string {
-  const { parse } = require('node-html-parser'); // NOSONAR
-  const root = parse(html);
+  const root = parseBoundedHtml(html);
 
   // strip boilerplate
   ['script','style','nav','header','footer','aside','noscript','iframe','form','button'].forEach(
@@ -422,7 +494,7 @@ function htmlToMarkdown(html: string): string {
     ?? root.querySelector('body')
     ?? root;
 
-  return nodeToText(content)
+  return nodeToText(content, { nodes: 0 }, 0)
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
@@ -443,18 +515,19 @@ async function handleReadUrl(rawUrl: string, MAX_CHARS = 4000, signal?: AbortSig
   const timeout = setTimeout(() => controller.abort(), 15000);
   signal?.addEventListener?.('abort', () => controller.abort());
   try {
-    // On-device fetch + parse (privacy-preserving — no third-party proxy)
-    const response = await fetch(url, {
+    // On-device fetch + parse (privacy-preserving — no third-party proxy). Every DNS answer and redirect hop
+    // is checked by the same public-address rules as the browser tools (audit D04).
+    const response = await fetchPublicUrl(url, {
       signal: controller.signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
         'Accept': 'text/html, text/plain, */*',
       },
-    });
+    }, { resolveDns: true });
     // A public page can redirect to a private address: refuse what came from there.
     if (response.url && isBlockedUrl(response.url)) throw new Error('Blocked: the page redirected to a private or local network address');
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    const html = await response.text();
+    const html = await readResponseTextCapped(response);
     const text = htmlToMarkdown(html);
 
     if (!text) return `The page at ${url} returned no readable content.`;
@@ -528,3 +601,5 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
   return bytes < 1024 ** 3 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
+
+registerWebPageReader(readPage);

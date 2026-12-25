@@ -348,7 +348,9 @@ export const AppSheet: React.FC<AppSheetProps> = ({
               </Text>
               <TouchableOpacity
                 onPress={onHeaderClosePress || dismiss}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={closeLabel}
+                style={styles.headerCloseButton}
               >
                 <Text style={styles.headerClose}>{closeLabel}</Text>
               </TouchableOpacity>

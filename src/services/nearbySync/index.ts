@@ -12,10 +12,12 @@ import { keepRemovedItems } from './removedItems';
 import { applyTombstones, captureRemovals, combineTombstones, emptyTombstones, readTombstones, validateTombstones } from './tombstones';
 import type { Tombstones, SyncKind } from './tombstones';
 import { applyStores, localStores } from './stores';
+import { localAgentMemorySync, mergeAgentMemorySync, stripAgentMemories } from './memorySync';
 import { applySecrets, localSecrets } from './secrets';
 import { audioOnPhone, receiveAudio, sendMissingAudio } from './audio';
 import { audioChunk, docPiece, voiceRefChunk } from './payloads';
 import { syncLog } from './syncLog';
+import { registerForgetDeletion } from './undoRegistry';
 import { receiveVoiceRef, sendMissingVoiceRefs, voiceRefsOnPhone } from './voiceReferences';
 import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, receiveDocInfo, sendMissingDocs, INLINE_BYTES } from './projectDocs';
 import { useRecordings } from '../../atlasRecorder/store';
@@ -41,6 +43,8 @@ export interface NearbyStatus {
   deviceId: string;
   peers: Peer[];
   lastSync?: string;
+  /** Items the other phone deleted that were moved to Recently deleted on this phone. */
+  lastRemoved?: string;
   lastError?: string;
   syncing: boolean;
   /** A big document moving between the phones; `receiving` is the phone getting it, which does not know how many follow. */
@@ -160,7 +164,8 @@ class NearbySyncService {
       .filter(c => !c.isPrivate && !c.pinVerifier && !c.protectedBlob &&
         (!c.projectId || allowed.has(c.projectId)))
       .map(c => ({ ...c, messages: c.messages.map(m => ({ ...m, audioPath: undefined })) }));
-    const agents = useAgentStore.getState().agents;
+    const agentList = useAgentStore.getState().agents;
+    const agents = stripAgentMemories(agentList);
     // One missing attachment, or more files than the size limit, must not stop chats, settings and
     // recordings from syncing: send everything else and say the files were skipped.
     let files: Awaited<ReturnType<typeof collectProjectFiles>> = [];
@@ -178,7 +183,7 @@ class NearbySyncService {
     const recordings = useRecordings.getState().recordings;
     return {
       version: 1, sourceId: this.deviceId, at: markSent(), projects: [...projects, ...lockedProjects],
-      conversations: [...conversations, ...lockedChats], agents, files, deleted: this.deleted,
+      conversations: [...conversations, ...lockedChats], agents, agentMemory: localAgentMemorySync(agentList), files, deleted: this.deleted,
       stores: await localStores(), audio: await audioOnPhone(recordings.map(r => r.id)),
       voiceRefs: await voiceRefsOnPhone().catch(() => []),
       docs: await docsOnPhone(projects.map(p => p.id)).catch(() => []),
@@ -240,7 +245,7 @@ class NearbySyncService {
       applyTombstones(useProjectStore.getState().projects, combined.projects),
       applyTombstones(remote.projects, combined.projects), isProtectedProjectUnlocked);
     const projectIds = new Set(nextProjects.items.filter(p => !p.pinVerifier && !p.protectedBlob).map(p => p.id));
-    keepRemovedItems(combined);
+    const removed = keepRemovedItems(combined);
     const nextChats = mergeConversations(
       applyTombstones(useChatStore.getState().conversations, combined.conversations),
       applyTombstones(remote.conversations.filter(c => !c.projectId || projectIds.has(c.projectId) || c.pinVerifier),
@@ -253,6 +258,9 @@ class NearbySyncService {
       useProjectStore.setState({ projects: nextProjects.items });
       useChatStore.setState({ conversations: nextChats.items });
       useAgentStore.setState({ agents: nextAgents.items });
+      // Agent memory merges after the agents, only into the matching owner agent (audit AG14).
+      const memory = mergeAgentMemorySync(useAgentStore.getState().agents, remote.agentMemory);
+      if (memory.changedAgents.length) useAgentStore.setState({ agents: memory.agents });
       this.deleted = combined;
     } finally { this.applyingRemote = false; }
     await AsyncStorage.setItem(DELETED_PREF, JSON.stringify(this.deleted));
@@ -262,7 +270,7 @@ class NearbySyncService {
     // API keys last, once the remote servers they belong to are here.
     if (this.shareSecrets) await applySecrets(remote.secrets);
     syncLog(this.deviceId, remote.sourceId, `applied chats=${nextChats.items.length} projects=${nextProjects.items.length} agents=${nextAgents.items.length} files=${remote.files?.length ?? 0}`);
-    this.publish({ lastSync: sharedSyncTime(remote.at), lastError: this.fileNote });
+    this.publish({ lastSync: sharedSyncTime(remote.at), lastRemoved: removed, lastError: this.fileNote });
   }
   private async incoming(message: Incoming) {
     let ownsBusy = false;
@@ -471,6 +479,7 @@ class NearbySyncService {
   }
 }
 export const nearbySync = new NearbySyncService();
+registerForgetDeletion((kind, id) => nearbySync.forgetDeletion(kind, id));
 
 export const qrScanAvailable = Platform.OS === 'android' && Boolean(NativeModules.AtlasQrScanner);
 

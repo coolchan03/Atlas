@@ -1,13 +1,14 @@
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 
 export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   startsWrap: { marginTop: SPACING.md, gap: SPACING.xs },
   startsLabel: { ...TYPOGRAPHY.meta, color: colors.textMuted, marginHorizontal: SPACING.lg },
-  startsRow: { gap: SPACING.sm, paddingHorizontal: SPACING.lg },
+  startsRow: { gap: SPACING.sm, paddingLeft: SPACING.lg, paddingRight: SPACING.xxl, paddingVertical: SPACING.xs },
   start: {
-    flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs,
-    paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
+    flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: SPACING.xs,
+    minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
   startText: { ...TYPOGRAPHY.bodySmall, color: colors.text },
   container: {
@@ -27,8 +28,11 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     zIndex: 1,
   },
   backButton: {
-    padding: SPACING.xs,
-    marginRight: SPACING.md,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    marginRight: SPACING.sm,
   },
   headerCenter: {
     flex: 1,
@@ -56,7 +60,10 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flex: 1,
   },
   editButton: {
-    padding: SPACING.sm,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   projectInfo: {
     padding: SPACING.lg,
@@ -92,11 +99,13 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: SPACING.sm,
+    flexShrink: 1 as const,
   },
   sectionTitle: {
     ...TYPOGRAPHY.h3,
     color: colors.text,
     fontWeight: '400' as const,
+    flexShrink: 1 as const,
   },
   sectionCount: {
     ...TYPOGRAPHY.labelSmall,
@@ -110,9 +119,14 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: SPACING.sm,
+    flexShrink: 0 as const,
+    marginLeft: SPACING.sm,
   },
   navIcon: {
-    marginLeft: SPACING.xs,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   sectionList: {
     maxHeight: 260,
@@ -195,24 +209,11 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     color: colors.textSecondary,
   },
   footer: {
+    marginTop: SPACING.sm,
     padding: SPACING.lg,
+    gap: SPACING.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center' as const,
-    alignItems: 'center' as const,
-  },
-  errorText: {
-    ...TYPOGRAPHY.body,
-    color: colors.textSecondary,
-    marginBottom: SPACING.md,
-  },
-  errorLink: {
-    ...TYPOGRAPHY.body,
-    color: colors.primary,
-    fontWeight: '400' as const,
   },
   deleteAction: {
     backgroundColor: colors.errorBackground,
@@ -238,6 +239,7 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   kbDocRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    minHeight: SIZES.touchTarget + 4,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
     borderBottomWidth: 1,
@@ -256,7 +258,10 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     color: colors.textMuted,
   },
   kbDocDelete: {
-    padding: SPACING.sm,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginLeft: SPACING.sm,
   },
 });

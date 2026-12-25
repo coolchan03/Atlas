@@ -14,5 +14,5 @@ export type SlideEditResult = { ok: true; files: SlideFiles; changed: number } |
 export function editSlides(files: SlideFiles, edits: ExactEdit[]): SlideEditResult {
   const result = editRuns(files, 'slide', edits);
   if (result.ok) return result;
-  return { ok: false, reason: result.reason.replace('did not match. The old text has to be inside one paragraph, exactly as written there.', 'did not match any slide text. The old text has to be inside one paragraph of a slide, exactly as written there.') };
+  return { ok: false, reason: result.reason.replace('did not match. The old text has to be inside one paragraph, exactly as written there.', 'did not match any slide or notes text. The old text has to be inside one paragraph, exactly as written there.') };
 }

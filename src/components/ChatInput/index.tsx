@@ -1,6 +1,7 @@
 import { composerKeyHandler } from './composerKeys';
 import React, { useState, useRef, useEffect } from 'react';
 import { useChatDrafts, recoverDraft, NEW_CHAT_DRAFT } from '../../chats/draftStore';
+import { clearHeldPaste } from '../../chats/longPasteStore';
 import { useQuoteDraft } from '../../utils/quoteDraft';
 import { insertSavedPrompt } from '../../prompts/policy';
 import { RewriteButton } from '../RewriteButton';
@@ -35,6 +36,8 @@ import { useDesktopFileDrop } from './useDesktopFileDrop';
 interface ChatInputProps {
   /** Text put in the box when it appears (a project's quick start); the person edits and sends it. */
   starterText?: string;
+  /** Changes on every tap of an example task, so tapping the same example again fills the box again. */
+  starterNonce?: number;
   onSend: (message: string, attachments?: MediaAttachment[], imageMode?: ImageModeState) => void;
   onStop?: () => void;
   disabled?: boolean;
@@ -146,6 +149,7 @@ function toggleSendMode(current: 'queue' | 'interrupt', update: (patch: { sendWh
 
 export const ChatInput: React.FC<ChatInputProps> = ({
   starterText,
+  starterNonce,
   onSend,
   onStop,
   disabled,
@@ -176,16 +180,18 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [message, setMessage] = useState(() => starterText ?? (privateChat ? '' : recoverDraft(draftKey)));
   const previousPrivate = useRef(privateChat);
   const previousDraftKey = useRef(draftKey);
-  const longPaste = useLongPaste(() => setAlertState(showAlert('Too long', 'That is more than a million characters in one message. Put it in a file instead.', [{ text: 'OK', onPress: () => setAlertState(hideAlert()) }])));
+  const longPaste = useLongPaste(() => setAlertState(showAlert('Too long', 'That is more than a million characters in one message. Put it in a file instead.', [{ text: 'OK', onPress: () => setAlertState(hideAlert()) }])), privateChat ? undefined : draftKey);
   const onType = (text: string) => setMessage(longPaste.take(text) ? '' : text);
-  useEffect(() => { if (starterText) setMessage(starterText); }, [starterText]);
+  useEffect(() => { if (starterText) setMessage(starterText); }, [starterText, starterNonce]);
   useEffect(() => {
     if (privateChat) {
       if (!previousPrivate.current) {
         setMessage(starterText ?? '');
         useChatDrafts.getState().setDraft(previousDraftKey.current, '');
+        void clearHeldPaste(previousDraftKey.current);
       }
       useChatDrafts.getState().setDraft(draftKey, '');
+      void clearHeldPaste(draftKey);
     } else if (previousPrivate.current) {
       setMessage(starterText ?? '');
       useChatDrafts.getState().setDraft(draftKey, '');
@@ -265,6 +271,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     if (!canSend) return;
     triggerHaptic('impactMedium');
     onSend(longPaste.compose(message), attachments.length > 0 ? attachments : undefined, imageMode);
+    // Clear the saved draft now. Sending the first message of a new chat replaces this composer with the new chat's own
+    // composer before the save effect below can run, so without this the sent text would come back in the next new chat.
+    useChatDrafts.getState().setDraft(draftKey, '');
     setMessage('');
     longPaste.clear();
     clearAttachments();

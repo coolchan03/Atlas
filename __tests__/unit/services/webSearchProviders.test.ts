@@ -9,6 +9,9 @@ const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body, 
 const fail = (status: number) => ({ ok: false, status, json: async () => ({}), text: async () => '' }) as unknown as Response;
 const ddgHtml = '<div class="result results_links"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fa&rut=1">Example &amp; A</a><a class="result__snippet">A <b>snippet</b> here</a></div><div class="result__body"><a class="result__a" href="https://duckduckgo.com/y.js?ad=1">Ad</a></div><div class="result__body"><a class="result__a" href="//other.org/x">Other</a></div><div class="result__body">no link</div>';
 const mojeekHtml = '<li class="r1"><a class="title" href="https://example.com/a?utm=1">Example A</a><p class="s">Mojeek <i>text</i></p></li><li class="r "><h2><a href="https://m.org/b">Mojeek B</a></h2></li><li class="r2">nothing</li>';
+const bingRss = '<rss><channel><item><title>Bing &amp; Result</title><link>https://bing.example/one</link><description>Bing snippet &lt;b&gt;bold&lt;/b&gt;</description></item><item><title>No link</title><link>javascript:void(0)</link><description>x</description></item></channel></rss>';
+const newsRss = '<rss><channel><item><title>Storm &amp; Rain - Daily News</title><link>https://news.example/storm</link><description>&lt;a href="https://news.example/x"&gt;Storm &amp;amp; Rain&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font&gt;Daily News&lt;/font&gt;</description></item></channel></rss>';
+const botCheckHtml = '<html><head><title>Captcha</title></head><body>Please verify you are human</body></html>';
 const brave = jest.fn();
 const state = (over: Partial<ReturnType<typeof useSearchSettings.getState>>) => useSearchSettings.setState({ provider: 'meta', searxngUrl: '', keys: {}, results: 5, ...over } as never);
 let fetchMock: jest.Mock;
@@ -71,6 +74,38 @@ describe('web search providers', () => {
     state({ provider: 'tavily', keys: { tavily: 'k3' } });
     fetchMock.mockResolvedValue(ok({ results: [{ title: 'T', url: 'https://t.org', content: 'tav' }] }));
     expect((await searchWeb('q', brave)).results[0].snippet).toBe('tav'); expect(fetchMock.mock.calls.at(-1)![1].headers.Authorization).toBe('Bearer k3');
+  });
+  it('reads Bing results from its RSS page, and keeps web links only', async () => {
+    state({ provider: 'duckduckgo' });
+    fetchMock.mockImplementation(async (url: string) => (url.includes('bing.com') ? ok(bingRss) : ok('<html></html>')));
+    brave.mockResolvedValue([]);
+    const out = await searchWeb('example', brave);
+    expect(out.provider).toBe('meta');
+    expect(out.results[0]).toMatchObject({ title: 'Bing & Result', url: 'https://bing.example/one' });
+    expect(out.results[0].snippet).toContain('Bing snippet bold');
+    expect(out.results.some((r) => r.url === 'javascript:void(0)')).toBe(false);
+  });
+  it('asks Google News for questions about now, and reads its escaped headlines', async () => {
+    state({ provider: 'meta' });
+    brave.mockResolvedValue([]);
+    fetchMock.mockImplementation(async (url: string) => (url.includes('news.google.com') ? ok(newsRss) : fail(500)));
+    const out = await searchWeb('weather forecast tomorrow', brave);
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('news.google.com'))).toBe(true);
+    expect(out.results[0]).toMatchObject({ title: 'Storm & Rain - Daily News', url: 'https://news.example/storm' });
+    expect(out.results[0].snippet).toContain('Storm & Rain Daily News');
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(async (url: string) => (url.includes('news.google.com') ? ok(newsRss) : ok('<html></html>')));
+    brave.mockResolvedValue([]);
+    await searchWeb('quantum tunnelling', brave);
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('news.google.com'))).toBe(false);
+  });
+  it('treats a bot-check page as blocked, not as empty results, so the next engine answers', async () => {
+    state({ provider: 'duckduckgo' });
+    fetchMock.mockImplementation(async (url: string) => (url.includes('duckduckgo') ? ok(botCheckHtml) : ok('<html></html>')));
+    brave.mockResolvedValue([{ title: 'Brave Backup', url: 'https://b.example', snippet: 's' }]);
+    const out = await searchWeb('q', brave);
+    expect(out.provider).toBe('brave');
+    expect(out.notes[0]).toMatch(/duckduckgo: DuckDuckGo blocked/);
   });
   it('duckduckgo and brave back each other up, and "no results" is noted', async () => {
     state({ provider: 'duckduckgo' });

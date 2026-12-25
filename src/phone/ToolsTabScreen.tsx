@@ -4,5 +4,10 @@
  */
 import React from 'react';
 import { ToolsLibraryScreen } from '../toolsLibrary/ToolsLibraryScreen';
+import { useShellNav } from '../design/useShellNav';
 
-export const ToolsTabScreen: React.FC = () => <ToolsLibraryScreen />;
+export const ToolsTabScreen: React.FC = () => {
+  const shell = useShellNav();
+  // On a phone the tab's own top bar already shows "Tools", so the library hides its own header and top inset.
+  return <ToolsLibraryScreen phoneTab={shell.kind === 'phone'} />;
+};

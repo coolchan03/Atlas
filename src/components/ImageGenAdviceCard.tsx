@@ -7,6 +7,7 @@ import { TYPOGRAPHY, SPACING } from '../constants';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useAppStore } from '../stores';
 import { getImageGenAdvice } from '../utils/imageGenAdvice';
+import { currentTarget } from '../platform/featureSupport';
 
 /**
  * In-chat advisory for the GPU (mnn) image path — where the device has no compatible NPU,
@@ -41,7 +42,9 @@ export const ImageGenAdviceCard: React.FC = () => {
         </AnimatedPressable>
       </View>
       <Text style={styles.intro}>
-        This device generates on the GPU (no compatible NPU), so quality and speed depend on these settings.
+        {currentTarget() === 'android'
+          ? 'This device generates on the GPU (no compatible NPU), so quality and speed depend on these settings.'
+          : 'This device generates on the GPU, so quality and speed depend on these settings.'}
       </Text>
       {advice.raiseSteps && (
         <View style={styles.tipRow} testID="image-gen-advice-steps">

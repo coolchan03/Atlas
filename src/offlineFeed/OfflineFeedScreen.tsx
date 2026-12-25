@@ -81,14 +81,14 @@ export const OfflineFeedScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title="Offline feed" />
       <ScrollView contentContainerStyle={styles.body} testID="offline-feed-screen">
-        <Text style={styles.hint}>Name a theme. The model writes channels and posts about it. Nothing is fetched and nothing is real.</Text>
+        <Text style={styles.hint}>Name a theme. The model invents channels, people and posts about it. Nothing is fetched and nothing is real.</Text>
         <Button
           title={busy ? 'Writing…' : 'Start a random feed'}
           disabled={busy}
           onPress={() => { void generate(SUBREDDITS[Math.floor(Math.random() * SUBREDDITS.length)]); }}
           testID="offline-feed-random"
         />
-        <Text style={styles.hint}>Or start with a random subreddit and a new cast of users.</Text>
+        <Text style={styles.hint}>Or start with a random invented community and a new invented cast of people.</Text>
         <TextInput
           value={topic}
           onChangeText={setTopic}

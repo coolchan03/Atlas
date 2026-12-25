@@ -47,6 +47,24 @@ it('pastes a skill, previews it, adds it, switches it off and removes it', async
   expect(useSkills.getState().skills[0].enabled).toBe(false);
 });
 
+it('adds a skill from an https address after showing the preview', async () => {
+  installNativeBoundary({ fs: true });
+  const { render, fireEvent, waitFor } = requireRTL();
+  const React = require('react');
+  const { SkillsScreen } = require('../../../src/skills/SkillsScreen');
+  const { useSkills } = require('../../../src/skills/skillsStore');
+  useSkills.setState({ skills: [] });
+  (global as any).fetch = jest.fn(async () => ({ ok: true, status: 200, text: async () => SKILL.replace('Trip Planner', 'Link Planner') }));
+  const screen = render(React.createElement(SkillsScreen));
+  fireEvent.press(screen.getByTestId('skill-add-own'));
+  fireEvent.changeText(screen.getByTestId('skill-url'), 'https://example.com/SKILL.md');
+  fireEvent.press(screen.getByTestId('skill-url-preview'));
+  await waitFor(() => expect(screen.getByText('Add /link-planner?')).toBeTruthy());
+  fireEvent.press(screen.getByTestId('skill-add'));
+  expect(useSkills.getState().skills.map((s: any) => s.name)).toEqual(['link-planner']);
+  (global as any).fetch = undefined;
+});
+
 it('reads a SKILL.md the person picks, and warns about programs it expects', async () => {
   installNativeBoundary({ fs: true });
   const { render, fireEvent, waitFor } = requireRTL();
@@ -84,6 +102,29 @@ it('adds a ready-made skill from the library with one tap, and it then fits a ma
   await waitFor(() => expect(useSkills.getState().skills.map((s: any) => s.name)).toContain('summarize'));
   expect(screen.queryByTestId('library-skill-summarize')).toBeNull();
   expect(pickSkill('Please summarize this long article into the key points', useSkills.getState().skills)?.name).toBe('summarize');
+});
+
+it('imports a skill pack: several chosen SKILL.md files are previewed together and all added at once', async () => {
+  installNativeBoundary({ fs: true });
+  const { render, fireEvent, waitFor } = requireRTL();
+  const React = require('react');
+  const RNFS = require('react-native-fs');
+  const { SkillsScreen } = require('../../../src/skills/SkillsScreen');
+  const { useSkills } = require('../../../src/skills/skillsStore');
+  useSkills.setState({ skills: [] });
+  const dir = `${RNFS.DocumentDirectoryPath}/pack`;
+  await RNFS.writeFile(`${dir}/draft-email.md`, '---\nname: draft-email\ndescription: Write a short, clear email from rough notes.\n---\nAsk who it is for, then write the email.', 'utf8');
+  await RNFS.writeFile(`${dir}/tidy-notes.md`, '---\nname: tidy-notes\ndescription: Turn messy notes into a clean list.\n---\nGroup related items and give each a heading.', 'utf8');
+  mockPicked = ['draft-email.md', 'tidy-notes.md'].map((name) => ({ uri: `file://${dir}/${name}`, name }));
+
+  const screen = render(React.createElement(SkillsScreen));
+  fireEvent.press(screen.getByTestId('skill-add-own'));
+  fireEvent.press(screen.getByTestId('skill-pack-choose'));
+  await waitFor(() => expect(screen.getByTestId('skill-pack-preview')).toBeTruthy());
+  expect(screen.getByText('Add 2 skills?')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('skill-pack-add'));
+  expect(useSkills.getState().skills.map((s: any) => s.name).sort()).toEqual(['draft-email', 'tidy-notes']);
+  mockPicked = null;
 });
 
 it('groups the skills by what they are for, and only opens a group when asked', () => {

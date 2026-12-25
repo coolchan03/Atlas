@@ -1,8 +1,8 @@
+import { registerToolLoopRunner } from './toolLoopRegistry';
 import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-lines */
 /** Tool-calling generation loop. Extracted to keep generationService.ts under the max-lines limit. */
 import { llmService } from './llm';
-import { activeAgentOverrides } from '../stores/agentStore';
 import type { StreamToken } from './llm';
 import { liteRTService } from './litert';
 import { useChatStore, useRemoteServerStore, useAppStore } from '../stores';
@@ -12,7 +12,7 @@ import { createLoopGuard } from './toolLoopGuard';
 import { createCostBrake } from './runCostBrake';
 import { AVAILABLE_TOOLS } from './tools/registry';
 import { toolCallSchemaProblem } from './tools/toolSchema';
-import { withTimeout } from '../utils/withTimeout';
+import { withIdleTimeout } from '../utils/withTimeout';
 import { fileClaimNote } from './fileClaim';
 import type { ToolCall, ToolResult } from './tools/types';
 import { normalizeToolResult, toolErrorResult, toolResultModelContent } from './tools/toolResult';
@@ -24,18 +24,30 @@ import { isMcpEnabled } from './mcpContextBoost';
 import { selectToolsByEmbedding } from './toolEmbeddingRouter';
 import { providerRegistry } from './providers';
 import { getActiveEngineService, isRemoteTextModelActive } from './engines';
-import type { GenerationOptions, CompletionResult } from './providers/types';
+import { generateRemoteWithToolsFallback } from './remoteFallback';
 import logger from '../utils/logger';
-import { diagnosticChatError } from './tools/chatPrivacy';
+import { diagnosticChatError, isSessionOnlyChat } from './tools/chatPrivacy';
 import { parseGemmaNativeToolCalls, parseToolCallsFromText } from './toolCallParsing';
 import { LIBRARY_TOOL_IDS } from './researchLibrary/tools';
 import { buildDateContext, buildExactTimeNote, nowParts } from './toolLoopTime';
 import { runGatedTool } from './tools/toolGate';
+import { runHooks, blockedToolMessage } from '../extensions/hookRunner';
+import { asChatTool } from './backgroundWork';
+import { preApproveToolCalls } from './tools/toolBatchApproval';
 import * as live from './progress/liveProgress';
 import { describeToolCall, describeToolResult } from './progress/toolLines';
+import { formatStreamActivity } from './progress/streamActivity';
 import { startTurn } from './tools/fetchedText';
 import { trackToolAbort } from './tools/killSwitch';
-import { parseRecord } from '../utils/parseRecord';
+import { waitWhilePaused } from '../workcenter/replyControl';
+import { goalBackoffRemaining, goalBudgetReason, goalContinueMessage, MAX_GOAL_ROUNDS } from '../goals/goal';
+import { getActiveGoal, getGoal, stopGoalAtLimit, useGoalStore } from '../goals/goalStore';
+import { managedPlanNote, preflightAgentRequest, preflightGoalArgs, type AgentPreflight } from '../goals/agentPreflight';
+import { executionLedger } from '../execution';
+import { activateChatJob, activeJobIdFor, beginChatExecution, checkpointGoalRound, ensureGoalExecution, finishChatExecution, retireChatJob, runRecordedToolCall, updateGoalExecution } from '../execution/chatExecution';
+import { currentBackgroundNote } from '../execution/background';
+import { hydrateOutputStash } from './tools/outputStash';
+import { budgetForTier, type ModelTier } from './tools/modelToolBudget';
 export { parseToolCallsFromText };
 const MAX_TOOL_ITERATIONS = 3;
 const MAX_TOTAL_TOOL_CALLS = 5;
@@ -46,15 +58,71 @@ const RESEARCH_TOTAL_TOOL_CALLS = 12;
 // (token budget) still stop a run that goes nowhere. On the phone each round re-reads the whole context, so the budget is smaller.
 const CODING_TOOL_ITERATIONS = { remote: 24, local: 10 };
 const CODING_TOTAL_TOOL_CALLS = { remote: 40, local: 16 };
+// Agent mode handles longer multi-step work: give it more rounds and calls than an ordinary chat, still bounded.
+const AGENT_MODE_ITERATIONS = { remote: 12, local: 6 };
+const AGENT_MODE_TOTAL_TOOL_CALLS = { remote: 24, local: 12 };
 
 /** How many rounds and tool calls one turn may take. Pure, so the budget is tested without a model. */
-export function toolBudgetFor(enabledToolIds: string[], remote: boolean): { iterations: number; calls: number } {
+export function toolBudgetFor(enabledToolIds: string[], remote: boolean, agentMode = false): { iterations: number; calls: number } {
   if (enabledToolIds.includes('coding_task')) {
     const where = remote ? 'remote' : 'local';
     return { iterations: CODING_TOOL_ITERATIONS[where], calls: CODING_TOTAL_TOOL_CALLS[where] };
   }
+  if (agentMode) {
+    const where = remote ? 'remote' : 'local';
+    return { iterations: AGENT_MODE_ITERATIONS[where], calls: AGENT_MODE_TOTAL_TOOL_CALLS[where] };
+  }
   if (enabledToolIds.some((id) => (LIBRARY_TOOL_IDS as readonly string[]).includes(id))) return { iterations: RESEARCH_TOOL_ITERATIONS, calls: RESEARCH_TOTAL_TOOL_CALLS };
   return { iterations: MAX_TOOL_ITERATIONS, calls: MAX_TOTAL_TOOL_CALLS };
+}
+
+/** True when this chat has Agent mode on. A missing store or chat counts as off. */
+function isAgentModeChat(chatId: string | undefined): boolean {
+  if (!chatId) return false;
+  try {
+    const conv = useChatStore.getState().conversations.find((c) => c.id === chatId);
+    return conv?.agentMode === true;
+  } catch { return false; }
+}
+
+/** Runs the deterministic capability and planning preflight for an Agent Mode chat (candidate audit L04). */
+function agentPreflightFor(ctx: ToolLoopContext): AgentPreflight | null {
+  if (ctx.modelTier === 'tiny' || ctx.modelTier === 'small') return null;
+  if (!ctx.conversationId || !isAgentModeChat(ctx.conversationId)) return null;
+  try {
+    let hasGoal = false;
+    let remote = false;
+    try { hasGoal = !!getGoal(ctx.conversationId); } catch { /* goal store not ready */ }
+    try { remote = isUsingRemote(ctx.forceRemote) || !!ctx.modelTarget; } catch { /* engine state not ready */ }
+    return preflightAgentRequest({
+      text: getLastUserQuery(ctx.messages), agentMode: true, hasGoal,
+      enabledTools: ctx.enabledToolIds, platform: Platform.OS, remote,
+      consentApproved: ctx.agentConsentApproved === true,
+    });
+  } catch { return null; }
+}
+
+/** Prepares a goal-backed managed run for a clear multi-step Agent Mode request. Returns the preflight for this turn. */
+function prepareAgentRun(ctx: ToolLoopContext): AgentPreflight | null {
+  const preflight = agentPreflightFor(ctx);
+  if (!preflight?.shouldManage || !ctx.conversationId) return preflight;
+  try {
+    const result = useGoalStore.getState().run(ctx.conversationId, preflightGoalArgs(preflight));
+    if (result.goal) {
+      live.note(ctx.conversationId, `Managed plan ready with ${preflight.plan.length} steps. Budget: ${preflight.maxRounds} rounds and ${preflight.maxToolCalls} tool calls.`);
+    }
+  } catch { /* keep the ordinary Agent Mode loop if the goal store is not ready */ }
+  return preflight;
+}
+
+/** Adds the managed plan guidance as a system note without changing the visible chat or the person's message. */
+function withManagedPlan(messages: Message[], preflight: AgentPreflight | null): Message[] {
+  const note = preflight ? managedPlanNote(preflight) : '';
+  if (!note) return messages;
+  const message: Message = { id: `managed-plan-${Date.now()}`, role: 'system', content: note, timestamp: Date.now() };
+  const sysIndex = messages.findIndex((item) => item.role === 'system');
+  if (sysIndex < 0) return [message, ...messages];
+  return [...messages.slice(0, sysIndex + 1), message, ...messages.slice(sysIndex + 1)];
 }
 // On-device: above this many tools, run a fast routing pass to pick the relevant ones
 // before generating (small models can't fit many schemas in context). Tunable.
@@ -95,6 +163,12 @@ export interface ToolLoopContext {
   /** Reports the tool names sent to the model this turn (built-in + routed MCP/ext). */
   onToolsRouted?: (names: string[]) => void;
   forceRemote?: boolean;
+  /** Explicit remote server and model for this turn, so parallel workers do not share one global selection. */
+  modelTarget?: { serverId: string; modelId: string };
+  /** True after the person pressed Start run in the separate background or cost consent prompt. */
+  agentConsentApproved?: boolean;
+  /** W04 local model size tier; tiny and small models get fewer tools and no full Agent Mode. */
+  modelTier?: ModelTier;
 }
 function normalizeStreamChunk(data: StreamChunk): StreamToken {
   return typeof data === 'string' ? { content: data } : data;
@@ -116,21 +190,60 @@ function getLastUserQuery(messages: Message[]): string {
 export const TOOL_TIMEOUT_MS = 3 * 60 * 1000;
 /** Tools that legitimately run for minutes (they search and read many pages, or make media). */
 // Coding tools write, review and test in one call, and a shell command can be a full build or test run.
-const LONG_TOOL = /research|podcast|image|video|download|sync|backup|steps|coding|debug|shell/i;
+const LONG_TOOL = /research|podcast|image|video|download|sync|backup|steps|coding|debug|shell|delegate/i;
 export const toolTimeoutFor = (name: string): number => (LONG_TOOL.test(name) ? 10 * 60 * 1000 : TOOL_TIMEOUT_MS);
 
-const BUILT_IN_TOOL_IDS = new Set(AVAILABLE_TOOLS.map((t) => t.id));
+/** Read on first use, not at module load: the tool registry can load after this module through an import cycle. */
+let builtInToolIds: Set<string> | undefined;
+const isBuiltInTool = (name: string): boolean => (builtInToolIds ??= new Set(AVAILABLE_TOOLS.map((t) => t.id))).has(name);
 
-async function executeToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefined, chatId: string): Promise<ToolResult> {
+/** One tool call in this turn, kept for the "Why this answer" receipt. */
+export interface ToolReceiptEntry { name: string; status: 'ok' | 'error' | 'empty'; summary: string }
+const RECEIPT_MAX = 20;
+const RECEIPT_SUMMARY_CHARS = 160;
+let turnReceipt: ToolReceiptEntry[] = [];
+/** Clears the receipt for a new turn. */
+export const resetToolReceipt = (): void => { turnReceipt = []; };
+/** The tool calls of the current turn, in the order they ran. */
+export const toolReceiptThisTurn = (): ToolReceiptEntry[] => turnReceipt;
+
+function receiptSummary(text: string): string {
+  const one = text.replace(/\s+/g, ' ').trim();
+  return one.length > RECEIPT_SUMMARY_CHARS ? `${one.slice(0, RECEIPT_SUMMARY_CHARS - 1)}\u2026` : one;
+}
+
+/** Short plain-language record of one tool call: status plus a short summary, never the full output. */
+export function receiptForResult(name: string, result: Pick<ToolResult, 'status' | 'error' | 'content'>): ToolReceiptEntry {
+  const content = String(result.content ?? '').trim();
+  const status = result.status ?? (result.error ? 'error' : content ? 'ok' : 'empty');
+  if (status === 'error') return { name, status, summary: receiptSummary(result.error || 'It stopped with an error.') || 'It stopped with an error.' };
+  if (status === 'empty') return { name, status, summary: 'Nothing came back.' };
+  return { name, status, summary: receiptSummary(content) || 'Done.' };
+}
+
+/** Adds one tool result to this turn's receipt, in order, up to the cap. */
+export function recordToolReceipt(name: string, result: Pick<ToolResult, 'status' | 'error' | 'content'>): void {
+  if (turnReceipt.length >= RECEIPT_MAX) return;
+  turnReceipt = [...turnReceipt, receiptForResult(name, result)];
+}
+
+async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefined, chatId: string): Promise<ToolResult> {
   const exts = getToolExtensions();
   const ext = exts.find(e => e.canHandle(tc.name));
   const start = Date.now();
   tc.context = { ...tc.context, conversationId: chatId }; // so a tool can tell which chat it runs in (the plan-first rule uses it)
   // Authorization at the execution boundary: a built-in tool the model asks for that is not enabled for this chat is refused,
   // even if the model invented the call (the tool list sent to the model is only a hint, not the permission).
-  if (!ext && enabledToolIds && BUILT_IN_TOOL_IDS.has(tc.name) && !enabledToolIds.includes(tc.name)) {
+  const compactModel = (tc.context as { modelTier?: ModelTier } | undefined)?.modelTier === 'tiny'
+    || (tc.context as { modelTier?: ModelTier } | undefined)?.modelTier === 'small';
+  if (enabledToolIds && !enabledToolIds.includes(tc.name) && (isBuiltInTool(tc.name) || compactModel)) {
     logger.warn(`[ToolLoop] refused "${tc.name}": not enabled for this chat`);
     return toolErrorResult(tc, new Error(`The "${tc.name}" tool is not enabled for this chat, so it was not run.`), start);
+  }
+  // A tool name that matches no built-in tool and no connected server tool is never run and never asks the person.
+  if (!ext && !isBuiltInTool(tc.name)) {
+    logger.warn(`[ToolLoop] refused "${tc.name}": unknown tool`);
+    return toolErrorResult(tc, new Error(`The "${tc.name}" tool does not exist. Use only the tools offered in this chat.`), start);
   }
   // Arguments that do not match the tool's parameters are not run; the model is told what is wrong so it can call again.
   const schemaProblem = ext ? null : toolCallSchemaProblem(tc);
@@ -138,18 +251,40 @@ async function executeToolCallSafely(tc: ToolCall, enabledToolIds: string[] | un
     logger.warn(`[ToolLoop] refused "${tc.name}": arguments do not match its schema`);
     return toolErrorResult(tc, new Error(`The "${tc.name}" tool was not run: ${schemaProblem}. Call it again with arguments that match its parameters.`), start);
   }
+  // Saved hooks run before the tool: a pre_tool_call hook that exits with an error blocks the call. Hooks never throw.
+  const hookPayload = { tool: tc.name, arguments: (tc.arguments ?? {}) as Record<string, unknown>, conversationId: chatId };
+  const beforeHook = await runHooks('pre_tool_call', hookPayload);
+  if (beforeHook.blocked) return toolErrorResult(tc, new Error(blockedToolMessage(beforeHook, tc.name)), start);
   const controller = new AbortController();
   const untrack = trackToolAbort(controller);
   try {
     tc.signal = controller.signal;
-    const raw = await runGatedTool(tc, chatId, () => withTimeout(Promise.resolve(ext ? ext.execute(tc) : executeToolCall(tc)), toolTimeoutFor(tc.name), { what: `The "${tc.name}" tool`, onTimeout: () => controller.abort() }));
-    return normalizeToolResult(tc, raw);
+    // Pause holds the reply between tool steps; Stop aborts the signal and ends the wait (audit E06).
+    await waitWhilePaused(chatId, tc.signal);
+    const limit = toolTimeoutFor(tc.name);
+    // A long coding or shell call keeps going while its live steps and files keep changing; it stops when it stops moving.
+    // The chat reply is paused and waits for this tool, so a tool that needs the model itself runs its call beside the waiting reply.
+    const raw = await asChatTool(() => runGatedTool(tc, chatId, () => withIdleTimeout(Promise.resolve(ext ? ext.execute(tc) : executeToolCall(tc)), limit, {
+      what: `The "${tc.name}" tool`, onTimeout: () => controller.abort(), progress: () => live.progressMark(chatId), maxMs: limit * 3,
+    })));
+    const result = normalizeToolResult(tc, raw);
+    await runHooks('post_tool_call', { tool: tc.name, ok: result.status === 'ok', conversationId: chatId });
+    return result;
   } catch (err) {
     logger.error(`[ToolLoop] tool "${tc.name}" threw — surfacing as a typed error result`, diagnosticChatError(chatId, err));
+    await runHooks('post_tool_call', { tool: tc.name, ok: false, conversationId: chatId });
     return toolErrorResult(tc, err, start);
   } finally {
     untrack();
   }
+}
+
+/** Runs one tool call under the durable ledger and adds its outcome to this turn's receipt. */
+async function executeToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefined, chatId: string): Promise<ToolResult> {
+  const result = await runRecordedToolCall(tc, chatId, () => runToolCallSafely(tc, enabledToolIds, chatId));
+  recordToolReceipt(tc.name, result);
+  try { if (getActiveGoal(chatId)) useGoalStore.getState().countToolCall(chatId); } catch { /* goal store not available */ }
+  return result;
 }
 
 /** The text the person sees for this round: the final response, or what streamed before it. */
@@ -187,6 +322,14 @@ function stopRun(ctx: ToolLoopContext, reason: string): { interrupted: false } {
 
 async function executeToolCalls(ctx: ToolLoopContext, toolCalls: import('./tools/types').ToolCall[], loopMessages: Message[]): Promise<void> {
   const chatStore = useChatStore.getState();
+  const userMessage = getLastUserQuery(loopMessages);
+  for (const tc of toolCalls) {
+    tc.context = { ...tc.context, ...(ctx.projectId ? { projectId: ctx.projectId } : {}), conversationId: ctx.conversationId, userMessage, modelTier: ctx.modelTier } as typeof tc.context;
+  }
+  // Several tool calls in one reply get one approval prompt, and a call the person's own message asked for runs without one.
+  const batchController = new AbortController();
+  const untrackBatch = trackToolAbort(batchController);
+  try { await preApproveToolCalls(toolCalls, ctx.conversationId, batchController.signal); } finally { untrackBatch(); }
   for (const tc of toolCalls) {
     if (ctx.isAborted()) break;
     // Small models often call web_search with empty args — use user's message as fallback
@@ -196,7 +339,6 @@ async function executeToolCalls(ctx: ToolLoopContext, toolCalls: import('./tools
         tc.arguments = { ...tc.arguments, query: fallbackQuery };
       }
     }
-    if (ctx.projectId) tc.context = { projectId: ctx.projectId };
     ctx.callbacks?.onToolCallStart?.(tc.name, tc.arguments);
     const stepId = live.startStep(ctx.conversationId, describeToolCall(tc.name, tc.arguments));
     const result = await executeToolCallSafely(tc, ctx.enabledToolIds, ctx.conversationId);
@@ -206,9 +348,12 @@ async function executeToolCalls(ctx: ToolLoopContext, toolCalls: import('./tools
       id: `tool-result-${Date.now()}-${tc.id || tc.name}`, role: 'tool',
       content: toolResultModelContent(result), timestamp: Date.now(),
       toolCallId: tc.id, toolName: tc.name, generationTimeMs: result.durationMs,
+      // A tool picture (the screen screenshot) goes to the model for this turn only.
+      ...(result.attachments?.length ? { attachments: result.attachments } : {}),
     };
     loopMessages.push(toolResultMsg);
-    chatStore.addMessage(ctx.conversationId, toolResultMsg);
+    // Saved history keeps the text only, so old screenshots are not sent again on later turns.
+    chatStore.addMessage(ctx.conversationId, { ...toolResultMsg, attachments: undefined });
   }
 }
 const MAX_LLM_RETRIES = 4;
@@ -226,89 +371,28 @@ function isNonRetryableError(msg: string): boolean {
     // user and the loading state clears at once.
     || /failed to decode|evaluate chunks|invalid token/i.test(msg);
 }
-/** A server rejected the request because it couldn't compile the tool schemas into a
- *  grammar (llama.cpp: "failed to parse grammar" / "failed to initialize samplers").
- *  We can't know a server's grammar-compiler limits up front, so we detect it from the
- *  error and retry without tools rather than hard-failing the turn. Exported for tests. */
-function isToolGrammarError(msg: string): boolean {
-  return /parse grammar|initialize samplers/i.test(msg);
-}
-
-/** One remote generation attempt with the given tool set. */
-/** A stream that emitted at least one token before failing — carried on the rejection so
- *  callers know a retry would DUPLICATE already-streamed output into the same consumer. */
-type StreamedError = Error & { streamed?: boolean };
-
-function remoteGenerateOnce(
-  provider: any,
-  args: { messages: Message[]; tools: any[]; thinkingEnabled: boolean; onStream?: (data: StreamToken) => void; conversationId?: string },
-): Promise<{ fullResponse: string; toolCalls: ToolCall[] }> {
-  const { messages, tools, thinkingEnabled, onStream, conversationId } = args;
-  const settings = useAppStore.getState().settings;
-  const ov = activeAgentOverrides();
-  const options: GenerationOptions = { temperature: ov.temperature ?? settings.temperature, maxTokens: ov.maxTokens ?? settings.maxTokens, topP: ov.topP ?? settings.topP, tools, enableThinking: thinkingEnabled };
-  let _fullContent = '';
-  let streamed = false;
-  let toolCalls: ToolCall[] = [];
-  return new Promise((resolve, reject) => {
-    provider.generate(messages, options, {
-      onToken: (token: string) => { _fullContent += token; streamed = true; onStream?.({ content: token }); },
-      onReasoning: (content: string) => { streamed = true; onStream?.({ reasoningContent: content }); },
-      onComplete: (result: CompletionResult) => {
-        // A throw in this callback never reaches the promise, so the turn would hang. Reject instead.
-        try {
-          if (result.toolCalls && result.toolCalls.length > 0) {
-            toolCalls = result.toolCalls.map(tc => ({
-              id: tc.id || `call-${Date.now()}`,
-              name: tc.name,
-              arguments: typeof tc.arguments === 'string'
-                ? parseRecord(tc.arguments, `The arguments for the ${tc.name} tool`) as Record<string, any>
-                : tc.arguments,
-            }));
-          }
-        } catch (error) {
-          reject(error);
-          return;
-        }
-        resolve({ fullResponse: result.content, toolCalls });
-      },
-      onError: (error: Error) => {
-        logger.error('[ToolLoop] provider generation failed', diagnosticChatError(conversationId, error));
-        (error as StreamedError).streamed = streamed;
-        reject(error);
-      },
-    });
-  });
-}
-
-/** Call remote LLM provider with tools */
+/** Call remote LLM provider with tools. Key rotation and backup servers run inside the fallback runner: a grammar
+ *  rejection retries once without tools on the same server; a bad key or down server moves to the next key or server;
+ *  and a stream that already showed words is never retried. */
 async function callRemoteLLMWithTools(
   messages: Message[], tools: any[],
-  opts?: { onStream?: (data: StreamToken) => void; disableThinking?: boolean; conversationId?: string },
+  opts?: { onStream?: (data: StreamToken) => void; disableThinking?: boolean; conversationId?: string; modelTarget?: { serverId: string; modelId: string } },
 ): Promise<{ fullResponse: string; toolCalls: ToolCall[] }> {
-  const activeServerId = useRemoteServerStore.getState().activeServerId;
+  const activeServerId = opts?.modelTarget?.serverId ?? useRemoteServerStore.getState().activeServerId;
   if (!activeServerId) throw new Error('No remote provider active');
   const provider = providerRegistry.getProvider(activeServerId);
   if (!provider) throw new Error('Remote provider not found');
   const settings = useAppStore.getState().settings;
-  const thinkingEnabled = !opts?.disableThinking && settings.thinkingEnabled && provider.capabilities.supportsThinking;
-  try {
-    return await remoteGenerateOnce(provider, { messages, tools, thinkingEnabled, onStream: opts?.onStream, conversationId: opts?.conversationId });
-  } catch (e: any) {
-    const msg = e?.message || String(e) || '';
-    // The server couldn't compile our tool schemas into a grammar. Rather than strand the
-    // turn on a "Generation Error", retry once WITHOUT tools so the user still gets an
-    // answer. (The real fix is sending grammar-safe schemas — see pruneToolNoise — this
-    // is the safety net for a schema/server combo we didn't anticipate.)
-    // Only retry if the failed attempt streamed NOTHING — otherwise the retry would
-    // stream a second answer into the same consumer, duplicating/corrupting the output.
-    // A grammar 400 fails at request time (before any token), so the common case is clean.
-    if (tools.length > 0 && isToolGrammarError(msg) && !(e as StreamedError).streamed) {
-      logger.warn('[ToolLoop] remote rejected tool grammar; retrying without tools', diagnosticChatError(opts?.conversationId, new Error(msg)));
-      return remoteGenerateOnce(provider, { messages, tools: [], thinkingEnabled, onStream: opts?.onStream, conversationId: opts?.conversationId });
-    }
-    throw e;
-  }
+  let outputSeen = false;
+  const onStream = opts?.onStream ? (data: StreamToken) => { outputSeen = true; opts.onStream?.(data); } : undefined;
+  return generateRemoteWithToolsFallback({
+    provider, messages, tools,
+    thinkingRequested: !opts?.disableThinking && settings.thinkingEnabled,
+    onStream,
+    conversationId: opts?.conversationId,
+    hasOutput: () => outputSeen,
+    ...(opts?.modelTarget ? { target: opts.modelTarget } : {}),
+  });
 }
 
 async function callLocalWithRetry(
@@ -391,17 +475,23 @@ function buildLiteRTToolCallHandler(ctx: ToolLoopContext, conversationId: string
       live.note(conversationId, `Stopped calling tools after ${limit} in one answer, so the model answers with what it has.`);
       return `Tool call limit reached (${limit} per response). Do not call any more tools. Answer now using the information you already have.`;
     }
-    ctx.callbacks?.onToolCallStart?.(name, args as Record<string, any>);
-    const stepId = live.startStep(conversationId, describeToolCall(name, args));
-    const toolCall: ToolCall = { id: `native-tc-${Date.now()}`, name, arguments: args as Record<string, any> };
-    if (ctx.projectId) (toolCall as any).context = { projectId: ctx.projectId };
+    const userMessage = getLastUserQuery(ctx.messages);
+    // Small models often call web_search with empty args — use the person's message as the query, as the JS loop does.
+    const callArgs = name === 'web_search' && (!args.query || typeof args.query !== 'string' || !args.query.trim()) && userMessage.trim()
+      ? { ...args, query: userMessage } : args;
+    ctx.callbacks?.onToolCallStart?.(name, callArgs as Record<string, any>);
+    const stepId = live.startStep(conversationId, describeToolCall(name, callArgs));
+    const toolCall: ToolCall = {
+      id: `native-tc-${Date.now()}`, name, arguments: callArgs as Record<string, any>,
+      context: { ...(ctx.projectId ? { projectId: ctx.projectId } : {}), conversationId, userMessage },
+    };
     // Route EVERY outcome through the same contract as the JS loop: a throw becomes a
     // typed error result (it never crashes the native turn), and the string handed to
     // the model (toolResultModelContent) is never empty — a failure/empty is stated
     // explicitly rather than sent as "" or a bare "Error: ...", so the model can't
     // mistake it for a successful answer.
     const result = await executeToolCallSafely(toolCall, ctx.enabledToolIds, ctx.conversationId);
-    live.endStep(conversationId, stepId, describeToolResult(name, args, result));
+    live.endStep(conversationId, stepId, describeToolResult(name, callArgs, result));
     ctx.callbacks?.onToolCallComplete?.(name, result);
     const resultContent = toolResultModelContent(result);
     const toolCallMsg: Message = { id: `tc-${Date.now()}-${name}`, role: 'assistant', content: '',
@@ -481,8 +571,9 @@ const TIME_SENSITIVE_TOOL_IDS = ['create_calendar_event', 'read_calendar_events'
 function augmentSystemPromptForTools(
   messages: Message[],
   enabledToolIds: string[] = [],
-  nativeToolCalling = false,
+  options: { nativeToolCalling?: boolean; chatId?: string } = {},
 ): Message[] {
+  const { nativeToolCalling = false, chatId } = options;
   const sysIdx = messages.findIndex(m => m.role === 'system');
   if (sysIdx === -1) {
     logger.log(`[ToolLoop] augmentSystemPrompt: NO system message - date NOT injected (enabledToolIds=[${enabledToolIds.join(',')}])`);
@@ -495,9 +586,10 @@ function augmentSystemPromptForTools(
   // is already given the tools structurally; adding the text hint makes it emit a hybrid
   // format that neither llama.cpp nor our parsers recognise — breaking BOTH MCP and
   // built-in tool calls. So skip the hint whenever native tool calling is available.
+  const blockMcp = isSessionOnlyChat(chatId);
   const extHints = nativeToolCalling
     ? ''
-    : getToolExtensions().map(e => e.getSystemPromptHint()).filter(Boolean).join('');
+    : getToolExtensions().filter(e => !(blockMcp && e.id === 'mcp')).map(e => e.getSystemPromptHint()).filter(Boolean).join('');
   // Snapshot the current time ONCE so the system-prompt date and the exact-time note
   // can never disagree across a midnight/second rollover (both read the same snapshot).
   const parts = nowParts();
@@ -536,13 +628,15 @@ async function callLLMWithRetry(
   tools: any[],
   { onStream, forceRemote, disableThinking, conversationId, ctx }: CallLLMOptions = {},
 ): Promise<{ fullResponse: string; toolCalls: ToolCall[]; interrupted?: boolean }> {
+  // A paused reply waits here before the next model call, so Pause really holds the turn (audit E06).
+  await waitWhilePaused(ctx?.conversationId ?? conversationId);
   // Append tool-use behavioral guidance to the system prompt when tools are present.
   // Only covers the "when and how" — schemas are injected separately by each engine.
   // Also append extension system-prompt hints so the model knows about extension tools.
   // We shallow-copy messages to avoid mutating the caller's array.
   const exts = getToolExtensions();
   const extCount = exts.reduce((n, e) => n + e.enabledToolCount(), 0);
-  const useRemote = isUsingRemote(forceRemote);
+  const useRemote = isUsingRemote(forceRemote) || !!ctx?.modelTarget;
   // LiteRT (OpenApiTool), remote providers, and llama with a Jinja tool template all do
   // native tool calling — the text hint must be suppressed for them (see augmentSystemPromptForTools).
   const nativeToolCalling = (isLiteRTActive() && !!conversationId) || useRemote || llmService.supportsToolCalling();
@@ -552,14 +646,14 @@ async function callLLMWithRetry(
       `willAugment=${tools.length > 0 || extCount > 0} liteRT=${isLiteRTActive()} useRemote=${useRemote} nativeToolCalling=${nativeToolCalling}`,
   );
   const augmentedMessages = (tools.length > 0 || extCount > 0)
-    ? augmentSystemPromptForTools(messages, ctx?.enabledToolIds, nativeToolCalling)
+    ? augmentSystemPromptForTools(messages, ctx?.enabledToolIds, { nativeToolCalling, chatId: ctx?.conversationId ?? conversationId })
     : messages;
 
   if (isLiteRTActive() && conversationId) {
     return callLiteRTForLoop(conversationId, augmentedMessages, { tools, onStream, ctx });
   }
   if (useRemote) {
-    try { return await callRemoteLLMWithTools(augmentedMessages, tools, { onStream, disableThinking, conversationId: ctx?.conversationId ?? conversationId }); }
+    try { return await callRemoteLLMWithTools(augmentedMessages, tools, { onStream, disableThinking, conversationId: ctx?.conversationId ?? conversationId, modelTarget: ctx?.modelTarget }); }
     catch (e: any) { throw new Error(e?.message || String(e) || 'Remote LLM error'); }
   }
   return callLocalWithRetry(augmentedMessages, tools, onStream);
@@ -619,6 +713,7 @@ interface ToolLoopState {
 
 function buildStreamHandler(ctx: ToolLoopContext, state: ToolLoopState): ((data: StreamChunk) => void) | undefined {
   if (!ctx.onStream) return undefined;
+  let lastReport = 0;
   return (data: StreamChunk) => {
     if (ctx.isAborted()) return;
     const chunk = normalizeStreamChunk(data);
@@ -630,9 +725,17 @@ function buildStreamHandler(ctx: ToolLoopContext, state: ToolLoopState): ((data:
       ctx.onThinkingDone();
       ctx.callbacks?.onFirstToken?.();
       live.setPhase(ctx.conversationId, 'Writing');
+      lastReport = 0;
     }
     if (chunk.content) state.streamedContent += chunk.content;
     if (chunk.reasoningContent) state.reasoningContent += chunk.reasoningContent;
+    if (chunk.content || chunk.reasoningContent) {
+      const now = Date.now();
+      if (!lastReport || now - lastReport >= 400) {
+        lastReport = now;
+        live.setPhaseDetail(ctx.conversationId, formatStreamActivity(state.streamedContent.length, state.reasoningContent.length));
+      }
+    }
     ctx.onStream!(data);
   };
 }
@@ -675,6 +778,8 @@ async function forceFinalTextResponse(ctx: ToolLoopContext, state: ToolLoopState
  * models keep the full set. Routing never enters chat/context.
  */
 async function selectEffectiveSchemas(ctx: ToolLoopContext, builtInSchemas: any[], extSchemas: any[]): Promise<any[]> {
+  // Compact local models never receive external/MCP catalogs; built-ins already respect the small tool budget.
+  if (ctx.modelTier === 'tiny' || ctx.modelTier === 'small') return builtInSchemas;
   const all = [...builtInSchemas, ...extSchemas];
   const litertActive = isLiteRTActive();
   const llamaIosNative = !litertActive && Platform.OS === 'ios' && llmService.supportsToolCalling();
@@ -715,6 +820,162 @@ async function selectEffectiveSchemas(ctx: ToolLoopContext, builtInSchemas: any[
   }
 }
 
+/** Stops an unfinished goal when the loop hits its round or tool-call cap, so the chat does not claim it is still running. */
+function stopUnfinishedGoal(chatId: string): void {
+  if (!getActiveGoal(chatId)) return;
+  stopGoalAtLimit(chatId, 'Stopped at the limit of automatic rounds before the goal was reached. Nothing else could be tried.');
+  live.note(chatId, 'Goal stopped: the round limit was reached before the goal was done.');
+}
+
+/**
+ * Goal mode: when the model gives a plain answer while a goal is active, add a nudge and run another round. Returns true when
+ * the loop must continue. The model ends the goal with the goal tool (complete with proof, or blocked with a real reason).
+ */
+interface GoalTurn {
+  ctx: ToolLoopContext;
+  loopMessages: Message[];
+  state: ToolLoopState;
+  iteration: number;
+  chatStore: ReturnType<typeof useChatStore.getState>;
+  answer: string;
+}
+
+/** When a goal closed, record an independent proof check and copy the result and evidence into its ledger job. */
+async function settleFinishedGoal(chatId: string): Promise<void> {
+  const finished = getGoal(chatId);
+  if (!finished) return;
+  if (finished.status === 'done' && !finished.verification) {
+    const proof = (finished.note ?? '').trim();
+    const ok = proof.length >= 8;
+    const checked = useGoalStore.getState().verify(chatId, { verifiedBy: 'goal proof check', ok, note: ok ? 'Goal closed with recorded proof.' : 'Goal closed without enough proof.' });
+    await updateGoalExecution(chatId, checked ?? finished);
+    return;
+  }
+  await updateGoalExecution(chatId, finished);
+}
+
+/** One automatic goal round: checks the budget, saves a checkpoint, counts the round and injects the nudge. */
+async function continueGoalRound(input: GoalTurn & { chatId: string }): Promise<boolean> {
+  const { ctx, chatId, loopMessages, state, iteration, chatStore, answer } = input;
+  const goal = getActiveGoal(chatId);
+  if (!goal) return false;
+  const wait = goalBackoffRemaining(goal);
+  if (wait > 0) {
+    live.note(chatId, `Goal is waiting ${Math.ceil(wait / 1000)} seconds before the next round. Continue the goal when ready.`);
+    return false;
+  }
+  const limit = goalBudgetReason(goal);
+  if (limit) {
+    stopGoalAtLimit(chatId, limit);
+    live.note(chatId, `Goal stopped: ${limit}`);
+    const stopped = getGoal(chatId);
+    if (stopped) await updateGoalExecution(chatId, stopped);
+    return false;
+  }
+  useGoalStore.getState().countRound(chatId);
+  const counted = getActiveGoal(chatId);
+  if (!counted) { await settleFinishedGoal(chatId); return false; }
+  await checkpointGoalRound(chatId, counted, answer);
+  if (state.streamedContent) { ctx.onStreamReset?.(); chatStore.setStreamingMessage(''); }
+  loopMessages.push({ id: `goal-answer-${Date.now()}-${iteration}`, role: 'assistant', content: answer, timestamp: Date.now() });
+  loopMessages.push({ id: `goal-nudge-${Date.now()}-${iteration}`, role: 'user', content: goalContinueMessage(counted), timestamp: Date.now() });
+  state.streamedContent = '';
+  state.reasoningContent = '';
+  state.firstTokenFired = false;
+  live.note(chatId, `Goal not done yet. Continuing (round ${counted.rounds} of ${counted.budget?.maxRounds ?? MAX_GOAL_ROUNDS}).`);
+  await updateGoalExecution(chatId, counted);
+  return true;
+}
+
+async function keepGoingForGoal(input: GoalTurn): Promise<boolean> {
+  const { ctx } = input;
+  const chatId = ctx.conversationId;
+  const goal = getActiveGoal(chatId);
+  if (!goal) { await settleFinishedGoal(chatId); return false; }
+  if (ctx.isAborted()) return false;
+  // A goal set during this turn gets its own ledger job; a later round reuses that job and keeps its receipts.
+  const goalJob = await ensureGoalExecution(chatId, goal, currentBackgroundNote());
+  if (goalJob) {
+    const current = activeJobIdFor(chatId);
+    if (current && current !== goalJob) { await retireChatJob(current, 'Turn continued as goal job.'); activateChatJob(chatId, goalJob); }
+    await updateGoalExecution(chatId, goal, goalJob);
+  }
+  return continueGoalRound({ ...input, chatId });
+}
+
+/** Opens the turn's ledger job (a goal job when a goal is active, otherwise a chat job). Never blocks the turn. */
+async function beginConversationExecution(ctx: ToolLoopContext): Promise<string | undefined> {
+  if (!ctx.conversationId) return undefined;
+  try {
+    const background = currentBackgroundNote();
+    const goal = getActiveGoal(ctx.conversationId);
+    if (goal) return await ensureGoalExecution(ctx.conversationId, goal, background);
+    const raw = getLastUserQuery(ctx.messages);
+    return await beginChatExecution({
+      chatId: ctx.conversationId, kind: 'chat', title: raw ? `Chat: ${raw.slice(0, 60)}` : 'Chat turn', background,
+      ...(ctx.projectId ? { projectId: ctx.projectId } : {}),
+    });
+  } catch { return undefined; }
+}
+
+/** Closes the turn's ledger job with truthful status and keeps a paused goal's job paused with its checkpoint. */
+async function finishConversationExecution(input: { ctx: ToolLoopContext; fallbackJobId?: string; outcome: ToolLoopOutcome; failed?: boolean }): Promise<void> {
+  const { ctx, fallbackJobId, outcome, failed } = input;
+  try {
+    const chatId = ctx.conversationId;
+    const jobId = activeJobIdFor(chatId) ?? fallbackJobId;
+    if (!jobId) return;
+    const goal = getGoal(chatId);
+    if (jobId.startsWith('goal:') && goal) {
+      await updateGoalExecution(chatId, goal, jobId);
+      if (goal.status === 'active') {
+        await executionLedger.updateJob(jobId, {
+          status: 'paused', activity: undefined,
+          note: outcome.interrupted || ctx.isAborted() ? 'Stopped before the goal finished. Resume to carry on.' : failed ? 'The turn failed before the goal finished. Resume to try again.' : 'Waiting for the next round.',
+        });
+      }
+      return;
+    }
+    const status = failed ? 'failed' : outcome.blockedReason ? 'blocked' : outcome.interrupted || ctx.isAborted() || outcome.budgetLimited ? 'paused' : 'done';
+    const note = outcome.blockedReason
+      ?? (outcome.budgetLimited ? 'Stopped at the tool budget. Saved work is kept. Resume the task or ask to continue.'
+        : status === 'paused' ? 'Stopped before this turn finished; saved work is kept.' : status === 'failed' ? 'The turn ended with an error.' : undefined);
+    await finishChatExecution(chatId, jobId, { status, ...(note ? { note } : {}) });
+  } catch { /* ledger failures must not break the turn */ }
+}
+
+/** The round and tool-call limits for an ordinary turn. An active goal adds its rounds in the loop. */
+function loopLimits(ctx: ToolLoopContext): { maxIterations: number; maxToolCalls: number } {
+  if (ctx.modelTier === 'tiny') return { maxIterations: 2, maxToolCalls: 2 };
+  if (ctx.modelTier === 'small') return { maxIterations: budgetForTier('small').maxCalls, maxToolCalls: budgetForTier('small').maxCalls };
+  const budget = toolBudgetFor(ctx.enabledToolIds, isUsingRemote(ctx.forceRemote) || !!ctx.modelTarget, isAgentModeChat(ctx.conversationId));
+  return { maxIterations: budget.iterations, maxToolCalls: budget.calls };
+}
+
+/** Adds the goal rounds once when a goal is active, so a turn with no goal keeps its ordinary budget. */
+function admitGoalRoom(ctx: ToolLoopContext, limits: { maxIterations: number; maxToolCalls: number }, added: boolean): { maxIterations: number; maxToolCalls: number; added: boolean } {
+  const goal = ctx.conversationId ? getActiveGoal(ctx.conversationId) : null;
+  if (added || !ctx.enabledToolIds.includes('goal') || !goal) return { ...limits, added };
+  // The user-controlled goal budget (default 12 rounds) decides how many rounds the loop may add; HARD_CAP keeps runaway loops out.
+  const rounds = Math.min(goal.budget?.maxRounds ?? MAX_GOAL_ROUNDS, 200);
+  return { maxIterations: limits.maxIterations + rounds, maxToolCalls: limits.maxToolCalls + rounds * 4, added: true };
+}
+
+/** Empty response with tools: retries once without tools (some models choke on tool schemas). Returns true when it answered. */
+async function answerEmptyWithoutTools(empty: { ctx: ToolLoopContext; state: ToolLoopState; loopMessages: Message[]; displayResponse: string }): Promise<boolean> {
+  const { ctx, state, loopMessages, displayResponse } = empty;
+  if (state.streamedContent || displayResponse || ctx.isAborted()) return false;
+  state.streamedContent = '';
+  state.reasoningContent = '';
+  state.firstTokenFired = false;
+  const fallbackOnStream = buildStreamHandler(ctx, state);
+  const { fullResponse: fallbackResp } = await callLLMWithRetry(
+    loopMessages, [], { onStream: fallbackOnStream, forceRemote: ctx.forceRemote, disableThinking: true, conversationId: ctx.conversationId, ctx },
+  );
+  emitFinalResponse(ctx, state, { text: fallbackResp, messages: loopMessages });
+  return true;
+}
+
 /**
  * Run the tool-calling loop: call LLM → execute tools → re-inject results → repeat.
  * Returns when the model produces a final response with no tool calls.
@@ -722,15 +983,31 @@ async function selectEffectiveSchemas(ctx: ToolLoopContext, builtInSchemas: any[
 /** Outcome of a tool-loop turn. `interrupted` is PER-TURN truth (a user stop landed on this
  *  turn's completion) — callers must use it instead of the service's shared abort flag, which a
  *  CONCURRENT next turn resets (the race that painted 'No response' on a user-stopped turn). */
-export interface ToolLoopOutcome { interrupted: boolean }
+export interface ToolLoopOutcome { interrupted: boolean; budgetLimited?: boolean; blockedReason?: string }
 
 export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome> {
   live.beginRun(ctx.conversationId);
   let outcome: ToolLoopOutcome = { interrupted: false };
+  let jobId: string | undefined;
+  let failed = false;
+  // A flow (team member turn, role step) that already opened its shared ledger job owns that job: keep it and let
+  // the flow set the final status (audit A01). An ordinary chat turn opens its own job below.
+  const flowJobId = ctx.conversationId ? activeJobIdFor(ctx.conversationId) : undefined;
   try {
-    outcome = await runToolLoopSteps(ctx);
+    // A shared flow job keeps its own goal and budget; ordinary chats run the deterministic Agent Mode preflight here.
+    const preflight = flowJobId ? null : prepareAgentRun(ctx);
+    jobId = flowJobId ?? await beginConversationExecution(ctx);
+    // A recovered job may need a large result it stashed before the app closed; load its saved results first.
+    await hydrateOutputStash(jobId ? { jobId } : {}).catch(() => 0);
+    const blocked = preflightBlockedOutcome(ctx, preflight);
+    if (blocked) { outcome = blocked; return outcome; }
+    outcome = await runToolLoopSteps(ctx, preflight);
     return outcome;
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
+    if (!flowJobId) await finishConversationExecution({ ctx, ...(jobId ? { fallbackJobId: jobId } : {}), outcome, failed });
     live.endRun(ctx.conversationId, { left: openPlanSteps(ctx.conversationId), ...(outcome.interrupted || ctx.isAborted() ? { stopped: 'You stopped it.' } : {}) });
   }
 }
@@ -743,20 +1020,65 @@ function openPlanSteps(chatId: string): string[] {
   } catch { return []; }
 }
 
-async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> {
+/** Capability preflight failed: state the blocker and remedy without calling the model or pretending to run. */
+function preflightBlockedOutcome(ctx: ToolLoopContext, preflight: AgentPreflight | null): ToolLoopOutcome | null {
+  if (!preflight?.blocker) return null;
+  live.setPhase(ctx.conversationId, 'Checking what this device can do');
+  ctx.onThinkingDone();
+  ctx.onFinalResponse(preflight.blocker);
+  return { interrupted: false, blockedReason: preflight.blocker };
+}
+
+interface ToolCapInput { ctx: ToolLoopContext; state: ToolLoopState; loopMessages: Message[]; totalToolCalls: number }
+
+/** At the tool cap, managed and Agent Mode runs keep saved work and ask for an honest partial report. */
+async function stopAtBudget(input: ToolCapInput): Promise<ToolLoopOutcome | null> {
+  const { ctx, state, loopMessages, totalToolCalls } = input;
+  const compact = ctx.modelTier === 'tiny' || ctx.modelTier === 'small';
+  if (!getActiveGoal(ctx.conversationId) && (!isAgentModeChat(ctx.conversationId) || compact)) return null;
+  const budgetNote = `Stopped at the tool budget (${totalToolCalls} tool calls). The work so far is saved. Resume the task or ask to continue.`;
+  if (getActiveGoal(ctx.conversationId)) {
+    stopGoalAtLimit(ctx.conversationId, budgetNote);
+    live.note(ctx.conversationId, `Goal stopped: ${budgetNote}`);
+  } else {
+    live.note(ctx.conversationId, budgetNote);
+  }
+  loopMessages.push({
+    id: `budget-note-${Date.now()}`, role: 'user',
+    content: 'TOOL BUDGET REACHED. Give a short partial report now: what is done, what is left, and which result files exist. Do not claim unfinished work is done.',
+    timestamp: Date.now(),
+  });
+  await forceFinalTextResponse(ctx, state, loopMessages);
+  return { interrupted: false, budgetLimited: true };
+}
+
+/** Ends a turn that reached its tool cap with the old ordinary behavior or the managed partial report. */
+async function finishAtToolCap(input: ToolCapInput): Promise<ToolLoopOutcome> {
+  const managed = await stopAtBudget(input);
+  if (managed) return managed;
+  const { ctx, state, loopMessages, totalToolCalls } = input;
+  stopUnfinishedGoal(ctx.conversationId);
+  live.note(ctx.conversationId, `Reached the most tool calls one answer may make (${totalToolCalls}), so the model now answers with what it found.`);
+  await forceFinalTextResponse(ctx, state, loopMessages);
+  return { interrupted: false };
+}
+
+async function runToolLoopSteps(ctx: ToolLoopContext, preflight: AgentPreflight | null = null): Promise<ToolLoopOutcome> {
   startTurn(ctx.conversationId);
+  resetToolReceipt();
   const chatStore = useChatStore.getState();
   const builtInSchemas = getToolsAsOpenAISchema(ctx.enabledToolIds);
-  const extSchemas = getToolExtensions().flatMap(e => e.getOpenAISchemas?.() ?? []);
+  // Private and protected chats never see MCP tools, so their text cannot be sent to an outside tool server.
+  const blockMcp = isSessionOnlyChat(ctx.conversationId);
+  const extSchemas = getToolExtensions().filter(e => !(blockMcp && e.id === 'mcp')).flatMap(e => e.getOpenAISchemas?.() ?? []);
 
   const effectiveSchemas = await selectEffectiveSchemas(ctx, builtInSchemas, extSchemas);
   ctx.onToolsRouted?.(effectiveSchemas.map((s: any) => s?.function?.name).filter(Boolean));
 
   // Researching in a library and coding take many rounds; the tool results are bounded, so the loop may run longer than an ordinary turn.
-  const budget = toolBudgetFor(ctx.enabledToolIds, isUsingRemote(ctx.forceRemote));
-  const maxIterations = budget.iterations;
-  const maxToolCalls = budget.calls;
-  const loopMessages = [...ctx.messages];
+  let { maxIterations, maxToolCalls } = loopLimits(ctx);
+  let goalRoomAdded = false;
+  const loopMessages = withManagedPlan([...ctx.messages], preflight);
   const brakes: RunBrakes = { loopGuard: createLoopGuard(), costBrake: createCostBrake() };
   let totalToolCalls = 0;
   const state: ToolLoopState = { firstTokenFired: false, thinkingDoneFired: false, streamedContent: '', reasoningContent: '' };
@@ -764,12 +1086,13 @@ async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> 
     if (ctx.isAborted()) {
       break;
     }
+    // Only an active goal adds rounds and tool calls; a turn with goal mode on but no goal keeps the ordinary budget.
+    const room = admitGoalRoom(ctx, { maxIterations, maxToolCalls }, goalRoomAdded);
+    maxIterations = room.maxIterations; maxToolCalls = room.maxToolCalls; goalRoomAdded = room.added;
 
-    // Hit iteration or total-call cap — force one final text-only generation (no tools)
+    // Hit iteration or total-call cap — force one final text-only generation (no tools) with an honest partial report.
     if (iteration === maxIterations - 1 || totalToolCalls >= maxToolCalls) {
-      live.note(ctx.conversationId, `Reached the most tool calls one answer may make (${totalToolCalls}), so the model now answers with what it found.`);
-      await forceFinalTextResponse(ctx, state, loopMessages);
-      return { interrupted: false };
+      return finishAtToolCap({ ctx, state, loopMessages, totalToolCalls });
     }
 
     state.streamedContent = '';
@@ -799,19 +1122,10 @@ async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> 
 
     // No tool calls → model gave a final text response
     if (cappedToolCalls.length === 0) {
+      if (await keepGoingForGoal({ ctx, loopMessages, state, iteration, chatStore, answer: displayResponse || state.streamedContent || '' })) continue;
       // Empty response with tools — retry once without tools (some models choke on tool schemas).
       // Never after an abort: this retry is a FULL generation, the exact zombie a stop must kill.
-      if (!state.streamedContent && !displayResponse && !ctx.isAborted()) {
-        state.streamedContent = '';
-        state.reasoningContent = '';
-        state.firstTokenFired = false;
-        const fallbackOnStream = buildStreamHandler(ctx, state);
-        const { fullResponse: fallbackResp } = await callLLMWithRetry(
-          loopMessages, [], { onStream: fallbackOnStream, forceRemote: ctx.forceRemote, disableThinking: true, conversationId: ctx.conversationId, ctx },
-        );
-        emitFinalResponse(ctx, state, { text: fallbackResp, messages: loopMessages });
-        return { interrupted: false };
-      }
+      if (await answerEmptyWithoutTools({ ctx, state, loopMessages, displayResponse })) return { interrupted: false };
       emitFinalResponse(ctx, state, { text: displayResponse, messages: loopMessages });
       return { interrupted: false };
     }
@@ -841,10 +1155,12 @@ async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> 
     // The pause exists to let an on-device llama context settle between the tool
     // result and the next prefill. Remote providers have no native context to
     // release, so skip the dead time there — it only inflated MCP latency per turn.
-    if (!isUsingRemote(ctx.forceRemote)) {
+    if (!isUsingRemote(ctx.forceRemote) && !ctx.modelTarget) {
       await new Promise<void>(resolve => setTimeout(resolve, CONTEXT_RELEASE_PAUSE_MS));
     }
   }
   // Reached only via the top-of-iteration abort break or iteration exhaustion.
   return { interrupted: ctx.isAborted() };
 }
+
+registerToolLoopRunner(runToolLoop);

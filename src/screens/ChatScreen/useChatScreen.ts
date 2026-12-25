@@ -11,7 +11,7 @@ import { callHook, HOOKS } from '../../bootstrap/hookRegistry';
 import logger from '../../utils/logger';
 import {
   llmService, generationService, imageGenerationService, activeModelService,
-  ImageGenerationState, hardwareService, QueuedMessage,
+  ImageGenerationState, hardwareService,
   contextCompactionService,
 } from '../../services';
 import { effectiveCacheType } from '../../services/llmHelpers';
@@ -20,8 +20,9 @@ import { useGeneratingConversationId } from '../../hooks/useGenerationSession';
 import { Message, MediaAttachment, Project, DownloadedModel, DebugInfo, RemoteModel } from '../../types';
 import { RootStackParamList } from '../../navigation/types';
 import { ensureModelLoadedFn, ensureTextModelForChatFn, handleModelSelectFn, handleUnloadModelFn, initiateModelLoad, useChatImageModelEffects, useChatModelStateSync } from './useChatModelActions';
-import { startGenerationFn, handleSendFn, handleStopFn, handleSelectProjectFn, dispatchGenerationFn, splitLongSend } from './useChatGenerationActions';
+import { startGenerationFn, handleSendFn, handleStopFn, handleSelectProjectFn } from './useChatGenerationActions';
 import { handleRetryMessageFn, handleEditMessageFn, handleDeleteConversationFn, handleGenerateImageFromMsgFn } from './useChatMessageHandlers';
+import { useChatQueue } from './useChatQueue';
 import { getDisplayMessages } from './types';
 import { useNameChatOnLeave } from './useNameChatOnLeave';
 import { saveReportToProject } from '../../services/researchReportStorage';
@@ -109,10 +110,9 @@ export const useChatScreen = () => {
   const [isClassifying, setIsClassifying] = useState(false);
   const [researchMode, setResearchMode] = useState(false);
   const [researchDepth, setResearchDepth] = useState<'quick' | 'deep'>('deep');
-  const [researchStatus, setResearchStatus] = useState<string | null>(null);
+  // Deep Research status is kept with the chat it belongs to, so another chat never shows its bar.
+  const [research, setResearch] = useState<{ text: string; chatId: string | null } | null>(null);
   const [animateLastN, setAnimateLastN] = useState(0);
-  const [queueCount, setQueueCount] = useState(0);
-  const [queuedTexts, setQueuedTexts] = useState<string[]>([]);
   const [viewerImageUri, setViewerImageUri] = useState<string | null>(null);
   const [imageGenState, setImageGenState] = useState<ImageGenerationState>(imageGenerationService.getState());
   const [supportsToolCalling, setSupportsToolCalling] = useState(false);
@@ -123,7 +123,7 @@ export const useChatScreen = () => {
   // Owned by the generationSession service (single owner); observed reactively here.
   const generatingConversationId = useGeneratingConversationId();
   // Stashed when the model selector opens with no text model; replayed on pick.
-  const pendingMessageRef = useRef<{ text: string; attachments?: MediaAttachment[] } | null>(null);
+  const pendingMessageRef = useRef<{ text: string; attachments?: MediaAttachment[]; chatId: string | null } | null>(null);
 
   // The text model is intentionally NOT loaded on chat open. It loads lazily on
   // send, when the generation path recognizes a local text model is needed
@@ -174,15 +174,16 @@ export const useChatScreen = () => {
     streamingForConversationId, isStreaming, isThinking, clearStreamingMessage,
     deleteConversation, setActiveConversation, setConversationProject,
   } = useChatStore();
-
   const { projects, getProject } = useProjectStore();
-
   // A new chat saves normally. Individual saved conversations can be encrypted later
   // from Chat options without interrupting the initial conversation creation.
-  const createConversation = (modelId: string, title?: string, projectId?: string) =>
-    storeCreateConversation(modelId, title, projectId,
-      !!route.params?.privateChat && !route.params?.conversationId);
-
+  const createConversation = (modelId: string, title?: string, projectId?: string) => {
+    const id = storeCreateConversation(modelId, title, projectId, !!route.params?.privateChat && !route.params?.conversationId);
+    // A guided workflow or an AI tool card adds its tools to this new chat only; settings are not changed.
+    const scoped = route.params?.conversationId ? [] : route.params?.scopedTools || [];
+    if (scoped.length) useChatStore.getState().setConversationTools(id, Array.from(new Set([...(settings.enabledTools || []), ...scoped])));
+    return id;
+  };
   const activeConversation = conversations.find(c => c.id === activeConversationId);
   useEffect(() => {
     if (activeConversationId) {
@@ -244,9 +245,10 @@ export const useChatScreen = () => {
 
   const effectiveProjectId = activeConversation ? activeConversation.projectId : pendingProjectId;
   const activeProject = effectiveProjectId ? getProject(effectiveProjectId) : null;
+  const freshChatRef = useRef({ activeConversationId, activeProject }); freshChatRef.current = { activeConversationId, activeProject }; // read by memoized message rows
   const activeImageModel = downloadedImageModels.find(m => m.id === activeImageModelId);
   const imageModelLoaded = !!activeImageModel;
-  const isGeneratingImage = imageGenState.isGenerating;
+  const isGeneratingImage = imageGenState.isGenerating && !!activeConversationId && imageGenState.conversationId === activeConversationId;
   const isStreamingForThisConversation = streamingForConversationId === activeConversationId;
 
   const genDeps = {
@@ -257,10 +259,11 @@ export const useChatScreen = () => {
     setActiveConversation, removeImagesByConversationId, navigation, setShowSettingsPanel,
     ensureModelLoaded: async (onLoadedResume?: () => void) => ensureModelLoadedFn(modelDeps, onLoadedResume),
     ensureTextModelForChat: () => ensureTextModelForChatFn({ setShowModelSelector, setLoadingModel, setIsModelLoading }),
-    setPendingMessage: (text: string, attachments?: MediaAttachment[]) => { pendingMessageRef.current = { text, attachments }; },
+    setPendingMessage: (text: string, attachments?: MediaAttachment[], conversationId?: string | null) => { pendingMessageRef.current = { text, attachments, chatId: conversationId ?? activeConversationId }; },
     createConversation,
     pendingProjectId,
-    researchMode, researchDepth, setResearchStatus,
+    researchMode, researchDepth,
+    setResearchStatus: (status: string | null) => setResearch(status ? { text: status, chatId: generationSession.getConversationId() } : null),
   };
   genDepsRef.current = genDeps;
 
@@ -277,25 +280,7 @@ export const useChatScreen = () => {
     return () => { unsub1(); unsub2(); };
   }, []);
 
-  useEffect(() => {
-    return generationService.subscribe(state => {
-      setQueueCount(state.queuedMessages.length);
-      setQueuedTexts(state.queuedMessages.map((m: QueuedMessage) => m.text));
-    });
-  }, []);
-
-  // Drain queued messages through the same routing layer as a fresh send.
-  const handleQueuedSend = useCallback(async (item: QueuedMessage) => {
-    // Keeps the forced imageMode so a force-image send stays image (#510); a very long text is split like a fresh send.
-    const text = splitLongSend(genDepsRef.current, item.conversationId, item.text, item.attachments, item.imageMode);
-    await dispatchGenerationFn(genDepsRef.current,
-      { text, attachments: item.attachments, conversationId: item.conversationId, imageMode: item.imageMode }, startGenerationRef.current);
-  }, []);
-
-  useEffect(() => {
-    generationService.setQueueProcessor(handleQueuedSend);
-    return () => generationService.setQueueProcessor(null);
-  }, [handleQueuedSend]);
+  const { queueCount, queuedTexts, clearQueueHere } = useChatQueue({ activeConversationId, genDepsRef, startGenerationRef });
 
   useEffect(() => {
     const { conversationId } = route.params || {};
@@ -309,23 +294,48 @@ export const useChatScreen = () => {
   }, [route.params?.projectId]);
 
   useEffect(() => {
-    // Switched away from the conversation that was generating → end its session.
-    if (generationSession.getConversationId() && !generationSession.isGeneratingFor(activeConversationId)) {
-      generationSession.end('conversation-switch');
-    }
+    // Leaving a chat does not end a reply running in it: the reply finishes in the background and can be reopened.
+    // Only a chat that no longer exists ends its session.
+    const generating = generationSession.getConversationId();
+    if (generating && !useChatStore.getState().conversations.some((c) => c.id === generating)) generationSession.end('chat-gone');
     let cancelled = false;
     const timer = setTimeout(() => {
-      if (!cancelled && llmService.isModelLoaded()) { llmService.clearKVCache(false).catch(logIgnored('llmService.clearKVCache(false)')); }
+      // Never clear the cache under a reply that is still running in another chat.
+      const busy = generationService.getState().isGenerating || imageGenerationService.getState().isGenerating;
+      if (!cancelled && !busy && llmService.isModelLoaded()) { llmService.clearKVCache(false).catch(logIgnored('llmService.clearKVCache(false)')); }
     }, 0);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [activeConversationId]);
+
+  // A chat change starts with Deep Research off, and a message stashed for another chat is dropped.
+  useEffect(() => {
+    setResearchMode(false);
+    const pending = pendingMessageRef.current;
+    if (pending && pending.chatId !== activeConversationId) pendingMessageRef.current = null;
+  }, [activeConversationId]);
+
+  // Replay the stashed message once the chat has a text model, with the render that carries it (not an old closure).
+  useEffect(() => {
+    const pending = pendingMessageRef.current;
+    if (!pending || !hasTextModel || pending.chatId !== activeConversationId) return;
+    pendingMessageRef.current = null;
+    const fresh = genDepsRef.current ?? genDeps;
+    void handleSendFn(fresh, { text: pending.text, attachments: pending.attachments, imageMode: fresh.researchMode ? 'disabled' : undefined, startGeneration: startGenerationRef.current, setDebugInfo });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when a text model becomes available
+  }, [hasTextModel, activeConversationId, activeModelId]);
 
   useChatImageModelEffects({ setDownloadedImageModels, settings, activeImageModelId, downloadedModels });
   useChatModelStateSync({ activeModelInfo, activeModelId, activeModel, modelDeps, activeRemoteModel, activeRemoteTextModelId, isModelLoading, setSupportsVision, setSupportsToolCalling, setSupportsThinking });
 
   const isGeneratingForThisConversation = generatingConversationId != null && generatingConversationId === activeConversationId;
+  const researchStatus = research ? (research.chatId === activeConversationId ? research.text : null) : null;
   const displayMessages = getDisplayMessages(activeConversation?.messages || [], { isThinking, streamingMessage, streamingReasoningContent, isStreamingForThisConversation, isModelLoading, loadingModelName: loadingModel?.name, isGeneratingForThisConversation });
 
+  // A starter (Share, Look up, an example task) is handed over once: after the chat has messages it is cleared from the route,
+  // so deleting every message later does not put the old starter back in the box.
+  useEffect(() => {
+    if (route.params?.starter && displayMessages.length > 0) (navigation as unknown as { setParams?: (p: object) => void }).setParams?.({ starter: undefined });
+  }, [route.params?.starter, displayMessages.length, navigation]);
   useEffect(() => {
     const prev = lastMessageCountRef.current, curr = displayMessages.length;
     if (curr > prev && prev > 0) setAnimateLastN(curr - prev);
@@ -385,7 +395,7 @@ export const useChatScreen = () => {
         /gpu|opencl|npu|vulkan|context init|timed out|accelerator/i.test(outcome.detail)) {
       addMessage(activeConversationId, {
         role: 'assistant', isSystemInfo: true,
-        content: `GPU/NPU initialization failed: ${outcome.detail}. CPU was not selected automatically.`,
+        content: `Acceleration initialization failed: ${outcome.detail}. CPU was not selected automatically.`,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -403,15 +413,7 @@ export const useChatScreen = () => {
     if (!showCodeCheck(message.content, askModel)) askModel(); // calculations are recomputed in code first, not by asking the same model again
   };
 
-  // After picking a text model, replay the stashed message (no retype needed).
-  const handleModelSelect = async (model: DownloadedModel) => {
-    await handleModelSelectFn(modelDeps, model);
-    const pending = pendingMessageRef.current;
-    if (pending) {
-      pendingMessageRef.current = null;
-      handleSend(pending.text, pending.attachments);
-    }
-  };
+  const handleModelSelect = async (model: DownloadedModel) => { await handleModelSelectFn(modelDeps, model); }; // the effect above replays any stashed message
 
 
     // Resending an edit replaces the text and drops the replies after it: remember both so Undo can put them back.
@@ -424,7 +426,7 @@ export const useChatScreen = () => {
     supportsToolCalling, supportsThinking,
     debugInfo, alertState, setAlertState,
     showScrollToBottom, setShowScrollToBottom,
-    isClassifying, animateLastN, queueCount, queuedTexts, starter: route.params?.starter, starterFor: route.params?.conversationId,
+    isClassifying, animateLastN, queueCount, queuedTexts, clearQueueHere, starter: route.params?.starter, starterFor: route.params?.conversationId,
     viewerImageUri, setViewerImageUri, imageGenState,
     researchMode, setResearchMode, researchDepth, setResearchDepth, researchStatus,
     enabledTools, handleToggleTool, toolsReachable,
@@ -434,7 +436,7 @@ export const useChatScreen = () => {
     imageGenerationProgress: imageGenState.progress,
     imageGenerationStatus: imageGenState.status,
     imagePreviewPath: imageGenState.previewPath,
-    isStreaming, isThinking, isCompacting, isGeneratingForThisConversation, hasPendingSettings, handleReloadTextModel, textModelEvicted, displayMessages, downloadedModels, hasAvailableModels, projects, settings,
+    isStreaming, isStreamingForThisConversation, isThinking, isCompacting, isGeneratingForThisConversation, hasPendingSettings, handleReloadTextModel, textModelEvicted, displayMessages, downloadedModels, hasAvailableModels, projects, settings,
     // The chat knows the active model IS a vision model but is missing its projector — surface repair, not a crash.
     visionNeedsRepair: !activeModelInfo.isRemote && needsVisionRepair(activeModel),
     navigation, hardwareService,
@@ -444,15 +446,13 @@ export const useChatScreen = () => {
     handleModelSelect,
     handleUnloadModel: () => handleUnloadModelFn(modelDeps),
     handleDeleteConversation: () =>
-      handleDeleteConversationFn(genDeps, { activeConversationId, activeConversation, setAlertState }),
+      // Stopping a reply belongs only to the chat being deleted; a reply in another chat keeps going.
+      handleDeleteConversationFn({ ...genDeps, isStreaming: isStreamingForThisConversation }, { activeConversationId, activeConversation, setAlertState }),
     handleSaveReportToProject: async (message: Message) => {
-      if (!activeConversationId || !activeProject?.id) return;
-      try {
-        const filename = await saveReportToProject(activeProject.id, activeConversationId, message);
-        Alert.alert('Saved to project', `${filename  } has been indexed in the project knowledge base.`);
-      } catch (e: any) {
-        Alert.alert('Could not save report', whatToTry(e));
-      }
+      const { activeConversationId: chatId, activeProject: project } = freshChatRef.current;
+      if (!chatId || !project?.id) return;
+      try { const filename = await saveReportToProject(project.id, chatId, message); Alert.alert('Saved to project', `${filename  } has been indexed in the project knowledge base.`); }
+      catch (e: any) { Alert.alert('Could not save report', whatToTry(e)); }
     },
     handleDeleteMessage: (message: Message) => {
       // Not while Deep Research gathers sources: the turn it is building would lose its question.
@@ -465,12 +465,12 @@ export const useChatScreen = () => {
       ]);
     },
     handleCopyMessage: (_content: string) => { },
-    handleRetryMessage: (message: Message) =>
-      handleRetryMessageFn(message, genDeps, { activeConversationId, hasActiveModel, activeConversation, deleteMessagesAfter, setDebugInfo }),
-    handleEditMessage: (message: Message, newContent: string, opts?: { resend?: boolean }) =>
-      (opts?.resend === false && activeConversationId
-        ? Promise.resolve(updateMessageContent(activeConversationId, message.id, newContent)) // fix the text only: keep the rest of the chat
-        : editAndResendWithUndo({ chatId: activeConversationId ?? null, message, doEdit: () => handleEditMessageFn(genDeps, { message, newContent, activeConversationId, hasActiveModel, activeConversation, updateMessageContent, deleteMessagesAfter, setDebugInfo }) })),
+    handleRetryMessage: (message: Message) => { const f = genDepsRef.current ?? genDeps; return handleRetryMessageFn(message, f, { activeConversationId: f.activeConversationId, hasActiveModel: f.hasActiveModel, activeConversation: f.activeConversation, deleteMessagesAfter, setDebugInfo }); },
+    handleEditMessage: (message: Message, newContent: string, opts?: { resend?: boolean }) => {
+      const f = genDepsRef.current ?? genDeps; // a memoized row can call a handler from an older render
+      if (opts?.resend === false && f.activeConversationId) return Promise.resolve(updateMessageContent(f.activeConversationId, message.id, newContent));
+      return editAndResendWithUndo({ chatId: f.activeConversationId ?? null, message, doEdit: () => handleEditMessageFn(f, { message, newContent, activeConversationId: f.activeConversationId, hasActiveModel: f.hasActiveModel, activeConversation: f.activeConversation, updateMessageContent, deleteMessagesAfter, setDebugInfo }) });
+    },
     handleSelectProject: (project: Project | null) => {
       setPendingProjectId(project?.id);
       if (!activeConversationId) {
@@ -479,8 +479,7 @@ export const useChatScreen = () => {
         handleSelectProjectFn({ activeConversationId, setConversationProject, setShowProjectSelector }, project);
       }
     },
-    handleGenerateImageFromMessage: (prompt: string) =>
-      handleGenerateImageFromMsgFn(prompt, genDeps, { activeConversationId, activeImageModel, setAlertState }),
+    handleGenerateImageFromMessage: (prompt: string) => { const f = genDepsRef.current ?? genDeps; return handleGenerateImageFromMsgFn(prompt, f, { activeConversationId: f.activeConversationId, activeImageModel: f.activeImageModel, setAlertState }); },
     handleImagePress: (uri: string) => setViewerImageUri(uri),
     handleSaveImage: () => {
       // Close the fullscreen viewer FIRST. The "Image Saved" confirmation is an AppSheet

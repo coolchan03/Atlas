@@ -17,7 +17,7 @@ import {
 } from '../components/CustomAlert';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
-import { TYPOGRAPHY, SPACING } from '../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { authService } from '../services/authService';
 import { useAuthStore } from '../stores/authStore';
 import logger from '../utils/logger';
@@ -251,7 +251,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   lockoutTimer: {
     ...TYPOGRAPHY.display,
-    fontSize: 48,
+    fontSize: FONT_SIZE.display3xl,
     fontWeight: '200' as const,
     color: colors.text,
     marginBottom: SPACING.sm,

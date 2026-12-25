@@ -2,15 +2,22 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, Notification, powerSaveBlocker, nativeTheme, Tray, nativeImage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const diskfs = require('./lib/diskfs.cjs');
 const llama = require('./lib/llama.cjs');
 const { stopEnginesWhenPageResets } = require('./lib/pageReset.cjs');
 const sd = require('./lib/sd.cjs');
 const nearbyLib = require('./lib/nearby.cjs');
 const shellRun = require('./lib/shell.cjs');
+const grantsLib = require('./lib/grants.cjs');
 const dbBrowse = require('./lib/dbbrowse.cjs');
 const voicebox = require('./lib/voicebox.cjs');
+const apiServerLib = require('./lib/apiServer.cjs');
+const crypto = require('node:crypto');
 let nearby = null; // created once the secrets store is ready
+let apiServer = null; // local OpenAI-compatible API, started on request from Settings
+const pendingApiRequests = new Map();
+const API_REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
 const secrets = require('./lib/secrets.cjs');
 const windowState = require('./lib/windowState.cjs');
 const proto = require('./lib/protocol.cjs');
@@ -18,10 +25,16 @@ const { guardFrameNavigation } = require('./lib/frameNavigation.cjs');
 const { installSessionPermissions } = require('./lib/sessionPermissions.cjs');
 const extras = require('./lib/extras.cjs'); // screen control, local SearXNG, VS Code link
 const portable = require('./lib/portable.cjs');
+const portableUpdateLib = require('./lib/portableUpdate.cjs');
+const appUpdater = require('./lib/appUpdater.cjs');
 const ocr = require('./lib/ocr.cjs'); // text in pictures with the reader built into Windows
+const { appVersionLabel } = require('./lib/versionLabel.cjs'); // version shown in the app, matching the release title
+const browserVisual = require('./lib/browserVisual.cjs'); // browser screenshot validation for OCR
 const { createApplicationMenu } = require('./lib/applicationMenu.cjs');
 const { allowDroppedFile } = require('./lib/droppedFile.cjs');
 const { registerGracefulShutdown } = require('./lib/gracefulShutdown.cjs');
+const { protectIpc } = require('./lib/ipcGuard.cjs');
+const trustedFoldersLib = require('./lib/trustedFolders.cjs');
 
 // Flash-drive mode moves every folder Atlantis writes to beside the app. It has to run before anything reads them.
 const portableData = portable.setup(app);
@@ -42,9 +55,12 @@ if (!gotLock) app.quit();
 let win = null;
 let tray = null;
 let quitting = false;
+let updating = false; // an update is installing: never hide in the tray or ask about unsaved changes on the way out
+let installingUpdate = false; // an install request is in flight (download/staging), so a second click cannot start a second one
 let busy = false; // the page reports downloads / generation in flight: closing the window then hides it instead of quitting
 let toldAboutTray = false;
 let portableUpdate = null; // the newest release a flash-drive copy was told about
+let installedUpdater = null; // electron-updater wrapper for the installed copy
 const launchUrl = process.argv.slice(1).find((a) => /^atlas:\/\//i.test(a)) || null; // an atlas:// link that started the app
 let pendingOpen = process.argv.slice(isDev ? 2 : 1).filter((a) => /\.(gguf|txt|md|pdf|json)$/i.test(a) && fs.existsSync(a));
 
@@ -78,11 +94,79 @@ function sendOpenUrl(url) {
   if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.send('app:open-url', url); }
 }
 
+/** Download progress for the update card, as a fraction 0..1. */
+function sendUpdateProgress(fraction) {
+  const f = Math.max(0, Math.min(1, Number(fraction) || 0));
+  win?.webContents.send('app:update-progress', f);
+}
+
 function showWindow() {
   if (!win) return createWindow();
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
+}
+
+/** The native Windows yes/no prompt used for every host-approved action. The default button is Deny. */
+function confirmHostAction({ title, detail }) {
+  return new Promise((resolve) => {
+    if (!win || win.isDestroyed()) { resolve(false); return; }
+    dialog.showMessageBox(win, {
+      type: 'question', buttons: ['Allow once', 'Deny'], defaultId: 1, cancelId: 1, noLink: true,
+      title: 'Atlantis needs your approval', message: title, detail,
+    }).then((result) => resolve(result.response === 0)).catch(() => resolve(false));
+  });
+}
+const grants = grantsLib.createGrants({ confirm: confirmHostAction });
+
+/** True only for the top frame of Atlantis's own window: guest webviews, iframes and other senders cannot act. */
+function isTrustedSender(e) {
+  try {
+    return !!e && !!win && !win.isDestroyed() && !!e.sender && e.sender === win.webContents
+      && !!e.senderFrame && e.senderFrame === e.sender.mainFrame;
+  } catch { return false; }
+}
+
+/** The bearer token for the local API. Made once and kept in the encrypted secrets store. */
+function apiToken() {
+  let token = secrets.get('api.token');
+  if (!token) { token = crypto.randomBytes(24).toString('hex'); secrets.set('api.token', token); }
+  return token;
+}
+
+/** Sends one API request (chat or model list) to the page and waits for its answer, with live tokens for chat. */
+function askRenderer(kind, payload, onToken) {
+  return new Promise((resolve, reject) => {
+    if (!win || win.isDestroyed()) { reject(new Error('Atlantis is not open, so no model can answer.')); return; }
+    const id = crypto.randomUUID();
+    const timer = setTimeout(() => { pendingApiRequests.delete(id); reject(new Error('The model did not answer in time.')); }, API_REQUEST_TIMEOUT_MS);
+    pendingApiRequests.set(id, {
+      resolve: (value) => { clearTimeout(timer); resolve(value); },
+      reject: (error) => { clearTimeout(timer); reject(error); },
+      onToken,
+    });
+    win.webContents.send('api:request', { id, kind, payload });
+  });
+}
+
+function apiStatus() {
+  if (apiServer) return apiServer.status();
+  return { running: false, host: apiServerLib.HOST, port: apiServerLib.DEFAULT_PORT, url: `http://${apiServerLib.HOST}:${apiServerLib.DEFAULT_PORT}/v1` };
+}
+
+/** Makes the local API server on first use. The page answers its chat and model requests. */
+function ensureApiServer() {
+  if (apiServer) return apiServer;
+  apiServer = apiServerLib.create({
+    token: () => apiToken(),
+    chat: (request, onToken) => askRenderer('chat', request, onToken),
+    models: async () => {
+      try { const answer = await askRenderer('models', {}); return Array.isArray(answer && answer.models) ? answer.models : []; }
+      catch { return []; }
+    },
+    log: (line) => console.log(line),
+  });
+  return apiServer;
 }
 
 function createTray() {
@@ -111,8 +195,19 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false,
+      webviewTag: true, // the in-app browser uses a guest <webview> so Atlas can read and click real sites on Windows
       backgroundThrottling: false, // generation and audio keep running when the window is hidden
     },
+  });
+  // Only the in-app browser may create a guest page, and a guest page never gets Node or a preload script.
+  win.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    delete webPreferences.preload;
+    webPreferences.nodeIntegration = false;
+    webPreferences.contextIsolation = true;
+    webPreferences.sandbox = true;
+    webPreferences.webviewTag = false;
+    const src = String(params.src || '');
+    if (!/^(about:blank|https?:\/\/)/i.test(src)) event.preventDefault();
   });
   ws.track(win);
   if (ws.state.maximized) win.maximize();
@@ -125,13 +220,14 @@ function createWindow() {
   // The page cancels unload while something is unsaved (unsavedChanges.startUnsavedWindowGuard). Electron shows no prompt
   // for that by itself, so the window would just refuse to close: ask here, and close only when the person chooses to.
   win.webContents.on('will-prevent-unload', (e) => {
+    if (updating) { e.preventDefault(); return; } // the installer is waiting for the app to exit
     const choice = dialog.showMessageBoxSync(win, { type: 'warning', buttons: ['Discard and close', 'Keep editing'], defaultId: 1, cancelId: 1, title: 'Unsaved changes', message: 'You have unsaved changes.', detail: 'Close anyway and lose them?' });
     if (choice === 0) e.preventDefault();
   });
   stopEnginesWhenPageResets(win.webContents, () => Promise.all([llama.stopAll(), Promise.resolve().then(() => sd.stopAll())]));
   // While a download or a reply is in progress, closing the window keeps Atlantis running in the tray so the work finishes.
   win.on('close', (e) => {
-    if (quitting || !busy) return;
+    if (updating || quitting || !busy) return;
     e.preventDefault();
     win.hide();
     createTray();
@@ -184,6 +280,9 @@ function setupSession() {
 }
 
 function registerIpc() {
+  // Every channel below is limited to the top frame of Atlantis's own window (audit N17).
+  protectIpc(ipcMain, isTrustedSender);
+  const trustedFolders = trustedFoldersLib.create({ storeFile: path.join(app.getPath('userData'), 'trusted-folders.json'), fs, path });
   ipcMain.on('app:initial-url', (e) => { e.returnValue = launchUrl; });
   const ops = diskfs.ops;
   for (const name of ['read', 'readRange', 'write', 'append', 'stat', 'exists', 'mkdir', 'readdir', 'unlink', 'move', 'copy', 'hash', 'writerOpen', 'writerWrite', 'writerClose', 'usage']) {
@@ -220,7 +319,7 @@ function registerIpc() {
     if (r.canceled || !r.filePaths.length) return null;
     const out = [];
     for (const p of r.filePaths) {
-      if (req.directory) diskfs.allowFolder(p);
+      if (req.directory) trustedFolders.remember(diskfs.allowFolder(p));
       else diskfs.allow(p);
       let size = 0;
       try { size = fs.statSync(p).size; } catch { /* folder */ }
@@ -228,24 +327,33 @@ function registerIpc() {
     }
     return out;
   });
-  ipcMain.handle('dialog:save', async (_e, { path: src, fileName }) => {
-    const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), fileName) });
+  ipcMain.handle('dialog:save', async (_e, { path: src, fileName } = {}) => {
+    const safeName = path.basename(String(fileName || 'file'));
+    if (!safeName || safeName === '.' || safeName === '..') throw new Error('Give the file a name.');
+    const from = diskfs.real(src);
+    const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), safeName) });
     if (r.canceled || !r.filePath) return null;
-    fs.copyFileSync(diskfs.real(src), r.filePath);
+    fs.copyFileSync(from, r.filePath);
     return diskfs.virtualFor(r.filePath);
   });
   ipcMain.handle('shell:showItem', (_e, p) => { try { shell.showItemInFolder(diskfs.real(p)); } catch { /* ignore */ } });
-  ipcMain.handle('shell:openExternal', (_e, url) => { if (/^(https?|mailto|tel):/i.test(url)) return shell.openExternal(url); });
+  ipcMain.handle('shell:openExternal', (_e, url) => { if (/^(https?|mailto|tel|sms):/i.test(url)) return shell.openExternal(url); });
   // Shell access for the coding tools: the renderer passes whether it is on and that the person approved this command.
   // Database browser: read only. The person picks the file; every call returns { ok, ... } so a bad query shows a message, not a crash.
   const dbCall = (fn) => (_e, ...args) => { try { return { ok: true, ...fn(...args) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };
   ipcMain.handle('dev:pickFolder', async () => {
     const r = await dialog.showOpenDialog({ title: 'Choose the folder to code in', properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled || !r.filePaths[0]) return null;
-    return diskfs.allowFolder(r.filePaths[0]);
+    return trustedFolders.remember(diskfs.allowFolder(r.filePaths[0]));
   });
-  // A folder chosen in an earlier session is opened again without a dialog; the file layer checks it is still a folder.
-  ipcMain.handle('dev:grantFolder', (_e, dir) => { try { return { ok: true, folder: diskfs.allowFolder(dir) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } });
+  // A folder chosen in an earlier native dialog may be opened again without a dialog (audit N17). A renderer path that
+  // was never picked by the person is refused, so the page cannot grant itself access to another folder.
+  ipcMain.handle('dev:grantFolder', (_e, dir) => {
+    try {
+      if (!trustedFolders.includes(dir)) throw new Error('Pick this folder in the folder dialog first. Only folders the person picked can be opened.');
+      return { ok: true, folder: diskfs.allowFolder(dir) };
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
   const pickedDatabases = new Set();
   ipcMain.handle('db:pick', async () => {
     const r = await dialog.showOpenDialog({ title: 'Open a database', properties: ['openFile'], filters: [{ name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3', 'db3'] }, { name: 'All files', extensions: ['*'] }] });
@@ -258,35 +366,104 @@ function registerIpc() {
     if (!pickedDatabases.has(file)) throw new Error('Open this database in the Database screen first. Only a file you picked there can be changed.');
     return dbBrowse.change(file, sql, require('node:path').join(app.getPath('userData'), 'database-backups'));
   }));
-  ipcMain.handle('db:schema', dbCall((file) => ({ tables: dbBrowse.schema(file) })));
-  ipcMain.handle('db:preview', dbCall((file, table, page) => dbBrowse.preview(file, table, page)));
-  ipcMain.handle('db:query', dbCall((file, sql, page) => dbBrowse.query(file, sql, page)));
-  const shellReq = (req) => ({ ...req, cwd: req.cwd || require('node:os').homedir(), enabled: req.enabled === true, approved: req.approved === true, folders: Array.isArray(req.folders) ? req.folders : [] });
-  ipcMain.handle('shell:run', async (_e, req = {}) => {
-    try { return await shellRun.runShell(shellReq(req)); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+  const pickedDb = (file) => { if (!pickedDatabases.has(file)) throw new Error('Open this database in the Database screen first. Only a file you picked there can be read.'); };
+  ipcMain.handle('db:schema', dbCall((file) => { pickedDb(file); return { tables: dbBrowse.schema(file) }; }));
+  ipcMain.handle('db:preview', dbCall((file, table, page) => { pickedDb(file); return dbBrowse.preview(file, table, page); }));
+  ipcMain.handle('db:query', dbCall((file, sql, page) => { pickedDb(file); return dbBrowse.query(file, sql, page); }));
+  // Shell access for the coding tools (audit D02): the renderer's `approved` flag is ignored. The top frame of the
+  // Atlantis window asks the person in a native dialog; the host consumes a single-use grant for the exact command,
+  // folder and budgets before the shell starts.
+  const hostShellReq = (req) => ({
+    command: req.command,
+    cwd: req.cwd || require('node:os').homedir(),
+    enabled: req.enabled === true,
+    approved: true, // set by the trusted host after the grant; never copied from the renderer
+    folders: Array.isArray(req.folders) ? req.folders.filter((f) => typeof f === 'string') : [],
+    ...(Number.isFinite(req.timeoutMs) ? { timeoutMs: req.timeoutMs } : {}),
+    ...(Number.isFinite(req.memoryLimitMb) ? { memoryLimitMb: req.memoryLimitMb } : {}),
+    ...(Number.isFinite(req.cpuLimitMs) ? { cpuLimitMs: req.cpuLimitMs } : {}),
+    ...(Number.isFinite(req.maxProcesses) ? { maxProcesses: req.maxProcesses } : {}),
+    // Only the one allowlisted variable for SSH password login; never copy any other env key from the page.
+    ...(req.env && typeof req.env === 'object' && typeof req.env.ATLAS_SSH_PASSWORD === 'string' && req.env.ATLAS_SSH_PASSWORD
+      ? { env: { ATLAS_SSH_PASSWORD: req.env.ATLAS_SSH_PASSWORD } } : {}),
+  });
+  const shellApproval = async (e, action, raw) => {
+    if (!isTrustedSender(e)) throw new Error('Only the Atlantis window can run a shell command.');
+    const req = hostShellReq(raw && typeof raw === 'object' ? raw : {});
+    // Refuse a command that the shell module will reject before the person is asked to approve it.
+    const refusal = shellRun.refusalFor(req, process.platform);
+    if (refusal) throw new Error(refusal);
+    await grants.authorize({ action, params: req, senderId: e.sender.id, grantId: raw && raw.grantId });
+    return req;
+  };
+  ipcMain.handle('shell:run', async (e, req = {}) => {
+    try {
+      const input = req && typeof req === 'object' ? req : {};
+      const approvedReq = await shellApproval(e, 'shell:run', input);
+      return await shellRun.runShell(approvedReq);
+    } catch (err) { return { __err: { message: String(err && err.message || err), code: err && err.code } }; }
   });
   // The live command view: output is sent to the page as it arrives, and the Stop button ends the command by its id.
   const runningShells = new Map();
   ipcMain.handle('shell:start', async (e, req = {}) => {
-    const id = String(req.id || '');
-    if (!id || runningShells.has(id)) return { __err: { message: 'Each command needs its own id.' } };
-    const sender = e.sender;
-    const job = shellRun.startShell(shellReq(req), (chunk) => { if (!sender.isDestroyed()) sender.send('shell:data', id, chunk); });
-    runningShells.set(id, job);
-    try { return await job.done; } catch (err) { return { __err: { message: String(err && err.message || err) } }; } finally { runningShells.delete(id); }
+    try {
+      const input = req && typeof req === 'object' ? req : {};
+      const id = String(input.id || '');
+      if (!id || runningShells.has(id)) return { __err: { message: 'Each command needs its own id.' } };
+      const approvedReq = await shellApproval(e, 'shell:start', input);
+      const sender = e.sender;
+      const job = shellRun.startShell(approvedReq, (chunk) => { if (!sender.isDestroyed()) sender.send('shell:data', id, chunk); });
+      runningShells.set(id, job);
+      try { return await job.done; } finally { runningShells.delete(id); }
+    } catch (err) { return { __err: { message: String(err && err.message || err), code: err && err.code } }; }
   });
-  ipcMain.handle('shell:stop', (_e, id) => { const job = runningShells.get(String(id)); return job ? job.stop() : false; });
+  ipcMain.handle('shell:stop', (e, id) => {
+    if (!isTrustedSender(e)) return false;
+    const job = runningShells.get(String(id));
+    return job ? job.stop() : false;
+  });
+  // Optional first step for a caller that wants the native approval before building its request. The grant is
+  // single-use and tied to this sender, the action and the exact params (lib/grants.cjs).
+  ipcMain.handle('grant:request', async (e, req = {}) => {
+    try {
+      if (!isTrustedSender(e)) throw new Error('Only the Atlantis window can ask for this approval.');
+      const input = req && typeof req === 'object' ? req : {};
+      const rawParams = input.params && typeof input.params === 'object' ? input.params : {};
+      // Shell requests are bound to the same host-normalized fields that shell:run / shell:start execute.
+      const params = input.action === 'shell:run' || input.action === 'shell:start' ? hostShellReq(rawParams) : rawParams;
+      if (input.action === 'shell:run' || input.action === 'shell:start') {
+        const refusal = shellRun.refusalFor(params, process.platform);
+        if (refusal) throw new Error(refusal);
+      }
+      const grant = await grants.issue({ action: input.action, params, senderId: e.sender.id });
+      return { grantId: grant.id, expiresAt: grant.expiresAt };
+    } catch (err) { return { __err: { message: String(err && err.message || err), code: err && err.code } }; }
+  });
   // Voice lab and cloner: the voicebox server runs only when the renderer says voice is on, and is reached through allowed routes only.
-  ipcMain.handle('voice:start', async (_e, req = {}) => {
-    try { if (req.enabled !== true) throw new Error('The voice lab is off. Turn it on in Settings first.'); return await voicebox.start({ command: req.command, args: Array.isArray(req.args) ? req.args : [], dataDir: req.dataDir }); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+  ipcMain.handle('voice:status', () => voicebox.status());
+  ipcMain.handle('voice:install', async () => {
+    try { return await voicebox.install(); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+  });
+  ipcMain.handle('voice:start', async (e, req = {}) => {
+    try {
+      if (req.enabled !== true) throw new Error('The voice lab is off. Turn it on in Settings first.');
+      if (!isTrustedSender(e)) throw new Error('Only the Atlantis window can start the voice service.');
+      await grants.authorize({ action: 'voice:start', params: req, senderId: e.sender.id, grantId: req.grantId });
+      return await voicebox.start({ command: req.command, args: Array.isArray(req.args) ? req.args : [], dataDir: req.dataDir });
+    } catch (err) { return { __err: { message: String(err && err.message || err), code: err && err.code } }; }
   });
   ipcMain.handle('voice:request', async (_e, req = {}) => {
     try { return await voicebox.request(req); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
   });
   ipcMain.handle('voice:stop', () => { voicebox.stop(); return true; });
-  ipcMain.handle('secrets:get', (_e, k) => secrets.get(k));
-  ipcMain.handle('secrets:set', (_e, k, v) => secrets.set(k, v));
-  ipcMain.handle('secrets:remove', (_e, k) => secrets.remove(k));
+  // The page can use only its own keychain slots (atlas.kc.*), never host-only secrets such as the local API token or mail password.
+  const rendererSecretKey = (k) => typeof k === 'string' && /^atlas\.kc\.[\x20-\x7e]{1,160}$/.test(k);
+  ipcMain.handle('secrets:get', (_e, k) => (rendererSecretKey(k) ? secrets.get(k) : null));
+  ipcMain.handle('secrets:set', (_e, k, v) => {
+    if (!rendererSecretKey(k) || typeof v !== 'string' || v.length > 200000) throw new Error('That secret name or value is not allowed.');
+    secrets.set(k, v);
+  });
+  ipcMain.handle('secrets:remove', (_e, k) => { if (rendererSecretKey(k)) secrets.remove(k); });
   ipcMain.handle('llama:capabilities', () => llama.capabilities());
   ipcMain.handle('llama:start', (_e, o) => {
     // Model and projector paths come in as virtual paths: resolve them to real files for the engine process.
@@ -298,11 +475,33 @@ function registerIpc() {
   ipcMain.handle('system:info', () => llama.systemInfo());
   // Text in pictures (scanned statements, receipts): Windows' own reader, no download. Paths come in as virtual paths or file URIs.
   ipcMain.on('ocr:available', (e) => { e.returnValue = ocr.available(); });
+  ipcMain.handle('ocr:probe', async (_e, opts = {}) => ocr.probe({ language: opts && opts.language }));
   ipcMain.handle('ocr:read', async (_e, uris, opts = {}) => {
     try {
       const list = (Array.isArray(uris) ? uris : [uris]).map((u) => diskfs.real(decodeURI(String(u).replace(/^file:\/\//i, ''))));
       return await ocr.readPictures(list, { language: opts && opts.language });
     } catch (e) { return { __err: { message: String(e && e.message || e), code: 'OCR' } }; }
+  });
+  // Browser visual fallback: the guest webview sends a screenshot data URL, OCR reads it from a temporary PNG
+  // that is removed at once. Only the main Atlantis window can call this.
+  ipcMain.handle('browser:ocr', async (e, dataUrl) => {
+    try {
+      if (!isTrustedSender(e)) throw new Error('Only the Atlantis window can read browser screenshots.');
+      const ready = await ocr.probe();
+      if (!ready.ok) throw new Error(`Screenshot text reading is not ready: ${ready.error || 'Windows text recognition is unavailable.'}`);
+      const decoded = browserVisual.decodeScreenshotDataUrl(dataUrl);
+      if (decoded.error) throw new Error(decoded.error);
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-browser-ocr-'));
+      try {
+        const file = path.join(dir, `screen.${decoded.ext}`);
+        fs.writeFileSync(file, decoded.bytes, { mode: 0o600 });
+        const [read] = await ocr.readPictures([file]);
+        if (!read || read.error) throw new Error(read?.error || 'The screenshot text could not be read.');
+        return read;
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    } catch (err) { return { __err: { message: String(err && err.message || err), code: 'OCR' } }; }
   });
   // Image generation (stable-diffusion.cpp). `available` is read synchronously at startup: it decides whether the app offers image models at all.
   ipcMain.on('image:available', (e) => { e.returnValue = sd.available(); });
@@ -334,31 +533,82 @@ function registerIpc() {
   ipcMain.handle('win:maximize', () => (win?.isMaximized() ? win.unmaximize() : win?.maximize()));
   ipcMain.handle('win:close', () => win?.close());
   ipcMain.handle('win:titlebar', () => undefined);
+  ipcMain.on('app:version', (e) => {
+    const build = Number(require('./package.json').atlasBuild);
+    e.returnValue = appVersionLabel(app.getVersion(), build);
+  });
+  // Local API server: the page answers each forwarded chat or model request by id.
+  ipcMain.on('api:respond', (_e, id, result = {}) => {
+    const pending = pendingApiRequests.get(String(id));
+    if (!pending) return;
+    pendingApiRequests.delete(String(id));
+    if (result && result.error) pending.reject(new Error(String(result.error)));
+    else pending.resolve(result || {});
+  });
+  ipcMain.on('api:token', (_e, id, token) => {
+    const pending = pendingApiRequests.get(String(id));
+    if (pending && typeof token === 'string' && typeof pending.onToken === 'function') pending.onToken(token);
+  });
+  ipcMain.handle('api:status', () => ({ ...apiStatus(), token: apiToken() }));
+  ipcMain.handle('api:start', async () => {
+    try { const status = await ensureApiServer().start(); return { ok: true, ...status, token: apiToken() }; }
+    catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
+  ipcMain.handle('api:stop', async () => {
+    try { if (apiServer) await apiServer.stop(); return { ok: true, ...apiStatus() }; }
+    catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
   ipcMain.handle('update:check', async () => checkForUpdates());
   ipcMain.handle('update:install', async () => {
-    if (portableData) { if (portableUpdate?.url) await shell.openExternal(portableUpdate.url); return { portable: true }; }
+    if (updating || installingUpdate) return { error: 'Atlantis is already installing an update.' };
+    installingUpdate = true;
     try {
-      const { autoUpdater } = require('electron-updater');
-      await autoUpdater.downloadUpdate(); // the download started by the check is shared, not repeated
-      autoUpdater.quitAndInstall();
-    } catch (e) { return { error: String(e.message || e) }; }
+      if (portableData) return await installPortableUpdate();
+      return await installedUpdaterFor().install();
+    } finally {
+      installingUpdate = false;
+    }
   });
+}
+
+/** The installed-copy updater. Marking the app as updating lets quitAndInstall close the window at once. */
+function installedUpdaterFor() {
+  if (installedUpdater) return installedUpdater;
+  const { autoUpdater } = require('electron-updater');
+  installedUpdater = appUpdater.createInstalledUpdater({
+    autoUpdater,
+    onProgress: sendUpdateProgress,
+    onError: (error) => console.error('[Atlantis] Update error:', error),
+    beforeQuit: () => { updating = true; quitting = true; },
+  });
+  return installedUpdater;
+}
+
+/** Flash-drive and portable-exe copies: download and unpack the new release now, swap the files after quit, then restart. */
+async function installPortableUpdate() {
+  const update = portableUpdate;
+  if (!update?.available) return { error: 'No newer Windows version is known yet. Check for updates first.' };
+  try {
+    const tempDir = path.join(portableData, 'temp', `update-${update.version}`);
+    await portableUpdateLib.installPortableUpdate({
+      update, kind: portable.portableKind(), tempDir, logFile: path.join(portableData, 'update.log'), onProgress: sendUpdateProgress,
+    });
+    updating = true;
+    setTimeout(() => { quitting = true; app.quit(); }, 800);
+    return { started: true, restarting: true, version: update.version };
+  } catch (e) { return { error: String(e.message || e) }; }
 }
 
 async function checkForUpdates() {
   if (isDev) return { available: false };
-  // The updater installs into the PC's app folders, so a flash-drive copy is told where the new version is
-  // and updated by copying the new files over the old ones; AtlasData beside them is kept.
+  // The updater installs into the PC's app folders, so a flash-drive or portable-exe copy downloads the release's zip or
+  // Portable exe, then copies the new files over the old ones after quit; AtlasData beside them is kept.
+  const build = Number(require('./package.json').atlasBuild);
+  const currentBuild = Number.isFinite(build) && build > 0 ? build : null;
   if (portableData) {
-    try { portableUpdate = await portable.latestWindows(app.getVersion()); return portableUpdate; } catch (e) { return { available: false, error: String(e.message || e) }; }
+    try { portableUpdate = await portable.latestWindows(app.getVersion(), undefined, currentBuild); return portableUpdate; } catch (e) { return { available: false, error: String(e.message || e) }; }
   }
-  try {
-    const { autoUpdater } = require('electron-updater');
-    autoUpdater.autoDownload = true;
-    autoUpdater.on('update-downloaded', (info) => win?.webContents.send('app:update-ready', info.version));
-    const r = await autoUpdater.checkForUpdates();
-    return { available: !!r?.updateInfo, version: r?.updateInfo?.version };
-  } catch (e) { return { available: false, error: String(e.message || e) }; }
+  try { return await installedUpdaterFor().check(); } catch (e) { return { available: false, error: String(e.message || e) }; }
 }
 
 function buildMenu() {
@@ -386,13 +636,14 @@ app.whenReady().then(async () => {
   const data = app.getPath('userData');
   diskfs.init(path.join(data, 'data'));
   secrets.init(data);
+  voicebox.configure({ dir: path.join(data, 'voicebox') });
   nearby = nearbyLib.create({ store: secrets, onMessage: (m) => win?.webContents.send('nearby:message', m) });
   llama.init(llamaDir(), (id, pct) => win?.webContents.send('llama:progress', id, pct));
   sd.init(sdDir(), { real: diskfs.real, virtual: diskfs.virtualFor, onProgress: (e) => win?.webContents.send('image:progress', e) });
   proto.registerHandlers(webDir());
   setupSession();
   registerIpc();
-  extras.register({ ipcMain, electron: require('electron'), diskfs, userData: data, send: (ch, ev) => win?.webContents.send(ch, ev) });
+  extras.register({ ipcMain, electron: require('electron'), diskfs, userData: data, send: (ch, ev) => win?.webContents.send(ch, ev), secrets, grants, isTrustedSender });
   buildMenu();
   createWindow();
   if (!isDev) setTimeout(() => void checkForUpdates(), 15000);
@@ -406,10 +657,11 @@ app.on('window-all-closed', () => {
 });
 registerGracefulShutdown(app, async () => {
   quitting = true;
+  grants.revokeAll();
   const shellStops = [...runningShells.values()].map(async (job) => { job.stop(); await job.done; });
   const results = await Promise.allSettled([
     llama.shutdown(), Promise.resolve().then(() => sd.stopAll()),
-    Promise.resolve().then(() => nearby?.stop()), ...shellStops,
+    Promise.resolve().then(() => nearby?.stop()), Promise.resolve().then(() => apiServer?.stop()), ...shellStops,
   ]);
   voicebox.stop(); extras.stopAll();
   for (const result of results) {

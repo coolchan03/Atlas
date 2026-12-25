@@ -1,5 +1,14 @@
 import type { PracticeWorkspace } from '../practice/types';
 
+// Checkpoint types live in the leaf type module so configuration and stores do not cycle.
+export interface Checkpoint<T> { id: string; at: number; settings: T }
+export interface AgentCheckpointSettings {
+  name: string; description: string; systemPrompt: string; lessons?: string; temperature?: number; topP?: number; maxTokens?: number; repeatPenalty?: number; contextLength?: number; modelId?: string; voiceProfileId?: string; enabledTools?: string[]; consultable?: boolean; projectId?: string; skills?: string[];
+}
+export type AgentCheckpoint = Checkpoint<AgentCheckpointSettings>;
+export type ProjectCheckpointSettings = Pick<Project, 'name' | 'description' | 'systemPrompt' | 'defaultAgentId' | 'answerLength' | 'chatOverrides' | 'citeBooks' | 'verifiedAnswers' | 'sourceRules' | 'sourceGuide' | 'profileId' | 'customProfile' | 'allowLearningActivities'>;
+export type ProjectCheckpoint = Checkpoint<ProjectCheckpointSettings>;
+
 // Model source and credibility types
 export type ModelSource = 'lmstudio' | 'official' | 'verified-quantizer' | 'community';
 
@@ -118,7 +127,6 @@ export type DownloadedModel = LlamaDownloadedModel | LiteRTDownloadedModel;
 export function isLiteRTModel(m: DownloadedModel): m is LiteRTDownloadedModel {
   return m.engine === 'litert';
 }
-
 export interface PersistedDownloadInfo {
   modelId: string;
   fileName: string;
@@ -139,7 +147,6 @@ export interface PersistedDownloadInfo {
   imageModelRepo?: string;
   imageDownloadType?: 'zip' | 'multifile';
 }
-
 export interface DownloadProgress {
   downloadId?: string;
   modelId: string;
@@ -154,13 +161,12 @@ export type SoCVendor = 'qualcomm' | 'mediatek' | 'exynos' | 'tensor' | 'apple' 
 export interface SoCInfo {
   vendor: SoCVendor;
   hasNPU: boolean;
-  qnnVariant?: '8gen2' | '8gen1' | 'min';
+  qnnVariant?: '8gen2' | '8gen1' | 'min'; qnnSdxlCapable?: boolean;
   appleChip?: 'A14' | 'A15' | 'A16' | 'A17Pro' | 'A18';
 }
-
 export interface ImageModelRecommendation {
   recommendedBackend: 'qnn' | 'mnn' | 'coreml' | 'sdcpp' | 'all';
-  qnnVariant?: '8gen2' | '8gen1' | 'min';
+  qnnVariant?: '8gen2' | '8gen1' | 'min'; qnnSdxl?: boolean;
   /** Substrings matched against model name to identify recommended models */
   recommendedModels?: string[];
   bannerText: string;
@@ -178,7 +184,6 @@ export interface DeviceInfo {
   systemVersion: string;
   isEmulator: boolean;
 }
-
 export interface ModelRecommendation {
   maxParameters: number;
   recommendedQuantization: string;
@@ -208,6 +213,10 @@ export interface GenerationMeta {
   /** Project-document excerpts the reply was written from, numbered 1 to n as the model saw them. */
   sources?: Array<{ title: string; quote: string; file?: { path: string; name: string; size: number }; ignored?: number }>;
   sourceAudit?: string;
+  /** The tool calls of this turn and how each one ended, for the "Why this answer" receipt. */
+  toolsUsed?: Array<{ name: string; status: 'ok' | 'error' | 'empty'; summary: string }>;
+  /** The undo run id for the file changes made by this reply, so the whole run can be taken back at once. */
+  undoRun?: string;
   /** Whether GPU was used for inference */
   gpu: boolean;
   /** GPU backend name (e.g., 'Metal', 'CPU') */
@@ -277,8 +286,7 @@ export interface Message {
   audioDurationSeconds?: number;
 }
 
-export type ConversationKind = 'chat' | 'coding';
-
+export type ConversationKind = 'chat' | 'coding' | 'agent';
 export interface Conversation {
   id: string;
   /** Source of a selected imported transcript, not an Atlas inference model. */
@@ -299,8 +307,8 @@ export interface Conversation {
   branchOrigin?: { conversationId: string; messageId: string; copiedMessageId: string; role: 'user' | 'assistant' };
   /** Atlas private chat: never written to storage, gone when the app closes. */
   isPrivate?: boolean;
-  isArchived?: boolean;
-  isPinned?: boolean;
+  internal?: boolean; // saved channel or Telegram history chat (not started by the person): session hooks stay off
+  isArchived?: boolean; isPinned?: boolean;
   agentId?: string | null;
   /** Writing chats only. 'brainstorm' (the default) lets older turns be compressed into organized story notes; 'draft' keeps the chapter text whole. */
   storyMode?: 'brainstorm' | 'draft';
@@ -316,8 +324,9 @@ export interface Conversation {
   voiceProfileId?: string;
   /** Atlas: tools chosen for this chat only; unset = the agent's (or app's) default tools. */
   enabledTools?: string[];
+  /** Agent mode: the assistant may work this computer like a person (screen, commands, browser, files, code), step by step. */
+  agentMode?: boolean;
 }
-
 
 // Hugging Face API types
 export interface HFModelSearchResult {
@@ -351,8 +360,6 @@ interface HFModelFile {
     pointerSize: number;
   };
 }
-
-
 export interface ONNXImageModel {
   id: string;
   name: string;
@@ -388,7 +395,6 @@ export const INFERENCE_BACKENDS = {
 } as const;
 /** 'auto' = smart detect, 'force' = always generate image, 'disabled' = never */
 export type ImageModeState = 'auto' | 'force' | 'disabled';
-
 export interface GeneratedImage {
   id: string;
   prompt: string;
@@ -402,7 +408,6 @@ export interface GeneratedImage {
   createdAt: string;
   conversationId?: string;
 }
-
 export interface ImageGenerationParams {
   prompt: string;
   negativePrompt?: string;
@@ -431,11 +436,14 @@ export interface Project {
   defaultAgentId?: string;
   /** 'short' keeps answers in this project's chats brief (a token cap); anything else leaves the length to the agent. */
   answerLength?: 'short' | 'normal';
+  chatOverrides?: import('../projects/projectChatOverrides').ProjectChatOverrides; // overrides the normal chat settings in this project
+  /** Which tools chats in this project may use: read only, draft only, or all with approval. Omitted = act with approval. */
+  toolPreset?: import('../projects/toolPreset').ToolPreset;
   /** Answers from this project's books quote the passage and name the document, and say when something is not in the books. */
   citeBooks?: boolean;
   /** Ask for source-only answers and report citation coverage, not a proof of accuracy. */
   verifiedAnswers?: boolean;
-  configurationHistory?: import('../configuration/checkpoints').ProjectCheckpoint[];
+  configurationHistory?: ProjectCheckpoint[];
   /** The person's own rules for reading this project's documents (which source wins, what binds), replacing the built-in order of authority. */
   sourceRules?: string;
   /** How to use each document, in the person's own words (take only the general rules of one, all of another, one is the newest). Code reads which document each sentence names; see standards/guide.ts. */
@@ -446,7 +454,8 @@ export interface Project {
   customProfile?: string;
   /** Research libraries (large read-only collections that arrive pre-indexed) this project searches; see services/researchLibrary. */
   researchLibraryIds?: string[];
-  isPinned?: boolean;
+  /** Archived projects stay out of the current list until shown; iconName is the chosen Feather icon (projects/projectIcons). */
+  isPinned?: boolean; isArchived?: boolean; iconName?: string;
   /** The GitHub repo (owner/name) this project stands for. Set on the project inside the GitHub folder, one per saved repo. */
   githubRepo?: string;
   /** The GitHub folder: it holds one project per saved repo, kept in step with the saved list (see services/github/githubProjects.ts). */

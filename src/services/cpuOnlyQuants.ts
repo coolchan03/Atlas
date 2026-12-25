@@ -1,10 +1,11 @@
 /**
  * PrismML quantizations the engine runs on the CPU only. The GPU (OpenCL, Vulkan) and the NPU have no kernels for these
  * formats in the engine Atlas ships: PrismML's Vulkan and Metal kernels exist in its own fork, not in the engine here,
- * and there are no NPU (Hexagon) kernels for them. One table, read by the accelerator picker and by the load path.
+ * and there are no NPU (Hexagon) kernels for them. llama.cpp's own Q1_0 and Q2_0 are NOT in this list: the Hexagon
+ * backend has repack and matmul kernels for them. One table, read by the accelerator picker and by the load path.
  */
 import { QUANTIZATION_INFO } from '../constants/models';
-export const CPU_ONLY_QUANTS = ['PTQ1_0', 'PQ1_0', 'PQ2_0', 'Q1_0', 'Q2_0'] as const;
+export const CPU_ONLY_QUANTS = ['PTQ1_0', 'PQ1_0', 'PQ2_0'] as const;
 export type CpuOnlyQuant = typeof CPU_ONLY_QUANTS[number];
 
 const PATTERN = new RegExp(`(?:^|[-_.])(${CPU_ONLY_QUANTS.join('|')})(?:[-_.]|$)`, 'i');

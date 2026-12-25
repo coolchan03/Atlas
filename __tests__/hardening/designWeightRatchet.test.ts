@@ -1,12 +1,11 @@
 /**
- * The design rule is that text weights stay at 400 or below (docs/design, CLAUDE.md). Many older screens still use bold or heavier weights; changing
- * them all would flatten the visual hierarchy of those screens, which needs someone looking at a phone. Until then this only stops it getting
- * WORSE: a new bold weight fails this test, and each one removed lowers the ceiling.
+ * The design rule is that text weights stay at 400 or below (docs/design, CLAUDE.md). Every heavy weight has been removed and
+ * the ceiling is 0: a new bold weight fails this test.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 
-const CEILING = 280;
+const CEILING = 0;
 const HEAVY = /fontWeight:\s*['"](?:bold|[5-9]00)['"]/g;
 
 function walk(dir: string, out: string[] = []): string[] {

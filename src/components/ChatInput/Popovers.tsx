@@ -7,7 +7,7 @@ import { useTheme } from '../../theme';
 import { ImageModeState } from '../../types';
 import { useAppStore } from '../../stores';
 import { triggerHaptic } from '../../services/haptics';
-import { FONTS } from '../../constants';
+import { FONTS , FONT_SIZE } from '../../constants';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { HUE } from '../../design/hues';
 
@@ -57,7 +57,7 @@ const popoverStyles = StyleSheet.create({
   },
   rowLabel: {
     flex: 1,
-    fontSize: 14,
+    fontSize: FONT_SIZE.body,
     fontFamily: FONTS.mono,
   },
   badge: {
@@ -68,9 +68,9 @@ const popoverStyles = StyleSheet.create({
     alignItems: 'center',
   },
   badgeText: {
-    fontSize: 10,
+    fontSize: FONT_SIZE.tiny,
     fontFamily: FONTS.mono,
-    fontWeight: '700',
+    fontWeight: '400',
   },
 });
 

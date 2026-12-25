@@ -55,6 +55,23 @@ describe('Telegram API helpers', () => {
   });
 });
 
+describe('approval desk', () => {
+  it('marks the Telegram question as answered even when the answer comes before the send finishes', async () => {
+    let finishSend: (v: { message_id: number }) => void = (_v) => undefined;
+    const edit = jest.fn(async () => undefined);
+    const desk = createApprovalDesk({
+      chatId: () => 9, on: () => true, edit,
+      send: () => new Promise((resolve) => { finishSend = resolve; }),
+    }, () => 'id1');
+    const question = desk.ask('Run the command?', 'ls', 'Run');
+    expect(question).not.toBeNull();
+    question!.settle('here-yes');
+    finishSend({ message_id: 5 });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(edit).toHaveBeenCalledWith(9, 5, expect.stringContaining('Approved on the computer.'));
+  });
+});
+
 describe('pairing', () => {
   const pairing = createPairing(() => 0.5, 0);
   it('pairs the private chat that sends the code', async () => {
@@ -102,6 +119,16 @@ describe('messages from the paired chat', () => {
     (t.deps.ask as jest.Mock).mockRejectedValueOnce(new Error('No model is loaded'));
     await handleUpdate(msg(PAIRED, 'hi'), t.deps);
     expect(t.sent[1].text).toBe('Atlantis could not answer: No model is loaded');
+  });
+  it('returns a precise tool limitation instead of pretending when a message asks for a command or web search (N13)', async () => {
+    const t = setup({ chatId: PAIRED });
+    await handleUpdate(msg(PAIRED, 'run a command to delete my file and search the web'), t.deps);
+    expect(t.deps.ask).not.toHaveBeenCalled();
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0].text).toMatch(/Messages from Telegram are answered in plain text only/);
+    expect(t.sent[0].text).toMatch(/No files, commands, web search, browser, calendar or other tools run from Telegram/);
+    expect(t.sent[0].text).toMatch(/use Atlantis on the computer/);
+    expect(t.kept).toEqual([]);
   });
 });
 

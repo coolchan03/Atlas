@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
 import { dependencyBlock, dependencyChoice } from './dependencies';
 import type { ScheduledTask } from './store';
+import { FONT_SIZE } from '../constants';
 
 type PickerProps = { id?: string; value?: string; tasks: ScheduledTask[]; onChange: (value?: string) => void };
 export function ScheduleDependencyPicker({ id, value, tasks, onChange }: PickerProps) {
@@ -35,5 +36,5 @@ export function ScheduleDependencyStatus({ task, tasks }: { task: ScheduledTask;
 const styles = StyleSheet.create({
   group: { gap: 8 },
   chip: { borderWidth: 1, borderRadius: 8, padding: 10 },
-  meta: { fontSize: 13 },
+  meta: { fontSize: FONT_SIZE.compact },
 });

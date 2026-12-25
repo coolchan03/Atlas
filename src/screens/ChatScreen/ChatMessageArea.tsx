@@ -1,4 +1,3 @@
-import type { MediaAttachment, ImageModeState } from '../../types';
 import { PersonQuestionCard } from '../../components/PersonQuestionCard';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { View, FlatList, Text, Keyboard, ActivityIndicator, Platform, StyleSheet } from 'react-native';
@@ -15,10 +14,11 @@ import { LiveProgressPanel, RunSummaryCard } from '../../components/LiveProgress
 import { ChatWidgets } from './ChatWidgets';
 import { SlowReplyHint } from '../../components/SlowReplyHint';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
-import { generationService } from '../../services';
 import { cancelDeepResearch } from '../../services/deepResearch';
+import { ShellyArt, shellyVariantFor } from '../../assistant/ShellyArt';
 import { EmptyChat, ImageProgressIndicator } from './ChatScreenComponents';
-import { getPlaceholderText, useChatScreen } from './useChatScreen';
+import { useChatScreen } from './useChatScreen';
+import { composerPlaceholder } from './types';
 import { createStyles } from './styles';
 import { useTheme } from '../../theme';
 import { AVAILABLE_TOOLS } from '../../services/tools/registry';
@@ -26,13 +26,19 @@ import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
-import { codingModeHandler } from './codingModeSend';
+import { codingModeHandler, usesDirectCodingSend } from './codingModeSend';
 import { useCodingChat } from './useCodingChat';
 import { useBringBackVision } from './useBringBackVision';
 import { CodingTestBar } from '../../coding/CodingTestBar';
 import { LiveShellCard } from '../../coding/LiveShellCard';
 import { ToolsStoppedBanner } from '../../services/tools/ToolsStoppedBanner';
 import { CodingSplit, useCodingPanel } from '../../coding/CodingSidePanel';
+import { FONT_SIZE, SPACING } from '../../constants';
+import { AgentStatusBadge } from '../../components/AgentStatusBadge';
+import { useStableComposerKey } from './useStableComposerKey';
+import { ReplyControlPanel } from '../../workcenter/ReplyControlPanel';
+import { useReplyControl } from '../../workcenter/replyControl';
+import { FloatingAddButton } from '../../components/FloatingAddButton';
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -43,6 +49,9 @@ export type ChatMessageAreaProps = {
   handleScroll: (event: any) => void;
   renderItem: (info: { item: any; index: number }) => React.JSX.Element;
   chatSpotlight: number | null;
+  /** Shows the one-tap New chat button above the composer on a conversation. */
+  showNewChatFab?: boolean;
+  onNewChat?: () => void;
 };
 
 // The bottom gap below the input controls should visually MATCH the top gap
@@ -133,12 +142,91 @@ export function composerScope(chat: Pick<ChatMessageAreaProps['chat'], 'activeCo
   return { key, starter: mine ? chat.starter : undefined };
 }
 
-/** The kind of the open chat, or undefined when it is not saved yet. */
-/** In a coding chat the composer sends a coding task and has no separate Coding button. */
-const sendFor = (isCoding: boolean, codingHandler: ((t: string) => void) | undefined, normal: (message: string, attachments?: MediaAttachment[], imageMode?: ImageModeState) => void) => (isCoding && codingHandler ? (text: string) => codingHandler(text) : normal);
+/** Switching chats in the open screen starts at the newest message, not at the old chat's scroll position. */
+function useScrollResetOnChatSwitch(chatId: string | null | undefined, flatListRef: React.RefObject<FlatList | null>, hasScrolledRef: React.MutableRefObject<boolean>): void {
+  const previousChatIdRef = useRef(chatId);
+  useEffect(() => {
+    if (previousChatIdRef.current === chatId) return;
+    previousChatIdRef.current = chatId;
+    hasScrolledRef.current = true;
+    flatListRef.current?.scrollToEnd({ animated: false });
+    requestAnimationFrame(() => flatListRef.current?.scrollToEnd({ animated: false }));
+  }, [chatId, flatListRef, hasScrolledRef]);
+}
+
+/** The Stop control shows only for the open chat: its reply, its image run, or its Deep Research. */
+function isGeneratingHere(chat: Pick<ChatMessageAreaProps['chat'], 'activeConversationId' | 'isStreamingForThisConversation' | 'isGeneratingForThisConversation' | 'researchStatus'>): boolean {
+  return (!!chat.activeConversationId && chat.isStreamingForThisConversation) || !!chat.isGeneratingForThisConversation || !!chat.researchStatus;
+}
+
+/** True when the composer should show reply pause/resume: a chat is open and its reply is running or paused. */
+export function shouldShowComposerReplyControl(chatId: string | null | undefined, generating: boolean, paused: boolean): boolean {
+  return !!chatId && (generating || paused);
+}
+
+/**
+ * Pause/resume and context budget for the reply in the open chat (audit E06). Hidden on an idle or empty chat so the
+ * composer stays quiet; it stays visible while a reply is paused so Resume is always one tap away.
+ */
+export const ComposerReplyControl: React.FC<{ chatId: string | null | undefined; generating: boolean }> = ({ chatId, generating }) => {
+  const paused = useReplyControl((state) => (chatId ? !!state.paused[chatId] : false));
+  if (!shouldShowComposerReplyControl(chatId, generating, paused)) return null;
+  return (
+    <>
+      <View style={staticStyles.replyStatus}>
+        <AgentStatusBadge
+          compact
+          status={paused ? 'paused' : 'working'}
+          detail={paused ? 'Resume to continue.' : 'Reply in progress.'}
+          testID="composer-reply-status"
+        />
+      </View>
+      <ReplyControlPanel compact />
+    </>
+  );
+};
+
+/** True for an Agent mode chat. */
+export function isAgentChatOf(chat: Pick<ChatMessageAreaProps['chat'], 'activeConversation'>): boolean {
+  return !!chat.activeConversation?.agentMode;
+}
+
+/** The route starter wins over a tapped example task. */
+export function pickStarter(starter: string | undefined, tryAskText: string | undefined): string | undefined {
+  return starter ?? tryAskText;
+}
+
+/** The example task to put in the message box, only while the chat it was tapped in is open. */
+export function tryAskFor(tryAsk: { text: string; for: string | null } | null, chatId: string | null | undefined): string | undefined {
+  return tryAsk && tryAsk.for === chatId ? tryAsk.text : undefined;
+}
+
+/** The composer's send: the normal chat tool loop in every coding chat, or the direct runner when tools are not available. */
+function composerSendFor(input: {
+  isCodingChat: boolean; hasProject: boolean; toolsReachable: boolean;
+  codingHandler: ((text: string) => void) | undefined;
+  normal: (message: string, attachments?: any[], imageMode?: any) => void;
+}) {
+  return usesDirectCodingSend(input.isCodingChat, input.hasProject, input.toolsReachable) && input.codingHandler
+    ? (text: string) => input.codingHandler!(text) : input.normal;
+}
+
+/** Places the floating New chat button and keeps it clear of the scroll-to-bottom control. */
+function newChatFabVisible(show: boolean | undefined, keyboard: boolean): boolean {
+  return !!show && !keyboard;
+}
+
+function scrollToBottomPlacement(inputHeight: number, fabVisible: boolean): { bottom: number; right: number } {
+  return { bottom: inputHeight + 8, right: fabVisible ? 84 : 16 };
+}
+
+const ChatNewChatFab: React.FC<{ visible: boolean; bottom: number; onPress?: () => void }> = ({ visible, bottom, onPress }) => {
+  if (!visible || !onPress) return null;
+  return <FloatingAddButton onPress={onPress} label="New chat" testID="chat-new-chat-fab" style={{ bottom }} />;
+};
 
 export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
-  flatListRef, isNearBottomRef, chat, styles, colors, handleScroll, renderItem, chatSpotlight,
+  flatListRef, isNearBottomRef, chat, styles, colors, handleScroll, renderItem, chatSpotlight, showNewChatFab, onNewChat,
 }) => {
   // Hide FlatList until initial layout + scroll is complete to prevent visible scroll jump
   const [isListReady, setIsListReady] = useState(false);
@@ -159,6 +247,14 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const keyboardVisible = useKeyboardVisible();
   const footerPaddingBottom = computeFooterPaddingBottom(keyboardVisible, insets.bottom);
   const scope = composerScope(chat);
+  const composerKey = useStableComposerKey(chat.activeConversationId, scope.key);
+  const isAgentChat = isAgentChatOf(chat);
+  // An example task tapped in an empty Agent mode chat fills the box once; it is cleared on send and on chat change.
+  const [tryAsk, setTryAsk] = useState<{ text: string; for: string | null; nonce: number } | null>(null);
+  const hasMessages = chat.displayMessages.length > 0;
+  const tryAskText = tryAskFor(tryAsk, chat.activeConversationId);
+  useEffect(() => { setTryAsk(null); }, [chat.activeConversationId, hasMessages]);
+  useScrollResetOnChatSwitch(chat.activeConversationId, flatListRef, hasScrolledRef);
   const isStreaming = chat.isStreaming || chat.isThinking;
   const prevIsStreamingRef = useRef(isStreaming);
   useEffect(() => {
@@ -169,15 +265,18 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const handleRepairVision = activeModelRepoId
     ? () => tabNav.navigate('DownloadManager')
     : undefined;
+  const fabVisible = newChatFabVisible(showNewChatFab, keyboardVisible);
   const scrollToBottomStyle = useMemo(
-    () => [styles.scrollToBottomContainer, { bottom: inputHeight + 8 }],
-    [styles.scrollToBottomContainer, inputHeight],
+    () => [styles.scrollToBottomContainer, scrollToBottomPlacement(inputHeight, fabVisible)],
+    [styles.scrollToBottomContainer, inputHeight, fabVisible],
   );
   // A coding chat sends every message as a coding task on its project; a normal chat is unchanged.
   // A coding chat always runs on the Coder agent (see useCodingChat).
   const isCodingChat = useCodingChat(chat.activeConversationId, chat.activeProject);
   const activeChatId = chat.activeConversationId;
   const codingHandler = codingModeHandler(chat.activeConversationId, chat.activeProject?.id);
+  // Every coding chat uses the normal tool loop; the direct runner is only the fallback for a model without tool calling.
+  const composerSend = composerSendFor({ isCodingChat, hasProject: !!chat.activeProject?.id, toolsReachable: chat.toolsReachable, codingHandler, normal: chat.handleSend });
   const codingPanel = useCodingPanel(isCodingChat);
   return (
     <>
@@ -194,6 +293,10 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           activeModelName={chat.activeModelName}
           activeProject={chat.activeProject}
           setShowProjectSelector={chat.setShowProjectSelector}
+          isRemote={chat.activeModelInfo.isRemote}
+          isAgent={isAgentChat}
+          onTryAsk={(ask) => setTryAsk({ text: ask, for: chat.activeConversationId, nonce: Date.now() })}
+          variant={shellyVariantFor({ isCoding: isCodingChat, research: chat.researchMode, agentId: chat.activeConversation?.agentId })}
         />
           );
         })()
@@ -208,7 +311,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             onScrollToIndexFailed={(info) => flatListRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true })}
             keyExtractor={(item) => item.id}
             extraData={interfaceMode}
-            ListFooterComponent={<><ChatWidgets conversationId={activeChatId} /><RunSummaryCard runKey={activeChatId} /></>}
+            ListFooterComponent={<><ChatWidgets conversationId={activeChatId} /><RunSummaryCard runKey={activeChatId} onContinue={() => { void composerSend('Continue from the next step of the plan.'); }} /></>}
             contentContainerStyle={styles.messageList}
             onScroll={handleScroll}
             onContentSizeChange={(_w, h) => {
@@ -249,6 +352,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           </AnimatedPressable>
         </Animated.View>
       )}
+      <ChatNewChatFab visible={fabVisible} bottom={inputHeight + 12} onPress={onNewChat} />
       {chat.isGeneratingImage && (
         <ImageProgressIndicator
           styles={styles} colors={colors}
@@ -260,6 +364,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
       )}
       {!!chat.researchStatus && (
         <View style={styles.classifyingBar} testID="deep-research-status">
+          <ShellyArt size={30} variant="research" testID="shelly-research-art" />
           <ActivityIndicator size="small" color={colors.primary} />
           <Text style={styles.classifyingText}>{chat.researchStatus}</Text>
           <AnimatedPressable testID="cancel-deep-research" onPress={() => {
@@ -320,16 +425,18 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         {!codingPanel && <LiveShellCard />}
         <CodingTestBar conversationId={activeChatId} show={isCodingChat} />
         <LiveProgressPanel runKey={activeChatId} phaseAlone={!!chat.activeModelInfo?.isRemote} />
+        <ComposerReplyControl chatId={activeChatId} generating={isGeneratingHere(chat) || isStreaming} />
         <ReplyEta remote={!!chat.activeModelInfo?.isRemote} />
         {!chat.activeModelInfo?.isRemote && <SlowReplyHint />}
         <AttachStep index={[3, 15]} fill>
           <ChatInput
-            key={scope.key}
-            starterText={scope.starter}
-            onSend={sendFor(isCodingChat, codingHandler, chat.handleSend)}
+            key={composerKey}
+            starterText={pickStarter(scope.starter, tryAskText)}
+            starterNonce={tryAsk?.nonce}
+            onSend={composerSend}
             onStop={chat.handleStop}
             disabled={!chat.hasActiveModel}
-            isGenerating={chat.isStreaming || chat.isThinking || !!chat.researchStatus}
+            isGenerating={isGeneratingHere(chat)}
             supportsVision={chat.supportsVision}
             visionNeedsRepair={chat.visionNeedsRepair}
             onBringBackVision={bringBackVision}
@@ -339,12 +446,13 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             onOpenSettings={() => chat.setShowSettingsPanel(true)}
             queueCount={chat.queueCount}
             queuedTexts={chat.queuedTexts}
-            onClearQueue={() => generationService.clearQueue()}
-            placeholder={getPlaceholderText({
+            onClearQueue={chat.clearQueueHere}
+            placeholder={composerPlaceholder(!!chat.activeConversation?.isPrivate, isCodingChat, {
               hasModel: chat.hasActiveModel,
               isModelLoading: chat.isModelLoading,
               supportsVision: chat.supportsVision,
               imageOnly: chat.imageModelLoaded && !chat.hasTextModel,
+              isAgent: isAgentChat,
             })}
             onToolsPress={() => tabNav.navigate('Tools', { conversationId: chat.activeConversationId ?? undefined })}
             enabledToolCount={enabledToolCount}
@@ -368,6 +476,7 @@ const hiddenStyle = StyleSheet.create({
 const staticStyles = StyleSheet.create({
   messageList: { flex: 1, minHeight: 0 },
   composer: { flexShrink: 0 },
+  replyStatus: { paddingHorizontal: SPACING.md, paddingTop: SPACING.xs },
   h1: { paddingHorizontal: 10, paddingVertical: 4 },
-  h2: { fontSize: 12 },
+  h2: { fontSize: FONT_SIZE.small },
 });

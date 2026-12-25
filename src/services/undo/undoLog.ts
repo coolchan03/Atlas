@@ -61,6 +61,9 @@ async function dropBackup(id: string): Promise<void> {
 /** The run that changes made right now belong to. Set only while that run's work is awaited (see inUndoRun). */
 let activeRun: string | undefined;
 
+/** The undo run that changes made right now belong to, for the reply's metadata (undefined outside a run). */
+export const currentUndoRun = (): string | undefined => activeRun;
+
 /** Tags every change made while `work` runs with `run`, so undoRun can take them back together. */
 export async function inUndoRun<T>(run: string, work: () => Promise<T>): Promise<T> {
   const previous = activeRun;

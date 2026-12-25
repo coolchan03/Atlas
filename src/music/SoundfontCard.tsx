@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm },
   btn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
   small: { ...TYPOGRAPHY.bodySmall },
-  label: { fontWeight: '600' },
+  label: { fontWeight: '400' },
   choice: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   grow: { flex: 1 },
 });

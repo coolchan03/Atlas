@@ -25,6 +25,8 @@ interface ButtonProps {
   style?: ViewStyle;
   textStyle?: TextStyle;
   testID?: string;
+  /** Lines the label may take; default 1. Use 2 for a long label on a narrow screen. */
+  numberOfLines?: number;
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -40,6 +42,7 @@ export const Button: React.FC<ButtonProps> = ({
   style,
   textStyle,
   testID,
+  numberOfLines = 1,
 }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -82,7 +85,7 @@ export const Button: React.FC<ButtonProps> = ({
       ) : (
         <>
           {icon}
-          <Text style={textStyles} numberOfLines={1}>{title}</Text>
+          <Text style={textStyles} numberOfLines={numberOfLines}>{title}</Text>
         </>
       )}
     </TouchableOpacity>
@@ -125,7 +128,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     borderColor: colors.primary,
   },
   button_small: {
-    minHeight: 44, // touch target
+    minHeight: 48, // touch target
     paddingVertical: 10,
     paddingHorizontal: SPACING.md,
   },

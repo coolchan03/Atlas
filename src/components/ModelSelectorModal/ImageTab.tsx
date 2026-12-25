@@ -5,6 +5,7 @@ import { useTheme, useThemedStyles } from '../../theme';
 import { ONNXImageModel, RemoteModel } from '../../types';
 import { hardwareService } from '../../services';
 import { createAllStyles } from './styles';
+import { FONT_SIZE } from '../../constants';
 
 export interface ImageTabProps {
   downloadedImageModels: ONNXImageModel[];
@@ -192,7 +193,7 @@ const localStyles = StyleSheet.create({
     borderWidth: 1,
   },
   actionButtonText: {
-    fontSize: 13,
+    fontSize: FONT_SIZE.compact,
     fontWeight: '400',
   },
 });

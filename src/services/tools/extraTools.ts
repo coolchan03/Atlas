@@ -2,7 +2,7 @@
  * Tools added in the December 2026 feature round, gathered here so registry.ts and handlers.ts each carry one line for all of
  * them. Each tool's behaviour lives in its own module; this file only lists the specs and sends a call to the right runner.
  */
-import type { ToolDefinition } from './types';
+import type { ToolDefinition, ToolOutput } from './types';
 import { SCREEN_TOOL_SPECS, SCREEN_TOOL_IDS } from '../../windowsHost/screenTools';
 import { VSCODE_TOOL_SPECS } from '../../windowsHost/vscodeTool';
 import { YOUTUBE_WATCH_TOOL_SPECS } from '../../youtube/channelWatch';
@@ -12,7 +12,7 @@ import { CODING_TASKS_TOOL_SPECS } from '../../coding/codingTaskList';
 import { WORK_PLAN_TOOL_SPECS } from '../../plans/workPlan';
 import { SEARCH_CHATS_TOOL_SPECS } from '../../search/chatRecall';
 import { READ_TOOL_OUTPUT_SPECS } from './outputStash';
-import { DEBUG_TOOL_SPECS } from '../../coding/debugMode';
+import { DEBUG_TOOL_SPECS } from '../../coding/debugToolSpecs';
 import { SEARCH_CODE_TOOL_SPECS } from '../../coding/searchCode';
 import { CANVAS_TOOL_SPECS } from '../../widgets/canvas/canvasTool';
 import { PDF_FORM_TOOL_SPECS } from '../../pdfForms/pdfFormTool';
@@ -23,6 +23,12 @@ import { COMPANY_WATCH_TOOL_SPECS } from '../../watch/companyWatchTool';
 import { JOB_TOOL_SPECS } from '../../jobs/jobTool';
 import { PRACTICE_TOOL_SPECS } from '../../practice/practiceTool';
 import { WIDGET_TOOL_SPECS } from '../../widgets/host/widgetTool';
+import { SALES_OUTREACH_TOOL_SPECS } from '../../outreach/outreachTool';
+import { DEEP_RESEARCH_TOOL_SPECS } from '../deepResearchToolSpec';
+import { GOAL_TOOL_SPECS } from '../../goals/goal';
+import { LONG_TASK_TOOL_SPECS } from '../../assistant/longTaskSpecs';
+import { LEAD_TOOL_SPECS } from '../../leads/leadTool';
+import { MAIL_TOOL_SPECS } from '../../mail/mailTool';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SCREEN_TOOL_SPECS,
@@ -45,17 +51,25 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...JOB_TOOL_SPECS,
   ...PRACTICE_TOOL_SPECS,
   ...WIDGET_TOOL_SPECS,
+  ...SALES_OUTREACH_TOOL_SPECS,
+  ...DEEP_RESEARCH_TOOL_SPECS,
+  ...GOAL_TOOL_SPECS,
+  ...LONG_TASK_TOOL_SPECS,
+  ...LEAD_TOOL_SPECS,
+  ...MAIL_TOOL_SPECS,
 ];
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
 export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
-  { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen, click, type and press keys. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_click', 'screen_type', 'screen_key'] },
-  { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code (Windows app), read Vercel deploy status (read only), and reverse engineering helpers: API calls from a HAR file, decode tokens, JSON to types, what a file is', tools: ['open_in_vscode', 'vercel_status', 'reverse_engineer'] },
+  { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen (numbered controls, screen text and a screenshot a vision model can see), click, type, press keys, scroll and drag. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_launch', 'screen_focus', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag'] },
+  { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code (Windows app) and read Vercel deploy status (read only)', tools: ['open_in_vscode', 'vercel_status'] },
+  { id: 'reverse', label: 'Reverse engineering', hint: 'Coding mode helpers: read API calls from a HAR file, decode tokens, turn JSON into types, identify a file from its header, and on Windows capture a site\'s API to a client with reverse-api-engineer (asks first). Coder chats always include both', tools: ['reverse_engineer', 'capture_api'] },
   { id: 'searchcode', label: 'Search code', hint: 'Finds a name or message in the project files, like grep (reads only)', tools: ['search_code'] },
   { id: 'debug', label: 'Debug code', hint: 'Reproduces a bug, lists likely causes with evidence, fixes one at a time and proves the fix with your tests (asks first)', tools: ['debug_code'] },
   { id: 'longresults', label: 'Long results', hint: 'Keeps a result that is too long to show and lets the AI search or page through it', tools: ['read_tool_output'] },
   { id: 'recall', label: 'Search earlier chats', hint: 'The AI looks through your earlier chats for past work and decisions (never locked or private ones)', tools: ['search_chats'] },
   { id: 'workplan', label: 'Work plan', hint: 'A written goal, steps and notes for a long task, kept outside the chat so nothing is lost', tools: ['work_plan'] },
+  { id: 'longtasks', label: 'Long tasks', hint: 'Start a whole book in the background, or a Long run over a project\'s documents. Both work in every mode and show in Long tasks. Agent mode always includes them. Asks first', tools: ['write_book', 'start_long_run'] },
   { id: 'tasklist', label: 'Task list', hint: 'A short list of steps for a coding job, ticked off as the work goes, shown in the chat', tools: ['coding_tasks'] },
   { id: 'widgets', label: 'Open tools', hint: 'The AI can open a tool such as the calculator in the chat for you to use with its own controls. It cannot press anything in it', tools: ['open_widget'] },
   { id: 'canvaswidget', label: 'Canvas widget', hint: 'Design the free-form home-screen widget: shapes, text, icons, pictures, rings, gradients and live values. Asks before saving a design', tools: ['canvas_widget_show', 'design_canvas_widget'] },
@@ -65,19 +79,30 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'ontology', label: 'People and projects', hint: 'Remember the people, projects and places from your chats and how they connect', tools: ['ontology'] },
   { id: 'howto', label: 'How-to steps', hint: 'Your steps for pushing code, building the APK or Windows app, and publishing a site', tools: ['how_to'] },
   { id: 'jobs', label: 'Job applications', hint: 'Save job postings, track each application\'s stage, and get follow-up and interview reminders. Atlantis never applies or sends anything for you', tools: ['job_applications'] },
+  { id: 'outreach', label: 'Sales outreach', hint: 'Prospects, drafts and replies for this Business project. Never approves or sends: you approve and send in the Sales outreach screen', tools: ['sales_outreach'] },
   { id: 'practice', label: 'My practice', hint: 'Your consulting, bookkeeping and tax clients: deadlines, logged time and what is due', tools: ['practice_clients'] },
+  { id: 'email', label: 'Email (Windows)', hint: 'Read your inbox, summarize and answer messages, draft replies and send after your yes. Connect your mailbox under Coding rules, Email account', tools: ['email'] },
+  { id: 'leads', label: 'Find clients and job leads', hint: 'Search public posts and listings on Reddit, Hacker News, Craigslist and job boards, plus public Facebook and LinkedIn results. Save a lead as a client, prospect or job, and set a daily check. Never logs in or contacts anyone', tools: ['find_leads'] },
   { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
+  { id: 'deepresearch', label: 'Deep research', hint: 'The AI searches the web many times, reads the best pages and writes an answer with numbered sources. Needs internet', tools: ['deep_research'] },
+  { id: 'goal', label: 'Goal mode', hint: 'Set a goal the AI keeps working at until it is reached or truly blocked. It does not stop early; you can press Stop at any time', tools: ['goal'] },
 ];
 
 /** When each tool is worth sending with a message (relevantTools.ts). */
 export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   screen_look: /\b(screen|window|click|press|button|desktop|app on (my|the) (pc|computer)|open .{0,30}(app|program|settings)|what('s| is) (open|on))\b/i,
+  screen_launch: /\b(open|start|launch) .{0,40}\b(app|program|notepad|calculator|explorer|edge|chrome|folder|file|website|link)\b|\b(notepad|calculator|explorer)\b/i,
+  screen_focus: /\b(switch|focus|go|bring) .{0,30}\b(window|app)\b|\bopen windows?\b/i,
+  screen_wait: /\b(wait|give it) .{0,20}(seconds?|load|open)|still loading|finish(ed)? opening\b/i,
   screen_click: /\b(screen|window|click|press|button|desktop)\b/i,
   screen_type: /\b(type|enter|fill|write) .{0,40}\b(in|into)\b|\bscreen\b/i,
   screen_key: /\b(press|shortcut|ctrl|alt|enter|tab|escape|key)\b/i,
+  screen_scroll: /\b(scroll|wheel|down the page|up the page)\b/i,
+  screen_drag: /\b(drag|slider|move .{0,30} (window|to)|resize)\b/i,
   open_in_vscode: /\b(vs ?code|visual studio code|open .{0,30}(editor|file|line))\b/i,
   vercel_status: /\b(vercel|deploy(ed|ment|ments|s)?|preview url|production build)\b/i,
   reverse_engineer: /\b(reverse[- ]?engineer\w*|har file|\.har\b|api (calls|endpoints)|endpoints|jwt|decode|base64|hex|json (to )?types?|typescript types?|what (kind of )?file|magic bytes|strings in)\b/i,
+  capture_api: /\b(reverse[- ]?engineer\w*|capture (the |a |site'?s? |website'?s? )?(api|requests?|traffic)|har\b|api client|network traffic|browser devtools|devtools|curl)\b/i,
   debug_code: /\b(debug|bug|error|exception|traceback|stack trace|crash\w*|fails?|failing|broken|not working|doesn'?t work|wrong output|undefined is not|typeerror|null)\b/i,
   read_tool_output: /[\s\S]/,
   search_chats: /\b(earlier|before|last time|previous(ly)?|we (made|said|decided|talked|discussed|wrote|built)|you (said|told|made|wrote)|remember|that (plan|script|chat|idea|list)|again|recall|other chat)\b/i,
@@ -93,8 +118,26 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   ontology: /\b(who is|works? (on|at|with)|my (boss|friend|colleague|partner|client|sister|brother|mum|mom|dad)|remember (that|him|her|them)|project|people)\b/i,
   job_applications: /\b(jobs?|applications?|applied|apply|posting|interviews?|recruiter|hiring|offer|resume|cv|cover letter)\b/i,
   practice_clients: /\b(clients?|leads?|practice|bookkeeping|engagement|billable|hours? (for|on)|log(ged)? \d+|deadlines?|due|filing|invoice)\b/i,
+  find_leads: /\b(find|search|look(?:ing)? for|get|get me|more|new)\b[^.]{0,40}\b(clients?|customers?|leads?|prospects?|jobs?|hiring|work|gigs?)\b|\b(lead finder|lead generation|find clients|find leads|job leads|client leads)\b|\b(reddit|facebook|craigslist|linkedin|indeed|hacker news)\b[^.]{0,40}\b(clients?|customers?|leads?|jobs?|hiring)\b/i,
+  email: /\b(e-?mails?|inbox|mailbox|unread (e-?mails?|messages?|mail)|check (my |the )?(e-?mails?|inbox|mail)|gmail|outlook|yahoo mail|icloud mail|reply to .{0,30}(e-?mail|message)|respond to .{0,20}(e-?mail|message))\b/i,
+  sales_outreach: /\b(outreach|cold email|cold emails|prospects?|prospecting|pipeline|sales list|follow[- ]?ups?|lead list|campaigns?|pitch(es|ing)?|opt(ed)?[- ]?out)\b/i,
   watch_youtube_channel: /\b(youtube|channel|new videos?|subscribe|uploads?)\b/i,
   open_widget: /\b(calculat\w*|calculator|add up|sum|total|work out|tool|widget)\b/i,
+  deep_research: /\b(research|deep dive|investigat\w*|sources?|compare|comparison|pros and cons|report on|evidence|look (?:it |this )?up|find out|fact[- ]?check)\b/i,
+  goal: /\b(goal|keep going|don't stop|do not stop|until (it|the|you)|work on .*until|keep working|finish (it|this) completely|no matter what)\b/i,
+  write_book: /\b(book|novel|memoir|write a book|write me a book|whole book|chapters?|story bible|manuscript)\b/i,
+  start_long_run: /\b(long run|all (the |my )?(documents|files)|every (document|file)|hundreds of|many documents|go through (the |all )?(documents|files)|summari[sz]e (each|all|every)|report at the end)\b/i,
+  delegate_task: /\b(delegate|helper agents?|sub-?agents?|in parallel|side by side|several things at once|split (this|the) (work|task)|independent tasks?)\b/i,
+  save_skill: /\b(save|make|write|create|turn|keep)\b[^.?!]{0,50}\bskills?\b|\bskills?\b[^.?!]{0,40}\b(save|remember|reuse|reusable)\b|\breusable skill\b/i,
+  improve_skill: /\b(improve|update|train|teach)\b[^.?!]{0,40}\bskills?\b|\bskills?\b[^.?!]{0,30}\b(improve|update|learned|lesson)\b/i,
+  x_search: /\b(x\.com|twitter|tweets?|posts? on x|search x|on x\b|\bx posts?\b)\b/i,
+  list_checkpoints: /\b(checkpoints?|older version|previous version|file history|rollback|restore (a |the )?file|undo (the |a )?(change|edit|file))\b/i,
+  checkpoint_diff: /\b(checkpoints?|older version|previous version|what changed|diff)\b/i,
+  restore_checkpoint: /\b(checkpoints?|older version|previous version|rollback|restore (a |the )?file)\b/i,
+  ssh_hosts: /\b(ssh|remote (server|host|machine|computer)|open ?ssh)\b/i,
+  ssh_exec: /\b(ssh|remote (server|host|machine|computer)|open ?ssh)\b/i,
+  ssh_transfer: /\b(ssh|sftp|remote (server|host|machine|computer)|open ?ssh)\b/i,
+  export_trajectory: /\b(export|download|save|share)\b[^.?!]{0,40}\b(chat|conversation|trajectory|transcript|history|messages)\b/i,
 };
 
 export const EXTRA_TOOL_IDS = new Set(EXTRA_TOOL_SPECS.map((s) => s.id));
@@ -106,7 +149,11 @@ const canvas: Runner = (args) => (require('../../widgets/canvas/canvasTool') as 
 /** Each runner is required on first use (require, not import(), so Jest runs it too). */
 const RUNNERS: Record<string, Runner> = {
   search_code: (args, c) => (require('../../coding/searchCode') as typeof import('../../coding/searchCode')).runSearchCodeTool(args, c),
-  debug_code: (args, c) => (require('../../coding/debugMode') as typeof import('../../coding/debugMode')).runDebugTool(args, c),
+  debug_code: (args, c) => {
+    // Load the debug runner at call time; the runner uses the gate, so a static import would be circular.
+    const moduleName = '../../coding/debug' + 'Mode';
+    return (require(moduleName) as { runDebugTool: (a: Record<string, unknown>, ctx?: { projectId?: string; conversationId?: string }) => Promise<string> }).runDebugTool(args, c);
+  },
   read_tool_output: (args) => (require('./outputStash') as typeof import('./outputStash')).runReadToolOutput(args),
   search_chats: (args, c) => (require('../../search/chatRecall') as typeof import('../../search/chatRecall')).runSearchChatsTool(args, c?.conversationId),
   work_plan: (args, c) => (require('../../plans/workPlan') as typeof import('../../plans/workPlan')).runWorkPlanTool(args, c),
@@ -124,13 +171,17 @@ const RUNNERS: Record<string, Runner> = {
   pdf_form_fill: (args) => (require('../../pdfForms/pdfFormTool') as typeof import('../../pdfForms/pdfFormTool')).runPdfFormTool('pdf_form_fill', args),
   job_applications: (args) => (require('../../jobs/jobTool') as typeof import('../../jobs/jobTool')).runJobTool(args),
   practice_clients: (args, c) => (require('../../practice/practiceTool') as typeof import('../../practice/practiceTool')).runPracticeTool(args, c?.projectId),
+  sales_outreach: (args, c) => (require('../../outreach/outreachTool') as typeof import('../../outreach/outreachTool')).runOutreachTool(args, c?.projectId),
   open_widget: (args, c) => (require('../../widgets/host/widgetTool') as typeof import('../../widgets/host/widgetTool')).runWidgetTool(args, c),
   open_in_vscode: (args) => (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args),
+  goal: (args, c) => (require('../../goals/goalStore') as typeof import('../../goals/goalStore')).useGoalStore.getState().run(c?.conversationId || 'no-chat', args).text,
+  find_leads: (args, c) => (require('../../leads/leadTool') as typeof import('../../leads/leadTool')).runLeadTool(args, c?.projectId),
+  email: (args) => (require('../../mail/mailTool') as typeof import('../../mail/mailTool')).runMailTool(args),
 };
 
 /** Runs one of the tools above. */
-export async function runExtraTool(name: string, args: Record<string, unknown>, context?: Ctx): Promise<string> {
-  if (SCREEN_TOOL_IDS.has(name)) return (require('../../windowsHost/screenTools') as typeof import('../../windowsHost/screenTools')).runScreenTool(name, args);
+export async function runExtraTool(name: string, args: Record<string, unknown>, context?: Ctx): Promise<string | ToolOutput> {
+  if (SCREEN_TOOL_IDS.has(name)) return (require('../../windowsHost/screenTools') as typeof import('../../windowsHost/screenTools')).runScreenToolOutput(name, args);
   const run = RUNNERS[name];
   if (!run) throw new Error(`Unknown tool: ${name}`);
   return run(args, context);

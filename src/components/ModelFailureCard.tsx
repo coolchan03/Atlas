@@ -10,6 +10,7 @@ import {
   useModelFailureStore,
   type ModelFailure,
 } from '../stores/modelFailureStore';
+import { useChatStore } from '../stores/chatStore';
 
 /**
  * ModelFailureCard — the SINGLE, dismissible surface for every model failure
@@ -90,8 +91,11 @@ function FailureRow({ failure, onDismiss }: { failure: ModelFailure; onDismiss: 
  * the store and shows nothing when there are no failures.
  */
 export const ModelFailureCard: React.FC = () => {
-  const failures = useModelFailureStore((s) => s.failures);
+  const all = useModelFailureStore((s) => s.failures);
   const dismiss = useModelFailureStore((s) => s.dismiss);
+  const activeId = useChatStore((s) => s.activeConversationId);
+  // A failure from another chat (with a Retry for that chat's turn) is not shown here.
+  const failures = all.filter((f) => !f.conversationId || f.conversationId === activeId);
   if (failures.length === 0) return null;
   return (
     <View>

@@ -83,11 +83,22 @@ function buildMediaParts(message: Message, supportsAudio: boolean): RNLlamaMessa
   return parts;
 }
 
-export function buildOAIMessages(messages: Message[], supportsAudio = false): RNLlamaOAICompatibleMessage[] {
+/** A tool result with its picture (a screen screenshot) as content parts, so a vision model sees it. */
+function buildToolParts(message: Message, text: string): RNLlamaMessagePart[] | null {
+  const images = message.attachments?.filter(a => a.type === 'image') ?? [];
+  if (!images.length) return null;
+  const parts: RNLlamaMessagePart[] = images.map(a => ({ type: 'image_url', image_url: { url: toFileUrl(a.uri) } }));
+  parts.push({ type: 'text', text });
+  return parts;
+}
+
+export function buildOAIMessages(messages: Message[], supportsAudio = false, supportsVision = true): RNLlamaOAICompatibleMessage[] {
   return messages.filter(m => !m.isSystemInfo).map((message) => {
     if (message.role === 'tool') {
       const label = message.toolName || 'tool';
-      return { role: 'user' as const, content: `[Tool Result: ${label}]\n${message.content}\n[End Tool Result]` };
+      const text = `[Tool Result: ${label}]\n${message.content}\n[End Tool Result]`;
+      const parts = supportsVision ? buildToolParts(message, text) : null;
+      return parts ? { role: 'user' as const, content: parts } : { role: 'user' as const, content: text };
     }
     if (message.role === 'assistant' && message.toolCalls?.length) {
       const toolCallText = message.toolCalls.map(formatToolCallAsText).join('\n');

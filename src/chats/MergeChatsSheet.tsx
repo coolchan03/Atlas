@@ -6,6 +6,7 @@ import { useChatStore, useProjectStore } from '../stores';
 import { isHiddenAgent, useAgentStore } from '../stores/agentStore';
 import { duplicateGroups, mergedMessageCount, summarizeChat, type MergeChoice } from './mergeDuplicates';
 import { mergeWithUndo } from './undoMerge';
+import { FONT_SIZE } from '../constants';
 
 /**
  * Review chats that share a title, then merge them one set at a time (or all at once). For each set it shows every chat:
@@ -94,14 +95,14 @@ const styles = StyleSheet.create({
   scroll: { maxHeight: 560 },
   pad: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
   card: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 6 },
-  title: { fontSize: 16, fontWeight: '600' },
-  meta: { fontSize: 12, lineHeight: 17 },
-  label: { fontSize: 12, marginTop: 8, textTransform: 'uppercase' },
+  title: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
+  meta: { fontSize: FONT_SIZE.small, lineHeight: 17 },
+  label: { fontSize: FONT_SIZE.small, marginTop: 8, textTransform: 'uppercase' },
   row: { borderWidth: 1, borderRadius: 8, padding: 10, gap: 2 },
-  rowTitle: { fontSize: 14 },
+  rowTitle: { fontSize: FONT_SIZE.body },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  chipName: { fontSize: 13 },
+  chipName: { fontSize: FONT_SIZE.compact },
   buttonText: { fontWeight: '400' },
   outlined: { borderWidth: 1 },
   button: { borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 8 },

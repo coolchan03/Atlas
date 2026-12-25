@@ -1,0 +1,41 @@
+{
+  "changelog": [
+    "Describe the user-visible changes in this build."
+  ],
+  "knownIssues": [
+    "List each known issue, or write None known after checking."
+  ],
+  "migrations": [
+    {
+      "id": "migration-id",
+      "description": "Describe the stored data change and what happens on rollback.",
+      "tested": true
+    }
+  ],
+  "testedDevices": [
+    {
+      "platform": "android",
+      "device": "Real phone or emulator name",
+      "os": "Android version",
+      "model": "Model file and engine used",
+      "result": "pass",
+      "notes": "What was checked and what happened.",
+      "scenario": "Clean install, load a model, send a message and run one tool.",
+      "logs": "Link or path to the saved run log.",
+      "screenshots": ["Link or path to the saved screenshot."]
+    }
+  ],
+  "checks": {
+    "typecheck": "pass",
+    "lint": "pass",
+    "unitTests": "pass",
+    "integrationTests": "pass",
+    "deviceTests": "pass"
+  },
+  "rollback": {
+    "artifacts": [
+      "Previous signed build artifact name"
+    ],
+    "notes": "How to return to the previous build and what data migration must be reversed."
+  }
+}

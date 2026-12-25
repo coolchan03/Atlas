@@ -8,8 +8,14 @@ import { profileFor, sourceContext } from '../../standards/profiles';
 import { followUpQuery } from '../../services/rag/followUp';
 import { officialDocumentNames } from '../../standards/authority';
 import { noteRouted, routeSpecialists } from '../../services/tools/specialistRouting';
+import { isToolKillSwitchEngaged } from '../../services/tools/killSwitch';
+import { useDesktopSettings } from '../../windowsHost/desktopSettings';
+import { desktopExtrasAvailable } from '../../windowsHost/host';
+import { useShellPolicy } from '../../services/tools/shellPolicy';
 import { chatSkillNames, chatSkills } from '../../skills/agentSkills';
-import { relevantTools } from '../../services/tools/relevantTools';
+import { relevantTools, toolsUsedInChat, webResearchDirective } from '../../services/tools/relevantTools';
+import { compactModelNote, limitToolsForModel, modelTierFor, type ModelTier } from '../../services/tools/modelToolBudget';
+import { calledSlashTool, slashToolNote } from '../../services/tools/slashCommands';
 import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
 import { injectLibraryContext } from '../../services/researchLibrary/chatContext';
@@ -17,6 +23,9 @@ import { LIBRARY_TOOL_IDS } from '../../services/researchLibrary/tools';
 import { chartNote } from '../../study/chart';
 import { pictureNote } from '../../study/images';
 import { skillsNote } from '../../skills/selectSkills';
+import { loadContextFiles } from '../../workspace/contextFiles';
+import { expandAtReferences } from '../../workspace/atReferences';
+import { externalMemoryPrompt } from '../../memory/memoryProviders';
 import { approvedSkillFor } from '../../skills/skillMeaning';
 import { pastedGitHubCode, forgetPastedCode } from './pasteCodeTurn';
 import type { Skill } from '../../skills/skillsStore';
@@ -26,7 +35,12 @@ import { needsReadingInParts, readInParts } from '../../services/readInParts';
 import { Dispatch, SetStateAction } from 'react';
 import { resolveAgentPrompt } from '../../services/agentPrompt';
 import { isTextRoutingBusy, maybeRouteForegroundText } from '../../services/foregroundRouting';
-import { toolsForConversation } from '../../services/tools/chatTools';
+import { AGENT_MODE_TOOL_IDS, toolsForConversation } from '../../services/tools/chatTools';
+import { agentModeToolsFor } from '../../assistant/agentModeCopy';
+import { currentTarget } from '../../platform/featureSupport';
+import { toolAllowedByPreset, toolPresetOf } from '../../projects/toolPreset';
+import { CODING_ONLY_TOOLS, CODER_AGENT_ID } from '../../coding/codingChat';
+import { getActiveGoal } from '../../goals/goalStore';
 import { offGridOn, NETWORK_TOOLS } from '../../atlasTools/offGrid';
 import { useChatPrefs } from '../../atlasTools/chatPrefs';
 import { thinkingNote } from '../../atlasTools/thinking';
@@ -52,7 +66,10 @@ import { callHook, HOOKS } from '../../bootstrap/hookRegistry';
 import { Message, MediaAttachment, Project, DownloadedModel, RemoteModel, CacheType } from '../../types';
 import logger from '../../utils/logger';
 import { useOfflineSendQueue } from '../../services/chat/offlineSendQueue';
-import { buildDeepResearchBrief, cancelDeepResearch, ResearchCancelledError } from '../../services/deepResearch';
+import { inUndoRun } from '../../services/undo/undoLog';
+import { resetToolReceipt } from '../../services/generationToolLoop';
+import { appendResearchEvidence, buildDeepResearchBrief, cancelDeepResearch, ResearchCancelledError, type ResearchBrief } from '../../services/deepResearch';
+import { agentConsentMessage, preflightAgentRequest } from '../../goals/agentPreflight';
 import { answerInSteps } from '../../workflows/answerInSteps';
 import { cancelWorkInSteps, StepsCancelledError } from '../../workflows/autoSteps';
 import { wantsSteps } from '../../workflows/bigRequest';
@@ -60,7 +77,7 @@ import { journalEvent } from '../../utils/crashJournal';
 import { wantsLongRun } from '../../longrun/intent';
 import { ModelReadyOutcome, ensureReadyOrAlert } from './modelReadiness';
 import { SPLIT_CHARS, partsToSend } from '../../services/longMessage';
-import { diagnosticChatId, diagnosticChatError } from '../../services/tools/chatPrivacy';
+import { diagnosticChatId, diagnosticChatError, isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from '../../services/tools/chatPrivacy';
 type SetState<T> = Dispatch<SetStateAction<T>>;
 const FALLBACK_RECENT_MESSAGE_COUNT = 2;
 
@@ -112,7 +129,7 @@ export type GenerationDeps = {
    *  the model selector and returns false when no text model was ever chosen. */
   ensureTextModelForChat: () => Promise<boolean>;
   /** Stash a message to replay after the user picks a text model. */
-  setPendingMessage?: (text: string, attachments?: MediaAttachment[]) => void;
+  setPendingMessage?: (text: string, attachments?: MediaAttachment[], conversationId?: string | null) => void;
   createConversation: (modelId: string, title?: string, projectId?: string) => string;
   pendingProjectId?: string;
   researchMode?: boolean;
@@ -325,7 +342,7 @@ export async function handleImageGenerationFn(
   // Image gen finishes outside generationService — release any queued messages.
   generationService.drainQueue();
 }
-export type StartGenerationCall = { setDebugInfo: SetState<any>; targetConversationId: string; messageText: string };
+export type StartGenerationCall = { setDebugInfo: SetState<any>; targetConversationId: string; messageText: string; agentConsentApproved?: boolean };
 async function prepareContext(setDebugInfo: SetState<any>, systemPrompt: string, messages: Message[]): Promise<void> {
   try {
     const contextDebug = await llmService.getContextDebugInfo(messages);
@@ -341,20 +358,25 @@ async function prepareContext(setDebugInfo: SetState<any>, systemPrompt: string,
 }
 /** Run generation; if context is full, compact old messages and retry once. */
 async function generateWithCompactionRetry(
-  opts: { id: string; prompt: string; messages: Message[] },
+  opts: { id: string; prompt: string; messages: Message[]; modelTier?: ModelTier },
   enabledTools: string[],
   projectId?: string,
   ephemeralContext = false,
   sessionOnly = false,
+  agentConsentApproved = false,
 ): Promise<boolean> {
   const extCount = getToolExtensions().reduce((n, e) => n + e.enabledToolCount(), 0);
   logger.log(`[GEN-SM] generateWithCompactionRetry conv=${diagnosticChatId(opts.id)} msgs=${opts.messages.length} tools=${enabledTools.length} ext=${extCount}`);
-  // A specialist (the exact calculator) may be added for THIS turn only, when the AI alone is unreliable. The chat's own tools stay as chosen.
-  const routed = routeSpecialists(opts.prompt, enabledTools);
-  noteRouted(opts.id, routed);
-  const turnTools = [...enabledTools, ...routed];
-  const gen = (msgs: Message[]) => (enabledTools.length > 0 || extCount > 0)
-    ? generationService.generateWithTools(opts.id, msgs, { enabledToolIds: turnTools, projectId })
+  // Every file change made during this turn is tagged with one run id, so "Undo this run" can take the whole turn back.
+  resetToolReceipt();
+  const runId = `turn-${Date.now()}`;
+  // Tiny models never get external tool catalogs by default; only a turn with a kept explicit tool enters the loop.
+  const useTools = enabledTools.length > 0 || (opts.modelTier !== 'tiny' && extCount > 0);
+  const gen = (msgs: Message[]) => useTools
+    ? inUndoRun(runId, () => generationService.generateWithTools(opts.id, msgs, {
+      enabledToolIds: enabledTools, projectId, modelTier: opts.modelTier ?? 'standard',
+      ...(agentConsentApproved ? { agentConsentApproved: true } : {}),
+    }))
     : generationService.generateResponse(opts.id, msgs);
   let turnInterrupted = false; // PER-TURN stop truth from the loop outcome (returned to the caller)
   // Atlas: compress older messages BEFORE the context is full, so long chats keep going smoothly.
@@ -458,11 +480,56 @@ const applyGemma4ThinkToken = (prompt: string, model: DownloadedModel | null | u
   return prepend ? `<|think|>\n${prompt}` : prompt;
 };
 
-function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { text: string; approved?: Skill }): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean } {
+/** True when the project has stored documents, so knowledge-base search can find something. */
+function projectHasLocalDocs(projectId: string): boolean {
+  try {
+    const { ragDatabase } = require('../../services/rag/database') as typeof import('../../services/rag/database');
+    return ragDatabase.getDocumentsByProject(projectId).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** True when the Windows desktop shell is running this app, so screen and desktop tools can work. */
+function onWindowsComputer(): boolean {
+  return currentTarget() === 'windows' || (typeof globalThis !== 'undefined' && !!(globalThis as { atlasHost?: unknown }).atlasHost);
+}
+
+/** Agent mode: the assistant works this computer and the web from start to finish, checks each step and can start long jobs. */
+function agentModeNote(conversation: any): string {
+  if (!conversation?.agentMode) return '';
+  const windows = onWindowsComputer();
+  const screenOff = windows && desktopExtrasAvailable() && !useDesktopSettings.getState().screenControl
+    ? ' Screen control is off now: tell the person to turn it on under Computer access above the chat or in Coding rules.' : '';
+  const shellOff = windows && useShellPolicy.getState().mode === 'deny'
+    ? ' Shell commands are off now: tell the person to turn them on under Computer access or in Coding rules.' : '';
+  const machine = windows
+    ? 'On this Windows computer, use browser tools for websites and webmail (open, read, click, type, scroll, back, keys); use screen tools for desktop apps such as an email program, including looking at the screen before clicking; use run_shell (PowerShell) to list, move, rename and organize files and to diagnose the PC (system information, processes, disk, network, event logs). Read before you change, and stop before deleting or sending without asking.'
+    : 'On this device you can use websites in the browser, make step plans, read and write files and documents, start books and long runs, schedule tasks, do deep research and search your chats and projects.';
+  return `\n\nAgent mode is on. Do the task from start to finish, like a person would, and check each result before the next step. ${machine}${screenOff}${shellOff} Use the files, documents, spreadsheets, code, research, calendar, memory and other tools you have whenever they help. For long work, start it instead of only describing it: use write_book to write a whole book in the background, start_long_run for one job over many project documents with a report at the end, schedule_task for a repeating job, work_plan for a long plan kept outside the chat, and goal to keep going until the result is checked. Long jobs work in every mode and show in Long tasks. Work in small steps, fix errors and try another way before giving up. If a step needs the person (a password, a payment, something that deletes or sends), stop and ask. If this device or project does not have what a tool needs, say so plainly and offer the closest thing you can do. End with a short report of what you did, what you checked and what is left.`;
+}
+
+/** Text of documents attached to the last user message, so a lesson can match the file and not only the typed words. */
+function lastTurnDocText(conversation: any): string {
+  const msgs: any[] = conversation?.messages ?? [];
+  const last = [...msgs].reverse().find((m) => m?.role === 'user');
+  if (!last) return '';
+  return (last.attachments ?? [])
+    .filter((a: MediaAttachment) => a.type === 'document')
+    .map((a: MediaAttachment) => `${a.fileName ?? ''} ${String(a.textContent ?? '').slice(0, 800)}`)
+    .join(' ')
+    .trim();
+}
+
+function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { text: string; approved?: Skill }): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean; modelTier: ModelTier } {
   const messageText = turn.text;
   const projectId = conversation?.isPrivate ? undefined : conversation?.projectId;
   const project = projectId ? useProjectStore.getState().getProject(projectId) : null;
   const { activeServerId, activeRemoteTextModelId } = useRemoteServerStore.getState();
+  const remoteModelActive = !!(activeServerId && activeRemoteTextModelId);
+  // W04: tiny (<1B) and small (1-2B) local models get a compact tool budget; remote models are never capped.
+  const modelTier = modelTierFor(deps.activeModel, remoteModelActive || !!deps.activeModelInfo?.isRemote);
+  const fullAgentMode = !!conversation?.agentMode && modelTier === 'standard';
   // Native tool-calling of the ACTIVE LOCAL engine (llama Jinja support / LiteRT loaded), resolved
   // by the engine registry — no engine === 'litert' branch here (OCP: add a backend in engines.ts).
   const localToolSupport = activeLocalTextCapabilities(deps.activeModel).tools;
@@ -478,15 +545,50 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   const scopedConversation = conversation?.isPrivate ? { ...conversation, projectId: undefined } : conversation;
   const allowed = (canUseTools ? toolsForConversation(scopedConversation, deps.settings.enabledTools ?? []) : [])
     .filter((t: string) => !(offGridOn() && NETWORK_TOOLS.includes(t))); // off-grid mode: no internet tools
+  // LiteRT has no turn-by-turn tool loop for tools that call the model again: they would stop the reply. Leave them out there.
+  const liteRtChat = !!deps.activeModel && deps.activeModel.engine === 'litert' && !activeRemoteTextModelId;
+  const MODEL_CALLING_TOOL_IDS = new Set(['work_in_steps']);
+  const usable = liteRtChat ? allowed.filter((t: string) => !MODEL_CALLING_TOOL_IDS.has(t)) : allowed;
   // Fewer tools means a faster first reply: keep the ones this message could need (and ones already used in this chat).
-  const enabledTools = deps.settings.trimTools === false ? allowed : relevantTools(messageText, allowed, {
-    used: (conversation?.messages ?? []).slice(-10).flatMap((m: any) => (m.toolCalls ?? []).map((c: any) => c.name)),
-    projectHasDocs: !!projectId,
+  // Agent mode always keeps its own platform tools (websites, plans, files, long jobs); the other tools follow the message.
+  const agentKeep = fullAgentMode ? agentModeToolsFor(AGENT_MODE_TOOL_IDS) : [];
+  let enabledTools = deps.settings.trimTools === false ? usable : relevantTools(messageText, usable, {
+    used: toolsUsedInChat(conversation?.messages ?? []),
+    forceKeep: agentKeep,
+    // A project linked to a GitHub repo reads the repo through the github_* tools; the knowledge base is offered only when the project has documents of its own.
+    projectHasDocs: !!projectId && (!project?.githubRepo || projectHasLocalDocs(projectId)),
     chatHasAttachments: (conversation?.messages ?? []).some((m: any) => m.attachments?.some((a: MediaAttachment) => a.type === 'document')),
+    codingChat: conversation?.kind === 'coding' || conversation?.agentId === 'coder',
+    gameChat: conversation?.agentId === 'game-master',
   });
 
   // A project with research libraries always carries the library tools: attaching one is the explicit choice to research in it.
-  if (canUseTools && project?.researchLibraryIds?.length) for (const id of LIBRARY_TOOL_IDS) if (!enabledTools.includes(id)) enabledTools.push(id);
+  if (canUseTools && project?.researchLibraryIds?.length && modelTier !== 'tiny') for (const id of LIBRARY_TOOL_IDS) if (!enabledTools.includes(id)) enabledTools.push(id);
+
+  // A tool the person calls with a slash command is added for this turn, even if it is not switched on in Settings.
+  // A skill with the same name wins. Safe mode, the project's tool preset, the coding gate, the kill switch and private-chat limits still apply.
+  const skills = chatSkills(conversation);
+  const called = calledSlashTool(messageText, undefined, skills);
+  const safeMode = useAppStore.getState().settings.safeMode;
+  const sessionOnly = isSessionOnlyChat(conversation?.id);
+  const codingBlocked = !!called && CODING_ONLY_TOOLS.includes(called.id) && conversation?.agentId !== CODER_AGENT_ID;
+  const directTool = canUseTools && called && !safeMode && !codingBlocked && toolAllowedByPreset(called.id, toolPresetOf(project?.toolPreset))
+    && !(sessionOnly && SESSION_ONLY_BACKGROUND_TOOL_IDS.has(called.id)) ? called : undefined;
+  if (directTool && !enabledTools.includes(directTool.id)) enabledTools.push(directTool.id);
+  // An active goal stays operable on later turns, so the model can finish it, mark it blocked or clear it.
+  if (canUseTools && modelTier !== 'tiny' && getActiveGoal(conversation?.id) && !enabledTools.includes('goal')) enabledTools.push('goal');
+  // A specialist tool (calculator or ask_specialist) may be added for THIS turn only. Safe mode, the kill switch and
+  // private chats keep tools out; the chat's saved tool list, agent and model stay as chosen.
+  // A slash command or skill picks what runs this turn, so it never adds an automatic specialist tool.
+  const routed = canUseTools && modelTier !== 'tiny' && !safeMode && !isToolKillSwitchEngaged() && !messageText.trim().startsWith('/')
+    ? routeSpecialists(messageText, enabledTools, { allowSpecialist: !sessionOnly && !conversation?.isPrivate && !liteRtChat })
+    : [];
+  for (const id of routed) if (!enabledTools.includes(id)) enabledTools.push(id);
+  noteRouted(conversation?.id ?? '', routed);
+  // W04: tiny gets 0 tools in ordinary chat (one safe explicit tool at most); small keeps at most 3 relevant tools.
+  const limited = limitToolsForModel({ tools: enabledTools, model: deps.activeModel, remote: remoteModelActive || !!deps.activeModelInfo?.isRemote, explicitToolId: directTool?.id });
+  enabledTools = limited.tools;
+  const allowedDirect = directTool && enabledTools.includes(directTool.id) ? directTool : undefined;
 
   const rawNote: unknown = (conversation as { instructions?: unknown } | undefined)?.instructions;
   const chatNote = typeof rawNote === 'string' ? rawNote.trim() : '';
@@ -495,14 +597,40 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   })
     + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
     + locationNote()
-    + learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate })
-    + skillsNote(messageText, chatSkills(conversation), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved, activationAvailable: enabledTools.includes('activate_skill') })
+    + (fullAgentMode ? agentModeNote(conversation) : '')
+    + compactModelNote(modelTier)
+    + (modelTier === 'tiny' ? '' : learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate, context: lastTurnDocText(conversation) }))
+    + (modelTier === 'tiny' ? '' : skillsNote(messageText, skills, { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved }))
+    + (enabledTools.includes('improve_skill')
+      ? '\n\nIf this reply uses an enabled skill and you learned a concrete lesson that would make that skill work better next time, call improve_skill with that skill and the lessons before you finish, so the person can approve the change.'
+      : '')
+    + (canUseTools && !sessionOnly ? webResearchDirective(messageText, enabledTools) : '')
+    + slashToolNote(allowedDirect)
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
-  return { enabledTools, rawPrompt, localToolSupport };
+  return { enabledTools, rawPrompt, localToolSupport, modelTier };
 }
 /** True while Deep Research is gathering sources (before generation starts). Sends made then are
  *  queued like sends during a generation, instead of starting a second, racing research turn. */
 let researchInFlight = false;
+
+/** Adds the source list and citation audit to the finished Deep Research reply in the chat. */
+function attachResearchEvidence(targetConversationId: string, brief: ResearchBrief | undefined): void {
+  if (!brief) return;
+  const state = useChatStore.getState() as any;
+  const conversation = state.conversations?.find((c: any) => c.id === targetConversationId);
+  const messages: Message[] = conversation?.messages ?? [];
+  let lastUser = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === 'user') { lastUser = i; break; }
+  }
+  if (lastUser < 0) return;
+  let reply: Message | undefined;
+  for (let i = messages.length - 1; i > lastUser; i--) {
+    if (messages[i].role === 'assistant' && !messages[i].isSystemInfo && String(messages[i].content || '').trim()) { reply = messages[i]; break; }
+  }
+  if (!reply || typeof state.updateMessageContent !== 'function') return;
+  state.updateMessageContent(targetConversationId, reply.id, appendResearchEvidence(reply.content, brief.sources));
+}
 
 /** Reads a very long message in parts with the loaded model; returns the shorter text for the model, or the message itself. */
 async function condenseLongMessage(text: string, deps: GenerationDeps, conversationId: string): Promise<string> {
@@ -556,15 +684,44 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     return;
   }
   const conversation = useChatStore.getState().conversations.find(c => c.id === targetConversationId);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
+  const { enabledTools, rawPrompt: promptBase, localToolSupport, modelTier } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
   const sessionOnly = !!conversation?.isPrivate;
+  // Context files (ATLAS.md, AGENTS.md) and recalled external memory go in the system prompt. Both fail soft.
+  const contextBlock = await loadContextFiles({ conversationId: targetConversationId }).then((r) => r.text).catch(() => '');
+  const memoryBlock = await externalMemoryPrompt(messageText).catch(() => '');
   const rawPrompt = promptBase
     + await expertKnowledgeNote(messageText, { sessionOnly })
     + chartNote(messageText)
     + pictureNote(messageText, enabledTools ?? [], offGridOn())
-    + await pastedGitHubCode(messageText, targetConversationId, { persist: !sessionOnly });
+    + await pastedGitHubCode(messageText, targetConversationId, { persist: !sessionOnly })
+    + contextBlock
+    + (memoryBlock ? `\n\n${memoryBlock}` : '');
+  if (conversation?.agentMode === true && modelTier === 'standard' && call.agentConsentApproved !== true) {
+    const preflight = preflightAgentRequest({
+      text: messageText, agentMode: true, hasGoal: !!getActiveGoal(conversation.id),
+      enabledTools, platform: currentTarget(),
+      remote: !!deps.activeModelInfo?.isRemote || !!useRemoteServerStore.getState().activeRemoteTextModelId,
+    });
+    if (preflight.requiresConsent) {
+      generationSession.end('consent-required');
+      deps.setAlertState(showAlert(
+        'Start Agent run?',
+        agentConsentMessage(preflight),
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Start run', onPress: () => {
+            deps.setAlertState(hideAlert());
+            void startGenerationFn(deps, { ...call, agentConsentApproved: true });
+          } },
+        ],
+      ));
+      generationService.drainQueue();
+      return;
+    }
+  }
   let researchMessage = messageText;
   let usedOfflineProjectEvidence = false;
+  let researchBrief: ResearchBrief | undefined;
   if (deps.researchMode) {
     researchInFlight = true;
     try {
@@ -575,6 +732,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
         depth: deps.researchDepth ?? 'deep',
         projectId: sessionOnly ? undefined : conversation?.projectId,
       });
+      researchBrief = brief;
       usedOfflineProjectEvidence = brief.sources.some(s => s.evidenceType === 'project document');
       // The evidence pack exists only inside this inference context, never in saved user messages.
       researchMessage = `${messageText  }\n\n${  brief.context}`;
@@ -590,6 +748,9 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     }
     researchInFlight = false;
   }
+  // @path in the message pulls in the text of workspace files for this turn only; the saved message is unchanged.
+  const referenced = await expandAtReferences(messageText, { conversationId: targetConversationId }).catch(() => null);
+  if (referenced?.text) researchMessage = `${researchMessage}\n\n${referenced.text}`;
   offerLongRun(deps, targetConversationId, messageText, sessionOnly);
   // A message that asks for several things, or is long next to the model's memory, is done in small steps first and the model writes its
   // answer from that work (the saved message is unchanged). Otherwise a message longer than the model can hold is read in parts as notes.
@@ -653,11 +814,12 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
         await generationService.generateLocalCameraResponse(targetConversationId,camera.withCameraFrame(messagesForContext,frame));
       } else {
         turnStopped = await generateWithCompactionRetry(
-          { id: targetConversationId, prompt: systemPrompt, messages: messagesForContext },
+          { id: targetConversationId, prompt: systemPrompt, messages: messagesForContext, modelTier },
           activeTools,
           conversation?.isPrivate ? undefined : conversation?.projectId,
           !!deps.researchMode || !!conversation?.isPrivate,
           !!conversation?.isPrivate,
+          call.agentConsentApproved === true,
         );
       }
     } finally { if(frame)await camera.releaseCameraFrame(frame.uri); }
@@ -704,6 +866,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     generationSession.end('error');
     return;
   }
+  if (!turnStopped && !generationService.wasAborted()) attachResearchEvidence(targetConversationId, researchBrief);
   // The model produced NO output (0 tokens) — finalizeStreamingMessage only appends an
   // assistant message when there's content/reasoning, so an empty turn leaves the user
   // message last. Don't strand the user staring at their message: surface a retry (this
@@ -715,8 +878,9 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   // painting the wrong 'No response / incompatible backend' card (device 2026-07-14 00:23).
   if (!turnStopped && !generationService.wasAborted() && lastMsg?.role === 'user') {
     reportModelFailure('text', 'The model produced no output', {
+      conversationId: targetConversationId,
       title: 'No response',
-      message: 'The model returned nothing. This can happen when it runs on an incompatible backend (a K-quant on NPU/GPU falls back to CPU and may emit nothing). Try again, or switch the backend/model.',
+      message: 'The model returned nothing. This can happen when it runs on an incompatible backend (an unsupported file format falls back to CPU and may emit nothing). Try again, or switch the backend/model.',
       onRetry: () => { void startGenerationFn(deps, call); },
     });
   }
@@ -801,7 +965,7 @@ export async function dispatchGenerationFn(
   // ONE post-decision dispatch seam, shared with resend (image-model guard + text-provision path).
   const result = await dispatchResolvedTurn(deps, kind, {
     text, attachments, conversationId, imageSkipsUserMessage: false,
-    onTextModelUnavailable: () => { deps.setPendingMessage?.(text, attachments); },
+    onTextModelUnavailable: () => { deps.setPendingMessage?.(text, attachments, conversationId); },
   });
   if (result.handled) return;
   deps.addMessage(conversationId, { role: 'user', content: text, attachments });
@@ -905,6 +1069,13 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   }
   logger.log(`[RESEND-SM] regenerate start userMsg=${diagnosticChatId(deps.activeConversationId ?? undefined) === 'session-only' ? 'session-only' : userMessage.id} conv=${diagnosticChatId(deps.activeConversationId ?? undefined)} hasActiveModel=${deps.hasActiveModel} isRemote=${deps.activeModelInfo?.isRemote} hasActiveModelObj=${!!deps.activeModel} recordedKind=${recordedKind ?? 'none'}`);
   if (!deps.activeConversationId || !deps.hasActiveModel) { logger.log('[RESEND-SM] regenerate BAIL: no conv or no active model'); return; }
+  // A reply that is still running would make the generation below return early (and its session end), leaving the
+  // user with a dropped resend or an old reply beside the new one. Say so instead of doing nothing.
+  if (generationService.getState().isGenerating || imageGenerationService.getState().isGenerating) {
+    logger.log('[RESEND-SM] regenerate BAIL: another reply is still running');
+    deps.setAlertState(showAlert('Still answering', 'Wait for the current reply to finish, or press Stop, then try again.'));
+    return;
+  }
   await modelResidencyManager.reclaimSttForGeneration(); // free idle Whisper before the LLM reload (memory-tight)
   const targetConversationId = deps.activeConversationId;
   const messageTextForRoute = appendAttachmentText(userMessage.content, userMessage.attachments);
@@ -919,7 +1090,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const result = await dispatchResolvedTurn(deps, kind, {
     text: userMessage.content, attachments: userMessage.attachments, conversationId: targetConversationId,
     imageSkipsUserMessage: true,
-    onTextModelUnavailable: () => { deps.setPendingMessage?.(userMessage.content, userMessage.attachments); },
+    onTextModelUnavailable: () => { deps.setPendingMessage?.(userMessage.content, userMessage.attachments, targetConversationId); },
   });
   if (result.handled) return;
   const messageText = result.messageText;
@@ -937,13 +1108,19 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const messages = (conversation?.messages || []).filter((m: Message) => !m.isSystemInfo);
   const messagesUpToUser = messages.slice(0, messages.findIndex((m: Message) => m.id === userMessage.id) + 1)
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
+  const { enabledTools, rawPrompt: promptBase, localToolSupport, modelTier } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
   const sessionOnly = !!conversation?.isPrivate;
+  const contextBlock = await loadContextFiles({ conversationId: targetConversationId }).then((r) => r.text).catch(() => '');
+  const memoryBlock = await externalMemoryPrompt(messageText).catch(() => '');
+  const referenced = await expandAtReferences(messageText, { conversationId: targetConversationId }).catch(() => null);
   const rawPrompt = promptBase
     + await expertKnowledgeNote(messageText, { sessionOnly })
     + chartNote(messageText)
     + pictureNote(messageText, enabledTools ?? [], offGridOn())
-    + await pastedGitHubCode(messageText, targetConversationId, { persist: !sessionOnly });
+    + await pastedGitHubCode(messageText, targetConversationId, { persist: !sessionOnly })
+    + contextBlock
+    + (memoryBlock ? `\n\n${memoryBlock}` : '')
+    + (referenced?.text ? `\n\n${referenced.text}` : '');
   const isRemote = !!useRemoteServerStore.getState().activeRemoteTextModelId;
   const activeTools = enabledTools;
   const basePrompt = await injectRagContext(conversation?.projectId, followUpQuery(messageText, conversation?.messages), rawPrompt, enabledTools, !!conversation?.isPrivate);
@@ -960,7 +1137,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const { prefix, filtered } = applyCompactionPrefix(conversation, systemPrompt, messagesUpToUser);
   try {
     await generateWithCompactionRetry(
-      { id: targetConversationId, prompt: systemPrompt, messages: [...prefix, ...filtered] },
+      { id: targetConversationId, prompt: systemPrompt, messages: [...prefix, ...filtered], modelTier },
       activeTools,
       conversation?.isPrivate ? undefined : conversation?.projectId,
       !!conversation?.isPrivate,

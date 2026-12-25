@@ -1,6 +1,6 @@
 # Future notes
 
-Requests from the product owner that are not built yet. Each item says what was asked and where it stands today. These are notes only: no code has been written for them.
+Requests and ideas from the product owner. Each item says what was asked and where it stands. Most are not built; some are now built in code and still need a device check. Check the code path named in each item before calling it done.
 
 ## Tools and models
 
@@ -43,27 +43,27 @@ Requests from the product owner that are not built yet. Each item says what was 
 
 ## Resume and CV
 
-- **Fill "about me" from a resume or CV.** Import a resume or CV, and the app fills the personal profile from it. Current status: not built. A screen called Autofill exists, but it has not been checked against this request.
-- **Help improve a resume or CV.** The app reviews an existing resume and suggests specific changes. Current status: not built.
-- **One resume per job, tuned for applicant tracking software.** For each job posting, the app writes a resume that matches the posting's wording and keeps the layout simple enough for scanning software. Current status: not built.
+All three are built in code and need a device check. The screen is `src/resume/ResumeToolsScreen.tsx`; the tools are in `src/services/tools/resumeToolSpecs.ts`.
+
+- **Fill "about me" from a resume or CV.** Read name and work title from an uploaded resume into About me (`src/resume/aboutFromResume.ts`, the "Use name and title in About me" button, and the `fill_about_from_resume` tool). It fills these fields only, not the whole profile.
+- **Help improve a resume or CV.** `review_resume` reviews the resume and lists changes; `src/resume/ResumeChangesCard.tsx` saves the changes as a new file in the app.
+- **One resume per job, tuned for applicant tracking software.** `tailor_to_posting` and `src/resume/tailorResume.ts` write a tailored copy as a new PDF in the app, and the screen lists posting keywords that are missing. Check the PDF layout on a device.
 
 ## Tools that let a model work like a person
 
-Tools already in the app (partly or fully): read and search the project's documents, web search and page reading, calendar reading, reminders and scheduled tasks, a code sandbox, GitHub reads and pull requests, checklists, weather, maps, camera and photo reading, and CSV conversion.
+Built in code and need a device check (tool definitions are in `src/services/tools/`):
 
-Ideas not yet built:
-
-- **Ask the person a question.** The model pauses and asks one clear question when it cannot go on without an answer, instead of guessing.
-- **Ask for approval before a risky step.** Deleting, sending, paying or publishing waits for a yes from the person.
-- **Create and edit calendar events.** Not only read them.
-- **Draft messages and email.** The model writes a draft; nothing is sent until the person approves it.
-- **Spreadsheet read and write.** Edit real spreadsheet files, not only convert them.
-- **Clipboard and share sheet.** Take text from other apps and hand results back to them.
-- **Step-by-step plans with progress.** The model writes a plan, ticks off steps as it does them, and shows the person where it is.
+- **Ask the person a question.** `ask_person` pauses for an answer; `personTools.ts` and `src/components/PersonQuestionCard.tsx` show the question in the chat.
+- **Ask for approval before a risky step.** `src/services/tools/toolGate.ts` asks before tools marked for approval, records every call in `src/services/tools/toolAudit.ts` (shown on `ToolAuditScreen.tsx`), and `ApprovalsScreen.tsx` holds drafts until a person approves them.
+- **Create and edit calendar events.** Reading, adding and editing events works in code (`calendar_events`, `add_calendar_event`, `edit_calendar_event`). Deleting existing events is not built.
+- **Draft messages and email.** `draft_message` writes a text, email or call draft. Drafts wait in the approval queue; nothing sends without a yes. Windows email can also send after a yes.
+- **Spreadsheet read and write.** Reading is in `personTools.ts` (`read_spreadsheet`); creating and editing Excel files is in `src/documents/officeCreate.ts` (`create_spreadsheet`) and `src/documents/documentEdit.ts` (`edit_spreadsheet`).
+- **Clipboard and share sheet.** `clipboard_copy` and `share_text` in `personTools.ts` hand text to the clipboard or the share sheet where the platform allows it.
+- **Step-by-step plans with progress.** `work_in_steps` (`src/workflows/autoSteps.ts`), `step_plan` and the step progress store show each step as it runs.
 
 ## Approved tool ideas
 
-Approved by the product owner (not built yet): ask the person a question; ask for approval before a risky step; create and edit calendar events; draft messages and email (nothing sent without approval); spreadsheet read and write; clipboard and share sheet; step-by-step plans with progress.
+Approved by the product owner and built in code: ask the person a question; ask for approval before a risky step; add and edit calendar events (deleting events is not built); draft messages and email (nothing sends without approval); spreadsheet read and write; clipboard and share sheet; step-by-step plans with progress. None of these has a device check yet.
 
 ## Whole jobs done by the app
 
@@ -80,7 +80,7 @@ Constraints to keep in mind: on-device models are slower and less reliable than 
 
 ## Windows machine control
 
-Atlas builds its own machine control: a `computer` tool, a permission gate and a coding agent on the Windows shell. The research notes are in docs/MACHINE_CONTROL_RESEARCH.md.
+Built in the Windows app: screen tools (`src/windowsHost/screenTools.ts`) take a screenshot and send it to a vision model, list controls and screen text, and click, type, press keys, scroll and drag. Screen control is off until turned on under Coding rules, and each chat asks for a yes before it can act. Shell access (`run_shell`) is built for the coding agent. See `docs/future/machine-control.md` and `docs/MACHINE_CONTROL_RESEARCH.md`. Needs a real Windows check.
 
 ## Platforms
 
@@ -97,12 +97,12 @@ Atlas builds its own machine control: a `computer` tool, a permission gate and a
 
 ## Interface
 
-Ideas for a more professional look on tablets and desktops:
+Built in code for tablets and desktops; needs a wide-screen and Windows check:
 
-- **Side rail.** A narrow strip of icon buttons on the left: new chat, search, projects, recent chats, and a coding mode switch. Clicking a project opens its chats beside it.
-- **Two or three panes.** Chat on the left, the document or code preview on the right. The wide layout currently only centers one column.
-- **Command palette.** A keyboard shortcut opens a search box for any action: start a new chat, switch project, change to coding mode.
-- **Keyboard shortcuts** for the common actions on desktop.
+- **Side rail** (`src/components/SideRail.tsx`, used by `DesktopSidebar.tsx`).
+- **Two or three panes.** Chat split pane and tablet document pane (`TabletDocumentPane.tsx`) exist.
+- **Command palette** (`src/components/CommandPalette.tsx`, opened from `WideNavLayout.tsx`).
+- **Keyboard shortcuts** (`src/navigation/useKeyboardShortcuts.ts`).
 
 ## Foundations for whole-job roles
 
@@ -127,8 +127,8 @@ Ideas for a more professional look on tablets and desktops:
 
 ## Product features for roles
 
-- **Document workspace.** Read and write Word, PDF and spreadsheet files. Most jobs end in one of these, so this is needed before export is.
-- **Model routing.** Short, private tasks use the phone's local model. Long jobs use the PC's larger model. Hosted models only when the user allows them.
+- **Document workspace.** Partly built: Word and Excel create and edit (`src/documents/officeCreate.ts`, `src/documents/documentEdit.ts`), PDF forms (`src/pdfForms/`) and PDF editing (`src/pdfEdit/`) exist. Check each on a device before marking it done.
+- **Model routing.** `ModelSettingsScreen/ModelRoutingSection.tsx` exists. Check the routing choices on a device.
 
 ## Automation by area
 
@@ -161,7 +161,7 @@ Ideas for automating real work. The rule for every area: the model classifies, d
 - **Style rules per project.** A voice guide with banned words and a lint step that flags them. The repo's brand guide can be loaded as one of these rules.
 - **Drafts with history.** Versioned drafts, a diff view, and reviewer comments that stay attached to the text they refer to.
 - **Export.** Word, EPUB and PDF, with a check that the table of contents and page references match.
-- **Built so far (rough drafts).** Chapter summaries where each claim must come from text after a page marker and inside the chapter's page range. Word round-trip for documents. PDF forms can be read and filled (pdf-lib, Dec 14); a full PDF export of a book is not built yet.
+- **Built so far.** Book pipeline (`src/book/stages.ts`, `src/book/bookRun.ts`): bible, outline, rough draft, draft 2, draft 3, final copy, strict editor review, revision, final review and final revision. Each stage is saved as a project document; a run can pause, resume and run overnight. `BookCard` starts it from Schedule and long tasks. `src/writing/bookPipeline.ts` holds the stage-order rules. `export_book` produces one Markdown book with a contents list; EPUB HTML helpers are in `src/writing/bookExport.ts`, and a full PDF book export is not built. Needs a device check. Other built pieces: chapter summaries with page checks, Word round-trip, and PDF forms on Android (pdf-lib).
 
 ### Coding
 

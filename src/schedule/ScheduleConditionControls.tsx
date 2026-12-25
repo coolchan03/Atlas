@@ -5,6 +5,7 @@ import { useLowPower } from '../atlasTools/lowPowerState';
 import { useThermal } from '../atlasTools/thermalState';
 import { CONDITION_LABEL, conditionBlock, type RunCondition } from './conditions';
 import type { ScheduledTask } from './store';
+import { FONT_SIZE } from '../constants';
 
 const CONDITIONS: RunCondition[] = ['any', 'charging', 'safe-power'];
 
@@ -36,7 +37,7 @@ export function ScheduleConditionStatus({ task }: { task: ScheduledTask }) {
 }
 
 const styles = StyleSheet.create({
-  status: { fontSize: 13 },
+  status: { fontSize: FONT_SIZE.compact },
   group: { gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 8, padding: 10 },

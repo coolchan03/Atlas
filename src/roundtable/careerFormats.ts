@@ -3,7 +3,7 @@
  * practice, a business team, an app planning room, an idea stress test, a code review panel, a peer review and a class
  * made from a document. Data only, like formats.ts; the engine runs them the same way.
  */
-import type { RoundtableFormat, Step } from './formats';
+import type { RoundtableFormat, Step } from './types';
 
 const say = (role: string, instruction: string, more: Partial<Step> = {}): Step => ({ role, kind: 'say', instruction, ...more });
 const you = (instruction: string): Step => ({ role: 'you', kind: 'player', instruction });

@@ -1,6 +1,7 @@
 /**
- * Big coding jobs are planned first. From the chat box the typed job is split into steps and each step is written; from the model's own
- * tool calls a big coding_task is refused until step_plan has run in that chat. Fakes sit at the device boundary: the model call and files.
+ * Big coding jobs are planned first. From the chat box the typed job is split into steps and each step is written. From the
+ * model's own tool calls, coding_task never refuses a call: a small model that skips the plan still gets the work done.
+ * Fakes sit at the device boundary: the model call and files.
  */
 import { sendCodingTask } from '../../../src/screens/ChatScreen/codingModeSend';
 import { executeToolCall } from '../../../src/services/tools/handlers';
@@ -46,16 +47,32 @@ it('runs a big job as one task when the model gives no plan', async () => {
   expect(DT.writeFile).toHaveBeenCalledTimes(1);
 });
 
-it('refuses a big coding_task from the model until step_plan has run in that chat', async () => {
+it('runs a small test website as one task with no plan', async () => {
+  (completeSmallTask as jest.Mock).mockResolvedValueOnce(files(1));
+
+  await sendCodingTask('conv-small', 'proj-1', 'create a test news website');
+
+  const posted = addMessage.mock.calls.map((c) => c[1].content as string);
+  expect(posted.some((t) => /Task size:/.test(t))).toBe(false);
+  expect(posted.some((t) => /Plan \(made with/.test(t))).toBe(false);
+  expect(DT.writeFile).toHaveBeenCalledTimes(1);
+});
+
+it('runs a big coding_task from the model even when the chat has no plan yet', async () => {
   (completeSmallTask as jest.Mock).mockResolvedValue(files(1));
   const ctx = { conversationId: 'conv-3' };
 
-  const refused = await executeToolCall({ id: 't1', name: 'coding_task', arguments: { task: BIG }, context: ctx });
-  expect(refused.content).toMatch(/needs a plan first/);
-  expect(DT.writeFile).not.toHaveBeenCalled();
-
-  await executeToolCall({ id: 't2', name: 'step_plan', arguments: { titles: '["A","B"]' }, context: ctx });
-  const allowed = await executeToolCall({ id: 't3', name: 'coding_task', arguments: { task: BIG }, context: ctx });
-  expect(allowed.error).toBeUndefined();
+  const result = await executeToolCall({ id: 't1', name: 'coding_task', arguments: { task: BIG }, context: ctx });
+  expect(result.error).toBeUndefined();
+  expect(result.content).not.toMatch(/needs a plan first/);
   expect(DT.writeFile).toHaveBeenCalledTimes(1);
+});
+
+it('still saves a step_plan for the chat', async () => {
+  (completeSmallTask as jest.Mock).mockResolvedValue(files(1));
+  const ctx = { conversationId: 'conv-4' };
+
+  const plan = await executeToolCall({ id: 'p1', name: 'step_plan', arguments: { titles: '["Structure","Styling"]' }, context: ctx });
+  expect(plan.error).toBeUndefined();
+  expect(plan.content).toMatch(/Structure/);
 });

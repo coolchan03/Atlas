@@ -7,6 +7,7 @@ import { HISTORY_NAMES, type HistoryProvider, type HistoryPreview } from '../../
 import { pickExternalHistory, saveExternalHistory } from '../../imports/readExternalHistory';
 import { useAuthStore } from '../../stores/authStore';
 import { useChatStore } from '../../stores/chatStore';
+import { FONT_SIZE } from '../../constants';
 
 export function HistoryImportSection() {
   const { colors } = useTheme();
@@ -68,4 +69,4 @@ export function HistoryImportSection() {
     </Modal>
   </View>;
 }
-const s = StyleSheet.create({ fill: { flex: 1, padding: 16 }, card: { padding: 12, borderWidth: 1, borderRadius: 12, gap: 10, marginVertical: 10 }, heading: { fontSize: 16 }, row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }, choice: { borderWidth: 1, borderRadius: 8, padding: 10, gap: 4 }, grow: { flex: 1 }, content: { paddingVertical: 16, gap: 10 } });
+const s = StyleSheet.create({ fill: { flex: 1, padding: 16 }, card: { padding: 12, borderWidth: 1, borderRadius: 12, gap: 10, marginVertical: 10 }, heading: { fontSize: FONT_SIZE.subtitle }, row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }, choice: { borderWidth: 1, borderRadius: 8, padding: 10, gap: 4 }, grow: { flex: 1 }, content: { paddingVertical: 16, gap: 10 } });

@@ -1,5 +1,6 @@
 import { liveCameraActive } from '../atlasVoice/liveCameraActivity';
 /** GenerationService - Handles LLM generation independently of UI lifecycle */
+import { setChatBusyProbe } from './chatBusy';
 import { setChatProbe } from './backgroundWork';
 import { llmService } from './llm';
 import { liteRTService } from './litert';
@@ -7,6 +8,7 @@ import { stopAllTextEngines } from './engines';
 import { useAppStore, useChatStore, useRemoteServerStore } from '../stores';
 import { Message, GenerationMeta, MediaAttachment } from '../types';
 import { runToolLoop } from './generationToolLoop';
+import type { ModelTier } from './tools/modelToolBudget';
 import type { ToolResult } from './tools/types';
 import { providerRegistry } from './providers';
 import logger from '../utils/logger';
@@ -19,6 +21,7 @@ import { diagnosticChatId, diagnosticChatError } from './tools/chatPrivacy';
 import { assertWithinMonthlyCap, recordRemoteUsage } from './remoteUsage';
 import { yieldToChat } from './llmJobQueue';
 import { logIgnored } from '../utils/logIgnored';
+import { setBlankChatPinProvider } from '../stores/blankChats';
 import {
   buildGenerationMetaImpl,
   buildToolLoopHandlersImpl,
@@ -58,6 +61,11 @@ class GenerationService {
     isGenerating: false, isThinking: false, conversationId: null,
     streamingContent: '', startTime: null, queuedMessages: [],
   };
+
+  constructor() {
+    // A new chat whose first message is still queued has no messages yet: blank-chat cleanup must keep it until it goes out.
+    setBlankChatPinProvider(() => this.state.queuedMessages.map((m) => m.conversationId));
+  }
 
   private listeners: Set<GenerationListener> = new Set();
   private abortRequested: boolean = false;
@@ -222,6 +230,8 @@ class GenerationService {
     options: {
       enabledToolIds: string[];
       projectId?: string;
+      agentConsentApproved?: boolean;
+      modelTier?: ModelTier;
       onToolCallStart?: (name: string, args: Record<string, any>) => void;
       onToolCallComplete?: (name: string, result: ToolResult) => void;
       onFirstToken?: () => void;
@@ -233,7 +243,7 @@ class GenerationService {
       return this.generateRemoteWithTools(conversationId, messages, options);
     }
     // Local generation with tools
-    const { enabledToolIds, projectId, ...callbacks } = options;
+    const { enabledToolIds, projectId, agentConsentApproved, modelTier, ...callbacks } = options;
     await yieldToChat(); // a background lesson or report that is writing steps aside for this reply
     if (!(await this.prepareGeneration(conversationId))) return;
 
@@ -243,6 +253,8 @@ class GenerationService {
         messages,
         enabledToolIds,
         projectId,
+        agentConsentApproved,
+        modelTier,
         callbacks,
         ...this.buildToolLoopHandlers(),
       });
@@ -409,7 +421,12 @@ class GenerationService {
     this.notifyListeners();
   }
 
-  clearQueue(): void { this.state = { ...this.state, queuedMessages: [] }; this.notifyListeners(); }
+  /** Clears queued messages: all of them, or only those waiting for one chat. */
+  clearQueue(conversationId?: string): void {
+    const kept = conversationId ? this.state.queuedMessages.filter((m) => m.conversationId !== conversationId) : [];
+    this.state = { ...this.state, queuedMessages: kept };
+    this.notifyListeners();
+  }
 
   setQueueProcessor(processor: QueueProcessor | null): void { this.queueProcessor = processor; }
 
@@ -464,10 +481,12 @@ class GenerationService {
       startTime: null,
     });
     if (hasQueuedItems) {
-      setTimeout(() => this.processNextInQueue(), 100);
+      // Wait a moment for the ended turn to settle; never start a second turn beside one that already began.
+      setTimeout(() => { if (!this.state.isGenerating) this.processNextInQueue(); }, 100);
     }
   }
 }
 
 export const generationService = new GenerationService();
 setChatProbe(() => generationService.getState().isGenerating);
+setChatBusyProbe(() => generationService.getState().isGenerating);

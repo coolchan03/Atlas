@@ -5,6 +5,7 @@ import { useTheme, useThemedStyles, type ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { ErrorState } from '../components/ErrorState';
 import { codeSandbox } from '../services/sandbox/codeSandbox';
 import { codeSelection, useReportSelection } from '../tablet/askAbout';
 import { useUnsavedInPane } from '../tablet/unsavedInPane';
@@ -12,7 +13,7 @@ import { useUnsavedInPane } from '../tablet/unsavedInPane';
 const STARTER_CODE = 'console.log("hello from the sandbox");';
 
 /** Runs JavaScript in the phone's sandbox: no network, no file access, and the output or error is shown below. */
-export const CodeSandboxScreen: React.FC = () => {
+export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [code, setCode] = useState(STARTER_CODE);
@@ -39,10 +40,10 @@ export const CodeSandboxScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.fill} edges={['top']}>
-      <ScreenHeader title="Code sandbox" />
+    <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
+      {!embedded && <ScreenHeader title="Code sandbox" />}
       <ScrollView contentContainerStyle={styles.body} testID="code-sandbox-screen">
-        <Text style={styles.hint}>Write JavaScript and run it. The code runs on this phone only, with no network and no file access.</Text>
+        <Text style={styles.hint}>Write JavaScript and run it. The code runs on this device only, with no network and no file access.</Text>
         <TextInput
           value={code}
           onChangeText={setCode}
@@ -52,11 +53,12 @@ export const CodeSandboxScreen: React.FC = () => {
           autoCorrect={false}
           placeholderTextColor={colors.textMuted}
           style={styles.editor}
+          accessibilityLabel="JavaScript code"
           testID="code-sandbox-input"
         />
         <Button title={busy ? 'Running…' : 'Run'} disabled={busy || !code.trim()} onPress={() => { void run(); }} testID="code-sandbox-run" />
         {output !== null && <View style={styles.box} testID="code-sandbox-output"><Text style={styles.output}>{output}</Text></View>}
-        {error !== null && <View style={styles.box} testID="code-sandbox-error"><Text style={styles.error}>{error}</Text></View>}
+        {error !== null && <ErrorState message={error} testID="code-sandbox-error" />}
       </ScrollView>
     </SafeAreaView>
   );
@@ -69,5 +71,4 @@ const createStyles = (colors: ThemeColors) => ({
   editor: { ...TYPOGRAPHY.body, minHeight: 200, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.sm, color: colors.text, textAlignVertical: 'top' as const },
   box: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.sm },
   output: { ...TYPOGRAPHY.body, color: colors.text },
-  error: { ...TYPOGRAPHY.body, color: colors.error },
 });

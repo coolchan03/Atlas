@@ -13,6 +13,8 @@ import { makeImageModelKey } from '../../utils/modelKey';
 import { imageBackendLabel } from '../../utils/imageBackend';
 import { createStyles } from './styles';
 import { TileGrid } from '../../components/TileGrid';
+import { EmptyState } from '../../components/EmptyState';
+import { ErrorState } from '../../components/ErrorState';
 import { useWideLayout } from '../../hooks/useWideLayout';
 import { ModelsScreenViewModel } from './useModelsScreen';
 import { ImageFilterBar } from './ImageFilterBar';
@@ -163,12 +165,16 @@ const ImageModelsScrollContent: React.FC<ScrollContentProps> = ({
     }
   }, [hfModelsLoading, filteredHFModels.length, goTo]);
   let emptyMessage: string;
+  let emptyBody: string;
   if (imageSearchQuery.trim()) {
     emptyMessage = 'No models match your search';
+    emptyBody = 'Type a different name in the search box.';
   } else if (hasActiveImageFilters) {
     emptyMessage = 'No models match your filters';
+    emptyBody = 'Clear or change the filters above.';
   } else {
     emptyMessage = 'All available models are downloaded';
+    emptyBody = 'Every image model for this device is ready to use.';
   }
 
   return (
@@ -178,7 +184,7 @@ const ImageModelsScrollContent: React.FC<ScrollContentProps> = ({
           <TouchableOpacity style={styles.recHint} onPress={() => setShowRecHint(false)} activeOpacity={0.7}>
             <Icon name="info" size={11} color={colors.primary} />
             <Text style={styles.recHintText}>
-              Showing recommended models only. Tap{' '}<Text style={{ color: colors.primary }}>★</Text>{' '}to see all.
+              Showing recommended models only. Tap <Icon name="star" size={11} color={colors.primary} /> to see all.
             </Text>
           </TouchableOpacity>
         )}
@@ -214,12 +220,7 @@ const ImageModelsScrollContent: React.FC<ScrollContentProps> = ({
         )}
 
         {hfModelsError && !hfModelsLoading && (
-          <View style={styles.hfErrorContainer}>
-            <Text style={styles.hfErrorText}>{hfModelsError}</Text>
-            <TouchableOpacity style={styles.retryButton} onPress={() => loadHFModels(true)}>
-              <Text style={styles.retryButtonText}>Retry</Text>
-            </TouchableOpacity>
-          </View>
+          <ErrorState message={hfModelsError} retry={{ label: 'Retry', onPress: () => loadHFModels(true) }} />
         )}
 
         {!hfModelsLoading && !hfModelsError && (
@@ -246,7 +247,7 @@ const ImageModelsScrollContent: React.FC<ScrollContentProps> = ({
         )}
 
         {shouldShowEmptyMessage({ loading: hfModelsLoading, error: hfModelsError, filtered: filteredHFModels, available: availableHFModels }) && (
-          <Text style={styles.allDownloadedText}>{emptyMessage}</Text>
+          <EmptyState icon="image" title={emptyMessage} body={emptyBody} />
         )}
       </View>
     </ScrollView>

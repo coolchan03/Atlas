@@ -77,7 +77,7 @@ type AppSettings = {
    *  'conservative' = one model at a time; 'balanced' = co-reside within budget;
    *  'aggressive' = co-reside with a larger RAM commitment. */
   modelLoadingMode?: 'conservative' | 'balanced' | 'aggressive';
-  cacheType: CacheType; showGenerationDetails: boolean; enabledTools: string[]; toolsOffByDefault?: boolean; studyToolsAdded?: boolean; stepsToolAdded?: boolean;
+  cacheType: CacheType; showGenerationDetails: boolean; enabledTools: string[]; toolsOffByDefault?: boolean; webToolsRestored?: boolean; studyToolsAdded?: boolean; stepsToolAdded?: boolean;
   /** Safe mode: no tools are sent to the model and the tool list is empty until it is turned off. */
   safeMode?: boolean;
   thinkingEnabled: boolean;
@@ -123,8 +123,8 @@ type AppSettings = {
   userName?: string;
   /** Temperatures are shown in Celsius unless this is 'f'. Distances follow the Maps miles/kilometers switch. */
   temperatureUnit?: 'c' | 'f';
-  /** Home screen tiles the person hid or reordered. */
-  homeTiles?: { order?: string[]; hidden?: string[] };
+  /** Home screen tiles the person hid, reordered or marked as favorites. */
+  homeTiles?: { order?: string[]; hidden?: string[]; favorites?: string[] };
   /** Look for a newer Atlas release when the app opens. Unset counts as on. */
   checkUpdates?: boolean;
   /** Show "Used: Taxes lessons" under a reply that was written with learned lessons. Unset counts as on. */
@@ -161,6 +161,9 @@ interface AppState {
   setThemeMode: (mode: ThemeMode) => void;
   hasCompletedOnboarding: boolean;
   setOnboardingComplete: (complete: boolean) => void;
+  /** The Meet Shelly welcome card on Home is hidden after the person dismisses it. */
+  shellyIntroDismissed: boolean;
+  dismissShellyIntro: () => void;
   onboardingChecklist: OnboardingChecklist;
   checklistDismissed: boolean;
   completeChecklistStep: (key: string) => void;
@@ -262,7 +265,7 @@ const DEFAULT_CHECKLIST: OnboardingChecklist = {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   atlantisLookApplied: true,
-  systemPrompt: 'You are a helpful AI assistant running locally on the user\'s device. Be concise and helpful.',
+  systemPrompt: 'You are Shelly, a helpful AI assistant running locally on the user\'s device. Be concise and helpful.',
   temperature: 0.7,
   maxTokens: 1024,
   maxTokensMode: 'auto',
@@ -296,7 +299,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   modelLoadingMode: 'balanced',
   cacheType: 'q4_0' as CacheType,
   showGenerationDetails: false,
-  enabledTools: [],
+  enabledTools: ['web_search', 'read_url'],
   thinkingEnabled: false,
   workThroughSteps: false,
   sendWhileBusy: 'queue',
@@ -306,13 +309,24 @@ export const DEFAULT_SETTINGS: AppSettings = {
   liteRTMaxTokens: 4096,
 };
 
+/** Settings shown on other screens, so \"Reset All to Defaults\" in Model Settings does not change them. */
+export const RESET_KEEPS = ['enabledTools', 'safeMode', 'thinkingEnabled', 'workThroughSteps', 'sendWhileBusy', 'autoBackgroundModel'];
+
 function migrateEnabledTools(merged: any): void {
   const settings = merged.settings;
-  if (!settings?.enabledTools || settings.toolsOffByDefault) return;
-  // Once: no tool is on by default any more, so a model is never handed tools a chat did not ask for. The tools that used to come
-  // switched on (web search, read link, knowledge base, study tools, steps) are turned off here; anything else the person chose stays.
-  const oldDefaults = new Set(['web_search', 'read_url', 'search_knowledge_base', 'work_in_steps', ...STUDY_TOOL_IDS]);
-  merged.settings = { ...settings, enabledTools: (settings.enabledTools as string[]).filter((t) => !oldDefaults.has(t)), toolsOffByDefault: true, studyToolsAdded: true, stepsToolAdded: true };
+  if (!settings?.enabledTools) return;
+  if (!settings.toolsOffByDefault) {
+    // Once: the extra tools are no longer on by default, so a model is never handed tools a chat did not ask for.
+    // Web search and reading links stay: searching the Internet is basic chat behaviour, and people expect it to work.
+    const oldDefaults = new Set(['search_knowledge_base', 'work_in_steps', ...STUDY_TOOL_IDS]);
+    merged.settings = { ...settings, enabledTools: (settings.enabledTools as string[]).filter((t) => !oldDefaults.has(t)), toolsOffByDefault: true, studyToolsAdded: true, stepsToolAdded: true };
+  }
+  // One-time repair for installs that ran the older migration, which turned web search and reading links off.
+  const s = merged.settings;
+  if (s.webToolsRestored) return;
+  const tools: string[] = Array.isArray(s.enabledTools) ? s.enabledTools : [];
+  const restored = ['web_search', 'read_url'].filter((t) => !tools.includes(t));
+  merged.settings = { ...s, enabledTools: [...tools, ...restored], webToolsRestored: true };
 }
 
 // The removed MCP context auto-boost pinned context to 32768 (and maxTokens to 8192 /
@@ -370,6 +384,13 @@ function migratePersistedState(persistedState: any, currentState: AppState): App
     merged.settings = { ...merged.settings, imageAccelerationAutoMigrated: true,
       ...(kept ? {} : { imageBackendMode: 'auto', imageUseOpenCL: true }) };
   }
+  // Vulkan is no longer a separate user-facing engine choice: old saved Vulkan settings behave as Automatic.
+  if (merged.settings?.inferenceBackend === INFERENCE_BACKENDS.VULKAN) {
+    merged.settings = { ...merged.settings, inferenceBackend: INFERENCE_BACKENDS.AUTO };
+  }
+  if (merged.settings?.imageBackendMode === 'vulkan' || merged.settings?.imageBackendMode === 'opencl') {
+    merged.settings = { ...merged.settings, imageBackendMode: 'auto', imageUseOpenCL: true };
+  }
   // One-time: upgrades whose backend was picked automatically (never by the user) move
   // to Auto (NPU -> OpenCL GPU -> Vulkan GPU -> CPU), the same default as fresh installs.
   // Fresh installs start with the flag set, so only older saved settings are touched.
@@ -403,6 +424,8 @@ export const useAppStore = create<AppState>()(
       hasCompletedOnboarding: false,
       setOnboardingComplete: (complete) =>
         set({ hasCompletedOnboarding: complete }),
+      shellyIntroDismissed: false,
+      dismissShellyIntro: () => set({ shellyIntroDismissed: true }),
       onboardingChecklist: { ...DEFAULT_CHECKLIST },
       checklistDismissed: false,
       completeChecklistStep: (key) =>
@@ -454,13 +477,14 @@ export const useAppStore = create<AppState>()(
           settings: { ...state.settings, ...(newSettings.maxTokens !== undefined && newSettings.maxTokensMode === undefined ? { maxTokensMode: 'manual' as const } : {}), ...newSettings },
         })),
       // Back to the defaults for every model setting. Personal choices that have no default (accent and
-      // font, bottom bar, name, tone, haptics) are not model settings and stay.
-      resetSettings: () => set((state) => ({
-        settings: {
-          ...Object.fromEntries(Object.entries(state.settings).filter(([key]) => !(key in DEFAULT_SETTINGS))),
-          ...DEFAULT_SETTINGS,
-        },
-      })),
+      // font, bottom bar, name, tone, haptics) and choices from other screens (tools, safe mode, thinking,
+      // steps, send while busy, background model) are not model settings and stay.
+      resetSettings: () => set((state) => {
+        const current = state.settings as unknown as Record<string, unknown>;
+        const kept = Object.fromEntries(Object.entries(current).filter(([key]) => !(key in DEFAULT_SETTINGS)));
+        const otherScreens = Object.fromEntries(RESET_KEEPS.map((key) => [key, current[key]]).filter(([, value]) => value !== undefined));
+        return { settings: { ...kept, ...DEFAULT_SETTINGS, ...otherScreens } };
+      }),
       // Image models (ONNX-based)
       downloadedImageModels: [],
       activeImageModelId: null,
@@ -548,6 +572,7 @@ export const useAppStore = create<AppState>()(
       partialize: (state) => ({
         themeMode: state.themeMode,
         hasCompletedOnboarding: state.hasCompletedOnboarding,
+        shellyIntroDismissed: state.shellyIntroDismissed,
         onboardingChecklist: state.onboardingChecklist,
         checklistDismissed: state.checklistDismissed,
         activeModelId: state.activeModelId,

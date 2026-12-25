@@ -5,6 +5,16 @@ import { useAppStore } from '../stores/appStore';
 import { generateId } from '../utils/generateId';
 import { askShaped } from '../study/engine';
 import { validateLabCase, gradeLabAnswer, type LabCase, type LabRun } from './agentLab';
+import { runAgentWorkflow, availableToolsFor, type AgentWorkflow, type WorkflowToolRunner } from './agentWorkflows';
+import { appendWorkflowRun, workflowLabRun } from './workflowRecord';
+
+function currentModelInfo(): { model: string; settings: string } {
+  const s = useAppStore.getState();
+  return {
+    model: s.downloadedModels.find((m) => m.id === s.loadedTextModelId)?.name ?? 'Unknown resident model',
+    settings: JSON.stringify({ backend: s.settings.inferenceBackend, contextLength: s.settings.contextLength, temperature: s.settings.temperature }),
+  };
+}
 
 export function useAgentLabRunner(agentId: string) {
   const [busy, setBusy] = useState(false);
@@ -38,5 +48,31 @@ export function useAgentLabRunner(agentId: string) {
       running.current = false; setBusy(false);
     }
   };
-  return { busy, run };
+
+  /** Run a real task workflow with a tool runner, save its trace, artifacts and checks, and keep regression history (audit AG13). */
+  const runWorkflow = async (workflow: AgentWorkflow, runner: WorkflowToolRunner, availableTools?: string[]) => {
+    if (running.current) return null;
+    const agent = useAgentStore.getState().agents.find(a => a.id === agentId);
+    if (!agent) return null;
+    running.current = true; setBusy(true);
+    const at = Date.now();
+    try {
+      const info = currentModelInfo();
+      const result = await runAgentWorkflow(workflow, {
+        runner,
+        availableTools: availableTools ?? availableToolsFor(agentId, agent.projectId),
+      });
+      const record = workflowLabRun({ id: generateId(), at, workflow, result, model: info.model, settings: info.settings, prompt: agent.systemPrompt });
+      const latest = useAgentStore.getState().agents.find(a => a.id === agentId);
+      if (latest) useAgentStore.getState().updateAgent(agentId, { labRuns: appendWorkflowRun(latest.labRuns, record) });
+      return record;
+    } catch (e) {
+      Alert.alert('Test', String((e as Error)?.message ?? e));
+      return null;
+    } finally {
+      running.current = false; setBusy(false);
+    }
+  };
+
+  return { busy, run, runWorkflow };
 }

@@ -4,6 +4,7 @@ import { useTheme } from '../theme';
 import { useAboutMe } from '../stores/aboutMeStore';
 import type { MemoryMode, MemoryRule } from '../services/memorySelection';
 import { EmptyState } from './EmptyState';
+import { FONT_SIZE } from '../constants';
 
 const MODES: Array<{ id: MemoryMode; name: string }> = [
   { id: 'all', name: 'All (within budget)' }, { id: 'relevant', name: 'Relevant only' }, { id: 'off', name: 'Do not use' },
@@ -80,8 +81,8 @@ export function MemoryManager() {
 
 const styles = StyleSheet.create({
   container: { gap: 10 },
-  heading: { fontSize: 15, fontWeight: '400' },
-  note: { fontSize: 13, lineHeight: 18 },
+  heading: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
+  note: { fontSize: FONT_SIZE.compact, lineHeight: 18 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   flex: { flex: 1 },
   chip: { borderWidth: 1, borderRadius: 8, padding: 7 },

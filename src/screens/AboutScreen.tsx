@@ -11,7 +11,7 @@ import { AnimatedListItem } from '../components/AnimatedListItem';
 import { useFocusTrigger } from '../hooks/useFocusTrigger';
 import packageJson from '../../package.json';
 import { appVersionLabel } from '../utils/appVersion';
-import { useSecretTaps } from '../hooks/useSecretTaps';
+
 import { gatherDiagnostics } from '../atlasTools/diagnostics';
 import { gatherSupportReport, shareSupportReport } from '../atlasTools/supportReport';
 import { BuildInfo, getBackendDevicesInfo } from 'llama.rn';
@@ -20,10 +20,43 @@ import { AppUpdateCard } from '../components/settings/AppUpdateCard';
 import { isScreenShown } from '../platform/featureSupport';
 
 
+let versionTapCount = 0;
+let versionTapLast = 0;
+let diagTapCount = 0;
+let diagTapLast = 0;
+
 export const AboutScreen: React.FC = () => {
   const navigation = useNavigation();
-  // Seven quick taps on the version open the cloning voice's hidden lab.
-  const secretTap = useSecretTaps(7, () => { if (isScreenShown('VoiceLab')) (navigation as unknown as { navigate: (name: string) => void }).navigate('VoiceLab'); });
+  // Ten quick taps open the hidden feature tests. Voice Lab is no longer opened from here;
+  // it stays reachable from Tools and Search.
+  const onVersionTap = () => {
+    const now = Date.now();
+    if (now - versionTapLast > 1500) {
+      versionTapCount = 1;
+    } else {
+      versionTapCount += 1;
+    }
+    versionTapLast = now;
+    if (versionTapCount >= 10 && isScreenShown('QualityChecklist')) {
+      (navigation as unknown as { navigate: (name: string) => void }).navigate('QualityChecklist');
+      versionTapCount = 0;
+      versionTapLast = 0;
+    }
+  };
+  const onDiagnosticsTap = () => {
+    const now = Date.now();
+    if (now - diagTapLast > 1500) {
+      diagTapCount = 1;
+    } else {
+      diagTapCount += 1;
+    }
+    diagTapLast = now;
+    if (diagTapCount >= 10 && isScreenShown('QualityChecklist')) {
+      (navigation as unknown as { navigate: (name: string) => void }).navigate('QualityChecklist');
+      diagTapCount = 0;
+      diagTapLast = 0;
+    }
+  };
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const focusTrigger = useFocusTrigger();
@@ -77,7 +110,7 @@ export const AboutScreen: React.FC = () => {
           <TouchableOpacity onPress={copyLogs} testID="copy-logs" accessibilityLabel="Copy all logs" style={styles.backButton}>
             <Icon name="file-text" size={18} color={colors.primary} />
           </TouchableOpacity>
-          <Text style={styles.runtimeInfo} testID="copy-diagnostics-note">{copied ?? 'Copy diagnostics: a summary of this phone and its speeds, with nothing personal in it. Share all logs (the arrow) or copy them (the page) sends everything the app wrote down about what went wrong; it can name files and topics.'}</Text>
+          <Text style={styles.runtimeInfo} testID="copy-diagnostics-note" onPress={onDiagnosticsTap}>{copied ?? 'Copy diagnostics: a summary of this phone and its speeds, with nothing personal in it. Share all logs (the arrow) or copy them (the page) sends everything the app wrote down about what went wrong; it can name files and topics.'}</Text>
         </View>
         <ModelGpuTest />
 
@@ -85,13 +118,14 @@ export const AboutScreen: React.FC = () => {
         <View style={styles.heroSection}>
           <View style={staticStyles.appIcon}><AtlantisMark size={72} variant="tile" /></View>
           <Text style={styles.appName}>Atlantis</Text>
-          <TouchableOpacity activeOpacity={1} onPress={secretTap} accessible={false} testID="about-version-tap">
+          <TouchableOpacity activeOpacity={1} onPress={onVersionTap} accessible={false} testID="about-version-tap">
             <Text style={styles.version} testID="about-version">Version {appVersionLabel()}</Text>
           </TouchableOpacity>
           <Text style={styles.runtimeInfo}>llama.rn {packageJson.dependencies['llama.rn']} · llama.rn build {BuildInfo.number}</Text>
           <Text style={styles.runtimeInfo}>LLM runtime: {llamaRuntimeStatus}</Text>
           <Text style={styles.description}>
-            A local-first AI workspace with on-device models, connected tools and the built-in Atlas emergency agent.
+            A local-first AI workspace with on-device models, connected tools and the built-in Atlas emergency agent.{' '}
+            Shelly is your assistant inside Atlantis.
           </Text>
         </View>
 

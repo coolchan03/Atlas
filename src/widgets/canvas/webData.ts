@@ -4,13 +4,14 @@
  * fifteen minutes. The answer is only text: nothing a page sends is run.
  */
 import { FormulaError, type Value } from './values';
+import type { WebBodies } from './canvasTypes';
+export type { WebBodies } from './canvasTypes';
 
 export const MAX_URLS = 6;
 const MAX_BYTES = 200_000;
 const CACHE_MS = 15 * 60 * 1000;
 const cache = new Map<string, { at: number; body: string }>();
 
-export type WebBodies = Record<string, { body: string } | { error: string }>;
 
 export const webUrlOk = (url: string): boolean => /^https:\/\/[^\s/$.?#][^\s]*$/i.test(url) && url.length <= 500;
 

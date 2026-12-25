@@ -5,6 +5,7 @@ import { CaseFileCard } from '../components/CaseFileCard';
 import { ProjectDocumentComparison } from '../components/ProjectDocumentComparison';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, TouchableOpacity, Switch, ActivityIndicator, ScrollView, Platform } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { pick, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 
@@ -17,6 +18,9 @@ import type { RagDocument } from '../services/rag';
 import { isPickerStuck } from '../utils/pickerErrorUtils';
 import { EmptyState } from '../components/EmptyState';
 import { AddLinkBox } from '../knowledge/AddLinkBox';
+import { AddProjectDocumentMenu } from '../knowledge/AddProjectDocumentMenu';
+import { exportProjectDocument } from '../projects/projectDocumentExport';
+import { usePrivatePickerAuthorization } from './knowledge/usePrivatePickerAuthorization';
 
 const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
@@ -30,16 +34,21 @@ export interface KBSectionProps {
   setAlertState: (state: AlertState) => void;
   onNavigateToKb: () => void;
   onDocumentPress: (doc: RagDocument) => void;
+  /** Opens the project document editor with the new text or Markdown file's name. */
+  onCreateDocument: (name: string) => void;
 }
 
-export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colors, styles, setAlertState, onNavigateToKb, onDocumentPress }) => {
+export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colors, styles, setAlertState, onNavigateToKb, onDocumentPress, onCreateDocument }) => {
   const [kbDocs, setKbDocs] = useState<RagDocument[]>([]);
   const citeBooks = useProjectStore((s) => s.projects.find((p) => p.id === projectId)?.citeBooks);
   const verifiedAnswers = useProjectStore(s => s.projects.find(p => p.id === projectId)?.verifiedAnswers);
   const protectedProject = useProjectStore(s => !!s.projects.find(p => p.id === projectId)?.pinVerifier);
   const [indexingFile, setIndexingFile] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const isPickingRef = useRef(false);
+  const firstFocus = useRef(true);
+  const authorizePickedFile = usePrivatePickerAuthorization(projectId);
 
   const loadKbDocs = useCallback(async () => {
     try { setKbDocs(await ragService.getDocumentsByProject(projectId)); }
@@ -47,6 +56,11 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
   }, [projectId, setAlertState]);
 
   useEffect(() => { loadKbDocs(); }, [loadKbDocs]);
+  // Reload when coming back from writing or editing a shared document.
+  useFocusEffect(useCallback(() => {
+    if (firstFocus.current) { firstFocus.current = false; return; }
+    void loadKbDocs();
+  }, [loadKbDocs]));
 
   const handleAddDocument = async () => {
     if (isPickingRef.current) return;
@@ -59,6 +73,8 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
         ? await pick({ mode: 'open', allowMultiSelection: true })
         : await pick({ mode: 'import', allowMultiSelection: true });
       if (!files?.length) return;
+      // A protected project's vault may have locked while the system picker was open: ask for the PIN again before indexing.
+      await authorizePickedFile(protectedProject);
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
@@ -92,6 +108,15 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
     catch (err: any) { setAlertState(showAlert('Error', err?.message || 'Failed to update document')); }
   };
 
+  const handleExportDocument = async (doc: RagDocument) => {
+    try {
+      const saved = await exportProjectDocument(projectId, { id: doc.id, name: doc.name, path: doc.path });
+      if (saved) setAlertState(showAlert('Exported', `"${saved}" was saved where you chose.`));
+    } catch (err: any) {
+      setAlertState(showAlert('Could not export', err?.message || 'Try again.'));
+    }
+  };
+
   const handleDeleteDocument = (doc: RagDocument) => {
     setAlertState(showAlert(
       'Remove Document',
@@ -112,18 +137,20 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
 
   return (
     <View style={styles.sectionContent}>
-      <TouchableOpacity style={styles.sectionHeader} onPress={onNavigateToKb} activeOpacity={0.7}>
-        <View style={styles.sectionTitleRow}>
+      <View style={styles.sectionHeader}>
+        <TouchableOpacity style={styles.sectionTitleRow} onPress={onNavigateToKb} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Open knowledge base">
           <Text style={styles.sectionTitle}>Knowledge Base</Text>
           {kbDocs.length > 0 && <Text style={styles.sectionCount}>{kbDocs.length}</Text>}
-        </View>
+        </TouchableOpacity>
         <View style={styles.sectionActions}>
-          <Button title="Add" variant="primary" size="small" onPress={handleAddDocument}
+          <Button title="Add" variant="primary" size="small" onPress={() => setAddOpen(true)}
             disabled={isPicking || !!indexingFile}
             icon={<Icon name="plus" size={16} color={colors.primary} />} />
-          <Icon name="chevron-right" size={16} color={colors.textMuted} style={styles.navIcon} />
+          <TouchableOpacity onPress={onNavigateToKb} accessibilityRole="button" accessibilityLabel="Open knowledge base" style={styles.navIcon}>
+            <Icon name="chevron-right" size={16} color={colors.textMuted} />
+          </TouchableOpacity>
         </View>
-      </TouchableOpacity>
+      </View>
 
       <AddLinkBox projectId={projectId} onSaved={() => { void loadKbDocs(); }} />
 
@@ -151,7 +178,7 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
 
       {kbDocs.length === 0 && !indexingFile ? (
         <View style={styles.emptyState}>
-          <EmptyState icon="file-text" title="No documents added" body="Tap Add above to give the project's chats a document to use." />
+          <EmptyState icon="file-text" title="No documents added" body="Tap Add above to choose a file from this device or create a text file in Atlantis." />
         </View>
       ) : (
         <ScrollView style={styles.sectionList} nestedScrollEnabled>
@@ -163,6 +190,9 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
                 <DocRoleLine name={doc.name} names={kbDocs.map((d) => d.name)} projectId={projectId} />
               </View>
               <OfficialStandardButton name={doc.name} size={14} />
+              <TouchableOpacity accessibilityLabel={`Export ${doc.name}`} testID={`project-doc-export-${doc.id}`} style={styles.kbDocDelete} onPress={() => { void handleExportDocument(doc); }}>
+                <Icon name="download" size={14} color={colors.textSecondary} />
+              </TouchableOpacity>
               <Switch value={doc.enabled === 1} onValueChange={(val) => handleToggleDocument(doc.id, val)}
                 trackColor={{ false: colors.border, true: colors.primary }} />
               <TouchableOpacity accessibilityLabel="Delete" style={styles.kbDocDelete} onPress={() => handleDeleteDocument(doc)}>
@@ -172,6 +202,7 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
           ))}
         </ScrollView>
       )}
+      <AddProjectDocumentMenu visible={addOpen} onClose={() => setAddOpen(false)} onPickFiles={() => { void handleAddDocument(); }} onCreate={onCreateDocument} />
     </View>
   );
 };

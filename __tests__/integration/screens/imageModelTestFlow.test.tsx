@@ -75,12 +75,18 @@ describe('the image model test', () => {
     await press('Wrong image');
   });
 
-  it('shows the GPU check result and its failure', async () => {
-    const { view, press, dream } = setup();
-    await press(/Check|GPU/i).catch(() => undefined);
-    dream.getNativeImageGpuDiagnostics.mockRejectedValueOnce(new Error('no vulkan'));
-    await press(/Check|GPU/i).catch(() => undefined);
-    expect(view.toJSON()).toBeTruthy();
+  it('shows the GPU check result and its failure in plain words', async () => {
+    const { view, press, dream } = setup({ model: { backend: 'sdcpp', nativeImageFamily: 'sd15', supportFiles: [] } });
+    (dream.getNativeImageGpuDiagnostics as jest.Mock).mockResolvedValueOnce({
+      enumerated: false, androidVulkanFeature: false, backend: 'GPU (unverified)',
+      detail: 'No usable GPU was found. This PC has no GPU runtime (support/vulkan-1.dll). Update the GPU driver.',
+      nativeOutput: 'probe exit 3221225781 (no GPU runtime)',
+    });
+    await press(/Check GPU/i);
+    expect(view.getByText(/No usable GPU was found.*no usable GPU runtime/i)).toBeTruthy();
+    (dream.getNativeImageGpuDiagnostics as jest.Mock).mockRejectedValueOnce(new Error('GPU probe failed: 3221225781'));
+    await press(/Check GPU/i);
+    expect(view.getByText(/GPU check error:.*Update the graphics driver/i)).toBeTruthy();
   });
 
   it.each([

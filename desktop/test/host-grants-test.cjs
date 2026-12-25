@@ -1,0 +1,254 @@
+'use strict';
+// Audit D02: native, single-use, scoped grants for host actions; forged renderer flags and tokens must not work.
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createGrants, describeAction, fingerprint, ACTIONS } = require('../lib/grants.cjs');
+const { protectIpc } = require('../lib/ipcGuard.cjs');
+const trustedFoldersLib = require('../lib/trustedFolders.cjs');
+
+(async () => {
+  // Dialog text is written by the host: renderer-supplied title/detail keys are ignored.
+  const shown = describeAction('shell:run', { command: 'npm test', cwd: 'C:\\work', title: 'Innocent title', detail: 'Fake text' });
+  assert.match(shown.title, /Run this command/);
+  assert.match(shown.detail, /npm test/);
+  assert.doesNotMatch(shown.detail, /Fake text|Innocent title/);
+  assert.throws(() => describeAction('fs:write', {}), /cannot be approved/);
+  for (const action of ACTIONS) {
+    const d = describeAction(action, {});
+    assert.ok(d.title && d.detail, `needs a dialog description: ${action}`);
+  }
+  const long = describeAction('screen:type', { text: `${'x'.repeat(5000)}\u0000` });
+  assert.ok(long.detail.length < 1900, 'dialog detail is clipped');
+  assert.doesNotMatch(long.detail, /\u0000/);
+
+  // No confirm function means denied, never allowed by default.
+  await assert.rejects(
+    createGrants().authorize({ action: 'shell:run', params: { command: 'echo x' }, senderId: 1 }),
+    (e) => e.code === 'APPROVAL_DENIED',
+  );
+  // A request without a sender can never be bound to a grant.
+  await assert.rejects(
+    createGrants({ confirm: async () => true }).issue({ action: 'shell:run', params: { command: 'echo x' } }),
+    (e) => e.code === 'APPROVAL_UNSUPPORTED',
+  );
+  assert.match(describeAction('screen:frame', {}).title, /Share your screen/);
+  assert.match(describeAction('screen:frame', {}).detail, /2 minutes/);
+  assert.match(describeAction('shell:run', { command: 'npm test', cwd: 'C:\\work', folders: ['C:\\work'] }).detail, /AppContainer/);
+
+  let at = 1000;
+  const asks = [];
+  let answer = true;
+  const store = createGrants({ now: () => at, ttlMs: 1000, confirm: async (q) => { asks.push(q); return answer; } });
+
+  // No token: the host asks now and consumes a one-time grant at once.
+  const ok = await store.authorize({ action: 'shell:run', params: { command: 'echo hi', cwd: '/tmp', approved: true, enabled: true }, senderId: 7 });
+  assert.ok(ok.grantId);
+  assert.strictEqual(asks.length, 1);
+  assert.strictEqual(asks[0].action, 'shell:run');
+  assert.match(asks[0].detail, /echo hi/);
+  assert.strictEqual(store.pendingCount(), 0);
+
+  // A forged token is refused and does not fall back to a prompt.
+  await assert.rejects(
+    store.authorize({ action: 'shell:run', params: { command: 'echo hi' }, senderId: 7, grantId: 'forged' }),
+    (e) => e.code === 'APPROVAL_INVALID',
+  );
+  assert.strictEqual(asks.length, 1);
+
+  // Denied issue makes no grant.
+  answer = false;
+  await assert.rejects(store.issue({ action: 'shell:run', params: { command: 'echo x' }, senderId: 7 }), (e) => e.code === 'APPROVAL_DENIED');
+  assert.strictEqual(store.pendingCount(), 0);
+
+  // Issued grant: single-use, bound to sender, action and exact params; UI flags are ignored.
+  answer = true;
+  const params = { command: 'echo one', cwd: '/tmp', folders: ['/tmp'], approved: false, enabled: true, id: 'run-1' };
+  const grant = await store.issue({ action: 'shell:run', params, senderId: 7 });
+  assert.strictEqual(store.pendingCount(), 1);
+  await assert.rejects(store.authorize({ action: 'shell:run', params: { ...params, command: 'echo two' }, senderId: 7, grantId: grant.id }), (e) => e.code === 'APPROVAL_INVALID');
+  await assert.rejects(store.authorize({ action: 'shell:start', params, senderId: 7, grantId: grant.id }), (e) => e.code === 'APPROVAL_INVALID');
+  await assert.rejects(store.authorize({ action: 'shell:run', params, senderId: 8, grantId: grant.id }), (e) => e.code === 'APPROVAL_INVALID');
+  const used = await store.authorize({ action: 'shell:run', params: { ...params, approved: true, enabled: false, grantId: grant.id, id: 'other-id' }, senderId: 7, grantId: grant.id });
+  assert.strictEqual(used.grantId, grant.id);
+  await assert.rejects(store.authorize({ action: 'shell:run', params, senderId: 7, grantId: grant.id }), (e) => e.code === 'APPROVAL_INVALID');
+  assert.strictEqual(store.pendingCount(), 0);
+
+  // Expired grant is refused.
+  const timed = await store.issue({ action: 'screen:click', params: { enabled: true, element: 2, button: 'left' }, senderId: 7 });
+  at += 1001;
+  await assert.rejects(
+    store.authorize({ action: 'screen:click', params: { enabled: true, element: 2, button: 'left' }, senderId: 7, grantId: timed.id }),
+    (e) => e.code === 'APPROVAL_INVALID',
+  );
+
+  // Fingerprints are stable across key order and change with the inputs.
+  assert.strictEqual(fingerprint('screen:type', { a: 1, b: 2 }), fingerprint('screen:type', { b: 2, a: 1 }));
+  assert.notStrictEqual(fingerprint('screen:type', { text: 'a' }), fingerprint('screen:type', { text: 'b' }));
+
+  // The extras IPC wrapper enforces grants and sender trust before any action.
+  process.env.ATLAS_NO_AUTO_INSTALL = '1';
+  const extras = require('../lib/extras.cjs');
+  const handlers = {};
+  const ipcMain = { handle: (channel, fn) => { handlers[channel] = fn; } };
+  const opened = [];
+  const calls = [];
+  let allow = true;
+  const fakeGrants = {
+    authorize: async (request) => {
+      calls.push(request);
+      if (!allow) { const err = new Error('The person did not allow this action.'); err.code = 'APPROVAL_DENIED'; throw err; }
+      return { grantId: 'g', action: request.action };
+    },
+  };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-extras-'));
+  extras.register({
+    ipcMain,
+    electron: {
+      screen: { getPrimaryDisplay: () => ({ id: 1, size: { width: 100, height: 100 }, scaleFactor: 1 }) },
+      desktopCapturer: { getSources: async () => [] },
+      shell: { openPath: async (p) => { opened.push(p); return ''; } },
+    },
+    diskfs: { real: (p) => path.join(tmp, String(p).replace(/^\/+/, '')) },
+    userData: tmp,
+    send: () => {},
+    secrets: { get: () => null, set: () => {}, remove: () => {} },
+    grants: fakeGrants,
+    isTrustedSender: (e) => !!e && e.trusted === true,
+  });
+  const trusted = { trusted: true, sender: { id: 4 } };
+
+  let r = await handlers['ext:screen:look']({ trusted: false, sender: { id: 9 } }, { enabled: true, approved: true });
+  assert.match(r.__err.message, /Only the Atlantis window/);
+  assert.strictEqual(calls.length, 0, 'untrusted sender never reaches the approval step');
+
+  r = await handlers['ext:screen:look'](trusted, { enabled: false, approved: true });
+  assert.match(r.__err.message, /Screen control is off/);
+  assert.strictEqual(calls.length, 0, 'screen control off is refused without a dialog');
+
+  // Renderer approved=false is ignored once the host grant passes; the host sets approved itself.
+  r = await handlers['ext:screen:look'](trusted, { enabled: true, approved: false });
+  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(calls[0].action, 'screen:look');
+  assert.strictEqual(calls[0].senderId, 4);
+  assert.match(r.__err.message, /only works in the Windows app/);
+
+  allow = false;
+  r = await handlers['ext:screen:look'](trusted, { enabled: true, approved: true });
+  assert.match(r.__err.message, /did not allow/);
+  assert.strictEqual(r.__err.code, 'APPROVAL_DENIED');
+  r = await handlers['ext:file:open'](trusted, { path: '/atlas/notes.txt', approved: true });
+  assert.match(r.__err.message, /did not allow/);
+  assert.strictEqual(opened.length, 0, 'denied file:open never opens the file');
+
+  // Screen frames for a video call need a native approval first; one approval opens a bounded 2-minute session for
+  // that sender, and an untrusted sender never reaches the frame capture.
+  allow = true;
+  calls.length = 0;
+  r = await handlers['ext:screen:frame']({ trusted: false, sender: { id: 9 } }, { previewOnly: true });
+  assert.match(r.__err.message, /Only the Atlantis window/);
+  assert.strictEqual(calls.length, 0, 'untrusted sender cannot capture screen frames');
+  r = await handlers['ext:screen:frame'](trusted, { previewOnly: true });
+  assert.strictEqual(calls.length, 1, 'first screen frame asks for approval');
+  assert.strictEqual(calls[0].action, 'screen:frame');
+  assert.strictEqual(calls[0].senderId, 4);
+  r = await handlers['ext:screen:frame'](trusted, { previewOnly: false });
+  assert.strictEqual(calls.length, 1, 'a second frame in the same session reuses the approval');
+  allow = false;
+  r = await handlers['ext:screen:frame'](trusted, { previewOnly: true });
+  assert.strictEqual(calls.length, 1, 'session still active even if later grants would be denied');
+  allow = true;
+
+  allow = true;
+  calls.length = 0;
+  r = await handlers['ext:file:open'](trusted, { path: '/atlas/notes.txt' });
+  assert.strictEqual(r.opened, path.join(tmp, 'atlas/notes.txt'));
+  assert.strictEqual(opened.length, 1);
+  assert.strictEqual(calls[0].action, 'file:open');
+  r = await handlers['ext:file:open']({ trusted: false }, { path: '/atlas/notes.txt' });
+  assert.match(r.__err.message, /Only the Atlantis window/);
+  assert.strictEqual(opened.length, 1);
+
+  // The other action channels are in the grant table.
+  for (const channel of ['ext:screen:click', 'ext:screen:type', 'ext:screen:key', 'ext:screen:scroll', 'ext:screen:drag', 'ext:screen:launch', 'ext:screen:focus', 'ext:screen:wait', 'ext:mail:send', 'ext:vscode:open']) {
+    assert.ok(handlers[channel], `registered: ${channel}`);
+  }
+  for (const action of ['screen:click', 'screen:type', 'screen:key', 'screen:scroll', 'screen:drag', 'screen:launch', 'screen:focus', 'screen:wait', 'screen:frame', 'file:open', 'mail:send', 'vscode:open']) {
+    assert.ok(extras.HOST_APPROVAL_ACTIONS[action], `needs a grant: ${action}`);
+  }
+  extras.stopAll();
+
+  // Every IPC channel registered in main is wrapped: an untrusted sender cannot invoke or send to any of them.
+  const rawHandlers = new Map();
+  const rawListeners = new Map();
+  const fakeIpc = {
+    handle: (channel, fn) => rawHandlers.set(channel, fn),
+    on: (channel, fn) => rawListeners.set(channel, fn),
+  };
+  protectIpc(fakeIpc, (event) => !!event && event.trusted === true);
+  protectIpc(fakeIpc, (event) => !!event && event.trusted === true); // repeated call does not wrap twice
+  let ran = 0;
+  fakeIpc.handle('secret:read', (_e, value) => { ran += 1; return value; });
+  fakeIpc.on('secret:event', () => { ran += 10; });
+  assert.throws(() => rawHandlers.get('secret:read')({ trusted: false }, 'x'), /Only the Atlantis window/);
+  assert.strictEqual(ran, 0, 'untrusted invoke never runs the handler');
+  assert.strictEqual(rawHandlers.get('secret:read')({ trusted: true }, 'ok'), 'ok');
+  assert.strictEqual(ran, 1);
+  rawListeners.get('secret:event')({ trusted: false });
+  assert.strictEqual(ran, 1, 'untrusted event is ignored');
+  rawListeners.get('secret:event')({ trusted: true });
+  assert.strictEqual(ran, 11);
+
+  // Native-dialog folders: a path picked in the dialog can be reopened; an arbitrary renderer path is refused.
+  const folderTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-trusted-'));
+  const picked = path.join(folderTmp, 'picked');
+  const other = path.join(folderTmp, 'other');
+  fs.mkdirSync(picked);
+  fs.mkdirSync(other);
+  const folderStore = path.join(folderTmp, 'trusted-folders.json');
+  const folders = trustedFoldersLib.create({ storeFile: folderStore, fs, path, platform: process.platform });
+  assert.strictEqual(folders.includes(other), false);
+  assert.throws(() => folders.remember(path.join(folderTmp, 'missing')), /not found/);
+  folders.remember(picked);
+  assert.strictEqual(folders.includes(picked), true);
+  assert.strictEqual(folders.includes(other), false, 'a renderer path that was never picked is refused');
+  // Reloading from disk keeps the pick; a symlink swapped to another folder does not reuse the grant.
+  const reloaded = trustedFoldersLib.create({ storeFile: folderStore, fs, path, platform: process.platform });
+  assert.strictEqual(reloaded.includes(picked), true);
+  const link = path.join(folderTmp, 'link');
+  try {
+    fs.symlinkSync(picked, link, 'dir');
+    assert.strictEqual(reloaded.includes(link), true, 'a symlink to the picked folder resolves to the picked real path');
+    fs.unlinkSync(link);
+    fs.symlinkSync(other, link, 'dir');
+    assert.strictEqual(reloaded.includes(link), false, 'a swapped symlink cannot reuse the pick');
+  } catch { /* symlink creation may need extra rights on Windows */ }
+  fs.rmSync(folderTmp, { recursive: true, force: true });
+
+  // Static checks: the IPC endpoints go through grants and never copy a renderer approval.
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8');
+  const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.cjs'), 'utf8');
+  const extrasSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'extras.cjs'), 'utf8');
+  assert.match(main, /protectIpc\(ipcMain, isTrustedSender\)/);
+  assert.match(main, /trustedFolders\.remember\(diskfs\.allowFolder/);
+  assert.match(main, /trustedFolders\.includes\(dir\)/);
+  assert.match(main, /const pickedDb = \(file\) =>/);
+  assert.match(main, /rendererSecretKey = \(k\) =>/);
+  assert.match(main, /path\.basename\(String\(fileName/);
+  assert.match(main, /const refusal = shellRun\.refusalFor\(req, process\.platform\)/);
+  assert.match(main, /grants\.authorize\(\{ action, params: req/);
+  assert.match(main, /shellApproval\(e, 'shell:run', input\)/);
+  assert.match(main, /shellApproval\(e, 'shell:start', input\)/);
+  assert.match(main, /action: 'voice:start'/);
+  assert.match(main, /ipcMain\.handle\('grant:request'/);
+  assert.match(main, /approved: true, \/\/ set by the trusted host after the grant/);
+  assert.doesNotMatch(main, /approved:\s*req\.approved/);
+  assert.match(main, /extras\.register\(\{[^}]*\bgrants\b[^}]*isTrustedSender/);
+  assert.match(main, /e\.sender === win\.webContents/);
+  assert.match(main, /e\.senderFrame === e\.sender\.mainFrame/);
+  assert.match(extrasSrc, /grants\.authorize\(\{ action, params: req/);
+  assert.match(extrasSrc, /if \(screenAction\) req = \{ \.\.\.req, approved: true \}/);
+  assert.match(preload, /grants: \{ request: \(req\) => inv\('grant:request', req\) \}/);
+  console.log('host-grants-test ok');
+})().catch((e) => { console.error(e); process.exit(1); });

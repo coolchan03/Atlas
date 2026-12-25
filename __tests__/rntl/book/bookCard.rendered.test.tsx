@@ -18,14 +18,38 @@ beforeEach(() => {
   useProjectStore.setState({ projects: [{ id: 'p1', name: 'My novel' }] as never });
 });
 
-it('adds a book from an idea and shows its stage', () => {
+it('adds a book from an idea and shows its stage', async () => {
   const screen = render(<BookCard />);
   fireEvent.changeText(screen.getByTestId('book-title'), 'The Storm');
   fireEvent.changeText(screen.getByTestId('book-idea'), 'A ship in a storm');
   fireEvent.press(screen.getByTestId('book-add'));
 
+  await waitFor(() => expect(screen.getByText(/Started the book "The Storm"/)).toBeTruthy());
   expect(screen.getByText('The Storm: Ready')).toBeTruthy();
   expect(screen.getByText('Stage 1 of 10: Story bible')).toBeTruthy();
+});
+
+it('lets the person pick how long the story is and keeps that length on the run', async () => {
+  const screen = render(<BookCard />);
+  fireEvent.press(screen.getByTestId('book-length-short'));
+  expect(screen.getByTestId('book-length-hint').props.children).toContain('Short story');
+  fireEvent.changeText(screen.getByTestId('book-title'), 'Tiny Tale');
+  fireEvent.changeText(screen.getByTestId('book-idea'), 'A small adventure');
+  fireEvent.press(screen.getByTestId('book-add'));
+
+  await waitFor(() => expect(screen.getByText(/Started the book "Tiny Tale"/)).toBeTruthy());
+  const run = useBookRuns.getState().runs[0];
+  expect(run.length).toBe('short');
+  expect(screen.getByTestId(`book-run-length-${run.id}`).props.children).toContain('Short story');
+});
+
+it('does not add a second book for a project that already has one, and says why', async () => {
+  useBookRuns.getState().add({ projectId: 'p1', title: 'First', premise: 'A ship' });
+  const screen = render(<BookCard />);
+  fireEvent.press(screen.getByTestId('book-add'));
+
+  await waitFor(() => expect(screen.getByText(/already being written from this project/)).toBeTruthy());
+  expect(useBookRuns.getState().runs).toHaveLength(1);
 });
 
 it('shows the reason in place when the model gives no chapter list', async () => {

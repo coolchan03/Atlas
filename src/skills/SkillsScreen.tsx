@@ -3,12 +3,12 @@ import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacit
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
-import { SPACING, TYPOGRAPHY } from '../constants';
+import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
 import { Button } from '../components/Button';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { parseSkill, type ParsedSkill } from './parseSkill';
 import { useSkills, type Skill as InstalledSkill } from './skillsStore';
-import { pickSkill } from './importSkill';
+import { pickSkill, pickSkills, skillFromUrl } from './importSkill';
 import { skillJobId, skillSteps } from './skillSteps';
 import { useNavigation } from '@react-navigation/native';
 import { SKILL_LIBRARY } from './library';
@@ -76,15 +76,28 @@ function CategoryCard({ category, skills, colors, onAdd, onRemove }: { category:
  */
 export const SkillsScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { skills, add, remove } = useSkills();
+  const { skills, add, addMany, remove } = useSkills();
   const [pending, setPending] = useState<ParsedSkill | null>(null);
+  const [pendingPack, setPendingPack] = useState<ParsedSkill[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pasted, setPasted] = useState('');
+  const [url, setUrl] = useState('');
   const [adding, setAdding] = useState(false);
 
   const preview = (read: () => Promise<ParsedSkill | null> | ParsedSkill) => {
     setError(null);
+    setPendingPack(null);
     Promise.resolve().then(read).then((s) => { if (s) setPending(s); }).catch((e) => setError(String(e?.message || e)));
+  };
+  /** A skill pack: a zip of many skills or several chosen SKILL.md files. One skill opens the usual single preview. */
+  const previewPack = () => {
+    setError(null);
+    setPending(null);
+    Promise.resolve().then(() => pickSkills()).then((pack) => {
+      if (!pack) return;
+      if (pack.skills.length === 1) setPending(pack.skills[0]);
+      else setPendingPack(pack.skills);
+    }).catch((e) => setError(String(e?.message || e)));
   };
   const confirmRemove = (name: string) => Alert.alert('Remove this skill?', `/${name}`, [
     { text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => remove(name) },
@@ -112,6 +125,20 @@ export const SkillsScreen: React.FC = () => {
             </View>
           </View>
         )}
+        {!!pendingPack && (
+          <View style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="skill-pack-preview">
+            <Text style={[styles.title, { color: colors.text }]}>Add {pendingPack.length} skills?</Text>
+            {pendingPack.slice(0, 12).map((s) => (
+              <Text key={s.name} style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>/{s.name} — {s.description}</Text>
+            ))}
+            {pendingPack.length > 12 && <Text style={[styles.meta, { color: colors.textMuted }]}>and {pendingPack.length - 12} more.</Text>}
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>Only the instructions and reference files are kept. Scripts in a skill are not run.</Text>
+            <View style={styles.actions}>
+              <Button title={`Add all ${pendingPack.length} skills`} onPress={() => { addMany(pendingPack); setPendingPack(null); setPasted(''); setAdding(false); }} testID="skill-pack-add" />
+              <Button title="Cancel" variant="ghost" onPress={() => setPendingPack(null)} testID="skill-pack-cancel" />
+            </View>
+          </View>
+        )}
         {!!error && <Text style={[styles.warn, { color: colors.error }]} testID="skill-error">{error}</Text>}
 
         {[...SKILL_CATEGORIES, OWN_CATEGORY].map((category) => {
@@ -131,10 +158,15 @@ export const SkillsScreen: React.FC = () => {
           {adding && (
             <View style={styles.form}>
               <Button title="Choose a SKILL.md, a zip, or several files" onPress={() => preview(pickSkill)} testID="skill-choose" />
+              <Button title="Import a skill pack (zip of many skills, or several SKILL.md files)" variant="outline" onPress={previewPack} testID="skill-pack-choose" />
               <Text style={[styles.meta, { color: colors.textMuted }]}>Or paste the text of a SKILL.md:</Text>
               <TextInput value={pasted} onChangeText={setPasted} multiline placeholder={'---\nname: my-skill\ndescription: When to use it\n---\nWhat to do…'} placeholderTextColor={colors.textMuted}
                 style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="skill-paste" autoCapitalize="none" />
               <Button title="Preview" variant="outline" disabled={!pasted.trim()} onPress={() => preview(() => parseSkill(pasted))} testID="skill-preview-button" />
+              <Text style={[styles.meta, { color: colors.textMuted }]}>Or give the https:// address of a SKILL.md file (for example a raw GitHub link):</Text>
+              <TextInput value={url} onChangeText={setUrl} placeholder="https://example.com/SKILL.md" placeholderTextColor={colors.textMuted}
+                style={[styles.input, styles.urlInput, { color: colors.text, borderColor: colors.border }]} testID="skill-url" autoCapitalize="none" autoCorrect={false} />
+              <Button title="Preview from address" variant="outline" disabled={!url.trim()} onPress={() => preview(() => skillFromUrl(url))} testID="skill-url-preview" />
             </View>
           )}
         </View>
@@ -153,9 +185,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   grow: { flex: 1 },
   skill: { borderTopWidth: 1, paddingTop: SPACING.sm, gap: SPACING.sm },
-  warn: { ...TYPOGRAPHY.bodySmall, fontSize: 12 },
-  instructions: { ...TYPOGRAPHY.bodySmall, fontSize: 12, borderTopWidth: 1, paddingTop: SPACING.sm, marginVertical: SPACING.sm },
-  input: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, minHeight: 120, textAlignVertical: 'top', fontSize: 13 },
+  warn: { ...TYPOGRAPHY.bodySmall, fontSize: FONT_SIZE.small },
+  instructions: { ...TYPOGRAPHY.bodySmall, fontSize: FONT_SIZE.small, borderTopWidth: 1, paddingTop: SPACING.sm, marginVertical: SPACING.sm },
+  input: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, minHeight: 120, textAlignVertical: 'top', fontSize: FONT_SIZE.compact },
+  urlInput: { minHeight: 44, textAlignVertical: 'center' },
   actions: { flexDirection: 'row', gap: SPACING.sm },
   form: { gap: SPACING.md },
 });

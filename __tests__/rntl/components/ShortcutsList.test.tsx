@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
-import { ShortcutsList } from '../../../src/components/ShortcutsList';
+import { ShortcutsList } from '../../../src/navigation/ShortcutsList';
 import { useShortcutsListOpen } from '../../../src/navigation/commandPaletteOpen';
 import { ACTION_HANDLERS } from '../../../src/navigation/shortcutActions';
 import { navigationRef } from '../../../src/utils/navigationRef';

@@ -7,7 +7,7 @@ import { useTheme } from '../../theme';
 import type { LayoutMode } from '../../theme/appearance';
 import { useAppStore } from '../../stores/appStore';
 import { LoadModelSheet } from '../../components/LoadModelSheet';
-import { arrangeTiles, moveTile, moveTileTo, toggleTile } from './homeTiles';
+import { arrangeTiles, defaultHiddenTiles, moveTile, moveTileTo, toggleFavoriteTile, toggleTile } from './homeTiles';
 import { useTileDrag } from './useTileDrag';
 import { ScreenBackground } from '../../components/ScreenBackground';
 import { HomeShortcutsCard, useShortcutLauncher } from './HomeShortcutsCard';
@@ -18,17 +18,25 @@ import { HomeSearch, HomeStudyCard } from './HomeStudyCard';
 import { TILE } from '../../theme/tilePalette';
 import { pick } from '../../utils/pick';
 import { shownOnly } from '../../platform/featureSupport';
+import { agentModeSummary } from '../../assistant/agentModeCopy';
+import { codingModeSummary } from '../../coding/codingModeCopy';
+import { startAgentChat } from '../../chats/startAgentChat';
+import { startCodingChat } from '../../chats/startCodingChat';
 import { openTarget } from './openTargets';
 import { HUE } from '../../design/hues';
+import { useShellNav } from '../../design/useShellNav';
+import { tabTopEdges } from '../../phone/tabTopEdges';
 
 type Props = { navigation: any; mode: LayoutMode };
-type Destination = { key: string; label: string; hint: string; icon: string; tab?: string; screen?: string; action?: 'load'; optional?: boolean; /** A widget the person made: pressing it runs this instead of opening a screen. */ widget?: HomeShortcut; tint: string; tintDark: string; color: [string, string] };
+type Destination = { key: string; label: string; hint: string; icon: string; tab?: string; screen?: string; action?: 'load' | 'agent' | 'coding'; optional?: boolean; /** A widget the person made: pressing it runs this instead of opening a screen. */ widget?: HomeShortcut; tint: string; tintDark: string; color: [string, string] };
 const WIDGET_COLORS = [TILE.sky, TILE.green, TILE.amber, TILE.violet, TILE.teal, TILE.rose, TILE.pink, TILE.cyan, TILE.red, TILE.blue];
 const WIDGET_HINT: Record<string, string> = { call: 'Starts a call', chat: 'Opens a chat', 'resume-last': 'Back to your last chat', 'resume-most': 'Back to your most-used chat', 'model-picker': 'Pick the AI model', 'music-studio': 'Music Studio', 'music-player': 'Your music', learning: 'Teach the AI', 'learning-status': 'Learning progress', 'daily-brief': 'Daily briefing', recorder: 'Recorder', compass: 'Compass', 'read-aloud': 'Read aloud', course: 'Opens a course', project: 'Opens a project', practice: 'Practice', review: 'Questions to review', feed: 'The newest offline feed', jobs: 'Job applications', clients: 'Client deadlines', watchers: 'What Atlantis watches', open: 'Opens a screen' };
 /** A widget the person made, shown as a tile like the built-in ones. */
 export const widgetTile = (w: HomeShortcut, index: number): Destination => ({ key: `widget-${w.id}`, label: w.title, hint: (w.action === 'open' ? openTarget(w.target)?.hint : undefined) ?? WIDGET_HINT[w.action || 'chat'] ?? 'Home widget', icon: widgetIcon(w), widget: w, ...WIDGET_COLORS[index % WIDGET_COLORS.length] });
 const destinations: Destination[] = [
   { key: 'chat', label: 'Chat', hint: 'Talk with your local AI', icon: 'message-circle', tab: 'ChatsTab', ...TILE.sky },
+  { key: 'agent', label: 'Agent mode', hint: agentModeSummary(), icon: 'cpu', action: 'agent', ...TILE.rose },
+  { key: 'coding', label: 'Coding', hint: codingModeSummary(), icon: 'code', action: 'coding', ...TILE.green },
   { key: 'call', label: 'Call', hint: 'Talk hands-free with an agent you choose, using a model and project folder you choose', icon: 'phone', screen: 'CallSetup', ...TILE.sky },
   { key: 'music', label: 'Music Studio', hint: 'Pick a style and a small band plays an original tune', icon: 'music', screen: 'MusicStudio', optional: true, ...TILE.pink },
   { key: 'projects', label: 'Projects', hint: 'Your organized work', icon: 'folder', tab: 'ProjectsTab', ...TILE.green },
@@ -49,8 +57,6 @@ const destinations: Destination[] = [
   { key: 'askdoc', label: 'Ask a document', hint: 'Pick one long file and ask it questions; each answer says which passages it came from', icon: 'file-text', screen: 'AskDocument', optional: true, ...TILE.blue },
   { key: 'longrun', label: 'Long run', hint: 'Pick a folder of documents and one job; the AI works through them while you are away and saves one report file', icon: 'layers', screen: 'LongRun', optional: true, ...TILE.blue },
   { key: 'trip', label: 'Trip kit', hint: 'The language and money of a trip, phrases translated for it, and a packing list', icon: 'briefcase', screen: 'Trip', optional: true, ...TILE.teal },
-  { key: 'journal', label: 'Journal', hint: 'A private page for each day, with a question to start from and a look back at the week', icon: 'edit-3', screen: 'Journal', optional: true, ...TILE.amber },
-  { key: 'capsule', label: 'Time capsule', hint: 'A letter to your future self that stays shut until a date you pick, with a look back at your journal', icon: 'archive', screen: 'TimeCapsule', optional: true, ...TILE.amber },
   { key: 'formula', label: 'Formula helper', hint: 'Say what you need, paste a few rows, and get a spreadsheet formula that has been tried on them', icon: 'percent', screen: 'Formula', optional: true, ...TILE.green },
   { key: 'asknotes', label: 'Ask my notes', hint: 'Ask what you wrote, said and decided: journal, chats, recordings and trips, with the source of each answer', icon: 'search', screen: 'AskNotes', optional: true, ...TILE.blue },
   { key: 'teachback', label: 'Teach it back', hint: 'Explain what you are learning in your own words and see which key points of the source you missed', icon: 'users', screen: 'TeachBack', optional: true, ...TILE.teal },
@@ -63,33 +69,30 @@ const destinations: Destination[] = [
   { key: 'practice', label: 'Practice', hint: 'Quiz yourself on a knowledge base project', icon: 'check-square', screen: 'Knowledge', optional: true, ...TILE.teal },
   { key: 'emergency', label: 'Emergency', hint: 'Offline emergency cards and first aid', icon: 'alert-triangle', screen: 'Emergency', optional: true, ...TILE.red },
   { key: 'survival', label: 'Survival manual', hint: 'The field manual, offline', icon: 'life-buoy', screen: 'SurvivalManual', optional: true, ...TILE.green },
-  { key: 'drugs', label: 'Drug labels', hint: 'The FDA label for a medicine: use, dose, warnings and interactions. Kept for offline reading', icon: 'activity', screen: 'DrugReference', optional: true, ...TILE.red },
   { key: 'atlashub', label: 'Atlas agent', hint: 'Emergency, offline library, off-grid mode, maps and phrases', icon: 'life-buoy', screen: 'AtlasHub', optional: true, ...TILE.blue },
   { key: 'sensors', label: 'Sensors', hint: 'Every sensor on this phone: GPS, pressure, light, motion and more', icon: 'cpu', screen: 'Sensors', optional: true, ...TILE.cyan },
   { key: 'compass', label: 'Compass', hint: 'Works with no signal, uses phone sensors', icon: 'compass', screen: 'Compass', optional: true, ...TILE.violet },
   { key: 'feed', label: 'Offline feed', hint: 'Channels, posts and comment threads written on the phone', icon: 'rss', screen: 'OfflineFeed', optional: true, ...TILE.violet },
   { key: 'jobs', label: 'Job applications', hint: 'Each posting with a company brief, tailored resume, cover letter and interview practice', icon: 'briefcase', screen: 'Jobs', optional: true, ...TILE.blue },
-  { key: 'mypractice', label: 'My practice', hint: 'Clients, deadlines, logged time, invoices, letters and pricing', icon: 'clipboard', screen: 'MyPractice', optional: true, ...TILE.green },
   { key: 'folders', label: 'Folder helper', hint: 'Ask about a folder of files, or tidy it up', icon: 'folder', screen: 'FolderHelper', optional: true, ...TILE.cyan },
   { key: 'quick', label: 'Quick answer', hint: 'A short answer from the web, with sources', icon: 'zap', screen: 'QuickAnswer', optional: true, ...TILE.cyan },
   { key: 'lookup', label: 'Look up a picture', hint: 'Circle part of a picture to ask about it, or select and copy its text', icon: 'crop', screen: 'LookUp', optional: true, ...TILE.cyan },
   { key: 'roundtable', label: 'Roundtable', hint: 'Mock interview, resume roast, business team, idea stress test and more', icon: 'users', screen: 'Roundtable', optional: true, ...TILE.amber },
-  { key: 'pdfforms', label: 'PDF forms', hint: 'Fill in a PDF form and save a filled copy', icon: 'file-text', screen: 'PdfForms', optional: true, ...TILE.blue },
+  { key: 'documents-workspace', label: 'Documents', hint: 'Write and edit documents, fill PDF forms, make slide decks and browse a database', icon: 'file-text', screen: 'DocumentsWorkspace', optional: true, ...TILE.blue },
   { key: 'watchers', label: 'Watchers', hint: 'Web pages, GitHub repos, YouTube channels and company results Atlantis watches', icon: 'eye', screen: 'Watchers', optional: true, ...TILE.teal },
-  { key: 'canvas', label: 'Make a widget', hint: 'Describe a home-screen widget or start from a starter', icon: 'layout', screen: 'CanvasWidget', optional: true, ...TILE.violet },
-  { key: 'widget-designer', label: 'Widget designer', hint: 'Design an Android home-screen widget', icon: 'layout', screen: 'WidgetDesigner', optional: true, ...TILE.violet },
-  { key: 'people', label: 'People', hint: 'Who to keep in touch with, and reminders when it has been a while', icon: 'users', screen: 'People', optional: true, ...TILE.pink },
+  { key: 'widgets', label: 'Widgets', hint: 'Make a widget or design a home-screen widget', icon: 'layout', screen: 'WidgetStudio', optional: true, ...TILE.violet },
   { key: 'map', label: 'People, projects and places', hint: 'The map Atlantis keeps across chats', icon: 'share-2', screen: 'Ontology', optional: true, ...TILE.blue },
   { key: 'litreview', label: 'Literature review', hint: 'Papers for one review and what each is missing', icon: 'book', screen: 'LiteratureReview', optional: true, ...TILE.amber },
   { key: 'schedule', label: 'Scheduled tasks', hint: 'Tasks that run later, every day or overnight', icon: 'clock', screen: 'Schedule', optional: true, ...TILE.amber },
-  { key: 'sandbox', label: 'Code sandbox', hint: 'Write JavaScript and run it here', icon: 'terminal', screen: 'CodeSandbox', optional: true, ...TILE.green },
+  { key: 'code-workspace', label: 'Code workspace', hint: 'Code editor, sandbox, coding rules and GitHub steps in one place', icon: 'code', screen: 'CodeWorkspace', optional: true, ...TILE.green },
   { key: 'settings', label: 'Settings', hint: 'Personalize Atlantis', icon: 'settings', tab: 'SettingsTab', ...TILE.rose },
 ];
-const FOCUS = ['chat', 'language', 'brief'];
+const FOCUS = ['chat', 'agent', 'coding', 'language', 'brief'];
 
 /** Simple, compact, colorful, grid and focus actually change the navigation experience, not just the palette. */
 export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
   const { colors, isDark } = useTheme();
+  const shell = useShellNav();
   const compact = mode === 'compact';
   const grid = mode === 'grid';
   const focus = mode === 'focus';
@@ -110,13 +113,17 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
   const available = shownOnly(destinations, (d) => d.screen);
   const everything = [...available, ...widgetItems];
   const keys = everything.map((d) => d.key);
-  // Tiles marked optional (the emergency tools) are off until the person turns them on under Customize.
-  const prefs = { ...savedPrefs, hidden: savedPrefs?.hidden ?? available.filter((d) => d.optional).map((d) => d.key) };
+  // Home stays short: only the core tiles, favorites and widgets the person made show until they favorite more under Customize.
+  const favorites = savedPrefs?.favorites ?? [];
+  const prefs = { ...savedPrefs, favorites, hidden: savedPrefs?.hidden ?? defaultHiddenTiles(keys, favorites) };
   const byKey = (k: string) => everything.find((d) => d.key === k)!;
   const shownKeys = arrangeTiles(keys, prefs, editing);
   const items = (focus ? shownKeys.filter((k) => FOCUS.includes(k)) : shownKeys).map(byKey);
   const hiddenSet = new Set(prefs?.hidden ?? []);
-  const save = (next: { order?: string[]; hidden?: string[] }) => updateSettings({ homeTiles: next });
+  const favoriteSet = new Set(favorites);
+  const save = (next: { order?: string[]; hidden?: string[]; favorites?: string[] }) => updateSettings({
+    homeTiles: { order: prefs.order, hidden: prefs.hidden, favorites: prefs.favorites, ...next },
+  });
   const drag = useTileDrag((key, onto) => save(moveTileTo(keys, prefs, { key, onto })), items.map((i) => i.key));
   const fontSize = simple ? 21 : compact ? 16 : 18;
   const padding = compact ? 10 : simple ? 22 : grid ? 16 : 17;
@@ -133,11 +140,13 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
   const go = (item: Destination) => {
     if (item.widget) void launchWidget(item.widget);
     else if (item.action === 'load') setLoadOpen(true);
+    else if (item.action === 'agent') { const id = startAgentChat(); if (id) navigation.navigate('Chat', { conversationId: id }); else navigation.navigate('ModelsTab', { initialTab: 'text' }); }
+    else if (item.action === 'coding') { const id = startCodingChat(); if (id) navigation.navigate('Chat', { conversationId: id }); else navigation.navigate('ModelsTab', { initialTab: 'text' }); }
     else if (item.tab) navigation.navigate(item.tab);
     else if (item.screen) navigation.getParent()?.navigate(item.screen);
   };
   return (
-    <SafeAreaView style={[staticStyles.h1, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView style={[staticStyles.h1, { backgroundColor: colors.background }]} edges={tabTopEdges(shell.kind)}>
       <ScreenBackground screenKey="Home" />
       <ScrollView testID={'home-' + mode} scrollEnabled={!drag.dragging} contentContainerStyle={[staticStyles.h14, { padding: look.screenPad }]}>
         <Text style={[staticStyles.h2, { color: colors.text, fontSize: look.title }]}>Atlantis</Text>
@@ -179,6 +188,11 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
                       <Icon name="arrow-down" size={20} color={colors.textSecondary} />
                     </TouchableOpacity>
                     {item.key !== 'settings' && !item.widget && (
+                      <TouchableOpacity testID={'tile-fav-' + item.key} accessibilityRole="button" accessibilityState={{ selected: favoriteSet.has(item.key) }} accessibilityLabel={(favoriteSet.has(item.key) ? 'Remove from favorites: ' : 'Add to favorites: ') + item.label} hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }} onPress={() => save(toggleFavoriteTile(prefs, item.key))}>
+                        <Icon name="star" size={20} color={favoriteSet.has(item.key) ? colors.primary : colors.textMuted} />
+                      </TouchableOpacity>
+                    )}
+                    {item.key !== 'settings' && !item.widget && (
                       <TouchableOpacity testID={'tile-toggle-' + item.key} accessibilityLabel={(hiddenSet.has(item.key) ? 'Show ' : 'Hide ') + item.label} hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }} onPress={() => save(toggleTile(prefs, item.key))}>
                         <Icon name={hiddenSet.has(item.key) ? 'eye-off' : 'eye'} size={20} color={hiddenSet.has(item.key) ? colors.textMuted : colors.primary} />
                       </TouchableOpacity>
@@ -194,7 +208,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
             <Text style={[staticStyles.h11, { color: colors.primary }]}>{editing ? 'Done' : 'Customize this screen'}</Text>
           </TouchableOpacity>
         )}
-        {editing && <Text style={[staticStyles.h12, { color: colors.textMuted }]}>Hold a tile and slide it over another to move it, or use the arrows. The eye hides or shows a tile.</Text>}
+        {editing && <Text style={[staticStyles.h12, { color: colors.textMuted }]}>Hold a tile and slide it over another to move it, or use the arrows. The star puts a tool on Home; the eye hides or shows it.</Text>}
         {/* Adding, editing and removing widgets is part of customizing; the widgets themselves are the tiles above. */}
         {editing && <HomeShortcutsCard navigation={navigation} />}
         {(colorful || focus) && <Text style={[staticStyles.h13, { color: colors.textMuted }]}>
@@ -210,16 +224,16 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
 
 const staticStyles = StyleSheet.create({
   h1: { flex: 1 },
-  h2: { fontWeight: '700' },
+  h2: { fontWeight: '400' },
   h3: { marginTop: 6 },
   h4: { flexWrap: 'wrap' },
   h5: { alignItems: 'center', borderWidth: 1 },
   h6: { borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  h7: { fontWeight: '700' },
+  h7: { fontWeight: '400' },
   h8: { marginTop: 4 },
   h9: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   h10: { alignSelf: 'center', marginTop: 18, padding: 10 },
-  h11: { fontWeight: '600' },
+  h11: { fontWeight: '400' },
   h12: { textAlign: 'center', marginTop: 4 },
   h13: { marginTop: 20, textAlign: 'center' },
   h14: { paddingBottom: 44 },

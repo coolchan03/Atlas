@@ -99,16 +99,14 @@ const IOS_BACKENDS: BackendOption[] = [
 // Automatic is the recommended choice; the others force one engine (each falls back to CPU
 // with a visible reason if it cannot load the model).
 const ANDROID_BASE_BACKENDS: BackendOption[] = [
-  { id: INFERENCE_BACKENDS.AUTO, label: 'Automatic', desc: 'Recommended. Atlantis tries the NPU, then the OpenCL GPU, then the Vulkan GPU, then the CPU for each model. Vulkan is skipped on the Mali-G57, where the CPU is faster.' },
-  { id: INFERENCE_BACKENDS.HTP, label: 'NPU', desc: 'Force the Snapdragon NPU. Needs a Q4_0 or Q8_0 text model; other formats are refused.' },
+  { id: INFERENCE_BACKENDS.AUTO, label: 'Automatic', desc: 'Recommended. Atlantis tries the NPU, then the GPU, then the CPU for each model.' },
+  { id: INFERENCE_BACKENDS.HTP, label: 'NPU', desc: 'Force the Snapdragon NPU. Needs a Q1_0, Q2_0, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, IQ2_XXS, IQ4_NL, MXFP4, NVFP4, F8_E4M3 or Q2_K to Q6_K text model; other formats are refused.' },
   { id: INFERENCE_BACKENDS.OPENCL, label: 'OpenCL', desc: 'Force the OpenCL GPU (Adreno). Keeps tools and pictures.' },
-  { id: INFERENCE_BACKENDS.VULKAN, label: 'Vulkan', desc: 'Force the Vulkan GPU (also Mali and other GPUs). Text chat only: no tools and no picture input, because llama.kt has neither. Use OpenCL (Adreno) or Automatic for those.' },
   { id: INFERENCE_BACKENDS.CPU, label: 'CPU only', desc: 'Run without hardware acceleration. Always works, can be considerably slower.' },
 ];
 
 const WINDOWS_BACKENDS: BackendOption[] = [
-  { id: INFERENCE_BACKENDS.AUTO, label: 'Automatic', desc: 'The Windows llama.cpp server selects a supported GPU (CUDA or Vulkan) and falls back to CPU when needed.' },
-  { id: INFERENCE_BACKENDS.VULKAN, label: 'GPU acceleration', desc: 'Use the available desktop GPU backend. Driver and model compatibility affect which layers can be accelerated.' },
+  { id: INFERENCE_BACKENDS.AUTO, label: 'Automatic', desc: 'The Windows app uses a supported GPU when available and falls back to the CPU when needed.' },
   { id: INFERENCE_BACKENDS.CPU, label: 'CPU only', desc: 'Run without GPU acceleration. Always works, but can be slower.' },
 ];
 
@@ -130,7 +128,7 @@ export const BackendSelector: React.FC = () => {
   const { settings, updateSettings } = useAppStore();
   const { gpuLayersEffective } = useTextGenerationAdvanced();
   // An engine whose native library is not in this version of Atlas is shown as missing and cannot be picked.
-  const needs: Partial<Record<InferenceBackend, BuildFeatureId>> = { [INFERENCE_BACKENDS.HTP]: 'npu', [INFERENCE_BACKENDS.OPENCL]: 'openclText', [INFERENCE_BACKENDS.VULKAN]: 'vulkanText' };
+  const needs: Partial<Record<InferenceBackend, BuildFeatureId>> = { [INFERENCE_BACKENDS.HTP]: 'npu', [INFERENCE_BACKENDS.OPENCL]: 'openclText' };
   const gone = (id: InferenceBackend): boolean => { const f = needs[id]; return !!f && !buildFeature(f).available; };
   const target = currentTarget();
   const options = backendsForTarget(target, Platform.OS);
@@ -139,7 +137,8 @@ export const BackendSelector: React.FC = () => {
 
   const defaultBackend = target === 'windows' ? INFERENCE_BACKENDS.AUTO : Platform.OS === 'ios' ? INFERENCE_BACKENDS.METAL : INFERENCE_BACKENDS.CPU;
   const savedBackend = settings.inferenceBackend ?? defaultBackend;
-  const current = savedBackend;
+  // Vulkan is no longer a separate user choice: old saved settings behave as Automatic.
+  const current = savedBackend === INFERENCE_BACKENDS.VULKAN ? INFERENCE_BACKENDS.AUTO : savedBackend;
   const showLayers = current !== INFERENCE_BACKENDS.CPU;
   const layersLabel = current === INFERENCE_BACKENDS.METAL ? 'GPU Layers (Metal)' : target === 'windows' ? 'GPU layers' : 'Accelerator Layer Limit';
 
@@ -193,7 +192,7 @@ const LITERT_BACKENDS: { id: LiteRTBackend; label: string; desc: string }[] = [
   { id: 'gpu', label: 'GPU', desc: 'Run on GPU via OpenCL. Best performance on most devices.' },
   { id: 'cpu', label: 'CPU', desc: 'Always available. Use for battery savings or thermal relief.' },
 ];
-const LITERT_NPU = { id: 'npu' as LiteRTBackend, label: 'NPU', desc: 'Snapdragon NPU: fastest and most power-efficient for models built for it (falls back to GPU, then CPU, if the model or phone does not support it).' };
+const LITERT_NPU = { id: 'npu' as LiteRTBackend, label: 'NPU', desc: 'Snapdragon NPU: fastest and most power-efficient for models built for it (falls back to GPU, then CPU, if the model or this device does not support it).' };
 
 export const LiteRTBackendSelector: React.FC = () => {
   const { settings, updateSettings } = useAppStore();

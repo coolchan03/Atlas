@@ -11,6 +11,8 @@ import { readEdits } from './readEdits';
 import { addParagraphs, editRuns, type XmlFiles } from './runText';
 import { reserveEditedCopyPath } from './editedCopyPath';
 import { confirmEditedCopy } from './editApproval';
+import { atomicCopyFile } from './atomicSave';
+import { visibleEditDiff } from './editSummary';
 
 const PARTS = /^(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
 
@@ -56,9 +58,13 @@ export async function editWordDocument(path: string, rawEdits: unknown, rawAdds?
     await zip(temp, built);
     const output = await reserveEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
     const target = output.path;
-    try { await RNFS.copyFile(built, target); } finally { output.release(); }
+    try { await atomicCopyFile(built, target); } finally { output.release(); }
     const parts = [edits.length && `${edits.length} edit${edits.length === 1 ? '' : 's'}`, adds.length && `${adds.length} new paragraph${adds.length === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
-    return `Made ${parts} and saved a copy: ${target}. The original is unchanged. Fonts, pictures, tables and layout are kept.`;
+    const diff = visibleEditDiff([
+      ...edits.map((edit) => ({ oldText: edit.old, newText: edit.new })),
+      ...adds.map((add) => ({ added: add.text })),
+    ]);
+    return `Made ${parts} and saved a copy: ${target}. The original is unchanged. Fonts, pictures, tables and layout are kept.${diff ? `\n\n${diff}` : ''}`;
   } finally {
     await RNFS.unlink(temp).catch(() => undefined);
     await RNFS.unlink(built).catch(() => undefined);

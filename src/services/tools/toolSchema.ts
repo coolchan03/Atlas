@@ -6,15 +6,11 @@
 import type { ToolCall, ToolDefinition } from './types';
 import { AVAILABLE_TOOLS } from './registry';
 import { PARAM_ALIASES } from './toolArgs';
-import { checkToolCallAgainstSchema, type ToolSchema } from '../toolCallSchemaCheck';
+import type { ToolSchema } from '../toolCallSchemaCheck';
+import { argumentProblem, toolJsonSchema } from './schemaRepair';
 
 export function schemaForTool(tool: ToolDefinition): ToolSchema {
-  const entries = Object.entries(tool.parameters);
-  return {
-    type: 'object',
-    properties: Object.fromEntries(entries.map(([key, param]) => [key, { type: param.type as ToolSchema['type'], enum: param.enum }])),
-    required: entries.filter(([, param]) => param.required).map(([key]) => key),
-  };
+  return toolJsonSchema(tool);
 }
 
 const present = (v: unknown): boolean => v !== undefined && v !== null && v !== '';
@@ -25,7 +21,10 @@ export function argsWithAliases(args: Record<string, unknown>, tool: ToolDefinit
   for (const key of Object.keys(tool.parameters)) {
     if (present(out[key])) continue;
     const alias = (PARAM_ALIASES[key] ?? []).find((alt) => present(args[alt]));
-    if (alias) out[key] = args[alias];
+    if (alias) {
+      out[key] = args[alias];
+      if (!(alias in tool.parameters)) delete out[alias];
+    }
   }
   return out;
 }
@@ -34,6 +33,5 @@ export function argsWithAliases(args: Record<string, unknown>, tool: ToolDefinit
 export function toolCallSchemaProblem(call: ToolCall): string | null {
   const tool = AVAILABLE_TOOLS.find((t) => t.name === call.name);
   if (!tool) return null;
-  const check = checkToolCallAgainstSchema(argsWithAliases(call.arguments ?? {}, tool), schemaForTool(tool));
-  return check.ok ? null : check.errors.join('; ');
+  return argumentProblem(argsWithAliases(call.arguments ?? {}, tool), tool);
 }

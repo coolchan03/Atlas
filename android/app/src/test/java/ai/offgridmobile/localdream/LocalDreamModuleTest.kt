@@ -188,33 +188,40 @@ class LocalDreamModuleTest {
         dir.resolve("tokenizer.json").createNewFile()
     }
 
-    private fun makeQnnModelDir(withMnnClip: Boolean = false): java.io.File =
+    private fun makeQnnModelDir(): java.io.File =
         tmp.newFolder("qnn_model").also { dir ->
-            if (withMnnClip) dir.resolve("clip.mnn").createNewFile()
+            dir.resolve("clip_v2.mnn").createNewFile()
             dir.resolve("unet.bin").createNewFile()
             dir.resolve("vae_decoder.bin").createNewFile()
             dir.resolve("tokenizer.json").createNewFile()
+        }
+
+    private fun makeSdxlModelDir(): java.io.File =
+        tmp.newFolder("sdxl_model").also { dir ->
+            dir.resolve("clip.mnn").createNewFile()
+            dir.resolve("clip_2.mnn").createNewFile()
+            dir.resolve("unet.bin").createNewFile()
+            dir.resolve("vae_decoder.bin").createNewFile()
+            dir.resolve("tokenizer.json").createNewFile()
+            dir.resolve("SDXL").mkdir()
         }
 
     private fun makeExecutable(): java.io.File = tmp.newFile("libstable_diffusion_core.so")
     private fun makeRuntimeDir(): java.io.File = tmp.newFolder("runtime")
 
     @Test
-    fun `buildCommand CPU includes --cpu flag`() {
-        val cmd = LocalDreamModule.buildCommand(
-            makeExecutable(), makeCpuModelDir(), makeRuntimeDir(), isCpu = true,
-        )
-        assertTrue(cmd.contains("--cpu"))
-    }
-
-    @Test
-    fun `buildCommand CPU uses clip mnn path`() {
+    fun `buildCommand CPU uses sd15cpu type and model_dir`() {
         val modelDir = makeCpuModelDir()
         val cmd = LocalDreamModule.buildCommand(makeExecutable(), modelDir, makeRuntimeDir(), isCpu = true)
 
-        val clipIdx = cmd.indexOf("--clip")
-        assertTrue("--clip flag missing", clipIdx >= 0)
-        assertTrue("clip path should end with clip.mnn", cmd[clipIdx + 1].endsWith("clip.mnn"))
+        val typeIdx = cmd.indexOf("--type")
+        assertTrue("--type flag missing", typeIdx >= 0)
+        assertEquals("sd15cpu", cmd[typeIdx + 1])
+        val dirIdx = cmd.indexOf("--model_dir")
+        assertTrue(dirIdx >= 0)
+        assertEquals(modelDir.absolutePath, cmd[dirIdx + 1])
+        assertFalse(cmd.contains("--cpu"))
+        assertFalse(cmd.contains("--clip"))
     }
 
     @Test
@@ -227,94 +234,45 @@ class LocalDreamModuleTest {
         assertEquals("18081", cmd[portIdx + 1])
     }
 
-    @Test
-    fun `buildCommand CPU includes vae_encoder when present`() {
-        val modelDir = makeCpuModelDir()
-        modelDir.resolve("vae_encoder.mnn").createNewFile()
-
-        val cmd = LocalDreamModule.buildCommand(makeExecutable(), modelDir, makeRuntimeDir(), isCpu = true)
-
-        val encoderIdx = cmd.indexOf("--vae_encoder")
-        assertTrue("--vae_encoder flag missing", encoderIdx >= 0)
-        assertTrue(cmd[encoderIdx + 1].endsWith("vae_encoder.mnn"))
-    }
-
-    @Test
-    fun `buildCommand CPU omits vae_encoder when absent`() {
-        val cmd = LocalDreamModule.buildCommand(
-            makeExecutable(), makeCpuModelDir(), makeRuntimeDir(), isCpu = true,
-        )
-        assertFalse(cmd.contains("--vae_encoder"))
-    }
-
     // ── buildCommand — QNN (NPU) backend ─────────────────────────────────────
 
     @Test
-    fun `buildCommand QNN does not include --cpu flag`() {
-        val cmd = LocalDreamModule.buildCommand(
-            makeExecutable(), makeQnnModelDir(), makeRuntimeDir(), isCpu = false,
-        )
-        assertFalse(cmd.contains("--cpu"))
-    }
-
-    @Test
-    fun `buildCommand QNN uses clip bin when no mnn clip present`() {
-        val modelDir = makeQnnModelDir(withMnnClip = false)
-        val cmd = LocalDreamModule.buildCommand(makeExecutable(), modelDir, makeRuntimeDir(), isCpu = false)
-
-        val clipIdx = cmd.indexOf("--clip")
-        assertTrue(clipIdx >= 0)
-        assertTrue("should use clip.bin", cmd[clipIdx + 1].endsWith("clip.bin"))
-        assertFalse("should not add --use_cpu_clip", cmd.contains("--use_cpu_clip"))
-    }
-
-    @Test
-    fun `buildCommand QNN uses clip mnn and adds use_cpu_clip when mnn clip present`() {
-        val modelDir = makeQnnModelDir(withMnnClip = true)
-        val cmd = LocalDreamModule.buildCommand(makeExecutable(), modelDir, makeRuntimeDir(), isCpu = false)
-
-        val clipIdx = cmd.indexOf("--clip")
-        assertTrue(clipIdx >= 0)
-        assertTrue("should use clip.mnn", cmd[clipIdx + 1].endsWith("clip.mnn"))
-        assertTrue("should add --use_cpu_clip", cmd.contains("--use_cpu_clip"))
-    }
-
-    @Test
-    fun `buildCommand QNN uses clip mnn when only clip_v2 mnn present`() {
-        val modelDir = makeQnnModelDir(withMnnClip = false).also {
-            it.resolve("clip_v2.mnn").createNewFile()
-        }
-        val cmd = LocalDreamModule.buildCommand(makeExecutable(), modelDir, makeRuntimeDir(), isCpu = false)
-
-        assertTrue("should add --use_cpu_clip for clip_v2", cmd.contains("--use_cpu_clip"))
-    }
-
-    @Test
-    fun `buildCommand QNN includes vae_encoder bin when present`() {
-        val modelDir = makeQnnModelDir().also {
-            it.resolve("vae_encoder.bin").createNewFile()
-        }
-        val cmd = LocalDreamModule.buildCommand(makeExecutable(), modelDir, makeRuntimeDir(), isCpu = false)
-
-        val encoderIdx = cmd.indexOf("--vae_encoder")
-        assertTrue(encoderIdx >= 0)
-        assertTrue(cmd[encoderIdx + 1].endsWith("vae_encoder.bin"))
-    }
-
-    @Test
-    fun `buildCommand QNN includes backend and system_library paths`() {
+    fun `buildCommand QNN uses sd15npu type, model_dir and lib_dir`() {
+        val modelDir = makeQnnModelDir()
         val runtimeDir = makeRuntimeDir()
-        val cmd = LocalDreamModule.buildCommand(
-            makeExecutable(), makeQnnModelDir(), runtimeDir, isCpu = false,
-        )
+        val cmd = LocalDreamModule.buildCommand(makeExecutable(), modelDir, runtimeDir, isCpu = false)
 
-        val backendIdx = cmd.indexOf("--backend")
-        assertTrue(backendIdx >= 0)
-        assertTrue(cmd[backendIdx + 1].endsWith("libQnnHtp.so"))
+        val typeIdx = cmd.indexOf("--type")
+        assertTrue(typeIdx >= 0)
+        assertEquals("sd15npu", cmd[typeIdx + 1])
+        val dirIdx = cmd.indexOf("--model_dir")
+        assertTrue(dirIdx >= 0)
+        assertEquals(modelDir.absolutePath, cmd[dirIdx + 1])
+        val libIdx = cmd.indexOf("--lib_dir")
+        assertTrue(libIdx >= 0)
+        assertEquals(runtimeDir.absolutePath, cmd[libIdx + 1])
+        assertFalse(cmd.contains("--cpu"))
+        assertFalse(cmd.contains("--lowram"))
+    }
 
-        val sysLibIdx = cmd.indexOf("--system_library")
-        assertTrue(sysLibIdx >= 0)
-        assertTrue(cmd[sysLibIdx + 1].endsWith("libQnnSystem.so"))
+    @Test
+    fun `buildCommand SDXL QNN uses sdxl type and lowram`() {
+        val modelDir = makeSdxlModelDir()
+        val cmd = LocalDreamModule.buildCommand(makeExecutable(), modelDir, makeRuntimeDir(), isCpu = false)
+
+        val typeIdx = cmd.indexOf("--type")
+        assertTrue(typeIdx >= 0)
+        assertEquals("sdxl", cmd[typeIdx + 1])
+        assertTrue(cmd.contains("--lowram"))
+        assertEquals(modelDir.absolutePath, cmd[cmd.indexOf("--model_dir") + 1])
+    }
+
+    @Test
+    fun `isSdxlModelDir detects the SDXL marker folder or clip_2 graph`() {
+        assertTrue(LocalDreamModule.isSdxlModelDir(makeSdxlModelDir()))
+        val onlyClip2 = tmp.newFolder("sdxl_clip2").also { it.resolve("clip_2.mnn").createNewFile() }
+        assertTrue(LocalDreamModule.isSdxlModelDir(onlyClip2))
+        assertFalse(LocalDreamModule.isSdxlModelDir(makeQnnModelDir()))
     }
 
     // ── buildEnvironment ──────────────────────────────────────────────────────

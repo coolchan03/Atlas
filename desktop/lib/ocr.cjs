@@ -54,6 +54,50 @@ foreach ($p in @($arg.paths)) {
 Write-Output (ConvertTo-Json -InputObject @{ language = $engine.RecognizerLanguage.LanguageTag; images = $out } -Depth 6 -Compress)
 `;
 
+// Proves the Windows reader really works before the app relies on it: creates a small sample picture with the word Ok,
+// runs Windows.Media.Ocr on it and reports the engine, language and installed recognition languages. The app never treats
+// "this is Windows" as proof that OCR is ready.
+const PROBE_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$arg = $env:ATLAS_ARG | ConvertFrom-Json
+Add-Type -AssemblyName System.Runtime.WindowsRuntime, System.Drawing
+$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
+$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType = WindowsRuntime]
+$null = [Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics.Imaging, ContentType = WindowsRuntime]
+$null = [Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation` + '`' + String.raw`1' })[0]
+function Await($op, [Type]$type) { $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op)); $t.Wait(-1) | Out-Null; $t.Result }
+$sample = Join-Path ([IO.Path]::GetTempPath()) ('atlas-ocr-probe-' + [guid]::NewGuid().ToString('N') + '.png')
+try {
+  $engine = $null
+  if ($arg.language) { try { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globalization.Language]::new([string]$arg.language)) } catch { $engine = $null } }
+  if (-not $engine) { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages() }
+  if (-not $engine) { throw 'Windows has no text recognition language installed. Add a language with its optical character recognition part in Settings > Time and language > Language.' }
+  $bmp = New-Object System.Drawing.Bitmap 360, 96
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.Clear([System.Drawing.Color]::White)
+  $font = New-Object System.Drawing.Font 'Arial', 36
+  $g.DrawString('ATLAS', $font, [System.Drawing.Brushes]::Black, 20, 20)
+  $g.Dispose(); $font.Dispose(); $bmp.Save($sample, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+  $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($sample)) ([Windows.Storage.StorageFile])
+  $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+  $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+  $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+  $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+  $stream.Dispose()
+  $read = (@($result.Lines | ForEach-Object { $_.Text }) -join ' ').Trim()
+  if ($read -notmatch '(?i)atlas') { throw "Windows text recognition could not read the test picture (got '$read'). Check the OCR language for the system language in Settings > Time and language > Language." }
+  $langs = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object { [string]$_.LanguageTag })
+  [pscustomobject]@{ ok = $true; engine = 'windows-media-ocr'; language = [string]$engine.RecognizerLanguage.LanguageTag; languages = $langs; maxImageDimension = [int][Windows.Media.Ocr.OcrEngine]::MaxImageDimension; sample = $read } | ConvertTo-Json -Depth 4 -Compress
+} catch {
+  [pscustomobject]@{ ok = $false; engine = 'windows-media-ocr'; error = [string]$_.Exception.Message } | ConvertTo-Json -Compress
+} finally {
+  Remove-Item -LiteralPath $sample -ErrorAction SilentlyContinue
+}
+`;
+
 /**
  * Words of one picture to pieces with boxes as fractions of the picture, one piece per run of words on a line. Windows
  * joins a whole table row into one line; a wide gap (more than about one word height) starts a new piece, so a row's
@@ -108,7 +152,45 @@ async function readPictures(paths, { language = '', run = runPs } = {}) {
   });
 }
 
-/** Whether this PC can read text from pictures: Windows 10 or 11 with a recognition language. */
+/** True on the Windows platform. Use probe() to check that the OCR engine and a language really work. */
 const available = () => process.platform === 'win32';
 
-module.exports = { readPictures, wordsToPieces, available, SCRIPT };
+let cachedProbe = null;
+const PROBE_CACHE_MS = 5 * 60 * 1000;
+
+/**
+ * Checks that Windows text recognition can really run: creates a small sample picture, reads it with Windows.Media.Ocr and
+ * returns { ok, engine, language, languages, error }. A failure gives a plain reason instead of looking like success.
+ */
+async function probe({ language = '', run = runPs } = {}) {
+  const wanted = String(language || '');
+  const customRun = run !== runPs;
+  if (!customRun && cachedProbe && cachedProbe.language === wanted && Date.now() - cachedProbe.at < PROBE_CACHE_MS) return cachedProbe.value;
+  let value;
+  if (!customRun && process.platform !== 'win32') {
+    value = { ok: false, engine: 'windows-media-ocr', error: 'Windows text reading is only available on Windows.' };
+  } else {
+    try {
+      const result = await run(PROBE_SCRIPT, { language: wanted }, { timeoutMs: 30000 });
+      const json = lastJson(result);
+      if (!json || typeof json !== 'object') {
+        value = { ok: false, engine: 'windows-media-ocr', error: 'Windows text recognition returned no answer.' };
+      } else if (json.ok === true) {
+        const sample = String(json.sample || '');
+        if (!/atlas/i.test(sample)) {
+          value = { ok: false, engine: String(json.engine || 'windows-media-ocr'), error: 'Windows text recognition did not read the test picture. Check that its OCR language matches the system language.' };
+        } else {
+          value = { ok: true, engine: String(json.engine || 'windows-media-ocr'), language: String(json.language || ''), ...(Array.isArray(json.languages) ? { languages: json.languages.map(String) } : {}), ...(Number(json.maxImageDimension) ? { maxImageDimension: Number(json.maxImageDimension) } : {}) };
+        }
+      } else {
+        value = { ok: false, engine: String(json.engine || 'windows-media-ocr'), error: String(json.error || 'Windows text recognition did not start.') };
+      }
+    } catch (error) {
+      value = { ok: false, engine: 'windows-media-ocr', error: String(error && error.message || error) };
+    }
+  }
+  if (!customRun) cachedProbe = { language: wanted, at: Date.now(), value };
+  return value;
+}
+
+module.exports = { readPictures, wordsToPieces, available, probe, SCRIPT, PROBE_SCRIPT };

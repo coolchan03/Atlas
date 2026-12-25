@@ -23,12 +23,22 @@ beforeEach(() => {
 });
 
 describe('home tool tiles', () => {
-  it('opens the coding rules and learning path screens from home', () => {
+  it('opens the code workspace and learning path screens from home', () => {
     const screen = render(<HomeToolTiles />);
-    fireEvent.press(screen.getByTestId('home-coding-rules'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('CodingRules');
+    fireEvent.press(screen.getByTestId('home-code-workspace'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('CodeWorkspace');
+    fireEvent.press(screen.getByTestId('home-documents-workspace'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('DocumentsWorkspace');
     fireEvent.press(screen.getByTestId('home-learning-path'));
     expect(mockNavigate).toHaveBeenLastCalledWith('LearningPath');
+  });
+
+  it('no longer lists My practice or the unusual tools as separate home tiles', () => {
+    const screen = render(<HomeToolTiles />);
+    for (const id of ['home-my-practice', 'home-journal', 'home-time-capsule', 'home-people', 'home-pdf-forms', 'home-database', 'home-widget-designer']) {
+      expect(screen.queryByTestId(id)).toBeNull();
+    }
+    expect(screen.queryByTestId('home-widgets')).toBeTruthy();
   });
 });
 

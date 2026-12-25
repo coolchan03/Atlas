@@ -9,14 +9,14 @@ import { KIND_LABELS, isUsable, type LibraryItem } from './catalog';
 interface Props {
   item: LibraryItem;
   favorite: boolean;
-  pinned: boolean;
-  pinLabel: string;
+  /** True in the Hidden tools fold, where the eye button shows the tool again. */
+  hidden?: boolean;
   onOpen: () => void;
   onFavorite: () => void;
-  onPin: () => void;
+  onHide: () => void;
 }
 
-export const ToolRow: React.FC<Props> = ({ item, favorite, pinned, pinLabel, onOpen, onFavorite, onPin }) => {
+export const ToolRow: React.FC<Props> = ({ item, favorite, hidden = false, onOpen, onFavorite, onHide }) => {
   const { colors, shape } = useTheme();
   const usable = isUsable(item);
   return (
@@ -39,9 +39,9 @@ export const ToolRow: React.FC<Props> = ({ item, favorite, pinned, pinLabel, onO
             accessibilityLabel={favorite ? `Remove ${item.title} from favorites` : `Add ${item.title} to favorites`} onPress={onFavorite} style={styles.action}>
             <Icon name="star" size={SIZES.icon.sm} color={favorite ? colors.primary : colors.textMuted} />
           </TouchableOpacity>
-          <TouchableOpacity testID={`tools-pin-${item.id}`} accessibilityRole="button" accessibilityState={{ selected: pinned }}
-            accessibilityLabel={pinned ? `Unpin ${item.title}` : `${pinLabel}: ${item.title}`} onPress={onPin} style={styles.action}>
-            <Icon name="bookmark" size={SIZES.icon.sm} color={pinned ? colors.primary : colors.textMuted} />
+          <TouchableOpacity testID={`tools-hide-${item.id}`} accessibilityRole="button" accessibilityState={{ selected: hidden }}
+            accessibilityLabel={hidden ? `Show ${item.title}` : `Hide ${item.title}`} accessibilityHint={hidden ? 'Shows the tool in the list again' : 'Moves the tool into Hidden tools'} onPress={onHide} style={styles.action}>
+            <Icon name={hidden ? 'eye' : 'eye-off'} size={SIZES.icon.sm} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
       )}

@@ -22,6 +22,10 @@ import { usePhone } from '../../phone/usePhone';
 import { PhoneActionSheet, type PhoneAction } from '../../phone/PhoneActionSheet';
 import { useAgentStore } from '../../stores/agentStore';
 import { currentTarget } from '../../platform/featureSupport';
+import { ShellyArt, shellyVariantFor, type ShellyVariant } from '../../assistant/ShellyArt';
+import { agentModeBannerNote, agentModeShort } from '../../assistant/agentModeCopy';
+import { codingModeBannerNote } from '../../coding/codingModeCopy';
+import { projectType } from '../../projects/projectTypes';
 
 type StylesType = ReturnType<typeof createStyles>;
 type ColorsType = ReturnType<typeof useTheme>['colors'];
@@ -99,6 +103,9 @@ export const NoModelScreen: React.FC<{
 
 const bannerStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: SPACING.sm, marginTop: SPACING.xs },
+  grow: { flex: 1 },
+  incognito: { paddingVertical: SPACING.sm + 2 },
+  agent: { borderWidth: 1 },
   title: { ...TYPOGRAPHY.h3 },
   note: { ...TYPOGRAPHY.meta, flexShrink: 1 },
 });
@@ -107,19 +114,54 @@ const bannerStyles = StyleSheet.create({
 const IncognitoBanner: React.FC<{ colors: ColorsType; isRemote?: boolean }> = ({ colors, isRemote }) => (
   <View
     testID="incognito-banner" accessible accessibilityRole="text"
-    accessibilityLabel={`Incognito, not saved.${isRemote ? ' Your messages are still sent to the remote model provider.' : ''}`}
-    style={[bannerStyles.row, { backgroundColor: colors.primary }]}
+    accessibilityLabel={`Incognito mode. Not saved on this device.${isRemote ? ' Your messages are still sent to the remote model provider.' : ''}`}
+    style={[bannerStyles.row, bannerStyles.incognito, { backgroundColor: colors.primary }]}
   >
-    <Icon name="eye-off" size={14} color={colors.background} />
-    <Text style={[bannerStyles.title, { color: colors.background }]}>Incognito · not saved</Text>
-    {isRemote && <Text style={[bannerStyles.note, { color: colors.background }]} numberOfLines={2}>Remote model still receives your messages</Text>}
+    <Icon name="eye-off" size={18} color={colors.background} />
+    <View style={bannerStyles.grow}>
+      <Text style={[bannerStyles.title, { color: colors.background }]}>Incognito mode · not saved</Text>
+      <Text style={[bannerStyles.note, { color: colors.background }]} numberOfLines={isRemote ? 2 : undefined}>
+        {isRemote ? 'Gone when you close it. Remote model still receives your messages.' : 'Nothing from this chat is saved. It is gone when you close it.'}
+      </Text>
+    </View>
+  </View>
+);
+
+/** A band under the header when agent mode is on: the assistant can work this computer; press it to change the setting. */
+const AgentModeBanner: React.FC<{ colors: ColorsType; onPress?: () => void }> = ({ colors, onPress }) => (
+  <TouchableOpacity
+    testID="agent-mode-banner" accessibilityRole="button" onPress={onPress}
+    accessibilityLabel={`Agent mode is on. Shelly can use ${agentModeShort()}. Open chat settings to turn it off.`}
+    style={[bannerStyles.row, bannerStyles.agent, { borderColor: colors.primary }]}
+  >
+    <ShellyArt size={24} variant="desk" decorative testID="agent-mode-shelly-art" />
+    <View style={bannerStyles.grow}>
+      <Text style={[bannerStyles.title, { color: colors.primary }]}>Agent mode</Text>
+      <Text style={[bannerStyles.note, { color: colors.textSecondary }]}>{agentModeBannerNote()}</Text>
+    </View>
+  </TouchableOpacity>
+);
+
+/** A band under the header of a coding chat: the Coder plans, writes, tests and fixes code (the note follows the platform). */
+const CodingModeBanner: React.FC<{ colors: ColorsType }> = ({ colors }) => (
+  <View
+    testID="coding-mode-banner" accessible accessibilityRole="text"
+    accessibilityLabel={`Coding mode. ${codingModeBannerNote()}`}
+    style={[bannerStyles.row, bannerStyles.agent, { borderColor: colors.border }]}
+  >
+    <ShellyArt size={24} variant="coding" decorative testID="coding-mode-shelly-art" />
+    <View style={bannerStyles.grow}>
+      <Text style={[bannerStyles.title, { color: colors.text }]}>Coding mode</Text>
+      <Text style={[bannerStyles.note, { color: colors.textSecondary }]}>{codingModeBannerNote()}</Text>
+    </View>
   </View>
 );
 
 /** A small icon beside the chat title: eye-off for a private chat, code for a coding chat, nothing for a normal one. */
 function ChatKindIcon({ conversation, styles, colors }: { conversation?: { isPrivate?: boolean; kind?: string; agentId?: string | null } | null; styles: any; colors: any }) {
-  if (conversation?.isPrivate) return <Icon name="eye-off" size={13} color={colors.textMuted} style={styles.remoteIcon} accessibilityLabel="Private chat, not saved" testID="private-chat-indicator" />;
-  if (conversation?.kind === 'coding' || conversation?.agentId === 'coder') return <Icon name="code" size={13} color={colors.textMuted} style={styles.remoteIcon} accessibilityLabel="Coding chat" testID="coding-chat-indicator" />;
+  if (conversation?.isPrivate) return <Icon name="eye-off" size={13} color={colors.textMuted} style={styles.headerKindIcon} accessibilityLabel="Private chat, not saved" testID="private-chat-indicator" />;
+  if (conversation?.kind === 'agent') return <Icon name="cpu" size={13} color={colors.primary} style={styles.headerKindIcon} accessibilityLabel="Agent mode chat" testID="agent-chat-indicator" />;
+  if (conversation?.kind === 'coding' || conversation?.agentId === 'coder') return <Icon name="code" size={13} color={colors.textMuted} style={styles.headerKindIcon} accessibilityLabel="Coding chat" testID="coding-chat-indicator" />;
   return null;
 }
 
@@ -135,9 +177,21 @@ const ModelRuntimeIcon: React.FC<{ state?: string; isRemote?: boolean; styles: S
 /** The chat header's row of buttons on a wide window: find, options, the call, and chat settings. */
 const WideHeaderActions: React.FC<{
   styles: StylesType; colors: ColorsType; activeConversation: any; onOpenChatOptions?: () => void; onOpenSearch?: () => void;
-  setShowSettingsPanel: (v: boolean) => void; researchMode?: boolean;
-}> = ({ styles, colors, activeConversation, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode }) => (
+  setShowSettingsPanel: (v: boolean) => void; researchMode?: boolean; onToggleAgentMode?: () => void; onOpenLongTasks?: () => void;
+}> = ({ styles, colors, activeConversation, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, onToggleAgentMode, onOpenLongTasks }) => (
   <>
+        {onOpenLongTasks && (
+          <TouchableOpacity accessibilityLabel="Long tasks" testID="chat-long-tasks" style={styles.iconButton} onPress={onOpenLongTasks}>
+            <Icon name="briefcase" size={18} color={colors.textSecondary} />
+          </TouchableOpacity>
+        )}
+        {activeConversation && onToggleAgentMode && (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={activeConversation.agentMode ? 'Agent mode, on' : 'Agent mode, off'}
+            accessibilityState={{ selected: !!activeConversation.agentMode }} testID="chat-agent-mode-toggle"
+            style={[styles.iconButton, activeConversation.agentMode && styles.iconButtonActive]} onPress={onToggleAgentMode}>
+            <Icon name="cpu" size={19} color={activeConversation.agentMode ? colors.primary : colors.textSecondary} />
+          </TouchableOpacity>
+        )}
         {onOpenSearch && (
           <TouchableOpacity accessibilityLabel="Find in this chat" testID="chat-search-open" style={styles.iconButton} onPress={onOpenSearch}>
             <Icon name="search" size={19} color={colors.textSecondary} />
@@ -161,6 +215,7 @@ const WideHeaderActions: React.FC<{
   </>
 );
 
+/* eslint-disable complexity -- the header shows wide and phone actions, banners and the chat kind icon in one place */
 export const ChatHeader: React.FC<{
   styles: StylesType;
   colors: ColorsType;
@@ -176,14 +231,22 @@ export const ChatHeader: React.FC<{
   isRemote?: boolean;
   modelRuntimeLabel?: string;
   modelRuntimeState?: 'none' | 'selected' | 'loading' | 'loaded' | 'evicted' | 'remote';
-}> = ({ styles, colors, activeConversation, navigation, onOpenModels, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, isRemote, modelRuntimeLabel, modelRuntimeState }) => {
+  /** Turns agent mode on or off for this chat. */
+  onToggleAgentMode?: () => void;
+  /** Opens the Long tasks sheet (always available, in every mode). */
+  onOpenLongTasks?: () => void;
+}> = ({ styles, colors, activeConversation, navigation, onOpenModels, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, isRemote, modelRuntimeLabel, modelRuntimeState, onToggleAgentMode, onOpenLongTasks }) => {
   // A phone keeps one control on the right: the actions go in a bottom sheet, and the agent answering is named with the model.
   const phone = usePhone();
   const agentName = useAgentStore((st) => st.getAgent(activeConversation?.agentId ?? st.activeAgentId)?.name);
+  const coderChat = activeConversation?.kind === 'coding' || activeConversation?.agentId === 'coder';
+  const shellyVariant = shellyVariantFor({ isCoding: coderChat, research: researchMode, agentId: activeConversation?.agentId });
   const showOptions = !!(activeConversation && !activeConversation.isPrivate && onOpenChatOptions);
   const phoneActions: PhoneAction[] = [
     ...(onOpenSearch ? [{ id: 'search', label: 'Find in this chat', icon: 'search', onPress: onOpenSearch }] : []),
     ...(showOptions ? [{ id: 'options', label: 'Chat options and privacy', icon: activeConversation.pinVerifier ? 'lock' : 'shield', hint: 'Rename, move, lock, share or delete', onPress: onOpenChatOptions! }] : []),
+    ...(onOpenLongTasks ? [{ id: 'long-tasks', label: 'Long tasks', icon: 'briefcase', hint: 'Write a book, run a long job, or open overnight plans', onPress: onOpenLongTasks }] : []),
+    ...(activeConversation && onToggleAgentMode ? [{ id: 'agent-mode', label: 'Agent mode', icon: 'cpu', active: !!activeConversation.agentMode, hint: activeConversation.agentMode ? `On: Shelly uses ${agentModeShort()} and long jobs` : `Let Shelly use ${agentModeShort()} from start to finish`, onPress: onToggleAgentMode }] : []),
     { id: 'settings', label: 'Chat settings', icon: 'settings', active: researchMode, hint: researchMode ? 'Deep Research is on' : 'Agent, project, tools and answer style', onPress: () => setShowSettingsPanel(true) },
   ];
   return (
@@ -196,9 +259,10 @@ export const ChatHeader: React.FC<{
       )}
       <View style={styles.headerLeft}>
         <View style={styles.headerSubtitleRow}>
+          <ShellyArt size={28} variant={shellyVariant} testID="shelly-header-art" />
           <ChatKindIcon conversation={activeConversation} styles={styles} colors={colors} />
           <Text style={styles.headerTitle} numberOfLines={1}>
-            {activeConversation?.isPrivate ? 'Private chat (not saved)' : activeConversation?.title || 'New Chat'}
+            {activeConversation?.isPrivate ? 'Incognito chat' : activeConversation?.title || 'New Chat'}
           </Text>
         </View>
         <View style={styles.headerSubtitleRow}>
@@ -222,15 +286,25 @@ export const ChatHeader: React.FC<{
           </>
         ) : (
           <WideHeaderActions styles={styles} colors={colors} activeConversation={activeConversation} onOpenChatOptions={onOpenChatOptions}
-            onOpenSearch={onOpenSearch} setShowSettingsPanel={setShowSettingsPanel} researchMode={researchMode} />
+            onOpenSearch={onOpenSearch} setShowSettingsPanel={setShowSettingsPanel} researchMode={researchMode}
+            onToggleAgentMode={onToggleAgentMode} onOpenLongTasks={onOpenLongTasks} />
         )}
       </View>
     </View>
     {activeConversation?.isPrivate && <IncognitoBanner colors={colors} isRemote={isRemote || modelRuntimeState === 'remote'} />}
+    {coderChat && !activeConversation?.isPrivate && <CodingModeBanner colors={colors} />}
+    {activeConversation?.agentMode && <AgentModeBanner colors={colors} onPress={() => setShowSettingsPanel(true)} />}
   </View>
   );
 };
+/* eslint-enable complexity */
 
+/** Example tasks for an empty Agent mode chat: a tap puts the words in the message box to edit or send; nothing is sent by itself. */
+export const AGENT_TRY_ASKS = [
+  'Open example.com and click Learn more',
+  'Search the web and sum up the top results',
+  'Make a step-by-step plan for a small task and do the first step',
+];
 
 export const EmptyChat: React.FC<{
   styles: StylesType;
@@ -240,27 +314,42 @@ export const EmptyChat: React.FC<{
   activeProject: any;
   setShowProjectSelector: (v: boolean) => void;
   isRemote?: boolean;
-}> = ({ styles, colors, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote }) => (
+  variant?: ShellyVariant;
+  isAgent?: boolean;
+  onTryAsk?: (ask: string) => void;
+}> = ({ styles, colors, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote, variant = 'mascot', isAgent = false, onTryAsk }) => (
   <View style={styles.emptyChat}>
     <AnimatedEntry index={0} staggerMs={60}>
       <View style={styles.emptyChatIconContainer}>
-        <Icon name="message-square" size={32} color={colors.textMuted} />
+        <ShellyArt size={76} variant={variant} />
       </View>
     </AnimatedEntry>
     <AnimatedEntry index={1} staggerMs={60}>
-      <Text style={styles.emptyChatTitle}>Start a Conversation</Text>
+      <Text style={styles.emptyChatTitle}>{isAgent ? 'What should Shelly do?' : 'Start a Conversation'}</Text>
+    </AnimatedEntry>
+    <AnimatedEntry index={2} staggerMs={60}>
+      <Text style={styles.emptyChatShelly}>{isAgent ? 'Agent mode is on. Give Shelly a task.' : "Hi, I'm Shelly, your assistant."}</Text>
     </AnimatedEntry>
     <AnimatedEntry index={2} staggerMs={60}>
       <Text style={styles.emptyChatText}>
-        Type a message below to begin chatting with {activeModelName || activeModel?.name || 'Unknown'}.
+        {isAgent
+          ? `Tell Shelly what to do below. She can open websites, search, click and fill forms, make plans, work with files and start long jobs. She asks before she sends or submits anything. Model: ${activeModelName || activeModel?.name || 'Unknown'}.`
+          : `Type a message below to begin chatting with ${activeModelName || activeModel?.name || 'Unknown'}.`}
       </Text>
     </AnimatedEntry>
+    {isAgent && onTryAsk && (
+      <View style={styles.tryAskRow} testID="agent-try-asks">
+        {AGENT_TRY_ASKS.map((ask) => (
+          <TouchableOpacity key={ask} style={styles.tryAskChip} accessibilityRole="button" accessibilityLabel={ask} testID={`agent-try-ask-${ask}`} onPress={() => onTryAsk(ask)}>
+            <Text style={styles.tryAskText}>{ask}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    )}
     <AnimatedEntry index={3} staggerMs={60}>
       <TouchableOpacity style={styles.projectHint} onPress={() => setShowProjectSelector(true)}>
         <View style={styles.projectHintIcon}>
-          <Text style={styles.projectHintIconText}>
-            {activeProject?.name?.charAt(0).toUpperCase() || 'D'}
-          </Text>
+          <Icon name={activeProject ? projectType(activeProject.kind).icon : 'folder'} size={15} color={colors.primary} testID="empty-chat-project-icon" />
         </View>
         <Text style={styles.projectHintText}>
           Project: {activeProject?.name || 'Default'} - tap to change

@@ -16,6 +16,9 @@ const STORES: Record<string, () => any> = {
   'atlas-job-preferences': () => require('../jobs/jobPreferences').useJobPreferences,
   'atlas-work-plans': () => require('../plans/workPlan').usePlanStore,
   'atlas-practice': () => require('../practice/practiceStore').usePractice,
+  'atlas-outreach': () => require('../outreach/outreachStore').useOutreach,
+  'atlas-leads': () => require('../leads/leadStore').useLeads,
+  'atlas-mail-drafts': () => require('../mail/mailDrafts').useMailDrafts,
   'atlas-ontology': () => require('../ontology/ontologyStore').useOntology,
   'atlas-result-alerts': () => require('../schedule/resultAlerts').useResultAlerts,
   'atlas-game-sheets': () => require('../game/sheetStore').useGameSheets,
@@ -81,6 +84,8 @@ const STORES: Record<string, () => any> = {
   'atlas-pressure-log': () => require('./pressureLog').usePressureLog,
   'atlas-memory-choice-v1': () => require('../stores/autoMemory').useAutoMemory,
   'atlas-official-docs': () => require('../standards/officialDocs').useOfficialDocs,
+  'atlas-goals': () => require('../goals/goalStore').useGoalStore,
+  'atlas-hidden-tools': () => require('../toolsLibrary/hiddenTools').useHiddenTools,
 };
 
 /** Loads the given stores from storage again (unknown keys and missing stores are skipped). */

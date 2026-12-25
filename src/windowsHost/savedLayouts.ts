@@ -1,8 +1,20 @@
 /**
- * Saved window layouts for the Windows app: how wide the sidebar is, whether it is folded to icons, and whether the inspector is
+ * Saved window layouts for the Windows app: how wide the sidebar is, whether it is folded to icons, whether the inspector is
  * open and how wide. Three built-in layouts and up to MAX_LAYOUTS of the person's own. A layout never touches tabs or chats.
  * Pure rules; the store and the shell prefs apply them.
+ *
+ * The saved-layout shape now comes from `src/workspace/windowLayout.ts` (audit H02): it also keeps the inspector dock side,
+ * the split pane's width and reference, and up to three side-by-side pane references. The older helpers below stay exported
+ * for existing callers and tests, and now sit on top of the shared module.
  */
+import {
+  SPLIT_DEFAULT, clampInspectorWidth, findSavedWindowLayout, parseSavedWindowLayout,
+  type SavedWindowLayout, type WorkspacePaneRef,
+} from '../workspace/windowLayout';
+import { tabKey, type WorkspaceTab } from './workspaceTabs';
+
+export type { SavedWindowLayout, WorkspacePaneRef };
+export { findSavedWindowLayout, parseSavedWindowLayout, withSavedWindowLayout, withoutSavedWindowLayout } from '../workspace/windowLayout';
 
 export interface LayoutSnapshot {
   sidebarWidth: number;
@@ -12,21 +24,79 @@ export interface LayoutSnapshot {
 }
 
 export interface SavedLayout extends LayoutSnapshot { name: string }
-
 export const MAX_LAYOUTS = 8;
 export const MAX_LAYOUT_NAME = 40;
 export const INSPECTOR_MIN = 280;
 export const INSPECTOR_DEFAULT = 340;
 export const INSPECTOR_MAX = 560;
 
-export const clampInspector = (width: number): number =>
-  (Number.isFinite(width) ? Math.round(Math.min(INSPECTOR_MAX, Math.max(INSPECTOR_MIN, width))) : INSPECTOR_DEFAULT);
+export const clampInspector = clampInspectorWidth;
 
+/** Older saved-layout shape, kept for existing callers and tests. */
 export const BUILT_IN_LAYOUTS: SavedLayout[] = [
   { name: 'Standard', sidebarWidth: 240, sidebarCollapsed: false, inspectorOpen: false, inspectorWidth: INSPECTOR_DEFAULT },
   { name: 'Focus', sidebarWidth: 240, sidebarCollapsed: true, inspectorOpen: false, inspectorWidth: INSPECTOR_DEFAULT },
   { name: 'Review', sidebarWidth: 240, sidebarCollapsed: false, inspectorOpen: true, inspectorWidth: 400 },
 ];
+
+function builtInWindowLayout(options: { name: string; collapsed?: boolean; inspectorOpen?: boolean; inspectorWidth?: number }): SavedWindowLayout {
+  return {
+    name: options.name, availableWidth: 0, sidebarWidth: 240, sidebarCollapsed: !!options.collapsed,
+    inspectorOpen: !!options.inspectorOpen, inspectorWidth: options.inspectorWidth ?? INSPECTOR_DEFAULT,
+    inspectorDock: 'right', splitOpen: false, splitWidth: SPLIT_DEFAULT, panes: [], activePaneId: null,
+  };
+}
+
+/** Built-in layouts in the full saved-window shape used by the shell and the layout store. */
+export const BUILT_IN_WINDOW_LAYOUTS: SavedWindowLayout[] = [
+  builtInWindowLayout({ name: 'Standard' }),
+  builtInWindowLayout({ name: 'Focus', collapsed: true }),
+  builtInWindowLayout({ name: 'Review', inspectorOpen: true, inspectorWidth: 400 }),
+];
+
+/** True for Standard, Focus and Review (any letter case). */
+export const isBuiltInWindowLayout = (name: string): boolean =>
+  BUILT_IN_WINDOW_LAYOUTS.some((layout) => layout.name.toLowerCase() === name.trim().toLowerCase());
+
+/** Reads stored saved layouts: older snapshots are repaired and upgraded to the full window layout shape. */
+export function migrateWindowLayouts(raw: unknown): SavedWindowLayout[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SavedWindowLayout[] = [];
+  for (const entry of raw) {
+    const parsed = parseSavedWindowLayout(entry);
+    if (parsed && !isBuiltInWindowLayout(parsed.name)) out.push(parsed);
+  }
+  return out;
+}
+
+/** A layout by name: built-in ones first, then the person's own saved window layouts. */
+export const findWindowLayout = (layouts: SavedWindowLayout[], name: string): SavedWindowLayout | undefined =>
+  BUILT_IN_WINDOW_LAYOUTS.find((layout) => layout.name.toLowerCase() === name.trim().toLowerCase())
+  ?? findSavedWindowLayout(layouts, name);
+
+/** A saved pane reference for a tab, kept by id, kind and title only. */
+export const paneRefFromTab = (tab: WorkspaceTab): WorkspacePaneRef => ({
+  id: tabKey(tab), kind: tab.kind, ...(tab.title ? { title: tab.title } : {}),
+});
+
+/** Rebuilds a tab from a saved pane reference so a saved split pane can open again. Chats and unknown panes give null. */
+export function tabFromPaneRef(ref: WorkspacePaneRef): WorkspaceTab | null {
+  if (!ref || typeof ref.id !== 'string' || !ref.id) return null;
+  const prefix = `${ref.kind}:`;
+  const raw = ref.id.startsWith(prefix) ? ref.id.slice(prefix.length) : ref.id;
+  if (!raw) return null;
+  const title = ref.title ? { title: ref.title } : {};
+  if (ref.kind === 'artifact') return { kind: 'artifact', id: raw, ...title };
+  if (ref.kind === 'widget') return { kind: 'widget', id: raw, ...title };
+  if (ref.kind !== 'document') return null;
+  const slash = raw.lastIndexOf('/');
+  const docId = slash > 0 ? Number(raw.slice(slash + 1)) : Number.NaN;
+  if (!Number.isInteger(docId)) return null;
+  return {
+    kind: 'document', id: raw, ...title,
+    params: { projectId: raw.slice(0, slash), docId, ...(ref.title ? { name: ref.title } : {}) },
+  };
+}
 
 /** A name the person typed, tidied; throws a plain sentence when it cannot be used. */
 export function cleanLayoutName(name: string): string {

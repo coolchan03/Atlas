@@ -18,6 +18,11 @@ describe('gateCodingTools', () => {
   it('lists every coding-only tool as one the others lose', () => {
     expect(gateCodingTools([...CODING_ONLY_TOOLS], { agentId: 'writer' })).toEqual([]);
   });
+
+  it('takes debug_code away from every agent but the Coder, because it writes fixes to files', () => {
+    expect(CODING_ONLY_TOOLS).toContain('debug_code');
+    expect(gateCodingTools(['calculator', 'debug_code'], { agentId: 'writer' })).toEqual(['calculator']);
+  });
 });
 
 describe('isCodingConversation', () => {
@@ -37,6 +42,7 @@ describe('isCodingConversation', () => {
 describe('isBigTask', () => {
   it('treats a short fix as small and a whole site as big', () => {
     expect(isBigTask('Rename the hello constant')).toBe(false);
+    expect(isBigTask('create a test news website')).toBe(false);
     expect(isBigTask('Build a satirical news website with several pages, a search box and a dark mode')).toBe(true);
     expect(isBigTask('x'.repeat(500))).toBe(true);
   });

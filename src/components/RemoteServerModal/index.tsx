@@ -128,8 +128,9 @@ export const RemoteServerModal: React.FC<RemoteServerModalProps> = ({
         {errors.endpoint && <Text style={styles.errorText}>{errors.endpoint}</Text>}
         {isPublicNetwork && (
           <View style={styles.warningContainer}>
+            <Icon name="alert-triangle" size={16} color={theme.colors.error} />
             <Text style={styles.warningText}>
-              ⚠️ This endpoint is on the public internet. Your data will be sent to a remote server.
+              This endpoint is on the public internet. Your data will be sent to a remote server.
             </Text>
           </View>
         )}

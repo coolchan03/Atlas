@@ -14,6 +14,7 @@ jest.mock('@react-navigation/native', () => ({
 import { ToolsScreen } from '../../../src/screens/ToolsScreen';
 import { ToolApprovalHost } from '../../../src/components/ToolApprovalHost';
 import { useChatStore } from '../../../src/stores/chatStore';
+import { useProjectStore } from '../../../src/stores/projectStore';
 import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
 import { useToolAudit } from '../../../src/services/tools/toolAudit';
 import { runGatedTool } from '../../../src/services/tools/toolGate';
@@ -25,10 +26,13 @@ const done = (name: string): ToolResult => ({ name, content: `${name} done`, dur
 
 beforeEach(() => {
   mockParams = { conversationId: CHAT };
-  useToolApprovals.setState({ allowedByChat: {} });
+  useToolApprovals.setState({ allowedByChat: {}, alwaysAllowed: [], runGranted: {} });
   useToolAudit.setState({ entries: [] });
+  useProjectStore.setState({ projects: [
+    { id: 'p-code', name: 'App', description: '', systemPrompt: '', kind: 'coding', createdAt: '', updatedAt: '' },
+  ] as never });
   useChatStore.setState({ conversations: [
-    { id: CHAT, title: 'Plans', modelId: 'm', enabledTools: [TOOL], messages: [], createdAt: 'x', updatedAt: 'x' },
+    { id: CHAT, title: 'Plans', modelId: 'm', kind: 'coding', agentId: 'coder', projectId: 'p-code', enabledTools: [TOOL], messages: [], createdAt: 'x', updatedAt: 'x' },
   ] as any });
 });
 
@@ -50,4 +54,22 @@ it('lets a tool run in the chat once the chat approval switch is on, and refuses
   const refused = await refusedCall;
   expect(run).toHaveBeenCalledTimes(1);
   expect(refused.error).toMatch(/did not allow the "manage_document" tool/);
+});
+
+it('shows the coding run switch for a coding chat and takes the permission back when it is turned off', async () => {
+  const screen = render(<><ToolsScreen /><ToolApprovalHost /></>);
+  expect(screen.getByText('Allow code runs in this chat')).toBeTruthy();
+  fireEvent(screen.getByTestId('tool-run-approval'), 'valueChange', true);
+  expect(useToolApprovals.getState().runGranted?.[CHAT]).toBe(true);
+
+  const shell: ToolCall = { id: 's1', name: 'run_shell', arguments: { command: 'npm test' } };
+  const run = jest.fn(async () => done('run_shell'));
+  expect((await runGatedTool(shell, CHAT, run)).content).toBe('run_shell done');
+  expect(run).toHaveBeenCalledTimes(1);
+
+  fireEvent(screen.getByTestId('tool-run-approval'), 'valueChange', false);
+  expect(useToolApprovals.getState().runGranted?.[CHAT]).toBeUndefined();
+  const pending = runGatedTool({ ...shell, id: 's2' }, CHAT, run);
+  fireEvent.press(await screen.findByTestId('tool-approval-deny'));
+  expect((await pending).error).toMatch(/did not allow the "run_shell" tool/);
 });

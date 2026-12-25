@@ -3,14 +3,34 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { generateId } from '../utils/generateId';
 import { cloneTeam, instantiatePreset, TEAM_PRESETS } from './presets';
-import type { Team, TeamRunResult } from './types';
+import type { RunJournalSnapshot } from './journal';
+import type { Team, TeamCheckpoint, TeamPhase, TeamRunResult } from './types';
 
-/** A finished run: its result, the task, and the project chat its transcript was saved to. */
+/** One line in the saved checkpoint history of a run, shown in the team panel and the workbench. */
+export interface TeamCheckpointMark {
+  at: string;
+  phase: TeamPhase;
+  label: string;
+  transcriptCount?: number;
+  stepsDone?: number;
+}
+
+/** A run of a team: its result, the task, checkpoints saved while it runs, and the project chat its transcript used. */
 export interface TeamRunRecord extends TeamRunResult {
   teamId: string;
   task: string;
   at: string;
   conversationId?: string;
+  /** True while the run is active. A saved record with true after an app close means the run was interrupted. */
+  running?: boolean;
+  /** The active model when the run started, for the workbench. */
+  modelId?: string;
+  checkpoint?: TeamCheckpoint;
+  checkpoints?: TeamCheckpointMark[];
+  /** Saved steps and receipts, used to resume without repeating a member turn or an action. */
+  journal?: RunJournalSnapshot;
+  /** The shared durable ledger job that mirrors this run (audit A01). */
+  jobId?: string;
 }
 
 interface TeamState {

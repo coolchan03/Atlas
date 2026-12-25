@@ -27,6 +27,7 @@ import { whatToTry } from '../../utils/whatToTry';
 import { shownOnly } from '../../platform/featureSupport';
 import { LIVE_KINDS, LiveWidget, type LiveKind } from './LiveWidgets';
 import { OPEN_TARGETS, openTarget } from './openTargets';
+import { FONT_SIZE } from '../../constants';
 
 type Choice = { id: string; label: string };
 type Details = Omit<HomeShortcut, 'id'>;
@@ -322,15 +323,15 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 12, padding: 12, marginVertical: 10 },
   top: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  heading: { flex: 1, fontSize: 16, fontWeight: '600' },
-  small: { fontSize: 12, lineHeight: 18, marginTop: 4 },
+  heading: { flex: 1, fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
+  small: { fontSize: FONT_SIZE.small, lineHeight: 18, marginTop: 4 },
   savedRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderTopWidth: 1, paddingVertical: 10, marginTop: 8 },
   flex: { flex: 1 },
-  widgetTitle: { fontSize: 14, fontWeight: '600' },
+  widgetTitle: { fontSize: FONT_SIZE.body, fontWeight: '400' },
   centered: { textAlign: 'center' },
   input: { borderWidth: 1, borderRadius: 8, padding: 10, marginTop: 12 },
   selector: { marginTop: 10 },
-  caption: { fontSize: 12, marginBottom: 5 },
+  caption: { fontSize: FONT_SIZE.small, marginBottom: 5 },
   chips: { flexDirection: 'row', gap: 8, paddingBottom: 2 },
   chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 11, paddingVertical: 6 },
   iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

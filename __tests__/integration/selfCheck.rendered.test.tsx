@@ -1,7 +1,8 @@
 /** The Self-check screen: run the checks, see each result with its reason, and the summary. */
 import { installNativeBoundary, requireRTL } from '../harness/nativeBoundary';
 
-jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }) }));
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }) }));
 
 it('shows what passed, failed and was skipped, with the reasons', async () => {
   installNativeBoundary({ fs: true });
@@ -14,6 +15,8 @@ it('shows what passed, failed and was skipped, with the reasons', async () => {
     { id: 'c', name: 'Reading scanned pages', run: async () => ({ status: 'skip', detail: 'No vision model is loaded.' }) },
   ];
   const view = rtl.render(React.createElement(SelfCheckScreen, { checks }));
+  rtl.fireEvent.press(view.getByTestId('selfcheck-feature-tests'));
+  expect(mockNavigate).toHaveBeenCalledWith('QualityChecklist');
   rtl.fireEvent.press(view.getByTestId('selfcheck-run'));
   await rtl.waitFor(() => expect(view.getByTestId('selfcheck-summary')).toBeTruthy());
   expect(view.getByText('1 failed, 1 passed, 1 skipped.')).toBeTruthy();

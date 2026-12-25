@@ -9,6 +9,7 @@ import { useTheme } from '../../theme';
 import { whatToTry } from '../../utils/whatToTry';
 import { EmptyState } from '../EmptyState';
 import { HUE, ON_COLOR } from '../../design/hues';
+import { FONT_SIZE } from '../../constants';
 
 /** Scannable pairing invitation. Its short-lived key must never be logged. */
 function AtlasPairingQr({ value }: { value: string }) {
@@ -162,6 +163,7 @@ export function NearbySyncSettings() {
           </Pressable>
         </View>)}
         {status.lastSync && <Text style={[styles.note, { color: colors.textSecondary }]}>Last sync: {new Date(status.lastSync).toLocaleString()}</Text>}
+        {status.lastRemoved && <Text testID="sync-removed" style={[styles.note, { color: colors.textSecondary }]}>{status.lastRemoved}</Text>}
         {status.transfer && (
           <View testID="sync-transfer">
             <Text style={[styles.note, { color: colors.textSecondary }]}>{status.transfer.receiving ? 'Receiving' : 'Sending'} {status.transfer.label}{status.transfer.receiving ? '' : ` (${status.transfer.doc} of ${status.transfer.docs})`}: {status.transfer.percent}%</Text>
@@ -178,13 +180,13 @@ const styles = StyleSheet.create({
   container: { borderWidth: 1, borderRadius: 12, padding: 16, gap: 12, marginBottom: 20 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   titleGroup: { flex: 1 },
-  title: { fontWeight: '600', fontSize: 17 },
-  subtitle: { fontWeight: '600', fontSize: 15 },
-  description: { fontSize: 12, marginTop: 3 },
-  note: { fontSize: 12 },
+  title: { fontWeight: '400', fontSize: FONT_SIZE.section },
+  subtitle: { fontWeight: '400', fontSize: FONT_SIZE.bodyLarge },
+  description: { fontSize: FONT_SIZE.small, marginTop: 3 },
+  note: { fontSize: FONT_SIZE.small },
   button: { padding: 12, borderRadius: 8, alignItems: 'center' },
   // eslint-disable-next-line react-native/no-color-literals
-  buttonText: { color: ON_COLOR, fontWeight: '600' },
+  buttonText: { color: ON_COLOR, fontWeight: '400' },
   input: { borderWidth: 1, borderRadius: 8, padding: 10 },
   qrWrapper: { alignItems: 'center', gap: 8, padding: 10 },
   peerRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 5 },

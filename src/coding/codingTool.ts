@@ -6,7 +6,6 @@ import { applyExactEdits } from './exactEdit';
  * The coding action a chat can start: the `coding_task` tool. It reads the project rules, asks the loaded model for
  * files, writes them into the workspace, and returns only the paths and one-line summaries to the chat.
  */
-import type { ToolDefinition } from '../services/tools/types';
 import type { Message } from '../types';
 import { completeSmallTask } from '../services/engines';
 import * as DT from '../atlasTools/deviceTools';
@@ -26,21 +25,13 @@ import { logIgnored } from '../utils/logIgnored';
 import { reviewCodingRun, fixTask } from './codeReview';
 import { changeCounts } from './lineDiff';
 import { editCheckReport } from './editChecks';
+import { takeCodingWriteApproval } from './codingWriteApproval';
+import { createStreamActivity } from './codingStreamDetail';
+import { preflightNotes, type CodingRunTestLog } from './runReport';
+import { DeclinedWrite, WriteNotSaved, failedCodingRunReply, finishedRunReply, shellCanRun, streamedModelCall } from './codingRunHelpers';
+import { beginCodingJob, codingStepHash, codingStepRecorder, failCodingJob, finishCodingJob } from './codingLedger';
 
-export const CODING_TOOL_DEF: ToolDefinition = {
-  id: 'coding_task',
-  name: 'coding_task',
-  displayName: 'Write code',
-  description: 'Write code or text files for a task into the workspace. Each file is saved to disk; the chat only gets the paths and a one-line summary. The user approves first.',
-  icon: 'code',
-  parameters: {
-    task: { type: 'string', description: 'What to build, in full: the files wanted and what each should do', required: true },
-    remember: { type: 'string', description: 'Optional. A short note to keep for this project, such as a decision or a past failure. Later coding tasks in this project read it.' },
-    test_first: { type: 'boolean', description: 'Optional. Write a failing test first, then code until the test command passes (up to 3 tries).' },
-    test_command: { type: 'string', description: 'When test_first is on: the name of a saved test suite (save one with run_code and save_as), or on the Windows app a command such as npm test or pytest, run in the work folder after each try (exit code 0 passes).' },
-    review: { type: 'boolean', description: 'Optional. After writing, review the files for bugs and missing pieces and fix what the review finds (up to 2 rounds). Use it for anything more than a small change.' },
-  },
-};
+export { CODING_TOOL_DEF } from './codingToolSpec';
 
 const OUTPUT_FORMAT = [
   'Reply with only a JSON object, no prose around it, in this shape:',
@@ -138,27 +129,31 @@ export interface CodingTaskOptions {
   unattended?: boolean;
   /** Where the run's steps are shown (an overnight run's own key). Defaults to the chat, or the run going on now. */
   progressKey?: string;
+  /** The shared durable ledger job that records this coding run (audit A01). */
+  ledgerJobId?: string;
 }
 
 /** Test-first tries before the loop stops and reports the last failure. */
 export const TEST_FIRST_ATTEMPTS = 3;
 
 /** Runs one coding task and returns the chat text: one `path: summary` line per file. The run is measured for its budgets. */
-/** The id a coding run's file changes are filed under. Undo that id to take the whole run back. */
 export const codingRunId = (startedAt: number): string => `coding-${startedAt}`;
 
 export async function runCodingTask(task: string, opts: CodingTaskOptions = {}): Promise<string> {
-  const written: CodedFile[] = [];
-  const started = Date.now();
+  const written: CodedFile[] = []; const started = Date.now();
+  // Every coding run (chat tool, direct coding chat, overnight and scheduled) writes to the shared durable ledger (audit A01).
+  const jobId = await beginCodingJob(task, opts, started);
   try {
-    return await inUndoRun(codingRunId(started), () => runCodingTaskBody(task, opts, written));
+    const reply = await inUndoRun(codingRunId(started), () => runCodingTaskBody(task, { ...opts, ledgerJobId: jobId }, written));
+    await finishCodingJob(jobId, written, reply);
+    return reply;
+  } catch (error) {
+    await failCodingJob(jobId, written.length, error);
+    throw error;
   } finally {
     useCodingRunMeasure.getState().record({ label: task.trim().slice(0, 60), durationMs: Date.now() - started, files: written });
   }
 }
-
-/** A write the person said no to (or did not answer). The run stops there, and the chat says what was and was not written. */
-class DeclinedWrite extends Error {}
 
 interface ProjectFiles {
   read: (path: string) => Promise<string | null>;
@@ -174,7 +169,7 @@ interface ProjectFiles {
 }
 
 /** Where the task's files are read and written: the project folder on disk, or memory for an unattended run. */
-function projectFiles(opts: CodingTaskOptions): ProjectFiles {
+function projectFiles(opts: CodingTaskOptions, approved: boolean): ProjectFiles {
   const { pathForChat } = require('./workFolder') as typeof import('./workFolder');
   const place = (path: string) => (opts.conversationId ? pathForChat(path, opts.conversationId) : Promise.resolve(path));
   const pending = new Map<string, string>();
@@ -190,9 +185,15 @@ function projectFiles(opts: CodingTaskOptions): ProjectFiles {
       // Only for showing what changed: a file that cannot be read here counts as new, and the write below still decides.
       if (!before.has(path)) before.set(path, pending.has(path) ? pending.get(path)! : await fromDisk(path).catch(() => null));
       if (opts.unattended) { pending.set(path, content); return; }
+      if (approved) {
+        // One approval for the task covers its files, so no second prompt asks for each one.
+        await DT.writeApprovedFile(await place(path), content, isSessionOnlyChat(opts.conversationId) ? { conversationId: opts.conversationId } : {});
+        return;
+      }
       const scope = isSessionOnlyChat(opts.conversationId) ? { conversationId: opts.conversationId } : false;
-      const reply = await DT.writeFile(await place(path), content, scope);
-      if (/^The user declined/.test(String(reply))) throw new DeclinedWrite(path);
+      const reply = String(await DT.writeFile(await place(path), content, scope));
+      if (/^The user declined/.test(reply)) throw new DeclinedWrite(path);
+      if (/^(Nothing was written|The file changed after the preview)/.test(reply)) throw new WriteNotSaved(reply);
     },
   };
 }
@@ -219,12 +220,12 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
     const text = await DT.readFile(path);
     return text.startsWith('File not found') ? null : text;
   };
-  const files = projectFiles(opts);
+  const files = projectFiles(opts, takeCodingWriteApproval());
   const projectId = opts.projectId ?? '';
   const canUseProjectMemory = !!projectId && !isSessionOnlyChat(opts.conversationId);
   // The note is kept even if the model reply fails, so a lesson from a failed task is not lost.
   // A note that could not be saved must not stop the task it came from.
-  if (opts.remember && canUseProjectMemory) await saveCodingNote(projectId, opts.remember, (path, line) => DT.writeFile(path, line, true).then(() => undefined)).catch(logIgnored('saving a coding note'));
+  if (opts.remember && canUseProjectMemory) await saveCodingNote(projectId, opts.remember, async (path, line) => { await DT.writeFile(path, line, true); }).catch(logIgnored('saving a coding note'));
   const rules = await loadCodingRules(readApp);
   const { workRootForChat } = require('./workFolder') as typeof import('./workFolder');
   const root = opts.conversationId ? await workRootForChat(opts.conversationId).catch(() => null) : null;
@@ -235,21 +236,35 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
   const memory = [...projectMemory, await projectMap(root)].filter((s) => s.trim()).join('\n\n');
 
   let heldMessage: string | null = null;
+  let commitNote = '';
+  const runStarted = Date.now();
   const chatLines: string[] = [];
+  const checkNotes: string[] = [];
+  const testLogs: CodingRunTestLog[] = [];
+  let reviewNote: string | undefined;
+  const { useWorkFolder } = require('./workFolder') as typeof import('./workFolder');
+  const preflight = preflightNotes({ workFolder: useWorkFolder.getState().folder || null, shellAvailable: shellCanRun() });
+  const changedSoFar = () => {
+    const last = new Map(written.map((f) => [f.path, f.content]));
+    return [...files.before].filter(([path]) => last.has(path)).map(([path, was]) => ({ path, before: was, after: last.get(path)! }));
+  };
   const show = codingProgress(opts);
-  const ask = (content: string) => completeSmallTask([{ id: `coding-${Date.now()}`, role: 'user', content, timestamp: Date.now() } as Message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.');
+  const ask = (content: string, onToken?: (token: string) => void) => completeSmallTask([{ id: `coding-${Date.now()}`, role: 'user', content, timestamp: Date.now() } as Message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.', onToken);
   // One model reply as a draft. An exact edit that does not match is sent back once with the file as it is now, since a model
   // that guessed the text usually gets it right when it can see it.
-  const draftFrom = async (prompt: string): Promise<CodingDraft> => {
+  const draftFrom = async (prompt: string, update?: (detail: string) => void): Promise<CodingDraft> => {
     const full = `${prompt}\n\n${OUTPUT_FORMAT}`;
+    const activity = update ? createStreamActivity(update) : null;
+    const fromModel = (content: string) => streamedModelCall({ content, ask, activity, update });
     try {
-      return await withEdits(parseCodingDraft(await ask(full)), files.read);
+      return await withEdits(parseCodingDraft(await fromModel(full)), files.read);
     } catch (error) {
       const failed = /^Could not edit (\S+?)\. /.exec(String((error as Error)?.message));
       const current = failed ? await files.read(failed[1]) : null;
       if (!failed || current === null) throw error;
+      update?.('The edit did not match the file; asking again with the full file');
       const retry = `${full}\n\nYour last reply could not be applied: ${(error as Error).message}\nHere is ${failed[1]} exactly as it is now. Copy each "old" text exactly from it, or send the whole file as "content":\n${current.slice(0, fileBudget())}`;
-      return withEdits(parseCodingDraft(await ask(retry)), files.read);
+      return withEdits(parseCodingDraft(await fromModel(retry)), files.read);
     }
   };
   // One model call and its file writes. A held draft stops the run: nothing is written, and the caller returns the held message.
@@ -260,7 +275,7 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
       rules,
       memory,
       generate: async (prompt) => {
-        const draft = await show.step('Asking the model for the change', () => draftFrom(prompt), (d) => (d.files.length ? `The model sent changes for ${d.files.length} ${d.files.length === 1 ? 'file' : 'files'}` : 'The model sent no file changes'));
+        const draft = await show.step('Asking the model for the change', (update) => draftFrom(prompt, update), (d) => (d.files.length ? `The model sent changes for ${d.files.length} ${d.files.length === 1 ? 'file' : 'files'}` : 'The model sent no file changes'));
         show.planWrites(draft.files.map((f) => f.path));
         // A draft that adds a package or changes a lockfile is held, and nothing is written until the user approves.
         const reasons = await findDependencyReasons(draft.files, files.read);
@@ -291,9 +306,15 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
     const left = await checkAndFix(task, { written, read: (p) => files.read(p).catch(() => null), role, show });
     show.done(1, left ? 'Some possible problems are left' : undefined);
     if (left) chatLines.push(`Possible problems the check after the edit still finds (it reads the code without running it):\n${left}`);
+    checkNotes.push(left ? `Remaining after the fix: ${firstLine(left)}` : 'The code check after the edit found no problems.');
     const checked = await runAfterEditCheck(task, { written, role, show, chatId: opts.conversationId, unattended: opts.unattended });
-    if (checked) chatLines.push(checked);
-    if (opts.review && written.length) { chatLines.push(await show.step('Reviewing the change', () => reviewWritten(task, { written, readText: files.read, role }), firstLine)); show.done(2); }
+    if (checked) { chatLines.push(checked); checkNotes.push(firstLine(checked)); }
+    if (opts.review && written.length) {
+      const reviewed = await show.step('Reviewing the change', () => reviewWritten(task, { written, readText: files.read, role }), firstLine);
+      chatLines.push(reviewed);
+      reviewNote = firstLine(reviewed);
+      show.done(2);
+    }
   };
   // Test-first: a failing test, then code until the test command passes.
   const testFirst = async ({ command, runTests }: TestFirstOptions): Promise<void> => {
@@ -307,6 +328,7 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
       runTests: (cmd) => { tries += 1; return show.tests(cmd, tries, () => runTests(cmd)); },
     });
     if (run.status === 'passed') show.done(1, `Passed on try ${run.attempts}`); else show.mark(1, 'waiting', `Still failing after ${run.attempts} tries`);
+    testLogs.push({ command, passed: run.status === 'passed', summary: run.status === 'passed' ? `passed on attempt ${run.attempts}` : firstLine(run.lastFailure || run.reason || 'failed') });
     chatLines.push(run.status === 'passed'
       ? `Tests passed on attempt ${run.attempts}.`
       : `${run.reason === 'same-failure' ? `Stopped after ${run.attempts} attempts: the last change left the same failure.` : `Tests still fail after ${run.attempts} attempts.`} Last failure:\n${run.lastFailure}`);
@@ -314,26 +336,27 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
   if (opts.testFirst && !opts.testFirst.command.trim()) return 'Test-first needs a test command.';
   try {
     await (opts.testFirst ? testFirst(opts.testFirst) : writeAndCheck());
-    const committed = await commitWritten(task, written, opts);
-    if (committed) { chatLines.push(committed); show.note(committed); }
+    commitNote = await commitWritten(task, written, opts);
+    if (commitNote) { chatLines.push(commitNote); show.note(commitNote); }
   } catch (error) {
-    if (heldMessage) { show.note(`Stopped: ${heldMessage}`); return heldMessage; }
-    if (error instanceof DeclinedWrite) {
-      show.note(`Stopped: ${error.message} was not written, because the write was declined.`);
-      const saved = [...new Set(written.map((f) => f.path))];
-      return `Stopped: ${error.message} was not written, because the write was declined or not answered in time.${saved.length ? ` Written before that: ${saved.join(', ')}.` : ' Nothing was written.'}`;
-    }
+    const reply = failedCodingRunReply({
+      error, heldMessage, written, note: (text) => show.note(text), task, startedAt: runStarted,
+      changed: changedSoFar, checks: checkNotes, tests: testLogs, preflight,
+    });
+    if (reply !== null) return reply;
     throw error;
   }
   if (opts.unattended && files.pending.size) return holdUnattended({ files, projectId, chatLines, conversationId: opts.conversationId });
   if (!chatLines.length) return 'No files were written.';
   // The last text this run wrote to each file is what the file holds now.
-  const lastWritten = new Map(written.map((f) => [f.path, f.content]));
-  const changed = [...files.before].filter(([path]) => lastWritten.has(path)).map(([path, was]) => ({ path, before: was, after: lastWritten.get(path)! }));
+  const changed = changedSoFar();
   // Counts only: the chat model's memory is small, and the lines themselves are one tap away in Agent activity.
   const counts = changeCounts(changed);
   if (counts) chatLines.push(`Lines changed:\n${counts}\nThe changes can be seen line by line, and this whole run undone, in Agent activity.`);
-  return chatLines.join('\n');
+  return finishedRunReply({
+    task, startedAt: runStarted, changed, checks: checkNotes, tests: testLogs, preflight, chatLines,
+    ...(commitNote ? { commitNote } : {}), ...(reviewNote ? { reviewNote } : {}),
+  });
 }
 
 interface CheckInput { written: CodedFile[]; read: (p: string) => Promise<string | null>; role: (t: string) => Promise<void>; show?: CodingProgress }
@@ -393,7 +416,7 @@ interface CodingProgress {
   checklist: (labels: string[]) => void;
   done: (index: number, note?: string) => void;
   mark: (index: number, state: 'waiting' | 'running' | 'done', note?: string) => void;
-  step: <T>(text: string, work: () => Promise<T>, after?: (value: T) => string) => Promise<T>;
+  step: <T>(text: string, work: (update: (detail: string) => void) => Promise<T>, after?: (value: T) => string) => Promise<T>;
   result: (text: string, outcome: { ok: boolean; text: string; why?: string }) => void;
   planWrites: (paths: string[]) => void;
   write: (path: string, work: () => Promise<void>) => Promise<void>;
@@ -403,13 +426,15 @@ interface CodingProgress {
 
 function codingProgress(opts: CodingTaskOptions): CodingProgress {
   const key = opts.progressKey ?? opts.conversationId ?? live.currentRunKey();
-  let planned: string[] = [];
-  let doneWrites: string[] = [];
+  let planned: string[] = []; let doneWrites: string[] = [];
+  const ledgerStep = codingStepRecorder(opts.ledgerJobId);
   const step: CodingProgress['step'] = async (text, work, after) => {
-    if (!key) return work();
+    const meta = { text, tool: 'coding', hash: codingStepHash(text) };
+    if (!key) return ledgerStep(meta, () => work(() => undefined), after);
     const id = live.startStep(key, text, 'coding');
+    const update = (detail: string) => live.setStepDetail(key, id, detail);
     try {
-      const value = await work();
+      const value = await ledgerStep(meta, () => work(update), after);
       live.endStep(key, id, { ok: true, ...(after ? { text: after(value) } : {}) });
       return value;
     } catch (error) {
@@ -436,10 +461,11 @@ function codingProgress(opts: CodingTaskOptions): CodingProgress {
     },
     tests: async (command, attempt, work) => {
       const text = `Running the tests${attempt > 1 ? ` again (try ${attempt})` : ''}: ${command}`;
-      if (!key) return work();
+      const ledgerWork = () => ledgerStep({ text, tool: 'run_tests', hash: codingStepHash(command) }, work, (run) => (run.passed ? 'The tests passed' : 'The tests failed'));
+      if (!key) return ledgerWork();
       const id = live.startStep(key, text, 'coding');
       try {
-        const run = await work();
+        const run = await ledgerWork();
         const failing = run.output.split('\n').find((l) => /fail|error|expected/i.test(l)) ?? firstLine(run.output);
         live.endStep(key, id, run.passed ? { ok: true, text: 'The tests passed' } : { ok: false, text: 'The tests failed', why: firstLine(failing || 'no output') });
         return run;

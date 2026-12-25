@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Linking, PermissionsAndroid, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
 import { whatToTry } from '../utils/whatToTry';
+import { FONT_SIZE } from '../constants';
 
 /** Every dangerous permission explicitly declared in android/app/src/main/AndroidManifest.xml. */
 export const ASSISTANT_PERMISSIONS = [
@@ -80,9 +81,9 @@ export function AppPermissionsCard() {
 }
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 14 },
-  heading: { fontWeight: '600', fontSize: 15 },
-  subheading: { fontWeight: '600', marginTop: 14 },
-  desc: { fontSize: 12, lineHeight: 18, marginTop: 3 },
+  heading: { fontWeight: '400', fontSize: FONT_SIZE.bodyLarge },
+  subheading: { fontWeight: '400', marginTop: 14 },
+  desc: { fontSize: FONT_SIZE.small, lineHeight: 18, marginTop: 3 },
   row: { borderTopWidth: 1, paddingVertical: 11, flexDirection: 'row', gap: 10, alignItems: 'center' },
   flex: { flex: 1 },
   button: { borderWidth: 1, borderRadius: 8, padding: 8 },

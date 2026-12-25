@@ -3,10 +3,16 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useProjectStore } from '../stores/projectStore';
-import { childrenOf } from '../stores/projectTree';
+import { childrenOf, folderCounts, projectPath } from '../stores/projectTree';
+import { projectIconName } from '../projects/projectIcons';
 
-/** On a project's page: the projects inside it (open one with a tap), the folder it is in, and a button to put a new project inside it. */
+/**
+ * On a project's page: the full folder trail (root folder down to here, each step opens it), whether documents are
+ * shared, the projects directly inside it with their nested counts, and a button to put a new project inside it.
+ * Every project in a multi-level folder tree is reachable by tapping, even when the Projects list has the folder closed.
+ */
 export const FolderContents: React.FC<{ projectId: string; onOpen: (id: string) => void; onNew: (parentId: string) => void }> = ({ projectId, onOpen, onNew }) => {
   const { colors } = useTheme();
   const projects = useProjectStore((s) => s.projects);
@@ -15,23 +21,44 @@ export const FolderContents: React.FC<{ projectId: string; onOpen: (id: string) 
   const parent = projects.find((p) => p.id === project?.parentId);
   const parentShares = parent?.shareDocumentsWithChildren !== false;
   const sharesWithParent = !!parent && project?.shareContentWithParent !== false;
+  const trail = projectPath(projects, projectId).slice(0, -1);
   return (
     <View style={styles.box} testID="folder-contents">
-      {!!parent && (
-        <TouchableOpacity onPress={() => onOpen(parent.id)} accessibilityRole="button" testID="folder-parent">
-          <Text style={{ color: colors.textMuted }}>Inside the folder <Text style={{ color: colors.primary }}>{parent.name}</Text>{parentShares ? ', whose documents are shared with this project.' : ', whose documents are not shared with this project.'}</Text>
-        </TouchableOpacity>
+      {trail.length > 0 && (
+        <View style={styles.crumbs} testID="folder-breadcrumb">
+          {trail.map((p, index) => (
+            <React.Fragment key={p.id}>
+              {index > 0 && <Icon name="chevron-right" size={12} color={colors.textMuted} />}
+              <TouchableOpacity onPress={() => onOpen(p.id)} style={styles.crumbLink} accessibilityRole="button" accessibilityLabel={index === trail.length - 1 ? `Open parent folder ${p.name}` : `Open folder ${p.name}`} testID={index === trail.length - 1 ? 'folder-parent' : `folder-crumb-${p.id}`}>
+                <Text style={[styles.crumb, { color: colors.primary }]} numberOfLines={1}>{p.name}</Text>
+              </TouchableOpacity>
+            </React.Fragment>
+          ))}
+          <Icon name="chevron-right" size={12} color={colors.textMuted} />
+          <Text style={[styles.crumb, { color: colors.text }]} numberOfLines={1}>{project?.name ?? 'This project'}</Text>
+        </View>
       )}
-      {!!parent && <Text style={{ color: colors.textMuted }}>{sharesWithParent ? 'This project shares its files and chats with the parent folder.' : 'This project keeps its files and chats out of parent folder actions.'}</Text>}
-      {inside.length > 0 && <Text style={[styles.head, { color: colors.textSecondary }]}>Inside this project</Text>}
-      {inside.map((p) => (
-        <TouchableOpacity key={p.id} onPress={() => onOpen(p.id)} style={styles.row} accessibilityRole="button" testID={`folder-child-${p.id}`}>
-          <Icon name="folder" size={16} color={colors.primary} />
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{p.name}</Text>
-          <Icon name="chevron-right" size={14} color={colors.textMuted} />
-        </TouchableOpacity>
-      ))}
-      <TouchableOpacity onPress={() => onNew(projectId)} accessibilityRole="button" testID="folder-new-inside">
+      {!!parent && (
+        <Text style={{ color: colors.textMuted }} testID="folder-sharing-note">
+          Top folder <Text style={{ color: colors.primary }}>{parent.name}</Text>{parentShares ? ' shares its documents with this project.' : ' does not share its documents with this project.'}{' '}
+          {sharesWithParent ? 'This project shares its files and chats with the parent folder.' : 'This project keeps its files and chats out of parent folder actions.'}
+        </Text>
+      )}
+      {inside.length > 0 && <Text style={[styles.head, { color: colors.textSecondary }]}>{`Inside this project (${inside.length})`}</Text>}
+      {inside.map((p) => {
+        const counts = folderCounts(projects, p.id);
+        const childIcon = projectIconName(p, counts.children > 0) ?? 'file-text';
+        return (
+          <TouchableOpacity key={p.id} onPress={() => onOpen(p.id)} style={styles.row} accessibilityRole="button"
+            accessibilityLabel={counts.descendants > 0 ? `${p.name}, folder with ${counts.descendants} inside` : p.name} testID={`folder-child-${p.id}`}>
+            <Icon name={childIcon} size={16} color={colors.primary} />
+            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{p.name}</Text>
+            {counts.descendants > 0 && <Text style={[styles.count, { color: colors.textMuted }]}>{`${counts.descendants} inside`}</Text>}
+            <Icon name="chevron-right" size={14} color={colors.textMuted} />
+          </TouchableOpacity>
+        );
+      })}
+      <TouchableOpacity onPress={() => onNew(projectId)} style={styles.newLink} accessibilityRole="button" testID="folder-new-inside">
         <Text style={{ color: colors.primary }}>New project inside this one</Text>
       </TouchableOpacity>
     </View>
@@ -41,6 +68,11 @@ export const FolderContents: React.FC<{ projectId: string; onOpen: (id: string) 
 const styles = StyleSheet.create({
   box: { gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm },
   head: { ...TYPOGRAPHY.bodySmall },
+  crumbs: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SPACING.xs },
+  crumbLink: { minHeight: SIZES.touchTarget, justifyContent: 'center' },
+  crumb: { ...TYPOGRAPHY.bodySmall, maxWidth: 180 },
+  count: { ...TYPOGRAPHY.bodySmall },
   name: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: SIZES.touchTarget + 4, paddingVertical: SPACING.xs },
+  newLink: { minHeight: SIZES.touchTarget, justifyContent: 'center' },
 });

@@ -14,8 +14,7 @@ export function BuildFeaturesCard() {
     return (
       <View style={styles.box} testID="build-features">
         <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>This version of Atlantis</Text>
-        <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="build-abi">Windows desktop build. Local GGUF models use llama.cpp with CPU or Vulkan acceleration.</Text>
-        <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>Android phone NPU and LiteRT engines are not part of the Windows build.</Text>
+        <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="build-abi">Windows desktop build. Local GGUF models run on the CPU or a supported GPU.</Text>
       </View>
     );
   }

@@ -26,6 +26,8 @@ import { HTP_ENABLED } from '../config/featureFlags';
  */
 const FLAGSHIP_8GEN2 = new Set([8550, 8650, 8735, 8750, 8845, 8850]);
 const FLAGSHIP_8GEN1 = new Set([8450, 8475]);
+/** SDXL QNN (8gen3 pack) chips, mirroring local-dream isSdxlCapableSoc. */
+const SDXL_QNN_CAPABLE = new Set([8650, 8750, 8845, 8850, 8950, 8975]);
 /** Other Snapdragon chips with a Hexagon NPU new enough (V68 or later) for the bundled QNN libraries. A chip that is not in any of the three lists is NOT assumed to have one. */
 const NPU_CAPABLE_OTHER = new Set([7325, 7450, 7475, 7550, 7675, 8350, 8535, 8635]);
 /** ARM part ids of the small power-saving cores: Cortex-A53, A35, A55, A510 and A520. */
@@ -383,22 +385,27 @@ class HardwareService {
     else if (hw.includes('mt') || hw.includes('mediatek')) vendor = 'mediatek';
     else if (hw.includes('exynos') || hw.includes('samsungexynos'))
       vendor = 'exynos';
-    const qnnVariant =
-      vendor === 'qualcomm' ? await this.getQnnVariantFromSoC() : undefined;
+    let qnnVariant: SoCInfo['qnnVariant'];
+    let qnnSdxlCapable = false;
+    if (vendor === 'qualcomm') {
+      const socModel = await this.fetchSoCModel();
+      qnnVariant = this.classifySmNumber(socModel);
+      qnnSdxlCapable = !!qnnVariant && this.classifySdxlCapable(socModel);
+    }
     this.cachedSoCInfo = {
       vendor,
       hasNPU: vendor === 'qualcomm' && !!qnnVariant,
       qnnVariant,
+      ...(qnnSdxlCapable ? { qnnSdxlCapable: true } : {}),
     };
     logger.log(`[WIRE-DEVICE-SOC] ${JSON.stringify({ hardware, model, ...this.cachedSoCInfo })}`); // [WIRE] real SoC/NPU detection (drives qnn image-backend gate)
     return this.cachedSoCInfo;
   }
-  private async getQnnVariantFromSoC(): Promise<
-    '8gen2' | '8gen1' | 'min' | undefined
-  > {
-    const socModel = await this.fetchSoCModel();
-    if (!socModel) return undefined;
-    return this.classifySmNumber(socModel);
+  private classifySdxlCapable(socModel: string): boolean {
+    const base = socModel.split('-')[0].toUpperCase();
+    const smMatch = /^SM(\d+)/.exec(base);
+    if (!smMatch) return false;
+    return SDXL_QNN_CAPABLE.has(Number.parseInt(smMatch[1], 10));
   }
   private async fetchSoCModel(): Promise<string> {
     try {
@@ -440,7 +447,13 @@ class HardwareService {
     if (socInfo.qnnVariant === '8gen2') suffix = 'NPU models for fastest inference';
     else if (socInfo.qnnVariant === '8gen1') suffix = 'NPU models supported';
     else suffix = 'lightweight NPU models recommended';
-    return { recommendedBackend: 'qnn', qnnVariant: socInfo.qnnVariant, bannerText: `Snapdragon ${label}\u2014 ${suffix}`, compatibleBackends: ['qnn', 'mnn'] };
+    return {
+      recommendedBackend: 'qnn',
+      qnnVariant: socInfo.qnnVariant,
+      ...(socInfo.qnnSdxlCapable ? { qnnSdxl: true } : {}),
+      bannerText: `Snapdragon ${label}\u2014 ${suffix}`,
+      compatibleBackends: ['qnn', 'mnn'],
+    };
   }
   async getImageModelRecommendation(): Promise<ImageModelRecommendation> {
     if (this.cachedImageRecommendation) return this.cachedImageRecommendation;

@@ -7,5 +7,6 @@ export const SKILL_TOOL_SPECS: ToolDefinition[] = [{
   parameters: {
     skill: { type: 'string', description: 'The exact skill name shown in the available skills list, without a leading slash', required: true },
     request: { type: 'string', description: 'The part of the user request that the skill should help with, to select relevant reference material' },
+    page: { type: 'number', description: 'For a long skill: which page of its instructions to load (starts at 1). Leave out for the main instructions' },
   },
 }];

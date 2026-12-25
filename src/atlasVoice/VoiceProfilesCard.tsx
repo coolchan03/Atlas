@@ -7,6 +7,7 @@ import { KOKORO_V1_PRESETS, findNeuralVoice, loadVoiceForSpeech, restoreSavedVoi
 import { speak } from './tts';
 import { isPocketVoiceId } from './cloneRouting';
 import { useCloneReferences } from './cloneStore';
+import { FONT_SIZE } from '../constants';
 
 /** Human label for a profile's voice, e.g. "KittenTTS Nano · Kitten 3 · 1.25x". */
 function describeProfile(p: Pick<VoiceProfile, 'voiceId' | 'sid' | 'rate' | 'referenceId'>): string {
@@ -111,16 +112,16 @@ export function VoiceProfilesCard() {
 
 const styles = StyleSheet.create({
   card: { borderRadius: 10, padding: 14, marginBottom: 12 },
-  h: { fontSize: 15, fontWeight: '600', marginBottom: 6 },
-  p: { fontSize: 13, lineHeight: 18 },
+  h: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400', marginBottom: 6 },
+  p: { fontSize: FONT_SIZE.compact, lineHeight: 18 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   input: { flex: 1, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
   btn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9 },
   presets: { marginTop: 10 },
   current: { marginTop: 6 },
   disabled: { opacity: 0.5 },
-  name: { fontWeight: '600' },
-  meta: { fontSize: 12 },
+  name: { fontWeight: '400' },
+  meta: { fontSize: FONT_SIZE.small },
   profile: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 10 },
   flex: { flex: 1, paddingRight: 8 },
   action: { paddingHorizontal: 8, paddingVertical: 6 },

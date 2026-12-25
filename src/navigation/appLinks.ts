@@ -3,25 +3,29 @@ import { navigationRef } from '../utils/navigationRef';
 import { useAppStore, useAuthStore, useChatStore } from '../stores';
 
 /** Where an atlas://app/<where> link goes (the launcher shortcuts and the canvas widget use these). */
-export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'news' | 'schedule' | 'feed' | 'widgets' | 'canvas' | 'assist' | 'ask' | 'run';
+export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'news' | 'schedule' | 'feed' | 'widgets' | 'canvas' | 'assist' | 'lookup' | 'ask' | 'run';
 /**
  * 'assist' comes from AssistActivity when Atlas is the phone's assistant; it opens a new chat like 'chat'.
+ * 'lookup' (atlas://app/lookup?text=...) opens Look up, with the shared screen text ready to search or copy.
  * 'ask' (atlas://app/ask?q=...) opens a new chat with the question typed in, not sent.
  * 'run' (atlas://app/run?task=...) offers to run a saved scheduled task now. It always asks first, because any app or web page
  * can open an atlas:// link.
  */
-const TARGETS: AppLinkTarget[] = ['chat', 'call', 'record', 'brief', 'news', 'schedule', 'feed', 'widgets', 'canvas', 'assist', 'ask', 'run'];
+const TARGETS: AppLinkTarget[] = ['chat', 'call', 'record', 'brief', 'news', 'schedule', 'feed', 'widgets', 'canvas', 'assist', 'lookup', 'ask', 'run'];
 
 export interface AppLink { target: AppLinkTarget; text?: string }
 
 const MAX_TEXT = 300;
+/** Shared screen text can be a few lines, so Look up keeps more of it than a short question. */
+const MAX_LOOKUP_TEXT = 1200;
 
-function queryValue(query: string, key: string): string | undefined {
+function queryValue(query: string, key: string, max = MAX_TEXT): string | undefined {
   for (const part of query.split('&')) {
     const [k, ...rest] = part.split('=');
     if (k !== key) continue;
     try {
-      return decodeURIComponent(rest.join('=').replace(/\+/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
+      const value = decodeURIComponent(rest.join('=').replace(/\+/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, max);
+      return value || undefined;
     } catch {
       return undefined;
     }
@@ -37,6 +41,10 @@ export function parseAppLink(url: string | null | undefined): AppLink | null {
   if (where === 'ask' || where === 'run') {
     const text = queryValue(m?.[2] ?? '', where === 'ask' ? 'q' : 'task');
     return text ? { target: where, text } : null;
+  }
+  if (where === 'lookup') {
+    const text = queryValue(m?.[2] ?? '', 'text', MAX_LOOKUP_TEXT) ?? queryValue(m?.[2] ?? '', 'q', MAX_LOOKUP_TEXT);
+    return text ? { target: where, text } : { target: where };
   }
   return { target: where };
 }
@@ -99,10 +107,23 @@ export function flushAppLink(): void {
   else if (target === 'call') navigationRef.navigate('Call', {});
   else if (target === 'news') playLatestNews();
   else if (target === 'run' && text) offerTaskRun(text);
+  else if (target === 'lookup') navigationRef.navigate('LookUp', text ? { text } : undefined);
   else openNewChat(target === 'ask' ? text : undefined);
 }
 
+/** Finishes an MCP browser sign-in that the browser sent back to atlas://mcp/oauth. */
+async function finishMcpOAuth(url: string): Promise<void> {
+  try {
+    const { useMcpStore } = require('../stores/mcpStore');
+    const name = await useMcpStore.getState().completeOAuth(url);
+    Alert.alert('Signed in', `${name} is ready to use.`);
+  } catch (e) {
+    Alert.alert('Could not sign in', String((e as Error)?.message || e));
+  }
+}
+
 export function openAppLink(url: string | null | undefined): void {
+  if (/^atlas:\/\/mcp\/oauth\/?(?:\?|$)/i.test(url ?? '')) { void finishMcpOAuth(url as string); return; }
   const link = parseAppLink(url);
   if (!link) return;
   waiting = link;

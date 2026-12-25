@@ -8,7 +8,7 @@ import {
   } from 'react-native';
 import { Card } from '../components';
 import type { ThemeColors } from '../theme';
-import { TYPOGRAPHY, SPACING, FONTS, } from '../constants';
+import { TYPOGRAPHY, SPACING, FONTS,  FONT_SIZE } from '../constants';
 import { huggingFaceService } from '../services';
 import { ModelFile, RemoteModel, RemoteServer } from '../types';
 import logger from '../utils/logger';
@@ -179,8 +179,8 @@ const serverCardStyles = (colors: ThemeColors) => ({
   },
   serverName: {
     fontFamily: FONTS.mono,
-    fontSize: 14,
-    fontWeight: '500' as const,
+    fontSize: FONT_SIZE.body,
+    fontWeight: '400' as const,
     color: colors.text,
     marginBottom: 4,
   },
@@ -202,8 +202,8 @@ const serverCardStyles = (colors: ThemeColors) => ({
   },
   connectButtonText: {
     fontFamily: FONTS.mono,
-    fontSize: 12,
-    fontWeight: '500' as const,
+    fontSize: FONT_SIZE.small,
+    fontWeight: '400' as const,
   },
 });
 
@@ -252,8 +252,8 @@ const networkSectionStyles = (colors: ThemeColors) => ({
   },
   actionButtonText: {
     fontFamily: FONTS.mono,
-    fontSize: 12,
-    fontWeight: '500' as const,
+    fontSize: FONT_SIZE.small,
+    fontWeight: '400' as const,
   },
 });
 

@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { EmptyState } from '../components/EmptyState';
 import { agentActivity, ActivityEntry, ActivityStatus, formatActivity } from '../services/agentActivity';
 import { runSavedSuite } from '../services/sandbox/sandboxTools';
 import { useTestSuites } from '../services/sandbox/testSuites';
@@ -17,6 +18,9 @@ const LABEL: Record<string, string> = {
   browse_read: 'Read a page',
   browse_click: 'Pressed a button',
   browse_type: 'Typed into a field',
+  browse_scroll: 'Scrolled a page',
+  browse_back: 'Went back a page',
+  browse_key: 'Pressed a key on a page',
   run_code: 'Ran code',
   check_page: 'Checked a page',
   scheduled_read: 'Read a page for a schedule',
@@ -73,7 +77,7 @@ export const AgentActivityScreen: React.FC = () => {
           </>
         )}
         {entries.length === 0 && (
-          <Text style={[styles.description, { color: colors.textSecondary }]} testID="activity-empty">Nothing yet. When the agent opens a page or runs code, it shows here.</Text>
+          <EmptyState icon="activity" title="Nothing yet" body="When the agent opens a page or runs code, it shows here." testID="activity-empty" />
         )}
         {entries.map((e) => <ActivityRow key={e.id} entry={e} />)}
       </ScrollView>

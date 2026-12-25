@@ -1,5 +1,5 @@
 import type { ThemeColors, ThemeShadows } from '../../theme';
-import { TYPOGRAPHY } from '../../constants';
+import { TYPOGRAPHY , FONT_SIZE } from '../../constants';
 import { HUE } from '../../design/hues';
 
 export const createRemoteStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
@@ -18,7 +18,7 @@ export const createRemoteStyles = (colors: ThemeColors, _shadows: ThemeShadows) 
   addButtonText: {
     ...TYPOGRAPHY.body,
     color: colors.background,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
   },
   addServerButton: {
     flexDirection: 'row' as const,
@@ -32,7 +32,7 @@ export const createRemoteStyles = (colors: ThemeColors, _shadows: ThemeShadows) 
   addServerButtonText: {
     ...TYPOGRAPHY.body,
     color: colors.primary,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
   },
   remoteModelsContainer: {
     marginTop: 8,
@@ -71,7 +71,7 @@ export const createRemoteStyles = (colors: ThemeColors, _shadows: ThemeShadows) 
   },
   statusText: {
     ...TYPOGRAPHY.bodySmall,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
   },
   sectionSubTitle: {
     // Vertical spacing lives on the wrapping sectionHeaderRow (which also holds the icon).
@@ -128,7 +128,7 @@ export const createRemoteStyles = (colors: ThemeColors, _shadows: ThemeShadows) 
   },
   thinkingBadgeText: {
     ...TYPOGRAPHY.bodySmall,
-    fontSize: 10,
+    fontSize: FONT_SIZE.tiny,
     color: HUE.violet500,
   },
   switchModelRow: {
@@ -146,7 +146,7 @@ export const createRemoteStyles = (colors: ThemeColors, _shadows: ThemeShadows) 
   },
   addServerInlineText: {
     ...TYPOGRAPHY.body,
-    fontSize: 13,
+    fontSize: FONT_SIZE.compact,
     color: colors.primary,
   },
 });

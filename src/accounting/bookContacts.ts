@@ -1,4 +1,3 @@
-import type {LedgerBook} from './book';
 import {hasInvalidLedgerText} from '../utils/safeText';
 
 export interface BookContact {id:string;kind:'customer'|'vendor';code:string;name:string;notes:string;active:boolean;currency?:string}
@@ -30,7 +29,7 @@ function validateFields(next:ContactCorrection['after']):void{
   assert(validText(next.notes,2048)&&next.notes===next.notes.trim()&&!hasInvalidLedgerText(next.notes.replace(/[\n\t]/g,' ')),'Enter valid notes, at most 2,048 characters.');
   assert(typeof next.active==='boolean','Invalid active status.');
 }
-export function applyContactCorrection(book:LedgerBook,edit:ContactChange):LedgerBook{
+export function applyContactCorrection<T extends {contacts?: BookContact[]; accounts: Array<{id:string; commodity?: string}>; transactions: Array<{id:string; splits:Array<{id:string}>}>}>(book:T,edit:ContactChange):T{
   const contacts=book.contacts??[];
   const next=edit.after;
   validateFields(next);
@@ -39,10 +38,10 @@ export function applyContactCorrection(book:LedgerBook,edit:ContactChange):Ledge
     assert(validText(edit.code,2048,true)&&edit.code===edit.code.trim()&&!hasInvalidLedgerText(edit.code),'Enter a unique business ID.');
     assert(/^CURRENCY:[A-Z]{3}$/.test(edit.currency)&&book.accounts.some(a=>a.commodity===edit.currency),'Select a currency already used in this book.');
     assert(contacts.length<10000&&!contacts.some(c=>c.id===edit.id||(c.kind===edit.kind&&c.code===edit.code))&&!book.accounts.some(a=>a.id===edit.id)&&!book.transactions.some(t=>t.id===edit.id||t.splits.some(s=>s.id===edit.id)),'The identifier or business ID is already in use.');
-    return {...book,contacts:[...contacts,{id:edit.id,kind:edit.kind,code:edit.code,currency:edit.currency,name:next.name,notes:next.notes,active:next.active}]};
+    return {...book,contacts:[...contacts,{id:edit.id,kind:edit.kind,code:edit.code,currency:edit.currency,name:next.name,notes:next.notes,active:next.active}]} as T;
   }
   const current=contacts.find(c=>c.id===edit.id&&c.kind===edit.kind);
   assert(current&&same(contactFields(current),edit.before),'The contact changed or is no longer in this book.');
   assert(!same(edit.before,next),'Choose at least one changed contact field.');
-  return {...book,contacts:contacts.map(c=>c.id===current.id?{...c,name:next.name,notes:next.notes,active:next.active}:c)};
+  return {...book,contacts:contacts.map(c=>c.id===current.id?{...c,name:next.name,notes:next.notes,active:next.active}:c)} as T;
 }

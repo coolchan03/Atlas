@@ -4,6 +4,7 @@ import { describePlace } from '../../atlasMaps/whereAmI';
 import { DIAL_INK } from './CompassDial';
 import type { Units } from '../../atlasTools/units';
 import { HUE } from '../../design/hues';
+import { FONT_SIZE } from '../../constants';
 
 const INK_FAINT = HUE.gray650;
 
@@ -43,11 +44,11 @@ export const PageDots: React.FC<{ levelMode: boolean; ink: string; onPick: (leve
 
 const styles = StyleSheet.create({
   readout: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', marginTop: 8 },
-  degrees: { color: DIAL_INK, fontSize: 84, fontWeight: '200' },
+  degrees: { color: DIAL_INK, fontSize: FONT_SIZE.display5xl, fontWeight: '200' },
   side: { marginLeft: 10, flexShrink: 1 },
-  cardinal: { fontSize: 20, fontWeight: '400' },
-  place: { fontSize: 18, fontWeight: '300' },
-  elevation: { fontSize: 20, fontWeight: '300', marginTop: 18 },
+  cardinal: { fontSize: FONT_SIZE.heading, fontWeight: '400' },
+  place: { fontSize: FONT_SIZE.title, fontWeight: '300' },
+  elevation: { fontSize: FONT_SIZE.heading, fontWeight: '300', marginTop: 18 },
   dots: { flexDirection: 'row', gap: 8, marginTop: 16 },
   dot: { width: 7, height: 7, borderRadius: 4 },
 });

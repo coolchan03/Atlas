@@ -3,6 +3,7 @@ import { ChatFirstSetting } from '../windowsHost/ChatFirstSetting';
 import React from 'react';
 import { StyleSheet, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Button } from '../components/Button';
+import { CharacterIdentitySettings, type CharacterIdentityAppearance } from '../components/CharacterIdentitySettings';
 import { pick as pickDocument, keepLocalCopy, types, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -19,9 +20,10 @@ import { AI_LENGTHS, AI_LEVELS, AI_TONES, type AiStyle } from '../services/aiSty
 import { useUnits } from '../atlasTools/units';
 import { useMaps } from '../atlasMaps/maps';
 import { whatToTry } from '../utils/whatToTry';
-const literalStyles = StyleSheet.create({
-  s1: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 90 },
+const uiStyles = StyleSheet.create({
+  themeInput: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 90 },
 });
+
 
 
 type Option<T> = { id: T; name: string; hint?: string };
@@ -49,6 +51,26 @@ function Chips<T extends string | boolean | undefined>({ options, value, onPick,
 
 const pick = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
+const SECTION_FOLDS: Record<string, string> = {
+  accessibility: 'colors',
+  colors: 'colors',
+  ai: 'ai',
+  identity: 'identity',
+};
+
+/** Reads a deep-link section from the navigation state. Safe when a screen is rendered without a navigator. */
+function sectionFromNavigation(navigation: any): string | undefined {
+  try {
+    const routeSection = navigation?.route?.params?.section;
+    if (typeof routeSection === 'string') return routeSection;
+    const state = navigation?.getState?.();
+    const route = state?.routes?.[state.index ?? state.routes.length - 1];
+    return typeof route?.params?.section === 'string' ? route.params.section : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** One group of options that opens and closes, so the screen starts short and every option is still one tap away. */
 function Fold({ id, title, open, onToggle, children }: { id: string; title: string; open: boolean; onToggle: (id: string) => void; children: React.ReactNode }) {
   const styles = useThemedStyles(createStyles);
@@ -65,7 +87,7 @@ function Fold({ id, title, open, onToggle, children }: { id: string; title: stri
 }
 
 export const AppearanceScreen: React.FC = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const themeMode = useAppStore(s => s.themeMode);
@@ -95,8 +117,12 @@ export const AppearanceScreen: React.FC = () => {
   const units = useUnits();
   const setImperial = useMaps((s) => s.setImperial);
   const setAi = (patch: Partial<AiStyle>) => updateSettings({ aiStyle: { ...ai, ...patch } });
-  // Which groups are open. Only the quick look at the top is open to begin with.
-  const [openFolds, setOpenFolds] = React.useState<Record<string, boolean>>({});
+  // Which groups are open. Only the quick look at the top is open, unless a Settings deep link names a section.
+  const [openFolds, setOpenFolds] = React.useState<Record<string, boolean>>(() => {
+    const section = sectionFromNavigation(navigation);
+    const foldId = section ? SECTION_FOLDS[section] : undefined;
+    return foldId ? { [foldId]: true } : {};
+  });
   const toggleFold = (id: string) => setOpenFolds((o) => ({ ...o, [id]: !o[id] }));
   const fold = (id: string, title: string, children: React.ReactNode) => <Fold id={id} title={title} open={!!openFolds[id]} onToggle={toggleFold}>{children}</Fold>;
 
@@ -142,7 +168,7 @@ export const AppearanceScreen: React.FC = () => {
 
         <Text style={styles.label}>Import a theme</Text>
         <Text style={styles.note}>Paste a theme file: {'{"name":"Mine","light":{"background":"#fff8f0","primary":"#c2410c"},"dark":{"background":"#1a1008"},"cornerRadius":1.5}'}. Colour names: background, surface, surfaceLight, surfaceHover, border, borderLight, divider, text, textSecondary, textMuted, primary, primaryDark, error, borderFocus.</Text>
-        <TextInput testID="theme-json" value={themeText} onChangeText={setThemeText} multiline autoCapitalize="none" autoCorrect={false} placeholder="Paste theme JSON" placeholderTextColor={colors.textMuted} style={[styles.note, [{ color: colors.text, borderColor: colors.border }, literalStyles.s1]]} />
+        <TextInput testID="theme-json" value={themeText} onChangeText={setThemeText} multiline autoCapitalize="none" autoCorrect={false} placeholder="Paste theme JSON" placeholderTextColor={colors.textMuted} style={[styles.note, [{ color: colors.text, borderColor: colors.border }, uiStyles.themeInput]]} />
         <Button title="Apply theme" onPress={importTheme} testID="theme-apply" />
         {!!themeMsg && <Text testID="theme-msg" style={styles.note}>{themeMsg}</Text>}
         {!!appearance.custom && <Button title={`Remove "${appearance.custom.name}"`} variant="outline" onPress={() => { setLook({ custom: undefined }); setThemeMsg('Removed.'); }} testID="theme-remove" />}
@@ -245,6 +271,13 @@ export const AppearanceScreen: React.FC = () => {
             <Text style={styles.chipText}>Reset the look</Text>
           </TouchableOpacity>
         </View>
+
+        {fold('identity', 'Identity & Mascots', <>
+        <CharacterIdentitySettings
+          appearance={appearance as CharacterIdentityAppearance}
+          onChange={(patch) => setLook({ ...patch } as Partial<Appearance>)}
+        />
+        </>)}
 
         {fold('bar', 'Bottom bar', <>
         <NavBarSettings />

@@ -3,7 +3,7 @@
 // Add other reviewed store keys here as their schemas are audited.
 export const RESTORABLE_STORE_KEYS = new Set([
   // Review cards, vacation pauses, agent team runs and draft versions.
-  'atlas-review-cards', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history', 'atlas-book-pipeline', 'atlas-language-trips', 'atlas-answer-strictness', 'atlas-contacts', 'atlas-jobs', 'atlas-job-preferences', 'atlas-practice', 'atlas-work-plans', 'atlas-ontology', 'atlas-result-alerts',
+  'atlas-review-cards', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history', 'atlas-book-pipeline', 'atlas-language-trips', 'atlas-answer-strictness', 'atlas-contacts', 'atlas-jobs', 'atlas-job-preferences', 'atlas-practice', 'atlas-outreach', 'atlas-work-plans', 'atlas-ontology', 'atlas-result-alerts',
   'atlas-custom-widget',
   'atlas-canvas-widget', 'atlas-canvas-library', 'atlas-literature-reviews',
   'atlas-game-sheets',
@@ -13,7 +13,9 @@ export const RESTORABLE_STORE_KEYS = new Set([
   // (Secret fields are stripped by stripSensitiveFields; API keys live in the Keychain.)
   'atlas-maps', 'atlas-survival-manual', 'atlas-offline-library', 'atlas-off-grid',
   'atlas-chat-prefs', 'atlas-daily-brief', 'atlas-low-power', 'atlas-nudges', 'remote-servers',
-  'atlas-study-progress', 'atlas-checklists', 'atlas-skills', 'atlas-custom-helpers', 'atlas-schedule', 'atlas-approvals', 'atlas-autofill', 'atlas-resume-files', 'atlas-undo', 'atlas-widgets', 'atlas-topics', 'atlas-pins',
+  'atlas-study-progress', 'atlas-checklists', 'atlas-skills', 'atlas-custom-helpers', 'atlas-schedule',   'atlas-approvals', 'atlas-autofill', 'atlas-resume-files', 'atlas-undo', 'atlas-widgets', 'atlas-topics', 'atlas-pins',
+  // Per-chat goals: the goal text and how far each round got, so a chat restored on a new phone keeps its goal.
+  'atlas-goals',
   // Language course: levels, stars, streak, written lessons, saved words and review schedule.
   'atlas-language',
   // Playground test suites the agent saved for re-running.
@@ -29,6 +31,10 @@ export const RESTORABLE_STORE_KEYS = new Set([
   'atlas-pressure-log', 'atlas-journal', 'atlas-journal-import', 'atlas-therapy-memory', 'atlas-trips', 'atlas-capsules', 'atlas-trails', 'atlas-memory-choice-v1', 'atlas-ask-later', 'atlas-roundtable',
   // Which documents are the official standard, what each is for (teach or reference) and what the first pages of each showed (tax kind and year): the documents come back in an encrypted backup, so these must too.
   'atlas-official-docs', 'atlas-saved-prompts', 'atlas-knowledge-review-policy',
+  // Tools the person hid from the Tools library and Home favorites: a simple list of tool ids, so they stay hidden after a restore.
+  'atlas-hidden-tools',
+  // Leads found online and their status, and email drafts waiting to be sent: plain text records kept on the device.
+  'atlas-leads', 'atlas-mail-drafts',
 ]);
 
 /**
@@ -93,6 +99,20 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-first-run': 'whether the first-run setup was finished or skipped on this phone',
   'atlas-privacy-log': 'the log of what left this phone for remote servers, kept on this phone for the person to read',
   'atlas-remote-usage': 'token and cost counts for remote model calls made from this phone',
+  'atlas-mcp-servers': 'MCP server addresses and any tokens belong to this device; a token must be entered again by hand on another device, so the list is not carried over',
+  'atlas-extension-hooks': 'hooks run shell commands on this device; restoring them on another device would run commands the person did not set up there',
+  'atlas-file-checkpoints': 'saved copies of files before tool edits on this device; their paths and sizes are device-bound',
+  'atlas-key-pool': 'extra provider API keys for rotation on this device; keys must be entered again by hand on another device',
+  'atlas-provider-fallback': 'backup AI servers and model IDs are set up per device; their keys live in the Keychain',
+  'atlas-sandbox-backend': 'the chosen Docker or SSH code sandbox belongs to this device and its network',
+  'atlas-ssh-hosts': 'SSH host addresses, users and key names belong to this device; keys stay in the secure store',
+  'atlas-channels': 'chat channel connections and allowed contacts on this phone; tokens live in the secure store and each device is paired again by hand',
+  'atlas-memory-provider-v1': 'the external memory provider and its account id; the key lives in the Keychain and is entered again on another device',
+  'atlas-x-search-settings': 'the xAI X-search model choice for this device; the xAI key stays in the Keychain and is entered again by hand',
+  'atlas-model-measurements': 'measured speed and tool accuracy of models on this device, used to recommend models here',
+  'atlas-output-artifacts': 'generated output files with local paths on this device; export the files themselves',
+  'atlas-reply-drafts': 'reply drafts waiting for a decision quote private chat text, so they stay on this device',
+  'atlas-retry-queue': 'queued retries can quote private chat text and act on this device, so they are not carried over',
 };
 // Never export or restore credentials, vault contents, or authentication state.
 export const EXCLUDED_BACKUP_KEYS = /auth|passphrase|lock|vault|keychain|credential|secret|token|api.?key|atlas-search-settings/i;

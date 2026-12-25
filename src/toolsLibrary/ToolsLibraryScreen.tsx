@@ -1,62 +1,64 @@
 /**
  * Tools library (addendum part 3): every tool, app, agent tool, skill and agent in one place, without starting a chat.
- * Search, favorites, recently used and categories; tools and apps can be pinned to Home, or to a project when opened
- * from one (route param pinTo: 'project:<id>'). The same screen serves the phone, tablet and Windows shells.
+ * Search, favorites, recently used and categories; a tool can be hidden and brought back under Hidden tools.
+ * The same screen serves the phone, tablet and Windows shells.
  */
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SIZES, SPACING, TYPOGRAPHY, radius, widthClassFor } from '../design/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { TOOL_CATEGORIES } from '../widgets/host/types';
-import { pinnedIn, useWidgetInstances } from '../widgets/host/instances';
-import { KIND_FILTERS, filterCatalog, groupByCategory, pickByIds, type LibraryItem, type LibraryKind } from './catalog';
+import { useWidgetInstances } from '../widgets/host/instances';
+import { Fold } from '../components/Fold';
+import { KIND_FILTERS, filterCatalog, groupByCategory, isUnusual, isUsable, pickByIds, type LibraryItem, type LibraryFilter } from './catalog';
 import { ToolRow } from './ToolRow';
 import { WidgetsShelf } from './WidgetsShelf';
-import { openLibraryItem, togglePin, useToolsLibrary } from './useToolsLibrary';
+import { openLibraryItem, useToolsLibrary } from './useToolsLibrary';
+import { useHiddenTools } from './hiddenTools';
 
-const KIND_NOTES: Partial<Record<LibraryKind, string>> = {
-  background: 'Agents use these inside chats. You switch them on or off in Tools settings; tap one to go there.',
+const KIND_NOTES: Partial<Record<LibraryFilter, string>> = {
+  background: 'Tools the model can use inside a chat. Tap one to start a chat with that tool added for the chat only.',
   skill: 'Step-by-step instructions an agent follows when a chat needs them. Tap one to manage skills.',
   agent: 'Someone to talk to, each with its own tools. Tap one to open the agent directory.',
 };
 
-export const ToolsLibraryScreen: React.FC = () => {
+export const ToolsLibraryScreen: React.FC<{ phoneTab?: boolean }> = ({ phoneTab = false }) => {
   const { colors, shape } = useTheme();
   const navigation = useNavigation<any>();
-  const params = (useRoute().params ?? {}) as { pinTo?: string; projectName?: string };
-  const place = params.pinTo ?? 'home';
-  const pinLabel = place === 'home' ? 'Pin to Home' : `Pin to ${params.projectName ?? 'this project'}`;
   const { width } = useWindowDimensions();
   const columns = { compact: 1, medium: 2, expanded: 2, large: 3, extraLarge: 3 }[widthClassFor(width)];
-  const { items, favorites, recent, instances } = useToolsLibrary();
+  const { items, allItems, hidden, favorites, recent } = useToolsLibrary();
+  const hideTool = useHiddenTools((s) => s.hide);
+  const showTool = useHiddenTools((s) => s.show);
   const [query, setQuery] = useState('');
-  const [kind, setKind] = useState<LibraryKind | 'all'>('all');
-  const pinnedHere = useMemo(() => new Set(pinnedIn(instances, place).map((i) => i.widgetId)), [instances, place]);
+  const [kind, setKind] = useState<LibraryFilter>('all');
   const shown = filterCatalog(items, { query, kind });
   const browsing = !query.trim() && (kind === 'all');
+  const unusual = items.filter((i) => isUnusual(i) && isUsable(i));
+  const hiddenItems = useMemo(() => allItems.filter((i) => hidden.includes(i.id)), [allItems, hidden]);
 
-  const row = (item: LibraryItem) => (
+  const row = (item: LibraryItem, isHidden = false) => (
     <View key={item.id} style={{ width: `${100 / columns}%` }}>
       <View style={styles.cell}>
-        <ToolRow item={item} favorite={favorites.includes(item.id)} pinned={pinnedHere.has(item.id)} pinLabel={pinLabel}
+        <ToolRow item={item} favorite={favorites.includes(item.id)} hidden={isHidden}
           onOpen={() => openLibraryItem(item)} onFavorite={() => useWidgetInstances.getState().toggleFavorite(item.id)}
-          onPin={() => togglePin(item.id, place)} />
+          onHide={() => (isHidden ? showTool(item.id) : hideTool(item.id))} />
       </View>
     </View>
   );
   const group = (id: string, title: string, list: LibraryItem[]) => list.length ? (
     <View key={id} testID={id} style={styles.group}>
       <Text style={[styles.heading, { color: colors.textSecondary }]} accessibilityRole="header">{title}</Text>
-      <View style={styles.grid}>{list.map(row)}</View>
+      <View style={styles.grid}>{list.map((item) => row(item))}</View>
     </View>
   ) : null;
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
-      <ScreenHeader title="Tools" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={phoneTab ? [] : ['top']}>
+      {!phoneTab && <ScreenHeader title="Tools" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="tools-library">
         <TextInput testID="tools-search" value={query} onChangeText={setQuery} placeholder="Search tools, apps, skills and agents"
           placeholderTextColor={colors.textMuted} accessibilityLabel="Search tools"
@@ -79,7 +81,21 @@ export const ToolsLibraryScreen: React.FC = () => {
             {group('tools-favorites', 'Favorites', pickByIds(items, favorites))}
             {group('tools-recent', 'Recently used', pickByIds(items, recent).slice(0, 6))}
             {groupByCategory(items, TOOL_CATEGORIES).map((g) => group(`tools-category-${g.id}`, g.label, g.items))}
-            <Text style={[styles.note, { color: colors.textMuted }]}>Agent tools, skills and agents are under the filters at the top.</Text>
+            {unusual.length ? (
+              <Fold title="Unusual tools" testID="tools-unusual">
+                <Text style={[styles.note, { color: colors.textSecondary }]}>Knitting and stitching guides, time capsule, journal, people to keep in touch with and drug labels. Kept here, out of the main list.</Text>
+                <View style={styles.group}>{group('tools-unusual-list', 'Unusual tools', unusual)}</View>
+              </Fold>
+            ) : null}
+            {hiddenItems.length ? (
+              <Fold title={`Hidden tools (${hiddenItems.length})`} testID="tools-hidden">
+                <Text style={[styles.note, { color: colors.textSecondary }]}>Tools you hid. Tap the eye to show one in the list again.</Text>
+                <View style={styles.group} testID="tools-hidden-list">
+                  <View style={styles.grid}>{hiddenItems.map((item) => row(item, true))}</View>
+                </View>
+              </Fold>
+            ) : null}
+            <Text style={[styles.note, { color: colors.textMuted }]}>Mini Apps, AI Tools, Skills and Agents are under the filters at the top.</Text>
           </>
         ) : shown.length ? group('tools-results', `${shown.length} found`, shown) : (
           <Text testID="tools-no-match" style={[styles.note, { color: colors.textSecondary }]}>Nothing matches. Try other words, or pick All.</Text>

@@ -3,12 +3,14 @@ import { StyleSheet, ScrollView, Text, TouchableOpacity } from 'react-native';
 import { useAppStore } from '../stores/appStore';
 import { EmptyState } from './EmptyState';
 import { ON_COLOR } from '../design/hues';
+import { FONT_SIZE, SPACING } from '../constants';
+
 const COLOR_FFF = ON_COLOR;
-const literalStyles = StyleSheet.create({
-  s1: { marginBottom: 4 },
-  s2: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, marginRight: 8 },
-  s3: { maxWidth: 260 },
-  s4: { fontSize: 13 },
+const chipStyles = StyleSheet.create({
+  scroller: { marginBottom: SPACING.xs },
+  chip: { paddingHorizontal: SPACING.md, paddingVertical: 7, borderRadius: 16, marginRight: SPACING.sm },
+  chipWidth: { maxWidth: 260 },
+  chipText: { fontSize: FONT_SIZE.compact },
 });
 
 
@@ -19,7 +21,7 @@ export function ModelChips({ value, onChange, colors, emptyLabel = 'Current mode
   const models = useAppStore((s) => s.downloadedModels);
   const items = [{ id: '', name: emptyLabel }, ...models.map((m) => ({ id: m.id, name: m.name }))];
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={literalStyles.s1}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={chipStyles.scroller}>
       {items.map((m) => {
         const on = m.id === value;
         return (
@@ -27,9 +29,9 @@ export function ModelChips({ value, onChange, colors, emptyLabel = 'Current mode
             key={m.id || 'current'}
             disabled={disabled}
             onPress={() => onChange(m.id)}
-            style={[literalStyles.s2, { backgroundColor: on ? colors.primary : colors.surface }, literalStyles.s3]}
+            style={[chipStyles.chip, { backgroundColor: on ? colors.primary : colors.surface }, chipStyles.chipWidth]}
           >
-            <Text numberOfLines={1} style={[{ color: on ? COLOR_FFF : colors.text }, literalStyles.s4]}>{m.name}</Text>
+            <Text numberOfLines={1} style={[{ color: on ? COLOR_FFF : colors.text }, chipStyles.chipText]}>{m.name}</Text>
           </TouchableOpacity>
         );
       })}

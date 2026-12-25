@@ -1,6 +1,6 @@
 {
   "name": "offgrid-mobile",
-  "version": "0.0.271",
+  "version": "0.0.605",
   "private": true,
   "scripts": {
     "android": "react-native run-android --mode=debug --appId ai.offgridmobile.dev",
@@ -40,6 +40,7 @@
     "llama.rn": "0.13.0-rc.13",
     "node-html-parser": "^7.1.0",
     "patch-package": "^8.0.1",
+    "@pdf-lib/standard-fonts": "^1.0.0",
     "pdf-lib": "^1.17.1",
     "promise": "^8.3.0",
     "qrcode-generator": "^1.4.4",

@@ -292,6 +292,7 @@ jest.mock('react-native-device-info', () => ({
   isEmulator: jest.fn(() => Promise.resolve(false)),
   getDeviceId: jest.fn(() => 'test-device-id'),
   getHardware: jest.fn(() => Promise.resolve('unknown')),
+  getIpAddress: jest.fn(() => Promise.resolve('192.168.1.5')),
 }));
 
 // react-native-image-picker mock
@@ -614,4 +615,43 @@ afterEach(() => {
   // require RTL fresh — after a test's resetModules that pulls a new module graph and breaks the next test.
   const g = globalThis as unknown as { __RTL_CLEANUP__?: () => void };
   if (g.__RTL_CLEANUP__) { try { g.__RTL_CLEANUP__(); } catch { /* already torn down */ } g.__RTL_CLEANUP__ = undefined; }
+});
+
+// L16: long-running app timers (the crash journal heartbeat, live alert poller and similar singletons) can be
+// started by module imports or mounted screens during a test. Track real intervals and clear any left over at the
+// end of the test file so a worker can exit cleanly without relying on Jest's forced worker shutdown. Fake timers
+// replace these globals while active and restore them afterwards, so timer tests keep their own behaviour.
+const realSetInterval = globalThis.setInterval.bind(globalThis) as typeof setInterval;
+const realClearInterval = globalThis.clearInterval.bind(globalThis) as typeof clearInterval;
+const realSetTimeout = globalThis.setTimeout.bind(globalThis) as typeof setTimeout;
+const realClearTimeout = globalThis.clearTimeout.bind(globalThis) as typeof clearTimeout;
+const trackedIntervals = new Set<ReturnType<typeof setInterval>>();
+const trackedTimeouts = new Set<ReturnType<typeof setTimeout>>();
+globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
+  const handle = realSetInterval(...args);
+  trackedIntervals.add(handle);
+  return handle;
+}) as typeof setInterval;
+globalThis.clearInterval = ((handle?: ReturnType<typeof setInterval>) => {
+  if (handle !== undefined) {
+    trackedIntervals.delete(handle);
+    realClearInterval(handle);
+  }
+}) as typeof clearInterval;
+globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => {
+  const handle = realSetTimeout(...args);
+  trackedTimeouts.add(handle);
+  return handle;
+}) as typeof setTimeout;
+globalThis.clearTimeout = ((handle?: ReturnType<typeof setTimeout>) => {
+  if (handle !== undefined) {
+    trackedTimeouts.delete(handle);
+    realClearTimeout(handle);
+  }
+}) as typeof clearTimeout;
+afterAll(() => {
+  for (const handle of trackedIntervals) realClearInterval(handle);
+  for (const handle of trackedTimeouts) realClearTimeout(handle);
+  trackedIntervals.clear();
+  trackedTimeouts.clear();
 });

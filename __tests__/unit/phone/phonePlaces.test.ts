@@ -15,7 +15,7 @@ describe('phone More places', () => {
     const more = ids(offBar(PHONE_PLACES, barFor(false)));
     for (const gone of ['chats', 'projects', 'agents', 'tools']) expect(more).not.toContain(gone);
     expect(more).toEqual(['home', 'artifacts', 'tasks', 'documents', 'models', 'model-manager', 'knowledge']);
-    expect(ids(offBar(PHONE_SETTINGS, barFor(false)))).toEqual(['settings', 'appearance', 'diagnostics']);
+    expect(ids(offBar(PHONE_SETTINGS, barFor(false)))).toEqual(['settings']);
   });
 
   it('Easy Mode (Home, Chats, More) still reaches Projects, Agents and Tools from More', () => {
@@ -28,7 +28,7 @@ describe('phone More places', () => {
   it('a bar the person arranged with Settings on it leaves Settings out of More', () => {
     const bar = barFor(false, { order: ['home', 'chats', 'settings'], hidden: ['workspace', 'models', 'emergency', 'library', 'brief', 'compass', 'phrases', 'recorder', 'survival', 'language', 'agents', 'artifacts', 'tools', 'tasks', 'more'] });
     expect(bar).toEqual(['home', 'chats', 'settings']);
-    expect(ids(offBar(PHONE_SETTINGS, bar))).toEqual(['appearance', 'diagnostics']);
+    expect(ids(offBar(PHONE_SETTINGS, bar))).toEqual([]);
   });
 
   it('every place opens a tab or a screen', () => {

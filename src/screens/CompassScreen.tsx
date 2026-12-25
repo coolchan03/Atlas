@@ -16,6 +16,8 @@ import { SensorCards } from './compass/SensorCards';
 import { useCompassSensors } from './compass/useCompassSensors';
 import { swipeDirection } from './compass/swipe';
 import { HUE, NIGHT } from '../design/hues';
+import { FONT_SIZE } from '../constants';
+
 const BACKDROP = HUE.black;
 const INK_DIM = HUE.gray350;
 const INK_FAINT = HUE.gray650;
@@ -24,8 +26,8 @@ const styles = StyleSheet.create({
   modeButton: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   content: { paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center' },
   note: { color: INK_DIM, textAlign: 'center', marginTop: 16, paddingHorizontal: 12 },
-  fine: { color: INK_FAINT, fontSize: 12, textAlign: 'center', marginTop: 12, paddingHorizontal: 12 },
-  target: { color: DIAL_INK, fontSize: 18, textAlign: 'center', marginTop: 14 },
+  fine: { color: INK_FAINT, fontSize: FONT_SIZE.small, textAlign: 'center', marginTop: 12, paddingHorizontal: 12 },
+  target: { color: DIAL_INK, fontSize: FONT_SIZE.title, textAlign: 'center', marginTop: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 8 },
   chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, margin: 3 },
 });

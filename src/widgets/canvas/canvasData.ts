@@ -2,19 +2,11 @@
  * Data that formulas read but that takes a moment to fetch: the weather and the forecast, sunrise and moon, calendar events and web
  * pages. It is read once per refresh, and only what the design's formulas name, and only what the person has allowed.
  */
-import type { CanvasPermission } from './canvasSources';
-import type { WeatherSnapshot } from './weatherData';
-import type { WebBodies } from './webData';
+import type { CanvasData, CanvasPermission } from './canvasTypes';
+export type { CanvasData } from './canvasTypes';
 
 export interface CalendarItem { title: string; start: number; end: number; allDay: boolean; location: string; calendar: string; color: string }
 export type Blocked = { blocked: string };
-
-export interface CanvasData {
-  weather?: WeatherSnapshot | Blocked;
-  place?: { lat: number; lon: number } | Blocked;
-  calendar?: CalendarItem[] | Blocked;
-  web?: WebBodies;
-}
 
 /** What a design's formulas need fetched, found by reading its function names (see formula.ts dataNeeds). */
 export interface DataNeeds { weather: boolean; place: boolean; calendar: boolean; urls: string[] }

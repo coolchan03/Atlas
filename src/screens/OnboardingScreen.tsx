@@ -23,12 +23,13 @@ import {
   SPACING,
   TYPOGRAPHY,
   FONTS,
-  } from '../constants';
+   FONT_SIZE } from '../constants';
 import { useAppStore } from '../stores';
 import { useRemoteServerStore } from '../stores/remoteServerStore';
 import { discoverLANServers } from '../services/networkDiscovery';
 import { remoteServerManager } from '../services';
 import { RootStackParamList } from '../navigation/types';
+import { ShellyArt } from '../assistant/ShellyArt';
 import logger from '../utils/logger';
 
 type OnboardingScreenProps = {
@@ -132,6 +133,13 @@ const SlideContent: React.FC<{
             lineStyle,
           ]}
         />
+
+        {/* Shelly says hello on her own first slide */}
+        {item.id === 'shelly' && (
+          <ReanimatedAnimated.View style={[styles.shellyArt, titleStyle]}>
+            <ShellyArt size={88} variant="mascot" testID="onboarding-shelly-art" />
+          </ReanimatedAnimated.View>
+        )}
 
         {/* Title */}
         <ReanimatedAnimated.View style={titleStyle}>
@@ -328,7 +336,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   keyword: {
     fontFamily: FONTS.mono,
-    fontSize: 48,
+    fontSize: FONT_SIZE.display3xl,
     fontWeight: '200' as const,
     letterSpacing: 6,
     marginBottom: SPACING.lg,
@@ -337,6 +345,9 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     height: 2,
     width: 48,
     marginBottom: SPACING.xl,
+  },
+  shellyArt: {
+    marginBottom: SPACING.md,
   },
   title: {
     ...TYPOGRAPHY.h1,

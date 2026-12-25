@@ -5,6 +5,8 @@ import { useTheme } from '../../theme';
 import type { Source, StudyResult } from '../../study/engine';
 import { useStudyProgress, type StudyCard } from '../../study/progress';
 import { HUE, ON_COLOR } from '../../design/hues';
+import { FONT_SIZE, SPACING } from '../../constants';
+
 const BORDERWIDTH_0 = 0;
 const BORDERWIDTH_1 = 1;
 const OPACITY_0_5 = 0.5;
@@ -12,22 +14,22 @@ const OPACITY_1 = 1;
 const COLOR_FFF = ON_COLOR;
 const BORDERLEFTWIDTH_4 = 4;
 const BORDERLEFTWIDTH_0 = 0;
-const literalStyles = StyleSheet.create({
-  s1: { marginVertical: 8, lineHeight: 20 },
-  s2: { fontSize: 19, fontWeight: '700', marginVertical: 8 },
-  s3: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 10, marginVertical: 5, minHeight: 48, justifyContent: 'center' },
-  s4: { textAlign: 'center', fontWeight: '700' },
-  s5: { padding: 13, marginVertical: 4, borderRadius: 10, borderWidth: 1 },
-  s6: { minHeight: 48, justifyContent: 'center' },
-  s7: { fontSize: 15 },
-  s8: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 },
-  s9: { marginRight: 10, paddingVertical: 4 },
-  s10: { fontSize: 12 },
-  s11: { borderRadius: 12, padding: 14, marginVertical: 6 },
-  s12: { fontWeight: '600', marginVertical: 6 },
-  s13: { fontSize: 22, fontWeight: '800', textAlign: 'center' },
-  s14: { textAlign: 'center', marginTop: 4 },
-  s15: { textAlign: 'center', marginTop: 6, fontSize: 12 },
+const uiStyles = StyleSheet.create({
+  banner: { marginVertical: SPACING.sm, lineHeight: 20 },
+  title: { fontSize: FONT_SIZE.heading, fontWeight: '400', marginVertical: SPACING.sm },
+  gameButton: { paddingVertical: SPACING.md, paddingHorizontal: 14, borderRadius: 10, marginVertical: 5, minHeight: 48, justifyContent: 'center' },
+  gameButtonText: { textAlign: 'center', fontWeight: '400' },
+  choice: { padding: 13, marginVertical: SPACING.xs, borderRadius: 10, borderWidth: 1 },
+  choiceInner: { minHeight: 48, justifyContent: 'center' },
+  choiceText: { fontSize: FONT_SIZE.bodyLarge },
+  sourceWrap: { flexDirection: 'row', flexWrap: 'wrap', marginTop: SPACING.xs },
+  sourceLink: { marginRight: 10, paddingVertical: SPACING.xs },
+  sourceText: { fontSize: FONT_SIZE.small },
+  card: { borderRadius: 12, padding: 14, marginVertical: 6 },
+  scoreLine: { fontWeight: '400', marginVertical: 6 },
+  finishedTitle: { fontSize: FONT_SIZE.display, fontWeight: '400', textAlign: 'center' },
+  finishedScore: { textAlign: 'center', marginTop: SPACING.xs },
+  finishedNote: { textAlign: 'center', marginTop: 6, fontSize: FONT_SIZE.small },
 });
 
 
@@ -53,12 +55,12 @@ export const BAD = HUE.red600;
 
 export function Banner({ children }: { children: React.ReactNode }) {
   const colors = useGameColors();
-  return <Text style={[{ color: colors.textSecondary }, literalStyles.s1]}>{children}</Text>;
+  return <Text style={[{ color: colors.textSecondary }, uiStyles.banner]}>{children}</Text>;
 }
 
 export function Title({ children }: { children: React.ReactNode }) {
   const colors = useGameColors();
-  return <Text style={[{ color: colors.text }, literalStyles.s2]}>{children}</Text>;
+  return <Text style={[{ color: colors.text }, uiStyles.title]}>{children}</Text>;
 }
 
 export function GameButton({ label, onPress, disabled, kind = 'primary', accessibilityLabel }: {
@@ -72,8 +74,8 @@ export function GameButton({ label, onPress, disabled, kind = 'primary', accessi
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      style={[literalStyles.s3, { backgroundColor: primary ? colors.primary : colors.surface, borderWidth: primary ? BORDERWIDTH_0 : BORDERWIDTH_1, borderColor: colors.border, opacity: disabled ? OPACITY_0_5 : OPACITY_1 }]}>
-      <Text style={[{ color: primary ? COLOR_FFF : colors.text }, literalStyles.s4]}>{label}</Text>
+      style={[uiStyles.gameButton, { backgroundColor: primary ? colors.primary : colors.surface, borderWidth: primary ? BORDERWIDTH_0 : BORDERWIDTH_1, borderColor: colors.border, opacity: disabled ? OPACITY_0_5 : OPACITY_1 }]}>
+      <Text style={[{ color: primary ? COLOR_FFF : colors.text }, uiStyles.gameButtonText]}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -86,8 +88,8 @@ export function Choice({ label, onPress, state, disabled }: {
   const bg = state === 'right' ? `${GOOD}33` : state === 'wrong' ? `${BAD}33` : state === 'picked' ? `${colors.primary}33` : colors.surface;
   return (
     <TouchableOpacity onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}
-      style={[literalStyles.s5, { borderColor: state === 'right' ? GOOD : state === 'wrong' ? BAD : colors.border, backgroundColor: bg }, literalStyles.s6]}>
-      <Text style={[{ color: colors.text }, literalStyles.s7]}>{label}</Text>
+      style={[uiStyles.choice, { borderColor: state === 'right' ? GOOD : state === 'wrong' ? BAD : colors.border, backgroundColor: bg }, uiStyles.choiceInner]}>
+      <Text style={[{ color: colors.text }, uiStyles.choiceText]}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -97,10 +99,10 @@ export function SourceLinks({ nums, result, onOpenSource }: { nums?: number[]; r
   const list = (nums ?? []).map((n) => result.sources.find((s) => s.n === n)).filter(Boolean) as Source[];
   if (!list.length) return null;
   return (
-    <View style={literalStyles.s8}>
+    <View style={uiStyles.sourceWrap}>
       {list.map((s) => (
-        <TouchableOpacity key={s.n} onPress={() => onOpenSource(s)} accessibilityLabel={`Source ${s.n}, ${s.doc}`} style={literalStyles.s9}>
-          <Text style={[{ color: colors.primary }, literalStyles.s10]}>[{s.n}] {s.doc.replace(/\.(md|txt|pdf)$/i, '').slice(0, 28)}</Text>
+        <TouchableOpacity key={s.n} onPress={() => onOpenSource(s)} accessibilityLabel={`Source ${s.n}, ${s.doc}`} style={uiStyles.sourceLink}>
+          <Text style={[{ color: colors.primary }, uiStyles.sourceText]}>[{s.n}] {s.doc.replace(/\.(md|txt|pdf)$/i, '').slice(0, 28)}</Text>
         </TouchableOpacity>
       ))}
     </View>
@@ -110,7 +112,7 @@ export function SourceLinks({ nums, result, onOpenSource }: { nums?: number[]; r
 export function Card({ children, highlight }: { children: React.ReactNode; highlight?: string }) {
   const colors = useGameColors();
   return (
-    <View style={[{ backgroundColor: colors.surface }, literalStyles.s11, { borderLeftWidth: highlight ? BORDERLEFTWIDTH_4 : BORDERLEFTWIDTH_0, borderLeftColor: highlight }]}>
+    <View style={[{ backgroundColor: colors.surface }, uiStyles.card, { borderLeftWidth: highlight ? BORDERLEFTWIDTH_4 : BORDERLEFTWIDTH_0, borderLeftColor: highlight }]}>
       {children}
     </View>
   );
@@ -118,7 +120,7 @@ export function Card({ children, highlight }: { children: React.ReactNode; highl
 
 export function ScoreLine({ score, max, extra }: { score: number; max: number; extra?: string }) {
   const colors = useGameColors();
-  return <Text style={[{ color: colors.text }, literalStyles.s12]}>Score: {score} / {max}{extra ? ` · ${extra}` : ''}</Text>;
+  return <Text style={[{ color: colors.text }, uiStyles.scoreLine]}>Score: {score} / {max}{extra ? ` · ${extra}` : ''}</Text>;
 }
 
 /** Report an answer to spaced repetition (all games share one review queue). */
@@ -134,9 +136,9 @@ export function Finished({ score, max, onAgain, note }: { score: number; max: nu
   const pct = max ? Math.round((score / max) * 100) : 0;
   return (
     <Card>
-      <Text style={[{ color: colors.text }, literalStyles.s13]}>{pct >= 90 ? 'Excellent!' : pct >= 60 ? 'Nice work!' : 'Keep practising!'}</Text>
-      <Text style={[{ color: colors.textSecondary }, literalStyles.s14]}>{score} / {max} ({pct}%){note ? ` · ${note}` : ''}</Text>
-      <Text style={[{ color: colors.textMuted }, literalStyles.s15]}>Missed items come back in Review due cards.</Text>
+      <Text style={[{ color: colors.text }, uiStyles.finishedTitle]}>{pct >= 90 ? 'Excellent!' : pct >= 60 ? 'Nice work!' : 'Keep practising!'}</Text>
+      <Text style={[{ color: colors.textSecondary }, uiStyles.finishedScore]}>{score} / {max} ({pct}%){note ? ` · ${note}` : ''}</Text>
+      <Text style={[{ color: colors.textMuted }, uiStyles.finishedNote]}>Missed items come back in Review due cards.</Text>
       {onAgain && <GameButton label="Play again" onPress={onAgain} />}
     </Card>
   );

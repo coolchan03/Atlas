@@ -5,6 +5,7 @@ import {useTheme} from '../theme';
 import type {TrailPoint} from './geometry';
 import {projectTrail} from './projection';
 import { HUE } from '../design/hues';
+import { FONT_SIZE } from '../constants';
 
 export function TrailPreview({points}: {points: TrailPoint[]}) {
   const {colors} = useTheme();
@@ -21,4 +22,4 @@ export function TrailPreview({points}: {points: TrailPoint[]}) {
   </View>;
 }
 
-const styles=StyleSheet.create({caption:{fontSize:12}});
+const styles=StyleSheet.create({caption:{fontSize: FONT_SIZE.small}});

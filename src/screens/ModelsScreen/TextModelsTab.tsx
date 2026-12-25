@@ -36,9 +36,15 @@ function hasNonSortFilters(fs: FilterState): boolean {
 }
 
 function getEmptyText(hasSearched: boolean, hasActiveFilters: boolean): string {
-  if (!hasSearched) return 'No recommended models available.';
-  if (hasActiveFilters) return 'No models match your filters. Try adjusting or clearing them.';
-  return 'No models found. Try a different search term.';
+  if (!hasSearched) return 'No recommended models available';
+  if (hasActiveFilters) return 'No models match your filters';
+  return 'No models found';
+}
+
+function getEmptyBody(hasSearched: boolean, hasActiveFilters: boolean): string {
+  if (!hasSearched) return 'Check the full model list or connect a model server.';
+  if (hasActiveFilters) return 'Clear or change the filters above.';
+  return 'Type a different name in the search box.';
 }
 
 type Props = Pick<ModelsScreenViewModel,
@@ -218,9 +224,9 @@ const ModelDetailView: React.FC<DetailProps> = ({
           <Text style={styles.modelAuthor}>{selectedModel.author}</Text>
           {selectedModel.credibility && (
             <View style={[styles.credibilityBadge, { backgroundColor: `${CREDIBILITY_LABELS[selectedModel.credibility.source].color}25` }]}>
-              {selectedModel.credibility.source === 'lmstudio' && <Text style={[styles.credibilityIcon, { color: CREDIBILITY_LABELS[selectedModel.credibility.source].color }]}>★</Text>}
-              {selectedModel.credibility.source === 'official' && <Text style={[styles.credibilityIcon, { color: CREDIBILITY_LABELS[selectedModel.credibility.source].color }]}>✓</Text>}
-              {selectedModel.credibility.source === 'verified-quantizer' && <Text style={[styles.credibilityIcon, { color: CREDIBILITY_LABELS[selectedModel.credibility.source].color }]}>◆</Text>}
+              {selectedModel.credibility.source === 'lmstudio' && <Icon name="star" size={10} color={CREDIBILITY_LABELS[selectedModel.credibility.source].color} testID="credibility-icon-lmstudio" />}
+              {selectedModel.credibility.source === 'official' && <Icon name="check-circle" size={10} color={CREDIBILITY_LABELS[selectedModel.credibility.source].color} testID="credibility-icon-official" />}
+              {selectedModel.credibility.source === 'verified-quantizer' && <Icon name="shield" size={10} color={CREDIBILITY_LABELS[selectedModel.credibility.source].color} testID="credibility-icon-verified-quantizer" />}
               <Text style={[styles.credibilityText, { color: CREDIBILITY_LABELS[selectedModel.credibility.source].color }]}>
                 {CREDIBILITY_LABELS[selectedModel.credibility.source].label}
               </Text>
@@ -260,8 +266,8 @@ const ModelDetailView: React.FC<DetailProps> = ({
             .filter(f => f.size > 0 && !fileExceedsBudget(f.size, ramGB) && (filterState.quant === 'all' || f.name.includes(filterState.quant)))
             .sort((a, b) => {
               if (selectedModel.id === LITERT_PARENT_ID) return a.size - b.size; // curated: small-first
-              // Tier: Q4_K_M (CPU default, lowest size) → GPU/NPU Q4_0/Q8_0 → rest (CPU
-              // fallback). Accelerable tier small-first (Q4_0 before Q8_0); others size desc.
+              // Tier: Q4_K_M first → other NPU/GPU-supported quants → rest (CPU fallback).
+              // Accelerable tier small-first (Q4_0 before Q8_0); others size desc.
               const tier = (f: ModelFile) => f.name.includes('Q4_K_M') ? 0 : isAccelerableQuant(f.quantization) ? 1 : 2;
               if (tier(a) !== tier(b)) return tier(a) - tier(b);
               return tier(a) === 1 ? a.size - b.size : b.size - a.size;
@@ -465,7 +471,7 @@ export const TextModelsTab: React.FC<Props> = (props) => {
           )}
           ListEmptyComponent={
             <Card style={styles.emptyCard}>
-              <Text style={styles.emptyText}>{getEmptyText(hasSearched, hasActiveFilters)}</Text>
+              <EmptyState icon="search" title={getEmptyText(hasSearched, hasActiveFilters)} body={getEmptyBody(hasSearched, hasActiveFilters)} />
             </Card>
           }
         />

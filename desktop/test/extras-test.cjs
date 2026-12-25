@@ -34,19 +34,67 @@ const { lastJson, encode } = require('../lib/runps.cjs');
 
   // The controller: off and unapproved calls are refused before any script runs; a click clears the look.
   const ran = [];
-  const fake = async (script, input) => { ran.push(input); return { code: 0, out: script.includes('UIAutomation') ? JSON.stringify({ window: 'Notepad', screen: look.screen, elements: look.elements, windows: [] }) : '{"ok":true}' }; };
+  const fake = async (script, input) => { ran.push(input); return { code: 0, out: script.includes('UIAutomation') ? JSON.stringify({ window: 'Notepad', hwnd: 5678, windowBounds: { x: 0, y: 0, w: 1200, h: 800 }, screen: look.screen, elements: look.elements, windows: [{ app: 'notepad', title: 'a.txt - Notepad', hwnd: 1234 }] }) : '{"ok":true}' }; };
   const ctl = screen.create({ run: fake });
   await assert.rejects(ctl.look({ enabled: false, approved: true }), /off/);
   await assert.rejects(ctl.look({ enabled: true, approved: false }), /approved/);
   assert.strictEqual(ran.length, 0);
   const seen = await ctl.look({ enabled: true, approved: true });
   assert.strictEqual(seen.window, 'Notepad');
+  assert.match(seen.observationId, /^obs-/);
+  assert.strictEqual(seen.hwnd, 5678);
+  assert.deepStrictEqual(seen.windowBounds, { x: 0, y: 0, w: 1200, h: 800 });
+  await assert.rejects(ctl.click({ enabled: true, approved: true, element: 1, observationId: 'obs-old' }), /changed since that look/);
+  assert.strictEqual(seen.observationId === 'obs-old', false);
   const clicked = await ctl.click({ enabled: true, approved: true, element: 1 });
   assert.strictEqual(clicked.x, 140);
+  assert.strictEqual(ran[ran.length - 1].hwnd, 5678);
+  assert.deepStrictEqual(ran[ran.length - 1].screen, look.screen);
   await assert.rejects(ctl.click({ enabled: true, approved: true, element: 1 }), /Look at the screen first/);
   await ctl.type({ enabled: true, approved: true, text: '50% off' });
   assert.strictEqual(ran[ran.length - 1].keys, '50{%} off');
   await assert.rejects(ctl.type({ enabled: true, approved: true, text: 'x'.repeat(screen.MAX_TYPE + 1) }), /more than/);
+
+  // Scroll: needs up or down and 1 to 20 notches; a point needs a fresh look; a look is not used up by scrolling.
+  await assert.rejects(ctl.scroll({ enabled: true, approved: true, direction: 'sideways' }), /up or down/);
+  await assert.rejects(ctl.scroll({ enabled: true, approved: true, direction: 'up', times: 0 }), /1 to 20/);
+  await assert.rejects(ctl.scroll({ enabled: true, approved: true, direction: 'up', x: 5, y: 5 }), /Look at the screen first/);
+  const scrolled = await ctl.scroll({ enabled: true, approved: true, direction: 'down', times: 2 });
+  assert.deepStrictEqual(scrolled, { scrolled: 'down', times: 2 });
+  assert.strictEqual(ran[ran.length - 1].delta, 4294967176);
+  assert.strictEqual(ran[ran.length - 1].times, 2);
+  await ctl.look({ enabled: true, approved: true });
+  await ctl.scroll({ enabled: true, approved: true, direction: 'up', x: 5, y: 5 });
+  assert.strictEqual(ran[ran.length - 1].delta, 120);
+  assert.strictEqual(ran[ran.length - 1].x, 5);
+  await assert.rejects(ctl.click({ enabled: true, approved: true, x: 5, y: 5 }), /Look at the screen first/);
+
+  // Drag: both points come from a fresh look and must be on the screen; the look is used up by the drag.
+  await ctl.look({ enabled: true, approved: true });
+  const dragged = await ctl.drag({ enabled: true, approved: true, fromX: 10, fromY: 20, toX: 100, toY: 80 });
+  assert.deepStrictEqual(dragged, { fromX: 10, fromY: 20, toX: 100, toY: 80 });
+  await assert.rejects(ctl.drag({ enabled: true, approved: true, fromX: 10, fromY: 20, toX: 100, toY: 80 }), /Look at the screen first/);
+  await ctl.look({ enabled: true, approved: true });
+  await assert.rejects(ctl.drag({ enabled: true, approved: true, fromX: 10, fromY: 20, toX: 5000, toY: 80 }), /off the screen/);
+  await assert.rejects(ctl.drag({ enabled: true, approved: true, fromX: 10.5, fromY: 20, toX: 100, toY: 80 }), /whole-number/);
+
+  // Launch, focus and wait: each needs a yes; focus needs a fresh look and uses the window's handle; launch takes no options.
+  await assert.rejects(ctl.launch({ enabled: true, approved: false, target: 'notepad' }), /approved/);
+  await assert.rejects(ctl.launch({ enabled: true, approved: true, target: '   ' }), /Give an app/);
+  await assert.rejects(ctl.launch({ enabled: true, approved: true, target: '-x' }), /not an option/);
+  await assert.rejects(ctl.launch({ enabled: true, approved: true, target: 'a\nb' }), /characters/);
+  assert.deepStrictEqual(await ctl.launch({ enabled: true, approved: true, target: ' notepad ' }), { launched: 'notepad' });
+  assert.strictEqual(ran[ran.length - 1].target, 'notepad');
+  await assert.rejects(ctl.focus({ enabled: true, approved: true, window: 1 }), /Look at the screen first/);
+  await ctl.look({ enabled: true, approved: true });
+  await assert.rejects(ctl.focus({ enabled: true, approved: true, window: 2 }), /no open window 2/);
+  assert.deepStrictEqual(await ctl.focus({ enabled: true, approved: true, window: 1 }), { focused: 'a.txt - Notepad', app: 'notepad' });
+  assert.strictEqual(ran[ran.length - 1].hwnd, 1234);
+  await assert.rejects(ctl.focus({ enabled: true, approved: true, window: 1 }), /Look at the screen first/);
+  assert.deepStrictEqual(await ctl.wait({ enabled: true, approved: true, seconds: 2 }), { seconds: 2 });
+  assert.strictEqual(ran[ran.length - 1].ms, 2000);
+  await assert.rejects(ctl.wait({ enabled: true, approved: true, seconds: 11 }), /0 to 10/);
+  assert.throws(() => screen.windowTarget({ at: 1000, windows: [{ title: 'No handle' }] }, { window: 1 }, 1500), /no handle/);
 
   // PowerShell helper plumbing.
   assert.deepStrictEqual(lastJson({ out: 'noise\n{"a":1}\n' }), { a: 1 });
@@ -64,18 +112,17 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   const spawnFn = (cmd, args) => {
     calls.push([path.basename(cmd), ...args]);
     const p = new EventEmitter(); p.stdout = new EventEmitter(); p.stderr = new EventEmitter(); p.kill = () => {};
-    if (args[0] === 'venv') files.add(path.join(dir, 'venv', 'Scripts', 'python.exe'));
+    if (args[0] === 'venv') files.add(path.join(args[1], 'Scripts', 'python.exe'));
     setImmediate(() => p.emit('close', 0));
     return p;
   };
   const fetchFn = async (u) => ({ ok: !u.endsWith('/healthz') || calls.some((c) => c.includes('searx.webapp')), status: 200, arrayBuffer: async () => new ArrayBuffer(4) });
   const ps = async (_s, input) => {
-    if (input.zip.endsWith('uv.zip')) files.add(path.join(dir, 'uv', 'uv.exe'));
-    else files.add(path.join(dir, 'src', 'searxng-master'));
+    if (input.zip.endsWith('uv.zip')) files.add(path.join(input.dest, 'uv.exe'));
+    else files.add(path.join(input.dest, 'searxng-master'));
     return { code: 0, out: '{"ok":true}' };
   };
   const sx = searxng.create({ dir, spawnFn, fetchFn, ps, exists: (p) => files.has(p) || fs.existsSync(p) });
-  await assert.rejects(sx.start(), /not set up/);
   const st = await sx.install();
   assert.strictEqual(st.installed, true);
   assert.deepStrictEqual(calls.map((c) => c[1]), ['venv', 'pip']);
@@ -102,6 +149,27 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   assert.ok(!fs.existsSync(path.join(dir, 'venv', 'pyvenv.cfg')));
   sx.stop();
 
+  // A fresh data folder: the Windows app sets local SearXNG up by itself, so a search needs no manual setup step.
+  const freshDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-auto-'));
+  const freshFiles = new Set();
+  const freshPs = async (_s, input) => {
+    if (input.zip.endsWith('uv.zip')) freshFiles.add(path.join(input.dest, 'uv.exe'));
+    else freshFiles.add(path.join(input.dest, 'searxng-master'));
+    return { code: 0, out: '{"ok":true}' };
+  };
+  const freshSpawn = (cmd, args) => {
+    calls.push([path.basename(cmd), ...args]);
+    const p = new EventEmitter(); p.stdout = new EventEmitter(); p.stderr = new EventEmitter(); p.kill = () => {};
+    if (args[0] === 'venv') freshFiles.add(path.join(args[1], 'Scripts', 'python.exe'));
+    setImmediate(() => p.emit('close', 0));
+    return p;
+  };
+  const fresh = searxng.create({ dir: freshDir, spawnFn: freshSpawn, fetchFn, ps: freshPs, exists: (p) => freshFiles.has(p) || fs.existsSync(p) });
+  await fresh.start();
+  assert.ok(fs.existsSync(path.join(freshDir, 'installed.json')));
+  await fresh.autoInstall();
+  fresh.stop();
+
   // VS Code: links use forward slashes and the line; only existing allowed paths open.
   assert.strictEqual(vscode.fileLink('C:\\Users\\me\\my app\\a.ts', 12), 'vscode://file/C:/Users/me/my%20app/a.ts:12');
   assert.strictEqual(vscode.fileLink('C:\\x', 0), 'vscode://file/C:/x');
@@ -112,8 +180,13 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   assert.strictEqual(vscode.find({ env: { LOCALAPPDATA: 'C:\\L' }, exists: () => false }).installed, false);
 
   // A screen frame for a video call: a JPEG in the cache plus a small preview; previewOnly writes no file.
-  const { screenFrame } = require('../lib/extras.cjs');
-  const thumb = { resize: () => ({ toDataURL: () => 'data:image/png;base64,AAA' }), toJPEG: () => Buffer.from('jpeg') };
+  const { screenFrame, ocrScreenText, readScreenText, captureScreen } = require('../lib/extras.cjs');
+  const ocr = ocrScreenText({ screen: { w: 1000, h: 500 } }, { lines: [{ text: 'Save', left: 0.1, top: 0.2, width: 0.1, height: 0.04 }, { text: 'Cancel', left: 0.5, top: 0.2, width: 0.1, height: 0.04 }] });
+  assert.strictEqual(ocr, 'Save at 150,110 | Cancel at 550,110');
+  // OCR points on a left-hand monitor include its physical origin, so they match click coordinates.
+  const leftScreen = ocrScreenText({ screen: { x: -1920, y: 0, w: 3840, h: 1080 }, image: { displayPhysical: { x: -1920, y: 0, w: 1920, h: 1080 } } }, { lines: [{ text: 'Save', left: 0.1, top: 0.2, width: 0.1, height: 0.04 }] });
+  assert.strictEqual(leftScreen, 'Save at -1632,238');
+  const thumb = { resize: () => ({ toDataURL: () => 'data:image/png;base64,AAA' }), toJPEG: () => Buffer.from('jpeg'), toPNG: () => Buffer.from('png') };
   const fakeElectron = {
     screen: { getPrimaryDisplay: () => ({ id: 1, size: { width: 2560, height: 1440 }, scaleFactor: 1 }) },
     desktopCapturer: { getSources: async (o) => { assert.deepStrictEqual(o.thumbnailSize, { width: 1280, height: 720 }); return [{ display_id: '1', thumbnail: thumb }]; } },
@@ -125,6 +198,65 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   const frame = await screenFrame(fakeElectron, diskfs, {});
   assert.match(frame.path, /^\/atlas\/cache\/live-frames\/screen-\d+\.jpg$/);
   assert.strictEqual(fs.readFileSync(diskfs.real(frame.path), 'utf8'), 'jpeg');
+
+  // A look captures the display that holds the active window, and reports its physical rectangle and origin.
+  const twoDisplays = [
+    { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, size: { width: 1920, height: 1080 }, scaleFactor: 1 },
+    { id: 2, bounds: { x: -1280, y: 0, width: 1280, height: 1024 }, size: { width: 1280, height: 1024 }, scaleFactor: 1 },
+  ];
+  let captureAsk = null;
+  const captureElectron = {
+    screen: { getPrimaryDisplay: () => twoDisplays[0], getAllDisplays: () => twoDisplays },
+    desktopCapturer: { getSources: async (o) => { captureAsk = o; return [{ display_id: '1', thumbnail: thumb }, { display_id: '2', thumbnail: thumb }]; } },
+  };
+  const shotDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shots-'));
+  const captureDisk = { real: (v) => path.join(shotDir, v) };
+  const cap = await captureScreen(captureElectron, captureDisk, { windowBounds: { x: -1000, y: 100, w: 600, h: 400 } });
+  assert.strictEqual(cap.displayId, 2);
+  assert.deepStrictEqual(cap.displayPhysical, { x: -1280, y: 0, w: 1280, h: 1024 });
+  assert.deepStrictEqual(cap.origin, { x: -1280, y: 0 });
+  assert.deepStrictEqual(captureAsk.thumbnailSize, { width: 1280, height: 1024 });
+  assert.ok(fs.existsSync(captureDisk.real(cap.path)));
+  // With no window rectangle the primary display is used (also what single-display PCs do).
+  const primaryCap = await captureScreen({ ...captureElectron, screen: { getPrimaryDisplay: () => ({ id: 1, size: { width: 2560, height: 1440 }, scaleFactor: 1 }) }, desktopCapturer: { getSources: async () => [{ display_id: '1', thumbnail: thumb }] } }, captureDisk, null);
+  assert.strictEqual(primaryCap.displayId, 1);
+  assert.deepStrictEqual(primaryCap.origin, { x: 0, y: 0 });
+  assert.strictEqual(primaryCap.scale, 0.75);
+  assert.deepStrictEqual(primaryCap.displayPhysical, { x: 0, y: 0, w: 2560, h: 1440 });
+
+  // OCR status is always explicit: ok with text, ok with no text, unavailable with the probe reason, or error.
+  const baseLook = { screen: { x: -1280, y: 0, w: 1280, h: 1024 }, image: { path: '/atlas/screens/s.png', displayPhysical: { x: -1280, y: 0, w: 1280, h: 1024 } } };
+  const okRead = await readScreenText(baseLook, {
+    probe: async () => ({ ok: true, engine: 'windows-media-ocr', language: 'en-US' }),
+    readPictures: async (paths) => { assert.deepStrictEqual(paths, ['C:\\shot.png']); return [{ width: 1280, height: 1024, lines: [{ text: 'Save', left: 0.5, top: 0.5, width: 0.1, height: 0.04 }] }]; },
+  }, () => 'C:\\shot.png');
+  assert.strictEqual(okRead.ocr.status, 'ok');
+  assert.strictEqual(okRead.ocr.textFound, true);
+  assert.strictEqual(okRead.ocr.lines, 1);
+  assert.strictEqual(okRead.screenText, 'Save at -576,532');
+  const noText = await readScreenText(baseLook, {
+    probe: async () => ({ ok: true, engine: 'windows-media-ocr', language: 'en-US' }),
+    readPictures: async () => [{ width: 1280, height: 1024, lines: [] }],
+  }, () => 'C:\\shot.png');
+  assert.strictEqual(noText.ocr.status, 'ok');
+  assert.strictEqual(noText.ocr.textFound, false);
+  assert.strictEqual(noText.screenText, undefined);
+  const noEngine = await readScreenText(baseLook, {
+    probe: async () => ({ ok: false, engine: 'windows-media-ocr', error: 'Windows has no text recognition language installed.' }),
+    readPictures: async () => { throw new Error('must not run'); },
+  }, () => 'C:\\shot.png');
+  assert.strictEqual(noEngine.ocr.status, 'unavailable');
+  assert.match(noEngine.ocr.error, /no text recognition language/);
+  assert.strictEqual(noEngine.screenText, undefined);
+  const badRead = await readScreenText(baseLook, {
+    probe: async () => ({ ok: true, engine: 'windows-media-ocr', language: 'en-US' }),
+    readPictures: async () => [{ error: 'Bad picture' }],
+  }, () => 'C:\\shot.png');
+  assert.strictEqual(badRead.ocr.status, 'error');
+  assert.match(badRead.ocr.error, /Bad picture/);
+  assert.strictEqual(badRead.screenText, undefined);
+  const noImage = await readScreenText({ ...baseLook, image: null }, { probe: async () => ({ ok: true }), readPictures: async () => [] }, () => 'x');
+  assert.strictEqual(noImage.ocr.status, 'unavailable');
 
   console.log('extras-test ok');
 })().catch((e) => { console.error(e); process.exit(1); });

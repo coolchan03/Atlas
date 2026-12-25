@@ -162,6 +162,6 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   clearCacheText: {
     color: colors.primary,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
   },
 });

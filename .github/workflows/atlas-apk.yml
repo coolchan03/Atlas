@@ -103,7 +103,7 @@ jobs:
       fail-fast: false
       matrix:
         # Every CPU type when publishing (or asked for), otherwise 64-bit ARM only. A shrunk or lean trial is always 64-bit ARM only.
-        abi: ${{ fromJSON(inputs.arm64_only == true && '["arm64-v8a"]' || inputs.test_abis != '' && inputs.test_abis || (((needs.plan.outputs.all_abis == 'true' || (github.event_name == 'workflow_dispatch' && inputs.all_architectures == true)) && inputs.minify_trial != true && inputs.qnn_chip == '') && '["arm64-v8a","armeabi-v7a","x86_64","x86"]' || '["arm64-v8a"]')) }}
+        abi: ${{ fromJSON(inputs.arm64_only == true && '["arm64-v8a"]' || inputs.test_abis != '' && inputs.test_abis || (((needs.plan.outputs.all_abis == 'true' || (github.event_name == 'workflow_dispatch' && (inputs.all_architectures == true || inputs.publish == true))) && inputs.minify_trial != true && inputs.qnn_chip == '') && '["arm64-v8a","armeabi-v7a","x86_64","x86"]' || '["arm64-v8a"]')) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -506,6 +506,36 @@ jobs:
           path: android/build/reports/profile/
           if-no-files-found: ignore
           retention-days: 3
+      - name: Generate release manifest and gate publishing
+        if: matrix.abi == 'arm64-v8a' && github.event_name != 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          case "${{ github.event_name }}" in
+            push) channel=stable ;;
+            *)
+              if [ "${{ inputs.publish }}" = "true" ]; then
+                if [ "${{ inputs.prerelease }}" = "true" ] || [ "${{ inputs.draft }}" = "true" ]; then channel=preview; else channel=stable; fi
+              else
+                channel=developer
+              fi ;;
+          esac
+          echo "Release channel: $channel"
+          node scripts/release/release-gate.cjs --platform android --channel "$channel" \
+            --build "${{ github.run_number }}" --commit "$GITHUB_SHA" --branch "$GITHUB_REF_NAME" \
+            --checks "typecheck=pass,lint=pass,unitTests=pass,integrationTests=pass" \
+            --workflow "Build Atlantis APK" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --manifest-out release-manifest.json --notes-out release-notes.md
+      - uses: actions/upload-artifact@v4
+        if: matrix.abi == 'arm64-v8a' && github.event_name != 'schedule'
+        with:
+          name: atlas-release-manifest-android
+          path: |
+            release-manifest.json
+            release-notes.md
+          retention-days: 14
       - name: Rename APK
         run: |
           mkdir -p out
@@ -536,7 +566,11 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish == true && inputs.minify_trial != true && inputs.qnn_chip == ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload atlas-${{ github.run_number }} out/*.apk --clobber
+        run: |
+          set -euo pipefail
+          files=(out/*.apk)
+          if [ -f release-manifest.json ]; then files+=(release-manifest.json release-notes.md); fi
+          gh release upload atlas-${{ github.run_number }} "${files[@]}" --clobber
       # An automatic publish (a push to a stable branch) is only for the newest commit. If a newer commit has landed while this one was building,
       # this APK is out of date: it stays available as the build file, but is not published as the latest release (the newer commit's own run
       # publishes). A manual run with publish ticked is the person's explicit choice and always publishes.
@@ -558,8 +592,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          node scripts/release/latest-notes.cjs > release-notes.md
-          if ! gh release create atlas-${{ github.run_number }} out/*.apk --latest \
+          set -euo pipefail
+          test -f release-manifest.json
+          test -f release-notes.md
+          if ! gh release create atlas-${{ github.run_number }} out/*.apk release-manifest.json release-notes.md --latest \
             --target ${{ github.sha }} --title "Atlantis build ${{ github.run_number }}" \
             --notes-file release-notes.md; then
             echo "::error title=Release not created::The APK was built, signed and checked, and is saved as the build file Atlas-apk on this run (kept 3 days). Creating the release was refused (HTTP 403 means this repository gives workflows read-only access). Set Settings > Actions > General > Workflow permissions to Read and write permissions, then re-run this job."
@@ -598,6 +634,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlas-release-manifest-android
+          path: manifest
+      - name: Validate release manifest before publishing
+        run: |
+          set -euo pipefail
+          expected=stable
+          if [ "${{ inputs.prerelease }}" = "true" ] || [ "${{ inputs.draft }}" = "true" ]; then expected=preview; fi
+          node scripts/release/release-gate.cjs --validate-only manifest/release-manifest.json --channel "$expected"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

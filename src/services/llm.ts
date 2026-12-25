@@ -14,6 +14,7 @@ import { modelLayerTotal, effectiveOffloadedLayers, embeddedMtpLayers } from './
 import { fastestBackend, setBackendProvider, useSpeedStats, useTuned, withModelMemory } from '../atlasTools/speed';
 import { acceleratorCandidates, preferMeasured, requireGpuLayers, isExplicitAndroidAccelerator } from './acceleratorSelection';
 import { cpuOnlyQuantOf, cpuOnlyNote, cacheBasisBytes } from './cpuOnlyQuants';
+import { isHtpEligibleFileName, HTP_QUANT_LABEL } from '../utils/acceleration';
 import type { InferenceBackend } from '../types';
 import RNFS from 'react-native-fs';
 import { Message, INFERENCE_BACKENDS } from '../types';
@@ -22,6 +23,7 @@ const VISION_IDLE_MS = 3 * 60_000;
 import { APP_CONFIG } from '../constants';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { useAppStore } from '../stores/appStore';
+import { activeAgentOverrides } from '../agents/activeAgentOverrides';
 import {
   initContextWithFallback, captureGpuInfo, logContextMetadata, getModelMaxContext,
   initMultimodal, checkContextMultimodal, recordGenerationStats, getStreamingDelta, nextStreamedContent,
@@ -49,6 +51,7 @@ import { noteReplyPrompt, recoverFromPreviousRun, enterStage, leaveStage, record
 import logger from '../utils/logger';
 import { isGemma4Path, knownVerdict, recordVerdict, runOutputCheck, logOutputReport, describeBadOutput, primeFirstWord, estimatePromptTokens, scanPromptLengths, SHORT_PROMPT_TOKENS, createNoiseWatch, describeBadReply, judgeText, type OutputCheck, type VerdictKey } from './outputHealth';
 ;
+import { currentTarget } from '../platform/featureSupport';
 import type { StreamToken } from './llmStreamTypes';
 export type { StreamToken };
 type StreamCallback = (data: StreamToken) => void;
@@ -85,6 +88,8 @@ class LLMService {
   private lastTokenAt = 0;
   /** Stalled after the app was in the background: longer than this without a token, the reply is treated as lost. */
   private static readonly STALL_MS = 20000;
+  /** Time given to tokens and a completion that arrived while the app was away to reach JS before the reply counts as lost. */
+  private static readonly STALL_GRACE_MS = 3000;
   private readonly backgroundWatch = (() => {
     try { return AppState.addEventListener('change', (state) => { if (state === 'active') this.recoverStalledReply(); }); }
     catch { return null; }
@@ -136,18 +141,15 @@ class LLMService {
     const modelId = useAppStore.getState().downloadedModels.find((m) => m.filePath === modelPath)?.id;
     const rawSettings = withModelMemory(baseSettings, modelId);
     const backend = backendOverride ?? rawSettings.inferenceBackend;
-    // HTP only accelerates selected quants. OpenCL can also support Q4_K
-    // (subject to the actual native runtime); let its load probe decide.
+    // HTP accelerates the quants llama.cpp's Hexagon backend repacks. OpenCL is tried for
+    // the same list (plus whatever the native loader accepts); let its load probe decide.
     const accelerated = backend === INFERENCE_BACKENDS.OPENCL || backend === INFERENCE_BACKENDS.HTP;
     const quant = modelPath.split('/').pop() ?? '';
-    const htpEligible = /(?:^|[-_.])(q4_0|q8_0)(?:\.|-|_|$)/i.test(quant);
-    const openclEligible = htpEligible || /(?:^|[-_.])q4_k(?:_[sml])?(?:\.|-|$)/i.test(quant);
+    const htpEligible = isHtpEligibleFileName(quant);
     this.cpuForFileType = false;
     if (Platform.OS === 'android' && accelerated && backend === INFERENCE_BACKENDS.HTP && !htpEligible) {
-      throw new Error('This quantization is not supported by the NPU. Choose Auto to try another accelerator or explicitly select CPU.');
+      throw new Error(`This quantization is not supported by the NPU. The NPU runs ${HTP_QUANT_LABEL} text models. Choose Auto to try another accelerator or explicitly select CPU.`);
     }
-    // OpenCL supports more quants than the HTP list; let the actual native load decide.
-    void openclEligible;
     // The model's own header: its trained context and its real KV cache size per token (see ggufHeader.ts). Null when unreadable.
     const header = await readGgufArch(modelPath);
     // Automatic context never goes past what the model was trained for: the extra cache would cost memory and give nothing usable.
@@ -305,25 +307,31 @@ class LLMService {
       this.loadReport = null;
       this.clearPendingVision();
 
+      const windowsApp = currentTarget() === 'windows';
       const auto = Platform.OS === 'android' && requested === INFERENCE_BACKENDS.AUTO;
       let candidates: InferenceBackend[] = [requested];
       if (auto) {
-        const [acceleration, vulkanFound, slowGpu] = await Promise.all([
-          hardwareService.getAccelerationCapability(),
-          vulkanEngine.isAvailable(),
-          vulkanEngine.isSlowTextGpu(),
-        ]);
-        // The Mali-G57 runs text slower than the CPU (see isSlowTextGpu): Automatic uses the CPU there.
-        candidates = acceleratorCandidates(
-          { npu: acceleration.hasNpu, opencl: acceleration.hasGpu, vulkan: vulkanFound && !slowGpu },
-          modelPath, !!mmProjPath,
-        );
-        candidates.push(INFERENCE_BACKENDS.CPU);
-        // Measured speed on this phone beats a guess: the backend that wrote fastest for this model in real runs goes first.
-        try {
-          const id = loadingId; // not activeModelId: that still names the previous model until this load finishes
-          if (id) candidates = preferMeasured(candidates, useTuned.getState().accelerator[id] ?? fastestBackend(useSpeedStats.getState().byConfig, id)?.backend);
-        } catch (skippedError) { /* no speed history: keep the default order */ logIgnored('llm.ts line 295')(skippedError); }
+        if (windowsApp) {
+          // The Windows llama-server manager tries CUDA, then Vulkan, then the CPU inside one start call.
+          candidates = [INFERENCE_BACKENDS.AUTO];
+        } else {
+          const [acceleration, vulkanFound, slowGpu] = await Promise.all([
+            hardwareService.getAccelerationCapability(),
+            vulkanEngine.isAvailable(),
+            vulkanEngine.isSlowTextGpu(),
+          ]);
+          // The Mali-G57 runs text slower than the CPU (see isSlowTextGpu): Automatic uses the CPU there.
+          candidates = acceleratorCandidates(
+            { npu: acceleration.hasNpu, opencl: acceleration.hasGpu, vulkan: vulkanFound && !slowGpu },
+            modelPath, !!mmProjPath,
+          );
+          candidates.push(INFERENCE_BACKENDS.CPU);
+          // Measured speed on this phone beats a guess: the backend that wrote fastest for this model in real runs goes first.
+          try {
+            const id = loadingId; // not activeModelId: that still names the previous model until this load finishes
+            if (id) candidates = preferMeasured(candidates, useTuned.getState().accelerator[id] ?? fastestBackend(useSpeedStats.getState().byConfig, id)?.backend);
+          } catch (skippedError) { /* no speed history: keep the default order */ logIgnored('llm.ts line 295')(skippedError); }
+        }
       }
       // A CPU-only quantization (Q1_0, Q2_0, PQ2_0, PTQ1_0 ...) has no GPU or NPU kernel in the engine. An explicit GPU or NPU choice
       // fails with the reason; Automatic (and any other choice) runs on the CPU and says so on the load report.
@@ -350,7 +358,7 @@ class LLMService {
           const memory = loadMemoryFor(backend, settings, modelPath);
           const plan = planLoad(
             { modelPath, backend, mtp: !!draftCandidate || embeddedCandidate, vision: !!mmProjPath, cache: memory.cache, flash: memory.flash },
-            { explicitBackend: !auto, cpuBackend: INFERENCE_BACKENDS.CPU },
+            { explicitBackend: !auto && !(windowsApp && backend === INFERENCE_BACKENDS.VULKAN), cpuBackend: INFERENCE_BACKENDS.CPU },
           );
           notes.push(...plan.notes);
           if (plan.blocked || plan.backend !== backend) {
@@ -372,7 +380,7 @@ class LLMService {
           logger.log(`[LLM] Trying ${backend}: ctx=${ctxLen}, file=${(fileSize / (1024 * 1024)).toFixed(0)}MB, RAM=${memCheck.availableMB.toFixed(0)}MB`);
           let mtpStarted = false;
           let mtpLayersMissing = false;
-          if (backend === INFERENCE_BACKENDS.VULKAN) {
+          if (backend === INFERENCE_BACKENDS.VULKAN && !windowsApp) {
             attempt = { mtp: false, vision: false };
             const runtime = await vulkanEngine.runtimeStatus();
             if (runtime.status !== 'ok') throw new Error(describeVulkanStatus(runtime));
@@ -415,7 +423,7 @@ class LLMService {
           } else {
             // An explicitly selected GPU/NPU must not silently initialize on CPU.
             // Auto may try other candidate engines, including CPU, and report the choice.
-            const requireAcceleration = Platform.OS === 'android' &&
+            const requireAcceleration = !windowsApp && Platform.OS === 'android' &&
               backend !== INFERENCE_BACKENDS.CPU;
             const checkOutput = isGemma4Path(modelPath);
             const verdictKey = { model: modelPath, size: fileSize, backend, gpuLayers: nGpuLayers, variant: `batch ${nBatch}${settings.cpuRepack === false ? ', CPU kernels off' : ''}` };
@@ -536,7 +544,7 @@ class LLMService {
           }
           // A memory refusal is about the model, not the backend: keep its type so the UI
           // can offer "Load Anyway" (wrapping it in a plain Error lost that button).
-          if (backend === INFERENCE_BACKENDS.VULKAN) {
+          if (backend === INFERENCE_BACKENDS.VULKAN && !windowsApp) {
             try { await vulkanEngine.unload(); } catch (skippedError) { /* bridge may be unavailable */ logIgnored('llm.ts line 491')(skippedError); }
             this.vulkanFallbackReason = message;
           }
@@ -552,7 +560,7 @@ class LLMService {
           // them in a generic Error removed the Load Anyway action in chat.
           if (isOverridableMemoryError(error)) throw error;
           if (!auto) {
-            if (backend === INFERENCE_BACKENDS.VULKAN)
+            if (!windowsApp && backend === INFERENCE_BACKENDS.VULKAN)
               throw new Error(`Vulkan GPU unavailable: ${message}. To keep going, set the backend to Automatic or CPU in the chat's generation settings.`);
             throw new Error(message);
           }
@@ -577,7 +585,7 @@ class LLMService {
     });
     if (safeGpuLayers !== params.nGpuLayers) logger.log(`[LLM] GPU layers capped (${(deviceInfo.totalMemory / BYTES_PER_GB).toFixed(1)}GB RAM, ${Platform.OS}): ${params.nGpuLayers} → ${safeGpuLayers}`);
     let resolvedBaseParams: object = params.baseParams;
-    if (Platform.OS === 'android') {
+    if (Platform.OS === 'android' && currentTarget() !== 'windows') {
       const settings = useAppStore.getState().settings;
       const backend = selectedBackend ?? (settings?.inferenceBackend ?? INFERENCE_BACKENDS.CPU);
       if (backend === INFERENCE_BACKENDS.HTP) {
@@ -586,7 +594,8 @@ class LLMService {
         if (!(await hardwareService.getSoCInfo()).hasNPU && strictAcceleration)
           throw new Error('HTP/NPU not supported by this device');
         safeGpuLayers = deviceInfo.totalMemory / BYTES_PER_GB > 4 ? (params.nGpuLayers || 99) : 0;
-        resolvedBaseParams = { ...params.baseParams, devices: ['HTP0'] };
+        // HTP* uses every Hexagon session the runtime exposes; one HTP0 session leaves NPU performance on the table.
+        resolvedBaseParams = { ...params.baseParams, devices: ['HTP*'] };
         const socInfo = await hardwareService.getSoCInfo();
         logger.log(`[LLM] HTP backend — offloading ${safeGpuLayers} layers to NPU (${socInfo.qnnVariant ?? 'unknown'})`);
       } else if (backend === INFERENCE_BACKENDS.OPENCL) {
@@ -868,7 +877,8 @@ class LLMService {
       let tokenCount = 0;
       const task = (async () => {
         const { settings } = useAppStore.getState();
-        const maxTokens = Math.max(1, Math.min(settings.maxTokens || 512, 4096,
+        const overrides = activeAgentOverrides();
+        const maxTokens = Math.max(1, Math.min(overrides.maxTokens ?? settings.maxTokens ?? 512, 4096,
           Math.floor(this.currentSettings.contextLength * 0.4)));
         const managed = await this.manageContextWindow(messages, maxTokens);
         const prompt = await vulkanEngine.formatChat(managed.map(m => ({ role: m.role === 'tool' ? 'user' : m.role, content: m.content })));
@@ -878,8 +888,8 @@ class LLMService {
           tokenCount++;
           output += token;
           onStream?.({ content: token, reasoningContent: '' });
-        }, sampling: { temperature: settings.temperature, topP: settings.topP,
-          repeatPenalty: settings.repeatPenalty } });
+        }, sampling: { temperature: overrides.temperature ?? settings.temperature, topP: overrides.topP ?? settings.topP,
+          repeatPenalty: overrides.repeatPenalty ?? settings.repeatPenalty } });
         this.performanceStats = recordGenerationStats(started, firstTokenMs, tokenCount);
         onComplete?.({ content: output, reasoningContent: '' });
         return output;
@@ -1105,9 +1115,16 @@ class LLMService {
   private recoverStalledReply(): void {
     if (!this.isGenerating || !this.lastTokenAt) return;
     if (Date.now() - this.lastTokenAt < LLMService.STALL_MS) return;
-    logger.warn('[LLM] reply stalled while the app was in the background; stopping it');
-    this.lastTokenAt = 0;
-    this.stopGeneration().catch(logIgnored('llm recoverStalledReply'));
+    const seenAt = this.lastTokenAt;
+    // Tokens, and a completion that finished while the app was away, reach JS only now. Let them land first:
+    // a reply that moved on in the background must not be stopped just because JS could not see it.
+    setTimeout(() => {
+      if (!this.isGenerating || this.lastTokenAt !== seenAt) return;
+      if (Date.now() - this.lastTokenAt < LLMService.STALL_MS) return;
+      logger.warn('[LLM] reply stalled while the app was in the background; stopping it');
+      this.lastTokenAt = 0;
+      this.stopGeneration().catch(logIgnored('llm recoverStalledReply'));
+    }, LLMService.STALL_GRACE_MS);
   }
 
   async stopGeneration(): Promise<void> {
@@ -1180,7 +1197,7 @@ class LLMService {
   }
   isCurrentlyGenerating(): boolean { return this.isGenerating; }
   private formatMessages(messages: Message[]): string { return formatLlamaMessages(messages, this.supportsVision(), this.multimodalSupport?.audio ?? false); }
-  private convertToOAIMessages(messages: Message[]): RNLlamaOAICompatibleMessage[] { return buildOAIMessages(messages, this.multimodalSupport?.audio ?? false); }
+  private convertToOAIMessages(messages: Message[]): RNLlamaOAICompatibleMessage[] { return buildOAIMessages(messages, this.multimodalSupport?.audio ?? false, this.supportsVision()); }
   async getModelInfo() { return (this.vulkanLoaded || this.context) ? { contextLength: this.currentSettings.contextLength, vocabSize: 0 } : null; }
   async tokenize(text: string) {
     if (this.vulkanLoaded) return vulkanEngine.tokenize(text);

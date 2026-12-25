@@ -1,5 +1,4 @@
 import { liveCameraActive } from '../atlasVoice/liveCameraActivity';
-import type { GenerationDeps, StartGenerationCall } from '../screens/ChatScreen/useChatGenerationActions';
 import { useModelRouting } from '../stores/modelRoutingStore';
 import { applyLocalRoute, chooseTextModel } from './modelRouting';
 import { generationSession } from './generationSession';
@@ -7,14 +6,16 @@ import logger from '../utils/logger';
 
 let switching = false;
 export const isTextRoutingBusy = () => switching;
-type Result = { cancelled: true } | { cancelled: false; deps: GenerationDeps };
+type RoutingDeps = { activeModelId: string | null; activeModelInfo?: { isRemote: boolean }; researchMode?: boolean; settings?: Record<string, unknown> };
+type RoutingCall = { targetConversationId: string; messageText: string };
+type Result<T extends RoutingDeps> = { cancelled: true } | { cancelled: false; deps: T };
 
 function needsMediaModel(id:string,messages:import('../types').Message[]|undefined):boolean {
   return liveCameraActive(id)||!!messages?.some(m=>m.attachments?.some(a=>a.type!=='document'));
 }
 
 /** Foreground, ordinary local text only. Model selection changes only after a verified native load. */
-export function maybeRouteForegroundText(deps: GenerationDeps, call: StartGenerationCall): Promise<Result> | undefined {
+export function maybeRouteForegroundText<T extends RoutingDeps>(deps: T, call: RoutingCall): Promise<Result<T>> | undefined {
   const config = useModelRouting.getState();
   if (!config.enabled || switching || deps.activeModelInfo?.isRemote || deps.researchMode) return undefined;
   const { useAppStore, useChatStore, useRemoteServerStore } = require('../stores') as typeof import('../stores');
@@ -42,7 +43,7 @@ export function maybeRouteForegroundText(deps: GenerationDeps, call: StartGenera
     stillCurrent,
     ready: () => isModelReady(candidate),
     select: () => useAppStore.getState().setActiveModelId(candidate.id),
-  }).then((outcome): Result => {
+  }).then((outcome): Result<T> => {
     if (outcome === 'cancelled') return { cancelled: true };
     if (outcome === 'fallback') {
       logger.warn('[TextRoute] Alternate local model unavailable; keeping previous selection.');
@@ -61,8 +62,8 @@ export function maybeRouteForegroundText(deps: GenerationDeps, call: StartGenera
         catch (error) { return { ok: false, reason: 'load-threw', detail: String(error) }; }
         return isModelReady(candidate) ? { ok: true } : { ok: false, reason: 'load-threw' };
       },
-    } };
-  }).catch((error): Result => {
+    } as T };
+  }).catch((error): Result<T> => {
     logger.warn('[TextRoute] Could not complete the model switch:', error);
     // Do not proceed using a stale selection after a manual switch or cancelled turn.
     return stillCurrent() ? { cancelled: false, deps } : { cancelled: true };

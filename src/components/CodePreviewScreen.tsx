@@ -7,19 +7,21 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from './ScreenHeader';
 import { Button } from './Button';
 import { CodePreview } from './CodePreview';
+import type { PreviewLanguage } from '../services/sandbox/previewDocument';
 
-export interface CodePreviewParams { language: 'html' | 'css'; code: string }
+export interface CodePreviewParams { language: PreviewLanguage; code: string; title?: string }
 
-/** A full-screen view of an HTML or CSS snippet: the rendered preview, or the source text, with a toggle between them. */
+/** A full-screen view of a safe file: the rendered preview, or the source text, with a toggle between them. */
 export const CodePreviewScreen: React.FC<{ route?: { params?: CodePreviewParams } }> = ({ route }) => {
   const styles = useThemedStyles(createStyles);
   const [showSource, setShowSource] = useState(false);
-  const language = route?.params?.language === 'css' ? 'css' : 'html';
+  const language: PreviewLanguage = route?.params?.language ?? 'html';
   const code = route?.params?.code ?? '';
+  const title = route?.params?.title?.trim() || `${language.toUpperCase()} preview`;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <ScreenHeader title={`${language.toUpperCase()} preview`} />
+      <ScreenHeader title={title} />
       <View style={styles.toggle}>
         <Button title="Preview" variant={showSource ? 'secondary' : 'primary'} onPress={() => setShowSource(false)} testID="preview-tab" />
         <Button title="Source" variant={showSource ? 'primary' : 'secondary'} onPress={() => setShowSource(true)} testID="source-tab" />

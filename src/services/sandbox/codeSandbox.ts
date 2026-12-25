@@ -18,7 +18,7 @@ export interface SandboxResult {
   error?: string;
 }
 
-const READY_WAIT_MS = 8_000;
+const READY_WAIT_MS = 12_000;
 /** A page check gives the page up to 6 seconds to finish loading, so it is waited for longer than a run. */
 const CHECK_WAIT_MS = 9_000;
 

@@ -27,6 +27,8 @@ import { uvAdvice, type WeatherData } from '../atlasTools/weather';
 import { fmtTemp, useUnits } from '../atlasTools/units';
 import { ErrorState } from '../components/ErrorState';
 import { OvernightAppsCard } from '../miniapp/OvernightAppsCard';
+import { useShellNav } from '../design/useShellNav';
+import { tabTopEdges } from '../phone/tabTopEdges';
 
 const EMPTY: never[] = [];
 const LENGTHS = [3, 5, 10, 15, 20];
@@ -73,6 +75,7 @@ export const DailyBriefScreen: React.FC = () => {
   // On the bottom bar it is a tab page (no back arrow); from the Atlas hub it is a pushed page.
   const asTab = useRoute().name === 'BriefTab';
   const { colors } = useTheme();
+  const shell = useShellNav();
   const styles = useThemedStyles(createStyles);
   const wide = useWideLayout();
   const prefs = useBriefPrefs();
@@ -117,7 +120,7 @@ export const DailyBriefScreen: React.FC = () => {
   const chipText = (on: boolean) => (on ? styles.chipTextOn : styles.chipText);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={asTab ? tabTopEdges(shell.kind) : ['top']}>
       <ScreenBackground screenKey="DailyBrief" />
       <View style={styles.header}>
         {!asTab && (

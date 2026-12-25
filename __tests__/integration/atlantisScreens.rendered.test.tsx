@@ -14,14 +14,29 @@ jest.mock('../../src/services/activeModelService', () => ({ activeModelService: 
 
 beforeEach(() => { installNativeBoundary({ fs: true }); mockNavigate.mockClear(); mockGo.mockClear(); mockParams = {}; });
 
-it('searches the Tools library, favorites a tool, and pins it to Home or to a project', () => {
+it('searches the Tools library, favorites a tool, and hides and shows it again', () => {
   const rtl = requireRTL();
   const React = require('react');
   require('../../src/widgets/host/builtin');
   const { ToolsLibraryScreen } = require('../../src/toolsLibrary/ToolsLibraryScreen');
-  const { useWidgetInstances, pinnedIn } = require('../../src/widgets/host/instances');
+  const { useWidgetInstances } = require('../../src/widgets/host/instances');
+  const { useHiddenTools } = require('../../src/toolsLibrary/hiddenTools');
   const view = rtl.render(React.createElement(ToolsLibraryScreen));
   expect(view.getByTestId('tools-library')).toBeTruthy();
+  // The combined tools are in the library; the separate entries they replaced are not.
+  expect(view.getByTestId('tools-item-app:CodeWorkspace')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:DocumentsWorkspace')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:WidgetStudio')).toBeTruthy();
+  expect(view.queryByTestId('tools-item-app:MyPractice')).toBeNull();
+  // Unusual tools are folded away from the main groups until opened.
+  expect(view.getByTestId('tools-unusual')).toBeTruthy();
+  expect(view.queryByTestId('tools-item-app:Journal')).toBeNull();
+  rtl.fireEvent.press(view.getByTestId('tools-unusual-toggle'));
+  expect(view.getByTestId('tools-item-app:Journal')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:TimeCapsule')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:People')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:DrugReference')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:FieldGuides')).toBeTruthy();
   rtl.fireEvent.changeText(view.getByTestId('tools-search'), 'model manager');
   expect(view.getByTestId('tools-item-app:ModelManager')).toBeTruthy();
   rtl.fireEvent.changeText(view.getByTestId('tools-search'), 'zzqx nothing');
@@ -30,17 +45,14 @@ it('searches the Tools library, favorites a tool, and pins it to Home or to a pr
   const calc = view.getAllByTestId(/^tools-item-/)[0].props.testID.replace('tools-item-', '');
   rtl.fireEvent.press(view.getByTestId(`tools-fav-${calc}`));
   expect(useWidgetInstances.getState().favorites).toContain(calc);
-  rtl.fireEvent.press(view.getByTestId(`tools-pin-${calc}`));
-  expect(pinnedIn(useWidgetInstances.getState().instances, 'home').map((i: any) => i.widgetId)).toContain(calc);
-  rtl.fireEvent.press(view.getByTestId(`tools-pin-${calc}`));
-  expect(pinnedIn(useWidgetInstances.getState().instances, 'home')).toHaveLength(0);
-
-  mockParams = { pinTo: 'project:p1', projectName: 'Clients' };
-  const forProject = rtl.render(React.createElement(ToolsLibraryScreen));
-  rtl.fireEvent.changeText(forProject.getByTestId('tools-search'), 'calculator');
-  rtl.fireEvent.press(forProject.getByTestId(`tools-pin-${calc}`));
-  expect(pinnedIn(useWidgetInstances.getState().instances, 'project:p1')).toHaveLength(1);
-  expect(pinnedIn(useWidgetInstances.getState().instances, 'home')).toHaveLength(0);
+  rtl.fireEvent.press(view.getByTestId(`tools-hide-${calc}`));
+  expect(view.queryByTestId(`tools-item-${calc}`)).toBeNull();
+  expect(useHiddenTools.getState().hidden).toContain(calc);
+  rtl.fireEvent.changeText(view.getByTestId('tools-search'), '');
+  rtl.fireEvent.press(view.getByTestId('tools-hidden-toggle'));
+  rtl.fireEvent.press(view.getByTestId(`tools-hide-${calc}`));
+  expect(useHiddenTools.getState().hidden).not.toContain(calc);
+  expect(view.getAllByTestId(/^tools-item-/).some((n: any) => n.props.testID === `tools-item-${calc}`)).toBe(true);
 });
 
 it('shows each downloaded model with its state and loads, unloads and frees memory', async () => {

@@ -76,7 +76,7 @@ export function askAboutSelection(host: string): 'existing' | 'beside' | 'none' 
   // A chat left beside another screen further back closes first (its typed text is kept as that chat's draft), so only
   // one chat screen is ever mounted.
   for (const [other, content] of Object.entries(ws.besides)) if (other !== host && content.screen === 'Chat') ws.setBeside(other, null);
-  changeBeside(host, { screen: 'Chat', params: { starter: text }, title: 'Assistant' });
+  changeBeside(host, { screen: 'Chat', params: { starter: text }, title: 'Shelly' });
   return 'beside';
 }
 

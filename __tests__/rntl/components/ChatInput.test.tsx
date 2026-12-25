@@ -394,6 +394,17 @@ describe('ChatInput', () => {
       expect(getByTestId('stop-button')).toBeTruthy();
     });
 
+    it('keeps the message box editable and accepts typing while the reply streams', () => {
+      const { getByTestId } = render(
+        <ChatInput {...defaultProps} isGenerating={true} onStop={jest.fn()} />
+      );
+      const input = getByTestId('chat-input');
+      expect(input.props.editable).toBe(true);
+      fireEvent.changeText(input, 'next message');
+      expect(input.props.value).toBe('next message');
+      expect(getByTestId('send-button')).toBeTruthy();
+    });
+
     it('calls onStop when stop button is pressed', () => {
       const onStop = jest.fn();
       const { getByTestId } = render(
@@ -1985,12 +1996,14 @@ describe('ChatInput', () => {
   });
 
   describe('ask about this', () => {
-    it('discards a quote from a different conversation', () => {
+    it('does not take a quote that belongs to a different conversation, and leaves it for that chat', () => {
       const { useQuoteDraft } = require('../../../src/utils/quoteDraft');
       const { getByTestId } = render(<ChatInput {...defaultProps} conversationId="other" />);
       act(() => { useQuoteDraft.getState().set('private draft', 'source'); });
       expect(getByTestId('chat-input').props.value).toBe('');
-      expect(useQuoteDraft.getState().text).toBe('');
+      // The box in the other chat must not steal or clear the quote.
+      expect(useQuoteDraft.getState().text).toBe('private draft');
+      expect(useQuoteDraft.getState().take('source')).toBe('private draft');
     });
     it('puts a quoted reply in front of what is typed', () => {
       const { useQuoteDraft } = require('../../../src/utils/quoteDraft');

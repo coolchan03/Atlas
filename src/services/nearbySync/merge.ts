@@ -3,6 +3,7 @@ import type { Conversation, Project } from '../../types';
 import type { Agent } from '../../stores/agentStore';
 import type { ProjectBackupFile } from '../../atlasTools/projectBackupFiles';
 import type { Tombstones } from './tombstones';
+import type { AgentMemorySyncMap } from './memorySync';
 
 /** Copy-on-conflict synchronization. Remote data is never allowed to erase a local edit. */
 export interface SyncSnapshot {
@@ -13,6 +14,8 @@ export interface SyncSnapshot {
   projects: Project[];
   conversations: Conversation[];
   agents: Agent[];
+  /** Opted-in agent memory (AG14). Agent records above carry no memory; only these approved, non-protected facts travel. */
+  agentMemory?: AgentMemorySyncMap;
   files?: ProjectBackupFile[];
   deleted?: Tombstones;
   /** Settings, the language course, study, maps, notes, recordings and more (stores.ts). */
@@ -119,6 +122,8 @@ export function mergeConversations(local: Conversation[], remote: Conversation[]
     const current = output[index];
     if (isProtected(current)) continue;
     if (stable(current) === stable(incoming)) continue;
+    // Same chat apart from when it was created or last touched (for example opened on the other phone): not an edit, so no phantom conflict copy.
+    if (sameApartFromTimes(current, incoming)) continue;
     // If either side only appended, take the superset. Otherwise fork the losing
     // side, including when a newer edit deleted an earlier message.
     if (messagesArePrefix(current, incoming) && current.messages.length < incoming.messages.length) {
@@ -170,8 +175,18 @@ function mergeNamed<T extends RecordItem & { name: string; pinVerifier?: string;
 }
 export const mergeProjects = (local: Project[], remote: Project[], isOpen?: (id: string) => boolean): MergeResult<Project> =>
   mergeNamed(local, remote, isOpen);
+/** Agent records sync their settings only: memory travels through `agentMemory`, and a local agent keeps its own memory. */
+function keepLocalAgentMemory(local: Agent[], incoming: Agent): Agent {
+  const mine = local.find((agent) => agent.id === incoming.id);
+  const { memories: _memories, memoryRecords: _memoryRecords, ...settings } = incoming;
+  return {
+    ...settings,
+    ...(mine?.memories !== undefined ? { memories: mine.memories } : {}),
+    ...(mine?.memoryRecords !== undefined ? { memoryRecords: mine.memoryRecords } : {}),
+  };
+}
 export const mergeAgents = (local: Agent[], remote: Agent[]): MergeResult<Agent> =>
-  mergeNamed(local, remote);
+  mergeNamed(local, remote.map((agent) => keepLocalAgentMemory(local, agent)));
 
 export function validateSnapshot(value: unknown): SyncSnapshot {
   const obj = value as Partial<SyncSnapshot> | null;

@@ -5,6 +5,7 @@
  */
 import { MESSAGE_LOOKS, type MessageLook } from './messageLooks';
 import { Platform } from 'react-native';
+import { currentTarget } from '../platform/featureSupport';
 import { FONTS, TYPOGRAPHY } from '../constants';
 import type { ThemeColors } from './palettes';
 
@@ -36,7 +37,19 @@ export type SkinId = 'atlantis' | 'classic' | 'aero' | 'retro' | 'terminal' | 'm
 export interface Skin { id: SkinId; name: string; hint: string; look: Partial<Appearance>; shape: SkinShape }
 const SKIN_DEFAULT_SHAPE: SkinShape = { radius: 1, minBorder: 0, shadow: 'none' };
 
-export interface Appearance {
+/** How much character art to show: full illustrations, standard portraits, or a quieter minimal identity. */
+export type CharacterArtMode = 'full' | 'standard' | 'minimal';
+
+/** Character art choices shared by Appearance, the identity settings and the art resolver. */
+export interface CharacterIdentityAppearance {
+  characterArtMode?: CharacterArtMode;
+  /** Show large mascot illustrations. Turning this off keeps small identity art in cards and controls. */
+  mascotVisible?: boolean;
+  /** Animate state changes in character art. Reduced-motion settings still win. */
+  characterMotion?: boolean;
+}
+
+export interface Appearance extends CharacterIdentityAppearance {
   /** A whole look chosen at once (colors, font, chat style and the shape of boxes); the pieces can still be changed. */
   skin?: SkinId;
   palette?: PaletteId;
@@ -215,7 +228,10 @@ export const sectionColor = (route: string, isDark: boolean): string | undefined
  * system look. Other platforms use their system families.
  */
 /** A font shipped with the app: Android names the file, the Windows app (web) loads it with @font-face (web/index.html) and falls back to the system font. */
-const bundled = (file: string, system: string) => (Platform.OS === 'android' ? file : Platform.OS === 'web' ? `${file}, ${system}` : system);
+const bundled = (file: string, system: string) => {
+  if (Platform.OS === 'ios') return system;
+  return currentTarget() === 'android' && Platform.OS === 'android' ? file : `${file}, ${system}`;
+};
 export const FONT_CHOICES: Array<{ id: FontId; name: string; heading: string; body: string }> = [
   // The default: Space Grotesk headings over Inter text (the bundled fonts on Android and in the Windows app).
   { id: 'atlas', name: 'Atlantis (default)', heading: bundled('AtlasGrotesk', 'sans-serif'), body: bundled('AtlasClean', 'sans-serif') },

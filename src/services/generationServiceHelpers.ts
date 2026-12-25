@@ -5,18 +5,21 @@ import { llmService } from './llm';
 import { liteRTService } from './litert';
 import { getActiveEngineService } from './engines';
 import { useAppStore, useChatStore, useRemoteServerStore } from '../stores';
+import { activeAgentOverrides } from '../agents/activeAgentOverrides';
 import type { Message, GenerationMeta } from '../types';
-import { runToolLoop, buildLiteRTHistory } from './generationToolLoop';
+import { runToolLoop, buildLiteRTHistory, toolReceiptThisTurn } from './generationToolLoop';
 import { effectiveCacheType } from './llmHelpers';
 import { modelInputImageUris, modelInputAudioUris } from './modelMedia';
 import { clearModelFailure } from './modelFailureHandler';
 import type { ToolResult } from './tools/types';
-import type { GenerationOptions, CompletionResult } from './providers/types';
+import type { GenerationOptions, CompletionResult, StreamCallbacks } from './providers/types';
+import { generateStreamWithFallback } from './remoteFallback';
 import logger from '../utils/logger';
 import { reconcileStreamedAnswer } from './streamReconcile';
 import { lessonsUsedThisTurn } from '../learning/learnedNote';
 import { turnSources } from './rag/turnSources';
 import { diagnosticChatId, diagnosticChatError } from './tools/chatPrivacy';
+import { currentUndoRun } from './undo/undoLog';
 
 // ~12 streamed UI updates/sec stays smooth while reducing redraw competition with inference.
 const FLUSH_INTERVAL_MS = 80;
@@ -54,6 +57,8 @@ export interface GenerationWithToolsRequest {
   options: {
     enabledToolIds: string[];
     projectId?: string;
+    agentConsentApproved?: boolean;
+    modelTier?: import('./tools/modelToolBudget').ModelTier;
     onToolCallStart?: (name: string, args: Record<string, any>) => void;
     onToolCallComplete?: (name: string, result: ToolResult) => void;
     onFirstToken?: () => void;
@@ -95,6 +100,10 @@ export function buildGenerationMetaImpl(svc: any): GenerationMeta {
   if (lessons.length > 0) meta.lessonsUsed = lessons;
   const excerpts = turnSources();
   if (excerpts.length > 0) meta.sources = excerpts;
+  const tools = toolReceiptThisTurn();
+  if (tools.length > 0) meta.toolsUsed = tools;
+  const run = currentUndoRun();
+  if (run) meta.undoRun = run;
   return meta;
 }
 function buildBaseGenerationMeta(svc: any): GenerationMeta {
@@ -420,14 +429,19 @@ export async function generateRemoteResponseImpl(
   const { signal: generationSignal } = svc.currentRemoteAbortController;
 
   const { temperature, maxTokens, topP, thinkingEnabled } = useAppStore.getState().settings;
+  const overrides = activeAgentOverrides();
   const options: GenerationOptions = {
-    temperature, maxTokens, topP,
+    temperature: overrides.temperature ?? temperature,
+    maxTokens: overrides.maxTokens ?? maxTokens,
+    topP: overrides.topP ?? topP,
     stopSequences: [],
     enableThinking: thinkingEnabled && provider.capabilities.supportsThinking,
   };
 
   try {
-    await provider.generate(messages, options, {
+    // Key rotation and backup servers run inside the fallback runner. An error here means every attempt failed;
+    // the catch below logs it and keeps whatever words already reached the screen.
+    const callbacks: StreamCallbacks = {
       onToken: (token: string) => {
         if (generationSignal.aborted) return;
         if (!firstTokenReceived) {
@@ -460,12 +474,12 @@ export async function generateRemoteResponseImpl(
         svc.checkSharePrompt();
         svc.resetState();
       },
-      onError: (error: Error) => {
-        if (generationSignal.aborted) return;
-        logger.error('[GenerationService] Remote generation error:', diagnosticChatError(conversationId, error));
-        keepShownPartialOnError(svc, conversationId);
-        throw error;
-      },
+      onError: () => { /* The runner rejects with this error; the catch below handles it once. */ },
+    };
+    await generateStreamWithFallback({
+      provider, messages, options, callbacks,
+      thinkingRequested: thinkingEnabled,
+      hasOutput: () => firstTokenReceived,
     });
   } catch (error) {
     if (generationSignal.aborted) return;
@@ -494,12 +508,12 @@ export async function generateRemoteWithToolsImpl(
   if (!provider) { svc.resetState(); throw new Error('No remote provider available'); }
   logger.log(`[GenService][DEBUG] Provider ready — type=${provider.type}, capabilities=${JSON.stringify(provider.capabilities)}`);
 
-  const { enabledToolIds, projectId, ...callbacks } = options;
+  const { enabledToolIds, projectId, agentConsentApproved, modelTier, ...callbacks } = options;
 
   try {
     // Use the same tool loop but with remote provider
     await runToolLoop({
-      conversationId, messages, enabledToolIds, projectId, callbacks,
+      conversationId, messages, enabledToolIds, projectId, callbacks, agentConsentApproved, modelTier,
       ...buildToolLoopHandlersImpl(svc),
       forceRemote: true,
     });

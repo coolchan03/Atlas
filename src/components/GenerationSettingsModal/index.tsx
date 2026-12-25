@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Switch } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { AppSheet } from '../AppSheet';
 import { useTheme, useThemedStyles } from '../../theme';
@@ -8,7 +8,9 @@ import { llmService } from '../../services';
 import { createStyles } from './styles';
 import { ConversationActionsSection } from './ConversationActionsSection';
 import { AgentChip } from '../AgentChip';
+import { agentModeSummary } from '../../assistant/agentModeCopy';
 import { useChatStore } from '../../stores/chatStore';
+import { useToolApprovals } from '../../services/tools/toolApprovals';
 import { ChatContextSection } from './ChatContextSection';
 import { ResponseModePicker } from './ResponseModePicker';
 import { ImageGenerationSection } from './ImageGenerationSection';
@@ -16,12 +18,47 @@ import { TextGenerationSection } from './TextGenerationSection';
 import { ResearchSettingsSection, type ResearchDepth } from './ResearchSettingsSection';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { SWEET_SPOT_SIZE, DEFAULT_IMAGE_GUIDANCE, DEFAULT_IMAGE_STEPS } from '../../utils/imageGenAdvice';
+import { FONT_SIZE } from '../../constants';
 
 const chatRowStyles = StyleSheet.create({
   agentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, gap: 12 },
   modelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
-  rowTitle: { fontSize: 15, fontWeight: '600' },
+  rowTitle: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
+  agentModeRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingVertical: 12, gap: 12 },
+  agentModeText: { flex: 1 },
+  agentModeHint: { fontSize: FONT_SIZE.small, marginTop: 2 },
 });
+
+/** One switch for a coding chat's run permission, so the person can take it back. Hidden in other chats. */
+const CodingRunApprovalRow: React.FC<{ chatId: string }> = ({ chatId }) => {
+  const { colors } = useTheme();
+  const isCodingChat = useChatStore((s) => {
+    const c = s.conversations.find((x: { id: string }) => x.id === chatId);
+    return !!c && (c.kind === 'coding' || c.agentId === 'coder');
+  });
+  const runAllowed = useToolApprovals((s) => !!(s.runGranted ?? {})[chatId]);
+  if (!isCodingChat) return null;
+  return (
+    <View style={chatRowStyles.agentModeRow} testID="chat-run-approval-row">
+      <View style={chatRowStyles.agentModeText}>
+        <Text style={[chatRowStyles.rowTitle, { color: colors.text }]}>Allow code runs in this chat</Text>
+        <Text style={[chatRowStyles.agentModeHint, { color: colors.textMuted }]}>
+          The Coder builds, edits files, runs code, tests and commands without asking. Sending, GitHub changes and token MCP servers still ask. Turn this off to take the permission back.
+        </Text>
+      </View>
+      <Switch
+        value={runAllowed}
+        onValueChange={(on) => {
+          const store = useToolApprovals.getState();
+          if (on) store.grantRun(chatId); else store.revokeRun(chatId);
+        }}
+        testID="chat-run-approval-switch"
+        trackColor={{ false: colors.border, true: `${colors.primary}80` }}
+        thumbColor={runAllowed ? colors.primary : colors.textMuted}
+      />
+    </View>
+  );
+};
 
 const DEFAULT_SETTINGS = {
   temperature: 0.7,
@@ -54,6 +91,9 @@ interface GenerationSettingsModalProps {
   onResearchDepthChange?: (depth: ResearchDepth) => void;
   researchBusy?: boolean;
   researchStatus?: string | null;
+  /** Agent mode: the assistant may use websites and web tools (and on Windows the computer too), step by step. */
+  agentMode?: boolean;
+  onAgentModeChange?: (enabled: boolean) => void;
   conversationImageCount?: number;
   activeProjectName?: string | null;
   isRemote?: boolean;
@@ -74,6 +114,8 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
   onResearchDepthChange,
   researchBusy = false,
   researchStatus,
+  agentMode = false,
+  onAgentModeChange,
   conversationImageCount = 0,
   activeProjectName,
   isRemote,
@@ -132,7 +174,7 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
       >
         <View style={chatRowStyles.agentRow}>
           <Text style={[chatRowStyles.rowTitle, { color: colors.text }]}>Agent</Text>
-          <AgentChip onSelect={(id) => { if (activeConversationId) useChatStore.getState().setConversationAgent(activeConversationId, id); }} colors={colors} styles={{ headerProjectRow: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8 }, headerSubtitle: { fontSize: 14 } }} />
+          <AgentChip onSelect={(id) => { if (activeConversationId) useChatStore.getState().setConversationAgent(activeConversationId, id); }} colors={colors} styles={{ headerProjectRow: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8 }, headerSubtitle: { fontSize: FONT_SIZE.body } }} />
         </View>
         {onOpenModels && (
           <TouchableOpacity onPress={onOpenModels} style={chatRowStyles.modelRow} testID="chat-settings-change-model">
@@ -150,6 +192,24 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
             status={researchStatus}
           />
         )}
+        {onAgentModeChange && (
+          <View style={chatRowStyles.agentModeRow} testID="agent-mode-row">
+            <View style={chatRowStyles.agentModeText}>
+              <Text style={[chatRowStyles.rowTitle, { color: colors.text }]}>Agent mode</Text>
+              <Text style={[chatRowStyles.agentModeHint, { color: colors.textMuted }]}>
+                {agentModeSummary()}
+              </Text>
+            </View>
+            <Switch
+              value={!!agentMode}
+              onValueChange={onAgentModeChange}
+              testID="agent-mode-switch"
+              trackColor={{ false: colors.border, true: `${colors.primary}80` }}
+              thumbColor={agentMode ? colors.primary : colors.textMuted}
+            />
+          </View>
+        )}
+        {activeConversationId && <CodingRunApprovalRow chatId={activeConversationId} />}
         <ConversationActionsSection
           onClose={onClose}
           onOpenProject={onOpenProject}

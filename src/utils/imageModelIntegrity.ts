@@ -44,7 +44,11 @@ const BASE_REQUIRED = ['pos_emb.bin', 'token_emb.bin', 'tokenizer.json'] as cons
  * Pure completeness check over a flat listing of the RESOLVED model directory (the
  * dir that directly contains unet.mnn / unet.bin). No IO — unit-testable in isolation.
  */
-export function checkImageModelFiles(files: ImageDirEntry[], backend: ImageBackend): IntegrityResult {
+export function checkImageModelFiles(
+  files: ImageDirEntry[],
+  backend: ImageBackend,
+  family?: 'sd15' | 'sdxl',
+): IntegrityResult {
   // iOS CoreML models have a different structure (validated in coreMLModelUtils); a
   // non-empty dir is the most we assert here without falsely failing them.
   if (backend === 'coreml') {
@@ -53,6 +57,9 @@ export function checkImageModelFiles(files: ImageDirEntry[], backend: ImageBacke
 
   const sizeByName = new Map<string, number>();
   for (const f of files) if (f.isFile) sizeByName.set(f.name, f.size);
+  const isSdxl = family === 'sdxl' || files.some(f =>
+    f.name === 'clip_2.mnn' || f.name === 'pos_emb_2.bin' || f.name === 'token_emb_2.bin' ||
+    f.name === 'SDXL' || f.name.startsWith('SDXL/'));
 
   const missing: string[] = [];
   const requirePresent = (name: string): void => {
@@ -100,7 +107,15 @@ export function checkImageModelFiles(files: ImageDirEntry[], backend: ImageBacke
     // clip is a self-contained graph (no split weight). Mirror the mnn required set in .bin
     // form; vae_encoder is optional (native adds --vae_encoder only when present).
     requirePresent('vae_decoder.bin');
-    requireClip();
+    if (isSdxl) {
+      // SDXL has two CLIP graphs (768 and 1280 dims) with their own embedding tables.
+      requirePresent('clip.mnn');
+      requirePresent('clip_2.mnn');
+      requirePresent('pos_emb_2.bin');
+      requirePresent('token_emb_2.bin');
+    } else {
+      requireClip();
+    }
   }
 
   return { complete: missing.length === 0, missing: [...new Set(missing)] };
@@ -138,14 +153,18 @@ export async function resolveImageModelDir(modelPath: string, backend: ImageBack
  * IO wrapper: resolve the model dir under `modelPath` and validate its contents.
  * When the UNet marker can't be found at all, that's itself an incomplete extraction.
  */
-export async function validateImageModelDir(modelPath: string, backend: ImageBackend): Promise<IntegrityResult> {
+export async function validateImageModelDir(
+  modelPath: string,
+  backend: ImageBackend,
+  family?: 'sd15' | 'sdxl',
+): Promise<IntegrityResult> {
   if (backend === 'coreml') return { complete: true, missing: [] };
   const dir = await resolveImageModelDir(modelPath, backend);
   if (!dir) return { complete: false, missing: [backend === 'mnn' ? 'unet.mnn' : 'unet.bin'] };
   let items: ReadDirItem[];
   try { items = await RNFS.readDir(dir); } catch { return { complete: false, missing: ['<unreadable model dir>'] }; }
   const files: ImageDirEntry[] = items.map(i => ({ name: i.name, size: Number(i.size) || 0, isFile: i.isFile() }));
-  return checkImageModelFiles(files, backend);
+  return checkImageModelFiles(files, backend, family);
 }
 
 /**

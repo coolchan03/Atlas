@@ -43,7 +43,8 @@ export async function imageToBase64DataUrl(uri: string): Promise<string> {
 
   // Handle file:// URIs (React Native)
   const RNFS = require('react-native-fs');
-  if (uri.startsWith('file://') || uri.startsWith(RNFS.DocumentDirectoryPath)) {
+  // /atlas/ is the app's virtual file system (screenshots and files saved by the desktop shell).
+  if (uri.startsWith('file://') || uri.startsWith(RNFS.DocumentDirectoryPath) || uri.startsWith('/atlas/')) {
     const filePath = uri.replace('file://', '');
     const exists = await RNFS.exists(filePath);
     if (!exists) {
@@ -71,44 +72,33 @@ export async function imageToBase64DataUrl(uri: string): Promise<string> {
  * Validate that an endpoint is on a private network
  * Returns true for private IPs, false for public internet addresses
  */
+/** The four numbers of a strict dotted IPv4 address (each 0-255), or null for anything else. */
+function ipv4Parts(hostname: string): number[] | null {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(hostname);
+  if (!match) return null;
+  const parts = match.slice(1).map((part) => Number(part));
+  return parts.every((n) => n >= 0 && n <= 255) ? parts : null;
+}
+
 export function isPrivateNetworkEndpoint(endpoint: string): boolean {
   try {
     const url = new URL(endpoint);
     const hostname = url.hostname;
 
     // localhost (including IPv6 localhost with brackets)
-    if (
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1' ||
-      hostname === '::1' ||
-      hostname === '[::1]'
-    ) {
+    if (hostname === 'localhost' || hostname === '::1' || hostname === '[::1]') {
       return true;
     }
 
-    // Private IP ranges
-    // 10.0.0.0 - 10.255.255.255
-    if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)) {
-      return true;
-    }
-
-    // 172.16.0.0 - 172.31.255.255
-    const match = /^172\.(\d{1,2})\.\d{1,3}\.\d{1,3}$/.exec(hostname);
-    if (match) {
-      const second = Number.parseInt(match[1], 10);
-      if (second >= 16 && second <= 31) {
-        return true;
-      }
-    }
-
-    // 192.168.0.0 - 192.168.255.255
-    if (hostname.startsWith('192.168.')) {
-      return true;
-    }
-
-    // 169.254.0.0 - 169.254.255.255 (link-local)
-    if (hostname.startsWith('169.254.')) {
-      return true;
+    // Private and loopback IPv4 ranges, checked as a real dotted address so a public host name
+    // that merely starts with the same text (192.168.example.com) is not treated as local.
+    const ip = ipv4Parts(hostname);
+    if (ip) {
+      const [first, second] = ip;
+      return first === 127 || first === 10 ||
+        (first === 172 && second >= 16 && second <= 31) ||
+        (first === 192 && second === 168) ||
+        (first === 169 && second === 254);
     }
 
     // .local (mDNS/Bonjour)

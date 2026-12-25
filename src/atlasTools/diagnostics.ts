@@ -131,7 +131,7 @@ export async function gatherDiagnostics(): Promise<string> {
     device: {
       model: info?.deviceModel ?? 'unknown', os: `${info?.systemName ?? Platform.OS} ${info?.systemVersion ?? ''}`.trim(),
       ramGB: (info?.totalMemory ?? 0) / 1024 ** 3, freeGB: (info?.availableMemory ?? 0) / 1024 ** 3,
-      soc: soc ? `${soc.vendor}${soc.hasNPU ? ', NPU' : ''}` : 'unknown', cores, fastThreads: fast,
+      soc: soc ? `${soc.vendor}${soc.hasNPU && !(typeof globalThis !== 'undefined' && (globalThis as { atlasHost?: unknown }).atlasHost) ? ', NPU' : ''}` : 'unknown', cores, fastThreads: fast,
     },
     gpus: (vk?.devices ?? []).map((d: any) => [d.name, d.description].filter(Boolean).join(' ')),
     settings: { backend: s.inferenceBackend, threads: s.nThreads ? s.nThreads : 'auto', context: s.contextLength, gpuLayers: s.gpuLayers, flashAttn: !!s.flashAttn, cache: s.cacheType, warmUp: !!s.warmUpAfterLoad },

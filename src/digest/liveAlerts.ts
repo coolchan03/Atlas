@@ -58,5 +58,6 @@ export function startLiveAlerts(): void {
   if (timer) return;
   const check = () => { if (useLiveAlerts.getState().enabled) void checkLiveAlertsOnce().catch(logIgnored('liveAlerts check')); };
   timer = setInterval(check, LIVE_CHECK_MS);
+  (timer as { unref?: () => void }).unref?.();
   AppState.addEventListener('change', (s) => { if (s === 'active') check(); });
 }

@@ -61,6 +61,7 @@ describe('T118 (rendered) — embedding model co-resides as a sidecar after a KB
     const kb = rtl.render(React.createElement(KnowledgeBaseScreen, {}));
     await rtl.waitFor(() => { expect(kb.queryByText('No documents yet')).not.toBeNull(); });
     rtl.fireEvent.press(kb.getByText('Add Document'));
+    rtl.fireEvent.press(kb.getByTestId('menu-files-device'));
     await rtl.waitFor(() => { expect(kb.queryByText('notes.txt')).not.toBeNull(); }, { timeout: 6000 });
 
     // Result via the In Memory UI: the embedding model co-resides as a sidecar.

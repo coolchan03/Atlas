@@ -300,7 +300,7 @@ class ActiveModelService {
     }
     // Integrity gate (B): a partial extraction crashes the native server as a misleading "backend unsupported" — throw typed error so the UI says "re-download".
     if (model.backend === 'mnn' || model.backend === 'qnn') {
-      const integ = await validateImageModelDir(model.modelPath, model.backend);
+      const integ = await validateImageModelDir(model.modelPath, model.backend, model.nativeImageFamily === 'sdxl' ? 'sdxl' : undefined);
       if (!integ.complete) throw new ImageModelIncompleteError(integ.missing);
     }
     const check = await checkImageModelCanLoad(modelId, model, opts);

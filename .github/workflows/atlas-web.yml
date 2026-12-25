@@ -21,6 +21,10 @@ on:
         description: 'Publish to the gh-pages branch even when run from a branch other than main'
         type: boolean
         default: false
+      preview:
+        description: 'With deploy: publish as a preview build (labeled preview, no stable release evidence claimed)'
+        type: boolean
+        default: false
 
 concurrency:
   group: atlas-web-${{ github.ref }}
@@ -28,6 +32,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   gate:
@@ -76,6 +81,8 @@ jobs:
         working-directory: web
       - name: Check the PWA in a browser (boots, service worker, offline, isolation)
         working-directory: web
+        env:
+          NEARBY_SHOT: nearby-smoke.png
         run: |
           npx vite preview --port 4173 &
           sleep 4
@@ -90,6 +97,37 @@ jobs:
           node scripts/video-test.mjs http://localhost:4173/
           node scripts/nearby-ui-test.mjs http://localhost:4173/
           node scripts/fatal-test.mjs http://localhost:4173/
+      - name: Read the Core Audit result for this commit
+        id: audit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh run list -R "$GITHUB_REPOSITORY" --workflow atlas-core-audit.yml --commit "$GITHUB_SHA" --json databaseId,status,conclusion --limit 10 > core-audit.json
+          status="$(node -e "const r=require('./core-audit.json'); const ok=Array.isArray(r)&&r.some(x=>x.status==='completed'&&x.conclusion==='success'); console.log(ok?'pass':'not-run')")"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - name: Generate release manifest and gate publishing
+        run: |
+          set -euo pipefail
+          channel=developer
+          if [ "${{ github.event_name }}" = "push" ]; then channel=stable; fi
+          if [ "${{ inputs.deploy }}" = "true" ]; then
+            if [ "${{ inputs.preview }}" = "true" ]; then channel=preview; else channel=stable; fi
+          fi
+          echo "Release channel: $channel"
+          node scripts/release/release-gate.cjs --platform web --channel "$channel" \
+            --build "${{ github.run_number }}" --commit "$GITHUB_SHA" --branch "$GITHUB_REF_NAME" \
+            --checks "typecheck=pass,lint=${{ steps.audit.outputs.status }},unitTests=${{ steps.audit.outputs.status }},integrationTests=${{ steps.audit.outputs.status }}" \
+            --workflow "Build Atlas web (PWA)" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --manifest-out release-manifest.json --notes-out release-notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-release-manifest-web
+          path: |
+            release-manifest.json
+            release-notes.md
+          retention-days: 14
       - name: WebGPU engine (software GPU; informational, does not block)
         continue-on-error: true
         working-directory: web
@@ -106,7 +144,9 @@ jobs:
         if: always()
         with:
           name: atlas-web-smoke
-          path: web/smoke.png
+          path: |
+            web/smoke.png
+            web/nearby-smoke.png
           if-no-files-found: ignore
           retention-days: 7
 
@@ -124,10 +164,21 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           name: atlas-web
           path: site
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlas-release-manifest-web
+          path: manifest
+      - name: Validate web release manifest
+        run: |
+          set -euo pipefail
+          expected=stable
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.preview }}" = "true" ]; then expected=preview; fi
+          node scripts/release/release-gate.cjs --validate-only manifest/release-manifest.json --channel "$expected"
       - name: Add the files GitHub Pages wants
         run: |
           touch site/.nojekyll

@@ -1,4 +1,4 @@
-import type { Agent } from '../stores/agentStore';
+import type { Agent } from '../agents/agentTypes';
 import { CODER_AGENT_ID, CODER_CORE_TOOLS } from './codingChat';
 import { CODER_PROMPT } from './coderPrompt';
 
@@ -12,7 +12,7 @@ export const CODER_AGENT: Agent = {
   systemPrompt: CODER_PROMPT,
   temperature: 0.2,
   skills: ['frontend-design', 'git-playbook'],
-  enabledTools: [...CODER_CORE_TOOLS, 'write_file', 'remember', 'plan_worktree', 'pr_checklist', 'build_gate_plan', 'draft_coding_rule', 'debug_code', 'work_plan', 'read_tool_output', 'capture_api'],
+  enabledTools: [...CODER_CORE_TOOLS, 'remember', 'plan_worktree', 'pr_checklist', 'build_gate_plan', 'draft_coding_rule', 'debug_code', 'work_plan', 'read_tool_output', 'capture_api'],
   createdAt: at,
   updatedAt: at,
 };

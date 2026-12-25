@@ -17,6 +17,7 @@ import { sectionColor } from '../theme/appearance';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { triggerHaptic } from '../services/haptics';
 import { useAppStore } from '../stores';
+import { GlobalNewChatFab, useMainTabFab } from './GlobalNewChatFab';
 import { createSpotlightSteps } from '../components/onboarding/spotlightConfig';
 import {
   OnboardingScreen,
@@ -57,6 +58,7 @@ import {
 } from '../screens';
 import { KnowledgeScreen } from '../knowledge/KnowledgeScreen';
 import { BackupScreen } from '../screens/BackupScreen';
+import { ModelHubScreen } from '../settings/ModelHubScreen';
 import { AssistantAccessScreen } from '../screens/AssistantAccessScreen';
 import { BackgroundSettingsScreen } from '../screens/BackgroundSettingsScreen';
 import { TranslatorScreen } from '../translator/TranslatorScreen';
@@ -74,6 +76,8 @@ import { CodingRulesScreen } from '../coding/CodingRulesScreen';
 import { LearningPathScreen } from '../study/LearningPathScreen';
 import { ResumeToolsScreen } from '../resume/ResumeToolsScreen';
 import { WideNavLayout, HIDDEN_BAR } from './WideNavLayout';
+import { currentTarget } from '../platform/featureSupport';
+import { DesktopHomeScreen } from '../windowsHost/DesktopHomeScreen';
 import { AccountingImportScreen } from '../accounting/AccountingImportScreen';
 import { TrailScreen } from '../trail/TrailScreen';
 import { CurrencyScreen } from '../currency/CurrencyScreen';
@@ -94,6 +98,7 @@ import { ScoreEditorScreen } from '../screens/ScoreEditorScreen';
 import { ComposeScreen } from '../screens/ComposeScreen';
 import { ReadAloudScreen } from '../screens/ReadAloudScreen';
 import { VoiceLabScreen } from '../screens/VoiceLabScreen';
+import { QualityChecklistScreen } from '../screens/QualityChecklistScreen';
 import { SelfCheckScreen } from '../screens/SelfCheckScreen';
 import { DrugReferenceScreen } from '../screens/DrugReferenceScreen';
 import { BrowserScreen } from '../screens/BrowserScreen';
@@ -125,6 +130,7 @@ import { CallScreen } from '../language/CallScreen';
 import { CrosswordScreen } from '../language/CrosswordScreen';
 import { SearchScreen } from '../search/SearchScreen';
 import { SkillsScreen } from '../skills/SkillsScreen';
+import { OutreachScreen } from '../outreach/OutreachScreen';
 import { ScheduledTasksRoute } from '../tasks/TaskCenterScreen';
 import { GitHubScreen } from '../screens/GitHubScreen';
 import { ApprovalsScreen } from '../screens/ApprovalsScreen';
@@ -140,6 +146,7 @@ import { NoiseMeterScreen } from '../screens/NoiseMeterScreen';
 import { MetalDetectorScreen } from '../screens/MetalDetectorScreen';
 import { PedometerScreen } from '../screens/PedometerScreen';
 import { FieldGuidesScreen } from '../screens/FieldGuidesScreen';
+import { FONT_SIZE } from '../constants';
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -197,6 +204,8 @@ const mainTabsStyles = StyleSheet.create({
 
 const AdaptiveHomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const mode = useAppStore(s => s.settings.appearance?.layoutMode ?? 'standard');
+  // Windows gets its own compact desktop dashboard, whatever home layout mode the phone setting holds.
+  if (currentTarget() === 'windows') return <DesktopHomeScreen navigation={navigation} />;
   if (mode === 'standard') return <HomeScreen navigation={navigation} />;
   return <QuickHomeScreen navigation={navigation} mode={mode} />;
 };
@@ -247,13 +256,14 @@ const MainTabs: React.FC = () => {
       paddingTop: density === 'compact' ? 4 : density === 'spacious' ? 13 : 10,
       ...shadows.medium,
     };
-
+  const fab = useMainTabFab(visible, (id) => !!TAB_PAGES[id as NavItemId], desktopNav);
   return (
     <View style={mainTabsStyles.container}>
       <Tab.Navigator
         // Start on the first shown tab that is a real page (a shortcut has no page of its own).
-        initialRouteName={(NAV_ITEMS.find((i) => visible.includes(i.id) && TAB_PAGES[i.id]) ?? NAV_ITEMS[0]).route as keyof MainTabParamList}
+        initialRouteName={fab.initialTab as keyof MainTabParamList}
         backBehavior="history"
+        screenListeners={({ route }) => ({ focus: () => fab.onTabFocus(route.name) })}
         screenOptions={({ route }) => ({
           headerShown: false,
           animation: still ? 'none' : 'fade',
@@ -267,8 +277,8 @@ const MainTabs: React.FC = () => {
           tabBarIcon: ({ focused }) => renderTabBarIcon(route.name, focused),
           sceneStyle: readableContentStyle(),
           tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: '500' as const,
+            fontSize: FONT_SIZE.caption,
+            fontWeight: '400' as const,
           },
         })}
       >
@@ -308,6 +318,7 @@ const MainTabs: React.FC = () => {
           );
         })}
       </Tab.Navigator>
+      <GlobalNewChatFab show={fab.show} bottom={navigationRail ? Math.max(insets.bottom, 16) + 12 : tabBarHeight + 16} />
     </View >
   );
 };
@@ -409,6 +420,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Compass" component={CompassScreen} />
         <RootStack.Screen name="Maps" component={MapsScreen} />
         <RootStack.Screen name="AtlasHub" component={AtlasHubScreen} />
+        <RootStack.Screen name="ModelHub" component={ModelHubScreen} />
         <RootStack.Screen name="MyModels" component={MyModelsScreen} />
         <RootStack.Screen name="ModelTest" component={ModelTestScreen} />
         <RootStack.Screen name="DailyBrief" component={DailyBriefScreen} />
@@ -425,6 +437,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Crossword" component={CrosswordScreen} />
         <RootStack.Screen name="Search" component={SearchScreen} />
         <RootStack.Screen name="Skills" component={SkillsScreen} />
+        <RootStack.Screen name="Outreach" component={OutreachScreen} />
         <RootStack.Screen name="Schedule" component={ScheduledTasksRoute} />
         <RootStack.Screen name="GitHub" component={GitHubScreen} />
         <RootStack.Screen name="Approvals" component={ApprovalsScreen} />
@@ -455,6 +468,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Compose" component={ComposeScreen as any} options={{ headerShown: false }} />
         <RootStack.Screen name="ReadAloud" component={ReadAloudScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="VoiceLab" component={VoiceLabScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="QualityChecklist" component={QualityChecklistScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="SelfCheck" component={SelfCheckScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="DrugReference" component={DrugReferenceScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Browser" component={BrowserScreen} options={{ headerShown: false }} />

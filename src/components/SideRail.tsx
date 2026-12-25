@@ -16,6 +16,8 @@ interface Props {
   onOpenProjects: () => void;
   /** Optional: when given, a coding mode button is shown. */
   onCodingMode?: () => void;
+  /** Optional: when given, an Agent mode button is shown. */
+  onAgentMode?: () => void;
   /** Optional width in points (the Windows app lets the person drag it). */
   width?: number;
   /** Optional wrapper for each recent chat, such as a right-click menu in the Windows app. */
@@ -29,7 +31,7 @@ interface Props {
 }
 
 /** Left rail for wide screens: new chat, projects, coding mode, and the most recent chats. Renders nothing on phones. */
-export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProjects, onCodingMode, width, wrapChat, extra, footer, embedded = false }) => {
+export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProjects, onCodingMode, onAgentMode, width, wrapChat, extra, footer, embedded = false }) => {
   const { colors } = useTheme();
   const { isWide } = useWideLayout();
   const conversations = useChatStore((s) => s.conversations);
@@ -58,6 +60,12 @@ export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProject
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Coding mode" onPress={onCodingMode} style={styles.item} testID="side-rail-coding">
           <Icon name="code" size={16} color={colors.textSecondary} />
           <Text style={[styles.itemText, { color: colors.text }]}>Coding mode</Text>
+        </TouchableOpacity>
+      ) : null}
+      {onAgentMode ? (
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Agent mode" onPress={onAgentMode} style={styles.item} testID="side-rail-agent">
+          <Icon name="cpu" size={16} color={colors.textSecondary} />
+          <Text style={[styles.itemText, { color: colors.text }]}>Agent mode</Text>
         </TouchableOpacity>
       ) : null}
       {extra}

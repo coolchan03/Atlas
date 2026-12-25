@@ -17,6 +17,8 @@ export interface ModelFailure {
   severity: ModelFailureSeverity;
   title: string;
   message: string;
+  /** The chat this failure belongs to; the card shows it only while that chat is open. Unset = every chat. */
+  conversationId?: string | null;
   /** When set, the card shows a Retry button that runs this. */
   onRetry?: () => void;
   /** Insufficient-memory failure → the card adds "close other apps to free RAM". */

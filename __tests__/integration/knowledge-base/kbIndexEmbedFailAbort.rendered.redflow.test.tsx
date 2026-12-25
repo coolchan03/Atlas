@@ -67,6 +67,7 @@ describe('KB index embed-failure ABORT (rendered, red-flow)', () => {
 
     // Real gesture: attach the document → the whole real index+embed pipeline runs and the embed OOMs.
     rtl.fireEvent.press(view.getByText('Add Document'));
+    rtl.fireEvent.press(view.getByTestId('menu-files-device'));
 
     // 1. A CLEAR error is surfaced ON THE SCREEN (not a vanished OS alert): an error card that names the doc.
     await rtl.waitFor(() => { expect(view.queryByTestId('kb-index-error-card')).not.toBeNull(); }, { timeout: 6000 });
@@ -102,6 +103,7 @@ describe('KB index embed-failure ABORT (rendered, red-flow)', () => {
     await rtl.waitFor(() => { expect(view.queryByText('No documents yet')).not.toBeNull(); });
 
     rtl.fireEvent.press(view.getByText('Add Document'));
+    rtl.fireEvent.press(view.getByTestId('menu-files-device'));
 
     // Happy inverse: the doc indexes and appears; no error surface is shown.
     await rtl.waitFor(() => { expect(view.queryByText('report.txt')).not.toBeNull(); }, { timeout: 6000 });

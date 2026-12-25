@@ -3,8 +3,9 @@ import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Card } from '../../components';
 import { useTheme } from '../../theme';
 import { restoreFromTrash, trashItemRecoverable, TRASH_DAYS, useTrash } from '../../trash/trash';
+import { FONT_SIZE } from '../../constants';
 
-/** Chats and courses deleted in the last days, with Restore. Protected and private items are never listed (their deletion is permanent). */
+/** Chats, courses, projects and agents deleted in the last days, with Restore. Protected and private items are never listed (their deletion is permanent). */
 export const RecentlyDeletedSection: React.FC = () => {
   const { colors } = useTheme();
   const items = useTrash((s) => s.items);
@@ -19,7 +20,7 @@ export const RecentlyDeletedSection: React.FC = () => {
       <Text style={[styles.note, { color: colors.textSecondary }]}>Kept for {TRASH_DAYS} days, then gone for good. Locked and private items are not kept.</Text>
       {items.map((i) => {const allowed=trashItemRecoverable(i);const label=allowed?i.title:'Restricted item';return (
         <View key={i.id} style={styles.row} testID={`trash-${i.id}`}>
-          <Text style={[styles.grow, { color: colors.text }]} numberOfLines={1}>{i.kind === 'chat' ? 'Chat' : 'Course'}: {label}</Text>
+          <Text style={[styles.grow, { color: colors.text }]} numberOfLines={1}>{KIND_LABEL[i.kind]}: {label}</Text>
           <TouchableOpacity style={styles.button} accessibilityRole="button" disabled={!allowed} accessibilityLabel={`Restore ${label}`} testID={`trash-restore-${i.id}`}
             onPress={() => { const why = restoreFromTrash(i.id); if (why) Alert.alert('Not restored', why); }}>
             <Text style={{ color: colors.primary }}>Restore</Text>
@@ -34,9 +35,11 @@ export const RecentlyDeletedSection: React.FC = () => {
   );
 };
 
+const KIND_LABEL = { chat: 'Chat', course: 'Course', project: 'Project', agent: 'Agent' } as const;
+
 const styles = StyleSheet.create({
   card: { marginHorizontal: 16, marginBottom: 12 },
-  title: { fontSize: 16 },
+  title: { fontSize: FONT_SIZE.subtitle },
   note: { marginTop: 4, marginBottom: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
   grow: { flex: 1 },

@@ -26,6 +26,10 @@ on:
         description: 'Attach the installer, portable exe and zip to a GitHub release'
         type: boolean
         default: false
+      preview:
+        description: 'With publish: publish as a preview (beta) build, marked pre-release and kept off the stable update feed'
+        type: boolean
+        default: false
 
 concurrency:
   group: atlas-windows-${{ github.ref }}
@@ -106,6 +110,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -181,7 +186,7 @@ jobs:
         working-directory: desktop
         shell: bash
         run: |
-          npx electron-builder --win nsis portable zip --publish never
+          npx electron-builder --win nsis portable zip --publish never -c.extraMetadata.atlasBuild=${{ github.run_number }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Mark the zip as the flash-drive copy
@@ -204,6 +209,38 @@ jobs:
       - name: List the outputs
         shell: bash
         run: ls -la desktop/dist
+      - name: Read the Core Audit result for this commit
+        id: audit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh run list -R "$GITHUB_REPOSITORY" --workflow atlas-core-audit.yml --commit "$GITHUB_SHA" --json databaseId,status,conclusion --limit 10 > core-audit.json
+          status="$(node -e "const r=require('./core-audit.json'); const ok=Array.isArray(r)&&r.some(x=>x.status==='completed'&&x.conclusion==='success'); console.log(ok?'pass':'not-run')")"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - name: Generate release manifest and gate publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          channel=developer
+          if [ "${{ inputs.publish }}" = "true" ]; then
+            if [ "${{ inputs.preview }}" = "true" ]; then channel=preview; else channel=stable; fi
+          fi
+          echo "Release channel: $channel"
+          node scripts/release/release-gate.cjs --platform windows --channel "$channel" \
+            --build "${{ github.run_number }}" --commit "$GITHUB_SHA" --branch "$GITHUB_REF_NAME" \
+            --checks "typecheck=${{ steps.audit.outputs.status }},lint=${{ steps.audit.outputs.status }},unitTests=${{ steps.audit.outputs.status }},integrationTests=pass" \
+            --workflow "Build Atlantis for Windows" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --manifest-out release-manifest.json --notes-out release-notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-release-manifest-windows
+          path: |
+            release-manifest.json
+            release-notes.md
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: atlas-windows
@@ -226,12 +263,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
+          test -f release-manifest.json
+          test -f release-notes.md
           VERSION=$(node -p "require('./desktop/package.json').version")
           TAG="atlas-windows-${VERSION}-${{ github.run_number }}"
-          FILES="desktop/dist/*.exe desktop/dist/*.zip desktop/dist/latest.yml desktop/dist/*.blockmap"
-          NOTES="Windows installer, portable exe and flash-drive zip. Install the Setup exe, or run the Portable exe with no install. To run Atlantis from a flash drive, unzip the FlashDrive zip onto the drive and run Atlantis.exe there: chats, models and settings stay in the AtlasData folder beside it. The AI engine (llama.cpp) is bundled; download a model inside the app."
-          # --latest=false: the Android app's updater reads /releases/latest and must keep finding the Android build there.
-          gh release create "$TAG" --latest=false --target "${{ github.sha }}" --title "Atlantis for Windows ${VERSION} (build ${{ github.run_number }})" --notes "$NOTES" $FILES
-          # The installed Windows app looks for updates here, and only here (see desktop/package.json "publish").
-          gh release delete atlas-windows-latest --yes --cleanup-tag || true
-          gh release create atlas-windows-latest --latest=false --target "${{ github.sha }}" --title "Atlantis for Windows (latest)" --notes "$NOTES This release is replaced by every Windows build; the app checks it for updates." $FILES
+          FILES="desktop/dist/*.exe desktop/dist/*.zip desktop/dist/latest.yml desktop/dist/*.blockmap release-manifest.json release-notes.md"
+          if [ "${{ inputs.preview }}" = "true" ]; then
+            # A preview build is a pre-release and does not replace the stable update feed.
+            gh release create "$TAG" --latest=false --prerelease --target "${{ github.sha }}" --title "Atlantis for Windows ${VERSION} (preview build ${{ github.run_number }})" --notes-file release-notes.md $FILES
+          else
+            # --latest=false: the Android app's updater reads /releases/latest and must keep finding the Android build there.
+            gh release create "$TAG" --latest=false --target "${{ github.sha }}" --title "Atlantis for Windows ${VERSION} (build ${{ github.run_number }})" --notes-file release-notes.md $FILES
+            # The installed Windows app looks for updates here, and only here (see desktop/package.json "publish").
+            gh release delete atlas-windows-latest --yes --cleanup-tag || true
+            gh release create atlas-windows-latest --latest=false --target "${{ github.sha }}" --title "Atlantis for Windows (latest)" --notes-file release-notes.md $FILES
+          fi

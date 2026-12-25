@@ -204,7 +204,12 @@ export const useHomeScreen = (navigation: HomeScreenNavigationProp) => {
   const activeImageModel = activeRemoteImageModel || downloadedImageModels.find((m) => m.id === activeImageModelId) || null;
   const hideLocked = useChatPrefs(s => s.hideLockedChats);
   const vaultOpen = useVaultSession(s => s.open);
-  const recentConversations = visibleConversations(conversations, hideLocked, vaultOpen).filter(c => !c.isArchived).slice(0, 4);
+  // Most recently used first: a new message updates a chat's updatedAt but does not reorder the store list.
+  const recentConversations = visibleConversations(conversations, hideLocked, vaultOpen)
+    .filter(c => !c.isArchived)
+    .slice()
+    .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
+    .slice(0, 4);
 
   // Get all remote text models — includes vision-language models since they do text generation too
   const remoteTextModels: RemoteModel[] = remoteServers.flatMap(server =>

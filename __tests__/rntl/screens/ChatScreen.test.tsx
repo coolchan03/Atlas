@@ -1038,6 +1038,17 @@ describe('ChatScreen', () => {
       expect(input).toBeTruthy();
     });
 
+    it('offers one-tap New chat on an open conversation and resets to a fresh chat', () => {
+      const { conversationId } = setupFullChat();
+      mockRoute.params = { conversationId };
+      const { getByTestId } = renderChatScreen();
+      const fab = getByTestId('chat-new-chat-fab');
+      expect(fab.props.accessibilityLabel).toBe('New chat');
+      fireEvent.press(fab);
+      expect(useChatStore.getState().activeConversationId).toBeNull();
+      expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
+    });
+
     it('shows NoModelScreen when no model selected', () => {
       // Setup with no active model
       useAppStore.setState({
@@ -1086,6 +1097,7 @@ describe('ChatScreen', () => {
         isStreaming: true,
         streamingForConversationId: conversationId,
       });
+      mockRoute.params = { conversationId };
 
       const { getByTestId } = renderChatScreen();
       expect(getByTestId('stop-button')).toBeTruthy();
@@ -1216,6 +1228,7 @@ describe('ChatScreen', () => {
       const generatingState = {
         ...mockImageGenState,
         isGenerating: true,
+        conversationId,
         progress: { step: 5, totalSteps: 20 },
       };
       (imageGenerationService.getState as jest.Mock).mockReturnValue(generatingState);
@@ -1460,11 +1473,13 @@ describe('ChatScreen', () => {
   // ============================================================================
   describe('image generation progress', () => {
     it('shows image generation progress indicator when generating', () => {
-      setupFullChat();
+      const { conversationId } = setupFullChat();
+      mockRoute.params = { conversationId };
 
       const generatingState = {
         ...mockImageGenState,
         isGenerating: true,
+        conversationId,
         progress: { step: 5, totalSteps: 20 },
         status: 'Generating…',
       };
@@ -1481,11 +1496,13 @@ describe('ChatScreen', () => {
     });
 
     it('shows "Refining Image" when preview is available', () => {
-      setupFullChat();
+      const { conversationId } = setupFullChat();
+      mockRoute.params = { conversationId };
 
       const generatingState = {
         ...mockImageGenState,
         isGenerating: true,
+        conversationId,
         progress: { step: 10, totalSteps: 20 },
         previewPath: 'file:///preview.png',
       };
@@ -2141,6 +2158,7 @@ describe('ChatScreen', () => {
       const generatingState = {
         ...mockImageGenState,
         isGenerating: true,
+        conversationId,
         progress: { step: 5, totalSteps: 20 },
       };
       (imageGenerationService.getState as jest.Mock).mockReturnValue(generatingState);

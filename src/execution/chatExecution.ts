@@ -1,0 +1,239 @@
+/**
+ * Connects chat turns and Goal Mode rounds to the durable ledger. Before a tool runs its intent is saved;
+ * after it finishes a completion receipt is saved. When a recovered job is resumed, an action tool that
+ * already has a committed receipt for the same tool and arguments is not run again.
+ */
+import type { ToolCall, ToolResult } from '../services/tools/types';
+import { classifyTool } from '../services/tools/toolPolicy';
+import { executionLedger, createDurableJob } from './index';
+import { clipText, committedReceipt, hasPendingReconciliation, hashInput, isIrreversibleTool, isSideEffectTool, pendingReconciliationSteps } from './ledgerCore';
+import { bindOutputStashJob } from '../services/tools/outputStash';
+import { goalElapsedMs, type ChatGoal } from '../goals/goal';
+import type { JobStatus } from './types';
+
+const activeJobs = new Map<string, string>();
+let stepSequence = 0;
+
+export function activeJobIdFor(chatId: string | undefined): string | undefined {
+  return chatId ? activeJobs.get(chatId) : undefined;
+}
+
+export function clearActiveJobFor(chatId: string): void {
+  activeJobs.delete(chatId);
+}
+
+/** Moves a chat's active ledger job to another job (for example when a chat turn starts working on a goal). */
+export function activateChatJob(chatId: string, jobId: string): void {
+  activeJobs.set(chatId, jobId);
+}
+
+/** Closes a ledger job that was replaced by another one, so it does not stay "running" forever. */
+export async function retireChatJob(jobId: string, note: string): Promise<void> {
+  try {
+    const job = await executionLedger.getJob(jobId);
+    if (!job || !['queued', 'running', 'paused', 'waiting_approval'].includes(job.status)) return;
+    await executionLedger.updateJob(jobId, { status: 'done', activity: undefined, note });
+  } catch { /* ledger bookkeeping only */ }
+}
+
+export interface BeginExecutionInput {
+  chatId: string;
+  jobId?: string;
+  kind: 'chat' | 'goal';
+  title: string;
+  background?: string;
+  agentId?: string;
+  projectId?: string;
+  budget?: import('./types').JobBudget;
+}
+
+/**
+ * Starts or continues the ledger job for this chat turn. A recovered/paused job gets `resumedAt`, which
+ * turns on side-effect dedupe. Returns the job id, or undefined when the ledger is unavailable.
+ */
+export async function beginChatExecution(input: BeginExecutionInput): Promise<string | undefined> {
+  if (!input.chatId) return undefined;
+  try {
+    const id = input.jobId ?? `chat:${input.chatId}:${Date.now().toString(36)}:${stepSequence += 1}`;
+    const existing = await executionLedger.getJob(id);
+    if (!existing) {
+      await createDurableJob({
+        id, kind: input.kind, title: input.title, budget: input.budget,
+        owner: { chatId: input.chatId, ...(input.agentId ? { agentId: input.agentId } : {}), ...(input.projectId ? { projectId: input.projectId } : {}) },
+        ...(input.background ? { background: input.background } : {}),
+      });
+      await executionLedger.updateJob(id, { status: 'running' });
+    } else if (hasPendingReconciliation(existing)) {
+      // Keep the job blocked for review. The active job id stays bound so no tool can bypass the ledger.
+      activeJobs.set(input.chatId, id);
+      return id;
+    } else if (existing.status === 'paused' || existing.status === 'blocked') {
+      const grantId = existing.approval?.state === 'approved' ? existing.approval.grantId : undefined;
+      await executionLedger.resumeJob(id, grantId ? { grantId } : {});
+    } else if (existing.status === 'queued') {
+      await executionLedger.updateJob(id, { status: 'running' });
+    }
+    activeJobs.set(input.chatId, id);
+    return id;
+  } catch { return undefined; }
+}
+
+/** Ends the turn's job with truthful status. A job still waiting for approval is left waiting; a recovered request times it out later. */
+export async function finishChatExecution(chatId: string, jobId: string | undefined, result: { status: 'done' | 'paused' | 'stopped' | 'failed' | 'blocked'; note?: string }): Promise<void> {
+  const { status, note } = result;
+  activeJobs.delete(chatId);
+  if (!jobId) return;
+  try {
+    const job = await executionLedger.getJob(jobId);
+    if (!job || job.status === 'waiting_approval') return;
+    if (hasPendingReconciliation(job)) {
+      await executionLedger.updateJob(jobId, { status: 'blocked', activity: undefined, note: job.note ?? 'Stopped for review: an external action may have completed before the app closed.' });
+      return;
+    }
+    await executionLedger.updateJob(jobId, { status, activity: undefined, ...(note ? { note } : {}), ...(status === 'paused' ? { recoveredAt: undefined } : {}) });
+  } catch { /* ledger failures must not break chat */ }
+}
+
+/** The cached result for a committed side effect in a resumed job. */
+function reusedResult(toolCall: ToolCall, summary: string): ToolResult {
+  return { ...(toolCall.id ? { toolCallId: toolCall.id } : {}), name: toolCall.name, status: 'ok', content: `[Not run again: this exact action already completed earlier in this job.]\n${summary}`, durationMs: 0 };
+}
+
+function argsPreview(args: Record<string, unknown> | undefined): string {
+  try { return clipText(JSON.stringify(args ?? {}), 300); } catch { return '{}'; }
+}
+
+/** A truthful failed result for a call that was held back for review and never run. */
+function reconciliationResult(toolCall: ToolCall, reason: string): ToolResult {
+  return {
+    ...(toolCall.id ? { toolCallId: toolCall.id } : {}), name: toolCall.name, status: 'error',
+    error: reason, content: '', durationMs: 0,
+  };
+}
+
+/** Turns a pending review into a truthful error result before more tools run. */
+async function pendingReviewResult(toolCall: ToolCall, jobId: string, job: import('./types').DurableJob): Promise<ToolResult | null> {
+  if (!hasPendingReconciliation(job)) return null;
+  const first = pendingReconciliationSteps(job)[0];
+  const reason = first.pendingReason ?? 'An external action may have completed before the app closed. Check it and record the outcome before running more tools. This action was not run.';
+  await executionLedger.updateJob(jobId, { status: 'blocked', activity: undefined, note: reason }).catch(() => undefined);
+  return reconciliationResult(toolCall, reason);
+}
+
+/** A thrown irreversible step is now pending reconciliation. Tell the model plainly and keep the job blocked. */
+async function failedStepResult(toolCall: ToolCall, jobId: string): Promise<ToolResult | null> {
+  const after = await executionLedger.getJob(jobId).catch(() => undefined);
+  if (!after || !hasPendingReconciliation(after)) return null;
+  const first = pendingReconciliationSteps(after)[0];
+  return reconciliationResult(toolCall, first?.pendingReason ?? 'The action outcome is unknown. Check it before trying again. This action was not run.');
+}
+
+/**
+ * Wraps one tool call with ledger intent/receipt recording. A resumed job skips a side-effecting tool
+ * whose exact call already has a committed receipt. A ledger failure falls back to running the tool.
+ */
+export async function runRecordedToolCall(toolCall: ToolCall, chatId: string | undefined, run: () => Promise<ToolResult>): Promise<ToolResult> {
+  const jobId = activeJobIdFor(chatId);
+  if (!jobId) return run();
+  let job: import('./types').DurableJob | undefined;
+  try { job = await executionLedger.getJob(jobId); } catch { return run(); }
+  if (!job) return run();
+  stepSequence += 1;
+  const argsHash = hashInput(toolCall.arguments ?? {});
+  const stepId = `tool-${stepSequence}-${argsHash.slice(0, 6)}`;
+  const sideEffect = isSideEffectTool(toolCall.name, toolCall.arguments);
+  const resumed = job.resumedAt !== undefined || job.recoveredAt !== undefined;
+  const dedupeKey = `${toolCall.name}:${argsHash}`;
+  const pending = await pendingReviewResult(toolCall, jobId, job);
+  if (pending) return pending;
+  if (sideEffect && resumed) {
+    const done = committedReceipt(job, dedupeKey);
+    if (done) return reusedResult(toolCall, done.summary);
+  }
+  const risk = (() => { try { return classifyTool(toolCall.name, toolCall.arguments); } catch { return 'unknown'; } })();
+  bindOutputStashJob(jobId);
+  try {
+    // Never fall back to calling run() again here: if the action already ran, a second call would repeat the side effect.
+    const outcome = await executionLedger.runStepOnce(jobId, {
+      // The step key is unique per call; a side effect also stores the canonical tool+args key on its receipt for resumed dedupe.
+      id: stepId, title: `${toolCall.name} (${risk})`, tool: toolCall.name, idempotencyKey: `${jobId}:${stepId}`,
+      ...(sideEffect ? { receiptKey: dedupeKey } : {}), argsHash, argsPreview: argsPreview(toolCall.arguments),
+      irreversible: isIrreversibleTool(toolCall.name, toolCall.arguments),
+    }, async () => {
+      const result = await run();
+      const ref = /kept as "(out-\d+)"/.exec(result.content)?.[1];
+      return {
+        value: result, ok: result.status === 'ok',
+        summary: clipText(result.content || result.error || result.status || 'Done', 1500),
+        output: clipText(result.content ?? '', 2000), ...(ref ? { outputRef: ref } : {}),
+      };
+    });
+    if (outcome.blocked) return reconciliationResult(toolCall, outcome.reason ?? 'This action waits for review. It was not run.');
+    if (outcome.reused) return reusedResult(toolCall, outcome.receipt?.summary ?? '');
+    return (outcome.value as ToolResult | undefined) ?? { ...(toolCall.id ? { toolCallId: toolCall.id } : {}), name: toolCall.name, content: outcome.receipt?.summary ?? 'Done', status: 'ok', durationMs: 0 };
+  } catch (error) {
+    const reviewed = await failedStepResult(toolCall, jobId);
+    if (reviewed) return reviewed;
+    throw error;
+  } finally {
+    bindOutputStashJob(undefined);
+  }
+}
+
+/** Stable ledger job id for one goal (a new goal gets a new id because createdAt changes). */
+export const goalJobId = (chatId: string, createdAt: number): string => `goal:${chatId}:${createdAt}`;
+
+/** Starts or resumes the ledger job for an active goal. */
+export async function ensureGoalExecution(chatId: string, goal: ChatGoal, background?: string): Promise<string | undefined> {
+  const budget = goal.budget;
+  return beginChatExecution({
+    chatId, jobId: goalJobId(chatId, goal.createdAt), kind: 'goal', title: `Goal: ${goal.text}`,
+    ...(background ? { background } : {}),
+    ...(budget ? { budget: { maxSteps: budget.maxRounds, maxDurationMs: budget.maxDurationMs, ...(budget.maxToolCalls !== undefined ? { maxToolCalls: budget.maxToolCalls } : {}) } } : {}),
+  });
+}
+
+function goalJobStatus(goal: ChatGoal): JobStatus {
+  if (goal.status === 'active') return goal.nextRoundAt ? 'paused' : 'running';
+  if (goal.status === 'paused') return 'paused';
+  if (goal.status === 'done') return 'done';
+  return 'blocked';
+}
+
+/** Copies goal progress, budget and evidence into its ledger job. Never throws. */
+export async function updateGoalExecution(chatId: string, goal: ChatGoal, jobId?: string): Promise<void> {
+  try {
+    const id = jobId ?? goalJobId(chatId, goal.createdAt);
+    const existing = await executionLedger.getJob(id);
+    if (!existing) await ensureGoalExecution(chatId, goal);
+    const budget = goal.budget;
+    const status = goalJobStatus(goal);
+    const patch: Partial<import('./types').DurableJob> = {
+      title: `Goal: ${goal.text}`, status,
+      usage: { steps: goal.rounds, toolCalls: goal.toolCalls ?? 0, tokens: existing?.usage.tokens ?? 0 },
+      checkpoint: { rounds: goal.rounds, toolCalls: goal.toolCalls ?? 0, elapsedMs: goalElapsedMs(goal), goalStatus: goal.status },
+      activity: status === 'running' ? `Goal round ${goal.rounds + 1}` : undefined,
+      note: goal.note || undefined,
+      result: goal.status === 'done' ? goal.note : undefined,
+      evidence: goal.status === 'done' ? [...(goal.evidence ?? []), goal.note].filter(Boolean) : existing?.evidence,
+      ...(budget ? { budget: { maxSteps: budget.maxRounds, maxDurationMs: budget.maxDurationMs, ...(budget.maxToolCalls !== undefined ? { maxToolCalls: budget.maxToolCalls } : {}) } } : {}),
+    };
+    await executionLedger.updateJob(id, patch);
+  } catch { /* ledger failures must not change goal behaviour */ }
+}
+
+/** Saves a goal round checkpoint (round number and the answer that led to another round) before continuing. */
+export async function checkpointGoalRound(chatId: string, goal: ChatGoal, answer: string): Promise<void> {
+  try {
+    const id = goalJobId(chatId, goal.createdAt);
+    if (!(await executionLedger.getJob(id))) return;
+    await executionLedger.saveCheckpoint(id, { round: goal.rounds, answer: clipText(answer, 600), savedAt: Date.now() });
+  } catch { /* checkpoint is best-effort */ }
+}
+
+/** A short boot line for the job bar: last activity and whether it can continue in background. */
+export function chatJobSummary(jobId: string): string {
+  const job = executionLedger.peekJob(jobId);
+  if (!job) return '';
+  return `${job.title}: ${job.status.replace('_', ' ')}${job.activity ? ` · ${job.activity}` : ''}`;
+}

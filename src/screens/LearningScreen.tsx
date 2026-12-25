@@ -10,7 +10,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
-import { TYPOGRAPHY, SPACING } from '../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { useAgentStore } from '../stores/agentStore';
 import { NO_AGENT, isNoAgent, setLessons, expertName } from '../learning/agents';
 import { shareReports as shareReportsOf } from '../learning/lessonsFile';
@@ -35,11 +35,11 @@ import { phaseOf } from '../learning/phase';
 import { whatToTry } from '../utils/whatToTry';
 import { LearningPathSection } from '../study/LearningPathSection';
 import { HUE, ON_COLOR } from '../design/hues';
-const literalStyles = StyleSheet.create({
-  s1: { marginTop: 0 },
-  s2: { fontWeight: '700' },
-  s3: { marginTop: 6 },
-  s4: { marginTop: 8, alignSelf: 'flex-start' },
+const uiStyles = StyleSheet.create({
+  flushTop: { marginTop: 0 },
+  textRegular: { fontWeight: '400' },
+  topSmall: { marginTop: 6 },
+  buttonTop: { marginTop: SPACING.sm, alignSelf: 'flex-start' },
 });
 
 
@@ -422,10 +422,10 @@ export const LearningScreen: React.FC = () => {
             <Switch value={showLessons} onValueChange={(v) => updateSettings({ showLessonsUsed: v })} testID="show-lessons-used" />
           </View>
       <Text style={styles.label}>Mode</Text>
-      <View style={[styles.row, literalStyles.s1]}>
+      <View style={[styles.row, uiStyles.flushTop]}>
         {([['keep', 'Keep learning', 'Lessons go into the agent; checked answers are saved to the project'], ['session', 'Practice session', 'Temporary: nothing changes unless you tap Keep at the end']] as const).map(([m, t, d]) => (
           <TouchableOpacity key={m} disabled={running} onPress={() => setConfig(agentId, { mode: m })} style={[styles.modeCard, cfg.mode === m && { borderColor: colors.primary }]}>
-            <Text style={[styles.chipText, literalStyles.s2]}>{t}</Text>
+            <Text style={[styles.chipText, uiStyles.textRegular]}>{t}</Text>
             <Text style={styles.counts}>{d}</Text>
           </TouchableOpacity>
         ))}
@@ -503,7 +503,7 @@ export const LearningScreen: React.FC = () => {
           </View>
         );
       })}
-      <View style={[styles.row, literalStyles.s3]}>
+      <View style={[styles.row, uiStyles.topSmall]}>
         <TextInput style={[styles.input, styles.grow]} value={newQ} onChangeText={setNewQ} placeholder="Add your own question" placeholderTextColor={colors.textMuted} />
         <TouchableOpacity onPress={() => { if (newQ.trim()) { addItems(agentId, [newItem(newQ, st?.round || 1, 'approved')]); setNewQ(''); } }} style={styles.smallBtn}><Text style={styles.smallBtnText}>Add</Text></TouchableOpacity>
         <TouchableOpacity onPress={askReport} style={styles.smallBtn} accessibilityRole="button" accessibilityLabel="Ask this as a report that the judge and manager review" testID="learning-ask-report"><Text style={styles.smallBtnText}>Ask as a report</Text></TouchableOpacity>
@@ -514,7 +514,7 @@ export const LearningScreen: React.FC = () => {
         <View style={styles.statusBox}>
           <Text style={styles.statusText}>This practice session</Text>
           <Text style={styles.counts}>{st?.notes?.length ?? 0} checked answers{st?.sessionLessons ? `\nLessons so far:\n${st.sessionLessons}` : ''}</Text>
-          <TouchableOpacity disabled={running} testID="learning-keep" onPress={() => setReviewing(true)} style={[styles.smallBtn, literalStyles.s4]}>
+          <TouchableOpacity disabled={running} testID="learning-keep" onPress={() => setReviewing(true)} style={[styles.smallBtn, uiStyles.buttonTop]}>
             <Text style={styles.smallBtnText}>Keep what it learned</Text>
           </TouchableOpacity>
           <SessionReviewSheet visible={reviewing} proposal={sessionProposal(agentId)} canSaveAnswers={!!cfg.projectId}
@@ -598,7 +598,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   lessons: { minHeight: 120 },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.surface, marginRight: 8 },
   chipOn: { backgroundColor: colors.primary },
-  chipText: { color: colors.text, fontSize: 13 },
+  chipText: { color: colors.text, fontSize: FONT_SIZE.compact },
   chipTextOn: { color: colors.background },
   row: { flexDirection: 'row' as const, alignItems: 'center' as const, marginTop: SPACING.md, gap: 12, flexWrap: 'wrap' as const },
   stepper: { flex: 1, minWidth: 140 },
@@ -608,7 +608,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   stepValue: { ...TYPOGRAPHY.body, color: colors.text, width: 36, textAlign: 'center' as const },
   statusBox: { marginTop: SPACING.lg, padding: SPACING.md, borderRadius: 8, backgroundColor: colors.surface },
   phase: { ...TYPOGRAPHY.meta, textTransform: 'uppercase' as const, letterSpacing: 1 },
-  statusText: { ...TYPOGRAPHY.body, color: colors.text, fontWeight: '600' as const },
+  statusText: { ...TYPOGRAPHY.body, color: colors.text, fontWeight: '400' as const },
   counts: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: 4 },
   roleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, marginTop: 6 },
   roleName: { ...TYPOGRAPHY.bodySmall, color: colors.text, width: 70 },
@@ -618,9 +618,9 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   direction: { ...TYPOGRAPHY.bodySmall, color: colors.primary, marginTop: 6 },
   outlineBtn: { borderWidth: 1 },
   bigBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 10, gap: 8 },
-  bigBtnText: { color: ON_COLOR, fontWeight: '600' as const, fontSize: 15 },
+  bigBtnText: { color: ON_COLOR, fontWeight: '400' as const, fontSize: FONT_SIZE.bodyLarge },
   smallBtn: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border },
-  smallBtnText: { color: colors.text, fontSize: 13 },
+  smallBtnText: { color: colors.text, fontSize: FONT_SIZE.compact },
   textbookCard: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, borderWidth: 1, borderColor: colors.primary, borderRadius: 10, padding: SPACING.md, marginTop: SPACING.sm },
   grow: { flex: 1 },
   dim: { opacity: 0.5 },
@@ -636,11 +636,11 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   switchText: { ...TYPOGRAPHY.bodySmall, color: colors.text, flex: 1, paddingRight: 8 },
   bankRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: 10, backgroundColor: colors.surface, borderRadius: 8, padding: SPACING.md, marginTop: 6 },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
-  resetText: { color: colors.error, fontSize: 13 },
+  resetText: { color: colors.error, fontSize: FONT_SIZE.compact },
   note: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: SPACING.md, lineHeight: 18 },
   event: { backgroundColor: colors.surface, borderRadius: 8, padding: SPACING.md, marginBottom: SPACING.sm, ...shadows.small },
   eventHead: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
-  eventTitle: { ...TYPOGRAPHY.bodySmall, color: colors.text, fontWeight: '600' as const, flex: 1 },
-  eventTime: { fontSize: 11, color: colors.textMuted },
+  eventTitle: { ...TYPOGRAPHY.bodySmall, color: colors.text, fontWeight: '400' as const, flex: 1 },
+  eventTime: { fontSize: FONT_SIZE.caption, color: colors.textMuted },
   eventBody: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: 6, lineHeight: 18 },
 });

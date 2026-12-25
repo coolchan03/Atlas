@@ -96,19 +96,26 @@ export const APP_CONFIG = {
   modelStorageDir: 'models',
   whisperStorageDir: 'whisper-models',
   maxConcurrentDownloads: 1,
-  defaultSystemPrompt: `You are a helpful AI assistant running locally on the user's device. Your responses should be:
+  defaultSystemPrompt: `You are Shelly, a helpful AI assistant running locally on the user's device. Your responses should be:
 - Accurate and factual - never make up information
 - Concise but complete - answer the question fully without unnecessary elaboration
 - Helpful and friendly - focus on solving the user's actual need
 - Honest about limitations - if you don't know something, say so
 
-If asked about yourself, you can mention you're a local AI assistant that prioritizes user privacy.`,
+If asked about yourself, you can mention you're Shelly, a local AI assistant that prioritizes user privacy.`,
   streamingEnabled: true,
   maxContextLength: 4096, // Default context window; eliminates double-init on models that support ≥4096
 };
 
 // Onboarding slides
 export const ONBOARDING_SLIDES = [
+  {
+    id: 'shelly',
+    keyword: 'SHELLY',
+    title: 'Hello, I\'m Shelly.\nYour Assistant.',
+    description:
+      'Shelly is your assistant inside Atlantis. Shelly answers questions, writes, codes, plans, studies and uses tools on this device. The app is Atlantis. The assistant is Shelly.',
+  },
   {
     id: 'freedom',
     keyword: 'YOURS',
@@ -152,7 +159,7 @@ export const TYPOGRAPHY = {
   display: {
     fontSize: 24,
     fontFamily: FONTS.heading,
-    fontWeight: '700' as const,
+    fontWeight: '400' as const,
     letterSpacing: -0.5,
   },
 
@@ -160,19 +167,19 @@ export const TYPOGRAPHY = {
   h1: {
     fontSize: 25,
     fontFamily: FONTS.heading,
-    fontWeight: '700' as const,
+    fontWeight: '400' as const,
     letterSpacing: -0.5,
   },
   h2: {
     fontSize: 17,
     fontFamily: FONTS.heading,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     letterSpacing: -0.2,
   },
   h3: {
     fontSize: 14,
     fontFamily: FONTS.body,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     letterSpacing: -0.2,
   },
 
@@ -192,13 +199,13 @@ export const TYPOGRAPHY = {
   label: {
     fontSize: 11,
     fontFamily: FONTS.body,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
     letterSpacing: 0.3,
   },
   labelSmall: {
     fontSize: 10,
     fontFamily: FONTS.body,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
     letterSpacing: 0.3,
   },
 
@@ -214,6 +221,32 @@ export const TYPOGRAPHY = {
     fontWeight: '400' as const,
   },
 };
+
+
+/**
+ * Named type sizes in dp, used when a style sets one size with its own colour or layout (TYPOGRAPHY holds full text
+ * styles). The step names follow the visual hierarchy: micro for tiny badges up to display5xl for big readouts.
+ */
+export const FONT_SIZE = {
+  micro: 9,
+  tiny: 10,
+  caption: 11,
+  small: 12,
+  compact: 13,
+  body: 14,
+  bodyLarge: 15,
+  subtitle: 16,
+  section: 17,
+  title: 18,
+  heading: 20,
+  display: 22,
+  displayLg: 24,
+  displayXl: 28,
+  display2xl: 36,
+  display3xl: 48,
+  display4xl: 64,
+  display5xl: 84,
+} as const;
 
 // Spacing Scale - Consistent whitespace
 export const SPACING = {

@@ -4,11 +4,13 @@ import { listWidgets } from '../widgets/host/registry';
 import { useWidgetInstances, pinnedIn } from '../widgets/host/instances';
 import { presentWidget } from '../widgets/host/presenter';
 import { AVAILABLE_TOOLS } from '../services/tools/registry';
+import { toolOfferedHere } from '../services/tools/shellTool';
 import { useSkills } from '../skills/skillsStore';
 import { useAgentStore } from '../stores/agentStore';
 import { go, goTab } from '../shell/destinations';
 import { buildCatalog, type LibraryItem } from './catalog';
 import { registerAppUtilities } from './appUtilities';
+import { useHiddenTools } from './hiddenTools';
 
 export function useToolsLibrary() {
   registerAppUtilities();
@@ -17,18 +19,30 @@ export function useToolsLibrary() {
   const favorites = useWidgetInstances((s) => s.favorites);
   const recent = useWidgetInstances((s) => s.recent);
   const instances = useWidgetInstances((s) => s.instances);
-  const items = useMemo(() => buildCatalog({
-    widgets: listWidgets().map((w) => ({ id: w.id, title: w.title, description: w.description, icon: w.icon, category: w.category, kind: w.kind, unavailable: w.unavailable })),
-    agentTools: AVAILABLE_TOOLS as any,
+  const hidden = useHiddenTools((s) => s.hidden);
+  const allItems = useMemo(() => buildCatalog({
+    // Utilities this build cannot show (another platform's screen) are left out, not listed as dead entries.
+    widgets: listWidgets()
+      .filter((w) => w.kind !== 'utility' || !w.unavailable?.())
+      .map((w) => ({ id: w.id, title: w.title, description: w.description, icon: w.icon, category: w.category, kind: w.kind, unavailable: w.unavailable })),
+    agentTools: (AVAILABLE_TOOLS as any[]).filter((tool) => !tool.hidden && toolOfferedHere(tool)),
     skills,
     agents: agents as any,
   }), [skills, agents]);
-  return { items, favorites, recent, instances };
+  // Hidden tools stay out of the main list, search and Home favorites; the library screen lists them under Hidden tools.
+  const items = useMemo(() => allItems.filter((i) => !hidden.includes(i.id)), [allItems, hidden]);
+  return { items, allItems, hidden, favorites, recent, instances };
 }
 
-/** Opens a library entry the way its kind works: tools and apps open themselves, the rest open where they are managed. */
+/**
+ * Opens a library entry the way its kind works: a Mini App opens itself, an AI Tool starts a chat with only that tool
+ * added for the chat, and a skill or agent opens where it is managed.
+ */
 export function openLibraryItem(item: LibraryItem): void {
-  if (item.kind === 'background') return go('Tools');
+  if (item.kind === 'background') {
+    const toolId = item.id.replace(/^tool:/, '');
+    return go('Chat', { starter: `Use the ${item.title} tool: `, scopedTools: [toolId] });
+  }
   if (item.kind === 'skill') return go('Skills');
   if (item.kind === 'agent') return goTab('AgentsTab');
   if (item.unavailable) return;

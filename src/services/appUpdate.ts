@@ -6,6 +6,7 @@ import { logIgnored } from '../utils/logIgnored';
  */
 import { NativeModules, Platform } from 'react-native';
 import { ATLAS_REPO } from '../constants';
+import { installDesktopUpdater } from './windowsUpdaterHost';
 
 export interface UpdateInfo { build: number; tag: string; name: string; apkUrl: string; size: number; notes: string }
 
@@ -56,7 +57,15 @@ export interface UpdateCheck { current: number | null; update: UpdateInfo | null
 
 /** The web and Windows builds set this: they update themselves (service worker / the Windows installer), never with an Android package. */
 interface PlatformUpdater { check(): Promise<UpdateCheck>; install(update: UpdateInfo, onProgress: (fraction: number) => void): Promise<'started' | 'needs-permission'> }
-const platformUpdater = (): PlatformUpdater | undefined => (globalThis as { __ATLAS_UPDATER__?: PlatformUpdater }).__ATLAS_UPDATER__;
+const platformUpdater = (): PlatformUpdater | undefined => {
+  const g = globalThis as { __ATLAS_UPDATER__?: PlatformUpdater };
+  // Inside the Windows shell the updater is always ready, even before the web start-up code runs.
+  if (!g.__ATLAS_UPDATER__) installDesktopUpdater();
+  return g.__ATLAS_UPDATER__;
+};
+
+/** True on builds that update themselves (the web app and the Windows app). */
+export const platformUpdateAvailable = (): boolean => !!platformUpdater();
 
 /** The CPU types this phone runs apps for, most preferred first. Empty when the device cannot say, so no APK is offered. */
 export async function deviceAbis(): Promise<string[]> {

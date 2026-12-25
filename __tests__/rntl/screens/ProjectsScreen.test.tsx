@@ -104,9 +104,10 @@ describe('ProjectsScreen', () => {
       ).toBeTruthy();
     });
 
-    it('renders the New button', () => {
-      const { getByText } = render(<ProjectsScreen />);
-      expect(getByText('New')).toBeTruthy();
+    it('renders the floating New project button and no New button in the header', () => {
+      const { getByTestId, queryByText } = render(<ProjectsScreen />);
+      expect(getByTestId('new-project-fab')).toBeTruthy();
+      expect(queryByText('New')).toBeNull();
     });
   });
 
@@ -216,8 +217,8 @@ describe('ProjectsScreen', () => {
   // ==========================================================================
   describe('navigation', () => {
     it('navigates to ProjectEdit when New button is pressed', () => {
-      const { getByText } = render(<ProjectsScreen />);
-      fireEvent.press(getByText('New'));
+      const { getByTestId } = render(<ProjectsScreen />);
+      fireEvent.press(getByTestId('new-project-fab'));
 
       expect(mockNavigate).toHaveBeenCalledWith('ProjectEdit', {});
     });

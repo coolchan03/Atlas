@@ -229,28 +229,26 @@ describe('ChatStore Streaming Integration', () => {
       const conv1 = setupWithConversation();
       const chatStore = useChatStore.getState();
 
-      // Create second conversation and switch to it
-      const conv2 = chatStore.createConversation('model-id', 'Second Conv');
-
-      // Start streaming in first conversation
-      chatStore.setActiveConversation(conv1);
+      // Start streaming in the first conversation before moving on, so the reply is kept
       chatStore.startStreaming(conv1);
       chatStore.appendToStreamingMessage('Complete response');
 
-      // Switch away
+      // Create a second conversation and switch to it while conv1 is still streaming
+      const conv2 = chatStore.createConversation('model-id', 'Second Conv');
       chatStore.setActiveConversation(conv2);
 
       // Finalize the streaming message for conv1
       chatStore.finalizeStreamingMessage(conv1, 1500);
 
-      // Message should be added to conv1
+      // Message should be added to conv1, even though the person looked at conv2
       const state = getChatState();
       const conversation1 = state.conversations.find(c => c.id === conv1);
       expect(conversation1?.messages).toHaveLength(1);
       expect(conversation1?.messages[0].content).toBe('Complete response');
 
-      // conv2 was left blank, so it is removed when the person moves on (device feedback row 29)
-      expect(state.conversations.find(c => c.id === conv2)).toBeUndefined();
+      // conv2 was left blank, so it is removed when the person moves back to a chat (device feedback row 29)
+      chatStore.setActiveConversation(conv1);
+      expect(getChatState().conversations.find(c => c.id === conv2)).toBeUndefined();
     });
   });
 

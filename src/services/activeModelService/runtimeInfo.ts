@@ -62,7 +62,7 @@ function loadedLlamaInfo(modelId: string, model: any): TextRuntimeInfo {
     totalLayers: (gpu.totalLayers ?? -1) > 0 ? gpu.totalLayers : undefined,
     fallbackNotice: llmService.getBackendFallbackNotice()
       ?? (llmService.isCpuForFileType()
-        ? 'CPU chosen for this quantization; Q4_0/Q8_0 builds can use GPU/NPU acceleration.'
+        ? 'CPU chosen for this quantization; models in an acceleration-compatible format (for example Q4_0, Q8_0 or Q4_K_M) can use the GPU.'
         : null),
   };
 }

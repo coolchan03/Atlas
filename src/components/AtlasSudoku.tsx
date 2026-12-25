@@ -2,24 +2,27 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
 import { sudokuClues, sudokuSolved, sudokuValid } from '../utils/sudoku';
+import { SPACING, FONT_SIZE } from '../constants';
+
 const BORDERWIDTH_2 = 2;
 const BORDERWIDTH_1 = 1;
-const FONTWEIGHT_700 = '700';
+const FONTWEIGHT_700 = '400';
 const FONTWEIGHT_400 = '400';
-const literalStyles = StyleSheet.create({
-  s1: { gap: 12 },
-  s2: { fontSize: 18 },
-  s3: { width: 315, alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap' },
-  s4: { width:35, height:35 },
-  s5: { alignItems:'center', justifyContent:'center' },
-  s6: { fontSize:17 },
-  s7: { flexDirection:'row', flexWrap:'wrap', justifyContent:'center' },
-  s8: { padding:9, borderRadius:7 },
-  s9: { margin:3, minWidth:36, alignItems:'center' },
-  s10: { fontSize:18 },
-  s11: { padding:13 },
-  s12: { borderRadius:8, alignItems:'center' },
+const uiStyles = StyleSheet.create({
+  stack: { gap: SPACING.md },
+  title: { fontSize: FONT_SIZE.title },
+  board: { width: 315, alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap' },
+  cell: { width: 35, height: 35 },
+  cellCenter: { alignItems: 'center', justifyContent: 'center' },
+  cellText: { fontSize: FONT_SIZE.section },
+  keypad: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  key: { padding: 9, borderRadius: 7 },
+  keyInner: { margin: 3, minWidth: 36, alignItems: 'center' },
+  keyText: { fontSize: FONT_SIZE.title },
+  restartButton: { padding: 13 },
+  restartInner: { borderRadius: 8, alignItems: 'center' },
 });
+
 
 
 export function AtlasSudoku() {
@@ -34,17 +37,17 @@ export function AtlasSudoku() {
     if (value !== 0 && !sudokuValid(next)) setMistakes(n=>n+1);
     setBoard(next);
   };
-  return <View style={literalStyles.s1}>
-    <Text style={[{ color: colors.text }, literalStyles.s2]}>Sudoku · {sudokuSolved(board) ? 'Solved.' : `Mistakes: ${mistakes}`}</Text>
+  return <View style={uiStyles.stack}>
+    <Text style={[{ color: colors.text }, uiStyles.title]}>Sudoku · {sudokuSolved(board) ? 'Solved.' : `Mistakes: ${mistakes}`}</Text>
     <Text style={{ color: colors.textSecondary }}>Tap a blank square, then choose 1–9. Rows, columns and 3×3 boxes must contain no duplicates.</Text>
-    <View style={literalStyles.s3}>
-      {board.map((number,index) => <TouchableOpacity key={index} onPress={() => setSelected(index)} style={[literalStyles.s4, { borderColor: selected===index ? colors.primary : colors.border, borderWidth: selected===index ? BORDERWIDTH_2 : BORDERWIDTH_1, backgroundColor: colors.surface }, literalStyles.s5]}>
-        <Text style={[{ color: clues[index] ? colors.text : colors.primary }, literalStyles.s6, { fontWeight: clues[index] ? FONTWEIGHT_700 : FONTWEIGHT_400 }]}>{number || ''}</Text>
+    <View style={uiStyles.board}>
+      {board.map((number,index) => <TouchableOpacity key={index} onPress={() => setSelected(index)} style={[uiStyles.cell, { borderColor: selected===index ? colors.primary : colors.border, borderWidth: selected===index ? BORDERWIDTH_2 : BORDERWIDTH_1, backgroundColor: colors.surface }, uiStyles.cellCenter]}>
+        <Text style={[{ color: clues[index] ? colors.text : colors.primary }, uiStyles.cellText, { fontWeight: clues[index] ? FONTWEIGHT_700 : FONTWEIGHT_400 }]}>{number || ''}</Text>
       </TouchableOpacity>)}
     </View>
-    <View style={literalStyles.s7}>
-      {[1,2,3,4,5,6,7,8,9,0].map(n=><TouchableOpacity key={n} onPress={()=>put(n)} style={[literalStyles.s8, { backgroundColor:colors.surface }, literalStyles.s9]}><Text style={[{ color:colors.text }, literalStyles.s10]}>{n || '⌫'}</Text></TouchableOpacity>)}
+    <View style={uiStyles.keypad}>
+      {[1,2,3,4,5,6,7,8,9,0].map(n=><TouchableOpacity key={n} onPress={()=>put(n)} style={[uiStyles.key, { backgroundColor:colors.surface }, uiStyles.keyInner]}><Text style={[{ color:colors.text }, uiStyles.keyText]}>{n || '⌫'}</Text></TouchableOpacity>)}
     </View>
-    <TouchableOpacity onPress={()=>{setBoard(sudokuClues());setSelected(null);setMistakes(0);}} style={[literalStyles.s11, { backgroundColor:colors.surface }, literalStyles.s12]}><Text style={{ color:colors.text }}>Restart puzzle</Text></TouchableOpacity>
+    <TouchableOpacity onPress={()=>{setBoard(sudokuClues());setSelected(null);setMistakes(0);}} style={[uiStyles.restartButton, { backgroundColor:colors.surface }, uiStyles.restartInner]}><Text style={{ color:colors.text }}>Restart puzzle</Text></TouchableOpacity>
   </View>;
 }

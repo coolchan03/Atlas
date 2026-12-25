@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { useTheme } from '../../../theme';
+import { streamingTail } from '../../../services/longMessage';
 
 /** A message longer than this is drawn in pages: a single huge block of text is slow to lay out and can take the app down. */
 export const CLAMP_CHARS = 12_000;
@@ -12,7 +13,9 @@ export const CLAMP_CHARS = 12_000;
 export function ClampedText({ text, streaming, children }: Readonly<{ text: string; streaming?: boolean; children: (shown: string) => React.ReactNode }>) {
   const { colors } = useTheme();
   const [limit, setLimit] = useState(CLAMP_CHARS);
-  if (streaming || text.length <= limit) return <>{children(text)}</>;
+  if (text.length <= limit) return <>{children(text)}</>;
+  // A very long reply still arriving draws only its newest window, so layout stays fast while the text streams.
+  if (streaming) return <>{children(streamingTail(text, limit))}</>;
   const cut = text.lastIndexOf('\n', limit) > limit * 0.8 ? text.lastIndexOf('\n', limit) : limit;
   const left = text.length - cut;
   return (

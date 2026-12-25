@@ -11,6 +11,8 @@ import { slowCause, type SlowCause } from '../atlasTools/slowCause';
 import { hardwareService } from '../services/hardware';
 import { vulkanEngine } from '../services/vulkanEngine';
 import { localGpuInfo } from '../services/engines';
+import { FONT_SIZE } from '../constants';
+import { currentTarget } from '../platform/featureSupport';
 
 /**
  * One line above the message box when this model has been slow on a few replies. It says WHY when the settings show it
@@ -49,11 +51,13 @@ export const SlowReplyHint: React.FC = () => {
   }, [show, threads, backend]);
 
   if (firstTest) {
+    const android = currentTarget() === 'android';
+    const where = currentTarget() === 'windows' ? 'computer' : 'device';
     return (
       <View style={styles.row} testID="first-test-hint">
         <Icon name="zap" size={11} color={colors.textMuted} />
-        <Text style={[styles.text, { color: colors.textMuted }]}>Atlantis can time this model on the CPU, GPU and NPU of this phone and keep the fastest (about a minute).</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('ModelTest', { modelId })} accessibilityLabel="Test this model's speed on this phone" testID="first-test-run">
+        <Text style={[styles.text, { color: colors.textMuted }]}>{android ? 'Atlantis can time this model on the CPU, GPU and NPU of this phone and keep the fastest (about a minute).' : `Atlantis can time this model on the CPU and GPU of this ${where} and keep the fastest (about a minute).`}</Text>
+        <TouchableOpacity onPress={() => navigation.navigate('ModelTest', { modelId })} accessibilityLabel={android ? "Test this model's speed on this phone" : `Test this model's speed on this ${where}`} testID="first-test-run">
           <Text style={[styles.text, { color: colors.primary }]}>Test speed</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => useSlowHint.getState().dismiss(modelId!)} accessibilityLabel="Hide this tip" testID="first-test-dismiss">
@@ -85,5 +89,5 @@ export const SlowReplyHint: React.FC = () => {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', paddingVertical: 3, paddingHorizontal: 12, gap: 6 },
-  text: { fontSize: 11 },
+  text: { fontSize: FONT_SIZE.caption },
 });

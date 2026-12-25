@@ -16,4 +16,21 @@ describe('preview page', () => {
   it('cannot close the style tag early', () => {
     expect(previewDocument('css', 'p{}</style><script>x()</script>')).not.toContain('</style><script>');
   });
+
+  it('shows SVG as an image with no network and no script source', () => {
+    const page = previewDocument('svg', '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>');
+    expect(page).toContain('data:image/svg+xml;charset=utf-8,');
+    expect(page).toContain("default-src 'none'");
+    expect(page).not.toMatch(/<script/i);
+  });
+
+  it('shows Markdown, JSON and text as escaped text, with scripts and network blocked', () => {
+    const page = previewDocument('markdown', '# Title\n<script>alert(1)</script>');
+    expect(page).toContain('# Title');
+    expect(page).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(page).not.toContain('<script>alert');
+    expect(page).toContain("default-src 'none'");
+    expect(previewDocument('json', '{"a":1}')).toContain('<pre>{&quot;a&quot;:1}</pre>');
+    expect(previewDocument('text', 'hello')).toContain('<pre>hello</pre>');
+  });
 });

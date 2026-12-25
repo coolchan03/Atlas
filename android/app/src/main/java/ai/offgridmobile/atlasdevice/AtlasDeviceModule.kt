@@ -443,7 +443,7 @@ class AtlasDeviceModule(private val ctx: ReactApplicationContext) : ReactContext
             val cols = arrayOf(
                 CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END,
                 CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
-                CalendarContract.Instances.DESCRIPTION,
+                CalendarContract.Instances.DESCRIPTION, CalendarContract.Instances.EVENT_ID,
             )
             val out = Arguments.createArray()
             ctx.contentResolver.query(b.build(), cols, null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
@@ -457,6 +457,7 @@ class AtlasDeviceModule(private val ctx: ReactApplicationContext) : ReactContext
                         putBoolean("allDay", c.getInt(4) == 1)
                         putString("calendar", c.getString(5) ?: "")
                         putString("description", (c.getString(6) ?: "").take(300))
+                        putString("id", c.getLong(7).toString())
                     })
                     n++
                 }
@@ -679,6 +680,23 @@ class AtlasDeviceModule(private val ctx: ReactApplicationContext) : ReactContext
             ctx.startActivity(i)
             promise.resolve(true)
         } catch (e: Exception) { promise.reject("CAL_ADD", e.message ?: "Could not open the calendar", e) }
+    }
+
+    /** Opens an existing calendar event in the calendar app with only the changed fields filled in - you confirm and save it there. */
+    @ReactMethod
+    fun editCalendarEvent(eventId: String, title: String, startMs: Double, endMs: Double, location: String, description: String, promise: Promise) {
+        try {
+            val id = eventId.toLongOrNull() ?: throw IllegalArgumentException("Unknown event reference")
+            val i = Intent(Intent.ACTION_EDIT).setData(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id))
+            if (title.isNotBlank()) i.putExtra(CalendarContract.Events.TITLE, title)
+            if (startMs > 0) i.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMs.toLong())
+            if (endMs > 0) i.putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMs.toLong())
+            if (location.isNotBlank()) i.putExtra(CalendarContract.Events.EVENT_LOCATION, location)
+            if (description.isNotBlank()) i.putExtra(CalendarContract.Events.DESCRIPTION, description)
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
+            promise.resolve(true)
+        } catch (e: Exception) { promise.reject("CAL_EDIT", e.message ?: "Could not open the calendar event for editing", e) }
     }
 
     /** Opens the calendar app with a repeating event filled in (for example a daily study reminder) - you confirm and save it there. */

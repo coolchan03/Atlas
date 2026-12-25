@@ -91,6 +91,7 @@ jest.mock('../../../src/components/Button', () => ({
 }));
 
 const mockGoBack = jest.fn();
+const mockSetParams = jest.fn();
 let mockRouteParams: any = {};
 
 jest.mock('@react-navigation/native', () => {
@@ -100,6 +101,7 @@ jest.mock('@react-navigation/native', () => {
     useNavigation: () => ({
       navigate: jest.fn(),
       goBack: mockGoBack,
+      setParams: mockSetParams,
       setOptions: jest.fn(),
       addListener: jest.fn(() => jest.fn()),
     }),
@@ -248,6 +250,15 @@ describe('GalleryScreen', () => {
 
     const { getByText } = render(<GalleryScreen />);
     expect(getByText('3')).toBeTruthy();
+  });
+
+  it('opens the viewer straight to an image passed by link and clears the link on close', () => {
+    mockGeneratedImages.push(...sampleImages);
+    mockRouteParams = { imageId: 'img-2' };
+    const result = render(<GalleryScreen />);
+    expect(result.getByText('Close')).toBeTruthy();
+    fireEvent.press(result.getByText('Close'));
+    expect(mockSetParams).toHaveBeenCalledWith({ imageId: undefined });
   });
 
   it('tapping an image opens the viewer modal', () => {

@@ -8,7 +8,7 @@ export type RootStackParamList = {
   ModelDownload: undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
   // Former ChatsStack
-  Chat: { conversationId?: string; projectId?: string; privateChat?: boolean; /** Words from the search screen: the chat opens its find bar on them. */ find?: string; /** Text typed in the message box when the chat opens (a quick start). */ starter?: string };
+  Chat: { conversationId?: string; projectId?: string; privateChat?: boolean; /** Words from the search screen: the chat opens its find bar on them. */ find?: string; /** Text typed in the message box when the chat opens (a quick start). */ starter?: string; /** Tools added to a new chat for that chat only (a guided workflow or an AI tool card). */ scopedTools?: string[] };
   // Former ProjectsStack
   ProjectDetail: { projectId: string };
   ProjectEdit: { projectId?: string; /** A new project goes inside this folder. */ parentId?: string };
@@ -26,6 +26,10 @@ export type RootStackParamList = {
   OfflineLibrary: undefined;
   OfflineFeed: undefined;
   WidgetDesigner: undefined;
+  /** Combined screens with tabs. Each reuses existing tools; `tab` opens at one of them. */
+  WidgetStudio: { tab?: string } | undefined;
+  CodeWorkspace: { tab?: string } | undefined;
+  DocumentsWorkspace: { tab?: string } | undefined;
   /** One widget on its own screen: an instance already open elsewhere, or a new one of a widget. */
   Widget: { instanceId?: string; widgetId?: string } | undefined;
   Database: undefined;
@@ -34,7 +38,7 @@ export type RootStackParamList = {
   LearningPath: undefined;
   ResumeTools: undefined;
   CodingRules: { projectId?: string } | undefined;
-  CodePreview: { language: 'html' | 'css'; code: string };
+  CodePreview: { language: 'html' | 'css' | 'svg' | 'markdown' | 'text' | 'json'; code: string; title?: string };
   AccountingImport: { companyId: string; accountId: string };
   SurvivalManual: { chapterId?: string } | undefined;
   Phrases: undefined;
@@ -64,6 +68,7 @@ export type RootStackParamList = {
   Maps: undefined;
   AtlasHub: undefined;
   MyModels: undefined;
+  ModelHub: { tab?: 'installed' | 'discover' | 'providers' | 'backup' | 'performance' } | undefined;
   ModelTest: { modelId: string };
   ProjectChats: { projectId: string };
   KnowledgeBase: { projectId: string };
@@ -75,6 +80,9 @@ export type RootStackParamList = {
   Artifacts: { artifactId?: string; draft?: { title: string; text: string }; projectId?: string } | undefined;
   Share: { text?: string; file?: SharedFile };
   Skills: undefined;
+  McpServers: undefined;
+  Outreach: { projectId?: string } | undefined;
+  Help: undefined;
   Schedule: undefined;
   GitHub: undefined;
   Approvals: undefined;
@@ -106,6 +114,7 @@ export type RootStackParamList = {
   ScoreEditor: { scorePath?: string; score?: import('../music/types').MusicScore };
   ReadAloud: undefined;
   VoiceLab: undefined;
+  QualityChecklist: undefined;
   SelfCheck: undefined;
   DrugReference: undefined;
   Browser: { url?: string } | undefined;
@@ -125,7 +134,7 @@ export type RootStackParamList = {
   FieldCalc: undefined;
   // Already in RootStack
   DownloadManager: undefined;
-  Gallery: { conversationId?: string } | undefined;
+  Gallery: { conversationId?: string; imageId?: string } | undefined;
   About: undefined;
   Tools: { conversationId?: string } | undefined;
   ToolAudit: undefined;

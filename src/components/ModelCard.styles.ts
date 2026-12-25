@@ -1,5 +1,5 @@
 import type { ThemeColors, ThemeShadows } from '../theme';
-import { TYPOGRAPHY } from '../constants';
+import { TYPOGRAPHY , FONT_SIZE } from '../constants';
 
 export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   card: {
@@ -85,7 +85,7 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   credibilityIcon: {
     ...TYPOGRAPHY.meta,
-    fontSize: 10,
+    fontSize: FONT_SIZE.tiny,
   },
   credibilityText: {
     ...TYPOGRAPHY.meta,

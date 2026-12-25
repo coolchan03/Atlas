@@ -4,6 +4,8 @@ import {useTheme} from '../../theme';
 import {Button} from '../Button';
 import {BACKUP_SCOPES,type BackupScope} from '../../atlasTools/backupScopes';
 import {exportBackup,importBackup} from '../../atlasTools/backup';
+import { FONT_SIZE } from '../../constants';
+
 type Action='export'|'restore';
 export function ScopedBackupSection() {
   const {colors}=useTheme();
@@ -48,4 +50,4 @@ export function ScopedBackupSection() {
     </Modal>
   </View>;
 }
-const s=StyleSheet.create({section:{padding:14,borderWidth:1,borderRadius:12,gap:10,marginVertical:10},heading:{fontSize:16},option:{borderWidth:1,borderRadius:8,padding:10,gap:4},row:{flexDirection:'row',flexWrap:'wrap',gap:10},backdrop:{flex:1},modalCenter:{flexGrow:1,justifyContent:'center',padding:20},sheet:{padding:16,borderRadius:12,gap:12}});
+const s=StyleSheet.create({section:{padding:14,borderWidth:1,borderRadius:12,gap:10,marginVertical:10},heading:{fontSize: FONT_SIZE.subtitle},option:{borderWidth:1,borderRadius:8,padding:10,gap:4},row:{flexDirection:'row',flexWrap:'wrap',gap:10},backdrop:{flex:1},modalCenter:{flexGrow:1,justifyContent:'center',padding:20},sheet:{padding:16,borderRadius:12,gap:12}});

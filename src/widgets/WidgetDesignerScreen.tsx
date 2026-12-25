@@ -16,7 +16,7 @@ const PERMISSIONS: { id: Permission; label: string }[] = [{ id: 'schedule', labe
 const asAlpha = (hex: string, opacity: number): string => `${hex}${Math.round(Math.min(1, Math.max(0, opacity)) * 255).toString(16).padStart(2, '0')}`;
 
 /** Design the home-screen widget: add text and lists from live sources, order them, pick colors, and allow what they read. */
-export const WidgetDesignerScreen: React.FC = () => {
+export const WidgetDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { colors } = useTheme();
   const navigation = useNavigation();
   const { design, granted, setDesign, addElement, updateElement, removeElement, moveElement, setGranted, reset } = useCustomWidget();
@@ -31,8 +31,8 @@ export const WidgetDesignerScreen: React.FC = () => {
   const field = [styles.input, { color: colors.text, borderColor: colors.border }];
 
   return (
-    <SafeAreaView style={styles.fill} edges={['top']}>
-      <ScreenHeader title="Widget designer" onBack={() => navigation.goBack()} />
+    <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
+      {!embedded && <ScreenHeader title="Widget designer" onBack={() => navigation.goBack()} />}
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={[styles.meta, { color: colors.textMuted }]}>This is how the widget looks. Add it from your home screen: touch and hold, Widgets, Atlantis custom widget.</Text>
         <View style={[styles.preview, { backgroundColor: asAlpha(design.background.color, design.background.opacity), padding: design.padding }]} testID="widget-preview">

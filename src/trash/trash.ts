@@ -5,9 +5,11 @@ import {persist,createJSONStorage} from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {localUniqueId} from '../utils/uniqueId';
 import {livePinScope,recoveryCopies,recoveryScopeAllowed,registerRecoveryReader} from '../pins/privacy';
+import {forgetDeletion} from '../services/nearbySync/undoRegistry';
 
 export const TRASH_DAYS=7;
-type TrashKind='chat'|'course'|'project'|'agent';
+export type TrashKind='chat'|'course'|'project'|'agent';
+const TRASH_KINDS: readonly TrashKind[] = ['chat', 'course', 'project', 'agent'];
 export interface TrashItem {id:string;kind:TrashKind;title:string;originalId:string;deletedAt:number;payload:unknown}
 type Source={id?:string;projectId?:string;pinVerifier?:string;isPrivate?:boolean;protectedBlob?:string};
 interface State {
@@ -42,7 +44,7 @@ function restorePlain(item:TrashItem):string|null {
   if(list.some(x=>x.id===item.originalId)){useTrash.getState().discard(item.id);return 'This item already exists, so nothing was restored twice.';}
   if(isProject)useProjectStore.setState((s:{projects:unknown[]})=>({projects:[item.payload,...s.projects]}));
   else useAgentStore.setState((s:{agents:unknown[]})=>({agents:[item.payload,...s.agents]}));
-  require('../services/nearbySync').nearbySync.forgetDeletion(isProject?'projects':'agents',item.originalId);
+  forgetDeletion(isProject?'projects':'agents',item.originalId);
   return null;
 }
 /** A deleted chat retains generated images during the recovery period. Restoring never removes them. */
@@ -59,7 +61,7 @@ function validItem(item:unknown):item is TrashItem {
   if(!item||typeof item!=='object')return false;
   const v=item as TrashItem;
   const payload=sourceOf(v);
-  return typeof v.id==='string'&&typeof v.title==='string'&&Number.isFinite(v.deletedAt)&&(v.kind==='chat'||v.kind==='course')&&!!payload&&!payload.pinVerifier&&!payload.protectedBlob&&!payload.isPrivate;
+  return typeof v.id==='string'&&typeof v.title==='string'&&Number.isFinite(v.deletedAt)&&TRASH_KINDS.includes(v.kind)&&!!payload&&!payload.pinVerifier&&!payload.protectedBlob&&!payload.isPrivate;
 }
 export const useTrash=create<State>()(persist((set,get)=>({
   items:[],
@@ -92,7 +94,7 @@ export function restoreFromTrash(id:string):string|null {
     const {useChatStore}=require('../stores/chatStore');
     if(useChatStore.getState().conversations.some((c:{id:string})=>c.id===item.originalId)){useTrash.getState().discard(id);return 'This chat already exists, so nothing was restored twice.';}
     useChatStore.getState().restoreConversation(item.payload);
-    require('../services/nearbySync').nearbySync.forgetDeletion('conversations',item.originalId);
+    forgetDeletion('conversations',item.originalId);
   }else if(item.kind==='course'){
     const {useTopics}=require('../topics/store');
     if(useTopics.getState().courses.some((c:{id:string})=>c.id===item.originalId)){useTrash.getState().discard(id);return 'This course already exists, so nothing was restored twice.';}

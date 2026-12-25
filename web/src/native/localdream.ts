@@ -304,7 +304,7 @@ if (host()) registerNativeModule('LocalDreamModule', {
 });
 
 async function gpuDiagnostics(api: string) {
-  if (api === 'opencl') return { enumerated: false, androidVulkanFeature: false, api, backend: 'GPUOpenCL (unverified)', detail: 'The Windows app uses Vulkan, not OpenCL', nativeOutput: '' };
+  if (api === 'opencl') return { enumerated: false, androidVulkanFeature: false, api, backend: 'GPUOpenCL (unverified)', detail: 'This build uses its own GPU engine, not OpenCL', nativeOutput: '' };
   const r = await host()!.probe('vulkan');
   return { androidVulkanFeature: false, api, ...r };
 }

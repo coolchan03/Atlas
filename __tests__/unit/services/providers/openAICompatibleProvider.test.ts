@@ -915,6 +915,59 @@ describe('OpenAICompatibleProvider', () => {
       expect(Array.isArray(userMessage?.content)).toBe(true);
       expect(userMessage.content.some((c: any) => c.type === 'image_url')).toBe(true);
     });
+
+    it('sends a tool result screenshot as a following user image message when supportsVision=true', async () => {
+      await provider.loadModel('llava-v1.6-7b');
+      provider.updateCapabilities({ supportsVision: true });
+      (httpClient.imageToBase64DataUrl as jest.Mock).mockResolvedValue('data:image/png;base64,shot');
+      let capturedBody: any;
+      (httpClient.createStreamingRequest as jest.Mock).mockImplementation(async (_url: string, req: any, onEvent: Function) => {
+        capturedBody = req.body;
+        onEvent({ data: '{"choices":[{"delta":{"content":"I see the screen"},"finish_reason":"stop"}]}' });
+      });
+
+      await provider.generate(
+        [
+          { id: '1', role: 'user', content: 'look', timestamp: 0 },
+          {
+            id: '2', role: 'tool', content: 'Active window: Notepad.', toolCallId: 'call_look', toolName: 'screen_look', timestamp: 1,
+            attachments: [{ id: 'shot', type: 'image', uri: '/atlas/screens/s.png', mimeType: 'image/png' }],
+          },
+        ] as any,
+        {},
+        { onToken: jest.fn(), onComplete: jest.fn(), onError: jest.fn() }
+      );
+
+      expect(capturedBody.messages.some((m: any) => m.role === 'tool' && m.tool_call_id === 'call_look')).toBe(true);
+      const withPicture = capturedBody.messages.filter((m: any) => m.role === 'user' && Array.isArray(m.content) && m.content.some((p: any) => p.type === 'image_url'));
+      expect(withPicture).toHaveLength(1);
+      expect(withPicture[0].content.find((p: any) => p.type === 'image_url').image_url.url).toBe('data:image/png;base64,shot');
+    });
+
+    it('does not send a tool result screenshot to a text-only model', async () => {
+      await provider.loadModel('text-model');
+      let capturedBody: any;
+      (httpClient.createStreamingRequest as jest.Mock).mockImplementation(async (_url: string, req: any, onEvent: Function) => {
+        capturedBody = req.body;
+        onEvent({ data: '{"choices":[{"delta":{"content":"Done"},"finish_reason":"stop"}]}' });
+      });
+
+      await provider.generate(
+        [
+          { id: '1', role: 'user', content: 'look', timestamp: 0 },
+          {
+            id: '2', role: 'tool', content: 'Active window: Notepad.', toolCallId: 'call_look', toolName: 'screen_look', timestamp: 1,
+            attachments: [{ id: 'shot', type: 'image', uri: '/atlas/screens/s.png', mimeType: 'image/png' }],
+          },
+        ] as any,
+        {},
+        { onToken: jest.fn(), onComplete: jest.fn(), onError: jest.fn() }
+      );
+
+      const withPicture = capturedBody.messages.filter((m: any) => m.role === 'user' && Array.isArray(m.content) && m.content.some((p: any) => p.type === 'image_url'));
+      expect(withPicture).toHaveLength(0);
+      expect(httpClient.imageToBase64DataUrl).not.toHaveBeenCalled();
+    });
   });
 
   describe('generateOllamaChat — image handling', () => {

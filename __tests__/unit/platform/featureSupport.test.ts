@@ -13,6 +13,18 @@ describe('feature support by build', () => {
       else (globalThis as { atlasHost?: unknown }).atlasHost = host;
     }
   });
+  it('detects a plain browser web build even when the shim reports Android', () => {
+    const host = (globalThis as { atlasHost?: unknown }).atlasHost;
+    const doc = (globalThis as { document?: unknown }).document;
+    if (host !== undefined) delete (globalThis as { atlasHost?: unknown }).atlasHost;
+    (globalThis as { document?: unknown }).document = {};
+    try { expect(currentTarget()).toBe('web'); }
+    finally {
+      if (doc === undefined) delete (globalThis as { document?: unknown }).document;
+      else (globalThis as { document?: unknown }).document = doc;
+      if (host !== undefined) (globalThis as { atlasHost?: unknown }).atlasHost = host;
+    }
+  });
   it('shows everything on Android but the database browser', () => {
     for (const s of ['VoiceLab', 'MetalDetector', 'Pedometer', 'StormWatch', 'Compass']) expect(isScreenShown(s, 'android')).toBe(true);
     expect(isScreenShown('Database', 'android')).toBe(false);
@@ -40,13 +52,10 @@ describe('feature support by build', () => {
     expect(isScreenShown('CanvasWidget', 'android')).toBe(true);
     expect(isScreenShown('WidgetDesigner', 'android')).toBe(false);
   });
-  it('offers desktop CPU and GPU backends without phone NPU engines', () => {
-    const ids = backendsForTarget('windows', 'web').map((backend) => backend.id);
-    expect(ids).toContain('auto');
-    expect(ids).toContain('vulkan');
-    expect(ids).toContain('cpu');
-    expect(ids).not.toContain('htp');
-    expect(ids).not.toContain('opencl');
+  it('offers only automatic (GPU when available) and CPU on Windows, and no separate Vulkan anywhere', () => {
+    expect(backendsForTarget('windows', 'web').map((backend) => backend.id)).toEqual(['auto', 'cpu']);
+    expect(backendsForTarget('android', 'android').map((backend) => backend.id)).not.toContain('vulkan');
+    expect(backendsForTarget('android', 'android').map((backend) => backend.id)).not.toContain('cuda');
   });
   it('leaves screens that are not listed alone', () => {
     expect(supportLevel('Chat', 'web')).toBe('full');

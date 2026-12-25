@@ -83,6 +83,8 @@ export interface RunDeps {
   checkpoint?: (unitId: string) => import('../workflows/longText').DigestCheckpoint;
   /** Called with the new state after every document. */
   save: (job: LongJob) => void;
+  /** Called with a document's full text once it is read, so a durable chunk index can be saved for later questions. */
+  onSource?: (unit: LongUnit, source: string) => void | Promise<void>;
   /** True when the person paused or cancelled: the run stops before the next model call. */
   shouldStop: () => boolean;
   /** Characters one prompt may use (from the model's memory). */

@@ -61,7 +61,10 @@ export function journal(level: 'log' | 'warn' | 'error', message: string): void 
   try {
     if (level === 'log' && !KEEP.test(message)) return;
     pending.push(`${stamp()} ${level.toUpperCase()} ${redactForSharing(message).slice(0, 2000)}\n`);
-    if (!flushTimer) flushTimer = setTimeout(flush, FLUSH_MS);
+    if (!flushTimer) {
+      flushTimer = setTimeout(flush, FLUSH_MS);
+      (flushTimer as { unref?: () => void }).unref?.();
+    }
   } catch { /* logging must never break the app */ }
 }
 
@@ -99,7 +102,10 @@ export function journalEvent(message: string): void {
   if (!started) return;
   try {
     pending.push(`${stamp()} EVENT ${redactForSharing(message).slice(0, 2000)}\n`);
-    if (!flushTimer) flushTimer = setTimeout(flush, FLUSH_MS);
+    if (!flushTimer) {
+      flushTimer = setTimeout(flush, FLUSH_MS);
+      (flushTimer as { unref?: () => void }).unref?.();
+    }
   } catch { /* logging must never break the app */ }
 }
 
@@ -115,10 +121,11 @@ export async function startCrashJournal(appVersion: string): Promise<void> {
   pending.push(`===== session start ${stamp()} app=${appVersion} =====\n`);
   if (ended) pending.push(`${stamp()} EVENT the launch before this one ended: ${ended}\n`);
   flush();
-  setInterval(() => {
+  const heartbeat = setInterval(() => {
     if (!memoryProbe) { journalEvent('heartbeat: app running'); return; }
     memoryProbe().then((m) => journalEvent(`heartbeat: app running, ${m}`)).catch(() => journalEvent('heartbeat: app running'));
   }, HEARTBEAT_MS);
+  (heartbeat as { unref?: () => void }).unref?.();
   AppState.addEventListener('change', (state) => {
     if (state === 'active') journalEvent('app came to the foreground');
     else { journalEvent(`app moved to the background (${state})`); if (flushTimer) clearTimeout(flushTimer); flush(); }

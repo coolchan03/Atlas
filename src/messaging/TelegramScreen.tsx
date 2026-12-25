@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
-import { SPACING, TYPOGRAPHY } from '../constants';
+import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import { createPairing, formatCode } from '../pairing/pairingCode';
@@ -31,7 +31,7 @@ export const TelegramScreen: React.FC = () => {
     try {
       const me = await tgCall<TgUser>({ fetcher: (url, init) => fetch(url, init), token: value }, 'getMe');
       await saveTelegramToken(value);
-      t.set({ botName: me.username ?? me.first_name ?? 'your bot', enabled: true });
+      t.set({ botName: me.username ?? me.first_name ?? 'your bot', enabled: true, tokenVersion: t.tokenVersion + 1 });
       setToken('');
       setNote(`Saved. Your bot is @${me.username ?? me.first_name}. Next, make a pairing code.`);
     } catch (e) {
@@ -45,13 +45,13 @@ export const TelegramScreen: React.FC = () => {
     setNote('');
   };
 
-  const forget = async () => { await saveTelegramToken(''); t.set({ enabled: false, botName: null }); t.unpair(); setNote('The bot token and pairing are removed from this device.'); };
+  const forget = async () => { await saveTelegramToken(''); t.set({ enabled: false, botName: null, tokenVersion: t.tokenVersion + 1 }); t.unpair(); setNote('The bot token and pairing are removed from this device.'); };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="telegram-screen">
       <ScreenHeader title="Telegram" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.note}>Message Atlantis from your phone, and approve commands and file changes from there when you are away from the computer. Atlantis must be open on the computer to answer.</Text>
+        <Text style={styles.note}>Message Atlantis from your phone for plain-text answers. You can also answer approval questions from there when you are away from the computer. Messages cannot run tools. Atlantis must be open on the computer to answer.</Text>
 
         <Text style={styles.section}>1. Make your own bot</Text>
         <Text style={styles.note}>In Telegram, open @BotFather, send /newbot and follow its two questions. It replies with a bot token. Paste it here. The token stays in this device's secure store.</Text>
@@ -87,6 +87,15 @@ export const TelegramScreen: React.FC = () => {
           <Text style={styles.rowLabel}>Send approval buttons to Telegram</Text>
           <Switch value={t.approvals} onValueChange={(v) => t.set({ approvals: v })} accessibilityLabel="Send approval buttons to Telegram" testID="telegram-approvals" />
         </View>
+        <View style={styles.row}>
+          <Text style={styles.rowLabel}>Always on in the background</Text>
+          <Switch value={t.alwaysOn} onValueChange={(v) => t.set({ alwaysOn: v })} accessibilityLabel="Always on in the background" testID="telegram-always-on" />
+        </View>
+        {t.alwaysOn && (
+          <Text style={[styles.note, { color: colors.error }]} testID="telegram-always-on-warning">
+            Warning: always on keeps Atlantis listening to Telegram while it is in the background. It uses more battery and data. The phone shows a notice while it runs. Keep Atlantis open: Android can still stop it after a long time in the background. Turn this on only when you need it.
+          </Text>
+        )}
         {t.status ? <Text style={styles.note} testID="telegram-status">{t.status}</Text> : null}
         {note ? <Text style={styles.note} testID="telegram-note">{note}</Text> : null}
 
@@ -106,6 +115,6 @@ const styles = StyleSheet.create({
   note: { ...TYPOGRAPHY.bodySmall },
   rowLabel: { ...TYPOGRAPHY.body, flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  code: { ...TYPOGRAPHY.body, fontFamily: 'monospace', fontSize: 18, paddingVertical: SPACING.sm },
+  code: { ...TYPOGRAPHY.body, fontFamily: 'monospace', fontSize: FONT_SIZE.title, paddingVertical: SPACING.sm },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, padding: SPACING.md, minHeight: 44 },
 });

@@ -62,6 +62,8 @@ type PlaceholderTextOptions = {
   isModelLoading: boolean;
   supportsVision: boolean;
   imageOnly?: boolean;
+  /** Agent mode chat: the box asks for the task to carry out. */
+  isAgent?: boolean;
 };
 
 export function getPlaceholderText({
@@ -73,4 +75,13 @@ export function getPlaceholderText({
   if (!hasModel) return isModelLoading ? 'Loading model…' : 'Load a model to use chat';
   if (imageOnly) return 'Describe an image…';
   return supportsVision ? 'Type a message or add an image…' : 'Type a message…';
+}
+
+/** The hint inside the message box: an incognito chat says so, an agent chat asks for the task, a coding chat asks for code; any other chat follows the model state. */
+export function composerPlaceholder(privateChat: boolean, isCoding: boolean, state: PlaceholderTextOptions): string {
+  if (privateChat) return 'Incognito chat · nothing is saved';
+  const base = getPlaceholderText(state);
+  if (state.isAgent && (base === 'Type a message…' || base === 'Type a message or add an image…')) return 'Tell Shelly what to do…';
+  if (!isCoding) return base;
+  return base === 'Type a message…' || base === 'Type a message or add an image…' ? 'Describe what to build or fix…' : base;
 }

@@ -8,9 +8,10 @@ describe('keyboard shortcuts', () => {
   it('resolves a bound combination to its action', () => {
     expect(resolveShortcut({ key: 'k', metaOrCtrl: true })).toBe('openCommandPalette');
   });
-  it('starts a normal chat on Ctrl+N and a coding chat on Ctrl+Shift+N', () => {
+  it('starts a normal chat on Ctrl+N, a coding chat on Ctrl+Shift+N and an agent chat on Ctrl+Alt+A', () => {
     expect(resolveShortcut({ key: 'n', metaOrCtrl: true })).toBe('newChat');
     expect(resolveShortcut({ key: 'N', metaOrCtrl: true, shift: true })).toBe('newCodingChat');
+    expect(resolveShortcut({ key: 'a', metaOrCtrl: true, alt: true })).toBe('newAgentChat');
   });
   it('the coding chat action makes a coding chat and opens it', () => {
     const { useAppStore } = require('../../../src/stores/appStore');
@@ -49,6 +50,7 @@ describe('more Windows shortcuts', () => {
   it('the chat box sends on Enter on Windows, and keeps Shift+Enter and phones as a new line', () => {
     const { sendsOnKey, composerKeyHandler } = require('../../../src/components/ChatInput/composerKeys');
     expect(sendsOnKey({ key: 'Enter' }, 'web')).toBe(true);
+    expect(sendsOnKey({ key: 'Enter' }, 'windows')).toBe(true);
     expect(sendsOnKey({ key: 'Enter', ctrlKey: true }, 'web')).toBe(true);
     expect(sendsOnKey({ key: 'Enter', shiftKey: true }, 'web')).toBe(false);
     expect(sendsOnKey({ key: 'Enter', isComposing: true }, 'web')).toBe(false);

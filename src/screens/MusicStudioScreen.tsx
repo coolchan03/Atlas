@@ -26,7 +26,7 @@ import { buildPreset } from '../music/presets';
 import { MakePanel, type MakeChoices, type Maker } from '../music/MakePanel';
 import { TrackList } from '../music/TrackList';
 import { AMBIENT, type AmbientKind } from '../music/ambient';
-import { SPACING } from '../constants';
+import { SPACING , FONT_SIZE } from '../constants';
 import { whatToTry } from '../utils/whatToTry';
 
 
@@ -297,12 +297,12 @@ function playerStateText(playback: { error: string | null; loading: string | nul
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   modes: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 8 },
-  title: { fontSize: 18, fontWeight: '700' },
+  title: { fontSize: FONT_SIZE.title, fontWeight: '400' },
   body: { padding: 16, gap: 12, paddingBottom: 48 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   option: { borderWidth: 1, borderRadius: 18, padding: 10 },
   action: { borderWidth: 1, borderRadius: 10, padding: 12, alignItems: 'center', marginVertical: 3 },
-  small: { fontSize: 12 },
+  small: { fontSize: FONT_SIZE.small },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   statusText: { flex: 1 },
   result: { borderWidth: 1, borderRadius: 10, padding: 14, gap: 7 },

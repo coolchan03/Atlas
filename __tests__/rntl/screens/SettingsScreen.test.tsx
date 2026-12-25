@@ -1,22 +1,20 @@
 /**
- * SettingsScreen Tests
- *
- * Tests for the settings screen including:
- * - Title and version display
- * - Navigation items
- * - Theme selector
- * - Privacy section
+ * SettingsScreen tests: settings ownership, category/detail layout on wide windows, search and navigation.
  */
-
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
-// Import the SAME shared URL constants the screen uses, so the tap assertions ride on the
-// single source of truth (test-side DRY) rather than re-hardcoding the URL strings.
-
-// Navigation is globally mocked in jest.setup.ts
 
 jest.mock('../../../src/hooks/useFocusTrigger', () => ({
   useFocusTrigger: () => 0,
+}));
+
+let mockIsWide = false;
+jest.mock('../../../src/hooks/useWideLayout', () => ({
+  useWideLayout: () => ({
+    isWide: mockIsWide,
+    width: mockIsWide ? 1400 : 390,
+    column: mockIsWide ? { width: '100%', maxWidth: 1180, alignSelf: 'center' } : {},
+  }),
 }));
 
 jest.mock('../../../src/components', () => ({
@@ -48,22 +46,26 @@ jest.mock('../../../package.json', () => ({ version: '1.0.0' }), {
 
 const mockSetOnboardingComplete = jest.fn();
 // The update card looks for a newer build on its own; the Settings tests do not need the network.
-jest.mock('../../../src/services/appUpdate', () => ({ installedBuild: () => 143, checkForUpdate: jest.fn(async () => ({ current: 143, update: null })), downloadAndInstall: jest.fn() }));
+jest.mock('../../../src/services/appUpdate', () => ({ installedBuild: () => 143, platformUpdateAvailable: () => false, checkForUpdate: jest.fn(async () => ({ current: 143, update: null })), downloadAndInstall: jest.fn() }));
 const mockSetThemeMode = jest.fn();
 const mockCompleteChecklistStep = jest.fn();
 const mockResetChecklist = jest.fn();
-jest.mock('../../../src/stores', () => ({
-  useAppStore: jest.fn((selector?: any) => {
+jest.mock('../../../src/stores', () => {
+  const useAppStore = jest.fn((selector?: any) => {
     const state = {
       setOnboardingComplete: mockSetOnboardingComplete,
       themeMode: 'system',
       setThemeMode: mockSetThemeMode,
       completeChecklistStep: mockCompleteChecklistStep,
       resetChecklist: mockResetChecklist,
+      settings: { userName: '' },
+      updateSettings: jest.fn(),
     };
     return selector ? selector(state) : state;
-  }),
-}));
+  });
+  (useAppStore as any).setState = jest.fn();
+  return { useAppStore };
+});
 
 import { SettingsScreen } from '../../../src/screens/SettingsScreen';
 
@@ -85,6 +87,7 @@ jest.mock('@react-navigation/native', () => ({
 describe('SettingsScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockIsWide = false;
   });
 
   it('renders "Settings" title', () => {
@@ -97,10 +100,13 @@ describe('SettingsScreen', () => {
     expect(getByText(/Version 1\.0\.0/)).toBeTruthy();
   });
 
-  it('renders navigation items', () => {
-    const { getByText } = render(<SettingsScreen />);
-    expect(getByText('Model Settings')).toBeTruthy();
-    expect(getByText('Remote Servers')).toBeTruthy();
+  it('renders navigation items and one Models hub entry', () => {
+    const { getByText, queryByText } = render(<SettingsScreen />);
+    expect(getByText('Models')).toBeTruthy();
+    expect(queryByText('Model Settings')).toBeNull();
+    expect(queryByText('Remote Servers')).toBeNull();
+    expect(queryByText('Backup servers')).toBeNull();
+    expect(queryByText('My models')).toBeNull();
     expect(getByText('Security')).toBeTruthy();
     expect(getByText('Device Information')).toBeTruthy();
     expect(getByText('Storage')).toBeTruthy();
@@ -115,24 +121,20 @@ describe('SettingsScreen', () => {
 
   it('renders navigation item descriptions', () => {
     const { getByText } = render(<SettingsScreen />);
-    expect(getByText('System prompt, generation, and performance')).toBeTruthy();
-    expect(getByText('Use models running on a computer on your Wi-Fi (Ollama, LM Studio...)')).toBeTruthy();
+    expect(getByText('Installed models, downloads, remote providers, backup and performance in one place')).toBeTruthy();
     expect(getByText('Passphrase and app lock')).toBeTruthy();
     expect(getByText('Hardware and compatibility')).toBeTruthy();
     expect(getByText('Models and data usage')).toBeTruthy();
   });
 
-  it('navigates to correct screen when nav item is pressed', () => {
+  it('navigates to the Models hub when the Models row is pressed', () => {
     const { getByText } = render(<SettingsScreen />);
-    fireEvent.press(getByText('Model Settings'));
-    expect(mockNavigate).toHaveBeenCalledWith('ModelSettings');
+    fireEvent.press(getByText('Models'));
+    expect(mockNavigate).toHaveBeenCalledWith('ModelHub');
   });
 
   it('navigates to each settings screen', () => {
     const { getByText } = render(<SettingsScreen />);
-
-    fireEvent.press(getByText('Remote Servers'));
-    expect(mockNavigate).toHaveBeenCalledWith('RemoteServers');
 
     fireEvent.press(getByText('Security'));
     expect(mockNavigate).toHaveBeenCalledWith('SecuritySettings');
@@ -146,14 +148,15 @@ describe('SettingsScreen', () => {
 
   it('renders theme selector with system/light/dark options', () => {
     const { getByText } = render(<SettingsScreen />);
-    expect(getByText('Appearance')).toBeTruthy();
+    expect(getByText('Appearance & AI style')).toBeTruthy();
   });
 
-  it('calls setThemeMode when theme option is pressed', () => {
-    render(<SettingsScreen />);
-    // The theme options are the first three TouchableOpacity elements in the theme selector
-    // We can't easily target them by text since they use icons, but pressing them calls setThemeMode
-    // The three theme options are rendered - pressing one calls setThemeMode
+  it('calls setThemeMode when a labelled theme option is pressed', () => {
+    const { getByLabelText } = render(<SettingsScreen />);
+    const dark = getByLabelText('Theme: dark');
+    expect(getByLabelText('Theme: match device').props.accessibilityState).toEqual({ selected: true });
+    fireEvent.press(dark);
+    expect(mockSetThemeMode).toHaveBeenCalledWith('dark');
   });
 
   it('renders about section text', () => {
@@ -162,7 +165,6 @@ describe('SettingsScreen', () => {
     expect(getByText(/Version/)).toBeTruthy();
   });
 
-  // Atlas removed the upstream Off Grid social links (X, Slack).
   it('does not render the upstream Stay in the loop card', () => {
     const { queryByTestId } = render(<SettingsScreen />);
     expect(queryByTestId('follow-on-x')).toBeNull();
@@ -187,16 +189,81 @@ describe('SettingsScreen', () => {
     expect(mockDispatch).toHaveBeenCalled();
   });
 
-  it('groups settings into eleven categories and finds pages and single settings by search', () => {
-    const { getByTestId, queryByTestId, getAllByTestId } = render(<SettingsScreen />);
-    ['appearance', 'models', 'agents', 'projects', 'memory', 'tools', 'privacy', 'performance', 'accessibility', 'advanced', 'diagnostics']
+  it('groups settings into the new categories, keeps places out of primary rows and finds pages and settings by search', () => {
+    const { getByTestId, queryByTestId, getAllByTestId, queryByText } = render(<SettingsScreen />);
+    ['personalize', 'models', 'memory', 'tools', 'connections', 'privacy', 'data', 'notifications', 'accessibility', 'desktop', 'advanced']
       .forEach((id) => expect(getByTestId(`settings-cat-${id}`)).toBeTruthy());
+    expect(queryByTestId('settings-cat-agents')).toBeNull();
+    expect(queryByTestId('settings-cat-projects')).toBeNull();
+    expect(queryByText('Agent directory')).toBeNull();
+    expect(queryByText('Work center')).toBeNull();
+    expect(queryByText('Projects')).toBeNull();
     fireEvent.changeText(getByTestId('settings-search'), 'temperature');
     expect(getByTestId('settings-results')).toBeTruthy();
     expect(queryByTestId('settings-cat-models')).toBeNull();
     fireEvent.press(getAllByTestId(/^settings-result-/)[0]);
     expect(mockNavigate).toHaveBeenCalled();
+    fireEvent.changeText(getByTestId('settings-search'), 'agent directory');
+    expect(getByTestId('settings-results')).toBeTruthy();
+    fireEvent.press(getAllByTestId(/^settings-result-/)[0]);
+    expect(mockNavigate).toHaveBeenCalledWith('AgentsTab');
     fireEvent.changeText(getByTestId('settings-search'), 'qqzzx');
     expect(getByTestId('settings-no-match')).toBeTruthy();
+  });
+
+  it('uses a two-pane category/detail layout on wide windows and lets the person select a category', () => {
+    mockIsWide = true;
+    const { getByTestId, queryByTestId, getByText, queryByText, getAllByTestId } = render(<SettingsScreen />);
+
+    expect(getByTestId('settings-category-browser')).toBeTruthy();
+    expect(getByTestId('settings-rail-personalize').props.accessibilityState).toMatchObject({ selected: true });
+    expect(getByTestId('settings-breadcrumb').props.children.join('')).toBe('Settings / Personalize');
+    expect(queryByTestId('settings-cat-models')).toBeNull();
+    expect(queryByText('Agent directory')).toBeNull();
+
+    fireEvent.press(getByTestId('settings-rail-models'));
+    expect(getByTestId('settings-rail-models').props.accessibilityState).toMatchObject({ selected: true });
+    expect(getByTestId('settings-breadcrumb').props.children.join('')).toBe('Settings / Models & Inference');
+    expect(getByTestId('settings-cat-models')).toBeTruthy();
+    expect(getByText('Models')).toBeTruthy();
+
+    fireEvent.press(getByTestId('settings-rail-connections'));
+    expect(getByTestId('settings-breadcrumb').props.children.join('')).toBe('Settings / Connections & Channels');
+    expect(getByText('GitHub')).toBeTruthy();
+    expect(getByText('Chat channels')).toBeTruthy();
+
+    // Search takes precedence over the category panes in the wide layout.
+    fireEvent.changeText(getByTestId('settings-search'), 'work center');
+    expect(getByTestId('settings-results')).toBeTruthy();
+    expect(queryByTestId('settings-breadcrumb')).toBeNull();
+    fireEvent.press(getAllByTestId(/^settings-result-/)[0]);
+    expect(mockNavigate).toHaveBeenCalledWith('WorkCenter');
+  });
+
+  it('finds task-based model shortcuts and opens the right Models hub tab', () => {
+    const { getByTestId, getByText } = render(<SettingsScreen />);
+    fireEvent.changeText(getByTestId('settings-search'), 'use Ollama');
+    fireEvent.press(getByText('Use Ollama or LM Studio'));
+    expect(mockNavigate).toHaveBeenCalledWith('ModelHub', { tab: 'providers' });
+    mockNavigate.mockClear();
+    fireEvent.changeText(getByTestId('settings-search'), 'download model');
+    fireEvent.press(getByText('Download or browse models'));
+    expect(mockNavigate).toHaveBeenCalledWith('ModelHub', { tab: 'discover' });
+    mockNavigate.mockClear();
+    fireEvent.changeText(getByTestId('settings-search'), 'model settings');
+    fireEvent.press(getByText('Advanced model and performance settings'));
+    expect(mockNavigate).toHaveBeenCalledWith('ModelHub', { tab: 'performance' });
+  });
+
+  it('hides advanced categories on wide and narrow layouts and keeps the selected category valid', () => {
+    mockIsWide = true;
+    const { getByTestId, queryByTestId } = render(<SettingsScreen />);
+    expect(getByTestId('settings-rail-advanced')).toBeTruthy();
+    fireEvent.press(getByTestId('settings-rail-advanced'));
+    expect(getByTestId('settings-rail-advanced').props.accessibilityState).toMatchObject({ selected: true });
+    fireEvent.press(getByTestId('settings-toggle-advanced'));
+    expect(queryByTestId('settings-rail-advanced')).toBeNull();
+    expect(queryByTestId('settings-rail-desktop')).toBeNull();
+    expect(getByTestId('settings-rail-personalize').props.accessibilityState).toMatchObject({ selected: true });
   });
 });

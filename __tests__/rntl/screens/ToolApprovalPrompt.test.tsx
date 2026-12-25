@@ -9,6 +9,8 @@ import { runGatedTool } from '../../../src/services/tools/toolGate';
 import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
 import { useToolAudit } from '../../../src/services/tools/toolAudit';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
+import { useMcpStore } from '../../../src/stores/mcpStore';
+import { useChatStore } from '../../../src/stores/chatStore';
 
 const CHAT = 'approval-prompt-chat';
 const TOOL = 'manage_document';
@@ -84,6 +86,43 @@ it('Always allow runs this call and skips the prompt for that tool in any later 
   const second = await runGatedTool(save('always-2'), 'another-chat', later);
   expect(later).toHaveBeenCalledTimes(1);
   expect(second.content).toBe(`${TOOL} done`);
+  expect(screen.queryByTestId('tool-approval')).toBeNull();
+});
+
+it('does not offer Always allow for a tool on an MCP server that has a token', async () => {
+  useMcpStore.setState({
+    servers: [{ id: 's1', name: 'Home notes', url: 'https://notes.example.com/mcp', token: 'secret', enabled: true, status: 'ok', tools: [{ name: 'list_notes' }] }],
+  });
+  useChatStore.setState({ conversations: [{ id: CHAT } as any] });
+  render(<ToolApprovalHost />);
+  const call = { id: 'mcp-1', name: 'mcp__home_notes__list_notes', arguments: { tag: 'work' } } as ToolCall;
+  const pending = runGatedTool(call, CHAT, jest.fn(async () => done('mcp__home_notes__list_notes')));
+  expect(await screen.findByTestId('tool-approval-once')).toBeTruthy();
+  expect(screen.queryByTestId('tool-approval-always')).toBeNull();
+  fireEvent.press(screen.getByTestId('tool-approval-once'));
+  await pending;
+  useMcpStore.setState({ servers: [] });
+});
+
+it('shows one prompt listing several tools from one reply, and runs all of them after Allow once', async () => {
+  const { preApproveToolCalls } = require('../../../src/services/tools/toolBatchApproval');
+  render(<ToolApprovalHost />);
+  const calls: ToolCall[] = [
+    { id: 'batch-1', name: 'manage_document', arguments: { action: 'save', path: 'a.txt', content: 'hi' }, context: { userMessage: 'Save these' } },
+    { id: 'batch-2', name: 'add_calendar_event', arguments: { title: 'Dentist', start: '2026-12-11T09:00' }, context: { userMessage: 'Save these' } },
+  ];
+  const pre = preApproveToolCalls(calls, CHAT);
+  expect(await screen.findByText('Allow these 2 tools?')).toBeTruthy();
+  expect(screen.getByTestId('tool-approval-item-0')).toBeTruthy();
+  expect(screen.getByTestId('tool-approval-item-1')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('tool-approval-once'));
+  await pre;
+  const runA = jest.fn(async () => done('manage_document'));
+  const runB = jest.fn(async () => done('add_calendar_event'));
+  await runGatedTool(calls[0], CHAT, runA);
+  await runGatedTool(calls[1], CHAT, runB);
+  expect(runA).toHaveBeenCalledTimes(1);
+  expect(runB).toHaveBeenCalledTimes(1);
   expect(screen.queryByTestId('tool-approval')).toBeNull();
 });
 

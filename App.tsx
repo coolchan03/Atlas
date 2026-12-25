@@ -47,6 +47,7 @@ import { useNearbyPairingIntent } from './src/services/nearbySync/useNearbyPairi
 import { startShareIntake, flushShare } from './src/share/shareIntake';
 import { UndoBar } from './src/chats/UndoBar';
 import { RootHosts } from './src/components/RootHosts';
+import { ThemeAtmosphere } from './src/components/ThemeAtmosphere';
 import { startScheduler } from './src/schedule/runner';
 import { startWidgetSync } from './src/widgets/sync';
 import { startNextUpWidget } from './src/widgets/nextUp';
@@ -62,10 +63,13 @@ import { navigationRef } from './src/utils/navigationRef';
 import { startAppLinks, flushAppLink } from './src/navigation/appLinks';
 import { startDraftPrune } from './src/chats/draftPrune';
 import { registerAtlasHooks } from './src/bootstrap/atlasHooks';
+import { registerMcpToolExtension } from './src/mcp/toolExtension';
+import { migrateWritingProjects } from './src/projects/projectSetupWriter';
 
 // Atlas: free read-aloud + voice mode + hands-free mode using the phone's own voice.
 registerAtlasVoice();
 registerAtlasHooks();
+registerMcpToolExtension();
 connectMusicControls();
 autoPickAcceleration();
 startCtxRecovery();
@@ -337,7 +341,9 @@ function App() {
       }
 
       // Initialize RAG database tables
-      ragService.ensureReady().catch((err) => logger.error('Failed to initialize RAG service on startup', err));
+      ragService.ensureReady()
+        .then(() => migrateWritingProjects())
+        .catch((err) => logger.error('Failed to initialize RAG service on startup', err));
 
       // Show the UI immediately
       setIsInitializing(false);
@@ -448,6 +454,7 @@ function App() {
         >
           <AppNavigator />
         </NavigationContainer>
+        <ThemeAtmosphere />
         <UndoBar />
         <RootHosts />
       </SafeAreaProvider>

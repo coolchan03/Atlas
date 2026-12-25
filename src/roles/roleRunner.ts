@@ -3,16 +3,30 @@
  * asks roleLimits whether the role may go on (time, steps, spending, and the person's stop). A task that needs the person's
  * answer is handed off (src/tasks/handoff.ts) and the queue moves on. Notices come from src/tasks/roleNotices.ts.
  *
- * The storage and the step executor are injected, so the runner is tested without a device. The state is saved after every
- * change, so a role that was running when the app closed is shown as stopped when the app opens again.
+ * Each tool call a step makes leaves a receipt (src/roles/roleReceipts.ts), saved as it happens. A role that was running
+ * when the app closed is shown as stopped; a task that had no side effect goes back in line, and one that already made a
+ * change waits for the person instead of repeating the change. Pause, resume and retry work on the same saved state.
+ *
+ * The storage and the step executor are injected, so the runner is tested without a device.
  */
 import { createQueue, nextPendingTask, runQueue, type QueueTask, type TaskOutcome, type TaskQueue } from '../tasks/taskQueue';
 import { answerTask } from '../tasks/handoff';
 import { roleNotices, type RoleNotice } from '../tasks/roleNotices';
 import { checkProfileLimit, type RoleProfile } from './roleProfile';
 import type { LimitVerdict } from './roleLimits';
+import { argsHash, committedTools, receiptPreview, type RoleReceipt } from './roleReceipts';
+import { setActiveRoleJobId } from './roleJobContext';
 
 export interface RoleUsageState { elapsedMs: number; actions: number; spendCents: number; stopped: boolean }
+
+export type RolePhase = 'idle' | 'thinking' | 'running' | 'awaiting_permission' | 'paused' | 'failed' | 'done';
+
+export interface RoleCheckpoint {
+  taskId: string | null;
+  attempt: number;
+  phase: RolePhase;
+  updatedAt: number;
+}
 
 export interface RoleRunState {
   profile: RoleProfile;
@@ -25,10 +39,26 @@ export interface RoleRunState {
   running: boolean;
   /** Why the role stopped, in plain words. Null while it has not stopped. */
   stopReason: string | null;
+  /** Saved tool receipts, in order. Older saved states have none. */
+  receipts?: RoleReceipt[];
+  /** Where the run is now, for the workbench and recovery. */
+  checkpoint?: RoleCheckpoint | null;
+  /** The last tool the role used, if any. */
+  lastTool?: string | null;
+  /** The shared durable ledger job that mirrors this role run (audit A01). */
+  jobId?: string;
+}
+
+/** The shared ledger hooks a role store can inject; tests leave it out. */
+export interface RoleLedger {
+  /** Starts or resumes the ledger job for this role run and returns its id. */
+  begin(profile: RoleProfile, goals: string[]): Promise<string | undefined>;
+  /** Mirrors the latest role state into the ledger; never throws. */
+  sync(jobId: string, state: RoleRunState): Promise<void>;
 }
 
 /** What one step returns: the outcome for the queue, the text it produced, and what the step cost in cents. */
-export interface StepResult { outcome: TaskOutcome; result?: string; spendCents?: number }
+export interface StepResult { outcome: TaskOutcome; result?: string; spendCents?: number; receipts?: RoleReceipt[] }
 /** Runs one step. The profile tells the executor which tools it may offer the model. */
 export type StepExecutor = (goal: string, task: QueueTask, profile: RoleProfile) => Promise<StepResult>;
 
@@ -39,6 +69,8 @@ export interface RoleRunnerDeps {
   execute: StepExecutor;
   now: () => number;
   onChange?: (state: RoleRunState | null) => void;
+  /** Optional shared durable ledger (audit A01). */
+  ledger?: RoleLedger;
 }
 
 const LIMIT_TEXT: Record<Exclude<LimitVerdict, { ok: true }>['reason'], string> = {
@@ -55,6 +87,53 @@ class LimitStop extends Error {
 }
 
 const INTERRUPTED = 'The app closed while this role was running. Start it again to continue.';
+const MAX_RECEIPTS = 300;
+
+/** The plain question a recovered task shows when a change already ran before the app closed. */
+function recoveryQuestion(tools: string[]): string {
+  return `The app closed after this task already ran: ${tools.join(', ')}. Check the result, then answer "retry" to run this task again.`;
+}
+
+/** Marks an interrupted task: a committed change waits for the person; read-only work goes back in line. */
+function recoverTask(task: QueueTask, receipts: RoleReceipt[]): QueueTask {
+  const ran = committedTools(receipts, task.id);
+  if (ran.length > 0) return { ...task, status: 'waiting', question: recoveryQuestion(ran) };
+  return { ...task, status: 'pending' };
+}
+
+/** Reads saved state, marking a run that was active when the app closed. Returns the state and whether a task changed. */
+function recoverSaved(parsed: RoleRunState): { state: RoleRunState; changed: boolean } {
+  if (!parsed.running) return { state: parsed, changed: false };
+  const receipts = parsed.receipts ?? [];
+  const tasks = parsed.queue.tasks.map((task) => {
+    if (task.status === 'running') return recoverTask(task, receipts);
+    if (task.status === 'pending' && parsed.checkpoint?.taskId === task.id) {
+      const ran = committedTools(receipts, task.id);
+      if (ran.length > 0) return { ...task, status: 'waiting' as const, question: recoveryQuestion(ran) };
+    }
+    return task;
+  });
+  return {
+    changed: true,
+    state: {
+      ...parsed,
+      queue: { ...parsed.queue, tasks },
+      running: false,
+      stopReason: INTERRUPTED,
+      checkpoint: parsed.checkpoint ? { ...parsed.checkpoint, phase: 'paused' } : parsed.checkpoint,
+    },
+  };
+}
+
+/** The phase after a run stops: waiting tasks need the person, failed tasks need a retry, done tasks are finished. */
+function finalPhase(s: RoleRunState, reason: string | null): RolePhase {
+  const tasks = s.queue.tasks;
+  if (reason === LIMIT_TEXT.stopped) return 'paused';
+  if (tasks.some((t) => t.status === 'waiting')) return 'awaiting_permission';
+  if (tasks.some((t) => t.status === 'failed')) return 'failed';
+  if (reason) return 'paused';
+  return tasks.every((t) => t.status === 'done') ? 'done' : 'idle';
+}
 
 export class RoleRunner {
   private state: RoleRunState | null = null;
@@ -62,7 +141,7 @@ export class RoleRunner {
 
   constructor(private readonly deps: RoleRunnerDeps) {}
 
-  /** Reads the saved state once. A role that was running is shown as stopped. */
+  /** Reads the saved state once. A role that was running is shown as stopped and its unfinished work is recovered. */
   async load(): Promise<RoleRunState | null> {
     if (this.loaded) return this.state;
     this.loaded = true;
@@ -70,12 +149,15 @@ export class RoleRunner {
     if (raw) {
       try {
         const parsed = JSON.parse(raw) as RoleRunState;
-        this.state = parsed.running ? { ...parsed, running: false, stopReason: INTERRUPTED } : parsed;
+        const saved = recoverSaved(parsed);
+        this.state = saved.changed ? saved.state : parsed;
+        if (saved.changed) await this.deps.storage.save(JSON.stringify(this.state));
       } catch {
         this.state = null;
       }
     }
     this.deps.onChange?.(this.state);
+    await this.syncLedger();
     return this.state;
   }
 
@@ -98,7 +180,13 @@ export class RoleRunner {
       usage: { elapsedMs: 0, actions: 0, spendCents: 0, stopped: false },
       running: false,
       stopReason: null,
+      receipts: [],
+      checkpoint: { taskId: null, attempt: 0, phase: 'idle', updatedAt: this.deps.now() },
+      lastTool: null,
     };
+    if (this.deps.ledger) {
+      try { this.state.jobId = await this.deps.ledger.begin(profile, cleaned); } catch { /* ledger is bookkeeping only */ }
+    }
     await this.persist();
     return this.state;
   }
@@ -109,18 +197,57 @@ export class RoleRunner {
     const next = answerTask(s.queue, taskId, text);
     if (next === s.queue) throw new Error(`Task ${taskId} is not waiting for an answer.`);
     s.queue = next;
+    if (s.usage.stopped) s.usage.stopped = false;
     await this.persist();
     return s;
   }
 
-  /** The stop button. Takes effect before the next step; a step already in progress finishes. */
+  /** Saves one tool receipt as soon as its call completes, even in the middle of a step. */
+  recordReceipt(receipt: RoleReceipt): void {
+    const s = this.state;
+    if (!s) return;
+    const list = s.receipts ?? (s.receipts = []);
+    if (list.some((r) => r.key === receipt.key)) return;
+    list.push(receipt);
+    if (list.length > MAX_RECEIPTS) list.splice(0, list.length - MAX_RECEIPTS);
+    s.lastTool = receipt.tool;
+    if (s.checkpoint) s.checkpoint = { ...s.checkpoint, updatedAt: this.deps.now() };
+    void this.persist();
+  }
+
+  /** The stop or pause button. Takes effect before the next step; a step already in progress finishes. */
   async stop(): Promise<RoleRunState | null> {
     await this.load();
     if (!this.state) return null;
     this.state.usage.stopped = true;
     if (!this.state.running) this.state.stopReason = LIMIT_TEXT.stopped;
+    if (this.state.checkpoint) this.state.checkpoint = { ...this.state.checkpoint, phase: 'paused', updatedAt: this.deps.now() };
     await this.persist();
     return this.state;
+  }
+
+  /** Pause is the same saved stop: the next resume continues from the same queue and receipts. */
+  async pause(): Promise<RoleRunState | null> { return this.stop(); }
+
+  /** Clears a person's pause and runs again. Remaining work resumes from the saved state. */
+  async resume(): Promise<RoleRunState> {
+    const s = this.require();
+    if (s.running) return s;
+    s.usage.stopped = false;
+    s.stopReason = null;
+    await this.persist();
+    return this.run();
+  }
+
+  /** Puts every failed task back in line with fresh tries, then runs again. Saved results stay. */
+  async retryFailed(): Promise<RoleRunState> {
+    const s = this.require();
+    if (s.running) return s;
+    s.queue = { tasks: s.queue.tasks.map((t) => (t.status === 'failed' ? { ...t, status: 'pending' as const, attempts: 0, error: undefined } : t)) };
+    s.usage.stopped = false;
+    s.stopReason = null;
+    await this.persist();
+    return this.run();
   }
 
   /** Notices for the person: tasks that need an answer, and tasks that stopped for good. */
@@ -135,6 +262,7 @@ export class RoleRunner {
     if (s.usage.stopped) { s.stopReason = LIMIT_TEXT.stopped; await this.persist(); return s; }
     s.running = true;
     s.stopReason = null;
+    s.checkpoint = { ...(s.checkpoint ?? { attempt: 0, taskId: null }), phase: 'running', updatedAt: this.deps.now() };
     const t0 = this.deps.now();
     const base = s.usage.elapsedMs;
     const usageNow = () => ({
@@ -151,18 +279,27 @@ export class RoleRunner {
         const before = checkProfileLimit(s.profile, usageNow());
         if (!before.ok) { reason = LIMIT_TEXT[before.reason]; break; }
         const id = next.id;
+        s.checkpoint = { taskId: id, attempt: next.attempts + 1, phase: 'thinking', updatedAt: this.deps.now() };
+        s.lastTool = null;
+        await this.persist();
         let limitText: string | null = null;
         const done = await runQueue({ tasks: [next] }, async (task) => {
           const verdict = checkProfileLimit(s.profile, usageNow());
           if (!verdict.ok) throw new LimitStop(LIMIT_TEXT[verdict.reason]);
           s.usage.actions += 1;
+          setActiveRoleJobId(s.jobId);
           try {
             const result = await this.deps.execute(s.goals[task.id] ?? '', task, s.profile);
+            if (result.receipts?.length) result.receipts.forEach((r) => this.mergeReceipt(r));
             s.usage.spendCents += result.spendCents ?? 0;
             if (result.result !== undefined) s.results[task.id] = result.result;
+            if (result.outcome.kind === 'done') this.addCompletionReceipt(task, result.result ?? '');
+            this.syncCheckpointAfterOutcome(id, task, result.outcome);
             return result.outcome;
           } catch (error) {
             return { kind: 'failed', error: error instanceof Error ? error.message : 'The step failed.' };
+          } finally {
+            setActiveRoleJobId(undefined);
           }
         }).catch((error: unknown) => {
           if (error instanceof LimitStop) { limitText = error.reason; return null; }
@@ -176,9 +313,48 @@ export class RoleRunner {
       s.usage.elapsedMs = base + this.deps.now() - t0;
       s.running = false;
       s.stopReason = reason ?? (s.usage.stopped ? LIMIT_TEXT.stopped : null);
+      const phase = finalPhase(s, s.stopReason);
+      s.checkpoint = { taskId: null, attempt: 0, phase, updatedAt: this.deps.now() };
       await this.persist();
     }
     return s;
+  }
+
+  private mergeReceipt(receipt: RoleReceipt): void {
+    const s = this.state;
+    if (!s) return;
+    const list = s.receipts ?? (s.receipts = []);
+    if (!list.some((r) => r.key === receipt.key)) list.push(receipt);
+    if (list.length > MAX_RECEIPTS) list.splice(0, list.length - MAX_RECEIPTS);
+    s.lastTool = receipt.tool;
+  }
+
+  /** One receipt per finished task: the proof that the task's result came from an approved reviewer. */
+  private addCompletionReceipt(task: QueueTask, result: string): void {
+    const s = this.state;
+    if (!s) return;
+    const key = `complete:${task.id}`;
+    const list = s.receipts ?? (s.receipts = []);
+    if (list.some((r) => r.key === key)) return;
+    list.push({
+      id: `done-${task.id}`,
+      key,
+      taskId: task.id,
+      attempt: task.attempts,
+      tool: 'task.complete',
+      argsHash: argsHash(s.goals[task.id] ?? ''),
+      risk: 'read',
+      status: 'done',
+      at: this.deps.now(),
+      resultPreview: receiptPreview(result),
+    });
+  }
+
+  private syncCheckpointAfterOutcome(taskId: string, task: QueueTask, outcome: TaskOutcome): void {
+    const s = this.state;
+    if (!s) return;
+    const phase: RolePhase = outcome.kind === 'ask' ? 'awaiting_permission' : outcome.kind === 'failed' ? 'failed' : 'running';
+    s.checkpoint = { taskId, attempt: task.attempts, phase, updatedAt: this.deps.now() };
   }
 
   private require(): RoleRunState {
@@ -189,5 +365,13 @@ export class RoleRunner {
   private async persist(): Promise<void> {
     await this.deps.storage.save(JSON.stringify(this.state));
     this.deps.onChange?.(this.state);
+    await this.syncLedger();
+  }
+
+  /** Mirrors the current state into the shared durable ledger; a ledger failure never stops the role. */
+  private async syncLedger(): Promise<void> {
+    const id = this.state?.jobId;
+    if (!id || !this.deps.ledger) return;
+    try { await this.deps.ledger.sync(id, this.state as RoleRunState); } catch { /* ledger bookkeeping only */ }
   }
 }

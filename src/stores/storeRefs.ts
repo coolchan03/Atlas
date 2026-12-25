@@ -7,9 +7,11 @@ interface StoreLike { getState: () => any; setState: (updater: any) => void; per
 
 let chat: StoreLike | null = null;
 let project: StoreLike | null = null;
+let agent: StoreLike | null = null;
 
 export const registerChatStore = (s: StoreLike): void => { chat = s; };
 export const registerProjectStore = (s: StoreLike): void => { project = s; };
+export const registerAgentStore = (s: StoreLike): void => { agent = s; };
 
 /** The chat store (useChatStore). Throws if the store module has not been loaded yet. @public */
 export function chatStoreRef(): StoreLike {
@@ -17,6 +19,10 @@ export function chatStoreRef(): StoreLike {
   return chat;
 }
 /** The project store (useProjectStore). Throws if the store module has not been loaded yet. */
+export function agentStoreRef(): StoreLike {
+  if (!agent) throw new Error('The agent store is not created yet.');
+  return agent;
+}
 export function projectStoreRef(): StoreLike {
   if (!project) throw new Error('The project store is not created yet.');
   return project;

@@ -12,6 +12,9 @@ jest.mock('@react-navigation/native', () => ({
 const mockClicked: string[] = [];
 const mockTyped: string[] = [];
 const mockHighlights: string[] = [];
+const mockScrolled: string[] = [];
+const mockBack: string[] = [];
+const mockKeys: string[] = [];
 
 jest.mock('react-native-webview', () => {
   const React = require('react');
@@ -29,16 +32,25 @@ jest.mock('react-native-webview', () => {
     ],
   };
   const FakeWebView = React.forwardRef((props: any, ref: any) => {
+    React.useEffect(() => { setTimeout(() => props.onLoadEnd?.({ nativeEvent: { url: 'about:blank' } }), 0); }, []);
     React.useImperativeHandle(ref, () => ({
+      captureScreenshot: async () => ({ data: 'AAAA', width: 400, height: 800, capturedAt: Date.now() }),
+      locateVisual: async (query: string) => (query === 'Save changes' ? { x: 120, y: 300 } : null),
       injectJavaScript: (script: string) => {
         const requestId = /var REQ = "([^"]+)"/.exec(script)?.[1];
-        const reply = (body: object) => setTimeout(() => props.onMessage?.({ nativeEvent: { data: JSON.stringify({ atlas: 'browser', requestId, ...body }) } }), 0);
+        const action = /var OP = "([^"]+)"/.exec(script)?.[1];
+        const epoch = Number(/var EPOCH = (\d+)/.exec(script)?.[1] ?? 0);
+        const reply = (body: object) => setTimeout(() => props.onMessage?.({ nativeEvent: { data: JSON.stringify({ atlas: 'browser', requestId, action, epoch, origin: 'https://shop.example.com', ...body }) } }), 0);
         if (script.startsWith('window.location.href')) return setTimeout(() => props.onLoadEnd?.({ nativeEvent: { url: mockPage.url } }), 0);
+        if (script.includes('var hit = findElement(')) return reply({ ok: true, found: false });
         if (script.includes('post({ ok: true, snapshot')) return reply({ ok: true, snapshot: mockPage });
         if (script.includes("setAttribute('data-atlas-highlight'")) { mockHighlights.push('on'); return reply({ ok: true }); }
         if (script.includes('[data-atlas-highlight]')) return reply({ ok: true });
         if (script.includes('el.click()')) { mockClicked.push(script); return reply({ ok: true }); }
         if (script.includes('setter.set')) { mockTyped.push(script); return reply({ ok: true }); }
+        if (script.includes('window.scrollBy(0,')) { mockScrolled.push(script); return reply({ ok: true }); }
+        if (script.includes('history.back()')) { mockBack.push(script); return reply({ ok: true }); }
+        if (script.includes("KeyboardEvent('keydown'")) { mockKeys.push(script); return reply({ ok: true }); }
         return undefined;
       },
     }));
@@ -206,4 +218,59 @@ it('works on a page in the background when the person chose not to watch, and th
   host.rerender(React.createElement(AgentBrowserHost));
   expect(host.queryByTestId('agent-browser-hidden')).toBeNull();
   opened.mockRestore();
+});
+
+
+it('scrolls the page, goes back and presses a key on Android and Windows browsers', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { BrowserScreen } = require('../../../src/screens/BrowserScreen');
+  const { runBrowserTool } = require('../../../src/services/browser/browserTools');
+  rtl.render(React.createElement(BrowserScreen));
+  let result = '';
+  await rtl.act(async () => { result = await runBrowserTool('browse_open', { url: 'shop.example.com/checkout' }); });
+  expect(result).toContain('Address: https://shop.example.com/checkout');
+
+  await rtl.act(async () => { result = await runBrowserTool('browse_scroll', { direction: 'down', amount: 500 }); });
+  expect(result).toContain('Scrolled down 500 pixels');
+  expect(mockScrolled.some((s) => s.includes('window.scrollBy(0, 1 * 500)'))).toBe(true);
+
+  await rtl.act(async () => { result = await runBrowserTool('browse_back', {}); });
+  expect(result).toContain('Went back one page');
+  expect(mockBack.length).toBeGreaterThan(0);
+
+  await rtl.act(async () => { result = await runBrowserTool('browse_key', { key: 'Enter' }); });
+  expect(result).toContain('Pressed Enter');
+  expect(mockKeys.some((s) => s.includes('"Enter"'))).toBe(true);
+});
+
+it('captures a screenshot, locates a control by its words, and taps with screenshot-scaled coordinates (L02)', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { Alert } = require('react-native');
+  const { BrowserScreen } = require('../../../src/screens/BrowserScreen');
+  const { browserService } = require('../../../src/services/browser/browserService');
+  const { runBrowserTool } = require('../../../src/services/browser/browserTools');
+  browserService.reset();
+  const view = rtl.render(React.createElement(BrowserScreen));
+  let result = '';
+  await rtl.act(async () => { result = await runBrowserTool('browse_open', { url: 'shop.example.com/checkout' }); });
+  mockClicked.length = 0;
+
+  await rtl.act(async () => { result = await runBrowserTool('browse_read', { find: 'Save changes' }); });
+  expect(result).toContain('[6] button: Save changes');
+
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => {
+    pressButton(args, 'Allow');
+  });
+  await rtl.act(async () => { result = await runBrowserTool('browse_click', { id: 6 }); });
+  expect(result).toContain('screenshot fallback');
+  expect(mockClicked).toHaveLength(1);
+  expect(mockClicked[0]).toContain('120 * ((window.innerWidth || 400) / 400)');
+  expect(mockClicked[0]).toContain('300 * ((window.innerHeight || 800) / 800)');
+  alert.mockRestore();
+  browserService.reset();
+  view.unmount();
 });

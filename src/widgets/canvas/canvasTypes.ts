@@ -141,3 +141,37 @@ export const DEFAULT_CANVAS: CanvasDesign = {
     { ...BOX, ...TEXT, kind: 'text', name: 'Next up', x: 24, y: 150, w: 360, h: 30, opacity: 0.9, text: '$src(nextUp, 1)$', size: 16, bold: false, color: '#A7F3D0', align: 'left', tap: 'atlas://app/schedule' },
   ],
 };
+
+
+/** Shared canvas data and permission types live in the leaf type module to keep data sources acyclic. */
+export type CanvasPermission = import('../design').Permission | 'chats' | 'web';
+export interface CalendarItem { title: string; start: number; end: number; allDay: boolean; location: string; calendar: string; color: string }
+export type Blocked = { blocked: string };
+export interface WeatherHour { at: number; temp: number; flik: number; uv: number; rain: number; code: number; wspeed: number; hum: number }
+export interface WeatherDay { at: number; max: number; min: number; code: number; uv: number; rain: number; wspeed: number; sunrise: number; sunset: number }
+export interface WeatherNow { temp: number; flik: number; hum: number; code: number; wspeed: number; wdir: number; press: number; clouds: number; precip: number; uv: number }
+export interface WeatherSnapshot { now: WeatherNow; hours: WeatherHour[]; days: WeatherDay[] }
+export type WebBodies = Record<string, { body: string } | { error: string }>;
+export interface CanvasData {
+  weather?: WeatherSnapshot | Blocked;
+  place?: { lat: number; lon: number } | Blocked;
+  calendar?: CalendarItem[] | Blocked;
+  web?: WebBodies;
+}
+export interface PhoneNow {
+  sys?: { dark?: number; ringer?: string; bright?: number; alarm?: number; wpcolor?: string };
+  mem?: { free: number; total: number };
+  net?: { wifi?: number; type?: string; ssid?: string; wsig?: number; csig?: number; air?: number; bt?: number };
+  media?: { title?: string; artist?: string; album?: string; app?: string; state?: string; pos?: number; len?: number; color?: string };
+  notif?: { count: number; items: Array<{ app: string; pkg: string; title: string; text: string }> };
+}
+export interface FormulaContext {
+  now: Date;
+  battery: { level: number; charging: boolean; temp?: number; volt?: number; source?: string };
+  storage: { freeGb: number; totalGb: number };
+  sources: Record<string, string[] | { blocked: string }>;
+  phone?: PhoneNow;
+  globals?: Record<string, string>;
+  series?: { index: number; count: number };
+  data?: CanvasData;
+}

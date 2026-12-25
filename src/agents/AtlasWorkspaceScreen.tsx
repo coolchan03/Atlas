@@ -158,6 +158,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -SPACING.xs },
   tileWrap: { padding: SPACING.xs },
   tile: { borderWidth: 1, padding: SPACING.md, minHeight: 104, gap: SPACING.xs },
-  tileTitle: { ...TYPOGRAPHY.body, fontWeight: '600' },
+  tileTitle: { ...TYPOGRAPHY.body, fontWeight: '400' },
   tileSub: { ...TYPOGRAPHY.bodySmall },
 });
