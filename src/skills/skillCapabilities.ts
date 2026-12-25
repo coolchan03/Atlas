@@ -17,6 +17,19 @@ export interface SkillRuntime {
 
 export type SkillCapabilityKind = 'instructions-only' | 'tool-assisted' | 'blocked';
 
+/** Plain status shown in the Skills screen (audit NBUG-06). */
+export type SkillRunStatus = 'ready' | 'needs-setup' | 'instruction-only' | 'unavailable';
+export const SKILL_STATUS_LABEL: Record<SkillRunStatus, string> = {
+  ready: 'Ready',
+  'needs-setup': 'Needs setup',
+  'instruction-only': 'Instruction-only',
+  unavailable: 'Unavailable',
+};
+
+/** The concrete way a skill runs: app tools, an MCP service, a Windows sandbox command, a manual workflow or nothing. */
+export type SkillAdapterKind = 'built-in-tool' | 'mcp-service' | 'windows-sandbox' | 'manual-workflow' | 'unsupported';
+export interface SkillRuntimeAdapter { kind: SkillAdapterKind; label: string; detail: string }
+
 export interface SkillCapability {
   kind: SkillCapabilityKind;
   /** True only for text-only instructions with no programs, scripts, tools or servers needed. */
@@ -33,6 +46,14 @@ export interface SkillCapability {
   label: string;
   /** One or more full sentences for the model or the person. */
   explanation: string;
+  /** Ready, Needs setup, Instruction-only or Unavailable. Never calls an instruction pack a working integration. */
+  status: SkillRunStatus;
+  statusLabel: string;
+  /** Where the skill can run, or why it cannot. */
+  adapters: SkillRuntimeAdapter[];
+  /** Exact missing dependencies: program curl, script scripts/x.py, tool web_search, MCP server x. */
+  missing: string[];
+  missingText: string;
 }
 
 const SCRIPT_PATTERN = /\bscripts\/[\w./-]+\.(?:py|sh|js|mjs|cjs|ts|rb|pl|ps1|bat|cmd)\b/gi;
@@ -116,6 +137,47 @@ function capabilityText(parts: CapabilityTextParts): { label: string; explanatio
   };
 }
 
+function statusFor(scripts: string[], blocked: boolean, instructionOnly: boolean): SkillRunStatus {
+  if (scripts.length) return 'unavailable';
+  if (blocked) return 'needs-setup';
+  return instructionOnly ? 'instruction-only' : 'ready';
+}
+
+function missingLabels(input: {
+  missingPrograms: string[]; scripts: string[]; missingTools: string[]; missingMcp: boolean; mcpServers: string[];
+}): string[] {
+  const labels = [
+    ...input.missingPrograms.map((name) => `program ${name}`),
+    ...input.scripts.map((name) => `script ${name}`),
+    ...input.missingTools.map((name) => `tool ${name}`),
+  ];
+  if (input.missingMcp) {
+    labels.push(...input.mcpServers.map((name) => (name === 'MCP server' ? 'MCP server connection' : `MCP server ${name}`)));
+  }
+  return labels;
+}
+
+function adaptersFor(parts: {
+  tools: string[]; missingTools: string[]; programs: string[]; missingPrograms: string[];
+  scripts: string[]; mcpServers: string[]; mcpReady: boolean; instructionOnly: boolean;
+}): SkillRuntimeAdapter[] {
+  const adapters: SkillRuntimeAdapter[] = [];
+  const readyTools = parts.tools.filter((name) => !parts.missingTools.includes(name));
+  if (readyTools.length) adapters.push({ kind: 'built-in-tool', label: 'Built-in app tools', detail: `Uses app tools: ${readyTools.join(', ')}.` });
+  if (parts.missingTools.length) adapters.push({ kind: 'built-in-tool', label: 'Built-in app tools (not available here)', detail: `Needs app tools that are not available in this chat: ${parts.missingTools.join(', ')}.` });
+  const readyPrograms = parts.programs.filter((name) => !parts.missingPrograms.includes(name));
+  if (readyPrograms.length) adapters.push({ kind: 'windows-sandbox', label: 'Windows sandbox command', detail: `Runs ${readyPrograms.join(', ')} in the Windows app with approval.` });
+  if (parts.missingPrograms.length) adapters.push({ kind: 'windows-sandbox', label: 'Windows sandbox command (needs setup)', detail: `Needs ${parts.missingPrograms.join(', ')} on a connected Windows computer.` });
+  if (parts.mcpServers.length) {
+    adapters.push({ kind: 'mcp-service', label: parts.mcpReady ? 'MCP service' : 'MCP service (not connected)', detail: parts.mcpReady ? `Uses the connected MCP server for ${parts.mcpServers.join(', ')}.` : `Needs an MCP server connection for ${parts.mcpServers.join(', ')}.` });
+  }
+  if (parts.scripts.length) adapters.push({ kind: 'unsupported', label: 'Skill script (not run)', detail: `Atlantis does not install or run skill scripts: ${parts.scripts.join(', ')}.` });
+  if (parts.instructionOnly || adapters.length === 0) {
+    adapters.push({ kind: 'manual-workflow', label: 'Manual workflow', detail: 'Follows the written instructions directly. No tool or script is run.' });
+  }
+  return adapters;
+}
+
 /**
  * The capability report of one skill in the given runtime. Missing dependencies block the skill; a skill that
  * needs no executable thing is labelled instruction-only. Checks are deterministic and never guess that a
@@ -142,10 +204,14 @@ export function analyzeSkillCapability(skill: ParsedSkill, runtime: SkillRuntime
   const instructionOnly = !blocked && tools.length === 0 && programs.length === 0 && scripts.length === 0 && mcpServers.length === 0;
   const kind: SkillCapabilityKind = blocked ? 'blocked' : instructionOnly ? 'instructions-only' : 'tool-assisted';
   const text = capabilityText({ missing: problems, tools, programs, instructionOnly, blocked });
+  const missing = missingLabels({ missingPrograms, scripts, missingTools, missingMcp, mcpServers });
+  const status = statusFor(scripts, blocked, instructionOnly);
+  const adapters = adaptersFor({ tools, missingTools, programs, missingPrograms, scripts, mcpServers, mcpReady: !missingMcp, instructionOnly });
   return {
     kind, instructionOnly, programs, scripts, tools, mcpServers,
     missingPrograms, missingTools, missingMcp, blocked,
     label: text.label, explanation: text.explanation,
+    status, statusLabel: SKILL_STATUS_LABEL[status], adapters, missing, missingText: missing.join(', '),
   };
 }
 

@@ -1,0 +1,220 @@
+/**
+ * Statistics mini app: paste a table, choose a target and predictors, and fit an OLS regression.
+ * The numerical work runs locally through src/statistics; an AI can explain the output but cannot invent it.
+ */
+import React, { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/Feather';
+import { useTheme } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
+import { useWideLayout } from '../hooks/useWideLayout';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { Button } from '../components/Button';
+import { numericColumns, parseDataText, suggestColumns } from '../statistics/parse';
+import { runRegression } from '../statistics/fit';
+import type { MissingPolicy, RegressionResult } from '../statistics/types';
+import { saveStatisticsCsv, saveStatisticsXlsx } from '../statistics/exportFiles';
+import { StatisticsResults } from './StatisticsResults';
+
+const SAMPLE = [
+  'size,rooms,age,price',
+  '1200,2,18,240000', '1500,3,12,310000', '1800,3,8,355000', '2100,4,5,410000',
+  '2400,4,3,465000', '1700,3,15,330000', '2000,3,10,390000', '2600,4,2,520000',
+  '1400,2,20,275000', '1900,3,9,372000', '2300,4,6,448000', '1600,3,14,318000',
+].join('\n');
+
+const CONFIDENCE_LEVELS = [90, 95, 99] as const;
+
+const ChoiceChip: React.FC<{ label: string; selected: boolean; onPress: () => void; testID: string; role?: 'radio' | 'checkbox' }> = ({
+  label, selected, onPress, testID, role = 'radio',
+}) => {
+  const { colors } = useTheme();
+  return (
+    <TouchableOpacity onPress={onPress} accessibilityRole={role} accessibilityState={{ selected, checked: selected }}
+      testID={testID} style={[styles.chip, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.surfaceHover : colors.surface }]}>
+      <Text style={[styles.chipText, { color: selected ? colors.primary : colors.text }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+};
+
+/** Statistics and regression screen. */
+export const StatisticsScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const wide = useWideLayout(860);
+  const [dataText, setDataText] = useState('');
+  const [targetChoice, setTargetChoice] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [includeIntercept, setIncludeIntercept] = useState(true);
+  const [missingPolicy, setMissingPolicy] = useState<MissingPolicy>('complete');
+  const [robust, setRobust] = useState(false);
+  const [confidence, setConfidence] = useState<number>(95);
+  const [foldsText, setFoldsText] = useState('5');
+  const [holdoutText, setHoldoutText] = useState('20');
+  const [result, setResult] = useState<RegressionResult | null>(null);
+  const [error, setError] = useState('');
+  const [exportNote, setExportNote] = useState('');
+  const [exporting, setExporting] = useState<'csv' | 'xlsx' | null>(null);
+
+  const parsed = useMemo(() => parseDataText(dataText), [dataText]);
+  const table = parsed.table;
+  const numeric = useMemo(() => numericColumns(table), [table]);
+  const suggested = useMemo(() => suggestColumns(table), [table]);
+  const choices = table ? [...numeric, ...table.columns.filter((name) => !numeric.includes(name))] : [];
+  const target = targetChoice && table?.columns.includes(targetChoice) ? targetChoice : suggested.target;
+  const candidates = choices.filter((name) => name !== target);
+  const numericChoices = numeric.filter((name) => name !== target);
+  const defaultPredictors = numericChoices.length ? numericChoices : candidates;
+  const predictors = (picked ?? defaultPredictors).filter((name) => name !== target && !!table?.columns.includes(name));
+
+  const reset = (text: string) => {
+    setDataText(text); setTargetChoice(null); setPicked(null);
+    setResult(null); setError(''); setExportNote('');
+  };
+  const togglePredictor = (name: string) => {
+    setPicked(predictors.includes(name) ? predictors.filter((item) => item !== name) : [...predictors, name]);
+  };
+  const run = () => {
+    if (!table) return;
+    const outcome = runRegression(table, {
+      target, predictors, includeIntercept, missingPolicy,
+      confidence: confidence / 100, robust,
+      folds: Number(foldsText), holdoutPercent: Number(holdoutText),
+    });
+    if (!outcome.ok) { setResult(null); setError(outcome.error); setExportNote(''); return; }
+    setError(''); setExportNote(''); setResult(outcome.result);
+  };
+  const exportResult = async (kind: 'csv' | 'xlsx') => {
+    if (!result) return;
+    setExporting(kind); setExportNote('');
+    try {
+      const saved = kind === 'csv' ? await saveStatisticsCsv(result) : await saveStatisticsXlsx(result);
+      setExportNote(saved ? `Saved ${saved}.` : 'Nothing was saved.');
+    } catch (saveError) {
+      setExportNote(saveError instanceof Error ? saveError.message : 'Could not save the file.');
+    } finally {
+      setExporting(null);
+    }
+  };
+  const inputStyle = [styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }];
+
+  return (
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
+      <ScreenHeader title="Statistics" />
+      <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled" testID="statistics-screen">
+        <Text style={[styles.intro, { color: colors.textSecondary }]}>
+          Fit an ordinary least squares regression to your own data. Calculations and intervals run on this device. An AI may explain the result, but it cannot change or invent these numbers.
+        </Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.label, { color: colors.text }]}>DATA</Text>
+          <Text style={[styles.hint, { color: colors.textSecondary }]}>
+            Paste CSV or tab-separated rows. The first row holds column names. Empty cells, NA and null are treated as missing.
+          </Text>
+          <TextInput value={dataText} onChangeText={reset} multiline autoCapitalize="none" autoCorrect={false}
+            placeholder={'size,rooms,age,price\n1200,2,18,240000\n1500,3,12,310000'} placeholderTextColor={colors.textMuted}
+            style={[inputStyle, styles.dataInput]} testID="stats-data" accessibilityLabel="Data table" />
+          <Button title="Use example data" variant="outline" size="small" onPress={() => reset(SAMPLE)} testID="stats-example"
+            icon={<Icon name="file-text" size={16} color={colors.textSecondary} />} />
+          {!table && !!dataText.trim() && !!parsed.error && (
+            <Text style={[styles.error, { color: colors.error }]} testID="stats-parse-error">{parsed.error}</Text>
+          )}
+          {table && (
+            <Text style={[styles.hint, { color: colors.textSecondary }]} testID="stats-table-summary">
+              {`${table.rows.length} data row${table.rows.length === 1 ? '' : 's'}, ${table.columns.length} column${table.columns.length === 1 ? '' : 's'}. Numeric columns: ${numeric.length ? numeric.join(', ') : 'none'}.`}
+            </Text>
+          )}
+        </View>
+
+        {table && (
+          <>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.label, { color: colors.text }]}>TARGET (WHAT TO EXPLAIN)</Text>
+              <View style={styles.chips} testID="stats-targets">
+                {choices.map((name) => (
+                  <ChoiceChip key={name} label={name} selected={target === name} onPress={() => setTargetChoice(name)} testID={`stats-target-${name}`} />
+                ))}
+              </View>
+              <Text style={[styles.label, { color: colors.text }]}>PREDICTORS</Text>
+              <View style={styles.chips} testID="stats-predictors">
+                {candidates.map((name) => (
+                  <ChoiceChip key={name} label={name} selected={predictors.includes(name)} onPress={() => togglePredictor(name)}
+                    testID={`stats-predictor-${name}`} role="checkbox" />
+                ))}
+              </View>
+              {!candidates.length && <Text style={[styles.error, { color: colors.error }]}>This table needs at least two numeric columns: one target and one predictor.</Text>}
+              {!predictors.length && !!candidates.length && <Text style={[styles.error, { color: colors.error }]}>Choose at least one predictor.</Text>}
+            </View>
+
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.label, { color: colors.text }]}>OPTIONS</Text>
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>Confidence level</Text>
+              <View style={styles.chips}>
+                {CONFIDENCE_LEVELS.map((level) => (
+                  <ChoiceChip key={level} label={`${level}%`} selected={confidence === level} onPress={() => setConfidence(level)} testID={`stats-confidence-${level}`} />
+                ))}
+              </View>
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>Missing data</Text>
+              <View style={styles.chips}>
+                <ChoiceChip label="Use complete rows only" selected={missingPolicy === 'complete'} onPress={() => setMissingPolicy('complete')} testID="stats-missing-complete" />
+                <ChoiceChip label="Fill predictors with mean" selected={missingPolicy === 'mean'} onPress={() => setMissingPolicy('mean')} testID="stats-missing-mean" />
+              </View>
+              <View style={styles.switchRow}>
+                <Text style={[styles.switchLabel, { color: colors.text }]}>Include an intercept</Text>
+                <Switch value={includeIntercept} onValueChange={setIncludeIntercept} accessibilityLabel="Include an intercept" testID="stats-intercept" />
+              </View>
+              <View style={styles.switchRow}>
+                <Text style={[styles.switchLabel, { color: colors.text }]}>Robust errors (HC3)</Text>
+                <Switch value={robust} onValueChange={setRobust} accessibilityLabel="Use robust errors" testID="stats-robust" />
+              </View>
+              <View style={styles.numbers}>
+                <View style={styles.numberField}>
+                  <Text style={[styles.hint, { color: colors.textSecondary }]}>Cross-validation folds (0 off)</Text>
+                  <TextInput value={foldsText} onChangeText={setFoldsText} keyboardType="number-pad" testID="stats-folds"
+                    accessibilityLabel="Cross-validation folds" style={[inputStyle, styles.smallInput]} />
+                </View>
+                <View style={styles.numberField}>
+                  <Text style={[styles.hint, { color: colors.textSecondary }]}>Test rows held out (%)</Text>
+                  <TextInput value={holdoutText} onChangeText={setHoldoutText} keyboardType="number-pad" testID="stats-holdout-input"
+                    accessibilityLabel="Holdout share percent" style={[inputStyle, styles.smallInput]} />
+                </View>
+              </View>
+            </View>
+
+            <Button title="Run regression" onPress={run} disabled={!target || !predictors.length}
+              icon={<Icon name="play" size={16} color={colors.text} />} testID="stats-run" />
+            {!!error && <Text style={[styles.error, { color: colors.error }]} testID="stats-error">{error}</Text>}
+          </>
+        )}
+
+        {result && (
+          <StatisticsResults result={result} exportNote={exportNote} exporting={exporting}
+            onExportCsv={() => { void exportResult('csv'); }} onExportXlsx={() => { void exportResult('xlsx'); }} />
+        )}
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
+          This is a statistical model, not proof that one thing causes another. Check warnings, influential rows and out-of-sample results before making decisions.
+        </Text>
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  body: { padding: SPACING.lg, paddingBottom: SPACING.xxl * 2, gap: SPACING.md },
+  intro: { ...TYPOGRAPHY.bodySmall },
+  card: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, gap: SPACING.sm },
+  label: { ...TYPOGRAPHY.h3 },
+  hint: { ...TYPOGRAPHY.bodySmall },
+  error: { ...TYPOGRAPHY.bodySmall },
+  input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, padding: SPACING.md, minHeight: SIZES.touchTarget },
+  dataInput: { minHeight: 150, textAlignVertical: 'top' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  chip: { minHeight: SIZES.touchTarget, justifyContent: 'center', paddingHorizontal: SPACING.md, borderWidth: 1, borderRadius: 18 },
+  chipText: { ...TYPOGRAPHY.bodySmall },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm, minHeight: SIZES.touchTarget },
+  switchLabel: { ...TYPOGRAPHY.body, flex: 1 },
+  numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  numberField: { flexGrow: 1, minWidth: 150, gap: SPACING.xs },
+  smallInput: { minWidth: 80 },
+});

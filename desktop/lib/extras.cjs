@@ -12,6 +12,9 @@ const searxngLib = require('./searxng.cjs');
 const vscodeLib = require('./vscode.cjs');
 const mcpStdioLib = require('./mcpStdio.cjs');
 const mailLib = require('./mail.cjs');
+const connectedProjects = require('./connectedProjects.cjs');
+const ocrProvisioning = require('./ocrProvisioning.cjs');
+const screenGeometry = require('./screenGeometry.cjs');
 
 let searx = null;
 let mcpStdio = null;
@@ -70,7 +73,11 @@ async function captureScreen(electron, diskfs, look = null) {
   const real = diskfs.real(virtual);
   fs.mkdirSync(path.dirname(real), { recursive: true });
   fs.writeFileSync(real, src.thumbnail.toPNG());
-  return { path: virtual, width: size.width, height: size.height, scale, displayId: d.id, displayPhysical: phys, origin: { x: phys.x, y: phys.y } };
+  const context = screenGeometry.describeDisplay({ ...d, bounds: d.bounds || { x: 0, y: 0, width: d.size?.width || 0, height: d.size?.height || 0 } });
+  return {
+    path: virtual, width: size.width, height: size.height, scale, displayId: d.id, displayPhysical: phys, origin: { x: phys.x, y: phys.y },
+    scaleFactor: context.scaleFactor, dpi: context.dpi, boundsDip: context.boundsDip, displayLabel: context.label || '',
+  };
 }
 
 /**
@@ -153,6 +160,7 @@ const HOST_APPROVAL_ACTIONS = {
   'screen:look': 'screen:look', 'screen:click': 'screen:click', 'screen:type': 'screen:type', 'screen:key': 'screen:key',
   'screen:scroll': 'screen:scroll', 'screen:drag': 'screen:drag', 'screen:launch': 'screen:launch', 'screen:focus': 'screen:focus',
   'screen:wait': 'screen:wait', 'screen:frame': 'screen:frame', 'file:open': 'file:open', 'mail:send': 'mail:send', 'vscode:open': 'vscode:open',
+  'connected:save': 'connected:save', 'connected:remove': 'connected:remove', 'ocr:provision': 'ocr:provision',
 };
 const SCREEN_APPROVAL_ACTION = /^screen:(look|click|type|key|scroll|drag|launch|focus|wait)$/;
 const FRAME_SESSION_MS = 2 * 60 * 1000;
@@ -172,6 +180,10 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
     if (!password) throw new Error('Add your mail app password under Coding rules, then Email account.');
     return { config, password };
   };
+  // Protected connected-project decisions are appended to a small local audit file; secrets and raw arguments are never written.
+  connectedProjects.setAuditSink((record) => {
+    try { fs.appendFileSync(path.join(userData, 'connected-projects-audit.jsonl'), `${JSON.stringify(record)}\n`, 'utf8'); } catch { /* audit writes must not open access */ }
+  });
   const screen = screenLib.create({ capture: (current) => captureScreen(electron, diskfs, current) });
   const lookWithText = async (req) => readScreenText(await screen.look(req), ocrLib, (p) => diskfs.real(p));
   searx = searxngLib.create({ dir: path.join(userData, 'searxng'), onLog: (line) => send('ext:event', { kind: 'searxng', line }) });
@@ -202,7 +214,17 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
     'searxng:stop': () => searx.stop(),
     'vscode:find': () => vscodeLib.find(),
     'vscode:open': (req) => vscodeLib.open({ ...req, real: diskfs.real }),
-    'mcp:request': (req) => mcpStdio.request(req.server, req.payload),
+    'mcp:request': (req) => {
+      // Protected accounting connections (Aera, Taxora) allow read and proposal MCP calls only, and every decision is audited.
+      connectedProjects.authorizeMcp(req.server, req.payload, { principal: req.principal, client: req.client || 'mcp' });
+      return mcpStdio.request(req.server, req.payload);
+    },
+    'connected:list': () => connectedProjects.list(),
+    'connected:audit': () => connectedProjects.getAudit(),
+    'connected:save': (req) => ({ project: connectedProjects.register({ id: req.id, name: req.name, kind: req.kind, root: req.root, mcp: req.mcp }), projects: connectedProjects.list() }),
+    'connected:remove': (req) => { const removed = connectedProjects.remove(String(req.id || '')); return { removed, projects: connectedProjects.list() }; },
+    'ocr:provisioning': (req) => ocrProvisioning.readiness({ probe: () => ocrLib.probe({ language: req.language || '' }), cacheDir: path.join(userData, 'ocr-packages'), engineId: req.engine }),
+    'ocr:provision': (req) => ocrProvisioning.provision({ consent: req.consent === true, cacheDir: path.join(userData, 'ocr-packages'), engineId: req.engine }),
     'mail:status': () => { const account = mailConfig(); return account ? { configured: true, account, hasPassword: !!secretStore.get(MAIL_PASS_KEY) } : { configured: false }; },
     'mail:save': (req) => {
       const clean = mailLib.validateConfig(req);
@@ -261,4 +283,4 @@ function stopAll() {
   try { mcpStdio?.stopAll(); } catch { /* already stopped */ }
 }
 
-module.exports = { register, stopAll, captureScreen, screenFrame, ocrScreenText, readScreenText, displayPhysicalRect, chooseDisplay, MAIL_CONFIG_KEY, MAIL_PASS_KEY, HOST_APPROVAL_ACTIONS };
+module.exports = { register, stopAll, captureScreen, screenFrame, ocrScreenText, readScreenText, displayPhysicalRect, chooseDisplay, MAIL_CONFIG_KEY, MAIL_PASS_KEY, HOST_APPROVAL_ACTIONS, connectedProjects, ocrProvisioning };

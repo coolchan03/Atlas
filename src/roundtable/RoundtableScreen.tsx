@@ -6,6 +6,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import { useWideLayout } from '../hooks/useWideLayout';
@@ -25,6 +26,12 @@ import { startCodingChat } from '../chats/startCodingChat';
 import { buildStarter, canStartBuilding } from './buildHandoff';
 import { useProjectStore } from '../stores/projectStore';
 import { addProjectContext, projectRoundtables, roundtableDecisionText, saveProjectRoundtable, saveRoundtableDecision } from './projectSessions';
+import { ResumeRoastIntakePanel } from './ResumeRoastIntake';
+import { emptyResumeRoastIntake, buildResumeRoastNotes, topicFromPosting, validateResumeRoastIntake, type ResumeRoastIntake } from './resumeRoast';
+import { useResumeFiles } from '../resume/resumeStore';
+import { useAboutMe } from '../stores/aboutMeStore';
+import { useJobs } from '../jobs/jobStore';
+import { followOnContentSize, followOnLayout, followOnScroll, initialFollowState, jumpToLatest, jumpToLatestLabel, pauseFollow, type FollowState } from './followScroll';
 
 const clampRounds = (f: RoundtableFormat, n: number) => (Number.isFinite(n) ? Math.max(1, Math.min(f.maxRounds, Math.round(n))) : f.defaultRounds);
 type Styles = ReturnType<typeof createStyles>;
@@ -39,11 +46,34 @@ const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) 
   const [rounds, setRounds] = useState((formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]).defaultRounds);
   const [pictures, setPictures] = useState(false);
   const [roleModels, setRoleModels] = useState<Record<string, string>>({});
+  const [intake, setIntake] = useState<ResumeRoastIntake>(emptyResumeRoastIntake);
+  const resumeFiles = useResumeFiles((s) => s.files);
+  const resumeInUseId = useResumeFiles((s) => s.inUseId);
+  const about = useAboutMe((s) => s.about);
+  const jobs = useJobs((s) => s.jobs);
   const models = useAppStore((s) => s.downloadedModels);
   const canIllustrate = formatDraws(format) && canDraw();
   const shown = clampRounds(format, rounds);
+  const isRoast = format.id === 'resume-roast';
+  useEffect(() => {
+    if (!isRoast || intake.resumeId) return;
+    const pick = resumeFiles.find((f) => f.id === resumeInUseId) ?? resumeFiles[0];
+    if (pick) setIntake((prev) => (prev.resumeId ? prev : { ...prev, resumeId: pick.id }));
+  }, [isRoast, intake.resumeId, resumeFiles, resumeInUseId]);
   const start = () => {
     try { defaultRoundtableModel(); } catch (e) { Alert.alert('No local model',(e as Error).message); return; }
+    if (isRoast) {
+      const resume = resumeFiles.find((f) => f.id === intake.resumeId) ?? null;
+      const errors = validateResumeRoastIntake(intake, { resumeSelected: !!resume });
+      const roastTopic = topic.trim() || topicFromPosting(intake.posting);
+      if (!roastTopic) errors.push('Add a topic or a target job posting.');
+      if (errors.length) { Alert.alert('Check the Resume roast details', errors.join('\n')); return; }
+      const coverLetter = jobs.find((j) => j.id === intake.coverLetterJobId)?.coverLetter;
+      const profile = intake.useProfile ? [about.name, about.work, about.helpWith, about.interests, about.notes].filter((part) => part.trim()).join('\n') : '';
+      const finalNotes = buildResumeRoastNotes({ baseNotes: notes, intake, resume: resume ? { name: resume.name, kind: resume.kind, text: resume.text } : null, coverLetter, profile });
+      onStart(newSession(format, { topic: roastTopic, rounds: shown, notes: finalNotes, pictures: canIllustrate && pictures, roleModels }));
+      return;
+    }
     if (!topic.trim()) { Alert.alert('Add a topic first', format.topicHint); return; }
     onStart(newSession(format, { topic, rounds: shown, notes, pictures: canIllustrate && pictures, roleModels }));
   };
@@ -71,6 +101,7 @@ const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) 
       </View>
       <Text style={styles.label}>NOTES (OPTIONAL)</Text>
       <TextInput value={notes} onChangeText={setNotes} multiline placeholder="Paste facts the roles may use" placeholderTextColor={colors.textMuted} style={[styles.input, styles.notes]} testID="roundtable-notes" />
+      {isRoast ? <ResumeRoastIntakePanel value={intake} onChange={setIntake} /> : null}
       {models.length >= 2 && (
         <>
           <Text style={styles.label}>A MODEL FOR EACH ROLE (OPTIONAL)</Text>
@@ -146,6 +177,13 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
   const [listening, setListening] = useState(false);
   const listenRef = useRef(0);
   const scroller = useRef<ScrollView>(null);
+  const followRef = useRef<FollowState>(initialFollowState());
+  const [followUi, setFollowUi] = useState({ following: true, pendingTurns: 0 });
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   useEffect(() => () => { listenRef.current++; void stopSpeech(); }, []);
   const fmt = formatById(session.formatId);
   const turns = session.turns.filter((t) => !t.hidden);
@@ -153,6 +191,33 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
   const speaking = next && next.kind !== 'player' ? session.roles.find((r) => r.id === next.role)?.name : undefined;
   const bar = progress(session);
   const status = session.status === 'done' ? 'finished' : session.status === 'waiting' ? 'your turn' : session.status;
+
+  const applyFollow = (nextState: FollowState) => {
+    followRef.current = nextState;
+    setFollowUi((prev) => (prev.following === nextState.following && prev.pendingTurns === nextState.pendingTurns ? prev : { following: nextState.following, pendingTurns: nextState.pendingTurns }));
+  };
+  const scrollEnd = (animated: boolean) => { if (mountedRef.current) scroller.current?.scrollToEnd({ animated }); };
+  const onScroll = (event: { nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } } }) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    applyFollow(followOnScroll(followRef.current, { offsetY: contentOffset.y, contentHeight: contentSize.height, viewportHeight: layoutMeasurement.height, turnCount: turns.length }));
+  };
+  const onContentSizeChange = (_width: number, height: number) => {
+    const result = followOnContentSize(followRef.current, { contentHeight: height, viewportHeight: followRef.current.viewportHeight, turnCount: turns.length });
+    applyFollow(result.state);
+    if (result.scrollToEnd) scrollEnd(true);
+  };
+  const onLayout = (event: { nativeEvent: { layout: { height: number } } }) => {
+    const result = followOnLayout(followRef.current, event.nativeEvent.layout.height);
+    applyFollow(result.state);
+    if (result.scrollToEnd) scrollEnd(false);
+  };
+  const jump = () => { applyFollow(jumpToLatest(followRef.current, turns.length)); scrollEnd(true); };
+  const toggleFollow = () => {
+    const current = followRef.current;
+    if (current.following) { applyFollow(pauseFollow(current, turns.length)); return; }
+    applyFollow(jumpToLatest(current, turns.length));
+    scrollEnd(true);
+  };
 
   const listen = async () => {
     if (listening) { listenRef.current++; await stopSpeech(); setListening(false); return; }
@@ -170,9 +235,18 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
   };
 
   return (
-    <ScrollView ref={scroller} contentContainerStyle={[styles.body, wide.column]} onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })} testID="roundtable-run">
+    <View style={styles.runWrap}>
+    <ScrollView ref={scroller} contentContainerStyle={[styles.body, wide.column]} onScroll={onScroll} scrollEventThrottle={16}
+      onContentSizeChange={onContentSizeChange} onLayout={onLayout} testID="roundtable-run">
       <Text style={styles.name}>{session.topic}</Text>
-      <Text style={styles.hint} testID="roundtable-progress">{bar.done} of {bar.total} steps · {status}</Text>
+      <View style={styles.progressRow}>
+        <Text style={styles.hint} testID="roundtable-progress">{bar.done} of {bar.total} steps · {status}</Text>
+        <TouchableOpacity onPress={toggleFollow} accessibilityRole="switch" accessibilityState={{ checked: followUi.following }}
+          accessibilityLabel="Follow latest turns" testID="roundtable-follow-latest" style={styles.followBtn}>
+          <Icon name={followUi.following ? 'check-square' : 'square'} size={15} color={colors.textSecondary} />
+          <Text style={styles.followText}>Follow latest</Text>
+        </TouchableOpacity>
+      </View>
       {turns.map((t, i) => {
         const role = session.roles.find((r) => r.id === t.role);
         return (
@@ -198,6 +272,14 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
       )}
       <Actions session={session} working={working} listening={listening} hasTurns={!!turns.length} title={`${fmt?.label}: ${session.topic}`} onRun={onRun} onStop={onStop} onListen={() => { listen(); }} onEpisode={() => navigation.navigate('Study', saveEpisode(session))} onLeave={onLeave} onBuild={() => startBuilding(session, navigation)} onSaveSummary={onSaveSummary} styles={styles} />
     </ScrollView>
+    {!followUi.following ? (
+      <TouchableOpacity onPress={jump} accessibilityRole="button" accessibilityLabel={jumpToLatestLabel(followUi.pendingTurns)}
+        testID="roundtable-jump-latest" style={[styles.jumpLatest, { backgroundColor: colors.primary }]}>
+        <Icon name="arrow-down" size={16} color={colors.background} />
+        <Text style={[styles.jumpText, { color: colors.background }]}>{jumpToLatestLabel(followUi.pendingTurns)}</Text>
+      </TouchableOpacity>
+    ) : null}
+    </View>
   );
 };
 
@@ -295,7 +377,13 @@ export const RoundtableScreen: React.FC = () => {
 
 const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   fill: { flex: 1, backgroundColor: colors.background },
+  runWrap: { flex: 1 },
   body: { padding: SPACING.lg, gap: SPACING.sm },
+  progressRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, gap: SPACING.sm },
+  followBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.xs },
+  followText: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
+  jumpLatest: { position: 'absolute' as const, right: SPACING.lg, bottom: SPACING.lg, flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, borderRadius: 24, zIndex: 10 },
+  jumpText: { ...TYPOGRAPHY.bodySmall },
   hint: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
   label: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginTop: SPACING.md },
   name: { ...TYPOGRAPHY.h2, color: colors.text },

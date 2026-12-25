@@ -17,6 +17,12 @@ import { useAppStore } from '../stores/appStore';
 import { activeModelService } from '../services/activeModelService';
 import { formatBytes } from '../utils/formatBytes';
 import { STATE_LABELS, memoryLine, modelState, sortModels, speedLine } from './modelManager';
+import { modelTierResolution } from '../services/tools/modelToolBudget';
+import { useModelTierOverrides } from '../services/models/modelTierOverrides';
+
+const TIER_CHOICES: ReadonlyArray<readonly [string, 'tiny' | 'small' | 'standard' | null]> = [
+  ['Auto', null], ['Tiny', 'tiny'], ['Small', 'small'], ['Standard', 'standard'],
+];
 
 export const ModelManagerScreen: React.FC = () => {
   const { colors, shape } = useTheme();
@@ -24,6 +30,9 @@ export const ModelManagerScreen: React.FC = () => {
   const models = useAppStore((s) => s.downloadedModels);
   const activeId = useAppStore((s) => s.activeModelId);
   const loadedId = useAppStore((s) => s.loadedTextModelId);
+  const tierOverrides = useModelTierOverrides((s) => s.overrides);
+  const setTierOverride = useModelTierOverrides((s) => s.setOverride);
+  useEffect(() => { void useModelTierOverrides.getState().hydrate(); }, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [usage, setUsage] = useState<Awaited<ReturnType<typeof activeModelService.getResourceUsage>> | null>(null);
@@ -71,6 +80,8 @@ export const ModelManagerScreen: React.FC = () => {
         {!models.length && <Text style={[styles.meta, { color: colors.textMuted }]} testID="model-none">No models yet. Download one or import a file below.</Text>}
         {sortModels(models, ctx).map((m) => {
           const state = busy === m.id ? 'loading' : modelState(m.id, ctx);
+          const resolution = modelTierResolution(m);
+          const chosen = tierOverrides[m.id] ?? null;
           return (
             <View key={m.id} style={card} testID={`model-row-${m.id}`}>
               <View style={styles.titleLine}>
@@ -78,6 +89,25 @@ export const ModelManagerScreen: React.FC = () => {
                 <Text style={[styles.label, styles.flex, { color: colors.text }]} numberOfLines={1}>{m.name}</Text>
               </View>
               <Text style={[styles.meta, { color: colors.textSecondary }]}>{STATE_LABELS[state]} · {formatBytes(m.fileSize)}{m.quantization ? ` · ${m.quantization}` : ''}</Text>
+              <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`model-tier-${m.id}`}>
+                Tool budget: {resolution.tier}{chosen ? ' (your choice)' : resolution.source === 'gguf-metadata' ? ' (from model metadata)' : ' (estimated)'}
+              </Text>
+              {!!resolution.overrideWarning && <Text style={[styles.meta, { color: colors.textMuted }]}>{resolution.overrideWarning}</Text>}
+              {!chosen && resolution.warnings.length > 0 && <Text style={[styles.meta, { color: colors.textMuted }]}>{resolution.warnings[resolution.warnings.length - 1]}</Text>}
+              <View style={styles.tierRow} accessibilityRole="radiogroup" accessibilityLabel={`Tool budget for ${m.name}`}>
+                {TIER_CHOICES.map(([label, value]) => {
+                  const selected = value === null ? chosen === null : chosen === value;
+                  return (
+                    <TouchableOpacity key={label} testID={`model-tier-${m.id}-${label.toLowerCase()}`} accessibilityRole="radio"
+                      accessibilityState={{ selected, disabled: !!busy }} disabled={!!busy}
+                      accessibilityLabel={`${label} tool budget for ${m.name}`}
+                      onPress={() => run(`${m.id}-tier`, () => setTierOverride(m.id, value))}
+                      style={[styles.tierButton, { borderColor: selected ? colors.primary : colors.border }, selected && { backgroundColor: colors.primary }]}>
+                      <Text style={[styles.tierText, { color: selected ? colors.background : colors.text }]}>{label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
               <View style={styles.actions}>
                 {state === 'loaded'
                   ? button(['Unload', `model-unload-${m.id}`, () => run(m.id, () => activeModelService.unloadTextModel(true))])
@@ -103,6 +133,9 @@ const styles = StyleSheet.create({
   meta: { ...TYPOGRAPHY.meta },
   heading: { ...TYPOGRAPHY.meta, textTransform: 'uppercase', marginTop: SPACING.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginTop: SPACING.xs },
+  tierRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginTop: SPACING.xs },
+  tierButton: { borderWidth: 1, borderRadius: 999, paddingHorizontal: SPACING.sm, minHeight: SIZES.touchTarget, justifyContent: 'center' },
+  tierText: { ...TYPOGRAPHY.meta },
   button: { borderWidth: 1, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   buttonText: { ...TYPOGRAPHY.label },
 });

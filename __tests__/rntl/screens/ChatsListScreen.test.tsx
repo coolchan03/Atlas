@@ -164,10 +164,32 @@ describe('ChatsListScreen', () => {
       expect(getByText('Chats')).toBeTruthy();
     });
 
-    it('renders the floating New chat button and no New button in the header', () => {
-      const { getByTestId, queryByText } = render(<ChatsListScreen />);
-      expect(getByTestId('new-chat-fab')).toBeTruthy();
+    it('renders the floating New chat button and a header New chat action', () => {
+      const { getByTestId, getAllByLabelText, queryByText } = render(<ChatsListScreen />);
+      const fab = getByTestId('new-chat-fab');
+      const flat = require('react-native').StyleSheet.flatten(fab.props.style);
+      expect(fab).toBeTruthy();
+      expect(flat.position).toBe('relative');
+      expect(flat.width).toBe(56);
+      expect(flat.height).toBe(56);
+      expect(getByTestId('chats-new-chat-header')).toBeTruthy();
+      expect(getAllByLabelText('New chat').length).toBe(2);
       expect(queryByText('New')).toBeNull();
+    });
+
+    it('keeps the header New chat action in empty, populated and search states, and opens the model picker without models', () => {
+      const view = render(<ChatsListScreen />);
+      fireEvent.press(view.getByTestId('chats-new-chat-header'));
+      expect(view.getByText('Select Model')).toBeTruthy();
+      view.unmount();
+
+      const model = createDownloadedModel();
+      useAppStore.setState({ downloadedModels: [model], activeModelId: model.id });
+      useChatStore.setState({ conversations: [createConversation({ title: 'Existing chat' })] });
+      const withChats = render(<ChatsListScreen />);
+      fireEvent.press(withChats.getByLabelText('Search chats'));
+      fireEvent.press(withChats.getByTestId('chats-new-chat-header'));
+      expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
     });
 
     it('enables New when downloadable models exist but none are loaded', () => {

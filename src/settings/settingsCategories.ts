@@ -98,7 +98,8 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     performanceCards: true,
     items: [
       { icon: 'hard-drive', title: 'Storage', desc: 'Models and data usage', screen: 'StorageSettings' },
-      { icon: 'save', title: 'Backup & sync', desc: 'Back up and restore; sync with nearby devices', screen: 'Backup' },
+      { icon: 'git-merge', title: 'Sync conflicts', desc: 'Choose which version to keep when two devices changed the same chat, project or agent', screen: 'StorageSettings', params: { section: 'conflicts' }, keywords: 'sync conflicts keep both versions two devices nearby backup forked copy duplicate merge resolve conflict' },
+      { icon: 'save', title: 'Backup & sync', desc: 'Back up and restore; sync with nearby devices', screen: 'Backup', keywords: 'backup restore sync nearby devices conflicts' },
     ],
   },
   {

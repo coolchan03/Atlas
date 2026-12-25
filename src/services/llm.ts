@@ -673,6 +673,12 @@ class LLMService {
     this.multimodalSupport = await checkContextMultimodal(this.context); return this.multimodalSupport;
   }
   getMultimodalSupport(): MultimodalSupport | null { return this.multimodalSupport; }
+  /** Raw GGUF metadata from the loaded llama context, for model capability checks. Null when unloaded or unavailable. */
+  getModelMetadata(): Record<string, unknown> | null {
+    if (!this.context) return null;
+    const metadata = (this.context as any).model?.metadata;
+    return metadata && typeof metadata === 'object' ? metadata as Record<string, unknown> : null;
+  }
   /** Whether this model can take pictures: its vision file is running, or is kept ready to attach when one is used. */
   supportsVision(): boolean { return this.multimodalSupport?.vision || this.pendingProjector !== null; }
 

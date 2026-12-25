@@ -50,6 +50,22 @@ it('shows nothing when there are no conflicts', async () => {
   expect(view.queryByTestId('sync-conflicts')).toBeNull();
 });
 
+it('shows an honest empty state when opened from the Sync conflicts link', async () => {
+  const view = render(<SyncConflictsSection alwaysShow />);
+  await act(async () => {});
+  expect(view.getByTestId('sync-conflicts')).toBeTruthy();
+  expect(view.getByTestId('sync-conflicts-empty')).toBeTruthy();
+  expect(view.getByTestId('sync-conflict-count').props.children.join('')).toContain('No sync conflicts');
+  expect(view.queryByTestId('sync-conflicts-badge')).toBeNull();
+});
+
+it('shows a count badge on the section when conflicts exist', async () => {
+  mockListItem.mockReturnValue([chatConflict, loneConflict]);
+  const view = render(<SyncConflictsSection alwaysShow />);
+  await waitFor(() => expect(view.getByTestId('sync-conflicts-badge')).toBeTruthy());
+  expect(view.getByTestId('sync-conflicts-badge').props.children).toBe(2);
+});
+
 it('resolves a forked chat with keep original, use the copy, or keep both', async () => {
   mockListItem.mockReturnValue([chatConflict]);
   const view = render(<SyncConflictsSection />);

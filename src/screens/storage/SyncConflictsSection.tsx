@@ -17,6 +17,7 @@ import {
   type ItemConflict,
   type StoreConflict,
 } from '../../services/nearbySync/conflicts';
+import { useSyncConflictCount } from './syncConflictCount';
 
 const KIND_TEXT: Record<ItemConflict['kind'], { label: string; icon: string }> = {
   chat: { label: 'Chat', icon: 'message-circle' },
@@ -56,19 +57,24 @@ function shortDate(value?: string | number): string {
  * Every conflict nearby sync left behind, with a way to settle each one: a chat, project or agent that changed on both
  * devices (keep the original, use the copy, or keep both), and a store that was replaced by the other device's newer
  * copy (put it back or dismiss it). When there are several conflicts, bulk actions settle them all at once. Hidden
- * when there is nothing to resolve.
+ * when there is nothing to resolve, unless a deep link or the Storage entry asks to show the empty state.
  */
-export const SyncConflictsSection: React.FC = () => {
+export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: boolean }> = ({ alwaysShow = false, highlight = false }) => {
   const { colors } = useTheme();
   const [itemConflicts, setItemConflicts] = useState<ItemConflict[]>([]);
   const [storeConflicts, setStoreConflicts] = useState<StoreConflict[]>([]);
   const [busy, setBusy] = useState(false);
+  const report = useSyncConflictCount((s) => s.report);
   const load = useCallback(async () => {
-    setItemConflicts(listItemConflicts());
-    setStoreConflicts(await listStoreConflicts());
-  }, []);
+    const items = listItemConflicts();
+    const stores = await listStoreConflicts();
+    setItemConflicts(items);
+    setStoreConflicts(stores);
+    report(items.length + stores.length);
+  }, [report]);
   useEffect(() => { void load(); }, [load]);
-  if (!itemConflicts.length && !storeConflicts.length) return null;
+  const total = itemConflicts.length + storeConflicts.length;
+  if (!total && !alwaysShow) return null;
 
   const resolve = (conflict: ItemConflict, choice: ConflictChoice) => {
     resolveItemConflict(conflict.kind, conflict.id, { choice });
@@ -102,6 +108,12 @@ export const SyncConflictsSection: React.FC = () => {
     ]);
   };
 
+  const countLead = total === 0
+    ? 'No sync conflicts. Choose which version to keep here when the same thing changed on two devices.'
+    : total === 1
+      ? '1 conflict needs your choice.'
+      : `${total} conflicts need your choice.`;
+
   const restoreEveryStore = () => Alert.alert(
     'Put all versions back?',
     'Each version from the other device is kept here instead, so you can switch back one by one.',
@@ -120,14 +132,25 @@ export const SyncConflictsSection: React.FC = () => {
     ],
   );
 
-  const total = itemConflicts.length + storeConflicts.length;
-
   return (
-    <Card style={styles.card} testID="sync-conflicts">
-      <Text style={[styles.title, { color: colors.text }]}>Sync conflicts</Text>
+    <Card style={{ ...styles.card, borderColor: highlight ? colors.primary : colors.border }} testID="sync-conflicts">
+      <View style={styles.titleRow}>
+        <Text style={[styles.title, { color: colors.text }]}>Sync conflicts</Text>
+        {total > 0 && (
+          <View style={[styles.badge, { backgroundColor: colors.primary }]}>
+            <Text testID="sync-conflicts-badge" style={[styles.badgeText, { color: colors.background }]}>{total}</Text>
+          </View>
+        )}
+      </View>
       <Text testID="sync-conflict-count" style={[styles.note, { color: colors.textSecondary }]}>
-        {total === 1 ? '1 conflict needs your choice.' : `${total} conflicts need your choice.`} When the same thing changed on two devices, sync keeps both versions so nothing is lost.
+        {countLead}
+        {total > 0 ? ' When the same thing changed on two devices, sync keeps both versions so nothing is lost.' : ''}
       </Text>
+      {total === 0 && (
+        <Text style={[styles.note, { color: colors.textMuted }]} testID="sync-conflicts-empty">
+          Nothing needs a choice now. Keep using two devices as usual; any future conflict appears here.
+        </Text>
+      )}
 
       {itemConflicts.length > 0 && (
         <View style={styles.bulk} testID="conflicts-bulk-items">
@@ -216,12 +239,15 @@ export const SyncConflictsSection: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: SPACING.lg, marginBottom: SPACING.md },
+  card: { marginHorizontal: SPACING.lg, marginBottom: SPACING.md, borderWidth: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   title: { ...TYPOGRAPHY.h3 },
+  badge: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: SPACING.xs, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { ...TYPOGRAPHY.label },
   note: { ...TYPOGRAPHY.meta, marginTop: SPACING.xs },
   subhead: { ...TYPOGRAPHY.label, marginTop: SPACING.xs, marginBottom: SPACING.xs },
   bulk: { marginTop: SPACING.sm },
-  bulkButton: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md },
+  bulkButton: { minHeight: 48, justifyContent: 'center', borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md },
   group: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: SPACING.sm, paddingTop: SPACING.sm, gap: SPACING.xs },
   head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: 32 },
   name: { ...TYPOGRAPHY.body, flex: 1 },
@@ -229,6 +255,6 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginTop: SPACING.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: 48 },
   grow: { flex: 1 },
-  button: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: SPACING.sm },
+  button: { minHeight: 48, minWidth: 48, justifyContent: 'center', paddingHorizontal: SPACING.sm },
   action: { ...TYPOGRAPHY.bodySmall },
 });

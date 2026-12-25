@@ -30,6 +30,7 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const connectedProjects = require('./connectedProjects.cjs');
 
 const TIMEOUT_MS = 30 * 60 * 1000; // long builds and installs are normal for a coding agent
 const OUTPUT_CAP = 4 * 1024 * 1024;
@@ -372,6 +373,9 @@ function refusalFor({ command, cwd, enabled, approved, folders }, platform = pro
   if (blocked) return `Atlantis does not run commands that do ${blocked}.`;
   if (!cwd || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return 'Choose a folder that exists.';
   if (!folderAllowed(cwd, folders)) return `The folder ${cwd} is outside the folders allowed under Coding rules.`;
+  // Connected accounting projects (Aera, Taxora) are never reachable through broad shell access, even with approval.
+  const protectedRefusal = connectedProjects.checkShell({ command, cwd, folders, principal: 'agent', client: 'desktop-shell' });
+  if (protectedRefusal) return protectedRefusal;
   if (platform === 'win32') {
     const roots = trustedRootsFor(folders, cwd);
     if (!roots.length) return 'Shell commands on Windows need at least one trusted folder.';

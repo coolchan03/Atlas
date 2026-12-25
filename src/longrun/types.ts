@@ -1,3 +1,5 @@
+import type { LongToolReceipt } from './toolReceipts';
+
 /**
  * A long run: one instruction done over many documents, one document at a time, without the person being there. The state is plain data,
  * saved after every document, so a closed app or a crash loses at most the document being read. Document text is kept in files (a set of
@@ -52,6 +54,8 @@ export interface LongJob {
   /** Units already written into the chat, so a resumed run never posts one twice. */
   posted: string[];
   status: LongStatus;
+  /** Structured receipts for document reads and model calls, oldest first (bounded in the engine). */
+  receipts?: LongToolReceipt[];
   /** Actual driver activity and the most recent completed or active steps. */
   activity?: string;
   activityLog?: string[];
@@ -87,6 +91,8 @@ export interface RunDeps {
   onSource?: (unit: LongUnit, source: string) => void | Promise<void>;
   /** True when the person paused or cancelled: the run stops before the next model call. */
   shouldStop: () => boolean;
+  /** Receives a structured receipt for each document read, model attempt and closing pass. */
+  onReceipt?: (receipt: LongToolReceipt) => void;
   /** Characters one prompt may use (from the model's memory). */
   budget: number;
 }

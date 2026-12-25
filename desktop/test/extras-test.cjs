@@ -258,5 +258,50 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   const noImage = await readScreenText({ ...baseLook, image: null }, { probe: async () => ({ ok: true }), readPictures: async () => [] }, () => 'x');
   assert.strictEqual(noImage.ocr.status, 'unavailable');
 
+  // Mixed-DPI display geometry: DIP bounds become physical pixels with DPI and negative origins preserved.
+  const geometry = require('../lib/screenGeometry.cjs');
+  const mixed = geometry.describeDisplay({ id: 2, label: 'Left 150%', bounds: { x: -1920, y: -120, width: 1536, height: 864 }, size: { width: 1536, height: 864 }, scaleFactor: 1.5, primary: false });
+  assert.deepStrictEqual(mixed.physical, { x: -2880, y: -180, w: 2304, h: 1296 });
+  assert.strictEqual(mixed.dpi, 144);
+  assert.deepStrictEqual(mixed.origin, { x: -2880, y: -180 });
+  assert.strictEqual(geometry.displaysAtPoint([mixed], -2880, -180).length, 1);
+  assert.strictEqual(geometry.displaysAtPoint([mixed], -2881, -180).length, 0);
+  const overlapDisplays = [
+    geometry.describeDisplay({ id: 1, bounds: { x: 0, y: 0, width: 100, height: 100 }, size: { width: 100, height: 100 }, scaleFactor: 1 }),
+    geometry.describeDisplay({ id: 2, bounds: { x: 50, y: 0, width: 100, height: 100 }, size: { width: 100, height: 100 }, scaleFactor: 1 }),
+  ];
+  const measured = geometry.describeDisplay({ id: 2, bounds: { x: -1920, y: -120, width: 1536, height: 864 }, size: { width: 1536, height: 864 }, scaleFactor: 1.5 });
+  const measuredLook = { at: 1000, display: geometry.describeCapture({ displayId: 2, displayPhysical: measured.physical, origin: measured.origin, scale: 0.75, scaleFactor: 1.5, width: 1728, height: 972 }), screen: { x: -3840, y: -1080, w: 3840, h: 2160 } };
+  assert.throws(() => geometry.resolveScreenPoint({ look: measuredLook, x: -3000, y: 0, now: 1100, displays: [measured] }), /outside the display/);
+  assert.throws(() => geometry.resolveScreenPoint({ look: measuredLook, x: -2500, y: 0, now: 1100, displays: overlapDisplays }), /not on any measured display/);
+  const overlapLook = { at: 1000, display: geometry.describeCapture({ displayId: 1, displayPhysical: { x: 0, y: 0, w: 150, h: 100 }, origin: { x: 0, y: 0 } }), screen: { x: 0, y: 0, w: 150, h: 100 } };
+  assert.throws(() => geometry.resolveScreenPoint({ look: overlapLook, x: 75, y: 50, now: 1100, displays: overlapDisplays }), /more than one display/);
+  assert.throws(() => geometry.resolveScreenPoint({ look: measuredLook, x: -2500, y: 0, displayId: 1, now: 1100 }), /different display/);
+  assert.throws(() => geometry.resolveScreenPoint({ look: measuredLook, x: -2500, y: 0, now: 1000 + 3 * 60 * 1000 }), /two minutes old/);
+  assert.deepStrictEqual(geometry.imagePointToScreen({ width: 960, height: 648, origin: { x: -1920, y: -120 }, displayId: 2, displayPhysical: { x: -1920, y: -120, w: 1920, h: 1296 } }, { x: 480, y: 324 }), { x: -960, y: 528, displayId: 2 });
+  assert.throws(() => geometry.imagePointToScreen({ width: 960, height: 648, displayPhysical: { x: -1920, y: -120, w: 1920, h: 1296 } }, { x: 961, y: 10 }), /outside the screenshot/);
+  assert.strictEqual(geometry.chooseDisplayForWindow([
+    { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, size: { width: 1920, height: 1080 }, scaleFactor: 1, primary: true },
+    { id: 2, bounds: { x: -1920, y: 0, width: 1536, height: 864 }, size: { width: 1536, height: 864 }, scaleFactor: 1.25 },
+  ], { x: -1600, y: 100, w: 500, h: 400 }).id, 2);
+
+  // Screen controller carries display metadata into the observation and refuses points outside that display.
+  const measuredDir = fs.mkdtempSync(path.join(os.tmpdir(), 'measured-'));
+  const measuredDisk = { real: (v) => path.join(measuredDir, v) };
+  const mixedElectron = {
+    screen: { getPrimaryDisplay: () => ({ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, size: { width: 1920, height: 1080 }, scaleFactor: 1, primary: true }), getAllDisplays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, size: { width: 1920, height: 1080 }, scaleFactor: 1, primary: true }, { id: 2, bounds: { x: -1920, y: -120, width: 1536, height: 864 }, size: { width: 1536, height: 864 }, scaleFactor: 1.5 }] },
+    desktopCapturer: { getSources: async () => [{ display_id: '2', thumbnail: thumb }] },
+  };
+  const mixedCap = await captureScreen(mixedElectron, measuredDisk, { windowBounds: { x: -2880, y: -180, w: 1000, h: 800 } });
+  assert.strictEqual(mixedCap.displayId, 2);
+  assert.strictEqual(mixedCap.scaleFactor, 1.5);
+  assert.strictEqual(mixedCap.dpi, 144);
+  const mixedLook = await screen.create({ run: async (script, input) => ({ code: 0, out: script.includes('UIAutomation') ? JSON.stringify({ window: 'Ledger', hwnd: 42, windowBounds: { x: -2880, y: -180, w: 1000, h: 800 }, screen: { x: -3840, y: -1080, w: 3840, h: 2160 }, elements: [{ name: 'Save', type: 'Button', x: -2800, y: -160, w: 100, h: 40, enabled: true }], windows: [] }) : '{"ok":true}', _input: input }), capture: async () => ({ ...mixedCap }) }).look({ enabled: true, approved: true });
+  assert.strictEqual(mixedLook.display.id, 2);
+  assert.deepStrictEqual(mixedLook.display.physical, { x: -2880, y: -180, w: 2304, h: 1296 });
+  assert.throws(() => screen.clickTarget(mixedLook, { x: -3000, y: 0 }, mixedLook.at + 10), /outside the display/);
+  assert.strictEqual(screen.clickTarget(mixedLook, { element: 1 }, mixedLook.at + 10).x, -2750);
+
+  require('./connected-projects-test.cjs');
   console.log('extras-test ok');
 })().catch((e) => { console.error(e); process.exit(1); });

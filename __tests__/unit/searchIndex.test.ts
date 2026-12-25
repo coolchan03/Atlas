@@ -20,6 +20,8 @@ describe('search everything', () => {
     expect(searchEverything('delete files', data).map((h) => h.route)).toContain('StorageSettings');
     expect(searchEverything('pin', data).map((h) => h.route)).toContain('SecuritySettings');
     expect(searchEverything('threads', data).map((h) => h.route)).toContain('ModelSettings');
+    expect(searchEverything('sync conflicts', data).find((h) => h.title === 'Sync conflicts')).toMatchObject({ route: 'StorageSettings', params: { section: 'conflicts' } });
+    expect(searchEverything('keep both', data).find((h) => h.title === 'Sync conflicts')).toMatchObject({ route: 'StorageSettings', params: { section: 'conflicts' } });
   });
 
   it('finds chats by title or by what was said, with the words around the match, and skips locked chats', () => {
@@ -42,6 +44,14 @@ describe('search everything', () => {
   it('puts a title match ahead of a keyword match, and ignores accents and capitals', () => {
     expect(searchEverything('APPEARANCE', data)[0].route).toBe('Appearance');
     expect(searchEverything('cafe', { ...data, conversations: [{ id: 'c9', title: 'Café plans', messages: [] }] }).some((h) => h.id === 'c9')).toBe(true);
+  });
+
+  it('finds the statistics and regression mini app by title and common data terms', () => {
+    const routes = searchEverything('statistics', data, 20).map((h) => h.route);
+    expect(routes).toContain('Statistics');
+    for (const query of ['regression', 'OLS', 'scatter', 'data analysis', 'csv', 'xlsx']) {
+      expect(searchEverything(query, data, 20).some((h) => h.route === 'Statistics')).toBe(true);
+    }
   });
 });
 

@@ -65,7 +65,7 @@ import { TranslatorScreen } from '../translator/TranslatorScreen';
 import { RadioScreen } from '../radio/RadioScreen';
 import { StormWatchScreen } from '../storm/StormWatchScreen';
 import { TimeCapsuleScreen } from '../capsule/TimeCapsuleScreen';
-import { FormulaScreen } from '../formulas/FormulaScreen';
+import { FormulaScreen } from '../formulas/FormulaScreen'; import { StatisticsScreen } from '../screens/StatisticsScreen';
 import { AskNotesScreen } from '../notes/AskNotesScreen';
 import { TeachBackScreen } from '../teachback/TeachBackScreen';
 import { RoundtableScreen } from '../roundtable/RoundtableScreen';
@@ -403,6 +403,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="StormWatch" component={StormWatchScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="TimeCapsule" component={TimeCapsuleScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Formula" component={FormulaScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="Statistics" component={StatisticsScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="AskNotes" component={AskNotesScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="TeachBack" component={TeachBackScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Roundtable" component={RoundtableScreen} options={{ headerShown: false }} />

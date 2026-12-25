@@ -13,6 +13,7 @@
  * - typed text is capped and sent as literal characters (SendKeys specials are escaped), so text cannot become key combos.
  */
 const { runPs, lastJson } = require('./runps.cjs');
+const screenGeometry = require('./screenGeometry.cjs');
 
 const LOOK_MAX_AGE_MS = 2 * 60 * 1000;
 const MAX_TYPE = 2000;
@@ -66,6 +67,7 @@ $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
 if ($a.screen -and (($vs.X -ne [int]$a.screen.x) -or ($vs.Y -ne [int]$a.screen.y) -or ($vs.Width -ne [int]$a.screen.w) -or ($vs.Height -ne [int]$a.screen.h))) { throw 'The screen layout changed since the last look. Look at the screen again first.' }
 if ($a.hwnd -and ([int64][AtlasM]::GetForegroundWindow() -ne [int64]$a.hwnd)) { throw 'The active window changed since the last look. Look at the screen again first.' }
 if ($a.x -lt $vs.X -or $a.y -lt $vs.Y -or $a.x -ge ($vs.X + $vs.Width) -or $a.y -ge ($vs.Y + $vs.Height)) { throw 'The point is off the screen.' }
+if ($a.display -and ($a.x -lt [int]$a.display.x -or $a.y -lt [int]$a.display.y -or $a.x -ge ([int]$a.display.x + [int]$a.display.w) -or $a.y -ge ([int]$a.display.y + [int]$a.display.h))) { throw 'The point is outside the display measured by the last look. Look at the screen again first.' }
 [AtlasM]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null
 Start-Sleep -Milliseconds 60
 $down = 0x02; $up = 0x04
@@ -82,6 +84,7 @@ if ($a.hwnd -and ([int64][AtlasM]::GetForegroundWindow() -ne [int64]$a.hwnd)) { 
 if ($null -ne $a.x -and $null -ne $a.y) {
   $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
   if ($a.x -lt $vs.X -or $a.y -lt $vs.Y -or $a.x -ge ($vs.X + $vs.Width) -or $a.y -ge ($vs.Y + $vs.Height)) { throw 'The point is off the screen.' }
+  if ($a.display -and ($a.x -lt [int]$a.display.x -or $a.y -lt [int]$a.display.y -or $a.x -ge ([int]$a.display.x + [int]$a.display.w) -or $a.y -ge ([int]$a.display.y + [int]$a.display.h))) { throw 'The point is outside the display measured by that look. Look at the screen again first.' }
   [AtlasM]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null
   Start-Sleep -Milliseconds 60
 }
@@ -99,6 +102,7 @@ if ($a.screen -and (($vs.X -ne [int]$a.screen.x) -or ($vs.Y -ne [int]$a.screen.y
 if ($a.hwnd -and ([int64][AtlasM]::GetForegroundWindow() -ne [int64]$a.hwnd)) { throw 'The active window changed since the last look. Look at the screen again first.' }
 foreach ($pt in @(@([int]$a.fromX, [int]$a.fromY), @([int]$a.toX, [int]$a.toY))) {
   if ($pt[0] -lt $vs.X -or $pt[1] -lt $vs.Y -or $pt[0] -ge ($vs.X + $vs.Width) -or $pt[1] -ge ($vs.Y + $vs.Height)) { throw 'The point is off the screen.' }
+  if ($a.display -and ($pt[0] -lt [int]$a.display.x -or $pt[1] -lt [int]$a.display.y -or $pt[0] -ge ([int]$a.display.x + [int]$a.display.w) -or $pt[1] -ge ([int]$a.display.y + [int]$a.display.h))) { throw 'The point is outside the display measured by the last look. Look at the screen again first.' }
 }
 [AtlasM]::SetCursorPos([int]$a.fromX, [int]$a.fromY) | Out-Null
 Start-Sleep -Milliseconds 80
@@ -210,8 +214,7 @@ function clickTarget(look, req, now = Date.now()) {
     if (!Number.isInteger(x) || !Number.isInteger(y)) throw new Error('Give an element number, or whole-number x and y.');
     label = `the point ${x}, ${y}`;
   }
-  const s = look.screen;
-  if (x < s.x || y < s.y || x >= s.x + s.w || y >= s.y + s.h) throw new Error(`${x}, ${y} is off the screen (${s.w} by ${s.h}).`);
+  screenGeometry.resolveScreenPoint({ look, x, y, displayId: req.displayId, now, maxAgeMs: LOOK_MAX_AGE_MS, displays: look.displays });
   const button = req.button === 'right' ? 'right' : 'left';
   const times = req.double === true || req.double === 'true' ? 2 : 1;
   return { x, y, button, times, label };
@@ -232,8 +235,10 @@ function create({ run = runPs, capture } = {}) {
     async look(req) {
       guard(req);
       const data = lastJson(await run(LOOK_SCRIPT, {}, { timeoutMs: 30000 }));
-      look = { ...data, observationId: `obs-${Date.now()}-${++obsCount}`, elements: Array.isArray(data.elements) ? data.elements : [], windows: Array.isArray(data.windows) ? data.windows : [], at: Date.now() };
-      const image = capture ? await capture(look).catch(() => null) : null;
+      const base = { ...data, observationId: `obs-${Date.now()}-${++obsCount}`, elements: Array.isArray(data.elements) ? data.elements : [], windows: Array.isArray(data.windows) ? data.windows : [], at: Date.now() };
+      const image = capture ? await capture(base).catch(() => null) : null;
+      const display = image ? screenGeometry.describeCapture(image) : null;
+      look = { ...base, ...(display ? { display } : {}) };
       return { ...look, image };
     },
     async launch(req) {
@@ -265,7 +270,7 @@ function create({ run = runPs, capture } = {}) {
       checkObservation(req);
       const current = look;
       const t = clickTarget(current, req);
-      lastJson(await run(CLICK_SCRIPT, { x: t.x, y: t.y, button: t.button, times: t.times, hwnd: current.hwnd, screen: current.screen }));
+      lastJson(await run(CLICK_SCRIPT, { x: t.x, y: t.y, button: t.button, times: t.times, hwnd: current.hwnd, screen: current.screen, display: current.display?.physical }));
       look = null; // the screen has changed: the next click needs a fresh look
       return { clicked: t.label, x: t.x, y: t.y, button: t.button, times: t.times };
     },
@@ -284,7 +289,7 @@ function create({ run = runPs, capture } = {}) {
         x = t.x;
         y = t.y;
       }
-      lastJson(await run(SCROLL_SCRIPT, { x, y, times, delta: direction === 'up' ? 120 : 4294967176, hwnd: current?.hwnd, screen: current?.screen }));
+      lastJson(await run(SCROLL_SCRIPT, { x, y, times, delta: direction === 'up' ? 120 : 4294967176, hwnd: current?.hwnd, screen: current?.screen, display: current?.display?.physical }));
       look = null; // the content may have moved: the next action needs a fresh look
       return { scrolled: direction, times };
     },
@@ -294,7 +299,7 @@ function create({ run = runPs, capture } = {}) {
       const current = look;
       const from = clickTarget(current, { x: req.fromX, y: req.fromY });
       const to = clickTarget(current, { x: req.toX, y: req.toY });
-      lastJson(await run(DRAG_SCRIPT, { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, hwnd: current.hwnd, screen: current.screen }));
+      lastJson(await run(DRAG_SCRIPT, { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, hwnd: current.hwnd, screen: current.screen, display: current.display?.physical }));
       look = null; // the screen has changed: the next action needs a fresh look
       return { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y };
     },

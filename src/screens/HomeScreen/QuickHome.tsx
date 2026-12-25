@@ -26,6 +26,8 @@ import { openTarget } from './openTargets';
 import { HUE } from '../../design/hues';
 import { useShellNav } from '../../design/useShellNav';
 import { tabTopEdges } from '../../phone/tabTopEdges';
+import { homeKindLabel, homeTileKind } from './homeTaxonomy';
+import { TYPOGRAPHY } from '../../constants';
 
 type Props = { navigation: any; mode: LayoutMode };
 type Destination = { key: string; label: string; hint: string; icon: string; tab?: string; screen?: string; action?: 'load' | 'agent' | 'coding'; optional?: boolean; /** A widget the person made: pressing it runs this instead of opening a screen. */ widget?: HomeShortcut; tint: string; tintDark: string; color: [string, string] };
@@ -58,6 +60,7 @@ const destinations: Destination[] = [
   { key: 'longrun', label: 'Long run', hint: 'Pick a folder of documents and one job; the AI works through them while you are away and saves one report file', icon: 'layers', screen: 'LongRun', optional: true, ...TILE.blue },
   { key: 'trip', label: 'Trip kit', hint: 'The language and money of a trip, phrases translated for it, and a packing list', icon: 'briefcase', screen: 'Trip', optional: true, ...TILE.teal },
   { key: 'formula', label: 'Formula helper', hint: 'Say what you need, paste a few rows, and get a spreadsheet formula that has been tried on them', icon: 'percent', screen: 'Formula', optional: true, ...TILE.green },
+  { key: 'statistics', label: 'Statistics', hint: 'Fit regressions, check residuals and export results', icon: 'trending-up', screen: 'Statistics', optional: true, ...TILE.blue },
   { key: 'asknotes', label: 'Ask my notes', hint: 'Ask what you wrote, said and decided: journal, chats, recordings and trips, with the source of each answer', icon: 'search', screen: 'AskNotes', optional: true, ...TILE.blue },
   { key: 'teachback', label: 'Teach it back', hint: 'Explain what you are learning in your own words and see which key points of the source you missed', icon: 'users', screen: 'TeachBack', optional: true, ...TILE.teal },
   { key: 'trail', label: 'Trail', hint: 'Record a walk with the GPS, follow it back to the start with no signal, and write a journal page from it', icon: 'navigation', screen: 'Trail', optional: true, ...TILE.teal },
@@ -102,6 +105,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
   const savedPrefs = useAppStore((st) => st.settings.homeTiles);
   const updateSettings = useAppStore((st) => st.updateSettings);
   const [editing, setEditing] = React.useState(false);
+  const [lastHiddenStudy, setLastHiddenStudy] = React.useState(false);
   const [loadOpen, setLoadOpen] = React.useState(false);
   const widgets = useHomeShortcuts((st) => st.shortcuts);
   const { launch: launchWidget, launchingId } = useShortcutLauncher(navigation);
@@ -157,11 +161,19 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
         {/* The study and reminders card can be hidden for good; while customizing, a switch brings it back. */}
         {showStudy && <HomeStudyCard navigation={navigation} />}
         {editing && (
-          <TouchableOpacity testID="home-study-toggle" accessibilityRole="switch" accessibilityState={{ checked: showStudy }} accessibilityLabel={showStudy ? 'Hide the study and reminders card' : 'Show the study and reminders card'}
-            onPress={() => setNudge('homeStudy', !showStudy)} style={staticStyles.h15}>
-            <Icon name={showStudy ? 'eye' : 'eye-off'} size={18} color={colors.primary} />
-            <Text style={{ color: colors.primary }}>{showStudy ? 'Hide the study and reminders card' : 'Show the study and reminders card'}</Text>
-          </TouchableOpacity>
+          <>
+            <TouchableOpacity testID="home-study-toggle" accessibilityRole="switch" accessibilityState={{ checked: showStudy }} accessibilityLabel={showStudy ? 'Hide the study and reminders card' : 'Show the study and reminders card'}
+              onPress={() => { const next = !showStudy; setNudge('homeStudy', next); setLastHiddenStudy(!next); }} style={staticStyles.h15}>
+              <Icon name={showStudy ? 'eye' : 'eye-off'} size={18} color={colors.primary} />
+              <Text style={{ color: colors.primary }}>{showStudy ? 'Hide the study and reminders card' : 'Show the study and reminders card'}</Text>
+            </TouchableOpacity>
+            {!showStudy && lastHiddenStudy && (
+              <TouchableOpacity testID="home-study-undo" accessibilityRole="button" onPress={() => { setNudge('homeStudy', true); setLastHiddenStudy(false); }} style={staticStyles.h15}>
+                <Icon name="rotate-ccw" size={18} color={colors.primary} />
+                <Text style={{ color: colors.primary }}>Undo hiding the study and reminders card</Text>
+              </TouchableOpacity>
+            )}
+          </>
         )}
         <View testID="home-tile-list" {...drag.listProps} style={[staticStyles.h4, { flexDirection: look.listDir, gap: look.listGap }]}>
           {items.map(item => {
@@ -176,6 +188,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
                 </View>
                 <View style={{ flex: look.textFlex, alignItems: look.textAlign }}>
                   <Text style={[staticStyles.h7, { fontSize, color: colors.text }]}>{item.label}</Text>
+                  {editing && <Text style={[staticStyles.h16, { color: colors.textSecondary }]} testID={'tile-kind-' + item.key}>{homeKindLabel(homeTileKind(item.key, item.action, !!item.widget))}</Text>}
                   {(!tiles || (item.widget && launchingId === item.widget.id)) && <Text style={[staticStyles.h8, { color: colors.textSecondary, fontSize: look.hint }]} testID={item.widget && launchingId === item.widget.id ? 'widget-launch-status' : undefined}>{item.widget && launchingId === item.widget.id ? (launchStatus ?? 'Starting…') : item.hint}</Text>}
                 </View>
                 {!tiles && !editing && <Icon name="chevron-right" size={simple ? 23 : 19} color={colors.textMuted} />}
@@ -238,5 +251,6 @@ const staticStyles = StyleSheet.create({
   h13: { marginTop: 20, textAlign: 'center' },
   h14: { paddingBottom: 44 },
   lifted: { transform: [{ scale: 1.03 }], opacity: 0.8 },
-  h15: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
+  h15: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  h16: { ...TYPOGRAPHY.meta, marginTop: 2 },
 });

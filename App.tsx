@@ -65,6 +65,7 @@ import { startDraftPrune } from './src/chats/draftPrune';
 import { registerAtlasHooks } from './src/bootstrap/atlasHooks';
 import { registerMcpToolExtension } from './src/mcp/toolExtension';
 import { migrateWritingProjects } from './src/projects/projectSetupWriter';
+import { hydrateModelTierOverrides } from './src/services/models/modelTierOverrides';
 
 // Atlas: free read-aloud + voice mode + hands-free mode using the phone's own voice.
 registerAtlasVoice();
@@ -287,6 +288,7 @@ function App() {
     try {
       // Ensure persisted download metadata is loaded before restore logic reads it.
       await ensureAppStoreHydrated();
+      await hydrateModelTierOverrides().catch((error) => logger.warn('[App] Model tier overrides could not load:', error));
       purgePrivateChatImages().catch(() => undefined); // pictures from private chats do not outlive them
 
       // Project the persisted "aggressive model loading" setting onto the residency

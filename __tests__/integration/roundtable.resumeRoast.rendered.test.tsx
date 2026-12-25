@@ -1,0 +1,107 @@
+/** Resume Roast intake: choosing a saved resume, adding posting and dated evidence, then starting with local context. */
+import { installNativeBoundary, requireRTL } from '../harness/nativeBoundary';
+
+const prompts: string[] = [];
+jest.mock('../../src/roundtable/localModel', () => ({
+  defaultRoundtableModel: () => 'test-model',
+  createLocalRoundtable: () => ({
+    ask: async (_system: string, user: string) => { prompts.push(user); return 'Panel reply from the local model.'; },
+    useModel: async () => undefined, modelUsed: () => 'test-model', restore: async () => undefined,
+  }),
+}));
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+}));
+
+const RESUME = `Ada Lovelace
+Data Analyst
+ada@example.com | +1 555 0100
+
+Experience
+- Wrote 3 analyses that cut reporting time by 25%
+- Led 4 analysts on data quality checks
+- Built dashboards for Lakeside Health that saved 6 hours each week
+
+Education
+BSc Mathematics
+
+Skills
+Python, SQL, data analysis, reporting, dashboards, weekly reports`;
+const POSTING = 'Data Analyst at Lakeside Health\nPython, SQL, data analysis, reporting and dashboards for weekly reports.';
+
+const mount = () => {
+  installNativeBoundary({ fs: true });
+  const { useResumeFiles } = require('../../src/resume/resumeStore');
+  useResumeFiles.setState({
+    files: [{ id: 'r1', kind: 'resume', name: 'Ada.pdf', uri: 'file:///Ada.pdf', text: RESUME, addedAt: 1 }],
+    inUseId: 'r1',
+  });
+  const { useAboutMe, EMPTY_ABOUT } = require('../../src/stores/aboutMeStore');
+  useAboutMe.setState({ about: { ...EMPTY_ABOUT, name: 'Secret Profile Name', work: 'Private employer' } });
+  const { useJobs } = require('../../src/jobs/jobStore');
+  useJobs.setState({
+    jobs: [{
+      id: 'job1', company: 'Lakeside Health', title: 'Data Analyst', posting: POSTING, stage: 'saved', notes: '',
+      coverLetter: 'Dear hiring team, I am Ada and I would like to help with your weekly reports.',
+      createdAt: 1, updatedAt: 1,
+    }],
+  });
+  const { useRoundtables } = require('../../src/roundtable/store');
+  useRoundtables.setState({ sessions: [] });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { RoundtableScreen } = require('../../src/roundtable/RoundtableScreen');
+  return { rtl, view: rtl.render(React.createElement(RoundtableScreen)), useRoundtables };
+};
+
+it('selects a saved resume and cover letter, adds posting and dated evidence, and starts Resume Roast with local context only', async () => {
+  prompts.length = 0;
+  const { rtl, view, useRoundtables } = mount();
+  rtl.fireEvent.press(view.getByTestId('roundtable-format-resume-roast'));
+  await rtl.waitFor(() => expect(view.getByTestId('resume-roast-intake')).toBeTruthy());
+  await rtl.waitFor(() => expect(view.getByTestId('resume-roast-resume-r1').props.accessibilityState.selected).toBe(true));
+
+  rtl.fireEvent.press(view.getByTestId('resume-roast-cover-job1'));
+  rtl.fireEvent.changeText(view.getByTestId('resume-roast-posting'), POSTING);
+  rtl.fireEvent.changeText(view.getByTestId('resume-roast-employer-url'), 'https://lakeside.example/jobs/123');
+  rtl.fireEvent.changeText(view.getByTestId('resume-roast-location'), 'Remote in the US');
+  rtl.fireEvent.changeText(view.getByTestId('resume-roast-pay'), 'At least 62,000');
+  rtl.fireEvent.press(view.getByTestId('resume-roast-level-mid-level'));
+
+  await rtl.waitFor(() => expect(view.getByTestId('resume-roast-ats-summary').props.children).toBe('6 of 6 checks passed.'));
+  expect(String(view.getByTestId('resume-roast-strengths').props.children)).toContain('Wrote 3 analyses that cut reporting time by 25%');
+
+  rtl.fireEvent.press(view.getByTestId('resume-roast-evidence-add'));
+  await rtl.waitFor(() => expect(view.getByTestId('resume-roast-evidence-error')).toBeTruthy());
+  rtl.fireEvent.changeText(view.getByTestId('resume-roast-evidence-source'), 'Bureau of Labor Statistics');
+  rtl.fireEvent.changeText(view.getByTestId('resume-roast-evidence-url'), 'https://www.bls.gov/ooh/');
+  rtl.fireEvent.changeText(view.getByTestId('resume-roast-evidence-date'), '2026-12-01');
+  rtl.fireEvent.press(view.getByTestId('resume-roast-cred-official'));
+  rtl.fireEvent.changeText(view.getByTestId('resume-roast-evidence-note'), 'Occupational outlook');
+  rtl.fireEvent.press(view.getByTestId('resume-roast-evidence-add'));
+  await rtl.waitFor(() => expect(view.getByTestId('resume-roast-evidence-item-0')).toBeTruthy());
+
+  rtl.fireEvent.press(view.getByTestId('roundtable-start'));
+  await rtl.waitFor(() => expect(view.getByTestId('roundtable-run')).toBeTruthy(), { timeout: 8000 });
+  await rtl.waitFor(() => expect(useRoundtables.getState().sessions.length).toBeGreaterThan(0), { timeout: 8000 });
+  const saved = useRoundtables.getState().sessions[0];
+  expect(saved.topic).toBe('Data Analyst at Lakeside Health');
+  expect(saved.notes).toContain('RESUME ROAST INTAKE');
+  expect(saved.notes).toContain('Target: Data Analyst at Lakeside Health');
+  expect(saved.notes).toContain('Role level: Mid level');
+  expect(saved.notes).toContain('Location constraint: Remote in the US');
+  expect(saved.notes).toContain('Pay constraint: At least 62,000');
+  expect(saved.notes).toContain('SELECTED RESUME: Ada.pdf');
+  expect(saved.notes).toContain('COVER LETTER:\nDear hiring team, I am Ada');
+  expect(saved.notes).toContain('6 of 6 checks passed.');
+  expect(saved.notes).toContain('Bureau of Labor Statistics | date 2026-12-01 | Official data');
+  expect(saved.notes).toContain('Never invent an employer, date, degree, certification, number, skill or credential');
+  expect(saved.notes).not.toContain('Secret Profile Name');
+  expect(saved.notes).not.toContain('Private employer');
+  await rtl.waitFor(() => expect(prompts.length).toBeGreaterThan(0), { timeout: 8000 });
+  expect(prompts[0]).toContain('RESUME ROAST INTAKE');
+  expect(prompts[0]).not.toContain('Secret Profile Name');
+  view.unmount();
+}, 30000);

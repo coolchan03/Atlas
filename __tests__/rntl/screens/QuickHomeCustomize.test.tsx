@@ -33,6 +33,27 @@ describe('Home: the widget editor and the study card belong to Customize', () =>
     expect(view.queryByTestId('home-study-toggle')).toBeNull();
   });
 
+  it('offers Undo right after hiding the study card and restores it', () => {
+    const view = render(<QuickHomeScreen navigation={navigation} mode="simple" />);
+    fireEvent.press(view.getByTestId('home-customize'));
+    fireEvent.press(view.getByTestId('home-study-toggle'));
+    expect(useNudges.getState().homeStudy).toBe(false);
+    fireEvent.press(view.getByTestId('home-study-undo'));
+    expect(useNudges.getState().homeStudy).toBe(true);
+    expect(view.queryByTestId('home-study-undo')).toBeNull();
+  });
+
+  it('labels AI Tools and Mini Apps clearly while customizing', () => {
+    const view = render(<QuickHomeScreen navigation={navigation} mode="simple" />);
+    fireEvent.press(view.getByTestId('home-customize'));
+    expect(view.getByTestId('tile-kind-chat').props.children).toBe('AI Tool');
+    expect(view.getByTestId('tile-kind-agent').props.children).toBe('AI Tool');
+    expect(view.getByTestId('tile-kind-coding').props.children).toBe('AI Tool');
+    expect(view.getByTestId('tile-kind-jobs').props.children).toBe('Mini App');
+    fireEvent.press(view.getByTestId('home-customize'));
+    expect(view.queryByTestId('tile-kind-chat')).toBeNull();
+  });
+
   it('says on a call widget what it is doing while it starts the call', () => {
     useHomeShortcuts.setState({ shortcuts: [{ id: 'w1', title: 'Call my coach', action: 'call' }] });
     useCallLaunch.setState({ status: 'Loading Qwen... (this can take up to a minute)', widgetId: 'w1' });

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const connectedProjects = require('./connectedProjects.cjs');
 const allowed = new Map();
 
 let root = '';
@@ -32,14 +33,16 @@ function real(virtual) {
   if (m) {
     const abs = path.win32.normalize(`${m[1]}:${m[2] || '\\'}`);
     if (!isAllowed(abs)) throw Object.assign(new Error(`Access to ${abs} has not been granted`), { code: 'EACCES' });
-    return canonicalPath(abs);
+    const realAbs = canonicalPath(abs);
+    connectedProjects.assertFileAccess(realAbs, { tool: 'file' });
+    return realAbs;
   }
   // POSIX absolute paths from a dialog (macOS / Linux dev runs) are treated the same way when they name a real file.
   // Other absolute paths are virtual paths under the data folder (for example "/escape/x" is tested for symlink escapes).
   if (path.isAbsolute(virtual) && !p.startsWith('/atlas')) {
     const onDisk = canonicalPath(p);
     if (fs.existsSync(onDisk)) {
-      if (isWithin(root, onDisk) || allowedHas(p)) return onDisk;
+      if (isWithin(root, onDisk) || allowedHas(p)) { connectedProjects.assertFileAccess(onDisk, { tool: 'file' }); return onDisk; }
       throw Object.assign(new Error(`Access to ${p} has not been granted`), { code: 'EACCES' });
     }
     const target = path.join(root, ...p.split('/').filter(Boolean));

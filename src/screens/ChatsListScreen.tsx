@@ -376,6 +376,7 @@ export const ChatsListScreen: React.FC = () => {
         onCloseVault={() => setVaultOpen(false)}
         onOpenVaultPrompt={() => { setVaultError(''); setVaultPin(''); setVaultPrompt(true); }}
         onToggleSearch={() => { setSearchOpen(v => !v); setSearchText(''); setSearchCollapsedIds([]); chatFilterState.reset(); }}
+        onNewChat={() => handleNewChat()}
         onNewCoding={handleNewCodingChat}
         onNewPrivate={() => handleNewChat(true)}
         onToggleArchived={() => setShowArchived(v => !v)}
@@ -407,8 +408,10 @@ export const ChatsListScreen: React.FC = () => {
         />
       )}
       <ChatBulkBar visible={selecting} count={count} showingArchived={showArchived} onAction={runBulk} onCancel={stopSelecting} />
-      <AttachStep index={[2, 14]}>
-        <FloatingAddButton onPress={() => handleNewChat()} label="New chat" testID="new-chat-fab" />
+      {/* AttachStep adds a wrapper View. Anchor that wrapper at the FAB size and place, or the absolute FAB
+          sits inside a zero-size wrapper and disappears in installed builds. */}
+      <AttachStep index={[2, 14]} style={staticStyles.fabAnchor}>
+        <FloatingAddButton onPress={() => handleNewChat()} label="New chat" testID="new-chat-fab" style={staticStyles.fabInAnchor} />
       </AttachStep>
       <Modal visible={vaultPrompt} transparent animationType="fade" onRequestClose={() => setVaultPrompt(false)}>
         <View style={staticStyles.h7}>
@@ -474,4 +477,6 @@ const staticStyles = StyleSheet.create({
   h10: { borderWidth: 1, padding: 12, borderRadius: 8 },
   h11: { flexDirection: 'row', justifyContent: 'flex-end', gap: 16 },
   h12: { fontWeight: '400' },
+  fabAnchor: { position: 'absolute' as const, right: 20, bottom: 20, width: 56, height: 56, zIndex: 20, elevation: 20, alignItems: 'center' as const, justifyContent: 'center' as const },
+  fabInAnchor: { position: 'relative' as const, right: 0, bottom: 0, width: 56, height: 56 },
 });
