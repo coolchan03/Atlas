@@ -8,6 +8,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { AppSheet } from '../components/AppSheet';
 import { SIZES, SPACING, TYPOGRAPHY } from '../design/tokens';
+import { FONT_SIZE } from '../constants';
 
 export interface PhoneAction {
   id: string;
@@ -65,6 +66,6 @@ const styles = StyleSheet.create({
   listContent: { paddingBottom: SPACING.lg },
   row: { minHeight: SIZES.touchTarget + 8, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },
   text: { flex: 1 },
-  label: { ...TYPOGRAPHY.body, fontSize: 16 },
+  label: { ...TYPOGRAPHY.body, fontSize: FONT_SIZE.subtitle },
   hint: { ...TYPOGRAPHY.bodySmall, marginTop: 2 },
 });
