@@ -1,77 +1,88 @@
-# Atlantis current audit status (NBUG-19)
+# Atlantis current audit status (2026-12-25)
 
 Date: 2026-12-25
-Baseline commit: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605` release source)
-Audit source: `Atlantis_ONE_GIANT_MASTER_AUDIT_UPDATED_WITH_NEW_BUG_HUNT_2026-12-24.md`
+Current code commit: `6daf9f73ab0128b37383c7aa2cc127dda03ca8d3` (branch `fix/audit-nbug-updates`, PR #114)
+Previous PR #114 head: `4afccaac3e0233e1f93935a7c4a1b7ec5b6a1e02` (NBUG-01 to NBUG-19 pass)
+Audit source: `Atlantis_COMPLETE_POST_UPDATE_CODE_AUDIT_AND_REMAINING_FIXES_2026-12-24.md` (Part 1, F01 to F28). The appendix is historical NBUG material already covered in the previous pass.
+Earlier release baseline: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605`). Existing `0.0.605` artifacts predate both audit passes.
 
 ## How to read this ledger
 
-- The top audit section, **NEW BUG HUNT: CURRENT PRIORITY OVERRIDES** (`NBUG-01` to `NBUG-19`), and the **Part I** release order are the current work list. Historical Parts II to XI are regression references, not automatically open bugs.
-- `fixed-in-source` means the code and focused tests are in the working tree. It does not mean a release build or a physical device has the change.
-- The audit fixes in this ledger are **uncommitted on top of the baseline**. Existing `0.0.605` build artifacts were built before these changes. Do not call them released or shipped until a new verification and release run succeeds.
-- No physical Android phone or tablet, physical Windows PC, or live external provider was available. Device-only rows stay **blocked/unverified**. No row below is device-verified.
+- `fixed-in-source` means code and focused tests are in the named commit. It does not mean CI passed, a signed release exists, or a physical device has the change.
+- `partial-source` means only part of the finding is implemented in source. `blocked` means the finding needs hardware, external providers, licensed assets, signed builds or a person's visual review that was not available here.
+- The previous pass (NBUG-01 to NBUG-19) remains in `4afccaac`. Its device blockers still hold. The Core Audit run `51709490798` failed at `4afccaac` on the `TypeScript and Jest` check because `Statistics` was missing from the Tools library (`everyToolReachable`). That source cause is fixed in `6daf9f73a`; a new CI run on this commit has not completed yet.
+- No physical Android phone or tablet, physical Windows PC, mixed-DPI hardware, signed OCR package, real Aera/Taxora server, licensed song catalog, real external provider or signed release was available. No row below is device-verified.
 
-## Current priority overrides (NBUG-01 to NBUG-19)
+## Post-update audit findings (F01 to F28)
 
 | ID | Finding | Status | Source evidence and focused tests | Still needed |
 | --- | --- | --- | --- | --- |
-| NBUG-01 | Chats New chat button missing in installed build | fixed-in-source | Visible header `New chat` action in `ChatsTopBar.tsx`; local FAB wrapper in `ChatsListScreen.tsx` now has a real 56x56 anchor. Tests cover empty, populated, search and split layouts. | Installed-build and physical-device check. |
-| NBUG-02 | Channels dark-theme labels unreadable | fixed-in-source | All `ChannelsScreen.tsx` text, card, input and error colors use theme tokens; inputs are at least 48dp. Rendered dark/light tests added. | Visual check on a real device. |
-| NBUG-03 | Channel credential update overwrites saved token with blank | fixed-in-source | Blank save is ignored; activation accepts an already-saved token; clear token is a separate confirmed action. Secret stays in secure storage and is never shown. Unit and rendered tests added. | Real provider connection check. |
-| NBUG-04 | Roundtable forces scroll to bottom | fixed-in-source | Near-bottom follow, paused follow, Jump to latest count and safe unmount in `RoundtableScreen.tsx` + `followScroll.ts`. Unit and rendered tests added. | Physical scroll and keyboard check. |
-| NBUG-05 | Home reorder moves through hidden sections | fixed-in-source | Visible-only reorder, separate hidden tray, top/bottom moves, v2 layout migration with one-time review notice, undo and reset in `homeSections.ts` and `HomeSections.tsx`. Unit and rendered tests added. | Real-device layout check. |
-| NBUG-06 | Skills look runnable without scripts or dependencies | fixed-in-source | Statuses are `Ready`, `Needs setup`, `Instruction-only` and `Unavailable`; runtime adapters and exact missing dependency text are shown. Script-backed skills never appear as working integrations. Unit and rendered tests added. | Check real skill packs and a real MCP setup. |
-| NBUG-07 | Aera/Taxora workspace approval bypass through shell/file tools | partial-source | Protected connected-project policy blocks broad shell, file, traversal, symlink and sqlite access and allows read/proposal MCP only. Audit records are written without secrets. Desktop and bridge tests added. | Actual Aera/Taxora MCP servers and client data were not available; run the real protected-workspace flow. |
-| NBUG-08 | Model tier inferred only from filename | fixed-in-source | `modelProfile.ts` prefers manual override, GGUF metadata, measured profile, then name/file-size guess. Loaded llama metadata feeds the real generation path. Model manager has Auto/Tiny/Small/Standard controls; overrides persist. Unit and integration tests added. | Check real GGUF files and small models on device. |
-| NBUG-09 | Multi-monitor and DPI coordinate verification | partial-source | Screen capture and click helpers carry display ID, origin, scale, DPI and observation ID; mixed-DPI math, negative origins, stale observations and outside-display clicks have unit tests. | Real multi-monitor Windows hardware receipts at 100%, 125%, 150% and 200% remain blocked. |
-| NBUG-10 | Windows OCR local fallback provisioning | partial-source | Consent-gated provisioning contract checks a manifest, size and SHA-256, keeps a verified cache and reports offline unavailability honestly. Native handlers and tests added. | No signed OCR package is bundled. Real download, cache and OCR fallback need a package and a Windows PC. |
-| NBUG-11 | Sync Conflicts hard to discover | fixed-in-source | Settings row, universal search entry, Storage entry with live count, deep link and honest empty state added. Resolution actions are unchanged and covered by rendered tests. | Real two-device conflict and resolution check. |
-| NBUG-12 | Advanced regression/statistics mini app missing | fixed-in-source | New Statistics mini app with QR-based OLS, multivariable regression, missing-data policy, rank/collinearity warnings, HC3 robust errors, residuals, influence, holdout and cross-validation, plain-English interpretation, CSV/XLSX export and charts. Route, Search and Home entries added. Unit, integration and rendered tests added. | Save/share export through the native file picker on a real device. |
-| NBUG-13 | Now Playing offline song recognition | not-implemented (honest flag) | `songRecognition.ts` always reports not implemented with blockers, and Music Studio shows `Song recognition: not implemented` with no microphone action. Tests prove no false entry point. | Real licensed local fingerprint catalog, matching engine and device tests are still required. |
-| NBUG-14 | Integration directory missing honest account labels | fixed-in-source | Canonical MCP directory now shows No account needed, Free key, OAuth, Paid key or Local app plus terms, limits, speed, data notes and platform compatibility. Unsupported entries are hidden. Server tokens and optional GitHub token reuse use secure storage with explicit consent. Unit and rendered tests added. | Real provider login and quota checks. |
-| NBUG-15 | Resume Roast lacks unified job-context intake | fixed-in-source | Intake selects a saved resume or cover letter, posting, employer URL, role level, location, pay, optional profile and dated labor-market evidence. ATS checks, grounded strengths/gaps and fact-check judge rules added. Unit and rendered tests added. | Real resume and posting review on device. |
-| NBUG-16 | 155-screen real navigation and theme audit evidence | automated-static-only | `scripts/audit-screen-navigation.cjs` checks 151 registered routes and 156 screen files. Result: 0 missing mappings, 0 duplicate names, 0 text-color review candidates, 18 unmapped files; 0 routes device-verified. Route matrix regenerated. | Real navigation and theme audit with a person and device receipts remains blocked. Static results do not replace that audit. |
-| NBUG-17 | Managed Windows Agent Mode end-to-end tests | partial-source | Long-run tool receipts record hashed inputs/outputs, permission re-checks, approval need, timeout and failure recovery. Unit and integration tests added. | Full managed Windows Agent Mode run on real Windows hardware remains blocked. |
-| NBUG-18 | Home overwhelming; no dismiss or restore controls | fixed-in-source | Cards and sections can be hidden with Undo and restored from Customize; primary actions stay outside removable sections; edit controls are labeled AI Tool or Mini App and use accessible buttons. Unit and rendered tests added. | Visual layout check with a person. |
-| NBUG-19 | No `CURRENT_STATUS.md` ledger | complete (this file) | This ledger records baseline, source state, checks, blockers and device limits. | Update after commit, release build and device runs. |
+| F01 | CI failure: Statistics missing from Tools library | fixed-in-source | `Statistics` added to `APP_UTILITIES` in `src/toolsLibrary/appUtilities.tsx`; search/settings index regenerated (`src/search/settingsIndex.generated.ts`); `everyToolReachable.test.ts` passes. | New PR #114 CI run on `6daf9f73a`. |
+| F02 | OCR cached package trusted from marker alone | fixed-in-source (cache side) | `desktop/lib/ocrProvisioning.cjs` verifies marker schema, package id, version, pinned SHA-256, byte count, binary presence, size and binary hash; corrupt caches are cleared; `readiness` fails closed unless a verified `probeCached` loader passes a smoke test. `desktop/test/ocr-test.cjs` covers valid, missing binary, bad marker, bad version/hash, loader failure and no-loader cases. | No signed local OCR package or loader is bundled; native Windows OCR remains first choice. Real Windows cache/offline run blocked. |
+| F03 | Windows computer-use hardware gate | blocked | Not changed beyond existing observation/coordinate guards. | Real Windows 2-monitor mixed-DPI UIA/OCR/click/keyboard/drag run. |
+| F04 | Protected Aera/Taxora MCP policy | partial-source | `desktop/lib/connectedProjects.cjs` keeps read/propose-only MCP allow list, hides fuzzy grants, expands file/shell path checks (nested keys, python/ssh/archive tools) and fails closed without an explicit binding. `connected-projects-test.cjs` passes. | Real Aera/Taxora MCP servers and client fixtures were not available. |
+| F05 | MCP bound by fuzzy name instead of explicit workspace | fixed-in-source | Immutable `mcp.bindingId` created at registration; `workspaceForMcp` requires valid `workspaceId`/`bindingId` and matches binding id, server id, command, args and endpoint; protected-looking descriptors without binding fail with `WORKSPACE_BINDING_REQUIRED`/`WORKSPACE_BINDING_INVALID`. Tests added for ambiguous names and descriptor mismatches. | Real connector handshake and user approval flow on Windows. |
+| F06 | Statistics output stale after input/option change | fixed-in-source | `statisticsInputSignature.ts` hashes data, target, predictors, options, folds, holdout and split mode; `StatisticsScreen.tsx` hides old results, disables exports, shows a rerun card and passes the signature at run time. Rendered test covers holdout order, holdout percent and data changes. | Device/keyboard layout check. |
+| F07 | Train/test leakage in mean imputation and holdout | fixed-in-source | `fit.ts` excludes missing targets before splits, computes training-only means for holdout and CV, and adds fixed-seed random holdout/CV mode (`holdoutMode`, `seed`, default tail/42). Unit tests prove held-out extreme values cannot change training means and random order is deterministic. | Numeric cross-check against an external R/Python fixture is not automated. |
+| F08 | Export/save platform behaviour and file naming | partial-source | `safeFileName` keeps non-English letters and strips Windows-forbidden characters; existing Android picker, Windows native save and browser download paths remain. Unit export tests pass. | Native picker save/cancel/reopen on real Android, Windows and web devices. |
+| F09 | Screen frame capture could use the wrong monitor | fixed-in-source (source/UI) | `desktop/lib/extras.cjs` adds `screen:displays` metadata (label, DIP bounds, physical rect, origin, DPI); `screenFrame` requires an explicit `displayId` when more than one display exists, rejects disconnected IDs, refuses wrong-monitor source fallback and returns display metadata. `desktopFrames.ts` keeps the chosen display id, `DesktopLivePanel.tsx` adds a display picker, preview uses the chosen id. Desktop and Jest tests pass. | Real two-monitor mixed-DPI capture in the Windows app. |
+| F10 | Real Windows screen/OCR hardware behaviour | blocked | Existing guards covered by synthetic tests only. | Physical Windows hardware receipts. |
+| F11 | CSV parser too permissive | fixed-in-source | `parse.ts` uses a strict numeric grammar (rejects hex, binary, currency, extra text), RFC-style quote errors with line and data row numbers, BOM handling, embedded newlines, and bounds on characters, rows and columns. Parse tests cover each case. | None for source; large-table device memory not measured. |
+| F12 | Models hub consolidation | open | Not consolidated in this pass. Existing model manager and settings model hub remain. | Product/UI consolidation with navigation tests. |
+| F13 | Small remote models kept the full tool catalog | fixed-in-source | `modelProfile.ts` uses override, metadata, measured profile, name and size for remote models; unknown remote models still return source `remote` with a warning. `modelToolBudget` caps tiny/small models on local and remote backends; `useChatGenerationActions` passes available metadata for remote models. Unit tests updated and passing. | Real remote model + large MCP catalog run. |
+| F14 | Skills runtime claimed programs merely because a shell exists | partial-source | `defaultSkillRuntime` now returns only host-verified programs (`atlasHost.availablePrograms`) and never assumes node, git, curl, python or similar from the presence of a shell; unit test covers a shell-without-programs host and a verified list. Missing-dependency labels remain. | Real installed-executable/MCP probing and a visible last-successful-test receipt are still open. |
+| F15 | Real two-device sync conflict flow | blocked | No new sync code. | Two physical devices with conflicting edits/deletes and receipts. |
+| F16 | Resume Roast lacked direct attachment and draft restore | fixed-in-source | `ResumeRoastIntake.tsx` adds a direct PDF/DOCX/text picker that stores the file in Resume tools and selects it without leaving setup; `resumeRoastDraft.ts` saves and restores the intake draft in AsyncStorage. Unit and rendered tests cover attach, remount restore and malformed stored data. | Real device picker, OCR of scanned files and visual check. |
+| F17 | Labor-market claims without dated sources | partial-source | `resumeRoast.ts` now labels an unsourced market as unknown and forbids citing figures, recruiter response rates, hiring freezes or holiday claims; judge rules keep the same limit. Unit and rendered tests updated. | Opt-in live official/employer vacancy lookup with timestamped citations and location/seniority/industry fields was not added. |
+| F18 | Now Playing song recognition not implemented | blocked (honest flag) | `songRecognition.ts` still reports not implemented with blockers; no fake microphone action. | Licensed offline fingerprint catalog, matcher, permission lifecycle and device measurements. |
+| F19 | Current status ledger outdated | complete (this file) | This ledger records the new code commit SHA, date, prior CI failure, new fixes, checks, blockers and device limits. | CI run result on `6daf9f73a`, release provenance and device receipts must be added after they exist. |
+| F20 | No signed release built from audit head | blocked | No new Windows, Android or web artifact was built in this environment. Existing artifacts are older. | Build signed Windows/Android/web artifacts from the same HEAD with manifests and checksums. |
+| F21 | 155+ screen visual validation | blocked | `scripts/audit-screen-navigation.cjs --json` exits 0 with 151 routes; static only, no device-verified route. | Per-screen physical/desktop visual, scroll, keyboard, Back and accessibility receipts. |
+| F22 | Feature capability fallback permissive for undeclared screens | open | Existing `featureSupport.ts` fallback was not replaced with a full per-operation registry in this pass. | Explicit capability registry and filters across navigation, Tools, Search, Settings and tool schema, with platform tests. |
+| F23 | Music Studio, Formula and Statistics cross-links | partial-source | `StatisticsScreen` passes the pasted table to Formula via typed route params and `FormulaScreen` receives it; `FormulaScreen` can open Statistics with its sample; Music Studio links to Statistics and Formula helper. Rendered test checks the Statistics-to-Formula handoff. | Chart-to-artifact/agent handoff and a common Mini App taxonomy remain open. |
+| F24 | High-risk action outcome verification and crash recovery | partial-source | Existing long-run tool receipts and approval/re-authorization guards remain. No new crash/restart transaction work in this pass. | Kill/restart mid-transaction test on real Windows and post-state verification receipts. |
+| F25 | Dependency/security audit refresh and SBOM | open | No fresh `npm audit`, SBOM or license inventory was run in this pass. | Dependency audit report, remediation/proof, release gate and skill-pack license review. |
+| F26 | Jest teardown/open-handle warnings in CI logs | open | Not investigated in this pass; no global suppression added. | Reproduce with `--detectOpenHandles` on failing suites and remove dangling async work. |
+| F27 | Statistics interpretation could imply causation or overfit | partial-source | `interpret.ts` reports per-unit effects, units caveat, observational association wording, p-value versus effect size, collinearity, small-n warning, holdout/CV mode and avoids "raise R²" advice; `StatisticsResults.tsx` shows CV mode/seed. Tests cover the caveats and existing closed-form OLS/HC3 checks. | Automated comparison against external R/Python reference fixtures remains open. |
+| F28 | Platform flow and touch target visual polish | blocked | Some source guards exist (48dp targets in new UI, theme tokens). No screenshot diff or physical visual inspection was done. | Screenshot regression suite and physical QA checklist receipts. |
 
-## Part I release-order coverage
+## Roundtable debate customization (user request)
 
-| Workstream | State after this pass |
-| --- | --- |
-| P0 Channels dark theme and Chats New chat | Source fixed and tested; device check pending. |
-| P0 Windows Agent Mode, OCR and DPI | Partial source support and tests; real Windows hardware and OCR package blocked. |
-| P1 navigation, capability registry, sync conflicts, model manager and skills health | Static route audit, sync-conflict entry, model metadata/override and skill statuses added; real 155-screen navigation audit pending. |
-| P1 real Aera/Taxora MCP and skills runtime | Generic protected-workspace enforcement and honest skill adapters added; real Aera/Taxora servers and real script/MCP execution were not run. |
-| P2 statistics, Now Playing, resume, home and speech | Statistics, Resume Roast intake and Home customization added in source; Now Playing recognition stays explicitly not implemented; speech was not changed in this pass. |
-| Final evidence gate | Not reached. No new release was built, no device receipts exist, and historical Parts II to XI were not all manually re-executed. |
+- Rounds: the debate setup keeps the stepper and adds a typed number field (`roundtable-rounds-input`). Debates accept 1 to 10 rounds (default 3); each extra round adds one Pro and one Con rebuttal, then closing statements and the judge's verdict. The engine test checks the 5-round plan has 13 steps and clamps 99 to 10 rounds (23 steps).
+- Required points: a new setup editor (`RequiredPointsEditor.tsx`) lets the person choose Pro or Con, write a point (up to 400 characters, up to 10 points) and remove it. `newSession` validates and stores `requiredPoints` on the session, so it persists with saved sessions.
+- How "word for word or very similar" is checked (`requiredPoints.ts`): case, punctuation, curly quotes and common contractions are normalized. Exact token sequences always pass. Points of four words or fewer need the exact sequence. Longer points pass with token similarity of at least 0.75, or when the reply keeps at least 85% of the required content words, shares a run of at least three words in order, and keeps negation the same. A reply that adds or removes a negation is rejected.
+- Engine behaviour (`engine.ts`): unused points for a side are added to that side's prompt as quoted required text. After a reply, missing points trigger a correction prompt and up to two retries. Still-missing points are recorded on the turn (`requiredMissed`) and shown honestly; they are not hidden. The judge receives an authoritative engine check (`SAID` / `NOT SAID`) and is told not to claim a missing point was said.
+- Debate rules (`formats.ts`): formal yes/no motion, Pro has the burden of proof, direct clash, honest evidence, no invented facts, no new arguments in closing, no personal attacks, and required points must be said. Closing instructions repeat "do not add new arguments".
+- Run view (`RoundtableScreen.tsx`): shows a required-point checklist with Said / Not said / Not yet and a per-turn note when a required point was still missing after retries.
+- Tests: unit tests cover matching, normalization, negation, short points, cleaning, status/prompts, engine retry, honest failure, judge check, round limits and debate rules. Rendered tests cover typing 5 rounds, adding Pro/Con points, running a 1-round burrito debate, status labels, retry prompt and saved session points. Existing roundtable debate, writer/editor, game, follow-scroll and resume-roast tests still pass.
 
-## Checks observed on the working tree
+## Checks observed on `6daf9f73a` (working tree checks before commit; ledger commit only changes this file)
 
 - `npx tsc --noEmit -p .` — exit 0.
-- ESLint on changed and new TypeScript files — 0 errors. Remaining warnings are pre-existing nested-template and bitwise warnings; desktop `.cjs` files are ignored by the app ESLint config.
-- `node scripts/build-settings-index.cjs --check` — exit 0 (generated index matches).
-- `node scripts/audit-screen-navigation.cjs --json` — exit 0. 151 routes (119 stack, 32 registered), 156 screen files, 0 missing mappings, 0 duplicate names, 0 text-color review candidates, 0 device-verified.
-- Unit-only focused Jest run — 26 suites, 132 tests passed.
-- Combined focused Jest run (all changed and new suites plus related Home, Roundtable, Skills and Channel suites) — 44 suites, 350 tests passed.
-- Desktop Node tests — `connected-projects-test.cjs`, `ocr-test.cjs`, `extras-test.cjs`, `shell-test.cjs`, `shell-isolation-test.cjs`, `host-grants-test.cjs`, `workfolder-test.cjs` all passed (exit 0).
+- ESLint on changed TypeScript files (including `StatisticsResults.tsx`) — exit 0 (0 errors, `--quiet`).
+- `node scripts/build-settings-index.cjs --check` — exit 0 after regenerating the index.
+- `node scripts/audit-screen-navigation.cjs --json` — exit 0, 151 routes reported; static only.
+- Focused Jest suites: roundtable (required points, engine, resume roast, draft, rendered, resume-roast rendered, follow), statistics (parse, engine, matrix, export, regression integration, rendered), model tool budget, skill capabilities, study export, desktop frames and `everyToolReachable` — all passing after fixing two test assertions. Related Formula, Music Studio, skills status and live-camera suites also pass.
+- Desktop Node tests: `node desktop/test/ocr-test.cjs`, `node desktop/test/extras-test.cjs`, `node desktop/test/connected-projects-test.cjs` — exit 0.
+- `npm run depcruise` — exit 0, no dependency violations.
+- `git diff --check` — exit 0.
 
-These are local, focused, and synthetic checks only. They do not prove an installed build, a real network provider, a real OCR package, a real multi-monitor setup, or an end-to-end Windows Agent Mode run.
+These are local, focused, synthetic checks. They do not prove an installed build, CI success, a real OCR package, real multi-monitor capture, real MCP providers, real device exports or a visual layout review. The full Jest suite and release builds were not run in this environment.
 
 ## Device and release evidence
 
 | Platform | Audit changes verified | Note |
 | --- | --- | --- |
-| Android | No | Existing `0.0.605` APK evidence predates these audit changes. No physical device run. |
-| Windows | No | Existing `0.0.605` Windows preview predates these audit changes. No physical Windows PC, mixed-DPI, OCR or managed Agent Mode receipt. |
-| Web / PWA | No | Existing web artifact predates these audit changes. No browser confirmation of the new screens. |
+| Android | No | Existing `0.0.605` APK predates these changes. No physical device run. |
+| Windows | No | Existing `0.0.605` preview predates these changes. No real Windows PC, mixed-DPI, OCR or managed Agent Mode receipt. |
+| Web / PWA | No | Existing web artifact predates these changes. No browser confirmation of the new screens or cross-links. |
 | External providers | No | No live Aera, Taxora, MCP provider or OAuth login was tested. |
 
 ## Open blockers
 
-1. Build and verify a new candidate containing these changes. The working tree is uncommitted and no new release exists.
-2. Real hardware checks: Android/Windows install, navigation and theme audit, multi-monitor DPI, OCR provisioning, managed Windows Agent Mode and two-device sync conflicts.
-3. Real service checks: Aera/Taxora MCP servers, skill runtime dependencies and integration logins.
-4. A signed local OCR package must exist before provisioning can be called working.
-5. Offline song recognition remains not implemented until a licensed local catalog, matcher and device tests exist.
-6. Historical audit chapters and older acceptance rows must still be regression-tested where they apply.
+1. CI for `6daf9f73a` is not confirmed yet; PR #114 was still open when this ledger was written.
+2. No signed Windows, Android or web candidate was built from `6daf9f73a`; no installed device evidence exists.
+3. Real hardware checks remain blocked: multi-monitor mixed-DPI capture/click, OCR package provisioning, managed Windows Agent Mode, device file pickers, touch targets/visual QA and two-device sync conflicts.
+4. Real service checks remain blocked: Aera/Taxora MCP handshakes, installed skill program/MCP probing and integration logins.
+5. Optional live labor-market lookup, licensed offline song recognition, Models hub consolidation, the full per-operation capability registry and external R/Python statistics fixtures remain open.
+6. Fresh dependency/security auditing (`npm audit`, SBOM, licenses) and Jest open-handle cleanup were not done in this pass.
