@@ -51,7 +51,7 @@ if [ -n "$PUSHED_JS" ]; then
   echo "$PUSHED_JS" | tr '\n' '\0' | xargs -0 eslint --max-warnings=999
 
   echo "▶ TypeScript type check..."
-  npx tsc --noEmit
+  NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=4096" npx tsc --noEmit
 
   PUSHED_TESTS=$(printf '%s\n' "$PUSHED_JS" | grep -E '^__tests__/.*\.(test|spec)\.(ts|tsx|js|jsx)$' || true)
   if [ -n "$PUSHED_TESTS" ]; then

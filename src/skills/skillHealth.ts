@@ -57,7 +57,7 @@ export interface SkillHealth {
 }
 
 type BlockingStatus = Exclude<SkillHealthStatus, 'ready' | 'recipe-only'>;
-interface Finding extends SkillHealthCheck { status?: BlockingStatus; reason?: string; missing?: string }
+interface Finding extends SkillHealthCheck { status?: BlockingStatus; reason?: string; missing?: string | string[] }
 
 const ACTIONS_NEEDING_APPROVAL: readonly SkillPermissionKind[] = ['execute', 'filesystem', 'send', 'payments'];
 const ACTION_LABEL: Record<string, string> = {
@@ -364,7 +364,10 @@ export function evaluateSkillHealth(skill: ParsedSkill, runtime: SkillRuntime = 
       ? 'Dependencies and approvals are present, and the last live dry run passed.'
       : 'Dependencies and approvals are present. No live dry-run receipt is recorded yet.');
   }
-  const missing = findings.map((finding) => finding.missing).filter((item): item is string => !!item);
+  const missing = findings.flatMap((finding) => {
+    if (!finding.missing) return [];
+    return Array.isArray(finding.missing) ? finding.missing : [finding.missing];
+  });
   return {
     skill: skill.name, status, statusLabel: SKILL_HEALTH_LABEL[status], summary: reasons.join(' '),
     executable: true, recipeOnly: false, canRunNow: status === 'ready', verifiedLive: lastReceipt?.status === 'pass',

@@ -204,11 +204,11 @@ it('keeps live lookup off until opt-in, then adds only dated official or employe
     await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('resume-roast-live-search')); });
     await rtl.waitFor(() => expect(view.getByTestId('resume-roast-evidence-item-0')).toBeTruthy());
     expect(searchWeb).toHaveBeenCalledTimes(3);
-    expect(searchWeb.mock.calls.some(([query]) => String(query).includes('site:bls.gov'))).toBe(true);
-    expect(searchWeb.mock.calls.some(([query]) => String(query).includes('site:onetonline.org'))).toBe(true);
-    expect(searchWeb.mock.calls.some(([query]) => String(query).includes('site:boards.greenhouse.io'))).toBe(true);
+    expect(searchWeb.mock.calls.some((call: unknown[]) => String(call[0]).includes('site:bls.gov'))).toBe(true);
+    expect(searchWeb.mock.calls.some((call: unknown[]) => String(call[0]).includes('site:onetonline.org'))).toBe(true);
+    expect(searchWeb.mock.calls.some((call: unknown[]) => String(call[0]).includes('site:boards.greenhouse.io'))).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('indeed'))).toBe(false);
+    expect(fetchMock.mock.calls.some((call: unknown[]) => String(call[0]).includes('indeed'))).toBe(false);
     expect(rtl.within(view.getByTestId('resume-roast-evidence-item-0')).getByText('bls.gov — 2024-06-15 — Official data')).toBeTruthy();
     expect(rtl.within(view.getByTestId('resume-roast-evidence-item-1')).getByText('boards.greenhouse.io — 2024-06-15 — Employer or industry report')).toBeTruthy();
     expect(String(view.getByTestId('resume-roast-live-status').props.children)).toMatch(/^Found 2 dated sources\. Checked \d{4}-\d{2}-\d{2}\.$/);

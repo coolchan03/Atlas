@@ -29,7 +29,7 @@ export interface AndroidWorkJobInput {
   privateRun?: boolean;
   updatedAt?: number;
   units?: Array<{ id: string }>;
-  results?: Record<string, { error?: unknown }>;
+  results?: Record<string, { error?: unknown; summary?: unknown }>;
 }
 
 export const ANDROID_WORK_LIMITS = Object.freeze({

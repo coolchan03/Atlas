@@ -113,8 +113,9 @@ describe('tool failure outcomes in the generation loop', () => {
       .mockResolvedValueOnce({ fullResponse: 'The search is done.', toolCalls: [] });
     const ctx = makeCtx(['library_search', 'calculator']);
     await runToolLoop(ctx);
-    const libraryCalls = executeToolCall.mock.calls.map((call) => call[0]).filter((call) => call.name === 'library_search');
-    const calculatorCalls = executeToolCall.mock.calls.map((call) => call[0]).filter((call) => call.name === 'calculator');
+    const calls = executeToolCall.mock.calls as Array<[ToolCall]>;
+    const libraryCalls = calls.map((call) => call[0]).filter((call) => call.name === 'library_search');
+    const calculatorCalls = calls.map((call) => call[0]).filter((call) => call.name === 'calculator');
     expect(libraryCalls).toHaveLength(2);
     expect(calculatorCalls).toHaveLength(3);
     const results = toolMessagesSentToModel(3).filter((message) => message.content.includes('library_search'));
