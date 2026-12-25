@@ -1,8 +1,8 @@
 # Atlantis current audit status (2026-12-25)
 
 Date: 2026-12-25
-Current code commit: `66afd6fad044bc59c87b74ef3d0f87ec18d602d7` (this pass; this ledger is a follow-up docs commit; branch `fix/audit-nbug-updates`, PR #114)
-Previous PR #114 head: `546b344f4c355b6e191ee55cd163d6b9d126bb91`
+Current code commit: `4fca54c4fa36664704f035dfbef7328d443983fd` (F18 catalog pass; this ledger is a follow-up docs commit; branch `fix/audit-nbug-updates`, PR #114)
+Previous PR #114 head: `b70027eec7c9a168acae66a8d52c6b132491eb5e`
 Audit source: `Atlantis_COMPLETE_POST_UPDATE_CODE_AUDIT_AND_REMAINING_FIXES_2026-12-24.md` (Part 1, F01 to F28). The appendix is historical NBUG material already covered in the previous pass.
 Earlier release baseline: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605`). Existing `0.0.605` artifacts predate both audit passes.
 
@@ -12,7 +12,7 @@ Earlier release baseline: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605`)
 - `partial-source` means only part of the finding is implemented in source. `blocked` means the finding needs hardware, external providers, licensed assets, signed builds or a person's visual review that was not available here.
 - The previous pass (NBUG-01 to NBUG-19) remains in `4afccaac`. Its device blockers still hold. The Core Audit run `51709490798` failed at `4afccaac` on the `TypeScript and Jest` check because `Statistics` was missing from the Tools library (`everyToolReachable`). That source cause is fixed in `6daf9f73a`.
 - Core Audit run `51726242926` (manual dispatch on `df8e2c435`) passed version check, type check, full ESLint, dependency boundaries and settings index, but failed the full Jest step on one stale test: `__tests__/unit/services/modelProfile.test.ts` still expected remote models never to be capped. That test is updated to the F13 rule in `054b834d4`. Core Audit run `51731943552` on `546b344f4` passed. This pass adds source work for F03, F10, F12, F15, F18, F20, F21, F22, F24, F25, F26 and F28.
-- No physical Android phone or tablet, physical Windows PC, mixed-DPI hardware, signed OCR package, real Aera/Taxora server, licensed song catalog, real external provider or signed release was available. No row below is device-verified.
+- No physical Android phone or tablet, physical Windows PC, mixed-DPI hardware, signed OCR package, real Aera/Taxora server, real external provider or signed release was observed here. A real CC0 catalog is now bundled (fingerprints only). No row below is device-verified.
 
 ## Post-update audit findings (F01 to F28)
 
@@ -35,7 +35,7 @@ Earlier release baseline: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605`)
 | F15 | Real two-device sync conflict flow | partial-source (source flow; two-device blocked) | New `conflictReceipts.ts`, `conflictConfirmation.ts`, `conflictResolutions.ts` and `pairingScan.ts` under `src/services/nearbySync/`; `SyncSnapshot.resolved` carries resolution markers; `SyncConflictsSection.tsx` confirms choices and shows receipts. 20 suites (120 tests) pass. | Two physical devices with conflicting edits/deletes over encrypted transport, real clock skew and receipts. |
 | F16 | Resume Roast lacked direct attachment and draft restore | fixed-in-source | `ResumeRoastIntake.tsx` adds a direct PDF/DOCX/text picker that stores the file in Resume tools and selects it without leaving setup; `resumeRoastDraft.ts` saves and restores the intake draft in AsyncStorage. Unit and rendered tests cover attach, remount restore and malformed stored data. | Real device picker, OCR of scanned files and visual check. |
 | F17 | Labor-market claims without dated sources | partial-source | `resumeRoast.ts` now labels an unsourced market as unknown and forbids citing figures, recruiter response rates, hiring freezes or holiday claims; judge rules keep the same limit. Unit and rendered tests updated. | Opt-in live official/employer vacancy lookup with timestamped citations and location/seniority/industry fields was not added. |
-| F18 | Now Playing song recognition not implemented | partial-source (licensed catalog and device runs blocked) | New `src/music/songRecognition.ts`, `src/music/songRecognition/{types,status,fingerprint,catalog,history,preference,deviceMic,session}.ts` and `SongRecognitionCard.tsx`; Music Studio uses it. Pure FFT landmark matcher, verified licensed-catalog loader, opt-in microphone/ambient session and history. No licensed catalog is bundled, so recognition stays honestly unavailable. 35 music suites (406 tests) and 3 suites (104 tests) pass. | Licensed offline fingerprint catalog, real microphone/battery/airplane-mode measurements and visual/device check. |
+| F18 | Now Playing song recognition not implemented | partial-source (CC0 catalog bundled; device audio measurements blocked) | `bundledCatalog.json` holds fingerprints only for five CC0 1.0 tracks from nullrights.com (898,177 bytes; download `x-license: CC0-1.0` checked by `scripts/build-song-catalog.cjs`; licence and sources in `docs/SONG_CATALOG_CC0.md`). `bundledCatalog.ts` validates digest, licence and shape at runtime; `loadDefaultCatalog()` prefers an installed package and otherwise uses the verified bundle. `MIN_MATCH_CONFIDENCE` raised from 0.12 to 0.35 after unrelated CC0 clips matched with 0.127-0.288 confidence. Real 4 s CC0 WAV fixtures match `music-box-6` and `bad-guys-hq`; an unrelated real clip returns `no-match`. Opt-in microphone, ambient cap, history and local-only matching remain. Focused tests: 10 suites, 54 tests pass. | Real Android microphone, ambient battery and airplane-mode measurements, plus visual/device check. |
 | F19 | Current status ledger outdated | complete (this file) | This ledger records the source commit, date, prior CI results, new fixes, checks, blockers and device limits for this pass. Core Audit run 51809764090 passed on head 514f1c907. | Device/release receipts and new signed artifacts remain separate blockers. |
 | F20 | No signed release built from audit head | partial-source (pipeline/manifests; no signed artifacts) | New `scripts/lib/provenance-manifest.cjs`, `scripts/release/provenance-manifest.cjs`, `docs/RELEASE_PROVENANCE_2026-12-25.md` and test; checksum and provenance verification wired into `atlas-web.yml`, `atlas-windows.yml`, `atlas-apk.yml` and `atlas-official-publish.yml`. 4 suites (24 tests) pass; `ciArchitectures` updated for the provenance manifest. | Build signed Windows/Android/web artifacts from the same accepted HEAD, verify checksums and install/inspect them. |
 | F21 | 155+ screen visual validation | partial-source (inventory/tooling; no receipts) | New `scripts/lib/visualEvidence.cjs`, `scripts/visual-evidence.cjs`, `scripts/lib/imageDiff.cjs`, `scripts/visual-diff.cjs`, `web/scripts/visual-diff.mjs`, `docs/ATLAS_VISUAL_QA_CHECKLIST.md`; route matrix updated. `docs/release-evidence/visual-evidence.json` lists 151 routes with 0 receipts; strict mode exits 1 as required. 10 visual/route guard suites (94 tests) pass. | Real per-screen visual, contrast, scroll, keyboard, TalkBack and Android widget receipts on 3 platforms x 5 viewports x 2 themes. |
@@ -75,20 +75,29 @@ Earlier release baseline: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605`)
 
 These are local synthetic checks. They do not prove an installed build, real Windows hardware, real multi-monitor capture/OCR, a real two-device sync, a licensed song catalog, real visual/accessibility behavior or a release artifact.
 
+## F18 catalog pass checks and F20 Android build (2026-12-25)
+
+- `node scripts/build-song-catalog.cjs` — exit 0. Downloaded the five CC0 tracks again with `curl`, checked `x-license: CC0-1.0`, fingerprinted each track, and matched a real 5 s clip of each track to the correct song (confidence 1 for all five). New output fingerprint hashes equal `src/music/songRecognition/bundledCatalog.json` (digest differs only because `generatedAt` changed).
+- Focused Jest on 10 music suites (54 tests: bundled catalog unit and integration, recognition status, session, flow, fingerprint, catalog, card, Music Studio connected and Now playing honesty) — exit 0.
+- `./node_modules/.bin/eslint` on all changed JS/TS files, tests and `scripts/build-song-catalog.cjs` — exit 0.
+- `npm run depcruise` — exit 0, no dependency violations (2877 modules, 14861 dependencies).
+- Targeted `tsc --noEmit` with a temporary project covering every changed TS/TSX file and its imports — exit 0 (3.4 s). Full `npx tsc --noEmit -p .` could not finish on this 4 GB cloud VM: default 2 GB heap hit V8 OOM, and larger heaps were killed at about 2.9 GB RSS. A clean `HEAD` export in `/tmp` failed the same way, so this is a VM memory limit, not a new type error. CI Core Audit remains authoritative for the full type check.
+- Android workflow run `51815346902` (`atlas-apk.yml`, `fix/audit-nbug-updates`, head `b70027eec`, build 647) — completed success. The keystore check, arm64-v8a release build, `apksigner` certificate match, signing provenance step and provenance manifest upload passed. Downloaded `atlas-provenance-android` (`signed: true`, certificate SHA-256 `21a1de68bdcf3d06d24dad16a33563848212fa485f018de11e776ad2c007504a`) and `atlas-release-manifest-android`. The APK is `Atlantis-647.apk`, 338,718,782 bytes, SHA-256 `7240408ddb90a1d8d776e85cd9aae7a4bf2fc5615bbe3bdaae3da986f5795119`. The provenance manifest records `checks: not-run` for that standalone workflow; the release manifest records `pass` from the separate Core Audit run `51811960910` on the same commit. This build predates the F18 catalog commit and was not installed on a device.
+
 ## Device and release evidence
 
 | Platform | Audit changes verified | Note |
 | --- | --- | --- |
-| Android | No | Existing `0.0.605` APK predates these changes. No physical device run. |
+| Android | No | CI build 647 (run `51815346902`) produced a signed arm64-v8a release APK from `b70027eec`, before the F18 catalog commit. It was not installed on a phone or emulator here. |
 | Windows | No | Existing `0.0.605` preview predates these changes. No real Windows PC, mixed-DPI, OCR or managed Agent Mode receipt. |
 | Web / PWA | No | Existing web artifact predates these changes. No browser confirmation of the new screens or cross-links. |
 | External providers | No | No live Aera, Taxora, MCP provider, Telegram bot, microphone or OAuth login was tested. |
-| Release artifacts | No | Provenance manifest and checksum gates are wired into CI, but no signed candidate was built or installed from this HEAD. |
+| Release artifacts | Partial | Signed Android APK `Atlantis-647.apk` was built and verified from `b70027eec` (run `51815346902`). It predates the F18 catalog commit and was not installed. No signed Windows or web artifact exists; those workflows build unsigned by design. |
 
 ## Open blockers
 
-1. No signed Windows, Android or web candidate was built from this HEAD; no installed device evidence exists. F20 stays partial-source until CI builds and a person inspects artifacts from the same commit.
+1. A signed Android arm64-v8a candidate was built from `b70027eec` (run `51815346902`), but it predates the F18 catalog commit and was not installed. Windows and web artifacts are unsigned by design. F20 stays partial until a candidate from the final accepted HEAD is built and a person installs and inspects it.
 2. Real hardware checks remain blocked: Windows 11 two-monitor mixed-DPI screen/OCR/UIA/click/keyboard/drag, real device pickers, real two-device sync conflicts, real microphone/battery measurements for song recognition, and visual/contrast/TalkBack/keyboard/widget receipts.
 3. Real service checks remain blocked: Aera/Taxora MCP handshakes, installed skill program/MCP probing and integration logins.
-4. Optional live labor-market lookup, a licensed offline song catalog, two skill packs with no upstream license (`taxfiler.json`, `leadresearch.json`), external R/Python statistics fixtures, and untested dependency upgrades remain open.
-5. F12, F15, F18, F21, F22, F24, F25 and F28 have source fixes but still need real device, platform, visual, provider or legal follow-up as listed in the table.
+4. Optional live labor-market lookup, two skill packs with no upstream license (`taxfiler.json`, `leadresearch.json`), external R/Python statistics fixtures, and untested dependency upgrades remain open.
+5. F12, F15, F18, F21, F22, F24, F25 and F28 have source fixes but still need real device, platform, visual, provider or legal follow-up as listed in the table. F18 still needs real device microphone, battery and airplane-mode measurements.
