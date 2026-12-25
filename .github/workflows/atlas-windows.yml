@@ -209,6 +209,29 @@ jobs:
       - name: List the outputs
         shell: bash
         run: ls -la desktop/dist
+      - name: Generate and verify build provenance manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          artifacts=(desktop/dist/*.exe desktop/dist/*.zip desktop/dist/latest.yml desktop/dist/*.blockmap)
+          if [ "${#artifacts[@]}" -eq 0 ]; then
+            echo "::error::No Windows build artifacts found for the provenance manifest."
+            exit 1
+          fi
+          channel=developer
+          if [ "${{ inputs.publish }}" = "true" ]; then
+            if [ "${{ inputs.preview }}" = "true" ]; then channel=preview; else channel=stable; fi
+          fi
+          node scripts/release/provenance-manifest.cjs \
+            --platform windows --channel "$channel" \
+            --build "${{ github.run_number }}" --commit "$GITHUB_SHA" --branch "$GITHUB_REF_NAME" \
+            --workflow "${{ github.workflow }}" --run-id "${{ github.run_id }}" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --artifact-file "${artifacts[@]}" \
+            --out provenance-manifest.json
+          node scripts/release/provenance-manifest.cjs --verify provenance-manifest.json \
+            --artifacts-dir desktop/dist --expect-commit "$GITHUB_SHA"
       - name: Read the Core Audit result for this commit
         id: audit
         shell: bash
@@ -240,6 +263,7 @@ jobs:
           path: |
             release-manifest.json
             release-notes.md
+            provenance-manifest.json
           retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
@@ -268,7 +292,7 @@ jobs:
           test -f release-notes.md
           VERSION=$(node -p "require('./desktop/package.json').version")
           TAG="atlas-windows-${VERSION}-${{ github.run_number }}"
-          FILES="desktop/dist/*.exe desktop/dist/*.zip desktop/dist/latest.yml desktop/dist/*.blockmap release-manifest.json release-notes.md"
+          FILES="desktop/dist/*.exe desktop/dist/*.zip desktop/dist/latest.yml desktop/dist/*.blockmap release-manifest.json release-notes.md provenance-manifest.json"
           if [ "${{ inputs.preview }}" = "true" ]; then
             # A preview build is a pre-release and does not replace the stable update feed.
             gh release create "$TAG" --latest=false --prerelease --target "${{ github.sha }}" --title "Atlantis for Windows ${VERSION} (preview build ${{ github.run_number }})" --notes-file release-notes.md $FILES

@@ -72,8 +72,9 @@ const STALL_MS = 2 * 60 * 1000;
  */
 interface Bounded { text: string; /** True when the model was cut off for running on or repeating itself; the text is what it had written. */ cutShort: boolean }
 
-async function askBounded(system: string, user: string, limits: { overallMs?: number; maxChars?: number } = {}): Promise<Bounded> {
-  const { overallMs = callLimit(), maxChars = Infinity } = limits;
+async function askBounded(system: string, user: string, limits: { overallMs?: number; maxChars?: number; stopped?: () => boolean } = {}): Promise<Bounded> {
+  const { overallMs = callLimit(), maxChars = Infinity, stopped } = limits;
+  if (stopped?.()) throw new Error('Stopped.');
   let timer: ReturnType<typeof setInterval> | undefined;
   const readMs = readLimitMs(Math.ceil((system.length + user.length) / 4)); // about four characters to a token
   const token = beginWork(Date.now(), system.length + user.length);
@@ -86,6 +87,7 @@ async function askBounded(system: string, user: string, limits: { overallMs?: nu
   const cutShort = new Promise<string>((resolve) => { cut = resolve; });
   const limit = new Promise<never>((_, reject) => {
     timer = setInterval(() => {
+      if (stopped?.()) { reject(new Error('Stopped.')); return; }
       const why = giveUpReason(currentWork(), Date.now(), { readMs, stallMs: STALL_MS, overallMs });
       if (!why) return;
       // Out of time while words were still coming (slow, not stuck): what was written is kept, not thrown away.
@@ -127,7 +129,7 @@ async function askUntil<T>(prompt: { system: string; user: string }, read: (raw:
   for (let attempt = 0; attempt < MAX_TRIES; attempt++) {
     if (stopped()) throw new Error('Stopped.'); // a Stop or a time-out must not start another model call
     const again = ranOn ? 'Your last answer ran on far too long. Write it SHORT: at most 4 sections of 2 or 3 sentences each, no long examples, and finish the JSON.' : 'Your last answer could not be read. Reply with ONLY the JSON, nothing else.';
-    const { text: raw, cutShort } = await askBounded(system, attempt ? `${user}\n\n${again}` : user, { maxChars });
+    const { text: raw, cutShort } = await askBounded(system, attempt ? `${user}\n\n${again}` : user, { maxChars, stopped });
     ranOn = cutShort;
     let value = read(raw);
     // A reply that was cut short is read as far as it goes (the last unfinished part is left out), so the lesson still advances.
@@ -216,10 +218,10 @@ export const REWRITES = {
 } as const;
 export type Rewrite = keyof typeof REWRITES;
 
-export function squareContent(course: Course, key: string, opts: { background?: boolean; rewrite?: Rewrite } = {}): Promise<SquareContent> {
+export function squareContent(course: Course, key: string, opts: { background?: boolean; rewrite?: Rewrite; prefetch?: boolean } = {}): Promise<SquareContent> {
   const kept = course.content[key];
   if (kept) return Promise.resolve(kept);
-  return enqueue(`${course.id}:${key}`, (ctl) => writeSquare({ courseId: course.id, key, rewrite: opts.rewrite }, ctl), { priority: opts.background ? 0 : 1, limitMs: writesInPieces(course.squares.find((s) => s.key === key)?.format ?? '') ? Math.max(2 * callLimit() + 60_000, 45 * 60_000) : 2 * callLimit() + 60_000, onAbort: stopModel });
+  return enqueue(`${course.id}:${key}`, (ctl) => writeSquare({ courseId: course.id, key, rewrite: opts.rewrite }, ctl), { priority: opts.background ? 0 : 1, limitMs: writesInPieces(course.squares.find((s) => s.key === key)?.format ?? '') ? Math.max(2 * callLimit() + 60_000, 45 * 60_000) : 2 * callLimit() + 60_000, onAbort: stopModel, prefetch: opts.prefetch === true });
 }
 
 /** What a square's passages and textbook questions are matched on: its subject alone when it has one, else its title and focus. */
@@ -301,6 +303,7 @@ async function writeSquare(target: { courseId: string; key: string; rewrite?: Re
   if (needsMoreInfo(excerpts) && square.format === 'lesson') excerpts = allocateExcerpts([...excerpts, ...await webExcerpts(`${course.topic} ${square.title}`)], 7).chosen;
   const foundAt = Date.now();
   const bank = QUESTION_FORMATS.includes(asked.format) ? bookQuestionsPrompt(questionsOn([...sourceQuestions(course.sources), ...await projectQuestionBank(course.projectId)], subjectQuery(square))) : '';
+  if (ctl.cancelled()) throw new Error('Stopped.');
   const content = await writeBody({ course, key, square, asked, before, excerpts, bank, query, rewrite }, ctl);
   // The first pass is a complete lesson: it is saved at once, so it can be read while the optional deepening goes on (or if that fails).
   if (ctl.cancelled()) throw new Error('Stopped.'); // the person pressed Stop (or it timed out) while the model was answering: save nothing
@@ -311,7 +314,7 @@ async function writeSquare(target: { courseId: string; key: string; rewrite?: Re
   if (excerpts.length) useTopics.getState().setCited(course.id, key, excerpts);
   // Not for a rewrite (shorter, simpler, another example) or an "Another look" lesson: those were asked to be less, or plainer, and widening them would undo that.
   if (content.kind === 'lesson' && shouldDeepen(course, square, rewrite)) {
-    enqueue(expandKey(course.id, key), () => expandSquare({ courseId: course.id, key, draft, title: square.title, excerpts, bank }), { priority: 0, limitMs: EXPAND_BASE_MS * slowness(), onAbort: stopModel })
+    enqueue(expandKey(course.id, key), (expandCtl) => expandSquare({ courseId: course.id, key, draft, title: square.title, excerpts, bank }, expandCtl), { priority: 0, limitMs: EXPAND_BASE_MS * slowness(), onAbort: stopModel, prefetch: ctl.prefetch?.() === true })
       .catch(() => undefined); // the saved draft stays as it is
   }
   return draft;
@@ -327,11 +330,12 @@ export function stopWriting(courseId: string, key: string): void {
 }
 
 /** Deepens a saved draft, then replaces it - but only if the square still holds that same draft (it was not rewritten, cleared or written again meanwhile). */
-async function expandSquare(about: { courseId: string; key: string; draft: SquareContent; title: string; excerpts: Excerpt[]; bank: string }): Promise<void> {
+async function expandSquare(about: { courseId: string; key: string; draft: SquareContent; title: string; excerpts: Excerpt[]; bank: string }, ctl: JobControl): Promise<void> {
   const { courseId, key, draft } = about;
   const course = useTopics.getState().courses.find((c) => c.id === courseId);
   if (!course || course.content[key] !== draft || draft.kind !== 'lesson') return;
-  const deeper = await deepenLesson(course, draft, { title: about.title, excerpts: about.excerpts, sectionMs: SECTION_BASE_MS * slowness(), totalMs: EXPAND_BASE_MS * slowness() - 30_000 });
+  const deeper = await deepenLesson(course, draft, { title: about.title, excerpts: about.excerpts, sectionMs: SECTION_BASE_MS * slowness(), totalMs: EXPAND_BASE_MS * slowness() - 30_000, stopped: ctl.cancelled });
+  if (ctl.cancelled()) return;
   const now = useTopics.getState().courses.find((c) => c.id === courseId);
   if (!now || now.content[key] !== draft) return;
   const changedAny = deeper.kind === 'lesson' && deeper.sections.some((x, i) => x !== draft.sections[i]);
@@ -346,7 +350,7 @@ export const shouldDeepen = (course: Pick<Course, 'readingDepth'>, square: { rem
  * A reading written in depth: each section of the first pass is written out again as full textbook paragraphs. A section the model cannot
  * deepen (an empty or far shorter answer, or an error) keeps what it had, so the reading is never worse than the short one.
  */
-export async function deepenLesson(course: Course, lesson: Extract<SquareContent, { kind: 'lesson' }>, about: { title: string; excerpts: Excerpt[]; sectionMs?: number; totalMs?: number }): Promise<SquareContent> {
+export async function deepenLesson(course: Course, lesson: Extract<SquareContent, { kind: 'lesson' }>, about: { title: string; excerpts: Excerpt[]; sectionMs?: number; totalMs?: number; stopped?: () => boolean }): Promise<SquareContent> {
   const { title, excerpts } = about;
   const limits = about;
   const passages = excerpts.map((e) => e.text).join('\n').slice(0, 1800);
@@ -356,13 +360,13 @@ export async function deepenLesson(course: Course, lesson: Extract<SquareContent
   let failures = 0;
   for (const [i, section] of lesson.sections.slice(0, 8).entries()) {
     // Out of time, or the model keeps failing: the remaining sections keep their short text.
-    if (Date.now() >= deadline || failures >= 2) { sections.push(section); continue; }
+    if (limits.stopped?.() || Date.now() >= deadline || failures >= 2) { sections.push(section); continue; }
     try {
       const prompt = deepenMessages({
         courseTitle: course.title, topic: course.topic, squareTitle: title, heading: section.heading, text: section.text, example: section.example,
         others: lesson.sections.filter((_, k) => k !== i).map((x) => x.heading).filter(Boolean), excerpts: passages, difficulty: course.difficulty,
       });
-      const longer = prose((await askBounded(prompt.system, prompt.user, { overallMs: Math.min(sectionMs, Math.max(1000, deadline - Date.now())), maxChars: 6500 })).text, 5000);
+      const longer = prose((await askBounded(prompt.system, prompt.user, { overallMs: Math.min(sectionMs, Math.max(1000, deadline - Date.now())), maxChars: 6500, stopped: limits.stopped })).text, 5000);
       sections.push(longer.length >= section.text.length * 1.3 && longer.length > 400 ? { ...section, text: longer } : section);
     } catch { failures += 1; sections.push(section); }
   }

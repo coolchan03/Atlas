@@ -52,9 +52,18 @@ describe('project tool preset in toolsForConversation', () => {
 
   it('act with approval and old projects keep the full list unchanged', () => {
     // The Coder-only rule still applies to ordinary chats: run_shell and run_code are dropped before any preset.
-    const base = TOOLS.filter((t) => t !== 'run_shell' && t !== 'run_code');
+    // This test build is not the Windows app, so its desktop-only tool (open_in_vscode) is dropped too.
+    const base = TOOLS.filter((t) => t !== 'run_shell' && t !== 'run_code' && t !== 'open_in_vscode');
     expect(toolsForConversation(conv('act-biz') as never)).toEqual(base);
     expect(toolsForConversation(conv('old-biz') as never)).toEqual(base);
+    const g = globalThis as { atlasHost?: unknown };
+    const previousHost = g.atlasHost;
+    g.atlasHost = { platform: 'win32' };
+    try {
+      expect(toolsForConversation(conv('act-biz') as never)).toContain('open_in_vscode');
+    } finally {
+      if (previousHost === undefined) delete g.atlasHost; else g.atlasHost = previousHost;
+    }
   });
 
   it('filters agent-mode additions and leaves private chats alone', () => {

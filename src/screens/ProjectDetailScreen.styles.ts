@@ -197,6 +197,7 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   chatTitle: {
     ...TYPOGRAPHY.body,
     fontWeight: '400' as const,
+    color: colors.text,
     flex: 1,
     marginRight: SPACING.sm,
   },

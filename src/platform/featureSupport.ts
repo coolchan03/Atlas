@@ -1,16 +1,49 @@
 /**
- * Which screens work on each build. One list, so the hub, the search palette, the sensors grid and Home all hide the
- * same things. Android has almost everything. A screen missing from SUPPORT works the same on every build.
+ * Which screens work on each build (audit F22). Availability comes from the explicit capability registry in
+ * capabilities.ts and the checked-in declaration for every screen in screenManifest.ts. A screen with no
+ * declaration is unavailable, so a new screen cannot expose platform-only work on a build that cannot run it.
+ * The hub, navigation, Tools library, search palette, Settings and sensors grid all read this same answer.
  *
  * Levels:
- * - 'full'    works as on Android.
- * - 'partial' shown: the core works, some parts need the Android app (the screen says which).
- * - 'none'    hidden from menus. Each 'none' entry carries a TODO with what is missing, to finish later.
+ * - 'full'    works on this build.
+ * - 'partial' shown: the core works, some parts need setup first (the screen says which).
+ * - 'none'    hidden from menus and refused at execution.
  */
 import { Platform } from 'react-native';
+import {
+  capabilityFor, type AvailabilityStatus, type BuildTarget, type OperationId, type SupportLevel,
+} from './capabilities';
+import { screenRequirement } from './screenManifest';
 
-export type BuildTarget = 'android' | 'web' | 'windows';
-export type SupportLevel = 'full' | 'partial' | 'none';
+export type { BuildTarget, OperationId, SupportLevel, AvailabilityStatus } from './capabilities';
+export { BUILD_TARGETS, CAPABILITY_MATRIX, OPERATION_IDS, capabilityFor, capabilityStatus, operationAvailable, unavailableOperations } from './capabilities';
+export { CORE_SCREENS, SCREEN_MANIFEST, declaredScreenNames, screenRequirement } from './screenManifest';
+
+export interface OperationAvailability {
+  operation: OperationId;
+  required: boolean;
+  status: AvailabilityStatus;
+  reason: string;
+  action: string;
+}
+
+export interface FeatureAvailability {
+  screen: string;
+  target: BuildTarget;
+  /** False when the screen is missing from the checked-in manifest. */
+  declared: boolean;
+  level: SupportLevel;
+  status: AvailabilityStatus;
+  /** True when the screen is shown on this build. */
+  available: boolean;
+  reason: string;
+  action: string;
+  /** Required operations that are not available now. */
+  missing: OperationAvailability[];
+  /** Optional operations that are not available now, plus the screen note. */
+  notes: OperationAvailability[];
+  allOperations: OperationAvailability[];
+}
 
 /** The Windows app is the web build inside the desktop shell, which exposes `atlasHost`. */
 export function currentTarget(): BuildTarget {
@@ -23,50 +56,74 @@ export function currentTarget(): BuildTarget {
   return 'android';
 }
 
-const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel; android?: SupportLevel }> = {
-  // Telegram bot runs only in the Windows desktop host.
-  Telegram: { web: 'none', windows: 'full', android: 'none' },
-  // The Voice Lab screen stays hidden on both. Windows clones voices from Settings > Backup > Cloned voices (voicebox server).
-  // TODO(web): voice cloning needs KittenTTS / Pocket TTS, which have no WebAssembly build here yet.
-  VoiceLab: { web: 'none', windows: 'none' },
-  // TODO(web, windows): no magnetometer stream (the browser Magnetometer API is behind a flag; PCs have none).
-  MetalDetector: { web: 'none', windows: 'none' },
-  // TODO(web, windows): no step counter API in browsers or on Windows.
-  Pedometer: { web: 'none', windows: 'none' },
-  // TODO(windows): PCs have no compass. Web keeps it: phones in a browser report orientation (the hub checks the device).
-  Compass: { web: 'partial', windows: 'none' },
-  // TODO(windows): the offline emergency tools and the Atlas agent are removed from the Windows app (device feedback row 28).
-  Emergency: { web: 'full', windows: 'none' },
-  AtlasHub: { web: 'full', windows: 'none' },
-  // TODO(web, windows): needs a barometer and a background service; neither exists outside Android.
-  StormWatch: { web: 'none', windows: 'none' },
-  // Web partial: GPS works where the browser gives it, but recording stops when the tab is closed.
-  // Removed on Windows: a desktop is not carried on a walk.
-  Trail: { web: 'partial', windows: 'none' },
-  // Web partial: readings from the sensors the browser exposes. Removed on Windows: a desktop has no motion sensors.
-  Sensors: { web: 'partial', windows: 'none' },
-  // The microphone level works where the browser or Windows allows the microphone.
-  NoiseMeter: { web: 'partial', windows: 'full' },
-  // SQL is a Windows tool: the web build has no file access for SQLite, and the Android app leaves it out on purpose.
-  Database: { web: 'none', windows: 'full', android: 'none' },
-  // TODO(web, windows): home-screen widgets exist only on Android; the designer would only show a preview.
-  CanvasWidget: { web: 'none', windows: 'none' },
-  // WidgetDesigner only previews Android launcher widgets, which Windows cannot install.
-  WidgetDesigner: { web: 'none', windows: 'none', android: 'none' },
-  // The combined Widgets screen (maker and home-screen designer) follows the maker: Android only.
-  WidgetStudio: { web: 'none', windows: 'none' },
-  // TODO(web, windows): the file shims do not read or write binary (base64) files yet, which filling a PDF needs.
-  PdfForms: { web: 'none', windows: 'none' },
-};
+const availabilityCache = new Map<string, FeatureAvailability>();
 
-export function supportLevel(screen: string, target: BuildTarget = currentTarget()): SupportLevel {
-  if (target === 'android') return SUPPORT[screen]?.android ?? 'full';
-  return SUPPORT[screen]?.[target] ?? 'full';
+function requirementList(screen: string, target: BuildTarget): OperationAvailability[] {
+  const requirement = screenRequirement(screen);
+  if (!requirement) return [];
+  const describe = (operation: OperationId, required: boolean): OperationAvailability => {
+    const cap = capabilityFor(operation, target);
+    return { operation, required, status: cap.status, reason: cap.reason, action: cap.action };
+  };
+  return [
+    ...requirement.operations.map((operation) => describe(operation, true)),
+    ...(requirement.optional ?? []).map((operation) => describe(operation, false)),
+  ];
 }
 
-/** False when this build hides the screen from menus. */
+function undeclaredAvailability(screen: string, target: BuildTarget): FeatureAvailability {
+  return {
+    screen, target, declared: false, level: 'none', status: 'unavailable', available: false,
+    reason: `The screen "${screen}" is not declared in the capability registry.`,
+    action: 'Declare its required operations in screenManifest.ts.',
+    missing: [], notes: [], allOperations: [],
+  };
+}
+
+function computeAvailability(screen: string, target: BuildTarget): FeatureAvailability {
+  const requirement = screenRequirement(screen);
+  if (!requirement) return undeclaredAvailability(screen, target);
+  const allOperations = requirementList(screen, target);
+  const required = allOperations.filter((entry) => entry.required);
+  const missing = required.filter((entry) => entry.status !== 'available');
+  const notes = allOperations.filter((entry) => !entry.required && entry.status !== 'available');
+  const firstUnavailable = missing.find((entry) => entry.status === 'unavailable');
+  const firstSetup = missing.find((entry) => entry.status === 'needs-setup');
+  if (firstUnavailable) {
+    return {
+      screen, target, declared: true, level: 'none', status: 'unavailable', available: false,
+      reason: firstUnavailable.reason, action: firstUnavailable.action, missing, notes, allOperations,
+    };
+  }
+  if (firstSetup) {
+    return {
+      screen, target, declared: true, level: 'partial', status: 'needs-setup', available: true,
+      reason: firstSetup.reason, action: firstSetup.action, missing, notes, allOperations,
+    };
+  }
+  return {
+    screen, target, declared: true, level: 'full', status: 'available', available: true,
+    reason: requirement.note ?? 'Works on this build.', action: '', missing, notes, allOperations,
+  };
+}
+
+/** Full availability details for one screen on one build. Undeclared screens fail closed. */
+export function featureAvailability(screen: string, target: BuildTarget = currentTarget()): FeatureAvailability {
+  const key = `${target}:${screen}`;
+  const cached = availabilityCache.get(key);
+  if (cached) return cached;
+  const built = computeAvailability(screen, target);
+  availabilityCache.set(key, built);
+  return built;
+}
+
+export function supportLevel(screen: string, target: BuildTarget = currentTarget()): SupportLevel {
+  return featureAvailability(screen, target).level;
+}
+
+/** False when this build hides the screen from menus or refuses to open it. */
 export function isScreenShown(screen: string, target: BuildTarget = currentTarget()): boolean {
-  return supportLevel(screen, target) !== 'none';
+  return featureAvailability(screen, target).level !== 'none';
 }
 
 /** Drops the entries whose screen this build hides. `key` reads the screen name from an entry. */

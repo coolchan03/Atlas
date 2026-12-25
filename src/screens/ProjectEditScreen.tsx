@@ -415,6 +415,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   headerTitle: {
     ...TYPOGRAPHY.h2,
     fontWeight: '400' as const,
+    color: colors.text,
   },
   saveText: {
     ...TYPOGRAPHY.body,

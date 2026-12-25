@@ -1,0 +1,611 @@
+{
+  "schema": 1,
+  "note": "Per-route visual evidence receipts. Empty receipts mean not checked on a real device. Web screenshots are web regression evidence only and never prove Android or Windows. Validate with node scripts/visual-evidence.cjs.",
+  "sourceCommit": "66afd6fad044bc59c87b74ef3d0f87ec18d602d7",
+  "routes": {
+    "About": {
+      "status": "pending",
+      "receipts": []
+    },
+    "AboutYou": {
+      "status": "pending",
+      "receipts": []
+    },
+    "AccountingImport": {
+      "status": "pending",
+      "receipts": []
+    },
+    "AgentActivity": {
+      "status": "pending",
+      "receipts": []
+    },
+    "AgentEdit": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Appearance": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Approvals": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Artifacts": {
+      "status": "pending",
+      "receipts": []
+    },
+    "AskDocument": {
+      "status": "pending",
+      "receipts": []
+    },
+    "AskNotes": {
+      "status": "pending",
+      "receipts": []
+    },
+    "AssistantAccess": {
+      "status": "pending",
+      "receipts": []
+    },
+    "AtlasHub": {
+      "status": "pending",
+      "receipts": []
+    },
+    "BackgroundSettings": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Backup": {
+      "status": "pending",
+      "receipts": []
+    },
+    "BackupServers": {
+      "status": "pending",
+      "receipts": []
+    },
+    "BriefingPaper": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Browser": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Call": {
+      "status": "pending",
+      "receipts": []
+    },
+    "CallSetup": {
+      "status": "pending",
+      "receipts": []
+    },
+    "CanvasWidget": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Channels": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Chat": {
+      "status": "pending",
+      "receipts": []
+    },
+    "CodePreview": {
+      "status": "pending",
+      "receipts": []
+    },
+    "CodeSandbox": {
+      "status": "pending",
+      "receipts": []
+    },
+    "CodeWorkspace": {
+      "status": "pending",
+      "receipts": []
+    },
+    "CodingRules": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Compass": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Compose": {
+      "status": "pending",
+      "receipts": []
+    },
+    "CpaExam": {
+      "status": "pending",
+      "receipts": []
+    },
+    "CpaPrep": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Crossword": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Currency": {
+      "status": "pending",
+      "receipts": []
+    },
+    "DailyBrief": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Database": {
+      "status": "pending",
+      "receipts": []
+    },
+    "DeviceInfo": {
+      "status": "pending",
+      "receipts": []
+    },
+    "DocumentPreview": {
+      "status": "pending",
+      "receipts": []
+    },
+    "DocumentsWorkspace": {
+      "status": "pending",
+      "receipts": []
+    },
+    "DownloadManager": {
+      "status": "pending",
+      "receipts": []
+    },
+    "DrugReference": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Emergency": {
+      "status": "pending",
+      "receipts": []
+    },
+    "FieldCalc": {
+      "status": "pending",
+      "receipts": []
+    },
+    "FieldGuides": {
+      "status": "pending",
+      "receipts": []
+    },
+    "FolderHelper": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Formula": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Gallery": {
+      "status": "pending",
+      "receipts": []
+    },
+    "GameSheets": {
+      "status": "pending",
+      "receipts": []
+    },
+    "GitHub": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Help": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Hooks": {
+      "status": "pending",
+      "receipts": []
+    },
+    "HowTo": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Jobs": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Journal": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Knowledge": {
+      "status": "pending",
+      "receipts": []
+    },
+    "KnowledgeBase": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Language": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Learning": {
+      "status": "pending",
+      "receipts": []
+    },
+    "LearningPath": {
+      "status": "pending",
+      "receipts": []
+    },
+    "LearningReliability": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Lesson": {
+      "status": "pending",
+      "receipts": []
+    },
+    "LessonCards": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Listening": {
+      "status": "pending",
+      "receipts": []
+    },
+    "LiteratureReview": {
+      "status": "pending",
+      "receipts": []
+    },
+    "LocalApi": {
+      "status": "pending",
+      "receipts": []
+    },
+    "LongRun": {
+      "status": "pending",
+      "receipts": []
+    },
+    "LookUp": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Main": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Maps": {
+      "status": "pending",
+      "receipts": []
+    },
+    "McpServers": {
+      "status": "pending",
+      "receipts": []
+    },
+    "MemoryCenter": {
+      "status": "pending",
+      "receipts": []
+    },
+    "MemoryProvider": {
+      "status": "pending",
+      "receipts": []
+    },
+    "MetalDetector": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ModelDownload": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ModelHub": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ModelManager": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ModelSettings": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ModelTest": {
+      "status": "pending",
+      "receipts": []
+    },
+    "MusicStudio": {
+      "status": "pending",
+      "receipts": []
+    },
+    "MyModels": {
+      "status": "pending",
+      "receipts": []
+    },
+    "MyPractice": {
+      "status": "pending",
+      "receipts": []
+    },
+    "NoiseMeter": {
+      "status": "pending",
+      "receipts": []
+    },
+    "OfflineFeed": {
+      "status": "pending",
+      "receipts": []
+    },
+    "OfflineLibrary": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Onboarding": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Ontology": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Outreach": {
+      "status": "pending",
+      "receipts": []
+    },
+    "PdfForms": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Pedometer": {
+      "status": "pending",
+      "receipts": []
+    },
+    "People": {
+      "status": "pending",
+      "receipts": []
+    },
+    "PhoneDocuments": {
+      "status": "pending",
+      "receipts": []
+    },
+    "PhotoStudio": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Phrases": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Pins": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Planner": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Practice": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Presentations": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ProjectChats": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ProjectDetail": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ProjectDocument": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ProjectEdit": {
+      "status": "pending",
+      "receipts": []
+    },
+    "QualityChecklist": {
+      "status": "pending",
+      "receipts": []
+    },
+    "QuickAnswer": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Radio": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ReadAloud": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Recorder": {
+      "status": "pending",
+      "receipts": []
+    },
+    "RecordingDetail": {
+      "status": "pending",
+      "receipts": []
+    },
+    "RemoteServers": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ResumeTools": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Roundtable": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Rubric": {
+      "status": "pending",
+      "receipts": []
+    },
+    "SandboxBackend": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Schedule": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ScoreEditor": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Search": {
+      "status": "pending",
+      "receipts": []
+    },
+    "SecuritySettings": {
+      "status": "pending",
+      "receipts": []
+    },
+    "SelfCheck": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Sensors": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Share": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Skills": {
+      "status": "pending",
+      "receipts": []
+    },
+    "SshHosts": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Statistics": {
+      "status": "pending",
+      "receipts": []
+    },
+    "StorageSettings": {
+      "status": "pending",
+      "receipts": []
+    },
+    "StormWatch": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Study": {
+      "status": "pending",
+      "receipts": []
+    },
+    "SurvivalManual": {
+      "status": "pending",
+      "receipts": []
+    },
+    "TaskCenter": {
+      "status": "pending",
+      "receipts": []
+    },
+    "TeachBack": {
+      "status": "pending",
+      "receipts": []
+    },
+    "TeachList": {
+      "status": "pending",
+      "receipts": []
+    },
+    "TeamDetail": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Teams": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Telegram": {
+      "status": "pending",
+      "receipts": []
+    },
+    "TimeCapsule": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ToolAudit": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Tools": {
+      "status": "pending",
+      "receipts": []
+    },
+    "ToolsLibrary": {
+      "status": "pending",
+      "receipts": []
+    },
+    "TopicBoard": {
+      "status": "pending",
+      "receipts": []
+    },
+    "TopicSquare": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Topics": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Trail": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Translator": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Trip": {
+      "status": "pending",
+      "receipts": []
+    },
+    "VacationBasics": {
+      "status": "pending",
+      "receipts": []
+    },
+    "VacationGame": {
+      "status": "pending",
+      "receipts": []
+    },
+    "VoiceLab": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Watchers": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Widget": {
+      "status": "pending",
+      "receipts": []
+    },
+    "WidgetDesigner": {
+      "status": "pending",
+      "receipts": []
+    },
+    "WidgetStudio": {
+      "status": "pending",
+      "receipts": []
+    },
+    "WordBook": {
+      "status": "pending",
+      "receipts": []
+    },
+    "WordSearch": {
+      "status": "pending",
+      "receipts": []
+    },
+    "WorkCenter": {
+      "status": "pending",
+      "receipts": []
+    },
+    "Workflows": {
+      "status": "pending",
+      "receipts": []
+    }
+  }
+}

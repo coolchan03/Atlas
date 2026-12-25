@@ -16,13 +16,13 @@ beforeEach(() => {
   useToolAudit.setState({ entries: [] });
   useToolApprovals.setState({ allowedByChat: {} });
   host.atlasHost = {
-    ext: async () => { throw new Error('The last look is more than two minutes old. Look at the screen again first.'); },
+    ext: async () => { throw new Error('The last look is more than 10 seconds old. Look at the screen again first.'); },
   };
 });
 afterAll(() => { delete host.atlasHost; });
 
 it('throws from runScreenToolOutput when the screen action fails', async () => {
-  await expect(runScreenToolOutput('screen_click', { element: 1 })).rejects.toThrow(/last look is more than two minutes old/);
+  await expect(runScreenToolOutput('screen_click', { element: 1 })).rejects.toThrow(/last look is more than 10 seconds old/);
   await expect(runScreenToolOutput('screen_wait', { seconds: 1 })).rejects.toThrow(/last look/);
 });
 
@@ -36,7 +36,7 @@ it('throws when screen control is off instead of returning a success-shaped stri
 it('turns a failed screen action into a failed ToolResult with the error and no content', async () => {
   const result = await executeToolCall({ id: 'screen-fail', name: 'screen_click', arguments: { element: 2 } });
   expect(result.content).toBe('');
-  expect(result.error).toMatch(/last look is more than two minutes old/);
+  expect(result.error).toMatch(/last look is more than 10 seconds old/);
   expect(result.status).toBeUndefined(); // the gate normalizes it; executeToolCall leaves status to normalizeToolResult
   expect(result.attachments).toBeUndefined();
 });
@@ -46,7 +46,7 @@ it('the tool gate records the failed screen action as an error, not ok', async (
   const call = { id: 'screen-gate', name: 'screen_look', arguments: {} };
   const result = await runGatedTool(call, 'chat-screen', async () => executeToolCall(call));
   expect(result.status).toBe('error');
-  expect(result.error).toMatch(/last look is more than two minutes old/);
+  expect(result.error).toMatch(/last look is more than 10 seconds old/);
   const entry = useToolAudit.getState().entries[0];
   expect(entry.tool).toBe('screen_look');
   expect(entry.status).toBe('error');

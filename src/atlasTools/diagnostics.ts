@@ -82,12 +82,13 @@ async function previousLaunch(): Promise<NonNullable<DiagnosticsInput['previous'
 /** The benchmark lines: the context the model really loaded with, the last reply's timings and memory readings. Numbers only. */
 async function gatherPerf(llm: any, s: { contextMode?: string; contextLength?: number }): Promise<string[]> {
   const { perfLines, perfSnapshot, readMemory } = require('./perfSnapshot');
+  const { formatModelPerformanceLines, summarizeModelPerformance } = require('../services/modelPerformance') as typeof import('../services/modelPerformance');
   const loaded = llm.isModelLoaded?.() ? llm.getPerformanceSettings?.() : null;
   const shape = llm.getLoadShape?.() ?? null;
   const stats = llm.getPerformanceStats?.();
   const host = (globalThis as { atlasHost?: { llama?: { memory?: () => Promise<Array<{ rssMB?: number | null; peakMB?: number | null }>> } } }).atlasHost;
   const servers = host?.llama?.memory ? await host.llama.memory().catch(() => []) : [];
-  return perfLines({
+  const lines = perfLines({
     snapshot: perfSnapshot(),
     now: await readMemory(),
     loaded: loaded ? { contextLength: loaded.contextLength, setting: s.contextMode === 'auto' ? 'automatic' : String(s.contextLength), trainedContext: shape?.trainedContext, kvBytesPerToken: shape?.kvBytesPerToken, cacheType: shape?.cacheType } : null,
@@ -95,6 +96,7 @@ async function gatherPerf(llm: any, s: { contextMode?: string; contextLength?: n
     decodeTps: stats?.lastDecodeTokensPerSecond,
     servers,
   });
+  return [...lines, ...formatModelPerformanceLines(summarizeModelPerformance())];
 }
 
 /** Reads everything from the running app; any piece that cannot be read is left out rather than failing the copy. */
@@ -146,5 +148,8 @@ export async function gatherDiagnostics(): Promise<string> {
     perf: await safe(() => gatherPerf(llmService, s), []),
     gpuChecks: active ? await safe(() => require('../services/outputHealth').describeVerdicts(String(active.fileName || String(active.filePath || '').split('/').pop() || '')) as Promise<string[]>, []) : [],
   });
-  return redactForSharing(text, await knownSecretValues());
+  const { getBuildStamp, formatBuildStampLines } = require('../utils/buildStamp') as typeof import('../utils/buildStamp');
+  const provenance = formatBuildStampLines(getBuildStamp());
+  const withProvenance = `${text}\n\nBuild provenance\n${provenance.join('\n')}`;
+  return redactForSharing(withProvenance, await knownSecretValues());
 }

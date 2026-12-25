@@ -11,6 +11,7 @@ import { AnimatedListItem } from '../components/AnimatedListItem';
 import { useFocusTrigger } from '../hooks/useFocusTrigger';
 import packageJson from '../../package.json';
 import { appVersionLabel } from '../utils/appVersion';
+import { formatBuildStampLines, getBuildStamp } from '../utils/buildStamp';
 
 import { gatherDiagnostics } from '../atlasTools/diagnostics';
 import { gatherSupportReport, shareSupportReport } from '../atlasTools/supportReport';
@@ -60,6 +61,8 @@ export const AboutScreen: React.FC = () => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const focusTrigger = useFocusTrigger();
+  const [buildStamp] = useState(() => getBuildStamp());
+  const stampLines = formatBuildStampLines(buildStamp);
   const [llamaRuntimeStatus, setLlamaRuntimeStatus] = useState('Checking native runtime…');
   const [copied, setCopied] = useState<string | null>(null);
   const shareLogs = () => {
@@ -123,6 +126,15 @@ export const AboutScreen: React.FC = () => {
           </TouchableOpacity>
           <Text style={styles.runtimeInfo}>llama.rn {packageJson.dependencies['llama.rn']} · llama.rn build {BuildInfo.number}</Text>
           <Text style={styles.runtimeInfo}>LLM runtime: {llamaRuntimeStatus}</Text>
+          <View style={styles.stampSection} testID="about-build-stamp">
+            <View style={styles.stampHeader}>
+              <Icon name="git-commit" size={14} color={colors.textSecondary} />
+              <Text style={styles.stampTitle}>Build provenance</Text>
+            </View>
+            {stampLines.map((line, index) => (
+              <Text key={line} style={styles.stampLine} testID={`about-build-stamp-line-${index}`}>{line}</Text>
+            ))}
+          </View>
           <Text style={styles.description}>
             A local-first AI workspace with on-device models, connected tools and the built-in Atlas emergency agent.{' '}
             Shelly is your assistant inside Atlantis.
@@ -238,4 +250,17 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   navItemContent: { flex: 1 },
   navItemTitle: { ...TYPOGRAPHY.body, color: colors.text },
   navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 2 },
+  stampSection: {
+    width: '100%' as const,
+    marginTop: SPACING.md,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    backgroundColor: colors.surface,
+    gap: 2,
+  },
+  stampHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, marginBottom: SPACING.xs },
+  stampTitle: { ...TYPOGRAPHY.bodySmall, color: colors.text },
+  stampLine: { ...TYPOGRAPHY.meta, color: colors.textMuted },
 });

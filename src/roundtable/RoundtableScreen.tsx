@@ -6,6 +6,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import { useWideLayout } from '../hooks/useWideLayout';
@@ -25,6 +26,15 @@ import { startCodingChat } from '../chats/startCodingChat';
 import { buildStarter, canStartBuilding } from './buildHandoff';
 import { useProjectStore } from '../stores/projectStore';
 import { addProjectContext, projectRoundtables, roundtableDecisionText, saveProjectRoundtable, saveRoundtableDecision } from './projectSessions';
+import { ResumeRoastIntakePanel } from './ResumeRoastIntake';
+import { emptyResumeRoastIntake, buildResumeRoastNotes, topicFromPosting, validateResumeRoastIntake, type ResumeRoastIntake } from './resumeRoast';
+import { clearResumeRoastDraft, loadResumeRoastDraft, saveResumeRoastDraft } from './resumeRoastDraft';
+import { useResumeFiles } from '../resume/resumeStore';
+import { useAboutMe } from '../stores/aboutMeStore';
+import { useJobs } from '../jobs/jobStore';
+import { followOnContentSize, followOnLayout, followOnScroll, initialFollowState, jumpToLatest, jumpToLatestLabel, pauseFollow, type FollowState } from './followScroll';
+import { RequiredPointsEditor } from './RequiredPointsEditor';
+import { requiredPointStatus, type RequiredPoint } from './requiredPoints';
 
 const clampRounds = (f: RoundtableFormat, n: number) => (Number.isFinite(n) ? Math.max(1, Math.min(f.maxRounds, Math.round(n))) : f.defaultRounds);
 type Styles = ReturnType<typeof createStyles>;
@@ -37,15 +47,65 @@ const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) 
   const [topic, setTopic] = useState(initialTopic??'');
   const [notes, setNotes] = useState(initialNotes ?? '');
   const [rounds, setRounds] = useState((formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]).defaultRounds);
+  const [roundsText, setRoundsText] = useState(String((formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]).defaultRounds));
+  const [requiredPoints, setRequiredPoints] = useState<RequiredPoint[]>([]);
   const [pictures, setPictures] = useState(false);
   const [roleModels, setRoleModels] = useState<Record<string, string>>({});
+  const [intake, setIntake] = useState<ResumeRoastIntake>(emptyResumeRoastIntake);
+  const draftReady = useRef(false);
+  const resumeFiles = useResumeFiles((s) => s.files);
+  const resumeInUseId = useResumeFiles((s) => s.inUseId);
+  const about = useAboutMe((s) => s.about);
+  const jobs = useJobs((s) => s.jobs);
   const models = useAppStore((s) => s.downloadedModels);
   const canIllustrate = formatDraws(format) && canDraw();
   const shown = clampRounds(format, rounds);
+  const isDebate = format.id === 'debate';
+  const isRoast = format.id === 'resume-roast';
+  const setRoundsValue = (value: number) => { const next = clampRounds(format, value); setRounds(next); setRoundsText(String(next)); };
+  const changeRoundsText = (value: string) => {
+    const digits = value.replace(/[^0-9]/g, '');
+    setRoundsText(digits);
+    if (digits) setRounds(clampRounds(format, Number(digits)));
+  };
+  useEffect(() => {
+    if (!isRoast) { draftReady.current = false; return undefined; }
+    let alive = true;
+    draftReady.current = false;
+    loadResumeRoastDraft().then((saved) => {
+      if (!alive) return;
+      draftReady.current = true;
+      if (saved) setIntake(saved);
+    }).catch(() => { if (alive) draftReady.current = true; });
+    return () => { alive = false; };
+  }, [isRoast]);
+  useEffect(() => {
+    if (!isRoast || !draftReady.current) return;
+    void saveResumeRoastDraft(intake).catch(() => undefined);
+  }, [isRoast, intake]);
+  useEffect(() => {
+    if (!isRoast || intake.resumeId) return;
+    const pick = resumeFiles.find((f) => f.id === resumeInUseId) ?? resumeFiles[0];
+    if (pick) setIntake((prev) => (prev.resumeId ? prev : { ...prev, resumeId: pick.id }));
+  }, [isRoast, intake.resumeId, resumeFiles, resumeInUseId]);
   const start = () => {
     try { defaultRoundtableModel(); } catch (e) { Alert.alert('No local model',(e as Error).message); return; }
+    if (isRoast) {
+      const resume = resumeFiles.find((f) => f.id === intake.resumeId) ?? null;
+      const errors = validateResumeRoastIntake(intake, { resumeSelected: !!resume });
+      const roastTopic = topic.trim() || topicFromPosting(intake.posting);
+      if (!roastTopic) errors.push('Add a topic or a target job posting.');
+      if (errors.length) { Alert.alert('Check the Resume roast details', errors.join('\n')); return; }
+      const coverLetter = jobs.find((j) => j.id === intake.coverLetterJobId)?.coverLetter;
+      const profile = intake.useProfile ? [about.name, about.work, about.helpWith, about.interests, about.notes].filter((part) => part.trim()).join('\n') : '';
+      const finalNotes = buildResumeRoastNotes({ baseNotes: notes, intake, resume: resume ? { name: resume.name, kind: resume.kind, text: resume.text } : null, coverLetter, profile });
+      draftReady.current = false;
+      void clearResumeRoastDraft().catch(() => undefined);
+      onStart(newSession(format, { topic: roastTopic, rounds: shown, notes: finalNotes, pictures: canIllustrate && pictures, roleModels }));
+      return;
+    }
     if (!topic.trim()) { Alert.alert('Add a topic first', format.topicHint); return; }
-    onStart(newSession(format, { topic, rounds: shown, notes, pictures: canIllustrate && pictures, roleModels }));
+    onStart(newSession(format, { topic, rounds: shown, notes, pictures: canIllustrate && pictures, roleModels, ...(isDebate && requiredPoints.length ? { requiredPoints } : {}) }));
   };
   return (
     <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled" testID="roundtable-setup">
@@ -54,7 +114,7 @@ const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) 
       <Text style={styles.label}>FORMAT</Text>
       <View style={styles.chips}>
         {ROUNDTABLE_FORMATS.map((f) => (
-          <TouchableOpacity key={f.id} onPress={() => { setFormat(f); setRounds(f.defaultRounds); setRoleModels({}); }} testID={`roundtable-format-${f.id}`} accessibilityRole="radio" accessibilityState={{ selected: format.id === f.id }} style={[styles.chip, format.id === f.id && styles.chipOn]}>
+          <TouchableOpacity key={f.id} onPress={() => { setFormat(f); setRounds(f.defaultRounds); setRoundsText(String(f.defaultRounds)); setRequiredPoints([]); setRoleModels({}); }} testID={`roundtable-format-${f.id}`} accessibilityRole="radio" accessibilityState={{ selected: format.id === f.id }} style={[styles.chip, format.id === f.id && styles.chipOn]}>
             <Text style={format.id === f.id ? styles.chipTextOn : styles.chipText}>{f.label}</Text>
           </TouchableOpacity>
         ))}
@@ -65,12 +125,18 @@ const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) 
       <TextInput value={topic} onChangeText={setTopic} multiline placeholder={format.topicHint} placeholderTextColor={colors.textMuted} style={styles.input} testID="roundtable-topic" />
       <Text style={styles.label}>{format.id === 'game' ? 'TURNS YOU PLAY' : 'ROUNDS'}</Text>
       <View style={styles.stepper}>
-        <TouchableOpacity onPress={() => setRounds(clampRounds(format, shown - 1))} accessibilityLabel="One fewer" testID="roundtable-rounds-down" style={styles.stepButton}><Icon name="minus" size={16} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => setRoundsValue(shown - 1)} accessibilityLabel="One fewer" testID="roundtable-rounds-down" style={styles.stepButton}><Icon name="minus" size={16} color={colors.text} /></TouchableOpacity>
         <Text style={styles.count} testID="roundtable-rounds">{shown}</Text>
-        <TouchableOpacity onPress={() => setRounds(clampRounds(format, shown + 1))} accessibilityLabel="One more" testID="roundtable-rounds-up" style={styles.stepButton}><Icon name="plus" size={16} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => setRoundsValue(shown + 1)} accessibilityLabel="One more" testID="roundtable-rounds-up" style={styles.stepButton}><Icon name="plus" size={16} color={colors.text} /></TouchableOpacity>
+        <TextInput value={roundsText} onChangeText={changeRoundsText} onBlur={() => setRoundsText(String(shown))} keyboardType="number-pad" maxLength={2}
+          accessibilityLabel={format.id === 'game' ? 'Type the number of turns you play' : 'Type the number of rounds'} testID="roundtable-rounds-input"
+          style={[styles.roundsInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
       </View>
+      {isDebate && <Text style={styles.hint} testID="roundtable-rounds-hint">Type any number of rounds from 1 to {format.maxRounds}. Round 1 is the opening, later rounds are rebuttals, then closing statements and the judge’s verdict.</Text>}
+      {isDebate && <RequiredPointsEditor points={requiredPoints} sides={format.roles('').filter((r) => !r.human && r.id !== 'judge').slice(0, 2).map((r) => ({ id: r.id, name: r.name }))} onChange={setRequiredPoints} />}
       <Text style={styles.label}>NOTES (OPTIONAL)</Text>
       <TextInput value={notes} onChangeText={setNotes} multiline placeholder="Paste facts the roles may use" placeholderTextColor={colors.textMuted} style={[styles.input, styles.notes]} testID="roundtable-notes" />
+      {isRoast ? <ResumeRoastIntakePanel value={intake} onChange={setIntake} /> : null}
       {models.length >= 2 && (
         <>
           <Text style={styles.label}>A MODEL FOR EACH ROLE (OPTIONAL)</Text>
@@ -146,13 +212,48 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
   const [listening, setListening] = useState(false);
   const listenRef = useRef(0);
   const scroller = useRef<ScrollView>(null);
+  const followRef = useRef<FollowState>(initialFollowState());
+  const [followUi, setFollowUi] = useState({ following: true, pendingTurns: 0 });
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   useEffect(() => () => { listenRef.current++; void stopSpeech(); }, []);
   const fmt = formatById(session.formatId);
   const turns = session.turns.filter((t) => !t.hidden);
+  const requiredStatus = session.requiredPoints?.length ? requiredPointStatus(session.requiredPoints, session.turns) : [];
   const next = session.cursor < session.steps.length ? session.steps[session.cursor] : undefined;
   const speaking = next && next.kind !== 'player' ? session.roles.find((r) => r.id === next.role)?.name : undefined;
   const bar = progress(session);
   const status = session.status === 'done' ? 'finished' : session.status === 'waiting' ? 'your turn' : session.status;
+
+  const applyFollow = (nextState: FollowState) => {
+    followRef.current = nextState;
+    setFollowUi((prev) => (prev.following === nextState.following && prev.pendingTurns === nextState.pendingTurns ? prev : { following: nextState.following, pendingTurns: nextState.pendingTurns }));
+  };
+  const scrollEnd = (animated: boolean) => { if (mountedRef.current) scroller.current?.scrollToEnd({ animated }); };
+  const onScroll = (event: { nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } } }) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    applyFollow(followOnScroll(followRef.current, { offsetY: contentOffset.y, contentHeight: contentSize.height, viewportHeight: layoutMeasurement.height, turnCount: turns.length }));
+  };
+  const onContentSizeChange = (_width: number, height: number) => {
+    const result = followOnContentSize(followRef.current, { contentHeight: height, viewportHeight: followRef.current.viewportHeight, turnCount: turns.length });
+    applyFollow(result.state);
+    if (result.scrollToEnd) scrollEnd(true);
+  };
+  const onLayout = (event: { nativeEvent: { layout: { height: number } } }) => {
+    const result = followOnLayout(followRef.current, event.nativeEvent.layout.height);
+    applyFollow(result.state);
+    if (result.scrollToEnd) scrollEnd(false);
+  };
+  const jump = () => { applyFollow(jumpToLatest(followRef.current, turns.length)); scrollEnd(true); };
+  const toggleFollow = () => {
+    const current = followRef.current;
+    if (current.following) { applyFollow(pauseFollow(current, turns.length)); return; }
+    applyFollow(jumpToLatest(current, turns.length));
+    scrollEnd(true);
+  };
 
   const listen = async () => {
     if (listening) { listenRef.current++; await stopSpeech(); setListening(false); return; }
@@ -170,9 +271,28 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
   };
 
   return (
-    <ScrollView ref={scroller} contentContainerStyle={[styles.body, wide.column]} onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })} testID="roundtable-run">
+    <View style={styles.runWrap}>
+    <ScrollView ref={scroller} contentContainerStyle={[styles.body, wide.column]} onScroll={onScroll} scrollEventThrottle={16}
+      onContentSizeChange={onContentSizeChange} onLayout={onLayout} testID="roundtable-run">
       <Text style={styles.name}>{session.topic}</Text>
-      <Text style={styles.hint} testID="roundtable-progress">{bar.done} of {bar.total} steps · {status}</Text>
+      {requiredStatus.length > 0 && (
+        <View style={styles.requiredBox} testID="roundtable-required-status">
+          <Text style={styles.label}>REQUIRED POINTS</Text>
+          {requiredStatus.map((item, index) => {
+            const sideName = session.roles.find((r) => r.id === item.side)?.name ?? item.side;
+            const state = item.said ? 'Said' : session.status === 'done' || session.status === 'error' ? 'Not said' : 'Not yet';
+            return <Text key={item.id} style={styles.hint} testID={`roundtable-required-status-${index}`}>{`${state}: ${sideName} must say "${item.text}"`}</Text>;
+          })}
+        </View>
+      )}
+      <View style={styles.progressRow}>
+        <Text style={styles.hint} testID="roundtable-progress">{bar.done} of {bar.total} steps · {status}</Text>
+        <TouchableOpacity onPress={toggleFollow} accessibilityRole="switch" accessibilityState={{ checked: followUi.following }}
+          accessibilityLabel="Follow latest turns" testID="roundtable-follow-latest" style={styles.followBtn}>
+          <Icon name={followUi.following ? 'check-square' : 'square'} size={15} color={colors.textSecondary} />
+          <Text style={styles.followText}>Follow latest</Text>
+        </TouchableOpacity>
+      </View>
       {turns.map((t, i) => {
         const role = session.roles.find((r) => r.id === t.role);
         return (
@@ -182,6 +302,7 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
             <Text style={styles.text}>{t.text}</Text>
             {!!t.image && <Image source={{ uri: `file://${resolveDocumentPath(t.image)}` }} style={styles.picture} accessibilityLabel={`Picture for ${t.name}'s turn`} testID={`roundtable-picture-${i}`} />}
             {!!t.reviewed && <Text style={styles.hint} testID={`roundtable-review-${i}`}>{t.reviewed === 'approved' ? 'Checked: approved by the reviewer.' : 'Checked: the reviewer asked for changes.'}</Text>}
+            {!!t.requiredMissed?.length && <Text style={styles.unmet} testID={`roundtable-required-missed-${i}`}>{`Required point still missing after retries: ${t.requiredMissed.join('; ')}`}</Text>}
           </View>
         );
       })}
@@ -198,6 +319,14 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
       )}
       <Actions session={session} working={working} listening={listening} hasTurns={!!turns.length} title={`${fmt?.label}: ${session.topic}`} onRun={onRun} onStop={onStop} onListen={() => { listen(); }} onEpisode={() => navigation.navigate('Study', saveEpisode(session))} onLeave={onLeave} onBuild={() => startBuilding(session, navigation)} onSaveSummary={onSaveSummary} styles={styles} />
     </ScrollView>
+    {!followUi.following ? (
+      <TouchableOpacity onPress={jump} accessibilityRole="button" accessibilityLabel={jumpToLatestLabel(followUi.pendingTurns)}
+        testID="roundtable-jump-latest" style={[styles.jumpLatest, { backgroundColor: colors.primary }]}>
+        <Icon name="arrow-down" size={16} color={colors.background} />
+        <Text style={[styles.jumpText, { color: colors.background }]}>{jumpToLatestLabel(followUi.pendingTurns)}</Text>
+      </TouchableOpacity>
+    ) : null}
+    </View>
   );
 };
 
@@ -295,7 +424,13 @@ export const RoundtableScreen: React.FC = () => {
 
 const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   fill: { flex: 1, backgroundColor: colors.background },
+  runWrap: { flex: 1 },
   body: { padding: SPACING.lg, gap: SPACING.sm },
+  progressRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, gap: SPACING.sm },
+  followBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.xs },
+  followText: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
+  jumpLatest: { position: 'absolute' as const, right: SPACING.lg, bottom: SPACING.lg, flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, borderRadius: 24, zIndex: 10 },
+  jumpText: { ...TYPOGRAPHY.bodySmall },
   hint: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
   label: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginTop: SPACING.md },
   name: { ...TYPOGRAPHY.h2, color: colors.text },
@@ -307,8 +442,11 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   chipTextOn: { ...TYPOGRAPHY.bodySmall, color: colors.background },
   input: { ...TYPOGRAPHY.body, color: colors.text, backgroundColor: colors.surface, borderRadius: 8, padding: SPACING.sm, minHeight: 56, textAlignVertical: 'top' as const },
   notes: { minHeight: 80 },
-  stepper: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm },
-  stepButton: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.border, alignItems: 'center' as const, justifyContent: 'center' as const },
+  stepper: { flexDirection: 'row' as const, alignItems: 'center' as const, flexWrap: 'wrap' as const, gap: SPACING.sm },
+  stepButton: { width: SIZES.touchTarget, height: SIZES.touchTarget, borderRadius: SIZES.touchTarget / 2, borderWidth: 1, borderColor: colors.border, alignItems: 'center' as const, justifyContent: 'center' as const },
+  roundsInput: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, minWidth: 64, minHeight: SIZES.touchTarget, textAlign: 'center' as const, paddingHorizontal: SPACING.sm },
+  requiredBox: { gap: SPACING.xs, padding: SPACING.sm, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  unmet: { ...TYPOGRAPHY.meta, color: colors.error },
   saved: { padding: SPACING.sm, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   turn: { padding: SPACING.sm, borderRadius: 8, backgroundColor: colors.surface, gap: 2 },
   turnYou: { borderWidth: 1, borderColor: colors.primary },

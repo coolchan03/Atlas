@@ -11,8 +11,6 @@
  *   BOOKKEEPING_REPO      Receiptor-AI/bookkeeping-skills       (MIT)      -> bookkeeping.json
  *   OPENACCOUNTANT_REPO   openaccountant/skills                 (MIT)      -> openaccountant.json
  *   FINANCESKILLS_REPO    GAJETOso/financeskills                (MIT)      -> financeskills.json
- *   TAXFILER_REPO         chaturchatur/tax-filer                (none)     -> taxfiler.json
- *   LEADRESEARCH_REPO     actrun-ai/awesome-agent-skills        (none)     -> leadresearch.json (one skill only)
  *   B2BOUTREACH_REPO      microsoft/cat-agent-skills            (MIT)      -> b2boutreach.json (one skill only)
  *   INVOICEORGANIZER_REPO CommandCodeAI/agent-skills            (MIT)      -> invoiceorganizer.json (one skill only)
  *
@@ -39,8 +37,6 @@ const repos = {
   bookkeeping: repo('BOOKKEEPING_REPO', 'Receiptor-AI_bookkeeping-skills'),
   openaccountant: repo('OPENACCOUNTANT_REPO', 'openaccountant_skills'),
   financeskills: repo('FINANCESKILLS_REPO', 'GAJETOso_financeskills'),
-  taxfiler: repo('TAXFILER_REPO', 'chaturchatur_tax-filer'),
-  leadresearch: repo('LEADRESEARCH_REPO', 'actrun-ai_awesome-agent-skills'),
   b2boutreach: repo('B2BOUTREACH_REPO', 'microsoft_cat-agent-skills'),
   invoiceorganizer: repo('INVOICEORGANIZER_REPO', 'CommandCodeAI_agent-skills'),
 };
@@ -207,24 +203,12 @@ function buildFinanceskills() {
   return dedupeSame(skillFiles(path.join(repos.financeskills, 'skills')).map((file) => fromFile(file, { repoRoot: repos.financeskills })));
 }
 
-// --- 9. chaturchatur/tax-filer -----------------------------------------------------------------------------------
-function buildTaxfiler() {
-  return dedupeSame([fromFile(path.join(repos.taxfiler, 'SKILL.md'), {
-    repoRoot: repos.taxfiler, resourceDir: repos.taxfiler, resourceOptions: { includeDirs: ['references', 'templates', 'agents'] },
-  })]);
-}
-
-// --- 10. actrun-ai/awesome-agent-skills: lead-research-assistant only ---------------------------------------------
-function buildLeadresearch() {
-  return dedupeSame([fromFile(path.join(repos.leadresearch, 'lead-research-assistant/SKILL.md'), { repoRoot: repos.leadresearch })]);
-}
-
-// --- 11. microsoft/cat-agent-skills: b2b-outreach-suite only ------------------------------------------------------
+// --- 9. microsoft/cat-agent-skills: b2b-outreach-suite only -------------------------------------------------------
 function buildB2boutreach() {
   return dedupeSame([fromFile(path.join(repos.b2boutreach, 'submissions/b2b-outreach-suite/SKILL.md'), { repoRoot: repos.b2boutreach })]);
 }
 
-// --- 12. CommandCodeAI/agent-skills: invoice-organizer only -------------------------------------------------------
+// --- 10. CommandCodeAI/agent-skills: invoice-organizer only -------------------------------------------------------
 function buildInvoiceorganizer() {
   return dedupeSame([fromFile(path.join(repos.invoiceorganizer, 'skills/invoice-organizer/SKILL.md'), { repoRoot: repos.invoiceorganizer })]);
 }
@@ -239,8 +223,6 @@ const PACK_DEFS = [
   { id: 'bookkeeping', prefix: 'bookkeeping', title: 'Receiptor bookkeeping skills', url: 'https://github.com/Receiptor-AI/bookkeeping-skills', license: 'MIT', build: buildBookkeeping, licenseFile: ['LICENSE'] },
   { id: 'openaccountant', prefix: 'openaccountant', title: 'Open Accountant skills', url: 'https://github.com/openaccountant/skills', license: 'MIT', build: buildOpenaccountant, licenseFile: ['LICENSE'] },
   { id: 'financeskills', prefix: 'financeskills', title: 'Finance skills', url: 'https://github.com/GAJETOso/financeskills', license: 'MIT', build: buildFinanceskills, licenseFile: ['LICENSE'] },
-  { id: 'taxfiler', prefix: 'taxfiler', title: 'Tax filer', url: 'https://github.com/chaturchatur/tax-filer', license: 'No license file found', build: buildTaxfiler, licenseFile: [] },
-  { id: 'leadresearch', prefix: 'leadresearch', title: 'Lead research assistant', url: 'https://github.com/actrun-ai/awesome-agent-skills/blob/master/lead-research-assistant/SKILL.md', license: 'No license file found', build: buildLeadresearch, licenseFile: [] },
   { id: 'b2boutreach', prefix: 'b2boutreach', title: 'B2B outreach suite', url: 'https://github.com/microsoft/cat-agent-skills/blob/main/submissions/b2b-outreach-suite/SKILL.md', license: 'MIT', build: buildB2boutreach, licenseFile: ['LICENSE'] },
   { id: 'invoiceorganizer', prefix: 'invoiceorganizer', title: 'Invoice organizer', url: 'https://github.com/CommandCodeAI/agent-skills/blob/main/skills/invoice-organizer/SKILL.md', license: 'MIT', build: buildInvoiceorganizer, licenseFile: ['LICENSE'] },
 ];
@@ -327,14 +309,12 @@ archives, evaluation files and repository machinery are left out. Copy sources:
 - \`spiralcrew-ou/profilespider-agent-skills\`, \`tidyflowhq/accounting-firm-skills\`, \`adoptai/cpa-skills\`,
   \`openaccountant/skills\`, \`GAJETOso/financeskills/skills\`: every skill under the repository.
 - \`Receiptor-AI/bookkeeping-skills\`: the root bookkeeping skill with the jurisdiction notes, plus every skill under \`skills/\`.
-- \`chaturchatur/tax-filer\`: SKILL.md with \`references/\`, \`templates/\` and \`agents/\`.
-- \`actrun-ai/awesome-agent-skills\`: only \`lead-research-assistant\`.
 - \`microsoft/cat-agent-skills\`: only \`submissions/b2b-outreach-suite\`.
 - \`CommandCodeAI/agent-skills\`: only \`skills/invoice-organizer\`.
 
-No license file was found in the \`actrun-ai/awesome-agent-skills\` repository or the \`chaturchatur/tax-filer\` repository.
-Only the single skill linked above is copied from each of them. If a license is added later, copy it as
-\`LICENSE-leadresearch.txt\` or \`LICENSE-taxfiler.txt\`.
+Two earlier packs were removed on 25 December 2026 because their upstream repositories had no license file:
+\`taxfiler.json\` (\`chaturchatur/tax-filer\`) and \`leadresearch.json\` (\`actrun-ai/awesome-agent-skills\`).
+Add a pack again only when its upstream license is verified and saved beside it.
 `);
 
 console.log(JSON.stringify({ packs: summary, duplicatesRemoved: duplicates.length, renamed }));

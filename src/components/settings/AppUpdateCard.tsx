@@ -33,7 +33,17 @@ export function AppUpdateCard() {
     } catch (e: any) { setState('error'); setMessage(String(e?.message || e)); }
   };
   // Looking by itself contacts GitHub, so it is skipped in off-grid mode (the button still works when asked).
-  useEffect(() => { if (state === 'idle' && auto && !offGridOn()) check(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leaving the screen aborts the check so its answer is never applied late.
+  useEffect(() => {
+    if (state !== 'idle' || !auto || offGridOn()) return undefined;
+    const controller = new AbortController();
+    let active = true;
+    setState('checking'); setMessage('');
+    checkForUpdate(controller.signal)
+      .then((r) => { if (!active) return; setUpdate(r.update); setState(r.update ? 'available' : 'latest'); })
+      .catch((e: any) => { if (!active) return; setState('error'); setMessage(String(e?.message || e)); });
+    return () => { active = false; controller.abort(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const install = async () => {
     if (!update) return;

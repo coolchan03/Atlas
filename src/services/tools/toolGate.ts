@@ -11,7 +11,11 @@ import { askForToolApproval } from './toolApprovalRequests';
 import { isToolKillSwitchEngaged } from './killSwitch';
 import { useToolAudit, summarizeToolInput, auditDetails, type ToolAuditApproval, type ToolAuditStatus } from './toolAudit';
 import { hasFetchedTextThisTurn, markFetchedText } from './fetchedText';
-import { guardUntrustedResult, hasSuspiciousTextThisTurn, markSuspiciousText, refreshSuspiciousText } from './untrustedContent';
+import { guardUntrustedResult, hasSuspiciousTextThisTurn, isUntrustedResultTool, markSuspiciousText, refreshSuspiciousText } from './untrustedContent';
+import { checkOutboundCall } from './outboundGuard';
+import { writablePathRefusal } from './writableRoots';
+import { dryRunForCall } from './documentUndo';
+import { isElevatedShellCommand } from './shellPolicy';
 import { isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from './chatPrivacy';
 import { isMcpToolName, mcpToolUsesToken } from '../../mcp/toolExtension';
 import { isImplicitlyRequested } from './implicitApproval';
@@ -27,21 +31,14 @@ import { resolveLiveEffectiveContext } from '../../agents/effectiveAgentLive';
 
 /** Tool classes that change files, saved data, messages, code or money. */
 const CHANGING_RISKS = new Set<ToolRiskClass>(['edit', 'write', 'send', 'execute']);
-/** Tools whose results can carry text written by someone else: web pages, repo comments, documents and attachments. */
-const UNTRUSTED_RESULT_TOOLS = new Set([
-  'web_search', 'read_url', 'deep_research', 'x_search', 'github_read', 'github_prs', 'browse_open', 'browse_read', 'check_page',
-  'read_attached_document', 'manage_document', 'read_file', 'read_spreadsheet', 'search_knowledge_base', 'library_read', 'email', 'morning_digest',
-]);
-/** True when this tool can return text written outside the chat. */
+/** True when this tool can return text written outside the chat: web, files, PDFs, screen, terminal, MCP. */
 export function canReturnUntrustedText(name: string, risk: ToolRiskClass): boolean {
-  return risk === 'network' || UNTRUSTED_RESULT_TOOLS.has(name);
+  return risk === 'network' || isMcpToolName(name) || isUntrustedResultTool(name);
 }
 
 /** True when this call retrieves outside text; local writes and sends do not count as retrieval. */
 function retrievesUntrustedText(call: ToolCall, risk: ToolRiskClass): boolean {
-  if (!canReturnUntrustedText(call.name, risk)) return false;
-  if (risk === 'network' || risk === 'read' || risk === 'sensitive-read') return true;
-  return call.name === 'check_page' || call.name === 'browse_read' || call.name === 'browse_open';
+  return canReturnUntrustedText(call.name, risk);
 }
 /** True when the message is a direct slash call to this offered tool that is not a skill. */
 function isSlashRequestedTool(message: string | undefined, name: string, chatId: string | undefined): boolean {
@@ -92,6 +89,14 @@ function codingScopeRefusal(name: string, chatId: string | undefined): string | 
 
 function refusalFor(call: ToolCall, risk: ToolRiskClass, chatId: string | undefined): string | undefined {
   const name = call.name;
+  // Per-project writable roots, elevation and outbound secret checks apply before any other scope rule (audit AG-013, AG-021).
+  const rootRefusal = writablePathRefusal(call);
+  if (rootRefusal) return rootRefusal;
+  if (name === 'run_shell' && typeof call.arguments?.command === 'string' && isElevatedShellCommand(call.arguments.command)) {
+    return 'The "run_shell" tool was not run: elevated commands that ask for Windows administrator rights or another account are not allowed.';
+  }
+  const outbound = checkOutboundCall(call);
+  if (!outbound.allowed) return outbound.reason;
   const codingRefusal = codingScopeRefusal(name, chatId);
   if (codingRefusal) return codingRefusal;
   if (isSessionOnlyChat(chatId) && SESSION_ONLY_BACKGROUND_TOOL_IDS.has(name)) {
@@ -192,9 +197,11 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
   }
   const info = approvalPromptInfo(call, chatId);
   if (info.prompt) {
+    // Queue the prompt synchronously, then attach the dry-run preview when it is ready (audit AG-021).
+    const dryRun = dryRunForCall(call).catch(() => undefined);
     const decision = await askForToolApproval({
       tool: call.name, risk, chatId, inputSummary: summarizeToolInput(call.arguments), allowAlways: info.allowAlways, allowRun: info.allowRun,
-    }, call.signal);
+    }, call.signal, { dryRun });
     if (decision === 'deny') {
       audit({ call, risk, chatId, status: 'refused', startMs: start, approval: 'person-denied', executed: false });
       return toolErrorResult(call, new Error(`The person did not allow the "${call.name}" tool, so it was not run.`), start);

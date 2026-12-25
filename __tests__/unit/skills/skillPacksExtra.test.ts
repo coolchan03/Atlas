@@ -1,9 +1,8 @@
 import { SKILL_LIBRARY } from '../../../src/skills/library';
 import {
   ACCOUNTANT_PACK_SKILLS, ACCOUNTANT_SKILL_NAMES, B2BOUTREACH_SKILLS, BENAI_SKILLS, BOOKKEEPING_SKILLS, CPA_SKILLS,
-  FINANCESKILLS, INVOICEORGANIZER_SKILLS, LEADRESEARCH_SKILLS, OPENACCOUNTANT_SKILLS, PACK_SKILLS,
-  PROFILESPIDER_SKILLS, SOCIALCRAWL_SKILLS, TAXFILER_SKILLS, TIDYFLOW_SKILLS,
-  B2BOUTREACH_SKILL_NAMES, LEADRESEARCH_SKILL_NAMES,
+  FINANCESKILLS, INVOICEORGANIZER_SKILLS, OPENACCOUNTANT_SKILLS, PACK_SKILLS,
+  PROFILESPIDER_SKILLS, SOCIALCRAWL_SKILLS, TIDYFLOW_SKILLS, B2BOUTREACH_SKILL_NAMES,
 } from '../../../src/skills/packs';
 import { SKILL_CATEGORIES } from '../../../src/skills/skillCategories';
 import { skillSlug } from '../../../src/skills/parseSkill';
@@ -11,7 +10,7 @@ import { skillSlug } from '../../../src/skills/parseSkill';
 const extra = {
   socialcrawl: SOCIALCRAWL_SKILLS, benai: BENAI_SKILLS, profilespider: PROFILESPIDER_SKILLS, tidyflow: TIDYFLOW_SKILLS,
   cpa: CPA_SKILLS, bookkeeping: BOOKKEEPING_SKILLS, openaccountant: OPENACCOUNTANT_SKILLS, financeskills: FINANCESKILLS,
-  taxfiler: TAXFILER_SKILLS, leadresearch: LEADRESEARCH_SKILLS, b2boutreach: B2BOUTREACH_SKILLS, invoiceorganizer: INVOICEORGANIZER_SKILLS,
+  b2boutreach: B2BOUTREACH_SKILLS, invoiceorganizer: INVOICEORGANIZER_SKILLS,
 };
 const names = (list: { name: string }[]) => list.map((s) => s.name);
 const has = (list: { name: string; description: string; body: string }[], wanted: string[]) => {
@@ -45,8 +44,6 @@ describe('extra bundled skill packs', () => {
     expect(names(BOOKKEEPING_SKILLS)).toEqual(expect.arrayContaining(['bookkeeping', 'bank-reconciliation', 'tax-prep', 'receipt-processing']));
     expect(names(OPENACCOUNTANT_SKILLS)).toEqual(expect.arrayContaining(['month-end-close', 'cash-flow-forecast', 'openaccountant-tax-prep']));
     expect(names(FINANCESKILLS)).toEqual(expect.arrayContaining(['revenue-recognition', 'lease-accounting', 'financeskills-debt-payoff']));
-    expect(names(TAXFILER_SKILLS)).toEqual(['tax-filer']);
-    expect(names(LEADRESEARCH_SKILLS)).toEqual(['leadresearch-lead-research-assistant']);
     expect(names(B2BOUTREACH_SKILLS)).toEqual(['b2b-outreach-suite']);
     expect(names(INVOICEORGANIZER_SKILLS)).toEqual(['invoice-organizer']);
   });
@@ -58,10 +55,6 @@ describe('extra bundled skill packs', () => {
 
     const bookkeeping = BOOKKEEPING_SKILLS.find((s) => s.name === 'bookkeeping')!;
     expect(bookkeeping.resources?.some((r) => r.name === 'jurisdictions/us.md')).toBe(true);
-
-    const taxfiler = TAXFILER_SKILLS[0];
-    expect(taxfiler.resources?.some((r) => r.name === 'references/federal/1040.md')).toBe(true);
-    expect(taxfiler.resources?.some((r) => r.name === 'templates/intake-questionnaire.md')).toBe(true);
 
     const b2b = B2BOUTREACH_SKILLS[0];
     expect(b2b.resources?.some((r) => r.name === 'references/cold-email.md')).toBe(true);
@@ -82,17 +75,17 @@ describe('extra bundled skill packs', () => {
     const grouped = SKILL_CATEGORIES.flatMap((c) => c.names);
     expect(new Set(grouped).size).toBe(grouped.length);
     for (const list of Object.values(extra)) for (const n of names(list)) expect(grouped).toContain(n);
-    expect(grouped).toEqual(expect.arrayContaining([...B2BOUTREACH_SKILL_NAMES, ...LEADRESEARCH_SKILL_NAMES]));
+    expect(grouped).toEqual(expect.arrayContaining([...B2BOUTREACH_SKILL_NAMES]));
   });
 
   it('exports the accounting and tax skills for the Accountant agent', () => {
     const expected = [
-      ...names(CPA_SKILLS), ...names(BOOKKEEPING_SKILLS), ...names(TAXFILER_SKILLS),
+      ...names(CPA_SKILLS), ...names(BOOKKEEPING_SKILLS),
       ...names(TIDYFLOW_SKILLS), ...names(OPENACCOUNTANT_SKILLS), ...names(FINANCESKILLS),
     ];
     expect(ACCOUNTANT_SKILL_NAMES).toEqual(expected);
     expect(ACCOUNTANT_PACK_SKILLS).toHaveLength(expected.length);
-    for (const wanted of ['three-way-match', 'bookkeeping', 'tax-filer', 'month-end-close', 'revenue-recognition', 'engagement-letter']) {
+    for (const wanted of ['three-way-match', 'bookkeeping', 'tax-prep', 'month-end-close', 'revenue-recognition', 'engagement-letter']) {
       expect(ACCOUNTANT_SKILL_NAMES).toContain(wanted);
     }
   });

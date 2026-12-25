@@ -7,7 +7,7 @@ export type SearchKind = 'screen' | 'setting' | 'chat' | 'project' | 'model' | '
 export interface SearchHit { kind: SearchKind; id: string; title: string; detail?: string; route: string; params?: object; icon: string; score: number }
 
 import type {RootStackParamList} from '../navigation/types';
-import { shownOnly } from '../platform/featureSupport';
+import { currentTarget, shownOnly, type BuildTarget } from '../platform/featureSupport';
 import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
@@ -24,6 +24,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Recorder', route: 'Recorder', icon: 'mic', keywords: 'record meeting transcript speakers audio' },
   { title: 'Appearance & AI style', route: 'Appearance', icon: 'sliders', keywords: 'theme dark mode light font text size color accent chat layout bubbles bottom bar tabs answer length tone' },
   { title: 'Storage', route: 'StorageSettings', icon: 'hard-drive', keywords: 'space delete files cache free models disk' },
+  { title: 'Sync conflicts', route: 'StorageSettings', params: { section: 'conflicts' }, icon: 'git-merge', keywords: 'sync conflicts keep both duplicate merge forked copy versions two devices nearby backup resolve conflict storage' },
   { title: 'Security & PIN', route: 'SecuritySettings', icon: 'lock', keywords: 'pin lock password protect biometric fingerprint private' },
   { title: 'Text generation settings', route: 'ModelSettings', icon: 'cpu', keywords: 'threads gpu cpu context temperature speed backend vulkan opencl npu flash attention warm up' },
   { title: 'Remote servers', route: 'RemoteServers', icon: 'server', keywords: 'ollama lm studio openai api key server network' },
@@ -51,6 +52,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Storm watch', route: 'StormWatch', icon: 'cloud-lightning', keywords: 'storm weather barometer pressure falling rain wind forecast hiking camping' },
   { title: 'Time capsule', route: 'TimeCapsule', icon: 'archive', keywords: 'letter future self seal open year later memory message to myself' },
   { title: 'Formula helper', route: 'Formula', icon: 'percent', keywords: 'spreadsheet excel sheets formula sum sumif average vlookup cells columns' },
+  { title: 'Statistics and regression', route: 'Statistics', icon: 'trending-up', keywords: 'statistics stats regression ols linear multivariate scatter correlation data analysis csv xlsx excel predict forecast residual outlier cross validation confidence interval' },
   { title: 'Ask my notes', route: 'AskNotes', icon: 'search', keywords: 'my notes journal chats recordings remember what did i say decide search memory personal wiki' },
   { title: 'Photo studio', route: 'PhotoStudio', icon: 'camera', keywords: 'photo picture camera narrator describe time machine past future sketch drawing paint image vision look' },
   { title: 'Roundtable', route: 'Roundtable', icon: 'message-circle', keywords: 'debate panel red team critique game master story tutor quiz roles argue discuss roleplay agents talk to each other' },
@@ -147,7 +149,7 @@ const DESTINATIONS: Destination[] = [
 ];
 
 /** The screens the search can open, for the AI that picks one (askWhere.ts). */
-export const listDestinations = (): Array<{ title: string; route: string; params?: object; icon: string; keywords: string }> => shownOnly(DESTINATIONS, (d) => d.route);
+export const listDestinations = (target: BuildTarget = currentTarget()): Array<{ title: string; route: string; params?: object; icon: string; keywords: string }> => shownOnly(DESTINATIONS, (d) => d.route, target);
 
 const TAB_ROUTES = new Set(['HomeTab', 'ChatsTab', 'ProjectsTab', 'ModelsTab', 'SettingsTab', 'BriefTab']);
 
@@ -165,8 +167,8 @@ function pageOf(route: string): { title: string; route: string; params?: object 
  * Single settings (a switch, a slider, a choice) on pages the search can open. Settings that sit on a page needing
  * an item (one agent, one project) are left out: there is no one page to open.
  */
-export const listSettings = (): Array<{ label: string; route: string; params?: object; page: string }> =>
-  shownOnly([...SETTINGS_INDEX], (s) => s.route).flatMap((s) => {
+export const listSettings = (target: BuildTarget = currentTarget()): Array<{ label: string; route: string; params?: object; page: string }> =>
+  shownOnly([...SETTINGS_INDEX], (s) => s.route, target).flatMap((s) => {
     const page = pageOf(s.route);
     return page ? [{ label: s.label, route: page.route, params: page.params, page: page.title }] : [];
   });

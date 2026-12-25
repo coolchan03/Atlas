@@ -376,6 +376,7 @@ export const ChatsListScreen: React.FC = () => {
         onCloseVault={() => setVaultOpen(false)}
         onOpenVaultPrompt={() => { setVaultError(''); setVaultPin(''); setVaultPrompt(true); }}
         onToggleSearch={() => { setSearchOpen(v => !v); setSearchText(''); setSearchCollapsedIds([]); chatFilterState.reset(); }}
+        onNewChat={() => handleNewChat()}
         onNewCoding={handleNewCodingChat}
         onNewPrivate={() => handleNewChat(true)}
         onToggleArchived={() => setShowArchived(v => !v)}
@@ -407,8 +408,10 @@ export const ChatsListScreen: React.FC = () => {
         />
       )}
       <ChatBulkBar visible={selecting} count={count} showingArchived={showArchived} onAction={runBulk} onCancel={stopSelecting} />
-      <AttachStep index={[2, 14]}>
-        <FloatingAddButton onPress={() => handleNewChat()} label="New chat" testID="new-chat-fab" />
+      {/* AttachStep adds a wrapper View. Anchor that wrapper at the FAB size and place, or the absolute FAB
+          sits inside a zero-size wrapper and disappears in installed builds. */}
+      <AttachStep index={[2, 14]} style={staticStyles.fabAnchor}>
+        <FloatingAddButton onPress={() => handleNewChat()} label="New chat" testID="new-chat-fab" style={staticStyles.fabInAnchor} />
       </AttachStep>
       <Modal visible={vaultPrompt} transparent animationType="fade" onRequestClose={() => setVaultPrompt(false)}>
         <View style={staticStyles.h7}>
@@ -417,8 +420,8 @@ export const ChatsListScreen: React.FC = () => {
             <TextInput value={vaultPin} onChangeText={v => setVaultPin(v.replace(/\D/g, '').slice(0, 12))} placeholder="4–12 digits" placeholderTextColor={colors.textMuted} secureTextEntry keyboardType="number-pad" autoFocus style={[staticStyles.h10, { color: colors.text, borderColor: colors.border }]} />
             {!!vaultError && <Text style={{ color: colors.error }}>{vaultError}</Text>}
             <View style={staticStyles.h11}>
-              <TouchableOpacity onPress={() => setVaultPrompt(false)}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity disabled={vaultPin.length < 4} onPress={openVault}><Text style={[staticStyles.h12, { color: colors.primary }]}>Open</Text></TouchableOpacity>
+              <TouchableOpacity testID="vault-cancel" onPress={() => setVaultPrompt(false)} style={staticStyles.h13}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity testID="vault-open" disabled={vaultPin.length < 4} onPress={openVault} style={staticStyles.h13}><Text style={[staticStyles.h12, { color: colors.primary }]}>Open</Text></TouchableOpacity>
             </View>
           </View>
         </View>
@@ -465,13 +468,16 @@ const staticStyles = StyleSheet.create({
   h1: { flex: 1 },
   titleRow: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs },
   titleText: { flexShrink: 1 },
-  h4: { padding: 8 },
+  h4: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
   h5: { marginTop: 10, marginBottom: 8, borderWidth: 1, borderRadius: 9 },
-  h6: { paddingHorizontal: 13, paddingVertical: 10 },
+  h6: { paddingHorizontal: 13, paddingVertical: 10, minHeight: 48 },
   h7: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: SCRIM },
   h8: { padding: 20, borderRadius: 14, gap: 14 },
   h9: { fontSize: FONT_SIZE.title, fontWeight: '400' },
   h10: { borderWidth: 1, padding: 12, borderRadius: 8 },
-  h11: { flexDirection: 'row', justifyContent: 'flex-end', gap: 16 },
+  h11: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8 },
   h12: { fontWeight: '400' },
+  h13: { minWidth: 64, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 8 },
+  fabAnchor: { position: 'absolute' as const, right: 20, bottom: 20, width: 56, height: 56, zIndex: 20, elevation: 20, alignItems: 'center' as const, justifyContent: 'center' as const },
+  fabInAnchor: { position: 'relative' as const, right: 0, bottom: 0, width: 56, height: 56 },
 });

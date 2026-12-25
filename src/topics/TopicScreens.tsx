@@ -32,7 +32,8 @@ import { CoursePodcastCard } from './CoursePodcastCard';
 import { matchExam, type ExamCode } from '../cpa/blueprints';
 import { setupCpaExam } from '../cpa/setup';
 import { ensureExamCourse } from '../cpa/course';
-import { AHEAD_CHOICES, aheadFor, prepareAhead, useBatch } from './prepare';
+import { AHEAD_CHOICES, aheadFor, useBatch } from './prepare';
+import { usePrepareAheadOnBoard } from '../hooks/usePrepareAheadOnBoard';
 import { AheadStatus } from './AheadStatus';
 import { keepMissed } from './review';
 import { useLayoutClass } from '../hooks/useLayoutClass';
@@ -318,7 +319,6 @@ function SourcesCard({ course }: { course: Course }) {
     </View>
   );
 }
-
 /** One course drawn as a board game. */
 export const TopicBoardScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -329,7 +329,7 @@ export const TopicBoardScreen: React.FC = () => {
   const [picked, setPicked] = useState<string | null>(null);
   const writingNow = useBatch((b) => b.courseId === courseId && !!b.working); // while "write now" runs, its own line is the only count shown
   const doneCount = course ? Object.keys(course.progress).length : 0;
-  React.useEffect(() => { if (course) void prepareAhead(courseId); }, [courseId, doneCount, course?.difficulty, course?.prepareAhead]); // eslint-disable-line react-hooks/exhaustive-deps -- write ahead when the board opens, a square is finished, or the setting or difficulty changes
+  usePrepareAheadOnBoard(courseId, course, doneCount);
   if (!course) return <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}><Header title="Course" onBack={() => navigation.goBack()} /></SafeAreaView>;
 
   const done = (key: string) => !!course.progress[key];

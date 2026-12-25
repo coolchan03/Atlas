@@ -7,15 +7,49 @@
 import type { ParsedSkill } from './parseSkill';
 import { knownToolIds } from '../services/tools/toolIdRegistry';
 
+/** Status of one MCP tool the skill needs: schema hash and required inputs reported by the live server. */
+export interface SkillMcpToolRuntime { schemaHash?: string; requiredParams?: readonly string[] }
+export interface SkillMcpConnectionRuntime { connected: boolean; tools?: Record<string, SkillMcpToolRuntime> }
+export type SkillSecretRuntime = 'ready' | 'missing' | 'expired' | 'revoked';
+export interface SkillModelRuntime { parameterBillions?: number; contextTokens?: number; tier?: 'tiny' | 'small' | 'medium' | 'large' }
+export interface SkillReceiptRuntime { status: 'pass' | 'fail' | 'not-run'; at?: string; detail?: string; reference?: string }
+
 /** What the current session can actually run. Unknown fields mean "not confirmed". */
 export interface SkillRuntime {
   availableTools?: readonly string[];
   availablePrograms?: readonly string[];
   hasMcp?: boolean;
   platform?: string;
+  /** Live MCP connections and the tools/schema each server reports. */
+  mcpConnections?: Record<string, SkillMcpConnectionRuntime>;
+  /** OAuth and API-key state keyed by the name the skill requires. */
+  secretStates?: Record<string, SkillSecretRuntime>;
+  /** Python runtime probe; do not infer it from a shell being present. */
+  python?: { available: boolean; version?: string };
+  /** Actions the person already allowed for this session (execute, filesystem, send, payments). */
+  approvedActions?: readonly string[];
+  /** Selected model size and context, for model-fit checks. */
+  model?: SkillModelRuntime;
+  /** Last harmless dry-run or run receipt keyed by skill name. */
+  receipts?: Record<string, SkillReceiptRuntime>;
+  /** Extra SPDX licenses allowed for packaged skills. */
+  licensePolicy?: readonly string[];
 }
 
 export type SkillCapabilityKind = 'instructions-only' | 'tool-assisted' | 'blocked';
+
+/** Plain status shown in the Skills screen (audit NBUG-06). */
+export type SkillRunStatus = 'ready' | 'needs-setup' | 'instruction-only' | 'unavailable';
+export const SKILL_STATUS_LABEL: Record<SkillRunStatus, string> = {
+  ready: 'Ready',
+  'needs-setup': 'Needs setup',
+  'instruction-only': 'Instruction-only',
+  unavailable: 'Unavailable',
+};
+
+/** The concrete way a skill runs: app tools, an MCP service, a Windows sandbox command, a manual workflow or nothing. */
+export type SkillAdapterKind = 'built-in-tool' | 'mcp-service' | 'windows-sandbox' | 'manual-workflow' | 'unsupported';
+export interface SkillRuntimeAdapter { kind: SkillAdapterKind; label: string; detail: string }
 
 export interface SkillCapability {
   kind: SkillCapabilityKind;
@@ -33,6 +67,14 @@ export interface SkillCapability {
   label: string;
   /** One or more full sentences for the model or the person. */
   explanation: string;
+  /** Ready, Needs setup, Instruction-only or Unavailable. Never calls an instruction pack a working integration. */
+  status: SkillRunStatus;
+  statusLabel: string;
+  /** Where the skill can run, or why it cannot. */
+  adapters: SkillRuntimeAdapter[];
+  /** Exact missing dependencies: program curl, script scripts/x.py, tool web_search, MCP server x. */
+  missing: string[];
+  missingText: string;
 }
 
 const SCRIPT_PATTERN = /\bscripts\/[\w./-]+\.(?:py|sh|js|mjs|cjs|ts|rb|pl|ps1|bat|cmd)\b/gi;
@@ -43,31 +85,41 @@ function registryToolIds(): string[] { return knownToolIds(); }
 
 const baseName = (program: string): string => program.trim().toLowerCase().replace(/^.*[\\/]/, '').replace(/\.exe$/, '');
 
-/** The runtime of this session: tools in the app registry, and shell programs only when the Windows host shell exists. */
+/**
+ * The runtime of this session: tools in the app registry, and only programs the host has actually verified.
+ * A shell being present is not proof that node, git, curl, python or any other program is installed (audit F14),
+ * so no program is claimed until the host reports it.
+ */
 export function defaultSkillRuntime(): SkillRuntime {
-  const host = (globalThis as { atlasHost?: { shell?: { run?: unknown } } }).atlasHost;
-  const shell = typeof host?.shell?.run === 'function';
+  const host = (globalThis as { atlasHost?: Record<string, unknown> }).atlasHost;
+  const verified = Array.isArray(host?.availablePrograms) ? host.availablePrograms.filter((name): name is string => typeof name === 'string' && name.trim().length > 0) : [];
+  const flag = (key: string): boolean => !!host && host[key] === true;
   return {
-    availableTools: registryToolIds(),
-    availablePrograms: shell ? ['powershell', 'pwsh', 'cmd', 'node', 'git', 'curl'] : [],
-    hasMcp: false,
-    platform: 'current session',
+    availableTools: Array.isArray(host?.availableTools) ? host.availableTools.filter((name): name is string => typeof name === 'string') : registryToolIds(),
+    availablePrograms: verified,
+    hasMcp: flag('hasMcp'),
+    platform: typeof host?.platform === 'string' ? host.platform : 'current session',
+    ...(host?.mcpConnections && typeof host.mcpConnections === 'object' ? { mcpConnections: host.mcpConnections as SkillRuntime['mcpConnections'] } : {}),
+    ...(host?.secretStates && typeof host.secretStates === 'object' ? { secretStates: host.secretStates as SkillRuntime['secretStates'] } : {}),
+    ...(host?.python && typeof host.python === 'object' ? { python: host.python as SkillRuntime['python'] } : {}),
+    ...(Array.isArray(host?.approvedActions) ? { approvedActions: host.approvedActions as string[] } : {}),
+    ...(host?.model && typeof host.model === 'object' ? { model: host.model as SkillRuntime['model'] } : {}),
+    ...(host?.receipts && typeof host.receipts === 'object' ? { receipts: host.receipts as SkillRuntime['receipts'] } : {}),
   };
 }
 
-/** Tool names the skill's text points at (in backticks, or a full built-in tool id written in plain text). */
+/**
+ * Tool names the skill's text points at: backticked ids, or plain snake_case tool ids. Ordinary prose words
+ * such as "email" are not tool calls, so a text recipe stays a recipe instead of looking like an integration.
+ */
 function referencedTools(body: string, known: string[]): string[] {
   const found = new Set<string>();
   const knownSet = new Set(known);
-  const tokens = new Set<string>();
-  for (const match of body.matchAll(/[a-z][a-z0-9_]{2,}/g)) {
-    if (knownSet.has(match[0])) tokens.add(match[0]);
-  }
   for (const match of body.matchAll(/`([a-z][a-z0-9_]{2,})`/g)) {
-    if (knownSet.has(match[1])) tokens.add(match[1]);
+    if (knownSet.has(match[1])) found.add(match[1]);
   }
-  for (const id of known) {
-    if (id.length >= 5 && tokens.has(id)) found.add(id);
+  for (const match of body.matchAll(/\b([a-z][a-z0-9]*_[a-z0-9_]+)\b/g)) {
+    if (knownSet.has(match[1])) found.add(match[1]);
   }
   return [...found].sort();
 }
@@ -116,6 +168,47 @@ function capabilityText(parts: CapabilityTextParts): { label: string; explanatio
   };
 }
 
+function statusFor(scripts: string[], blocked: boolean, instructionOnly: boolean): SkillRunStatus {
+  if (scripts.length) return 'unavailable';
+  if (blocked) return 'needs-setup';
+  return instructionOnly ? 'instruction-only' : 'ready';
+}
+
+function missingLabels(input: {
+  missingPrograms: string[]; scripts: string[]; missingTools: string[]; missingMcp: boolean; mcpServers: string[];
+}): string[] {
+  const labels = [
+    ...input.missingPrograms.map((name) => `program ${name}`),
+    ...input.scripts.map((name) => `script ${name}`),
+    ...input.missingTools.map((name) => `tool ${name}`),
+  ];
+  if (input.missingMcp) {
+    labels.push(...input.mcpServers.map((name) => (name === 'MCP server' ? 'MCP server connection' : `MCP server ${name}`)));
+  }
+  return labels;
+}
+
+function adaptersFor(parts: {
+  tools: string[]; missingTools: string[]; programs: string[]; missingPrograms: string[];
+  scripts: string[]; mcpServers: string[]; mcpReady: boolean; instructionOnly: boolean;
+}): SkillRuntimeAdapter[] {
+  const adapters: SkillRuntimeAdapter[] = [];
+  const readyTools = parts.tools.filter((name) => !parts.missingTools.includes(name));
+  if (readyTools.length) adapters.push({ kind: 'built-in-tool', label: 'Built-in app tools', detail: `Uses app tools: ${readyTools.join(', ')}.` });
+  if (parts.missingTools.length) adapters.push({ kind: 'built-in-tool', label: 'Built-in app tools (not available here)', detail: `Needs app tools that are not available in this chat: ${parts.missingTools.join(', ')}.` });
+  const readyPrograms = parts.programs.filter((name) => !parts.missingPrograms.includes(name));
+  if (readyPrograms.length) adapters.push({ kind: 'windows-sandbox', label: 'Windows sandbox command', detail: `Runs ${readyPrograms.join(', ')} in the Windows app with approval.` });
+  if (parts.missingPrograms.length) adapters.push({ kind: 'windows-sandbox', label: 'Windows sandbox command (needs setup)', detail: `Needs ${parts.missingPrograms.join(', ')} on a connected Windows computer.` });
+  if (parts.mcpServers.length) {
+    adapters.push({ kind: 'mcp-service', label: parts.mcpReady ? 'MCP service' : 'MCP service (not connected)', detail: parts.mcpReady ? `Uses the connected MCP server for ${parts.mcpServers.join(', ')}.` : `Needs an MCP server connection for ${parts.mcpServers.join(', ')}.` });
+  }
+  if (parts.scripts.length) adapters.push({ kind: 'unsupported', label: 'Skill script (not run)', detail: `Atlantis does not install or run skill scripts: ${parts.scripts.join(', ')}.` });
+  if (parts.instructionOnly || adapters.length === 0) {
+    adapters.push({ kind: 'manual-workflow', label: 'Manual workflow', detail: 'Follows the written instructions directly. No tool or script is run.' });
+  }
+  return adapters;
+}
+
 /**
  * The capability report of one skill in the given runtime. Missing dependencies block the skill; a skill that
  * needs no executable thing is labelled instruction-only. Checks are deterministic and never guess that a
@@ -142,10 +235,14 @@ export function analyzeSkillCapability(skill: ParsedSkill, runtime: SkillRuntime
   const instructionOnly = !blocked && tools.length === 0 && programs.length === 0 && scripts.length === 0 && mcpServers.length === 0;
   const kind: SkillCapabilityKind = blocked ? 'blocked' : instructionOnly ? 'instructions-only' : 'tool-assisted';
   const text = capabilityText({ missing: problems, tools, programs, instructionOnly, blocked });
+  const missing = missingLabels({ missingPrograms, scripts, missingTools, missingMcp, mcpServers });
+  const status = statusFor(scripts, blocked, instructionOnly);
+  const adapters = adaptersFor({ tools, missingTools, programs, missingPrograms, scripts, mcpServers, mcpReady: !missingMcp, instructionOnly });
   return {
     kind, instructionOnly, programs, scripts, tools, mcpServers,
     missingPrograms, missingTools, missingMcp, blocked,
     label: text.label, explanation: text.explanation,
+    status, statusLabel: SKILL_STATUS_LABEL[status], adapters, missing, missingText: missing.join(', '),
   };
 }
 

@@ -21,7 +21,7 @@ import { projectDocumentNames } from './projectDocuments';
 import { useTeamStore, type TeamCheckpointMark, type TeamRunRecord } from './store';
 import { createRunJournal, type RunJournalSnapshot } from './journal';
 import { isProtectedProject, scopeForMember, teamAutoApprovedTools } from './scope';
-import { createOrResumeFlowJob, updateFlowJob } from '../execution/flowJobs';
+import { LedgerUnavailableError, createOrResumeFlowJobResult, updateFlowJob, type FlowJobUpdateResult } from '../execution/flowJobs';
 import type { DurableJob, JobStatus } from '../execution/types';
 import type { Team, TeamCheckpoint, TeamMember, TeamRunResult, TranscriptEntry } from './types';
 
@@ -193,16 +193,42 @@ function finalLedgerPatch(result: TeamRunResult, snapshot: RunJournalSnapshot): 
   };
 }
 
+/** Throws when a checkpoint write failed, so no further team member work starts on an unsaved ledger. */
+function throwIfTeamLedgerFailed(failure: string | null): void {
+  if (failure) throw new LedgerUnavailableError(`The team stopped because durable ledger state could not be saved: ${failure}`, 'LEDGER_WRITE_FAILED');
+}
+
+/** Surfaces a failed checkpoint save without swallowing it. */
+function reportTeamLedgerFailure(result: FlowJobUpdateResult, setFailure: (message: string) => void): void {
+  if (!result.ok) setFailure(result.error);
+}
+
+/** Surfaces a failed final save before the run is shown as complete. */
+function requireTeamLedgerSave(result: FlowJobUpdateResult, message: string): void {
+  if (!result.ok) throw new LedgerUnavailableError(`${message}: ${result.error}`, result.code);
+}
+
+/** Marks the team ledger job failed and keeps the original error visible. */
+async function markTeamFailed(jobId: string, error: unknown): Promise<never> {
+  const marked = await updateFlowJob(jobId, { status: 'failed', activity: undefined, error: error instanceof Error ? error.message : String(error) });
+  if (!marked.ok && !(error instanceof LedgerUnavailableError)) {
+    const original = error instanceof Error ? error.message : String(error);
+    throw new LedgerUnavailableError(`${original} (The ledger could not record the failure: ${marked.error})`, marked.code);
+  }
+  throw error;
+}
+
 /** Starts or resumes the team's ledger job and returns its id. */
 async function startTeamJob(input: { team: Team; conversationId: string | undefined; resuming: boolean; prior: TeamRunRecord | undefined }): Promise<string> {
   const { team, conversationId, resuming, prior } = input;
   const requested = resuming && prior?.jobId ? prior.jobId : `team:${team.id}:${Date.now().toString(36)}`;
-  const started = await createOrResumeFlowJob({
+  const started = await createOrResumeFlowJobResult({
     id: requested, kind: 'team', title: `Team: ${team.name}`, resume: resuming,
     owner: { ...(conversationId ? { chatId: conversationId } : {}), ...(team.projectId ? { projectId: team.projectId } : {}) },
     budget: { maxSteps: Math.max(1, team.roundLimit * Math.max(1, team.members.length)), maxDurationMs: 30 * 60_000 },
   });
-  return started ?? requested;
+  if (!started.ok) throw new LedgerUnavailableError(`The team run was not started because the durable ledger is unavailable: ${started.error}`, started.code);
+  return started.jobId;
 }
 
 /** Builds the partial run record shown while the run is going and saved at each checkpoint. */
@@ -254,15 +280,17 @@ export async function runTeamInProject(teamId: string, task: string, options: { 
     team, task, at: resuming && prior ? prior.at : new Date().toISOString(), modelId, conversationId, resuming, prior, token, blockAll, jobId,
   };
   let marks: TeamCheckpointMark[] = resuming ? [...(prior?.checkpoints ?? [])] : [];
+  let ledgerFailure: string | null = null;
   const journal = makeRunJournal(setup, prior, (snapshot) => {
     marks = addMark(marks, snapshot.checkpoint);
     useTeamStore.getState().recordRun(partialRecord(setup, snapshot, marks));
-    void updateFlowJob(jobId, ledgerPatch(snapshot));
+    void updateFlowJob(jobId, ledgerPatch(snapshot)).then((saved) => reportTeamLedgerFailure(saved, (message) => { ledgerFailure = message; }));
   });
   try {
     journal.setPhase('thinking', { round: 0 });
     const documents = await projectDocumentNames(team.projectId);
     const call = async (member: TeamMember, prompt: string): Promise<string> => {
+      throwIfTeamLedgerFailed(ledgerFailure);
       const scope = scopeForMember(member, { blockAll });
       const stepKey = `${member.id}:${argsHash(prompt)}`;
       const system = memberSystemPrompt(member, agents, { native: true, tools: scope.tools, files: scope.files });
@@ -303,12 +331,12 @@ export async function runTeamInProject(teamId: string, task: string, options: { 
       ...result, teamId, task, at: setup.at, conversationId, jobId,
       running: false, modelId, receipts: snapshot.receipts, checkpoint: snapshot.checkpoint, checkpoints: marks, journal: snapshot,
     };
+    const finished = await updateFlowJob(jobId, finalLedgerPatch(result, snapshot));
+    requireTeamLedgerSave(finished, 'The team finished, but the durable ledger could not save the result');
     useTeamStore.getState().recordRun(record);
-    await updateFlowJob(jobId, finalLedgerPatch(result, snapshot));
     return record;
   } catch (error) {
-    await updateFlowJob(jobId, { status: 'failed', activity: undefined, error: error instanceof Error ? error.message : String(error) });
-    throw error;
+    return await markTeamFailed(jobId, error);
   } finally {
     if (activeRuns.get(teamId) === token) activeRuns.delete(teamId);
   }

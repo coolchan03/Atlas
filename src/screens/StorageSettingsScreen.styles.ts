@@ -1,5 +1,6 @@
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 
 export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   container: {
@@ -18,7 +19,10 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     gap: SPACING.md,
   },
   backButton: {
-    padding: SPACING.xs,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   title: {
     ...TYPOGRAPHY.h2,
@@ -135,7 +139,10 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     marginBottom: SPACING.md,
   },
   clearAllButton: {
-    padding: SPACING.sm,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    justifyContent: 'center' as const,
+    paddingHorizontal: SPACING.sm,
   },
   clearAllText: {
     ...TYPOGRAPHY.body,
@@ -163,7 +170,10 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     marginTop: 2,
   },
   deleteButton: {
-    padding: SPACING.sm,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   deleteAllButton: {
     flexDirection: 'row' as const,

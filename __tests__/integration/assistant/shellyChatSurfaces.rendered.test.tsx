@@ -53,18 +53,21 @@ describe('Shelly on chat surfaces', () => {
     expect(summary.queryByTestId('shelly-celebrate-art')).toBeNull();
   });
 
-  it('shows paused and working status text beside Shelly in the composer', () => {
+  it('shows one small pause or resume action in the composer, without a second status card', () => {
     const { pauseReply, resumeReply } = require('../../../src/workcenter/replyControl');
     resumeReply('chat-paused');
     pauseReply('chat-paused');
     const paused = render(<ComposerReplyControl chatId="chat-paused" generating={false} />);
-    expect(paused.getByTestId('composer-reply-status-label')).toHaveTextContent('Paused');
     expect(paused.getByTestId('reply-control')).toBeTruthy();
+    expect(paused.getByTestId('reply-resume')).toBeTruthy();
+    expect(paused.queryByTestId('composer-reply-status')).toBeNull();
     resumeReply('chat-paused');
     paused.unmount();
 
     const working = render(<ComposerReplyControl chatId="chat-working" generating />);
-    expect(working.getByTestId('composer-reply-status-label')).toHaveTextContent('Working');
+    expect(working.getByTestId('reply-control')).toBeTruthy();
+    expect(working.getByTestId('reply-pause')).toBeTruthy();
+    expect(working.queryByTestId('composer-reply-status-label')).toBeNull();
   });
 
   it('shows Shelly art in the agent status banner while work is active and after stop', () => {

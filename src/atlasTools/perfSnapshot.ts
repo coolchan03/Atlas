@@ -5,6 +5,7 @@
  * load or a reply has finished, never while tokens are being written.
  */
 import { logIgnored } from '../utils/logIgnored';
+import { recordModelReply } from '../services/modelPerformance';
 
 export interface MemoryReading {
   /** The app's footprint as the memory sensor reports it (DeviceMemoryModule). */
@@ -58,8 +59,36 @@ export function noteMemory(when: When): void {
   readMemory().then((m) => { state.memory[when] = m; }, logIgnored('perfSnapshot noteMemory'));
 }
 
+export interface ReplyMeasurementMeta {
+  modelId?: string;
+  modelName?: string;
+  /** Backend actually reported by the loaded engine, when known. */
+  backend?: string | null;
+  /** Measured time to first token in milliseconds, when the caller timed it. */
+  ttftMs?: number | null;
+}
+
+/** Records a measured reply for the model performance summary (AG-023). Unknown fields are left absent. */
+function recordFromTimings(t: Record<string, unknown>, totalPromptTokens: number, meta?: ReplyMeasurementMeta): void {
+  const positive = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
+  let backend = meta?.backend;
+  if (backend === undefined) {
+    try { backend = (require('./speed') as typeof import('./speed')).currentBackend?.() ?? null; } catch { backend = null; }
+  }
+  try {
+    recordModelReply({
+      ...(meta?.modelId ? { modelId: meta.modelId } : {}), ...(meta?.modelName ? { modelName: meta.modelName } : {}),
+      backend: backend ?? null,
+      ...(meta?.ttftMs !== undefined ? { ttftMs: meta.ttftMs } : {}),
+      tokensPerSecond: positive(t.predicted_per_second),
+      decodeMs: positive(t.predicted_ms), outputTokens: positive(t.predicted_n),
+      promptTokens: totalPromptTokens > 0 ? totalPromptTokens : null,
+    });
+  } catch { /* measuring never brakes a reply */ }
+}
+
 /** The last reply's timings from llama.rn's completion result (llama-server's on Windows). Ignored when it reported none. */
-export function noteReplyTimings(cr: { tokens_evaluated?: unknown; timings?: Record<string, unknown> } | null | undefined): void {
+export function noteReplyTimings(cr: { tokens_evaluated?: unknown; timings?: Record<string, unknown> } | null | undefined, meta?: ReplyMeasurementMeta): void {
   const t = cr?.timings;
   const n = (v: unknown): number => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
   if (!t || !(n(t.predicted_n) || n(t.prompt_n))) return;
@@ -67,6 +96,7 @@ export function noteReplyTimings(cr: { tokens_evaluated?: unknown; timings?: Rec
     promptTokens: Math.max(n(cr?.tokens_evaluated), n(t.prompt_n)), readTokens: n(t.prompt_n), promptMs: n(t.prompt_ms),
     outTokens: n(t.predicted_n), writeMs: n(t.predicted_ms),
   };
+  recordFromTimings(t, Math.max(n(cr?.tokens_evaluated), n(t.prompt_n)), meta);
 }
 
 export const perfSnapshot = (): { memory: Partial<Record<When, MemoryReading>>; reply: ReplyTimings | null } => ({ memory: { ...state.memory }, reply: state.reply });

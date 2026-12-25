@@ -31,7 +31,7 @@ function addressText(server: McpServer): string {
 
 /** One connected MCP server: on/off, its tools, refresh and remove. */
 // eslint-disable-next-line complexity -- one card renders status, lists, actions and the token box.
-const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boolean; onToggle: (on: boolean) => void; onRefresh: () => void; onRemove: () => void; onTokenChange: (token: string) => void; onSignIn: () => void; onToolToggle: (toolName: string, on: boolean) => void }> = ({ server, colors, busy, onToggle, onRefresh, onRemove, onTokenChange, onSignIn, onToolToggle }) => {
+const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boolean; onToggle: (on: boolean) => void; onRefresh: () => void; onRemove: () => void; onTokenChange: (token: string) => void; onSignIn: () => void; onToolToggle: (toolName: string, on: boolean) => void; onGitHubReuse: (on: boolean) => void }> = ({ server, colors, busy, onToggle, onRefresh, onRemove, onTokenChange, onSignIn, onToolToggle, onGitHubReuse }) => {
   const styles = useThemedStyles(createStyles);
   const [tokenOpen, setTokenOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -60,6 +60,24 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
         {busy ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name={server.status === 'ok' ? 'check-circle' : server.status === 'error' ? 'alert-circle' : 'help-circle'} size={14} color={server.status === 'error' ? colors.error : colors.textMuted} />}
         <Text style={[styles.note, { color: server.status === 'error' ? colors.error : colors.textSecondary }]} testID={`mcp-status-${server.id}`}>{statusText(server)}</Text>
       </View>
+      {server.credentialRef === 'github-token' && (
+        <View style={styles.tokenBox} testID={`mcp-github-reuse-row-${server.id}`}>
+          <View style={styles.row}>
+            <View style={styles.grow}>
+              <Text style={[styles.note, { color: colors.text }]}>Use saved GitHub token</Text>
+              <Text style={[styles.note, { color: colors.textMuted }]}>Reads the GitHub token from secure storage only while this is on. The token is not copied into chat text, logs or exports.</Text>
+            </View>
+            <Switch
+              value={!!server.githubReuseAllowed}
+              onValueChange={onGitHubReuse}
+              testID={`mcp-github-reuse-${server.id}`}
+              accessibilityLabel={`Use saved GitHub token for ${server.name}`}
+              trackColor={{ false: colors.border, true: `${colors.primary}80` }}
+              thumbColor={server.githubReuseAllowed ? colors.primary : colors.textMuted}
+            />
+          </View>
+        </View>
+      )}
       {!!toolNames && <Text style={[styles.note, { color: colors.textMuted }]} numberOfLines={3}>Tools: {toolNames}{server.tools.length > 12 ? ` and ${server.tools.length - 12} more` : ''}{off.size ? ` (${off.size} off)` : ''}</Text>}
       {!!resourceNames && <Text style={[styles.note, { color: colors.textMuted }]} numberOfLines={2} testID={`mcp-resources-${server.id}`}>Resources: {resourceNames}{(server.resources?.length ?? 0) > 8 ? ' and more' : ''}</Text>}
       {!!promptNames && <Text style={[styles.note, { color: colors.textMuted }]} numberOfLines={2} testID={`mcp-prompts-${server.id}`}>Prompts: {promptNames}{(server.prompts?.length ?? 0) > 8 ? ' and more' : ''}</Text>}
@@ -133,7 +151,7 @@ export const McpServersScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
   const wide = useWideLayout();
   const servers = useMcpStore((s) => s.servers);
-  const { addServer, addServers, removeServer, setEnabled, setToolEnabled, setToken: saveToken, refreshServer, refreshAll, startSignIn } = useMcpStore.getState();
+  const { addServer, addServers, removeServer, setEnabled, setToolEnabled, setToken: saveToken, setGitHubReuse, refreshServer, refreshAll, startSignIn } = useMcpStore.getState();
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
@@ -245,6 +263,7 @@ export const McpServersScreen: React.FC = () => {
               onSignIn={() => { void beginSignIn(server); }}
               onTokenChange={(next) => { setBusyId(server.id); void saveToken(server.id, next).finally(() => setBusyId(null)); }}
               onToolToggle={(toolName, on) => setToolEnabled(server.id, toolName, on)}
+              onGitHubReuse={(on) => { setBusyId(server.id); void setGitHubReuse(server.id, on).finally(() => setBusyId(null)); }}
             />
           ))}
       </ScrollView>

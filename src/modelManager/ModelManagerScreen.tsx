@@ -1,108 +1,37 @@
 /**
- * Model Manager (addendum part 7): one screen for the models on this device, without a chat or a terminal. It uses the
- * existing model service for loading, unloading and memory, and links to the existing screens for downloads, imports,
- * storage location, performance settings and troubleshooting rather than rebuilding them.
+ * Legacy deep link for the old Model manager screen. The Models hub Installed tab is now the one
+ * place for installed models, so this route forwards there and keeps old links and saved tools working.
  */
-import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useEffect } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/Feather';
-import { useTheme } from '../theme';
-import { SIZES, SPACING, TYPOGRAPHY, radius } from '../design/tokens';
+import { useTheme, useThemedStyles } from '../theme';
+import type { ThemeColors } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { DestinationList, type Destination } from '../shell/DestinationList';
-import { go, goTab } from '../shell/destinations';
-import { useAppStore } from '../stores/appStore';
-import { activeModelService } from '../services/activeModelService';
-import { formatBytes } from '../utils/formatBytes';
-import { STATE_LABELS, memoryLine, modelState, sortModels, speedLine } from './modelManager';
 
 export const ModelManagerScreen: React.FC = () => {
-  const { colors, shape } = useTheme();
   const navigation = useNavigation<any>();
-  const models = useAppStore((s) => s.downloadedModels);
-  const activeId = useAppStore((s) => s.activeModelId);
-  const loadedId = useAppStore((s) => s.loadedTextModelId);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [usage, setUsage] = useState<Awaited<ReturnType<typeof activeModelService.getResourceUsage>> | null>(null);
-  const refresh = useCallback(() => { activeModelService.getResourceUsage().then(setUsage).catch(() => setUsage(null)); }, []);
-  useEffect(() => { refresh(); return activeModelService.subscribe(() => refresh()); }, [refresh]);
-
-  const run = async (id: string, job: () => Promise<unknown>) => {
-    setBusy(id); setError(null);
-    try { await job(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); refresh(); }
-  };
-  const ctx = { activeId, loadedId, loading: !!busy };
-  const speed = speedLine(activeModelService.getPerformanceStats?.() ?? null);
-  const card = [styles.card, { borderColor: colors.border, backgroundColor: colors.surface, borderRadius: radius('md', shape.radius) }];
-  const button = ([label, testID, onPress, primary = false]: [string, string, () => void, boolean?]) => (
-    <TouchableOpacity testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={!!busy}
-      style={[styles.button, { borderColor: primary ? colors.primary : colors.border, borderRadius: radius('md', shape.radius) }, primary && { backgroundColor: colors.primary }]}>
-      <Text style={[styles.buttonText, { color: primary ? colors.background : colors.text }]}>{label}</Text>
-    </TouchableOpacity>
-  );
-  const more: Destination[] = [
-    { id: 'download', title: 'Download a model', description: 'Browse models that fit this device', icon: 'download', onPress: () => goTab('ModelsTab') },
-    { id: 'installed', title: 'Files, import and storage', description: 'Import a model file, nicknames, image and speech models, SD card', icon: 'hard-drive', onPress: () => go('MyModels') },
-    { id: 'performance', title: 'Performance settings', description: 'Threads, context size, GPU and speed', icon: 'sliders', onPress: () => go('ModelSettings') },
-    { id: 'troubleshoot', title: 'Troubleshooting', description: 'Check that models load and answer on this device', icon: 'activity', onPress: () => go('SelfCheck') },
-  ];
-
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  useEffect(() => {
+    const params = { tab: 'installed' };
+    if (typeof navigation.replace === 'function') navigation.replace('ModelHub', params);
+    else navigation.navigate('ModelHub', params);
+  }, [navigation]);
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
-      <ScreenHeader title="Model manager" onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} />
-      <ScrollView contentContainerStyle={styles.content} testID="model-manager">
-        <View style={card} testID="model-memory">
-          <Text style={[styles.label, { color: colors.text }]}>Memory</Text>
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>{memoryLine(usage, formatBytes)}</Text>
-          {speed ? <Text style={[styles.meta, { color: colors.textSecondary }]}>{speed}</Text> : null}
-          {loadedId ? button(['Unload to free memory', 'model-unload-all', () => run('all', () => activeModelService.unloadAllModels(true))]) : null}
-        </View>
-        {error ? (
-          <View style={card} testID="model-error" accessibilityLiveRegion="polite">
-            <Text style={[styles.label, { color: colors.error }]}>The model could not load</Text>
-            <Text style={[styles.meta, { color: colors.textSecondary }]}>{error}</Text>
-            <Text style={[styles.meta, { color: colors.textSecondary }]}>Try unloading other models, a smaller model, or Troubleshooting below.</Text>
-          </View>
-        ) : null}
-        <Text style={[styles.heading, { color: colors.textSecondary }]} accessibilityRole="header">Installed text models ({models.length})</Text>
-        {!models.length && <Text style={[styles.meta, { color: colors.textMuted }]} testID="model-none">No models yet. Download one or import a file below.</Text>}
-        {sortModels(models, ctx).map((m) => {
-          const state = busy === m.id ? 'loading' : modelState(m.id, ctx);
-          return (
-            <View key={m.id} style={card} testID={`model-row-${m.id}`}>
-              <View style={styles.titleLine}>
-                <Icon name={state === 'loaded' ? 'check-circle' : 'cpu'} size={SIZES.icon.md} color={state === 'loaded' ? colors.primary : colors.textSecondary} />
-                <Text style={[styles.label, styles.flex, { color: colors.text }]} numberOfLines={1}>{m.name}</Text>
-              </View>
-              <Text style={[styles.meta, { color: colors.textSecondary }]}>{STATE_LABELS[state]} · {formatBytes(m.fileSize)}{m.quantization ? ` · ${m.quantization}` : ''}</Text>
-              <View style={styles.actions}>
-                {state === 'loaded'
-                  ? button(['Unload', `model-unload-${m.id}`, () => run(m.id, () => activeModelService.unloadTextModel(true))])
-                  : button(['Load', `model-load-${m.id}`, () => run(m.id, async () => { activeModelService.selectTextModel(m.id); await activeModelService.loadTextModel(m.id); }), true])}
-                {state === 'installed' ? button(['Use for new chats', `model-select-${m.id}`, () => activeModelService.selectTextModel(m.id)]) : null}
-              </View>
-            </View>
-          );
-        })}
-        <DestinationList heading="More" items={more} />
-      </ScrollView>
-    </SafeAreaView>
+    <View style={styles.fill} testID="model-manager-redirect">
+      <ScreenHeader title="Models" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />
+      <View style={styles.body}>
+        <ActivityIndicator color={colors.primary} />
+        <Text style={[styles.text, { color: colors.textSecondary }]}>Opening installed models in the Models hub…</Text>
+      </View>
+    </View>
   );
 };
 
-const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  flex: { flex: 1 },
-  content: { padding: SPACING.lg, gap: SPACING.sm, paddingBottom: SPACING.xxl },
-  card: { borderWidth: StyleSheet.hairlineWidth, padding: SPACING.md, gap: SPACING.xs },
-  titleLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  label: { ...TYPOGRAPHY.label },
-  meta: { ...TYPOGRAPHY.meta },
-  heading: { ...TYPOGRAPHY.meta, textTransform: 'uppercase', marginTop: SPACING.sm },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginTop: SPACING.xs },
-  button: { borderWidth: 1, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget, justifyContent: 'center' },
-  buttonText: { ...TYPOGRAPHY.label },
+const createStyles = (colors: ThemeColors) => ({
+  fill: { flex: 1, backgroundColor: colors.background },
+  body: { flex: 1, alignItems: 'center' as const, justifyContent: 'center' as const, gap: SPACING.sm, padding: SPACING.lg },
+  text: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, textAlign: 'center' as const },
 });

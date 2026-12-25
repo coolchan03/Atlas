@@ -6,6 +6,8 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { useMcpStore, type McpServer } from '../stores/mcpStore';
 import { MCP_CATALOG_GROUPS, serverForEntry, type McpCatalogEntry } from './catalog';
+import { credentialDescription, visibleDirectoryGroups } from '../integrations/directory';
+import { currentTarget } from '../platform/featureSupport';
 
 interface Props {
   servers: McpServer[];
@@ -19,6 +21,7 @@ export const McpCatalogCard: React.FC<Props> = ({ servers, onNote, onError }) =>
   const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const groups = visibleDirectoryGroups(MCP_CATALOG_GROUPS, currentTarget());
 
   const toggle = async (entry: McpCatalogEntry, on: boolean) => {
     if (busyId) return;
@@ -32,10 +35,15 @@ export const McpCatalogCard: React.FC<Props> = ({ servers, onNote, onError }) =>
         return;
       }
       if (!on) return;
-      const id = await useMcpStore.getState().addServer({ name: entry.name, url: entry.url });
+      const id = await useMcpStore.getState().addServer({
+        name: entry.name, url: entry.url,
+        credentialRef: entry.credential === 'github-token' ? 'github-token' : undefined,
+      });
       const added = useMcpStore.getState().servers.find((server) => server.id === id);
       onNote(added?.status === 'error'
-        ? `Added ${entry.name}. ${added.error || 'It could not connect yet.'} Press Sign in or Change token on its card.`
+        ? entry.credential === 'github-token'
+          ? `Added ${entry.name}. Sign in, or turn on saved GitHub token reuse on its card.`
+          : `Added ${entry.name}. ${added.error || 'It could not connect yet.'} Press Sign in or Change token on its card.`
         : `Turned on ${entry.name}.`);
     } catch (e) {
       onError(String((e as Error)?.message || e));
@@ -55,8 +63,8 @@ export const McpCatalogCard: React.FC<Props> = ({ servers, onNote, onError }) =>
       </View>
       {open && (
         <>
-          <Text style={[styles.note, { color: colors.textSecondary }]}>Turn on a server to add it and check its tools. Servers that need an account show Sign in on their card after you turn them on. Every call still asks you first.</Text>
-          {MCP_CATALOG_GROUPS.map((group) => (
+          <Text style={[styles.note, { color: colors.textSecondary }]}>Turn on a server to add it and check its tools. Servers that need an account show Sign in on their card after you turn them on. Every call still asks you first. Unsupported or unavailable listings are hidden on this build.</Text>
+          {groups.map((group) => (
             <View key={group.id} style={styles.group}>
               <Text style={[styles.groupLabel, { color: colors.textMuted }]}>{group.label}</Text>
               {group.entries.map((entry) => {
@@ -68,7 +76,14 @@ export const McpCatalogCard: React.FC<Props> = ({ servers, onNote, onError }) =>
                     <View style={styles.grow}>
                       <Text style={[styles.rowTitle, { color: colors.text }]}>{entry.name}</Text>
                       <Text style={[styles.note, { color: colors.textSecondary }]}>{entry.description}</Text>
+                      <Text style={[styles.note, { color: colors.textMuted }]} testID={`mcp-catalog-labels-${entry.id}`}>{entry.authLabels.join(' · ')}</Text>
                       <Text style={[styles.note, { color: colors.textMuted }]}>{entry.authNote}</Text>
+                      <Text style={[styles.note, { color: colors.textMuted }]} testID={`mcp-catalog-details-${entry.id}`}>
+                        {`Terms: ${entry.terms.replace(/^https?:\/\//, '')} · Limits: ${entry.quota} · Speed: ${entry.latency} · Data sent: ${entry.dataSensitivity}`}
+                      </Text>
+                      <Text style={[styles.note, { color: colors.textMuted }]} testID={`mcp-catalog-credential-${entry.id}`}>
+                        {entry.credentialNote ?? credentialDescription(entry)} · Works on: {entry.platforms.join(', ')}
+                      </Text>
                     </View>
                     {busy
                       ? <ActivityIndicator size="small" color={colors.primary} />

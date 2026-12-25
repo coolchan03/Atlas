@@ -40,6 +40,8 @@ import { CHECKPOINT_TOOL_IDS, runCheckpointTool } from './checkpointTool';
 import { SSH_TOOL_IDS, runSshTool } from '../../remote/sshTool';
 import { X_SEARCH_TOOL_IDS, runXSearchTool } from './xSearch';
 import { EXPORT_TRAJECTORY_TOOL_IDS, runExportTrajectoryTool } from './exportTrajectoryTool';
+import { currentTarget } from '../../platform/featureSupport';
+import { toolUnavailableReason } from '../../platform/toolAvailability';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string; attachments?: ToolAttachment[] }): ToolResult {
   const durationMs = Date.now() - start;
@@ -66,6 +68,10 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   // Off-grid mode is enforced here, where tools actually run, not only when a
   // chat builds its tool list (remote providers, learning and other callers too).
   if (call.signal?.aborted) throw new Error(`The "${call.name}" tool was cancelled before it ran.`);
+  // Platform availability is checked again here, at the execution boundary (audit F22), so a stale saved tool
+  // list or a direct call cannot run a tool this build cannot execute.
+  const blocked = toolUnavailableReason(call.name, currentTarget());
+  if (blocked) throw new Error(blocked);
   if (NETWORK_TOOLS.includes(call.name) && offGridOn()) {
     return 'Off-grid mode is on, so internet tools are off. Answer from the offline library and what you know, and say the answer was not checked online.';
   }
@@ -76,6 +82,7 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   if (CHECKPOINT_TOOL_IDS.has(call.name)) return runCheckpointTool(call.name, call.arguments ?? {});
   if (SSH_TOOL_IDS.has(call.name)) return runSshTool(call.name, call.arguments ?? {});
   if (X_SEARCH_TOOL_IDS.has(call.name)) return runXSearchTool(call.arguments ?? {});
+  if (call.name === 'agent_reach') return (await import('../../agentReach/agentReach')).runAgentReachTool(call.arguments ?? {}, call.signal);
   if (EXPORT_TRAJECTORY_TOOL_IDS.has(call.name)) return runExportTrajectoryTool(call.arguments ?? {}, call.context?.conversationId);
   if (call.name === 'write_book' || call.name === 'start_long_run') {
     return (await import('../../assistant/longTaskTools')).runLongTaskTool(call.name, call.arguments ?? {}, call.context);
@@ -101,7 +108,11 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   if (ROLE_TOOL_IDS.has(call.name)) return runRoleTool(call.name, call.arguments ?? {});
   if (STORY_BIBLE_TOOL_IDS.has(call.name)) return runStoryBibleTool(call);
   if (call.name === 'queue_for_approval') return (await import('../approvals/approvalQueue')).queueForApproval(call.arguments ?? {});
-  if (call.name === 'run_shell') return (await import('./shellTool')).runShellTool(call.arguments ?? {});
+  if (call.name === 'run_shell') {
+    const shell = await import('./shellTool');
+    if (!shell.shellAvailable()) throw new Error('This build cannot run the run_shell tool: it needs the Windows desktop host.');
+    return shell.runShellTool(call.arguments ?? {});
+  }
   if (call.name === 'git_pull_request') return (await import('../../coding/gitStepsTool')).runGitPullRequestTool(call.arguments ?? {}, call.context?.conversationId);
   if (call.name === 'capture_api') return (await import('../../coding/reverseApiTool')).runReverseApiTool(call.arguments ?? {});
   if (call.name === 'edit_pdf') return (await import('../../pdfEdit/pdfEditTool')).runPdfEditTool(call.arguments ?? {});

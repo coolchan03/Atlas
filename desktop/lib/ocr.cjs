@@ -92,7 +92,9 @@ try {
   $langs = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object { [string]$_.LanguageTag })
   [pscustomobject]@{ ok = $true; engine = 'windows-media-ocr'; language = [string]$engine.RecognizerLanguage.LanguageTag; languages = $langs; maxImageDimension = [int][Windows.Media.Ocr.OcrEngine]::MaxImageDimension; sample = $read } | ConvertTo-Json -Depth 4 -Compress
 } catch {
-  [pscustomobject]@{ ok = $false; engine = 'windows-media-ocr'; error = [string]$_.Exception.Message } | ConvertTo-Json -Compress
+  $langs = @()
+  try { $langs = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object { [string]$_.LanguageTag }) } catch { }
+  [pscustomobject]@{ ok = $false; engine = 'windows-media-ocr'; error = [string]$_.Exception.Message; languages = $langs } | ConvertTo-Json -Depth 4 -Compress
 } finally {
   Remove-Item -LiteralPath $sample -ErrorAction SilentlyContinue
 }
@@ -168,7 +170,7 @@ async function probe({ language = '', run = runPs } = {}) {
   if (!customRun && cachedProbe && cachedProbe.language === wanted && Date.now() - cachedProbe.at < PROBE_CACHE_MS) return cachedProbe.value;
   let value;
   if (!customRun && process.platform !== 'win32') {
-    value = { ok: false, engine: 'windows-media-ocr', error: 'Windows text reading is only available on Windows.' };
+    value = { ok: false, engine: 'windows-media-ocr', error: 'Windows text reading is only available on Windows.', code: 'OCR_PLATFORM_UNSUPPORTED' };
   } else {
     try {
       const result = await run(PROBE_SCRIPT, { language: wanted }, { timeoutMs: 30000 });
@@ -178,15 +180,25 @@ async function probe({ language = '', run = runPs } = {}) {
       } else if (json.ok === true) {
         const sample = String(json.sample || '');
         if (!/atlas/i.test(sample)) {
-          value = { ok: false, engine: String(json.engine || 'windows-media-ocr'), error: 'Windows text recognition did not read the test picture. Check that its OCR language matches the system language.' };
+          value = { ok: false, engine: String(json.engine || 'windows-media-ocr'), error: 'Windows text recognition did not read the test picture. Check that its OCR language matches the system language.', code: 'OCR_READ_FAILED' };
         } else {
           value = { ok: true, engine: String(json.engine || 'windows-media-ocr'), language: String(json.language || ''), ...(Array.isArray(json.languages) ? { languages: json.languages.map(String) } : {}), ...(Number(json.maxImageDimension) ? { maxImageDimension: Number(json.maxImageDimension) } : {}) };
         }
       } else {
-        value = { ok: false, engine: String(json.engine || 'windows-media-ocr'), error: String(json.error || 'Windows text recognition did not start.') };
+        const message = String(json.error || 'Windows text recognition did not start.');
+        const missingLanguage = /no text recognition language|no .* language installed|RecognizerLanguage/i.test(message);
+        value = {
+          ok: false, engine: String(json.engine || 'windows-media-ocr'), error: message,
+          code: missingLanguage ? 'OCR_NO_LANGUAGE' : 'OCR_NATIVE_FAILED',
+          ...(Array.isArray(json.languages) ? { languages: json.languages.map(String) } : {}),
+        };
       }
     } catch (error) {
-      value = { ok: false, engine: 'windows-media-ocr', error: String(error && error.message || error) };
+      const message = String(error && error.message || error);
+      value = {
+        ok: false, engine: 'windows-media-ocr', error: message,
+        code: /no text recognition language|language installed/i.test(message) ? 'OCR_NO_LANGUAGE' : 'OCR_NATIVE_FAILED',
+      };
     }
   }
   if (!customRun) cachedProbe = { language: wanted, at: Date.now(), value };

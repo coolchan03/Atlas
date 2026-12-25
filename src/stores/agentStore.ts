@@ -15,6 +15,7 @@ import { AGENT_LESSONS_CHARS, relevantLessons } from '../learning/experts';
 import { neutralizePhoneClaims } from '../agents/sessionFacts';
 import { registerActiveAgentOverrides } from '../agents/activeAgentOverrides';
 import { registerAgentModelRuntime } from '../agents/agentModelRuntime';
+import { findAgentCleanupPlan, type AgentCleanupSummary } from '../agents/agentCleanup';
 
 export { isHiddenAgent, isPal } from '../agents/agentRules';
 
@@ -300,6 +301,8 @@ interface AgentState {
   updateAgent: (id: string, updates: Partial<Omit<Agent, 'id' | 'createdAt' | 'updatedAt'>>) => void;
   /** Deletes an agent safely: archive keeps old chats working, reassign or default moves them explicitly. */
   deleteAgent: (id: string, options?: DeleteAgentOptions) => void;
+  /** Removes duplicate and archived-copy agents, merges their facts and moves chats to the kept copy. */
+  cleanupAgentDuplicates: () => AgentCleanupSummary;
   /** Brings an archived agent back into the active list. */
   restoreAgent: (id: string) => Agent | undefined;
   setActiveAgent: (id: string | null) => void;
@@ -357,6 +360,23 @@ export const useAgentStore = create<AgentState>()(
           const next = mode === 'reassign' && options?.reassignTo && remaining.some((x) => x.id === options.reassignTo) ? options.reassignTo : null;
           chats.reassignConversations(id, next);
         } catch (skippedError) { logIgnored('agentStore.ts deleteAgent')(skippedError); }
+      },
+      cleanupAgentDuplicates: () => {
+        const state = get();
+        const plan = findAgentCleanupPlan(state.agents, state.archivedAgents);
+        const summary = plan.summary;
+        if (!summary.changed) return summary;
+        try {
+          const chats = require('./storeRefs').chatStoreRef().getState() as { reassignConversations?: (from: string, to: string | null) => void };
+          // Chats can point at an active agent or at an archived snapshot (archive mode), so move both.
+          for (const [from, keeper] of Object.entries(summary.mergedInto)) {
+            if (keeper && keeper !== from) chats.reassignConversations?.(from, keeper);
+          }
+        } catch (skippedError) { logIgnored('agentStore.ts cleanupAgentDuplicates')(skippedError); }
+        const activeAgentId = state.activeAgentId && summary.mergedInto[state.activeAgentId]
+          ? summary.mergedInto[state.activeAgentId] : state.activeAgentId;
+        set({ agents: plan.agents, archivedAgents: plan.archivedAgents, activeAgentId });
+        return summary;
       },
       restoreAgent: (id) => {
         const archived = get().archivedAgents[id];
@@ -467,6 +487,8 @@ export const useAgentStore = create<AgentState>()(
             a.description = jake.description;
           }
         }
+        // Duplicate cleanup waits for the person's button or cleanupAgentDuplicates, because chats can point at
+        // archived snapshots and must move with them. Hydration keeps every saved copy so no chat loses its agent.
         return {
           ...current, ...p,
           // Old installs defaulted to Atlas without any user action. New installs use No agent.

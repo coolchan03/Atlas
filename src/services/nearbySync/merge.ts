@@ -4,6 +4,7 @@ import type { Agent } from '../../stores/agentStore';
 import type { ProjectBackupFile } from '../../atlasTools/projectBackupFiles';
 import type { Tombstones } from './tombstones';
 import type { AgentMemorySyncMap } from './memorySync';
+import { validateResolutions, type ResolutionLedger } from './conflictResolutions';
 
 /** Copy-on-conflict synchronization. Remote data is never allowed to erase a local edit. */
 export interface SyncSnapshot {
@@ -28,6 +29,8 @@ export interface SyncSnapshot {
   docs?: string[];
   /** API keys (remote AI servers, web search), from the keychain (secrets.ts). */
   secrets?: Record<string, { key: string; changedAt: number }>;
+  /** Settled conflict choices (item id to time), so a paired phone accepts the chosen version without a new fork. */
+  resolved?: ResolutionLedger;
   // Transport encrypts the whole message between paired devices; no model weights or lock PINs.
 }
 
@@ -196,6 +199,7 @@ export function validateSnapshot(value: unknown): SyncSnapshot {
       obj.projects.length > 1000 || obj.conversations.length > 20000 || obj.agents.length > 1000) {
     throw new Error('Unsupported or damaged Atlantis sync payload.');
   }
+  if (obj.resolved !== undefined) return { ...obj, resolved: validateResolutions(obj.resolved) } as SyncSnapshot;
   return obj as SyncSnapshot;
 }
 

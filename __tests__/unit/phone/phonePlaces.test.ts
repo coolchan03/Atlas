@@ -35,6 +35,13 @@ describe('phone More places', () => {
     for (const p of [...PHONE_PLACES, ...PHONE_SETTINGS]) expect(!!(p.tab || p.screen)).toBe(true);
   });
 
+  it('opens installed model management in the Models hub, not a separate manager screen', () => {
+    const installed = PHONE_PLACES.find((p) => p.id === 'model-manager');
+    expect(installed?.screen).toBe('ModelHub');
+    expect(installed?.params).toEqual({ tab: 'installed' });
+    expect(PHONE_PLACES.some((p) => p.screen === 'ModelManager')).toBe(false);
+  });
+
   it('search matches every typed word in the title or description', () => {
     expect(ids(matchPlaces(PHONE_PLACES, 'memory'))).toEqual(['knowledge']);
     expect(ids(matchPlaces(PHONE_PLACES, '  '))).toEqual(ids(PHONE_PLACES));

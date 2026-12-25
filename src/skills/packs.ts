@@ -20,47 +20,63 @@ const cpaRaw = require('./packs/cpa.json') as PackSkill[];
 const bookkeepingRaw = require('./packs/bookkeeping.json') as PackSkill[];
 const openaccountantRaw = require('./packs/openaccountant.json') as PackSkill[];
 const financeskillsRaw = require('./packs/financeskills.json') as PackSkill[];
-const taxfilerRaw = require('./packs/taxfiler.json') as PackSkill[];
-const leadresearchRaw = require('./packs/leadresearch.json') as PackSkill[];
 const b2boutreachRaw = require('./packs/b2boutreach.json') as PackSkill[];
 const invoiceorganizerRaw = require('./packs/invoiceorganizer.json') as PackSkill[];
 
-/** Drops the build-only fields and attaches the shared Easel reference files named by a skill. */
-function resolvePack(raw: PackSkill[]): ParsedSkill[] {
+/** License and source of each bundled pack, matching ATTRIBUTION.md and the license inventory. */
+const PACK_META: Record<string, { license: string; source: string }> = {
+  'lead-finder': { license: 'MIT', source: 'alexgodlewski/ai-skills' },
+  social: { license: 'MIT', source: 'social-media-skills/skills' },
+  sellbird: { license: 'AGPL-3.0', source: 'ethanplusai/sellbird' },
+  easel: { license: 'Apache-2.0', source: 'ZJU-REAL/Easel' },
+  socialcrawl: { license: 'MIT', source: 'socialcrawl/skills' },
+  benai: { license: 'MIT', source: 'BenAIOS/benai-skills' },
+  profilespider: { license: 'MIT', source: 'spiralcrew-ou/profilespider-agent-skills' },
+  tidyflow: { license: 'MIT', source: 'tidyflowhq/accounting-firm-skills' },
+  cpa: { license: 'MIT', source: 'adoptai/cpa-skills' },
+  bookkeeping: { license: 'MIT', source: 'Receiptor-AI/bookkeeping-skills' },
+  openaccountant: { license: 'MIT', source: 'openaccountant/skills' },
+  financeskills: { license: 'MIT', source: 'GAJETOso/financeskills' },
+  b2boutreach: { license: 'MIT', source: 'microsoft/cat-agent-skills' },
+  invoiceorganizer: { license: 'MIT', source: 'CommandCodeAI/agent-skills' },
+};
+
+/** Drops the build-only fields and attaches the shared Easel reference files and pack license metadata. */
+function resolvePack(raw: PackSkill[], pack: string): ParsedSkill[] {
+  const meta = PACK_META[pack];
   return raw.map((entry) => {
     const { shared, source: _source, ...skill } = entry;
-    if (!shared?.length) return skill;
+    const origin = _source ? `${meta.source} (${_source})` : meta.source;
+    const tagged: ParsedSkill = { ...skill, license: meta.license, source: origin };
+    if (!shared?.length) return tagged;
     const sharedFiles: SkillResource[] = shared
       .filter((key) => typeof easelShared[key] === 'string')
       .map((key) => ({ name: `shared/${key}`, text: easelShared[key] }));
-    const first = skill.resources?.[0];
-    if (!first && sharedFiles.length === Object.keys(easelShared).length) return { ...skill, resources: sharedFiles };
-    return { ...skill, resources: [...(skill.resources ?? []), ...sharedFiles] };
+    const first = tagged.resources?.[0];
+    if (!first && sharedFiles.length === Object.keys(easelShared).length) return { ...tagged, resources: sharedFiles };
+    return { ...tagged, resources: [...(tagged.resources ?? []), ...sharedFiles] };
   });
 }
 
-export const LEAD_FINDER_SKILLS = resolvePack(leadFinderRaw);
-export const SOCIAL_SKILLS = resolvePack(socialRaw);
-export const SELLBIRD_SKILLS = resolvePack(sellbirdRaw);
-export const EASEL_SKILLS = resolvePack(easelRaw);
-export const SOCIALCRAWL_SKILLS = resolvePack(socialcrawlRaw);
-export const BENAI_SKILLS = resolvePack(benaiRaw);
-export const PROFILESPIDER_SKILLS = resolvePack(profilespiderRaw);
-export const TIDYFLOW_SKILLS = resolvePack(tidyflowRaw);
-export const CPA_SKILLS = resolvePack(cpaRaw);
-export const BOOKKEEPING_SKILLS = resolvePack(bookkeepingRaw);
-export const OPENACCOUNTANT_SKILLS = resolvePack(openaccountantRaw);
-export const FINANCESKILLS = resolvePack(financeskillsRaw);
-export const TAXFILER_SKILLS = resolvePack(taxfilerRaw);
-export const LEADRESEARCH_SKILLS = resolvePack(leadresearchRaw);
-export const B2BOUTREACH_SKILLS = resolvePack(b2boutreachRaw);
-export const INVOICEORGANIZER_SKILLS = resolvePack(invoiceorganizerRaw);
+export const LEAD_FINDER_SKILLS = resolvePack(leadFinderRaw, 'lead-finder');
+export const SOCIAL_SKILLS = resolvePack(socialRaw, 'social');
+export const SELLBIRD_SKILLS = resolvePack(sellbirdRaw, 'sellbird');
+export const EASEL_SKILLS = resolvePack(easelRaw, 'easel');
+export const SOCIALCRAWL_SKILLS = resolvePack(socialcrawlRaw, 'socialcrawl');
+export const BENAI_SKILLS = resolvePack(benaiRaw, 'benai');
+export const PROFILESPIDER_SKILLS = resolvePack(profilespiderRaw, 'profilespider');
+export const TIDYFLOW_SKILLS = resolvePack(tidyflowRaw, 'tidyflow');
+export const CPA_SKILLS = resolvePack(cpaRaw, 'cpa');
+export const BOOKKEEPING_SKILLS = resolvePack(bookkeepingRaw, 'bookkeeping');
+export const OPENACCOUNTANT_SKILLS = resolvePack(openaccountantRaw, 'openaccountant');
+export const FINANCESKILLS = resolvePack(financeskillsRaw, 'financeskills');
+export const B2BOUTREACH_SKILLS = resolvePack(b2boutreachRaw, 'b2boutreach');
+export const INVOICEORGANIZER_SKILLS = resolvePack(invoiceorganizerRaw, 'invoiceorganizer');
 
 /** The accounting and tax packs: the skills the built-in Accountant agent specialises in. */
 export const ACCOUNTANT_PACK_SKILLS: ParsedSkill[] = [
   ...CPA_SKILLS,
   ...BOOKKEEPING_SKILLS,
-  ...TAXFILER_SKILLS,
   ...TIDYFLOW_SKILLS,
   ...OPENACCOUNTANT_SKILLS,
   ...FINANCESKILLS,
@@ -79,8 +95,6 @@ export const PACK_SKILLS: ParsedSkill[] = [
   ...BOOKKEEPING_SKILLS,
   ...OPENACCOUNTANT_SKILLS,
   ...FINANCESKILLS,
-  ...TAXFILER_SKILLS,
-  ...LEADRESEARCH_SKILLS,
   ...B2BOUTREACH_SKILLS,
   ...INVOICEORGANIZER_SKILLS,
 ];
@@ -96,8 +110,6 @@ export const CPA_SKILL_NAMES = CPA_SKILLS.map((s) => s.name);
 export const BOOKKEEPING_SKILL_NAMES = BOOKKEEPING_SKILLS.map((s) => s.name);
 export const OPENACCOUNTANT_SKILL_NAMES = OPENACCOUNTANT_SKILLS.map((s) => s.name);
 export const FINANCESKILLS_NAMES = FINANCESKILLS.map((s) => s.name);
-export const TAXFILER_SKILL_NAMES = TAXFILER_SKILLS.map((s) => s.name);
-export const LEADRESEARCH_SKILL_NAMES = LEADRESEARCH_SKILLS.map((s) => s.name);
 export const B2BOUTREACH_SKILL_NAMES = B2BOUTREACH_SKILLS.map((s) => s.name);
 export const INVOICEORGANIZER_SKILL_NAMES = INVOICEORGANIZER_SKILLS.map((s) => s.name);
 export const ACCOUNTANT_SKILL_NAMES = ACCOUNTANT_PACK_SKILLS.map((s) => s.name);

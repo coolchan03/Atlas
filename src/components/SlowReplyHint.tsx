@@ -23,6 +23,7 @@ export const SlowReplyHint: React.FC = () => {
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
   const modelId = useAppStore((s) => s.downloadedModels.find((m) => m.id === s.activeModelId && m.engine === 'llama')?.id ?? null);
+  const showUsage = !!useAppStore((s) => s.settings.showGenerationDetails);
   const speed = useSpeedStats((s) => (modelId ? s.byModel[modelId] : undefined));
   const tuned = useTuned((s) => !!(modelId && s.at[modelId]));
   const dismissed = useSlowHint((s) => !!(modelId && s.off[modelId]));
@@ -71,7 +72,7 @@ export const SlowReplyHint: React.FC = () => {
   return (
     <View style={styles.row} testID="slow-reply-hint">
       <Icon name="zap" size={11} color={colors.textMuted} />
-      <Text style={[styles.text, { color: colors.textMuted }]}>Replies are slow here ({speed!.decode.toFixed(1)} tok/s){cause ? `: ${cause.text}.` : '.'}</Text>
+      <Text style={[styles.text, { color: colors.textMuted }]}>Replies are slow here{showUsage ? ` (${speed!.decode.toFixed(1)} tok/s)` : ''}{cause ? `: ${cause.text}.` : '.'}</Text>
       {!!fix && (
         <TouchableOpacity onPress={() => { useAppStore.getState().updateSettings(fix.patch); setCause(null); }} accessibilityLabel={fix.label} testID="slow-reply-hint-fix">
           <Text style={[styles.text, { color: colors.primary }]}>{fix.label}</Text>

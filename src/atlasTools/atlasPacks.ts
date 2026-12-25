@@ -5,6 +5,7 @@ import { ATLAS_REPO } from '../constants';
 import { importZipFromPath, MANIFEST_NAME, type PackManifest, type PackResult } from './packImport';
 import { missingTierSubjects, packsForTier, type TierId } from './emergencyTiers';
 import { HUE } from '../design/hues';
+import { isPickerCanceled, pickSavedName } from '../utils/savePicker';
 const ATLAS_LIBRARY_PROJECT = 'Atlas - Library';
 
 export interface AtlasPack { name: string; label: string; size: number; url: string; updated: string }
@@ -94,11 +95,11 @@ export async function saveTierToDrive(tier: TierId, packs: AtlasPack[], onProgre
     onProgress('Putting the packs into one file…');
     await RNFS.unlink(out).catch(() => undefined);
     await zip(stage, out);
-    const { saveDocuments } = require('@react-native-documents/picker');
-    const [saved] = await saveDocuments({ sourceUris: [`file://${out}`], mimeType: 'application/zip', fileName: `Atlas-Emergency-${tier}.zip`, copy: true });
-    return saved?.name ?? `Atlas-Emergency-${tier}.zip`;
+    const { saveDocuments } = require('@react-native-documents/picker') as typeof import('@react-native-documents/picker');
+    const fileName = `Atlas-Emergency-${tier}.zip`;
+    return await pickSavedName(saveDocuments({ sourceUris: [`file://${out}`], mimeType: 'application/zip', fileName, copy: true }), fileName);
   } catch (e: any) {
-    if (e?.code === 'OPERATION_CANCELED') return null;
+    if (isPickerCanceled(e)) return null;
     throw e;
   } finally {
     RNFS.unlink(stage).catch(() => undefined);

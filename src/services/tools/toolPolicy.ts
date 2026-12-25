@@ -27,7 +27,7 @@ const EDIT_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 
 const EXECUTE_TOOLS = new Set(['run_code', 'run_checks', 'check_page', 'run_shell', 'debug_code', 'ssh_exec', 'ssh_transfer']);
 
 const NETWORK_TOOLS = new Set([
-  'web_search', 'read_url', 'browse_open', 'browse_read', 'browse_scroll', 'browse_back', 'find_image', 'science_data', 'drug_label',
+  'web_search', 'agent_reach', 'read_url', 'browse_open', 'browse_read', 'browse_scroll', 'browse_back', 'find_image', 'science_data', 'drug_label',
   'case_status', 'source_updates', 'standards_check', 'add_source', 'youtube_transcript', 'x_search',
 ]);
 

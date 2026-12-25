@@ -9,7 +9,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RoleRunner, type RoleLedger, type RoleRunState } from './roleRunner';
 import { makeStepExecutor } from './roleStep';
 import { alertRoleChange } from './roleAlerts';
-import { clipFlowText, createOrResumeFlowJob, updateFlowJob } from '../execution/flowJobs';
+import { clipFlowText, createOrResumeFlowJobResult, updateFlowJob } from '../execution/flowJobs';
+import { LedgerUnavailableError } from '../execution/ledgerCore';
 import type { DurableJob, JobStatus } from '../execution/types';
 
 const STORAGE_KEY = 'atlas.roleRunner.v1';
@@ -59,14 +60,16 @@ function ledgerPatch(state: RoleRunState): Partial<DurableJob> {
 export const roleLedger: RoleLedger = {
   async begin(profile, goals) {
     const id = `role:${profile.id}:${Date.now().toString(36)}`;
-    const started = await createOrResumeFlowJob({
+    const started = await createOrResumeFlowJobResult({
       id, kind: 'role', title: `Role: ${profile.name} (${goals.length} task${goals.length === 1 ? '' : 's'})`,
       budget: { maxSteps: profile.limits.maxActions, maxDurationMs: profile.limits.maxMinutes * 60_000 },
     });
-    return started ?? id;
+    if (!started.ok) throw new LedgerUnavailableError(started.error, started.code);
+    return started.jobId;
   },
   async sync(jobId, state) {
-    await updateFlowJob(jobId, ledgerPatch(state));
+    const updated = await updateFlowJob(jobId, ledgerPatch(state));
+    if (!updated.ok) throw new LedgerUnavailableError(updated.error, updated.code);
   },
 };
 

@@ -20,6 +20,7 @@ import { isScreenShown } from '../platform/featureSupport';
 import { useShellNav } from '../design/useShellNav';
 import { tabTopEdges } from '../phone/tabTopEdges';
 import { startAgentChat } from '../chats/startAgentChat';
+import { AgentCleanupCard } from './AgentCleanupCard';
 
 const ATLAS_FALLBACK = { id: ATLAS_AGENT_ID, name: 'Atlas' };
 type AgentView = 'portrait' | 'compact';
@@ -142,6 +143,7 @@ export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: Reac
         ]} />}
 
         {isScreenShown('AtlasHub') && <AtlasCard agent={atlas} active={activeAgentId === ATLAS_AGENT_ID} onAsk={() => chatWith(ATLAS_AGENT_ID)} />}
+        <AgentCleanupCard />
 
         <TextInput testID="agent-search" value={query} onChangeText={setQuery} placeholder="Find an agent" placeholderTextColor={colors.textMuted}
           accessibilityLabel="Find an agent" style={[styles.search, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('md', shape.radius) }]} />

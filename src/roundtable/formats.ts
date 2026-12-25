@@ -16,23 +16,23 @@ export const ROUNDTABLE_FORMATS: RoundtableFormat[] = [
   {
     id: 'debate', label: 'Debate', blurb: 'Two sides argue, answer each other, and a judge scores the evidence.',
     topicHint: 'A question with two sides, e.g. Should cities ban cars downtown?',
-    rules: `This is a debate. Disagree where it is reasonable to, answer the other side's last point directly, and never concede the whole case. ${PLAIN}`,
-    defaultRounds: 3, maxRounds: 6,
+    rules: `This is a formal policy debate on a yes/no motion. Treat the topic as a motion: Pro argues yes and has the burden of proof; Con argues no. Follow the usual rules of debate: take turns; answer the strongest point the other side just made; support claims with honest evidence and examples; say when you are unsure; never invent facts, quotes or statistics; do not introduce new arguments in closing statements; no personal attacks; stay on the motion. If the prompt lists required points for your side, you must say each one word for word or very close before the debate ends. ${PLAIN}`,
+    defaultRounds: 3, maxRounds: 10,
     roles: () => [
-      { id: 'pro', name: 'Pro', persona: 'You argue FOR the position in the topic. You are sharp, fair and specific.' },
-      { id: 'con', name: 'Con', persona: 'You argue AGAINST the position in the topic. You are sharp, fair and specific.' },
-      { id: 'judge', name: 'Judge', persona: 'You are a fair judge with no side. You judge only the quality of evidence and reasoning given in the debate, never your own opinion of the topic.' },
+      { id: 'pro', name: 'Pro', persona: 'You argue FOR the motion in the topic. You are sharp, fair and specific.' },
+      { id: 'con', name: 'Con', persona: 'You argue AGAINST the motion in the topic. You are sharp, fair and specific.' },
+      { id: 'judge', name: 'Judge', persona: 'You are a fair judge with no side. You judge only how well each side met the burden of proof, answered the other side and supported its claims in this debate, never your own opinion of the topic.' },
     ],
     plan: (rounds) => [
-      say('pro', 'Opening: state your position and your two strongest reasons.'),
-      say('con', 'Opening: state your position and your two strongest reasons.'),
+      say('pro', 'Opening: state your position on the motion and your two strongest reasons.'),
+      say('con', 'Opening: state your position on the motion and your two strongest reasons.'),
       ...times(Math.max(0, rounds - 1), () => [
         say('pro', "Rebuttal: answer the other side's strongest point directly, then add one new argument."),
         say('con', "Rebuttal: answer the other side's strongest point directly, then add one new argument."),
       ]),
-      say('pro', 'Closing: in two sentences, say why the evidence favours you.', { closing: true }),
-      say('con', 'Closing: in two sentences, say why the evidence favours you.', { closing: true }),
-      say('judge', 'Give the verdict. Begin with "Verdict: Pro", "Verdict: Con" or "Verdict: Draw", then give the two decisive reasons, and name the best single argument made by each side.', { closing: true, sentences: 6 }),
+      say('pro', 'Closing: do not add new arguments. In two sentences, say why the evidence and rebuttals favour your side.', { closing: true }),
+      say('con', 'Closing: do not add new arguments. In two sentences, say why the evidence and rebuttals favour your side.', { closing: true }),
+      say('judge', 'Give the verdict under the usual debate rules: burden of proof, direct clash, quality of evidence and reasoning, and unanswered arguments. The engine\'s required-point check is authoritative: do not say a side made a required point that the engine marked NOT SAID. Begin with "Verdict: Pro", "Verdict: Con" or "Verdict: Draw", then give the two decisive reasons, and name the best single argument made by each side. If a required point was not said, say so.', { closing: true, sentences: 7 }),
     ],
   },
   {

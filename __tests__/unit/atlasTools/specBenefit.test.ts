@@ -21,7 +21,7 @@ describe('speculative decoding benefit', () => {
 
   it('is learned from real replies, tagged by whether it was running, and ignores short replies and impossible speeds', () => {
     useAppStore.setState({ activeModelId: 'gemma' });
-    const reply = (drafting: boolean, perSecond: number, n = 80) => recordLlamaTimings({ timings: { predicted_per_second: perSecond, predicted_n: n } }, undefined, drafting);
+    const reply = (drafting: boolean, perSecond: number, n = 80) => recordLlamaTimings({ timings: { predicted_per_second: perSecond, predicted_n: n } }, { drafting });
     for (let i = 0; i < 3; i++) { reply(false, 5); reply(true, 8); }
     reply(true, 99, 10); // too short to time
     reply(true, 99999); // not a speed

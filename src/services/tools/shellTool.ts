@@ -5,8 +5,9 @@
  */
 import type { ToolDefinition } from './types';
 import { folderForCommand } from '../../coding/workFolder';
-import { currentTarget } from '../../platform/featureSupport';
-import { decideShell, useShellPolicy } from './shellPolicy';
+import { currentTarget, type BuildTarget } from '../../platform/featureSupport';
+import { toolAvailableOnTarget } from '../../platform/toolAvailability';
+import { decideShell, isElevatedShellCommand, useShellPolicy } from './shellPolicy';
 
 type ShellReply = { code?: number; output?: string; truncated?: boolean; stopped?: boolean; timedOut?: boolean; __err?: { message: string } };
 type ShellHost = { shell?: {
@@ -21,12 +22,12 @@ const host = (): ShellHost | undefined => (globalThis as { atlasHost?: ShellHost
 /** True when this build can run shell commands (the Windows app). */
 export const shellAvailable = (): boolean => typeof host()?.shell?.run === 'function';
 
-/** True when this build offers the tool: a Windows-only tool is hidden on Android and the web, a browser tool is hidden on the plain web build (no WebView the agent can drive), and a phone calendar tool is hidden where there is no phone calendar. */
-export const toolOfferedHere = (tool: ToolDefinition): boolean => {
+/** True when this build offers the tool: the capability registry says its operations are available, a Windows-only tool needs the desktop shell host, a browser tool is hidden on the plain web build (no WebView the agent can drive), and a phone calendar tool is hidden where there is no phone calendar. */
+export const toolOfferedHere = (tool: ToolDefinition, target: BuildTarget = currentTarget()): boolean => {
   if (tool.windowsOnly && !shellAvailable()) return false;
-  if (tool.needsWebView && currentTarget() === 'web') return false;
-  if (tool.deviceCalendar && currentTarget() !== 'android') return false;
-  return true;
+  if (!toolAvailableOnTarget(tool.id, target)) return false;
+  if (tool.needsWebView && target === 'web') return false;
+  return !(tool.deviceCalendar && target !== 'android');
 };
 
 const REPLY_CHARS = 8000;
@@ -42,6 +43,9 @@ export async function runShellTool(args: Record<string, unknown>): Promise<strin
 export async function runShellCommand(command: string, folder?: string): Promise<string> {
   const run = host()?.shell?.run;
   if (!run) return 'Shell commands only run in the Windows app.';
+  if (isElevatedShellCommand(command)) {
+    return 'The command did not run. Elevated commands that ask for administrator rights or another account are not allowed.';
+  }
   const { mode, allowed } = useShellPolicy.getState();
   const decision = decideShell(mode, allowed, command);
   if (!decision.allowed) return `The command did not run. ${decision.reason}`;

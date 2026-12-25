@@ -148,9 +148,10 @@ describe('ChatsListScreen Spotlight Integration', () => {
         useAppStore.getState().addDownloadedModel(createDownloadedModel());
       });
 
-      const { getByLabelText, getByTestId } = renderScreen();
+      const { getAllByLabelText, getByTestId } = renderScreen();
       expect(getByTestId('new-chat-fab')).toBeTruthy();
-      expect(getByLabelText('New chat')).toBeTruthy();
+      expect(getAllByLabelText('New chat').length).toBe(2);
+      expect(getByTestId('chats-new-chat-header')).toBeTruthy();
     });
   });
 });

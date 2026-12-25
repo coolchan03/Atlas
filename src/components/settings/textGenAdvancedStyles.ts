@@ -25,6 +25,11 @@ export const createTextGenAdvancedStyles = (colors: ThemeColors) => ({
     color: colors.textSecondary,
     lineHeight: 18,
   },
+  note: {
+    marginTop: -SPACING.sm,
+    marginBottom: SPACING.lg,
+    color: colors.textMuted,
+  },
   buttons: {
     flexDirection: 'row' as const,
     flexWrap: 'wrap' as const,

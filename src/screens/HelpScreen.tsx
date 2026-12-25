@@ -11,6 +11,7 @@ import { agentHelpBody, browserHelpBody } from '../assistant/agentModeCopy';
 import { codingHelpBody } from '../coding/codingModeCopy';
 import { currentTarget } from '../platform/featureSupport';
 import { RuntimeCapabilityPanel } from '../capabilities/RuntimeCapabilityPanel';
+import { formatBuildStampLines, getBuildStamp } from '../utils/buildStamp';
 
 /** What Agent mode can do here, named on the Start here card. */
 function startHelpBody(): string {
@@ -31,7 +32,7 @@ const SECTIONS: Array<{ id: string; icon: string; title: string; body: string; s
   { id: 'features', icon: 'check-circle', title: 'Feature tests', body: 'Feature tests ask the loaded model to use the main tools on this device and show what passed or failed. Open Feature tests here or from Self-check. The overnight review also checks study, memory, files, web search and reading a web page. Keep the app open during a run, and plug in the device for a long overnight run.', screen: 'QualityChecklist' },
   { id: 'skills', icon: 'zap', title: 'Skills', body: 'A skill is a short set of instructions in the open SKILL.md format. Import one file, a zip, or a skill pack with many skills at once in Settings, Skills. Start a message with /skill-name, or let the AI pick a skill that fits. Scripts inside a skill are never run.' },
   { id: 'mcp', icon: 'plug', title: 'MCP tool servers', body: 'MCP lets Atlantis use tools, resources and ready-made prompts from other apps and servers. Open Settings, MCP tool servers, add a server web address or paste a Claude/OpenClaw style JSON config. Press Sign in for servers that use browser sign-in, or paste an access token. A list of well-known servers such as Notion, Linear, GitHub, DeepWiki and Microsoft Learn lets you turn one on with a switch. The server lists its tools, and you can choose which tools each server offers. Every call asks for your yes first. Inputs go to that server, so only connect servers you trust. Local command servers work in the Windows app.', screen: 'McpServers' },
-  { id: 'backup', icon: 'save', title: 'Backup and sync', body: 'Backup and sync exports and restores all your data. Nearby sync keeps two devices in step; when both changed the same chat, a copy marked "sync conflict" is kept so nothing is lost, and the Sync conflicts screen lets you keep one or both.' },
+  { id: 'backup', icon: 'save', title: 'Backup and sync', body: 'Backup and sync exports and restores all your data. Nearby sync keeps two devices in step; when both changed the same chat, project or agent, sync keeps both versions so nothing is lost. Open Settings, Data, Storage & Sync, Sync conflicts, or Storage, Sync conflicts, to keep the original, use the copy or keep both.' },
   { id: 'privacy', icon: 'shield', title: 'What stays on this device', body: 'Chats, memories, skills, saved settings and MCP tokens stay in this app on this device. Incognito chats are never written to storage. Messages leave the device only when you use a remote model or server, open a website for the tool, or turn on sync. The tool audit log lists every tool call. You can copy or share logs and diagnostics from About.' },
   { id: 'help', icon: 'life-buoy', title: 'When something is wrong', body: 'Open Settings, Self-check to test models, storage, backup and the network. In About you can check for updates, copy diagnostics and share the logs. If a model is slow, try a smaller model or fewer tools for that chat.', screen: 'SelfCheck' },
 ];
@@ -56,6 +57,15 @@ export const HelpScreen: React.FC = () => {
       </View>
       <ScrollView contentContainerStyle={[styles.content, wide.column, wide.isWide && styles.wideGrid]}>
         <RuntimeCapabilityPanel fullWidth={wide.isWide} />
+        <View style={[styles.card, wide.isWide && styles.cardHalf]} testID="help-build-provenance">
+          <View style={styles.titleRow}>
+            <Icon name="git-commit" size={17} color={colors.primary} />
+            <Text style={[styles.title, { color: colors.text }]}>Build provenance</Text>
+          </View>
+          {formatBuildStampLines(getBuildStamp()).map((line) => (
+            <Text key={line} style={[styles.body, { color: colors.textSecondary }]}>{line}</Text>
+          ))}
+        </View>
         {SECTIONS.map((base) => ({
           ...base,
           body: base.id === 'agent' ? agentHelpBody() : base.id === 'browser' ? browserHelpBody() : base.id === 'coding' ? codingHelpBody() : base.id === 'start' ? startHelpBody() : base.body,

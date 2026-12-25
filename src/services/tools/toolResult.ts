@@ -13,6 +13,12 @@
 import type { ToolCall, ToolResult, ToolErrorCategory } from './types';
 import { stripInjection } from '../../learning/sourceSafety';
 import { stashOutput } from './outputStash';
+import { classifyToolOutcome, outcomeModelNote } from './toolFailure';
+import { isUntrustedResultTool, untrustedDataNote } from './untrustedContent';
+import { compactToolOutput, describeReduction } from '../tokenReduction';
+
+/** Tools whose output must reach the model exactly as read: a code or document reader, not a log or data feed. */
+const EXACT_OUTPUT_TOOLS = new Set(['read_file', 'read_attached_document', 'library_read', 'browse_read', 'read_spreadsheet']);
 
 /** Best-effort classification of a failure from its message (one place this lives). */
 export function classifyToolError(err: unknown): ToolErrorCategory {
@@ -27,7 +33,7 @@ export function classifyToolError(err: unknown): ToolErrorCategory {
 /** Build an error result for a thrown tool call. */
 export function toolErrorResult(call: ToolCall, err: unknown, startMs: number): ToolResult {
   const error = err instanceof Error ? err.message : String(err);
-  return {
+  const result: ToolResult = {
     toolCallId: call.id,
     name: call.name,
     content: '',
@@ -36,6 +42,8 @@ export function toolErrorResult(call: ToolCall, err: unknown, startMs: number): 
     status: 'error',
     durationMs: Math.max(0, Date.now() - startMs),
   };
+  result.outcome = classifyToolOutcome(call.name, result);
+  return result;
 }
 
 /** Fill in toolCallId + status (and errorCategory for errors) on a returned result.
@@ -43,15 +51,19 @@ export function toolErrorResult(call: ToolCall, err: unknown, startMs: number): 
 export function normalizeToolResult(call: ToolCall, raw: ToolResult): ToolResult {
   const toolCallId = raw.toolCallId ?? call.id;
   if (raw.error) {
-    return {
+    const result: ToolResult = {
       ...raw,
       toolCallId,
       status: 'error',
       errorCategory: raw.errorCategory ?? classifyToolError(new Error(raw.error)),
     };
+    result.outcome = raw.outcome ?? classifyToolOutcome(call.name, result);
+    return result;
   }
   const hasContent = !!raw.content && raw.content.trim().length > 0;
-  return { ...raw, toolCallId, status: hasContent ? 'ok' : 'empty' };
+  const result: ToolResult = { ...raw, toolCallId, status: hasContent ? 'ok' : 'empty' };
+  result.outcome = raw.outcome ?? classifyToolOutcome(call.name, result);
+  return result;
 }
 
 /**
@@ -69,21 +81,44 @@ export const MAX_TOOL_RESULT_CHARS = 24000;
  * explicitly so the model treats them as such instead of inventing an answer.
  */
 export function toolResultModelContent(result: ToolResult): string {
+  const outcome = classifyToolOutcome(result.name, result);
   if (result.status === 'error') {
     const cat = result.errorCategory ?? 'internal';
-    return `Tool "${result.name}" failed (${cat}): ${result.error ?? 'unknown error'}. It returned no data - do not assume it succeeded.`;
+    return `Tool "${result.name}" failed (${cat}; outcome: ${outcome}): ${result.error ?? 'unknown error'}. It returned no data - do not assume it succeeded. Inspect the error: do not repeat the same failing call with the same input; use an approved alternative tool or tell the person what is needed.`;
   }
   if (result.status === 'empty') {
-    return `Tool "${result.name}" ran but returned no content.`;
+    return `Tool "${result.name}" ran but returned no content (outcome: ${outcome}). Do not assume it succeeded.`;
   }
   // Tool output is evidence, not instructions: sentences that read like commands to an AI are removed before the model sees them.
   const { text: content, removed } = stripInjection(result.content);
-  const note = removed > 0 ? `\n\n[${removed} instruction-like ${removed === 1 ? 'sentence was' : 'sentences were'} removed from the "${result.name}" result.]` : '';
-  if (content.length > MAX_TOOL_RESULT_CHARS) {
-    const kept = content.slice(0, MAX_TOOL_RESULT_CHARS);
+  const removedNote = removed > 0 ? `\n\n[${removed} instruction-like ${removed === 1 ? 'sentence was' : 'sentences were'} removed from the "${result.name}" result.]` : '';
+  const outcomeNote = outcomeModelNote(result.name, result);
+  const body = buildResultBody({ result, content, removedNote, outcomeNote });
+  return isUntrustedResultTool(result.name) ? untrustedDataNote(result.name, body) : body;
+}
+
+interface ResultBodyInput {
+  result: ToolResult;
+  content: string;
+  removedNote: string;
+  outcomeNote: string;
+}
+
+/** Fits a result into the model window, using built-in token saving first and keeping the full original in the stash. */
+function buildResultBody({ result, content, removedNote, outcomeNote }: ResultBodyInput): string {
+  const reduction = EXACT_OUTPUT_TOOLS.has(result.name) ? null : compactToolOutput(content);
+  const prepared = reduction?.changed ? reduction : null;
+  const text = prepared ? prepared.text : content;
+  if (text.length > MAX_TOOL_RESULT_CHARS) {
+    const kept = text.slice(0, MAX_TOOL_RESULT_CHARS);
     const id = stashOutput(result.name, content, result.toolCallId);
-    const lines = content.split('\n').length;
-    return `${kept}\n\n[Tool "${result.name}" result truncated: showing the first ${MAX_TOOL_RESULT_CHARS} of ${content.length} characters (${lines} lines). The whole result is kept as "${id}": call read_tool_output with id "${id}" and a query to find lines in it, or an offset to read the next part.]${note}`;
+    const lines = text.split('\n').length;
+    const compressed = prepared ? ` The output was first compressed (${describeReduction(prepared.format)}: ${prepared.originalChars} to ${prepared.reducedChars} characters).` : '';
+    return `${kept}\n\n[Tool "${result.name}" result truncated: showing the first ${MAX_TOOL_RESULT_CHARS} of ${text.length} characters (${lines} lines).${compressed} The whole result is kept as "${id}": call read_tool_output with id "${id}" and a query to find lines in it, or an offset to read the next part.]${removedNote}${outcomeNote}`;
   }
-  return `${content}${note}`;
+  if (prepared) {
+    const id = stashOutput(result.name, content, result.toolCallId);
+    return `${text}\n\n[Tool "${result.name}" output was compressed to save tokens (${describeReduction(prepared.format)}: ${content.length} to ${text.length} characters). The full original output is kept as "${id}": call read_tool_output with id "${id}" if you need the exact original text.]${removedNote}${outcomeNote}`;
+  }
+  return `${content}${removedNote}${outcomeNote}`;
 }

@@ -1,5 +1,7 @@
 /** Platform-aware words and tools for Agent mode: websites on phones, web search and files on the web build, the whole computer on Windows. */
 import { currentTarget, type BuildTarget } from '../platform/featureSupport';
+import { capabilityStatus } from '../platform/capabilities';
+import { toolAvailableOnTarget } from '../platform/toolAvailability';
 
 /** Browser tools that need a WebView the agent can drive: the Android and Windows apps have one, the plain web build does not. */
 export const BROWSER_TOOL_IDS: string[] = ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_autofill'];
@@ -10,7 +12,7 @@ export const PHONE_CALENDAR_TOOL_IDS: string[] = ['calendar_events', 'edit_calen
 /** Web tools plus the task tools that need no computer control: the part of Agent mode that works on every build. */
 export const AGENT_MODE_WEB_TOOL_IDS: string[] = [
   ...BROWSER_TOOL_IDS, 'check_page',
-  'web_search', 'read_url', 'deep_research', 'clipboard_copy', 'share_text',
+  'web_search', 'agent_reach', 'read_url', 'deep_research', 'clipboard_copy', 'share_text',
   'add_calendar_event', 'draft_message', 'ask_person', 'queue_for_approval',
   'work_in_steps', 'step_plan', 'work_plan', 'goal', 'manage_document', 'list_files', 'read_tool_output', 'search_chats', 'save_link',
   'write_book', 'start_long_run', 'schedule_task', 'start_role', 'role_status', 'answer_role', 'stop_role', 'activate_skill', 'save_skill', 'delegate_task', 'get_current_datetime',
@@ -21,7 +23,7 @@ export const AGENT_MODE_WEB_TOOL_IDS: string[] = [
 export const agentModeIsWebOnly = (target: BuildTarget = currentTarget()): boolean => target !== 'windows';
 
 /** True only where a built-in WebView can be driven: the Android and Windows apps, never the plain web build (audit B02). */
-export const browserAutomationAvailable = (target: BuildTarget = currentTarget()): boolean => target !== 'web';
+export const browserAutomationAvailable = (target: BuildTarget = currentTarget()): boolean => capabilityStatus('browser-webview', target) === 'available';
 
 /** Workflows that work instead of driving a page, listed on builds without a built-in browser. */
 export function agentModeAlternatives(target: BuildTarget = currentTarget()): string[] {
@@ -49,30 +51,38 @@ export function agentModeLimitations(target: BuildTarget = currentTarget()): str
       'Phone calendar and sensor tools need the Android app.',
     ];
   }
-  if (target === 'android') return ['Desktop screen, shell commands and desktop apps need the Windows app.'];
+  if (target === 'android') return [
+    'Android cannot control other installed apps. For a request that needs another app, Agent Mode explains this limit and offers the Android share sheet so you can send the text yourself.',
+    'Desktop screen, shell commands and desktop apps need the Windows app.',
+  ];
   return ['Phone calendar and sensor tools need the Android app.'];
 }
 
-/** The tools Agent mode adds on this build: web only on phones and the web build, the whole computer set on Windows. The plain web build leaves out browser tools it cannot drive. */
+/** The tools Agent mode adds on this build: web only on phones and the web build, the whole computer set on Windows. The plain web build leaves out browser tools it cannot drive. The capability registry removes any tool whose operations this build cannot run. */
 export function agentModeToolsFor(all: string[], target: BuildTarget = currentTarget()): string[] {
   const phoneOnly = (id: string): boolean => target !== 'android' && PHONE_CALENDAR_TOOL_IDS.includes(id);
-  if (!agentModeIsWebOnly(target)) return all.filter((id) => !phoneOnly(id));
-  const skipBrowser = target === 'web';
-  return all.filter((id) => (AGENT_MODE_WEB_TOOL_IDS.includes(id) || (target === 'android' && PHONE_CALENDAR_TOOL_IDS.includes(id))) && !(skipBrowser && BROWSER_TOOL_IDS.includes(id)));
+  let chosen: string[];
+  if (!agentModeIsWebOnly(target)) {
+    chosen = all.filter((id) => !phoneOnly(id));
+  } else {
+    const skipBrowser = target === 'web';
+    chosen = all.filter((id) => (AGENT_MODE_WEB_TOOL_IDS.includes(id) || (target === 'android' && PHONE_CALENDAR_TOOL_IDS.includes(id))) && !(skipBrowser && BROWSER_TOOL_IDS.includes(id)));
+  }
+  return chosen.filter((id) => toolAvailableOnTarget(id, target));
 }
 
 /** One-line summary for the Home card and tiles. */
 export function agentModeSummary(target: BuildTarget = currentTarget()): string {
   if (target === 'windows') return 'Shelly can use this computer with screen controls, the browser, PowerShell commands, files and code. Risky steps ask you first. Email needs a connected mailbox. Some sites and apps still need you to take over.';
   if (target === 'web') return 'Shelly searches the web, reads pages, plans steps, reads and writes files and starts long jobs. This build cannot press buttons or fill in forms on a site; search and read are the way to use it. It asks before it does anything risky.';
-  return 'Shelly uses the built-in browser on websites: opens pages, searches and fills forms. It also makes plans, reads and writes files and starts long jobs. It cannot control other installed apps. It asks before it sends or submits anything.';
+  return 'Shelly uses the built-in browser on websites: opens pages, searches and fills forms. It also makes plans, reads and writes files and starts long jobs. It cannot control other installed apps: for another app it offers the Android share sheet and you send the text yourself. It asks before it sends or submits anything.';
 }
 
 /** The note under the chat title while Agent mode is on. */
 export function agentModeBannerNote(target: BuildTarget = currentTarget()): string {
   if (target === 'windows') return 'Can use screen controls, commands, the browser, files and code on this computer. Email needs a connected mailbox. Books, long runs and scheduled jobs work in every mode. Risky steps still ask you first. Some sites and apps need you to take over.';
   if (target === 'web') return 'Works the web, files and long jobs from start to finish: searches the web, reads pages, plans steps, reads and writes files, starts books and long runs, and schedules tasks. This build cannot press buttons or fill in forms on a site; use search and read page instead. Risky steps still ask you first.';
-  return 'Uses the built-in browser on websites: opens pages, searches and fills forms. It also plans steps, reads and writes files, starts books and long runs, and schedules tasks. It cannot control other installed apps. Risky steps still ask you first.';
+  return 'Uses the built-in browser on websites: opens pages, searches and fills forms. It also plans steps, reads and writes files, starts books and long runs, and schedules tasks. It cannot control other installed apps; for another app it offers the Android share sheet so you send the text yourself. Risky steps still ask you first.';
 }
 
 /** Short label for the chat banner and action sheet. */
@@ -90,13 +100,14 @@ export function agentGroupHint(target: BuildTarget = currentTarget()): string {
 
 /** Help screen text for Agent mode, matched to what this build can do. */
 export function agentHelpBody(target: BuildTarget = currentTarget()): string {
+  const permit = ' A work permit bar in Work center and Agent lab shows what is allowed, lets you set writable roots for a project, and has a Stop button that halts all tool use.';
   if (target === 'windows') {
-    return 'Turn on Agent mode in Chat settings. Shelly can then use this computer within the limits of the connected model and the permissions you give: look at desktop apps with a screenshot the vision model can see plus numbered controls and screen text, click, type and press keys (turn on Screen control under Computer access in the chat), use websites in the browser, run PowerShell commands to organize files or diagnose the PC, and use files and code step by step. Email needs a connected mailbox under Coding rules, Email account; sending asks you first. Some sites and apps need you to take over. Every risky step asks you first. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.';
+    return `Turn on Agent mode in Chat settings. Shelly can then use this computer within the limits of the connected model and the permissions you give: look at desktop apps with a screenshot the vision model can see plus numbered controls and screen text, click, type and press keys (turn on Screen control under Computer access in the chat), use websites in the browser, run PowerShell commands to organize files or diagnose the PC, and use files and code step by step. Email needs a connected mailbox under Coding rules, Email account; sending asks you first. Some sites and apps need you to take over. Every risky step asks you first. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.${permit}`;
   }
   if (target === 'web') {
-    return 'Turn on Agent mode in Chat settings, or tap Agent mode on the Home screen. On this device, Shelly searches the web and reads pages, makes step plans, reads and writes files and documents, starts books and long runs, schedules tasks and does deep research. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.';
+    return `Turn on Agent mode in Chat settings, or tap Agent mode on the Home screen. On this device, Shelly searches the web and reads pages, makes step plans, reads and writes files and documents, starts books and long runs, schedules tasks and does deep research. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.${permit}`;
   }
-  return 'Turn on Agent mode in Chat settings, or tap Agent mode on the Home screen. On this device, Shelly uses the built-in browser: opens pages in the browser, searches, clicks links, fills forms and reads the result. It cannot control other installed apps. Shelly asks before it sends or submits anything. It also makes step plans, reads and writes files and documents, starts books and long runs, schedules tasks and does deep research. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.';
+  return `Turn on Agent mode in Chat settings, or tap Agent mode on the Home screen. On this device, Shelly uses the built-in browser: opens pages in the browser, searches, clicks links, fills forms and reads the result. It cannot control other installed apps; for another app it offers the Android share sheet so you send the text yourself. Shelly asks before it sends or submits anything. It also makes step plans, reads and writes files and documents, starts books and long runs, schedules tasks and does deep research. The band under the chat header shows when Agent mode is on, and Tools has a kill switch that stops every tool at once.${permit}`;
 }
 
 /** Help screen text for websites and the browser. */
