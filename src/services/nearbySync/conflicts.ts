@@ -14,6 +14,12 @@ import { useChatStore } from '../../stores/chatStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { useAgentStore } from '../../stores/agentStore';
 import { dismissConflictCopy, listConflictCopies, restoreConflictCopy } from './conflictCopies';
+import { recordResolutionReceipt, type ResolutionReceipt } from './conflictReceipts';
+import { recordResolutionMarkers } from './conflictResolutions';
+
+const RESOLUTION_SYNC_KIND: Record<ConflictKind, 'conversations' | 'projects' | 'agents'> = {
+  chat: 'conversations', project: 'projects', agent: 'agents',
+};
 
 export type ConflictKind = 'chat' | 'project' | 'agent';
 /** Which version to keep: the original item, the forked copy, or both under their own names. */
@@ -292,3 +298,74 @@ export const restoreStoreConflict = (id: string): Promise<boolean> => restoreCon
 
 /** Drops a kept store copy without putting it back. */
 export const dismissStoreConflict = (id: string): Promise<boolean> => dismissConflictCopy(id);
+
+/** A resolution that also saves a short history receipt when the state actually changed. */
+export interface RecordedResolution {
+  changed: boolean;
+  receipt?: ResolutionReceipt;
+}
+
+/** A bulk resolution that also saves one receipt with the number of conflicts settled. */
+export interface RecordedBulkResolution {
+  changed: number;
+  receipt?: ResolutionReceipt;
+}
+
+/** Applies one item choice, marks the settled item for sync, and records a receipt when a store changed. */
+export async function resolveItemConflictRecorded(kind: ConflictKind, forkId: string, edit: { choice: ConflictChoice; now?: number }): Promise<RecordedResolution> {
+  const now = edit.now ?? Date.now();
+  const conflict = listItemConflicts().find((c) => c.kind === kind && c.id === forkId);
+  const changed = resolveItemConflict(kind, forkId, { ...edit, now });
+  if (!changed) return { changed: false };
+  const originalId = conflict?.originalId ?? originalIdOf(forkId);
+  await recordResolutionMarkers([{ kind: RESOLUTION_SYNC_KIND[kind], id: originalId, at: now }]);
+  const receipt = await recordResolutionReceipt({ kind, targetId: forkId, label: conflict?.label ?? forkId, choice: edit.choice, now });
+  return { changed: true, receipt };
+}
+
+/** Settles every forked conflict with one choice, marks the settled items for sync, and records one bulk receipt. */
+export async function resolveAllItemConflictsRecorded(choice: ConflictChoice, edit: { now?: number } = {}): Promise<RecordedBulkResolution> {
+  const now = edit.now ?? Date.now();
+  const conflicts = listItemConflicts();
+  const changed = resolveAllItemConflicts(choice, { ...edit, now });
+  if (!changed) return { changed: 0 };
+  const remaining = new Set(listItemConflicts().map((c) => `${c.kind}:${c.id}`));
+  const settled = conflicts.filter((c) => !remaining.has(`${c.kind}:${c.id}`));
+  await recordResolutionMarkers(settled.map((conflict) => ({ kind: RESOLUTION_SYNC_KIND[conflict.kind], id: conflict.originalId, at: now })));
+  const receipt = await recordResolutionReceipt({ kind: 'multiple', targetId: 'item-conflicts', label: 'sync conflicts', choice, count: changed, now });
+  return { changed, receipt };
+}
+
+/** Puts a kept store copy back and records a receipt. */
+export async function restoreStoreConflictRecorded(id: string): Promise<RecordedResolution> {
+  const before = (await listStoreConflicts()).find((c) => c.id === id);
+  const changed = await restoreStoreConflict(id);
+  if (!changed) return { changed: false };
+  const receipt = await recordResolutionReceipt({ kind: 'store', targetId: id, label: before?.name ?? 'store', choice: 'restore' });
+  return { changed: true, receipt };
+}
+
+/** Drops a kept store copy and records a receipt. */
+export async function dismissStoreConflictRecorded(id: string): Promise<RecordedResolution> {
+  const before = (await listStoreConflicts()).find((c) => c.id === id);
+  const changed = await dismissStoreConflict(id);
+  if (!changed) return { changed: false };
+  const receipt = await recordResolutionReceipt({ kind: 'store', targetId: id, label: before?.name ?? 'store', choice: 'dismiss' });
+  return { changed: true, receipt };
+}
+
+/** Puts every kept store copy back and records one bulk receipt. */
+export async function restoreAllStoreConflictsRecorded(): Promise<RecordedBulkResolution> {
+  const changed = await restoreAllStoreConflicts();
+  if (!changed) return { changed: 0 };
+  const receipt = await recordResolutionReceipt({ kind: 'store', targetId: 'store-conflicts', label: 'replaced stores', choice: 'restore', count: changed });
+  return { changed, receipt };
+}
+
+/** Drops every kept store copy and records one bulk receipt. */
+export async function dismissAllStoreConflictsRecorded(): Promise<RecordedBulkResolution> {
+  const changed = await dismissAllStoreConflicts();
+  if (!changed) return { changed: 0 };
+  const receipt = await recordResolutionReceipt({ kind: 'store', targetId: 'store-conflicts', label: 'replaced stores', choice: 'dismiss', count: changed });
+  return { changed, receipt };
+}

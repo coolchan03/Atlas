@@ -54,13 +54,15 @@ describe('the Telegram loop', () => {
     useTelegram.setState({ enabled: true, chatId: 7 });
     const stop = new AbortController();
     const calls: string[] = [];
+    let asked = false;
     const fetcher = jest.fn(async (url: string) => {
       calls.push(url.split('?')[0].split('/').pop()!);
       if (url.includes('getUpdates')) {
         if (calls.filter((c) => c === 'getUpdates').length > 1) { stop.abort(); return { ok: true, status: 200, json: async () => ({ ok: true, result: [] }) }; }
         return { ok: true, status: 200, json: async () => ({ ok: true, result: [{ update_id: 50, message: { message_id: 1, chat: { id: 7, type: 'private' }, text: '/help' } }] }) };
       }
-      expect(askRemotely('Run?', 'ls', 'Run')).not.toBeNull();
+      // Offer one approval while the loop runs. The approval's own sendMessage must not offer another (that recursed).
+      if (!asked) { asked = true; expect(askRemotely('Run?', 'ls', 'Run')).not.toBeNull(); }
       return { ok: true, status: 200, json: async () => ({ ok: true, result: { message_id: 3 } }) };
     });
     await runTelegramLoop({ token: TOKEN, fetcher, offGrid: () => false, signal: stop.signal, wait: async () => undefined });

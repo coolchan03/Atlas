@@ -20,7 +20,7 @@ import org.json.JSONObject
  */
 class AtlasCustomWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) manager.updateAppWidget(id, views(context))
+        for (id in appWidgetIds) manager.updateAppWidget(id, views(context, id))
     }
 
     companion object {
@@ -30,7 +30,7 @@ class AtlasCustomWidgetProvider : AppWidgetProvider() {
         private fun color(value: String?, fallback: Int): Int =
             if (value != null && Regex("^#[0-9a-fA-F]{6}$").matches(value)) Color.parseColor(value) else fallback
 
-        fun views(context: Context): RemoteViews {
+        fun views(context: Context, widgetId: Int = 0): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.atlas_custom_widget)
             val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
             val content = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
@@ -42,7 +42,10 @@ class AtlasCustomWidgetProvider : AppWidgetProvider() {
             val alpha = ((content?.optDouble("opacity", 0.85) ?: 0.85).coerceIn(0.0, 1.0) * 255).toInt()
             val base = color(content?.optString("background"), Color.BLACK)
             views.setInt(R.id.atlas_custom_root, "setBackgroundColor", Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base)))
-            val pad = ((content?.optInt("padding", 12) ?: 12).coerceIn(0, 24) * context.resources.displayMetrics.density).toInt()
+            val minimum = if (widgetId != 0) AtlasWidgetSizing.paddingDp(context, AppWidgetManager.getInstance(context), widgetId) else AtlasWidgetSizing.PADDING_1X1_DP
+            val requested = content?.optInt("padding", minimum) ?: minimum
+            val padDp = maxOf(requested, minimum).coerceIn(0, 24)
+            val pad = (padDp * context.resources.displayMetrics.density).toInt()
             views.setViewPadding(R.id.atlas_custom_root, pad, pad, pad, pad)
             val open = Intent(Intent.ACTION_VIEW, Uri.parse("atlas://app/widgets")).setPackage(context.packageName)
             val tap = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -54,7 +57,7 @@ class AtlasCustomWidgetProvider : AppWidgetProvider() {
         fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, AtlasCustomWidgetProvider::class.java))
-            for (id in ids) manager.updateAppWidget(id, views(context))
+            for (id in ids) manager.updateAppWidget(id, views(context, id))
         }
     }
 }

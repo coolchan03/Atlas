@@ -1,35 +1,43 @@
 /**
- * Offline song recognition is not implemented. Do not add a placeholder recognizer: real recognition needs a
- * licensed local song catalog and fingerprints, plus device tests against real recordings. Until then the app
- * says so plainly and never opens the microphone for identification.
+ * Offline song recognition public API. Recognition stays unavailable until a verified licensed offline
+ * catalog is installed; the person must then opt in before the microphone opens. Matching is local only:
+ * audio is never saved or uploaded. With no catalog the honest "not implemented" status is returned.
  */
-export interface SongRecognitionStatus {
-  state: 'not-implemented';
-  implemented: false;
-  available: false;
-  label: string;
-  explanation: string;
-  blockers: readonly string[];
-}
+import { getSongRecognitionStatus } from './songRecognition/status';
+import type { SongRecognitionStatus } from './songRecognition/types';
 
-export const SONG_RECOGNITION_STATUS: SongRecognitionStatus = Object.freeze({
-  state: 'not-implemented',
-  implemented: false,
-  available: false,
-  label: 'Song recognition: not implemented',
-  explanation: 'Recognizing a song playing nearby is not available. It needs a licensed offline song catalog, fingerprint matching on this device, and real device tests.',
-  blockers: Object.freeze([
-    'No licensed offline song catalog is bundled.',
-    'No local fingerprint matcher has passed real device tests.',
-  ]),
-});
+export type {
+  AudioFingerprint, CatalogFingerprint, CatalogIntegrity, CatalogLicense, CatalogManifest, CatalogSong,
+  ListenPhase, MatchFailureReason, MicCapture, MicPermission, RecognitionHistoryEntry, RecognitionLimits,
+  RecognitionTimerHandle, SongMatchResult, SongRecognitionDeps, SongRecognitionPrivacy, SongRecognitionSnapshot,
+  SongRecognitionState, SongRecognitionStatus,
+} from './songRecognition/types';
+export {
+  SONG_RECOGNITION_PRIVACY, SONG_RECOGNITION_STATUS, buildSongRecognitionStatus, getSongRecognitionStatus,
+  setSongRecognitionStatus,
+} from './songRecognition/status';
+export { SongRecognitionController, songRecognitionController, DEFAULT_RECOGNITION_LIMITS } from './songRecognition/session';
+export {
+  CATALOG_STORAGE_KEY, MAX_CATALOG_SONGS, buildCatalogManifest, createCatalogSong, installCatalogPackage,
+  loadInstalledCatalog, clearInstalledCatalog, validateCatalogManifest, stableStringify,
+} from './songRecognition/catalog';
+export {
+  FINGERPRINT_HOP_SIZE, FINGERPRINT_FRAME_SIZE, FINGERPRINT_SAMPLE_RATE, FINGERPRINT_VERSION, MAX_QUERY_FRAMES,
+  MAX_QUERY_LANDMARKS, MIN_MATCH_CONFIDENCE, MIN_MATCH_SCORE, fingerprintAudio, matchFingerprint, resampleTo16k,
+} from './songRecognition/fingerprint';
+export {
+  MAX_HISTORY_ENTRIES, SONG_HISTORY_KEY, addSongHistoryEntry, clearSongHistory, isValidHistoryEntry,
+  loadSongHistory, saveSongHistory,
+} from './songRecognition/history';
+export { SONG_RECOGNITION_PREF_KEY, loadRecognitionPreference, saveRecognitionPreference } from './songRecognition/preference';
+export { SongRecognitionCard, SongRecognitionCardView } from './songRecognition/SongRecognitionCard';
 
-/** Returns the honest current status. It always reports unavailable until the missing pieces are built and tested. */
+/** Returns the honest current status. It reports unavailable until a verified licensed catalog is installed. */
 export function songRecognitionStatus(): SongRecognitionStatus {
-  return SONG_RECOGNITION_STATUS;
+  return getSongRecognitionStatus();
 }
 
-/** True only when real offline matching is available. Keep false until catalog matching and device tests pass. */
+/** True only when a verified licensed catalog is loaded. The person still opts in before the microphone opens. */
 export function isSongRecognitionAvailable(): boolean {
-  return SONG_RECOGNITION_STATUS.available;
+  return getSongRecognitionStatus().available;
 }

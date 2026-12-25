@@ -7,7 +7,7 @@ export type SearchKind = 'screen' | 'setting' | 'chat' | 'project' | 'model' | '
 export interface SearchHit { kind: SearchKind; id: string; title: string; detail?: string; route: string; params?: object; icon: string; score: number }
 
 import type {RootStackParamList} from '../navigation/types';
-import { shownOnly } from '../platform/featureSupport';
+import { currentTarget, shownOnly, type BuildTarget } from '../platform/featureSupport';
 import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
@@ -149,7 +149,7 @@ const DESTINATIONS: Destination[] = [
 ];
 
 /** The screens the search can open, for the AI that picks one (askWhere.ts). */
-export const listDestinations = (): Array<{ title: string; route: string; params?: object; icon: string; keywords: string }> => shownOnly(DESTINATIONS, (d) => d.route);
+export const listDestinations = (target: BuildTarget = currentTarget()): Array<{ title: string; route: string; params?: object; icon: string; keywords: string }> => shownOnly(DESTINATIONS, (d) => d.route, target);
 
 const TAB_ROUTES = new Set(['HomeTab', 'ChatsTab', 'ProjectsTab', 'ModelsTab', 'SettingsTab', 'BriefTab']);
 
@@ -167,8 +167,8 @@ function pageOf(route: string): { title: string; route: string; params?: object 
  * Single settings (a switch, a slider, a choice) on pages the search can open. Settings that sit on a page needing
  * an item (one agent, one project) are left out: there is no one page to open.
  */
-export const listSettings = (): Array<{ label: string; route: string; params?: object; page: string }> =>
-  shownOnly([...SETTINGS_INDEX], (s) => s.route).flatMap((s) => {
+export const listSettings = (target: BuildTarget = currentTarget()): Array<{ label: string; route: string; params?: object; page: string }> =>
+  shownOnly([...SETTINGS_INDEX], (s) => s.route, target).flatMap((s) => {
     const page = pageOf(s.route);
     return page ? [{ label: s.label, route: page.route, params: page.params, page: page.title }] : [];
   });

@@ -1,5 +1,7 @@
-/** Each build hides the screens it cannot run, from one list. Android hides only the database browser, since SQL is a Windows tool. */
-import { currentTarget, isScreenShown, shownOnly, supportLevel } from '../../../src/platform/featureSupport';
+/** Each build hides the screens it cannot run, from one explicit registry. Android hides only the database browser, since SQL is a Windows tool. */
+import {
+  currentTarget, featureAvailability, isScreenShown, shownOnly, supportLevel,
+} from '../../../src/platform/featureSupport';
 import { backendsForTarget } from '../../../src/components/settings/textGenAdvancedSections';
 import { listDestinations } from '../../../src/search/searchIndex';
 
@@ -57,11 +59,48 @@ describe('feature support by build', () => {
     expect(backendsForTarget('android', 'android').map((backend) => backend.id)).not.toContain('vulkan');
     expect(backendsForTarget('android', 'android').map((backend) => backend.id)).not.toContain('cuda');
   });
-  it('leaves screens that are not listed alone', () => {
+  it('fails closed for screens that are not declared in the manifest', () => {
     expect(supportLevel('Chat', 'web')).toBe('full');
-    expect(shownOnly([{ to: 'Chat' }, { to: 'Pedometer' }, { to: undefined }], (x) => x.to, 'windows')).toEqual([{ to: 'Chat' }, { to: undefined }]);
+    expect(supportLevel('NotADeclaredScreen', 'android')).toBe('none');
+    expect(isScreenShown('NotADeclaredScreen', 'windows')).toBe(false);
+    expect(isScreenShown('NotADeclaredScreen', 'web')).toBe(false);
+    const info = featureAvailability('NotADeclaredScreen', 'windows');
+    expect(info.declared).toBe(false);
+    expect(info.status).toBe('unavailable');
+    expect(info.reason).toMatch(/not declared in the capability registry/);
+    expect(info.action).toMatch(/screenManifest/);
+    expect(shownOnly([{ to: 'Chat' }, { to: 'Pedometer' }, { to: 'NotADeclaredScreen' }, { to: undefined }], (x) => x.to, 'windows'))
+      .toEqual([{ to: 'Chat' }, { to: undefined }]);
   });
-  it('the search palette lists every screen on Android', () => {
+  it('reports needs-setup details for partially available screens and details for hidden ones', () => {
+    const trail = featureAvailability('Trail', 'web');
+    expect(trail.level).toBe('partial');
+    expect(trail.status).toBe('needs-setup');
+    expect(trail.available).toBe(true);
+    expect(trail.missing.map((entry) => entry.operation).sort()).toEqual(['background-tasks', 'location', 'motion-sensors']);
+    expect(trail.reason.length).toBeGreaterThan(10);
+    expect(trail.action.length).toBeGreaterThan(5);
+    const database = featureAvailability('Database', 'android');
+    expect(database.level).toBe('none');
+    expect(database.status).toBe('unavailable');
+    expect(database.missing.map((entry) => entry.operation)).toEqual(['database']);
+    expect(database.reason).toMatch(/database browser needs the Windows app/);
+    const recorder = featureAvailability('Recorder', 'android');
+    expect(recorder.status).toBe('needs-setup');
+    expect(recorder.missing.map((entry) => entry.operation)).toContain('speech-to-text');
+  });
+  it('keeps reachable screens that only have an optional unavailable feature, and lists it as a note', () => {
+    const localApi = featureAvailability('LocalApi', 'android');
+    expect(localApi.level).toBe('full');
+    expect(localApi.available).toBe(true);
+    expect(localApi.notes.map((entry) => entry.operation)).toEqual(['desktop-local-api']);
+    expect(featureAvailability('LocalApi', 'windows').notes).toEqual([]);
+    const translator = featureAvailability('Translator', 'web');
+    expect(translator.level).toBe('full');
+    expect(translator.notes.map((entry) => entry.operation).sort()).toEqual(['camera', 'speech-to-text']);
+  });
+  it('the search palette lists every declared screen on Android and hides undeclared routes', () => {
     expect(listDestinations().some((d) => d.route === 'Pedometer')).toBe(true);
+    expect(listDestinations('web').some((d) => d.route === 'Browser')).toBe(false);
   });
 });

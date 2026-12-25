@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, Animated, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Animated, ScrollView, StyleSheet } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { AppSheet } from '../AppSheet';
 import {
@@ -68,6 +68,7 @@ const ChecklistRow: React.FC<ChecklistRowProps> = ({
   return (
     <Animated.View style={rowAnimStyle}>
       <TouchableOpacity
+        testID={`onboarding-step-${step.id}`}
         style={[styles.row, step.disabled && styles.disabled]}
         activeOpacity={isDisabled ? 1 : theme.itemPressedOpacity}
         onPress={isDisabled ? undefined : onPress}
@@ -147,7 +148,13 @@ export const OnboardingSheet: React.FC<OnboardingSheetProps> = ({
       enableDynamicSizing
       title="Get Started"
     >
-      <View style={styles.content}>
+      <ScrollView
+        testID="onboarding-sheet-scroll"
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+      >
         <ProgressBar
           completed={completedCount}
           total={totalCount}
@@ -162,12 +169,15 @@ export const OnboardingSheet: React.FC<OnboardingSheetProps> = ({
             onPress={() => onStepPress(step.id)}
           />
         ))}
-      </View>
+      </ScrollView>
     </AppSheet>
   );
 };
 
 const styles = StyleSheet.create({
+  scroll: {
+    flexShrink: 1,
+  },
   content: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
@@ -176,6 +186,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 48,
     paddingVertical: SPACING.sm + 2,
     gap: SPACING.md,
   },

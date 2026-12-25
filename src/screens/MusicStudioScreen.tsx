@@ -28,7 +28,7 @@ import { TrackList } from '../music/TrackList';
 import { AMBIENT, type AmbientKind } from '../music/ambient';
 import { SPACING , FONT_SIZE } from '../constants';
 import { whatToTry } from '../utils/whatToTry';
-import { songRecognitionStatus } from '../music/songRecognition';
+import { SongRecognitionCard } from '../music/songRecognition/SongRecognitionCard';
 
 
 /** The two halves of Music Studio: making a track, and the AI radio. */
@@ -229,13 +229,7 @@ function MakeMusic() {
           <Text style={{ color: colors.textSecondary }}>{playback.current?.title || 'Choose or make a track'}</Text>
           <Text style={[styles.small, { color: colors.textSecondary }]} testID="music-player-state">{playerStateText(playback, looping)}</Text>
           {!!playback.current && <PlaybackSeekBar position={position} duration={playback.current.seconds ?? 0} onSeek={(s) => instrumentalPlayer.seek(s)} />}
-          <View style={[styles.recognition, { borderTopColor: colors.border }]} testID="song-recognition-status">
-            <Icon name="mic-off" size={16} color={colors.textMuted} />
-            <View style={styles.flex}>
-              <Text style={{ color: colors.text }}>{songRecognitionStatus().label}</Text>
-              <Text style={[styles.small, { color: colors.textMuted }]}>{songRecognitionStatus().explanation}</Text>
-            </View>
-          </View>
+          <SongRecognitionCard />
           <View style={styles.options}>
             <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.previous().catch((e) => Alert.alert('Playback', whatToTry(e)))} accessibilityLabel="Previous instrumental" testID="music-previous"><Icon name="skip-back" size={18} color={colors.primary} /></TouchableOpacity>
             <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={togglePlayer} disabled={!activeTrack} accessibilityLabel={playing ? 'Pause instrumental' : 'Play instrumental'} testID="music-play-pause"><Icon name={playing ? 'pause' : 'play'} size={18} color={colors.primary} /></TouchableOpacity>
@@ -325,5 +319,4 @@ const styles = StyleSheet.create({
   settingsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.md },
   settings: { gap: SPACING.md },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  recognition: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: SPACING.sm, marginTop: SPACING.xs },
 });

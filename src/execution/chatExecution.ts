@@ -4,12 +4,14 @@
  * already has a committed receipt for the same tool and arguments is not run again.
  */
 import type { ToolCall, ToolResult } from '../services/tools/types';
-import { classifyTool } from '../services/tools/toolPolicy';
+import { classifyTool, type ToolRiskClass } from '../services/tools/toolPolicy';
 import { executionLedger, createDurableJob } from './index';
-import { clipText, committedReceipt, hasPendingReconciliation, hashInput, isIrreversibleTool, isSideEffectTool, pendingReconciliationSteps } from './ledgerCore';
+import { clipText, committedReceipt, hasPendingReconciliation, hashInput, isIrreversibleTool, isSideEffectTool, pendingReconciliationSteps, reauthBlockerFor } from './ledgerCore';
+import { verifyToolOutcome } from './outcomeVerification';
+import { askForToolApproval } from '../services/tools/toolApprovalRequests';
 import { bindOutputStashJob } from '../services/tools/outputStash';
 import { goalElapsedMs, type ChatGoal } from '../goals/goal';
-import type { JobStatus } from './types';
+import type { DurableJob, JobStatus, StepActionOutput, StepOnceResult, StepRunInput } from './types';
 
 const activeJobs = new Map<string, string>();
 let stepSequence = 0;
@@ -128,6 +130,75 @@ async function failedStepResult(toolCall: ToolCall, jobId: string): Promise<Tool
   return reconciliationResult(toolCall, first?.pendingReason ?? 'The action outcome is unknown. Check it before trying again. This action was not run.');
 }
 
+function riskClassFor(toolCall: ToolCall): ToolRiskClass {
+  try { return classifyTool(toolCall.name, toolCall.arguments); } catch { return 'write'; }
+}
+
+interface ReauthPromptInput {
+  toolCall: ToolCall;
+  chatId: string | undefined;
+  jobId: string;
+  job: DurableJob;
+  risk: ToolRiskClass;
+  stepId: string;
+  stepInput: StepRunInput;
+}
+
+/** Asks the person to approve an irreversible action again after a restart, and records that fresh approval. */
+async function promptForReauthorization(input: ReauthPromptInput): Promise<ToolResult | null> {
+  const { toolCall, chatId, jobId, job, risk, stepId, stepInput } = input;
+  const reauth = reauthBlockerFor(job, stepInput);
+  if (!reauth.required) return null;
+  const decision = await askForToolApproval({
+    tool: toolCall.name, risk, chatId, inputSummary: argsPreview(toolCall.arguments), allowAlways: risk !== 'send',
+  }, toolCall.signal);
+  if (decision === 'deny') return reconciliationResult(toolCall, `The person did not allow the "${toolCall.name}" tool again, so it was not run.`);
+  try {
+    await executionLedger.authorizeStepReplay(jobId, reauth.stepId ?? stepId, { confirmedByUser: true, note: `Approved again in the tool prompt (${decision}).` });
+  } catch (error) {
+    return reconciliationResult(toolCall, error instanceof Error ? error.message : String(error));
+  }
+  if (decision === 'once') toolCall.approvalGrant = 'once';
+  return null;
+}
+
+/** Runs one tool and turns its result into the ledger's action output with a post-state check. */
+async function runToolWithVerification(toolCall: ToolCall, run: () => Promise<ToolResult>): Promise<StepActionOutput<ToolResult>> {
+  const result = await run();
+  const ref = /kept as "(out-\d+)"/.exec(result.content)?.[1];
+  const check = verifyToolOutcome(toolCall.name, toolCall.arguments, result);
+  const supplied = check.source === 'read-only' ? undefined : {
+    verified: check.verified, checked: check.checked, observedEffect: check.observedEffect,
+    ...(check.detail ? { detail: check.detail } : {}), rollback: check.rollback,
+  };
+  return {
+    value: result, ok: result.status === 'ok',
+    summary: clipText(result.content || result.error || result.status || 'Done', 1500),
+    output: clipText(result.content ?? '', 2000), ...(ref ? { outputRef: ref } : {}),
+    ...(supplied ? { verification: supplied } : {}),
+  };
+}
+
+/** A truthful fallback result when the action returned no value. */
+function completedResult(toolCall: ToolCall, summary: string | undefined): ToolResult {
+  return { ...(toolCall.id ? { toolCallId: toolCall.id } : {}), name: toolCall.name, content: summary ?? 'Done', status: 'ok', durationMs: 0 };
+}
+
+/** Returns the cached result for a committed side effect in a resumed job, or null when the action should run. */
+function reusedCommittedResult(input: { toolCall: ToolCall; job: DurableJob; sideEffect: boolean; resumed: boolean; dedupeKey: string }): ToolResult | null {
+  if (!input.sideEffect || !input.resumed) return null;
+  const done = committedReceipt(input.job, input.dedupeKey);
+  return done ? reusedResult(input.toolCall, done.summary) : null;
+}
+
+/** Turns a ledger step outcome into the model-facing tool result. */
+function resultFromOutcome(toolCall: ToolCall, outcome: StepOnceResult<ToolResult>): ToolResult {
+  if (outcome.blocked) return reconciliationResult(toolCall, outcome.reason ?? 'This action waits for review. It was not run.');
+  if (outcome.verificationFailed) return reconciliationResult(toolCall, outcome.reason ?? 'The action did not show that it took effect, so it is not confirmed as done.');
+  if (outcome.reused) return reusedResult(toolCall, outcome.receipt?.summary ?? '');
+  return (outcome.value as ToolResult | undefined) ?? completedResult(toolCall, outcome.receipt?.summary);
+}
+
 /**
  * Wraps one tool call with ledger intent/receipt recording. A resumed job skips a side-effecting tool
  * whose exact call already has a committed receipt. A ledger failure falls back to running the tool.
@@ -146,31 +217,27 @@ export async function runRecordedToolCall(toolCall: ToolCall, chatId: string | u
   const dedupeKey = `${toolCall.name}:${argsHash}`;
   const pending = await pendingReviewResult(toolCall, jobId, job);
   if (pending) return pending;
-  if (sideEffect && resumed) {
-    const done = committedReceipt(job, dedupeKey);
-    if (done) return reusedResult(toolCall, done.summary);
-  }
-  const risk = (() => { try { return classifyTool(toolCall.name, toolCall.arguments); } catch { return 'unknown'; } })();
+  const committed = reusedCommittedResult({ toolCall, job, sideEffect, resumed, dedupeKey });
+  if (committed) return committed;
+  const risk = riskClassFor(toolCall);
+  const stepInput: StepRunInput = {
+    // The step key is unique per call; a side effect also stores the canonical tool+args key on its receipt for resumed dedupe.
+    id: stepId, title: `${toolCall.name} (${risk})`, tool: toolCall.name, idempotencyKey: `${jobId}:${stepId}`,
+    ...(sideEffect ? { receiptKey: dedupeKey } : {}), argsHash, argsPreview: argsPreview(toolCall.arguments),
+    irreversible: isIrreversibleTool(toolCall.name, toolCall.arguments),
+    precondition: {
+      summary: `Job ${job.status} with ${job.steps.length} recorded steps before ${toolCall.name} ran.`,
+      checkedAt: Date.now(), argsHash,
+    },
+  };
+  // An irreversible step that a person marked not completed after a restart needs a fresh, explicit approval first.
+  const reauthResult = await promptForReauthorization({ toolCall, chatId, jobId, job, risk, stepId, stepInput });
+  if (reauthResult) return reauthResult;
   bindOutputStashJob(jobId);
   try {
     // Never fall back to calling run() again here: if the action already ran, a second call would repeat the side effect.
-    const outcome = await executionLedger.runStepOnce(jobId, {
-      // The step key is unique per call; a side effect also stores the canonical tool+args key on its receipt for resumed dedupe.
-      id: stepId, title: `${toolCall.name} (${risk})`, tool: toolCall.name, idempotencyKey: `${jobId}:${stepId}`,
-      ...(sideEffect ? { receiptKey: dedupeKey } : {}), argsHash, argsPreview: argsPreview(toolCall.arguments),
-      irreversible: isIrreversibleTool(toolCall.name, toolCall.arguments),
-    }, async () => {
-      const result = await run();
-      const ref = /kept as "(out-\d+)"/.exec(result.content)?.[1];
-      return {
-        value: result, ok: result.status === 'ok',
-        summary: clipText(result.content || result.error || result.status || 'Done', 1500),
-        output: clipText(result.content ?? '', 2000), ...(ref ? { outputRef: ref } : {}),
-      };
-    });
-    if (outcome.blocked) return reconciliationResult(toolCall, outcome.reason ?? 'This action waits for review. It was not run.');
-    if (outcome.reused) return reusedResult(toolCall, outcome.receipt?.summary ?? '');
-    return (outcome.value as ToolResult | undefined) ?? { ...(toolCall.id ? { toolCallId: toolCall.id } : {}), name: toolCall.name, content: outcome.receipt?.summary ?? 'Done', status: 'ok', durationMs: 0 };
+    const outcome = await executionLedger.runStepOnce(jobId, stepInput, () => runToolWithVerification(toolCall, run));
+    return resultFromOutcome(toolCall, outcome);
   } catch (error) {
     const reviewed = await failedStepResult(toolCall, jobId);
     if (reviewed) return reviewed;

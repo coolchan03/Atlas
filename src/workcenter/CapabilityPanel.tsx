@@ -38,6 +38,16 @@ export const CapabilityPanel: React.FC = () => {
           Not available on this build: {caps.platformOnly.slice(0, 10).join(', ')}{caps.platformOnly.length > 10 ? ', ...' : ''}.
         </Text>
       )}
+      {caps.unavailableOperations.length > 0 && (
+        <Text style={[styles.meta, { color: colors.textSecondary }]} testID="capability-unavailable-operations">
+          Platform features not available: {caps.unavailableOperations.join(', ')}.
+        </Text>
+      )}
+      {caps.needsSetup.map((entry) => (
+        <Text key={entry.operation} style={[styles.meta, { color: colors.textSecondary }]} testID={`capability-needs-setup-${entry.operation}`}>
+          Needs setup ({entry.operation}): {entry.reason} {entry.action}
+        </Text>
+      ))}
       <Text style={[styles.meta, { color: colors.textSecondary }]} testID="capability-permissions">
         {toolLine('Can read', caps.permissions.read)}
       </Text>

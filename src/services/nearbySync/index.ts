@@ -1,6 +1,6 @@
 import { logIgnored } from '../../utils/logIgnored';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState, NativeModules, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import { useProjectStore } from '../../stores/projectStore';
 import { useChatStore } from '../../stores/chatStore';
 import { useAgentStore } from '../../stores/agentStore';
@@ -11,6 +11,7 @@ import type { SyncSnapshot } from './merge';
 import { keepRemovedItems } from './removedItems';
 import { applyTombstones, captureRemovals, combineTombstones, emptyTombstones, readTombstones, validateTombstones } from './tombstones';
 import type { Tombstones, SyncKind } from './tombstones';
+import { combineResolutions, dropSuperseded, emptyResolutions, readResolutionLedger, saveResolutionLedger, validateResolutions } from './conflictResolutions';
 import { applyStores, localStores } from './stores';
 import { localAgentMemorySync, mergeAgentMemorySync, stripAgentMemories } from './memorySync';
 import { applySecrets, localSecrets } from './secrets';
@@ -67,6 +68,7 @@ class NearbySyncService {
   private pairing = false; // set while joining a pairing, so the background sync does not start in between
   private mergeQueue: Promise<void> = Promise.resolve();
   private deleted: Tombstones = emptyTombstones();
+  private resolved = emptyResolutions();
   private applyingRemote = false;
   private trackingStarted = false;
   private listeners = new Set<(s: NearbyStatus) => void>();
@@ -184,6 +186,7 @@ class NearbySyncService {
     return {
       version: 1, sourceId: this.deviceId, at: markSent(), projects: [...projects, ...lockedProjects],
       conversations: [...conversations, ...lockedChats], agents, agentMemory: localAgentMemorySync(agentList), files, deleted: this.deleted,
+      resolved: combineResolutions(this.resolved, await readResolutionLedger()),
       stores: await localStores(), audio: await audioOnPhone(recordings.map(r => r.id)),
       voiceRefs: await voiceRefsOnPhone().catch(() => []),
       docs: await docsOnPhone(projects.map(p => p.id)).catch(() => []),
@@ -230,6 +233,8 @@ class NearbySyncService {
       throw new Error('Wrong device identity in encrypted sync message');
     await this.hydrated();
     const incomingDeleted = validateTombstones(remote.deleted);
+    const incomingResolved = validateResolutions(remote.resolved);
+    const combinedResolved = combineResolutions(combineResolutions(this.resolved, await readResolutionLedger()), incomingResolved);
     const { isProtectedProjectUnlocked } = require('../../stores/protectedProjectStorage');
     const { isLockedChatOpen } = require('../../stores/encryptedChatStorage');
     const projectsBefore = useProjectStore.getState().projects;
@@ -242,16 +247,16 @@ class NearbySyncService {
     // Re-read local state after file IO; users may edit while an offline transfer runs.
     const combined = combineTombstones(this.deleted, incomingDeleted);
     const nextProjects = mergeProjects(
-      applyTombstones(useProjectStore.getState().projects, combined.projects),
+      applyTombstones(dropSuperseded(useProjectStore.getState().projects, incomingResolved.projects), combined.projects),
       applyTombstones(remote.projects, combined.projects), isProtectedProjectUnlocked);
     const projectIds = new Set(nextProjects.items.filter(p => !p.pinVerifier && !p.protectedBlob).map(p => p.id));
     const removed = keepRemovedItems(combined);
     const nextChats = mergeConversations(
-      applyTombstones(useChatStore.getState().conversations, combined.conversations),
+      applyTombstones(dropSuperseded(useChatStore.getState().conversations, incomingResolved.conversations), combined.conversations),
       applyTombstones(remote.conversations.filter(c => !c.projectId || projectIds.has(c.projectId) || c.pinVerifier),
         combined.conversations), isLockedChatOpen);
     const nextAgents = mergeAgents(
-      applyTombstones(useAgentStore.getState().agents, combined.agents),
+      applyTombstones(dropSuperseded(useAgentStore.getState().agents, incomingResolved.agents), combined.agents),
       applyTombstones(remote.agents, combined.agents));
     this.applyingRemote = true;
     try {
@@ -261,9 +266,9 @@ class NearbySyncService {
       // Agent memory merges after the agents, only into the matching owner agent (audit AG14).
       const memory = mergeAgentMemorySync(useAgentStore.getState().agents, remote.agentMemory);
       if (memory.changedAgents.length) useAgentStore.setState({ agents: memory.agents });
-      this.deleted = combined;
+      this.deleted = combined; this.resolved = combinedResolved;
     } finally { this.applyingRemote = false; }
-    await AsyncStorage.setItem(DELETED_PREF, JSON.stringify(this.deleted));
+    await AsyncStorage.setItem(DELETED_PREF, JSON.stringify(this.deleted)); await saveResolutionLedger(this.resolved);
     // Everything else: settings, the language course, study, maps, notes, recordings...
     this.applyingRemote = true;
     try { await applyStores(remote.stores, this.deleted.recordings); } finally { this.applyingRemote = false; }
@@ -338,7 +343,7 @@ class NearbySyncService {
     });
     await this.hydrated();
     const savedDeletions = await AsyncStorage.getItem(DELETED_PREF);
-    this.deleted = readTombstones(savedDeletions);
+    this.deleted = readTombstones(savedDeletions); this.resolved = await readResolutionLedger();
     this.watchStores();
     this.enabled = await AsyncStorage.getItem(PREF) === 'true';
     this.shareSecrets = await AsyncStorage.getItem(SHARE_SECRETS_PREF) === 'true';
@@ -481,19 +486,4 @@ class NearbySyncService {
 export const nearbySync = new NearbySyncService();
 registerForgetDeletion((kind, id) => nearbySync.forgetDeletion(kind, id));
 
-export const qrScanAvailable = Platform.OS === 'android' && Boolean(NativeModules.AtlasQrScanner);
-
-/**
- * Opens the in-app camera to read the other phone's pairing code. Resolves the pairing link,
- * or null when the person closed the camera. Only Atlas pairing codes are accepted.
- */
-export async function scanPairingCode(): Promise<string | null> {
-  if (!qrScanAvailable) throw new Error('The QR scanner needs the updated Android build.');
-  const { PermissionsAndroid } = require('react-native');
-  const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
-  if (granted === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
-    throw new Error('The camera is turned off for Atlantis. Allow it in Android Settings > Apps > Atlantis > Permissions, then scan again.');
-  }
-  if (granted !== PermissionsAndroid.RESULTS.GRANTED) throw new Error('Camera permission is needed to scan the code.');
-  return NativeModules.AtlasQrScanner.scan('atlas://sync?', 'Point the camera at the QR code on the other device');
-}
+export { qrScanAvailable, scanPairingCode } from './pairingScan';

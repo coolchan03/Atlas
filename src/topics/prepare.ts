@@ -1,6 +1,6 @@
 import { logIgnored } from '../utils/logIgnored';
 import { create } from 'zustand';
-import { personWaiting } from './generationQueue';
+import { cancelPrefetch, personWaiting } from './generationQueue';
 import { squareContent } from './service';
 import { useTopics, type Course } from './store';
 
@@ -38,16 +38,33 @@ const countsOf = (course: Course, count: number) => {
 };
 
 let running = false;
+let activeCourse: string | null = null;
+let runToken = 0;
+let pendingCourse: string | null = null;
 let batchRunning = false;
 /** True while the ahead writer has a lesson in the queue, so "write now" can wait for it instead of sharing the model with it. */
 let aheadWriting = false;
 
+/** Stops writing lessons ahead for a course (the board was left). A lesson someone asked for still runs. */
+export function stopPrepareAhead(courseId: string): void {
+  if (activeCourse !== courseId) return;
+  runToken += 1;
+  activeCourse = null;
+  cancelPrefetch(`${courseId}:`);
+}
+
 /** Starts writing the next lessons of a course (if it is not already), one after another. Safe to call whenever the board or progress changes. */
 export async function prepareAhead(courseId: string): Promise<void> {
-  if (running) return;
+  if (running) {
+    if (activeCourse !== courseId) pendingCourse = courseId;
+    return;
+  }
   running = true;
+  const myRun = ++runToken;
+  activeCourse = courseId;
   try {
     for (;;) {
+      if (myRun !== runToken) break;
       const course = useTopics.getState().courses.find((c) => c.id === courseId);
       if (!course) break;
       const wanted = aheadFor(course);
@@ -55,15 +72,18 @@ export async function prepareAhead(courseId: string): Promise<void> {
       if (!todo.length) { usePrepare.setState({ courseId, working: '', paused: false, error: '', ...countsOf(course, wanted) }); break; }
       // A lesson someone is waiting for, or a "write now" batch, is being written: one writer at a time, so the screen has one count and one list.
       if (personWaiting() || batchRunning) { usePrepare.setState({ courseId, working: '', paused: true, ...countsOf(course, wanted) }); await new Promise((r) => setTimeout(r, 1000)); continue; }
+      if (myRun !== runToken) break;
       usePrepare.setState({ courseId, working: todo[0], paused: false, error: '', ...countsOf(course, wanted) });
       aheadWriting = true;
-      try { await squareContent(course, todo[0], { background: true }); }
-      catch (e) { usePrepare.setState({ working: '', error: String((e as Error)?.message || e) }); break; }
+      try { await squareContent(course, todo[0], { background: true, prefetch: true }); }
+      catch (e) { if (myRun !== runToken) break; usePrepare.setState({ working: '', error: String((e as Error)?.message || e) }); break; }
       finally { aheadWriting = false; }
     }
   } finally {
     running = false;
+    if (activeCourse === courseId) activeCourse = null;
     if (usePrepare.getState().working) usePrepare.setState({ working: '' });
+    if (pendingCourse) { const next = pendingCourse; pendingCourse = null; void prepareAhead(next); }
   }
 }
 

@@ -5,18 +5,20 @@ import { Card } from '../../components';
 import { useTheme } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import {
-  dismissAllStoreConflicts,
-  dismissStoreConflict,
+  dismissAllStoreConflictsRecorded,
+  dismissStoreConflictRecorded,
   listItemConflicts,
   listStoreConflicts,
-  resolveAllItemConflicts,
-  resolveItemConflict,
-  restoreAllStoreConflicts,
-  restoreStoreConflict,
+  resolveAllItemConflictsRecorded,
+  resolveItemConflictRecorded,
+  restoreAllStoreConflictsRecorded,
+  restoreStoreConflictRecorded,
   type ConflictChoice,
   type ItemConflict,
   type StoreConflict,
 } from '../../services/nearbySync/conflicts';
+import { listResolutionReceipts, type ResolutionReceipt } from '../../services/nearbySync/conflictReceipts';
+import { confirmationFor, requiresConfirmation, type ConfirmationCopy } from '../../services/nearbySync/conflictConfirmation';
 import { useSyncConflictCount } from './syncConflictCount';
 
 const KIND_TEXT: Record<ItemConflict['kind'], { label: string; icon: string }> = {
@@ -25,26 +27,19 @@ const KIND_TEXT: Record<ItemConflict['kind'], { label: string; icon: string }> =
   agent: { label: 'Agent', icon: 'users' },
 };
 
-const BULK_LABELS: Record<ConflictChoice, { button: string; confirmTitle: string; confirmText: string; confirm: string }> = {
-  original: {
-    button: 'Keep all originals',
-    confirmTitle: 'Keep all originals?',
-    confirmText: 'Every copy marked "sync conflict" is removed. The original versions stay as they are.',
-    confirm: 'Keep originals',
-  },
-  fork: {
-    button: 'Use all copies',
-    confirmTitle: 'Use all copies?',
-    confirmText: 'Every copy marked "sync conflict" replaces its original version.',
-    confirm: 'Use copies',
-  },
-  both: {
-    button: 'Keep both for all',
-    confirmTitle: 'Keep both for all?',
-    confirmText: 'Every copy gets its plain name back and stays beside the original.',
-    confirm: 'Keep both',
-  },
+const BULK_BUTTONS: Record<ConflictChoice, string> = {
+  original: 'Keep all originals',
+  fork: 'Use all copies',
+  both: 'Keep both for all',
 };
+
+/** Ask a plain yes/no question before an irreversible conflict choice. */
+function confirmThen(copy: ConfirmationCopy, action: () => void): void {
+  Alert.alert(copy.title, copy.message, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: copy.confirmText, style: copy.destructive ? 'destructive' : 'default', onPress: action },
+  ]);
+}
 
 function shortDate(value?: string | number): string {
   if (typeof value === 'number') return new Date(value).toLocaleDateString();
@@ -63,37 +58,48 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
   const { colors } = useTheme();
   const [itemConflicts, setItemConflicts] = useState<ItemConflict[]>([]);
   const [storeConflicts, setStoreConflicts] = useState<StoreConflict[]>([]);
+  const [receipts, setReceipts] = useState<ResolutionReceipt[]>([]);
   const [busy, setBusy] = useState(false);
   const report = useSyncConflictCount((s) => s.report);
   const load = useCallback(async () => {
     const items = listItemConflicts();
     const stores = await listStoreConflicts();
+    const history = await listResolutionReceipts();
     setItemConflicts(items);
     setStoreConflicts(stores);
+    setReceipts(history);
     report(items.length + stores.length);
   }, [report]);
   useEffect(() => { void load(); }, [load]);
   const total = itemConflicts.length + storeConflicts.length;
   if (!total && !alwaysShow) return null;
 
-  const resolve = (conflict: ItemConflict, choice: ConflictChoice) => {
-    resolveItemConflict(conflict.kind, conflict.id, { choice });
-    void load();
+  const applyChoice = async (conflict: ItemConflict, choice: ConflictChoice) => {
+    await resolveItemConflictRecorded(conflict.kind, conflict.id, { choice });
+    await load();
   };
-  const putBack = (conflict: StoreConflict) => Alert.alert(
-    'Put this version back?',
-    'The version from the other device is kept here instead, so you can switch back.',
-    [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Put back', onPress: async () => { await restoreStoreConflict(conflict.id); await load(); } },
-    ],
-  );
-  const dismiss = (conflict: StoreConflict) => { void dismissStoreConflict(conflict.id).then(load); };
+  const choose = (conflict: ItemConflict, choice: ConflictChoice) => {
+    if (!requiresConfirmation('single', choice)) { void applyChoice(conflict, choice); return; }
+    const copy = confirmationFor({ scope: 'single', action: choice, label: conflict.label, hasOriginal: conflict.hasOriginal });
+    confirmThen(copy, () => { void applyChoice(conflict, choice); });
+  };
+  const putBack = (conflict: StoreConflict) => {
+    const copy = confirmationFor({ scope: 'single', action: 'restore', label: conflict.name });
+    confirmThen(copy, () => {
+      void restoreStoreConflictRecorded(conflict.id).then(load);
+    });
+  };
+  const dismiss = (conflict: StoreConflict) => {
+    const copy = confirmationFor({ scope: 'single', action: 'dismiss', label: conflict.name });
+    confirmThen(copy, () => {
+      void dismissStoreConflictRecorded(conflict.id).then(load);
+    });
+  };
 
   const runBulkItems = async (choice: ConflictChoice) => {
     setBusy(true);
     try {
-      resolveAllItemConflicts(choice);
+      await resolveAllItemConflictsRecorded(choice);
       await load();
     } finally {
       setBusy(false);
@@ -101,11 +107,8 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
   };
 
   const confirmBulkItems = (choice: ConflictChoice) => {
-    const text = BULK_LABELS[choice];
-    Alert.alert(text.confirmTitle, text.confirmText, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: text.confirm, style: choice === 'both' ? 'default' : 'destructive', onPress: () => { void runBulkItems(choice); } },
-    ]);
+    const copy = confirmationFor({ scope: 'bulk', action: choice });
+    confirmThen(copy, () => { void runBulkItems(choice); });
   };
 
   const countLead = total === 0
@@ -114,23 +117,22 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
       ? '1 conflict needs your choice.'
       : `${total} conflicts need your choice.`;
 
-  const restoreEveryStore = () => Alert.alert(
-    'Put all versions back?',
-    'Each version from the other device is kept here instead, so you can switch back one by one.',
-    [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Put all back', onPress: async () => { setBusy(true); try { await restoreAllStoreConflicts(); await load(); } finally { setBusy(false); } } },
-    ],
-  );
-
-  const dismissEveryStore = () => Alert.alert(
-    'Dismiss all replaced versions?',
-    'These kept copies are removed. The versions now on this phone stay as they are.',
-    [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Dismiss all', style: 'destructive', onPress: async () => { setBusy(true); try { await dismissAllStoreConflicts(); await load(); } finally { setBusy(false); } } },
-    ],
-  );
+  const runStoreBulk = async (action: 'restore' | 'dismiss') => {
+    setBusy(true);
+    try {
+      if (action === 'restore') await restoreAllStoreConflictsRecorded();
+      else await dismissAllStoreConflictsRecorded();
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const confirmStoreBulk = (action: 'restore' | 'dismiss') => {
+    const copy = confirmationFor({ scope: 'bulk', action });
+    confirmThen(copy, () => { void runStoreBulk(action); });
+  };
+  const restoreEveryStore = () => confirmStoreBulk('restore');
+  const dismissEveryStore = () => confirmStoreBulk('dismiss');
 
   return (
     <Card style={{ ...styles.card, borderColor: highlight ? colors.primary : colors.border }} testID="sync-conflicts">
@@ -152,15 +154,29 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
         </Text>
       )}
 
+      {receipts.length > 0 && (
+        <View style={styles.history} testID="sync-resolution-history">
+          <Text style={[styles.subhead, { color: colors.textSecondary }]}>Recent resolutions</Text>
+          <Text testID="sync-last-resolution" style={[styles.note, { color: colors.text }]}>
+            {`Last: ${receipts[0].summary} (${shortDate(receipts[0].resolvedAt)})`}
+          </Text>
+          {receipts.slice(1, 4).map((receipt) => (
+            <Text key={receipt.id} testID={`sync-resolution-${receipt.id}`} style={[styles.note, { color: colors.textMuted }]}>
+              {`${receipt.summary} (${shortDate(receipt.resolvedAt)})`}
+            </Text>
+          ))}
+        </View>
+      )}
+
       {itemConflicts.length > 0 && (
         <View style={styles.bulk} testID="conflicts-bulk-items">
           <Text style={[styles.subhead, { color: colors.textSecondary }]}>Both devices changed these</Text>
           <View style={styles.actions}>
             {itemConflicts.length > 1 && (['original', 'fork', 'both'] as ConflictChoice[]).map((choice) => (
               <TouchableOpacity key={choice} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }}
-                accessibilityLabel={BULK_LABELS[choice].button} onPress={() => confirmBulkItems(choice)} testID={`conflicts-all-${choice}`}
+                accessibilityLabel={BULK_BUTTONS[choice]} onPress={() => confirmBulkItems(choice)} testID={`conflicts-all-${choice}`}
                 style={[styles.bulkButton, { borderColor: colors.primary }]}>
-                <Text style={[styles.action, { color: colors.primary }]}>{BULK_LABELS[choice].button}</Text>
+                <Text style={[styles.action, { color: colors.primary }]}>{BULK_BUTTONS[choice]}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -185,16 +201,16 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
             <View style={styles.actions}>
               {conflict.hasOriginal && (
                 <TouchableOpacity style={styles.button} accessibilityRole="button" accessibilityLabel={`Keep the original ${kind.label.toLowerCase()}`}
-                  onPress={() => resolve(conflict, 'original')} testID={`conflict-keep-original-${conflict.id}`}>
+                  onPress={() => choose(conflict, 'original')} testID={`conflict-keep-original-${conflict.id}`}>
                   <Text style={[styles.action, { color: colors.primary }]}>Keep original</Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity style={styles.button} accessibilityRole="button" accessibilityLabel={conflict.hasOriginal ? 'Use the copy instead' : 'Keep the copy'}
-                onPress={() => resolve(conflict, 'fork')} testID={`conflict-keep-fork-${conflict.id}`}>
+                onPress={() => choose(conflict, 'fork')} testID={`conflict-keep-fork-${conflict.id}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>{conflict.hasOriginal ? 'Use the copy instead' : 'Keep the copy'}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.button} accessibilityRole="button" accessibilityLabel="Keep both versions"
-                onPress={() => resolve(conflict, 'both')} testID={`conflict-keep-both-${conflict.id}`}>
+                onPress={() => choose(conflict, 'both')} testID={`conflict-keep-both-${conflict.id}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>Keep both</Text>
               </TouchableOpacity>
             </View>
@@ -247,6 +263,7 @@ const styles = StyleSheet.create({
   note: { ...TYPOGRAPHY.meta, marginTop: SPACING.xs },
   subhead: { ...TYPOGRAPHY.label, marginTop: SPACING.xs, marginBottom: SPACING.xs },
   bulk: { marginTop: SPACING.sm },
+  history: { marginTop: SPACING.sm },
   bulkButton: { minHeight: 48, justifyContent: 'center', borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md },
   group: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: SPACING.sm, paddingTop: SPACING.sm, gap: SPACING.xs },
   head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: 32 },

@@ -7,6 +7,54 @@ export type JobStatus = 'queued' | 'running' | 'waiting_approval' | 'paused' | '
 export type JobKind = 'chat' | 'goal' | 'longrun' | 'team' | 'role' | 'coding' | 'schedule';
 export type StepStatus = 'queued' | 'running' | 'pending_reconciliation' | 'done' | 'failed' | 'skipped';
 export type ApprovalStatus = 'waiting' | 'approved' | 'denied' | 'timed_out';
+/** How much of an action's outcome was checked: verified, unverified, failed, or not applicable to a read-only step. */
+export type ReceiptVerification = 'verified' | 'unverified' | 'failed' | 'not-applicable';
+
+/** Who allowed a mutating step and at what risk. */
+export interface StepPermission {
+  /** Risk class of the tool call: read, write, send, execute and so on. */
+  risk: string;
+  needsApproval: boolean;
+  /** Where permission came from when known: an explicit approval record/grant, the tool policy, or not yet known. */
+  source: 'approval' | 'policy' | 'unknown';
+  approvalRequestId?: string;
+  grantId?: string;
+}
+
+/** What was true before a step ran, captured so a restart can tell where it stopped. */
+export interface StepPrecondition {
+  summary: string;
+  checkedAt: number;
+  argsHash?: string;
+}
+
+/** Optional post-state check returned by a step. `checked: false` means no real check was possible (recorded as unverified). */
+export interface StepVerification {
+  verified: boolean;
+  checked?: boolean;
+  observedEffect?: string;
+  detail?: string;
+  rollback?: string;
+}
+
+/** One explicit approval that lets an irreversible step run again after a person reviewed a restart. */
+export interface StepReauthorization {
+  authorizedAt: number;
+  confirmation: 'approval' | 'grant' | 'user';
+  approvalRequestId?: string;
+  grantId?: string;
+  note?: string;
+}
+
+/** What a step action returns. Existing callers may omit the optional verification, summary and flags. */
+export interface StepActionOutput<T> {
+  value: T;
+  summary?: string;
+  output?: string;
+  outputRef?: string;
+  ok?: boolean;
+  verification?: StepVerification;
+}
 
 /** Proof that one step finished. Kept even if the process dies right after the side effect ran. */
 export interface CompletionReceipt {
@@ -20,6 +68,14 @@ export interface CompletionReceipt {
   ok: boolean;
   /** True when a person or a verifier confirmed the outcome after an uncertain crash. */
   reconciled?: boolean;
+  /** Whether a postcondition was checked, could not be checked, or failed. */
+  verification?: ReceiptVerification;
+  /** What was observed after the action (the tool's reported result or a verifier's finding). */
+  observedEffect?: string;
+  /** Rollback or recovery option to use before repeating or undoing this action. */
+  rollback?: string;
+  /** The actor that ran the step (agent, chat, project or user). */
+  actor?: string;
 }
 
 /** Saved before a tool runs: what will run and with what exact input digest. */
@@ -35,6 +91,12 @@ export interface StepIntent {
   irreversible?: boolean;
   argsPreview?: string;
   recordedAt: number;
+  /** Exact actor that initiated the action: agent, chat, project or user. */
+  actor?: string;
+  /** Risk and approval context captured for this action. */
+  permission?: StepPermission;
+  /** What was expected before the action ran. */
+  precondition?: StepPrecondition;
 }
 
 export interface JobStep {
@@ -57,6 +119,9 @@ export interface JobStep {
   pendingReason?: string;
   reconciledAt?: number;
   reconciledOutcome?: 'committed' | 'not_committed';
+  /** True when an irreversible step marked not completed needs a fresh approval before it can run again. */
+  reauthRequired?: boolean;
+  reauthReason?: string;
 }
 
 export interface JobBudget {
@@ -130,6 +195,8 @@ export interface DurableJob {
   /** Plain text about whether this task can continue in the background on this device. */
   background?: string;
   meta?: Record<string, string | number | boolean | undefined>;
+  /** Fresh approvals given after a person reviewed a restart, keyed by the canonical action key. */
+  reauthorizations?: Record<string, StepReauthorization>;
 }
 
 export interface LedgerState {
@@ -149,9 +216,13 @@ export interface StepOnceResult<T> {
   reused: boolean;
   value?: T;
   receipt?: CompletionReceipt;
-  /** True when the step did not run because an earlier external action needs reconciliation first. */
+  /** True when the step did not run because an earlier external action needs reconciliation first or a fresh approval. */
   blocked?: boolean;
   reason?: string;
+  /** True when the step is held until a person explicitly re-authorizes this irreversible action. */
+  needsReauthorization?: boolean;
+  /** True when the action ran but its postcondition was not observed, so it is not confirmed as done. */
+  verificationFailed?: boolean;
 }
 
 export interface StepActionContext {
@@ -169,6 +240,11 @@ export interface ReconciliationItem {
   idempotencyToken?: string;
   reason?: string;
   recordedAt?: number;
+  actor?: string;
+  risk?: string;
+  observedEffect?: string;
+  rollback?: string;
+  reauthRequired?: boolean;
 }
 
 export interface StepRunInput {
@@ -185,4 +261,10 @@ export interface StepRunInput {
   idempotencyToken?: string;
   /** True when this step must not run again after an uncertain crash until a person checks the outcome. */
   irreversible?: boolean;
+  /** Exact actor that ran the step; derived from the job owner when omitted. */
+  actor?: string;
+  /** Risk and approval context; derived from the tool and job when omitted. */
+  permission?: StepPermission;
+  /** What was expected before the step ran; a job snapshot is recorded when omitted. */
+  precondition?: StepPrecondition;
 }

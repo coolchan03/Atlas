@@ -58,7 +58,8 @@ foreach ($e in $all) {
   [void]$els.Add([pscustomobject]@{ name = [string]$c.Name; type = $t; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; enabled = [bool]$c.IsEnabled })
 }
 $wins = Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -First 30 | ForEach-Object { [pscustomobject]@{ app = $_.ProcessName; title = $_.MainWindowTitle; hwnd = [int64]$_.MainWindowHandle } }
-[pscustomobject]@{ window = [string]$root.Current.Name; hwnd = [int64]$h; windowBounds = $wb; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; elements = @($els); windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
+$mons = [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { [pscustomobject]@{ deviceName = [string]$_.DeviceName; primary = [bool]$_.Primary; x = [int]$_.Bounds.X; y = [int]$_.Bounds.Y; w = [int]$_.Bounds.Width; h = [int]$_.Bounds.Height } }
+[pscustomobject]@{ window = [string]$root.Current.Name; hwnd = [int64]$h; windowBounds = $wb; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; monitors = @($mons); elements = @($els); windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
 
 /** Moves the mouse to the point and presses the button (once or twice). */
 const CLICK_SCRIPT = `${DPI}
@@ -205,8 +206,9 @@ function clickTarget(look, req, now = Date.now()) {
     const el = Number.isInteger(n) ? look.elements[n - 1] : undefined;
     if (!el) throw new Error(`There is no element ${req.element} in the last look.`);
     if (el.enabled === false) throw new Error(`Element ${n} (${el.name || el.type}) is greyed out.`);
-    x = Math.round(el.x + el.w / 2);
-    y = Math.round(el.y + el.h / 2);
+    const point = screenGeometry.validateElementBounds(look, el, { displayId: req.displayId });
+    x = point.x;
+    y = point.y;
     label = `${el.type} "${el.name}"`;
   } else {
     x = Number(req.x);
@@ -237,8 +239,26 @@ function create({ run = runPs, capture } = {}) {
       const data = lastJson(await run(LOOK_SCRIPT, {}, { timeoutMs: 30000 }));
       const base = { ...data, observationId: `obs-${Date.now()}-${++obsCount}`, elements: Array.isArray(data.elements) ? data.elements : [], windows: Array.isArray(data.windows) ? data.windows : [], at: Date.now() };
       const image = capture ? await capture(base).catch(() => null) : null;
-      const display = image ? screenGeometry.describeCapture(image) : null;
-      look = { ...base, ...(display ? { display } : {}) };
+      let display = null;
+      if (image) {
+        try {
+          display = screenGeometry.describeCapture(image);
+          screenGeometry.assertMeasuredProvenance(display);
+        } catch (error) {
+          look = null;
+          throw error;
+        }
+      }
+      let displayAgreement = null;
+      if (image && Array.isArray(data.monitors) && data.monitors.length) {
+        displayAgreement = screenGeometry.compareMonitorRects({ electronDisplays: image.displays || [], osDisplays: data.monitors });
+        if (displayAgreement.status === 'mismatch') {
+          look = null;
+          throw new Error('Windows reports a different monitor layout than the app. Look at the screen again first.');
+        }
+      }
+      const displays = image && Array.isArray(image.displays) && image.displays.length ? image.displays : undefined;
+      look = { ...base, ...(display ? { display } : {}), ...(displays ? { displays } : {}), ...(displayAgreement ? { displayAgreement } : {}) };
       return { ...look, image };
     },
     async launch(req) {

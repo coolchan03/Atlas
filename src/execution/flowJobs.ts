@@ -3,7 +3,7 @@
  * Every helper is safe: a ledger failure never stops the real work.
  */
 import { executionLedger, createDurableJob, updateDurableJob } from './index';
-import type { DurableJob, JobBudget, JobKind, StepRunInput } from './types';
+import type { DurableJob, JobBudget, JobKind, StepActionOutput, StepRunInput } from './types';
 
 /** One line of text, clipped for the ledger (never a giant result). */
 export const clipFlowText = (text: string, limit = 1500): string => {
@@ -62,7 +62,7 @@ export async function updateFlowJob(id: string | undefined, patch: Partial<Durab
 export async function runFlowStep<T>(
   jobId: string | undefined,
   step: StepRunInput,
-  action: () => Promise<{ value: T; summary?: string; output?: string; outputRef?: string; ok?: boolean }>,
+  action: () => Promise<StepActionOutput<T>>,
 ): Promise<T> {
   if (jobId) {
     let exists = false;

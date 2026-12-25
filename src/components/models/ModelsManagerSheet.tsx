@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, ActivityIndicator, TouchableOpacity, ScrollView } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { AppSheet } from '../../components/AppSheet';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { useTheme, useThemedStyles } from '../../theme';
 import type { ThemeColors } from '../../theme';
 import { TYPOGRAPHY, SPACING } from '../../constants';
+import { SIZES } from '../../design/tokens';
 import { useResidentRows, ejectResident, type ModelRowType } from './useResidentRows';
 import logger from '../../utils/logger';
 
@@ -69,7 +70,13 @@ export const ModelsManagerSheet: React.FC<Props> = ({
 
   return (
     <AppSheet visible={visible} onClose={onClose} onClosed={onClosed} title="MODELS" enableDynamicSizing>
-      <View style={styles.content}>
+      <ScrollView
+        testID="models-manager-scroll"
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+      >
         {ROWS.map((row) => {
           const isLoading = loadingState.isLoading && loadingState.type === row.type;
           const value = labels[row.type];
@@ -93,7 +100,7 @@ export const ModelsManagerSheet: React.FC<Props> = ({
                     <TouchableOpacity
                       testID={`models-row-${row.type}-eject`}
                       accessibilityLabel={`Eject ${row.label} model from memory`}
-                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                      style={styles.ejectTarget}
                       onPress={() => ejectRow(row.type)}
                     >
                       <Icon name="power" size={14} color={colors.error} style={styles.ejectGlyph} />
@@ -140,16 +147,18 @@ export const ModelsManagerSheet: React.FC<Props> = ({
             <Text style={styles.ejectText}>Eject All Models</Text>
           </AnimatedPressable>
         )}
-      </View>
+      </ScrollView>
     </AppSheet>
   );
 };
 
 const createStyles = (colors: ThemeColors) => ({
+  scroll: { flexShrink: 1 },
   content: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm, paddingBottom: SPACING.md, gap: SPACING.sm as number },
   row: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    minHeight: SIZES.touchTarget,
     gap: SPACING.md,
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.md,
@@ -160,7 +169,8 @@ const createStyles = (colors: ThemeColors) => ({
   },
   label: { ...TYPOGRAPHY.label, textTransform: 'uppercase' as const, color: colors.textMuted, width: 64 },
   // Fixed-width control column right of the label — all four rows align whether or not resident.
-  ejectSlot: { width: 22, alignItems: 'center' as const, justifyContent: 'center' as const },
+  ejectSlot: { width: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
+  ejectTarget: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   ejectGlyph: { opacity: 0.8 },
   ramChip: {
     borderWidth: 1,

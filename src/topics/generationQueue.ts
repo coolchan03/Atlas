@@ -18,7 +18,7 @@ const keepAwake = (on: boolean): void => {
 
 export type JobPhase = 'waiting' | 'writing';
 /** Given to the work so an abandoned job can see it and stop: after a Stop or a time-out it must not call the model again or save anything. */
-export interface JobControl { cancelled: () => boolean }
+export interface JobControl { cancelled: () => boolean; prefetch: () => boolean }
 interface Job<T = unknown> {
   key: string;
   priority: number;
@@ -31,6 +31,7 @@ interface Job<T = unknown> {
   phase: JobPhase;
   abandoned: boolean;
   settled: boolean;
+  prefetch: boolean;
   timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -81,20 +82,26 @@ function pump(): void {
   }
   changed();
   let started: Promise<unknown>;
-  try { started = job.run({ cancelled: () => job.abandoned }); } catch (e) { started = Promise.reject(e); }
+  try { started = job.run({ cancelled: () => job.abandoned, prefetch: () => job.prefetch }); } catch (e) { started = Promise.reject(e); }
   started.then((v) => settle(job, () => job.resolve(v)), (e) => settle(job, () => job.reject(e)));
 }
 
 /** Queues work under a key. `priority` 1 is a lesson the person is waiting for; 0 is one prepared ahead. */
-type Options = { priority: number; limitMs?: number; onAbort?: () => void | Promise<unknown> };
+type Options = { priority: number; limitMs?: number; onAbort?: () => void | Promise<unknown>; prefetch?: boolean };
 export function enqueue<T>(key: string, run: (ctl: JobControl) => Promise<T>, how: number | Options): Promise<T> {
-  const { priority, limitMs, onAbort } = typeof how === 'number' ? { priority: how } as Options : how;
+  const { priority, limitMs, onAbort, prefetch } = typeof how === 'number' ? { priority: how } as Options : how;
   const existing = known.get(key) as Job<T> | undefined;
-  if (existing) { existing.priority = Math.max(existing.priority, priority); return existing.promise; }
+  if (existing) {
+    if (priority > existing.priority) {
+      existing.priority = priority;
+      if (priority > 0) existing.prefetch = false; // someone is waiting for it now
+    }
+    return existing.promise;
+  }
   let resolve!: (v: T) => void;
   let reject!: (e: unknown) => void;
   const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
-  const job: Job<T> = { key, priority, run, promise, resolve, reject, limitMs: limitMs ?? DEFAULT_JOB_LIMIT_MS, onAbort, phase: 'waiting', settled: false, abandoned: false };
+  const job: Job<T> = { key, priority, run, promise, resolve, reject, limitMs: limitMs ?? DEFAULT_JOB_LIMIT_MS, onAbort, phase: 'waiting', settled: false, abandoned: false, prefetch: prefetch === true };
   known.set(key, job as Job);
   pending.push(job as Job);
   changed();
@@ -102,14 +109,29 @@ export function enqueue<T>(key: string, run: (ctl: JobControl) => Promise<T>, ho
   return promise;
 }
 
+function cancelJob(job: Job, reason: string): void {
+  const at = pending.indexOf(job);
+  if (at >= 0) { pending.splice(at, 1); job.abandoned = true; settle(job, () => job.reject(new Error(reason))); return; }
+  settle(job, () => job.reject(new Error(reason)), abandon(job));
+}
+
 /** Stops work under a key: a queued one is dropped, a running one is abandoned (and its model stopped). Returns false when nothing was queued under it. */
 export function cancel(key: string, reason = 'Stopped.'): boolean {
   const job = known.get(key);
   if (!job) return false;
-  const at = pending.indexOf(job);
-  if (at >= 0) { pending.splice(at, 1); job.abandoned = true; settle(job, () => job.reject(new Error(reason))); return true; }
-  settle(job, () => job.reject(new Error(reason)), abandon(job));
+  cancelJob(job, reason);
   return true;
+}
+
+/** Stops ahead-of-time writing queued under `prefix` that nobody has asked for yet. Returns how many jobs were stopped. */
+export function cancelPrefetch(prefix: string): number {
+  let stopped = 0;
+  for (const job of [...known.values()]) {
+    if (!job.prefetch || !job.key.startsWith(prefix)) continue;
+    cancelJob(job, 'Stopped.');
+    stopped += 1;
+  }
+  return stopped;
 }
 
 /** True while anything is being written or waiting to be. */

@@ -3,14 +3,27 @@ import {
   LEDGER_STORAGE_KEY, createDurableJob, executionLedger, getDurableJob, hashInput, listPendingReconciliations, reconcileJobStep, recordStepIntent, updateDurableJob,
 } from '../../../src/execution';
 import { beginChatExecution, clearActiveJobFor, finishChatExecution, runRecordedToolCall } from '../../../src/execution/chatExecution';
+import { answerToolApproval, useToolApprovalRequests } from '../../../src/services/tools/toolApprovalRequests';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
 
 const okResult = (tc: ToolCall, content: string): ToolResult => ({ ...(tc.id ? { toolCallId: tc.id } : {}), name: tc.name, status: 'ok', content, durationMs: 1 });
+
+async function nextApprovalPrompt(): Promise<string> {
+  for (let i = 0; i < 100; i += 1) {
+    const pending = useToolApprovalRequests.getState().pending;
+    if (pending.length) return pending[0].id;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  throw new Error('The tool approval prompt did not appear.');
+}
 
 describe('chat execution ledger integration', () => {
   beforeEach(async () => {
     await AsyncStorage.removeItem(LEDGER_STORAGE_KEY);
     await executionLedger.reload();
+  });
+  afterEach(() => {
+    for (const pending of useToolApprovalRequests.getState().pending) answerToolApproval(pending.id, 'deny');
   });
 
   it('records a tool intent and completion receipt, and skips a committed side effect after an app restart', async () => {
@@ -21,9 +34,9 @@ describe('chat execution ledger integration', () => {
     expect(await beginChatExecution({ chatId, jobId, kind: 'goal', title: 'Goal: Send the invoice' })).toBe(jobId);
 
     const sendCall: ToolCall = { id: 'call-1', name: 'email', arguments: { action: 'send', to: 'client@example.test', body: 'Invoice 7' } };
-    const send = jest.fn(async () => okResult(sendCall, 'Email sent to client@example.test'));
+    const send = jest.fn(async () => okResult(sendCall, 'Sent "Invoice 7" to client@example.test.'));
     const first = await runRecordedToolCall(sendCall, chatId, send);
-    expect(first.content).toBe('Email sent to client@example.test');
+    expect(first.content).toBe('Sent "Invoice 7" to client@example.test.');
     expect(send).toHaveBeenCalledTimes(1);
     const afterFirst = await getDurableJob(jobId);
     expect(afterFirst?.steps[0].intent).toMatchObject({ tool: 'email' });
@@ -42,17 +55,17 @@ describe('chat execution ledger integration', () => {
     // The user resumes: the job gets resumedAt, so a replayed action call is answered from its receipt.
     expect(await beginChatExecution({ chatId, jobId, kind: 'goal', title: 'Goal: Send the invoice' })).toBe(jobId);
     expect((await getDurableJob(jobId))?.resumedAt).toBeDefined();
-    const sendAgain = jest.fn(async () => okResult(sendCall, 'Email sent again'));
+    const sendAgain = jest.fn(async () => okResult(sendCall, 'Sent "Invoice 7" to client@example.test again.'));
     const replay = await runRecordedToolCall(sendCall, chatId, sendAgain);
     expect(sendAgain).not.toHaveBeenCalled();
     expect(replay.status).toBe('ok');
     expect(replay.content).toContain('Not run again');
-    expect(replay.content).toContain('Email sent to client@example.test');
+    expect(replay.content).toContain('Sent "Invoice 7" to client@example.test');
 
     // A different recipient is a different action and runs normally.
     const otherCall: ToolCall = { id: 'call-2', name: 'email', arguments: { action: 'send', to: 'other@example.test', body: 'Invoice 7' } };
-    const other = jest.fn(async () => okResult(otherCall, 'Email sent to other@example.test'));
-    expect((await runRecordedToolCall(otherCall, chatId, other)).content).toBe('Email sent to other@example.test');
+    const other = jest.fn(async () => okResult(otherCall, 'Sent "Invoice 7" to other@example.test.'));
+    expect((await runRecordedToolCall(otherCall, chatId, other)).content).toBe('Sent "Invoice 7" to other@example.test.');
     expect(other).toHaveBeenCalledTimes(1);
 
     // A read-only lookup with the same arguments is never skipped: the model may need to look again.
@@ -82,8 +95,8 @@ describe('chat execution ledger integration', () => {
     // After a restart and resume, a call without a committed successful receipt runs again.
     clearActiveJobFor(chatId);
     await beginChatExecution({ chatId, jobId, kind: 'chat', title: 'Chat turn' });
-    const retry = jest.fn(async () => okResult(call, 'Email sent to a@example.test'));
-    expect((await runRecordedToolCall(call, chatId, retry)).content).toBe('Email sent to a@example.test');
+    const retry = jest.fn(async () => okResult(call, 'Sent "Invoice 7" to a@example.test.'));
+    expect((await runRecordedToolCall(call, chatId, retry)).content).toBe('Sent "Invoice 7" to a@example.test.');
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
@@ -178,5 +191,71 @@ describe('chat execution ledger integration', () => {
     expect(reused.content).toContain('Not run again');
     expect(replay).not.toHaveBeenCalled();
     await finishChatExecution(chatId, jobId, { status: 'done' });
+  });
+
+  it('flags a tool that reports ok without the expected outcome, then asks for fresh approval before an irreversible retry', async () => {
+    const chatId = 'chat-exec-6';
+    const jobId = 'chat:chat-exec-6:verify';
+    await createDurableJob({ id: jobId, kind: 'chat', title: 'Send the invoice', owner: { chatId } });
+    await updateDurableJob(jobId, { status: 'running' });
+    await beginChatExecution({ chatId, jobId, kind: 'chat', title: 'Send the invoice' });
+    const call: ToolCall = { id: 'send-1', name: 'email', arguments: { action: 'send', to: 'client@example.test', body: 'Invoice 7' } };
+    const notConnected = jest.fn(async () => okResult(call, 'No email account is connected yet. Open Coding rules, then Email account.'));
+    const checked = await runRecordedToolCall(call, chatId, notConnected);
+    expect(notConnected).toHaveBeenCalledTimes(1);
+    expect(checked.status).toBe('error');
+    expect(checked.error).toContain('could not be verified');
+    const held = await getDurableJob(jobId);
+    expect(held?.status).toBe('blocked');
+    expect(held?.steps[0].status).toBe('pending_reconciliation');
+    expect(held?.steps[0].receipt?.ok).toBe(false);
+    expect(held?.steps[0].receipt?.verification).toBe('failed');
+    expect(held?.steps[0].receipt?.observedEffect).toContain('No email account is connected');
+    expect(held?.steps[0].receipt?.rollback).toContain('sent items');
+
+    // A person says nothing was sent. The same action is now held until they approve it again.
+    await reconcileJobStep(jobId, held!.steps[0].id, { committed: false, summary: 'The inbox has no sent message.' });
+    const reconciled = await getDurableJob(jobId);
+    expect(reconciled?.steps[0].reauthRequired).toBe(true);
+    await beginChatExecution({ chatId, jobId, kind: 'chat', title: 'Send the invoice' });
+    const send = jest.fn(async () => okResult(call, 'Sent "Invoice 7" to client@example.test.'));
+    const retryPromise = runRecordedToolCall(call, chatId, send);
+    const promptId = await nextApprovalPrompt();
+    expect(send).not.toHaveBeenCalled();
+    answerToolApproval(promptId, 'once');
+    const sent = await retryPromise;
+    expect(sent.status).toBe('ok');
+    expect(sent.content).toBe('Sent "Invoice 7" to client@example.test.');
+    expect(send).toHaveBeenCalledTimes(1);
+    const finishedStep = (await getDurableJob(jobId))?.steps.find((s) => s.status === 'done');
+    expect(finishedStep?.receipt?.ok).toBe(true);
+    expect(finishedStep?.receipt?.verification).toBe('verified');
+    expect(finishedStep?.receipt?.observedEffect).toContain('client@example.test');
+    const jobAfter = await getDurableJob(jobId);
+    expect(Object.keys(jobAfter?.reauthorizations ?? {})).toContain(`receipt:email:${hashInput(call.arguments)}`);
+    await finishChatExecution(chatId, jobId, { status: 'done' });
+  });
+
+  it('does not run an irreversible retry when the person refuses the fresh approval prompt', async () => {
+    const chatId = 'chat-exec-7';
+    const jobId = 'chat:chat-exec-7:refuse';
+    await createDurableJob({ id: jobId, kind: 'chat', title: 'Send payment', owner: { chatId } });
+    await updateDurableJob(jobId, { status: 'running' });
+    const call: ToolCall = { id: 'pay-2', name: 'payment', arguments: { amount: 50, to: 'vendor@example.test' } };
+    await recordStepIntent(jobId, {
+      id: 'tool-pay-2', title: 'payment (send)', tool: call.name, idempotencyKey: `${jobId}:tool-pay-2`,
+      receiptKey: `payment:${hashInput(call.arguments)}`, argsHash: hashInput(call.arguments), argsPreview: JSON.stringify(call.arguments), irreversible: true,
+    });
+    await executionLedger.reload();
+    await reconcileJobStep(jobId, 'tool-pay-2', { committed: false, summary: 'Nothing was charged.' });
+    await beginChatExecution({ chatId, jobId, kind: 'chat', title: 'Send payment' });
+    const pay = jest.fn(async () => okResult(call, 'Payment sent'));
+    const attempt = runRecordedToolCall(call, chatId, pay);
+    const promptId = await nextApprovalPrompt();
+    answerToolApproval(promptId, 'deny');
+    const refused = await attempt;
+    expect(refused.status).toBe('error');
+    expect(refused.error).toContain('did not allow');
+    expect(pay).not.toHaveBeenCalled();
   });
 });

@@ -13,6 +13,8 @@ import { GITHUB_TOOL_SPECS } from '../github/githubToolSpecs';
 import { filterToolsByPreset, toolPresetOf, type ToolPreset } from '../../projects/toolPreset';
 import { resolveLiveEffectiveContext } from '../../agents/effectiveAgentLive';
 import { sharedAgentContext } from '../shared';
+import { currentTarget } from '../../platform/featureSupport';
+import { toolAvailableOnTarget } from '../../platform/toolAvailability';
 
 /** Every GitHub tool. A project linked to a GitHub repo gets these beside its project tools, whatever its kind. */
 export const GITHUB_PROJECT_TOOL_IDS: string[] = GITHUB_TOOL_SPECS.map((t) => t.id);
@@ -185,7 +187,10 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   // Final policy filter: project kind, session privacy and coding scope all apply to the completed list.
   const gated = gateCodingTools(allowed, effectiveConv);
   // The project's tool preset narrows what the model sees. Private chats and chats without a project keep every tool.
-  return filterToolsByPreset(gated, projectToolPreset(projectId));
+  const preset = filterToolsByPreset(gated, projectToolPreset(projectId));
+  // Platform filter (audit F22): a tool this build cannot run is never sent to the model, even if an old chat saved it.
+  const target = currentTarget();
+  return preset.filter((toolId) => toolAvailableOnTarget(toolId, target));
 }
 
 const LEGACY_DOCUMENT_TOOL_IDS = new Set(['read_file', 'read_attached_document', 'write_file', 'open_file', 'edit_document', 'edit_spreadsheet', 'edit_presentation', 'edit_pdf', 'create_document', 'create_spreadsheet', 'create_presentation', 'read_spreadsheet', 'write_pdf']);

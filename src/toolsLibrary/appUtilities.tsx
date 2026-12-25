@@ -9,7 +9,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY, SIZES, radius } from '../design/tokens';
 import { go } from '../shell/destinations';
-import { isScreenShown } from '../platform/featureSupport';
+import { currentTarget, featureAvailability, type BuildTarget } from '../platform/featureSupport';
 import { databaseBrowserAvailable } from '../database/dbClient';
 import { registerWidget, getWidget } from '../widgets/host/registry';
 import { useWidgetInstances } from '../widgets/host/instances';
@@ -20,7 +20,7 @@ export interface AppUtility { route: string; title: string; description: string;
 
 export const APP_UTILITIES: AppUtility[] = [
   // System utilities
-  { route: 'ModelManager', title: 'Model manager', description: 'Installed models, loading, memory use, storage and troubleshooting', icon: 'cpu', category: 'system' },
+  { route: 'ModelManager', title: 'Models', description: 'Model manager: load, unload, test, set the tool budget, import models and free space in the Models hub', icon: 'cpu', category: 'system' },
   { route: 'MemoryCenter', title: 'Memory and knowledge', description: 'What the assistant remembers, where it came from, and project knowledge', icon: 'database', category: 'system' },
   { route: 'WorkCenter', title: 'Work center', description: 'All running, waiting, blocked, failed and finished work in one place, with approvals, outputs and device capability details', icon: 'activity', category: 'system' },
   { route: 'TaskCenter', title: 'Task Center', description: 'Running, queued, finished and failed tasks, with their approvals and errors', icon: 'check-square', category: 'system' },
@@ -118,11 +118,11 @@ export const APP_UTILITIES: AppUtility[] = [
 
 export const appUtilityId = (route: string): string => `app:${route}`;
 
-/** Why a utility can't open here, if it can't. */
-export function utilityUnavailable(u: AppUtility): string | undefined {
+/** Why a utility can't open here, if it can't. `needs-setup` utilities stay listed; their screen explains what is missing. */
+export function utilityUnavailable(u: AppUtility, target: BuildTarget = currentTarget()): string | undefined {
   if (u.windowsOnly && !databaseBrowserAvailable()) return 'Needs the Windows app';
-  if (!isScreenShown(u.route)) return 'Not part of this version of the app';
-  return undefined;
+  const availability = featureAvailability(u.route, target);
+  return availability.status === 'unavailable' ? availability.reason : undefined;
 }
 
 /** The inline card a pinned utility shows: what it does, and a button that opens it. */

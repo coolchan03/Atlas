@@ -18,7 +18,7 @@ import org.json.JSONObject
  */
 class AtlasFeedWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) manager.updateAppWidget(id, views(context))
+        for (id in appWidgetIds) manager.updateAppWidget(id, views(context, id))
     }
 
     companion object {
@@ -26,7 +26,7 @@ class AtlasFeedWidgetProvider : AppWidgetProvider() {
         const val KEY = "content"
 
         /** The layout for one placed widget, built from the saved content, with a tap that opens the feed screen. */
-        fun views(context: Context): RemoteViews {
+        fun views(context: Context, widgetId: Int = 0): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.atlas_widget)
             val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
             val content = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
@@ -38,6 +38,9 @@ class AtlasFeedWidgetProvider : AppWidgetProvider() {
             val tap = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             views.setOnClickPendingIntent(R.id.atlas_widget_title, tap)
             views.setOnClickPendingIntent(R.id.atlas_widget_body, tap)
+            if (widgetId != 0) {
+                AtlasWidgetSizing.apply(views, R.id.atlas_widget_root, context, AppWidgetManager.getInstance(context), widgetId)
+            }
             return views
         }
 
@@ -45,7 +48,7 @@ class AtlasFeedWidgetProvider : AppWidgetProvider() {
         fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, AtlasFeedWidgetProvider::class.java))
-            for (id in ids) manager.updateAppWidget(id, views(context))
+            for (id in ids) manager.updateAppWidget(id, views(context, id))
         }
     }
 }

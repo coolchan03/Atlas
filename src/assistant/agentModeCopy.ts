@@ -1,5 +1,7 @@
 /** Platform-aware words and tools for Agent mode: websites on phones, web search and files on the web build, the whole computer on Windows. */
 import { currentTarget, type BuildTarget } from '../platform/featureSupport';
+import { capabilityStatus } from '../platform/capabilities';
+import { toolAvailableOnTarget } from '../platform/toolAvailability';
 
 /** Browser tools that need a WebView the agent can drive: the Android and Windows apps have one, the plain web build does not. */
 export const BROWSER_TOOL_IDS: string[] = ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_autofill'];
@@ -21,7 +23,7 @@ export const AGENT_MODE_WEB_TOOL_IDS: string[] = [
 export const agentModeIsWebOnly = (target: BuildTarget = currentTarget()): boolean => target !== 'windows';
 
 /** True only where a built-in WebView can be driven: the Android and Windows apps, never the plain web build (audit B02). */
-export const browserAutomationAvailable = (target: BuildTarget = currentTarget()): boolean => target !== 'web';
+export const browserAutomationAvailable = (target: BuildTarget = currentTarget()): boolean => capabilityStatus('browser-webview', target) === 'available';
 
 /** Workflows that work instead of driving a page, listed on builds without a built-in browser. */
 export function agentModeAlternatives(target: BuildTarget = currentTarget()): string[] {
@@ -53,12 +55,17 @@ export function agentModeLimitations(target: BuildTarget = currentTarget()): str
   return ['Phone calendar and sensor tools need the Android app.'];
 }
 
-/** The tools Agent mode adds on this build: web only on phones and the web build, the whole computer set on Windows. The plain web build leaves out browser tools it cannot drive. */
+/** The tools Agent mode adds on this build: web only on phones and the web build, the whole computer set on Windows. The plain web build leaves out browser tools it cannot drive. The capability registry removes any tool whose operations this build cannot run. */
 export function agentModeToolsFor(all: string[], target: BuildTarget = currentTarget()): string[] {
   const phoneOnly = (id: string): boolean => target !== 'android' && PHONE_CALENDAR_TOOL_IDS.includes(id);
-  if (!agentModeIsWebOnly(target)) return all.filter((id) => !phoneOnly(id));
-  const skipBrowser = target === 'web';
-  return all.filter((id) => (AGENT_MODE_WEB_TOOL_IDS.includes(id) || (target === 'android' && PHONE_CALENDAR_TOOL_IDS.includes(id))) && !(skipBrowser && BROWSER_TOOL_IDS.includes(id)));
+  let chosen: string[];
+  if (!agentModeIsWebOnly(target)) {
+    chosen = all.filter((id) => !phoneOnly(id));
+  } else {
+    const skipBrowser = target === 'web';
+    chosen = all.filter((id) => (AGENT_MODE_WEB_TOOL_IDS.includes(id) || (target === 'android' && PHONE_CALENDAR_TOOL_IDS.includes(id))) && !(skipBrowser && BROWSER_TOOL_IDS.includes(id)));
+  }
+  return chosen.filter((id) => toolAvailableOnTarget(id, target));
 }
 
 /** One-line summary for the Home card and tiles. */

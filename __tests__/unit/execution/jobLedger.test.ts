@@ -197,10 +197,10 @@ describe('ExecutionLedger persistence and exactly-once steps', () => {
     expect(payAgain).not.toHaveBeenCalled();
   });
 
-  it('lets a person mark an uncertain action as not committed so one safe retry can run', async () => {
+  it('lets a person mark an uncertain action as not committed, but only a fresh re-authorization lets it run once', async () => {
     const { storage } = memoryStorage();
     const ledger = createExecutionLedger(storage, { now: () => 1000 });
-    await ledger.createJob({ id: 'job-retry', kind: 'chat', title: 'Send report' });
+    await ledger.createJob({ id: 'job-retry', kind: 'chat', title: 'Send report', owner: { chatId: 'chat-retry' } });
     await ledger.updateJob('job-retry', { status: 'running' });
     await ledger.recordStepIntent('job-retry', {
       id: 'send-1', title: 'email (send)', tool: 'email', argsHash: 'ah2', idempotencyKey: 'job-retry:send-1',
@@ -213,15 +213,34 @@ describe('ExecutionLedger persistence and exactly-once steps', () => {
     expect(reconciled?.steps[0].status).toBe('failed');
     expect(reconciled?.steps[0].receipt?.ok).toBe(false);
     expect(reconciled?.steps[0].reconciledOutcome).toBe('not_committed');
+    expect(reconciled?.steps[0].reauthRequired).toBe(true);
     await restarted.resumeJob('job-retry');
+
     const send = jest.fn(async () => ({ value: 'sent', summary: 'Sent once.' }));
-    const retried = await restarted.runStepOnce('job-retry', {
+    const step = {
       id: 'send-2', title: 'email (send)', tool: 'email', idempotencyKey: 'job-retry:send-2',
       receiptKey: 'email:ah2', argsHash: 'ah2', argsPreview: '{"action":"send"}', irreversible: true,
-    }, send);
+    };
+    // Resume alone does not unlock the action: the same task under a new step id is still held for a fresh approval.
+    const held = await restarted.runStepOnce('job-retry', step, send);
+    expect(held.blocked).toBe(true);
+    expect(held.needsReauthorization).toBe(true);
+    expect(held.reason).toContain('fresh approval');
+    expect(send).not.toHaveBeenCalled();
+    await expect(restarted.authorizeStepReplay('job-retry', 'send-1', {})).rejects.toThrow('fresh approval');
+    await expect(restarted.authorizeStepReplay('job-retry', 'send-1', { grantId: 'grant-unknown' })).rejects.toThrow('not valid');
+
+    const authorized = await restarted.authorizeStepReplay('job-retry', 'send-1', { confirmedByUser: true, note: 'Person approved the resend in the prompt.' });
+    expect(authorized?.steps[0].reauthRequired).toBe(false);
+    expect(authorized?.steps[0].reauthReason).toBeUndefined();
+    expect(authorized?.reauthorizations?.['receipt:email:ah2']).toMatchObject({ confirmation: 'user', note: 'Person approved the resend in the prompt.' });
+    const retried = await restarted.runStepOnce('job-retry', step, send);
     expect(retried.reused).toBe(false);
     expect(send).toHaveBeenCalledTimes(1);
     expect(retried.receipt?.idempotencyKey).toBe('email:ah2');
+    expect(retried.receipt?.ok).toBe(true);
+    expect(retried.receipt?.verification).toBe('unverified');
+    expect(retried.receipt?.rollback).toContain('sent items');
   });
 
   it('records approval states in the ledger and resumes only with the matching scoped grant', async () => {
@@ -310,5 +329,135 @@ describe('ExecutionLedger persistence and exactly-once steps', () => {
     const second = await ledger.runStepOnce('job-read', step, retry);
     expect(second.reused).toBe(false);
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('captures actor, permission, precondition, observed effect and rollback on a mutating step', async () => {
+    const { storage } = memoryStorage();
+    const ledger = createExecutionLedger(storage, { now: () => 700 });
+    await ledger.createJob({ id: 'job-meta', kind: 'chat', title: 'Write note', owner: { agentId: 'coder', chatId: 'chat-7' } });
+    await ledger.updateJob('job-meta', { status: 'running' });
+    const write = jest.fn(async () => ({
+      value: 'saved', summary: 'Saved /notes/a.txt (5 characters).',
+      verification: { verified: false, checked: false, observedEffect: 'Targets: /notes/a.txt. Reported: Saved 5 characters.' },
+    }));
+    const result = await ledger.runStepOnce('job-meta', {
+      id: 'w1', title: 'write_file (edit)', tool: 'write_file', argsHash: 'wh', argsPreview: '{"path":"/notes/a.txt"}',
+      precondition: { summary: 'No notes file yet.', checkedAt: 700, argsHash: 'wh' },
+    }, write);
+    expect(result.receipt?.ok).toBe(true);
+    expect(result.receipt?.verification).toBe('unverified');
+    expect(result.receipt?.observedEffect).toContain('/notes/a.txt');
+    expect(result.receipt?.rollback).toContain('checkpoints');
+    expect(result.receipt?.actor).toBe('agent:coder|chat:chat-7');
+    const job = await ledger.getJob('job-meta');
+    expect(job?.steps[0].intent?.actor).toBe('agent:coder|chat:chat-7');
+    expect(job?.steps[0].intent?.permission).toMatchObject({ risk: 'edit', needsApproval: false, source: 'policy' });
+    expect(job?.steps[0].intent?.precondition).toMatchObject({ summary: 'No notes file yet.', checkedAt: 700, argsHash: 'wh' });
+  });
+
+  it('records a failed postcondition as failed and holds an irreversible action for review', async () => {
+    const { storage } = memoryStorage();
+    const ledger = createExecutionLedger(storage, { now: () => 1000 });
+    await ledger.createJob({ id: 'job-verify', kind: 'chat', title: 'Send report', owner: { chatId: 'chat-v' } });
+    await ledger.updateJob('job-verify', { status: 'running' });
+    const out = await ledger.runStepOnce('job-verify', {
+      id: 'email-1', title: 'email (send)', tool: 'email', argsHash: 'eh', argsPreview: '{"action":"send"}', irreversible: true,
+    }, async () => ({
+      value: 'ok', summary: 'Sent report',
+      verification: { verified: false, observedEffect: 'Mailbox still empty', detail: 'No sent item was found.', rollback: 'Check sent items.' },
+    }));
+    expect(out.verificationFailed).toBe(true);
+    expect(out.reason).toContain('could not be verified');
+    expect(out.receipt?.ok).toBe(false);
+    expect(out.receipt?.verification).toBe('failed');
+    expect(out.receipt?.observedEffect).toBe('Mailbox still empty');
+    expect(out.receipt?.rollback).toBe('Check sent items.');
+    const held = await ledger.getJob('job-verify');
+    expect(held?.status).toBe('blocked');
+    expect(held?.steps[0].status).toBe('pending_reconciliation');
+    await expect(ledger.resumeJob('job-verify')).rejects.toThrow('Check the outcome');
+
+    await ledger.createJob({ id: 'job-verify-safe', kind: 'chat', title: 'Save the note' });
+    await ledger.updateJob('job-verify-safe', { status: 'running' });
+    const safe = await ledger.runStepOnce('job-verify-safe', {
+      id: 'doc-1', title: 'write_file (edit)', tool: 'write_file', argsHash: 'dh', argsPreview: '{"path":"/notes/a.txt"}',
+    }, async () => ({ value: 'x', summary: 'Saved.', verification: { verified: false, checked: true, detail: 'The new heading was not on disk.' } }));
+    expect(safe.verificationFailed).toBe(true);
+    expect(safe.receipt?.ok).toBe(false);
+    expect(safe.receipt?.verification).toBe('failed');
+    expect((await ledger.getJob('job-verify-safe'))?.steps[0].status).toBe('failed');
+  });
+
+  it('records a fresh approval as permission evidence and unlocks an irreversible retry after review', async () => {
+    const { storage } = memoryStorage();
+    const ledger = createExecutionLedger(storage, { now: () => 1000 });
+    await ledger.createJob({ id: 'job-appr', kind: 'chat', title: 'Send report', owner: { chatId: 'chat-a' } });
+    await ledger.updateJob('job-appr', { status: 'running' });
+    await ledger.recordStepIntent('job-appr', {
+      id: 's1', title: 'email (send)', tool: 'email', argsHash: 'ah', argsPreview: '{"action":"send"}', receiptKey: 'email:ah', irreversible: true,
+    });
+    const restarted = createExecutionLedger(storage, { now: () => 2000 });
+    await restarted.getJob('job-appr');
+    await restarted.reconcileStep('job-appr', 's1', { committed: false, summary: 'Nothing was sent.' });
+    expect((await restarted.getJob('job-appr'))?.steps[0].reauthRequired).toBe(true);
+    await restarted.resumeJob('job-appr');
+    await restarted.requestApproval({ requestId: 'req-reauth', tool: 'email', risk: 'send', chatId: 'chat-a', inputSummary: 'Send the report again' });
+    expect((await restarted.getJob('job-appr'))?.status).toBe('waiting_approval');
+    const approved = await restarted.answerApproval('req-reauth', 'approved', 2500);
+    expect(approved?.state).toBe('approved');
+    const unlocked = await restarted.getJob('job-appr');
+    expect(unlocked?.steps[0].reauthRequired).toBe(false);
+    expect(unlocked?.reauthorizations?.['receipt:email:ah']).toMatchObject({ confirmation: 'approval', approvalRequestId: 'req-reauth', grantId: approved?.grantId });
+    await restarted.resumeJob('job-appr', { grantId: approved!.grantId });
+    const send = jest.fn(async () => ({ value: 'sent', summary: 'Sent "Report" to a@example.test.' }));
+    const ran = await restarted.runStepOnce('job-appr', {
+      id: 's2', title: 'email (send)', tool: 'email', argsHash: 'ah', argsPreview: '{"action":"send"}', receiptKey: 'email:ah', irreversible: true,
+    }, send);
+    expect(ran.blocked).toBeUndefined();
+    expect(send).toHaveBeenCalledTimes(1);
+    const done = await restarted.getJob('job-appr');
+    expect(done?.steps.find((s) => s.id === 's2')?.intent?.permission).toMatchObject({
+      risk: 'send', needsApproval: true, source: 'approval', approvalRequestId: 'req-reauth',
+    });
+  });
+
+  it('keeps completed work and never re-posts when the app dies mid-transaction', async () => {
+    const { storage } = memoryStorage();
+    const first = createExecutionLedger(storage, { now: () => 1000 });
+    await first.createJob({ id: 'job-kill', kind: 'chat', title: 'Post invoices', owner: { chatId: 'chat-k' } });
+    await first.updateJob('job-kill', { status: 'running' });
+    const postOne = jest.fn(async () => ({ value: 'posted', summary: 'Posted invoice one.' }));
+    await first.runStepOnce('job-kill', {
+      id: 'post-1', title: 'github_create_issue (send)', tool: 'github_create_issue', argsHash: 'p1', argsPreview: '{"title":"Invoice 1"}',
+      receiptKey: 'github_create_issue:p1', irreversible: true,
+    }, postOne);
+    expect(postOne).toHaveBeenCalledTimes(1);
+    // A second post starts; the process dies after the intent is saved and before its receipt exists.
+    await first.recordStepIntent('job-kill', {
+      id: 'post-2', title: 'github_create_issue (send)', tool: 'github_create_issue', argsHash: 'p2', argsPreview: '{"title":"Invoice 2"}',
+      receiptKey: 'github_create_issue:p2', irreversible: true,
+    });
+    const second = createExecutionLedger(storage, { now: () => 2000 });
+    const recovered = await second.getJob('job-kill');
+    expect(recovered?.status).toBe('blocked');
+    expect(recovered?.steps.find((s) => s.id === 'post-1')?.status).toBe('done');
+    expect(recovered?.steps.find((s) => s.id === 'post-2')?.status).toBe('pending_reconciliation');
+
+    const postAgain = jest.fn(async () => ({ value: 'again', summary: 'Posted invoice one again.' }));
+    const blocked = await second.runStepOnce('job-kill', {
+      id: 'post-1', title: 'github_create_issue (send)', tool: 'github_create_issue', argsHash: 'p1', argsPreview: '{"title":"Invoice 1"}',
+      receiptKey: 'github_create_issue:p1', irreversible: true,
+    }, postAgain);
+    expect(blocked.blocked).toBe(true);
+    expect(postAgain).not.toHaveBeenCalled();
+
+    await second.reconcileStep('job-kill', 'post-2', { committed: true, summary: 'Invoice two is visible on the site.' });
+    await second.resumeJob('job-kill');
+    const reused = await second.runStepOnce('job-kill', {
+      id: 'post-1', title: 'github_create_issue (send)', tool: 'github_create_issue', argsHash: 'p1', argsPreview: '{"title":"Invoice 1"}',
+      receiptKey: 'github_create_issue:p1', irreversible: true,
+    }, postAgain);
+    expect(reused.reused).toBe(true);
+    expect(postAgain).not.toHaveBeenCalled();
   });
 });

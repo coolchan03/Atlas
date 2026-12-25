@@ -102,10 +102,13 @@ async function captureScreen(electron, diskfs, look = null) {
   fs.mkdirSync(path.dirname(real), { recursive: true });
   fs.writeFileSync(real, src.thumbnail.toPNG());
   const context = screenGeometry.describeDisplay({ ...d, bounds: d.bounds || { x: 0, y: 0, width: d.size?.width || 0, height: d.size?.height || 0 } });
-  return {
+  const capture = {
     path: virtual, width: size.width, height: size.height, scale, displayId: d.id, displayPhysical: phys, origin: { x: phys.x, y: phys.y },
     scaleFactor: context.scaleFactor, dpi: context.dpi, boundsDip: context.boundsDip, displayLabel: context.label || '',
+    capturedAt: Date.now(), displays: listDisplays(electron),
   };
+  const described = screenGeometry.describeCapture(capture);
+  return described ? { ...capture, provenance: described.provenance, geometryVersion: described.geometryVersion } : capture;
 }
 
 /**

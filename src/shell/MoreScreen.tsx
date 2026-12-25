@@ -15,7 +15,7 @@ import { isScreenShown } from '../platform/featureSupport';
 
 const toDestination = (p: PhonePlace): Destination => ({
   id: p.id, title: p.title, description: p.description, icon: p.icon,
-  onPress: () => (p.tab ? goTab(p.tab) : go(p.screen!)),
+  onPress: () => (p.tab ? goTab(p.tab) : go(p.screen!, p.params)),
 });
 
 export const MoreScreen: React.FC = () => {

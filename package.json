@@ -20,7 +20,10 @@
     "test:ios": "cd ios && xcodebuild test -workspace OffgridMobile.xcworkspace -scheme OffgridMobile -destination 'platform=iOS Simulator,name=iPhone 16e' -only-testing:OffgridMobileTests | (xcpretty 2>/dev/null || cat)",
     "postinstall": "patch-package && scripts/apply-llama-patches.sh",
     "depcruise": "depcruise src --config .dependency-cruiser.js --ignore-known .dependency-cruiser-known-violations.json",
-    "knip": "knip"
+    "knip": "knip",
+    "security:gate": "node scripts/security/security-gate.cjs --audit docs/security/npm-audit-all.json --prod docs/security/npm-audit-production.json",
+    "security:sbom": "node scripts/security/sbom.cjs --out docs/security/sbom.cdx.json",
+    "security:licenses": "node scripts/security/license-inventory.cjs --out docs/security/license-inventory.txt"
   },
   "dependencies": {
     "@dr.pogodin/react-native-fs": "^2.38.1",

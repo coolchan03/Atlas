@@ -150,7 +150,7 @@ export const SETTINGS_SHORTCUTS: SettingsItem[] = [
   { icon: 'download', title: 'Download or browse models', desc: 'Open Discover in the Models hub to find text, image, voice and transcription models', screen: 'ModelHub', params: { tab: 'discover' }, keywords: 'download model get model browse models add model text image voice transcription' },
   { icon: 'package', title: 'Installed models and files', desc: 'Open Installed in the Models hub to load, test, move or delete models', screen: 'ModelHub', params: { tab: 'installed' }, keywords: 'installed models my models storage delete model sd card model manager load model unload memory' },
   { icon: 'wifi', title: 'Use Ollama or LM Studio', desc: 'Open Providers in the Models hub to connect a remote model server', screen: 'ModelHub', params: { tab: 'providers' }, keywords: 'use ollama lm studio remote model server provider api key network connect remote' },
-  { icon: 'repeat', title: 'Backup servers for remote models', desc: 'Open Backup in the Models hub to add a fallback remote server or API key', screen: 'ModelHub', params: { tab: 'backup' }, keywords: 'backup servers fallback server rotate api key remote backup model' },
+  { icon: 'repeat', title: 'Backup servers for remote models', desc: 'Open Backups in the Models hub to add a fallback remote server or API key', screen: 'ModelHub', params: { tab: 'backup' }, keywords: 'backup servers fallback server rotate api key remote backup model' },
   { icon: 'sliders', title: 'Advanced model and performance settings', desc: 'Open Performance in the Models hub for generation, context, GPU and speed tuning', screen: 'ModelHub', params: { tab: 'performance' }, keywords: 'model settings performance generation context gpu threads temperature speed tuning advanced' },
   { icon: 'phone', title: 'Voice, speech and calls', desc: 'Set up voice replies, speech input and hands-free calls', screen: 'CallSetup', keywords: 'voice speech text to speech tts talk call microphone' },
   { icon: 'camera', title: 'OCR, receipts and text from images', desc: 'Find the receipt and image text tools in the Tools library', screen: 'ToolsLibrary', keywords: 'ocr receipt scan scan photo image text reader read receipt' },
@@ -197,7 +197,7 @@ const MODEL_HUB_ROUTE_LABELS: Record<string, string> = {
   MyModels: 'Models > Installed',
   ModelsTab: 'Models > Discover',
   RemoteServers: 'Models > Providers',
-  BackupServers: 'Models > Backup',
+  BackupServers: 'Models > Backups',
   ModelSettings: 'Models > Performance',
 };
 

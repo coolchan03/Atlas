@@ -13,6 +13,8 @@ export interface PhonePlace {
   tab?: string;
   /** A full-screen route in the root stack. */
   screen?: string;
+  /** Starting values for the screen (for example the open Models hub tab). */
+  params?: object;
   /** The bar item this place is, when it can be on the bar; it is left out of More while it is. */
   navId?: NavItemId;
 }
@@ -27,7 +29,7 @@ export const PHONE_PLACES: PhonePlace[] = [
   { id: 'tasks', navId: 'tasks', screen: 'TaskCenter', icon: 'check-square', title: 'Tasks', description: 'Scheduled and long-running tasks' },
   { id: 'documents', screen: 'PhoneDocuments', icon: 'file-text', title: 'Documents', description: 'Project documents, and asking about a file' },
   { id: 'models', navId: 'models', tab: 'ModelsTab', icon: 'cpu', title: 'Models', description: 'Download and choose models' },
-  { id: 'model-manager', screen: 'ModelManager', icon: 'sliders', title: 'Model manager', description: 'Which models are loaded, and freeing up space' },
+  { id: 'model-manager', screen: 'ModelHub', params: { tab: 'installed' }, icon: 'cpu', title: 'Installed models', description: 'Load, unload, test and change the tool budget in the Models hub' },
   { id: 'knowledge', screen: 'MemoryCenter', icon: 'database', title: 'Memory and knowledge', description: 'What the assistant remembers and your notes' },
 ];
 

@@ -53,9 +53,19 @@ describe('Hermes parity tools are wired end to end', () => {
     const checkpoints = await call('list_checkpoints');
     expect(checkpoints.error).toBeUndefined();
     expect(checkpoints.content).toMatch(/checkpoint/i);
-    const hosts = await call('ssh_hosts', { action: 'list' });
-    expect(hosts.error).toBeUndefined();
-    expect(hosts.content).toMatch(/No SSH hosts are saved/);
+    // This test build is not the Windows app: desktop tools are refused before they reach the handler.
+    const refused = await call('ssh_hosts', { action: 'list' });
+    expect(refused.error).toMatch(/cannot run the ssh_hosts tool/);
+    const g = globalThis as { atlasHost?: unknown };
+    const previousHost = g.atlasHost;
+    g.atlasHost = { shell: { run: jest.fn() } };
+    try {
+      const hosts = await call('ssh_hosts', { action: 'list' });
+      expect(hosts.error).toBeUndefined();
+      expect(hosts.content).toMatch(/No SSH hosts are saved/);
+    } finally {
+      if (previousHost === undefined) delete g.atlasHost; else g.atlasHost = previousHost;
+    }
   });
 
   it('runs an X search through the dispatcher with a mocked xAI reply', async () => {

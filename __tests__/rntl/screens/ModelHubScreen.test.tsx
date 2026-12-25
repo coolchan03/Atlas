@@ -1,4 +1,4 @@
-/** The single Models hub (L24): tabs open the existing model screens and support deep links. */
+/** The single Models hub (L24/F12): Installed manages models in place; other tabs open the existing sub-screens. */
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 
@@ -18,8 +18,14 @@ jest.mock('../../../src/components/ScreenHeader', () => {
 });
 
 jest.mock('../../../src/theme', () => {
-  const colors = { background: '#fff', surface: '#f7f7f7', surfaceLight: '#eee', border: '#ddd', text: '#111', textSecondary: '#555', textMuted: '#777', primary: '#0a7' };
-  return { useTheme: () => ({ colors }), useThemedStyles: (make: (c: typeof colors) => unknown) => make(colors) };
+  const colors = { background: '#fff', surface: '#f7f7f7', surfaceLight: '#eee', border: '#ddd', text: '#111', textSecondary: '#555', textMuted: '#777', primary: '#0a7', error: '#b00' };
+  return { useTheme: () => ({ colors, shape: { radius: 12 } }), useThemedStyles: (make: (c: typeof colors) => unknown) => make(colors) };
+});
+
+jest.mock('../../../src/components/models/InstalledModelsPanel', () => {
+  const ReactLib = require('react');
+  const { View } = require('react-native');
+  return { InstalledModelsPanel: () => ReactLib.createElement(View, { testID: 'installed-models-panel' }) };
 });
 
 import { ModelHubScreen } from '../../../src/settings/ModelHubScreen';
@@ -31,14 +37,14 @@ describe('ModelHubScreen', () => {
     mockParams = undefined;
   });
 
-  it('shows the five hub tabs and opens installed model actions', () => {
+  it('shows the five hub tabs, manages installed models in place and opens the files sub-view', () => {
     const { getByTestId, getByText } = render(<ModelHubScreen />);
     for (const id of MODEL_HUB_TAB_IDS) expect(getByTestId(`model-hub-tab-${id}`)).toBeTruthy();
     expect(getByTestId('model-hub-panel-installed')).toBeTruthy();
-    fireEvent.press(getByText('Installed files'));
+    expect(getByTestId('installed-models-panel')).toBeTruthy();
+    fireEvent.press(getByText('Files, storage and import'));
     expect(mockNavigate).toHaveBeenCalledWith('MyModels');
-    fireEvent.press(getByText('Model manager'));
-    expect(mockNavigate).toHaveBeenCalledWith('ModelManager');
+    expect(getByText('Backups')).toBeTruthy();
   });
 
   it('opens discover tabs, providers, backup and advanced performance screens', () => {

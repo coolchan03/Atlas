@@ -55,24 +55,40 @@ it('searches the Tools library, favorites a tool, and hides and shows it again',
   expect(view.getAllByTestId(/^tools-item-/).some((n: any) => n.props.testID === `tools-item-${calc}`)).toBe(true);
 });
 
-it('shows each downloaded model with its state and loads, unloads and frees memory', async () => {
+it('manages installed models inside the Models hub with load, unload, test, tier and memory actions', async () => {
   const rtl = requireRTL();
   const React = require('react');
-  const { ModelManagerScreen } = require('../../src/modelManager/ModelManagerScreen');
+  mockParams = { tab: 'installed' };
+  const { ModelHubScreen } = require('../../src/settings/ModelHubScreen');
   const { useAppStore } = require('../../src/stores/appStore');
   useAppStore.setState({ downloadedModels: [{ id: 'm1', name: 'Small chat', fileSize: 1e9 }, { id: 'm2', name: 'Big chat', fileSize: 4e9 }] as any, activeModelId: 'm1', loadedTextModelId: 'm1' });
-  const view = rtl.render(React.createElement(ModelManagerScreen));
+  const view = rtl.render(React.createElement(ModelHubScreen));
   await rtl.waitFor(() => expect(view.getByTestId('model-memory')).toBeTruthy());
+  expect(view.getByTestId('installed-models-panel')).toBeTruthy();
   expect(view.getByTestId('model-row-m1')).toBeTruthy();
   expect(view.getByTestId('model-row-m2')).toBeTruthy();
+  expect(view.getByTestId('model-tier-m2')).toBeTruthy();
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('model-unload-m1')); });
   expect(mockService.unloadTextModel).toHaveBeenCalled();
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('model-load-m2')); });
   expect(mockService.selectTextModel).toHaveBeenCalledWith('m2');
   expect(mockService.loadTextModel).toHaveBeenCalledWith('m2');
+  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('model-tier-m2-tiny')); });
+  await rtl.waitFor(() => expect(view.getByTestId('model-tier-m2')).toHaveTextContent(/tiny/));
+  rtl.fireEvent.press(view.getByTestId('model-test-m1'));
+  expect(mockNavigate).toHaveBeenCalledWith('ModelTest', { modelId: 'm1' });
   expect(view.queryByTestId('model-error')).toBeNull();
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('model-unload-all')); });
   expect(mockService.unloadAllModels).toHaveBeenCalled();
+});
+
+it('forwards the legacy Model manager route to the Models hub installed tab', () => {
+  const rtl = requireRTL();
+  const React = require('react');
+  const { ModelManagerScreen } = require('../../src/modelManager/ModelManagerScreen');
+  const view = rtl.render(React.createElement(ModelManagerScreen));
+  expect(view.getByTestId('model-manager-redirect')).toBeTruthy();
+  expect(mockNavigate).toHaveBeenCalledWith('ModelHub', { tab: 'installed' });
 });
 
 it('lists, searches and corrects remembered facts, and says what each kind of chat can read', () => {

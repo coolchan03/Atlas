@@ -60,3 +60,39 @@ it('records a failed attempt and a later successful retry', async () => {
   expect(receipts[1]).toMatchObject({ ok: true });
   expect(new LongRunPermissionError('x', 'X').code).toBe('X');
 });
+
+it('captures actor, precondition, idempotency key, rollback and a verified postcondition', async () => {
+  const receipts: LongToolReceipt[] = [];
+  const { receipt } = await runWithReceipt({
+    ...base, permission: () => true, actor: 'agent:writer', precondition: async () => 'Draft exists on disk.',
+    idempotencyKey: 'save:1', rollback: 'Restore the earlier file version.',
+    verify: (result) => ({ verified: true, observedEffect: `Saved: ${result.summary}` }),
+    run: async () => ({ summary: 'Saved to notes.txt.' }), onReceipt: (r) => receipts.push(r),
+  });
+  expect(receipt).toMatchObject({
+    ok: true, actor: 'agent:writer', precondition: 'Draft exists on disk.', idempotencyKey: 'save:1',
+    rollback: 'Restore the earlier file version.', verification: 'verified',
+  });
+  expect(receipt.observedEffect).toContain('Saved to notes.txt.');
+  expect(receipts).toHaveLength(1);
+  expect(JSON.stringify(receipts)).not.toContain('do-not-log-this');
+});
+
+it('marks a success without a check as unverified and rejects a failed postcondition check', async () => {
+  const receipts: LongToolReceipt[] = [];
+  const plain = await runWithReceipt({ ...base, permission: () => true, run: async () => ({ summary: 'Done.' }), onReceipt: (r) => receipts.push(r) });
+  expect(plain.receipt).toMatchObject({ ok: true, verification: 'unverified', actor: 'user' });
+  expect(plain.receipt.idempotencyKey).toBe(`summarise_document:${receiptHash(base.args)}`);
+  expect(plain.receipt.rollback).toBeTruthy();
+  expect(plain.receipt.precondition).toBeUndefined();
+
+  await expect(runWithReceipt({
+    ...base, permission: () => true, precondition: 'Draft exists.', actor: 'agent:coder',
+    verify: () => ({ verified: false, detail: 'The saved file did not contain the new heading.' }),
+    run: async () => ({ summary: 'Saved.' }), onReceipt: (r) => receipts.push(r),
+  })).rejects.toMatchObject({ code: 'OUTCOME_NOT_VERIFIED' });
+  const failed = receipts[receipts.length - 1];
+  expect(failed).toMatchObject({ ok: false, verification: 'failed', actor: 'agent:coder', precondition: 'Draft exists.' });
+  expect(failed.error).toContain('new heading');
+  expect(failed.observedEffect).toContain('Saved.');
+});
