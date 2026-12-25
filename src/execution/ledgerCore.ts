@@ -7,12 +7,13 @@ import type {
   LedgerStorage, ReconciliationItem, ScopedGrant, StepActionContext, StepActionOutput, StepOnceResult, StepRunInput,
 } from './types';
 import {
-  LEDGER_STORAGE_KEY, MAX_APPROVAL_AGE_MS, MAX_JOB_TEXT, MAX_LEDGER_JOBS, REAUTH_NOTE, RECONCILE_NOTE, actionToken, buildStepIntent, canonicalKeyFor,
-  applyReconciliation, applyStepReauthorization, clipText, committedReceipt, emptyLedgerState, enrichPermission, hasPendingReconciliation, hashInput, intentIrreversible,
-  isIrreversibleTool, issueGrant, makeJob, nextStatusForControl, isSideEffectTool, parseArgsPreview, pendingReconciliationItems, pushLog, reauthBlockerFor,
-  recoverInterrupted, setStep, touch, trimJobs, upsertStep,
+  LEDGER_STORAGE_KEY, MAX_APPROVAL_AGE_MS, MAX_JOB_TEXT, MAX_LEDGER_JOBS, RECONCILE_NOTE, actionToken, buildStepIntent, canonicalKeyFor,
+  applyReconciliation, applyStepReauthorization, clipText, emptyLedgerState, enrichPermission, hasPendingReconciliation, hashInput, intentIrreversible,
+  issueGrant, makeJob, nextStatusForControl, pendingReconciliationItems, pushLog,
+  recoverInterrupted, setStep, touch, trimJobs, upsertStep, cloneLedgerState, storageErrorMessage, LedgerStorageError,
 } from './ledgerRules';
-import { completeStepExecution, pendingStepResult, recordStepFailure, type StepReceiptInput } from './stepOutcome';
+import type { StepReceiptInput } from './stepOutcome';
+import { runLedgerStepOnce } from './ledgerStepRun';
 
 export * from './ledgerRules';
 
@@ -27,6 +28,7 @@ export class ExecutionLedger {
   private readonly storage: LedgerStorage;
   private readonly key: string;
   private readonly now: () => number;
+  private loadError: LedgerStorageError | null = null;
 
   constructor(storage: LedgerStorage, options: { key?: string; now?: () => number } = {}) {
     this.storage = storage;
@@ -40,13 +42,23 @@ export class ExecutionLedger {
   }
 
   private async load(): Promise<void> {
+    this.loadError = null;
     try {
       const raw = await this.storage.getItem(this.key);
-      const parsed = raw ? JSON.parse(raw) as LedgerState : undefined;
-      if (parsed && parsed.version === 1 && Array.isArray(parsed.jobs)) {
+      if (!raw) {
+        this.state = emptyLedgerState();
+      } else {
+        const parsed = JSON.parse(raw) as LedgerState;
+        if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.jobs)) throw new Error('The saved ledger has an unsupported format.');
         this.state = { version: 1, jobs: parsed.jobs, approvals: parsed.approvals ?? {}, grants: parsed.grants ?? {} };
       }
-    } catch { this.state = emptyLedgerState(); }
+    } catch (error) {
+      // An unreadable or corrupt ledger must fail closed: never replace it silently and let mutating work run.
+      this.state = emptyLedgerState();
+      this.loaded = true;
+      this.loadError = new LedgerStorageError(`The execution ledger cannot be read (${storageErrorMessage(error)}). Mutating actions are blocked until storage works again.`, error, 'LEDGER_UNAVAILABLE');
+      return;
+    }
     this.loaded = true;
     const { state, recovered } = recoverInterrupted(this.state, this.now());
     this.state = state;
@@ -54,17 +66,24 @@ export class ExecutionLedger {
   }
 
   private enqueue<T>(fn: () => T | Promise<T>): Promise<T> {
-    const run = this.chain.then(fn, fn);
+    const run = this.chain.then(async () => {
+      const before = cloneLedgerState(this.state);
+      try { return await fn(); } catch (error) { this.state = before; throw error; }
+    });
     this.chain = run.then(() => undefined, () => undefined);
     return run;
   }
 
   private async persist(): Promise<void> {
-    try { await this.storage.setItem(this.key, JSON.stringify(this.state)); } catch { /* a failed save must not crash the job; the next change tries again */ }
+    if (this.loadError) throw this.loadError;
+    try { await this.storage.setItem(this.key, JSON.stringify(this.state)); }
+    catch (error) {
+      throw new LedgerStorageError(`The execution ledger could not be saved (${storageErrorMessage(error)}).`, error);
+    }
   }
 
   /** Test/dev hook: forget the in-memory copy and read the storage again (simulates a fresh app process). */
-  reload(): Promise<void> { this.ready = null; this.loaded = false; this.state = emptyLedgerState(); return this.ensureReady(); }
+  reload(): Promise<void> { this.ready = null; this.loaded = false; this.loadError = null; this.state = emptyLedgerState(); return this.ensureReady(); }
   isLoaded(): boolean { return this.loaded; }
   peekJobs(): DurableJob[] { return this.state.jobs; }
   peekApprovals(): Record<string, ApprovalRecord> { return this.state.approvals; }
@@ -272,15 +291,18 @@ export class ExecutionLedger {
         ...(input.rollback ? { rollback: clipText(input.rollback, 300) } : {}),
         ...(enrichedIntent?.actor ? { actor: enrichedIntent.actor } : {}),
       };
+      const pending = !!input.pendingReason;
       const updated: DurableJob = {
         ...job, updatedAt: now,
         steps: setStep(job, stepId, (s) => ({
-          ...s, status: input.ok ? 'done' : 'failed', receipt, error: input.ok ? undefined : clipText(input.summary, 400), finishedAt: now,
+          ...s, status: pending ? 'pending_reconciliation' : input.ok ? 'done' : 'failed', receipt,
+          pendingReason: input.pendingReason, error: pending || input.ok ? undefined : clipText(input.summary, 400), finishedAt: now,
           output: input.output !== undefined ? clipText(input.output, MAX_JOB_TEXT) : s.output,
           outputRef: input.outputRef ?? s.outputRef, intent: enrichedIntent ?? s.intent,
         })),
         usage: { ...job.usage, toolCalls: job.usage.toolCalls + (intent && intent.tool !== 'step' ? 1 : 0) },
-        activityLog: pushLog(job, input.ok ? `Done: ${input.summary}` : `Failed: ${input.summary}`),
+        ...(pending ? { status: 'blocked' as JobStatus, activity: undefined, note: input.pendingReason } : {}),
+        activityLog: pushLog(job, pending ? 'Stopped for review: action outcome not confirmed' : input.ok ? `Done: ${input.summary}` : `Failed: ${input.summary}`),
       };
       this.state.jobs = this.state.jobs.map((j) => j.id === jobId ? updated : j);
       await this.persist();
@@ -348,36 +370,21 @@ export class ExecutionLedger {
     });
   }
 
-  /** Runs a step at most once. A prior committed receipt is returned and the action is not called again. */
-  async runStepOnce<T>(jobId: string, step: StepRunInput, action: (context: StepActionContext) => Promise<StepActionOutput<T>>): Promise<StepOnceResult<T>> {
-    const job = await this.getJob(jobId);
-    if (!job) throw new Error('This job is no longer in the ledger.');
-    const key = step.idempotencyKey ?? `${jobId}:${step.id}`;
-    const blocked = await pendingStepResult<T>(this, { jobId, job, stepId: step.id });
-    if (blocked) return blocked;
-    const reauth = reauthBlockerFor(job, step);
-    if (reauth.required) return { reused: false, blocked: true, needsReauthorization: true, reason: reauth.reason ?? REAUTH_NOTE };
-    const done = committedReceipt(job, key) ?? (step.receiptKey ? committedReceipt(job, step.receiptKey) : undefined);
-    if (done) return { reused: true, receipt: done };
-    const token = step.idempotencyToken ?? actionToken(jobId, key, step.tool ?? 'step');
-    // A generic step with no tool is a safe local step. A named tool uses its own side-effect rule unless the caller set one.
-    const irreversible = step.irreversible ?? (step.tool ? isIrreversibleTool(step.tool) : false);
-    const parsedArgs = parseArgsPreview(step.argsPreview);
-    let sideEffect = false;
-    try { sideEffect = step.tool ? isSideEffectTool(step.tool, parsedArgs) : false; } catch { sideEffect = true; }
-    const mutating = irreversible || sideEffect;
-    await this.recordStepIntent(jobId, { ...step, irreversible, idempotencyKey: key, idempotencyToken: token });
-    const shared = {
-      idempotencyKey: key, idempotencyToken: token, ...(step.receiptKey ? { receiptKey: step.receiptKey } : {}),
-    };
-    try {
-      const context: StepActionContext = { jobId, stepId: step.id, idempotencyKey: key, idempotencyToken: token };
-      const out = await action(context);
-      return await completeStepExecution(this, { jobId, stepId: step.id, tool: step.tool ?? 'step', irreversible, mutating, shared, out });
-    } catch (error) {
-      await recordStepFailure(this, { jobId, stepId: step.id, error });
-      throw error;
-    }
+  /** Best-effort in-memory hold after a receipt save fails; the saved intent still forces review on restart. */
+  async holdAfterPersistFailure(jobId: string, stepId: string, reason: string): Promise<void> {
+    await this.enqueue(async () => {
+      await this.ensureReady();
+      const job = this.peekJob(jobId);
+      if (!job) return;
+      job.steps = setStep(job, stepId, (s) => ({ ...s, status: 'pending_reconciliation', pendingReason: reason, error: undefined }));
+      job.status = 'blocked'; job.activity = undefined; job.note = reason; job.updatedAt = this.now();
+      try { await this.persist(); } catch { /* keep the in-memory block; the saved intent already forces review on restart */ }
+    });
+  }
+
+  /** Runs a step at most once through the shared step runner. */
+  runStepOnce<T>(jobId: string, step: StepRunInput, action: (context: StepActionContext) => Promise<StepActionOutput<T>>): Promise<StepOnceResult<T>> {
+    return runLedgerStepOnce(this, { jobId, step, action });
   }
 
   /** Records an approval wait. If a job owns this chat, the job moves to waiting_approval. */

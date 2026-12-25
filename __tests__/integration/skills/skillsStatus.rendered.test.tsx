@@ -21,17 +21,19 @@ it('shows Instruction-only, Needs setup and Unavailable labels with exact missin
   useSkills.setState({ skills: [] });
   const screen = render(React.createElement(SkillsScreen));
 
-  // Ready-made instruction skill: Instruction-only and manual workflow.
+  // Ready-made instruction skill: Recipe only and manual workflow.
   fireEvent.press(screen.getByTestId('skill-category-explain'));
-  expect(screen.getByTestId('skill-status-summarize').props.children).toBe('Instruction-only');
+  expect(screen.getByTestId('skill-status-summarize').props.children).toBe('Recipe only');
   expect(screen.getByTestId('skill-adapter-summarize').props.children.join('')).toMatch(/Manual workflow/);
+  expect(screen.getByTestId('skill-health-summarize').props.children).toMatch(/text instructions only, nothing is run/);
+  expect(screen.getByTestId('skill-license-summarize').props.children.join('')).toMatch(/MIT/);
 
   fireEvent.press(screen.getByTestId('skill-add-own'));
 
   // Instruction-only preview shows the permission manifest before adding.
   await upload(screen, fireEvent, '---\nname: plain-notes\ndescription: Turn rough notes into short plain notes.\n---\nGroup related items and list them.');
   await waitFor(() => expect(screen.getByTestId('skill-preview')).toBeTruthy());
-  expect(screen.getByTestId('skill-preview-status').props.children.join('')).toMatch(/Status: Instruction-only/);
+  expect(screen.getByTestId('skill-preview-status').props.children.join('')).toMatch(/Status: Recipe only/);
   expect(screen.getByTestId('skill-permissions').props.children).toBeTruthy();
   expect(screen.getByText(/Follow the text instructions in SKILL\.md \(plain-notes\)/)).toBeTruthy();
   fireEvent.press(screen.getByTestId('skill-add'));
@@ -53,7 +55,7 @@ it('shows Instruction-only, Needs setup and Unavailable labels with exact missin
 
   // Installed own skills keep the same labels in their list rows.
   fireEvent.press(screen.getByTestId('skill-category-own'));
-  expect(screen.getByTestId('skill-status-plain-notes').props.children).toBe('Instruction-only');
+  expect(screen.getByTestId('skill-status-plain-notes').props.children).toBe('Recipe only');
   expect(screen.getByTestId('skill-status-social-fetch').props.children).toBe('Unavailable');
   expect(screen.getByTestId('skill-missing-social-fetch').props.children.join(' ')).toMatch(/script scripts\/fetch\.py/);
 });

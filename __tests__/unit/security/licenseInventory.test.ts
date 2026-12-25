@@ -124,14 +124,15 @@ describe('license inventory (F25)', () => {
     }
   });
 
-  it('audits the real repository: 17 packs, two without an upstream license, no pack is executed by the loader', () => {
+  it('audits the real repository: 15 packs, all with a verified license, and no pack is executed by the loader', () => {
     const report = collectLicenseInventory();
-    expect(report.skillPacks.packCount).toBe(17);
+    expect(report.skillPacks.packCount).toBe(15);
     expect(report.skillPacks.missingManifestEntries).toEqual([]);
     expect(report.skillPacks.missingPackFiles).toEqual([]);
     expect(report.skillPacks.missingLicenseFiles).toEqual([]);
-    expect(report.skillPacks.noLicensePacks).toEqual(['taxfiler.json', 'leadresearch.json']);
+    expect(report.skillPacks.noLicensePacks).toEqual([]);
     expect(report.skillPacks.packs.filter((pack: { licenseFileExists: boolean }) => pack.licenseFileExists).length).toBe(15);
+    expect(report.findings.join('\n')).not.toContain('has no upstream license');
     expect(report.skillPacks.embeddedScriptFiles.length).toBeGreaterThan(0);
     expect(report.skillPacks.execution.loaderExecutionTokens).toEqual([]);
     expect(report.skillPacks.execution.scriptsBlockedInCapabilities).toBe(true);
@@ -143,8 +144,8 @@ describe('license inventory (F25)', () => {
     const json = spawnSync(process.execPath, [scriptPath, '--json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
     expect(json.status).toBe(0);
     const parsed = JSON.parse(json.stdout);
-    expect(parsed.skillPacks.packCount).toBe(17);
-    expect(parsed.skillPacks.noLicensePacks).toEqual(['taxfiler.json', 'leadresearch.json']);
+    expect(parsed.skillPacks.packCount).toBe(15);
+    expect(parsed.skillPacks.noLicensePacks).toEqual([]);
 
     const strict = spawnSync(process.execPath, [scriptPath, '--strict'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
     expect(strict.status).toBe(1);
@@ -157,7 +158,7 @@ describe('license inventory (F25)', () => {
       write(dir, 'src/skills/packs/one.json', '[]');
       write(dir, 'src/skills/packs.ts', "module.exports = require('./packs/one.json');\n");
       write(dir, 'src/skills/skillCapabilities.ts', '// Atlantis does not install or run skill scripts\n');
-      // The built-in manifest expects 17 files, so the clean fixture is checked through the exported collector instead of --strict.
+      // The built-in manifest expects the real pack files, so the clean fixture is checked through the exported collector instead of --strict.
       const noLicense = collectLicenseInventory({ rootDir: dir, manifest: { packs: [{ file: 'one.json', title: 'One', source: 'https://example.test', license: 'MIT', licenseFile: 'LICENSE-one.txt' }] } });
       expect(noLicense.strictFindingCount).toBe(0);
       expect(noLicense.findings).toEqual([]);

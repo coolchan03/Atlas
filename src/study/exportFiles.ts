@@ -4,8 +4,9 @@
  * so on), so nothing is uploaded anywhere.
  */
 import RNFS from 'react-native-fs';
-import { isErrorWithCode, errorCodes, saveDocuments } from '@react-native-documents/picker';
+import { saveDocuments } from '@react-native-documents/picker';
 import type { Source, StudyResult } from './engine';
+import { isPickerCanceled, pickSavedName } from '../utils/savePicker';
 
 const MIME_MARKDOWN = 'text/markdown';
 export const MIME_PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
@@ -64,11 +65,7 @@ export async function saveToPhone(fileName: string, mimeType: string, write: (pa
   const path = `${RNFS.CachesDirectoryPath}/${Date.now()}-${fileName}`;
   try {
     await write(path);
-    const [saved] = await saveDocuments({ sourceUris: [`file://${path}`], mimeType, fileName, copy: true });
-    return saved?.name ?? fileName;
-  } catch (e) {
-    if (isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED) return null;
-    throw e;
+    return await pickSavedName(saveDocuments({ sourceUris: [`file://${path}`], mimeType, fileName, copy: true }), fileName);
   } finally {
     RNFS.unlink(path).catch(() => undefined);
   }
@@ -77,10 +74,9 @@ export async function saveToPhone(fileName: string, mimeType: string, write: (pa
 /** Lets the person save an existing file on the phone where they choose (Downloads and so on). */
 export async function saveExistingFile(path: string, fileName: string, mimeType: string): Promise<string | null> {
   try {
-    const [saved] = await saveDocuments({ sourceUris: [`file://${path.replace(/^file:\/\//, '')}`], mimeType, fileName, copy: true });
-    return saved?.name ?? fileName;
+    return await pickSavedName(saveDocuments({ sourceUris: [`file://${path.replace(/^file:\/\//, '')}`], mimeType, fileName, copy: true }), fileName);
   } catch (e) {
-    if (isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED) return null;
+    if (isPickerCanceled(e)) return null;
     throw e;
   }
 }

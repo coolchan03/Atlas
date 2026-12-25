@@ -82,6 +82,7 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   if (CHECKPOINT_TOOL_IDS.has(call.name)) return runCheckpointTool(call.name, call.arguments ?? {});
   if (SSH_TOOL_IDS.has(call.name)) return runSshTool(call.name, call.arguments ?? {});
   if (X_SEARCH_TOOL_IDS.has(call.name)) return runXSearchTool(call.arguments ?? {});
+  if (call.name === 'agent_reach') return (await import('../../agentReach/agentReach')).runAgentReachTool(call.arguments ?? {}, call.signal);
   if (EXPORT_TRAJECTORY_TOOL_IDS.has(call.name)) return runExportTrajectoryTool(call.arguments ?? {}, call.context?.conversationId);
   if (call.name === 'write_book' || call.name === 'start_long_run') {
     return (await import('../../assistant/longTaskTools')).runLongTaskTool(call.name, call.arguments ?? {}, call.context);

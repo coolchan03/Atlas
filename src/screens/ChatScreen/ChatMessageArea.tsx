@@ -33,12 +33,10 @@ import { CodingTestBar } from '../../coding/CodingTestBar';
 import { LiveShellCard } from '../../coding/LiveShellCard';
 import { ToolsStoppedBanner } from '../../services/tools/ToolsStoppedBanner';
 import { CodingSplit, useCodingPanel } from '../../coding/CodingSidePanel';
-import { FONT_SIZE, SPACING } from '../../constants';
-import { AgentStatusBadge } from '../../components/AgentStatusBadge';
+import { FONT_SIZE } from '../../constants';
 import { useStableComposerKey } from './useStableComposerKey';
 import { ReplyControlPanel } from '../../workcenter/ReplyControlPanel';
 import { useReplyControl } from '../../workcenter/replyControl';
-import { FloatingAddButton } from '../../components/FloatingAddButton';
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -49,9 +47,6 @@ export type ChatMessageAreaProps = {
   handleScroll: (event: any) => void;
   renderItem: (info: { item: any; index: number }) => React.JSX.Element;
   chatSpotlight: number | null;
-  /** Shows the one-tap New chat button above the composer on a conversation. */
-  showNewChatFab?: boolean;
-  onNewChat?: () => void;
 };
 
 // The bottom gap below the input controls should visually MATCH the top gap
@@ -165,26 +160,21 @@ export function shouldShowComposerReplyControl(chatId: string | null | undefined
 }
 
 /**
- * Pause/resume and context budget for the reply in the open chat (audit E06). Hidden on an idle or empty chat so the
- * composer stays quiet; it stays visible while a reply is paused so Resume is always one tap away.
+ * Pause/resume for the reply in the open chat (audit E06). Hidden on an idle or empty chat so the composer stays quiet;
+ * one small button sits above the message box, and it stays visible while paused so Resume is always one tap away.
  */
 export const ComposerReplyControl: React.FC<{ chatId: string | null | undefined; generating: boolean }> = ({ chatId, generating }) => {
   const paused = useReplyControl((state) => (chatId ? !!state.paused[chatId] : false));
   if (!shouldShowComposerReplyControl(chatId, generating, paused)) return null;
-  return (
-    <>
-      <View style={staticStyles.replyStatus}>
-        <AgentStatusBadge
-          compact
-          status={paused ? 'paused' : 'working'}
-          detail={paused ? 'Resume to continue.' : 'Reply in progress.'}
-          testID="composer-reply-status"
-        />
-      </View>
-      <ReplyControlPanel compact />
-    </>
-  );
+  return <ReplyControlPanel compact chatId={chatId} />;
 };
+
+/** What the message list does when its content height arrives. Pure so the first-send reveal is tested. */
+export function messageListContentAction(input: { ready: boolean; height: number; scrolled: boolean; nearBottom: boolean }) {
+  if (input.height <= 0) return { reveal: false, scrollToEnd: false, markScrolled: false };
+  const firstLayout = !input.scrolled;
+  return { reveal: !input.ready, scrollToEnd: firstLayout || input.nearBottom, markScrolled: firstLayout };
+}
 
 /** True for an Agent mode chat. */
 export function isAgentChatOf(chat: Pick<ChatMessageAreaProps['chat'], 'activeConversation'>): boolean {
@@ -211,22 +201,13 @@ function composerSendFor(input: {
     ? (text: string) => input.codingHandler!(text) : input.normal;
 }
 
-/** Places the floating New chat button and keeps it clear of the scroll-to-bottom control. */
-function newChatFabVisible(show: boolean | undefined, keyboard: boolean): boolean {
-  return !!show && !keyboard;
+/** Places the scroll-to-bottom control above the composer. The active chat has no New chat button. */
+function scrollToBottomPlacement(inputHeight: number): { bottom: number; right: number } {
+  return { bottom: inputHeight + 8, right: 16 };
 }
-
-function scrollToBottomPlacement(inputHeight: number, fabVisible: boolean): { bottom: number; right: number } {
-  return { bottom: inputHeight + 8, right: fabVisible ? 84 : 16 };
-}
-
-const ChatNewChatFab: React.FC<{ visible: boolean; bottom: number; onPress?: () => void }> = ({ visible, bottom, onPress }) => {
-  if (!visible || !onPress) return null;
-  return <FloatingAddButton onPress={onPress} label="New chat" testID="chat-new-chat-fab" style={{ bottom }} />;
-};
 
 export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
-  flatListRef, isNearBottomRef, chat, styles, colors, handleScroll, renderItem, chatSpotlight, showNewChatFab, onNewChat,
+  flatListRef, isNearBottomRef, chat, styles, colors, handleScroll, renderItem, chatSpotlight,
 }) => {
   // Hide FlatList until initial layout + scroll is complete to prevent visible scroll jump
   const [isListReady, setIsListReady] = useState(false);
@@ -265,10 +246,9 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const handleRepairVision = activeModelRepoId
     ? () => tabNav.navigate('DownloadManager')
     : undefined;
-  const fabVisible = newChatFabVisible(showNewChatFab, keyboardVisible);
   const scrollToBottomStyle = useMemo(
-    () => [styles.scrollToBottomContainer, scrollToBottomPlacement(inputHeight, fabVisible)],
-    [styles.scrollToBottomContainer, inputHeight, fabVisible],
+    () => [styles.scrollToBottomContainer, scrollToBottomPlacement(inputHeight)],
+    [styles.scrollToBottomContainer, inputHeight],
   );
   // A coding chat sends every message as a coding task on its project; a normal chat is unchanged.
   // A coding chat always runs on the Coder agent (see useCodingChat).
@@ -315,17 +295,11 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             contentContainerStyle={styles.messageList}
             onScroll={handleScroll}
             onContentSizeChange={(_w, h) => {
-              if (!hasScrolledRef.current && h > 0) {
-                // Initial layout: force scroll to bottom regardless of isNearBottom
-                flatListRef.current?.scrollToEnd({ animated: false });
-                hasScrolledRef.current = true;
-                // Reveal after a frame so the scroll position settles
-                requestAnimationFrame(() => {
-                  requestAnimationFrame(() => setIsListReady(true));
-                });
-              } else if (isNearBottomRef.current) {
-                flatListRef.current?.scrollToEnd({ animated: false });
-              }
+              const action = messageListContentAction({ ready: isListReady, height: h, scrolled: hasScrolledRef.current, nearBottom: isNearBottomRef.current });
+              if (action.scrollToEnd) flatListRef.current?.scrollToEnd({ animated: false });
+              if (action.markScrolled) hasScrolledRef.current = true;
+              // Reveal whenever the first real content arrives, even if a chat switch already scrolled the list.
+              if (action.reveal) requestAnimationFrame(() => requestAnimationFrame(() => setIsListReady(true)));
             }}
             onLayout={(e) => {
               const newHeight = e.nativeEvent.layout.height;
@@ -352,7 +326,6 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           </AnimatedPressable>
         </Animated.View>
       )}
-      <ChatNewChatFab visible={fabVisible} bottom={inputHeight + 12} onPress={onNewChat} />
       {chat.isGeneratingImage && (
         <ImageProgressIndicator
           styles={styles} colors={colors}
@@ -476,7 +449,6 @@ const hiddenStyle = StyleSheet.create({
 const staticStyles = StyleSheet.create({
   messageList: { flex: 1, minHeight: 0 },
   composer: { flexShrink: 0 },
-  replyStatus: { paddingHorizontal: SPACING.md, paddingTop: SPACING.xs },
   h1: { paddingHorizontal: 10, paddingVertical: 4 },
   h2: { fontSize: FONT_SIZE.small },
 });

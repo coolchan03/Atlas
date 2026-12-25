@@ -28,6 +28,19 @@ export interface SongRecognitionStatus {
   catalogVersion?: string;
   licenseName?: string;
   songs?: number;
+  /** 'bundled-sample' for the five-track CC0 sample shipped with the app; 'installed' for an imported catalog. */
+  catalogSource?: 'bundled-sample' | 'installed';
+  /** Plain scope label, for example "Sample local catalog: five tracks". Never claims arbitrary music. */
+  sampleLabel?: string;
+  /** Plain status of the local catalog (bundled sample or installed catalog, verified offline). */
+  catalogStatus?: string;
+  /** ISO date the catalog was generated or installed, shown as its update date. */
+  catalogUpdatedAt?: string;
+  /** SPDX id when the catalog license declares one. */
+  licenseSpdx?: string;
+  /** Short credit or public-domain note from the catalog license. */
+  attributionNote?: string;
+  licenseTermsUrl?: string;
 }
 
 export interface CatalogLicense {

@@ -25,7 +25,7 @@ const validEvidence: LaborMarketEvidence = {
 };
 const baseIntake = () => ({
   ...emptyResumeRoastIntake(), resumeId: 'r1', posting: POSTING, employerUrl: 'https://lakeside.example/jobs/123',
-  roleLevel: 'Mid level', location: 'Remote in the US', pay: 'At least 62,000', laborMarket: [validEvidence],
+  roleLevel: 'Mid level', location: 'Remote in the US', industry: 'Healthcare', pay: 'At least 62,000', laborMarket: [validEvidence],
 });
 
 describe('ATS resume checklist', () => {
@@ -107,6 +107,7 @@ describe('Resume roast context builder', () => {
     expect(context).toContain('Employer link: https://lakeside.example/jobs/123');
     expect(context).toContain('Role level: Mid level');
     expect(context).toContain('Location constraint: Remote in the US');
+    expect(context).toContain('Industry: Healthcare');
     expect(context).toContain('Pay constraint: At least 62,000');
     expect(context).toContain('COVER LETTER:\nDear hiring team, I am Ada.');
     expect(context).toContain('ATS CHECK');

@@ -149,10 +149,10 @@ const RoutedToolsRow: React.FC<{ message: Message; isUser: boolean; isStreaming?
   return <ToolsSentCollapsible names={names} stableKey={message.id} styles={styles} colors={colors} />;
 };
 
-const ToolResultMessage: React.FC<{ message: Message; styles: any; colors: any }> = ({ message, styles, colors }) => {
+const ToolResultMessage: React.FC<{ message: Message; styles: any; colors: any; showGenerationDetails: boolean }> = ({ message, styles, colors, showGenerationDetails }) => {
   const toolIcon = getToolIcon(message.toolName);
   const toolLabel = getToolLabel(message.toolName, message.content);
-  const durationLabel = message.generationTimeMs == null ? '' : ` (${message.generationTimeMs}ms)`;
+  const durationLabel = showGenerationDetails && message.generationTimeMs != null ? ` (${message.generationTimeMs}ms)` : '';
   const hasDetails = !!(message.content && message.content.length > 0 && !message.content.startsWith('No results'));
   // Prefer toolCallId (carried on every tool-result message and stable across the
   // streaming→finalized remount); fall back to the message id.
@@ -217,14 +217,15 @@ type MetaRowProps = {
   styles: ReturnType<typeof createStyles>;
   isStreaming?: boolean;
   showActions: boolean;
+  showGenerationDetails: boolean;
   onMenuOpen: () => void;
   metaExtra?: React.ReactNode;
 };
 
-const MessageMetaRow: React.FC<MetaRowProps> = ({ message, styles, isStreaming, showActions, onMenuOpen, metaExtra }) => (
+const MessageMetaRow: React.FC<MetaRowProps> = ({ message, styles, isStreaming, showActions, showGenerationDetails, onMenuOpen, metaExtra }) => (
   <View style={styles.metaRow}>
     <Text style={styles.timestamp}>{formatTime(message.timestamp)}</Text>
-    {message.generationTimeMs != null && message.role === 'assistant' && (
+    {showGenerationDetails && message.generationTimeMs != null && message.role === 'assistant' && (
       <Text style={styles.generationTime}>{formatDuration(message.generationTimeMs)}</Text>
     )}
     {metaExtra}
@@ -371,11 +372,12 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
       styles={styles}
       isStreaming={isStreaming}
       showActions={showActions}
+      showGenerationDetails={showGenerationDetails}
       onMenuOpen={onMenuOpen}
       metaExtra={metaExtra}
     />
 
-    {!isUser && !showGenerationDetails && !!explainDelay(message.generationMeta) && (
+    {showGenerationDetails && !isUser && !!explainDelay(message.generationMeta) && (
       <Text style={styles.generationMetaText} testID="delay-note">{explainDelay(message.generationMeta)}</Text>
     )}
     {showGenerationDetails && !isUser && message.generationMeta && (
@@ -588,7 +590,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     return <SystemInfoMessage content={displayContent} styles={styles}
       alertState={alertState} onCloseAlert={() => setAlertState(hideAlert())} />;
   }
-  if (message.role === 'tool') return <ToolResultMessage message={message} styles={styles} colors={colors} />;
+  if (message.role === 'tool') return <ToolResultMessage message={message} styles={styles} colors={colors} showGenerationDetails={showGenerationDetails} />;
   if (message.role === 'assistant' && message.toolCalls?.length) {
     return <ToolCallWithThinking message={message} showThinking={showThinking}
       onToggle={() => setShowThinking(!showThinking)} styles={styles} colors={colors} />;

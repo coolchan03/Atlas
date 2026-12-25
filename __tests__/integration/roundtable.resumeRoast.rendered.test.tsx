@@ -6,6 +6,10 @@ jest.mock('@react-native-documents/picker', () => ({
   types: { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', plainText: 'text/plain' },
   isErrorWithCode: (e: any) => !!e?.code, errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' },
 }));
+jest.mock('../../src/services/tools/webSearchProviders', () => ({
+  ...jest.requireActual('../../src/services/tools/webSearchProviders'),
+  searchWeb: jest.fn(),
+}));
 
 const prompts: string[] = [];
 jest.mock('../../src/roundtable/localModel', () => ({
@@ -153,4 +157,63 @@ it('attaches a resume directly without leaving Resume Roast and restores the sav
   expect(second.getByTestId(`resume-roast-resume-${savedId}`).props.accessibilityState.selected).toBe(true);
   expect(second.getByTestId('resume-roast-level-mid-level').props.accessibilityState.selected).toBe(true);
   second.unmount();
+}, 30000);
+
+it('keeps live lookup off until opt-in, then adds only dated official or employer sources (F17)', async () => {
+  installNativeBoundary({ fs: true });
+  const AsyncStorage = require('@react-native-async-storage/async-storage');
+  await AsyncStorage.clear();
+  const { useResumeFiles } = require('../../src/resume/resumeStore');
+  useResumeFiles.setState({ files: [{ id: 'r1', kind: 'resume', name: 'Ada.pdf', uri: 'file:///Ada.pdf', text: RESUME, addedAt: 1 }], inUseId: 'r1' });
+  const { useRoundtables } = require('../../src/roundtable/store');
+  useRoundtables.setState({ sessions: [] });
+  const searchWeb = require('../../src/services/tools/webSearchProviders').searchWeb as jest.Mock;
+  searchWeb.mockReset();
+  searchWeb.mockResolvedValue({
+    provider: 'meta', notes: [],
+    results: [
+      { title: 'BLS data analysts', url: 'https://www.bls.gov/ooh/data-analysts.htm', snippet: '' },
+      { title: 'Indeed copy', url: 'https://www.indeed.com/viewjob?jk=1', snippet: '' },
+      { title: 'Lakeside careers', url: 'https://boards.greenhouse.io/lakeside/jobs/123', snippet: '' },
+    ],
+  });
+  const html = '<html><head><title>Data analysts</title><meta property="article:modified_time" content="2024-06-15T10:00:00Z"></head><body></body></html>';
+  const fetchMock = jest.fn(async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => html }));
+  const originalFetch = global.fetch;
+  (global as unknown as { fetch: unknown }).fetch = fetchMock;
+  try {
+    const rtl = requireRTL();
+    const React = require('react');
+    const { RoundtableScreen } = require('../../src/roundtable/RoundtableScreen');
+    const view = rtl.render(React.createElement(RoundtableScreen));
+    rtl.fireEvent.press(view.getByTestId('roundtable-format-resume-roast'));
+    await rtl.waitFor(() => expect(view.getByTestId('resume-roast-intake')).toBeTruthy());
+    await rtl.waitFor(() => expect(view.getByTestId('resume-roast-resume-r1').props.accessibilityState.selected).toBe(true));
+    rtl.fireEvent.changeText(view.getByTestId('resume-roast-posting'), POSTING);
+    rtl.fireEvent.changeText(view.getByTestId('resume-roast-location'), 'Remote in the US');
+    rtl.fireEvent.changeText(view.getByTestId('resume-roast-industry'), 'Healthcare');
+    rtl.fireEvent.changeText(view.getByTestId('resume-roast-employer-url'), 'https://boards.greenhouse.io/lakeside/jobs/123');
+    rtl.fireEvent.press(view.getByTestId('resume-roast-level-mid-level'));
+    expect(view.getByTestId('resume-roast-live-search').props.accessibilityState.disabled).toBe(true);
+    rtl.fireEvent.press(view.getByTestId('resume-roast-live-search'));
+    await rtl.act(async () => { await Promise.resolve(); });
+    expect(searchWeb).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    rtl.fireEvent(view.getByTestId('resume-roast-live-consent'), 'valueChange', true);
+    expect(view.getByTestId('resume-roast-live-search').props.accessibilityState.disabled).toBe(false);
+    await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('resume-roast-live-search')); });
+    await rtl.waitFor(() => expect(view.getByTestId('resume-roast-evidence-item-0')).toBeTruthy());
+    expect(searchWeb).toHaveBeenCalledTimes(3);
+    expect(searchWeb.mock.calls.some(([query]) => String(query).includes('site:bls.gov'))).toBe(true);
+    expect(searchWeb.mock.calls.some(([query]) => String(query).includes('site:onetonline.org'))).toBe(true);
+    expect(searchWeb.mock.calls.some(([query]) => String(query).includes('site:boards.greenhouse.io'))).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('indeed'))).toBe(false);
+    expect(rtl.within(view.getByTestId('resume-roast-evidence-item-0')).getByText('bls.gov — 2024-06-15 — Official data')).toBeTruthy();
+    expect(rtl.within(view.getByTestId('resume-roast-evidence-item-1')).getByText('boards.greenhouse.io — 2024-06-15 — Employer or industry report')).toBeTruthy();
+    expect(String(view.getByTestId('resume-roast-live-status').props.children)).toMatch(/^Found 2 dated sources\. Checked \d{4}-\d{2}-\d{2}\.$/);
+    view.unmount();
+  } finally {
+    (global as unknown as { fetch: unknown }).fetch = originalFetch;
+  }
 }, 30000);

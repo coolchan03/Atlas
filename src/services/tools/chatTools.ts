@@ -67,7 +67,7 @@ export const AGENT_MODE_TOOL_IDS: string[] = [
   'calendar_events', 'add_calendar_event', 'edit_calendar_event', 'draft_message', 'ask_person',
   'manage_document', 'list_files', 'search_code', 'debug_code',
   'work_in_steps', 'step_plan', 'work_plan', 'coding_tasks', 'activate_skill', 'save_skill', 'delegate_task', 'start_role', 'role_status', 'answer_role', 'stop_role',
-  'open_widget', 'web_search', 'read_url', 'deep_research', 'goal', 'get_current_datetime',
+  'open_widget', 'web_search', 'agent_reach', 'read_url', 'deep_research', 'goal', 'get_current_datetime',
   'schedule_task', 'write_book', 'start_long_run', 'search_chats', 'read_tool_output', 'save_link', 'find_leads',
   'list_checkpoints', 'checkpoint_diff', 'restore_checkpoint', 'export_trajectory', 'improve_skill', 'x_search', 'ssh_hosts', 'ssh_exec', 'ssh_transfer',
 ];
@@ -77,7 +77,7 @@ export const AGENT_MODE_TOOL_IDS: string[] = [
  * (relevantTools.ts), so turning a whole group on does not slow replies down.
  */
 export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
-  { id: 'facts', label: 'Check facts and the web', hint: 'Search the web and X, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'x_search', 'read_url', 'deep_research', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
+  { id: 'facts', label: 'Check facts and the web', hint: 'Search the web, Agent Reach and X, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'agent_reach', 'x_search', 'read_url', 'deep_research', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
   { id: 'calendar', label: 'Calendar', hint: 'Read, add and edit your calendar events (add and edit ask first)', tools: ['calendar_events', 'add_calendar_event', 'edit_calendar_event'] },
   { id: 'files', label: 'Files', hint: 'List and work with files, spreadsheets and chat attachments; building pages need no approval, editing documents and opening files ask first', tools: ['list_files', 'manage_document', 'build_mini_app', 'youtube_transcript', 'create_web_page', 'statement_to_csv', 'export_trajectory'] },
   { id: 'checkpoints', label: 'File checkpoints', hint: 'See saved copies of files before Atlas changed them, compare a file with a saved copy, and put a file back (restoring asks first)', tools: ['list_checkpoints', 'checkpoint_diff', 'restore_checkpoint'] },

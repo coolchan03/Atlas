@@ -33,6 +33,7 @@ export interface ResumeRoastIntake {
   employerUrl: string;
   roleLevel: string;
   location: string;
+  industry: string;
   pay: string;
   useProfile: boolean;
   laborMarket: LaborMarketEvidence[];
@@ -50,6 +51,7 @@ export const emptyResumeRoastIntake = (): ResumeRoastIntake => ({
   employerUrl: '',
   roleLevel: '',
   location: '',
+  industry: '',
   pay: '',
   useProfile: false,
   laborMarket: [],
@@ -213,6 +215,7 @@ export function buildResumeRoastContext(input: ResumeRoastContextInput): string 
     `Employer link: ${normalizeUrl(intake.employerUrl) ?? 'not given'}`,
     `Role level: ${clean(intake.roleLevel) || 'not given'}`,
     `Location constraint: ${clean(intake.location) || 'not given'}`,
+    `Industry: ${clean(intake.industry) || 'not given'}`,
     `Pay constraint: ${clean(intake.pay) || 'not given'}`,
     profileLine(intake, input.profile ?? ''),
     `\nTARGET POSTING:\n${posting ? clip(posting, 6000) : '(none)'}`,

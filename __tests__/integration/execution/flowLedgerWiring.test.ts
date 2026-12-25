@@ -9,6 +9,7 @@ import { makeRoleProfile } from '../../../src/roles/roleProfile';
 import { roleLedger } from '../../../src/roles/roleStore';
 import { getActiveRoleJobId } from '../../../src/roles/roleJobContext';
 import { runCodingTask } from '../../../src/coding/codingTool';
+import { beginCodingJob } from '../../../src/coding/codingLedger';
 import * as DT from '../../../src/atlasTools/deviceTools';
 import { completeSmallTask } from '../../../src/services/engines';
 import { resetStores } from '../../utils/testHelpers';
@@ -81,4 +82,11 @@ it('records a coding run, its result and its steps in the shared ledger', async 
   expect(job?.result).toContain('src/a.ts');
   expect(job?.checkpoint?.filesChanged).toBe(1);
   expect(job?.steps.some((s) => s.tool === 'coding')).toBe(true);
+});
+
+it('refuses role and coding ledger creation when durable storage is full', async () => {
+  (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('QuotaExceededError'));
+  await expect(roleLedger.begin(profile(), ['Do the work'])).rejects.toMatchObject({ code: 'LEDGER_WRITE_FAILED' });
+  (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('QuotaExceededError'));
+  await expect(beginCodingJob('Add a constant', { conversationId: 'chat-quota' }, 2000)).rejects.toMatchObject({ code: 'LEDGER_WRITE_FAILED' });
 });

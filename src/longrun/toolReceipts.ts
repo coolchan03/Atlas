@@ -3,9 +3,11 @@
  * error, permission state and time window. It never stores raw secrets or document text. Pure helpers so failures,
  * timeouts, revoked permission and approval requirements are tested without a device.
  */
+import { classifyToolFailure, type ToolFailureClass } from '../execution/outcomeVerification';
+
 export type ReceiptPermission = 'granted' | 'revoked' | 'approval_required';
-/** Whether the result was checked: verified, unverified, failed, or not applicable. */
-export type ReceiptVerification = 'verified' | 'unverified' | 'failed' | 'not-applicable';
+/** Whether the result was checked: verified, reported-success, unverified, unknown, failed, or not applicable. */
+export type ReceiptVerification = 'verified' | 'reported-success' | 'unverified' | 'unknown' | 'failed' | 'not-applicable';
 
 export interface LongToolReceipt {
   tool: string;
@@ -29,6 +31,8 @@ export interface LongToolReceipt {
   rollback?: string;
   /** Whether a postcondition was checked. */
   verification?: ReceiptVerification;
+  /** Distinct failure class when the tool did not complete (timeout, permission, missing target, incomplete, needs person). */
+  failureClass?: ToolFailureClass;
 }
 
 function fnv1a(text: string): string {
@@ -88,7 +92,7 @@ export class LongRunPermissionError extends Error {
   constructor(message: string, code: string) { super(message); this.code = code; }
 }
 
-type ReceiptPartial = Pick<LongToolReceipt, 'ok' | 'permission' | 'summary'> & Partial<Pick<LongToolReceipt, 'error' | 'resultHash' | 'observedEffect' | 'verification'>>;
+type ReceiptPartial = Pick<LongToolReceipt, 'ok' | 'permission' | 'summary'> & Partial<Pick<LongToolReceipt, 'error' | 'resultHash' | 'observedEffect' | 'verification' | 'failureClass'>>;
 type EmitFn = (partial: ReceiptPartial) => LongToolReceipt;
 type VerifyVerdict = { verified: boolean; observedEffect?: string; detail?: string } | undefined;
 
@@ -101,11 +105,11 @@ async function preconditionText(input: Pick<GuardedReceiptInput<unknown>, 'preco
 
 function assertAllowed<T>(input: GuardedReceiptInput<T>, emit: EmitFn): void {
   if (!input.permission()) {
-    const receipt = emit({ ok: false, permission: 'revoked', summary: 'Permission was revoked.', error: 'Permission was revoked before this step ran.', verification: 'not-applicable' });
+    const receipt = emit({ ok: false, permission: 'revoked', summary: 'Permission was revoked.', error: 'Permission was revoked before this step ran.', verification: 'not-applicable', failureClass: 'permission_denied' });
     throw Object.assign(new LongRunPermissionError('Permission was revoked before this step ran.', 'PERMISSION_REVOKED'), { receipt });
   }
   if (input.irreversible && input.approval && input.approval() !== true) {
-    const receipt = emit({ ok: false, permission: 'approval_required', summary: 'Waiting for human approval.', error: "This action needs the person's approval before it runs.", verification: 'not-applicable' });
+    const receipt = emit({ ok: false, permission: 'approval_required', summary: 'Waiting for human approval.', error: "This action needs the person's approval before it runs.", verification: 'not-applicable', failureClass: 'needs_user' });
     throw Object.assign(new LongRunPermissionError("This action needs the person's approval before it runs.", 'APPROVAL_REQUIRED'), { receipt });
   }
 }
@@ -129,9 +133,10 @@ async function runWithTimeout<T>(input: GuardedReceiptInput<T>, emit: EmitFn): P
     if (timer) clearTimeout(timer);
     const code = (error as { code?: string })?.code;
     const message = timedOut ? 'The step ran out of time and was stopped.' : (error instanceof Error ? error.message : String(error));
+    const failureClass = classifyToolFailure({ status: 'error', error: message, ...(code ? { errorCode: code } : {}) }) ?? 'failed';
     emit({
       ok: false, permission: code === 'APPROVAL_REQUIRED' ? 'approval_required' : 'granted', summary: short(message),
-      error: short(message, 240), verification: 'failed',
+      error: short(message, 240), verification: 'failed', failureClass,
     });
     throw error;
   }
@@ -169,7 +174,10 @@ export async function runWithReceipt<T>(input: GuardedReceiptInput<T>): Promise<
   const observedEffect = verdict?.observedEffect ? short(verdict.observedEffect, 240) : short(summary);
   if (verdict && !verdict.verified) {
     const detail = verdict.detail || 'The step finished, but its expected result was not observed.';
-    const receipt = emit({ ok: false, permission: 'granted', summary: short(detail), error: short(detail, 240), resultHash: receiptHash(result), observedEffect, verification: 'failed' });
+    const receipt = emit({
+      ok: false, permission: 'granted', summary: short(detail), error: short(detail, 240), resultHash: receiptHash(result), observedEffect,
+      verification: 'failed', failureClass: classifyToolFailure({ status: 'error', error: detail }) ?? 'failed',
+    });
     throw Object.assign(new LongRunPermissionError(detail, 'OUTCOME_NOT_VERIFIED'), { receipt });
   }
   const receipt = emit({

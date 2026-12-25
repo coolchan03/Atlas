@@ -28,6 +28,7 @@ export function parseResumeRoastDraft(raw: unknown): ResumeRoastIntake | null {
     employerUrl: text(data.employerUrl),
     roleLevel: text(data.roleLevel),
     location: text(data.location),
+    industry: text(data.industry),
     pay: text(data.pay),
     useProfile: data.useProfile === true,
     laborMarket,

@@ -37,6 +37,63 @@ export interface UnitResult {
 
 export type LongStatus = 'running' | 'paused' | 'done' | 'cancelled';
 
+/** A durable artifact a context checkpoint refers to: the source document, its result or the shared ledger record. */
+export type LongArtifactKind = 'document' | 'index' | 'result' | 'report';
+export interface LongArtifactCitation {
+  kind: LongArtifactKind;
+  id: string;
+  label: string;
+  /** File path or ledger reference that lets a person find the full item. */
+  location?: string;
+}
+
+/** A short summary kept for prompt context, with citations to the durable artifact it came from. */
+export interface LongContextCheckpoint {
+  id: string;
+  unitId: string;
+  createdAt: number;
+  summary: string;
+  /** True when the summary was shortened to fit the context budget; the full result stays in the run record. */
+  truncated?: boolean;
+  citations: LongArtifactCitation[];
+}
+
+export type LongMilestoneKind = 'started' | 'unit-done' | 'unit-failed' | 'pass-done' | 'paused' | 'done' | 'budget';
+export interface LongMilestone {
+  at: number;
+  kind: LongMilestoneKind;
+  /** Plain words for the person (for example "Finished policy.pdf"). */
+  label: string;
+}
+
+/** Measured counters for one run. Tokens are estimated from characters (4 characters per token); work units are one per model call. */
+export interface LongBudgetUsage {
+  modelCalls: number;
+  promptChars: number;
+  completionChars: number;
+  estimatedTokens: number;
+  energyUnits: number;
+}
+
+export interface LongRunLimits {
+  tokenBudget: number;
+  energyUnits: number;
+  maxModelCalls: number;
+}
+
+/** Bounded context and budget state kept with the run so a pause keeps its checkpoints and milestones. */
+export interface LongContextState {
+  checkpoints: LongContextCheckpoint[];
+  /** Older checkpoints dropped from the prompt list; their results remain in `results`. */
+  omittedCheckpoints: number;
+  omittedCitations: LongArtifactCitation[];
+  omittedCitationsTruncated?: number;
+  milestones: LongMilestone[];
+  omittedMilestones?: number;
+  usage: LongBudgetUsage;
+  limits: LongRunLimits;
+}
+
 export interface LongJob {
   id: string;
   /** Android device-encrypted, local inference only, without ordinary chat or exported copies. */
@@ -56,6 +113,8 @@ export interface LongJob {
   status: LongStatus;
   /** Structured receipts for document reads and model calls, oldest first (bounded in the engine). */
   receipts?: LongToolReceipt[];
+  /** Bounded prompt checkpoints, milestones and token/work budgets (audit AG-017). */
+  context?: LongContextState;
   /** Actual driver activity and the most recent completed or active steps. */
   activity?: string;
   activityLog?: string[];
@@ -95,4 +154,8 @@ export interface RunDeps {
   onReceipt?: (receipt: LongToolReceipt) => void;
   /** Characters one prompt may use (from the model's memory). */
   budget: number;
+  /** Optional overrides for the token/work/call limits; tests use small values to prove the run stays bounded. */
+  limits?: Partial<LongRunLimits>;
+  /** Clock for milestones and checkpoints; defaults to Date.now. */
+  now?: () => number;
 }

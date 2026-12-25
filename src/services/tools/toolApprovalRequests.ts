@@ -32,6 +32,8 @@ export interface ToolApprovalRequest {
   allowAlways: boolean;
   /** True when the prompt may offer "Allow all in this chat": a coding chat whose built-in tools the run covers. */
   allowRun?: boolean;
+  /** Dry-run preview of the file or document change shown before the person approves (audit AG-021). */
+  dryRun?: string;
   /** Set when one reply asked for several tools: the prompt lists all of them and answers once. */
   items?: ToolApprovalItem[];
 }
@@ -52,6 +54,8 @@ export interface ToolApprovalOptions {
   timeoutMs?: number;
   /** A stable key for the action, kept with the approval and its scoped grant in the ledger. */
   idempotencyKey?: string;
+  /** Dry-run preview that arrives after the prompt is queued, so queuing stays synchronous. */
+  dryRun?: Promise<string | undefined>;
 }
 
 function ledgerRecordDecision(id: string, decision: ToolApprovalDecision | 'timed_out'): void {
@@ -87,6 +91,12 @@ export function askForToolApproval(request: Omit<ToolApprovalRequest, 'id'>, sig
       timers.set(id, setTimeout(() => settle('deny', true), options.timeoutMs));
     }
     useToolApprovalRequests.setState((s) => ({ pending: [...s.pending, { id, ...request }] }));
+    if (options.dryRun) {
+      void options.dryRun.then((text) => {
+        if (!text) return;
+        useToolApprovalRequests.setState((s) => ({ pending: s.pending.map((r) => (r.id === id && !r.dryRun ? { ...r, dryRun: text } : r)) }));
+      }).catch(() => undefined);
+    }
     void requestJobApproval({
       requestId: id, tool: request.tool, risk: request.risk, chatId: request.chatId, inputSummary: request.inputSummary,
       scope: request.chatId ?? 'once',

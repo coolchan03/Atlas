@@ -6,7 +6,9 @@ import type { ParsedSkill } from './parseSkill';
 import { photoStyleGuide } from './photoStyles';
 import { PACK_SKILLS, SELLBIRD_RESOURCES } from './packs';
 
-const skill = (name: string, description: string, body: string): ParsedSkill => ({ name, description, body, userInvocable: true, needs: [] });
+const skill = (name: string, description: string, body: string): ParsedSkill => ({
+  name, description, body, userInvocable: true, needs: [], license: 'MIT', source: 'Atlantis built-in skill library',
+});
 
 export const SKILL_LIBRARY: ParsedSkill[] = [
   skill('summarize', 'Summarize a long text, article, email or document into the key points.',

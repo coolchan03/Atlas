@@ -1,12 +1,12 @@
-License inventory (2026-12-25T13:57:51.492Z)
+License inventory (2026-12-25T19:04:45.955Z)
 
-Dependencies: 1232 packages tracked in package-lock.json.
-Top licenses: MIT (1028), ISC (81), Apache-2.0 (47), BSD-3-Clause (31), BSD-2-Clause (20), BlueOak-1.0.0 (8), (MIT OR CC0-1.0) (3), 0BSD (3).
+Dependencies: 1194 packages tracked in package-lock.json.
+Top licenses: MIT (994), ISC (75), Apache-2.0 (46), BSD-3-Clause (31), BSD-2-Clause (28), (MIT OR CC0-1.0) (3), 0BSD (3), BlueOak-1.0.0 (3).
 Missing license fields: 1 (exit@0.1.2).
 Copyleft licenses flagged for review: 1.
   - eslint-plugin-sonarjs@1.0.4: LGPL-3.0-only (node_modules/eslint-plugin-sonarjs)
 
-Skill packs: 17 per manifest, 2 with no upstream license, 0 missing declared license files.
+Skill packs: 15 per manifest, 0 with no upstream license, 0 missing declared license files.
   - lead-finder.json: MIT; LICENSE LICENSE-ai-skills.txt present; source https://github.com/alexgodlewski/ai-skills/tree/main/claude/lead-finder
   - social.json: MIT; LICENSE LICENSE-social-media-skills.txt present; source https://github.com/social-media-skills/skills
   - sellbird.json: AGPL-3.0; LICENSE LICENSE-sellbird.txt present; source https://github.com/ethanplusai/sellbird
@@ -20,18 +20,14 @@ Skill packs: 17 per manifest, 2 with no upstream license, 0 missing declared lic
   - bookkeeping.json: MIT; LICENSE LICENSE-bookkeeping.txt present; source https://github.com/Receiptor-AI/bookkeeping-skills
   - openaccountant.json: MIT; LICENSE LICENSE-openaccountant.txt present; source https://github.com/openaccountant/skills
   - financeskills.json: MIT; LICENSE LICENSE-financeskills.txt present; source https://github.com/GAJETOso/financeskills
-  - taxfiler.json: No license file found upstream; LICENSE not found upstream; source https://github.com/chaturchatur/tax-filer
-  - leadresearch.json: No license file found upstream; LICENSE not found upstream; source https://github.com/actrun-ai/awesome-agent-skills/blob/master/lead-research-assistant/SKILL.md
   - b2boutreach.json: MIT; LICENSE LICENSE-b2boutreach.txt present; source https://github.com/microsoft/cat-agent-skills/blob/main/submissions/b2b-outreach-suite/SKILL.md
   - invoiceorganizer.json: MIT; LICENSE LICENSE-invoiceorganizer.txt present; source https://github.com/CommandCodeAI/agent-skills/blob/main/skills/invoice-organizer/SKILL.md
 Embedded script files kept as text: 354 across 7 pack(s) (easel.json, easel-shared.json, socialcrawl.json, benai.json, cpa.json, bookkeeping.json, financeskills.json).
 Packs whose text mentions scripts/: 7 (easel.json, easel-shared.json, socialcrawl.json, benai.json, cpa.json, bookkeeping.json, financeskills.json).
 Execution boundary: loader src/skills/packs.ts has no execution call; skillCapabilities blocks skill scripts: yes.
 
-Findings (4):
+Findings (2):
   - 1 installed package(s) have no license field in package-lock.json.
   - 1 package(s) carry a copyleft license; review distribution terms.
-  - Skill pack taxfiler.json has no upstream license file; legal review or removal is open.
-  - Skill pack leadresearch.json has no upstream license file; legal review or removal is open.
 
-This inventory is a review record, not a legal clearance. 2 pack(s) with no upstream license are called out above.
+This inventory is a review record, not a legal clearance. 0 pack(s) with no upstream license are called out above.

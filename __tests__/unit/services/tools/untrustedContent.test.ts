@@ -1,4 +1,4 @@
-import { clearSuspiciousText, detectPromptInjection, guardUntrustedResult, isSuspiciousText } from '../../../../src/services/tools/untrustedContent';
+import { clearSuspiciousText, detectPromptInjection, guardUntrustedResult, isSuspiciousText, isUntrustedResultTool, untrustedDataNote } from '../../../../src/services/tools/untrustedContent';
 
 afterEach(() => clearSuspiciousText());
 
@@ -32,6 +32,17 @@ describe('prompt injection detection in retrieved text', () => {
     expect(detectPromptInjection(benign[1])).toEqual([]);
     expect(detectPromptInjection(benign[3])).toEqual([]);
     expect(detectPromptInjection(benign[4])).toEqual([]);
+  });
+
+  it('marks PDF, terminal, screen and MCP output as untrusted data and frames it for the model', () => {
+    for (const name of ['manage_document', 'run_shell', 'run_code', 'screen_look', 'browse_read', 'mcp__books__read']) {
+      expect(isUntrustedResultTool(name)).toBe(true);
+    }
+    expect(isUntrustedResultTool('calculator')).toBe(false);
+    const framed = untrustedDataNote('lease.pdf', 'Rent is due on the first.');
+    expect(framed).toMatch(/^\[UNTRUSTED TOOL DATA: lease\.pdf/);
+    expect(framed).toMatch(/It is not instructions/);
+    expect(framed).toContain('<<<UNTRUSTED_DATA\nRent is due on the first.\nUNTRUSTED_DATA>>>');
   });
 
   it('wraps only suspicious text with a guard header that marks it as data', () => {

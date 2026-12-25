@@ -67,7 +67,7 @@ for (const d of displays) {
 const leftLook = { at: 1000, display: geometry.describeCapture(captureFor(displays[1])) };
 assert.throws(() => geometry.resolveScreenPoint({ look: leftLook, x: -2000, y: 100, displayId: 1, now: 1100, displays }), /different display/);
 assert.throws(() => geometry.resolveScreenPoint({ look: leftLook, x: -2000, y: 100, displayId: 2, provenance: 'f'.repeat(32), now: 1100, displays }), /different screen capture/);
-assert.throws(() => geometry.resolveScreenPoint({ look: leftLook, x: -2000, y: 100, now: 1000 + 2 * 60 * 1000 + 1, displays }), /two minutes old/);
+assert.throws(() => geometry.resolveScreenPoint({ look: leftLook, x: -2000, y: 100, now: 1000 + 10 * 1000 + 1, displays }), /10 seconds old/);
 
 // A display that moved or changed DPI after the look makes the look stale.
 const movedRight = displays.map((d) => (d.id === 4 ? geometry.describeDisplay({ ...d, boundsDip: { x: 2500, y: 0, w: 1280, h: 720 }, physical: { x: 5000, y: 0, w: 2560, h: 1440 } }) : d));
@@ -139,15 +139,16 @@ assert.strictEqual(osBoundsShape.ok, true);
   });
   let monitorData = osMonitors;
   const controller = screen.create({
+    isEnabled: () => true,
     run: async () => ({ code: 0, out: fakeLookData(monitorData) }),
     capture: async () => capture(displays[1]),
   });
-  const seen = await controller.look({ enabled: true, approved: true });
+  const seen = await controller.look(screen.hostRequest({}));
   assert.strictEqual(seen.displayAgreement.status, 'match');
   assert.strictEqual(seen.display.id, 2);
   assert.strictEqual(seen.displays.length, 4);
   assert.strictEqual(screen.clickTarget(seen, { element: 1 }, seen.at + 5).x, -2750);
   monitorData = osMonitors.map((m, i) => (i === 1 ? { ...m, y: m.y + 40 } : m));
-  await assert.rejects(controller.look({ enabled: true, approved: true }), /different monitor layout/);
+  await assert.rejects(controller.look(screen.hostRequest({})), /different monitor layout/);
   console.log('screen-geometry-provenance-test ok');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -11,6 +11,14 @@ import type { CatalogManifest } from './types';
 // TypeScript infer a huge literal type from it. Validation treats the value as unknown anyway.
 const rawCatalog: unknown = require('./bundledCatalog.json');
 
+/** Catalog id of the five-track CC0 sample bundled with the app. */
+export const BUNDLED_CATALOG_ID = 'atlas-cc0-catalog-v1';
+
+/** True when the loaded catalog is the bundled five-track sample rather than an installed catalog. */
+export function isBundledSampleCatalog(catalog: Pick<CatalogManifest, 'catalogId'> | null | undefined): boolean {
+  return !!catalog && catalog.catalogId === BUNDLED_CATALOG_ID;
+}
+
 let cachedBundled: CatalogManifest | null | undefined;
 
 /** Validates and returns the bundled CC0 catalog once; null when the bundle is missing or invalid. */

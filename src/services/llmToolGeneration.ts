@@ -239,7 +239,7 @@ export async function generateWithToolsImpl(
       // (interrupted), which also has stopped_eos:false. Single verdict shared with the plain path.
       lastTruncated: isTruncatedResult(cr),
     });
-    recordLlamaTimings(cr);
+    recordLlamaTimings(cr, firstTokenMs > 0 ? { ttftMs: firstTokenMs } : undefined);
     generating = false;
     deps.setIsGenerating(false);
     if (cr?.context_full) {

@@ -64,30 +64,72 @@ export function longRunSteps(job: LongJob): JobStep[] {
   return steps.slice(0, MAX_JOB_STEPS);
 }
 
+function checkpointEvidence(job: LongJob): string[] {
+  const checkpoints = job.context?.checkpoints ?? [];
+  if (checkpoints.length) {
+    return checkpoints.slice(-12).map((checkpoint) => {
+      const name = checkpoint.citations.find((c) => c.kind === 'document')?.label ?? checkpoint.unitId;
+      const reference = checkpoint.citations.find((c) => c.kind === 'result')?.location ?? `longrun:${job.id}#unit:${checkpoint.unitId}`;
+      return `${name}: ${clipText(checkpoint.summary, 200)} [${reference}]`;
+    });
+  }
+  return job.units
+    .filter((u) => job.results[u.id]?.summary)
+    .slice(0, 12)
+    .map((u) => `${u.name}: ${clipText(job.results[u.id].summary ?? '', 200)} [longrun:${job.id}#unit:${u.id}]`);
+}
+
+function ledgerMeta(job: LongJob): NonNullable<DurableJob['meta']> {
+  const context = job.context;
+  const latest = context?.milestones[context.milestones.length - 1];
+  return {
+    longRunId: job.id, privateRun: !!job.privateRun, documents: job.units.length,
+    ...(context ? {
+      contextCheckpoints: context.checkpoints.length,
+      contextOmitted: context.omittedCheckpoints,
+      modelCalls: context.usage.modelCalls,
+      estimatedTokens: context.usage.estimatedTokens,
+      tokenBudget: context.limits.tokenBudget,
+      workUnits: context.usage.energyUnits,
+      workBudget: context.limits.energyUnits,
+      ...(latest ? { lastMilestone: latest.label } : {}),
+    } : {}),
+  };
+}
+
+function ledgerActivityLog(job: LongJob): string[] {
+  const milestones = (job.context?.milestones ?? []).map((milestone) => milestone.label);
+  return [...(job.activityLog ?? []), ...milestones].slice(-30);
+}
+
 function ledgerPatch(job: LongJob, steps: JobStep[], status: JobStatus): Partial<DurableJob> {
   const results = Object.values(job.results);
   const done = results.filter((r) => r.summary && !r.error).length;
   const failed = results.filter((r) => r.error).length;
-  const evidence = job.units
-    .filter((u) => job.results[u.id]?.summary)
-    .slice(0, 12)
-    .map((u) => `${u.name}: ${clipText(job.results[u.id].summary ?? '', 200)}`);
+  const evidence = checkpointEvidence(job);
   const owner: NonNullable<DurableJob['owner']> = {};
   if (job.conversationId) owner.chatId = job.conversationId;
   if (job.sourceProjectIds?.[0]) owner.projectId = job.sourceProjectIds[0];
+  const context = job.context;
   return {
     kind: 'longrun', title: clipText(job.instruction || 'Long run', 200), status, steps, owner,
     usage: { steps: done + failed, toolCalls: 0, tokens: 0 },
     checkpointVersion: done + (job.closingPasses?.length ?? 0),
-    checkpoint: { doneUnits: done, totalUnits: job.units.length, failedUnits: failed, updatedAt: job.updatedAt ?? Date.now() },
+    checkpoint: {
+      doneUnits: done, totalUnits: job.units.length, failedUnits: failed, updatedAt: job.updatedAt ?? Date.now(),
+      ...(context ? {
+        contextCheckpoints: context.checkpoints.length, contextOmitted: context.omittedCheckpoints,
+        modelCalls: context.usage.modelCalls, estimatedTokens: context.usage.estimatedTokens,
+      } : {}),
+    },
     activity: status === 'running' ? job.activity : undefined,
-    activityLog: (job.activityLog ?? []).slice(-30),
+    activityLog: ledgerActivityLog(job),
     note: job.note,
     error: failed ? `${failed} ${failed === 1 ? 'document' : 'documents'} could not be finished.` : undefined,
     result: job.overview ? clipText(job.overview, 2000) : undefined,
     artifact: job.reportPath,
     evidence,
-    meta: { longRunId: job.id, privateRun: !!job.privateRun, documents: job.units.length },
+    meta: ledgerMeta(job),
   };
 }
 
@@ -101,7 +143,7 @@ export async function syncLongRunLedger(job: LongJob): Promise<void> {
     if (!existing) {
       await createDurableJob({
         id, kind: 'longrun', title: clipText(job.instruction || 'Long run', 200),
-        background: currentBackgroundNote(), meta: { longRunId: job.id, privateRun: !!job.privateRun, documents: job.units.length },
+        background: currentBackgroundNote(), meta: ledgerMeta(job),
       });
     }
     await updateDurableJob(id, ledgerPatch(job, steps, status));

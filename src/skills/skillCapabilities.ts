@@ -7,12 +7,33 @@
 import type { ParsedSkill } from './parseSkill';
 import { knownToolIds } from '../services/tools/toolIdRegistry';
 
+/** Status of one MCP tool the skill needs: schema hash and required inputs reported by the live server. */
+export interface SkillMcpToolRuntime { schemaHash?: string; requiredParams?: readonly string[] }
+export interface SkillMcpConnectionRuntime { connected: boolean; tools?: Record<string, SkillMcpToolRuntime> }
+export type SkillSecretRuntime = 'ready' | 'missing' | 'expired' | 'revoked';
+export interface SkillModelRuntime { parameterBillions?: number; contextTokens?: number; tier?: 'tiny' | 'small' | 'medium' | 'large' }
+export interface SkillReceiptRuntime { status: 'pass' | 'fail' | 'not-run'; at?: string; detail?: string; reference?: string }
+
 /** What the current session can actually run. Unknown fields mean "not confirmed". */
 export interface SkillRuntime {
   availableTools?: readonly string[];
   availablePrograms?: readonly string[];
   hasMcp?: boolean;
   platform?: string;
+  /** Live MCP connections and the tools/schema each server reports. */
+  mcpConnections?: Record<string, SkillMcpConnectionRuntime>;
+  /** OAuth and API-key state keyed by the name the skill requires. */
+  secretStates?: Record<string, SkillSecretRuntime>;
+  /** Python runtime probe; do not infer it from a shell being present. */
+  python?: { available: boolean; version?: string };
+  /** Actions the person already allowed for this session (execute, filesystem, send, payments). */
+  approvedActions?: readonly string[];
+  /** Selected model size and context, for model-fit checks. */
+  model?: SkillModelRuntime;
+  /** Last harmless dry-run or run receipt keyed by skill name. */
+  receipts?: Record<string, SkillReceiptRuntime>;
+  /** Extra SPDX licenses allowed for packaged skills. */
+  licensePolicy?: readonly string[];
 }
 
 export type SkillCapabilityKind = 'instructions-only' | 'tool-assisted' | 'blocked';
@@ -70,29 +91,35 @@ const baseName = (program: string): string => program.trim().toLowerCase().repla
  * so no program is claimed until the host reports it.
  */
 export function defaultSkillRuntime(): SkillRuntime {
-  const host = (globalThis as { atlasHost?: { availablePrograms?: unknown } }).atlasHost;
+  const host = (globalThis as { atlasHost?: Record<string, unknown> }).atlasHost;
   const verified = Array.isArray(host?.availablePrograms) ? host.availablePrograms.filter((name): name is string => typeof name === 'string' && name.trim().length > 0) : [];
+  const flag = (key: string): boolean => !!host && host[key] === true;
   return {
-    availableTools: registryToolIds(),
+    availableTools: Array.isArray(host?.availableTools) ? host.availableTools.filter((name): name is string => typeof name === 'string') : registryToolIds(),
     availablePrograms: verified,
-    hasMcp: false,
-    platform: 'current session',
+    hasMcp: flag('hasMcp'),
+    platform: typeof host?.platform === 'string' ? host.platform : 'current session',
+    ...(host?.mcpConnections && typeof host.mcpConnections === 'object' ? { mcpConnections: host.mcpConnections as SkillRuntime['mcpConnections'] } : {}),
+    ...(host?.secretStates && typeof host.secretStates === 'object' ? { secretStates: host.secretStates as SkillRuntime['secretStates'] } : {}),
+    ...(host?.python && typeof host.python === 'object' ? { python: host.python as SkillRuntime['python'] } : {}),
+    ...(Array.isArray(host?.approvedActions) ? { approvedActions: host.approvedActions as string[] } : {}),
+    ...(host?.model && typeof host.model === 'object' ? { model: host.model as SkillRuntime['model'] } : {}),
+    ...(host?.receipts && typeof host.receipts === 'object' ? { receipts: host.receipts as SkillRuntime['receipts'] } : {}),
   };
 }
 
-/** Tool names the skill's text points at (in backticks, or a full built-in tool id written in plain text). */
+/**
+ * Tool names the skill's text points at: backticked ids, or plain snake_case tool ids. Ordinary prose words
+ * such as "email" are not tool calls, so a text recipe stays a recipe instead of looking like an integration.
+ */
 function referencedTools(body: string, known: string[]): string[] {
   const found = new Set<string>();
   const knownSet = new Set(known);
-  const tokens = new Set<string>();
-  for (const match of body.matchAll(/[a-z][a-z0-9_]{2,}/g)) {
-    if (knownSet.has(match[0])) tokens.add(match[0]);
-  }
   for (const match of body.matchAll(/`([a-z][a-z0-9_]{2,})`/g)) {
-    if (knownSet.has(match[1])) tokens.add(match[1]);
+    if (knownSet.has(match[1])) found.add(match[1]);
   }
-  for (const id of known) {
-    if (id.length >= 5 && tokens.has(id)) found.add(id);
+  for (const match of body.matchAll(/\b([a-z][a-z0-9]*_[a-z0-9_]+)\b/g)) {
+    if (knownSet.has(match[1])) found.add(match[1]);
   }
   return [...found].sort();
 }

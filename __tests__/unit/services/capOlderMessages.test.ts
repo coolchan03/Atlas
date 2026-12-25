@@ -20,6 +20,13 @@ describe('capOlderMessages', () => {
     expect(out[0].content).toBe('hi');
     expect(out[1].content).toBe(long);
   });
+
+  it('folds repeated lines in older tool output before sending, and leaves the newest turn exact', () => {
+    const repeated = Array.from({ length: 80 }, () => 'tool output line').join('\n');
+    const out = capOlderMessages([{ role: 'tool', content: repeated }, { role: 'user', content: 'now' }]);
+    expect(out[0].content).toContain('(repeated 80 times)');
+    expect(out[1].content).toBe('now');
+  });
 });
 
 describe('capNewestMessage', () => {

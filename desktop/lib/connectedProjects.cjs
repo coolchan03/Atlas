@@ -19,6 +19,7 @@ const MCP_READ_OR_PROPOSE = new Set([
   'get_context', 'propose_actions', 'list_proposals', 'get_proposal',
   'list_clients', 'get_return', 'list_drafts', 'propose_line_values', 'propose_categorizations',
   'search_official_sources', 'list_returns', 'get_draft', 'list_accounts', 'get_account', 'list_transactions',
+  'get_profit_and_loss', 'get_balance_sheet', 'get_trial_balance', 'get_journal', 'get_ledger',
 ]);
 const FILE_TOOLS = new Set([
   'write_file', 'read_file', 'list_files', 'manage_document', 'file:open', 'open_file', 'edit_document',
@@ -30,7 +31,13 @@ const SHELL_TOOLS = new Set([
   'run_shell', 'shell:run', 'shell:start', 'powershell', 'pwsh', 'cmd', 'subprocess', 'exec', 'bash', 'sh',
   'run_python', 'python', 'ssh', 'ssh_exec', 'sftp', 'scp',
 ]);
-const PATH_KEYS = ['path', 'file', 'filePath', 'folder', 'dir', 'cwd', 'target', 'filename', 'from', 'to', 'source', 'destination', 'root', 'workdir', 'files', 'paths', 'operations', 'items'];
+const PATH_KEYS = [
+  'path', 'file', 'filePath', 'folder', 'dir', 'cwd', 'target', 'filename', 'from', 'to', 'source', 'destination',
+  'root', 'workdir', 'files', 'paths', 'operations', 'items', 'dest', 'output', 'outputDir', 'archive', 'archivePath',
+  'extractTo', 'tempDir', 'tempPath', 'entries',
+];
+const ACCOUNTING_KINDS = new Set(['aera', 'taxora', 'accounting', 'bookkeeping', 'ledger', 'payroll']);
+const ENV_REFERENCE = /%[A-Za-z_][A-Za-z0-9_()]*%|\$env:[A-Za-z_][A-Za-z0-9_]*|\$\{env:[^}]+\}/gi;
 const MCP_LABEL_HINT = /(?:\b|_)(aera|taxora|accounting|bookkeep(?:ing)?|ledger|payroll)(?:\b|_)|\bconnected project\b/i;
 const SECRET_KEY = /pass(word)?|token|secret|api[-_]?key|credential/i;
 
@@ -59,23 +66,59 @@ function mkError(message, code = 'PROTECTED_WORKSPACE') {
  * Pure-ish factory. Filesystem and path modules can be replaced in tests. Audit records are kept in memory and
  * optionally passed to `auditSink`.
  */
-function create({ fs = fsDefault, path = pathDefault, platform = process.platform, auditLimit = 500, auditSink } = {}) {
+function create({ fs = fsDefault, path = pathDefault, platform = process.platform, auditLimit = 500, auditSink, env: suppliedEnv } = {}) {
   const caseInsensitive = platform === 'win32';
+  const env = { ...process.env, ...(suppliedEnv || {}) };
   const workspaces = new Map();
   const audit = [];
   let sink = auditSink;
 
   const compare = (a) => (caseInsensitive ? String(a).toLowerCase() : String(a));
+  const looksWinPath = (s) => /^[a-z]:/i.test(s) || /^\\\\/.test(s);
+  const isAds = (input) => {
+    const s = String(input || '');
+    if (/^[a-z]:/i.test(s)) return s.slice(2).includes(':');
+    if (s.startsWith('\\\\')) {
+      const parts = s.slice(2).split('\\');
+      return parts.slice(2).join('\\').includes(':');
+    }
+    return false;
+  };
+  const isDevicePath = (s) => /^\\\\[?.]\\/.test(String(s || ''));
+  const isShortAlias = (s) => /(^|[\\/])[^\\/]*~\d+(?:\.[^\\/]*)?($|[\\/])/.test(String(s || ''));
 
-  /** Resolve existing symlinks, including parents of files that do not exist yet. */
+  /** Expands known Windows environment variables. Unknown references are reported, never guessed. */
+  function expandEnv(input) {
+    const value = String(input || '');
+    const unknown = [];
+    const expanded = value.replace(ENV_REFERENCE, (match) => {
+      let name = '';
+      if (match.startsWith('%')) name = match.slice(1, -1);
+      else if (/^\$\{env:/i.test(match)) name = match.slice(6, -1);
+      else name = match.slice(5);
+      const key = Object.keys(env).find((k) => (caseInsensitive ? k.toLowerCase() === name.toLowerCase() : k === name));
+      if (!key || env[key] === undefined || env[key] === '') { unknown.push(match); return match; }
+      return String(env[key]);
+    });
+    return { expanded, unknown };
+  }
+
+  /** Resolve existing symlinks and junctions, including parents of files that do not exist yet. */
   function canonical(input) {
     if (typeof input !== 'string' || !input.trim()) return null;
-    let probe = path.resolve(input.trim());
+    let text = input.trim();
+    if (isDevicePath(text)) text = text.replace(/^\\\\[?.]\\/, '');
+    if (looksWinPath(text)) text = path.win32.normalize(text);
+    else if (process.platform !== 'win32') text = text.replace(/\\/g, '/');
+    const simulatedWin = platform === 'win32' && looksWinPath(text) && process.platform !== 'win32' && fs === fsDefault;
+    if (simulatedWin) return text;
+    let probe = path.resolve(text);
     const rest = [];
     for (let guard = 0; guard < 64; guard += 1) {
       try {
-        fs.lstatSync(probe);
-        return path.resolve(fs.realpathSync(probe), ...rest.reverse());
+        const stat = fs.lstatSync(probe);
+        const real = typeof fs.realpathSync.native === 'function' ? fs.realpathSync.native(probe) : fs.realpathSync(probe);
+        return path.resolve(real, ...rest.reverse());
       } catch (error) {
         if (error && error.code && error.code !== 'ENOENT' && error.code !== 'ENOTDIR') break;
         const parent = path.dirname(probe);
@@ -84,7 +127,18 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
         probe = parent;
       }
     }
-    return path.resolve(input.trim());
+    return path.resolve(text);
+  }
+
+  /** True when an alias path could not be checked safely (short name still present, or unknown env reference). */
+  function unresolvedAlias(input) {
+    const { expanded, unknown } = expandEnv(input);
+    if (unknown.length) return `an unresolved environment variable (${unknown[0]})`;
+    if (isShortAlias(expanded)) {
+      const resolved = canonical(expanded);
+      if (isShortAlias(resolved)) return 'a Windows short-name path that could not be resolved';
+    }
+    return '';
   }
 
   function inside(child, parent) {
@@ -123,6 +177,7 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
     const kind = String(input?.kind || 'project').trim().toLowerCase();
     if (!id || !/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(id)) throw mkError('A connected project needs a simple id.', 'INVALID_WORKSPACE');
     if (!input?.root) throw mkError('A connected project needs a folder.', 'INVALID_WORKSPACE');
+    if (unresolvedAlias(input.root)) throw mkError('The connected project folder uses an alias that cannot be resolved safely.', 'INVALID_WORKSPACE');
     const root = canonical(String(input.root));
     if (!root) throw mkError('The connected project folder is not valid.', 'INVALID_WORKSPACE');
     const givenBinding = input.mcp && typeof input.mcp === 'object' ? input.mcp.bindingId : undefined;
@@ -132,9 +187,10 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
     const mcp = input.mcp && typeof input.mcp === 'object'
       ? { ...input.mcp, bindingId: givenBinding || `bind-${sha256(`${id}:${root}`).slice(0, 20)}` }
       : undefined;
+    const protection = kind && ACCOUNTING_KINDS.has(kind) ? 'accounting' : (input.protected === false && !mcp ? 'normal' : 'protected');
     const workspace = {
       id, name, kind, root, caseInsensitive,
-      protected: true,
+      protected: protection !== 'normal', protection,
       mcp: mcp ? Object.freeze(mcp) : undefined,
     };
     Object.freeze(workspace);
@@ -143,7 +199,7 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
   }
 
   function publicWorkspace(w) {
-    return { id: w.id, name: w.name, kind: w.kind, root: w.root, protected: true, ...(w.mcp ? { mcp: w.mcp } : {}) };
+    return { id: w.id, name: w.name, kind: w.kind, root: w.root, protected: w.protected, protection: w.protection, ...(w.mcp ? { mcp: w.mcp } : {}) };
   }
 
   function list() { return [...workspaces.values()].map(publicWorkspace); }
@@ -155,9 +211,18 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
   function all() { return [...workspaces.values()]; }
 
   function workspacesForPath(target) {
-    const resolved = canonical(target);
+    const raw = String(target || '');
+    if (!raw.trim()) return [];
+    const { expanded } = expandEnv(raw);
+    let resolved = canonical(expanded);
     if (!resolved) return [];
-    return all().filter((w) => overlaps(resolved, w.root));
+    // An alternate data stream address names the same file: check the file component as well.
+    if (isAds(expanded)) {
+      const base = expanded.replace(/:([^\\/]*)$/, '');
+      const baseResolved = canonical(base);
+      if (baseResolved) resolved = baseResolved;
+    }
+    return all().filter((w) => w.protected && overlaps(resolved, w.root));
   }
 
   function mcpServerLabel(server) {
@@ -171,10 +236,12 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
   function protectedMcpCandidates(server) {
     if (!server || typeof server !== 'object') return [];
     const label = mcpServerLabel(server);
-    const matches = all().filter((w) => label.includes(compare(w.kind)) || label.includes(compare(w.id)) || label.includes(compare(w.name)));
+    const protectedWorkspaces = all().filter((w) => w.protected);
+    if (!protectedWorkspaces.length) return [];
+    const matches = protectedWorkspaces.filter((w) => label.includes(compare(w.kind)) || label.includes(compare(w.id)) || label.includes(compare(w.name)));
     if (matches.length) return matches;
-    if (server.protected === true) return all();
-    return all().some((w) => w.kind === 'aera' || w.kind === 'taxora') && MCP_LABEL_HINT.test(label) ? all() : [];
+    if (server.protected === true) return protectedWorkspaces;
+    return protectedWorkspaces.some((w) => w.kind === 'aera' || w.kind === 'taxora') && MCP_LABEL_HINT.test(label) ? protectedWorkspaces : [];
   }
 
   /**
@@ -259,13 +326,35 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
     };
     for (const key of PATH_KEYS) collectPaths(args?.[key]);
     if (typeof args?.command === 'string' && /sqlite|\.db\b/i.test(args.command)) paths.push(...(args.command.match(/[^\s"']+\.(?:db|sqlite3?)\b/gi) || []));
+    const base = [args?.destination, args?.dest, args?.outputDir, args?.extractTo, args?.cwd, args?.workdir, args?.folder]
+      .find((value) => typeof value === 'string' && value.trim());
+    const deny = (workspace, reason) => {
+      addAudit({ ...context, principal, client, workspaceId: workspace?.id || null, tool: name, args, decision: 'deny', reason });
+      return { allowed: false, code: 'PROTECTED_WORKSPACE', reason, ...(workspace ? { workspaceId: workspace.id } : {}) };
+    };
     for (const target of paths) {
-      const hits = workspacesForPath(target);
-      if (!hits.length) continue;
-      const workspace = hits[0];
-      const reason = `The connected project "${workspace.name}" is protected. ${name} cannot access it directly. Use the approved read or proposal tools of its local MCP connection.`;
-      addAudit({ ...context, principal, client, workspaceId: workspace.id, tool: name, args, decision: 'deny', reason });
-      return { allowed: false, code: 'PROTECTED_WORKSPACE', reason, workspaceId: workspace.id };
+      const aliasProblem = unresolvedAlias(target);
+      const expanded = expandEnv(target).expanded;
+      const candidates = [expanded];
+      if (base && !path.isAbsolute(expanded) && !/^[a-z]:/i.test(expanded) && !expanded.startsWith('\\\\')) {
+        try { candidates.push(path.resolve(expandEnv(base).expanded, expanded)); } catch { /* keep the raw candidate */ }
+      }
+      if (isDevicePath(expanded)) {
+        return deny(null, 'A Windows device path cannot be used by file tools.');
+      }
+      if (isAds(expanded)) {
+        return deny(null, 'Windows alternate data stream paths are not allowed for file tools.');
+      }
+      if (aliasProblem) {
+        return deny(null, `The path cannot be checked safely because it contains ${aliasProblem}. Use a full, plain path.`);
+      }
+      for (const candidate of candidates) {
+        const hits = workspacesForPath(candidate);
+        if (!hits.length) continue;
+        const workspace = hits[0];
+        const reason = `The connected project "${workspace.name}" is protected. ${name} cannot access it directly. Use the approved read or proposal tools of its local MCP connection.`;
+        return deny(workspace, reason);
+      }
     }
     return { allowed: true };
   }
@@ -278,13 +367,19 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
 
   /** Direct disk layer check: a protected workspace is never opened or changed by file tools. */
   function assertFileAccess(target, context = {}) {
+    const auditDeny = (workspace, reason) => {
+      addAudit({ ...context, principal: context.principal || 'agent', client: context.client || 'desktop', workspaceId: workspace?.id || null, tool: context.tool || 'file', args: { path: target }, decision: 'deny', reason });
+      throw mkError(reason);
+    };
+    const aliasProblem = unresolvedAlias(String(target || ''));
+    if (aliasProblem) auditDeny(null, `The path cannot be checked safely because it contains ${aliasProblem}.`);
+    if (isDevicePath(target)) auditDeny(null, 'A Windows device path cannot be used for direct file access.');
+    if (isAds(String(target || ''))) auditDeny(null, 'Windows alternate data stream paths are not allowed for direct file access.');
     const hits = workspacesForPath(target);
     if (!hits.length) return true;
     const workspace = hits[0];
-    const tool = context.tool || 'file';
     const reason = `The connected project "${workspace.name}" is protected. Direct file access is blocked; use its local MCP read or proposal tools.`;
-    addAudit({ ...context, principal: context.principal || 'agent', client: context.client || 'desktop', workspaceId: workspace.id, tool, args: { path: target }, decision: 'deny', reason });
-    throw mkError(reason);
+    auditDeny(workspace, reason);
   }
 
   /**
@@ -292,7 +387,7 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
    * or when a command names a path inside or around a protected root (including traversal, ~ and env paths).
    */
   function checkShell(req = {}) {
-    if (!workspaces.size) return null;
+    if (!all().some((w) => w.protected)) return null;
     const principal = req.principal || 'agent';
     const client = req.client || 'desktop';
     const cwd = req.cwd ? canonical(req.cwd) : null;
@@ -309,11 +404,29 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
       }
     }
     if (!command) return null;
-    const roots = all();
+    const roots = all().filter((w) => w.protected);
     const lowerCommand = caseInsensitive ? command.toLowerCase() : command;
     for (const w of roots) {
       if (lowerCommand.includes(compare(w.root))) {
         const reason = `The command names the protected connected project "${w.name}". Use its approved local MCP read or proposal tools.`;
+        addAudit({ principal, client, workspaceId: w.id, tool: 'shell', args: { command, cwd }, decision: 'deny', reason });
+        return reason;
+      }
+    }
+    // Environment variables can hide the protected folder: resolve every reference, and fail closed on an unknown
+    // variable that sits in a path-like command.
+    const envRefs = command.match(ENV_REFERENCE) || [];
+    for (const ref of envRefs) {
+      const { expanded, unknown } = expandEnv(ref);
+      if (unknown.length) {
+        const reason = `The command uses ${ref}, which cannot be resolved safely while protected projects exist. Use a full plain path.`;
+        addAudit({ principal, client, workspaceId: null, tool: 'shell', args: { command, cwd }, decision: 'deny', reason });
+        return reason;
+      }
+      const hits = workspacesForPath(expanded);
+      if (hits.length) {
+        const w = hits[0];
+        const reason = `The command uses ${ref}, which points at the protected connected project "${w.name}". Use its approved local MCP read or proposal tools.`;
         addAudit({ principal, client, workspaceId: w.id, tool: 'shell', args: { command, cwd }, decision: 'deny', reason });
         return reason;
       }
@@ -339,7 +452,26 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
       for (const token of tokens) {
         if (!token || /^https?:\/\//i.test(token) || /^-[^\\/]+$/.test(token)) continue;
         if (!/[\\/]|^[a-z]:|^\.|^~|\$env:|%[a-z_]+%/i.test(token)) continue;
-        const target = resolveToken(token, current);
+        const { expanded, unknown } = expandEnv(token);
+        if (unknown.length) {
+          const reason = `The command touches "${token}" using ${unknown[0]}, which cannot be resolved safely. Use a full plain path.`;
+          addAudit({ principal, client, workspaceId: null, tool: 'shell', args: { command, cwd }, decision: 'deny', reason });
+          return reason;
+        }
+        const device = isDevicePath(expanded);
+        const clean = device ? expanded.replace(/^\\\\[?.]\\/, '') : expanded;
+        if (isAds(clean)) {
+          const reason = `The command uses a Windows alternate data stream (${token}), which is blocked while protected projects exist.`;
+          addAudit({ principal, client, workspaceId: null, tool: 'shell', args: { command, cwd }, decision: 'deny', reason });
+          return reason;
+        }
+        const aliasProblem = unresolvedAlias(clean);
+        if (aliasProblem) {
+          const reason = `The command touches "${token}", which contains ${aliasProblem}. Use a full plain path.`;
+          addAudit({ principal, client, workspaceId: null, tool: 'shell', args: { command, cwd }, decision: 'deny', reason });
+          return reason;
+        }
+        const target = resolveToken(clean, current);
         const hits = workspacesForPath(target);
         if (hits.length) {
           const w = hits[0];
@@ -353,11 +485,10 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
   }
 
   function resolveToken(token, base) {
-    let text = String(token || '');
+    let text = expandEnv(String(token || '')).expanded;
     if (/^~([\\/]|$)/.test(text)) text = path.join(require('node:os').homedir(), text.slice(1));
-    else if (/^\$env:(userprofile|home)([\\/]|$)/i.test(text)) text = require('node:os').homedir() + text.replace(/^\$env:(userprofile|home)/i, '');
-    else if (/^%(userprofile|home)%([\\/]|$)/i.test(text)) text = require('node:os').homedir() + text.replace(/^%(userprofile|home)%/i, '');
     if (/^[a-z]:[\\/]/i.test(text) && platform !== 'win32') return path.win32.normalize(text);
+    if (looksWinPath(text) && process.platform !== 'win32') return path.win32.normalize(text);
     return canonical(path.resolve(base, platform === 'win32' ? text : text.replace(/\\/g, '/')));
   }
 
@@ -402,7 +533,7 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
 
   return {
     register, list, remove, clear, getAudit, clearAudit, setAuditSink, checkTool, assertToolAllowed, assertFileAccess,
-    checkShell, authorizeMcp, workspacesForPath, canonical,
+    checkShell, authorizeMcp, workspacesForPath, canonical, expandEnv, isAds, isShortAlias,
   };
 }
 
@@ -421,9 +552,10 @@ module.exports = {
   checkTool: defaultProjects.checkTool,
   assertToolAllowed: defaultProjects.assertToolAllowed,
   assertFileAccess: defaultProjects.assertFileAccess,
-  checkShell: defaultProjects.checkShell,
-  authorizeMcp: defaultProjects.authorizeMcp,
-  MCP_READ_OR_PROPOSE,
+      checkShell: defaultProjects.checkShell,
+    authorizeMcp: defaultProjects.authorizeMcp,
+    MCP_READ_OR_PROPOSE,
+    ACCOUNTING_KINDS,
   FILE_TOOLS,
   SHELL_TOOLS,
 };

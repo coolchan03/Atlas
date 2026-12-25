@@ -12,7 +12,14 @@ import type {
 } from './types';
 
 export * from './types';
-export { actorForOwner, canonicalKeyFor, clipText, describeJobProgress, hasPendingReconciliation, LEDGER_STORAGE_KEY, MAX_JOB_STEPS, REAUTH_NOTE, budgetExceeded, committedReceipt, hashInput, intentIrreversible, isIrreversibleTool, isSideEffectTool, pendingReconciliationSteps, reauthBlockerFor } from './ledgerCore';
+export {
+  actorForOwner, canonicalKeyFor, clipText, describeJobProgress, hasPendingReconciliation, LEDGER_STORAGE_KEY, MAX_JOB_STEPS, REAUTH_NOTE,
+  budgetExceeded, committedReceipt, hashInput, intentIrreversible, intentNeedsReview, isIrreversibleOperation, isIrreversibleTool, isMutatingOperation,
+  isSideEffectTool, operationClassFor, pendingReconciliationSteps, reauthBlockerFor, cloneLedgerState, storageErrorMessage,
+  LedgerStorageError, LedgerUnavailableError, StepOutcomeUncertainError,
+} from './ledgerCore';
+export { verifyToolOutcome, verifyToolOutcomeIn, classifyToolFailure, registerToolOutcomeVerifier, rollbackHintFor } from './outcomeVerification';
+export type { ToolFailureClass, OutcomeStatus, OutcomeCheck, OutcomeCheckSource, ToolOutcomeResult } from './outcomeVerification';
 
 interface LedgerView {
   jobs: DurableJob[];

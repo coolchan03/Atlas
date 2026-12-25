@@ -92,13 +92,17 @@ describe('ExecutionLedger persistence and exactly-once steps', () => {
     const first = createExecutionLedger(storage, { now: () => 1000 });
     await first.createJob({ id: 'job-1', kind: 'team', title: 'File taxes' });
     await first.updateJob('job-1', { status: 'running' });
-    const send = jest.fn(async () => ({ value: 'sent', summary: 'Sent the invoice to the client.' }));
+    const send = jest.fn(async () => ({
+      value: 'sent', summary: 'Sent the invoice to the client.',
+      verification: { verified: true, checked: true, observedEffect: 'Mailbox readback shows the sent invoice.' },
+    }));
     const result = await first.runStepOnce('job-1', { id: 'send-invoice', title: 'Send invoice', tool: 'email', idempotencyKey: 'send:invoice-7' }, send);
     expect(result.reused).toBe(false);
     expect(send).toHaveBeenCalledTimes(1);
     const running = await first.getJob('job-1');
     expect(running?.steps[0].intent?.idempotencyKey).toBe('send:invoice-7');
     expect(running?.steps[0].receipt?.ok).toBe(true);
+    expect(running?.steps[0].receipt?.verification).toBe('verified');
     expect(running?.usage.steps).toBe(1);
 
     // Simulate the app process death: a new ledger over the same storage reads the persisted state.
@@ -216,7 +220,10 @@ describe('ExecutionLedger persistence and exactly-once steps', () => {
     expect(reconciled?.steps[0].reauthRequired).toBe(true);
     await restarted.resumeJob('job-retry');
 
-    const send = jest.fn(async () => ({ value: 'sent', summary: 'Sent once.' }));
+    const send = jest.fn(async () => ({
+      value: 'sent', summary: 'Sent once.',
+      verification: { verified: true, checked: true, observedEffect: 'Mailbox readback shows one sent item.' },
+    }));
     const step = {
       id: 'send-2', title: 'email (send)', tool: 'email', idempotencyKey: 'job-retry:send-2',
       receiptKey: 'email:ah2', argsHash: 'ah2', argsPreview: '{"action":"send"}', irreversible: true,
@@ -239,7 +246,7 @@ describe('ExecutionLedger persistence and exactly-once steps', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(retried.receipt?.idempotencyKey).toBe('email:ah2');
     expect(retried.receipt?.ok).toBe(true);
-    expect(retried.receipt?.verification).toBe('unverified');
+    expect(retried.receipt?.verification).toBe('verified');
     expect(retried.receipt?.rollback).toContain('sent items');
   });
 
@@ -409,7 +416,10 @@ describe('ExecutionLedger persistence and exactly-once steps', () => {
     expect(unlocked?.steps[0].reauthRequired).toBe(false);
     expect(unlocked?.reauthorizations?.['receipt:email:ah']).toMatchObject({ confirmation: 'approval', approvalRequestId: 'req-reauth', grantId: approved?.grantId });
     await restarted.resumeJob('job-appr', { grantId: approved!.grantId });
-    const send = jest.fn(async () => ({ value: 'sent', summary: 'Sent "Report" to a@example.test.' }));
+    const send = jest.fn(async () => ({
+      value: 'sent', summary: 'Sent "Report" to a@example.test.',
+      verification: { verified: true, checked: true, observedEffect: 'Mailbox readback shows the report sent.' },
+    }));
     const ran = await restarted.runStepOnce('job-appr', {
       id: 's2', title: 'email (send)', tool: 'email', argsHash: 'ah', argsPreview: '{"action":"send"}', receiptKey: 'email:ah', irreversible: true,
     }, send);
@@ -426,7 +436,10 @@ describe('ExecutionLedger persistence and exactly-once steps', () => {
     const first = createExecutionLedger(storage, { now: () => 1000 });
     await first.createJob({ id: 'job-kill', kind: 'chat', title: 'Post invoices', owner: { chatId: 'chat-k' } });
     await first.updateJob('job-kill', { status: 'running' });
-    const postOne = jest.fn(async () => ({ value: 'posted', summary: 'Posted invoice one.' }));
+    const postOne = jest.fn(async () => ({
+      value: 'posted', summary: 'Posted invoice one.',
+      verification: { verified: true, checked: true, observedEffect: 'Issue readback shows invoice one.' },
+    }));
     await first.runStepOnce('job-kill', {
       id: 'post-1', title: 'github_create_issue (send)', tool: 'github_create_issue', argsHash: 'p1', argsPreview: '{"title":"Invoice 1"}',
       receiptKey: 'github_create_issue:p1', irreversible: true,

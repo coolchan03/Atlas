@@ -7,7 +7,7 @@ import type { ToolDefinition } from './types';
 import { folderForCommand } from '../../coding/workFolder';
 import { currentTarget, type BuildTarget } from '../../platform/featureSupport';
 import { toolAvailableOnTarget } from '../../platform/toolAvailability';
-import { decideShell, useShellPolicy } from './shellPolicy';
+import { decideShell, isElevatedShellCommand, useShellPolicy } from './shellPolicy';
 
 type ShellReply = { code?: number; output?: string; truncated?: boolean; stopped?: boolean; timedOut?: boolean; __err?: { message: string } };
 type ShellHost = { shell?: {
@@ -43,6 +43,9 @@ export async function runShellTool(args: Record<string, unknown>): Promise<strin
 export async function runShellCommand(command: string, folder?: string): Promise<string> {
   const run = host()?.shell?.run;
   if (!run) return 'Shell commands only run in the Windows app.';
+  if (isElevatedShellCommand(command)) {
+    return 'The command did not run. Elevated commands that ask for administrator rights or another account are not allowed.';
+  }
   const { mode, allowed } = useShellPolicy.getState();
   const decision = decideShell(mode, allowed, command);
   if (!decision.allowed) return `The command did not run. ${decision.reason}`;

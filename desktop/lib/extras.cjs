@@ -15,6 +15,7 @@ const mailLib = require('./mail.cjs');
 const connectedProjects = require('./connectedProjects.cjs');
 const ocrProvisioning = require('./ocrProvisioning.cjs');
 const screenGeometry = require('./screenGeometry.cjs');
+const agentReachLib = require('./agentReach.cjs');
 
 let searx = null;
 let mcpStdio = null;
@@ -196,8 +197,14 @@ const MAIL_PASS_KEY = 'mail.password';
 /**
  * Extra channels that act on the PC or the outside world and therefore need a native, single-use approval grant
  * (audit D02/N17, lib/grants.cjs). `screen:frame` is the video-call preview/frame path: a native approval opens a
- * bounded 2-minute screen-sharing session for that sender so every frame is not a new prompt (audit N17). The
- * renderer's own `approved` flag is ignored: the host sets it only after the grant is consumed.
+ * bounded 2-minute screen-sharing session for that sender so every frame is not a new prompt (audit N17).
+ *
+ * Screen control trust boundary (audit AG-006): the renderer sends only the action target, observation id and an
+ * optional grant id. It may not send `approved` or `enabled`; such requests are refused. Enablement comes from the
+ * host-owned screen-control setting (ext:screen:control:status / ext:screen:control:set), approvals come from
+ * grants.cjs bound to the trusted sender, action, params, expiry and one use, and the screen controller receives a
+ * private host symbol only after both checks pass. Disabling screen control clears pending screen observations and
+ * grants, so a disabled switch stops further actions immediately.
  */
 const HOST_APPROVAL_ACTIONS = {
   'screen:look': 'screen:look', 'screen:click': 'screen:click', 'screen:type': 'screen:type', 'screen:key': 'screen:key',
@@ -208,8 +215,32 @@ const HOST_APPROVAL_ACTIONS = {
 const SCREEN_APPROVAL_ACTION = /^screen:(look|click|type|key|scroll|drag|launch|focus|wait)$/;
 const FRAME_SESSION_MS = 2 * 60 * 1000;
 
-function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, isTrustedSender }) {
+function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, isTrustedSender, settings } = {}) {
   let frameSession = null;
+  let screenSetting = false;
+  const settingsFile = userData ? path.join(userData, 'screen-control.json') : '';
+  if (settings && typeof settings.getScreenControl === 'function') {
+    screenSetting = settings.getScreenControl() === true;
+  } else if (settingsFile) {
+    try { if (fs.existsSync(settingsFile)) screenSetting = JSON.parse(fs.readFileSync(settingsFile, 'utf8')).enabled === true; }
+    catch { screenSetting = false; }
+  }
+  const screenEnabled = () => (settings && typeof settings.getScreenControl === 'function' ? settings.getScreenControl() === true : screenSetting === true);
+  const setScreenControl = (enabled) => {
+    screenSetting = enabled === true;
+    if (settings && typeof settings.setScreenControl === 'function') {
+      try { settings.setScreenControl(screenSetting); } catch { /* the host-local value remains authoritative */ }
+    } else if (settingsFile) {
+      try { fs.mkdirSync(path.dirname(settingsFile), { recursive: true }); fs.writeFileSync(settingsFile, JSON.stringify({ enabled: screenSetting }), 'utf8'); }
+      catch { /* a write error must not turn the switch on */ }
+    }
+    if (!screenSetting) {
+      try { screen?.revoke?.(); } catch { /* already clear */ }
+      try { grants?.revokeAll?.(); } catch { /* best effort */ }
+      frameSession = null;
+    }
+    return { enabled: screenSetting };
+  };
   const secretStore = secrets || { get: () => null, set: () => { throw new Error('The secrets store is not ready.'); }, remove: () => {} };
   const mailConfig = () => {
     const raw = secretStore.get(MAIL_CONFIG_KEY);
@@ -227,18 +258,32 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
   connectedProjects.setAuditSink((record) => {
     try { fs.appendFileSync(path.join(userData, 'connected-projects-audit.jsonl'), `${JSON.stringify(record)}\n`, 'utf8'); } catch { /* audit writes must not open access */ }
   });
-  const screen = screenLib.create({ capture: (current) => captureScreen(electron, diskfs, current) });
+  const screen = screenLib.create({ capture: (current) => captureScreen(electron, diskfs, current), isEnabled: screenEnabled });
   const lookWithText = async (req) => readScreenText(await screen.look(req), ocrLib, (p) => diskfs.real(p));
   searx = searxngLib.create({ dir: path.join(userData, 'searxng'), onLog: (line) => send('ext:event', { kind: 'searxng', line }) });
   mcpStdio = mcpStdioLib.create();
   const handlers = {
+    'screen:control:status': (_req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can read screen control.');
+      return { enabled: screenEnabled() };
+    },
+    'screen:control:set': (req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can change screen control.');
+      if (!req || typeof req.enabled !== 'boolean') throw new Error('Give screen control as true or false.');
+      return setScreenControl(req.enabled);
+    },
     'screen:look': (req) => lookWithText(req),
     'screen:click': (req) => screen.click(req),
     'screen:type': (req) => screen.type(req),
     'screen:key': (req) => screen.key(req),
     'screen:scroll': (req) => screen.scroll(req),
     'screen:drag': (req) => screen.drag(req),
-    'screen:launch': (req) => screen.launch(req),
+    'screen:launch': (req) => {
+      const target = screen.launchTarget(req);
+      const decision = connectedProjects.checkTool('file:open', { path: target }, { principal: 'agent', client: 'desktop-screen' });
+      if (!decision.allowed) throw Object.assign(new Error(decision.reason), { code: decision.code });
+      return screen.launch(req);
+    },
     'screen:focus': (req) => screen.focus(req),
     'screen:wait': (req) => screen.wait(req),
     'screen:frame': (req) => screenFrame(electron, diskfs, req),
@@ -251,6 +296,14 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
       const problem = await electron.shell.openPath(target);
       if (problem) throw new Error(problem);
       return { opened: target };
+    },
+    'agentReach:status': (_req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can check Agent Reach.');
+      return agentReachLib.status();
+    },
+    'agentReach:run': (req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can run Agent Reach.');
+      return agentReachLib.run(req);
     },
     'searxng:status': () => searx.status(),
     'searxng:install': () => searx.install(),
@@ -285,13 +338,24 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
     'mail:read': async (req) => { const { config, password } = mailAuth(); return mailLib.imapRead({ config, password, uid: req.uid }); },
     'mail:send': async (req) => { const { config, password } = mailAuth(); return mailLib.smtpSend({ config, password, to: req.to, cc: req.cc, subject: req.subject, body: req.body, inReplyTo: req.inReplyTo, references: req.references }); },
   };
+  const hasTrustFields = (req) => req && typeof req === 'object'
+    && (Object.prototype.hasOwnProperty.call(req, 'approved') || Object.prototype.hasOwnProperty.call(req, 'enabled'));
   for (const [name, fn] of Object.entries(handlers)) {
     ipcMain.handle(`ext:${name}`, async (e, rawReq) => {
       try {
         let req = rawReq && typeof rawReq === 'object' ? rawReq : {};
+        if (name === 'screen:control:set' || name === 'screen:control:status' || name === 'agentReach:status' || name === 'agentReach:run') return await fn(req, e);
         const action = HOST_APPROVAL_ACTIONS[name];
-        if (name === 'screen:frame') {
+        const isScreenRequest = action === 'screen:frame' || SCREEN_APPROVAL_ACTION.test(name);
+        if (isScreenRequest) {
           if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can ask for this action.');
+          if (hasTrustFields(req)) {
+            const error = new Error('Screen requests may not include approved or enabled flags.');
+            error.code = 'SCREEN_TRUST_FIELDS_FORBIDDEN';
+            throw error;
+          }
+        }
+        if (name === 'screen:frame') {
           const senderId = e && e.sender ? e.sender.id : undefined;
           if (!frameSession || frameSession.senderId !== senderId || frameSession.until <= Date.now()) {
             if (!grants || typeof grants.authorize !== 'function') throw new Error('Host approvals are not ready, so the action was not run.');
@@ -303,11 +367,12 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
         if (action) {
           if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can ask for this action.');
           const screenAction = SCREEN_APPROVAL_ACTION.test(name);
-          // Screen control turned off in settings is refused by screen.cjs without a dialog. Everything else asks first.
-          if (!screenAction || req.enabled === true) {
-            if (!grants || typeof grants.authorize !== 'function') throw new Error('Host approvals are not ready, so the action was not run.');
-            await grants.authorize({ action, params: req, senderId: e && e.sender ? e.sender.id : undefined, grantId: req.grantId });
-            if (screenAction) req = { ...req, approved: true };
+          if (screenAction && !screenEnabled()) throw new Error('Screen control is off. Turn it on under Coding rules first.');
+          if (!grants || typeof grants.authorize !== 'function') throw new Error('Host approvals are not ready, so the action was not run.');
+          await grants.authorize({ action, params: req, senderId: e && e.sender ? e.sender.id : undefined, grantId: req.grantId });
+          if (screenAction) {
+            if (!screenEnabled()) throw new Error('Screen control was turned off before the action ran.');
+            req = screenLib.hostRequest(req);
           }
         }
         return await fn(req);

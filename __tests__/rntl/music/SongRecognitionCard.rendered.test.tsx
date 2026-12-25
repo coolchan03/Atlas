@@ -65,6 +65,10 @@ describe('SongRecognitionCardView', () => {
     expect(getByText('Song recognition: off')).toBeTruthy();
     expect(getByTestId('song-recognition-catalog')).toBeTruthy();
     expect(getByText(/Offline catalog test-offline-catalog, version 1\.0\.0, 3 songs, license Test offline demo license\./)).toBeTruthy();
+    expect(getByText('Local catalog: 3 tracks')).toBeTruthy();
+    expect(getByTestId('song-recognition-catalog-status').props.children).toMatch(/Installed catalog \(verified offline\)/);
+    expect(getByTestId('song-recognition-privacy').props.children).toMatch(/never saved or uploaded/);
+    expect(getByTestId('song-recognition-privacy').props.children).toMatch(/Microphone test: not run automatically/);
     const toggle = getByTestId('song-recognition-enabled');
     expect(toggle.props.value).toBe(false);
     fireEvent(toggle, 'valueChange', true);
@@ -140,6 +144,20 @@ describe('SongRecognitionCardView', () => {
     expect(getByText('Song A - Artist A')).toBeTruthy();
     fireEvent.press(getByTestId('song-recognition-clear-history'));
     expect(actions.onClearHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('labels the bundled five-track sample with catalog size, license, update date, attribution and privacy (AG-022)', () => {
+    const bundled = require('../../../src/music/songRecognition/bundledCatalog').loadBundledCatalog();
+    const status = buildSongRecognitionStatus(bundled, false);
+    const view = render(<SongRecognitionCardView snapshot={makeSnapshot({ status, enabled: false })} actions={makeActions()} />);
+    expect(view.getByText('Sample local catalog: five tracks')).toBeTruthy();
+    expect(view.getByTestId('song-recognition-catalog').props.children).toMatch(/5 songs, license CC0 1\.0 Universal \(Public Domain Dedication\)/);
+    expect(view.getByTestId('song-recognition-catalog-status').props.children).toMatch(/Bundled sample catalog \(verified offline; matches only the sample songs\) · Updated 2026-12-25 · CC0-1\.0/);
+    expect(view.getByTestId('song-recognition-attribution').props.children).toMatch(/CC0 1\.0 public domain\. Credit is not required\. Tracks by Komiku/);
+    expect(view.getByTestId('song-recognition-privacy').props.children).toMatch(/matching runs on this device; microphone audio is never saved or uploaded/);
+    expect(view.getByTestId('song-recognition-privacy').props.children).toMatch(/Microphone test: not run automatically/);
+    // Off until the person opts in: no listening controls yet.
+    expect(view.queryByTestId('song-recognition-listen')).toBeNull();
   });
 
   it('shows a permission-denied message without claiming a match', () => {

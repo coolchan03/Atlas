@@ -7,8 +7,10 @@ export type JobStatus = 'queued' | 'running' | 'waiting_approval' | 'paused' | '
 export type JobKind = 'chat' | 'goal' | 'longrun' | 'team' | 'role' | 'coding' | 'schedule';
 export type StepStatus = 'queued' | 'running' | 'pending_reconciliation' | 'done' | 'failed' | 'skipped';
 export type ApprovalStatus = 'waiting' | 'approved' | 'denied' | 'timed_out';
-/** How much of an action's outcome was checked: verified, unverified, failed, or not applicable to a read-only step. */
-export type ReceiptVerification = 'verified' | 'unverified' | 'failed' | 'not-applicable';
+/** How much of an action's outcome was checked: verified, merely reported by the tool, unverified, unknown, failed, or not applicable. */
+export type ReceiptVerification = 'verified' | 'reported-success' | 'unverified' | 'unknown' | 'failed' | 'not-applicable';
+/** Explicit operation class used to decide whether a step must fail closed without a durable ledger. */
+export type OperationClass = 'read' | 'write' | 'send' | 'execute' | 'destructive' | 'financial';
 
 /** Who allowed a mutating step and at what risk. */
 export interface StepPermission {
@@ -32,6 +34,9 @@ export interface StepPrecondition {
 export interface StepVerification {
   verified: boolean;
   checked?: boolean;
+  /** Claim vs proof: reported-success and unverified never count as verified; unknown means the check could not run. */
+  status?: 'verified' | 'reported-success' | 'unverified' | 'unknown' | 'failed';
+  reportedSuccess?: boolean;
   observedEffect?: string;
   detail?: string;
   rollback?: string;
@@ -89,6 +94,8 @@ export interface StepIntent {
   idempotencyToken?: string;
   /** True for sends, payments, financial writes, shell commands and other actions that must not replay blindly. */
   irreversible?: boolean;
+  /** Explicit operation class saved before the action so recovery knows whether an interrupted step needs review. */
+  operationClass?: OperationClass;
   argsPreview?: string;
   recordedAt: number;
   /** Exact actor that initiated the action: agent, chat, project or user. */
@@ -223,6 +230,8 @@ export interface StepOnceResult<T> {
   needsReauthorization?: boolean;
   /** True when the action ran but its postcondition was not observed, so it is not confirmed as done. */
   verificationFailed?: boolean;
+  /** What the outcome check established: verified, reported-success, unverified, unknown, failed or not-applicable. */
+  outcomeStatus?: ReceiptVerification;
 }
 
 export interface StepActionContext {
@@ -261,6 +270,10 @@ export interface StepRunInput {
   idempotencyToken?: string;
   /** True when this step must not run again after an uncertain crash until a person checks the outcome. */
   irreversible?: boolean;
+  /** Explicit operation class; derived from the tool and arguments when omitted. */
+  operationClass?: OperationClass;
+  /** Pure reads may run without a ledger when this is not false. Mutating classes always require the ledger. */
+  allowUnledgeredRead?: boolean;
   /** Exact actor that ran the step; derived from the job owner when omitted. */
   actor?: string;
   /** Risk and approval context; derived from the tool and job when omitted. */

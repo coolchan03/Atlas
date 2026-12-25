@@ -1,68 +1,6 @@
 {
   "auditReportVersion": 2,
   "vulnerabilities": {
-    "@jest/expect": {
-      "name": "@jest/expect",
-      "severity": "moderate",
-      "isDirect": false,
-      "via": [
-        "jest-snapshot"
-      ],
-      "effects": [
-        "@jest/globals"
-      ],
-      "range": ">=30.5.0",
-      "nodes": [
-        "node_modules/@jest/globals/node_modules/@jest/expect"
-      ],
-      "fixAvailable": true
-    },
-    "@jest/globals": {
-      "name": "@jest/globals",
-      "severity": "moderate",
-      "isDirect": true,
-      "via": [
-        "@jest/expect"
-      ],
-      "effects": [],
-      "range": ">=30.5.0",
-      "nodes": [
-        "node_modules/@jest/globals"
-      ],
-      "fixAvailable": true
-    },
-    "@jest/transform": {
-      "name": "@jest/transform",
-      "severity": "moderate",
-      "isDirect": false,
-      "via": [
-        "babel-plugin-istanbul"
-      ],
-      "effects": [
-        "jest-snapshot"
-      ],
-      "range": ">=30.5.0",
-      "nodes": [
-        "node_modules/@jest/globals/node_modules/@jest/transform"
-      ],
-      "fixAvailable": true
-    },
-    "babel-plugin-istanbul": {
-      "name": "babel-plugin-istanbul",
-      "severity": "moderate",
-      "isDirect": false,
-      "via": [
-        "test-exclude"
-      ],
-      "effects": [
-        "@jest/transform"
-      ],
-      "range": ">=8.0.0",
-      "nodes": [
-        "node_modules/@jest/globals/node_modules/babel-plugin-istanbul"
-      ],
-      "fixAvailable": true
-    },
     "css-select": {
       "name": "css-select",
       "severity": "high",
@@ -72,7 +10,6 @@
         "domutils"
       ],
       "effects": [
-        "node-html-parser",
         "react-native-svg"
       ],
       "range": "<=6.0.0",
@@ -143,20 +80,6 @@
         "node_modules/css-what"
       ],
       "fixAvailable": false
-    },
-    "dependency-cruiser": {
-      "name": "dependency-cruiser",
-      "severity": "moderate",
-      "isDirect": true,
-      "via": [
-        "semver"
-      ],
-      "effects": [],
-      "range": "8.3.0-beta-1 - 10.1.1 || 17.3.1 - 18.7.1 || 18.8.0-beta-1 - 18.8.0-beta-2",
-      "nodes": [
-        "node_modules/dependency-cruiser"
-      ],
-      "fixAvailable": true
     },
     "domutils": {
       "name": "domutils",
@@ -288,135 +211,6 @@
         "isSemVerMajor": true
       }
     },
-    "glob": {
-      "name": "glob",
-      "severity": "moderate",
-      "isDirect": false,
-      "via": [
-        {
-          "source": 1250742,
-          "name": "glob",
-          "dependency": "glob",
-          "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
-          "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
-          "severity": "moderate",
-          "cwe": [
-            "CWE-400"
-          ],
-          "cvss": {
-            "score": 0,
-            "vectorString": null
-          },
-          "range": ">=9.0.0 <13.0.7"
-        },
-        "minimatch"
-      ],
-      "effects": [
-        "test-exclude"
-      ],
-      "range": "9.0.0 - 13.0.7",
-      "nodes": [
-        "node_modules/@jest/globals/node_modules/glob"
-      ],
-      "fixAvailable": true
-    },
-    "jest-snapshot": {
-      "name": "jest-snapshot",
-      "severity": "moderate",
-      "isDirect": false,
-      "via": [
-        "@jest/transform"
-      ],
-      "effects": [
-        "@jest/expect"
-      ],
-      "range": ">=30.5.0",
-      "nodes": [
-        "node_modules/@jest/globals/node_modules/jest-snapshot"
-      ],
-      "fixAvailable": true
-    },
-    "minimatch": {
-      "name": "minimatch",
-      "severity": "moderate",
-      "isDirect": false,
-      "via": [
-        {
-          "source": 1244623,
-          "name": "minimatch",
-          "dependency": "minimatch",
-          "title": "minimatch has potential denial of service via globparts amplification",
-          "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
-          "severity": "moderate",
-          "cwe": [
-            "CWE-405"
-          ],
-          "cvss": {
-            "score": 0,
-            "vectorString": null
-          },
-          "range": ">=7.0.0 <11.0.1"
-        },
-        {
-          "source": 1251034,
-          "name": "minimatch",
-          "dependency": "minimatch",
-          "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
-          "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4",
-          "severity": "moderate",
-          "cwe": [
-            "CWE-116"
-          ],
-          "cvss": {
-            "score": 5.4,
-            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N"
-          },
-          "range": ">=7.4.0 <=11.0.7"
-        }
-      ],
-      "effects": [
-        "glob",
-        "test-exclude"
-      ],
-      "range": "7.0.0 - 11.0.7",
-      "nodes": [
-        "node_modules/@jest/globals/node_modules/glob/node_modules/minimatch",
-        "node_modules/@jest/globals/node_modules/minimatch"
-      ],
-      "fixAvailable": true
-    },
-    "node-html-parser": {
-      "name": "node-html-parser",
-      "severity": "moderate",
-      "isDirect": true,
-      "via": [
-        "css-select"
-      ],
-      "effects": [],
-      "range": "3.0.0 - 9.0.19",
-      "nodes": [
-        "node_modules/node-html-parser"
-      ],
-      "fixAvailable": {
-        "name": "node-html-parser",
-        "version": "9.0.23",
-        "isSemVerMajor": true
-      }
-    },
-    "react-native-reanimated": {
-      "name": "react-native-reanimated",
-      "severity": "moderate",
-      "isDirect": true,
-      "via": [
-        "semver"
-      ],
-      "effects": [],
-      "range": "3.20.0-nightly-20250722-b6c8b9a3c - 4.1.6 || 4.2.0-nightly-20250829-e8916d7ed - 4.2.2 || 4.3.0-nightly-20251204-222f54bb9 - 4.3.0-rc.0",
-      "nodes": [
-        "node_modules/react-native-reanimated"
-      ],
-      "fixAvailable": true
-    },
     "react-native-spotlight-tour": {
       "name": "react-native-spotlight-tour",
       "severity": "moderate",
@@ -446,107 +240,6 @@
         "node_modules/react-native-svg"
       ],
       "fixAvailable": false
-    },
-    "react-native-worklets": {
-      "name": "react-native-worklets",
-      "severity": "moderate",
-      "isDirect": true,
-      "via": [
-        "semver"
-      ],
-      "effects": [],
-      "range": "0.5.0-nightly-20250723-693a81c98 - 0.8.0-rc.0",
-      "nodes": [
-        "node_modules/react-native-worklets"
-      ],
-      "fixAvailable": {
-        "name": "react-native-worklets",
-        "version": "0.15.0",
-        "isSemVerMajor": true
-      }
-    },
-    "semver": {
-      "name": "semver",
-      "severity": "moderate",
-      "isDirect": false,
-      "via": [
-        {
-          "source": 1253088,
-          "name": "semver",
-          "dependency": "semver",
-          "title": "node-semver has Regular Expression Denial of Service (ReDoS) in range parsing",
-          "url": "https://github.com/advisories/GHSA-rfgr-cjwv-66j6",
-          "severity": "moderate",
-          "cwe": [
-            "CWE-400",
-            "CWE-770"
-          ],
-          "cvss": {
-            "score": 6.2,
-            "vectorString": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
-          },
-          "range": ">=7.0.0 <7.8.6"
-        },
-        {
-          "source": 1253089,
-          "name": "semver",
-          "dependency": "semver",
-          "title": "node-semver has Regular Expression Denial of Service (ReDoS) in range parsing",
-          "url": "https://github.com/advisories/GHSA-rfgr-cjwv-66j6",
-          "severity": "moderate",
-          "cwe": [
-            "CWE-400",
-            "CWE-770"
-          ],
-          "cvss": {
-            "score": 6.2,
-            "vectorString": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
-          },
-          "range": ">=6.0.0 <6.3.2"
-        }
-      ],
-      "effects": [
-        "dependency-cruiser",
-        "react-native-reanimated",
-        "react-native-worklets"
-      ],
-      "range": "6.0.0 - 6.3.1 || 7.0.0 - 7.8.5",
-      "nodes": [
-        "node_modules/@react-native-community/cli/node_modules/semver",
-        "node_modules/@react-native/community-cli-plugin/node_modules/semver",
-        "node_modules/dependency-cruiser/node_modules/semver",
-        "node_modules/istanbul-lib-instrument/node_modules/semver",
-        "node_modules/jest-snapshot/node_modules/semver",
-        "node_modules/make-dir/node_modules/semver",
-        "node_modules/patch-package/node_modules/semver",
-        "node_modules/react-native-audio-api/node_modules/semver",
-        "node_modules/react-native-reanimated/node_modules/semver",
-        "node_modules/react-native-worklets/node_modules/semver",
-        "node_modules/react-native/node_modules/semver",
-        "node_modules/semver"
-      ],
-      "fixAvailable": {
-        "name": "react-native-worklets",
-        "version": "0.15.0",
-        "isSemVerMajor": true
-      }
-    },
-    "test-exclude": {
-      "name": "test-exclude",
-      "severity": "moderate",
-      "isDirect": false,
-      "via": [
-        "glob",
-        "minimatch"
-      ],
-      "effects": [
-        "babel-plugin-istanbul"
-      ],
-      "range": ">=7.0.0",
-      "nodes": [
-        "node_modules/@jest/globals/node_modules/test-exclude"
-      ],
-      "fixAvailable": true
     },
     "zod": {
       "name": "zod",
@@ -609,18 +302,18 @@
     "vulnerabilities": {
       "info": 0,
       "low": 0,
-      "moderate": 16,
+      "moderate": 3,
       "high": 5,
       "critical": 0,
-      "total": 21
+      "total": 8
     },
     "dependencies": {
-      "prod": 815,
-      "dev": 417,
-      "optional": 60,
+      "prod": 820,
+      "dev": 374,
+      "optional": 47,
       "peer": 0,
       "peerOptional": 0,
-      "total": 1232
+      "total": 1194
     }
   }
 }

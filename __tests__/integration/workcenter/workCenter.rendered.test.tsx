@@ -175,6 +175,8 @@ describe('WorkCenterScreen', () => {
     const React = require('react');
     const { WorkCenterScreen } = require('../../../src/workcenter/WorkCenterScreen');
     const { isReplyPaused } = require('../../../src/workcenter/replyControl');
+    const { useAppStore } = require('../../../src/stores/appStore');
+    useAppStore.getState().updateSettings({ showGenerationDetails: true });
     const screen = render(React.createElement(WorkCenterScreen));
     fireEvent.press(screen.getByTestId('work-advanced-toggle'));
 
@@ -188,5 +190,6 @@ describe('WorkCenterScreen', () => {
     expect(screen.getByTestId('reply-state')).toHaveTextContent(/Pause requested/);
     fireEvent.press(screen.getByTestId('reply-resume'));
     expect(isReplyPaused('chat-1')).toBe(false);
+    useAppStore.getState().updateSettings({ showGenerationDetails: false });
   });
 });

@@ -124,10 +124,10 @@ describe('Hermes parity tools are wired end to end', () => {
     expect(accountant?.systemPrompt).toMatch(/Cite the document/);
     expect(accountant?.enabledTools).toEqual(expect.arrayContaining(['search_knowledge_base', 'calculator', 'statement_to_csv', 'manage_document']));
     const names = agentSkillNames('accountant');
-    expect(names).toEqual(expect.arrayContaining(['bank-reconciliation', 'receipt-processing', 'monthly-close', 'tax-prep', 'tax-filer', 'audit-workpaper']));
+    expect(names).toEqual(expect.arrayContaining(['bank-reconciliation', 'receipt-processing', 'monthly-close', 'tax-prep', 'audit-workpaper']));
     expect(ACCOUNTANT_SKILL_NAMES.length).toBeGreaterThan(150);
     const skills = chatSkills({ agentId: 'accountant' });
-    expect(skills.some((s) => s.name === 'tax-filer' && s.enabled)).toBe(true);
+    expect(skills.some((s) => s.name === 'tax-prep' && s.enabled)).toBe(true);
     expect(skills.some((s) => s.name === 'bookkeeping' && s.enabled)).toBe(true);
   });
 

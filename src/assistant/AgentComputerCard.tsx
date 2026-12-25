@@ -1,5 +1,5 @@
-import React from 'react';
-import { Switch, Text, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, Switch, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme, useThemedStyles } from '../theme';
@@ -9,6 +9,8 @@ import { desktopExtrasAvailable } from '../windowsHost/host';
 import { useDesktopSettings } from '../windowsHost/desktopSettings';
 import { shellAvailable } from '../services/tools/shellTool';
 import { useShellPolicy } from '../services/tools/shellPolicy';
+import { agentModeScope } from '../platform/agentScope';
+import { androidHandoffFor, openAndroidShareHandoff, withHandoffContent } from '../goals/agentHandoff';
 
 const SHELL_LABEL: Record<string, string> = { deny: 'Off', ask: 'Ask before each command', allowlist: 'Allow list only', full: 'Full' };
 
@@ -16,15 +18,44 @@ const SHELL_LABEL: Record<string, string> = { deny: 'Off', ask: 'Ask before each
  * Windows app, Agent mode: the two switches that let Shelly work this computer, in the chat where they are needed.
  * Screen control is off until turned on; shell commands ask by default. Coding rules holds the full shell settings.
  */
-export const AgentComputerCard: React.FC = () => {
+export const AgentComputerCard: React.FC<{ text?: string }> = ({ text = '' }) => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const screenOn = useDesktopSettings((s) => s.screenControl);
   const setScreenOn = useDesktopSettings((s) => s.setScreenControl);
   const shellMode = useShellPolicy((s) => s.mode);
+  const [handoffNote, setHandoffNote] = useState<string | null>(null);
   const hasScreen = desktopExtrasAvailable();
   const hasShell = shellAvailable();
+  if (Platform.OS === 'android') {
+    const scope = agentModeScope('android');
+    const handoff = androidHandoffFor(text, 'android');
+    const share = async () => {
+      if (!handoff) return;
+      const result = await openAndroidShareHandoff(withHandoffContent(handoff, text));
+      setHandoffNote(result.message);
+    };
+    return (
+      <View style={styles.wrap} testID="agent-android-scope">
+        <View style={styles.head}>
+          <Icon name="shield" size={16} color={colors.primary} />
+          <Text style={[styles.title, { color: colors.text }]}>Agent mode on Android</Text>
+        </View>
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>{scope.summary}</Text>
+        {handoff && (
+          <>
+            <Text style={[styles.meta, { color: colors.textSecondary }]} testID="agent-handoff-note">{handoff.note}</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={handoff.label} onPress={share} style={styles.link} testID="agent-handoff-share">
+              <Icon name="share-2" size={16} color={colors.primary} />
+              <Text style={[styles.linkText, { color: colors.primary }]}>{handoff.label}</Text>
+            </TouchableOpacity>
+            {!!handoffNote && <Text style={[styles.meta, { color: colors.textSecondary }]} testID="agent-handoff-result">{handoffNote}</Text>}
+          </>
+        )}
+      </View>
+    );
+  }
   if (!hasScreen && !hasShell) return null;
   return (
     <View style={styles.wrap} testID="agent-computer-card">

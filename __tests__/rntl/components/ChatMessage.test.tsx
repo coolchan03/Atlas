@@ -706,14 +706,17 @@ describe('ChatMessage', () => {
       expect(getByText('Metal')).toBeTruthy();
     });
 
-    it('says in plain words why a slow reply was slow, without turning on the generation details, and says nothing for a normal one', () => {
+    it('hides the slow-reply note until AI usage details are on, and says nothing for a normal reply', () => {
       const slow = createAssistantMessage('A slow answer', { generationMeta: createGenerationMeta({ gpu: false, timeToFirstToken: 15, decodeTokensPerSecond: 2 }) });
-      const view = render(<ChatMessage message={slow} />);
-      expect(view.getByTestId('delay-note').props.children).toMatch(/15 s to start answering.*words a minute/);
-      expect(view.queryByTestId('generation-meta')).toBeNull();
-      view.unmount();
+      const hidden = render(<ChatMessage message={slow} />);
+      expect(hidden.queryByTestId('delay-note')).toBeNull();
+      expect(hidden.queryByTestId('generation-meta')).toBeNull();
+      hidden.unmount();
+      const shown = render(<ChatMessage message={slow} showGenerationDetails={true} />);
+      expect(shown.getByTestId('delay-note').props.children).toMatch(/15 s to start answering.*words a minute/);
+      shown.unmount();
       const normal = createAssistantMessage('A quick answer', { generationMeta: createGenerationMeta({ gpu: false, timeToFirstToken: 0.8, decodeTokensPerSecond: 20 }) });
-      expect(render(<ChatMessage message={normal} />).queryByTestId('delay-note')).toBeNull();
+      expect(render(<ChatMessage message={normal} showGenerationDetails={true} />).queryByTestId('delay-note')).toBeNull();
     });
 
     it('shows GPU backend when GPU was used', () => {
@@ -1312,16 +1315,22 @@ describe('ChatMessage', () => {
   // formatDuration ms branch (covers line 659)
   // ============================================================================
   describe('formatDuration ms branch', () => {
-    it('displays duration in milliseconds when < 1000ms', () => {
+    it('displays duration in milliseconds when < 1000ms and AI usage details are on', () => {
       const message = createAssistantMessage('Quick response', {
         generationTimeMs: 750,
       });
 
       const { getByText } = render(
-        <ChatMessage message={message} />
+        <ChatMessage message={message} showGenerationDetails={true} />
       );
 
       expect(getByText('750ms')).toBeTruthy();
+    });
+
+    it('hides reply duration by default', () => {
+      const message = createAssistantMessage('Quick response', { generationTimeMs: 750 });
+      const { queryByText } = render(<ChatMessage message={message} />);
+      expect(queryByText('750ms')).toBeNull();
     });
   });
 

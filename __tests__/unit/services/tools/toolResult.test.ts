@@ -59,8 +59,24 @@ describe('normalizeToolResult', () => {
 });
 
 describe('toolResultModelContent', () => {
-  it('returns the content for an ok result', () => {
-    expect(toolResultModelContent({ name: 'web_search', content: 'hi', status: 'ok', durationMs: 1 })).toBe('hi');
+  it('labels outside text as untrusted data and keeps plain calculator text unlabelled', () => {
+    const search = toolResultModelContent({ name: 'web_search', content: 'hi', status: 'ok', durationMs: 1 });
+    expect(search).toContain('[UNTRUSTED TOOL DATA: web_search.');
+    expect(search).toContain('<<<UNTRUSTED_DATA\nhi\nUNTRUSTED_DATA>>>');
+    const calc = toolResultModelContent({ name: 'calculator', content: '4', status: 'ok', durationMs: 1 });
+    expect(calc).toBe('4');
+  });
+
+  it('marks reported-success-only writes as unverified in the model message', () => {
+    const write = toolResultModelContent({ name: 'write_file', content: 'Saved a.txt.', status: 'ok', durationMs: 1 });
+    expect(write).toMatch(/Outcome: unverified/);
+    expect(write).toMatch(/Do not say the task is complete/);
+  });
+
+  it('includes the outcome class in an error and asks the model to inspect it', () => {
+    const denied = toolResultModelContent({ name: 'email', content: '', error: 'The person did not allow the "email" tool.', errorCategory: 'internal', status: 'error', durationMs: 1 });
+    expect(denied).toMatch(/outcome: permission_denied/);
+    expect(denied).toMatch(/Inspect the error/);
   });
 
   it('states failure explicitly (never empty) for an error', () => {
@@ -91,5 +107,33 @@ describe('toolResultModelContent', () => {
   it('leaves a result at or under the cap untouched', () => {
     const ok = 'B'.repeat(MAX_TOOL_RESULT_CHARS);
     expect(toolResultModelContent({ name: 't', content: ok, status: 'ok', durationMs: 1 })).toBe(ok);
+  });
+
+  it('folds repeated lines in a large log result, names the saving, and keeps the full original retrievable', () => {
+    const log = Array.from({ length: 200 }, (_, i) => (i < 100 ? 'same line repeated in a log' : 'alpha beta gamma delta epsilon')).join('\n');
+    const text = toolResultModelContent({ toolCallId: 'call-logs', name: 'run_shell', content: log, status: 'ok', durationMs: 1 });
+    expect(text).toMatch(/output was compressed to save tokens/);
+    expect(text).toContain('repeated lines folded');
+    expect(text).toContain('(repeated 100 times)');
+    expect(text.length).toBeLessThan(log.length);
+    const id = /kept as "(out-\d+)"/.exec(text)![1];
+    const { runReadToolOutput } = require('../../../../src/services/tools/outputStash');
+    expect(runReadToolOutput({ id, offset: 0 })).toContain('same line repeated in a log');
+  });
+
+  it('writes large uniform JSON as a compact table instead of repeating every key', () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({ id: i, name: `User ${i}`, active: i % 2 === 0 }));
+    const raw = JSON.stringify(rows, null, 2);
+    const text = toolResultModelContent({ toolCallId: 'call-json', name: 'api_lookup', content: raw, status: 'ok', durationMs: 1 });
+    expect(text).toContain('[30]{id,name,active}:');
+    expect(text).toMatch(/compact table/);
+    expect(text.length).toBeLessThan(raw.length);
+  });
+
+  it('keeps a file reader exact even when its text repeats', () => {
+    const file = Array.from({ length: 80 }, () => 'const same = true;').join('\n');
+    const text = toolResultModelContent({ name: 'read_file', content: file, status: 'ok', durationMs: 1 });
+    expect(text).toContain(file);
+    expect(text).not.toMatch(/compressed to save tokens/);
   });
 });

@@ -6,8 +6,11 @@
 import type { ToolCall, ToolResult } from '../services/tools/types';
 import { classifyTool, type ToolRiskClass } from '../services/tools/toolPolicy';
 import { executionLedger, createDurableJob } from './index';
-import { clipText, committedReceipt, hasPendingReconciliation, hashInput, isIrreversibleTool, isSideEffectTool, pendingReconciliationSteps, reauthBlockerFor } from './ledgerCore';
-import { verifyToolOutcome } from './outcomeVerification';
+import {
+  clipText, committedReceipt, hasPendingReconciliation, hashInput, isIrreversibleTool, isMutatingOperation, isSideEffectTool,
+  operationClassFor, pendingReconciliationSteps, reauthBlockerFor, LedgerStorageError, LedgerUnavailableError,
+} from './ledgerCore';
+import { verifyToolOutcomeIn, type OutcomeContext } from './outcomeVerification';
 import { askForToolApproval } from '../services/tools/toolApprovalRequests';
 import { bindOutputStashJob } from '../services/tools/outputStash';
 import { goalElapsedMs, type ChatGoal } from '../goals/goal';
@@ -163,12 +166,13 @@ async function promptForReauthorization(input: ReauthPromptInput): Promise<ToolR
 }
 
 /** Runs one tool and turns its result into the ledger's action output with a post-state check. */
-async function runToolWithVerification(toolCall: ToolCall, run: () => Promise<ToolResult>): Promise<StepActionOutput<ToolResult>> {
+async function runToolWithVerification(toolCall: ToolCall, run: () => Promise<ToolResult>, context?: OutcomeContext): Promise<StepActionOutput<ToolResult>> {
   const result = await run();
   const ref = /kept as "(out-\d+)"/.exec(result.content)?.[1];
-  const check = verifyToolOutcome(toolCall.name, toolCall.arguments, result);
+  const check = verifyToolOutcomeIn({ tool: toolCall.name, args: toolCall.arguments, result, ...(context ? { context } : {}) });
   const supplied = check.source === 'read-only' ? undefined : {
-    verified: check.verified, checked: check.checked, observedEffect: check.observedEffect,
+    verified: check.verified, checked: check.checked, ...(check.status !== 'not-applicable' ? { status: check.status } : {}),
+    ...(check.reportedSuccess ? { reportedSuccess: true } : {}), observedEffect: check.observedEffect,
     ...(check.detail ? { detail: check.detail } : {}), rollback: check.rollback,
   };
   return {
@@ -201,14 +205,21 @@ function resultFromOutcome(toolCall: ToolCall, outcome: StepOnceResult<ToolResul
 
 /**
  * Wraps one tool call with ledger intent/receipt recording. A resumed job skips a side-effecting tool
- * whose exact call already has a committed receipt. A ledger failure falls back to running the tool.
+ * whose exact call already has a committed receipt. Without a durable job, only pure reads may run; any
+ * mutating/unknown tool fails closed and is never called.
  */
 export async function runRecordedToolCall(toolCall: ToolCall, chatId: string | undefined, run: () => Promise<ToolResult>): Promise<ToolResult> {
+  const operation = operationClassFor(toolCall.name, toolCall.arguments);
+  const mutating = isMutatingOperation(operation);
+  const noLedgerResult = (): ToolResult => reconciliationResult(
+    toolCall,
+    `The durable execution ledger is not available for this ${operation} action, so it was not run. Check storage and try again.`,
+  );
   const jobId = activeJobIdFor(chatId);
-  if (!jobId) return run();
+  if (!jobId) return mutating ? noLedgerResult() : run();
   let job: import('./types').DurableJob | undefined;
-  try { job = await executionLedger.getJob(jobId); } catch { return run(); }
-  if (!job) return run();
+  try { job = await executionLedger.getJob(jobId); } catch { return mutating ? noLedgerResult() : run(); }
+  if (!job) return mutating ? noLedgerResult() : run();
   stepSequence += 1;
   const argsHash = hashInput(toolCall.arguments ?? {});
   const stepId = `tool-${stepSequence}-${argsHash.slice(0, 6)}`;
@@ -236,11 +247,16 @@ export async function runRecordedToolCall(toolCall: ToolCall, chatId: string | u
   bindOutputStashJob(jobId);
   try {
     // Never fall back to calling run() again here: if the action already ran, a second call would repeat the side effect.
-    const outcome = await executionLedger.runStepOnce(jobId, stepInput, () => runToolWithVerification(toolCall, run));
+    const outcome = await executionLedger.runStepOnce(jobId, stepInput, (context) => runToolWithVerification(toolCall, run, context));
     return resultFromOutcome(toolCall, outcome);
   } catch (error) {
     const reviewed = await failedStepResult(toolCall, jobId);
     if (reviewed) return reviewed;
+    const message = error instanceof Error ? error.message : String(error);
+    if (error instanceof LedgerStorageError || error instanceof LedgerUnavailableError) {
+      return reconciliationResult(toolCall, `This ${operation} action was not run because the durable execution ledger failed: ${message}`);
+    }
+    if (mutating) return reconciliationResult(toolCall, `The ${toolCall.name} action failed and its outcome was not confirmed: ${message}`);
     throw error;
   } finally {
     bindOutputStashJob(undefined);

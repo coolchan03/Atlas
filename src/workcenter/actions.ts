@@ -1,5 +1,6 @@
 /** Stop, retry, pause and resume controls from the Work center, sent to the store that owns each kind of work. */
-import { pauseDurableJob, resumeDurableJob, retryDurableJob, stopDurableJob } from '../execution';
+import { getDurableJob, pauseDurableJob, resumeDurableJob, retryDurableJob, stopDurableJob } from '../execution';
+import { runLongRunControl } from '../longrun/service';
 import { roleRunner, useRoleRunState } from '../roles/roleStore';
 import { useTasks } from '../tasks/taskRegistry';
 import { useTeamStore } from '../teams/store';
@@ -11,6 +12,13 @@ export interface ActionOutcome {
 }
 
 async function runJobAction(jobId: string, kind: WorkActionKind): Promise<ActionOutcome> {
+  // AG-024: Pause/Resume/Stop/Retry for a long-run ledger job controls the real long run, not just its ledger copy.
+  const ledgerJob = await getDurableJob(jobId).catch(() => undefined);
+  const longRunId = typeof ledgerJob?.meta?.longRunId === 'string' ? ledgerJob.meta.longRunId : '';
+  if (longRunId) {
+    runLongRunControl(longRunId, kind);
+    return {};
+  }
   if (kind === 'pause') { await pauseDurableJob(jobId); return {}; }
   if (kind === 'stop') { await stopDurableJob(jobId); return {}; }
   if (kind === 'resume') { await resumeDurableJob(jobId); return {}; }

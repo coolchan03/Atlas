@@ -250,9 +250,9 @@ function assertCurrentDisplay(measured, displays) {
  * display id, a transform whose provenance does not match, a changed display layout, points outside the measured
  * display and points that match more than one display.
  */
-function resolveScreenPoint({ look, x, y, displayId, now = Date.now(), maxAgeMs = 2 * 60 * 1000, displays, provenance }) {
+function resolveScreenPoint({ look, x, y, displayId, now = Date.now(), maxAgeMs = 10 * 1000, displays, provenance }) {
   if (!look) throw new Error('Look at the screen first.');
-  if (finite(look.at) && now - look.at > maxAgeMs) throw new Error('The last look is more than two minutes old. Look at the screen again first.');
+  if (finite(look.at) && now - look.at > maxAgeMs) throw new Error('The last look is more than 10 seconds old. Look at the screen again first.');
   if (!finite(x) || !finite(y) || !Number.isInteger(x) || !Number.isInteger(y)) throw new Error('Give an element number, or whole-number x and y.');
   let measured = look.display || null;
   const fromImage = look.image ? describeCapture(look.image) : null;

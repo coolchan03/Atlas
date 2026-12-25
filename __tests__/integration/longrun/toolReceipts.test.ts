@@ -1,7 +1,7 @@
 /** Long runs keep structured receipts for reads and model attempts, and resume after a pause without redoing work. */
 import { runLongJob } from '../../../src/longrun/engine';
 import type { LongJob, LongUnit, RunDeps } from '../../../src/longrun/types';
-import type { LongToolReceipt } from '../../../src/longrun/toolReceipts';
+import { runWithReceipt, type LongToolReceipt } from '../../../src/longrun/toolReceipts';
 
 const units: LongUnit[] = [
   { id: 'u1', name: 'policy.txt', path: '/tmp/policy.txt', chars: 100 },
@@ -71,4 +71,39 @@ it('keeps receipts across a pause and resume without redoing finished documents'
   expect(reads).toEqual(['u1', 'u2']);
   expect(resumed.receipts?.length ?? 0).toBeGreaterThan(firstReceipts);
   expect(resumed.receipts?.slice(0, firstReceipts)).toEqual(first.receipts);
+});
+
+it('classifies timeout, missing target, permission, needs-person and incomplete tool receipts', async () => {
+  const receipts: LongToolReceipt[] = [];
+  const record = (r: LongToolReceipt) => receipts.push(r);
+  const timeout = runWithReceipt({
+    tool: 'read_document', args: { path: 'a.pdf' }, permission: () => true, timeoutMs: 5, onReceipt: record,
+    run: () => new Promise<string>(() => { /* never resolves before the timeout */ }),
+  });
+  await expect(timeout).rejects.toMatchObject({ code: 'STEP_TIMEOUT' });
+  expect(receipts[receipts.length - 1]).toMatchObject({ ok: false, failureClass: 'timed_out' });
+
+  const missing = runWithReceipt({
+    tool: 'read_document', args: { path: 'missing.pdf' }, permission: () => true, onReceipt: record,
+    run: async () => { throw new Error('File not found: missing.pdf'); },
+  });
+  await expect(missing).rejects.toThrow('File not found');
+  expect(receipts[receipts.length - 1]).toMatchObject({ ok: false, failureClass: 'not_found' });
+
+  const revoked = runWithReceipt({ tool: 'send_email', args: {}, permission: () => false, onReceipt: record, run: async () => 'sent' });
+  await expect(revoked).rejects.toMatchObject({ code: 'PERMISSION_REVOKED' });
+  expect(receipts[receipts.length - 1]).toMatchObject({ ok: false, permission: 'revoked', failureClass: 'permission_denied' });
+
+  const needsPerson = runWithReceipt({
+    tool: 'send_email', args: {}, permission: () => true, irreversible: true, approval: () => false, onReceipt: record, run: async () => 'sent',
+  });
+  await expect(needsPerson).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED' });
+  expect(receipts[receipts.length - 1]).toMatchObject({ ok: false, permission: 'approval_required', failureClass: 'needs_user' });
+
+  const partial = runWithReceipt({
+    tool: 'write_files', args: {}, permission: () => true, onReceipt: record, run: async () => 'wrote 2 of 4',
+    verify: () => ({ verified: false, detail: 'Partially completed: 2 of 4 files were saved.' }),
+  });
+  await expect(partial).rejects.toMatchObject({ code: 'OUTCOME_NOT_VERIFIED' });
+  expect(receipts[receipts.length - 1]).toMatchObject({ ok: false, failureClass: 'incomplete' });
 });

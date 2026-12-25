@@ -11,6 +11,15 @@ const fsDefault = require('node:fs');
 const pathDefault = require('node:path');
 
 const DEFAULT_MANIFEST = Object.freeze([]);
+const REVOKED_PACKAGE_IDS = Object.freeze(['local-ocr-revoked']);
+
+/** True when a manifest entry has been explicitly revoked or is not marked as signed/pinned. */
+function isRevoked(entry, options = {}) {
+  if (!entry) return false;
+  const revoked = Array.isArray(options.revokedIds) ? options.revokedIds : REVOKED_PACKAGE_IDS;
+  if (revoked.includes(entry.id)) return true;
+  return entry.revoked === true || String(entry.status || '').toLowerCase() === 'revoked';
+}
 
 function sha256(buffer) {
   return crypto.createHash('sha256').update(buffer).digest('hex');
@@ -92,16 +101,17 @@ function cacheIsPresent(entry, cacheDir, fs = fsDefault, path = pathDefault) {
   try { return fs.existsSync(cachePaths(entry, cacheDir, path).marker); } catch { return false; }
 }
 
-function status({ probe, cacheDir, manifest = DEFAULT_MANIFEST, fs = fsDefault, path = pathDefault, engineId } = {}) {
+function status({ probe, cacheDir, manifest = DEFAULT_MANIFEST, fs = fsDefault, path = pathDefault, engineId, revokedIds } = {}) {
   const packages = Array.isArray(manifest) ? manifest : [];
   const entry = wantedEntry(packages, engineId);
+  const revoked = isRevoked(entry, { revokedIds });
   let cache = { ok: false, code: 'OCR_NOT_CACHED', reason: 'No cached OCR package was found.' };
-  if (entry && cacheDir) {
+  if (entry && !revoked && cacheDir) {
     cache = verifyCache(entry, { cacheDir, fs, path });
     if (!cache.ok && cacheIsPresent(entry, cacheDir, fs, path)) invalidateCache(entry, cacheDir, fs, path);
   }
-  const cached = !!cache.ok;
-  const corrupt = !cached && cache.code !== 'OCR_NOT_CACHED' && !!entry;
+  const cached = !!cache.ok && !revoked;
+  const corrupt = !cached && !revoked && cache.code !== 'OCR_NOT_CACHED' && !!entry;
   return {
     engine: 'windows-media-ocr',
     nativeProbe: typeof probe === 'function' ? probe : null,
@@ -112,13 +122,18 @@ function status({ probe, cacheDir, manifest = DEFAULT_MANIFEST, fs = fsDefault, 
     cached,
     cacheVerified: cached,
     engineReady: false,
+    offlineReady: cached,
+    privacy: 'local-only',
+    ...(revoked ? { revoked: true, cacheError: 'The OCR package was revoked and cannot be used.', cacheErrorCode: 'OCR_PACKAGE_REVOKED' } : {}),
     ...(corrupt ? { cacheError: cache.reason, cacheErrorCode: cache.code } : {}),
-    canProvision: !!entry && !cached,
-    requiresConsent: !!entry && !cached,
+    canProvision: !!entry && !cached && !revoked,
+    requiresConsent: !!entry && !cached && !revoked,
     ...(entry ? { downloadBytes: Number(entry.size) || 0, sha256: entry.sha256 || '' } : {}),
-    reason: entry
-      ? (cached ? 'A verified local OCR package is cached for offline use.' : 'A local OCR package is available. Ask the person before downloading it.')
-      : 'No signed local OCR package is bundled with this build. Install a Windows OCR language in Settings > Time and language > Language.',
+    reason: revoked
+      ? 'This OCR package has been revoked and will not be downloaded or loaded.'
+      : entry
+        ? (cached ? 'A verified local OCR package is cached for offline use.' : 'A local OCR package is available. Ask the person before downloading it.')
+        : 'No signed local OCR package is bundled with this build. Install a Windows OCR language in Settings > Time and language > Language.',
   };
 }
 
@@ -126,17 +141,23 @@ function status({ probe, cacheDir, manifest = DEFAULT_MANIFEST, fs = fsDefault, 
  * Quick readiness report. Native OCR is first choice. A cached package counts as ready only after the cache
  * passes verifyCache AND the supplied engine loader runs a smoke OCR probe. No loader means fail closed.
  */
-async function readiness({ probe, cacheDir, manifest = DEFAULT_MANIFEST, fs = fsDefault, path = pathDefault, engineId, probeCached } = {}) {
+async function readiness({ probe, cacheDir, manifest = DEFAULT_MANIFEST, fs = fsDefault, path = pathDefault, engineId, probeCached, revokedIds } = {}) {
   let native = { ok: false, engine: 'windows-media-ocr', error: 'Windows text recognition is not available.' };
   try { if (typeof probe === 'function') native = await probe(); } catch (error) { native = { ok: false, engine: 'windows-media-ocr', error: String(error && error.message || error) }; }
-  if (native && native.ok) return { source: 'native', ready: true, native, provisioning: status({ cacheDir, manifest, fs, path, engineId }) };
-  const info = status({ probe, cacheDir, manifest, fs, path, engineId });
+  if (native && native.ok) return { source: 'native', ready: true, native, provisioning: status({ cacheDir, manifest, fs, path, engineId, revokedIds }) };
+  const info = status({ probe, cacheDir, manifest, fs, path, engineId, revokedIds });
+  const fallback = {
+    nativeReady: false, nativeCode: native?.code || (native?.ok === false ? 'OCR_NATIVE_FAILED' : undefined),
+    fallbackPackageAvailable: info.bundled && !info.revoked, cacheVerified: info.cacheVerified, offlineReady: info.cached,
+    requiresConsent: info.requiresConsent, privacy: 'local-only',
+  };
   if (!info.cached) {
-    return { source: 'none', ready: false, native, provisioning: info, error: info.cacheError || info.reason };
+    const id = info.cacheErrorCode || (info.bundled ? 'OCR_FALLBACK_UNAVAILABLE' : 'OCR_NO_PACKAGE');
+    return { source: 'none', ready: false, native, provisioning: info, code: id, ...fallback, error: info.cacheError || info.reason };
   }
   if (typeof probeCached !== 'function') {
     return {
-      source: 'none', ready: false, native, provisioning: info,
+      source: 'none', ready: false, native, provisioning: info, code: 'OCR_NO_LOADER', ...fallback,
       error: 'A cached OCR package passed its file checks, but this build has no verified engine loader to test it. Install a Windows OCR language or use a signed package loader.',
     };
   }
@@ -146,12 +167,12 @@ async function readiness({ probe, cacheDir, manifest = DEFAULT_MANIFEST, fs = fs
   try { loaded = await probeCached({ packageId: entry.id, version: entry.version, binaryPath: cache.binary, sha256: entry.sha256 }); }
   catch (error) { loaded = { ok: false, error: String(error && error.message || error) }; }
   if (loaded && loaded.ok === true) {
-    return { source: 'cache', ready: true, native, provisioning: { ...info, engineReady: true }, ...(loaded.version ? { version: String(loaded.version) } : {}) };
+    return { source: 'cache', ready: true, native, provisioning: { ...info, engineReady: true }, code: 'OCR_CACHE_READY', ...fallback, offlineReady: true, ...(loaded.version ? { version: String(loaded.version) } : {}) };
   }
   invalidateCache(entry, cacheDir, fs, path);
   return {
-    source: 'none', ready: false, native,
-    provisioning: status({ cacheDir, manifest, fs, path, engineId }),
+    source: 'none', ready: false, native, code: 'OCR_SMOKE_FAILED', ...fallback, cacheVerified: false, offlineReady: false,
+    provisioning: status({ cacheDir, manifest, fs, path, engineId, revokedIds }),
     error: `The cached OCR package could not be loaded or did not pass its smoke test: ${String(loaded && loaded.error || 'unknown error')}. The cache was cleared.`,
   };
 }
@@ -163,6 +184,9 @@ function validateManifestEntry(entry, index) {
   if (typeof entry.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(entry.sha256)) throw new Error('The OCR package has no valid SHA-256 checksum.');
   if (!Number.isFinite(entry.size) || entry.size <= 0 || entry.size > 512 * 1024 * 1024) throw new Error('The OCR package size is not valid.');
   if (typeof entry.version !== 'string' || !entry.version.trim()) throw new Error('The OCR package needs a version.');
+  if (entry.revoked === true || String(entry.status || '').toLowerCase() === 'revoked') {
+    throw Object.assign(new Error('This OCR package has been revoked and cannot be installed.'), { code: 'OCR_PACKAGE_REVOKED' });
+  }
   return entry;
 }
 
@@ -173,11 +197,12 @@ function validateManifestEntry(entry, index) {
  * URLs with tokens or screen data.
  */
 async function provision(options = {}) {
-  const { consent = false, manifest = DEFAULT_MANIFEST, cacheDir, fs = fsDefault, path = pathDefault, fetchFn = globalThis.fetch, engineId, now = () => Date.now() } = options;
+  const { consent = false, manifest = DEFAULT_MANIFEST, cacheDir, fs = fsDefault, path = pathDefault, fetchFn = globalThis.fetch, engineId, now = () => Date.now(), revokedIds } = options;
   const packages = Array.isArray(manifest) ? manifest : [];
-  if (!packages.length) throw Object.assign(new Error('No signed local OCR package is bundled with this build. Nothing was downloaded.'), { code: 'OCR_NO_PACKAGE' });
+  if (!packages.length) throw Object.assign(new Error('No signed local OCR package is bundled with this build. Nothing was downloaded. Install a Windows OCR language in Settings instead.'), { code: 'OCR_NO_PACKAGE' });
   const wanted = engineId || packages[0].id;
   const raw = packages.find((p) => p && p.id === wanted);
+  if (isRevoked(raw, { revokedIds })) throw Object.assign(new Error('This OCR package has been revoked and cannot be installed.'), { code: 'OCR_PACKAGE_REVOKED' });
   const entry = validateManifestEntry(raw, 0);
   if (consent !== true) throw Object.assign(new Error('Ask the person before downloading the local OCR package. Nothing was downloaded.'), { code: 'OCR_CONSENT_REQUIRED' });
   if (!cacheDir) throw Object.assign(new Error('The OCR cache folder is not available.'), { code: 'OCR_NO_CACHE' });
@@ -217,4 +242,4 @@ async function provision(options = {}) {
   return { ok: true, cached: false, packageId: entry.id, version: entry.version, sha256: entry.sha256, bytes: entry.size, offline: true, installedAt: record.installedAt };
 }
 
-module.exports = { DEFAULT_MANIFEST, status, readiness, provision, validateManifestEntry, verifyCache };
+module.exports = { DEFAULT_MANIFEST, REVOKED_PACKAGE_IDS, isRevoked, status, readiness, provision, validateManifestEntry, verifyCache };

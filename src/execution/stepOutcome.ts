@@ -19,6 +19,8 @@ export interface StepReceiptInput {
   verification?: ReceiptVerification;
   observedEffect?: string;
   rollback?: string;
+  /** When set, the receipt and the pending-review hold are saved in the same ledger write. */
+  pendingReason?: string;
 }
 
 export interface StepReceiptWriter {
@@ -62,20 +64,54 @@ interface ResolvedVerification {
   detail?: string;
   /** True when a real postcondition check ran and reported that the expected result was not observed. */
   failedCheck: boolean;
+  /** True when success was only claimed (reported text) or no proof was available. */
+  unconfirmed: boolean;
 }
 
-/** Records what was observed after a mutating step; a missing check is stored as unverified, never as verified. */
-export function resolveStepVerification(input: { tool: string; mutating: boolean; ok: boolean; summary?: string; supplied?: StepVerification }): ResolvedVerification {
+function verdictFromSupplied(supplied: StepVerification): ResolvedVerification['verdict'] {
+  if (supplied.status) return supplied.status;
+  if (supplied.verified) return 'verified';
+  if (supplied.reportedSuccess) return 'reported-success';
+  if (supplied.checked === false) return 'unverified';
+  return 'failed';
+}
+
+/** Records what was observed after a mutating step; claims stay reported-success and never become verified. */
+export function resolveStepVerification(input: {
+  tool: string; mutating: boolean; irreversible?: boolean; ok: boolean; summary?: string; supplied?: StepVerification;
+}): ResolvedVerification {
   const { tool, mutating, ok, summary, supplied } = input;
   const observedEffect = supplied?.observedEffect ?? (mutating ? clipText(summary || 'The tool returned no result text.', 500) : undefined);
   const rollback = supplied?.rollback ?? (mutating ? rollbackHintFor(tool) : undefined);
-  if (!ok) return { verdict: 'failed', observedEffect, rollback, detail: summary, failedCheck: false };
+  if (!ok) return { verdict: 'failed', observedEffect, rollback, detail: summary, failedCheck: false, unconfirmed: false };
   if (supplied) {
-    if (supplied.checked === false) return { verdict: 'unverified', observedEffect, rollback, failedCheck: false };
-    if (supplied.verified) return { verdict: 'verified', observedEffect, rollback, failedCheck: false };
-    return { verdict: 'failed', observedEffect, rollback, detail: supplied.detail ?? 'The action finished, but its expected result was not observed.', failedCheck: true };
+    const verdict = verdictFromSupplied(supplied);
+    if (verdict === 'verified') return { verdict, observedEffect, rollback, failedCheck: false, unconfirmed: false };
+    if (verdict === 'failed') {
+      return {
+        verdict, observedEffect, rollback, failedCheck: true, unconfirmed: true,
+        detail: supplied.detail ?? 'The action finished, but its expected result was not observed.',
+      };
+    }
+    const detail = supplied.detail ?? (verdict === 'reported-success'
+      ? 'The tool reported success, but no independent postcondition check confirmed it.'
+      : verdict === 'unknown'
+        ? 'The verification check could not run, so the outcome is unknown.'
+        : 'No independent verification was recorded for this action.');
+    return { verdict, observedEffect, rollback, detail, failedCheck: false, unconfirmed: true };
   }
-  return { verdict: mutating ? 'unverified' : 'not-applicable', observedEffect, rollback, failedCheck: false };
+  if (!mutating) return { verdict: 'not-applicable', observedEffect, rollback, failedCheck: false, unconfirmed: false };
+  return {
+    verdict: 'unverified', observedEffect, rollback, failedCheck: false, unconfirmed: true,
+    detail: 'No independent verification was recorded for this action.',
+  };
+}
+
+function holdReason(verdict: ReceiptVerification, detail: string): string {
+  if (verdict === 'reported-success') {
+    return `The action reported success, but no independent check confirmed it (${clipText(detail, 240)}). Check whether it completed before trying again.`;
+  }
+  return `The action ran, but its outcome is not confirmed (${clipText(detail, 240)}). Check whether it completed before trying again.`;
 }
 
 export interface CompleteStepInput<T> {
@@ -88,12 +124,45 @@ export interface CompleteStepInput<T> {
   out: StepActionOutput<T>;
 }
 
-/** Turns one action result into a truthful receipt and, when a postcondition failed, a review hold for irreversible work. */
+type ReceiptExtras = Pick<StepReceiptInput, 'observedEffect' | 'rollback' | 'output' | 'outputRef'>;
+
+interface ReviewInput<T> {
+  input: CompleteStepInput<T>;
+  check: ResolvedVerification;
+  extras: ReceiptExtras;
+  failed: boolean;
+}
+
+async function recordReviewOutcome<T>(ledger: StepReceiptWriter, review: ReviewInput<T>): Promise<StepOnceResult<T>> {
+  const { input, check, extras, failed } = review;
+  const { jobId, stepId, irreversible, shared, out } = input;
+  const detail = clipText(
+    check.detail ?? (failed ? 'The action finished, but its expected result was not observed.' : 'No independent verification was recorded for this action.'),
+    400,
+  );
+  if (failed && !irreversible) {
+    const receipt = await ledger.recordStepReceipt(jobId, stepId, { ...shared, ok: false, summary: detail, verification: 'failed', ...extras });
+    return { reused: false, value: out.value, ...(receipt ? { receipt } : {}), verificationFailed: true, reason: detail, outcomeStatus: 'failed' };
+  }
+  const reason = failed
+    ? `The action ran, but its outcome could not be verified (${detail}). Check whether it completed before trying again.`
+    : holdReason(check.verdict, detail);
+  const verification = failed ? 'failed' : check.verdict;
+  const receipt = await ledger.recordStepReceipt(jobId, stepId, {
+    ...shared, ok: false, summary: detail, verification, pendingReason: reason, ...extras,
+  });
+  return {
+    reused: false, value: out.value, ...(receipt ? { receipt } : {}),
+    verificationFailed: true, reason, outcomeStatus: verification,
+  };
+}
+
+/** Turns one action result into a truthful receipt; unverified irreversible work is held for review in one write. */
 export async function completeStepExecution<T>(ledger: StepReceiptWriter, input: CompleteStepInput<T>): Promise<StepOnceResult<T>> {
   const { jobId, stepId, tool, irreversible, mutating, shared, out } = input;
   const ok = out.ok ?? true;
   const summary = out.summary ?? (typeof out.value === 'string' ? out.value : 'Done');
-  const check = resolveStepVerification({ tool, mutating, ok, summary, ...(out.verification ? { supplied: out.verification } : {}) });
+  const check = resolveStepVerification({ tool, mutating, irreversible, ok, summary, ...(out.verification ? { supplied: out.verification } : {}) });
   const extras = {
     ...(check.observedEffect ? { observedEffect: check.observedEffect } : {}),
     ...(check.rollback ? { rollback: check.rollback } : {}),
@@ -102,18 +171,11 @@ export async function completeStepExecution<T>(ledger: StepReceiptWriter, input:
   };
   if (!ok) {
     const receipt = await ledger.recordStepReceipt(jobId, stepId, { ...shared, ok: false, summary, verification: 'failed', ...extras });
-    return { reused: false, value: out.value, ...(receipt ? { receipt } : {}) };
+    return { reused: false, value: out.value, ...(receipt ? { receipt } : {}), outcomeStatus: 'failed' };
   }
-  if (!check.failedCheck) {
-    const receipt = await ledger.recordStepReceipt(jobId, stepId, { ...shared, ok: true, summary, verification: check.verdict, ...extras });
-    return { reused: false, value: out.value, ...(receipt ? { receipt } : {}) };
+  if (check.failedCheck || (check.unconfirmed && irreversible)) {
+    return recordReviewOutcome(ledger, { input, check, extras, failed: check.failedCheck });
   }
-  const detail = clipText(check.detail ?? 'The action finished, but its expected result was not observed.', 400);
-  const receipt = await ledger.recordStepReceipt(jobId, stepId, { ...shared, ok: false, summary: detail, verification: check.verdict, ...extras });
-  if (!irreversible) {
-    return { reused: false, value: out.value, ...(receipt ? { receipt } : {}), verificationFailed: true, reason: detail };
-  }
-  const reason = `The action ran, but its outcome could not be verified (${detail}). Check whether it completed before trying again.`;
-  await ledger.markPendingReconciliation(jobId, stepId, reason);
-  return { reused: false, value: out.value, ...(receipt ? { receipt } : {}), verificationFailed: true, reason };
+  const receipt = await ledger.recordStepReceipt(jobId, stepId, { ...shared, ok: true, summary, verification: check.verdict, ...extras });
+  return { reused: false, value: out.value, ...(receipt ? { receipt } : {}), outcomeStatus: check.verdict };
 }

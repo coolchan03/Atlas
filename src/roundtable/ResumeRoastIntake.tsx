@@ -20,6 +20,7 @@ import {
   CREDIBILITY_LABELS, ROLE_LEVELS, analyzeAtsResume, resumeEvidence, validateLaborMarketEvidence,
   type LaborMarketEvidence, type ResumeRoastIntake, type SourceCredibility,
 } from './resumeRoast';
+import { lookupLaborMarketSources } from './laborMarketLookup';
 import { createResumeRoastStyles } from './ResumeRoastIntake.styles';
 
 interface Props { value: ResumeRoastIntake; onChange: (next: ResumeRoastIntake) => void; now?: number }
@@ -40,6 +41,51 @@ const Choice: React.FC<{ label: string; selected: boolean; onPress: () => void; 
 const CheckLine: React.FC<{ ok: boolean; detail: string; testID: string; styles: RoastStyles }> = ({ ok, detail, testID, styles }) => (
   <Text testID={testID} style={[styles.check, ok ? styles.pass : styles.fail]}>{`${ok ? 'Pass' : 'Check'}: ${detail}`}</Text>
 );
+
+interface LiveLookupProps { value: ResumeRoastIntake; onAdd: (entries: LaborMarketEvidence[]) => void; now?: number; styles: RoastStyles }
+
+/** Opt-in live lookup section: off by default and sends nothing until the switch is on and the button is pressed. */
+const LiveLaborMarketLookup: React.FC<LiveLookupProps> = ({ value, onAdd, now, styles }) => {
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [failures, setFailures] = useState<string[]>([]);
+  const run = async () => {
+    if (!consent || busy) return;
+    setBusy(true); setMessage(''); setFailures([]);
+    try {
+      const result = await lookupLaborMarketSources({
+        posting: value.posting, location: value.location, roleLevel: value.roleLevel, industry: value.industry,
+        employerUrl: value.employerUrl, consent, now,
+      });
+      const keyOf = (entry: LaborMarketEvidence): string => `${entry.url}|${entry.date}|${entry.source}`;
+      const known = new Set(value.laborMarket.map(keyOf));
+      const fresh = result.evidence.filter((entry) => !known.has(keyOf(entry)));
+      if (fresh.length) onAdd(fresh);
+      const noun = fresh.length === 1 ? 'source' : 'sources';
+      setMessage(fresh.length ? `Found ${fresh.length} dated ${noun}. Checked ${result.checkedAt}.` : `No new dated sources found. Checked ${result.checkedAt}.`);
+      setFailures(result.failures);
+    } catch {
+      setFailures(['Live lookup could not run. Check your connection and try again.']);
+    } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <View style={styles.row}>
+        <View style={styles.grow}>
+          <Text style={styles.text}>Find live official and employer sources</Text>
+          <Text style={styles.hint}>Off by default. When on, the lookup sends the role, location, seniority and industry to the web search provider and reads official or employer pages. Only pages with a real date are added.</Text>
+        </View>
+        <Switch value={consent} onValueChange={(next) => { setConsent(next); setMessage(''); setFailures([]); }}
+          accessibilityLabel="Find live official and employer sources" testID="resume-roast-live-consent" />
+      </View>
+      <Button title="Find live sources" variant="outline" disabled={!consent || busy || value.posting.trim().length < 10} loading={busy}
+        onPress={run} testID="resume-roast-live-search" />
+      {!!message && <Text style={styles.hint} testID="resume-roast-live-status">{message}</Text>}
+      {failures.length > 0 && <Text style={styles.error} testID="resume-roast-live-failures">{failures.join(' ')}</Text>}
+    </>
+  );
+};
 
 /** The intake fields for the Resume Roast format. All data stays local and is placed in the session notes. */
 export const ResumeRoastIntakePanel: React.FC<Props> = ({ value, onChange, now }) => {
@@ -147,6 +193,9 @@ export const ResumeRoastIntakePanel: React.FC<Props> = ({ value, onChange, now }
       <Text style={styles.label}>LOCATION CONSTRAINT (OPTIONAL)</Text>
       <TextInput value={value.location} onChangeText={(location) => set({ location })} placeholder="City, remote, or relocation area"
         placeholderTextColor={colors.textMuted} style={styles.input} testID="resume-roast-location" />
+      <Text style={styles.label}>INDUSTRY (OPTIONAL)</Text>
+      <TextInput value={value.industry} onChangeText={(industry) => set({ industry })} placeholder="e.g. Healthcare, retail, software"
+        placeholderTextColor={colors.textMuted} style={styles.input} testID="resume-roast-industry" />
       <Text style={styles.label}>PAY CONSTRAINT (OPTIONAL)</Text>
       <TextInput value={value.pay} onChangeText={(pay) => set({ pay })} placeholder="e.g. at least 62,000 or 28 per hour"
         placeholderTextColor={colors.textMuted} style={styles.input} testID="resume-roast-pay" />
@@ -175,7 +224,8 @@ export const ResumeRoastIntakePanel: React.FC<Props> = ({ value, onChange, now }
       ) : null}
 
       <Text style={styles.label}>LABOR-MARKET EVIDENCE (OPTIONAL, DATED)</Text>
-      <Text style={styles.hint}>Only dated sources you add here may be cited. Add holiday or seasonal claims only with real evidence; never claim holiday hiring is zero.</Text>
+      <Text style={styles.hint}>Only dated sources added here or found by the live lookup may be cited. Add holiday or seasonal claims only with real evidence; never claim holiday hiring is zero.</Text>
+      <LiveLaborMarketLookup value={value} onAdd={(entries) => set({ laborMarket: [...value.laborMarket, ...entries] })} now={now} styles={styles} />
       {value.laborMarket.map((entry, index) => (
         <View key={`${entry.source}-${index}`} style={styles.evidenceRow} testID={`resume-roast-evidence-item-${index}`}>
           <Text style={[styles.text, styles.grow]}>{`${entry.source} — ${entry.date} — ${CREDIBILITY_LABELS[entry.credibility]}`}</Text>

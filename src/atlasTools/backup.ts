@@ -23,6 +23,7 @@ import { backupJsonPieces, utf8Bytes } from './backupJsonStream';
 import { readSealedBackupJson } from './backupFileStream';
 import { livePinScope, publicPinStorage } from '../pins/privacy';
 import {isBackupScope,keyInBackupScope,restoreScope,validateScopedBackup,type BackupScope} from './backupScopes';
+import { pickSavedName } from '../utils/savePicker';
 
 /**
  * Backup = every saved app setting in one JSON file: agents and their lessons, projects,
@@ -166,7 +167,9 @@ export async function exportBackup(password?: string, scope?:BackupScope, destin
       password,crypto:password?portableCrypto():undefined,
       write:(piece,first)=>first?RNFS.writeFile(path,piece,'utf8'):RNFS.appendFile(path,piece,'utf8'),
     });
-    const savedName = destination ? await destination(path, name) : (await saveDocuments({ sourceUris: [`file://${path}`], mimeType: password ? 'application/octet-stream' : 'application/json', fileName: name, copy: true }))[0]?.name;
+    const savedName = destination
+      ? await destination(path, name)
+      : await pickSavedName(saveDocuments({ sourceUris: [`file://${path}`], mimeType: password ? 'application/octet-stream' : 'application/json', fileName: name, copy: true }), name);
     if(!savedName)return null;
     // Only when the person actually saved it. A failure to note it must never fail the backup.
     try { if(!scope)useBackupReminder.getState().markBackedUp(); } catch (skippedError) { /* the reminder just stays on */ logIgnored('backup.ts line 166')(skippedError); }

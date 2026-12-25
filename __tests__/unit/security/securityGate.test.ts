@@ -147,8 +147,8 @@ describe('dependency security gate (F25)', () => {
     expect(result.errors).toEqual([]);
     expect(result.warnings).toEqual([]);
     expect(result.ok).toBe(true);
-    expect(result.summary.counts).toEqual({ info: 0, low: 0, moderate: 16, high: 5, critical: 0 });
-    expect(result.summary.productionCounts).toEqual({ info: 0, low: 0, moderate: 7, high: 2, critical: 0 });
+    expect(result.summary.counts).toEqual({ info: 0, low: 0, moderate: 3, high: 5, critical: 0 });
+    expect(result.summary.productionCounts).toEqual({ info: 0, low: 0, moderate: 3, high: 2, critical: 0 });
     const highPackages = (report: { vulnerabilities: Record<string, { severity: string }> }) =>
       Object.keys(report.vulnerabilities).filter((name) => ['high', 'critical'].includes(report.vulnerabilities[name].severity)).sort();
     const productionExceptions = exceptions.exceptions.filter((item: { environment: string }) => item.environment === 'production').flatMap((item: { packages: string[] }) => item.packages).sort();

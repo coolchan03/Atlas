@@ -288,20 +288,27 @@ export const ModelLoadingModeSelector: React.FC = () => {
   );
 };
 
-// ─── Show Generation Details ──────────────────────────────────────────────────
+// ─── AI usage details ─────────────────────────────────────────────────────────
 
+/** Advanced AI-usage switch: token counts, speed and reply time stay hidden in normal chat when it is off. */
 export const ShowGenerationDetailsToggle: React.FC = () => {
   const { settings, updateSettings } = useAppStore();
+  const styles = useThemedStyles(createTextGenAdvancedStyles);
   const on = !!settings.showGenerationDetails;
   return (
-    <SegmentedRow<'off' | 'on'>
-      label="Show Generation Details"
-      description="Display GPU, model, tok/s, and image settings below each message"
-      options={BOOL_OPTIONS}
-      current={on ? 'on' : 'off'}
-      onSelect={(id) => updateSettings({ showGenerationDetails: id === 'on' })}
-      testIdFor={(id) => `show-gen-details-${id}-button`}
-    />
+    <View>
+      <SegmentedRow<'off' | 'on'>
+        label="Show AI usage details"
+        description="Show token counts, speed, reply time, and model details in chat. Off keeps chat clean."
+        options={BOOL_OPTIONS}
+        current={on ? 'on' : 'off'}
+        onSelect={(id) => updateSettings({ showGenerationDetails: id === 'on' })}
+        testIdFor={(id) => `show-gen-details-${id}-button`}
+      />
+      <Text style={[styles.desc, styles.note]} testID="token-reduction-note">
+        Token saving is on: large tool results fold repeated lines or use a compact table for uniform JSON. Old chat context is trimmed before it is sent. Nothing leaves your device.
+      </Text>
+    </View>
   );
 };
 

@@ -5,6 +5,17 @@ import { logIgnored } from '../utils/logIgnored';
  * Only the header keys Atlas can use are read; anything else (metadata, allowed-tools...) is ignored, except what the skill
  * says it needs (programs it expects), which is shown so the person knows before adding it.
  */
+export interface McpRequirement {
+  /** Name of the MCP server the skill needs. */
+  server: string;
+  /** Tool that must exist on that server. */
+  tool?: string;
+  /** Expected schema version or hash from the skill or connector author. */
+  schemaHash?: string;
+  /** Input fields the skill must be able to fill. */
+  requiredParams?: string[];
+}
+
 export interface ParsedSkill {
   name: string;
   description: string;
@@ -17,6 +28,18 @@ export interface ParsedSkill {
   frontmatter?: string;
   /** Text files that came with it (references, examples). */
   resources?: SkillResource[];
+  /** SPDX license of the skill text when it is known. */
+  license?: string;
+  /** Where the skill text came from (pack title or address). */
+  source?: string;
+  /** Platforms where the skill can run; no value means any platform. */
+  platforms?: string[];
+  /** Sign-ins or secrets the skill needs before it can act. */
+  requiresSecrets?: string[];
+  /** MCP servers and tools the skill needs, with expected schema details. */
+  mcpRequirements?: McpRequirement[];
+  /** True when the skill needs explicit person approval for each action. */
+  requiresApproval?: boolean;
 }
 
 /** A text file that comes with a skill (references/api.md, examples.txt): read when the request is about what it holds. */

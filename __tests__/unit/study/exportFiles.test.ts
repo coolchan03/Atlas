@@ -5,7 +5,7 @@ jest.mock('@react-native-documents/picker', () => ({
 }));
 import RNFS from 'react-native-fs';
 import { saveDocuments } from '@react-native-documents/picker';
-import { safeFileName, saveMarkdown, studyMarkdown } from '../../../src/study/exportFiles';
+import { safeFileName, saveExistingFile, saveMarkdown, saveToPhone, studyMarkdown } from '../../../src/study/exportFiles';
 import type { StudyResult } from '../../../src/study/engine';
 
 const result: StudyResult = {
@@ -39,8 +39,46 @@ describe('study file export', () => {
     expect(RNFS.unlink).toHaveBeenCalled();
   });
 
-  it('returns null when the picker is closed', async () => {
+  it('returns null when the picker is closed and still removes the cache copy', async () => {
     (saveDocuments as jest.Mock).mockRejectedValueOnce({ code: 'OPERATION_CANCELED' });
     expect(await saveMarkdown('Sheet.md', 'hello')).toBeNull();
+    expect(RNFS.unlink).toHaveBeenCalled();
+  });
+
+  it('does not treat an empty picker reply as a saved file, and lets the person save again after a cancel', async () => {
+    (saveDocuments as jest.Mock)
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce({ code: 'OPERATION_CANCELED' })
+      .mockResolvedValueOnce([{ name: null }]);
+    expect(await saveMarkdown('Sheet.md', 'hello')).toBeNull();
+    expect(await saveMarkdown('Sheet.md', 'hello')).toBeNull();
+    expect(await saveMarkdown('Sheet.md', 'hello')).toBe('Sheet.md');
+    expect(saveDocuments).toHaveBeenCalledTimes(3);
+    expect(RNFS.unlink).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps a non-cancel error from the picker and cleans up the cache copy', async () => {
+    (saveDocuments as jest.Mock).mockRejectedValueOnce(new Error('storage full'));
+    await expect(saveMarkdown('Sheet.md', 'hello')).rejects.toThrow('storage full');
+    expect(RNFS.unlink).toHaveBeenCalled();
+  });
+
+  it('handles saved, cancelled, empty and cancelled-then-saved replies for an existing file', async () => {
+    (saveDocuments as jest.Mock)
+      .mockResolvedValueOnce([{ name: 'Audio.wav' }])
+      .mockRejectedValueOnce({ code: 'OPERATION_CANCELED' })
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ name: 'Audio.wav' }]);
+    expect(await saveExistingFile('/cache/Audio.wav', 'Audio.wav', 'audio/wav')).toBe('Audio.wav');
+    expect(await saveExistingFile('/cache/Audio.wav', 'Audio.wav', 'audio/wav')).toBeNull();
+    expect(await saveExistingFile('/cache/Audio.wav', 'Audio.wav', 'audio/wav')).toBeNull();
+    expect(await saveExistingFile('/cache/Audio.wav', 'Audio.wav', 'audio/wav')).toBe('Audio.wav');
+  });
+
+  it('does not write the cache file when the writer fails', async () => {
+    const write = jest.fn(async () => { throw new Error('disk full'); });
+    await expect(saveToPhone('x.txt', 'text/plain', write)).rejects.toThrow('disk full');
+    expect(saveDocuments).not.toHaveBeenCalled();
+    expect(RNFS.unlink).toHaveBeenCalled();
   });
 });

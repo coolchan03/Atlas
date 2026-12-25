@@ -28,6 +28,8 @@ import { canonicalizeToolIds } from '../services/tools/chatTools';
 import { AgentSkillsSection, AgentToolsSection } from '../agents/AgentEditorPickers';
 import { AgentModelFallbackNotice, AgentRoleHelp, DeleteAgentSection, SpecialistToggle } from '../agents/AgentEditorExtras';
 import { AgentPortraitEditor, type AgentPortraitValues } from '../agents/AgentPortraitEditor';
+import { AgentTemplatePicker } from '../agents/AgentTemplatePicker';
+import { templateForm, type AgentTemplate } from '../agents/agentTemplates';
 
 const PAL_PROFILE_FIELDS: Array<{ key: 'age' | 'occupation' | 'origin' | 'appearance'; label: string; placeholder: string }> = [
   { key: 'age', label: 'Age or generation', placeholder: 'e.g. 26, mid-30s' },
@@ -89,6 +91,27 @@ const fmtK = (v: number) => (v >= 1024 ? `${(v / 1024).toFixed(v % 1024 ? 1 : 0)
 import { RootStackParamList } from '../navigation/types';
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'AgentEdit'>;
 type RouteProps = RouteProp<RootStackParamList, 'AgentEdit'>;
+
+interface TemplateSetters {
+  setKind: (kind: 'agent' | 'pal') => void;
+  setFormData: (data: { name: string; description: string; systemPrompt: string }) => void;
+  setAdv: (updater: (previous: any) => any) => void;
+}
+
+/** Fills the New agent form from a template. Kept out of the screen component so its branch count stays low. */
+function applyTemplateToForm(template: AgentTemplate, setters: TemplateSetters): void {
+  setters.setKind('agent');
+  setters.setFormData(templateForm(template, []).formData);
+  setters.setAdv((p) => {
+    const filled = templateForm(template, p.tools);
+    const temp = typeof template.temperature === 'number' ? { custom: true, temperature: template.temperature } : {};
+    return { ...p, skills: filled.skills, toolsCustom: filled.toolsCustom, tools: canonicalizeToolIds(filled.tools), ...temp };
+  });
+}
+
+const NewAgentTemplates: React.FC<{ existing: boolean; kind: string; onPick: (template: AgentTemplate) => void }> = ({ existing, kind, onPick }) => (
+  !existing && kind === 'agent' ? <AgentTemplatePicker onPick={onPick} /> : null
+);
 
 export const AgentEditScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
@@ -239,6 +262,7 @@ export const AgentEditScreen: React.FC = () => {
             ))}
           </View>
           <AgentRoleHelp />
+          <NewAgentTemplates existing={!!existingProject} kind={kind} onPick={(template) => applyTemplateToForm(template, { setKind, setFormData, setAdv })} />
           <SpecialistToggle value={adv.hidden} onChange={(hidden) => setAdv((p) => ({ ...p, hidden }))} visible={kind === 'agent'} />
 
           {/* Name */}

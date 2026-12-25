@@ -10,7 +10,6 @@
         "domutils"
       ],
       "effects": [
-        "node-html-parser",
         "react-native-svg"
       ],
       "range": "<=6.0.0",
@@ -193,38 +192,6 @@
       ],
       "fixAvailable": false
     },
-    "node-html-parser": {
-      "name": "node-html-parser",
-      "severity": "moderate",
-      "isDirect": true,
-      "via": [
-        "css-select"
-      ],
-      "effects": [],
-      "range": "3.0.0 - 9.0.19",
-      "nodes": [
-        "node_modules/node-html-parser"
-      ],
-      "fixAvailable": {
-        "name": "node-html-parser",
-        "version": "9.0.23",
-        "isSemVerMajor": true
-      }
-    },
-    "react-native-reanimated": {
-      "name": "react-native-reanimated",
-      "severity": "moderate",
-      "isDirect": true,
-      "via": [
-        "semver"
-      ],
-      "effects": [],
-      "range": "3.20.0-nightly-20250722-b6c8b9a3c - 4.1.6 || 4.2.0-nightly-20250829-e8916d7ed - 4.2.2 || 4.3.0-nightly-20251204-222f54bb9 - 4.3.0-rc.0",
-      "nodes": [
-        "node_modules/react-native-reanimated"
-      ],
-      "fixAvailable": true
-    },
     "react-native-spotlight-tour": {
       "name": "react-native-spotlight-tour",
       "severity": "moderate",
@@ -254,106 +221,24 @@
         "node_modules/react-native-svg"
       ],
       "fixAvailable": false
-    },
-    "react-native-worklets": {
-      "name": "react-native-worklets",
-      "severity": "moderate",
-      "isDirect": true,
-      "via": [
-        "semver"
-      ],
-      "effects": [],
-      "range": "0.5.0-nightly-20250723-693a81c98 - 0.8.0-rc.0",
-      "nodes": [
-        "node_modules/react-native-worklets"
-      ],
-      "fixAvailable": {
-        "name": "react-native-worklets",
-        "version": "0.15.0",
-        "isSemVerMajor": true
-      }
-    },
-    "semver": {
-      "name": "semver",
-      "severity": "moderate",
-      "isDirect": false,
-      "via": [
-        {
-          "source": 1253088,
-          "name": "semver",
-          "dependency": "semver",
-          "title": "node-semver has Regular Expression Denial of Service (ReDoS) in range parsing",
-          "url": "https://github.com/advisories/GHSA-rfgr-cjwv-66j6",
-          "severity": "moderate",
-          "cwe": [
-            "CWE-400",
-            "CWE-770"
-          ],
-          "cvss": {
-            "score": 6.2,
-            "vectorString": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
-          },
-          "range": ">=7.0.0 <7.8.6"
-        },
-        {
-          "source": 1253089,
-          "name": "semver",
-          "dependency": "semver",
-          "title": "node-semver has Regular Expression Denial of Service (ReDoS) in range parsing",
-          "url": "https://github.com/advisories/GHSA-rfgr-cjwv-66j6",
-          "severity": "moderate",
-          "cwe": [
-            "CWE-400",
-            "CWE-770"
-          ],
-          "cvss": {
-            "score": 6.2,
-            "vectorString": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
-          },
-          "range": ">=6.0.0 <6.3.2"
-        }
-      ],
-      "effects": [
-        "react-native-reanimated",
-        "react-native-worklets"
-      ],
-      "range": "6.0.0 - 6.3.1 || 7.0.0 - 7.8.5",
-      "nodes": [
-        "node_modules/@react-native-community/cli/node_modules/semver",
-        "node_modules/@react-native/community-cli-plugin/node_modules/semver",
-        "node_modules/istanbul-lib-instrument/node_modules/semver",
-        "node_modules/jest-snapshot/node_modules/semver",
-        "node_modules/make-dir/node_modules/semver",
-        "node_modules/patch-package/node_modules/semver",
-        "node_modules/react-native-audio-api/node_modules/semver",
-        "node_modules/react-native-reanimated/node_modules/semver",
-        "node_modules/react-native-worklets/node_modules/semver",
-        "node_modules/react-native/node_modules/semver",
-        "node_modules/semver"
-      ],
-      "fixAvailable": {
-        "name": "react-native-worklets",
-        "version": "0.15.0",
-        "isSemVerMajor": true
-      }
     }
   },
   "metadata": {
     "vulnerabilities": {
       "info": 0,
       "low": 0,
-      "moderate": 7,
+      "moderate": 3,
       "high": 2,
       "critical": 0,
-      "total": 9
+      "total": 5
     },
     "dependencies": {
-      "prod": 815,
-      "dev": 417,
-      "optional": 60,
+      "prod": 820,
+      "dev": 374,
+      "optional": 47,
       "peer": 0,
       "peerOptional": 0,
-      "total": 1232
+      "total": 1194
     }
   }
 }

@@ -3,8 +3,6 @@ import { isBranchableText } from '../../services/chatBranchPolicy';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOfflineSendQueue } from '../../services/chat/offlineSendQueue';
 import { useChatStore } from '../../stores';
-import { useAgentStore } from '../../stores/agentStore';
-import { currentTarget } from '../../platform/featureSupport';
 import { logIgnored } from '../../utils/logIgnored';
 import { useWideLayout } from '../../hooks/useWideLayout';
 import { isProtectedProjectUnlocked } from '../../stores/protectedProjectStorage';
@@ -33,6 +31,7 @@ import { isMessageLook, lookBackground } from '../../theme/messageLooks';
 import { createStyles } from './styles';
 import { useChatScreen } from './useChatScreen';
 import { LongRunActivity } from '../../longrun/LongRunActivity';
+import { LongRunEntryCard } from '../../longrun/LongRunEntryCard';
 import { useLongRuns } from '../../longrun/store';
 import { MessageRenderer } from './MessageRenderer';
 import { shellyVariantFor } from '../../assistant/ShellyArt';
@@ -64,6 +63,7 @@ import { confirmRewind } from './rewindMessage';
 import { SIZES } from '../../design/tokens';
 import { SPACING } from '../../constants';
 import { WorkIndicator } from '../../workcenter/WorkIndicator';
+import { WorkPermitBar } from '../../workcenter/ApprovalsPanel';
 
 function countConversationImages(conv: Conversation | undefined): number {
   return (conv?.messages || []).reduce((n: number, m: Message) =>
@@ -93,19 +93,6 @@ export const ChatScreen: React.FC = () => {
   const [matchIndex, setMatchIndex] = useState(0);
   const route = useRoute();
   const findFromRoute = (route.params as { find?: string } | undefined)?.find;
-  // One-tap fresh chat while reading an open conversation. Hidden on Windows, where the tab bar already has New.
-  const showNewChatFab = !!chat.activeConversationId && currentTarget() !== 'windows';
-  const startNewChat = useCallback(() => {
-    useAgentStore.getState().setActiveAgent(null);
-    useChatStore.getState().setActiveConversation(null);
-    if (route.key?.startsWith('pane-')) {
-      const { useWorkspace } = require('../../tablet/workspaceStore') as typeof import('../../tablet/workspaceStore');
-      useWorkspace.getState().setChat({});
-      return;
-    }
-    const nav = chat.navigation as unknown as { navigate?: (name: string, params?: object) => void };
-    nav.navigate?.('Chat', {});
-  }, [chat.navigation, route.key]);
   // A different chat starts at the newest message, with no old find bar or scroll button; a find request still opens the bar.
   const findChatIdRef = useRef(chat.activeConversationId);
   useEffect(() => {
@@ -380,8 +367,10 @@ export const ChatScreen: React.FC = () => {
     chat.setShowScrollToBottom(!isNearBottomRef.current);
   };
 
+  const isCodingChat = chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder';
+  const showLongRunEntry = !!chat.activeConversation && (!!chat.activeConversation.agentMode || isCodingChat);
   const shellyVariant = shellyVariantFor({
-    isCoding: chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder',
+    isCoding: isCodingChat,
     research: chat.researchMode,
     agentId: chat.activeConversation?.agentId,
   });
@@ -448,7 +437,14 @@ export const ChatScreen: React.FC = () => {
         <OfflineNote mode="status" />
         <OfflineBanner />
         {longRun && <LongRunActivity job={longRun} compact />}
-        {chat.activeConversation?.agentMode && <AgentComputerCard />}
+        {showLongRunEntry && (
+          <LongRunEntryCard
+            mode={chat.activeConversation?.agentMode ? 'agent' : 'code'}
+            starter={lastUserMessageText(chat.activeConversation)}
+          />
+        )}
+        {chat.activeConversation?.agentMode && <AgentComputerCard text={lastUserMessageText(chat.activeConversation)} />}
+        {chat.activeConversation?.agentMode && <View style={{ marginHorizontal: SPACING.lg }}><WorkPermitBar /></View>}
         {chat.activeConversation?.agentMode && <LongTasksPanel compact starter={lastUserMessageText(chat.activeConversation)} />}
         </View>
         <ModelsManagerSheet
@@ -496,8 +492,6 @@ export const ChatScreen: React.FC = () => {
           handleScroll={handleScroll}
           renderItem={renderItem}
           chatSpotlight={chatSpotlight}
-          showNewChatFab={showNewChatFab}
-          onNewChat={startNewChat}
         />
         </View>
         </TabletDocumentPane>

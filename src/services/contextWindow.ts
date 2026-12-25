@@ -1,4 +1,5 @@
 import { logIgnored } from '../utils/logIgnored';
+import { reduceOlderContextMessages } from './tokenReduction';
 /** Shared prompt-window guard for llama.rn (CPU/OpenCL/HTP) and llama.kt (Vulkan).
  * The complete chat stays in storage. Only the inference prompt is windowed.
  * Never assume native KV-cache shifting is safe on Android OpenCL.
@@ -151,8 +152,9 @@ export const OLDER_MESSAGE_CHARS = 8000;
  * of the message are kept, with a marker between them. The saved chat is unchanged.
  */
 export function capOlderMessages<T extends ContextMessage>(messages: T[], maxChars = OLDER_MESSAGE_CHARS): T[] {
-  const newestIndex = messages.reduce((last, m, i) => (m.role === 'system' ? last : i), -1);
-  return messages.map((m, i) => {
+  const reduced = reduceOlderContextMessages(messages);
+  const newestIndex = reduced.reduce((last, m, i) => (m.role === 'system' ? last : i), -1);
+  return reduced.map((m, i) => {
     if (i === newestIndex || m.role === 'system' || m.content.length <= maxChars) return m;
     const edge = Math.floor(maxChars / 2);
     const omitted = m.content.length - 2 * edge;

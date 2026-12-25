@@ -5,6 +5,7 @@ import { PROVIDERS, useSearchSettings, searchWeb } from '../services/tools/webSe
 import { DEFAULT_X_SEARCH_MODEL, useXSearchSettings } from '../services/tools/xSearch';
 import { desktopExtrasAvailable } from '../windowsHost/host';
 import { LocalSearxngPanel } from '../windowsHost/LocalSearxngPanel';
+import { AgentReachCard } from './AgentReachCard';
 import { ON_COLOR } from '../design/hues';
 import { FONT_SIZE, SPACING } from '../constants';
 
@@ -128,6 +129,7 @@ export function WebSearchSettings() {
         autoCorrect={false}
       />
     </View>
+    <AgentReachCard />
     </>
   );
 }

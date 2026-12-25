@@ -23,7 +23,7 @@ export function mustUseWebResearch(message: string): boolean {
  */
 export function webResearchDirective(message: string, enabledTools: string[]): string {
   if (!mustUseWebResearch(message)) return '';
-  const tools = ['web_search', 'deep_research', 'x_search'].filter((tool) => enabledTools.includes(tool));
+  const tools = ['web_search', 'agent_reach', 'deep_research', 'x_search'].filter((tool) => enabledTools.includes(tool));
   if (!tools.length) return '';
   const names = tools.map((tool) => `"${tool}"`).join(' or ');
   return `\n\nWEB RESEARCH REQUEST: The person explicitly asked for web research. You must call ${names} before you answer facts that depend on current or external information. Do not say you cannot browse or refuse because you are offline while these tools are listed. If the tool fails, report the exact tool failure; never invent results or sources.`;
@@ -63,6 +63,7 @@ const TRIGGERS: Record<string, RegExp> = {
   manage_document: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?|spreadsheet|excel|word|powerpoint|save|write|edit|create|attachment|attached)\b/i,
   activate_skill: /./, // the model chooses from the enabled skill catalog for this task
   web_search: { test: (message: string) => ASKS_FACT.test(message) || mustUseWebResearch(message) } as unknown as RegExp,
+  agent_reach: /\b(agent ?reach|reddit|xiaohongshu|bilibili|v2ex|linkedin|xueqiu|xiaoyuzhou|youtube|instagram|twitter|facebook|boss|github)\b/i,
   read_url: /\b(http|www\.|\.com|\.org|link|url|article|page|website|site)\b/i,
   calculator: /(?:\d[\d,.]*\s*(?:[+\-*/×÷^%]|percent\b)|\b(?:calculate|compute|sum|total|percent|percentage|average|divide|multiply|plus|minus|times|tip|convert|squared|square root|root of)\b|\d\s*[x×]\s*\d)/i,
   random_number: /\b(random|randomly|coin ?flip|flip a coin|heads or tails|pick a (?:random )?(?:number|name|item|one|card|letter)|lucky number|lottery|shuffle|generate (?:a |an )?(?:random )?(?:number|code|pin|password)|draw (?:a |one )(?:random )?(?:number|card|name))\b/i,

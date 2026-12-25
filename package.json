@@ -1,6 +1,6 @@
 {
   "name": "offgrid-mobile",
-  "version": "0.0.605",
+  "version": "0.0.606",
   "private": true,
   "scripts": {
     "android": "react-native run-android --mode=debug --appId ai.offgridmobile.dev",
@@ -28,6 +28,7 @@
   "dependencies": {
     "@dr.pogodin/react-native-fs": "^2.38.1",
     "@op-engineering/op-sqlite": "^15.2.5",
+    "@pdf-lib/standard-fonts": "^1.0.0",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-community/slider": "^5.1.2",
     "@react-native-documents/picker": "^12.0.1",
@@ -41,9 +42,8 @@
     "@types/react-native-vector-icons": "^6.4.18",
     "js-sha256": "^0.11.0",
     "llama.rn": "0.13.0-rc.13",
-    "node-html-parser": "^7.1.0",
+    "node-html-parser": "^9.0.23",
     "patch-package": "^8.0.1",
-    "@pdf-lib/standard-fonts": "^1.0.0",
     "pdf-lib": "^1.17.1",
     "promise": "^8.3.0",
     "qrcode-generator": "^1.4.4",
@@ -59,7 +59,7 @@
     "react-native-image-picker": "^8.2.1",
     "react-native-keyboard-controller": "^1.21.12",
     "react-native-keychain": "^10.0.0",
-    "react-native-reanimated": "^4.2.1",
+    "react-native-reanimated": "4.2.3",
     "react-native-safe-area-context": "^5.6.2",
     "react-native-screens": "^4.20.0",
     "react-native-spotlight-tour": "^4.0.0",
@@ -67,7 +67,7 @@
     "react-native-url-polyfill": "^3.0.0",
     "react-native-vector-icons": "^10.3.0",
     "react-native-webview": "^14.0.1",
-    "react-native-worklets": "^0.7.3",
+    "react-native-worklets": "0.8.3",
     "react-native-zip-archive": "7.1.0",
     "whisper.rn": "^0.5.5",
     "zustand": "^5.0.10"
@@ -90,7 +90,7 @@
     "@types/react": "^19.2.0",
     "@types/react-test-renderer": "^19.1.0",
     "babel-plugin-react-compiler": "^1.0.0",
-    "dependency-cruiser": "^18.0.0",
+    "dependency-cruiser": "^18.9.1",
     "eslint": "^8.19.0",
     "eslint-plugin-react-compiler": "^19.1.0-rc.2",
     "eslint-plugin-sonarjs": "^1.0.4",

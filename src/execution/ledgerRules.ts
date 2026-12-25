@@ -3,10 +3,41 @@
  * idempotency lookups. No storage or React Native code here, so tests run without a device.
  */
 import type {
-  ApprovalRecord, CompletionReceipt, DurableJob, JobBudget, JobKind, JobStatus, JobStep, LedgerState, ReconciliationItem, ScopedGrant, StepIntent, StepPermission,
+  ApprovalRecord, CompletionReceipt, DurableJob, JobBudget, JobKind, JobStatus, JobStep, LedgerState, OperationClass, ReconciliationItem, ScopedGrant, StepIntent, StepPermission,
   StepReauthorization, StepRunInput, StepStatus,
 } from './types';
 import { classifyTool, needsApproval } from '../services/tools/toolPolicy';
+
+/** A durable ledger write failed (quota, permission or storage error). Mandatory state must not silently continue. */
+export class LedgerStorageError extends Error {
+  code: string;
+  constructor(message: string, readonly cause?: unknown, code = 'LEDGER_WRITE_FAILED') {
+    super(message); this.name = 'LedgerStorageError'; this.code = code;
+  }
+}
+
+/** The ledger cannot be used for a mutating action: no job, unreadable storage or a failed creation. */
+export class LedgerUnavailableError extends Error {
+  constructor(message: string, readonly code = 'LEDGER_UNAVAILABLE') { super(message); this.name = 'LedgerUnavailableError'; }
+}
+
+/** An action ran, but its receipt or reconciliation hold could not be written. Treat the outcome as unknown. */
+export class StepOutcomeUncertainError extends Error {
+  code = 'OUTCOME_UNCERTAIN';
+  constructor(message: string, readonly cause?: unknown) { super(message); this.name = 'StepOutcomeUncertainError'; }
+}
+
+export const storageErrorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error);
+
+/** Deep copy of the bounded ledger state, used to roll back in-memory changes when persistence fails. */
+export function cloneLedgerState(state: LedgerState): LedgerState {
+  return {
+    version: 1,
+    jobs: state.jobs.map((job) => ({ ...job, steps: job.steps.map((step) => ({ ...step })) })),
+    approvals: { ...state.approvals },
+    grants: Object.fromEntries(Object.entries(state.grants).map(([id, grant]) => [id, { ...grant }])),
+  };
+}
 
 export const LEDGER_STORAGE_KEY = 'atlas-execution-ledger-v1';
 export const MAX_LEDGER_JOBS = 120;
@@ -182,8 +213,9 @@ export function buildStepIntent(job: DurableJob, step: StepRunInput, ctx: { idem
   const argsPreview = step.argsPreview ? clipText(step.argsPreview, 300) : undefined;
   const argsHash = step.argsHash ?? hashInput({ step: step.id });
   const parsedArgs = parseArgsPreview(argsPreview);
+  const operationClass = step.operationClass ?? operationClassFor(tool, parsedArgs);
   return {
-    tool, argsHash, idempotencyKey: ctx.idempotencyKey, idempotencyToken: ctx.idempotencyToken, irreversible: ctx.irreversible, recordedAt: ctx.now,
+    tool, argsHash, idempotencyKey: ctx.idempotencyKey, idempotencyToken: ctx.idempotencyToken, irreversible: ctx.irreversible, operationClass, recordedAt: ctx.now,
     actor: step.actor ?? actorForOwner(job.owner), permission: step.permission ?? permissionFor(tool, parsedArgs, job),
     precondition: step.precondition ?? { summary: `Job ${job.status} with ${job.steps.length} recorded steps before ${tool} ran.`, checkedAt: ctx.now, argsHash },
     ...(step.receiptKey ? { receiptKey: step.receiptKey } : {}), ...(argsPreview ? { argsPreview } : {}),
@@ -279,12 +311,53 @@ export const isSideEffectTool = (name: string, args?: Record<string, unknown>): 
 /** Names that are external or financial even when a tool is unknown or has no action argument. */
 const IRREVERSIBLE_NAME = /(send|email|mail|message|payment|pay\b|purchase|order|transfer|withdraw|trade|refund|invoice|billing|charge|payout|delete|remove|submit|apply|publish|upload|outreach)/i;
 
+const DESTRUCTIVE_NAME = /(^|[_\s-])(delete|remove|unlink|rmdir|destroy|erase|wipe|drop|truncate|revoke)([_\s-]|$)|^(?:rm|del)\b/i;
+const FINANCIAL_NAME = /payment|\bpay\b|purchase|\border\b|transfer|withdraw|trade|refund|invoice|billing|charge|payout|bank|tax.*(?:submit|file|payment)|propose_(?:actions|line_values|categorizations|journal|tax)/i;
+const SEND_OPERATION = /(?:^|[_\s-])(send|email|mail|message|post|publish|upload|share|outreach|submit|reply)(?:[_\s-]|$)|^github_(?:create|comment|merge|post|push|upload|publish|open_pr|run_workflow|write)/i;
+const EXECUTE_OPERATION = /(?:^|[_\s-])(execute|exec|shell|bash|powershell|cmd|subprocess|ssh|git_push|git_commit|git_merge)(?:[_\s-]|$)|^(?:run_shell|run_code|run_checks|debug_code|ssh_exec|ssh_transfer)$/i;
+
+/** Explicit operation class for fail-closed ledger decisions. Reads include network and sensitive reads. */
+export function operationClassFor(tool: string, args?: Record<string, unknown>, explicit?: OperationClass): OperationClass {
+  if (explicit) return explicit;
+  const name = String(tool ?? '');
+  if (name === 'email' && args === undefined) return 'send';
+  const risk = riskFor(name, args);
+  if (risk === 'read' || risk === 'network' || risk === 'sensitive-read') return 'read';
+  if (DESTRUCTIVE_NAME.test(name)) return 'destructive';
+  if (FINANCIAL_NAME.test(name)) return 'financial';
+  if (risk === 'send') return 'send';
+  if (risk === 'execute' || EXECUTE_OPERATION.test(name)) return 'execute';
+  if (risk === 'edit') return 'write';
+  if (SEND_OPERATION.test(name)) return 'send';
+  return 'write';
+}
+
+/** True for every operation class that must never run without a durable ledger job. */
+export const isMutatingOperation = (operation: OperationClass): boolean => operation !== 'read';
+
+/** Irreversible classes must not replay after an uncertain crash; write_file-style code edits are reversible writes. */
+export function isIrreversibleOperation(operation: OperationClass, tool: string, args?: Record<string, unknown>): boolean {
+  if (operation === 'send' || operation === 'execute' || operation === 'destructive' || operation === 'financial') return true;
+  if (operation === 'read') return false;
+  return isIrreversibleTool(tool, args);
+}
+
+/** True when an interrupted step with this saved intent must wait for review instead of rerunning after a restart. */
+export function intentNeedsReview(intent: Pick<StepIntent, 'tool' | 'irreversible' | 'operationClass' | 'argsPreview'>): boolean {
+  if (intentIrreversible(intent)) return true;
+  const operation = intent.operationClass ?? operationClassFor(intent.tool, parseArgsPreview(intent.argsPreview));
+  return operation !== 'read';
+}
+
 /** True for actions that must not replay blindly after an uncertain crash: sends, payments, financial writes, shells and unknown writes. */
 export function isIrreversibleTool(name: string, args?: Record<string, unknown>): boolean {
   try {
     const risk = classifyTool(name, args);
-    if (risk === 'send' || risk === 'execute' || risk === 'write') return true;
-    return risk === 'edit' ? false : IRREVERSIBLE_NAME.test(name);
+    if (risk === 'send' || risk === 'execute') return true;
+    // Ordinary document edits are reversible; only named irreversible writes (delete, pay, commit/push) hold for review.
+    if (risk === 'write') return IRREVERSIBLE_NAME.test(name) || DESTRUCTIVE_NAME.test(name) || FINANCIAL_NAME.test(name) || /(?:^|[_-])(?:git_push|git_commit|git_merge|github_write)(?:$|[_-])/i.test(name);
+    if (risk === 'edit') return false;
+    return IRREVERSIBLE_NAME.test(name);
   } catch { return true; }
 }
 
@@ -368,8 +441,8 @@ export function recoverInterrupted(state: LedgerState, now: number): { state: Le
     let next = job;
     const steps = job.steps.map((step) => {
       if (step.status !== 'running') return step;
-      // An external action with an intent but no receipt has an unknown outcome: stop it for review, never replay it.
-      if (step.intent && intentIrreversible(step.intent)) {
+      // A mutating step with an intent but no receipt has an unknown outcome: stop it for review, never replay it.
+      if (step.intent && intentNeedsReview(step.intent)) {
         return { ...step, status: 'pending_reconciliation' as StepStatus, pendingReason: RECONCILE_NOTE };
       }
       return { ...step, status: 'queued' as StepStatus };

@@ -61,6 +61,18 @@ export interface ToolCall {
  *  successful one. */
 type ToolResultStatus = 'ok' | 'empty' | 'error';
 
+/** Outcome class from audit AG-012, kept separate from the tool's error category. */
+export type ToolOutcomeKind =
+  | 'tool_disabled'
+  | 'permission_denied'
+  | 'timed_out'
+  | 'not_found'
+  | 'failed'
+  | 'incomplete'
+  | 'verified'
+  | 'unverified'
+  | 'needs_user';
+
 /** Coarse failure cause, so the model/UI can tell "retry might help" (timeout/network)
  *  from "the call was wrong" (validation/not-found) from an internal bug. */
 export type ToolErrorCategory = 'timeout' | 'network' | 'validation' | 'not-found' | 'internal';
@@ -82,5 +94,9 @@ export interface ToolResult {
   errorCategory?: ToolErrorCategory;
   /** Derived/normalized by the loop (normalizeToolResult): ok | empty | error. */
   status?: ToolResultStatus;
+  /** Set when an independent check confirmed the change (for example a readback). */
+  verified?: boolean;
+  /** Outcome class set by the result contract or the tool loop. */
+  outcome?: ToolOutcomeKind;
   durationMs: number;
 }

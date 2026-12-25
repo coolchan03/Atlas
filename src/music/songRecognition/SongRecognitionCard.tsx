@@ -43,11 +43,29 @@ export const SongRecognitionCardView: React.FC<{ snapshot: SongRecognitionSnapsh
 
       {available ? (
         <>
+          {!!status.sampleLabel && (
+            <Text style={[styles.body, { color: colors.text }]} testID="song-recognition-sample-label">
+              {status.sampleLabel}
+            </Text>
+          )}
           {!!status.catalogId && (
             <Text style={[styles.small, { color: colors.textSecondary }]} testID="song-recognition-catalog">
               {`Offline catalog ${status.catalogId}, version ${status.catalogVersion ?? '1'}, ${status.songs ?? 0} songs, license ${status.licenseName ?? 'unknown'}.`}
             </Text>
           )}
+          {!!status.catalogStatus && (
+            <Text style={[styles.small, { color: colors.textSecondary }]} testID="song-recognition-catalog-status">
+              {`${status.catalogStatus}${status.catalogUpdatedAt ? ` · Updated ${status.catalogUpdatedAt}` : ''}${status.licenseSpdx ? ` · ${status.licenseSpdx}` : ''}`}
+            </Text>
+          )}
+          {!!status.attributionNote && (
+            <Text style={[styles.small, { color: colors.textMuted }]} testID="song-recognition-attribution">
+              {status.attributionNote}
+            </Text>
+          )}
+          <Text style={[styles.small, { color: colors.textMuted }]} testID="song-recognition-privacy">
+            Privacy: matching runs on this device; microphone audio is never saved or uploaded. Microphone test: not run automatically. Tap Listen now with a song playing to test this device's microphone.
+          </Text>
           <View style={styles.switchRow}>
             <View style={styles.grow}>
               <Text style={[styles.body, { color: colors.text }]}>Use song recognition</Text>

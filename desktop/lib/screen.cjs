@@ -6,18 +6,34 @@
  * desktopCapturer, and the mouse and keyboard go through Windows' user32 calls (SetCursorPos, mouse_event) and .NET's
  * SendKeys, both part of Windows. The list of what is on screen comes from Windows UI Automation, also part of Windows.
  *
- * Rules kept here, whatever the renderer sends:
- * - screen control must be turned on (the renderer passes `enabled`, read from settings) and every action approved;
- * - a click needs a look taken in the last two minutes, and the point must lie inside the screen that look measured;
- * - a click by number must name an element from that look, and is aimed at the element's centre;
+ * Rules kept here, whatever the renderer sends (audit AG-006, AG-007):
+ * - the trusted host owns enablement and approval. A request must carry the private host symbol, added only by
+ *   extras.cjs after it checks trusted settings, sender and a single-use grant. Renderer flags are refused;
+ * - a look is valid for 10 seconds only (LOOK_MAX_AGE_MS), and the point must lie inside the display it measured;
+ * - immediately before any action the host reads UI Automation again and requires the same window, process,
+ *   geometry, focus and element identity (name, type, automationId and bounds). A blind or ambiguous point click,
+ *   a moved control, a new overlay, a changed title or a hung window is refused;
+ * - every action clears the look, so the next action needs a fresh after-action observation;
  * - typed text is capped and sent as literal characters (SendKeys specials are escaped), so text cannot become key combos.
  */
 const { runPs, lastJson } = require('./runps.cjs');
 const screenGeometry = require('./screenGeometry.cjs');
 
-const LOOK_MAX_AGE_MS = 2 * 60 * 1000;
+const LOOK_MAX_AGE_MS = 10 * 1000;
 const MAX_TYPE = 2000;
 const MAX_ELEMENTS = 150;
+const HOST_APPROVAL = Symbol('atlas.screen.hostApproval');
+const STALE_LOOK_ERROR = 'The last look is more than 10 seconds old. Look at the screen again first.';
+const INTERACTIVE_TYPES = new Set(['Button', 'MenuItem', 'ListItem', 'Tab', 'TabItem', 'Hyperlink', 'Edit', 'ComboBox', 'CheckBox', 'RadioButton', 'Slider', 'SplitButton', 'TreeItem', 'DataItem']);
+
+/** Adds the private host symbol to a request that the trusted main process already checked and approved. */
+function hostRequest(req) {
+  const out = { ...(req && typeof req === 'object' ? req : {}) };
+  delete out.approved;
+  delete out.enabled;
+  Object.defineProperty(out, HOST_APPROVAL, { value: true, enumerable: false });
+  return out;
+}
 
 const DPI = `Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -29,6 +45,8 @@ public class AtlasM {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int n);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
   public static int[] WindowRect(IntPtr h) { RECT r; GetWindowRect(h, out r); return new int[] { r.Left, r.Top, r.Right, r.Bottom }; }
@@ -42,9 +60,19 @@ const LOOK_SCRIPT = `${DPI}
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
 $h = [AtlasM]::GetForegroundWindow()
+$procId = [uint32]0
+[void][AtlasM]::GetWindowThreadProcessId($h, [ref]$procId)
 $wr = [AtlasM]::WindowRect($h)
 $wb = @{ x = $wr[0]; y = $wr[1]; w = ($wr[2] - $wr[0]); h = ($wr[3] - $wr[1]) }
 $root = [System.Windows.Automation.AutomationElement]::FromHandle($h)
+$focused = $null
+try {
+  $fe = [System.Windows.Automation.AutomationElement]::FocusedElement
+  if ($fe) {
+    $fc = $fe.Current; $fr = $fc.BoundingRectangle
+    $focused = @{ name = [string]$fc.Name; type = ([string]$fc.ControlType.ProgrammaticName -replace 'ControlType\.', ''); automationId = [string]$fc.AutomationId; x = [int]$fr.X; y = [int]$fr.Y; w = [int]$fr.Width; h = [int]$fr.Height }
+  }
+} catch { $focused = $null }
 $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
 $els = New-Object System.Collections.ArrayList
 foreach ($e in $all) {
@@ -55,11 +83,11 @@ foreach ($e in $all) {
   if ($r.IsEmpty -or $r.Width -lt 2 -or $r.Height -lt 2) { continue }
   $t = $c.ControlType.ProgrammaticName -replace 'ControlType\\.', ''
   if (-not $c.Name -and $t -notin @('Edit','Button','ComboBox','CheckBox')) { continue }
-  [void]$els.Add([pscustomobject]@{ name = [string]$c.Name; type = $t; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; enabled = [bool]$c.IsEnabled })
+  [void]$els.Add([pscustomobject]@{ name = [string]$c.Name; type = $t; automationId = [string]$c.AutomationId; className = [string]$c.ClassName; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; enabled = [bool]$c.IsEnabled })
 }
 $wins = Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -First 30 | ForEach-Object { [pscustomobject]@{ app = $_.ProcessName; title = $_.MainWindowTitle; hwnd = [int64]$_.MainWindowHandle } }
 $mons = [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { [pscustomobject]@{ deviceName = [string]$_.DeviceName; primary = [bool]$_.Primary; x = [int]$_.Bounds.X; y = [int]$_.Bounds.Y; w = [int]$_.Bounds.Width; h = [int]$_.Bounds.Height } }
-[pscustomobject]@{ window = [string]$root.Current.Name; hwnd = [int64]$h; windowBounds = $wb; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; monitors = @($mons); elements = @($els); windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
+[pscustomobject]@{ window = [string]$root.Current.Name; hwnd = [int64]$h; processId = [int64]$procId; hung = [bool][AtlasM]::IsHungAppWindow($h); windowBounds = $wb; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; monitors = @($mons); elements = @($els); focused = $focused; windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
 
 /** Moves the mouse to the point and presses the button (once or twice). */
 const CLICK_SCRIPT = `${DPI}
@@ -186,7 +214,7 @@ function launchTarget(req) {
 /** The open window to focus by its number in the last look. */
 function windowTarget(look, req, now = Date.now()) {
   if (!look) throw new Error('Look at the screen first (screen_look), then choose an open window.');
-  if (now - look.at > LOOK_MAX_AGE_MS) throw new Error('The last look is more than two minutes old. Look at the screen again first.');
+  if (now - look.at > LOOK_MAX_AGE_MS) throw new Error(STALE_LOOK_ERROR);
   const n = Number(req?.window);
   const win = Number.isInteger(n) ? (look.windows || [])[n - 1] : undefined;
   if (!win) throw new Error(`There is no open window ${req?.window} in the last look.`);
@@ -197,7 +225,7 @@ function windowTarget(look, req, now = Date.now()) {
 /** Where a click goes: an element from the last look (its centre) or a point, checked against that look's screen. */
 function clickTarget(look, req, now = Date.now()) {
   if (!look) throw new Error('Look at the screen first (screen_look), then click.');
-  if (now - look.at > LOOK_MAX_AGE_MS) throw new Error('The last look is more than two minutes old. Look at the screen again first.');
+  if (now - look.at > LOOK_MAX_AGE_MS) throw new Error(STALE_LOOK_ERROR);
   let x;
   let y;
   let label;
@@ -222,18 +250,98 @@ function clickTarget(look, req, now = Date.now()) {
   return { x, y, button, times, label };
 }
 
-function create({ run = runPs, capture } = {}) {
+function sameRect(a, b) {
+  if (!a || !b) return false;
+  return Math.round(Number(a.x)) === Math.round(Number(b.x)) && Math.round(Number(a.y)) === Math.round(Number(b.y))
+    && Math.round(Number(a.w)) === Math.round(Number(b.w)) && Math.round(Number(a.h)) === Math.round(Number(b.h));
+}
+
+function containsPoint(el, x, y) {
+  return !!el && x >= el.x && y >= el.y && x < el.x + el.w && y < el.y + el.h;
+}
+
+function sameIdentity(a, b) {
+  if (!a || !b) return false;
+  return String(a.type || '') === String(b.type || '') && String(a.name || '') === String(b.name || '')
+    && String(a.automationId || '') === String(b.automationId || '');
+}
+
+function identityKey(el) {
+  return JSON.stringify([String(el.type || ''), String(el.name || ''), String(el.automationId || '')]);
+}
+
+/** The one control under a screen point from a look. Used for coordinate clicks: blind points are refused. */
+function elementAtPoint(look, x, y) {
+  const hits = (look?.elements || []).filter((el) => containsPoint(el, x, y) && INTERACTIVE_TYPES.has(String(el.type || '')));
+  if (hits.length === 0) throw new Error('That point is not on a named control from the last look. Use a control number from screen_look, or look again.');
+  if (hits.length > 1) {
+    const names = new Set(hits.map((el) => `${el.type}:${el.name || el.automationId || ''}`));
+    if (names.size > 1) throw new Error('That point matches more than one control. Use a control number from screen_look, or look again.');
+    throw new Error('That point has more than one matching control. Use a control number from screen_look, or look again.');
+  }
+  return hits[0];
+}
+
+/**
+ * Compares a fresh UI Automation read with the look and the chosen target. Refuses a different foreground window,
+ * process, title, focus, monitor layout, moved/resized/missing control, covering control or hung window.
+ */
+function verifyFreshObservation(current, fresh, target, point) {
+  if (!fresh || typeof fresh !== 'object') throw new Error('The screen state could not be read before the action. Look at the screen again first.');
+  if (fresh.hung === true) throw new Error('The active window is not responding. Wait and look at the screen again.');
+  if (String(fresh.window || '') !== String(current.window || '')) throw new Error('The active window title changed since the last look. Look at the screen again first.');
+  if (Number(fresh.hwnd) !== Number(current.hwnd)) throw new Error('The active window changed since the last look. Look at the screen again first.');
+  if (current.processId !== undefined && fresh.processId !== undefined && Number(fresh.processId) !== Number(current.processId)) {
+    throw new Error('The active window belongs to another process now. Look at the screen again first.');
+  }
+  if (current.windowBounds && fresh.windowBounds && !sameRect(current.windowBounds, fresh.windowBounds)) {
+    throw new Error('The active window moved or resized since the last look. Look at the screen again first.');
+  }
+  if (current.screen && fresh.screen && !sameRect(current.screen, fresh.screen)) {
+    throw new Error('The screen layout changed since the last look. Look at the screen again first.');
+  }
+  if (current.focused && fresh.focused && !sameIdentity(current.focused, fresh.focused)) {
+    throw new Error('Keyboard focus moved since the last look. Look at the screen again first.');
+  }
+  const freshElements = Array.isArray(fresh.elements) ? fresh.elements : [];
+  if (target) {
+    const matches = freshElements.filter((el) => sameIdentity(el, target));
+    if (!matches.length) throw new Error(`The control ${target.type || 'control'} "${target.name || ''}" is no longer on the screen. Look at the screen again first.`);
+    if (matches.length > 1) throw new Error(`More than one control matches ${target.type || 'control'} "${target.name || ''}". Use a fresh look and choose again.`);
+    const now = matches[0];
+    if (!sameRect(now, target)) throw new Error(`The control ${target.type || 'control'} "${target.name || ''}" moved or resized since the last look. Look at the screen again first.`);
+    if (now.enabled === false) throw new Error(`The control ${target.type || 'control'} "${target.name || ''}" is greyed out now. Look at the screen again first.`);
+    const cx = Math.round(target.x + target.w / 2);
+    const cy = Math.round(target.y + target.h / 2);
+    const covering = freshElements.find((el) => sameIdentity(el, target) === false && INTERACTIVE_TYPES.has(String(el.type || ''))
+      && containsPoint(el, cx, cy) && !sameRect(el, target));
+    if (covering) throw new Error(`Another control (${covering.type || 'control'} "${covering.name || ''}") now covers the target. Look at the screen again first.`);
+  }
+  if (point) {
+    const hits = freshElements.filter((el) => containsPoint(el, point.x, point.y) && INTERACTIVE_TYPES.has(String(el.type || '')));
+    if (hits.length !== 1) throw new Error('The control at that point changed or is ambiguous now. Look at the screen again first.');
+  }
+}
+
+function create({ run = runPs, capture, isEnabled = () => false } = {}) {
   let look = null;
   let obsCount = 0;
   const guard = (req) => {
-    if (!req || req.enabled !== true) throw new Error('Screen control is off. Turn it on under Coding rules first.');
-    if (req.approved !== true) throw new Error('The person has not approved this action.');
+    if (!req || req[HOST_APPROVAL] !== true) throw new Error('The host has not approved this screen action.');
+    if (req.approved === true || req.enabled === true) throw new Error('Screen requests must not carry renderer approval or enable flags.');
+    if (typeof isEnabled === 'function' && isEnabled() !== true) throw new Error('Screen control is off. Turn it on under Coding rules first.');
   };
   const checkObservation = (req) => {
     if (!req || req.observationId === undefined || req.observationId === null || req.observationId === '') return;
     if (!look || String(req.observationId) !== look.observationId) throw new Error('The screen changed since that look. Look at the screen again first.');
   };
-  return {
+  const readFresh = async () => lastJson(await run(LOOK_SCRIPT, {}, { timeoutMs: 30000 }));
+  const requireFresh = async (current, target, point) => {
+    const fresh = await readFresh();
+    verifyFreshObservation(current, fresh, target, point);
+    return fresh;
+  };
+  const controller = {
     async look(req) {
       guard(req);
       const data = lastJson(await run(LOOK_SCRIPT, {}, { timeoutMs: 30000 }));
@@ -290,9 +398,12 @@ function create({ run = runPs, capture } = {}) {
       checkObservation(req);
       const current = look;
       const t = clickTarget(current, req);
+      const byElement = req.element !== undefined && req.element !== null && req.element !== '';
+      const target = byElement ? current.elements[Number(req.element) - 1] : elementAtPoint(current, t.x, t.y);
+      await requireFresh(current, target, byElement ? null : { x: t.x, y: t.y });
       lastJson(await run(CLICK_SCRIPT, { x: t.x, y: t.y, button: t.button, times: t.times, hwnd: current.hwnd, screen: current.screen, display: current.display?.physical }));
       look = null; // the screen has changed: the next click needs a fresh look
-      return { clicked: t.label, x: t.x, y: t.y, button: t.button, times: t.times };
+      return { clicked: t.label, x: t.x, y: t.y, button: t.button, times: t.times, observationRequired: true };
     },
     async scroll(req) {
       guard(req);
@@ -304,14 +415,17 @@ function create({ run = runPs, capture } = {}) {
       const current = look;
       let x;
       let y;
+      let target = null;
       if (req.x !== undefined || req.y !== undefined) {
         const t = clickTarget(current, { x: req.x, y: req.y });
         x = t.x;
         y = t.y;
+        target = elementAtPoint(current, x, y);
       }
+      await requireFresh(current, target, target ? { x, y } : null);
       lastJson(await run(SCROLL_SCRIPT, { x, y, times, delta: direction === 'up' ? 120 : 4294967176, hwnd: current?.hwnd, screen: current?.screen, display: current?.display?.physical }));
       look = null; // the content may have moved: the next action needs a fresh look
-      return { scrolled: direction, times };
+      return { scrolled: direction, times, observationRequired: true };
     },
     async drag(req) {
       guard(req);
@@ -319,9 +433,10 @@ function create({ run = runPs, capture } = {}) {
       const current = look;
       const from = clickTarget(current, { x: req.fromX, y: req.fromY });
       const to = clickTarget(current, { x: req.toX, y: req.toY });
+      await requireFresh(current, null, null);
       lastJson(await run(DRAG_SCRIPT, { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, hwnd: current.hwnd, screen: current.screen, display: current.display?.physical }));
       look = null; // the screen has changed: the next action needs a fresh look
-      return { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y };
+      return { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, observationRequired: true };
     },
     async type(req) {
       guard(req);
@@ -329,20 +444,31 @@ function create({ run = runPs, capture } = {}) {
       const text = String(req.text ?? '');
       if (!text) throw new Error('Nothing to type.');
       if (text.length > MAX_TYPE) throw new Error(`That is more than ${MAX_TYPE} characters. Type it in parts.`);
+      const current = look;
+      if (!current) throw new Error('Look at the screen first (screen_look), then type.');
+      await requireFresh(current, null, null);
       lastJson(await run(KEYS_SCRIPT, { keys: literalKeys(text) }));
       look = null; // typed text can change the window: the next action needs a fresh look
-      return { typed: text.length };
+      return { typed: text.length, observationRequired: true };
     },
     async key(req) {
       guard(req);
       checkObservation(req);
       const keys = comboKeys(req.combo);
       if (!keys) throw new Error(`"${req.combo}" is not a key Atlas presses. Use Enter, Tab, Esc, arrows, F1 to F12, or ctrl/shift/alt with a letter or digit.`);
+      const current = look;
+      if (!current) throw new Error('Look at the screen first (screen_look), then press keys.');
+      await requireFresh(current, null, null);
       lastJson(await run(KEYS_SCRIPT, { keys }));
       look = null;
-      return { pressed: String(req.combo) };
+      return { pressed: String(req.combo), observationRequired: true };
     },
+    revoke() { look = null; },
   };
+  return controller;
 }
 
-module.exports = { create, clickTarget, comboKeys, literalKeys, launchTarget, windowTarget, LOOK_MAX_AGE_MS, MAX_TYPE };
+module.exports = {
+  create, clickTarget, comboKeys, literalKeys, launchTarget, windowTarget, LOOK_MAX_AGE_MS, MAX_TYPE,
+  hostRequest, elementAtPoint, verifyFreshObservation, STALE_LOOK_ERROR,
+};

@@ -22,11 +22,12 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   assert.strictEqual(screen.comboKeys('ctrl+'), null);
 
   // Click targets: need a fresh look, an element from it or a point on its screen.
-  const look = { at: 1000, screen: { x: 0, y: 0, w: 1920, h: 1080 }, elements: [{ name: 'Save', type: 'Button', x: 100, y: 200, w: 80, h: 30, enabled: true }, { name: 'Off', type: 'Button', x: 0, y: 0, w: 10, h: 10, enabled: false }] };
+  const look = { at: 1000, screen: { x: 0, y: 0, w: 1920, h: 1080 }, elements: [{ name: 'Save', type: 'Button', x: 100, y: 200, w: 80, h: 30, enabled: true }, { name: 'Off', type: 'Button', x: 500, y: 500, w: 10, h: 10, enabled: false }, { name: 'Toolbar', type: 'Button', x: 0, y: 0, w: 20, h: 20, enabled: true }] };
+  assert.strictEqual(screen.LOOK_MAX_AGE_MS, 10000);
   assert.throws(() => screen.clickTarget(null, { element: 1 }), /Look at the screen first/);
-  assert.throws(() => screen.clickTarget(look, { element: 1 }, 1000 + screen.LOOK_MAX_AGE_MS + 1), /two minutes old/);
+  assert.throws(() => screen.clickTarget(look, { element: 1 }, 1000 + screen.LOOK_MAX_AGE_MS + 1), /10 seconds old/);
   assert.deepStrictEqual(screen.clickTarget(look, { element: 1 }, 2000), { x: 140, y: 215, button: 'left', times: 1, label: 'Button "Save"' });
-  assert.throws(() => screen.clickTarget(look, { element: 3 }, 2000), /no element 3/);
+  assert.throws(() => screen.clickTarget(look, { element: 9 }, 2000), /no element 9/);
   assert.throws(() => screen.clickTarget(look, { element: 2 }, 2000), /greyed out/);
   assert.throws(() => screen.clickTarget(look, { x: 1920, y: 5 }, 2000), /off the screen/);
   assert.throws(() => screen.clickTarget(look, { x: 1.5, y: 5 }, 2000), /whole-number/);
@@ -35,65 +36,86 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   // The controller: off and unapproved calls are refused before any script runs; a click clears the look.
   const ran = [];
   const fake = async (script, input) => { ran.push(input); return { code: 0, out: script.includes('UIAutomation') ? JSON.stringify({ window: 'Notepad', hwnd: 5678, windowBounds: { x: 0, y: 0, w: 1200, h: 800 }, screen: look.screen, elements: look.elements, windows: [{ app: 'notepad', title: 'a.txt - Notepad', hwnd: 1234 }] }) : '{"ok":true}' }; };
-  const ctl = screen.create({ run: fake });
-  await assert.rejects(ctl.look({ enabled: false, approved: true }), /off/);
-  await assert.rejects(ctl.look({ enabled: true, approved: false }), /approved/);
+  const rawCtl = screen.create({ run: fake, isEnabled: () => true });
+  const offCtl = screen.create({ run: fake, isEnabled: () => false });
+  await assert.rejects(rawCtl.look({ enabled: false, approved: true }), /host has not approved|must not carry/);
+  await assert.rejects(rawCtl.look({ approved: true }), /host has not approved/);
+  await assert.rejects(rawCtl.look({}), /host has not approved/);
+  await assert.rejects(offCtl.look(screen.hostRequest({})), /off/);
   assert.strictEqual(ran.length, 0);
-  const seen = await ctl.look({ enabled: true, approved: true });
+  const ctl = {
+    look: (req = {}) => rawCtl.look(screen.hostRequest(req)),
+    click: (req = {}) => rawCtl.click(screen.hostRequest(req)),
+    type: (req = {}) => rawCtl.type(screen.hostRequest(req)),
+    key: (req = {}) => rawCtl.key(screen.hostRequest(req)),
+    scroll: (req = {}) => rawCtl.scroll(screen.hostRequest(req)),
+    drag: (req = {}) => rawCtl.drag(screen.hostRequest(req)),
+    launch: (req = {}) => rawCtl.launch(screen.hostRequest(req)),
+    focus: (req = {}) => rawCtl.focus(screen.hostRequest(req)),
+    wait: (req = {}) => rawCtl.wait(screen.hostRequest(req)),
+  };
+  const seen = await ctl.look({});
   assert.strictEqual(seen.window, 'Notepad');
   assert.match(seen.observationId, /^obs-/);
   assert.strictEqual(seen.hwnd, 5678);
   assert.deepStrictEqual(seen.windowBounds, { x: 0, y: 0, w: 1200, h: 800 });
-  await assert.rejects(ctl.click({ enabled: true, approved: true, element: 1, observationId: 'obs-old' }), /changed since that look/);
+  await assert.rejects(ctl.click({ element: 1, observationId: 'obs-old' }), /changed since that look/);
   assert.strictEqual(seen.observationId === 'obs-old', false);
-  const clicked = await ctl.click({ enabled: true, approved: true, element: 1 });
+  const clicked = await ctl.click({ element: 1 });
   assert.strictEqual(clicked.x, 140);
+  assert.strictEqual(clicked.observationRequired, true);
   assert.strictEqual(ran[ran.length - 1].hwnd, 5678);
   assert.deepStrictEqual(ran[ran.length - 1].screen, look.screen);
-  await assert.rejects(ctl.click({ enabled: true, approved: true, element: 1 }), /Look at the screen first/);
-  await ctl.type({ enabled: true, approved: true, text: '50% off' });
+  await assert.rejects(ctl.click({ element: 1 }), /Look at the screen first/);
+  await assert.rejects(ctl.type({ text: '50% off' }), /Look at the screen first/);
+  await ctl.look({});
+  await ctl.type({ text: '50% off' });
   assert.strictEqual(ran[ran.length - 1].keys, '50{%} off');
-  await assert.rejects(ctl.type({ enabled: true, approved: true, text: 'x'.repeat(screen.MAX_TYPE + 1) }), /more than/);
+  await ctl.look({});
+  await assert.rejects(ctl.type({ text: 'x'.repeat(screen.MAX_TYPE + 1) }), /more than/);
 
-  // Scroll: needs up or down and 1 to 20 notches; a point needs a fresh look; a look is not used up by scrolling.
-  await assert.rejects(ctl.scroll({ enabled: true, approved: true, direction: 'sideways' }), /up or down/);
-  await assert.rejects(ctl.scroll({ enabled: true, approved: true, direction: 'up', times: 0 }), /1 to 20/);
-  await assert.rejects(ctl.scroll({ enabled: true, approved: true, direction: 'up', x: 5, y: 5 }), /Look at the screen first/);
-  const scrolled = await ctl.scroll({ enabled: true, approved: true, direction: 'down', times: 2 });
-  assert.deepStrictEqual(scrolled, { scrolled: 'down', times: 2 });
+  // Scroll: needs up or down and 1 to 20 notches; a point needs a named control and a fresh look; scroll clears the look.
+  await assert.rejects(ctl.scroll({ direction: 'sideways' }), /up or down/);
+  await assert.rejects(ctl.scroll({ direction: 'up', times: 0 }), /1 to 20/);
+  await ctl.look({});
+  await ctl.click({ element: 1 });
+  await assert.rejects(ctl.scroll({ direction: 'up', x: 5, y: 5 }), /Look at the screen first/);
+  await ctl.look({});
+  const scrolled = await ctl.scroll({ direction: 'down', times: 2 });
+  assert.deepStrictEqual(scrolled, { scrolled: 'down', times: 2, observationRequired: true });
   assert.strictEqual(ran[ran.length - 1].delta, 4294967176);
   assert.strictEqual(ran[ran.length - 1].times, 2);
-  await ctl.look({ enabled: true, approved: true });
-  await ctl.scroll({ enabled: true, approved: true, direction: 'up', x: 5, y: 5 });
+  await ctl.look({});
+  await ctl.scroll({ direction: 'up', x: 5, y: 5 });
   assert.strictEqual(ran[ran.length - 1].delta, 120);
   assert.strictEqual(ran[ran.length - 1].x, 5);
-  await assert.rejects(ctl.click({ enabled: true, approved: true, x: 5, y: 5 }), /Look at the screen first/);
+  await assert.rejects(ctl.click({ x: 5, y: 5 }), /Look at the screen first/);
+  await ctl.look({});
+  await assert.rejects(ctl.click({ x: 900, y: 900 }), /not on a named control/);
 
   // Drag: both points come from a fresh look and must be on the screen; the look is used up by the drag.
-  await ctl.look({ enabled: true, approved: true });
-  const dragged = await ctl.drag({ enabled: true, approved: true, fromX: 10, fromY: 20, toX: 100, toY: 80 });
-  assert.deepStrictEqual(dragged, { fromX: 10, fromY: 20, toX: 100, toY: 80 });
-  await assert.rejects(ctl.drag({ enabled: true, approved: true, fromX: 10, fromY: 20, toX: 100, toY: 80 }), /Look at the screen first/);
-  await ctl.look({ enabled: true, approved: true });
-  await assert.rejects(ctl.drag({ enabled: true, approved: true, fromX: 10, fromY: 20, toX: 5000, toY: 80 }), /off the screen/);
-  await assert.rejects(ctl.drag({ enabled: true, approved: true, fromX: 10.5, fromY: 20, toX: 100, toY: 80 }), /whole-number/);
+  const dragged = await ctl.drag({ fromX: 10, fromY: 20, toX: 100, toY: 80 });
+  assert.deepStrictEqual(dragged, { fromX: 10, fromY: 20, toX: 100, toY: 80, observationRequired: true });
+  await assert.rejects(ctl.drag({ fromX: 10, fromY: 20, toX: 100, toY: 80 }), /Look at the screen first/);
+  await ctl.look({});
+  await assert.rejects(ctl.drag({ fromX: 10, fromY: 20, toX: 5000, toY: 80 }), /off the screen/);
+  await assert.rejects(ctl.drag({ fromX: 10.5, fromY: 20, toX: 100, toY: 80 }), /whole-number/);
 
-  // Launch, focus and wait: each needs a yes; focus needs a fresh look and uses the window's handle; launch takes no options.
-  await assert.rejects(ctl.launch({ enabled: true, approved: false, target: 'notepad' }), /approved/);
-  await assert.rejects(ctl.launch({ enabled: true, approved: true, target: '   ' }), /Give an app/);
-  await assert.rejects(ctl.launch({ enabled: true, approved: true, target: '-x' }), /not an option/);
-  await assert.rejects(ctl.launch({ enabled: true, approved: true, target: 'a\nb' }), /characters/);
-  assert.deepStrictEqual(await ctl.launch({ enabled: true, approved: true, target: ' notepad ' }), { launched: 'notepad' });
+  // Launch, focus and wait: focus needs a fresh look and uses the window's handle; launch takes no options.
+  await assert.rejects(ctl.launch({ target: '   ' }), /Give an app/);
+  await assert.rejects(ctl.launch({ target: '-x' }), /not an option/);
+  await assert.rejects(ctl.launch({ target: 'a\nb' }), /characters/);
+  assert.deepStrictEqual(await ctl.launch({ target: ' notepad ' }), { launched: 'notepad' });
   assert.strictEqual(ran[ran.length - 1].target, 'notepad');
-  await assert.rejects(ctl.focus({ enabled: true, approved: true, window: 1 }), /Look at the screen first/);
-  await ctl.look({ enabled: true, approved: true });
-  await assert.rejects(ctl.focus({ enabled: true, approved: true, window: 2 }), /no open window 2/);
-  assert.deepStrictEqual(await ctl.focus({ enabled: true, approved: true, window: 1 }), { focused: 'a.txt - Notepad', app: 'notepad' });
+  await assert.rejects(ctl.focus({ window: 1 }), /Look at the screen first/);
+  await ctl.look({});
+  await assert.rejects(ctl.focus({ window: 2 }), /no open window 2/);
+  assert.deepStrictEqual(await ctl.focus({ window: 1 }), { focused: 'a.txt - Notepad', app: 'notepad' });
   assert.strictEqual(ran[ran.length - 1].hwnd, 1234);
-  await assert.rejects(ctl.focus({ enabled: true, approved: true, window: 1 }), /Look at the screen first/);
-  assert.deepStrictEqual(await ctl.wait({ enabled: true, approved: true, seconds: 2 }), { seconds: 2 });
+  await assert.rejects(ctl.focus({ window: 1 }), /Look at the screen first/);
+  assert.deepStrictEqual(await ctl.wait({ seconds: 2 }), { seconds: 2 });
   assert.strictEqual(ran[ran.length - 1].ms, 2000);
-  await assert.rejects(ctl.wait({ enabled: true, approved: true, seconds: 11 }), /0 to 10/);
+  await assert.rejects(ctl.wait({ seconds: 11 }), /0 to 10/);
   assert.throws(() => screen.windowTarget({ at: 1000, windows: [{ title: 'No handle' }] }, { window: 1 }, 1500), /no handle/);
 
   // PowerShell helper plumbing.
@@ -297,7 +319,7 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   const overlapLook = { at: 1000, display: geometry.describeCapture({ displayId: 1, displayPhysical: { x: 0, y: 0, w: 100, h: 100 }, origin: { x: 0, y: 0 } }), screen: { x: 0, y: 0, w: 150, h: 100 } };
   assert.throws(() => geometry.resolveScreenPoint({ look: overlapLook, x: 75, y: 50, now: 1100, displays: overlapDisplays }), /more than one display/);
   assert.throws(() => geometry.resolveScreenPoint({ look: measuredLook, x: -2500, y: 0, displayId: 1, now: 1100 }), /different display/);
-  assert.throws(() => geometry.resolveScreenPoint({ look: measuredLook, x: -2500, y: 0, now: 1000 + 3 * 60 * 1000 }), /two minutes old/);
+  assert.throws(() => geometry.resolveScreenPoint({ look: measuredLook, x: -2500, y: 0, now: 1000 + 11 * 1000 }), /10 seconds old/);
   assert.deepStrictEqual(geometry.imagePointToScreen({ width: 960, height: 648, origin: { x: -1920, y: -120 }, displayId: 2, displayPhysical: { x: -1920, y: -120, w: 1920, h: 1296 } }, { x: 480, y: 324 }), { x: -960, y: 528, displayId: 2 });
   assert.throws(() => geometry.imagePointToScreen({ width: 960, height: 648, displayPhysical: { x: -1920, y: -120, w: 1920, h: 1296 } }, { x: 961, y: 10 }), /outside the screenshot/);
   assert.strictEqual(geometry.chooseDisplayForWindow([
@@ -316,7 +338,7 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   assert.strictEqual(mixedCap.displayId, 2);
   assert.strictEqual(mixedCap.scaleFactor, 1.5);
   assert.strictEqual(mixedCap.dpi, 144);
-  const mixedLook = await screen.create({ run: async (script, input) => ({ code: 0, out: script.includes('UIAutomation') ? JSON.stringify({ window: 'Ledger', hwnd: 42, windowBounds: { x: -2880, y: -180, w: 1000, h: 800 }, screen: { x: -3840, y: -1080, w: 3840, h: 2160 }, elements: [{ name: 'Save', type: 'Button', x: -2800, y: -160, w: 100, h: 40, enabled: true }], windows: [] }) : '{"ok":true}', _input: input }), capture: async () => ({ ...mixedCap }) }).look({ enabled: true, approved: true });
+  const mixedLook = await screen.create({ isEnabled: () => true, run: async (script, input) => ({ code: 0, out: script.includes('UIAutomation') ? JSON.stringify({ window: 'Ledger', hwnd: 42, windowBounds: { x: -2880, y: -180, w: 1000, h: 800 }, screen: { x: -3840, y: -1080, w: 3840, h: 2160 }, elements: [{ name: 'Save', type: 'Button', x: -2800, y: -160, w: 100, h: 40, enabled: true }], windows: [] }) : '{"ok":true}', _input: input }), capture: async () => ({ ...mixedCap }) }).look(screen.hostRequest({}));
   assert.strictEqual(mixedLook.display.id, 2);
   assert.deepStrictEqual(mixedLook.display.physical, { x: -2880, y: -180, w: 2304, h: 1296 });
   assert.throws(() => screen.clickTarget(mixedLook, { x: -3000, y: 0 }, mixedLook.at + 10), /outside the display/);

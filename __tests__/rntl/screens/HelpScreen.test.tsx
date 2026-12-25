@@ -15,6 +15,7 @@ describe('HelpScreen', () => {
     const { HelpScreen } = require('../../../src/screens/HelpScreen');
     const screen = render(React.createElement(HelpScreen));
     expect(screen.getByTestId('help-screen')).toBeTruthy();
+    expect(screen.getByTestId('help-build-provenance')).toBeTruthy();
     for (const id of ['shelly', 'start', 'chats', 'agent', 'coding', 'teams', 'browser', 'books', 'features', 'skills', 'mcp', 'backup', 'privacy', 'help']) expect(screen.getByTestId(`help-${id}`)).toBeTruthy();
     expect(screen.getByText(/Incognito/)).toBeTruthy();
     fireEvent.press(screen.getByTestId('help-open-mcp'));
