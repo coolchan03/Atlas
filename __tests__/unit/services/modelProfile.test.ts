@@ -146,9 +146,17 @@ describe('model profile resolution (NBUG-08)', () => {
     expect(modelTierFor(model)).toBe('standard');
   });
 
-  it('never caps remote models and never forces a model without metadata into the wrong tier from JSON', () => {
-    expect(modelTierFor({ name: 'SmolLM2-135M' }, true, 'tiny')).toBe('standard');
-    expect(resolveModelProfile({ name: 'SmolLM2-135M' }, { remote: true })).toMatchObject({ tier: 'standard', source: 'remote', warnings: [] });
+  it('caps remote models when size is known and keeps the full tier only for unknown remote models', () => {
+    expect(modelTierFor({ name: 'SmolLM2-135M' }, true)).toBe('tiny');
+    expect(modelTierFor({ name: 'SmolLM2-135M' }, true, 'standard')).toBe('standard');
+    const known = resolveModelProfile({ name: 'SmolLM2-135M' }, { remote: true });
+    expect(known).toMatchObject({ tier: 'tiny', source: 'name-or-filename' });
+    expect(known.warnings.join(' ')).toMatch(/estimated from the model name/i);
+    expect(modelTierFor({ name: 'Unknown remote model' }, true)).toBe('standard');
+    expect(modelTierFor({ name: 'Unknown remote model' }, true, 'tiny')).toBe('tiny');
+    const unknown = resolveModelProfile({ name: 'Unknown remote model' }, { remote: true });
+    expect(unknown).toMatchObject({ tier: 'standard', source: 'remote' });
+    expect(unknown.warnings.join(' ')).toMatch(/No size information/i);
   });
 
   it('sanitizes saved overrides and persists, hydrates, clears, and applies them to the session', async () => {
