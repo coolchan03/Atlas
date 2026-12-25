@@ -2,7 +2,7 @@
  * Opt-in offline recognition controller: no catalog means no microphone, permission and start failures
  * stay honest, stop really releases the mic, ambient listening is bounded and paused, and history is saved.
  */
-import { installCatalogPackage } from '../../../src/music/songRecognition/catalog';
+import { installCatalogPackage, loadInstalledCatalog } from '../../../src/music/songRecognition/catalog';
 import { loadSongHistory } from '../../../src/music/songRecognition/history';
 import { saveRecognitionPreference } from '../../../src/music/songRecognition/preference';
 import { SongRecognitionController } from '../../../src/music/songRecognition/session';
@@ -54,6 +54,8 @@ interface SetupOptions {
   enabled?: boolean;
   mic?: Partial<FakeMicState>;
   limits?: Partial<RecognitionLimits>;
+  /** Ignore the bundled catalog so the test can prove the no-catalog path. */
+  noBundled?: boolean;
 }
 
 async function setup(options: SetupOptions = {}): Promise<{ controller: SongRecognitionController; mic: FakeMic }> {
@@ -63,6 +65,7 @@ async function setup(options: SetupOptions = {}): Promise<{ controller: SongReco
   if (options.mic) Object.assign(mic.state, options.mic);
   const controller = new SongRecognitionController({
     mic,
+    ...(options.noBundled ? { loadCatalog: loadInstalledCatalog } : {}),
     limits: { maxListenMs: 1000, minSamples: 4000, ambientIntervalMs: 5000, ambientListenMs: 500, ...(options.limits ?? {}) },
   });
   await controller.init();
@@ -85,11 +88,12 @@ describe('offline song recognition controller', () => {
   afterEach(() => { jest.useRealTimers(); });
 
   it('stays unavailable with no catalog and never opens the microphone', async () => {
-    const { controller, mic } = await setup();
+    const { controller, mic } = await setup({ noBundled: true });
     const snapshot = controller.getSnapshot();
-    expect(snapshot.status.state).toBe('not-implemented');
+    expect(snapshot.status.state).toBe('needs-catalog');
     expect(snapshot.status.available).toBe(false);
     expect(snapshot.status.implemented).toBe(false);
+    expect(snapshot.status.label).toBe('Song recognition: catalog needed');
     expect(await controller.setEnabled(true)).toBe(false);
     const result = await controller.listenOnce();
     expect(mic.state.permissionCalls).toBe(0);
@@ -247,7 +251,7 @@ describe('offline song recognition controller', () => {
   });
 
   it('reloads a newly installed catalog and reads the saved preference', async () => {
-    const { controller } = await setup();
+    const { controller } = await setup({ noBundled: true });
     expect(controller.getSnapshot().status.available).toBe(false);
     await saveRecognitionPreference(true);
     await installCatalogPackage(JSON.stringify(buildTestCatalog()));

@@ -11,7 +11,7 @@ jest.mock('../../../src/theme', () => {
 });
 
 import { SongRecognitionCardView, type SongRecognitionCardActions } from '../../../src/music/songRecognition/SongRecognitionCard';
-import { SONG_RECOGNITION_STATUS, buildSongRecognitionStatus } from '../../../src/music/songRecognition/status';
+import { buildSongRecognitionStatus } from '../../../src/music/songRecognition/status';
 import type { CatalogManifest, SongRecognitionSnapshot } from '../../../src/music/songRecognition/types';
 
 const CATALOG = {
@@ -21,6 +21,7 @@ const CATALOG = {
 } as unknown as CatalogManifest;
 const READY = buildSongRecognitionStatus(CATALOG, true);
 const OFF = buildSongRecognitionStatus(CATALOG, false);
+const UNAVAILABLE = buildSongRecognitionStatus(null, false);
 
 function makeActions(): jest.Mocked<SongRecognitionCardActions> {
   return {
@@ -31,7 +32,7 @@ function makeActions(): jest.Mocked<SongRecognitionCardActions> {
 
 function makeSnapshot(overrides: Partial<SongRecognitionSnapshot> = {}): SongRecognitionSnapshot {
   return {
-    status: SONG_RECOGNITION_STATUS, enabled: false, ambient: false, phase: 'idle', message: '',
+    status: UNAVAILABLE, enabled: false, ambient: false, phase: 'idle', message: '',
     lastResult: null, history: [], listening: false, ...overrides,
   };
 }
@@ -48,8 +49,8 @@ describe('SongRecognitionCardView', () => {
     );
     const card = getByTestId('song-recognition-status');
     expect(card).toBeTruthy();
-    expect(getByText('Song recognition: not implemented')).toBeTruthy();
-    expect(getByText(/licensed offline song catalog/)).toBeTruthy();
+    expect(getByText('Song recognition: catalog needed')).toBeTruthy();
+    expect(getByText(/verified offline song catalog/)).toBeTruthy();
     expect(queryByTestId('song-recognition-enabled')).toBeNull();
     expect(queryByTestId('song-recognition-listen')).toBeNull();
     expect(queryByTestId('song-recognition-ambient')).toBeNull();

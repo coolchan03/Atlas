@@ -1,4 +1,4 @@
-/** Music Studio Now playing card must say that offline song recognition is not implemented. */
+/** Music Studio Now playing card shows the bundled CC0 catalog as off and offers no listening action before opt-in. */
 import { installNativeBoundary, requireRTL } from '../../harness/nativeBoundary';
 
 jest.mock('@react-navigation/native', () => ({
@@ -6,7 +6,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
 }));
 
-it('labels song recognition as not implemented and offers no fake listening action', () => {
+it('shows the bundled CC0 catalog as off and offers no listening action before opt-in', () => {
   installNativeBoundary({ fs: true });
   const rtl = requireRTL();
   const React = require('react');
@@ -14,7 +14,9 @@ it('labels song recognition as not implemented and offers no fake listening acti
   const view = rtl.render(React.createElement(MusicStudioScreen));
   const status = view.getByTestId('song-recognition-status');
   expect(status).toBeTruthy();
-  expect(rtl.within(status).getByText('Song recognition: not implemented')).toBeTruthy();
-  expect(rtl.within(status).getByText(/licensed offline song catalog/)).toBeTruthy();
+  expect(rtl.within(status).getByText('Song recognition: off')).toBeTruthy();
+  expect(rtl.within(status).getByText(/Offline catalog atlas-cc0-catalog-v1, version 1\.0\.0, 5 songs, license CC0 1\.0 Universal/)).toBeTruthy();
+  expect(rtl.within(status).getByTestId('song-recognition-enabled')).toBeTruthy();
+  expect(rtl.within(status).queryByTestId('song-recognition-listen')).toBeNull();
   expect(rtl.within(status).queryByRole('button')).toBeNull();
 });

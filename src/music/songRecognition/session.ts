@@ -10,7 +10,7 @@ import type {
 } from './types';
 import { MAX_HISTORY_ENTRIES, clearSongHistory, loadSongHistory, saveSongHistory } from './history';
 import { buildSongRecognitionStatus, getSongRecognitionStatus, setSongRecognitionStatus } from './status';
-import { loadInstalledCatalog } from './catalog';
+import { loadDefaultCatalog } from './bundledCatalog';
 import { loadRecognitionPreference, saveRecognitionPreference } from './preference';
 import { createDeviceMicCapture } from './deviceMic';
 import { MAX_QUERY_LANDMARKS, fingerprintAudio, matchFingerprint, resampleTo16k } from './fingerprint';
@@ -76,7 +76,7 @@ export class SongRecognitionController {
     this.setTimer = deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
     this.clearTimer = deps.clearTimer ?? ((handle) => clearTimeout(handle));
     this.limits = { ...DEFAULT_RECOGNITION_LIMITS, ...(deps.limits ?? {}) };
-    this.loadCatalog = deps.loadCatalog ?? loadInstalledCatalog;
+    this.loadCatalog = deps.loadCatalog ?? loadDefaultCatalog;
     this.loadHistory = deps.loadHistory ?? loadSongHistory;
     this.saveHistory = deps.saveHistory ?? saveSongHistory;
     this.clearHistoryStore = deps.clearHistory ?? clearSongHistory;

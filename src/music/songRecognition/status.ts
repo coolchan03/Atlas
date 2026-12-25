@@ -1,8 +1,10 @@
 /**
- * Song recognition status shown in Music Studio. With no verified catalog installed the default status
- * stays the honest "not implemented" message: no microphone opens and no song is claimed.
+ * Song recognition status shown in Music Studio. The bundled CC0 catalog starts off until the person
+ * opts in. If no verified catalog can be loaded (installed or bundled), the status says a verified
+ * catalog is needed: no microphone opens and no song is claimed.
  */
 import type { CatalogManifest, SongRecognitionStatus } from './types';
+import { loadBundledCatalog } from './bundledCatalog';
 
 export const SONG_RECOGNITION_PRIVACY = Object.freeze({
   offlineOnly: true as const,
@@ -10,24 +12,21 @@ export const SONG_RECOGNITION_PRIVACY = Object.freeze({
   cachesAudio: false as const,
 });
 
-export const SONG_RECOGNITION_STATUS: SongRecognitionStatus = Object.freeze({
-  state: 'not-implemented',
+const NEEDS_CATALOG_STATUS: SongRecognitionStatus = Object.freeze({
+  state: 'needs-catalog',
   implemented: false,
   available: false,
-  label: 'Song recognition: not implemented',
-  explanation: 'Recognizing a song playing nearby is not available. It needs a licensed offline song catalog, fingerprint matching on this device, and real device tests.',
+  label: 'Song recognition: catalog needed',
+  explanation: 'Recognizing a song playing nearby needs a verified offline song catalog. No verified catalog is loaded on this device.',
   blockers: Object.freeze([
-    'No licensed offline song catalog is bundled.',
-    'No local fingerprint matcher has passed real device tests.',
+    'No verified offline song catalog is loaded.',
   ]),
   privacy: SONG_RECOGNITION_PRIVACY,
 });
 
-let currentStatus: SongRecognitionStatus = SONG_RECOGNITION_STATUS;
-
 /** Builds the honest status for the installed catalog and the person's opt-in choice. */
 export function buildSongRecognitionStatus(catalog: CatalogManifest | null, enabled: boolean): SongRecognitionStatus {
-  if (!catalog) return SONG_RECOGNITION_STATUS;
+  if (!catalog) return NEEDS_CATALOG_STATUS;
   const details = {
     catalogId: catalog.catalogId,
     catalogVersion: catalog.version,
@@ -40,7 +39,7 @@ export function buildSongRecognitionStatus(catalog: CatalogManifest | null, enab
       implemented: true,
       available: true,
       label: 'Song recognition: off',
-      explanation: 'A licensed offline catalog is installed. Turn it on to recognize songs on this device. Audio is matched locally and never uploaded.',
+      explanation: 'A licensed offline catalog is ready. Turn it on to recognize songs on this device. Audio is matched locally and never uploaded.',
       blockers: Object.freeze([]),
       privacy: SONG_RECOGNITION_PRIVACY,
       ...details,
@@ -51,12 +50,17 @@ export function buildSongRecognitionStatus(catalog: CatalogManifest | null, enab
     implemented: true,
     available: true,
     label: 'Song recognition: ready',
-    explanation: 'Song recognition runs on this device with the installed catalog. Audio is matched locally and is never saved or uploaded.',
+    explanation: 'Song recognition runs on this device with the verified catalog. Audio is matched locally and is never saved or uploaded.',
     blockers: Object.freeze([]),
     privacy: SONG_RECOGNITION_PRIVACY,
     ...details,
   });
 }
+
+/** Default app status: the verified bundled CC0 catalog, off until the person opts in. */
+export const SONG_RECOGNITION_STATUS: SongRecognitionStatus = buildSongRecognitionStatus(loadBundledCatalog(), false);
+
+let currentStatus: SongRecognitionStatus = SONG_RECOGNITION_STATUS;
 
 export function getSongRecognitionStatus(): SongRecognitionStatus {
   return currentStatus;
