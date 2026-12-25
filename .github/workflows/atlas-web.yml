@@ -121,12 +121,30 @@ jobs:
             --workflow "Build Atlas web (PWA)" \
             --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             --manifest-out release-manifest.json --notes-out release-notes.md
+      - name: Generate and verify build provenance manifest
+        run: |
+          set -euo pipefail
+          channel=developer
+          if [ "${{ github.event_name }}" = "push" ]; then channel=stable; fi
+          if [ "${{ inputs.deploy }}" = "true" ]; then
+            if [ "${{ inputs.preview }}" = "true" ]; then channel=preview; else channel=stable; fi
+          fi
+          node scripts/release/provenance-manifest.cjs \
+            --platform web --channel "$channel" \
+            --build "${{ github.run_number }}" --commit "$GITHUB_SHA" --branch "$GITHUB_REF_NAME" \
+            --workflow "${{ github.workflow }}" --run-id "${{ github.run_id }}" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --artifact-dir web/dist \
+            --out provenance-manifest.json
+          node scripts/release/provenance-manifest.cjs --verify provenance-manifest.json \
+            --artifacts-dir web/dist --expect-commit "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         with:
           name: atlas-release-manifest-web
           path: |
             release-manifest.json
             release-notes.md
+            provenance-manifest.json
           retention-days: 14
       - name: WebGPU engine (software GPU; informational, does not block)
         continue-on-error: true
@@ -179,6 +197,11 @@ jobs:
           expected=stable
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.preview }}" = "true" ]; then expected=preview; fi
           node scripts/release/release-gate.cjs --validate-only manifest/release-manifest.json --channel "$expected"
+      - name: Verify build provenance matches the deployed files and commit
+        run: |
+          set -euo pipefail
+          node scripts/release/provenance-manifest.cjs --verify manifest/provenance-manifest.json \
+            --artifacts-dir site --expect-commit "${{ github.sha }}"
       - name: Add the files GitHub Pages wants
         run: |
           touch site/.nojekyll

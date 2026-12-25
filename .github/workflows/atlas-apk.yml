@@ -540,6 +540,43 @@ jobs:
         run: |
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release.apk out/Atlantis${{ (inputs.minify_trial == true && '-R8-TRIAL-NOT-FOR-RELEASE-') || (inputs.qnn_chip != '' && format('-LEAN-{0}-', inputs.qnn_chip)) || '-' }}${{ github.run_number }}${{ steps.abis.outputs.multiarch == 'true' && format('-{0}', steps.abis.outputs.abis) || '' }}.apk
+      - name: Write Android signing provenance
+        if: github.event_name != 'schedule'
+        run: |
+          set -euo pipefail
+          node -e "const fs = require('node:fs'); fs.writeFileSync('signing-provenance.json', JSON.stringify({ scheme: 'android-apk-signature', verifier: 'apksigner verify --print-certs', certificateSha256: fs.readFileSync('android/app/signing-cert.sha256', 'utf8').trim(), verifiedAt: new Date().toISOString() }));"
+          test -s signing-provenance.json
+      - name: Generate and verify build provenance manifest
+        if: github.event_name != 'schedule'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(out/*.apk)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one renamed APK in out before writing its provenance manifest."
+            exit 1
+          fi
+          channel=developer
+          if [ "${{ github.event_name }}" = "push" ]; then channel=stable; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.publish }}" = "true" ]; then
+            if [ "${{ inputs.prerelease }}" = "true" ] || [ "${{ inputs.draft }}" = "true" ]; then channel=preview; else channel=stable; fi
+          fi
+          node scripts/release/provenance-manifest.cjs \
+            --platform android --channel "$channel" \
+            --build "${{ github.run_number }}" --commit "$GITHUB_SHA" --branch "$GITHUB_REF_NAME" \
+            --workflow "${{ github.workflow }}" --run-id "${{ github.run_id }}" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --artifact-file "${apks[0]}" --signing signing-provenance.json \
+            --out provenance-manifest.json
+          node scripts/release/provenance-manifest.cjs --verify provenance-manifest.json \
+            --artifacts-dir out --expect-commit "$GITHUB_SHA"
+      - name: Upload APK provenance manifest
+        if: github.event_name != 'schedule' && matrix.abi == 'arm64-v8a'
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-provenance-android
+          path: provenance-manifest.json
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'schedule' && matrix.abi == 'arm64-v8a'
         with:
@@ -570,6 +607,7 @@ jobs:
           set -euo pipefail
           files=(out/*.apk)
           if [ -f release-manifest.json ]; then files+=(release-manifest.json release-notes.md); fi
+          if [ -f provenance-manifest.json ]; then files+=(provenance-manifest.json); fi
           gh release upload atlas-${{ github.run_number }} "${files[@]}" --clobber
       # An automatic publish (a push to a stable branch) is only for the newest commit. If a newer commit has landed while this one was building,
       # this APK is out of date: it stays available as the build file, but is not published as the latest release (the newer commit's own run
@@ -595,7 +633,7 @@ jobs:
           set -euo pipefail
           test -f release-manifest.json
           test -f release-notes.md
-          if ! gh release create atlas-${{ github.run_number }} out/*.apk release-manifest.json release-notes.md --latest \
+          if ! gh release create atlas-${{ github.run_number }} out/*.apk release-manifest.json release-notes.md provenance-manifest.json --latest \
             --target ${{ github.sha }} --title "Atlantis build ${{ github.run_number }}" \
             --notes-file release-notes.md; then
             echo "::error title=Release not created::The APK was built, signed and checked, and is saved as the build file Atlas-apk on this run (kept 3 days). Creating the release was refused (HTTP 403 means this repository gives workflows read-only access). Set Settings > Actions > General > Workflow permissions to Read and write permissions, then re-run this job."
