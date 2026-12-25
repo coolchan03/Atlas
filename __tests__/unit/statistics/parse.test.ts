@@ -47,8 +47,8 @@ describe('parseDataText', () => {
   });
 
   it('bounds very large pasted tables', () => {
-    expect(parseDataText('x\n' + '1\n'.repeat(50001)).error).toMatch(/too many data rows/);
-    expect(parseDataText('x\n' + 'a'.repeat(2_000_001)).error).toMatch(/too large/);
+    expect(parseDataText(`x\n${'1\n'.repeat(50001)}`).error).toMatch(/too many data rows/);
+    expect(parseDataText(`x\n${'a'.repeat(2_000_001)}`).error).toMatch(/too large/);
   });
 });
 
