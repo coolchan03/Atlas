@@ -531,10 +531,11 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   // NBUG-08: use the loaded model's own GGUF metadata before any name or file-size guess.
   const remoteForBudget = remoteModelActive || !!deps.activeModelInfo?.isRemote;
   const suppliedMetadata = (deps.activeModel as { metadata?: ModelMetadataInput } | null | undefined)?.metadata;
-  const budgetModel = deps.activeModel && !remoteForBudget
-    ? { ...deps.activeModel, metadata: suppliedMetadata ?? llmService.getModelMetadata?.() ?? undefined }
+  const budgetModel = deps.activeModel
+    ? { ...deps.activeModel, metadata: suppliedMetadata ?? (!remoteForBudget ? llmService.getModelMetadata?.() : undefined) ?? undefined }
     : deps.activeModel;
-  // W04: tiny (<1B) and small (1-2B) local models get a compact tool budget; remote models are never capped.
+  // W04 / F13: tiny (<1B) and small (1-2B) models get a compact tool budget on local and remote backends.
+  // Remote models with metadata, a measured profile, a name or an override are capped; only unknown remote models stay full.
   const modelTier = modelTierFor(budgetModel, remoteForBudget);
   const fullAgentMode = !!conversation?.agentMode && modelTier === 'standard';
   // Native tool-calling of the ACTIVE LOCAL engine (llama Jinja support / LiteRT loaded), resolved

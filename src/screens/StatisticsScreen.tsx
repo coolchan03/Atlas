@@ -3,8 +3,9 @@
  * The numerical work runs locally through src/statistics; an AI can explain the output but cannot invent it.
  */
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View, type StyleProp, type TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -14,7 +15,8 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import { numericColumns, parseDataText, suggestColumns } from '../statistics/parse';
 import { runRegression } from '../statistics/fit';
-import type { MissingPolicy, RegressionResult } from '../statistics/types';
+import type { HoldoutMode, MissingPolicy, RegressionResult } from '../statistics/types';
+import { statisticsInputSignature } from '../statistics/inputSignature';
 import { saveStatisticsCsv, saveStatisticsXlsx } from '../statistics/exportFiles';
 import { StatisticsResults } from './StatisticsResults';
 
@@ -39,11 +41,112 @@ const ChoiceChip: React.FC<{ label: string; selected: boolean; onPress: () => vo
   );
 };
 
+interface SetupProps {
+  choices: string[];
+  candidates: string[];
+  target: string;
+  predictors: string[];
+  confidence: number;
+  missingPolicy: MissingPolicy;
+  includeIntercept: boolean;
+  robust: boolean;
+  foldsText: string;
+  holdoutText: string;
+  holdoutMode: HoldoutMode;
+  error: string;
+  inputStyle: StyleProp<TextStyle>;
+  onTarget: (name: string) => void;
+  onTogglePredictor: (name: string) => void;
+  onConfidence: (level: number) => void;
+  onMissing: (policy: MissingPolicy) => void;
+  onIntercept: (value: boolean) => void;
+  onRobust: (value: boolean) => void;
+  onFolds: (value: string) => void;
+  onHoldout: (value: string) => void;
+  onHoldoutMode: (mode: HoldoutMode) => void;
+  onRun: () => void;
+}
+
+/** Target, predictor and option cards, split out so the screen stays within the complexity limit. */
+const StatisticsSetup: React.FC<SetupProps> = (props) => {
+  const { colors } = useTheme();
+  const { choices, candidates, target, predictors, confidence, missingPolicy, includeIntercept, robust, foldsText, holdoutText, holdoutMode, error, inputStyle, onTarget, onTogglePredictor, onConfidence, onMissing, onIntercept, onRobust, onFolds, onHoldout, onHoldoutMode, onRun } = props;
+  return (
+    <>
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Text style={[styles.label, { color: colors.text }]}>TARGET (WHAT TO EXPLAIN)</Text>
+        <View style={styles.chips} testID="stats-targets">
+          {choices.map((name) => (
+            <ChoiceChip key={name} label={name} selected={target === name} onPress={() => onTarget(name)} testID={`stats-target-${name}`} />
+          ))}
+        </View>
+        <Text style={[styles.label, { color: colors.text }]}>PREDICTORS</Text>
+        <View style={styles.chips} testID="stats-predictors">
+          {candidates.map((name) => (
+            <ChoiceChip key={name} label={name} selected={predictors.includes(name)} onPress={() => onTogglePredictor(name)}
+              testID={`stats-predictor-${name}`} role="checkbox" />
+          ))}
+        </View>
+        {!candidates.length && <Text style={[styles.error, { color: colors.error }]}>This table needs at least two numeric columns: one target and one predictor.</Text>}
+        {!predictors.length && !!candidates.length && <Text style={[styles.error, { color: colors.error }]}>Choose at least one predictor.</Text>}
+      </View>
+
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Text style={[styles.label, { color: colors.text }]}>OPTIONS</Text>
+        <Text style={[styles.hint, { color: colors.textSecondary }]}>Confidence level</Text>
+        <View style={styles.chips}>
+          {CONFIDENCE_LEVELS.map((level) => (
+            <ChoiceChip key={level} label={`${level}%`} selected={confidence === level} onPress={() => onConfidence(level)} testID={`stats-confidence-${level}`} />
+          ))}
+        </View>
+        <Text style={[styles.hint, { color: colors.textSecondary }]}>Missing data</Text>
+        <View style={styles.chips}>
+          <ChoiceChip label="Use complete rows only" selected={missingPolicy === 'complete'} onPress={() => onMissing('complete')} testID="stats-missing-complete" />
+          <ChoiceChip label="Fill predictors with mean" selected={missingPolicy === 'mean'} onPress={() => onMissing('mean')} testID="stats-missing-mean" />
+        </View>
+        <View style={styles.switchRow}>
+          <Text style={[styles.switchLabel, { color: colors.text }]}>Include an intercept</Text>
+          <Switch value={includeIntercept} onValueChange={onIntercept} accessibilityLabel="Include an intercept" testID="stats-intercept" />
+        </View>
+        <View style={styles.switchRow}>
+          <Text style={[styles.switchLabel, { color: colors.text }]}>Robust errors (HC3)</Text>
+          <Switch value={robust} onValueChange={onRobust} accessibilityLabel="Use robust errors" testID="stats-robust" />
+        </View>
+        <View style={styles.numbers}>
+          <View style={styles.numberField}>
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>Cross-validation folds (0 off)</Text>
+            <TextInput value={foldsText} onChangeText={onFolds} keyboardType="number-pad" testID="stats-folds"
+              accessibilityLabel="Cross-validation folds" style={[inputStyle, styles.smallInput]} />
+          </View>
+          <View style={styles.numberField}>
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>Test rows held out (%)</Text>
+            <TextInput value={holdoutText} onChangeText={onHoldout} keyboardType="number-pad" testID="stats-holdout-input"
+              accessibilityLabel="Holdout share percent" style={[inputStyle, styles.smallInput]} />
+          </View>
+        </View>
+        <Text style={[styles.hint, { color: colors.textSecondary }]}>Rows used for holdout and cross-validation</Text>
+        <View style={styles.chips}>
+          <ChoiceChip label="Last rows" selected={holdoutMode === 'tail'} onPress={() => onHoldoutMode('tail')} testID="stats-holdout-tail" />
+          <ChoiceChip label="Random rows (fixed seed)" selected={holdoutMode === 'random'} onPress={() => onHoldoutMode('random')} testID="stats-holdout-random" />
+        </View>
+        <Text style={[styles.hint, { color: colors.textSecondary }]}>Missing predictor cells are filled from the training rows only in checks, so test rows cannot change the model.</Text>
+      </View>
+
+      <Button title="Run regression" onPress={onRun} disabled={!target || !predictors.length}
+        icon={<Icon name="play" size={16} color={colors.text} />} testID="stats-run" />
+      {!!error && <Text style={[styles.error, { color: colors.error }]} testID="stats-error">{error}</Text>}
+    </>
+  );
+};
+
 /** Statistics and regression screen. */
 export const StatisticsScreen: React.FC = () => {
   const { colors } = useTheme();
   const wide = useWideLayout(860);
-  const [dataText, setDataText] = useState('');
+  const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const handoffData = typeof route?.params?.dataText === 'string' ? route.params.dataText : '';
+  const [dataText, setDataText] = useState(handoffData);
   const [targetChoice, setTargetChoice] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[] | null>(null);
   const [includeIntercept, setIncludeIntercept] = useState(true);
@@ -52,7 +155,9 @@ export const StatisticsScreen: React.FC = () => {
   const [confidence, setConfidence] = useState<number>(95);
   const [foldsText, setFoldsText] = useState('5');
   const [holdoutText, setHoldoutText] = useState('20');
+  const [holdoutMode, setHoldoutMode] = useState<HoldoutMode>('tail');
   const [result, setResult] = useState<RegressionResult | null>(null);
+  const [resultSignature, setResultSignature] = useState('');
   const [error, setError] = useState('');
   const [exportNote, setExportNote] = useState('');
   const [exporting, setExporting] = useState<'csv' | 'xlsx' | null>(null);
@@ -68,25 +173,30 @@ export const StatisticsScreen: React.FC = () => {
   const defaultPredictors = numericChoices.length ? numericChoices : candidates;
   const predictors = (picked ?? defaultPredictors).filter((name) => name !== target && !!table?.columns.includes(name));
 
+  const inputState = { dataText, target: target ?? null, predictors, includeIntercept, missingPolicy, robust, confidence, foldsText, holdoutText, holdoutMode };
+  const currentSignature = statisticsInputSignature(inputState);
+  const stale = !!result && resultSignature !== currentSignature;
   const reset = (text: string) => {
     setDataText(text); setTargetChoice(null); setPicked(null);
-    setResult(null); setError(''); setExportNote('');
+    setResult(null); setResultSignature(''); setError(''); setExportNote('');
   };
   const togglePredictor = (name: string) => {
     setPicked(predictors.includes(name) ? predictors.filter((item) => item !== name) : [...predictors, name]);
   };
   const run = () => {
     if (!table) return;
+    const signature = statisticsInputSignature(inputState);
     const outcome = runRegression(table, {
       target, predictors, includeIntercept, missingPolicy,
       confidence: confidence / 100, robust,
       folds: Number(foldsText), holdoutPercent: Number(holdoutText),
+      holdoutMode, seed: 42,
     });
-    if (!outcome.ok) { setResult(null); setError(outcome.error); setExportNote(''); return; }
-    setError(''); setExportNote(''); setResult(outcome.result);
+    if (!outcome.ok) { setResult(null); setResultSignature(''); setError(outcome.error); setExportNote(''); return; }
+    setError(''); setExportNote(''); setResult(outcome.result); setResultSignature(signature);
   };
   const exportResult = async (kind: 'csv' | 'xlsx') => {
-    if (!result) return;
+    if (!result || stale) return;
     setExporting(kind); setExportNote('');
     try {
       const saved = kind === 'csv' ? await saveStatisticsCsv(result) : await saveStatisticsXlsx(result);
@@ -116,6 +226,7 @@ export const StatisticsScreen: React.FC = () => {
             style={[inputStyle, styles.dataInput]} testID="stats-data" accessibilityLabel="Data table" />
           <Button title="Use example data" variant="outline" size="small" onPress={() => reset(SAMPLE)} testID="stats-example"
             icon={<Icon name="file-text" size={16} color={colors.textSecondary} />} />
+          <Button title="Open Formula helper with this table" variant="outline" size="small" onPress={() => navigation.navigate('Formula', { sample: dataText })} disabled={!dataText.trim()} testID="stats-open-formula-button" />
           {!table && !!dataText.trim() && !!parsed.error && (
             <Text style={[styles.error, { color: colors.error }]} testID="stats-parse-error">{parsed.error}</Text>
           )}
@@ -127,67 +238,20 @@ export const StatisticsScreen: React.FC = () => {
         </View>
 
         {table && (
-          <>
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Text style={[styles.label, { color: colors.text }]}>TARGET (WHAT TO EXPLAIN)</Text>
-              <View style={styles.chips} testID="stats-targets">
-                {choices.map((name) => (
-                  <ChoiceChip key={name} label={name} selected={target === name} onPress={() => setTargetChoice(name)} testID={`stats-target-${name}`} />
-                ))}
-              </View>
-              <Text style={[styles.label, { color: colors.text }]}>PREDICTORS</Text>
-              <View style={styles.chips} testID="stats-predictors">
-                {candidates.map((name) => (
-                  <ChoiceChip key={name} label={name} selected={predictors.includes(name)} onPress={() => togglePredictor(name)}
-                    testID={`stats-predictor-${name}`} role="checkbox" />
-                ))}
-              </View>
-              {!candidates.length && <Text style={[styles.error, { color: colors.error }]}>This table needs at least two numeric columns: one target and one predictor.</Text>}
-              {!predictors.length && !!candidates.length && <Text style={[styles.error, { color: colors.error }]}>Choose at least one predictor.</Text>}
-            </View>
-
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Text style={[styles.label, { color: colors.text }]}>OPTIONS</Text>
-              <Text style={[styles.hint, { color: colors.textSecondary }]}>Confidence level</Text>
-              <View style={styles.chips}>
-                {CONFIDENCE_LEVELS.map((level) => (
-                  <ChoiceChip key={level} label={`${level}%`} selected={confidence === level} onPress={() => setConfidence(level)} testID={`stats-confidence-${level}`} />
-                ))}
-              </View>
-              <Text style={[styles.hint, { color: colors.textSecondary }]}>Missing data</Text>
-              <View style={styles.chips}>
-                <ChoiceChip label="Use complete rows only" selected={missingPolicy === 'complete'} onPress={() => setMissingPolicy('complete')} testID="stats-missing-complete" />
-                <ChoiceChip label="Fill predictors with mean" selected={missingPolicy === 'mean'} onPress={() => setMissingPolicy('mean')} testID="stats-missing-mean" />
-              </View>
-              <View style={styles.switchRow}>
-                <Text style={[styles.switchLabel, { color: colors.text }]}>Include an intercept</Text>
-                <Switch value={includeIntercept} onValueChange={setIncludeIntercept} accessibilityLabel="Include an intercept" testID="stats-intercept" />
-              </View>
-              <View style={styles.switchRow}>
-                <Text style={[styles.switchLabel, { color: colors.text }]}>Robust errors (HC3)</Text>
-                <Switch value={robust} onValueChange={setRobust} accessibilityLabel="Use robust errors" testID="stats-robust" />
-              </View>
-              <View style={styles.numbers}>
-                <View style={styles.numberField}>
-                  <Text style={[styles.hint, { color: colors.textSecondary }]}>Cross-validation folds (0 off)</Text>
-                  <TextInput value={foldsText} onChangeText={setFoldsText} keyboardType="number-pad" testID="stats-folds"
-                    accessibilityLabel="Cross-validation folds" style={[inputStyle, styles.smallInput]} />
-                </View>
-                <View style={styles.numberField}>
-                  <Text style={[styles.hint, { color: colors.textSecondary }]}>Test rows held out (%)</Text>
-                  <TextInput value={holdoutText} onChangeText={setHoldoutText} keyboardType="number-pad" testID="stats-holdout-input"
-                    accessibilityLabel="Holdout share percent" style={[inputStyle, styles.smallInput]} />
-                </View>
-              </View>
-            </View>
-
-            <Button title="Run regression" onPress={run} disabled={!target || !predictors.length}
-              icon={<Icon name="play" size={16} color={colors.text} />} testID="stats-run" />
-            {!!error && <Text style={[styles.error, { color: colors.error }]} testID="stats-error">{error}</Text>}
-          </>
+          <StatisticsSetup choices={choices} candidates={candidates} target={target} predictors={predictors} confidence={confidence}
+            missingPolicy={missingPolicy} includeIntercept={includeIntercept} robust={robust} foldsText={foldsText} holdoutText={holdoutText}
+            holdoutMode={holdoutMode} error={error} inputStyle={inputStyle} onTarget={setTargetChoice} onTogglePredictor={togglePredictor}
+            onConfidence={setConfidence} onMissing={setMissingPolicy} onIntercept={setIncludeIntercept} onRobust={setRobust}
+            onFolds={setFoldsText} onHoldout={setHoldoutText} onHoldoutMode={setHoldoutMode} onRun={run} />
         )}
 
-        {result && (
+        {stale && (
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="stats-stale">
+            <Text style={[styles.label, { color: colors.text }]}>Settings changed — rerun</Text>
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>An input or option changed after the last run. The old result is hidden and exports are disabled until you run the regression again.</Text>
+          </View>
+        )}
+        {result && !stale && (
           <StatisticsResults result={result} exportNote={exportNote} exporting={exporting}
             onExportCsv={() => { void exportResult('csv'); }} onExportXlsx={() => { void exportResult('xlsx'); }} />
         )}

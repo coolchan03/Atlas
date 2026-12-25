@@ -167,6 +167,58 @@ describe('edge cases and numerical stability', () => {
     expect(noCv.crossValidation).toBeNull();
   });
 
+  it('fills holdout and cross-validation missing cells from training rows only (EDGE-02)', () => {
+    // 6 rows with 34% holdout: 4 training rows, 2 tail test rows. If the huge test x values leaked into the mean,
+    // the missing training x would be filled with thousands and the held-out prediction would be far from 2*x.
+    const leaky = table(['x', 'y'], [[1, 2], ['', 4], [3, 6], [4, 8], [10000, 20002], [20000, 40002]]);
+    const fit = fitOls(leaky, { target: 'y', predictors: ['x'], folds: 0, holdoutPercent: 34, missingPolicy: 'mean' });
+    expect(fit.holdout?.trainN).toBe(4);
+    expect(fit.holdout?.testN).toBe(2);
+    expect(fit.holdout?.predictions.map((row) => row.sourceIndex)).toEqual([5, 6]);
+    expect(fit.holdout?.predictions[0].predicted).toBeCloseTo(20000 - 1 / 3, 4);
+    expect(fit.holdout?.predictions[1].predicted).toBeCloseTo(40000 - 1 / 3, 4);
+    expect(fit.warnings.some((line) => /training rows only/.test(line))).toBe(true);
+  });
+
+  it('supports fixed-seed random holdout rows and excludes missing targets before splitting', () => {
+    const linear = table(['x', 'y'], Array.from({ length: 12 }, (_, i) => [i + 1, 2 + 3 * (i + 1)]));
+    const run = (seed: number) => fitOls(linear, { target: 'y', predictors: ['x'], folds: 0, holdoutPercent: 25, holdoutMode: 'random', seed });
+    const first = run(42);
+    const again = run(42);
+    expect(first.holdout?.mode).toBe('random');
+    expect(first.holdout?.seed).toBe(42);
+    expect(first.holdout?.predictions).toHaveLength(3);
+    expect(first.holdout?.predictions.map((row) => row.sourceIndex)).toEqual(again.holdout?.predictions.map((row) => row.sourceIndex));
+    expect(new Set(first.holdout?.predictions.map((row) => row.sourceIndex)).size).toBe(3);
+    expect(first.holdout?.predictions.map((row) => row.sourceIndex)).not.toEqual([10, 11, 12]);
+    expect(first.warnings.some((line) => /fixed-seed random shuffle \(seed 42\)/.test(line))).toBe(true);
+    const cv = fitOls(linear, { target: 'y', predictors: ['x'], folds: 5, holdoutMode: 'random', seed: 7 });
+    expect(cv.crossValidation?.predictions).toHaveLength(12);
+    expect(cv.crossValidation?.rmse).toBeLessThan(1e-8);
+    expect(cv.warnings.some((line) => /fixed-seed random row order \(seed 7\)/.test(line))).toBe(true);
+    expect(cv.interpretation.join('\n')).toMatch(/fixed-seed random order \(seed 7\)/);
+
+    const withMissingTarget = table(['x', 'y'], [[1, 2], [2, 4], [3, 6], [4, 8], [5, 10], [6, 12], [7, '']]);
+    const missing = fitOls(withMissingTarget, { target: 'y', predictors: ['x'], folds: 0, holdoutPercent: 34, missingPolicy: 'mean' });
+    expect(missing.droppedRows).toBe(1);
+    expect(missing.holdout?.trainN).toBe(4);
+    expect(missing.holdout?.predictions.map((row) => row.sourceIndex)).toEqual([5, 6]);
+    expect(missing.warnings.some((line) => /missing target value are excluded before/.test(line))).toBe(true);
+  });
+
+  it('discloses weak spots in the plain-English interpretation (F27)', () => {
+    const text = fitOls(known, { target: 'y', predictors: ['x'], folds: 0 }).interpretation.join('\n');
+    expect(text).toContain('one unit of its pasted column');
+    expect(text).toContain('not proof that changing a predictor causes');
+    expect(text).toContain('A small p-value does not mean the effect is large');
+    expect(text).toContain('Do not add or remove predictors only to raise R²');
+    expect(text).toContain('With only 5 rows');
+    const correlatedRows = [[1, 1.01, 4], [2, 1.99, 7], [3, 3.02, 10], [4, 3.98, 13], [5, 5.01, 16], [6, 6.02, 19], [7, 6.97, 22], [8, 8.01, 25], [9, 9.0, 28], [10, 10.02, 31]];
+    const correlated = fitOls(table(['a', 'b', 'y'], correlatedRows), { target: 'y', predictors: ['a', 'b'], folds: 0 });
+    expect(correlated.interpretation.join('\n')).toContain('Interpret them together');
+    expect(correlated.warnings.join('\n')).not.toMatch(/improve R/i);
+  });
+
   it('returns readable errors for bad input', () => {
     expect(runRegression(known, { target: 'missing', predictors: ['x'] })).toEqual({ ok: false, error: 'The target column "missing" is not in the table.' });
     expect(runRegression(known, { target: 'y', predictors: [] }).ok).toBe(false);

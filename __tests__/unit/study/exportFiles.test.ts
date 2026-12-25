@@ -27,12 +27,15 @@ describe('study file export', () => {
   it('makes a safe file name', () => {
     expect(safeFileName('Formula sheet: motion/forces?', 'md')).toBe('Formula sheet motion forces.md');
     expect(safeFileName('???', 'pptx')).toBe('Atlantis study.pptx');
+    expect(safeFileName('Résumé — 履歴書', 'pdf')).toBe('Résumé — 履歴書.pdf');
+    expect(safeFileName('Report: Q4 <final>', 'md')).toBe('Report Q4 final.md');
+    expect(safeFileName('...', 'txt')).toBe('Atlantis study.txt');
   });
 
   it('saves through the picker and removes its cache copy', async () => {
     (saveDocuments as jest.Mock).mockResolvedValueOnce([{ name: 'Sheet.md' }]);
-    expect(await saveMarkdown('Sheet.md', 'hello')).toBe('Sheet.md');
-    expect(RNFS.writeFile).toHaveBeenCalledWith(expect.stringContaining('Sheet.md'), 'hello', 'utf8');
+    expect(await saveMarkdown('Résumé.md', 'hello')).toBe('Sheet.md');
+    expect(RNFS.writeFile).toHaveBeenCalledWith(expect.stringContaining('Résumé.md'), 'hello', 'utf8');
     expect(RNFS.unlink).toHaveBeenCalled();
   });
 

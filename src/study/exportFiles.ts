@@ -10,9 +10,14 @@ import type { Source, StudyResult } from './engine';
 const MIME_MARKDOWN = 'text/markdown';
 export const MIME_PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
-/** A file name that is safe on every file system and short enough to read. */
+/** A file name that is safe on every file system, keeps non-English letters, and is short enough to read. */
 export function safeFileName(title: string, extension: string): string {
-  const base = title.replace(/[^A-Za-z0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlantis study';
+  const cleaned = title.normalize('NFC')
+    .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[. ]+$/g, '');
+  const base = Array.from(cleaned).slice(0, 60).join('').trim().replace(/[. ]+$/g, '') || 'Atlantis study';
   return `${base}.${extension}`;
 }
 

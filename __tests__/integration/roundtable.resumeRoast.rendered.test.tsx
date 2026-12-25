@@ -1,6 +1,12 @@
 /** Resume Roast intake: choosing a saved resume, adding posting and dated evidence, then starting with local context. */
 import { installNativeBoundary, requireRTL } from '../harness/nativeBoundary';
 
+jest.mock('@react-native-documents/picker', () => ({
+  pick: jest.fn(), keepLocalCopy: jest.fn(),
+  types: { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', plainText: 'text/plain' },
+  isErrorWithCode: (e: any) => !!e?.code, errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' },
+}));
+
 const prompts: string[] = [];
 jest.mock('../../src/roundtable/localModel', () => ({
   defaultRoundtableModel: () => 'test-model',
@@ -104,4 +110,47 @@ it('selects a saved resume and cover letter, adds posting and dated evidence, an
   expect(prompts[0]).toContain('RESUME ROAST INTAKE');
   expect(prompts[0]).not.toContain('Secret Profile Name');
   view.unmount();
+}, 30000);
+
+it('attaches a resume directly without leaving Resume Roast and restores the saved draft after remounting (F16)', async () => {
+  installNativeBoundary({ fs: true });
+  const { useResumeFiles } = require('../../src/resume/resumeStore');
+  useResumeFiles.setState({ files: [], inUseId: null });
+  const AsyncStorage = require('@react-native-async-storage/async-storage');
+  await AsyncStorage.clear();
+  const picker = require('@react-native-documents/picker');
+  picker.pick.mockResolvedValueOnce([{ uri: 'file:///phone/Ada.pdf', name: 'Ada_Lovelace_CV.pdf', type: 'application/pdf', size: 900 }]);
+  picker.keepLocalCopy.mockResolvedValueOnce([{ status: 'success', localUri: 'file:///docs/Ada_Lovelace_CV.pdf' }]);
+  const { documentService } = require('../../src/services/documentService');
+  jest.spyOn(documentService, 'processDocumentFromPath').mockResolvedValueOnce({
+    id: 'd1', type: 'document', uri: 'file:///docs/Ada_Lovelace_CV.pdf', fileName: 'Ada_Lovelace_CV.pdf', textContent: RESUME,
+  });
+  const { useRoundtables } = require('../../src/roundtable/store');
+  useRoundtables.setState({ sessions: [] });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { RoundtableScreen } = require('../../src/roundtable/RoundtableScreen');
+  const first = rtl.render(React.createElement(RoundtableScreen));
+  rtl.fireEvent.press(first.getByTestId('roundtable-format-resume-roast'));
+  await rtl.waitFor(() => expect(first.getByTestId('resume-roast-attach')).toBeTruthy());
+  expect(first.getByTestId('resume-roast-no-resume')).toBeTruthy();
+  await rtl.act(async () => { rtl.fireEvent.press(first.getByTestId('resume-roast-attach')); });
+  await rtl.waitFor(() => expect(useResumeFiles.getState().files).toHaveLength(1));
+  const savedId = useResumeFiles.getState().files[0].id;
+  expect(useResumeFiles.getState().files[0].kind).toBe('cv');
+  await rtl.waitFor(() => expect(first.getByTestId(`resume-roast-resume-${savedId}`).props.accessibilityState.selected).toBe(true));
+  expect(first.getByTestId('roundtable-setup')).toBeTruthy(); // stayed in the Roundtable setup
+  rtl.fireEvent.changeText(first.getByTestId('resume-roast-posting'), POSTING);
+  rtl.fireEvent.changeText(first.getByTestId('resume-roast-pay'), 'At least 62,000');
+  rtl.fireEvent.press(first.getByTestId('resume-roast-level-mid-level'));
+  await rtl.act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+  first.unmount();
+
+  const second = rtl.render(React.createElement(RoundtableScreen));
+  rtl.fireEvent.press(second.getByTestId('roundtable-format-resume-roast'));
+  await rtl.waitFor(() => expect(second.getByTestId('resume-roast-posting').props.value).toBe(POSTING));
+  expect(second.getByTestId('resume-roast-pay').props.value).toBe('At least 62,000');
+  expect(second.getByTestId(`resume-roast-resume-${savedId}`).props.accessibilityState.selected).toBe(true);
+  expect(second.getByTestId('resume-roast-level-mid-level').props.accessibilityState.selected).toBe(true);
+  second.unmount();
 }, 30000);

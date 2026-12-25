@@ -26,6 +26,8 @@ export interface Step {
   reviews?: string;
 }
 
+export type { RequiredPoint } from './requiredPoints';
+
 export interface RoundtableFormat {
   id: string;
   label: string;

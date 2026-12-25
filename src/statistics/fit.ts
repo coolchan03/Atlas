@@ -3,9 +3,15 @@ import { fitCore, predictWithBeta, type CoreFit, type CoreOptions } from './core
 import { interpretRegression } from './interpret';
 import { parseNumberCell } from './parse';
 import type {
-  CrossValidationResult, DataTable, HoldoutResult, MissingPolicy, PredictionRow, RegressionOptions,
+  CrossValidationResult, DataTable, HoldoutMode, HoldoutResult, MissingPolicy, PredictionRow, RegressionOptions,
   RegressionOutcome, RegressionResult, RowDiagnostic,
 } from './types';
+
+interface RawRow {
+  sourceIndex: number;
+  y: number;
+  xs: Array<number | null>;
+}
 
 interface Prepared {
   y: number[];
@@ -14,6 +20,11 @@ interface Prepared {
   nOriginal: number;
   droppedRows: number;
   imputed: Record<string, number>;
+}
+
+interface RawRows {
+  rows: RawRow[];
+  nOriginal: number;
 }
 
 interface NormalizedOptions {
@@ -25,6 +36,8 @@ interface NormalizedOptions {
   robust: boolean;
   folds: number;
   holdoutPercent: number;
+  holdoutMode: HoldoutMode;
+  seed: number;
 }
 
 function checkedColumns(table: DataTable, options: RegressionOptions): { target: string; predictors: string[] } {
@@ -40,7 +53,9 @@ function checkedColumns(table: DataTable, options: RegressionOptions): { target:
   return { target, predictors };
 }
 
-function checkedNumbers(options: RegressionOptions): { missingPolicy: MissingPolicy; confidence: number; folds: number; holdoutPercent: number } {
+function checkedNumbers(options: RegressionOptions): {
+  missingPolicy: MissingPolicy; confidence: number; folds: number; holdoutPercent: number; holdoutMode: HoldoutMode; seed: number;
+} {
   const missingPolicy = options.missingPolicy ?? 'complete';
   if (missingPolicy !== 'complete' && missingPolicy !== 'mean') throw new Error('Unknown missing-data policy.');
   const confidence = options.confidence ?? 0.95;
@@ -49,7 +64,11 @@ function checkedNumbers(options: RegressionOptions): { missingPolicy: MissingPol
   if (!Number.isInteger(folds) || (folds !== 0 && (folds < 2 || folds > 10))) throw new Error('Cross-validation folds must be 0 (off) or a whole number from 2 to 10.');
   const holdoutPercent = options.holdoutPercent ?? 0;
   if (!(holdoutPercent >= 0 && holdoutPercent <= 80)) throw new Error('Holdout share must be between 0% and 80%.');
-  return { missingPolicy, confidence, folds, holdoutPercent };
+  const holdoutMode = options.holdoutMode ?? 'tail';
+  if (holdoutMode !== 'tail' && holdoutMode !== 'random') throw new Error('Unknown holdout row order.');
+  const seed = options.seed ?? 42;
+  if (!Number.isInteger(seed)) throw new Error('The shuffle seed must be a whole number.');
+  return { missingPolicy, confidence, folds, holdoutPercent, holdoutMode, seed };
 }
 
 function normalizeOptions(table: DataTable, options: RegressionOptions): NormalizedOptions {
@@ -66,77 +85,64 @@ function readCell(raw: string | undefined, column: string, rowNumber: number): n
   return value;
 }
 
-function prepareData(table: DataTable, options: NormalizedOptions): Prepared {
+/**
+ * Reads rows and keeps only the rows eligible for analysis. Rows with a missing target value are excluded
+ * before any split. With the complete-row policy, rows with a missing predictor are excluded here too.
+ * With mean filling, missing predictor cells stay null here so each training split computes its own means.
+ */
+function readRawRows(table: DataTable, options: NormalizedOptions): RawRows {
   const targetIndex = table.columns.indexOf(options.target);
   const predictorIndexes = options.predictors.map((name) => table.columns.indexOf(name));
-  const rawRows = table.rows.map((row, index) => ({
+  const parsed = table.rows.map((row, index) => ({
     sourceIndex: index + 1,
     y: readCell(row[targetIndex], options.target, index + 1),
     xs: predictorIndexes.map((columnIndex) => readCell(row[columnIndex], table.columns[columnIndex], index + 1)),
   }));
-  const withTarget = rawRows.filter((row) => row.y !== null);
-  let kept = withTarget;
-  const imputed: Record<string, number> = {};
-  if (options.missingPolicy === 'complete') {
-    kept = withTarget.filter((row) => row.xs.every((value) => value !== null));
-  } else {
-    const means = options.predictors.map((name, index) => {
-      const values = withTarget.map((row) => row.xs[index]).filter((value): value is number => value !== null);
-      if (!values.length) throw new Error(`Predictor "${name}" has no numeric values to fill missing cells with.`);
-      return values.reduce((total, value) => total + value, 0) / values.length;
+  const withTarget = parsed.filter((row): row is RawRow => row.y !== null);
+  const rows = options.missingPolicy === 'complete'
+    ? withTarget.filter((row) => row.xs.every((value) => value !== null))
+    : withTarget;
+  return { rows, nOriginal: table.rows.length };
+}
+
+/**
+ * Computes predictor means from the training rows only and fills missing predictor cells in both the training
+ * rows and any held-out rows. Test rows never influence these means.
+ */
+function imputeFromTraining(rows: RawRow[], options: NormalizedOptions): { y: number[]; xRows: number[][]; means: number[] } {
+  const means = options.predictors.map((name, index) => {
+    const values = rows.map((row) => row.xs[index]).filter((value): value is number => value !== null);
+    if (!values.length) throw new Error(`Predictor "${name}" has no numeric values to fill missing cells with.`);
+    return values.reduce((total, value) => total + value, 0) / values.length;
+  });
+  const fill = (row: RawRow): number[] => row.xs.map((value, index) => (value === null ? means[index] : value));
+  return { y: rows.map((row) => row.y), xRows: rows.map(fill), means };
+}
+
+function countImputed(rows: RawRow[], predictors: string[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    row.xs.forEach((value, index) => {
+      if (value === null) counts[predictors[index]] = (counts[predictors[index]] ?? 0) + 1;
     });
-    options.predictors.forEach((name) => { imputed[name] = 0; });
-    kept = withTarget.map((row) => ({
-      ...row,
-      xs: row.xs.map((value, column) => {
-        if (value !== null) return value;
-        imputed[options.predictors[column]] += 1;
-        return means[column];
-      }),
-    }));
   }
-  if (!kept.length) {
+  return Object.fromEntries(Object.entries(counts).filter(([, count]) => count > 0));
+}
+
+function prepareMain(raw: RawRows, options: NormalizedOptions): Prepared {
+  if (!raw.rows.length) {
     throw new Error(options.missingPolicy === 'complete'
       ? 'No complete rows remain. Choose another missing-data policy or fill in the missing values.'
       : 'No rows have a numeric target value.');
   }
+  const { y, xRows } = imputeFromTraining(raw.rows, options);
   return {
-    y: kept.map((row) => row.y as number),
-    xRows: kept.map((row) => row.xs as number[]),
-    sourceIndices: kept.map((row) => row.sourceIndex),
-    nOriginal: table.rows.length,
-    droppedRows: table.rows.length - kept.length,
-    imputed: Object.fromEntries(Object.entries(imputed).filter(([, count]) => count > 0)),
+    y, xRows,
+    sourceIndices: raw.rows.map((row) => row.sourceIndex),
+    nOriginal: raw.nOriginal,
+    droppedRows: raw.nOriginal - raw.rows.length,
+    imputed: options.missingPolicy === 'mean' ? countImputed(raw.rows, options.predictors) : {},
   };
-}
-
-function crossValidate(prepared: Prepared, options: NormalizedOptions): { value: CrossValidationResult | null; warning: string } {
-  const { folds, predictors, includeIntercept, confidence, robust, target } = options;
-  if (folds === 0) return { value: null, warning: '' };
-  const n = prepared.y.length;
-  const terms = predictors.length + (includeIntercept ? 1 : 0);
-  const largestTestFold = Math.ceil(n / folds);
-  if (folds < 2 || n - largestTestFold <= terms) {
-    return { value: null, warning: `Not enough rows for ${folds}-fold cross-validation (${n} rows for ${terms} terms).` };
-  }
-  const coreOptions: CoreOptions = { names: predictors, includeIntercept, confidence, robust };
-  const predictions: PredictionRow[] = [];
-  try {
-    for (let fold = 0; fold < folds; fold += 1) {
-      const train: number[] = [];
-      const test: number[] = [];
-      for (let i = 0; i < n; i += 1) (i % folds === fold ? test : train).push(i);
-      if (!test.length) continue;
-      const fitted = fitCore(train.map((i) => prepared.y[i]), train.map((i) => prepared.xRows[i]), coreOptions);
-      for (const index of test) {
-        const predicted = predictWithBeta(fitted.beta, includeIntercept, prepared.xRows[index]);
-        predictions.push({ sourceIndex: prepared.sourceIndices[index], observed: prepared.y[index], predicted, residual: prepared.y[index] - predicted });
-      }
-    }
-  } catch (error) {
-    return { value: null, warning: `Cross-validation did not run for ${target}: ${error instanceof Error ? error.message : String(error)}` };
-  }
-  return { value: { folds, ...predictionMetrics(predictions), predictions }, warning: '' };
 }
 
 function predictionMetrics(predictions: PredictionRow[]): { rmse: number; mae: number; rSquared: number | null } {
@@ -152,26 +158,85 @@ function predictionMetrics(predictions: PredictionRow[]): { rmse: number; mae: n
   };
 }
 
-function holdoutCheck(prepared: Prepared, options: NormalizedOptions): HoldoutResult | null {
-  const { holdoutPercent, predictors, includeIntercept, confidence, robust } = options;
+/** Deterministic Fisher-Yates shuffle order for fixed-seed checks. */
+export function seededOrder(length: number, seed: number): number[] {
+  const order = Array.from({ length }, (_, index) => index);
+  let state = (Number(seed) >>> 0) || 1;
+  const next = (): number => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = order.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(next() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+/** Fits on the training rows only, fills their missing cells with training means, and predicts the test rows. */
+function fitSplitPredictions({ rows, trainIndexes, testIndexes, options }: { rows: RawRow[]; trainIndexes: number[]; testIndexes: number[]; options: NormalizedOptions }): PredictionRow[] {
+  const trainRows = trainIndexes.map((index) => rows[index]);
+  const testRows = testIndexes.map((index) => rows[index]);
+  const trained = imputeFromTraining(trainRows, options);
+  const coreOptions: CoreOptions = {
+    names: options.predictors, includeIntercept: options.includeIntercept,
+    confidence: options.confidence, robust: options.robust,
+  };
+  const fitted = fitCore(trained.y, trained.xRows, coreOptions);
+  return testRows.map((row) => {
+    const xs = row.xs.map((value, index) => (value === null ? trained.means[index] : value)) as number[];
+    const predicted = predictWithBeta(fitted.beta, options.includeIntercept, xs);
+    return { sourceIndex: row.sourceIndex, observed: row.y, predicted, residual: row.y - predicted };
+  });
+}
+
+function crossValidate(raw: RawRows, options: NormalizedOptions): { value: CrossValidationResult | null; warning: string } {
+  const { folds, predictors, includeIntercept, target } = options;
+  if (folds === 0) return { value: null, warning: '' };
+  const n = raw.rows.length;
+  const terms = predictors.length + (includeIntercept ? 1 : 0);
+  const largestTestFold = Math.ceil(n / folds);
+  if (folds < 2 || n - largestTestFold <= terms) {
+    return { value: null, warning: `Not enough rows for ${folds}-fold cross-validation (${n} rows for ${terms} terms).` };
+  }
+  const order = options.holdoutMode === 'random' ? seededOrder(n, options.seed) : Array.from({ length: n }, (_, i) => i);
+  const predictions: PredictionRow[] = [];
+  try {
+    for (let fold = 0; fold < folds; fold += 1) {
+      const train: number[] = [];
+      const test: number[] = [];
+      order.forEach((rowIndex, position) => (position % folds === fold ? test : train).push(rowIndex));
+      if (!test.length) continue;
+      predictions.push(...fitSplitPredictions({ rows: raw.rows, trainIndexes: train, testIndexes: test, options }));
+    }
+  } catch (error) {
+    return { value: null, warning: `Cross-validation did not run for ${target}: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  return { value: { folds, ...predictionMetrics(predictions), predictions, mode: options.holdoutMode, ...(options.holdoutMode === 'random' ? { seed: options.seed } : {}) }, warning: '' };
+}
+
+function holdoutCheck(raw: RawRows, options: NormalizedOptions): HoldoutResult | null {
+  const { holdoutPercent, predictors, includeIntercept } = options;
   if (holdoutPercent <= 0) return null;
-  const n = prepared.y.length;
+  const n = raw.rows.length;
   const testN = Math.max(1, Math.round((n * holdoutPercent) / 100));
   const trainN = n - testN;
   const terms = predictors.length + (includeIntercept ? 1 : 0);
   if (trainN <= terms) {
     throw new Error(`With ${n} rows, a ${holdoutPercent}% holdout leaves ${trainN} training rows for ${terms} terms. Lower the holdout share or add rows.`);
   }
-  const train = Array.from({ length: trainN }, (_, i) => i);
-  const fitted = fitCore(train.map((i) => prepared.y[i]), train.map((i) => prepared.xRows[i]), {
-    names: predictors, includeIntercept, confidence, robust,
-  });
-  const predictions: PredictionRow[] = [];
-  for (let i = trainN; i < n; i += 1) {
-    const predicted = predictWithBeta(fitted.beta, includeIntercept, prepared.xRows[i]);
-    predictions.push({ sourceIndex: prepared.sourceIndices[i], observed: prepared.y[i], predicted, residual: prepared.y[i] - predicted });
-  }
-  return { trainN, testN, ...predictionMetrics(predictions), predictions };
+  const order = options.holdoutMode === 'random' ? seededOrder(n, options.seed) : Array.from({ length: n }, (_, i) => i);
+  const train = order.slice(0, trainN);
+  const test = order.slice(trainN);
+  const predictions = fitSplitPredictions({ rows: raw.rows, trainIndexes: train, testIndexes: test, options }).sort((a, b) => a.sourceIndex - b.sourceIndex);
+  return {
+    trainN, testN, ...predictionMetrics(predictions), predictions,
+    mode: options.holdoutMode,
+    ...(options.holdoutMode === 'random' ? { seed: options.seed } : {}),
+  };
 }
 
 function buildRows(prepared: Prepared, core: CoreFit): RowDiagnostic[] {
@@ -217,7 +282,10 @@ function collectWarnings(input: WarningInput): string[] {
   const filled = Object.entries(prepared.imputed);
   if (filled.length) {
     const details = filled.map(([name, count]) => [name, ' (', count, ')'].join('')).join(', ');
-    warnings.push(`Filled missing predictor values with the column mean: ${details}.`);
+    const trainOnly = options.folds > 0 || options.holdoutPercent > 0
+      ? ' For holdout and cross-validation, the means are computed from the training rows only.'
+      : '';
+    warnings.push(`Filled missing predictor values with the column mean: ${details}.${trainOnly}`);
   }
   if (prepared.y.length < 10) warnings.push(`Only ${prepared.y.length} rows were used; the estimates may be unstable.`);
   const flagged = rows.filter((row) => row.outlier || row.highLeverage).length;
@@ -227,20 +295,28 @@ function collectWarnings(input: WarningInput): string[] {
     warnings.push(`${flagged} ${noun} flagged for a large residual or high influence. Check ${check} before using the model.`);
   }
   if (cvWarning) warnings.push(cvWarning);
-  if (options.folds > 0 && cvRan) warnings.push('Cross-validation folds are assigned by row order (row 1, row 2, ... repeating).');
+  if (options.folds > 0 && cvRan) {
+    warnings.push(options.holdoutMode === 'random'
+      ? `Cross-validation folds and holdout use a fixed-seed random row order (seed ${options.seed}).`
+      : 'Cross-validation folds are assigned by row order (row 1, row 2, ... repeating).');
+  } else if (options.holdoutPercent > 0 && options.holdoutMode === 'random') {
+    warnings.push(`Holdout rows were chosen with a fixed-seed random shuffle (seed ${options.seed}).`);
+  }
+  warnings.push('Rows with a missing target value are excluded before the holdout and cross-validation splits.');
   return warnings;
 }
 
 function fitRegression(table: DataTable, rawOptions: RegressionOptions): RegressionResult {
   const options = normalizeOptions(table, rawOptions);
-  const prepared = prepareData(table, options);
+  const raw = readRawRows(table, options);
+  const prepared = prepareMain(raw, options);
   const core = fitCore(prepared.y, prepared.xRows, {
     names: options.predictors, includeIntercept: options.includeIntercept,
     confidence: options.confidence, robust: options.robust,
   });
   const rows = buildRows(prepared, core);
-  const holdout = holdoutCheck(prepared, options);
-  const cv = crossValidate(prepared, options);
+  const holdout = holdoutCheck(raw, options);
+  const cv = crossValidate(raw, options);
   const warnings = collectWarnings({ prepared, options, core, rows, cvWarning: cv.warning, cvRan: cv.value !== null });
   const charts = {
     actualVsFitted: rows.map((row) => ({ x: row.fitted, y: row.observed })),

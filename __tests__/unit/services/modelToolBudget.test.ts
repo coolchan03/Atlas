@@ -29,7 +29,10 @@ describe('local model tool budget (W04)', () => {
     expect(modelTierFor({ name: 'Unknown', fileSize: 400_000_000 })).toBe('tiny');
     expect(modelTierFor({ name: 'Unknown', fileSize: 1_500_000_000 })).toBe('small');
     expect(modelTierFor({ name: 'Unknown', fileSize: 4_000_000_000 })).toBe('standard');
-    expect(modelTierFor({ name: 'SmolLM2-135M' }, true)).toBe('standard');
+    expect(modelTierFor({ name: 'SmolLM2-135M' }, true)).toBe('tiny');
+    expect(modelTierFor({ name: 'Qwen2.5-0.5B' }, true)).toBe('tiny');
+    expect(modelTierFor({ name: 'Qwen2.5-1.5B' }, true)).toBe('small');
+    expect(modelTierFor({ name: 'Unknown remote model' }, true)).toBe('standard');
   });
 
   it('gives tiny models zero tools by default and only one safe explicit tool', () => {
@@ -47,7 +50,9 @@ describe('local model tool budget (W04)', () => {
     expect(limitToolsForModel({ tools, model: small }).tools).toEqual(['web_search', 'calculator', 'get_current_datetime']);
     expect(limitToolsForModel({ tools, model: small, explicitToolId: 'read_file' }).tools).toEqual(['read_file', 'web_search', 'calculator']);
     expect(limitToolsForModel({ tools, model: { name: 'Llama-3-8B' } }).tools).toEqual(tools);
-    expect(limitToolsForModel({ tools, model: small, remote: true }).tools).toEqual(tools);
+    expect(limitToolsForModel({ tools, model: small, remote: true }).tools).toEqual(['web_search', 'calculator', 'get_current_datetime']);
+    expect(limitToolsForModel({ tools, model: { name: 'Qwen2.5-0.5B' }, remote: true }).tools).toEqual([]);
+    expect(limitToolsForModel({ tools, model: { name: 'Unknown remote model' }, remote: true }).tools).toEqual(tools);
   });
 
   it('uses GGUF metadata and overrides before the file name, while never adding tools', () => {

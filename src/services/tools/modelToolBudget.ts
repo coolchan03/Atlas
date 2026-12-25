@@ -2,7 +2,9 @@
  * Local model tool budget (audit W04, NBUG-08). Tiny (<1B) and small (1-2B) models lose quality
  * and speed when many tool schemas are sent. The tier comes from modelProfile: an explicit
  * override, then GGUF metadata, then a measured profile, then a name/file-name guess, then file size.
- * Remote models are never capped. The tier only trims tool descriptions; permission gates stay separate.
+ * Remote models are capped by the same evidence when their size is known (metadata, measured profile, name or
+ * override); only an unknown remote model keeps the full standard budget. The tier only trims tool descriptions;
+ * permission gates stay separate.
  */
 import {
   getSessionModelTierOverride, modelProfileKey, resolveModelProfile, setSessionModelTierOverride,

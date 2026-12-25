@@ -194,9 +194,14 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   const frameDir = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-'));
   const diskfs = { real: (v) => path.join(frameDir, v) };
   const only = await screenFrame(fakeElectron, diskfs, { previewOnly: true });
-  assert.deepStrictEqual(only, { preview: 'data:image/png;base64,AAA' });
+  assert.strictEqual(only.preview, 'data:image/png;base64,AAA');
+  assert.strictEqual(only.displayId, 1);
+  assert.strictEqual(only.dpi, 96);
+  assert.deepStrictEqual(only.origin, { x: 0, y: 0 });
+  assert.deepStrictEqual(only.displayPhysical, { x: 0, y: 0, w: 2560, h: 1440 });
   const frame = await screenFrame(fakeElectron, diskfs, {});
   assert.match(frame.path, /^\/atlas\/cache\/live-frames\/screen-\d+\.jpg$/);
+  assert.strictEqual(frame.displayId, 1);
   assert.strictEqual(fs.readFileSync(diskfs.real(frame.path), 'utf8'), 'jpeg');
 
   // A look captures the display that holds the active window, and reports its physical rectangle and origin.
@@ -211,6 +216,21 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   };
   const shotDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shots-'));
   const captureDisk = { real: (v) => path.join(shotDir, v) };
+  // A shared screen frame must name the chosen display when more than one monitor exists (F09).
+  const { listDisplays } = require('../lib/extras.cjs');
+  const listed = listDisplays(captureElectron);
+  assert.strictEqual(listed.length, 2);
+  assert.strictEqual(listed[0].primary, true);
+  assert.strictEqual(listed[1].label, 'Display 2');
+  assert.deepStrictEqual(listed[1].physical, { x: -1280, y: 0, w: 1280, h: 1024 });
+  await assert.rejects(screenFrame(captureElectron, captureDisk, { previewOnly: true }), (e) => e.code === 'DISPLAY_REQUIRED');
+  await assert.rejects(screenFrame(captureElectron, captureDisk, { previewOnly: true, displayId: 99 }), (e) => e.code === 'DISPLAY_NOT_FOUND');
+  const chosen = await screenFrame(captureElectron, captureDisk, { previewOnly: true, displayId: 2 });
+  assert.strictEqual(chosen.displayId, 2);
+  assert.deepStrictEqual(chosen.origin, { x: -1280, y: 0 });
+  // A source list that lacks the chosen display never falls back to the other monitor.
+  const wrongSource = { ...captureElectron, desktopCapturer: { getSources: async () => [{ display_id: '1', thumbnail: thumb }] } };
+  assert.strictEqual(await screenFrame(wrongSource, captureDisk, { previewOnly: true, displayId: 2 }), null);
   const cap = await captureScreen(captureElectron, captureDisk, { windowBounds: { x: -1000, y: 100, w: 600, h: 400 } });
   assert.strictEqual(cap.displayId, 2);
   assert.deepStrictEqual(cap.displayPhysical, { x: -1280, y: 0, w: 1280, h: 1024 });

@@ -2,8 +2,9 @@
 /**
  * Consent-gated local OCR components for Windows. Native Windows.Media.Ocr stays first choice; this module only
  * defines the honest provisioning contract for an optional signed local package. It never downloads without
- * explicit consent, verifies size and SHA-256, caches the verified files for offline use and reports clearly when
- * no signed package is bundled or the network is unavailable. No screenshot or text ever leaves the PC.
+ * explicit consent, verifies the marker, binary presence, size and SHA-256, caches verified files for offline use
+ * and reports clearly when no signed package is bundled, the cache is corrupt or no engine loader can prove the
+ * cached engine runs. No screenshot or text ever leaves the PC.
  */
 const crypto = require('node:crypto');
 const fsDefault = require('node:fs');
@@ -11,12 +12,96 @@ const pathDefault = require('node:path');
 
 const DEFAULT_MANIFEST = Object.freeze([]);
 
-function status({ probe, cacheDir, manifest = DEFAULT_MANIFEST, fs = fsDefault, path = pathDefault, engineId } = {}) {
+function sha256(buffer) {
+  return crypto.createHash('sha256').update(buffer).digest('hex');
+}
+
+function wantedEntry(manifest, engineId) {
   const packages = Array.isArray(manifest) ? manifest : [];
   const wanted = engineId || (packages[0] && packages[0].id) || '';
-  const entry = packages.find((p) => p && p.id === wanted);
-  const cacheFile = entry && cacheDir ? path.join(cacheDir, `${entry.id}.json`) : null;
-  const cached = !!(entry && cacheFile && fs.existsSync(cacheFile));
+  return packages.find((p) => p && p.id === wanted) || null;
+}
+
+function cachePaths(entry, cacheDir, path) {
+  return {
+    marker: path.join(cacheDir, `${entry.id}.json`),
+    binary: path.join(cacheDir, `${entry.id}.bin`),
+  };
+}
+
+/** Removes a corrupt or rejected cache entry so a stale marker can never look ready again. */
+function invalidateCache(entry, cacheDir, fs = fsDefault, path = pathDefault) {
+  if (!entry || !cacheDir) return;
+  const { marker, binary } = cachePaths(entry, cacheDir, path);
+  for (const file of [marker, binary]) {
+    try { if (fs.existsSync(file) && typeof fs.unlinkSync === 'function') fs.unlinkSync(file); } catch { /* best effort */ }
+  }
+}
+
+/**
+ * Checks the cached package: marker schema, package id, version, pinned SHA-256 and byte count, then the binary's
+ * presence, length and SHA-256. This proves cache integrity, not that an engine can load or read text.
+ */
+function verifyCache(entry, { cacheDir, fs = fsDefault, path = pathDefault } = {}) {
+  if (!entry || !cacheDir) return { ok: false, code: 'OCR_NOT_CACHED', reason: 'No OCR package cache is set.' };
+  const { marker, binary } = cachePaths(entry, cacheDir, path);
+  if (!fs.existsSync(marker)) return { ok: false, code: 'OCR_NOT_CACHED', reason: 'No cached OCR package was found.' };
+  let saved;
+  try { saved = JSON.parse(fs.readFileSync(marker, 'utf8')); } catch {
+    return { ok: false, code: 'OCR_BAD_MARKER', reason: 'The cached OCR package marker cannot be read.' };
+  }
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+    return { ok: false, code: 'OCR_BAD_MARKER', reason: 'The cached OCR package marker has an invalid format.' };
+  }
+  if (saved.packageId !== entry.id) {
+    return { ok: false, code: 'OCR_BAD_MARKER', reason: 'The cached OCR package marker belongs to a different package.' };
+  }
+  if (String(saved.version || '') !== entry.version) {
+    return { ok: false, code: 'OCR_BAD_VERSION', reason: `The cached OCR package version "${String(saved.version || 'unknown')}" does not match the required version "${entry.version}".` };
+  }
+  if (String(saved.sha256 || '').toLowerCase() !== entry.sha256.toLowerCase()) {
+    return { ok: false, code: 'OCR_BAD_CHECKSUM', reason: 'The cached OCR package marker has a different checksum than the signed list.' };
+  }
+  if (Number(saved.bytes) !== Number(entry.size)) {
+    return { ok: false, code: 'OCR_BAD_SIZE', reason: 'The cached OCR package marker has a different size than the signed list.' };
+  }
+  if (!fs.existsSync(binary)) {
+    return { ok: false, code: 'OCR_BINARY_MISSING', reason: 'The OCR cache marker exists, but the engine file is missing.' };
+  }
+  let buffer;
+  try {
+    const stat = fs.statSync(binary);
+    if (!stat || Number(stat.size) !== Number(entry.size)) {
+      return { ok: false, code: 'OCR_BAD_SIZE', reason: `The cached OCR engine size does not match the signed list (expected ${entry.size} bytes).` };
+    }
+    buffer = fs.readFileSync(binary);
+  } catch {
+    return { ok: false, code: 'OCR_BINARY_MISSING', reason: 'The cached OCR engine file cannot be read.' };
+  }
+  if (buffer.length !== Number(entry.size)) {
+    return { ok: false, code: 'OCR_BAD_SIZE', reason: `The cached OCR engine size does not match the signed list (expected ${entry.size} bytes, got ${buffer.length}).` };
+  }
+  if (sha256(buffer).toLowerCase() !== entry.sha256.toLowerCase()) {
+    return { ok: false, code: 'OCR_BAD_CHECKSUM', reason: 'The cached OCR engine checksum does not match the signed list.' };
+  }
+  return { ok: true, marker, binary, installedAt: saved.installedAt || null, bytes: entry.size, sha256: entry.sha256 };
+}
+
+function cacheIsPresent(entry, cacheDir, fs = fsDefault, path = pathDefault) {
+  if (!entry || !cacheDir) return false;
+  try { return fs.existsSync(cachePaths(entry, cacheDir, path).marker); } catch { return false; }
+}
+
+function status({ probe, cacheDir, manifest = DEFAULT_MANIFEST, fs = fsDefault, path = pathDefault, engineId } = {}) {
+  const packages = Array.isArray(manifest) ? manifest : [];
+  const entry = wantedEntry(packages, engineId);
+  let cache = { ok: false, code: 'OCR_NOT_CACHED', reason: 'No cached OCR package was found.' };
+  if (entry && cacheDir) {
+    cache = verifyCache(entry, { cacheDir, fs, path });
+    if (!cache.ok && cacheIsPresent(entry, cacheDir, fs, path)) invalidateCache(entry, cacheDir, fs, path);
+  }
+  const cached = !!cache.ok;
+  const corrupt = !cached && cache.code !== 'OCR_NOT_CACHED' && !!entry;
   return {
     engine: 'windows-media-ocr',
     nativeProbe: typeof probe === 'function' ? probe : null,
@@ -25,25 +110,50 @@ function status({ probe, cacheDir, manifest = DEFAULT_MANIFEST, fs = fsDefault, 
     packageId: entry ? entry.id : null,
     packageVersion: entry ? String(entry.version || '') : null,
     cached,
+    cacheVerified: cached,
+    engineReady: false,
+    ...(corrupt ? { cacheError: cache.reason, cacheErrorCode: cache.code } : {}),
     canProvision: !!entry && !cached,
     requiresConsent: !!entry && !cached,
     ...(entry ? { downloadBytes: Number(entry.size) || 0, sha256: entry.sha256 || '' } : {}),
-    reason: entry ? (cached ? 'A verified local OCR package is cached for offline use.' : 'A local OCR package is available. Ask the person before downloading it.') : 'No signed local OCR package is bundled with this build. Install a Windows OCR language in Settings > Time and language > Language.',
+    reason: entry
+      ? (cached ? 'A verified local OCR package is cached for offline use.' : 'A local OCR package is available. Ask the person before downloading it.')
+      : 'No signed local OCR package is bundled with this build. Install a Windows OCR language in Settings > Time and language > Language.',
   };
 }
 
-/** Quick readiness report with the live native probe, falling back to provisioning status. */
-async function readiness({ probe, cacheDir, manifest = DEFAULT_MANIFEST, fs = fsDefault, path = pathDefault, engineId } = {}) {
+/**
+ * Quick readiness report. Native OCR is first choice. A cached package counts as ready only after the cache
+ * passes verifyCache AND the supplied engine loader runs a smoke OCR probe. No loader means fail closed.
+ */
+async function readiness({ probe, cacheDir, manifest = DEFAULT_MANIFEST, fs = fsDefault, path = pathDefault, engineId, probeCached } = {}) {
   let native = { ok: false, engine: 'windows-media-ocr', error: 'Windows text recognition is not available.' };
   try { if (typeof probe === 'function') native = await probe(); } catch (error) { native = { ok: false, engine: 'windows-media-ocr', error: String(error && error.message || error) }; }
   if (native && native.ok) return { source: 'native', ready: true, native, provisioning: status({ cacheDir, manifest, fs, path, engineId }) };
   const info = status({ probe, cacheDir, manifest, fs, path, engineId });
-  if (info.cached) return { source: 'cache', ready: true, native, provisioning: info };
-  return { source: 'none', ready: false, native, provisioning: info, error: info.reason };
-}
-
-function sha256(buffer) {
-  return crypto.createHash('sha256').update(buffer).digest('hex');
+  if (!info.cached) {
+    return { source: 'none', ready: false, native, provisioning: info, error: info.cacheError || info.reason };
+  }
+  if (typeof probeCached !== 'function') {
+    return {
+      source: 'none', ready: false, native, provisioning: info,
+      error: 'A cached OCR package passed its file checks, but this build has no verified engine loader to test it. Install a Windows OCR language or use a signed package loader.',
+    };
+  }
+  const entry = wantedEntry(manifest, engineId);
+  const cache = verifyCache(entry, { cacheDir, fs, path });
+  let loaded;
+  try { loaded = await probeCached({ packageId: entry.id, version: entry.version, binaryPath: cache.binary, sha256: entry.sha256 }); }
+  catch (error) { loaded = { ok: false, error: String(error && error.message || error) }; }
+  if (loaded && loaded.ok === true) {
+    return { source: 'cache', ready: true, native, provisioning: { ...info, engineReady: true }, ...(loaded.version ? { version: String(loaded.version) } : {}) };
+  }
+  invalidateCache(entry, cacheDir, fs, path);
+  return {
+    source: 'none', ready: false, native,
+    provisioning: status({ cacheDir, manifest, fs, path, engineId }),
+    error: `The cached OCR package could not be loaded or did not pass its smoke test: ${String(loaded && loaded.error || 'unknown error')}. The cache was cleared.`,
+  };
 }
 
 function validateManifestEntry(entry, index) {
@@ -59,7 +169,8 @@ function validateManifestEntry(entry, index) {
 /**
  * Downloads and caches one manifest package after explicit consent. `fetchFn(url)` must resolve to
  * `{ ok, status, arrayBuffer() }`; tests inject their own. Rejects on missing consent, missing package, checksum or
- * size mismatch, and HTTP/network failure. Never logs URLs with tokens or screen data.
+ * size mismatch, and HTTP/network failure. A corrupt cache is cleared and replaced only after consent. Never logs
+ * URLs with tokens or screen data.
  */
 async function provision(options = {}) {
   const { consent = false, manifest = DEFAULT_MANIFEST, cacheDir, fs = fsDefault, path = pathDefault, fetchFn = globalThis.fetch, engineId, now = () => Date.now() } = options;
@@ -71,16 +182,12 @@ async function provision(options = {}) {
   if (consent !== true) throw Object.assign(new Error('Ask the person before downloading the local OCR package. Nothing was downloaded.'), { code: 'OCR_CONSENT_REQUIRED' });
   if (!cacheDir) throw Object.assign(new Error('The OCR cache folder is not available.'), { code: 'OCR_NO_CACHE' });
   if (typeof fetchFn !== 'function') throw Object.assign(new Error('The downloader is not available in this environment. Try again when the app is running.'), { code: 'OCR_NO_DOWNLOADER' });
-  const marker = path.join(cacheDir, `${entry.id}.json`);
-  if (fs.existsSync(marker)) {
-    try {
-      const saved = JSON.parse(fs.readFileSync(marker, 'utf8'));
-      const file = path.join(cacheDir, `${entry.id}.bin`);
-      if (saved && saved.sha256 === entry.sha256 && saved.version === entry.version && fs.existsSync(file) && fs.statSync(file).size === entry.size) {
-        return { ok: true, cached: true, packageId: entry.id, version: entry.version, sha256: entry.sha256, bytes: entry.size, offline: true, installedAt: saved.installedAt };
-      }
-    } catch { /* an unreadable old cache entry is replaced after a fresh verified download */ }
+  const marker = cachePaths(entry, cacheDir, path).marker;
+  const existing = verifyCache(entry, { cacheDir, fs, path });
+  if (existing.ok) {
+    return { ok: true, cached: true, packageId: entry.id, version: entry.version, sha256: entry.sha256, bytes: entry.size, offline: true, installedAt: existing.installedAt };
   }
+  if (cacheIsPresent(entry, cacheDir, fs, path)) invalidateCache(entry, cacheDir, fs, path);
   let response;
   try {
     response = await fetchFn(entry.url);
@@ -101,7 +208,7 @@ async function provision(options = {}) {
     throw Object.assign(new Error('The OCR package checksum does not match. Nothing was installed.'), { code: 'OCR_BAD_CHECKSUM' });
   }
   fs.mkdirSync(cacheDir, { recursive: true });
-  const file = path.join(cacheDir, `${entry.id}.bin`);
+  const file = cachePaths(entry, cacheDir, path).binary;
   const temp = `${file}.tmp-${process.pid}-${Date.now()}`;
   fs.writeFileSync(temp, bytes);
   fs.renameSync(temp, file);
@@ -110,4 +217,4 @@ async function provision(options = {}) {
   return { ok: true, cached: false, packageId: entry.id, version: entry.version, sha256: entry.sha256, bytes: entry.size, offline: true, installedAt: record.installedAt };
 }
 
-module.exports = { DEFAULT_MANIFEST, status, readiness, provision, validateManifestEntry };
+module.exports = { DEFAULT_MANIFEST, status, readiness, provision, validateManifestEntry, verifyCache };

@@ -35,6 +35,7 @@ function summaryRows(result: RegressionResult): Array<[string, CellValue]> {
     rows.push(['Cross-validation R squared', optional(result.crossValidation.rSquared)]);
   }
   if (result.holdout) {
+    rows.push(['Holdout split order', result.holdout.mode === 'random' ? `random (seed ${result.holdout.seed ?? 42})` : 'last rows']);
     rows.push(['Holdout train rows', result.holdout.trainN]);
     rows.push(['Holdout test rows', result.holdout.testN]);
     rows.push(['Holdout RMSE', result.holdout.rmse]);

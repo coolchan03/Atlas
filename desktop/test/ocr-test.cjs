@@ -103,13 +103,71 @@ const { appVersionLabel } = require('../lib/versionLabel.cjs');
   const cachedStatus = ocrProvisioning.status({ cacheDir, manifest });
   assert.strictEqual(cachedStatus.cached, true);
   assert.strictEqual(cachedStatus.requiresConsent, false);
-  const cachedReady = await ocrProvisioning.readiness({ probe: async () => ({ ok: false, error: 'No OCR language' }), cacheDir, manifest });
+  // A valid cache still fails closed when no verified engine loader exists to test it.
+  const noLoader = await ocrProvisioning.readiness({ probe: async () => ({ ok: false, error: 'No OCR language' }), cacheDir, manifest });
+  assert.strictEqual(noLoader.ready, false);
+  assert.strictEqual(noLoader.source, 'none');
+  assert.match(noLoader.error, /no verified engine loader/);
+  assert.strictEqual(ocrProvisioning.status({ cacheDir, manifest }).cached, true);
+  let loadedInfo = null;
+  const cachedReady = await ocrProvisioning.readiness({
+    probe: async () => ({ ok: false, error: 'No OCR language' }), cacheDir, manifest,
+    probeCached: async (info) => { loadedInfo = info; return { ok: true, version: '1.2.0' }; },
+  });
   assert.strictEqual(cachedReady.ready, true);
   assert.strictEqual(cachedReady.source, 'cache');
+  assert.strictEqual(cachedReady.version, '1.2.0');
+  assert.strictEqual(cachedReady.provisioning.engineReady, true);
+  assert.strictEqual(loadedInfo.packageId, 'local-ocr-en');
+  assert.strictEqual(loadedInfo.version, '1.2.0');
+  assert.ok(fs.existsSync(loadedInfo.binaryPath));
   const again = await ocrProvisioning.provision({ manifest, cacheDir, consent: true, fetchFn: offlineFetch });
   assert.strictEqual(again.cached, true);
   assert.strictEqual(again.offline, true);
   assert.strictEqual(fetchCalls.length, 1);
+
+  // Corrupt caches are rejected, cleared and never reported ready (F02, EDGE-03, EDGE-04).
+  const copyCache = (name) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `ocr-${name}-`));
+    fs.copyFileSync(path.join(cacheDir, 'local-ocr-en.bin'), path.join(dir, 'local-ocr-en.bin'));
+    fs.copyFileSync(path.join(cacheDir, 'local-ocr-en.json'), path.join(dir, 'local-ocr-en.json'));
+    return dir;
+  };
+  const nativeDown = async () => ({ ok: false, error: 'No OCR language' });
+  const missingBinary = copyCache('missing');
+  fs.unlinkSync(path.join(missingBinary, 'local-ocr-en.bin'));
+  const missingReadiness = await ocrProvisioning.readiness({ probe: nativeDown, cacheDir: missingBinary, manifest });
+  assert.strictEqual(missingReadiness.ready, false);
+  assert.match(missingReadiness.error, /engine file is missing/);
+  assert.strictEqual(fs.existsSync(path.join(missingBinary, 'local-ocr-en.json')), false, 'corrupt marker is cleared');
+
+  const badMarker = copyCache('marker');
+  fs.writeFileSync(path.join(badMarker, 'local-ocr-en.json'), '{not json', 'utf8');
+  const badMarkerReadiness = await ocrProvisioning.readiness({ probe: nativeDown, cacheDir: badMarker, manifest, probeCached: async () => ({ ok: true }) });
+  assert.strictEqual(badMarkerReadiness.ready, false);
+  assert.match(badMarkerReadiness.error, /marker cannot be read/);
+  assert.strictEqual(fs.existsSync(path.join(badMarker, 'local-ocr-en.json')), false);
+
+  const badShaBinary = copyCache('binary-sha');
+  fs.writeFileSync(path.join(badShaBinary, 'local-ocr-en.bin'), Buffer.alloc(bytes.length, 7));
+  const badShaReadiness = await ocrProvisioning.readiness({ probe: nativeDown, cacheDir: badShaBinary, manifest, probeCached: async () => ({ ok: true }) });
+  assert.strictEqual(badShaReadiness.ready, false);
+  assert.match(badShaReadiness.error, /checksum/);
+  assert.strictEqual(fs.existsSync(path.join(badShaBinary, 'local-ocr-en.bin')), false);
+
+  const goodCopy = copyCache('checks');
+  assert.strictEqual(ocrProvisioning.verifyCache(manifest[0], { cacheDir: goodCopy }).ok, true);
+  assert.strictEqual(ocrProvisioning.verifyCache({ ...manifest[0], sha256: '0'.repeat(64) }, { cacheDir: goodCopy }).code, 'OCR_BAD_CHECKSUM');
+  assert.strictEqual(ocrProvisioning.verifyCache({ ...manifest[0], version: '9.9.9' }, { cacheDir: goodCopy }).code, 'OCR_BAD_VERSION');
+  assert.strictEqual(ocrProvisioning.verifyCache({ ...manifest[0], id: 'other-id' }, { cacheDir: goodCopy }).code, 'OCR_NOT_CACHED');
+  const entriesBefore = fs.readdirSync(goodCopy).sort();
+  const loaderFailed = await ocrProvisioning.readiness({ probe: nativeDown, cacheDir: goodCopy, manifest, probeCached: async () => ({ ok: false, error: 'engine smoke test failed' }) });
+  assert.strictEqual(loaderFailed.ready, false);
+  assert.match(loaderFailed.error, /could not be loaded or did not pass its smoke test/);
+  assert.match(loaderFailed.error, /cache was cleared/);
+  assert.strictEqual(ocrProvisioning.status({ cacheDir: goodCopy, manifest }).cached, false);
+  assert.strictEqual(fs.existsSync(path.join(goodCopy, 'local-ocr-en.bin')), false);
+  assert.ok(entriesBefore.includes('local-ocr-en.bin'));
 
   // Version label: matches the Windows release title when a build number is present, and stays plain otherwise.
   const version = require('../package.json').version;

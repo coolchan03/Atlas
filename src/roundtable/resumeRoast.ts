@@ -168,7 +168,7 @@ const evidenceLine = (entry: LaborMarketEvidence): string => {
 
 const evidenceLines = (intake: ResumeRoastIntake, now: number): string[] => {
   const valid = intake.laborMarket.filter((entry) => validateLaborMarketEvidence(entry, now).length === 0);
-  if (!valid.length) return ['- None valid. Do not cite labor-market figures or claim holiday hiring is zero.'];
+  if (!valid.length) return ['- Labor market: unknown. No verified dated source was provided. Do not cite market figures, recruiter response rates, hiring freezes or holiday hiring claims.'];
   const lines = valid.map(evidenceLine);
   if (valid.length < intake.laborMarket.length) lines.push('- Some evidence entries were excluded because their date, source or link did not pass the checks.');
   return lines;
@@ -206,7 +206,7 @@ export function buildResumeRoastContext(input: ResumeRoastContextInput): string 
   const atsTitle = 'ATS CHECK (rule checklist, not a score prediction)';
   const strengthsTitle = 'EVIDENCE-BASED STRENGTHS (only from the resume)'; 
   const gapsTitle = 'EVIDENCE-BASED GAPS (only from the resume and posting)';
-  const marketTitle = 'LABOR-MARKET EVIDENCE (only these dated sources may be cited)';
+  const marketTitle = 'LABOR-MARKET EVIDENCE (unknown unless a valid dated source is listed; cite only these sources)';
   return [
     'RESUME ROAST INTAKE (local; use only these facts and instructions)',
     `Target: ${read.title || '(not read)'} at ${read.company || '(not read)'}`,

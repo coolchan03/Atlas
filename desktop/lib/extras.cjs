@@ -35,12 +35,39 @@ function overlapArea(a, b) {
   return Math.max(0, right - x) * Math.max(0, bottom - y);
 }
 
+/** All displays Electron reports, plus the primary one. */
+function allDisplays(electron) {
+  const { screen } = electron;
+  const displays = typeof screen?.getAllDisplays === 'function' ? screen.getAllDisplays() : [];
+  const primary = typeof screen?.getPrimaryDisplay === 'function' ? screen.getPrimaryDisplay() : displays[0];
+  const list = displays.length ? displays : primary ? [primary] : [];
+  return { list, primary: primary || list[0] || null };
+}
+
+/** Metadata for each display, including label, DIP bounds, physical rectangle, origin and DPI. */
+function listDisplays(electron) {
+  const { list, primary } = allDisplays(electron);
+  return list.map((d, index) => {
+    const bounds = d.bounds || { x: 0, y: 0, width: d.size?.width || 0, height: d.size?.height || 0 };
+    const meta = screenGeometry.describeDisplay({ ...d, bounds, primary: !!primary && String(primary.id) === String(d.id) });
+    return {
+      id: d.id, label: d.label ? String(d.label) : `Display ${index + 1}`, primary: meta.primary,
+      boundsDip: meta.boundsDip, physical: meta.physical, origin: meta.origin, scaleFactor: meta.scaleFactor, dpi: meta.dpi,
+    };
+  });
+}
+
+/** The display the caller explicitly chose. Fails closed when that display is no longer connected. */
+function explicitDisplay(electron, displayId) {
+  const { list } = allDisplays(electron);
+  const chosen = list.find((d) => String(d.id) === String(displayId));
+  if (!chosen) throw Object.assign(new Error('The chosen display is not connected. Choose a display again.'), { code: 'DISPLAY_NOT_FOUND' });
+  return chosen;
+}
+
 /** The display holding the active window from the last look, or the primary display when there is no window rectangle. */
 function chooseDisplay(electron, look) {
-  const { screen } = electron;
-  const displays = typeof screen.getAllDisplays === 'function' ? screen.getAllDisplays() : [];
-  const primary = typeof screen.getPrimaryDisplay === 'function' ? screen.getPrimaryDisplay() : displays[0];
-  const list = displays.length ? displays : primary ? [primary] : [];
+  const { list, primary } = allDisplays(electron);
   const wb = look?.windowBounds;
   if (wb && wb.w > 0 && wb.h > 0 && list.length > 1) {
     let best = null;
@@ -67,7 +94,8 @@ async function captureScreen(electron, diskfs, look = null) {
   const scale = Math.min(1, 1920 / phys.w);
   const size = { width: Math.max(1, Math.round(phys.w * scale)), height: Math.max(1, Math.round(phys.h * scale)) };
   const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
-  const src = sources.find((s) => String(s.display_id) === String(d.id)) || sources[0];
+  // Never fall back to a different monitor's source: capturing the wrong display is worse than failing.
+  const src = sources.find((s) => String(s.display_id) === String(d.id)) || (sources.length === 1 && !sources[0].display_id ? sources[0] : null);
   if (!src) return null;
   const virtual = `/atlas/screens/screen-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
   const real = diskfs.real(virtual);
@@ -84,21 +112,33 @@ async function captureScreen(electron, diskfs, look = null) {
  * One frame of the main screen for a video call where the person chose to show their screen. Saved as a JPEG under the
  * cache (the app deletes it once the model has used it), with a small preview for the call window. `previewOnly` skips the file.
  */
-async function screenFrame(electron, diskfs, req) {
-  const { desktopCapturer, screen } = electron;
-  const d = screen.getPrimaryDisplay();
-  const scale = Math.min(1, 1280 / (d.size.width * d.scaleFactor));
-  const size = { width: Math.round(d.size.width * d.scaleFactor * scale), height: Math.round(d.size.height * d.scaleFactor * scale) };
+async function screenFrame(electron, diskfs, req = {}) {
+  const { desktopCapturer } = electron;
+  const { list, primary } = allDisplays(electron);
+  const wantedId = req.displayId !== undefined && req.displayId !== null && req.displayId !== '';
+  if (!wantedId && list.length > 1) {
+    throw Object.assign(new Error('Choose which display to share before sending a screen frame.'), { code: 'DISPLAY_REQUIRED' });
+  }
+  const d = wantedId ? explicitDisplay(electron, req.displayId) : primary;
+  if (!d) return null;
+  const sf = Number(d.scaleFactor) || 1;
+  const width = Number(d.size?.width) || 0;
+  const height = Number(d.size?.height) || 0;
+  if (!width || !height) return null;
+  const scale = Math.min(1, 1280 / (width * sf));
+  const size = { width: Math.max(1, Math.round(width * sf * scale)), height: Math.max(1, Math.round(height * sf * scale)) };
   const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
-  const src = sources.find((s) => String(s.display_id) === String(d.id)) || sources[0];
+  const src = sources.find((s) => String(s.display_id) === String(d.id)) || (sources.length === 1 && !sources[0].display_id ? sources[0] : null);
   if (!src) return null;
+  const meta = screenGeometry.describeDisplay({ ...d, bounds: d.bounds || { x: 0, y: 0, width, height } });
+  const info = { displayId: d.id, displayLabel: d.label || '', displayPhysical: meta.physical, origin: meta.origin, boundsDip: meta.boundsDip, scaleFactor: meta.scaleFactor, dpi: meta.dpi };
   const preview = src.thumbnail.resize({ width: 480 }).toDataURL();
-  if (req.previewOnly) return { preview };
+  if (req.previewOnly) return { preview, ...info };
   const virtual = `/atlas/cache/live-frames/screen-${Date.now()}.jpg`;
   const real = diskfs.real(virtual);
   fs.mkdirSync(path.dirname(real), { recursive: true });
   fs.writeFileSync(real, src.thumbnail.toJPEG(80));
-  return { path: virtual, preview };
+  return { path: virtual, preview, ...info };
 }
 
 /** OCR lines as short text with screen x,y, mapped through the captured display's physical rectangle and origin. */
@@ -199,6 +239,7 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
     'screen:focus': (req) => screen.focus(req),
     'screen:wait': (req) => screen.wait(req),
     'screen:frame': (req) => screenFrame(electron, diskfs, req),
+    'screen:displays': () => listDisplays(electron),
     // Open a file or folder in its own Windows app (Word, Excel, Notepad, Explorer). Only paths the file layer allows.
     'file:open': async (req) => {
       const virtual = typeof req.path === 'string' ? req.path.trim() : '';
@@ -283,4 +324,4 @@ function stopAll() {
   try { mcpStdio?.stopAll(); } catch { /* already stopped */ }
 }
 
-module.exports = { register, stopAll, captureScreen, screenFrame, ocrScreenText, readScreenText, displayPhysicalRect, chooseDisplay, MAIL_CONFIG_KEY, MAIL_PASS_KEY, HOST_APPROVAL_ACTIONS, connectedProjects, ocrProvisioning };
+module.exports = { register, stopAll, captureScreen, screenFrame, listDisplays, explicitDisplay, ocrScreenText, readScreenText, displayPhysicalRect, chooseDisplay, MAIL_CONFIG_KEY, MAIL_PASS_KEY, HOST_APPROVAL_ACTIONS, connectedProjects, ocrProvisioning };

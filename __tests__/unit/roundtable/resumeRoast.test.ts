@@ -129,7 +129,9 @@ describe('Resume roast context builder', () => {
     const future = { ...validEvidence, source: 'Future source', date: '2027-01-01' };
     const context = buildResumeRoastContext({ intake: { ...baseIntake(), laborMarket: [future] }, resume: { name: 'Ada.pdf', kind: 'resume', text: RESUME }, now: NOW });
     expect(context).not.toContain('Future source');
-    expect(context).toContain('None valid. Do not cite labor-market figures');
+    expect(context).toContain('Labor market: unknown. No verified dated source was provided.');
+    expect(context).toContain('recruiter response rates');
+    expect(context).not.toMatch(/recruiter response probability is \d/i);
   });
 
   it('keeps existing notes before the intake and derives a topic from the posting', () => {

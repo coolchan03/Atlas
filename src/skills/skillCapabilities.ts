@@ -64,13 +64,17 @@ function registryToolIds(): string[] { return knownToolIds(); }
 
 const baseName = (program: string): string => program.trim().toLowerCase().replace(/^.*[\\/]/, '').replace(/\.exe$/, '');
 
-/** The runtime of this session: tools in the app registry, and shell programs only when the Windows host shell exists. */
+/**
+ * The runtime of this session: tools in the app registry, and only programs the host has actually verified.
+ * A shell being present is not proof that node, git, curl, python or any other program is installed (audit F14),
+ * so no program is claimed until the host reports it.
+ */
 export function defaultSkillRuntime(): SkillRuntime {
-  const host = (globalThis as { atlasHost?: { shell?: { run?: unknown } } }).atlasHost;
-  const shell = typeof host?.shell?.run === 'function';
+  const host = (globalThis as { atlasHost?: { availablePrograms?: unknown } }).atlasHost;
+  const verified = Array.isArray(host?.availablePrograms) ? host.availablePrograms.filter((name): name is string => typeof name === 'string' && name.trim().length > 0) : [];
   return {
     availableTools: registryToolIds(),
-    availablePrograms: shell ? ['powershell', 'pwsh', 'cmd', 'node', 'git', 'curl'] : [],
+    availablePrograms: verified,
     hasMcp: false,
     platform: 'current session',
   };

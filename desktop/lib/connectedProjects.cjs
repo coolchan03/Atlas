@@ -23,10 +23,15 @@ const MCP_READ_OR_PROPOSE = new Set([
 const FILE_TOOLS = new Set([
   'write_file', 'read_file', 'list_files', 'manage_document', 'file:open', 'open_file', 'edit_document',
   'file:write', 'file:append', 'file:unlink', 'file:move', 'file:copy', 'vscode:open',
-  'db:query', 'db:preview', 'db:schema', 'db:change', 'query_database', 'db:pick',
+  'move_file', 'copy_file', 'copy_path', 'move_path', 'archive', 'extract', 'unzip', 'upload_file', 'download_file',
+  'db:query', 'db:preview', 'db:schema', 'db:change', 'query_database', 'db:pick', 'sqlite',
 ]);
-const SHELL_TOOLS = new Set(['run_shell', 'shell:run', 'shell:start', 'powershell', 'pwsh', 'cmd', 'subprocess', 'exec', 'bash', 'sh']);
-const PATH_KEYS = ['path', 'file', 'filePath', 'folder', 'dir', 'cwd', 'target', 'filename', 'from', 'to', 'source', 'destination', 'root', 'workdir'];
+const SHELL_TOOLS = new Set([
+  'run_shell', 'shell:run', 'shell:start', 'powershell', 'pwsh', 'cmd', 'subprocess', 'exec', 'bash', 'sh',
+  'run_python', 'python', 'ssh', 'ssh_exec', 'sftp', 'scp',
+]);
+const PATH_KEYS = ['path', 'file', 'filePath', 'folder', 'dir', 'cwd', 'target', 'filename', 'from', 'to', 'source', 'destination', 'root', 'workdir', 'files', 'paths', 'operations', 'items'];
+const MCP_LABEL_HINT = /(?:\b|_)(aera|taxora|accounting|bookkeep(?:ing)?|ledger|payroll)(?:\b|_)|\bconnected project\b/i;
 const SECRET_KEY = /pass(word)?|token|secret|api[-_]?key|credential/i;
 
 function sha256(value) {
@@ -120,11 +125,19 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
     if (!input?.root) throw mkError('A connected project needs a folder.', 'INVALID_WORKSPACE');
     const root = canonical(String(input.root));
     if (!root) throw mkError('The connected project folder is not valid.', 'INVALID_WORKSPACE');
+    const givenBinding = input.mcp && typeof input.mcp === 'object' ? input.mcp.bindingId : undefined;
+    if (givenBinding !== undefined && (typeof givenBinding !== 'string' || !/^[a-z0-9][a-z0-9._:-]{2,127}$/i.test(givenBinding))) {
+      throw mkError('The MCP binding id is not valid.', 'INVALID_WORKSPACE');
+    }
+    const mcp = input.mcp && typeof input.mcp === 'object'
+      ? { ...input.mcp, bindingId: givenBinding || `bind-${sha256(`${id}:${root}`).slice(0, 20)}` }
+      : undefined;
     const workspace = {
       id, name, kind, root, caseInsensitive,
       protected: true,
-      mcp: input.mcp && typeof input.mcp === 'object' ? { ...input.mcp } : undefined,
+      mcp: mcp ? Object.freeze(mcp) : undefined,
     };
+    Object.freeze(workspace);
     workspaces.set(id, workspace);
     return publicWorkspace(workspace);
   }
@@ -147,12 +160,60 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
     return all().filter((w) => overlaps(resolved, w.root));
   }
 
+  function mcpServerLabel(server) {
+    const s = server && typeof server === 'object' ? server : {};
+    const args = Array.isArray(s.args) ? s.args.join(' ') : '';
+    const endpoint = s.endpoint || s.url || '';
+    return `${s.name || ''} ${s.kind || ''} ${s.command || ''} ${args} ${endpoint}`.toLowerCase();
+  }
+
+  /** Descriptors that look like a protected connector and therefore may not use heuristic matching. */
+  function protectedMcpCandidates(server) {
+    if (!server || typeof server !== 'object') return [];
+    const label = mcpServerLabel(server);
+    const matches = all().filter((w) => label.includes(compare(w.kind)) || label.includes(compare(w.id)) || label.includes(compare(w.name)));
+    if (matches.length) return matches;
+    if (server.protected === true) return all();
+    return all().some((w) => w.kind === 'aera' || w.kind === 'taxora') && MCP_LABEL_HINT.test(label) ? all() : [];
+  }
+
+  /**
+   * Resolves an explicit server-to-workspace binding. Substring name matching is never used to grant access.
+   * An explicit workspaceId/bindingId that does not match exactly one immutable registration is refused.
+   */
   function workspaceForMcp(server) {
     if (!server || typeof server !== 'object') return null;
-    if (server.workspaceId) return workspaces.get(String(server.workspaceId)) || null;
-    if (server.protectedWorkspace) return workspaces.get(String(server.protectedWorkspace)) || null;
-    const label = `${server.name || ''} ${server.kind || ''} ${server.command || ''} ${(server.args || []).join(' ')}`.toLowerCase();
-    return all().find((w) => label.includes(w.kind.toLowerCase()) || label.includes(w.id.toLowerCase()) || label.includes(w.name.toLowerCase())) || null;
+    const explicitId = server.workspaceId ?? server.protectedWorkspace;
+    let workspace = null;
+    if (explicitId !== undefined && explicitId !== null && String(explicitId).trim() !== '') {
+      workspace = workspaces.get(String(explicitId).trim()) || null;
+      if (!workspace) return { error: mkError(`The MCP server named an unknown protected workspace "${String(explicitId)}". It cannot read or propose in any connected project.`, 'WORKSPACE_BINDING_INVALID') };
+    } else if (server.bindingId !== undefined && server.bindingId !== null && String(server.bindingId).trim() !== '') {
+      const matches = all().filter((w) => w.mcp && w.mcp.bindingId === String(server.bindingId).trim());
+      if (matches.length !== 1) return { error: mkError('The MCP server binding id is not valid or is ambiguous. Connect the server to one protected project again.', 'WORKSPACE_BINDING_INVALID') };
+      workspace = matches[0];
+    }
+    if (!workspace) return null;
+    const bound = workspace.mcp || {};
+    const suppliedBinding = server.bindingId !== undefined && server.bindingId !== null ? String(server.bindingId).trim() : '';
+    if (suppliedBinding && bound.bindingId && suppliedBinding !== bound.bindingId) {
+      return { error: mkError(`The MCP server binding does not match the connected project "${workspace.name}".`, 'WORKSPACE_BINDING_INVALID') };
+    }
+    if (bound.serverId && server.serverId && String(server.serverId) !== String(bound.serverId)) {
+      return { error: mkError(`The MCP server identity does not match the connected project "${workspace.name}".`, 'WORKSPACE_BINDING_INVALID') };
+    }
+    if (bound.command && server.command && String(server.command) !== String(bound.command)) {
+      return { error: mkError(`The MCP server program does not match the connected project "${workspace.name}".`, 'WORKSPACE_BINDING_INVALID') };
+    }
+    if (Array.isArray(bound.args) && Array.isArray(server.args) && JSON.stringify(bound.args) !== JSON.stringify(server.args)) {
+      return { error: mkError(`The MCP server arguments do not match the connected project "${workspace.name}".`, 'WORKSPACE_BINDING_INVALID') };
+    }
+    const boundEndpoint = bound.endpoint || bound.url;
+    const suppliedEndpoint = server.endpoint || server.url;
+    if (boundEndpoint && suppliedEndpoint && String(boundEndpoint) !== String(suppliedEndpoint)) {
+      return { error: mkError(`The MCP server endpoint does not match the connected project "${workspace.name}".`, 'WORKSPACE_BINDING_INVALID') };
+    }
+    return { workspace };
   }
 
   function mcpCallName(payload) {
@@ -174,7 +235,8 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
     const client = context.client || 'desktop';
     if (SHELL_TOOLS.has(name)) {
       const shell = args || {};
-      const refusal = checkShell({ command: shell.command || shell.cmd || shell.args || '', cwd: shell.cwd || shell.workdir || shell.folder, folders: shell.folders || shell.allowedFolders, principal, client });
+      const command = shell.command || shell.cmd || shell.args || shell.code || shell.script || '';
+      const refusal = checkShell({ command: Array.isArray(command) ? command.join(' ') : command, cwd: shell.cwd || shell.workdir || shell.folder, folders: shell.folders || shell.allowedFolders, principal, client });
       return refusal ? { allowed: false, code: 'PROTECTED_WORKSPACE', reason: refusal } : { allowed: true };
     }
     if (name === 'mcp:request' || name === 'mcp_request' || name === 'mcp:call') {
@@ -183,11 +245,19 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
     }
     if (!FILE_TOOLS.has(name)) return { allowed: true };
     const paths = [];
-    for (const key of PATH_KEYS) {
-      const value = args?.[key];
-      if (typeof value === 'string' && value.trim()) paths.push(value.trim());
-      if (Array.isArray(value)) for (const item of value) if (typeof item === 'string' && item.trim()) paths.push(item.trim());
-    }
+    const collectPaths = (value, depth = 0) => {
+      if (!value || depth > 4) return;
+      if (typeof value === 'string') {
+        if (value.trim()) paths.push(value.trim());
+        return;
+      }
+      if (Array.isArray(value)) { for (const item of value) collectPaths(item, depth + 1); return; }
+      if (typeof value !== 'object') return;
+      for (const key of PATH_KEYS) {
+        if (Object.prototype.hasOwnProperty.call(value, key)) collectPaths(value[key], depth + 1);
+      }
+    };
+    for (const key of PATH_KEYS) collectPaths(args?.[key]);
     if (typeof args?.command === 'string' && /sqlite|\.db\b/i.test(args.command)) paths.push(...(args.command.match(/[^\s"']+\.(?:db|sqlite3?)\b/gi) || []));
     for (const target of paths) {
       const hits = workspacesForPath(target);
@@ -291,13 +361,32 @@ function create({ fs = fsDefault, path = pathDefault, platform = process.platfor
     return canonical(path.resolve(base, platform === 'win32' ? text : text.replace(/\\/g, '/')));
   }
 
-  /** MCP requests for a protected accounting server may only read data or propose a change. */
+  /**
+   * MCP requests for a protected accounting server may only read data or propose a change. A protected-looking
+   * server with no explicit binding fails closed. An explicit invalid or ambiguous binding also fails closed.
+   */
   function authorizeMcp(server, payload, context = {}) {
-    const workspace = workspaceForMcp(server);
-    if (!workspace) return { allowed: true };
     const call = mcpCallName(payload);
     const principal = context.principal || 'agent';
     const client = context.client || 'mcp';
+    const resolved = workspaceForMcp(server);
+    if (resolved && resolved.error) {
+      const error = resolved.error;
+      addAudit({ principal, client, workspaceId: null, tool: context.tool || `mcp:${call || 'request'}`, args: { server, payload }, decision: 'deny', reason: error.message });
+      throw error;
+    }
+    const workspace = resolved && resolved.workspace;
+    if (!workspace) {
+      const candidates = protectedMcpCandidates(server);
+      if (candidates.length) {
+        const names = candidates.map((w) => w.name).join('" or "');
+        const reason = `The MCP server looks like it targets the protected connected project "${names}", but it has no explicit workspace binding. Refused. Connect it with an explicit workspaceId or bindingId.`;
+        const error = mkError(reason, 'WORKSPACE_BINDING_REQUIRED');
+        addAudit({ principal, client, workspaceId: null, tool: context.tool || `mcp:${call || 'request'}`, args: { server, payload }, decision: 'deny', reason });
+        throw error;
+      }
+      return { allowed: true };
+    }
     const canonicalCall = call.toLowerCase();
     const allow = MCP_READ_OR_PROPOSE.has(canonicalCall);
     const decision = allow ? 'allow' : 'deny';

@@ -358,20 +358,31 @@ export interface ResolveModelProfileOptions {
   override?: ModelTier | null;
 }
 
-/** Resolves the tool tier and keeps the evidence, warnings and any user override. Pure apart from session overrides. */
+/**
+ * Resolves the tool tier and keeps the evidence, warnings and any user override. Pure apart from session overrides.
+ * Remote models use the same evidence as local ones (override, metadata, measured profile, name, file size).
+ * Only a remote model with no usable evidence keeps the full standard budget, and it carries a warning.
+ */
 export function resolveModelProfile(model: ModelProfileInput | null | undefined, options: ResolveModelProfileOptions = {}): ModelTierResolution {
-  if (options.remote) return { tier: 'standard', source: 'remote', warnings: [] };
-  if (!model) return { tier: 'standard', source: 'default', warnings: [] };
+  if (!model) {
+    return options.remote
+      ? { tier: 'standard', source: 'remote', warnings: ['No model details were found for this remote model, so the full tool list is offered. Set an override if it is a small model.'] }
+      : { tier: 'standard', source: 'default', warnings: [] };
+  }
   const detected = detectedProfile(model);
   const key = modelProfileKey(model);
   const override = options.override ?? (isTier(model.tierOverride) ? model.tierOverride : null) ?? (key ? getSessionModelTierOverride(key) : null);
-  if (!override) return detected;
-  const overrideWarning = `Manual tier override: ${override}. The automatic estimate was ${detected.tier}.`;
-  return {
-    ...detected,
-    tier: override,
-    source: 'override',
-    overrideWarning,
-    warnings: [...detected.warnings, overrideWarning],
-  };
+  if (override) {
+    const overrideWarning = `Manual tier override: ${override}. The automatic estimate was ${detected.tier}.`;
+    return { ...detected, tier: override, source: 'override', overrideWarning, warnings: [...detected.warnings, overrideWarning] };
+  }
+  if (options.remote && detected.source === 'default') {
+    return {
+      ...detected,
+      tier: 'standard',
+      source: 'remote',
+      warnings: [...detected.warnings, 'No size information was found for this remote model, so the full tool list is offered. Set an override if it is a small model.'],
+    };
+  }
+  return detected;
 }

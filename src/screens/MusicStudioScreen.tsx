@@ -285,11 +285,17 @@ function MakeMusic() {
 /** Music Studio: make original instrumental music in a chosen style, or switch to the AI radio, an endless station. */
 export function MusicStudioScreen({ startOn }: { startOn?: 'radio' } = {}) {
   const { colors } = useTheme();
+  const navigation = useNavigation<any>();
   const [mode, setMode] = useState<'make' | 'radio'>(startOn ?? 'make');
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Music Studio" />
       <ModeTabs mode={mode} onChange={setMode} />
+      <View style={styles.miniApps} testID="music-mini-app-links">
+        <Text style={[styles.small, { color: colors.textSecondary }]}>More mini apps:</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Statistics')} testID="music-open-statistics" style={styles.option}><Text style={{ color: colors.primary }}>Statistics</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Formula')} testID="music-open-formula" style={styles.option}><Text style={{ color: colors.primary }}>Formula helper</Text></TouchableOpacity>
+      </View>
       {mode === 'radio' ? <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled"><RadioPanel /></ScrollView> : <MakeMusic />}
     </SafeAreaView>
   );
@@ -305,6 +311,7 @@ function playerStateText(playback: { error: string | null; loading: string | nul
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   modes: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 8 },
+  miniApps: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 4 },
   title: { fontSize: FONT_SIZE.title, fontWeight: '400' },
   body: { padding: 16, gap: 12, paddingBottom: 48 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

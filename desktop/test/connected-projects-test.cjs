@@ -72,6 +72,49 @@ assert.strictEqual(cp.checkTool('mcp:request', { server: { workspaceId: 'aera-ma
 // An unrelated MCP server is not limited by this policy.
 assert.strictEqual(cp.checkTool('mcp:request', { server: { name: 'github' }, payload: { method: 'tools/call', params: { name: 'create_issue' } } }).allowed, true);
 
+// Explicit immutable MCP binding (F05): fuzzy names and mismatched descriptors fail closed.
+const bound = cp.register({
+  id: 'aera-beta', name: 'Aera Beta', kind: 'aera', root: otherDir,
+  mcp: { command: 'python', args: ['beta_server.py'], serverId: 'srv-beta', endpoint: 'https://localhost:7777/mcp' },
+});
+assert.match(bound.mcp.bindingId, /^bind-[a-f0-9]{20}$/);
+assert.strictEqual(Object.isFrozen(bound.mcp), true);
+const betaServer = { bindingId: bound.mcp.bindingId, workspaceId: 'aera-beta', command: 'python', args: ['beta_server.py'], serverId: 'srv-beta', endpoint: 'https://localhost:7777/mcp' };
+assert.strictEqual(cp.authorizeMcp(betaServer, { method: 'tools/call', params: { name: 'list_accounts' } }).workspaceId, 'aera-beta');
+// A second workspace makes a name-only descriptor ambiguous: it must fail, never pick the first match.
+assert.throws(
+  () => cp.authorizeMcp({ name: 'Aera Beta', kind: 'aera' }, { method: 'tools/call', params: { name: 'list_accounts' } }),
+  (e) => e.code === 'WORKSPACE_BINDING_REQUIRED',
+);
+assert.throws(
+  () => cp.authorizeMcp({ name: 'Aera Unknown', kind: 'aera' }, { method: 'tools/call', params: { name: 'get_context' } }),
+  (e) => e.code === 'WORKSPACE_BINDING_REQUIRED',
+);
+assert.throws(
+  () => cp.authorizeMcp({ workspaceId: 'aera-missing' }, { method: 'tools/call', params: { name: 'get_context' } }),
+  (e) => e.code === 'WORKSPACE_BINDING_INVALID',
+);
+assert.throws(
+  () => cp.authorizeMcp({ workspaceId: 'aera-beta', bindingId: 'bind-wrong-id' }, { method: 'tools/call', params: { name: 'get_context' } }),
+  (e) => e.code === 'WORKSPACE_BINDING_INVALID',
+);
+assert.throws(
+  () => cp.authorizeMcp({ workspaceId: 'aera-beta', command: 'python', args: ['other.py'] }, { method: 'tools/call', params: { name: 'get_context' } }),
+  (e) => e.code === 'WORKSPACE_BINDING_INVALID',
+);
+assert.throws(
+  () => cp.authorizeMcp({ workspaceId: 'aera-beta', serverId: 'srv-other' }, { method: 'tools/call', params: { name: 'get_context' } }),
+  (e) => e.code === 'WORKSPACE_BINDING_INVALID',
+);
+assert.throws(
+  () => cp.authorizeMcp({ workspaceId: 'aera-beta', endpoint: 'https://evil.example/mcp' }, { method: 'tools/call', params: { name: 'get_context' } }),
+  (e) => e.code === 'WORKSPACE_BINDING_INVALID',
+);
+// Nested path keys and extra shell/python shapes cannot bypass the protected workspace.
+assert.strictEqual(cp.checkTool('run_python', { code: `open('${path.join(aeraDir, 'ledger-2026.db')}')` }).allowed, false);
+assert.strictEqual(cp.checkTool('manage_document', { operations: [{ to: path.join(aeraDir, 'copy.db') }] }).allowed, false);
+assert.strictEqual(cp.checkTool('shell:start', { command: `cp ${path.join(aeraDir, 'ledger-2026.db')} /tmp/x`, cwd: otherDir, folders: [otherDir] }).allowed, false);
+
 // Audit records carry who/what/decision and a content hash, never raw arguments or secrets.
 const audit = cp.getAudit();
 assert.ok(audit.length >= 3);

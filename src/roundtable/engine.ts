@@ -6,11 +6,17 @@
  */
 import * as live from '../services/progress/liveProgress';
 import { formatById, type Role, type RoundtableFormat, type Step } from './formats';
+import {
+  MAX_REQUIRED_RETRIES, cleanRequiredPoints, pendingRequiredPoints, pointSaid, requiredPointCorrection,
+  requiredPointsCheckText, requiredPointsPrompt, type RequiredPoint,
+} from './requiredPoints';
 
 export interface Turn {
   role: string; name: string; text: string; /** Actual local model used for this completed turn. */ modelId?: string; hidden?: boolean; /** A picture drawn for this turn (file path). */ image?: string;
   /** The reviewer's verdict on this turn: approved (it counts as done) or changes asked. Absent when no review was run. */
   reviewed?: 'approved' | 'changes';
+  /** Required points this turn still did not say after the engine asked again. */
+  requiredMissed?: string[];
 }
 
 type SessionStatus = 'running' | 'waiting' | 'stopped' | 'done' | 'error';
@@ -39,6 +45,8 @@ export interface Session {
   pictures?: boolean;
   /** A downloaded model to use for a role (by role id). A role not listed uses the person's own model. */
   roleModels?: Record<string, string>;
+  /** Debate points one side must say word for word or very close. */
+  requiredPoints?: RequiredPoint[];
   createdAt: number;
 }
 
@@ -60,12 +68,16 @@ const MAX_REPLY = 1400;
 /** The longest shared state kept: the mystery's case file (about 200 words) is the largest the formats ask for. */
 const MAX_STATE = 1800;
 
-export function newSession(format: RoundtableFormat, opts: { topic: string; rounds?: number; notes?: string; id?: string; pictures?: boolean; roleModels?: Record<string, string>; projectId?: string }): Session {
+export function newSession(format: RoundtableFormat, opts: { topic: string; rounds?: number; notes?: string; id?: string; pictures?: boolean; roleModels?: Record<string, string>; projectId?: string; requiredPoints?: RequiredPoint[] }): Session {
   const rounds = Math.max(1, Math.min(format.maxRounds, Math.round(opts.rounds ?? format.defaultRounds)));
+  const roles = format.roles(opts.topic);
+  const sides = roles.filter((r) => !r.human && r.id !== 'judge').map((r) => r.id);
+  const requiredPoints = cleanRequiredPoints(opts.requiredPoints, sides);
   return {
     id: opts.id ?? `rt-${Date.now().toString(36)}`, ...(opts.projectId ? { projectId: opts.projectId } : {}), formatId: format.id, topic: opts.topic.trim(), notes: (opts.notes ?? '').trim(),
-    roles: format.roles(opts.topic), steps: format.plan(rounds), cursor: 0, turns: [], summary: '', summarized: 0, state: '', status: 'running', createdAt: Date.now(), ...(opts.pictures ? { pictures: true } : {}),
+    roles, steps: format.plan(rounds), cursor: 0, turns: [], summary: '', summarized: 0, state: '', status: 'running', createdAt: Date.now(), ...(opts.pictures ? { pictures: true } : {}),
     ...(opts.roleModels && Object.keys(opts.roleModels).length ? { roleModels: opts.roleModels } : {}),
+    ...(requiredPoints.length ? { requiredPoints } : {}),
   };
 }
 
@@ -97,6 +109,12 @@ interface TurnInput {
   others?: string[];
   /** Longest reply kept (a shared state is longer than a spoken turn). */
   limit?: number;
+  /** Required points this side must say in this turn. */
+  required?: RequiredPoint[];
+  /** Feedback after a reply missed a required point. */
+  correction?: string;
+  /** Authoritative required-point check for the judge. */
+  check?: string;
 }
 
 /** The prompts for one role's turn. Exported so the other places where one agent speaks for another use the same shape. */
@@ -109,6 +127,9 @@ function turnPrompt(i: TurnInput): { system: string; user: string } {
     i.state ? `STATE:\n${i.state}` : '',
     i.summary ? `Earlier in this session: ${i.summary}` : '',
     i.recent?.length ? `Last turns:\n${i.recent.map(line).join('\n')}` : '',
+    i.check ?? '',
+    i.required?.length ? requiredPointsPrompt(i.required) : '',
+    i.correction ? `CORRECTION FROM THE LAST CHECK: ${i.correction}` : '',
     `Your turn, ${i.role.name}. ${i.step.instruction}`,
   ].filter(Boolean);
   return { system, user: parts.join('\n\n') };
@@ -118,6 +139,31 @@ function turnPrompt(i: TurnInput): { system: string; user: string } {
 async function runRoleTurn(input: TurnInput, ask: Ask): Promise<string> {
   const { system, user } = turnPrompt(input);
   return cleanReply(await ask(system, user), input.role.name, { others: input.others, limit: input.limit });
+}
+
+const requiredForTurn = (s: Session, role: Role, step: Step): RequiredPoint[] => (
+  step.kind === 'say' && s.requiredPoints?.length ? pendingRequiredPoints(s.requiredPoints, role.id, s.turns) : []
+);
+
+const judgeCheckForTurn = (s: Session, role: Role): string => (
+  s.requiredPoints?.length && role.id === 'judge'
+    ? requiredPointsCheckText(s.requiredPoints, s.turns, (id) => s.roles.find((r) => r.id === id)?.name ?? id)
+    : ''
+);
+
+/** Runs a role turn and asks again when the reply misses a required point from that side. */
+async function runTurnWithRequired(input: TurnInput, ask: Ask): Promise<{ reply: string; missed: string[] }> {
+  const required = input.required ?? [];
+  let reply = await runRoleTurn(input, ask);
+  if (!required.length || !reply) return { reply, missed: [] };
+  let missing = required.filter((point) => !pointSaid(point.text, reply));
+  for (let attempt = 0; attempt < MAX_REQUIRED_RETRIES && missing.length; attempt += 1) {
+    const retry = await runRoleTurn({ ...input, correction: requiredPointCorrection(missing) }, ask);
+    if (!retry) continue;
+    reply = retry;
+    missing = required.filter((point) => !pointSaid(point.text, reply));
+  }
+  return { reply, missed: missing.map((point) => point.text) };
 }
 
 /** Folds the turns older than the recent ones into the summary (one short model call). */
@@ -189,11 +235,12 @@ async function advanceSteps(session: Session, deps: Deps, switchTo: SwitchModel)
       s = await compact(s, deps.ask);
       const visible = s.turns.filter((t) => !t.hidden);
       stepId = live.startStep(key, step.kind === 'hidden' ? `${role.name} is updating the notes behind the scenes (${where})` : `${role.name} is writing (${where})`);
-      const reply = await runRoleTurn({ role, step, format, topic: s.topic, notes: s.notes, state: s.state, summary: s.summary, recent: visible.slice(-RECENT), others: step.kind === 'hidden' ? [] : s.roles.filter((r) => r.id !== role.id).map((r) => r.name), limit: step.kind === 'hidden' ? MAX_STATE : MAX_REPLY }, deps.ask);
+      const turnInput: TurnInput = { role, step, format, topic: s.topic, notes: s.notes, state: s.state, summary: s.summary, recent: visible.slice(-RECENT), others: step.kind === 'hidden' ? [] : s.roles.filter((r) => r.id !== role.id).map((r) => r.name), limit: step.kind === 'hidden' ? MAX_STATE : MAX_REPLY, required: requiredForTurn(s, role, step), check: judgeCheckForTurn(s, role) };
+      const { reply, missed } = await runTurnWithRequired(turnInput, deps.ask);
       if (!reply) throw new Error(`${role.name} did not answer.`);
       if (deps.shouldStop?.() && step.kind === 'say') return { ...s, status: 'stopped' }; // stopped while it was writing: drop the half turn
       live.endStep(key, stepId, { ok: true, text: step.kind === 'hidden' ? `${role.name} updated the notes (${where})` : `${role.name} spoke (${where})` });
-      s = await recordTurn(s, { role, step, reply }, deps);
+      s = await recordTurn(s, { role, step, reply, missed }, deps);
     } catch (e) {
       if (stepId) live.endStep(key, stepId, { ok: false, why: deps.shouldStop?.() ? 'Stopped.' : String((e as Error)?.message || e).slice(0, 160) });
       if (deps.shouldStop?.()) return { ...s, status: 'stopped' };
@@ -204,10 +251,10 @@ async function advanceSteps(session: Session, deps: Deps, switchTo: SwitchModel)
 }
 
 /** Adds the reply as a turn, updates the hidden state, marks any review, and draws the turn when pictures are on. */
-async function recordTurn(s: Session, { role, step, reply }: { role: Role; step: Step; reply: string }, deps: Deps): Promise<Session> {
+async function recordTurn(s: Session, { role, step, reply, missed = [] }: { role: Role; step: Step; reply: string; missed?: string[] }, deps: Deps): Promise<Session> {
   let next: Session = {
     ...s, cursor: s.cursor + 1,
-    turns: [...s.turns, { role: role.id, name: role.name, text: reply, hidden: step.kind === 'hidden', ...(deps.modelUsed?.() ? { modelId: deps.modelUsed() } : {}) }],
+    turns: [...s.turns, { role: role.id, name: role.name, text: reply, hidden: step.kind === 'hidden', ...(missed.length ? { requiredMissed: missed } : {}), ...(deps.modelUsed?.() ? { modelId: deps.modelUsed() } : {}) }],
     state: step.kind === 'hidden' ? reply.slice(0, MAX_STATE) : s.state,
   };
   if (step.reviews) next = { ...next, turns: markReviewed(next.turns, step.reviews, reply) };

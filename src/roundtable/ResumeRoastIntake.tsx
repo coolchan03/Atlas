@@ -10,7 +10,10 @@ import { useNavigation } from '@react-navigation/native';
 import { useTheme, useThemedStyles } from '../theme';
 import { SIZES } from '../design/tokens';
 import { Button } from '../components/Button';
-import { useResumeFiles } from '../resume/resumeStore';
+import { pick as pickDocument, keepLocalCopy, types, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
+import { documentService } from '../services/documentService';
+import { addResumeAndReview } from '../resume/resumeReview';
+import { useResumeFiles, kindFromName } from '../resume/resumeStore';
 import { useJobs } from '../jobs/jobStore';
 import { useAboutMe } from '../stores/aboutMeStore';
 import {
@@ -49,6 +52,8 @@ export const ResumeRoastIntakePanel: React.FC<Props> = ({ value, onChange, now }
   const about = useAboutMe((s) => s.about);
   const [draft, setDraft] = useState<LaborMarketEvidence>(EMPTY_DRAFT);
   const [evidenceError, setEvidenceError] = useState('');
+  const [attachBusy, setAttachBusy] = useState(false);
+  const [attachError, setAttachError] = useState('');
   const selected = files.find((file) => file.id === value.resumeId) ?? null;
   const coverJobs = jobs.filter((job) => !!job.coverLetter?.trim());
   const ats = selected && value.posting.trim() ? analyzeAtsResume(selected.text, value.posting) : null;
@@ -67,11 +72,37 @@ export const ResumeRoastIntakePanel: React.FC<Props> = ({ value, onChange, now }
   const removeEvidence = (index: number) => set({ laborMarket: value.laborMarket.filter((_, i) => i !== index) });
   const openResumeTools = () => navigation.navigate('ResumeTools');
 
+  /** Attach a resume, CV or cover letter from this screen and select it for the roast right away. */
+  const attachResume = async () => {
+    setAttachError('');
+    try {
+      const [picked] = await pickDocument({ type: [types.pdf, types.docx, types.plainText], mode: 'import', allowMultiSelection: false });
+      setAttachBusy(true);
+      const [copy] = await keepLocalCopy({ files: [{ uri: picked.uri, fileName: picked.name ?? 'resume' }], destination: 'documentDirectory' });
+      const path = copy.status === 'success' ? copy.localUri : picked.uri;
+      const doc = await documentService.processDocumentFromPath(path, picked.name ?? 'resume');
+      if (!doc?.textContent?.trim()) {
+        setAttachError('Atlantis could not read any words in that file. If it is a scan, open it in a chat first so the vision model can read it, then paste the text as notes.');
+        return;
+      }
+      const name = picked.name ?? doc.fileName ?? 'resume';
+      const id = addResumeAndReview({ kind: kindFromName(name), name, uri: doc.uri ?? path, text: doc.textContent });
+      const added = useResumeFiles.getState().files.find((f) => f.id === id);
+      if (added) { set({ resumeId: added.id }); setInUse(added.id); }
+    } catch (e) {
+      if (!(isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED)) setAttachError('That file could not be added. Pick a PDF, Word or text file and try again.');
+    } finally { setAttachBusy(false); }
+  };
+
   return (
     <View style={styles.box} testID="resume-roast-intake">
       <Text style={styles.title}>Resume roast intake</Text>
       <Text style={styles.hint}>Everything here stays on the phone and is placed in the session notes. Strength and gap notes use only the words in your resume and the posting.</Text>
 
+      <Text style={styles.label}>RESUME, CV OR COVER LETTER</Text>
+      <Text style={styles.hint}>Attach a PDF, Word or text file here. It stays on this phone and is saved in Resume tools for other tools.</Text>
+      <Button title={attachBusy ? 'Reading the file' : 'Attach a resume, CV or cover letter'} variant="outline" disabled={attachBusy} onPress={attachResume} testID="resume-roast-attach" />
+      {!!attachError && <Text style={styles.error} testID="resume-roast-attach-error">{attachError}</Text>}
       <Text style={styles.label}>RESUME OR CV FROM RESUME TOOLS</Text>
       {files.length ? (
         <View style={styles.chips}>

@@ -7,6 +7,7 @@ export interface DataTable {
 }
 
 export type MissingPolicy = 'complete' | 'mean';
+export type HoldoutMode = 'tail' | 'random';
 export type RobustType = 'classical' | 'HC0' | 'HC1' | 'HC3';
 
 export interface RegressionOptions {
@@ -24,8 +25,12 @@ export interface RegressionOptions {
   robust?: boolean;
   /** Number of cross-validation folds. 0 turns it off. Default 5. */
   folds?: number;
-  /** Share of rows held out at the end for a test check (0 turns it off). Default 0. */
+  /** Share of rows held out for a test check (0 turns it off). Default 0. */
   holdoutPercent?: number;
+  /** Tail keeps the last rows for the holdout; random shuffles rows for holdout and folds with a fixed seed. */
+  holdoutMode?: HoldoutMode;
+  /** Whole-number seed for the fixed-seed random row order. Default 42. */
+  seed?: number;
 }
 
 export interface CoefficientResult {
@@ -69,6 +74,8 @@ export interface HoldoutResult {
   mae: number;
   rSquared: number | null;
   predictions: PredictionRow[];
+  mode?: HoldoutMode;
+  seed?: number;
 }
 
 export interface CrossValidationResult {
@@ -77,6 +84,8 @@ export interface CrossValidationResult {
   mae: number;
   rSquared: number | null;
   predictions: PredictionRow[];
+  mode?: HoldoutMode;
+  seed?: number;
 }
 
 export interface ChartPoint { x: number; y: number }

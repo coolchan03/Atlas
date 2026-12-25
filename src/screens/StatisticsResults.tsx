@@ -42,12 +42,14 @@ const r2Suffix = (value: number | null): string => (value === null ? '' : `, R s
 const holdoutText = (result: RegressionResult): string => {
   if (!result.holdout) return '';
   const h = result.holdout;
-  return `Holdout (fit on ${h.trainN} rows, tested on the last ${h.testN}): RMSE ${formatStat(h.rmse)}, MAE ${formatStat(h.mae)}${r2Suffix(h.rSquared)}.`;
+  const split = h.mode === 'random' ? `a fixed-seed random ${h.testN} rows (seed ${h.seed ?? 42})` : `the last ${h.testN} rows`;
+  return `Holdout (fit on ${h.trainN} rows, tested on ${split}): RMSE ${formatStat(h.rmse)}, MAE ${formatStat(h.mae)}${r2Suffix(h.rSquared)}.`;
 };
 const cvText = (result: RegressionResult): string => {
   if (!result.crossValidation) return '';
   const cv = result.crossValidation;
-  return `${cv.folds}-fold cross-validation: RMSE ${formatStat(cv.rmse)}, MAE ${formatStat(cv.mae)}${r2Suffix(cv.rSquared)}.`;
+  const order = cv.mode === 'random' ? ` (fixed-seed random order, seed ${cv.seed ?? 42})` : '';
+  return `${cv.folds}-fold cross-validation${order}: RMSE ${formatStat(cv.rmse)}, MAE ${formatStat(cv.mae)}${r2Suffix(cv.rSquared)}.`;
 };
 const pLabel = (value: number | null): string => {
   if (value === null || !Number.isFinite(value)) return 'p not available';
