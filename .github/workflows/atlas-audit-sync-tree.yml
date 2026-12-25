@@ -17,7 +17,7 @@ jobs:
       - name: Apply verified patch
         run: |
           set -euo pipefail
-          curl -fsSL -o /tmp/patch.gz 'https://tmpfiles.org/dl/wkAPPOvsY6Sf/atlas-audit.patch.gz'
+          curl -fsSL -o /tmp/patch.gz 'https://tmpfiles.org/dl/1798165883.9a1586efb717c378/wkAPPOvsY6Sf/atlas-audit.patch.gz'
           echo "cc6d1f7248046c04d497281aee062f1b9d42c200e3b90367aa8353fb477d6604  /tmp/patch.gz" | sha256sum -c -
           gzip -dc /tmp/patch.gz > /tmp/audit.patch
           git apply --index /tmp/audit.patch
