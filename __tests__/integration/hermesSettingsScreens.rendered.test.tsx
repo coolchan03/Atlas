@@ -228,15 +228,15 @@ describe('Hermes settings are reachable', () => {
     const destinations = listDestinations().map((d: { route: string }) => d.route);
     const library = APP_UTILITIES.map((u: { route: string }) => u.route);
     for (const route of routes) {
-      // Backup servers moved into the Models hub; it must be reachable from Settings through the backup tab.
-      if (route === 'BackupServers') expect(pages).toContain('ModelHub');
-      else expect(pages).toContain(route);
-      expect(destinations).toContain(route);
-      expect(library).toContain(route);
+      // Backup servers moved into the Models hub; Settings, search and the Tools library point at that one entry.
+      const expected = route === 'BackupServers' ? 'ModelHub' : route;
+      expect(pages).toContain(expected);
+      expect(destinations).toContain(expected);
+      expect(library).toContain(expected);
     }
     const backupFromSettings = searchSettings('backup servers', [], settingsPageTitle);
     expect(backupFromSettings.pages.some((p: { screen: string; params?: { tab?: string } }) => p.screen === 'ModelHub' && p.params?.tab === 'backup')).toBe(true);
     const search = require('../../src/search/searchIndex').searchEverything('backup servers', { conversations: [], projects: [], models: [] }, 20);
-    expect(search.some((h: { route: string }) => h.route === 'BackupServers')).toBe(true);
+    expect(search.some((h: { route: string; params?: { tab?: string } }) => h.route === 'ModelHub' && h.params?.tab === 'backup')).toBe(true);
   });
 });
