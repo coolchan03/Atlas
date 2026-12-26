@@ -329,7 +329,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
       )}
       {chat.showScrollToBottom && chat.displayMessages.length > 0 && (
         <Animated.View entering={FadeIn.duration(150)} style={scrollToBottomStyle}>
-          <AnimatedPressable hapticType="impactLight" style={styles.scrollToBottomButton} onPress={() => flatListRef.current?.scrollToEnd({ animated: true })}>
+          <AnimatedPressable hapticType="impactLight" style={styles.scrollToBottomButton} accessibilityRole="button" accessibilityLabel="Scroll to the newest message" onPress={() => flatListRef.current?.scrollToEnd({ animated: true })}>
             <Icon name="chevron-down" size={20} color={colors.textSecondary} />
           </AnimatedPressable>
         </Animated.View>
@@ -457,6 +457,6 @@ const hiddenStyle = StyleSheet.create({
 const staticStyles = StyleSheet.create({
   messageList: { flex: 1, minHeight: 0 },
   composer: { flexShrink: 0 },
-  h1: { paddingHorizontal: 10, paddingVertical: 4 },
+  h1: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 10 },
   h2: { fontSize: FONT_SIZE.small },
 });

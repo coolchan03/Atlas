@@ -8,6 +8,7 @@ import type { ToolDefinition } from '../services/tools/types';
 import type { ParsedSkill } from '../skills/parseSkill';
 import type { Skill } from '../skills/skillsStore';
 import { classifyTool, type ToolRiskClass } from '../services/tools/toolPolicy';
+import { skillActivationCheck } from '../skills/skillGate';
 
 const SCOPE_LABEL: Record<ToolRiskClass, string> = {
   read: 'Reads only',
@@ -85,6 +86,11 @@ export interface SkillPickerItem {
   status: 'instructions-only' | 'needs-programs';
   statusLabel: string;
   testState: string;
+  /** True when the skill needs a missing program, tool, sign-in or API key before it may be assigned. */
+  blocked: boolean;
+  blockReason: string;
+  keyName?: string;
+  keyUrl?: string;
 }
 
 function skillVersion(skill: ParsedSkill & { addedAt?: number }): string {
@@ -104,6 +110,7 @@ export function buildSkillPicker(input: SkillPickerInput): SkillPickerItem[] {
     if (!matchesQuery(`${skill.name} ${skill.description}`, query)) continue;
     const prerequisites = [...(skill.needs ?? [])];
     const needs = prerequisites.length > 0;
+    const gate = skillActivationCheck(skill);
     items.push({
       name: skill.name,
       description: skill.description,
@@ -111,8 +118,12 @@ export function buildSkillPicker(input: SkillPickerInput): SkillPickerItem[] {
       version: skillVersion(skill),
       prerequisites,
       status: needs ? 'needs-programs' : 'instructions-only',
-      statusLabel: needs ? `Needs programs: ${prerequisites.join(', ')}` : 'Instructions only',
+      statusLabel: needs ? `Needs programs: ${prerequisites.join(', ')}` : gate.allowed ? 'Instructions only' : 'Needs setup',
       testState: 'Not tested on this device',
+      blocked: !gate.allowed,
+      blockReason: gate.reason,
+      ...(gate.keyName ? { keyName: gate.keyName } : {}),
+      ...(gate.keyUrl ? { keyUrl: gate.keyUrl } : {}),
     });
   }
   return items.sort((a, b) => Number(b.assigned) - Number(a.assigned) || a.name.localeCompare(b.name));

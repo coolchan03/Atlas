@@ -69,7 +69,7 @@ describe('More', () => {
     const places = view.getByTestId('more-places');
     expect(within(places).getByText('Projects')).toBeTruthy();
     expect(within(places).getByText('Agents')).toBeTruthy();
-    expect(within(places).getByText('Tools and widgets')).toBeTruthy();
+    expect(within(places).getByText('Tools library')).toBeTruthy();
     expect(within(places).queryByText('Home')).toBeNull();
     fireEvent.press(view.getByTestId('dest-tools'));
     expect(mockGo).toHaveBeenCalledWith('Main', { screen: 'ToolsTab' });

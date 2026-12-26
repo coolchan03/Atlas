@@ -170,6 +170,8 @@ describe('Hypothesis Lab store flow', () => {
     expect(useHypothesisStore.getState().runManualPaper({ experimentId: 'missing', observationsText: observations, runDateKey: '2026-01-10' })).toMatchObject({ ok: false });
     expect(useHypothesisStore.getState().runManualPaper({ experimentId, observationsText: 'date,x\n2026-01-05,1\n', runDateKey: '2026-01-10' }).ok).toBe(false);
     expect(useHypothesisStore.getState().runManualPaper({ experimentId, truthText: 'PK\u0003\u0004', runDateKey: '2026-01-10' }).ok).toBe(false);
+    expect(useHypothesisStore.getState().runManualPaper({ experimentId, observationsText: observations, runDateKey: '2026-13-40' })).toMatchObject({ ok: false, message: expect.stringMatching(/YYYY-MM-DD/) });
+    expect(useHypothesisStore.getState().runManualPaper({ experimentId, runDateKey: '2026-01-10' })).toMatchObject({ ok: false, message: expect.stringMatching(/Add observations or ground truth/) });
 
     // Schedule controls: opt in, pause, stop, and time zone.
     const store = useHypothesisStore.getState();

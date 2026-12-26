@@ -32,8 +32,10 @@ export function observationsFromDataset(dataset: ParsedDataset, experiment: Pape
       skipped++; reasons.push(`Row ${rows.length + skipped}: missing date or feature value; skipped.`); continue;
     }
     const availableRaw = cols.availability ? isoDay(row[cols.availability]) : dateKey;
-    const availableAt = isDateKey(availableRaw) ? availableRaw : dateKey;
-    rows.push({ dateKey, availableAt, features: features as number[], source: dataset.source.source, dataHash: dataset.hash });
+    if (cols.availability && !isDateKey(availableRaw)) {
+      skipped++; reasons.push(`${dateKey}: the availability date is missing or not valid; skipped so future data cannot leak in.`); continue;
+    }
+    rows.push({ dateKey, availableAt: availableRaw, features: features as number[], source: dataset.source.source, dataHash: dataset.hash });
   }
   return { ok: true, rows, skipped, reasons };
 }

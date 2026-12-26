@@ -52,9 +52,12 @@ const OPENED_ELSEWHERE: Record<string, string> = {
   McpServers: 'Settings (MCP tool servers) and a hint on the Tools screen', Help: 'Settings (Help and privacy)', Outreach: 'Business projects (Sales outreach)',
   QualityChecklist: 'Help, Self-check, or About (ten taps on the version)',
   // Tools that moved inside a combined workspace screen; their old routes still open for saved links.
-  MyPractice: 'Business projects (My practice)', PdfForms: 'Documents workspace', Presentations: 'Documents workspace', Database: 'Documents workspace',
+  MyPractice: 'Business projects (My practice)', PdfForms: 'Documents & data', Presentations: 'Documents & data', Database: 'Documents & data',
   CodeSandbox: 'Code workspace', CodingRules: 'Code workspace', CanvasWidget: 'Widgets workspace', WidgetDesigner: 'Widgets workspace',
-  WidgetStudio: 'Widgets workspace', CodeWorkspace: 'Code workspace', DocumentsWorkspace: 'Documents workspace',
+  WidgetStudio: 'Widgets workspace', CodeWorkspace: 'Code workspace', DocumentsWorkspace: 'Documents & data',
+  Learning: 'Learning & memory hub (Learning history tab)', TeachList: 'Learning & memory hub (Teach the AI tab)',
+  Knowledge: 'Knowledge & Library hub (Knowledge base tab)', OfflineLibrary: 'Knowledge & Library hub (Offline library tab)',
+  FolderHelper: 'Files & Folders hub (Folder helper tab)',
   Crossword: 'a Learn a language unit (needs the unit)', WordSearch: 'a Learn a language unit (needs the unit)',
 };
 

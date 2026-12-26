@@ -95,7 +95,7 @@ export const AboutScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>About</Text>
@@ -104,13 +104,13 @@ export const AboutScreen: React.FC = () => {
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={staticStyles.diag}>
-          <TouchableOpacity onPress={copyDiagnostics} testID="copy-diagnostics" accessibilityLabel="Copy diagnostics" style={styles.backButton}>
+          <TouchableOpacity onPress={copyDiagnostics} testID="copy-diagnostics" accessibilityRole="button" accessibilityLabel="Copy diagnostics" style={styles.backButton}>
             <Icon name="copy" size={18} color={colors.primary} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={shareLogs} testID="share-logs" accessibilityLabel="Share all logs" style={styles.backButton}>
+          <TouchableOpacity onPress={shareLogs} testID="share-logs" accessibilityRole="button" accessibilityLabel="Share all logs" style={styles.backButton}>
             <Icon name="share-2" size={18} color={colors.primary} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={copyLogs} testID="copy-logs" accessibilityLabel="Copy all logs" style={styles.backButton}>
+          <TouchableOpacity onPress={copyLogs} testID="copy-logs" accessibilityRole="button" accessibilityLabel="Copy all logs" style={styles.backButton}>
             <Icon name="file-text" size={18} color={colors.primary} />
           </TouchableOpacity>
           <Text style={styles.runtimeInfo} testID="copy-diagnostics-note" onPress={onDiagnosticsTap}>{copied ?? 'Copy diagnostics: a summary of this phone and its speeds, with nothing personal in it. Share all logs (the arrow) or copy them (the page) sends everything the app wrote down about what went wrong; it can name files and topics.'}</Text>
@@ -189,7 +189,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     ...shadows.small,
     zIndex: 1,
   },
-  backButton: { width: 36, padding: SPACING.xs },
+  backButton: { width: 48, height: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerTitle: { ...TYPOGRAPHY.h2, color: colors.text },
   content: {
     paddingHorizontal: SPACING.lg,

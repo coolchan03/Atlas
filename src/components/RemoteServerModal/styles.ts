@@ -149,6 +149,24 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       minHeight: 80,
       textAlignVertical: 'top' as const,
     },
+    keyHelp: {
+      gap: 6,
+      marginTop: 4,
+    },
+    keyLink: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: 6,
+      alignSelf: 'flex-start' as const,
+      minHeight: 48,
+      paddingHorizontal: 8,
+      paddingVertical: 8,
+    },
+    keyLinkText: {
+      color: colors.primary,
+      fontSize: FONT_SIZE.compact,
+      fontWeight: '400' as const,
+    },
     apiKeyContainer: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
@@ -158,7 +176,10 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       marginRight: 8,
     },
     apiKeyToggle: {
-      padding: 12,
+      minWidth: 48,
+      minHeight: 48,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
       backgroundColor: colors.surfaceLight,
       borderRadius: 12,
     },

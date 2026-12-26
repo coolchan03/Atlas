@@ -83,10 +83,16 @@ describe('Memory provider screen', () => {
     await rtl.act(async () => { await Promise.resolve(); });
 
     rtl.fireEvent.press(view.getByTestId('memory-provider-mem0'));
-    expect(useMemoryProviderSettings.getState().provider).toBe('mem0');
+    expect(useMemoryProviderSettings.getState().provider).toBe('local');
+    expect(view.getByTestId('memory-key-required')).toBeTruthy();
+    expect(view.getByTestId('memory-key-link-mem0')).toBeTruthy();
+    await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('memory-save')); await Promise.resolve(); });
+    expect(useMemoryProviderSettings.getState().provider).toBe('local');
+    expect(view.getByTestId('memory-note').props.children).toContain('Add a Mem0 API key');
     rtl.fireEvent.changeText(view.getByTestId('memory-user-id'), 'alice');
     rtl.fireEvent.changeText(view.getByTestId('memory-key'), 'mem0-secret');
     await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('memory-save')); await Promise.resolve(); });
+    expect(useMemoryProviderSettings.getState().provider).toBe('mem0');
     expect(secrets.get('ai.offgridmobile.memory.mem0')).toBe('mem0-secret');
     expect(useMemoryProviderSettings.getState().keys.mem0).toBe('mem0-secret');
     expect(useMemoryProviderSettings.getState().userId).toBe('alice');
@@ -98,14 +104,17 @@ describe('Memory provider screen', () => {
     rtl.fireEvent.changeText(view.getByTestId('memory-custom-url'), 'ftp://not-http');
     await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('memory-save')); await Promise.resolve(); });
     expect(view.getByTestId('memory-note').props.children).toContain('starting with http:// or https://');
+    expect(useMemoryProviderSettings.getState().provider).toBe('mem0');
     rtl.fireEvent.changeText(view.getByTestId('memory-custom-url'), 'http://127.0.0.1:8080/memory/');
     await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('memory-save')); await Promise.resolve(); });
     expect(useMemoryProviderSettings.getState().customUrl).toBe('http://127.0.0.1:8080/memory');
+    expect(useMemoryProviderSettings.getState().provider).toBe('custom');
 
     rtl.fireEvent.press(view.getByTestId('memory-provider-mem0'));
     await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('memory-remove-key')); await Promise.resolve(); });
     expect(secrets.has('ai.offgridmobile.memory.mem0')).toBe(false);
     expect(useMemoryProviderSettings.getState().keys.mem0).toBe('');
+    expect(useMemoryProviderSettings.getState().provider).toBe('custom');
   });
 
   it('shows a keychain failure instead of claiming the key was saved', async () => {
@@ -126,7 +135,7 @@ describe('Memory provider screen', () => {
 });
 
 describe('Sandbox backend screen', () => {
-  it('chooses docker or ssh and shows clear Windows-only notes and missing-host warnings', () => {
+  it('blocks Windows-only backends on other builds and chooses them when the Windows shell exists', () => {
     const rtl = requireRTL();
     const React = require('react');
     const { SandboxBackendScreen } = require('../../src/settings/SandboxBackendScreen');
@@ -136,17 +145,28 @@ describe('Sandbox backend screen', () => {
     useSshHosts.setState({ hosts: [] });
     const view = rtl.render(React.createElement(SandboxBackendScreen));
     expect(view.queryByTestId('sandbox-windows-note')).toBeNull();
-
+    expect(view.getByTestId('sandbox-backend-docker').props.accessibilityState.disabled).toBe(true);
     rtl.fireEvent.press(view.getByTestId('sandbox-backend-docker'));
+    expect(useSandboxBackends.getState().backend).toBe('local');
+
+    // A backend saved on another build is called out, with a one-tap switch back to the working sandbox.
+    useSandboxBackends.setState({ backend: 'docker' });
+    const blocked = rtl.render(React.createElement(SandboxBackendScreen));
+    expect(blocked.getByTestId('sandbox-note').props.children).toBe(DOCKER_NEEDS_WINDOWS);
+    expect(blocked.getByTestId('sandbox-windows-note')).toBeTruthy();
+    rtl.fireEvent.press(blocked.getByTestId('sandbox-use-local'));
+    expect(useSandboxBackends.getState().backend).toBe('local');
+
+    g.atlasHost = { shell: { run: jest.fn(async () => ({ code: 0, output: '', timedOut: false })) } };
+    const onPc = rtl.render(React.createElement(SandboxBackendScreen));
+    rtl.fireEvent.press(onPc.getByTestId('sandbox-backend-docker'));
     expect(useSandboxBackends.getState().backend).toBe('docker');
-    expect(view.getByTestId('sandbox-note').props.children).toBe(DOCKER_NEEDS_WINDOWS);
-    expect(view.getByTestId('sandbox-windows-note')).toBeTruthy();
+    expect(onPc.getByTestId('sandbox-docker-note')).toBeTruthy();
 
-    rtl.fireEvent.press(view.getByTestId('sandbox-backend-ssh'));
-    expect(view.getByTestId('sandbox-no-hosts')).toBeTruthy();
-    expect(view.getByTestId('sandbox-ssh-windows-note')).toBeTruthy();
+    rtl.fireEvent.press(onPc.getByTestId('sandbox-backend-ssh'));
+    expect(onPc.getByTestId('sandbox-no-hosts')).toBeTruthy();
 
-    useSshHosts.setState({ hosts: [{ id: 'ssh-1', name: 'Box', host: 'example.com', port: 22, user: 'me', identityFile: '' }] });
+    useSshHosts.setState({ hosts: [{ id: 'ssh-1', name: 'Box', host: 'example.com', port: 22, user: 'me', identityFile: '', auth: 'key' }] });
     const second = rtl.render(React.createElement(SandboxBackendScreen));
     rtl.fireEvent.press(second.getByTestId('sandbox-ssh-host-ssh-1'));
     expect(useSandboxBackends.getState().sshHost).toBe('ssh-1');

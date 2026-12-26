@@ -115,6 +115,9 @@ describe('ModelCompareScreen', () => {
     expect(text).toContain('Beta 7B (beta-7b-Q4_0.gguf)');
     expect(text).toContain('FAIL: Expected one of: Canberra.');
     expect(text).not.toContain('/models/');
+    copied.mockImplementationOnce(() => { throw new Error('clipboard busy'); });
+    fireEvent.press(view.getByTestId('compare-copy'));
+    expect(view.getByTestId('compare-copy-status').props.children).toMatch(/Could not copy the report/);
 
     view.unmount();
     const reopened = render(<ModelCompareScreen runner={makeRunner()} />);

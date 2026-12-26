@@ -67,6 +67,8 @@ export const ModelCompareScreen: React.FC<Props> = ({ embedded = false, runner: 
   const [status, setStatus] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
   const cancelRef = useRef(false);
+  const runningRef = useRef(false);
+  const ranRef = useRef(false);
   const runningModels = useRef<[CompareModel, CompareModel] | null>(null);
   const currentModel = useRef<CompareModel | null>(null);
 
@@ -75,12 +77,13 @@ export const ModelCompareScreen: React.FC<Props> = ({ embedded = false, runner: 
     loadComparisonReports().then((list) => {
       if (!live) return;
       setSaved(list);
-      if (list[0]) setReport(list[0]);
+      if (list[0] && !ranRef.current) setReport(list[0]);
     }).catch(() => undefined);
     return () => { live = false; };
   }, []);
 
   useEffect(() => () => {
+    if (!runningRef.current) return;
     cancelRef.current = true;
     void runner.stop(currentModel.current).catch(() => undefined);
   }, [runner]);
@@ -121,6 +124,8 @@ export const ModelCompareScreen: React.FC<Props> = ({ embedded = false, runner: 
     if (!readyToRun || !modelA || !modelB) return;
     const chosen: [CompareModel, CompareModel] = [modelA, modelB];
     cancelRef.current = false;
+    runningRef.current = true;
+    ranRef.current = true;
     runningModels.current = chosen;
     setBusy(true);
     setReport(null);
@@ -149,16 +154,23 @@ export const ModelCompareScreen: React.FC<Props> = ({ embedded = false, runner: 
       const message = error instanceof Error ? error.message : String(error);
       setStatus(`The comparison could not finish: ${message.slice(0, 200)}`);
     } finally {
+      runningRef.current = false;
       setBusy(false);
       setProgress(null);
       runningModels.current = null;
+      currentModel.current = null;
     }
   };
 
   const copyReport = (): void => {
     if (!report) return;
-    Clipboard.setString(formatComparisonReport(report));
-    setCopyStatus('Report copied as plain text.');
+    try {
+      Clipboard.setString(formatComparisonReport(report));
+      setCopyStatus('Report copied as plain text.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setCopyStatus(`Could not copy the report: ${message.slice(0, 120)}`);
+    }
   };
 
   return (

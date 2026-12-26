@@ -24,7 +24,7 @@ export const PHONE_PLACES: PhonePlace[] = [
   { id: 'chats', navId: 'chats', tab: 'ChatsTab', icon: 'message-circle', title: 'Chats', description: 'All conversations' },
   { id: 'projects', navId: 'workspace', tab: 'ProjectsTab', icon: 'folder', title: 'Projects', description: 'Chats, files and instructions grouped by topic' },
   { id: 'agents', navId: 'agents', tab: 'AgentsTab', icon: 'users', title: 'Agents', description: 'Your agents, pals and the Atlas emergency agent' },
-  { id: 'tools', navId: 'tools', tab: 'ToolsTab', icon: 'tool', title: 'Tools and widgets', description: 'Widgets, offline tools and what the model may use' },
+  { id: 'tools', navId: 'tools', tab: 'ToolsTab', icon: 'tool', title: 'Tools library', description: 'Mini apps, AI tools, skills and agents' },
   { id: 'artifacts', navId: 'artifacts', screen: 'Artifacts', icon: 'layers', title: 'Artifacts', description: 'Documents, code and widgets you made' },
   { id: 'tasks', navId: 'tasks', screen: 'TaskCenter', icon: 'check-square', title: 'Tasks', description: 'Scheduled and long-running tasks' },
   { id: 'documents', screen: 'DocumentsData', icon: 'file-text', title: 'Documents & data', description: 'Project documents, document tools, CSV editor and previews' },

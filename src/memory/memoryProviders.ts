@@ -14,14 +14,31 @@ export type MemoryProviderId = 'local' | 'mem0' | 'supermemory' | 'custom';
 export const MEMORY_PROVIDER_IDS: MemoryProviderId[] = ['local', 'mem0', 'supermemory', 'custom'];
 const KEY_PROVIDERS: MemoryProviderId[] = ['mem0', 'supermemory', 'custom'];
 
-export const MEMORY_PROVIDERS: Array<{ id: MemoryProviderId; name: string; needs: 'none' | 'key' | 'url'; note: string }> = [
+export interface MemoryProviderInfo {
+  id: MemoryProviderId;
+  name: string;
+  needs: 'none' | 'key' | 'url';
+  note: string;
+  /** Page where the person can get the provider API key, when one exists. */
+  keyUrl?: string;
+  keyLabel?: string;
+}
+
+export const MEMORY_PROVIDERS: MemoryProviderInfo[] = [
   { id: 'local', name: 'On this device', needs: 'none', note: 'Facts stay in Atlantis memory on this device. Nothing is sent to another service.' },
-  { id: 'mem0', name: 'Mem0', needs: 'key', note: 'Mem0 hosted memory. Use an API key from app.mem0.ai. Each recall sends the question to Mem0.' },
-  { id: 'supermemory', name: 'Supermemory', needs: 'key', note: 'Supermemory hosted memory. Use an API key from console.supermemory.ai. Each person id gets its own space.' },
+  { id: 'mem0', name: 'Mem0', needs: 'key', note: 'Mem0 hosted memory. Each recall sends the question to Mem0.', keyUrl: 'https://app.mem0.ai/dashboard/api-keys', keyLabel: 'Get a Mem0 API key' },
+  { id: 'supermemory', name: 'Supermemory', needs: 'key', note: 'Supermemory hosted memory. Each person id gets its own space.', keyUrl: 'https://console.supermemory.ai/keys', keyLabel: 'Get a Supermemory API key' },
   { id: 'custom', name: 'Custom HTTP memory', needs: 'url', note: 'Your own memory server. It receives JSON with action "search" or "add" and returns a results list.' },
 ];
 
 export const MEMORY_PROVIDER_DEFAULT_USER = 'atlas-user';
+
+/** True when a provider has the key or address it needs before it can be used. */
+export function memoryProviderReady(provider: MemoryProviderId, keys: Partial<Record<MemoryProviderId, string>>, customUrl: string): boolean {
+  if (provider === 'local') return true;
+  if (provider === 'custom') return /^https?:\/\//i.test(customUrl.trim());
+  return (keys[provider] ?? '').trim().length > 0;
+}
 
 /** One remembered item found by a provider. */
 export interface ExternalMemoryHit { text: string; source: string; score?: number }
@@ -258,7 +275,12 @@ export const useMemoryProviderSettings = create<MemoryProviderState>()(persist((
   userId: MEMORY_PROVIDER_DEFAULT_USER,
   customUrl: '',
   keys: {},
-  setProvider: (provider) => set({ provider: MEMORY_PROVIDER_IDS.includes(provider) ? provider : 'local' }),
+  setProvider: (provider) => set((s) => {
+    if (!MEMORY_PROVIDER_IDS.includes(provider)) return { provider: 'local' };
+    // A hosted provider cannot become active until its API key is saved; a custom server needs its URL.
+    if (!memoryProviderReady(provider, s.keys, s.customUrl)) return s;
+    return { provider };
+  }),
   setUserId: (userId) => set({ userId: userId.trim().slice(0, 64) || MEMORY_PROVIDER_DEFAULT_USER }),
   setCustomUrl: (url) => set({ customUrl: trimSlash(url) }),
   setKey: (provider, key) => {
@@ -281,7 +303,12 @@ export const useMemoryProviderSettings = create<MemoryProviderState>()(persist((
         }
       } catch (error) { logIgnored('memoryProviders.ts keychain')(error); }
     }
-    useMemoryProviderSettings.setState({ keys: { ...current, ...restored } });
+    const nextKeys = { ...current, ...restored };
+    const state = useMemoryProviderSettings.getState();
+    // A saved provider whose key or URL is gone must not stay active.
+    useMemoryProviderSettings.setState(memoryProviderReady(state.provider, nextKeys, state.customUrl)
+      ? { keys: nextKeys }
+      : { keys: nextKeys, provider: 'local' });
   },
 }), {
   name: 'atlas-memory-provider-v1',

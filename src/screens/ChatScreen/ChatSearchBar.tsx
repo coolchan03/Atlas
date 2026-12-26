@@ -48,7 +48,7 @@ export const ChatSearchBar: React.FC<ChatSearchBarProps> = ({ query, onChangeQue
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm, gap: SPACING.sm },
-  input: { flex: 1, borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, ...TYPOGRAPHY.bodySmall },
+  input: { flex: 1, borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: 48, ...TYPOGRAPHY.bodySmall },
   status: { ...TYPOGRAPHY.meta },
-  button: { padding: SPACING.xs },
+  button: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
 });

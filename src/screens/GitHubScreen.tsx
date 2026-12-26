@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NavigationRouteContext } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -8,6 +8,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useGitHubRepos } from '../services/github/githubRepos';
 import { loadGitHubToken, saveGitHubToken } from '../services/github/githubToken';
+import { GITHUB_TOKEN_URL } from '../services/tools/toolCredentials';
 import { getUser, GitHubError } from '../services/github/githubApi';
 import { useLiveAlerts, checkLiveAlertsOnce } from '../digest/liveAlerts';
 import { EmptyState } from '../components/EmptyState';
@@ -95,13 +96,24 @@ export const GitHubScreen: React.FC = () => {
 
         <Text style={[styles.section, { color: colors.text }]}>Token</Text>
         <Text style={[styles.meta, { color: colors.textSecondary }]} testID="github-status">
-          {connected ? (login ? `Connected as ${login}.` : 'A token is saved on this phone.') : 'No token yet. Create a fine-grained token on GitHub with access to the repos you list.'}
+          {connected ? (login ? `Connected as ${login}.` : 'A token is saved on this phone.') : 'No token yet. Create a fine-grained token on GitHub with access to the repos you list, then paste it here.'}
         </Text>
+        <TouchableOpacity
+          onPress={() => { void Linking.openURL(GITHUB_TOKEN_URL); }}
+          style={styles.linkRow}
+          accessibilityRole="link"
+          accessibilityLabel="Create a GitHub token"
+          testID="github-get-token"
+        >
+          <Icon name="external-link" size={16} color={colors.primary} />
+          <Text style={[styles.action, { color: colors.primary }]}>Create a GitHub token</Text>
+        </TouchableOpacity>
         <TextInput
           value={tokenInput}
           onChangeText={setTokenInput}
           placeholder="Paste a token"
           placeholderTextColor={colors.textSecondary}
+          accessibilityLabel="GitHub token"
           secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
@@ -109,14 +121,14 @@ export const GitHubScreen: React.FC = () => {
           testID="github-token-input"
         />
         <View style={styles.actions}>
-          <TouchableOpacity onPress={saveToken} accessibilityRole="button" testID="github-token-save">
+          <TouchableOpacity onPress={saveToken} accessibilityRole="button" style={styles.actionButton} testID="github-token-save">
             <Text style={[styles.action, { color: colors.primary }]}>Save token</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={testConnection} accessibilityRole="button" testID="github-test">
+          <TouchableOpacity onPress={testConnection} accessibilityRole="button" style={styles.actionButton} testID="github-test">
             <Text style={[styles.action, { color: colors.primary }]}>Test connection</Text>
           </TouchableOpacity>
           {connected ? (
-            <TouchableOpacity onPress={removeToken} accessibilityRole="button" testID="github-token-remove">
+            <TouchableOpacity onPress={removeToken} accessibilityRole="button" style={styles.actionButton} testID="github-token-remove">
               <Text style={[styles.action, { color: colors.primary }]}>Remove token</Text>
             </TouchableOpacity>
           ) : null}
@@ -156,10 +168,10 @@ export const GitHubScreen: React.FC = () => {
 
         <Text style={[styles.section, { color: colors.text }]}>Live alerts</Text>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>While Atlantis is open, it checks the repos every five minutes and tells you about a new pull request or a failed check.</Text>
-        <TouchableOpacity onPress={() => useLiveAlerts.getState().setEnabled(!liveOn)} testID="github-live-toggle" accessibilityRole="switch" accessibilityState={{ checked: liveOn }}>
+        <TouchableOpacity onPress={() => useLiveAlerts.getState().setEnabled(!liveOn)} style={styles.actionButton} testID="github-live-toggle" accessibilityRole="switch" accessibilityState={{ checked: liveOn }}>
           <Text style={[styles.action, { color: colors.primary }]}>{liveOn ? 'Turn off live alerts' : 'Turn on live alerts'}</Text>
         </TouchableOpacity>
-        {liveOn ? <TouchableOpacity onPress={() => { void checkLiveAlertsOnce(); }} testID="github-live-check">
+        {liveOn ? <TouchableOpacity onPress={() => { void checkLiveAlertsOnce(); }} style={styles.actionButton} testID="github-live-check">
           <Text style={[styles.action, { color: colors.primary }]}>Check now</Text>
         </TouchableOpacity> : null}
         {note ? <Text style={[styles.meta, { color: colors.text }]} testID="github-note">{note}</Text> : null}
@@ -178,12 +190,14 @@ const styles = StyleSheet.create({
   description: { ...TYPOGRAPHY.bodySmall },
   section: { ...TYPOGRAPHY.h3, marginTop: SPACING.md },
   meta: { ...TYPOGRAPHY.meta },
-  field: { borderWidth: 1, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, ...TYPOGRAPHY.body },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.lg },
+  field: { borderWidth: 1, minHeight: 48, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, ...TYPOGRAPHY.body },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   action: { ...TYPOGRAPHY.bodySmall },
+  actionButton: { minHeight: 48, justifyContent: 'center' },
+  linkRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: SPACING.xs, minHeight: 48 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   addField: { flex: 1 },
-  addButton: { padding: SPACING.sm },
+  addButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   owner: { gap: SPACING.xs },
   repoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, padding: SPACING.md },
   repoName: { ...TYPOGRAPHY.body },

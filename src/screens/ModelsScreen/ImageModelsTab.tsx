@@ -181,7 +181,7 @@ const ImageModelsScrollContent: React.FC<ScrollContentProps> = ({
     <ScrollView keyboardShouldPersistTaps="handled">
       <View style={styles.imageModelsList}>
         {showRecHint && showRecommendedOnly && (
-          <TouchableOpacity style={styles.recHint} onPress={() => setShowRecHint(false)} activeOpacity={0.7}>
+          <TouchableOpacity style={styles.recHint} onPress={() => setShowRecHint(false)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Dismiss recommended models hint">
             <Icon name="info" size={11} color={colors.primary} />
             <Text style={styles.recHintText}>
               Showing recommended models only. Tap <Icon name="star" size={11} color={colors.primary} /> to see all.
@@ -292,15 +292,18 @@ export const ImageModelsTab: React.FC<Props> = ({
               setShowRecHint(false);
               setShowRecommendedOnly(v => { if (v) { setBackendFilter('all'); } return !v; });
             }}
-            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+            accessibilityRole="switch"
+            accessibilityLabel="Show recommended models only"
+            accessibilityState={{ checked: showRecommendedOnly }}
             testID="rec-toggle"
           >
             <MaterialIcon name={showRecommendedOnly ? 'star' : 'star-border'} size={16} color={showRecommendedOnly ? colors.primary : colors.textMuted} />
           </TouchableOpacity>
           <TouchableOpacity accessibilityLabel="Settings"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: imageFiltersVisible }}
             style={[styles.filterToggle, (imageFiltersVisible || hasActiveImageFilters) && styles.filterToggleActive]}
             onPress={() => setImageFiltersVisible(v => !v)}
-            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
           >
             <Icon name="sliders" size={14} color={(imageFiltersVisible || hasActiveImageFilters) ? colors.primary : colors.textMuted} />
             {hasActiveImageFilters && <View style={styles.filterDot} />}

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { useMcpStore, type McpServer } from '../stores/mcpStore';
 import { parseMcpConfig } from '../mcp/client';
@@ -13,6 +14,8 @@ import { desktopStdioAvailable } from '../mcp/stdio';
 import { McpCatalogCard } from '../mcp/McpCatalogCard';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
+import { loadGitHubToken } from '../services/github/githubToken';
+import { mcpServerCredentialNeed } from '../services/mcp/credentialGate';
 
 function statusText(server: McpServer): string {
   if (server.status === 'new') return 'Not checked yet';
@@ -40,6 +43,8 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
   const toolNames = server.tools.slice(0, 12).map((t) => t.name).join(', ');
   const resourceNames = (server.resources ?? []).slice(0, 8).map((r) => r.name || r.uri).join(', ');
   const promptNames = (server.prompts ?? []).slice(0, 8).map((p) => p.name).join(', ');
+  const need = mcpServerCredentialNeed(server);
+  const blockedOn = need.needed && !server.enabled;
   return (
     <View style={styles.card} testID={`mcp-server-${server.id}`}>
       <View style={styles.row}>
@@ -49,9 +54,11 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
         </View>
         <Switch
           value={server.enabled}
+          disabled={busy || blockedOn}
           onValueChange={onToggle}
           testID={`mcp-toggle-${server.id}`}
           accessibilityLabel={`${server.enabled ? 'Turn off' : 'Turn on'} ${server.name}`}
+          accessibilityState={{ disabled: busy || blockedOn, checked: server.enabled }}
           trackColor={{ false: colors.border, true: `${colors.primary}80` }}
           thumbColor={server.enabled ? colors.primary : colors.textMuted}
         />
@@ -60,6 +67,22 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
         {busy ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name={server.status === 'ok' ? 'check-circle' : server.status === 'error' ? 'alert-circle' : 'help-circle'} size={14} color={server.status === 'error' ? colors.error : colors.textMuted} />}
         <Text style={[styles.note, { color: server.status === 'error' ? colors.error : colors.textSecondary }]} testID={`mcp-status-${server.id}`}>{statusText(server)}</Text>
       </View>
+      {need.needed ? (
+        <View style={styles.credentialBox} testID={`mcp-credential-needed-${server.id}`}>
+          <Text style={[styles.note, { color: colors.error }]}>{need.note}</Text>
+          {need.getKeyUrl ? (
+            <TouchableOpacity
+              style={styles.keyLink}
+              onPress={() => { Linking.openURL(need.getKeyUrl!).catch(() => undefined); }}
+              accessibilityRole="link"
+              testID={`mcp-get-key-${server.id}`}
+            >
+              <Icon name="external-link" size={15} color={colors.primary} />
+              <Text style={[styles.note, { color: colors.primary }]}>{need.getKeyLabel ?? 'Get an API key'}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
       {server.credentialRef === 'github-token' && (
         <View style={styles.tokenBox} testID={`mcp-github-reuse-row-${server.id}`}>
           <View style={styles.row}>
@@ -169,9 +192,16 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
     setAdding(true);
     const addedName = name.trim();
     try {
-      await addServer({ name, url, token });
+      const id = await addServer({ name, url, token });
+      const added = useMcpStore.getState().servers.find((server) => server.id === id);
+      const need = added ? mcpServerCredentialNeed(added) : { needed: false, note: '' };
+      if (added && need.needed) {
+        await setEnabled(id, false);
+        setNote(`Added ${addedName}. ${need.note}`);
+      } else {
+        setNote(`Added ${addedName}.`);
+      }
       setName(''); setUrl(''); setToken('');
-      setNote(`Added ${addedName}.`);
     } catch (e) { setError(String((e as Error)?.message || e)); } finally { setAdding(false); }
   };
 
@@ -182,11 +212,15 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
       const parsed = parseMcpConfig(jsonText, { allowLocal: local });
       setAdding(true);
       const ids = await addServers(parsed.servers);
+      const added = useMcpStore.getState().servers.filter((server) => ids.includes(server.id));
+      const needing = added.filter((server) => mcpServerCredentialNeed(server).needed);
+      for (const server of needing) await setEnabled(server.id, false);
       setJsonText('');
       const skippedNote = parsed.skipped.length
         ? ` Skipped ${parsed.skipped.length} without a usable web address or command (${parsed.skipped.slice(0, 3).join(', ')}).${local ? '' : ' Local command servers need the Windows app.'}`
         : '';
-      setNote(`Added ${ids.length} server${ids.length === 1 ? '' : 's'}.${skippedNote}`);
+      const waitingNote = needing.length ? ` ${needing.length} server${needing.length === 1 ? ' needs' : 's need'} a sign-in or token before they can be turned on.` : '';
+      setNote(`Added ${ids.length} server${ids.length === 1 ? '' : 's'}.${waitingNote}${skippedNote}`);
     } catch (e) { setError(String((e as Error)?.message || e)); } finally { setAdding(false); }
   };
 
@@ -197,6 +231,30 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
 
   const refreshOne = async (id: string) => { setBusyId(id); await refreshServer(id); setBusyId(null); };
   const refreshEvery = async () => { setRefreshingAll(true); try { await refreshAll(); } finally { setRefreshingAll(false); } };
+  const changeToken = async (server: McpServer, next: string) => {
+    setError(null); setNote(null); setBusyId(server.id);
+    try {
+      await saveToken(server.id, next);
+      if (!next.trim() && !server.oauth) {
+        await setEnabled(server.id, false);
+        setNote(`${server.name} needs a token before it can be turned on again.`);
+      } else {
+        setNote(next.trim() ? `Token saved for ${server.name}.` : `Token removed for ${server.name}.`);
+      }
+    } catch (e) { setError(String((e as Error)?.message || e)); } finally { setBusyId(null); }
+  };
+  const toggleGitHubReuse = async (server: McpServer, allowed: boolean) => {
+    setError(null); setNote(null);
+    if (allowed) {
+      const savedToken = await loadGitHubToken().catch(() => null);
+      if (!savedToken) {
+        setError('No GitHub token is saved. Create a token and save it on the GitHub screen first.');
+        return;
+      }
+    }
+    setBusyId(server.id);
+    try { await setGitHubReuse(server.id, allowed); } catch (e) { setError(String((e as Error)?.message || e)); } finally { setBusyId(null); }
+  };
   const beginSignIn = async (server: McpServer) => {
     setError(null); setNote(null); setBusyId(server.id);
     try {
@@ -209,11 +267,11 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
     <SafeAreaView style={styles.container} edges={embedded ? [] : ['top', 'bottom']}>
       {!embedded && (
         <View style={styles.header}>
-          <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+          <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
             <Icon name="arrow-left" size={20} color={colors.text} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>MCP tool servers</Text>
-          <TouchableOpacity accessibilityLabel="Check every server again" accessibilityRole="button" accessibilityState={{ busy: refreshingAll, disabled: refreshingAll }} disabled={refreshingAll} onPress={() => { void refreshEvery(); }} style={[styles.backButton, refreshingAll && styles.buttonDisabled]} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }} testID="mcp-refresh-all">
+          <Text style={styles.headerTitle} numberOfLines={1}>MCP tool servers</Text>
+          <TouchableOpacity accessibilityLabel="Check every server again" accessibilityRole="button" accessibilityState={{ busy: refreshingAll, disabled: refreshingAll }} disabled={refreshingAll} onPress={() => { void refreshEvery(); }} style={[styles.backButton, refreshingAll && styles.buttonDisabled]} testID="mcp-refresh-all">
             {refreshingAll ? <ActivityIndicator size="small" color={colors.text} /> : <Icon name="refresh-cw" size={18} color={colors.text} />}
           </TouchableOpacity>
         </View>
@@ -259,13 +317,17 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
           : servers.map((server) => (
             <ServerCard
               key={server.id} server={server} colors={colors} busy={busyId === server.id}
-              onToggle={(on) => { setBusyId(server.id); void setEnabled(server.id, on).finally(() => setBusyId(null)); }}
+              onToggle={(on) => {
+                const need = mcpServerCredentialNeed(server);
+                if (on && need.needed) { setNote(need.note); return; }
+                setBusyId(server.id); void setEnabled(server.id, on).finally(() => setBusyId(null));
+              }}
               onRefresh={() => { void refreshOne(server.id); }}
               onRemove={() => confirmRemove(server)}
               onSignIn={() => { void beginSignIn(server); }}
-              onTokenChange={(next) => { setBusyId(server.id); void saveToken(server.id, next).finally(() => setBusyId(null)); }}
+              onTokenChange={(next) => { void changeToken(server, next); }}
               onToolToggle={(toolName, on) => setToolEnabled(server.id, toolName, on)}
-              onGitHubReuse={(on) => { setBusyId(server.id); void setGitHubReuse(server.id, on).finally(() => setBusyId(null)); }}
+              onGitHubReuse={(on) => { void toggleGitHubReuse(server, on); }}
             />
           ))}
       </ScrollView>
@@ -280,14 +342,16 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, minHeight: 60,
     borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface, ...shadows.small, zIndex: 1,
   },
-  backButton: { width: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
-  headerTitle: { ...TYPOGRAPHY.h2, color: colors.text },
+  backButton: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
+  headerTitle: { ...TYPOGRAPHY.h2, color: colors.text, flex: 1, textAlign: 'center' as const },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 60 },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: SPACING.md, gap: SPACING.sm, backgroundColor: colors.surface },
   cardTitle: { ...TYPOGRAPHY.h3 },
   tokenBox: { gap: SPACING.xs, paddingTop: SPACING.xs, borderTopWidth: 1, borderTopColor: colors.border },
+  credentialBox: { gap: SPACING.xs, paddingTop: SPACING.xs, borderTopWidth: 1, borderTopColor: colors.border },
+  keyLink: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, minHeight: SIZES.touchTarget },
   note: { ...TYPOGRAPHY.bodySmall },
-  input: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, fontSize: FONT_SIZE.body },
+  input: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, fontSize: FONT_SIZE.body, minHeight: SIZES.touchTarget },
   jsonInput: { minHeight: 110, textAlignVertical: 'top' as const, fontSize: FONT_SIZE.compact },
   row: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm },
   grow: { flex: 1 },
@@ -297,6 +361,6 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   primaryButtonText: { ...TYPOGRAPHY.body, fontWeight: '400' as const },
   linkButton: { minHeight: 44, justifyContent: 'center' as const, paddingVertical: SPACING.sm },
   linkButtonText: { ...TYPOGRAPHY.bodySmall },
-  smallButton: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, minHeight: 44, paddingRight: SPACING.sm },
+  smallButton: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, minHeight: SIZES.touchTarget, paddingRight: SPACING.sm },
   smallButtonText: { ...TYPOGRAPHY.bodySmall },
 });

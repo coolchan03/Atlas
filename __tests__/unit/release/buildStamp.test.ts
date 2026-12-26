@@ -8,7 +8,7 @@ const checks = { typecheck: 'pass', lint: 'pass', unitTests: 'pass', integration
 
 function completeInput(over: Record<string, unknown> = {}) {
   return {
-    source: 'build-script', version: '0.0.605', build: '42', commit: COMMIT, branch: 'fix/audit-nbug-updates',
+    source: 'build-script', version: '0.0.605', build: '42', channel: 'developer', commit: COMMIT, branch: 'fix/audit-nbug-updates',
     builtAt: BUILT_AT, platform: 'android', artifact: { name: 'Atlantis-42.apk', bytes: 9, sha256: SHA },
     signature: { status: 'verified', detail: 'apksigner verify --print-certs' }, checks, gateStatus: 'pass', ...over,
   };
@@ -23,6 +23,7 @@ describe('in-app build stamp', () => {
     expect(stamp.artifact).toEqual({ name: 'Atlantis-42.apk', bytes: 9, sha256: SHA });
     const lines = formatBuildStampLines(stamp);
     expect(lines.join('\n')).toContain(`Source commit: ${COMMIT.slice(0, 12)}`);
+    expect(lines.join('\n')).toContain('Version: 0.0.605 (build 42) · developer channel');
     expect(lines.join('\n')).toContain('Atlantis-42.apk (9 bytes');
     expect(lines.join('\n')).toContain('Signature: verified (apksigner verify --print-certs)');
     expect(lines.join('\n')).toContain('Checks: all recorded checks passed');
@@ -37,12 +38,27 @@ describe('in-app build stamp', () => {
     expect(stamp.artifact).toBeNull();
     const text = formatBuildStampLines(stamp).join('\n');
     expect(text).toContain('Source commit: not recorded in this build');
+    expect(text).toContain('Version: not recorded in this build');
     expect(text).toContain('Artifact: not stamped');
     expect(text).toContain('Signature: not recorded');
     expect(text).toContain('Checks: not all checks recorded');
     expect(text).toContain('Provenance: unknown');
-    expect(text).toContain('About cannot confirm the commit, artifact hash or checks.');
+    expect(text).toContain('This is a development or placeholder build: no source commit is stamped. About cannot confirm the commit, artifact hash or checks.');
     expect(text).not.toContain('Provenance: verified');
+  });
+
+  it('names a source-only build as unverified and never calls it a signed release', () => {
+    const stamp = resolveBuildStamp({
+      source: 'build-script', version: '0.0.606', build: '7', channel: 'developer', commit: COMMIT, branch: 'fix/audit-nbug-updates',
+      builtAt: BUILT_AT, platform: 'android',
+    });
+    expect(stamp.provenance).toBe('unverified');
+    expect(stamp.artifact).toBeNull();
+    const text = formatBuildStampLines(stamp).join('\n');
+    expect(text).toContain('Source commit: 546b344f4c35 (fix/audit-nbug-updates)');
+    expect(text).toContain('Version: 0.0.606 (build 7) · developer channel');
+    expect(text).toContain('This build carries the source commit but has no artifact hash, signature or complete check record. It is not a signed release build.');
+    expect(text).not.toContain('This build carries a complete source stamp.');
   });
 
   it('refuses to verify partial stamps, forged pass claims, missing signatures or unsigned Android builds', () => {

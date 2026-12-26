@@ -100,6 +100,7 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     alignItems: 'center' as const,
     gap: SPACING.sm,
     flexShrink: 1 as const,
+    minHeight: SIZES.touchTarget,
   },
   sectionTitle: {
     ...TYPOGRAPHY.h3,

@@ -80,7 +80,7 @@ export function ArtifactsScreen() {
           onPress={fileView ? () => setOpen(undefined) : back} style={styles.back}>
           <Icon name="arrow-left" size={SIZES.icon.md} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">{fileView ? 'Files' : 'Artifacts'}</Text>
+        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Artifacts</Text>
       </View>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {wide ? (

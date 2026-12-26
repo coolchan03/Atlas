@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
   title: { ...TYPOGRAPHY.h3, flex: 1 },
   tabBar: { flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth },
   tabRow: { gap: SPACING.xs, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, borderWidth: 1, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget - 4 },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, borderWidth: 1, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget },
   tabText: { ...TYPOGRAPHY.bodySmall },
   body: { flex: 1, minHeight: 0 },
 });

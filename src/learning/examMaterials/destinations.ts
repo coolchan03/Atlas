@@ -19,7 +19,7 @@ export function studyDestinations(projectId?: string): ExamMaterialLink[] {
     { id: 'teach', title: 'Teach the AI', description: 'Teach a subject and read what it learned', icon: 'book-open', screen: 'TeachList' },
     { id: 'teach-back', title: 'Teach-back', description: 'Explain a topic back and get a check', icon: 'refresh-cw', screen: 'TeachBack' },
     { id: 'ask-notes', title: 'Ask your notes', description: 'Answers with quotes from your notes', icon: 'help-circle', screen: 'AskNotes' },
-    { id: 'documents', title: 'Documents & data', description: 'Files, versions and editors', icon: 'file-text', screen: 'DocumentsWorkspace' },
+    { id: 'documents', title: 'Documents & data', description: 'Files, versions and editors', icon: 'file-text', screen: 'DocumentsData' },
     { id: 'knowledge', title: 'Knowledge & Library', description: 'Project knowledge bases and offline books', icon: 'database', screen: 'KnowledgeLibrary' },
     { id: 'files', title: 'Files & Folders', description: 'The shared file library', icon: 'folder', screen: 'FilesFolders' },
   ];

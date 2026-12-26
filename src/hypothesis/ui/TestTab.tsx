@@ -7,10 +7,8 @@ import { numericColumns } from '../dataset';
 import { defaultEvalConfig, protocolChanged } from '../protocol';
 import { BASELINE_LABELS } from '../templates';
 import type { EvalConfig } from '../types';
-import { ActionButton, ChipPicker, LabeledInput, Notice, parseNumberInput } from './controls';
+import { ActionButton, ChipPicker, LabeledNumberInput, Notice } from './controls';
 import { createHypothesisStyles } from './theme';
-
-const numericField = (field: { id: string; label: string; hint: string; value: number; onChange: (value: number) => void }) => field;
 
 export const TestTab: React.FC<{ onRan: () => void }> = ({ onRan }) => {
   const { colors } = useTheme();
@@ -52,12 +50,12 @@ export const TestTab: React.FC<{ onRan: () => void }> = ({ onRan }) => {
   };
 
   const fields = [
-    numericField({ id: 'train', label: 'Train share', hint: 'Fraction of rows used to fit, from 0.1 to 0.9. For example 0.6.', value: effective.trainFraction, onChange: (v) => update({ trainFraction: v }) }),
-    numericField({ id: 'validation', label: 'Validation share', hint: 'Fraction between train and holdout, for example 0.2. Must leave at least 2 holdout rows.', value: effective.validationFraction, onChange: (v) => update({ validationFraction: v }) }),
-    numericField({ id: 'ma', label: 'Moving average window', hint: 'Used only by the moving average baseline.', value: effective.movingAverageWindow, onChange: (v) => update({ movingAverageWindow: Math.round(v) }) }),
-    numericField({ id: 'ridge', label: 'Ridge penalty', hint: 'Used by ridge and logistic models. Larger values shrink coefficients more.', value: effective.ridgeAlpha, onChange: (v) => update({ ridgeAlpha: v }) }),
-    numericField({ id: 'cost', label: 'Costs (basis points)', hint: 'Paper backtest cost on each position change. 100 bps is 1%.', value: effective.costBps, onChange: (v) => update({ costBps: v }) }),
-    numericField({ id: 'slip', label: 'Slippage (basis points)', hint: 'Extra paper backtest cost on each position change.', value: effective.slippageBps, onChange: (v) => update({ slippageBps: v }) }),
+    { id: 'train', label: 'Train share', hint: 'Fraction of rows used to fit, from 0.1 to 0.9. For example 0.6.', value: effective.trainFraction, onChange: (v: number) => update({ trainFraction: v }) },
+    { id: 'validation', label: 'Validation share', hint: 'Fraction between train and holdout, for example 0.2. Must leave at least 2 holdout rows.', value: effective.validationFraction, onChange: (v: number) => update({ validationFraction: v }) },
+    { id: 'ma', label: 'Moving average window', hint: 'Used only by the moving average baseline.', value: effective.movingAverageWindow, onChange: (v: number) => update({ movingAverageWindow: Math.round(v) }) },
+    { id: 'ridge', label: 'Ridge penalty', hint: 'Used by ridge and logistic models. Larger values shrink coefficients more.', value: effective.ridgeAlpha, onChange: (v: number) => update({ ridgeAlpha: v }) },
+    { id: 'cost', label: 'Costs (basis points)', hint: 'Paper backtest cost on each position change. 100 bps is 1%.', value: effective.costBps, onChange: (v: number) => update({ costBps: v }) },
+    { id: 'slip', label: 'Slippage (basis points)', hint: 'Extra paper backtest cost on each position change.', value: effective.slippageBps, onChange: (v: number) => update({ slippageBps: v }) },
   ];
 
   return (
@@ -69,7 +67,7 @@ export const TestTab: React.FC<{ onRan: () => void }> = ({ onRan }) => {
         released after their prediction date are refused.
       </Text>
       <View style={styles.banner}>
-        <Text style={styles.body}>Baseline from the locked protocol: {BASELINE_LABELS[baseline]}</Text>
+        <Text style={styles.body}>{`Baseline: ${BASELINE_LABELS[baseline]}${protocol && locked ? ' (from the locked protocol)' : ''}`}</Text>
         {!protocol && <Text style={styles.small}>Lock the protocol first. You can still choose columns and settings now.</Text>}
         {!!protocol && !locked && <Text style={styles.small}>The protocol text changed. Lock the new revision on the Protocol tab before testing.</Text>}
       </View>
@@ -96,36 +94,47 @@ export const TestTab: React.FC<{ onRan: () => void }> = ({ onRan }) => {
         testIDPrefix="hypothesis-date"
         single
       />
-      <ChipPicker
-        label="Availability column (optional)"
-        options={availabilityChoices}
-        selected={[effective.availabilityColumn ?? '__none']}
-        onToggle={(id) => update({ availabilityColumn: id === '__none' ? undefined : id })}
-        testIDPrefix="hypothesis-availability"
-        single
-      />
+      {!!effective.dateColumn && (
+        <ChipPicker
+          label="Availability column (optional)"
+          options={availabilityChoices}
+          selected={[effective.availabilityColumn ?? '__none']}
+          onToggle={(id) => update({ availabilityColumn: id === '__none' ? undefined : id })}
+          testIDPrefix="hypothesis-availability"
+          single
+        />
+      )}
       <View style={styles.card}>
-        <Text style={styles.label}>Walk-forward retraining</Text>
-        <Text style={styles.small}>Refit on earlier rows before each block of validation and holdout rows. Recommended.</Text>
+        <View style={styles.flexOne}>
+          <Text style={styles.label}>Walk-forward retraining</Text>
+          <Text style={styles.small}>Refit on earlier rows before each block of validation and holdout rows. Recommended.</Text>
+        </View>
         <Switch
           value={effective.walkForward}
           onValueChange={(value) => update({ walkForward: value })}
+          trackColor={{ false: colors.border, true: `${colors.primary}80` }}
+          thumbColor={effective.walkForward ? colors.primary : colors.textMuted}
           accessibilityLabel="Walk-forward retraining"
           testID="hypothesis-walk-forward"
         />
       </View>
       {fields.map((field) => (
-        <LabeledInput
+        <LabeledNumberInput
           key={field.id}
           label={field.label}
           hint={field.hint}
-          value={String(field.value)}
-          onChangeText={(raw) => field.onChange(parseNumberInput(raw, field.value))}
-          keyboardType="decimal-pad"
+          value={field.value}
+          onChange={field.onChange}
           testID={`hypothesis-config-${field.id}`}
         />
       ))}
-      <ActionButton label={protocol ? 'Run test and save report' : 'Lock the protocol before testing'} onPress={onRun} disabled={!protocol} primary testID="hypothesis-run" />
+      <ActionButton
+        label={!protocol ? 'Lock the protocol before testing' : !locked ? 'Lock the new protocol revision first' : 'Run test and save report'}
+        onPress={onRun}
+        disabled={!protocol || !locked}
+        primary
+        testID="hypothesis-run"
+      />
       <Notice text={error} tone="error" testID="hypothesis-test-error" />
       <Notice text={notice} tone="success" testID="hypothesis-test-notice" />
     </ScrollView>

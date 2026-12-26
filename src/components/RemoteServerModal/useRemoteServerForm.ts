@@ -4,6 +4,7 @@ import { remoteServerManager } from '../../services/remoteServerManager';
 import { useRemoteServerStore } from '../../stores';
 import { RemoteServer, RemoteModel } from '../../types';
 import { isPrivateNetworkEndpoint } from '../../services/httpClient';
+import { hostedProviderForEndpoint } from '../../services/remoteServerKeys';
 import { AlertState, initialAlertState, showAlert } from '../CustomAlert';
 
 interface FormOptions {
@@ -56,16 +57,22 @@ export function useRemoteServerForm({ server, visible, onSave, onClose }: FormOp
     if (endpoint.trim()) {
       try {
         // Validate URL format by parsing it - constructor throws on invalid URLs
-        new URL(endpoint); // eslint-disable-line no-new
+        const url = new URL(endpoint.trim());
+        // Plain http to a server outside your own network would send the API key and every message readable by anyone on the way.
+        if (url.protocol === 'http:' && !isPrivateNetworkEndpoint(endpoint.trim())) {
+          newErrors.endpoint = 'Use https:// for a server outside your own network.';
+        }
       } catch {
         newErrors.endpoint = 'Invalid URL format';
       }
+      const hosted = hostedProviderForEndpoint(endpoint);
+      if (hosted && !apiKey.trim()) newErrors.apiKey = `Enter the ${hosted.name} API key. It is required for this hosted provider.`;
     } else {
       newErrors.endpoint = 'Endpoint URL is required';
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [name, endpoint]);
+  }, [name, endpoint, apiKey]);
 
   const handleTestConnection = useCallback(async () => {
     if (!validateForm()) return;
@@ -148,6 +155,7 @@ export function useRemoteServerForm({ server, visible, onSave, onClose }: FormOp
     isTesting,
     testResult,
     discoveredModels,
+    keyProvider: hostedProviderForEndpoint(endpoint),
     handleTestConnection,
     handleSave,
     isPublicNetwork: !!(endpoint && !isPrivateNetworkEndpoint(endpoint)),

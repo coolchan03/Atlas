@@ -24,6 +24,8 @@ export interface ConnectionEntry {
   costNote: string;
   /** Where the real setup and test controls live in the target screen. */
   testNote: string;
+  /** Official pages where the person can get the needed API key or token. */
+  getKeyLinks?: Array<{ label: string; url: string }>;
 }
 
 export const CONNECTION_CATEGORIES: ConnectionCategoryMeta[] = [
@@ -63,12 +65,19 @@ export const CONNECTION_ENTRIES: ConnectionEntry[] = [
     description: 'Message Atlantis from your Telegram chat and approve actions there.',
     costNote: 'Needs a bot token from BotFather. Telegram accounts and bots are free; internet is required.',
     testNote: 'Paste the token under Telegram and press Save and check the token, then pair your chat.',
+    getKeyLinks: [{ label: 'Get a bot token from @BotFather', url: 'https://t.me/BotFather' }],
   },
   {
     id: 'chat-channels', title: 'Chat channels', category: 'key-required', screen: 'Channels', icon: 'message-square',
     description: 'Answer from Discord, Slack, WhatsApp or Signal with plain text.',
     costNote: 'Needs a bot token, account or QR pairing for the service. Some services charge for business or API access.',
     testNote: 'Open Chat channels to add a channel and use the check and message controls for that service.',
+    getKeyLinks: [
+      { label: 'Discord bot token', url: 'https://discord.com/developers/applications' },
+      { label: 'Slack bot token', url: 'https://api.slack.com/apps?new_app=1' },
+      { label: 'WhatsApp token (Meta)', url: 'https://developers.facebook.com/apps/' },
+      { label: 'Signal bridge', url: 'https://github.com/bbernhard/signal-cli-rest-api' },
+    ],
   },
   {
     id: 'mcp-oauth', title: 'MCP servers with browser sign-in', category: 'oauth', screen: 'McpServers', icon: 'log-in',
@@ -77,10 +86,11 @@ export const CONNECTION_ENTRIES: ConnectionEntry[] = [
     testNote: 'Add the server under MCP tool servers, press Sign in, allow access in the browser, then press Check again.',
   },
   {
-    id: 'github', title: 'GitHub', category: 'oauth', screen: 'GitHub', icon: 'github',
+    id: 'github', title: 'GitHub', category: 'key-required', screen: 'GitHub', icon: 'github',
     description: 'Read your repos and let Atlantis change its own branches, with your yes for each change.',
     costNote: 'A GitHub account is free for public and private repos on the free plan. Atlantis needs a fine-grained token.',
     testNote: 'Paste a token under GitHub, press Test connection and add the repos Atlantis may use.',
+    getKeyLinks: [{ label: 'Create a fine-grained GitHub token', url: 'https://github.com/settings/tokens' }],
   },
   {
     id: 'mcp-local-command', title: 'MCP servers that run a local command', category: 'local', screen: 'McpServers', icon: 'terminal',

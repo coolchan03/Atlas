@@ -16,7 +16,10 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       borderBottomColor: colors.border,
     },
     backButton: {
-      padding: 8,
+      width: 48,
+      height: 48,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
       marginRight: 8,
     },
     title: {
@@ -124,6 +127,7 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
+      minHeight: 48,
       paddingVertical: 8,
       paddingHorizontal: 12,
       borderRadius: 8,
@@ -152,6 +156,7 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
+      minHeight: 48,
       backgroundColor: colors.primary,
       paddingVertical: 14,
       paddingHorizontal: 20,
@@ -168,6 +173,7 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
+      minHeight: 48,
       backgroundColor: colors.surfaceLight,
       paddingVertical: 14,
       paddingHorizontal: 20,
@@ -196,6 +202,19 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       fontSize: FONT_SIZE.compact,
       color: colors.textSecondary,
       lineHeight: 20,
+    },
+    providerKeyLink: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: 8,
+      minHeight: 48,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    providerKeyLinkText: {
+      ...TYPOGRAPHY.bodySmall,
+      flex: 1,
+      color: colors.primary,
     },
   };
 }

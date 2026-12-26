@@ -2,10 +2,11 @@
 'use strict';
 /**
  * Source stamp for one exact build artifact (audit AG-020).
- *
  * A stamp binds version, platform, exact 40-character source commit, artifact byte size and SHA-256,
  * explicit signature state and recorded checks. It never invents a pass or a signature: incomplete
  * fields stay unknown and leave the stamp unverified. Generate and verify:
+ *   node scripts/release/build-stamp.cjs --source-only --platform android --commit <sha> --branch <ref> \
+ *     --build <number> --app-stamp-out src/utils/buildStamp.generated.json   (run before the JS bundle is built)
  *   node scripts/release/build-stamp.cjs --platform android --artifact out/app.apk \
  *     --commit <sha> --branch <ref> --checks "typecheck=pass,lint=pass,unitTests=pass,integrationTests=pass,deviceTests=pass" \
  *     --signing signing.json --require-verified --out build-stamp.json [--app-stamp-out src/utils/buildStamp.generated.json]
@@ -214,6 +215,21 @@ function composeStamp(input = {}) {
   return { stamp, artifactPath: artifact.path };
 }
 
+/** Builds a source-only stamp for embedding in the app before its JS bundle is built. It never claims an artifact or signature. */
+function composeSourceStamp(input = {}) {
+  const platform = text(input.platform).toLowerCase();
+  if (!PLATFORMS.includes(platform)) throw new Error('--platform is required (android, web or windows).');
+  const commit = text(input.commit).toLowerCase();
+  if (!COMMIT.test(commit)) throw new Error('A 40-character commit SHA is required to stamp the app source.');
+  const expected = text(input.expectCommit).toLowerCase();
+  if (expected && commit !== expected) throw new Error(`Commit ${commit} does not match the expected commit ${expected}.`);
+  const stamp = resolveBuildStamp({
+    source: 'build-script', version: input.version || packageVersion(), build: input.build, channel: input.channel || 'developer',
+    commit, branch: input.branch, builtAt: text(input.builtAt) || new Date().toISOString(), platform,
+  });
+  return { stamp };
+}
+
 function checkStampClaims(stamp, normalized, errors) {
   if (stamp.schema !== undefined && stamp.schema !== SCHEMA) errors.push(`The build stamp schema must be ${SCHEMA}.`);
   if (!normalized.commit) errors.push('The stamp has no valid 40-character source commit.');
@@ -350,7 +366,7 @@ function formatStampLine(stamp) {
 function blankArgs() {
   return {
     platform: '', version: '', build: '', channel: 'developer', commit: '', branch: '', builtAt: '', workflow: '', runId: '',
-    artifact: '', signing: '', unsigned: false, checks: '', gateStatus: '', out: '', appStampOut: '',
+    artifact: '', signing: '', unsigned: false, checks: '', gateStatus: '', out: '', appStampOut: '', sourceOnly: false,
     verify: '', verifyEvidence: '', expectCommit: '', expectVersion: '',
     requirePass: false, requireSignature: false, requireVerified: false,
   };
@@ -362,7 +378,7 @@ const VALUE_FLAGS = {
   '--signing': 'signing', '--checks': 'checks', '--gate-status': 'gateStatus', '--out': 'out', '--app-stamp-out': 'appStampOut',
   '--verify': 'verify', '--verify-evidence': 'verifyEvidence', '--expect-commit': 'expectCommit', '--expect-version': 'expectVersion',
 };
-const BOOL_FLAGS = { '--unsigned': 'unsigned', '--require-pass': 'requirePass', '--require-signature': 'requireSignature', '--require-verified': 'requireVerified' };
+const BOOL_FLAGS = { '--unsigned': 'unsigned', '--require-pass': 'requirePass', '--require-signature': 'requireSignature', '--require-verified': 'requireVerified', '--source-only': 'sourceOnly' };
 
 function parseArgs(argv) {
   const args = blankArgs();
@@ -389,6 +405,26 @@ function writeJson(file, value) {
   return full;
 }
 
+function runGenerateSourceStamp(args) {
+  if (args.artifact) throw new Error('--source-only cannot be combined with --artifact.');
+  if (args.signing || args.unsigned) throw new Error('--source-only cannot be combined with --signing or --unsigned.');
+  if (args.requirePass || args.requireSignature || args.requireVerified) {
+    throw new Error('--source-only cannot be combined with verification requirements.');
+  }
+  const env = process.env;
+  const commit = args.commit || env.ATLAS_BUILD_COMMIT || env.GITHUB_SHA || '';
+  const { stamp } = composeSourceStamp({
+    platform: args.platform, version: args.version || env.ATLAS_BUILD_VERSION || packageVersion(), build: args.build,
+    channel: args.channel, commit, branch: args.branch || env.ATLAS_BUILD_BRANCH || env.GITHUB_REF_NAME || '',
+    builtAt: args.builtAt, expectCommit: args.expectCommit,
+  });
+  if (args.out) writeJson(args.out, stamp);
+  if (args.appStampOut) writeJson(args.appStampOut, stamp);
+  if (!args.out && !args.appStampOut) process.stdout.write(`${JSON.stringify(stamp, null, 2)}\n`);
+  else console.log(`App source stamp: ${stamp.platform} ${stamp.version || 'version unknown'} commit ${stamp.commit.slice(0, 12)} provenance ${stamp.provenance}.`);
+  return stamp;
+}
+
 function runGenerate(args) {
   if (!args.platform) throw new Error('--platform is required (android, web or windows).');
   if (!args.artifact) throw new Error('--artifact is required to stamp one exact artifact file.');
@@ -405,7 +441,7 @@ function runGenerate(args) {
   if (args.out) writeJson(args.out, stamp);
   if (args.appStampOut) writeJson(args.appStampOut, stamp);
   if (!args.out && !args.appStampOut) process.stdout.write(`${JSON.stringify(stamp, null, 2)}\n`);
-  else console.log(`Build stamp: ${stamp.platform} ${stamp.version || 'version unknown'} commit ${stamp.commit.slice(0, 12)} artifact ${stamp.artifact.sha256.slice(0, 12)} provenance ${stamp.provenance}.`);
+  else console.log(`Build stamp: ${stamp.platform} ${stamp.version || 'version unknown'} commit ${stamp.commit.slice(0, 12)} artifact ${stamp.artifact ? stamp.artifact.sha256.slice(0, 12) : 'not stamped'} provenance ${stamp.provenance}.`);
   return stamp;
 }
 
@@ -446,7 +482,10 @@ function main(argv) {
   try {
     if (args.verify && !runVerify(args)) process.exit(1);
     else if (args.verifyEvidence && !runVerifyEvidence(args)) process.exit(1);
-    else if (!args.verify && !args.verifyEvidence) runGenerate(args);
+    else if (!args.verify && !args.verifyEvidence) {
+      if (args.sourceOnly) runGenerateSourceStamp(args);
+      else runGenerate(args);
+    }
   } catch (error) {
     console.error(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
@@ -457,5 +496,5 @@ if (require.main === module) main(process.argv.slice(2));
 
 module.exports = {
   SCHEMA, PLATFORMS, parseArgs, parseChecks, normalizeChecks, inspectArtifact, resolveBuildStamp, buildAppStampFromEnv,
-  composeStamp, verifyBuildStamp, evidenceStaleness, verifyEvidenceFile, formatStampLine, runGenerate, runVerify, main,
+  composeStamp, composeSourceStamp, verifyBuildStamp, evidenceStaleness, verifyEvidenceFile, formatStampLine, runGenerate, runGenerateSourceStamp, runVerify, main,
 };

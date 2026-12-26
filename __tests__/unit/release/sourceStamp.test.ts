@@ -141,6 +141,38 @@ describe('build stamp generator and verifier (AG-020)', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
+  it('writes a source-only app stamp before the build and never claims an artifact or verified state', () => {
+    const dir = tempDir();
+    const appStamp = path.join(dir, 'src/utils/buildStamp.generated.json');
+    const generated = run(stampCli, [
+      '--source-only', '--platform', 'android', '--version', '0.0.605', '--build', '42', '--commit', COMMIT,
+      '--branch', 'fix/audit-nbug-updates', '--built-at', BUILT_AT, '--app-stamp-out', appStamp,
+    ]);
+    expect(generated.status).toBe(0);
+    expect(generated.stdout).toContain('App source stamp: android 0.0.605 commit 546b344f4c35 provenance unverified.');
+    const stamp = JSON.parse(fs.readFileSync(appStamp, 'utf8'));
+    expect(stamp).toMatchObject({
+      schema: 'atlas.build-stamp.v1', source: 'build-script', version: '0.0.605', build: '42', channel: 'developer',
+      commit: COMMIT, branch: 'fix/audit-nbug-updates', builtAt: BUILT_AT, platform: 'android', artifact: null, provenance: 'unverified',
+    });
+    expect(stamp.signature.status).toBe('unknown');
+    expect(stamp.warnings.join(' ')).toContain('not complete enough to verify provenance');
+    const verified = run(stampCli, ['--verify', appStamp, '--expect-commit', COMMIT]);
+    expect(verified.status).toBe(1);
+    expect(verified.stderr).toContain('An artifact file is required');
+    const withArtifact = run(stampCli, [
+      '--source-only', '--platform', 'android', '--commit', COMMIT, '--artifact', path.join(dir, 'app.apk'), '--app-stamp-out', appStamp,
+    ]);
+    expect(withArtifact.status).toBe(1);
+    expect(withArtifact.stderr).toContain('--source-only cannot be combined with --artifact');
+    const badCommit = run(stampCli, ['--source-only', '--platform', 'android', '--commit', 'abc', '--app-stamp-out', appStamp]);
+    expect(badCommit.status).toBe(1);
+    expect(badCommit.stderr).toContain('40-character commit SHA is required');
+    expect(run(stampCli, ['--source-only', '--platform', 'android', '--commit', COMMIT, '--expect-commit', OTHER, '--app-stamp-out', appStamp]).stderr)
+      .toContain('does not match the expected commit');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
   it('reads the same ATLAS_BUILD_* environment fields used by the app stamp', () => {
     const fromEnv = buildAppStampFromEnv({
       ATLAS_BUILD_VERSION: '0.0.605', ATLAS_BUILD_COMMIT: COMMIT, ATLAS_BUILD_BRANCH: 'main', ATLAS_BUILD_TIME: BUILT_AT,

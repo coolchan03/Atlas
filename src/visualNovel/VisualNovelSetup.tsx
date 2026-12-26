@@ -1,5 +1,5 @@
 /** Story lesson setup: guide, subject and lesson, source note, difficulty, length, tone and progress. */
-import React, { useState } from 'react';
+import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -11,7 +11,7 @@ import { VisualNovelPortrait } from './VisualNovelPortrait';
 import type { CharacterSubjectProgress, CharacterId, VisualNovelCharacter, VisualNovelLesson } from './types';
 
 const ROMANCE_HELP = 'Off by default. A light optional line from the guide only. Lessons never depend on romance or spending.';
-const MODEL_HELP = 'Every built-in lesson works offline with no model or download. Optional AI story text is not used here, so nothing waits for a download.';
+const MODEL_HELP = 'Every built-in lesson works offline with no model or download. No AI story text is generated here, so nothing waits for a download.';
 const STORY_HELP = 'A short branching scene comes first. Your choice changes the scene, working difficulty and mastery points, never right or wrong.';
 
 interface ResumeProps {
@@ -84,7 +84,7 @@ export const VisualNovelSetup: React.FC<{ onOpenTutor?: () => void }> = ({ onOpe
   const paused = useVisualNovelStore((s) => s.paused);
   const actions = useVisualNovelStore.getState();
   const lesson = lessonById(lessonId);
-  const [subjectId, setSubjectId] = useState(lesson.subjectId);
+  const subjectId = lesson.subjectId;
   const selectedCharacter = characterId ? characterById(characterId) : null;
   const pausedCharacter = activeSession ? characterById(activeSession.characterId) : null;
   const pausedLesson = activeSession ? lessonById(activeSession.lessonId) : null;
@@ -92,9 +92,9 @@ export const VisualNovelSetup: React.FC<{ onOpenTutor?: () => void }> = ({ onOpe
   const savedRows = Object.values(progress).filter((row) => row.total > 0 || row.sessions > 0 || Object.keys(row.lessons).length > 0);
 
   const chooseSubject = (id: string): void => {
-    setSubjectId(id);
+    if (lesson.subjectId === id) return;
     const first = LESSONS.find((item) => item.subjectId === id);
-    if (first && lesson.subjectId !== id) actions.selectLesson(first.id);
+    if (first) actions.selectLesson(first.id);
   };
 
   return (

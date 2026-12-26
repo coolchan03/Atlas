@@ -186,7 +186,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
             returnKeyType="search"
           />
           {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear project search" testID="projects-search-clear" hitSlop={8}>
+            <TouchableOpacity onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear project search" testID="projects-search-clear" style={styles.searchClear}>
               <Icon name="x" size={16} color={colors.textMuted} />
             </TouchableOpacity>
           )}
@@ -285,6 +285,12 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flex: 1,
     ...TYPOGRAPHY.bodySmall,
     paddingVertical: SPACING.xs,
+  },
+  searchClear: {
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   searchEmpty: {
     flex: 1,

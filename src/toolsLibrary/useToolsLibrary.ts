@@ -11,6 +11,7 @@ import { go, goTab } from '../shell/destinations';
 import { buildCatalog, type LibraryItem } from './catalog';
 import { registerAppUtilities } from './appUtilities';
 import { useHiddenTools } from './hiddenTools';
+import { isToolKeyReady, toolKeyRequirement } from '../services/tools/toolCredentials';
 
 export function useToolsLibrary() {
   registerAppUtilities();
@@ -41,6 +42,8 @@ export function useToolsLibrary() {
 export function openLibraryItem(item: LibraryItem): void {
   if (item.kind === 'background') {
     const toolId = item.id.replace(/^tool:/, '');
+    // A keyed tool cannot start a chat until its key is saved; send the person to Tools to add the key.
+    if (toolKeyRequirement(toolId) && !isToolKeyReady(toolId)) return go('Tools');
     return go('Chat', { starter: `Use the ${item.title} tool: `, scopedTools: [toolId] });
   }
   if (item.kind === 'skill') return go('Skills');

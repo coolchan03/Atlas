@@ -1,10 +1,11 @@
-# Atlantis current audit status (2026-12-25)
+# Atlantis current audit status (updated 2026-12-26)
 
-Date: 2026-12-25
-Current code HEAD: `744650bea27c7ee251b85e83fc68f609689ad346` (F18 catalog and ledger pass on branch `fix/audit-nbug-updates`, PR #114). The follow-up pass for F04, F07, F08, F17, F25 and F27, the deep audit pass for AG-001 to AG-024, and the chat clarity and token-reduction pass are in the working tree on top of this HEAD and are not committed or pushed in this session.
-Previous PR #114 head: `b70027eec7c9a168acae66a8d52c6b132491eb5e`
+Date: 2026-12-26
+Current committed HEAD: `c0830602ce6f711512fa86748f81564e9247c7ce` on branch `fix/audit-nbug-updates` (PR #114). Stage 1 and Stage 2 status is in `docs/STAGE1_STAGE2_STATUS_2026-12-26.md`; Stage 3 status is in `docs/STAGE3_STATUS_2026-12-26.md`. The Stage 4 source audit, release-provenance wiring and UI/credential-tightening pass is in the commit that adds `docs/STAGE4_STATUS_2026-12-26.md` on top of this HEAD. Stage 4 checks and blockers are in that record.
+Historical audit ledger below: written on 2026-12-25 for an earlier commit (`744650bea27c7ee251b85e83fc68f609689ad346`). Its commit references and check counts are historical and are not the current HEAD. The fresh 2026-12-26 checks are in `docs/STAGE1_STAGE2_STATUS_2026-12-26.md`, `docs/STAGE3_STATUS_2026-12-26.md` and the current CI runs; Stage 4 source checks are recorded in the Stage 4 status record.
 Audit source: `Atlantis_COMPLETE_POST_UPDATE_CODE_AUDIT_AND_REMAINING_FIXES_2026-12-24.md` (Part 1, F01 to F28). The appendix is historical NBUG material already covered in the previous pass.
-Earlier release baseline: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605`). Existing `0.0.605` artifacts predate both audit passes.
+Earlier release baseline: `a184945103045f0d0b46fc434e5eab39fe58a336` (`0.0.605`). Existing `0.0.605` artifacts predate these audit passes.
+Stage 4 device evidence is still open: `docs/release-evidence/visual-evidence.json` has 0 passing receipts for the 165 current routes (14 routes are absent from the manifest), so `node scripts/visual-evidence.cjs --strict` fails as designed. No physical Android/Windows device QA, real GGUF model matrix or signed release artifact has been verified for the current HEAD.
 
 ## How to read this ledger
 

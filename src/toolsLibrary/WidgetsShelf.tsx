@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
   secondary: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, borderWidth: 1 },
   primaryText: { ...TYPOGRAPHY.label },
   row: { gap: SPACING.sm },
-  card: { width: 160, padding: SPACING.md, borderWidth: 1, gap: SPACING.xs },
+  card: { width: 160, minHeight: SIZES.touchTarget, padding: SPACING.md, borderWidth: 1, gap: SPACING.xs },
   title: { ...TYPOGRAPHY.label },
   about: { ...TYPOGRAPHY.bodySmall },
 });

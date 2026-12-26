@@ -33,6 +33,7 @@ it('checks the Agent-Reach CLI on Windows and shows the result', async () => {
   const view = rtl.render(React.createElement(AgentReachCard));
   rtl.fireEvent.press(view.getByTestId('agent-reach-check'));
   await rtl.waitFor(() => expect(String(view.getByTestId('agent-reach-status').props.children)).toMatch(/CLI is installed/));
+  expect(view.queryByTestId('agent-reach-cli-wait')).toBeNull();
   expect(ext).toHaveBeenCalledWith('agentReach:status', {});
   view.unmount();
 });

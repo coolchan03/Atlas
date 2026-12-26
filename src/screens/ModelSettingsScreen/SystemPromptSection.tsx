@@ -23,6 +23,7 @@ export const SystemPromptSection: React.FC = () => {
         numberOfLines={4}
         placeholder="Enter system prompt..."
         placeholderTextColor={colors.textMuted}
+        accessibilityLabel="Default system prompt"
       />
     </View>
   );

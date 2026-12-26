@@ -97,6 +97,12 @@ describe('HypothesisLabScreen', () => {
     await waitFor(() => expect(screen.getByTestId('hypothesis-report-notice').props.children).toMatch(/Reproduced/));
     fireEvent.press(screen.getByTestId('hypothesis-export'));
     expect(screen.getByTestId('hypothesis-report-notice')).toBeTruthy();
+    // Typing a run name with a space keeps the space while editing; the saved name is trimmed.
+    fireEvent.changeText(screen.getByTestId('hypothesis-run-name'), 'My saved run ');
+    expect(screen.getByTestId('hypothesis-run-name').props.value).toBe('My saved run ');
+    expect(useHypothesisStore.getState().runs[0].name).toBe('My saved run');
+    fireEvent(screen.getByTestId('hypothesis-run-name'), 'blur');
+    expect(screen.getByTestId('hypothesis-run-name').props.value).toBe('My saved run');
 
     // Start a paper test from the saved run; it stays off until opted in.
     fireEvent.press(screen.getByTestId('hypothesis-start-paper'));
@@ -108,6 +114,15 @@ describe('HypothesisLabScreen', () => {
 
     fireEvent(screen.getByTestId('hypothesis-paper-enabled'), 'valueChange', true);
     expect(useHypothesisStore.getState().schedule).toMatchObject({ enabled: true, paused: false });
+    expect(screen.getByTestId('hypothesis-paper-schedule-mode').props.children).toMatch(/does not run it in the background/);
+    fireEvent.changeText(screen.getByTestId('hypothesis-schedule-time'), '25:99');
+    expect(screen.getByTestId('hypothesis-schedule-time-error')).toBeTruthy();
+    fireEvent.changeText(screen.getByTestId('hypothesis-schedule-time'), '09:00');
+    expect(screen.queryByTestId('hypothesis-schedule-time-error')).toBeNull();
+    fireEvent.changeText(screen.getByTestId('hypothesis-schedule-timezone'), 'Not/AZone');
+    expect(screen.getByTestId('hypothesis-schedule-timezone-error')).toBeTruthy();
+    fireEvent.changeText(screen.getByTestId('hypothesis-schedule-timezone'), 'UTC');
+    expect(screen.queryByTestId('hypothesis-schedule-timezone-error')).toBeNull();
     expect(screen.getByTestId('hypothesis-paper-pause').props.accessibilityLabel).toBe('Pause schedule');
     fireEvent.press(screen.getByTestId('hypothesis-paper-pause'));
     expect(useHypothesisStore.getState().schedule.paused).toBe(true);

@@ -13,13 +13,14 @@ interface Props {
   models: CompareModel[];
   selectedId: string | null;
   disabled?: boolean;
+  stacked?: boolean;
   onPick: (id: string) => void;
 }
 
-export const ModelPicker: React.FC<Props> = ({ side, title, models, selectedId, disabled, onPick }) => {
+export const ModelPicker: React.FC<Props> = ({ side, title, models, selectedId, disabled, stacked = false, onPick }) => {
   const { colors } = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={`compare-picker-${side}`}>
+    <View style={[styles.card, stacked ? styles.cardStacked : styles.cardWide, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={`compare-picker-${side}`}>
       <Text style={[styles.heading, { color: colors.text }]}>{title}</Text>
       {models.map((model) => {
         const active = selectedId === model.id;
@@ -49,7 +50,9 @@ export const ModelPicker: React.FC<Props> = ({ side, title, models, selectedId, 
 };
 
 const styles = StyleSheet.create({
-  card: { flex: 1, borderWidth: 1, borderRadius: 12, padding: SPACING.sm, gap: SPACING.xs, minWidth: 0 },
+  card: { borderWidth: 1, borderRadius: 12, padding: SPACING.sm, gap: SPACING.xs, minWidth: 0 },
+  cardWide: { flex: 1 },
+  cardStacked: { width: '100%' },
   heading: { ...TYPOGRAPHY.label, fontWeight: '400', marginBottom: SPACING.xs },
   row: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   rowBody: { flex: 1, minWidth: 0 },

@@ -1,6 +1,6 @@
 /** Report tab: read and edit a saved report, check reproducibility, export it, or freeze it as a paper test. */
 import React, { useState } from 'react';
-import { Clipboard, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Clipboard, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { useHypothesisStore, type SavedRun } from '../store';
 import { evaluationToJson } from '../evaluate';
@@ -52,6 +52,7 @@ export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperSt
   const startPaperExperiment = useHypothesisStore((s) => s.startPaperExperiment);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [nameDraft, setNameDraft] = useState<{ id: string; text: string } | null>(null);
   const run = runs.find((item) => item.id === activeRunId) ?? runs[0];
 
   if (!run) {
@@ -71,7 +72,7 @@ export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperSt
     setError(''); setNotice('');
     const check = reproduceRun(run.id);
     if (check.reproducible) setNotice('Reproduced: the same data and settings gave the same results.');
-    else setError(`Not reproduced. ${check.differences.join(' ')}`);
+    else setError(`Not reproduced. ${check.differences.join(' ') || 'The saved run could not be reproduced.'}`);
   };
   const onCopy = (): void => {
     try {
@@ -87,6 +88,12 @@ export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperSt
     if (!started.ok) { setError(started.error ?? 'Could not start a paper test.'); return; }
     setNotice('Frozen model saved. The paper test is off until you opt in on the Paper test tab.');
     onPaperStarted();
+  };
+  const confirmDelete = (): void => {
+    Alert.alert('Delete this saved run?', 'The saved report and results are removed from this device. Paper-test ledger entries are not changed.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => { deleteRun(run.id); setNotice('Run deleted. The paper-test ledger is not changed.'); } },
+    ]);
   };
 
   return (
@@ -163,15 +170,16 @@ export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperSt
       />
       <LabeledInput
         label="Run name"
-        value={run.name}
-        onChangeText={(name) => renameRun(run.id, name)}
+        value={nameDraft?.id === run.id ? nameDraft.text : run.name}
+        onChangeText={(name) => { setNameDraft({ id: run.id, text: name }); renameRun(run.id, name); }}
+        onBlur={() => setNameDraft(null)}
         testID="hypothesis-run-name"
       />
       <View style={styles.row}>
         <ActionButton label="Check reproducibility" onPress={onReproduce} testID="hypothesis-reproduce" />
         <ActionButton label="Copy JSON export" onPress={onCopy} testID="hypothesis-export" />
         <ActionButton label="Use for paper test" onPress={onPaper} primary testID="hypothesis-start-paper" />
-        <ActionButton label="Delete run" onPress={() => { deleteRun(run.id); setNotice('Run deleted. The paper-test ledger is not changed.'); }} testID="hypothesis-delete-run" />
+        <ActionButton label="Delete run" onPress={confirmDelete} testID="hypothesis-delete-run" />
       </View>
       <Notice text={error} tone="error" testID="hypothesis-report-error" />
       <Notice text={notice} tone="success" testID="hypothesis-report-notice" />

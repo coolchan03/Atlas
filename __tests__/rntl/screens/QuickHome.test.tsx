@@ -65,6 +65,27 @@ it('keeps the emergency and other optional tools off Home until they are favorit
   expect(parentNavigate).toHaveBeenCalledWith('Emergency');
 });
 
+it('opens the consolidated hubs for knowledge, files and documents tiles', () => {
+  const { useAppStore } = require('../../../src/stores/appStore');
+  useAppStore.getState().updateSettings({ homeTiles: undefined });
+  const parentNavigate = jest.fn();
+  const navigation = { navigate: jest.fn(), getParent: () => ({ navigate: parentNavigate }) };
+  const view = render(<QuickHomeScreen navigation={navigation} mode="simple" />);
+  fireEvent.press(view.getByTestId('home-customize'));
+  fireEvent.press(view.getByTestId('tile-fav-textbook'));
+  fireEvent.press(view.getByTestId('tile-fav-folders'));
+  fireEvent.press(view.getByTestId('tile-fav-documents-workspace'));
+  fireEvent.press(view.getByTestId('home-customize'));
+  fireEvent.press(view.getByTestId('quick-home-textbook'));
+  expect(parentNavigate).toHaveBeenCalledWith('KnowledgeLibrary');
+  fireEvent.press(view.getByTestId('quick-home-folders'));
+  expect(parentNavigate).toHaveBeenCalledWith('FilesFolders');
+  fireEvent.press(view.getByTestId('quick-home-documents-workspace'));
+  expect(parentNavigate).toHaveBeenCalledWith('DocumentsData');
+  expect(view.getByText('Documents & data')).toBeTruthy();
+  expect(view.getByText('Files & folders')).toBeTruthy();
+});
+
 it('a widget the person makes is a tile in the list like Music Studio, with the icon they chose, and opens what it points to', () => {
   const { useHomeShortcuts } = require('../../../src/screens/HomeScreen/homeShortcutStore');
   useHomeShortcuts.setState({ shortcuts: [

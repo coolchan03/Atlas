@@ -4,13 +4,15 @@
  * setup and test controls; no configuration is copied or stored here.
  */
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import { HubScreen, type HubTab } from '../hub/HubScreen';
 import { Button } from '../components/Button';
 import { DestinationList, type Destination } from '../shell/DestinationList';
 import { go } from '../shell/destinations';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { McpServersScreen } from '../screens/McpServersScreen';
 import { HooksScreen } from '../settings/HooksScreen';
 import { connectionsByCategory } from './connectionCatalog';
@@ -33,6 +35,23 @@ const ConnectionOverview: React.FC = () => {
               <Text style={[styles.note, { color: colors.textSecondary }]}>{entry.description}</Text>
               <Text style={[styles.note, { color: colors.text }]} testID={`connection-cost-${entry.id}`}>{entry.costNote}</Text>
               <Text style={[styles.note, { color: colors.textSecondary }]} testID={`connection-test-${entry.id}`}>{entry.testNote}</Text>
+              {entry.getKeyLinks?.length ? (
+                <View style={styles.keyLinks} testID={`connection-key-links-${entry.id}`}>
+                  <Text style={[styles.note, { color: colors.textSecondary }]}>Get the key or token:</Text>
+                  {entry.getKeyLinks.map((link, index) => (
+                    <TouchableOpacity
+                      key={link.url}
+                      style={styles.keyLink}
+                      onPress={() => { Linking.openURL(link.url).catch(() => undefined); }}
+                      accessibilityRole="link"
+                      testID={`connection-key-${entry.id}-${index}`}
+                    >
+                      <Icon name="external-link" size={15} color={colors.primary} />
+                      <Text style={[styles.note, { color: colors.primary }]}>{link.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ) : null}
               <Button title="Open setup and test" variant="outline" size="small" onPress={() => go(entry.screen, entry.params)}
                 testID={`connection-open-${entry.id}`} numberOfLines={2} />
             </View>
@@ -85,4 +104,6 @@ const styles = StyleSheet.create({
   note: { ...TYPOGRAPHY.bodySmall },
   card: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, gap: SPACING.xs, marginTop: SPACING.xs },
   title: { ...TYPOGRAPHY.body },
+  keyLinks: { gap: SPACING.xs, marginTop: SPACING.xs },
+  keyLink: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, minHeight: SIZES.touchTarget },
 });

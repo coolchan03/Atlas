@@ -30,7 +30,8 @@ interface Props {
 
 export const MarketResearchStartCard: React.FC<Props> = ({ projectId, embedded = false }) => {
   const { colors, shape } = useTheme();
-  const [hidden, setHidden] = useState(false);
+  // Stay empty until the saved hide state is read, so a hidden starter never flashes back into view.
+  const [hidden, setHidden] = useState<boolean | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
@@ -39,7 +40,7 @@ export const MarketResearchStartCard: React.FC<Props> = ({ projectId, embedded =
     let live = true;
     isMarketResearchStarterHidden()
       .then((value) => { if (live) setHidden(value); })
-      .catch(() => undefined);
+      .catch(() => { if (live) setHidden(false); });
     return () => { live = false; };
   }, []);
 
@@ -65,7 +66,7 @@ export const MarketResearchStartCard: React.FC<Props> = ({ projectId, embedded =
     if (busy) return;
     setBusy(true);
     try {
-      await restoreMarketResearchStarter({ writeDocs: false });
+      await restoreMarketResearchStarter();
       setHidden(false);
       setStatus('The Market Research starter is back.');
     } catch {
@@ -74,6 +75,8 @@ export const MarketResearchStartCard: React.FC<Props> = ({ projectId, embedded =
       setBusy(false);
     }
   };
+
+  if (hidden === null) return null;
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('md', shape.radius) }]} testID="market-research-card">

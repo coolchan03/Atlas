@@ -92,8 +92,8 @@ export function marketResearchLinks(projectId?: string): MarketResearchLink[] {
   return [
     { id: 'hypothesis', title: 'Hypothesis Lab', description: 'Write the protocol first, import a CSV, run a baseline and walk-forward test, and save a reproducible report. Paper only.', icon: 'target', screen: 'HypothesisLab', ...(projectId ? { params: { projectId } } : {}) },
     { id: 'statistics', title: 'Statistics', description: 'Summarise imported data, fit models and export results.', icon: 'bar-chart-2', screen: 'Statistics' },
-    { id: 'data', title: 'Data cleaning and CSV editor', description: 'Inspect, clean and fix tables before a test. XLSX files come in through your own files.', icon: 'grid', screen: 'DocumentsData', params: { tab: 'sheet' } },
-    { id: 'notebook', title: 'Notebook and code sandbox', description: 'Run Python or TypeScript notebooks on Windows. On Android, JavaScript runs on the device; heavier paper tests stay on Windows.', icon: 'terminal', screen: 'CodeSandbox' },
+    { id: 'data', title: 'Data cleaning and CSV editor', description: 'Inspect, clean and fix tables before a test. Import CSV; export XLSX sheets to CSV first.', icon: 'grid', screen: 'DocumentsData', params: { tab: 'sheet' } },
+    { id: 'notebook', title: 'Code sandbox', description: 'Run JavaScript on this device, or Python and TypeScript on Windows. Hypothesis Lab itself stays CSV-based everywhere.', icon: 'terminal', screen: 'CodeSandbox' },
     { id: 'reports', title: 'Reports and slides', description: 'Turn the saved result into an editable report or slide deck.', icon: 'monitor', screen: 'Presentations' },
     { id: 'saved', title: 'Saved research files', description: 'Open reports, charts, datasets and exports kept in this project.', icon: 'folder', screen: 'Artifacts', ...(projectId ? { params: { projectId } } : {}) },
     { id: 'notes', title: 'Research notes and sources', description: 'Keep the protocol, findings and source notes beside the chat.', icon: 'book-open', screen: projectId ? 'KnowledgeBase' : 'KnowledgeLibrary', ...(projectId ? { params: { projectId } } : {}) },

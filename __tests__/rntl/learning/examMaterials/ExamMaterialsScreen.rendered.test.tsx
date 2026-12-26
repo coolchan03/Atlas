@@ -139,10 +139,25 @@ describe('ExamMaterialsScreen', () => {
     expect(useSavedExamSources.getState().saved[0].suggestion.catalogId).toBe('openstax');
     expect(view.getByTestId('exam-saved-row-0')).toBeTruthy();
     expect(view.getByTestId('exam-saved-open-0')).toBeTruthy();
+    expect(view.getByTestId('exam-status').props.children).toMatch(/Saved OpenStax for this topic/);
+    expect(view.getByTestId('exam-save-catalog-openstax').props.accessibilityState.disabled).toBe(true);
 
     fireEvent.press(view.getByTestId('exam-saved-remove-0'));
     await waitFor(() => expect(view.queryByTestId('exam-saved')).toBeNull());
     expect(useSavedExamSources.getState().saved).toEqual([]);
+  });
+
+  it('clears old results when the topic changes, so saved rows always match the typed topic', async () => {
+    const view = render(<ExamMaterialsScreen ask={null} userDocuments={docs} />);
+    fireEvent.changeText(view.getByTestId('exam-topic-input'), 'calculus');
+    fireEvent.press(view.getByTestId('exam-suggest-button'));
+    await waitFor(() => expect(view.getByTestId('exam-suggest-result')).toBeTruthy());
+    fireEvent.press(view.getByTestId('exam-save-catalog-openstax'));
+    await waitFor(() => expect(view.getByTestId('exam-saved')).toBeTruthy());
+
+    fireEvent.changeText(view.getByTestId('exam-topic-input'), 'physics');
+    expect(view.queryByTestId('exam-suggest-result')).toBeNull();
+    expect(view.queryByTestId('exam-saved')).toBeNull();
   });
 
   it('uses a local model pick only from the verified list and says suggestions must be checked', async () => {

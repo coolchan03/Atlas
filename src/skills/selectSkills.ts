@@ -7,6 +7,10 @@
 import type { Skill } from './skillsStore';
 import { skillSteps } from './skillSteps';
 import { analyzeSkillCapability, blockedSkillNote, shortCapabilityLabel } from './skillCapabilities';
+import { skillActivationCheck } from './skillGate';
+
+/** True only for a skill the person switched on and the gate allows in this session. */
+const activeSkill = (skill: Skill): boolean => skill.enabled && skillActivationCheck(skill).allowed;
 
 const STOP = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'you', 'your', 'use', 'when', 'from', 'are', 'can', 'will', 'has', 'have', 'not', 'any', 'all', 'how', 'what', 'please', 'about', 'into', 'its', 'they', 'them', 'then', 'also', 'such', 'like', 'make', 'just', 'does', 'did']);
 const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w));
@@ -18,7 +22,7 @@ const SKILL_ALIASES: Record<string, string> = { convert: 'bank-statement-to-csv'
 
 /** The skills a typed word can mean: the exact name, an alias, or the one skill whose name starts with it. */
 function namedBy(word: string, skills: Skill[]): Skill | undefined {
-  const callable = skills.filter((s) => s.enabled && s.userInvocable);
+  const callable = skills.filter((s) => activeSkill(s) && s.userInvocable);
   const exact = callable.find((s) => s.name === word) ?? callable.find((s) => s.name === SKILL_ALIASES[word]);
   if (exact) return exact;
   const starts = callable.filter((s) => s.name.startsWith(word));
@@ -147,6 +151,7 @@ export const SKILL_CATALOG_LIMIT = 40;
 
 /** All enabled skills, with short descriptions and capability labels so the model can choose without loading every instruction file. */
 export function skillCatalog(skills: Skill[]): string {
+  // Show every enabled skill with an honest label. A blocked one is marked blocked instead of hidden.
   const enabled = skills.filter((s) => s.enabled);
   if (!enabled.length) return '';
   const lines = enabled.slice(0, SKILL_CATALOG_LIMIT).map((s) => `- /${s.name}: ${s.description.replace(/\s+/g, ' ').slice(0, 48)} (${shortCapabilityLabel(analyzeSkillCapability(s))})`);
@@ -162,7 +167,7 @@ const MIN_SCORE = 3;
 const SPECIALIST_BOOST = 4;
 
 export function pickSkill(message: string, skills: Skill[], specialist: string[] = []): Skill | undefined {
-  const on = skills.filter((s) => s.enabled);
+  const on = skills.filter(activeSkill);
   const named = calledSkill(message, on);
   if (named) return named;
   // The boost only helps a skill the message already has something to do with; it never makes an unrelated skill apply.
@@ -208,7 +213,8 @@ export function relevantReferences(message: string, resources: Array<{ name: str
 export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[]; approved?: Skill }): string {
   const { contextTokens, specialist = [], approved } = typeof limits === 'number' ? { contextTokens: limits } : limits;
   // A skill matched by meaning counts when no keyword picked one. Skills are automatic; they need no tool switch.
-  const skill = pickSkill(message, skills, specialist) ?? approved;
+  const candidate = pickSkill(message, skills, specialist) ?? approved;
+  const skill = candidate && skillActivationCheck(candidate).allowed ? candidate : undefined;
   const selected = skill ? `\n\n${skillInstructions(skill, message, contextTokens)}` : '';
   // The catalog uses only the room the matching skill left, so a long skill never pushes the prompt past the model's memory.
   const roomLeft = Math.max(0, skillBudgetChars(contextTokens) - selected.length);
@@ -225,7 +231,7 @@ export function skillSuggestions(message: string, skills: Skill[], limit = 5): S
   if (!m) return [];
   const prefix = m[1].toLowerCase();
   return skills
-    .filter((s) => s.enabled && s.userInvocable && (s.name.startsWith(prefix) || (prefix.length > 0 && s.name === SKILL_ALIASES[prefix])))
+    .filter((s) => activeSkill(s) && s.userInvocable && (s.name.startsWith(prefix) || (prefix.length > 0 && s.name === SKILL_ALIASES[prefix])))
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, limit);
 }

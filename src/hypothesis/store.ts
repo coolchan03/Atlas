@@ -11,6 +11,7 @@ import {
   type LedgerEvent, type PaperExperiment, type PaperScheduleState, type RunLogRecord,
 } from './paperLedger';
 import { parsePaperCsv } from './paperCsv';
+import { isDateKey } from './paperDates';
 import type { DataSourceMeta, EvalConfig, EvaluationResult, ParsedDataset, Protocol, ProtocolDraft } from './types';
 
 export interface SavedRun {
@@ -215,6 +216,10 @@ export const useHypothesisStore = create<HypothesisState>()(
       const state = get();
       const experiment = state.paperExperiments.find((item) => item.id === input.experimentId);
       if (!experiment) return { ok: false, message: 'Choose a frozen paper-test experiment first.', reasons: [] };
+      if (!isDateKey(input.runDateKey)) return { ok: false, message: 'Run day must look like YYYY-MM-DD.', reasons: [] };
+      if (!(input.observationsText ?? '').trim() && !(input.truthText ?? '').trim()) {
+        return { ok: false, message: 'Add observations or ground truth CSV first.', reasons: [] };
+      }
       const now = input.now ?? new Date().toISOString();
       const reasons: string[] = [];
       let ledger = state.ledger;

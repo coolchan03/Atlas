@@ -18,6 +18,10 @@ describe('HelpScreen', () => {
     expect(screen.getByTestId('help-build-provenance')).toBeTruthy();
     for (const id of ['shelly', 'start', 'chats', 'agent', 'coding', 'teams', 'browser', 'books', 'features', 'skills', 'mcp', 'backup', 'privacy', 'help']) expect(screen.getByTestId(`help-${id}`)).toBeTruthy();
     expect(screen.getByText(/Incognito/)).toBeTruthy();
+    expect(screen.getByTestId('help-concepts')).toHaveTextContent(/does not add new abilities/);
+    expect(screen.getByTestId('help-skills')).toHaveTextContent(/changes how the model thinks or writes/);
+    fireEvent.press(screen.getByTestId('help-open-skills'));
+    expect(mockNavigate).toHaveBeenCalledWith('Skills');
     fireEvent.press(screen.getByTestId('help-open-mcp'));
     expect(mockNavigate).toHaveBeenCalledWith('McpServers');
     fireEvent.press(screen.getByTestId('help-open-browser'));

@@ -1,5 +1,5 @@
 /** Small shared controls for Hypothesis Lab: chip pickers and labeled inputs with 48dp targets. */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View, type KeyboardTypeOptions } from 'react-native';
 import { useTheme } from '../../theme';
 import { createHypothesisStyles } from './theme';
@@ -81,9 +81,10 @@ export interface LabeledInputProps {
   keyboardType?: KeyboardTypeOptions;
   hint?: string;
   editable?: boolean;
+  onBlur?: () => void;
 }
 
-export const LabeledInput: React.FC<LabeledInputProps> = ({ label, value, onChangeText, testID, placeholder, multiline = false, keyboardType, hint, editable = true }) => {
+export const LabeledInput: React.FC<LabeledInputProps> = ({ label, value, onChangeText, testID, placeholder, multiline = false, keyboardType, hint, editable = true, onBlur }) => {
   const { colors } = useTheme();
   const styles = createHypothesisStyles(colors);
   return (
@@ -99,11 +100,61 @@ export const LabeledInput: React.FC<LabeledInputProps> = ({ label, value, onChan
         multiline={multiline}
         keyboardType={keyboardType}
         editable={editable}
+        onBlur={onBlur}
         accessibilityLabel={label}
         testID={testID}
       />
     </View>
   );
+};
+
+export interface LabeledNumberInputProps {
+  label: string;
+  hint?: string;
+  value: number;
+  onChange: (value: number) => void;
+  testID: string;
+}
+
+/** Number field that keeps the typed text (for example "0.") while parsing only valid values into settings. */
+export const LabeledNumberInput: React.FC<LabeledNumberInputProps> = ({ label, hint, value, onChange, testID }) => {
+  const { colors } = useTheme();
+  const styles = createHypothesisStyles(colors);
+  const [text, setText] = useState(String(value));
+  useEffect(() => {
+    setText((current) => {
+      const parsed = Number(current.replace(',', '.').trim());
+      return current.trim() !== '' && parsed === value ? current : String(value);
+    });
+  }, [value]);
+  const change = (raw: string): void => {
+    setText(raw);
+    const trimmed = raw.replace(',', '.').trim();
+    const parsed = Number(trimmed);
+    if (trimmed !== '' && Number.isFinite(parsed)) onChange(parsed);
+  };
+  return (
+    <View style={styles.card}>
+      <Text style={styles.label}>{label}</Text>
+      {!!hint && <Text style={styles.small}>{hint}</Text>}
+      <TextInput
+        style={styles.input}
+        value={text}
+        onChangeText={change}
+        onBlur={() => setText(String(value))}
+        keyboardType="decimal-pad"
+        accessibilityLabel={label}
+        testID={testID}
+      />
+    </View>
+  );
+};
+
+export const formatStamp = (iso: string | undefined): string => {
+  if (!iso) return 'unknown time';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return `${date.toISOString().replace('T', ' ').slice(0, 16)} UTC`;
 };
 
 export const Notice: React.FC<{ text: string; tone?: 'error' | 'success' | 'plain'; testID?: string }> = ({ text, tone = 'plain', testID }) => {

@@ -386,6 +386,11 @@ jobs:
           keytool -exportcert -keystore android/app/atlas-upload-keystore.p12 \
             -storetype PKCS12 -storepass:env ATLAS_UPLOAD_STORE_PASSWORD \
             -alias "$ATLAS_UPLOAD_KEY_ALIAS" | sha256sum | awk '{print $1}' > android/app/signing-cert.sha256
+      - name: Stamp the app with this exact source commit
+        run: >-
+          node scripts/release/build-stamp.cjs --source-only --platform android
+          --commit "${{ github.sha }}" --branch "${{ github.ref_name }}"
+          --build "${{ github.run_number }}" --app-stamp-out src/utils/buildStamp.generated.json
       - name: Build release APK
         working-directory: android
         env:

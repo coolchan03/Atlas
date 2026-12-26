@@ -71,6 +71,11 @@ jobs:
       - name: Type-check the web layer
         run: npm run typecheck
         working-directory: web
+      - name: Stamp the app with this exact source commit
+        run: >-
+          node scripts/release/build-stamp.cjs --source-only --platform web
+          --commit "${{ github.sha }}" --branch "${{ github.ref_name }}"
+          --build "${{ github.run_number }}" --app-stamp-out src/utils/buildStamp.generated.json
       - name: Build (relative paths, so it works under any URL such as /Atlas/)
         run: npm run build
         working-directory: web

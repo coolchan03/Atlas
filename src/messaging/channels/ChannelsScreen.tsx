@@ -4,8 +4,9 @@
  * Tokens stay in the device's secure store. WhatsApp inbound messages need a webhook receiver, which is not built in yet.
  */
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { SIZES } from '../../design/tokens';
@@ -23,24 +24,31 @@ interface ChannelInfo {
   targetLabel: string;
   targetHint: string;
   accountLabel?: string;
+  /** Official page where the person gets the token or sets up the bridge. */
+  keyUrl: string;
+  keyLabel: string;
 }
 
 const INFO: Record<ChannelId, ChannelInfo> = {
   discord: {
     title: 'Discord', note: 'Make a bot in the Discord Developer Portal, give it the Message Content intent and permission to read and send messages in one channel.',
     secretLabel: 'Bot token', targetLabel: 'Channel ID', targetHint: 'Right-click the channel, Copy Channel ID (turn on Developer Mode)',
+    keyUrl: 'https://discord.com/developers/applications', keyLabel: 'Open the Discord Developer Portal',
   },
   slack: {
     title: 'Slack', note: 'Make a Slack app with a bot token (xoxb) that can read history and post messages in one channel.',
     secretLabel: 'Bot token', targetLabel: 'Channel ID', targetHint: 'Starts with C, for example C01234567',
+    keyUrl: 'https://api.slack.com/apps?new_app=1', keyLabel: 'Create a Slack app and get a bot token',
   },
   whatsapp: {
     title: 'WhatsApp', note: 'WhatsApp Cloud API from Meta. Sending answers works; receiving messages needs a webhook receiver, which is not built in yet.',
     secretLabel: 'Access token', targetLabel: 'Phone number ID', targetHint: 'From the WhatsApp Cloud API settings',
+    keyUrl: 'https://developers.facebook.com/apps/', keyLabel: 'Open Meta for Developers for WhatsApp',
   },
   signal: {
     title: 'Signal', note: 'Needs a signal-cli REST bridge that you run (for example on your computer). Atlantis asks the bridge for new direct messages.',
     secretLabel: '', targetLabel: 'Bridge URL', targetHint: 'http://127.0.0.1:8080', accountLabel: 'Signal number in international form',
+    keyUrl: 'https://github.com/bbernhard/signal-cli-rest-api', keyLabel: 'How to run a Signal REST bridge',
   },
 };
 
@@ -181,9 +189,20 @@ const ChannelCard: React.FC<{ channel: ChannelId }> = ({ channel }) => {
       <View style={styles.row}>
         <Text style={[styles.title, { color: colors.text }]} testID={`channel-${channel}-title`}>{info.title}</Text>
         <Switch value={enabled} disabled={busy} onValueChange={(v) => { void toggle(v); }}
-          accessibilityLabel={`${info.title} on`} testID={`channel-${channel}-enabled`} />
+          accessibilityLabel={`${info.title} on`} testID={`channel-${channel}-enabled`}
+          trackColor={{ false: colors.border, true: `${colors.primary}80` }}
+          thumbColor={enabled ? colors.primary : colors.textMuted} />
       </View>
       <Text style={[styles.note, { color: colors.textSecondary }]} testID={`channel-${channel}-description`}>{info.note}</Text>
+      <TouchableOpacity
+        style={styles.link}
+        onPress={() => { Linking.openURL(info.keyUrl).catch(() => setNote({ text: 'Could not open the page. Copy the address and open it in your browser.', error: true })); }}
+        accessibilityRole="link"
+        testID={`channel-${channel}-key-link`}
+      >
+        <Icon name="external-link" size={16} color={colors.primary} />
+        <Text style={[styles.linkText, { color: colors.primary }]}>{info.keyLabel}</Text>
+      </TouchableOpacity>
       {needsSecret ? (
         <>
           <TextInput value={secret} onChangeText={setSecret} secureTextEntry autoCapitalize="none" autoCorrect={false}
@@ -223,7 +242,8 @@ export const ChannelsScreen: React.FC = () => {
         <Text style={[styles.note, { color: colors.textSecondary }]} testID="channels-intro">Answer messages from Discord, Slack, WhatsApp or Signal while Atlantis is open. Messages from a channel get a plain-text answer only: no files, commands, web search or browser tools run from a channel. Only the chats you allow here are answered; strangers get no reply. Tokens stay in the device&apos;s secure store.</Text>
         <View style={styles.row}>
           <Text style={[styles.title, { color: colors.text }]}>Answer messages from channels</Text>
-          <Switch value={answer} onValueChange={(v) => useChannels.getState().setAnswer(v)} accessibilityLabel="Answer messages from channels" testID="channels-answer" />
+          <Switch value={answer} onValueChange={(v) => useChannels.getState().setAnswer(v)} accessibilityLabel="Answer messages from channels" testID="channels-answer"
+            trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={answer ? colors.primary : colors.textMuted} />
         </View>
         {(['discord', 'slack', 'whatsapp', 'signal'] as ChannelId[]).map((channel) => <ChannelCard key={channel} channel={channel} />)}
         <Text style={[styles.note, { color: colors.textSecondary }]} testID="channels-privacy-note">Messages pass through the channel&apos;s servers, so they are not private the way an on-device chat is. Approvals are answered in Atlantis, not in the channel.</Text>
@@ -236,8 +256,10 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: SPACING.lg, paddingBottom: SPACING.xxl * 2, gap: SPACING.sm },
   card: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, gap: SPACING.sm },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm, minHeight: SIZES.touchTarget },
   title: { ...TYPOGRAPHY.body, flexShrink: 1 },
   note: { ...TYPOGRAPHY.bodySmall },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, padding: SPACING.md, minHeight: SIZES.touchTarget },
+  link: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: SIZES.touchTarget, alignSelf: 'flex-start' },
+  linkText: { ...TYPOGRAPHY.bodySmall },
 });

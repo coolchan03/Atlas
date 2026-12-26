@@ -34,8 +34,10 @@ export interface ParsedSkill {
   source?: string;
   /** Platforms where the skill can run; no value means any platform. */
   platforms?: string[];
-  /** Sign-ins or secrets the skill needs before it can act. */
+  /** Sign-ins, API keys or secret names the skill needs before it can run. */
   requiresSecrets?: string[];
+  /** Page where the person can get a required API key, when the skill header names one. */
+  keyUrl?: string;
   /** MCP servers and tools the skill needs, with expected schema details. */
   mcpRequirements?: McpRequirement[];
   /** True when the skill needs explicit person approval for each action. */
@@ -106,6 +108,53 @@ function neededPrograms(header: Record<string, string>, body: string): string[] 
   return [...found].slice(0, 6);
 }
 
+/** A comma or space separated header value, with brackets and quotes removed. */
+function headerList(value: string | undefined): string[] {
+  if (!value) return [];
+  return value.replace(/^\[|\]$/g, '').split(/[,\n]/).map((item) => clean(item).replace(/^['"]|['"]$/g, '').trim()).filter(Boolean);
+}
+
+/** Metadata JSON, when a skill writes it as one line. */
+function parseMetadata(value: string | undefined): Record<string, any> | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' ? parsed as Record<string, any> : null;
+  } catch { return null; }
+}
+
+/** Credential names declared in the header or its metadata (requires-secrets, requires-api-key, env lists). */
+function requiredSecrets(header: Record<string, string>, meta: Record<string, any> | null): string[] {
+  const found = new Set<string>([
+    ...headerList(header['requires-secrets']),
+    ...headerList(header.requires_secrets),
+    ...headerList(header['requires-api-key']),
+    ...headerList(header['requires-api-keys']),
+  ]);
+  const env = meta?.openclaw?.requires?.env ?? meta?.requires?.env ?? meta?.openclaw?.requires?.envVars ?? meta?.requires?.envVars;
+  if (Array.isArray(env)) for (const name of env) if (typeof name === 'string' && name.trim()) found.add(name.trim());
+  const key = header['api-key-name'] ?? header.api_key_name;
+  if (key) found.add(clean(key));
+  return [...found].filter((name) => !/^(true|false|yes|no|required|optional)$/i.test(name)).slice(0, 12);
+}
+
+/** Licences, platforms, credentials and approval flags read from a skill's own header. */
+function headerFields(header: Record<string, string>, meta: Record<string, any> | null): Partial<ParsedSkill> {
+  const platforms = headerList(header.platforms ?? header.platform).map((value) => value.toLowerCase());
+  const license = clean(header.license ?? '');
+  const secrets = requiredSecrets(header, meta);
+  const rawKeyUrl = clean(header['api-key-url'] ?? header['get-key-url'] ?? header['key-url'] ?? '');
+  const keyUrl = /^https:\/\/[^\s]+$/i.test(rawKeyUrl) ? rawKeyUrl : undefined;
+  const requiresApproval = /^(true|yes|1)$/i.test(clean(header['requires-approval'] ?? header.requires_approval ?? ''));
+  return {
+    ...(license ? { license } : {}),
+    ...(platforms.length ? { platforms } : {}),
+    ...(secrets.length ? { requiresSecrets: secrets } : {}),
+    ...(keyUrl ? { keyUrl } : {}),
+    ...(requiresApproval ? { requiresApproval: true } : {}),
+  };
+}
+
 export function parseSkill(text: string): ParsedSkill {
   const source = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
   const m = /^---\n([\s\S]*?)\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(source);
@@ -122,5 +171,6 @@ export function parseSkill(text: string): ParsedSkill {
     userInvocable: !/^false$/i.test(header['user-invocable'] ?? ''),
     needs: neededPrograms(header, body),
     frontmatter: m[1],
+    ...headerFields(header, parseMetadata(header.metadata)),
   };
 }

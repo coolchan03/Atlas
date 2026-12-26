@@ -84,8 +84,8 @@ export const LocalApiScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top', 'bottom']} testID="local-api-screen">
         {!embedded && <ScreenHeader title="Local API" />}
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.title} testID="local-api-needs-windows">The local API needs the Windows desktop app.</Text>
-          <Text style={styles.note}>
+          <Text style={[styles.title, { color: colors.text }]} testID="local-api-needs-windows">The local API needs the Windows desktop app.</Text>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>
             In Atlantis for Windows, other programs on this PC can use the active model through an OpenAI-compatible
             address on 127.0.0.1 and through ACP. Android and web builds do not run a local server, so there is nothing to start here.
           </Text>
@@ -98,22 +98,22 @@ export const LocalApiScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top', 'bottom']} testID="local-api-screen">
       {!embedded && <ScreenHeader title="Local API" />}
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.note}>
+        <Text style={[styles.note, { color: colors.textSecondary }]}>
           Let other programs on this Windows PC use the active model through an OpenAI-compatible address and ACP.
           The server listens only on 127.0.0.1. Any program on this PC with the token can use the active model, so
           keep the token private.
         </Text>
-        <View style={[styles.card, { borderColor: colors.border }]}>
-          <Text style={styles.title} testID="local-api-status">Server: {state?.running ? 'On' : 'Off'}</Text>
+        <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <Text style={[styles.title, { color: colors.text }]} testID="local-api-status">Server: {state?.running ? 'On' : 'Off'}</Text>
           {url ? (
             <>
-              <Text style={styles.label}>Address</Text>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>Address</Text>
               <Text style={[styles.value, inputStyle, { color: colors.text }]} selectable testID="local-api-url">{url}</Text>
             </>
           ) : null}
           {token ? (
             <>
-              <Text style={styles.label}>Bearer token</Text>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>Bearer token</Text>
               <Text style={[styles.value, inputStyle, { color: colors.text }]} selectable testID="local-api-token">
                 {showToken ? token : 'Hidden. Tap Show token to see it.'}
               </Text>
@@ -135,9 +135,9 @@ export const LocalApiScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             />
             <Button title="Refresh" variant="outline" onPress={() => { void refresh(); }} disabled={busy} testID="local-api-refresh" />
           </View>
-          {note ? <Text style={styles.note} testID="local-api-note">{note}</Text> : null}
+          {note ? <Text style={[styles.note, { color: colors.textSecondary }]} testID="local-api-note">{note}</Text> : null}
         </View>
-        <Text style={styles.note}>
+        <Text style={[styles.note, { color: colors.textSecondary }]}>
           For chat completions, send a POST to the address with /chat/completions added, and send the token in the
           Authorization header as &quot;Bearer &lt;token&gt;&quot;. The server uses whichever model is active in Atlantis
           (a loaded on-device model or the active remote model, with backup servers and key pools).

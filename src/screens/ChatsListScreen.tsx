@@ -409,10 +409,12 @@ export const ChatsListScreen: React.FC = () => {
       )}
       <ChatBulkBar visible={selecting} count={count} showingArchived={showArchived} onAction={runBulk} onCancel={stopSelecting} />
       {/* AttachStep adds a wrapper View. Anchor that wrapper at the FAB size and place, or the absolute FAB
-          sits inside a zero-size wrapper and disappears in installed builds. */}
-      <AttachStep index={[2, 14]} style={staticStyles.fabAnchor}>
-        <FloatingAddButton onPress={() => handleNewChat()} label="New chat" testID="new-chat-fab" style={staticStyles.fabInAnchor} />
-      </AttachStep>
+          sits inside a zero-size wrapper and disappears in installed builds. Hide it while picking chats for a bulk action. */}
+      {!selecting && (
+        <AttachStep index={[2, 14]} style={staticStyles.fabAnchor}>
+          <FloatingAddButton onPress={() => handleNewChat()} label="New chat" testID="new-chat-fab" style={staticStyles.fabInAnchor} />
+        </AttachStep>
+      )}
       <Modal visible={vaultPrompt} transparent animationType="fade" onRequestClose={() => setVaultPrompt(false)}>
         <View style={staticStyles.h7}>
           <View style={[staticStyles.h8, { backgroundColor: colors.surface }]}>

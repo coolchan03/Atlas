@@ -12,7 +12,6 @@ import { useAgentStore } from '../../../src/stores/agentStore';
 import { useChatStore } from '../../../src/stores/chatStore';
 import { useProjectStore } from '../../../src/stores/projectStore';
 import { agentSkillNames, chatSkills } from '../../../src/skills/agentSkills';
-import { ACCOUNTANT_SKILL_NAMES } from '../../../src/skills/packs';
 import { useXSearchSettings } from '../../../src/services/tools/xSearch';
 import { useMemoryProviderSettings } from '../../../src/memory/memoryProviders';
 
@@ -124,11 +123,11 @@ describe('Hermes parity tools are wired end to end', () => {
     expect(accountant?.systemPrompt).toMatch(/Cite the document/);
     expect(accountant?.enabledTools).toEqual(expect.arrayContaining(['search_knowledge_base', 'calculator', 'statement_to_csv', 'manage_document']));
     const names = agentSkillNames('accountant');
-    expect(names).toEqual(expect.arrayContaining(['bank-reconciliation', 'receipt-processing', 'monthly-close', 'tax-prep', 'audit-workpaper']));
-    expect(ACCOUNTANT_SKILL_NAMES.length).toBeGreaterThan(150);
+    expect(names).toEqual(expect.arrayContaining(['bank-statement-to-csv', 'bill-and-warranty-reminders']));
     const skills = chatSkills({ agentId: 'accountant' });
-    expect(skills.some((s) => s.name === 'tax-prep' && s.enabled)).toBe(true);
-    expect(skills.some((s) => s.name === 'bookkeeping' && s.enabled)).toBe(true);
+    expect(skills.some((s) => s.name === 'bank-statement-to-csv' && s.enabled)).toBe(true);
+    // Third-party pack skills are no longer auto-loaded for the accountant.
+    expect(skills.some((s) => s.name === 'bookkeeping' || s.name === 'receipt-processing')).toBe(false);
   });
 
   it('gives the Accountant agent RAG tools inside an Accounting project, and not in a plain chat', () => {

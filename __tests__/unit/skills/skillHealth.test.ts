@@ -1,6 +1,6 @@
 /** Audit AG-015: skill health separates text recipes from verified integrations. */
 import { evaluateSkillHealth, planSkillTools, skillHealthLine, SKILL_HEALTH_LABEL } from '../../../src/skills/skillHealth';
-import { LEAD_FINDER_SKILLS, SELLBIRD_SKILLS } from '../../../src/skills/packs';
+import { SKILL_LIBRARY } from '../../../src/skills/library';
 import type { ParsedSkill } from '../../../src/skills/parseSkill';
 // Register the built-in tool ids so skill analysis can see real app tools.
 import '../../../src/services/tools/registry';
@@ -11,10 +11,10 @@ const skill = (over: Partial<ParsedSkill> & { name: string }): ParsedSkill => ({
 const large = { parameterBillions: 7, contextTokens: 8192, tier: 'medium' as const };
 
 describe('skill health labels and recipe-only honesty', () => {
-  it('uses six explicit health labels and never calls a text recipe automation', () => {
+  it('uses clear health labels and never calls a text recipe automation', () => {
     expect(SKILL_HEALTH_LABEL).toEqual({
-      ready: 'Ready', 'needs-setup': 'Needs setup', 'needs-auth': 'Needs sign-in', 'needs-approval': 'Needs approval',
-      unavailable: 'Unavailable', 'recipe-only': 'Recipe only',
+      ready: 'Ready', 'needs-setup': 'Needs setup', 'needs-auth': 'Needs sign-in', 'needs-key': 'Needs API key',
+      'needs-approval': 'Needs approval', unavailable: 'Unavailable', 'recipe-only': 'Recipe only',
     });
     const recipe = skill({ name: 'email-notes', body: 'Send the email and save the file after the meeting.' });
     const health = evaluateSkillHealth(recipe, { availableTools: [], availablePrograms: [], model: { parameterBillions: 1 } });
@@ -48,12 +48,19 @@ describe('skill health labels and recipe-only honesty', () => {
     expect(evaluateSkillHealth(proprietary, { availableTools: ['web_search'], model: large, licensePolicy: ['Proprietary-1.0'] }).status).toBe('ready');
   });
 
-  it('tags bundled pack skills with verified pack licenses', () => {
-    expect(LEAD_FINDER_SKILLS.every((item) => item.license === 'MIT' && item.source?.includes('ai-skills'))).toBe(true);
-    expect(SELLBIRD_SKILLS.every((item) => item.license === 'AGPL-3.0')).toBe(true);
-    const health = evaluateSkillHealth(LEAD_FINDER_SKILLS[0], { availablePrograms: [], availableTools: [], model: large });
+  it('gives every curated built-in skill a verified license', () => {
+    expect(SKILL_LIBRARY.every((item) => item.license === 'MIT' && item.source === 'Atlantis built-in skill library')).toBe(true);
+    const health = evaluateSkillHealth(SKILL_LIBRARY[0], { availablePrograms: [], availableTools: [], model: large });
     expect(health.license).toEqual({ id: 'MIT', allowlisted: true });
     expect(health.checks.find((check) => check.id === 'license')).toMatchObject({ ok: true });
+  });
+
+  it('labels an API-key skill as Needs API key, not just Needs sign-in', () => {
+    const keyed = skill({ name: 'openai-helper', requiresSecrets: ['OPENAI_API_KEY'], body: 'Draft a reply using the key.' });
+    const health = evaluateSkillHealth(keyed, { model: large });
+    expect(health.status).toBe('needs-key');
+    expect(health.statusLabel).toBe('Needs API key');
+    expect(health.missingText).toContain('API key OPENAI_API_KEY');
   });
 });
 

@@ -42,8 +42,6 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'SshHosts', title: 'SSH hosts', description: 'Saved remote computers for SSH commands and SFTP file transfer', icon: 'terminal', category: 'system' },
   { route: 'LocalApi', title: 'Local API', description: 'Let other programs on this Windows PC use the active model', icon: 'terminal', category: 'system' },
   { route: 'CallSetup', title: 'Voice call settings', description: 'Hands-free calls, camera and speech settings', icon: 'phone', category: 'system' },
-  { route: 'TeachList', title: 'Teach the AI', description: 'Subjects you are teaching the assistant', icon: 'user-check', category: 'system' },
-  { route: 'Learning', title: 'AI learning history', description: 'What the assistant learned and the evidence for it', icon: 'trending-up', category: 'system' },
   { route: 'LearningMemory', title: 'Learning & memory', description: 'AI learning history and Teach the AI in one hub', icon: 'book-open', category: 'learning' },
   { route: 'LearningReliability', title: 'Learning reliability', description: 'Mistakes, reviews and how accurate learned facts are', icon: 'shield', category: 'system' },
   { route: 'Watchers', title: 'Watchers', description: 'Pages, repos, channels and results Atlantis checks for you', icon: 'eye', category: 'system' },
@@ -107,12 +105,8 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'MetalDetector', title: 'Metal detector', description: 'Find metal with the phone\'s magnetic sensor', icon: 'disc', category: 'outdoors' },
   { route: 'Sensors', title: 'Sensors', description: 'GPS, pressure, light and motion readings', icon: 'cpu', category: 'outdoors' },
   { route: 'SurvivalManual', title: 'Survival manual', description: 'First aid, water, shelter and fire, offline', icon: 'book', category: 'outdoors' },
-  { route: 'DocumentsWorkspace', title: 'Documents', description: 'Document editor, PDF forms, slide decks and the database browser in one place', icon: 'file-text', category: 'productivity' },
   { route: 'DocumentsData', title: 'Documents & data', description: 'Documents, document editor, CSV editor, slide decks, versions, PDF forms and the database browser', icon: 'file-text', category: 'productivity' },
   // Files and data
-  { route: 'Knowledge', title: 'Knowledge base', description: 'Documents and notes to ask about and practice from', icon: 'archive', category: 'files' },
-  { route: 'FolderHelper', title: 'Folder helper', description: 'Ask about the files in a folder, or tidy it (nothing is deleted)', icon: 'folder', category: 'files' },
-  { route: 'OfflineLibrary', title: 'Offline library', description: 'Downloaded books and encyclopedias, searchable offline', icon: 'book-open', category: 'files' },
   { route: 'KnowledgeLibrary', title: 'Knowledge & library', description: 'Knowledge base and offline library in one hub', icon: 'book-open', category: 'files' },
   { route: 'FilesFolders', title: 'Files & folders', description: 'Files helper and folder helper in one hub', icon: 'folder', category: 'files' },
   // Media and games

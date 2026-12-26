@@ -6,7 +6,7 @@ import { useHypothesisStore } from '../store';
 import { PROTOCOL_FIELDS, missingProtocolFields, protocolChanged, defaultEvalConfig } from '../protocol';
 import { BASELINE_LABELS, KIND_LABELS, PROTOCOL_TEMPLATES } from '../templates';
 import type { BaselineKind, HypothesisKind, ProtocolDraft } from '../types';
-import { ActionButton, ChipPicker, LabeledInput, Notice } from './controls';
+import { ActionButton, ChipPicker, LabeledInput, Notice, formatStamp } from './controls';
 import { createHypothesisStyles } from './theme';
 
 const KIND_CHOICES = (Object.keys(KIND_LABELS) as HypothesisKind[]).map((id) => ({ id, label: KIND_LABELS[id] }));
@@ -67,12 +67,12 @@ export const ProtocolTab: React.FC = () => {
           ))}
         </View>
       )}
-      <ChipPicker label="Kind of hypothesis" options={KIND_CHOICES} selected={[draft.kind]} onToggle={(id) => { if (canEdit) setDraft({ kind: id as HypothesisKind }); }} testIDPrefix="hypothesis-kind" single />
-      <ChipPicker label="Baseline to beat" options={BASELINE_CHOICES} selected={[draft.baseline]} onToggle={(id) => { if (canEdit) setDraft({ baseline: id as BaselineKind }); }} testIDPrefix="hypothesis-baseline" single />
+      <ChipPicker label="Kind of hypothesis" options={KIND_CHOICES.map((choice) => ({ ...choice, disabled: !canEdit }))} selected={[draft.kind]} onToggle={(id) => { if (canEdit) setDraft({ kind: id as HypothesisKind }); }} testIDPrefix="hypothesis-kind" single />
+      <ChipPicker label="Baseline to beat" options={BASELINE_CHOICES.map((choice) => ({ ...choice, disabled: !canEdit }))} selected={[draft.baseline]} onToggle={(id) => { if (canEdit) setDraft({ baseline: id as BaselineKind }); }} testIDPrefix="hypothesis-baseline" single />
       {isLocked && (
         <View style={styles.banner} testID="hypothesis-locked">
           <Text style={styles.body}>Protocol locked at version {protocol?.version}.</Text>
-          <Text style={styles.small}>Locked at {protocol?.lockedAt}. Editing these words later makes a new revision; old runs keep their version.</Text>
+          <Text style={styles.small}>Locked at {formatStamp(protocol?.lockedAt)}. Editing these words later makes a new revision; old runs keep their version.</Text>
           <View style={styles.row}><ActionButton label="Edit protocol" onPress={() => { edit(); setNotice(''); setError(''); }} testID="hypothesis-edit-protocol" /></View>
         </View>
       )}

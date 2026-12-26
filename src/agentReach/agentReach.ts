@@ -202,7 +202,9 @@ async function readChannel(rawUrl: string, signal?: AbortSignal): Promise<string
   url = forceHttps(url);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
-  signal?.addEventListener?.('abort', () => controller.abort());
+  const onAbort = (): void => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener?.('abort', onAbort, { once: true });
   try {
     const response = await fetchPublicUrl(url, { signal: controller.signal, headers: { 'User-Agent': UA, Accept: 'text/html, text/plain, */*' } }, { resolveDns: true });
     if (response.url && isBlockedUrl(response.url)) throw new Error('Blocked: the link redirected to a private or local network address.');
@@ -212,6 +214,7 @@ async function readChannel(rawUrl: string, signal?: AbortSignal): Promise<string
     return `Page text from ${url}:\n\n${clip(body, MAX_PAGE_CHARS)}`;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener?.('abort', onAbort);
   }
 }
 

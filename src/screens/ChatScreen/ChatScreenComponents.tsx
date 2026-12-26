@@ -269,7 +269,7 @@ export const ChatHeader: React.FC<{
           </Text>
         </View>
         <View style={styles.headerSubtitleRow}>
-          <TouchableOpacity style={styles.modelSelector} onPress={onOpenModels} testID="model-selector">
+          <TouchableOpacity style={styles.modelSelector} onPress={onOpenModels} testID="model-selector" accessibilityRole="button" accessibilityLabel="Choose model" hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
             <ModelRuntimeIcon state={modelRuntimeState} isRemote={isRemote} styles={styles} colors={colors} />
             <Text style={styles.headerSubtitle} numberOfLines={1} testID="model-loaded-indicator">
               {phone && agentName ? `${agentName} · ${modelRuntimeLabel || 'Models'}` : modelRuntimeLabel || 'Models'}

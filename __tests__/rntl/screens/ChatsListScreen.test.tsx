@@ -192,6 +192,14 @@ describe('ChatsListScreen', () => {
       expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
     });
 
+    it('hides the floating New chat button while picking chats for a bulk action', () => {
+      useChatStore.setState({ conversations: [createConversation({ title: 'First chat' })] });
+      const view = render(<ChatsListScreen />);
+      expect(view.getByTestId('new-chat-fab')).toBeTruthy();
+      fireEvent(view.getByTestId('conversation-item-0'), 'longPress');
+      expect(view.queryByTestId('new-chat-fab')).toBeNull();
+    });
+
     it('enables New when downloadable models exist but none are loaded', () => {
       useAppStore.setState({ downloadedModels: [createDownloadedModel()], activeModelId: null, downloadedImageModels: [], activeImageModelId: null });
       const { getByText, getByTestId } = render(<ChatsListScreen />);

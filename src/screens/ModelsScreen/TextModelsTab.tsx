@@ -214,7 +214,7 @@ const ModelDetailView: React.FC<DetailProps> = ({
   return (
     <View testID="model-detail-screen" style={styles.flex1}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Back" onPress={onBack} testID="model-detail-back" style={styles.backButton}>
+        <TouchableOpacity accessibilityLabel="Back" accessibilityRole="button" onPress={onBack} testID="model-detail-back" style={styles.backButton}>
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.title, styles.flex1]} numberOfLines={1}>{selectedModel.name}</Text>
@@ -412,21 +412,25 @@ export const TextModelsTab: React.FC<Props> = (props) => {
           onChangeText={setSearchQuery}
           onSubmitEditing={handleSearch}
           returnKeyType="search"
+          accessibilityLabel="Search models"
           testID="search-input"
         />
         <TouchableOpacity
           style={[styles.filterToggle, sortToggleActive && styles.filterToggleActive]}
+          accessibilityRole="button"
+          accessibilityLabel={`Sort models: ${currentSort.label}`}
+          accessibilityState={{ expanded: filterState.expandedDimension === 'sort' }}
           onPress={() => toggleFilterDimension('sort')}
-          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
           testID="sort-pill"
         >
           <Icon name={currentSort.icon} size={14} color={sortToggleActive ? colors.primary : colors.textMuted} />
           {isSortActive && <View style={styles.filterDot} />}
         </TouchableOpacity>
-        <TouchableOpacity accessibilityLabel="Settings"
+        <TouchableOpacity accessibilityLabel="Filters"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: textFiltersVisible }}
           style={[styles.filterToggle, filterToggleActive && styles.filterToggleActive]}
           onPress={() => setTextFiltersVisible(v => !v)}
-          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
           testID="text-filter-toggle"
         >
           <Icon name="sliders" size={14} color={filterToggleActive ? colors.primary : colors.textMuted} />

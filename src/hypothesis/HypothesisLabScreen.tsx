@@ -57,7 +57,7 @@ export const HypothesisLabScreen: React.FC<{ embedded?: boolean; projectId?: str
               key={item.id}
               style={[styles.tab, { borderColor: active ? colors.primary : colors.border, backgroundColor: colors.surface }]}
               onPress={() => setTab(item.id)}
-              accessibilityRole="button"
+              accessibilityRole="tab"
               accessibilityLabel={`Hypothesis Lab tab ${item.label}`}
               accessibilityState={{ selected: active }}
               testID={`hypothesis-tab-${item.id}`}

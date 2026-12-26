@@ -252,6 +252,11 @@ describe('paper CSV helpers', () => {
     expect(obs.source).toBe('Pasted CSV');
     const filtered = filterAvailableObservations(obs.rows as PaperObservation[], '2026-01-03');
     expect(filtered.map((r) => r.dateKey)).toEqual(['2026-01-02']);
+    // A blank availability cell is refused instead of being treated as available on the row date.
+    const missingAvail = parsePaperCsv({ text: 'date,available,spread\n2026-01-04,,2\n', experiment: exp, kind: 'observations' });
+    expect(missingAvail.ok).toBe(true);
+    expect(missingAvail.rows).toHaveLength(0);
+    expect(missingAvail.reasons.join(' ')).toMatch(/availability date is missing/);
 
     expect(parsePaperCsv({ text: '', experiment: exp, kind: 'observations' }).ok).toBe(false);
     expect(parsePaperCsv({ text: 'date,m\n2026-01-02,3\n', experiment: exp, kind: 'observations' }).ok).toBe(false);

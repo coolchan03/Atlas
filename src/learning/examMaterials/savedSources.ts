@@ -12,8 +12,13 @@ export interface SavedExamSource {
   suggestion: ExamSourceSuggestion;
 }
 
+/** One plain key for a topic, so extra spaces and letter case do not split saved sources. */
+export function normalizeTopic(topic: string): string {
+  return topic.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
 export function savedSourceKey(topic: string, suggestionId: string): string {
-  return `${topic.trim().toLowerCase().replace(/\s+/g, ' ')}::${suggestionId}`;
+  return `${normalizeTopic(topic)}::${suggestionId}`;
 }
 
 interface SavedSourcesState {

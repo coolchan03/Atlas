@@ -13,6 +13,7 @@
  */
 
 import React from 'react';
+import { Linking } from 'react-native';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 
 // Mock AppSheet
@@ -214,6 +215,24 @@ describe('RemoteServerModal', () => {
       fireEvent.changeText(getByPlaceholderText(VALID_ENDPOINT), 'not-a-url');
       fireEvent.press(getByText('Test Connection'));
       await waitFor(() => expect(getByText('Invalid URL format')).toBeTruthy());
+    });
+
+    it('requires an API key for a hosted endpoint and links to the provider key page', async () => {
+      const openSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as any);
+      const { getByText, getByTestId, getByPlaceholderText } = render(<RemoteServerModal visible onClose={onClose} />);
+      fireEvent.changeText(getByPlaceholderText('e.g., My laptop'), 'Cloud Server');
+      fireEvent.changeText(getByPlaceholderText(VALID_ENDPOINT), 'https://api.openai.com/v1');
+      expect(getByTestId('remote-api-key-link')).toBeTruthy();
+      fireEvent.press(getByText('Test Connection'));
+      await waitFor(() => expect(getByTestId('remote-api-key-error')).toBeTruthy());
+      expect(mockTestConnection).not.toHaveBeenCalled();
+      fireEvent.press(getByTestId('remote-api-key-link'));
+      expect(openSpy).toHaveBeenCalledWith('https://platform.openai.com/api-keys');
+      fireEvent.changeText(getByTestId('remote-api-key-input'), 'sk-test');
+      mockTestConnection.mockResolvedValueOnce({ success: true, latency: 5 });
+      fireEvent.press(getByText('Test Connection'));
+      await waitFor(() => expect(mockTestConnection).toHaveBeenCalledWith('https://api.openai.com/v1', 'sk-test'));
+      openSpy.mockRestore();
     });
   });
 

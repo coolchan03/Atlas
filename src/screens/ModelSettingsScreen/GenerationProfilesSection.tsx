@@ -45,7 +45,7 @@ export function GenerationProfilesSection() {
     <Text style={[styles.title,{color:colors.text}]}>Model profiles</Text>
     <Text style={[styles.note,{color:colors.textSecondary}]}>Save response settings per installed model. Applying a profile never changes hardware backends, safety settings, files or remote connections.</Text>
     <Text style={{color:colors.textMuted}}>{model?.name ?? 'Select a local text model first'}</Text>
-    <TextInput value={name} onChangeText={setName} maxLength={60} placeholder="Profile name (e.g. Careful analysis)" placeholderTextColor={colors.textMuted} style={[styles.input,{color:colors.text,borderColor:colors.border}]} testID="generation-profile-name"/>
+    <TextInput value={name} onChangeText={setName} maxLength={60} placeholder="Profile name (e.g. Careful analysis)" placeholderTextColor={colors.textMuted} accessibilityLabel="Profile name" style={[styles.input,{color:colors.text,borderColor:colors.border}]} testID="generation-profile-name"/>
     <View style={styles.row}>
       {current && <Button title="Rename" size="small" variant="outline" disabled={!name.trim()} onPress={()=>save('rename')}/>}
       <Button title={current?'Replace with current settings':'Save current settings'} size="small" disabled={!model||!name.trim()||!!current&&current.modelId!==model?.id} onPress={()=>save('capture')} testID="generation-profile-save"/>
@@ -61,5 +61,5 @@ const styles=StyleSheet.create({
   row:{flexDirection:'row',gap:8,flexWrap:'wrap'},
   title:{fontSize: FONT_SIZE.bodyLarge,fontWeight:'400'},
   note:{fontSize: FONT_SIZE.compact,lineHeight:18},
-  input:{borderWidth:1,borderRadius:8,padding:10},
+  input:{borderWidth:1,borderRadius:8,padding:10,minHeight:48},
 });

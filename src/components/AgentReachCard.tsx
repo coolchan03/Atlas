@@ -44,7 +44,7 @@ export function AgentReachCard() {
       <Text testID="agent-reach-in-app" style={[st.ready, { color: colors.textSecondary }]}>
         {`Ready on this device now: ${IN_APP_LABELS}.`}
       </Text>
-      {desktop && (
+      {desktop && !status && !error && (
         <Text testID="agent-reach-cli-wait" style={[st.p, { color: colors.textMuted }]}>
           Sign-in channels are not checked yet. Tap the button below to see if the CLI is installed and which channels are signed in.
         </Text>

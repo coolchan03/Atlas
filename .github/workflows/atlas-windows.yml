@@ -65,6 +65,11 @@ jobs:
             web/package-lock.json
             desktop/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Stamp the app with this exact source commit
+        run: >-
+          node scripts/release/build-stamp.cjs --source-only --platform windows
+          --commit "${{ github.sha }}" --branch "${{ github.ref_name }}"
+          --build "${{ github.run_number }}" --app-stamp-out src/utils/buildStamp.generated.json
       - run: npm ci --ignore-scripts --no-audit --no-fund && ATLAS_TARGET=desktop npx vite build
         working-directory: web
       - run: npm ci --no-audit --no-fund
@@ -123,6 +128,11 @@ jobs:
             desktop/package-lock.json
       - name: Install app packages (JavaScript only)
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Stamp the app with this exact source commit
+        run: >-
+          node scripts/release/build-stamp.cjs --source-only --platform windows
+          --commit "${{ github.sha }}" --branch "${{ github.ref_name }}"
+          --build "${{ github.run_number }}" --app-stamp-out src/utils/buildStamp.generated.json
       - name: Install and build the web app for the desktop shell
         shell: bash
         run: |

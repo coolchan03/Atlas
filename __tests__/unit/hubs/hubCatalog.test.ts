@@ -26,8 +26,10 @@ describe('Connections & Automation catalogue', () => {
     expect(byId['remote-api'].costNote).toMatch(/charge|price|cost|paid/i);
     expect(byId['failover-keys'].category).toBe('key-required');
     expect(byId['failover-keys'].costNote).toMatch(/charge|price|cost|paid/i);
-    expect(byId.github.category).toBe('oauth');
+    expect(byId.github.category).toBe('key-required');
     expect(byId['mcp-oauth'].category).toBe('oauth');
+    expect(byId.github.getKeyLinks?.[0]?.url).toBe('https://github.com/settings/tokens');
+    expect(byId['telegram-bot'].getKeyLinks?.[0]?.url).toBe('https://t.me/BotFather');
     expect(byId.github.testNote).toMatch(/Test connection/);
     expect(byId['mcp-oauth'].testNote).toMatch(/Sign in/);
     expect(byId['local-api'].category).toBe('local');

@@ -25,11 +25,17 @@ it('shows agent portraits and lets the person filter, favor, switch view and act
   const rtl = requireRTL();
   const React = require('react');
   const { useAgentStore } = require('../../../src/stores/agentStore');
+  const { useAppStore } = require('../../../src/stores/appStore');
+  const { useChatStore } = require('../../../src/stores/chatStore');
+  const { useRemoteServerStore } = require('../../../src/stores/remoteServerStore');
   const { AgentsScreen } = require('../../../src/shell/AgentsScreen');
   useAgentStore.setState((state: any) => ({
     activeAgentId: null,
     agents: state.agents.map((agent: any) => ({ ...agent, favorite: false })),
   }));
+  useRemoteServerStore.setState({ activeServerId: null, activeRemoteTextModelId: null });
+  useAppStore.setState({ activeModelId: 'test-model' });
+  useChatStore.setState({ conversations: [], activeConversationId: null });
   const view = rtl.render(React.createElement(AgentsScreen));
   expect(view.getByTestId('agents-screen')).toBeTruthy();
   expect(view.getByTestId('atlas-portrait')).toBeTruthy();
@@ -60,10 +66,18 @@ it('shows agent portraits and lets the person filter, favor, switch view and act
   rtl.fireEvent.press(view.getByTestId('agent-active-coder'));
   expect(useAgentStore.getState().activeAgentId).toBe('coder');
   rtl.fireEvent.press(view.getByTestId('agent-chat-coder'));
-  expect(mockGoTab).toHaveBeenCalledWith('ChatsTab');
+  const chatCall = mockGo.mock.calls.find(([screen]: [string]) => screen === 'Chat');
+  expect(chatCall?.[1]?.conversationId).toEqual(expect.any(String));
+  expect(useChatStore.getState().conversations.find((c: any) => c.id === chatCall?.[1]?.conversationId)?.agentId).toBe('coder');
+  const taskChatId = useChatStore.getState().createConversation('test-model', 'Task chat');
+  mockStartAgentChat.mockImplementationOnce((...args: unknown[]) => {
+    useChatStore.getState().setConversationAgent(taskChatId, args[2] as string);
+    return taskChatId;
+  });
   rtl.fireEvent.press(view.getByTestId('agent-give-task-coder'));
-  expect(mockStartAgentChat).toHaveBeenCalled();
-  expect(mockGo).toHaveBeenCalledWith('Chat', { conversationId: 'new-chat' });
+  expect(mockStartAgentChat).toHaveBeenCalledWith(undefined, undefined, 'coder');
+  expect(useChatStore.getState().conversations.find((c: any) => c.id === taskChatId)?.agentId).toBe('coder');
+  expect(mockGo).toHaveBeenCalledWith('Chat', { conversationId: taskChatId });
   rtl.fireEvent.press(view.getByTestId('agent-team-coder'));
   expect(mockGo).toHaveBeenCalledWith('Teams', { agentId: 'coder' });
   rtl.fireEvent.press(view.getByTestId('agent-open-coder'));

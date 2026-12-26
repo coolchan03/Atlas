@@ -10,12 +10,14 @@ import {
   type SkillCapability, type SkillMcpConnectionRuntime, type SkillModelRuntime, type SkillReceiptRuntime, type SkillRuntime,
 } from './skillCapabilities';
 import { skillPermissionManifest, type SkillPermissionKind } from './skillValidation';
+import { isApiKeyName } from './skillGate';
 
-export type SkillHealthStatus = 'ready' | 'needs-setup' | 'needs-auth' | 'needs-approval' | 'unavailable' | 'recipe-only';
+export type SkillHealthStatus = 'ready' | 'needs-setup' | 'needs-auth' | 'needs-key' | 'needs-approval' | 'unavailable' | 'recipe-only';
 export const SKILL_HEALTH_LABEL: Record<SkillHealthStatus, string> = {
   ready: 'Ready',
   'needs-setup': 'Needs setup',
   'needs-auth': 'Needs sign-in',
+  'needs-key': 'Needs API key',
   'needs-approval': 'Needs approval',
   unavailable: 'Unavailable',
   'recipe-only': 'Recipe only',
@@ -65,7 +67,7 @@ const ACTION_LABEL: Record<string, string> = {
 };
 const PYTHON_NAMES = new Set(['python', 'python3']);
 const PLATFORM_ALIASES: Record<string, string> = { win32: 'windows', windows: 'windows', android: 'android', web: 'web', browser: 'web' };
-const STATUS_ORDER: readonly BlockingStatus[] = ['unavailable', 'needs-auth', 'needs-setup', 'needs-approval'];
+const STATUS_ORDER: readonly BlockingStatus[] = ['unavailable', 'needs-key', 'needs-auth', 'needs-setup', 'needs-approval'];
 
 const normalPlatform = (value: string | undefined): string => {
   const raw = String(value ?? '').trim().toLowerCase();
@@ -263,11 +265,17 @@ function mcpFindings(skill: ParsedSkill, capability: SkillCapability, runtime: S
 function secretFindings(skill: ParsedSkill, runtime: SkillRuntime): Finding[] {
   return (skill.requiresSecrets ?? []).map((name) => {
     const state = runtime.secretStates?.[name] ?? 'missing';
-    if (state === 'ready') return { id: 'secrets' as const, ok: true, detail: `${name} is signed in and ready.` };
+    const apiKey = isApiKeyName(name);
+    if (state === 'ready') return { id: 'secrets' as const, ok: true, detail: apiKey ? `${name} is saved and ready.` : `${name} is signed in and ready.` };
     const detail = state === 'expired'
-      ? `${name} sign-in expired. Reconnect it.`
-      : state === 'revoked' ? `${name} access was revoked. Reconnect it.` : `Needs sign-in or secret: ${name}.`;
-    return { id: 'secrets' as const, ok: false, detail, status: 'needs-auth' as const, reason: detail, missing: name };
+      ? apiKey ? `The API key ${name} is no longer valid. Replace it.` : `${name} sign-in expired. Reconnect it.`
+      : state === 'revoked'
+        ? apiKey ? `The API key ${name} was revoked. Replace it.` : `${name} access was revoked. Reconnect it.`
+        : apiKey ? `Needs API key: ${name}.` : `Needs sign-in or secret: ${name}.`;
+    return {
+      id: 'secrets' as const, ok: false, detail, status: apiKey ? 'needs-key' as const : 'needs-auth' as const,
+      reason: detail, missing: `${apiKey ? 'API key' : 'sign-in'} ${name}`,
+    };
   });
 }
 

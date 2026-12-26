@@ -1,11 +1,11 @@
 /** Setup half of the manual comparison: two model pickers, the fixed prompt list, an optional custom prompt and run controls. */
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ModelPicker } from './ModelPicker';
-import { canAddCustomFixture, describeCheck } from './fixtures';
+import { MAX_FIXTURES, canAddCustomFixture, describeCheck } from './fixtures';
 import type { ModelPair } from './models';
 import type { CompareFixture, CompareModel } from './types';
 
@@ -35,13 +35,15 @@ export interface CompareSetupProps {
 
 const PickCard: React.FC<Pick<CompareSetupProps, 'models' | 'pair' | 'busy' | 'onPick'>> = ({ models, pair, busy, onPick }) => {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const stacked = width < 560;
   return (
-    <View style={[styles.card, { backgroundColor: colors.surfaceLight, borderColor: colors.border }]}>
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Text style={[styles.sectionTitle, { color: colors.text }]}>1. Pick two models</Text>
       <Text style={[styles.hint, { color: colors.textMuted }]}>Choose a different installed model for each side. The same model cannot be on both sides.</Text>
-      <View style={styles.pickRow}>
-        <ModelPicker side="a" title="Model A" models={models} selectedId={pair.a} disabled={busy} onPick={(id) => onPick('a', id)} />
-        <ModelPicker side="b" title="Model B" models={models} selectedId={pair.b} disabled={busy} onPick={(id) => onPick('b', id)} />
+      <View style={[styles.pickRow, stacked && styles.pickCol]}>
+        <ModelPicker side="a" title="Model A" models={models} selectedId={pair.a} disabled={busy} stacked={stacked} onPick={(id) => onPick('a', id)} />
+        <ModelPicker side="b" title="Model B" models={models} selectedId={pair.b} disabled={busy} stacked={stacked} onPick={(id) => onPick('b', id)} />
       </View>
     </View>
   );
@@ -99,6 +101,11 @@ const PromptCard: React.FC<Pick<CompareSetupProps, 'fixtures' | 'selectedIds' | 
       <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border }, !canAdd && styles.disabled]} onPress={props.onAddCustom} disabled={!canAdd} accessibilityRole="button" accessibilityLabel="Add my prompt" testID="compare-add-fixture">
         <Text style={[styles.secondaryText, { color: colors.text }]}>Add my prompt</Text>
       </TouchableOpacity>
+      {fixtures.length >= MAX_FIXTURES
+        ? <Text style={[styles.hint, { color: colors.textMuted }]} testID="compare-custom-limit">{`You have the maximum of ${MAX_FIXTURES} prompts. Remove a custom prompt to add another.`}</Text>
+        : !customPrompt.trim() && !busy
+          ? <Text style={[styles.hint, { color: colors.textMuted }]}>Type a prompt to turn on Add my prompt.</Text>
+          : null}
     </View>
   );
 };
@@ -145,6 +152,7 @@ const styles = StyleSheet.create({
   subTitle: { ...TYPOGRAPHY.body, fontWeight: '400', marginTop: SPACING.xs },
   hint: { ...TYPOGRAPHY.bodySmall },
   pickRow: { flexDirection: 'row', gap: SPACING.sm, alignItems: 'stretch' },
+  pickCol: { flexDirection: 'column' },
   fixtureRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   fixtureToggle: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   fixtureBody: { flex: 1, minWidth: 0 },

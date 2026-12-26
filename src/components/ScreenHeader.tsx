@@ -47,7 +47,7 @@ export const ScreenHeader: React.FC<Props> = ({ title, left, right, colors: give
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, borderBottomWidth: 1 },
-  back: { padding: SPACING.xs, marginRight: SPACING.sm },
+  back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', marginRight: SPACING.xs },
   title: { ...TYPOGRAPHY.h2, flex: 1 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: SPACING.lg, paddingVertical: SPACING.xs },
 });

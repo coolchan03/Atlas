@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 function stampLines(screen: ReturnType<typeof render>): string[] {
-  return [0, 1, 2, 3, 4, 5, 6].map((index) => String(screen.getByTestId(`about-build-stamp-line-${index}`).props.children));
+  return [0, 1, 2, 3, 4, 5, 6, 7].map((index) => String(screen.getByTestId(`about-build-stamp-line-${index}`).props.children));
 }
 
 it('shows unknown provenance for an unstamped development build', () => {
@@ -40,11 +40,12 @@ it('shows unknown provenance for an unstamped development build', () => {
   expect(screen.getByTestId('about-build-stamp')).toBeTruthy();
   const lines = stampLines(screen);
   expect(lines[0]).toContain('Source commit: not recorded in this build');
-  expect(lines[2]).toContain('Artifact: not stamped');
-  expect(lines[3]).toContain('Signature: not recorded');
-  expect(lines[4]).toContain('Checks: not all checks recorded');
-  expect(lines[5]).toContain('Provenance: unknown');
-  expect(lines[6]).toContain('About cannot confirm the commit, artifact hash or checks.');
+  expect(lines[1]).toContain('Version: not recorded in this build');
+  expect(lines[3]).toContain('Artifact: not stamped');
+  expect(lines[4]).toContain('Signature: not recorded');
+  expect(lines[5]).toContain('Checks: not all checks recorded');
+  expect(lines[6]).toContain('Provenance: unknown');
+  expect(lines[7]).toContain('This is a development or placeholder build: no source commit is stamped. About cannot confirm the commit, artifact hash or checks.');
   expect(lines.join(' ')).not.toContain('Provenance: verified');
 });
 
@@ -61,10 +62,11 @@ it('shows commit, artifact, signature and pass status when build-time metadata i
   const screen = render(<AboutScreen />);
   const lines = stampLines(screen);
   expect(lines[0]).toContain('Source commit: 546b344f4c35 (fix/audit-nbug-updates)');
-  expect(lines[1]).toContain('Built: 2026-12-25T10:00:00.000Z on Android');
-  expect(lines[2]).toContain('Atlantis-0.0.605.apk (1200 bytes, SHA-256 aaaaaaaaaaaaaaaa…)');
-  expect(lines[3]).toContain('Signature: verified (apksigner verify --print-certs)');
-  expect(lines[4]).toContain('Checks: all recorded checks passed');
-  expect(lines[5]).toContain('Provenance: verified');
-  expect(lines[6]).toContain('This build carries a complete source stamp.');
+  expect(lines[1]).toContain('Version: 0.0.605');
+  expect(lines[2]).toContain('Built: 2026-12-25T10:00:00.000Z on Android');
+  expect(lines[3]).toContain('Atlantis-0.0.605.apk (1200 bytes, SHA-256 aaaaaaaaaaaaaaaa…)');
+  expect(lines[4]).toContain('Signature: verified (apksigner verify --print-certs)');
+  expect(lines[5]).toContain('Checks: all recorded checks passed');
+  expect(lines[6]).toContain('Provenance: verified');
+  expect(lines[7]).toContain('This build carries a complete source stamp.');
 });

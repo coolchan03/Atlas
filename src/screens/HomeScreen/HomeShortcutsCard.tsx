@@ -111,7 +111,7 @@ async function loadCallModel(shortcut: HomeShortcut, resumedModel: string | unde
  */
 export function useShortcutLauncher(navigation: any) {
   const [launchingId, setLaunchingId] = useState('');
-  const openScreen = (screen: string, params?: Record<string, string>) => navigation.getParent()?.navigate(screen, params);
+  const openScreen = (screen: string, params?: Record<string, string>) => (navigation.getParent?.() ?? navigation)?.navigate?.(screen, params);
   const goToChat = (id: string, call: boolean) => {
     const chats = useChatStore.getState();
     chats.setActiveConversation(id);
@@ -234,7 +234,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
       <View style={styles.top}>
         <Icon name="sliders" size={18} color={colors.primary} />
         <Text style={[styles.heading, { color: colors.text }]}>My home widgets</Text>
-        <TouchableOpacity onPress={() => (open ? closeEditor() : setOpen(true))} accessibilityRole="button" testID="home-add-shortcut">
+        <TouchableOpacity onPress={() => (open ? closeEditor() : setOpen(true))} accessibilityRole="button" style={styles.addBtn} testID="home-add-shortcut">
           <Text style={{ color: colors.primary }}>{open ? 'Cancel' : '+ Add widget'}</Text>
         </TouchableOpacity>
       </View>
@@ -251,7 +251,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
         return (
           <View key={widget.id} style={[styles.savedRow, { borderTopColor: colors.border }]}>
             <View style={styles.flex}>
-              <TouchableOpacity accessibilityRole="button" onPress={() => launch(widget)} testID={`launch-shortcut-${widget.id}`}>
+              <TouchableOpacity accessibilityRole="button" onPress={() => launch(widget)} style={styles.launchBtn} testID={`launch-shortcut-${widget.id}`}>
                 <Text style={[styles.widgetTitle, { color: colors.text }]}>{widget.title}{launchingId === widget.id ? ` · ${launchStatus ?? 'Starting…'}` : ''}</Text>
                 <Text style={[styles.small, { color: colors.textSecondary }]}>{inChat(widget.action)
                   ? [widget.action === 'call' ? 'Call' : 'Chat', agent, localModels.find((m) => m.id === widget.modelId)?.name, projects.find((p) => p.id === widget.projectId)?.name,
@@ -263,11 +263,11 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
               {isReader && <ReadAloudWidget openReader={() => openScreen('ReadAloud')}/>}
               {LIVE_KINDS.includes(widget.action as LiveKind) && <LiveWidget kind={widget.action as LiveKind} open={() => openScreen(SCREEN_FOR_ACTION[widget.action as LiveKind] ?? 'Home')} />}
             </View>
-            {(inChat(widget.action) || ['course', 'project', 'practice', 'open'].includes(widget.action ?? '')) && <TouchableOpacity onPress={() => startEdit(widget)} accessibilityLabel={`Edit ${widget.title}`} testID={`edit-shortcut-${widget.id}`}><Icon name="edit-2" size={18} color={colors.textMuted} /></TouchableOpacity>}
+            <TouchableOpacity onPress={() => startEdit(widget)} accessibilityRole="button" accessibilityLabel={`Edit ${widget.title}`} style={styles.iconBtn} testID={`edit-shortcut-${widget.id}`}><Icon name="edit-2" size={18} color={colors.textMuted} /></TouchableOpacity>
             <TouchableOpacity onPress={() => {
               const index = shortcuts.findIndex((x) => x.id === widget.id);
               undo.remove(widget.title, () => removeShortcut(widget.id), () => useHomeShortcuts.setState((s) => ({ shortcuts: [...s.shortcuts.slice(0, index), widget, ...s.shortcuts.slice(index)] })));
-            }} accessibilityLabel={`Remove ${widget.title}`}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
+            }} accessibilityRole="button" accessibilityLabel={`Remove ${widget.title}`} style={styles.iconBtn}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
           </View>
         );
       })}
@@ -322,19 +322,22 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
 }
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 12, padding: 12, marginVertical: 10 },
-  top: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  top: { flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 48 },
+  addBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
+  launchBtn: { minHeight: 48, justifyContent: 'center' },
+  iconBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   heading: { flex: 1, fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   small: { fontSize: FONT_SIZE.small, lineHeight: 18, marginTop: 4 },
   savedRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderTopWidth: 1, paddingVertical: 10, marginTop: 8 },
   flex: { flex: 1 },
   widgetTitle: { fontSize: FONT_SIZE.body, fontWeight: '400' },
   centered: { textAlign: 'center' },
-  input: { borderWidth: 1, borderRadius: 8, padding: 10, marginTop: 12 },
+  input: { borderWidth: 1, borderRadius: 8, minHeight: 48, padding: 10, marginTop: 12 },
   selector: { marginTop: 10 },
   caption: { fontSize: FONT_SIZE.small, marginBottom: 5 },
   chips: { flexDirection: 'row', gap: 8, paddingBottom: 2 },
-  chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 11, paddingVertical: 6 },
+  chip: { borderWidth: 1, borderRadius: 16, minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6 },
   iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  iconChoice: { borderWidth: 1, borderRadius: 10, width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  save: { borderWidth: 1, borderRadius: 8, paddingVertical: 12, marginTop: 14 },
+  iconChoice: { borderWidth: 1, borderRadius: 10, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  save: { borderWidth: 1, borderRadius: 8, minHeight: 48, justifyContent: 'center', paddingVertical: 12, marginTop: 14 },
 });

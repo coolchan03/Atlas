@@ -18,13 +18,30 @@ let fetchMock: jest.Mock;
 beforeEach(() => { fetchMock = jest.fn(); (global as any).fetch = fetchMock; brave.mockReset(); state({}); });
 
 describe('web search providers', () => {
-  it('describes every provider and keeps keys in the keychain', async () => {
+  it('describes every provider, gives keyed providers a real key link, and keeps keys in the keychain', async () => {
     expect(PROVIDERS.map((p) => p.id)).toEqual(['meta', 'local', 'searxng', 'duckduckgo', 'brave', 'exa', 'parallel', 'tavily']);
+    for (const provider of PROVIDERS.filter((p) => p.needs === 'key')) {
+      expect(provider.keyUrl).toMatch(/^https:\/\//);
+      expect(provider.keyLabel).toBeTruthy();
+    }
+    for (const provider of PROVIDERS.filter((p) => p.needs !== 'key')) {
+      expect(provider.keyUrl).toBeUndefined();
+    }
     const { setKey, setSearxngUrl, setProvider, setResults } = useSearchSettings.getState();
     setKey('exa', '  secret '); expect(useSearchSettings.getState().keys.exa).toBe('secret'); expect(Keychain.setGenericPassword).toHaveBeenCalled();
-    setKey('exa', ''); expect(Keychain.resetGenericPassword).toHaveBeenCalled();
+    // A keyed provider cannot be selected before its key exists.
+    expect(setProvider('parallel')).toBe(false);
+    expect(useSearchSettings.getState().provider).toBe('meta');
+    setKey('parallel', 'pk');
+    expect(setProvider('parallel')).toBe(true);
+    expect(useSearchSettings.getState().provider).toBe('parallel');
+    // Removing the key of the chosen provider turns it off again.
+    setKey('parallel', '');
+    expect(useSearchSettings.getState().provider).toBe('meta');
+    expect(Keychain.resetGenericPassword).toHaveBeenCalled();
+    setKey('exa', ''); expect(useSearchSettings.getState().keys.exa).toBe('');
     setSearxngUrl(' https://s.example/// '); expect(useSearchSettings.getState().searxngUrl).toBe('https://s.example');
-    setProvider('tavily'); setResults(3); expect(useSearchSettings.getState()).toMatchObject({ provider: 'tavily', results: 3 });
+    setKey('tavily', 'tk'); expect(setProvider('tavily')).toBe(true); setResults(3); expect(useSearchSettings.getState()).toMatchObject({ provider: 'tavily', results: 3 });
   });
   it('restores keys from the keychain, and moves an old plain key into it', async () => {
     (Keychain.getGenericPassword as jest.Mock).mockImplementation(async ({ service }: { service: string }) => (service.endsWith('exa') ? { username: 'exa', password: 'from-keychain' } : service.endsWith('tavily') ? Promise.reject(new Error('locked')) : false));
@@ -61,7 +78,15 @@ describe('web search providers', () => {
     const r = await searchWeb('q', brave);
     expect(r.results).toHaveLength(2); expect(r.results[0].snippet.endsWith('…')).toBe(true); expect(r.results[1].title).toBe('https://u.org');
     expect(brave).not.toHaveBeenCalled();
-    for (const [p, msg] of [['exa', /No Exa API key/], ['parallel', /No Parallel API key/], ['tavily', /No Tavily API key/]] as const) { state({ provider: p }); expect((await searchWeb('q', brave)).notes[0]).toMatch(msg); }
+    for (const p of ['exa', 'parallel', 'tavily'] as const) {
+      state({ provider: p, keys: {} });
+      fetchMock.mockClear();
+      const out = await searchWeb('q', brave);
+      expect(out.notes[0]).toMatch(/no .* key saved, so Atlantis used Built-in metasearch instead/i);
+      expect(out.provider).toBe('meta');
+      const called = fetchMock.mock.calls.map(([url]) => String(url));
+      expect(called.some((url) => /api\.exa\.ai|api\.parallel\.ai|api\.tavily\.com/.test(url))).toBe(false);
+    }
   });
   it('keyed AI search providers send the key and read their own result shape', async () => {
     state({ provider: 'exa', keys: { exa: 'k1' } });

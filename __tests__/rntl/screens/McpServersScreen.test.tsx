@@ -168,7 +168,7 @@ describe('McpServersScreen', () => {
     expect(useMcpStore.getState().servers).toHaveLength(1);
   });
 
-  it('explains how to sign in when a well-known server needs an account', async () => {
+  it('keeps a sign-in server off until it has a credential, and adds it switched off', async () => {
     const { render, fireEvent, waitFor } = requireRTL();
     const React = require('react');
     const { McpServersScreen } = require('../../../src/screens/McpServersScreen');
@@ -178,10 +178,35 @@ describe('McpServersScreen', () => {
     fetchMock.mockResolvedValue(reply('', 401));
 
     const screen = render(React.createElement(McpServersScreen));
+    expect(screen.getByTestId('mcp-catalog-key-needed-notion')).toBeTruthy();
+    const notionSwitch = screen.getByTestId('mcp-catalog-switch-notion');
+    expect(notionSwitch.props.disabled === true || notionSwitch.props.accessibilityState?.disabled === true).toBe(true);
     fireEvent(screen.getByTestId('mcp-catalog-switch-notion'), 'valueChange', true);
+    expect(useMcpStore.getState().servers).toHaveLength(0);
+    expect(screen.getByTestId('mcp-note').props.children).toMatch(/Notion stays off/);
+
+    fireEvent.press(screen.getByTestId('mcp-catalog-add-notion'));
     await waitFor(() => expect(useMcpStore.getState().servers).toHaveLength(1));
-    expect(useMcpStore.getState().servers[0]).toMatchObject({ name: 'Notion', url: 'https://mcp.notion.com/mcp', status: 'error' });
-    await waitFor(() => expect(screen.getByTestId('mcp-note').props.children).toMatch(/Added Notion\..*Sign in or Change token/));
+    expect(useMcpStore.getState().servers[0]).toMatchObject({ name: 'Notion', url: 'https://mcp.notion.com/mcp', enabled: false });
+    expect(screen.getByTestId('mcp-note').props.children).toMatch(/Added Notion switched off/);
+  });
+
+  it('shows the GitHub token link on the GitHub catalog entry and blocks turning it on without a token', () => {
+    const { render, fireEvent } = requireRTL();
+    const React = require('react');
+    const { Linking } = require('react-native');
+    const { McpServersScreen } = require('../../../src/screens/McpServersScreen');
+    const { useMcpStore } = require('../../../src/stores/mcpStore');
+    useMcpStore.setState({ servers: [] });
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const screen = render(React.createElement(McpServersScreen));
+    const githubSwitch = screen.getByTestId('mcp-catalog-switch-github');
+    expect(githubSwitch.props.disabled === true || githubSwitch.props.accessibilityState?.disabled === true).toBe(true);
+    fireEvent(screen.getByTestId('mcp-catalog-switch-github'), 'valueChange', true);
+    expect(useMcpStore.getState().servers).toHaveLength(0);
+    fireEvent.press(screen.getByTestId('mcp-catalog-key-link-github'));
+    expect(openURL).toHaveBeenCalledWith('https://github.com/settings/tokens');
+    openURL.mockRestore();
   });
 
   it('shows a clear error for a bad address and keeps the form usable', async () => {

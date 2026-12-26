@@ -2,9 +2,11 @@
 import React, { useState } from 'react';
 import { ScrollView, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme';
+import { currentTarget } from '../../platform/featureSupport';
 import { useHypothesisStore } from '../store';
-import { localDateKey, paperSummary, describePaperOnly } from '../paperLedger';
-import { ActionButton, LabeledInput, Notice, formatNum } from './controls';
+import { localDateKey, paperSummary, describePaperOnly, type PaperScheduleState } from '../paperLedger';
+import { isDateKey } from '../paperDates';
+import { ActionButton, LabeledInput, Notice, formatNum, formatStamp } from './controls';
 import { createHypothesisStyles } from './theme';
 
 const ExperimentChip: React.FC<{ id: string; title: string; active: boolean; onPick: () => void }> = ({ id, title, active, onPick }) => {
@@ -24,6 +26,21 @@ const ExperimentChip: React.FC<{ id: string; title: string; active: boolean; onP
   );
 };
 
+function validTimeZone(timeZone: string): boolean {
+  try {
+    return Boolean(new Intl.DateTimeFormat('en-US', { timeZone }).resolvedOptions().timeZone);
+  } catch {
+    return false;
+  }
+}
+
+function scheduleModeLine(schedule: PaperScheduleState, canSchedule: boolean): string {
+  if (!schedule.enabled) return 'Daily paper test is off.';
+  if (schedule.paused) return 'Paused by you. The schedule is kept but will not run.';
+  if (canSchedule) return `On. Scheduled local time ${schedule.runAtLocal} (${schedule.timezone}).`;
+  return `Schedule saved (${schedule.runAtLocal}, ${schedule.timezone}). This build does not run it in the background; use a manual paper run below.`;
+}
+
 export const PaperTab: React.FC = () => {
   const { colors } = useTheme();
   const styles = createHypothesisStyles(colors);
@@ -34,7 +51,7 @@ export const PaperTab: React.FC = () => {
   const setScheduleMode = useHypothesisStore((s) => s.setScheduleMode);
   const runManualPaper = useHypothesisStore((s) => s.runManualPaper);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [runDate, setRunDate] = useState(() => localDateKey(new Date(), 'UTC'));
+  const [runDate, setRunDate] = useState(() => localDateKey(new Date(), useHypothesisStore.getState().schedule.timezone));
   const [observationsText, setObservationsText] = useState('');
   const [truthText, setTruthText] = useState('');
   const [message, setMessage] = useState('');
@@ -55,12 +72,17 @@ export const PaperTab: React.FC = () => {
   }
 
   const summary = paperSummary({ ledger, dayKey: runDate, experimentId: experiment.id });
+  const canSchedule = currentTarget() === 'windows';
+  const timeFormatOk = /^([01]\d|2[0-3]):[0-5]\d$/.test(schedule.runAtLocal.trim());
+  const timeZoneOk = validTimeZone(schedule.timezone);
+  const scheduleLine = scheduleModeLine(schedule, canSchedule);
   const observationHeader = `date${experiment.availabilityColumn ? `,${experiment.availabilityColumn}` : ''},${experiment.features.join(',')}`;
   const truthHeader = `date${experiment.availabilityColumn ? `,${experiment.availabilityColumn}` : ''},${experiment.target}`;
 
   const onRunManual = (): void => {
     setError(''); setMessage(''); setReasons([]);
-    const result = runManualPaper({ experimentId: experiment.id, observationsText, truthText, runDateKey: runDate });
+    if (!isDateKey(runDate.trim())) { setError('Run day must look like YYYY-MM-DD.'); return; }
+    const result = runManualPaper({ experimentId: experiment.id, observationsText, truthText, runDateKey: runDate.trim() });
     if (!result.ok) { setError(result.message); setReasons(result.reasons); return; }
     setMessage(result.message);
     setReasons(result.reasons.slice(0, 6));
@@ -84,7 +106,7 @@ export const PaperTab: React.FC = () => {
         <Text style={styles.sectionTitle}>Frozen model</Text>
         <Text style={styles.body}>{experiment.title}</Text>
         <Text style={styles.small}>{`Target ${experiment.target} | features ${experiment.features.join(', ')}`}</Text>
-        <Text style={styles.small}>{`Frozen at ${experiment.frozenAt} | training rows only | training MAE ${formatNum(experiment.trainingMae)} | training RMSE ${formatNum(experiment.trainingRmse)}`}</Text>
+        <Text style={styles.small}>{`Frozen at ${formatStamp(experiment.frozenAt)} | training rows only | training MAE ${formatNum(experiment.trainingMae)} | training RMSE ${formatNum(experiment.trainingRmse)}`}</Text>
         <Text style={styles.small}>{`Naive baseline prediction ${formatNum(experiment.naiveBaseline)} | model ${experiment.frozen.kind}`}</Text>
       </View>
       <View style={styles.card} testID="hypothesis-paper-schedule">
@@ -95,13 +117,13 @@ export const PaperTab: React.FC = () => {
           <Switch
             value={schedule.enabled}
             onValueChange={(value) => setScheduleMode(value ? 'on' : 'off')}
+            trackColor={{ false: colors.border, true: `${colors.primary}80` }}
+            thumbColor={schedule.enabled ? colors.primary : colors.textMuted}
             accessibilityLabel="Opt in to daily paper test"
             testID="hypothesis-paper-enabled"
           />
         </View>
-        <Text style={styles.body}>
-          {!schedule.enabled ? 'Daily paper test is off.' : schedule.paused ? 'Paused by you. The schedule is kept but will not run.' : `On. Scheduled local time ${schedule.runAtLocal} (${schedule.timezone}).`}
-        </Text>
+        <Text style={styles.body} testID="hypothesis-paper-schedule-mode">{scheduleLine}</Text>
         {schedule.enabled && (
           <View style={styles.row}>
             <ActionButton label={schedule.paused ? 'Resume schedule' : 'Pause schedule'} onPress={() => setScheduleMode(schedule.paused ? 'on' : 'paused')} testID="hypothesis-paper-pause" />
@@ -109,9 +131,11 @@ export const PaperTab: React.FC = () => {
           </View>
         )}
         <LabeledInput label="Time zone" hint="IANA name, for example America/New_York or UTC." value={schedule.timezone} onChangeText={(timezone) => setSchedule({ timezone })} testID="hypothesis-schedule-timezone" />
+        {!timeZoneOk && <Notice text="Use an IANA time zone name such as UTC or America/New_York." tone="error" testID="hypothesis-schedule-timezone-error" />}
         <LabeledInput label="Local run time" hint="24-hour HH:MM in that time zone." value={schedule.runAtLocal} onChangeText={(runAtLocal) => setSchedule({ runAtLocal })} testID="hypothesis-schedule-time" />
+        {!timeFormatOk && <Notice text="Use 24-hour HH:MM for the local run time, for example 09:00." tone="error" testID="hypothesis-schedule-time-error" />}
         <Text style={styles.small} testID="hypothesis-schedule-status">
-          {schedule.lastRunDateKey ? `Last finished run: ${schedule.lastRunDateKey}${schedule.lastRunAt ? ` at ${schedule.lastRunAt}` : ''}.` : 'No scheduled run has finished yet.'}
+          {schedule.lastRunDateKey ? `Last finished run: ${schedule.lastRunDateKey}${schedule.lastRunAt ? ` at ${formatStamp(schedule.lastRunAt)}` : ''}.` : 'No scheduled run has finished yet.'}
           {schedule.failures > 0 ? ` Failed ${schedule.failures} time${schedule.failures === 1 ? '' : 's'}${schedule.nextRetryAt ? `; next retry after ${schedule.nextRetryAt}` : ''}.` : ''}
           {schedule.lastError ? ` Last error: ${schedule.lastError}` : ''}
         </Text>

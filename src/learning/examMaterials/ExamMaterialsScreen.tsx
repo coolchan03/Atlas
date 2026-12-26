@@ -29,7 +29,7 @@ import {
 import { filterSources } from './search';
 import { suggestExamSources, type ExamSourceSuggestion, type ModelCaller, type SuggestSourcesResult, type UserDocument } from './suggestions';
 import { studyDestinations, userDocumentRoute } from './destinations';
-import { useSavedExamSources } from './savedSources';
+import { normalizeTopic, useSavedExamSources } from './savedSources';
 
 export interface ExamMaterialsScreenProps {
   embedded?: boolean;
@@ -47,7 +47,8 @@ const defaultModelCaller: ModelCaller = (system, user) =>
   (require('../../study/engine') as typeof import('../../study/engine')).askModel(system, user);
 
 function sourceBadge(source: ExamSource): string {
-  return source.openLicense ? `Open license: ${SOURCE_KIND_LABEL[source.kind]}` : `Free to view, not open: ${SOURCE_KIND_LABEL[source.kind]}`;
+  if (source.openLicense) return `Open license: ${SOURCE_KIND_LABEL[source.kind]}`;
+  return source.kind === 'free-course' ? 'Free to view, not open: free site lessons' : `Free to view, not open: ${SOURCE_KIND_LABEL[source.kind]}`;
 }
 
 function examStateLine(counts: StudyCounts): string {
@@ -97,10 +98,10 @@ const SourceCard: React.FC<{
 );
 
 const SuggestionCard: React.FC<{
-  suggestion: ExamSourceSuggestion; colors: ThemeColors; isSaved: boolean;
+  suggestion: ExamSourceSuggestion; colors: ThemeColors; isSaved: boolean; fromModel: boolean;
   onOpen: (url: string, title: string) => void; onCopy: (url: string, title: string) => void;
   onOpenDoc: (projectId: string | undefined, title: string) => void; onSave: (suggestion: ExamSourceSuggestion) => void;
-}> = ({ suggestion, colors, isSaved, onOpen, onCopy, onOpenDoc, onSave }) => (
+}> = ({ suggestion, colors, isSaved, fromModel, onOpen, onCopy, onOpenDoc, onSave }) => (
   <View testID={`exam-suggestion-${suggestion.id}`} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
     <Text style={[styles.cardTitle, { color: colors.text }]}>{suggestion.title}</Text>
     {!!suggestion.organization && <Text style={[styles.small, { color: colors.textSecondary }]}>{suggestion.organization}</Text>}
@@ -109,7 +110,7 @@ const SuggestionCard: React.FC<{
     {!!suggestion.license && <Text style={[styles.small, { color: colors.textMuted }]}>{`License: ${suggestion.license}`}</Text>}
     {!!suggestion.attribution && <Text style={[styles.small, { color: colors.textMuted }]}>{`Credit: ${suggestion.attribution}`}</Text>}
     {suggestion.kind === 'catalog' && (
-      <Text style={[styles.small, { color: colors.textMuted }]}>AI suggestion: verify the source and its license before you use it.</Text>
+      <Text style={[styles.small, { color: colors.textMuted }]}>{fromModel ? 'AI suggestion: verify the source and its license before you use it.' : 'From the verified source list. Check the license on the source page before you use it.'}</Text>
     )}
     <View style={styles.row}>
       {!!suggestion.url && (
@@ -130,8 +131,8 @@ const SuggestionCard: React.FC<{
           <Icon name="folder" size={16} color={colors.primary} /><Text style={[styles.btnText, { color: colors.primary }]}>Open documents</Text>
         </TouchableOpacity>
       )}
-      <TouchableOpacity style={[styles.btn, { borderColor: colors.border }]} onPress={() => onSave(suggestion)}
-        accessibilityRole="button" accessibilityLabel={isSaved ? `${suggestion.title} is saved` : `Save ${suggestion.title} for this topic`} testID={`exam-save-${suggestion.id}`}>
+      <TouchableOpacity style={[styles.btn, { borderColor: colors.border }, isSaved && styles.disabled]} onPress={() => onSave(suggestion)} disabled={isSaved}
+        accessibilityRole="button" accessibilityState={{ disabled: isSaved }} accessibilityLabel={isSaved ? `${suggestion.title} is saved` : `Save ${suggestion.title} for this topic`} testID={`exam-save-${suggestion.id}`}>
         <Icon name={isSaved ? 'check' : 'bookmark'} size={16} color={colors.text} /><Text style={[styles.btnText, { color: colors.text }]}>{isSaved ? 'Saved' : 'Save'}</Text>
       </TouchableOpacity>
     </View>
@@ -181,12 +182,11 @@ const SuggestSection: React.FC<SuggestSectionProps> = ({ colors, docs, modelRead
   const [level, setLevel] = useState<ExamLevel>('general');
   const [result, setResult] = useState<SuggestSourcesResult | null>(null);
   const [suggesting, setSuggesting] = useState(false);
-  const [status, setStatus] = useState('');
 
-  const cleanTopic = (result?.topic ?? topic).trim().toLowerCase();
-  const topicSaved = useMemo(() => (cleanTopic ? saved.filter((row) => row.topic.toLowerCase() === cleanTopic) : []), [saved, cleanTopic]);
+  const cleanTopic = normalizeTopic(result?.topic ?? topic);
+  const topicSaved = useMemo(() => (cleanTopic ? saved.filter((row) => normalizeTopic(row.topic) === cleanTopic) : []), [saved, cleanTopic]);
 
-  const note = (text: string): void => { setStatus(text); onStatus(text); };
+  const note = (text: string): void => { onStatus(text); };
 
   const runSuggest = async (): Promise<void> => {
     if (suggesting) return;
@@ -210,7 +210,7 @@ const SuggestSection: React.FC<SuggestSectionProps> = ({ colors, docs, modelRead
   };
 
   const saveForTopic = (suggestion: ExamSourceSuggestion): void => {
-    saveSource(result?.topic || topic, suggestion);
+    saveSource(result?.topic ?? topic, suggestion);
     note(`Saved ${suggestion.title} for this topic.`);
   };
 
@@ -223,7 +223,7 @@ const SuggestSection: React.FC<SuggestSectionProps> = ({ colors, docs, modelRead
       </Text>
       <TextInput
         value={topic}
-        onChangeText={(value) => { setTopic(value); note(''); }}
+        onChangeText={(value) => { setTopic(value); setResult(null); note(''); }}
         placeholder="For example: calculus, macroeconomics, anatomy"
         placeholderTextColor={colors.textMuted}
         style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
@@ -236,7 +236,7 @@ const SuggestSection: React.FC<SuggestSectionProps> = ({ colors, docs, modelRead
         {LEVELS.map((item) => {
           const on = item === level;
           return (
-            <TouchableOpacity key={item} onPress={() => setLevel(item)} style={[styles.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.surface }]}
+            <TouchableOpacity key={item} onPress={() => { setLevel(item); setResult(null); note(''); }} style={[styles.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.surface }]}
               accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Level ${EXAM_LEVEL_LABEL[item]}`} testID={`exam-level-${item}`}>
               <Text style={[styles.chipText, { color: on ? colors.background : colors.text }]}>{EXAM_LEVEL_LABEL[item]}</Text>
             </TouchableOpacity>
@@ -254,7 +254,6 @@ const SuggestSection: React.FC<SuggestSectionProps> = ({ colors, docs, modelRead
         {suggesting ? <ActivityIndicator size="small" color={colors.background} /> : <Icon name="search" size={18} color={colors.background} />}
         <Text style={[styles.primaryBtnText, { color: colors.background }]}>{suggesting ? 'Looking for sources' : 'Find sources'}</Text>
       </TouchableOpacity>
-      {!!status && <Text style={[styles.small, { color: colors.textSecondary }]} testID="exam-status">{status}</Text>}
       {!!result && (
         <View style={styles.section} testID="exam-suggest-result">
           <Text style={[styles.small, { color: colors.textSecondary }]} testID="exam-suggest-note">{result.message}</Text>
@@ -265,7 +264,7 @@ const SuggestSection: React.FC<SuggestSectionProps> = ({ colors, docs, modelRead
           )}
           {result.suggestions.map((suggestion) => (
             <SuggestionCard key={suggestion.id} suggestion={suggestion} colors={colors} isSaved={topicSaved.some((row) => row.suggestion.id === suggestion.id)}
-              onOpen={onOpen} onCopy={onCopy} onOpenDoc={openUserDocument} onSave={saveForTopic} />
+              fromModel={result.usedModel} onOpen={onOpen} onCopy={onCopy} onOpenDoc={openUserDocument} onSave={saveForTopic} />
           ))}
         </View>
       )}
@@ -280,7 +279,7 @@ const CatalogSection: React.FC<{ colors: ThemeColors; onOpen: (url: string, titl
   const catalogList = useMemo(() => filterSources({ query: catalogQuery, kind }), [catalogQuery, kind]);
   return (
     <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>Open and public sources</Text>
+      <Text style={[styles.sectionTitle, { color: colors.text }]}>Open and free study sources</Text>
       <Text style={[styles.small, { color: colors.textMuted }]} testID="exam-license-warning">{LICENSE_WARNING}</Text>
       <TextInput
         value={catalogQuery}
@@ -316,11 +315,13 @@ export const ExamMaterialsScreen: React.FC<ExamMaterialsScreenProps> = ({ embedd
   const progress = useExerciseStore((s) => s.progress);
   const cpaExams = useCpa((s) => s.exams);
   const [docs, setDocs] = useState<UserDocument[]>(userDocuments ?? []);
+  const [docsLoading, setDocsLoading] = useState(!userDocuments && projects.length > 0);
   const [status, setStatus] = useState('');
 
   useEffect(() => {
-    if (userDocuments) { setDocs(userDocuments); return; }
+    if (userDocuments) { setDocs(userDocuments); setDocsLoading(false); return; }
     let live = true;
+    setDocsLoading(projects.length > 0);
     (async () => {
       const out: UserDocument[] = [];
       for (const project of projects.slice(0, 25)) {
@@ -329,8 +330,8 @@ export const ExamMaterialsScreen: React.FC<ExamMaterialsScreenProps> = ({ embedd
           for (const doc of list) out.push({ id: `${project.id}:${doc.id}`, title: doc.name, projectId: project.id, projectName: project.name });
         } catch { /* locked or not ready yet: skip this project */ }
       }
-      if (live) setDocs(out.slice(0, 200));
-    })().catch(() => undefined);
+      if (live) { setDocs(out.slice(0, 200)); setDocsLoading(false); }
+    })().catch(() => { if (live) setDocsLoading(false); });
     return () => { live = false; };
   }, [projects, userDocuments]);
 
@@ -382,7 +383,9 @@ export const ExamMaterialsScreen: React.FC<ExamMaterialsScreenProps> = ({ embedd
           Import your own notes, books you may use, or documents you have permission to read. Then link them to a project
           and make original practice questions from them. Do not upload or copy textbooks you do not have the right to use.
         </Text>
-        <Text style={[styles.small, { color: colors.textMuted }]} testID="exam-user-docs-count">{`${docs.length} imported document${docs.length === 1 ? '' : 's'} found in your projects.`}</Text>
+        <Text style={[styles.small, { color: colors.textMuted }]} testID="exam-user-docs-count">
+          {docsLoading ? 'Reading your project documents…' : `${docs.length} imported document${docs.length === 1 ? '' : 's'} found in your projects.`}
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );

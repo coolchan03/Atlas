@@ -21,11 +21,11 @@ it('shows Instruction-only, Needs setup and Unavailable labels with exact missin
   useSkills.setState({ skills: [] });
   const screen = render(React.createElement(SkillsScreen));
 
-  // Ready-made instruction skill: Recipe only and manual workflow.
+  // Ready-made instruction skill: Recipe only and text instructions only.
   fireEvent.press(screen.getByTestId('skill-category-explain'));
   expect(screen.getByTestId('skill-status-summarize').props.children).toBe('Recipe only');
-  expect(screen.getByTestId('skill-adapter-summarize').props.children.join('')).toMatch(/Manual workflow/);
-  expect(screen.getByTestId('skill-health-summarize').props.children).toMatch(/text instructions only, nothing is run/);
+  expect(screen.queryByTestId('skill-adapter-summarize')).toBeNull();
+  expect(screen.getByTestId('skill-health-summarize').props.children).toMatch(/Text instructions only; nothing is run/);
   expect(screen.getByTestId('skill-license-summarize').props.children.join('')).toMatch(/MIT/);
 
   fireEvent.press(screen.getByTestId('skill-add-own'));
@@ -57,5 +57,5 @@ it('shows Instruction-only, Needs setup and Unavailable labels with exact missin
   fireEvent.press(screen.getByTestId('skill-category-own'));
   expect(screen.getByTestId('skill-status-plain-notes').props.children).toBe('Recipe only');
   expect(screen.getByTestId('skill-status-social-fetch').props.children).toBe('Unavailable');
-  expect(screen.getByTestId('skill-missing-social-fetch').props.children.join(' ')).toMatch(/script scripts\/fetch\.py/);
+  expect(String(screen.getByTestId('skill-missing-social-fetch').props.children)).toMatch(/script scripts\/fetch\.py/);
 });

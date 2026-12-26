@@ -79,6 +79,8 @@ export const ModelSettingsScreen: React.FC = () => {
               style={styles.accordionHeader}
               onPress={() => setPromptOpen(!promptOpen)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: promptOpen }}
               testID="system-prompt-accordion"
             >
               <Text style={styles.accordionTitle}>Default System Prompt</Text>
@@ -98,6 +100,8 @@ export const ModelSettingsScreen: React.FC = () => {
             style={styles.accordionHeader}
             onPress={() => setImageOpen(!imageOpen)}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: imageOpen }}
             testID="image-generation-accordion"
           >
             <Text style={styles.accordionTitle}>Image Generation</Text>
@@ -117,6 +121,8 @@ export const ModelSettingsScreen: React.FC = () => {
             style={styles.accordionHeader}
             onPress={() => setTextOpen(!textOpen)}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: textOpen }}
             testID="text-generation-accordion"
           >
             <Text style={styles.accordionTitle}>Text Generation</Text>
@@ -137,6 +143,8 @@ export const ModelSettingsScreen: React.FC = () => {
             style={styles.accordionHeader}
             onPress={() => setSttOpen(!sttOpen)}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: sttOpen }}
             testID="transcription-accordion"
           >
             <Text style={styles.accordionTitle}>Transcription (Speech to Text)</Text>
@@ -151,6 +159,7 @@ export const ModelSettingsScreen: React.FC = () => {
                 style={styles.toggleRow}
                 onPress={() => setWhisperOpen(true)}
                 activeOpacity={0.7}
+                accessibilityRole="button"
                 testID="stt-open-picker"
               >
                 <View style={styles.toggleInfo}>
@@ -172,6 +181,8 @@ export const ModelSettingsScreen: React.FC = () => {
                 style={styles.accordionHeader}
                 onPress={() => setTtsOpen(!ttsOpen)}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: ttsOpen }}
                 testID="tts-accordion"
               >
                 <Text style={styles.accordionTitle}>Text to Speech</Text>
@@ -186,7 +197,7 @@ export const ModelSettingsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={() => navigation.goBack()}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>Model Settings</Text>

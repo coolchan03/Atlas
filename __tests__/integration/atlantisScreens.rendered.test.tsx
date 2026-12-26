@@ -25,7 +25,8 @@ it('searches the Tools library, favorites a tool, and hides and shows it again',
   expect(view.getByTestId('tools-library')).toBeTruthy();
   // The combined tools are in the library; the separate entries they replaced are not.
   expect(view.getByTestId('tools-item-app:CodeWorkspace')).toBeTruthy();
-  expect(view.getByTestId('tools-item-app:DocumentsWorkspace')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:DocumentsData')).toBeTruthy();
+  expect(view.queryByTestId('tools-item-app:DocumentsWorkspace')).toBeNull();
   expect(view.getByTestId('tools-item-app:WidgetStudio')).toBeTruthy();
   expect(view.queryByTestId('tools-item-app:MyPractice')).toBeNull();
   // Unusual tools are folded away from the main groups until opened.

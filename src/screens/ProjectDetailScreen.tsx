@@ -231,7 +231,7 @@ export const ProjectDetailScreen: React.FC = () => {
       <TouchableOpacity
         onPress={() => navigation.navigate('ProjectDocument', { projectId, name: `Research notebook ${new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-')}`, template: 'research-notebook' })}
         style={[uiStyles.actionCard, { borderColor: colors.primary }]}
-        accessibilityRole="button" testID="project-new-research-notebook"
+        accessibilityRole="button" accessibilityLabel="New research notebook" testID="project-new-research-notebook"
       >
         <Icon name="file-text" size={20} color={colors.primary} />
         <View style={uiStyles.bannerText}>
@@ -247,6 +247,7 @@ export const ProjectDetailScreen: React.FC = () => {
       <TouchableOpacity
         onPress={() => navigation.navigate('Topics', { projectId, topic: project?.name })}
         style={[uiStyles.actionCard, { borderColor: colors.primary }]}
+        accessibilityRole="button" accessibilityLabel={projectCourses ? `Courses, ${projectCourses}` : 'Courses'}
         testID="project-courses"
       >
         <Icon name="compass" size={20} color={colors.primary} />

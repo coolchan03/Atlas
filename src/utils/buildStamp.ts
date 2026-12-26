@@ -281,8 +281,11 @@ export function formatBuildStampLines(stamp: BuildStamp): string[] {
     ? `${stamp.artifact.name} (${stamp.artifact.bytes} bytes, SHA-256 ${stamp.artifact.sha256.slice(0, 16)}…)`
     : 'not stamped';
   const branchText = stamp.branch ? ` (${stamp.branch})` : '';
+  const buildText = stamp.build ? ` (build ${stamp.build})` : '';
+  const channelText = stamp.channel ? ` · ${stamp.channel} channel` : '';
   const lines = [
     `Source commit: ${commit}${branchText}`,
+    `Version: ${stamp.version ?? 'not recorded in this build'}${buildText}${channelText}`,
     `Built: ${stamp.builtAt ?? 'not recorded'} on ${platformLabel(stamp.platform)}`,
     `Artifact: ${artifact}`,
     `Signature: ${signatureLabel(stamp.signature)}`,
@@ -290,9 +293,13 @@ export function formatBuildStampLines(stamp: BuildStamp): string[] {
     `Provenance: ${stamp.provenance}`,
   ];
   if (stamp.provenance === 'unknown') {
-    lines.push('This build has no source stamp. About cannot confirm the commit, artifact hash or checks.');
+    lines.push('This is a development or placeholder build: no source commit is stamped. About cannot confirm the commit, artifact hash or checks.');
   } else if (stamp.provenance === 'unverified') {
-    lines.push('This build has incomplete or unverified provenance. Do not treat it as a signed release build.');
+    if (stamp.commit && !stamp.artifact) {
+      lines.push('This build carries the source commit but has no artifact hash, signature or complete check record. It is not a signed release build.');
+    } else {
+      lines.push('This build has incomplete or unverified provenance. Do not treat it as a signed release build.');
+    }
   } else {
     lines.push('This build carries a complete source stamp.');
   }
