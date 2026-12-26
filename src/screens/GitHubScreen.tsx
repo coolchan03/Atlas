@@ -99,7 +99,7 @@ export const GitHubScreen: React.FC = () => {
           {connected ? (login ? `Connected as ${login}.` : 'A token is saved on this phone.') : 'No token yet. Create a fine-grained token on GitHub with access to the repos you list, then paste it here.'}
         </Text>
         <TouchableOpacity
-          onPress={() => { void Linking.openURL(GITHUB_TOKEN_URL); }}
+          onPress={() => { void Linking.openURL(GITHUB_TOKEN_URL).catch(() => undefined); }}
           style={styles.linkRow}
           accessibilityRole="link"
           accessibilityLabel="Create a GitHub token"

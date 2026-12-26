@@ -14,6 +14,17 @@ interface FormOptions {
   onClose: () => void;
 }
 
+/** True for a valid URL that is not on the person's own network, so it needs an API key. */
+function isPublicEndpoint(value: string): boolean {
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+    return !isPrivateNetworkEndpoint(value.trim());
+  } catch {
+    return false;
+  }
+}
+
 export function useRemoteServerForm({ server, visible, onSave, onClose }: FormOptions) {
   const [name, setName] = useState('');
   const [endpoint, setEndpoint] = useState('');
@@ -66,7 +77,11 @@ export function useRemoteServerForm({ server, visible, onSave, onClose }: FormOp
         newErrors.endpoint = 'Invalid URL format';
       }
       const hosted = hostedProviderForEndpoint(endpoint);
-      if (hosted && !apiKey.trim()) newErrors.apiKey = `Enter the ${hosted.name} API key. It is required for this hosted provider.`;
+      if (isPublicEndpoint(endpoint) && !apiKey.trim()) {
+        newErrors.apiKey = hosted
+          ? `Enter the ${hosted.name} API key. It is required for this hosted provider.`
+          : 'Enter the API key for this server. Any server outside your own network needs its API key.';
+      }
     } else {
       newErrors.endpoint = 'Endpoint URL is required';
     }
@@ -156,6 +171,7 @@ export function useRemoteServerForm({ server, visible, onSave, onClose }: FormOp
     testResult,
     discoveredModels,
     keyProvider: hostedProviderForEndpoint(endpoint),
+    requiresApiKey: isPublicEndpoint(endpoint),
     handleTestConnection,
     handleSave,
     isPublicNetwork: !!(endpoint && !isPrivateNetworkEndpoint(endpoint)),

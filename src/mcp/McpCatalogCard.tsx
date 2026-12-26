@@ -124,7 +124,7 @@ export const McpCatalogCard: React.FC<Props> = ({ servers, onNote, onError }) =>
                           <Text style={[styles.note, { color: colors.error }]}>{need.note}</Text>
                           {need.getKeyUrl && need.getKeyLabel ? (
                             <TouchableOpacity
-                              onPress={() => { void Linking.openURL(need.getKeyUrl!); }}
+                              onPress={() => { void Linking.openURL(need.getKeyUrl!).catch(() => undefined); }}
                               style={styles.keyLink}
                               accessibilityRole="link"
                               accessibilityLabel={need.getKeyLabel}

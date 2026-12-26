@@ -19,7 +19,7 @@ type PickerStyles = ReturnType<typeof createStyles>;
 function KeyLink({ url, label, colors, styles, testID }: { url: string; label: string; colors: ThemeColors; styles: PickerStyles; testID: string }) {
   return (
     <TouchableOpacity
-      onPress={() => { void Linking.openURL(url); }}
+      onPress={() => { void Linking.openURL(url).catch(() => undefined); }}
       style={styles.keyLink}
       accessibilityRole="link"
       accessibilityLabel={label}

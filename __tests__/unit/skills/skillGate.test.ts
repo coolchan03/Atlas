@@ -2,6 +2,8 @@ import { parseSkill } from '../../../src/skills/parseSkill';
 import { isApiKeyName, keyUrlForSecret, safeKeyUrl, skillActivationCheck, skillKeyLink } from '../../../src/skills/skillGate';
 import { useSkills } from '../../../src/skills/skillsStore';
 import { pickSkill, skillSuggestions } from '../../../src/skills/selectSkills';
+import { useXSearchSettings } from '../../../src/services/tools/xSearch';
+import { useSearchSettings } from '../../../src/services/tools/webSearchProviders';
 
 const skillText = (extra = '', body = 'Rewrite the message in plain words.') => `---\nname: keyed-writer\ndescription: Rewrite a message in the tone the person asks for.\n${extra}---\n${body}`;
 
@@ -34,9 +36,31 @@ describe('parseSkill metadata and credential gate', () => {
     expect(keyUrlForSecret('PARALLEL_API_KEY')).toBe('https://platform.parallel.ai');
     expect(keyUrlForSecret('TAVILY_API_KEY')).toBe('https://app.tavily.com');
     expect(keyUrlForSecret('GITHUB_TOKEN')).toBe('https://github.com/settings/tokens');
+    expect(keyUrlForSecret('ANTHROPIC_API_KEY')).toBe('https://console.anthropic.com/settings/keys');
+    expect(keyUrlForSecret('GEMINI_API_KEY')).toBe('https://aistudio.google.com/apikey');
+    expect(keyUrlForSecret('MISTRAL_API_KEY')).toBe('https://console.mistral.ai/api-keys');
+    expect(keyUrlForSecret('NOTION_TOKEN')).toBe('https://www.notion.so/profile/integrations');
+    expect(keyUrlForSecret('LINEAR_API_KEY')).toBe('https://linear.app/settings/api');
+    expect(keyUrlForSecret('STRIPE_KEY')).toBe('https://dashboard.stripe.com/apikeys');
     expect(keyUrlForSecret('MYSTERY_SERVICE_KEY')).toBeUndefined();
     expect(isApiKeyName('OPENAI_API_KEY')).toBe(true);
     expect(isApiKeyName('github-oauth')).toBe(false);
+  });
+
+  it('unlocks a keyed skill from the real xAI and web-search stores', () => {
+    const xaiSkill = parseSkill(skillText('requires-secrets: XAI_API_KEY\n'));
+    const exaSkill = parseSkill(skillText('requires-secrets: EXA_API_KEY\n'));
+    expect(skillActivationCheck(xaiSkill).allowed).toBe(false);
+    expect(skillActivationCheck(exaSkill).allowed).toBe(false);
+    useXSearchSettings.setState({ apiKey: 'xai-test-key' });
+    useSearchSettings.setState({ keys: { exa: 'exa-test-key' } });
+    try {
+      expect(skillActivationCheck(xaiSkill).allowed).toBe(true);
+      expect(skillActivationCheck(exaSkill).allowed).toBe(true);
+    } finally {
+      useXSearchSettings.setState({ apiKey: '' });
+      useSearchSettings.setState({ keys: {} });
+    }
   });
 
   it('blocks a skill that needs an API key until the runtime reports the key ready, with a get-key link', () => {

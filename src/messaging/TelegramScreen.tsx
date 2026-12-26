@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY , FONT_SIZE, FONTS } from '../constants';
 import { SIZES } from '../design/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { currentTarget } from '../platform/featureSupport';
 import { Button } from '../components/Button';
 import { createPairing, formatCode } from '../pairing/pairingCode';
 import { tgCall, type TgUser } from './telegramApi';
@@ -25,6 +26,7 @@ export const TelegramScreen: React.FC = () => {
   const [token, setToken] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const bridgeOnThisBuild = currentTarget() === 'windows';
 
   const saveToken = async () => {
     const value = token.trim();
@@ -53,6 +55,11 @@ export const TelegramScreen: React.FC = () => {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="telegram-screen">
       <ScreenHeader title="Telegram" />
       <ScrollView contentContainerStyle={styles.content}>
+        {!bridgeOnThisBuild && (
+          <Text style={[styles.note, { color: colors.error }]} testID="telegram-platform-note">
+            The Telegram bridge runs only in the Atlantis Windows app. On this build you can save a bot token, but Atlantis cannot answer Telegram messages or send approval buttons.
+          </Text>
+        )}
         <Text style={[styles.note, { color: colors.textSecondary }]}>Message Atlantis from your phone for plain-text answers. You can also answer approval questions from there when you are away from the computer. Messages cannot run tools. Atlantis must be open on the computer to answer.</Text>
 
         <Text style={[styles.section, { color: colors.textSecondary }]}>1. Make your own bot</Text>

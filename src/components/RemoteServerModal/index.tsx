@@ -44,13 +44,14 @@ interface ApiKeyFieldProps {
   onToggle: () => void;
   error?: string;
   provider: FormKeyProvider;
+  requiresApiKey: boolean;
   theme: ReturnType<typeof useTheme>;
   styles: ReturnType<typeof createStyles>;
 }
 
-const ApiKeyField: React.FC<ApiKeyFieldProps> = ({ apiKey, onChange, show, onToggle, error, provider, theme, styles }) => (
+const ApiKeyField: React.FC<ApiKeyFieldProps> = ({ apiKey, onChange, show, onToggle, error, provider, requiresApiKey, theme, styles }) => (
   <>
-    <Text style={styles.label}>API Key{provider ? ' (required)' : ' (optional for local servers)'}</Text>
+    <Text style={styles.label}>API Key{requiresApiKey ? ' (required)' : ' (optional for local servers)'}</Text>
     <View style={styles.apiKeyContainer}>
       <TextInput
         testID="remote-api-key-input"
@@ -88,6 +89,10 @@ const ApiKeyField: React.FC<ApiKeyFieldProps> = ({ apiKey, onChange, show, onTog
           <Text style={styles.keyLinkText}>Get {provider.name} API key</Text>
         </TouchableOpacity>
       </View>
+    ) : requiresApiKey ? (
+      <Text style={styles.helperText}>
+        This server is outside your own network, so it needs its API key here. Use the key page from the server's provider.
+      </Text>
     ) : (
       <Text style={styles.helperText}>
         Local servers on your own network need no key. Hosted providers such as OpenAI, Groq or OpenRouter need their API key here.
@@ -140,6 +145,7 @@ export const RemoteServerModal: React.FC<RemoteServerModalProps> = ({
     testResult,
     discoveredModels,
     keyProvider,
+    requiresApiKey,
     handleTestConnection,
     handleSave,
     isPublicNetwork,
@@ -210,6 +216,7 @@ export const RemoteServerModal: React.FC<RemoteServerModalProps> = ({
           onToggle={() => setShowApiKey((v) => !v)}
           error={errors.apiKey}
           provider={keyProvider}
+          requiresApiKey={requiresApiKey}
           theme={theme}
           styles={styles}
         />

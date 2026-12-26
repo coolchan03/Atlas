@@ -38,7 +38,7 @@ const OPENED_ELSEWHERE: Record<string, string> = {
   Emergency: 'the emergency shortcut on every shell', Health: 'nothing (a reserved name with no screen)',
   // Settings pages
   About: 'Settings', AboutYou: 'Settings', Appearance: 'Settings', AssistantAccess: 'Settings', BackgroundSettings: 'Settings',
-  Backup: 'Settings', DeviceInfo: 'Settings', SecuritySettings: 'Settings', StorageSettings: 'Settings', RemoteServers: 'Settings',
+  Backup: 'Settings', BackupServers: 'Models hub (Failover and API keys tab)', DeviceInfo: 'Settings', SecuritySettings: 'Settings', StorageSettings: 'Settings', RemoteServers: 'Settings',
   Tools: 'Settings (which tools the model may use) and the library notes', ToolAudit: 'Settings', ModelSettings: 'Models', UsageDetails: 'Settings > Advanced', MarketResearchStarter: 'Settings > Advanced and the Market Research project',
   MyModels: 'Models', ModelDownload: 'Models', ModelTest: 'Models', ModelHub: 'Settings (Models hub) and the Models entry',
   // Detail screens, opened from the screen that lists them

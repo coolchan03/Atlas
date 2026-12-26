@@ -63,7 +63,7 @@ export const CONNECTION_ENTRIES: ConnectionEntry[] = [
   {
     id: 'telegram-bot', title: 'Telegram bot', category: 'key-required', screen: 'Telegram', icon: 'send',
     description: 'Message Atlantis from your Telegram chat and approve actions there.',
-    costNote: 'Needs a bot token from BotFather. Telegram accounts and bots are free; internet is required.',
+    costNote: 'Needs a bot token from BotFather. Telegram accounts and bots are free; internet is required. The bridge runs only in the Atlantis Windows app.',
     testNote: 'Paste the token under Telegram and press Save and check the token, then pair your chat.',
     getKeyLinks: [{ label: 'Get a bot token from @BotFather', url: 'https://t.me/BotFather' }],
   },

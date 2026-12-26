@@ -136,7 +136,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Chat channels', route: 'Channels', icon: 'message-square', keywords: 'discord slack whatsapp signal channels bridge bot message from phone away' },
   { title: 'Hooks', route: 'Hooks', icon: 'anchor', keywords: 'hooks pre_tool_call post_tool_call session_start session_end shell command lifecycle hermes' },
   { title: 'Memory provider', route: 'MemoryProvider', icon: 'cloud', keywords: 'memory mem0 supermemory custom provider external facts recall remember api key' },
-  { title: 'Backup servers', route: 'BackupServers', icon: 'repeat', keywords: 'backup fallback provider servers key pool rotate api keys remote rotation' },
+  { title: 'Failover servers and API keys', route: 'ModelHub', params: { tab: 'backup' }, icon: 'repeat', keywords: 'backup fallback provider servers key pool rotate api keys remote rotation' },
   { title: 'Code sandbox', route: 'SandboxBackend', icon: 'box', keywords: 'sandbox docker ssh run_code backend container code python javascript' },
   { title: 'SSH hosts', route: 'SshHosts', icon: 'terminal', keywords: 'ssh sftp remote host server password key openssh transfer upload download' },
   { title: 'Local API', route: 'LocalApi', icon: 'terminal', keywords: 'local api server openai compatible acp token 127.0.0.1 other programs windows' },

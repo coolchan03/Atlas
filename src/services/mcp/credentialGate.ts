@@ -5,6 +5,18 @@
 import { catalogEntryForUrl } from '../../mcp/catalog';
 
 export const GITHUB_TOKEN_URL = 'https://github.com/settings/tokens';
+export const NOTION_TOKEN_URL = 'https://www.notion.so/profile/integrations';
+export const LINEAR_KEY_URL = 'https://linear.app/settings/api';
+export const STRIPE_KEY_URL = 'https://dashboard.stripe.com/apikeys';
+
+/** Known token or key page for a catalog host whose card also accepts a pasted key. */
+function tokenPageFor(url: string): { url: string; label: string } | undefined {
+  const host = (() => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } })();
+  if (host.endsWith('notion.com') || host.endsWith('notion.so')) return { url: NOTION_TOKEN_URL, label: 'Get a Notion token' };
+  if (host.endsWith('linear.app')) return { url: LINEAR_KEY_URL, label: 'Get a Linear API key' };
+  if (host.endsWith('stripe.com')) return { url: STRIPE_KEY_URL, label: 'Get a Stripe API key' };
+  return undefined;
+}
 
 export interface McpServerLike {
   url: string;
@@ -55,9 +67,13 @@ export function mcpServerCredentialNeed(server: McpServerLike): McpCredentialNee
         getKeyLabel: 'Get a GitHub token',
       };
     }
+    const tokenPage = tokenPageFor(server.url);
     return {
       needed: true,
-      note: 'Needs a browser sign-in or an access token before it can be turned on.',
+      note: tokenPage
+        ? 'Needs a browser sign-in or a pasted key before it can be turned on.'
+        : 'Needs a browser sign-in or an access token before it can be turned on.',
+      ...(tokenPage ? { getKeyUrl: tokenPage.url, getKeyLabel: tokenPage.label } : {}),
     };
   }
   return { needed: false, note: '' };

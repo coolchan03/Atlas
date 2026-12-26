@@ -27,7 +27,7 @@ const NO_TOOLS: string[] = [];
 /** One plain link that opens the real page where the person gets a missing key. */
 const KeyLink: React.FC<{ requirement: ToolKeyRequirement; colors: ThemeColors; styles: any; testID: string }> = ({ requirement, colors, styles, testID }) => (
   <TouchableOpacity
-    onPress={() => { void Linking.openURL(requirement.getKeyUrl); }}
+    onPress={() => { void Linking.openURL(requirement.getKeyUrl).catch(() => undefined); }}
     style={styles.keyLink}
     accessibilityRole="link"
     accessibilityLabel={`${requirement.getKeyLabel} for ${requirement.service}`}
@@ -295,7 +295,7 @@ export const ToolsScreen: React.FC = () => {
                 : `Using ${source === 'agent' ? String(agentName ?? 'the agent').concat('\'s default tools') : 'the default tools'}. Changing one here changes this chat only.`}
           </Text>
           {source === 'chat' && (
-            <TouchableOpacity onPress={() => resetChatTools(conv!.id)} testID="tools-reset">
+            <TouchableOpacity style={styles.linkHint} onPress={() => resetChatTools(conv!.id)} testID="tools-reset" accessibilityRole="button">
               <Text style={styles.scopeReset}>Use {conv?.agentId && agentName ? `${agentName}'s` : 'the default'} tools again</Text>
             </TouchableOpacity>
           )}
@@ -343,10 +343,10 @@ export const ToolsScreen: React.FC = () => {
         {conv && <ChatApprovalSwitch chatId={conv.id} tools={shownTools.filter((tool) => enabledTools.includes(tool.id))} allowed={allowedHere} />}
         <IndividualToolDisclosure safeMode={safeMode} open={showIndividualTools} tools={shownTools} enabled={enabledTools} keyState={keyState} styles={styles} colors={colors}
           onToggleOpen={() => setShowIndividualTools((open) => !open)} onToggleTool={handleToggleTool} />
-        <TouchableOpacity onPress={() => navigation.navigate('McpServers')} style={styles.hint} testID="tools-mcp">
+        <TouchableOpacity onPress={() => navigation.navigate('McpServers')} style={[styles.hint, styles.linkHint]} testID="tools-mcp" accessibilityRole="button">
           <Text style={styles.scopeReset}>MCP tool servers: connect tools from other apps (each call asks first)</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => navigation.navigate('ToolAudit')} style={styles.hint} testID="tools-audit">
+        <TouchableOpacity onPress={() => navigation.navigate('ToolAudit')} style={[styles.hint, styles.linkHint]} testID="tools-audit" accessibilityRole="button">
           <Text style={styles.scopeReset}>Tool audit: every tool call on this phone</Text>
         </TouchableOpacity>
         <Text style={styles.hint}>
@@ -406,6 +406,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   toolRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    minHeight: 48,
     paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
@@ -457,6 +458,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   killButtonText: { ...TYPOGRAPHY.bodySmall, color: colors.error },
   scopeReset: { ...TYPOGRAPHY.bodySmall, color: colors.primary },
+  linkHint: { minHeight: 48, justifyContent: 'center' as const },
   hint: {
     ...TYPOGRAPHY.meta,
     color: colors.textMuted,

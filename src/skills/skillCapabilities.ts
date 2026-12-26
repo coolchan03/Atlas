@@ -6,6 +6,14 @@
  */
 import type { ParsedSkill } from './parseSkill';
 import { knownToolIds } from '../services/tools/toolIdRegistry';
+import { getGitHubTokenReady } from '../services/github/githubToken';
+import { serverHasStoredApiKey } from '../services/remoteServerManagerUtils';
+import { hostedProviderForEndpoint } from '../services/remoteServerKeys';
+import { useSearchSettings } from '../services/tools/webSearchProviders';
+import { useXSearchSettings } from '../services/tools/xSearch';
+import { useRemoteServerStore } from '../stores/remoteServerStore';
+import { currentTarget } from '../platform/featureSupport';
+import { toolAvailableOnTarget } from '../platform/toolAvailability';
 
 /** Status of one MCP tool the skill needs: schema hash and required inputs reported by the live server. */
 export interface SkillMcpToolRuntime { schemaHash?: string; requiredParams?: readonly string[] }
@@ -90,17 +98,44 @@ const baseName = (program: string): string => program.trim().toLowerCase().repla
  * A shell being present is not proof that node, git, curl, python or any other program is installed (audit F14),
  * so no program is claimed until the host reports it.
  */
+/** Live credential readiness from the real app stores, keyed by the env name a skill declares. */
+function liveSecretStates(): Record<string, SkillSecretRuntime> {
+  const keys = useSearchSettings.getState().keys;
+  const remoteServers = useRemoteServerStore.getState().servers;
+  const hasServerKey = (providerId: string) => remoteServers.some((server) =>
+    serverHasStoredApiKey(server.id) && hostedProviderForEndpoint(server.endpoint)?.id === providerId);
+  const ready = (value: boolean): SkillSecretRuntime => (value ? 'ready' : 'missing');
+  return {
+    GITHUB_TOKEN: ready(getGitHubTokenReady()),
+    GH_TOKEN: ready(getGitHubTokenReady()),
+    XAI_API_KEY: ready(useXSearchSettings.getState().apiKey.trim().length > 0),
+    EXA_API_KEY: ready(!!keys.exa?.trim()),
+    PARALLEL_API_KEY: ready(!!keys.parallel?.trim()),
+    TAVILY_API_KEY: ready(!!keys.tavily?.trim()),
+    OPENAI_API_KEY: ready(hasServerKey('openai')),
+    OPENROUTER_API_KEY: ready(hasServerKey('openrouter')),
+    GROQ_API_KEY: ready(hasServerKey('groq')),
+    ANTHROPIC_API_KEY: ready(hasServerKey('anthropic')),
+    GEMINI_API_KEY: ready(hasServerKey('gemini')),
+    GOOGLE_API_KEY: ready(hasServerKey('gemini')),
+    MISTRAL_API_KEY: ready(hasServerKey('mistral')),
+  };
+}
+
 export function defaultSkillRuntime(): SkillRuntime {
   const host = (globalThis as { atlasHost?: Record<string, unknown> }).atlasHost;
   const verified = Array.isArray(host?.availablePrograms) ? host.availablePrograms.filter((name): name is string => typeof name === 'string' && name.trim().length > 0) : [];
   const flag = (key: string): boolean => !!host && host[key] === true;
+  const target = currentTarget();
+  const registry = registryToolIds().filter((toolId) => toolAvailableOnTarget(toolId, target));
+  const hostSecrets = host?.secretStates && typeof host.secretStates === 'object' ? host.secretStates as SkillRuntime['secretStates'] : undefined;
   return {
-    availableTools: Array.isArray(host?.availableTools) ? host.availableTools.filter((name): name is string => typeof name === 'string') : registryToolIds(),
+    availableTools: Array.isArray(host?.availableTools) ? host.availableTools.filter((name): name is string => typeof name === 'string') : registry,
     availablePrograms: verified,
     hasMcp: flag('hasMcp'),
     platform: typeof host?.platform === 'string' ? host.platform : 'current session',
     ...(host?.mcpConnections && typeof host.mcpConnections === 'object' ? { mcpConnections: host.mcpConnections as SkillRuntime['mcpConnections'] } : {}),
-    ...(host?.secretStates && typeof host.secretStates === 'object' ? { secretStates: host.secretStates as SkillRuntime['secretStates'] } : {}),
+    secretStates: { ...liveSecretStates(), ...(hostSecrets ?? {}) },
     ...(host?.python && typeof host.python === 'object' ? { python: host.python as SkillRuntime['python'] } : {}),
     ...(Array.isArray(host?.approvedActions) ? { approvedActions: host.approvedActions as string[] } : {}),
     ...(host?.model && typeof host.model === 'object' ? { model: host.model as SkillRuntime['model'] } : {}),

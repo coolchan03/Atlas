@@ -1,4 +1,4 @@
-import { GITHUB_TOKEN_URL, mcpServerCredentialNeed } from '../../../src/services/mcp/credentialGate';
+import { GITHUB_TOKEN_URL, LINEAR_KEY_URL, NOTION_TOKEN_URL, STRIPE_KEY_URL, mcpServerCredentialNeed } from '../../../src/services/mcp/credentialGate';
 
 describe('MCP credential gate', () => {
   it('does not block local commands, servers with their own credentials, or free catalog servers', () => {
@@ -11,7 +11,11 @@ describe('MCP credential gate', () => {
   });
 
   it('blocks sign-in catalog servers and GitHub token reuse until a token or sign-in exists', () => {
-    expect(mcpServerCredentialNeed({ url: 'https://mcp.notion.com/mcp' }).needed).toBe(true);
+    const notion = mcpServerCredentialNeed({ url: 'https://mcp.notion.com/mcp' });
+    expect(notion.needed).toBe(true);
+    expect(notion.getKeyUrl).toBe(NOTION_TOKEN_URL);
+    expect(mcpServerCredentialNeed({ url: 'https://mcp.linear.app/mcp' }).getKeyUrl).toBe(LINEAR_KEY_URL);
+    expect(mcpServerCredentialNeed({ url: 'https://mcp.stripe.com' }).getKeyUrl).toBe(STRIPE_KEY_URL);
     const github = mcpServerCredentialNeed({ url: 'https://api.githubcopilot.com/mcp/' });
     expect(github).toMatchObject({ needed: true, getKeyUrl: GITHUB_TOKEN_URL, getKeyLabel: 'Get a GitHub token' });
     expect(mcpServerCredentialNeed({ url: 'https://api.githubcopilot.com/mcp/', credentialRef: 'github-token' }).needed).toBe(true);

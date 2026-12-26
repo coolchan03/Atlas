@@ -18,7 +18,7 @@ type Colors = ReturnType<typeof useTheme>['colors'];
 function KeyLink({ url, label, colors, testID }: { url: string; label: string; colors: Colors; testID: string }) {
   return (
     <TouchableOpacity
-      onPress={() => { void Linking.openURL(url); }}
+      onPress={() => { void Linking.openURL(url).catch(() => undefined); }}
       style={st.keyLink}
       accessibilityRole="link"
       accessibilityLabel={label}

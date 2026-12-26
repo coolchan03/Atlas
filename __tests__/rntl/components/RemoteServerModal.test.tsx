@@ -218,6 +218,7 @@ describe('RemoteServerModal', () => {
     });
 
     it('requires an API key for a hosted endpoint and links to the provider key page', async () => {
+      mockIsPrivate.mockReturnValue(false);
       const openSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as any);
       const { getByText, getByTestId, getByPlaceholderText } = render(<RemoteServerModal visible onClose={onClose} />);
       fireEvent.changeText(getByPlaceholderText('e.g., My laptop'), 'Cloud Server');
@@ -233,6 +234,18 @@ describe('RemoteServerModal', () => {
       fireEvent.press(getByText('Test Connection'));
       await waitFor(() => expect(mockTestConnection).toHaveBeenCalledWith('https://api.openai.com/v1', 'sk-test'));
       openSpy.mockRestore();
+    });
+
+    it('requires an API key for any other public endpoint, not only known providers', async () => {
+      mockIsPrivate.mockReturnValue(false);
+      const { getByText, getByTestId, getByPlaceholderText } = render(<RemoteServerModal visible onClose={onClose} />);
+      fireEvent.changeText(getByPlaceholderText('e.g., My laptop'), 'Other Cloud');
+      fireEvent.changeText(getByPlaceholderText(VALID_ENDPOINT), 'https://api.together.xyz/v1');
+      expect(getByText(/API Key \(required\)/)).toBeTruthy();
+      expect(getByText(/outside your own network, so it needs its API key/)).toBeTruthy();
+      fireEvent.press(getByText('Test Connection'));
+      await waitFor(() => expect(getByTestId('remote-api-key-error')).toBeTruthy());
+      expect(mockTestConnection).not.toHaveBeenCalled();
     });
   });
 
@@ -428,6 +441,7 @@ describe('RemoteServerModal', () => {
       mockIsPrivate.mockReturnValue(false);
       fireEvent.changeText(getByPlaceholderText('e.g., My laptop'), 'Cloud Server');
       fireEvent.changeText(getByPlaceholderText(VALID_ENDPOINT), 'https://api.example.com');
+      fireEvent.changeText(getByPlaceholderText('sk-...'), 'sk-test');
       mockTestConnection.mockResolvedValueOnce({ success: true, latency: 10 });
       fireEvent.press(getByText('Test Connection'));
       await waitFor(() => expect(getByText(/Connected \(\d+ms\)/)).toBeTruthy());

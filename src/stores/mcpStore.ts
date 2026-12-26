@@ -12,6 +12,7 @@ import { cacheAccessToken, checkServerUrl, initializeServer, listServerPrompts, 
 import { completeMcpOAuth, refreshOAuthAccessToken, startMcpOAuth, type McpOAuthInfo } from '../mcp/oauth';
 import { forgetToolApprovalsMatching } from '../services/tools/toolApprovals';
 import { catalogEntryForUrl } from '../mcp/catalog';
+import { mcpServerCredentialNeed } from '../services/mcp/credentialGate';
 import {
   clearIntegrationToken, grantCredentialReuse, loadIntegrationToken, resolveCredentialToken, revokeCredentialReuse,
   saveIntegrationToken, type IntegrationCredentialRef,
@@ -92,11 +93,14 @@ export const useMcpStore = create<McpState>()(persist((set, get) => ({
     const cleanToken = token?.trim() || undefined;
     if (cleanToken) await saveIntegrationToken(id, cleanToken);
     const knownRef = credentialRef ?? (catalogEntryForUrl(url)?.credential === 'github-token' ? 'github-token' : undefined);
-    const server: McpServer = local
+    const candidate: McpServer = local
       ? { id, name: cleanName, url: '', command: local, args: args ?? [], env, enabled: true, tools: [], resources: [], prompts: [], status: 'new' }
       : { id, name: cleanName, url: checkServerUrl(url || ''), token: cleanToken, headers, credentialRef: knownRef, githubReuseAllowed: false, enabled: true, tools: [], resources: [], prompts: [], status: 'new' };
+    // A server that still needs a sign-in or key is saved switched off and is never contacted yet.
+    const need = mcpServerCredentialNeed(candidate);
+    const server: McpServer = need.needed ? { ...candidate, enabled: false } : candidate;
     set((s) => ({ servers: [...s.servers, server] }));
-    await get().refreshServer(server.id);
+    if (server.enabled) await get().refreshServer(server.id);
     return server.id;
   },
   addServers: async (inputs) => {
@@ -116,6 +120,15 @@ export const useMcpStore = create<McpState>()(persist((set, get) => ({
     set((s) => ({ servers: s.servers.filter((x) => x.id !== id) }));
   },
   setEnabled: async (id, enabled) => {
+    if (enabled) {
+      const server = get().servers.find((s) => s.id === id);
+      if (!server) return;
+      const need = mcpServerCredentialNeed(server);
+      if (need.needed) {
+        set((s) => ({ servers: patch(s.servers, id, { enabled: false, status: 'error', error: need.note }) }));
+        return;
+      }
+    }
     set((s) => ({ servers: patch(s.servers, id, enabled ? { enabled } : { enabled, status: 'new', error: undefined }) }));
     if (enabled) await get().refreshServer(id);
   },

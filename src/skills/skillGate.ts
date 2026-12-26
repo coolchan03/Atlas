@@ -9,11 +9,19 @@ import { analyzeSkillCapability, defaultSkillRuntime, type SkillCapability, type
 /** Known real key pages. Only add a link when the page is known to exist. */
 const KEY_PAGES: Array<{ match: RegExp; url: string }> = [
   { match: /openai/i, url: 'https://platform.openai.com/api-keys' },
+  { match: /anthropic|claude/i, url: 'https://console.anthropic.com/settings/keys' },
+  { match: /openrouter/i, url: 'https://openrouter.ai/settings/keys' },
+  { match: /groq/i, url: 'https://console.groq.com/keys' },
+  { match: /gemini|google/i, url: 'https://aistudio.google.com/apikey' },
+  { match: /mistral/i, url: 'https://console.mistral.ai/api-keys' },
   { match: /xai|x[_-]?ai/i, url: 'https://console.x.ai' },
   { match: /exa/i, url: 'https://dashboard.exa.ai' },
   { match: /parallel/i, url: 'https://platform.parallel.ai' },
   { match: /tavily/i, url: 'https://app.tavily.com' },
   { match: /github|gh[_-]?token/i, url: 'https://github.com/settings/tokens' },
+  { match: /notion/i, url: 'https://www.notion.so/profile/integrations' },
+  { match: /linear/i, url: 'https://linear.app/settings/api' },
+  { match: /stripe/i, url: 'https://dashboard.stripe.com/apikeys' },
 ];
 
 export interface SkillKeyLink { name: string; url: string }
@@ -76,7 +84,7 @@ export function skillActivationCheck(skill: ParsedSkill, runtime: SkillRuntime =
     const missing = missingSecrets.map((name) => `${isApiKeyName(name) ? 'API key' : 'sign-in'} ${name}`);
     const apiKey = keyName ? isApiKeyName(keyName) : false;
     const reason = apiKey
-      ? `Needs API key ${keyName}. Skills are instructions only, so add this key in the matching tool settings before you switch the skill on.`
+      ? `Needs API key ${keyName}. Skills are instructions only. Add this key in the matching tool settings (Web search, GitHub or Remote servers)${keyUrl ? ' from the key page below' : ''} before you switch the skill on.`
       : `Needs sign-in ${keyName}. Skills are instructions only, so connect the matching service before you switch the skill on.`;
     return { allowed: false, reason, missing, keyName, keyUrl, capability };
   }
