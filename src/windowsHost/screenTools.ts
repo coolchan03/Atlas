@@ -9,7 +9,12 @@ import type { ToolAttachment, ToolDefinition, ToolOutput } from '../services/too
 import { callDesktop } from './host';
 import { useDesktopSettings } from './desktopSettings';
 
-type Element = { name: string; type: string; x: number; y: number; w: number; h: number; enabled?: boolean };
+type Element = { name: string; type: string; x: number; y: number; w: number; h: number; enabled?: boolean; password?: boolean };
+type FocusedElement = { name?: string; type?: string; automationId?: string; password?: boolean } | null;
+type AfterState = {
+  available?: boolean; reason?: string; window?: string; hwnd?: number; processId?: number; focused?: FocusedElement;
+  windowCount?: number; titleChanged?: boolean; focusChanged?: boolean; protectedWindow?: boolean;
+};
 type DisplayRect = { x: number; y: number; w: number; h: number };
 type OcrInfo = { status: 'ok' | 'unavailable' | 'error'; engine?: string; language?: string; lines?: number; textFound?: boolean; error?: string };
 type DisplayInfo = { id?: number | string; physical: DisplayRect; origin?: { x: number; y: number }; captureScale?: number; scaleFactor?: number; dpi?: number; boundsDip?: DisplayRect };
@@ -25,7 +30,13 @@ type Look = {
   observationId?: string;
   hwnd?: number;
   windowBounds?: DisplayRect;
+  process?: string;
+  focused?: FocusedElement;
+  protected?: boolean;
+  protectedReason?: string;
 };
+
+type AfterResult = { after?: AfterState; foregroundVerified?: boolean };
 
 const OFF = 'Screen control is off. The person can turn it on under Coding rules in the Windows app.';
 
@@ -67,8 +78,17 @@ function lookOutput(look: Look): ToolOutput {
 }
 
 /** The look as text a model can act on: numbered controls with their centres, then the open windows. */
+/** Plain warnings shown before the controls: protected Windows surfaces and password fields. Pure. */
+function lookGuardLines(look: Look): string[] {
+  const lines: string[] = [];
+  if (look.protected) lines.push(look.protectedReason || 'This window is protected by Windows (for example a UAC prompt or sign-in screen). Atlantis cannot click or type in it. Ask the person to use it by hand, then look again.');
+  if (look.focused?.password) lines.push('The focused field is a password field. Atlantis never types a password; ask the person to type it themselves.');
+  return lines;
+}
+
 export function describeLook(look: Look): string {
   const lines = [`Active window: ${look.window || '(no title)'}. Screen ${look.screen.w} by ${look.screen.h}.`];
+  lines.push(...lookGuardLines(look));
   if (look.observationId) lines.push(`Observation id: ${look.observationId}. This look is valid for 10 seconds only and must be taken again before every action.`);
   if (look.display) {
     const d = look.display;
@@ -84,7 +104,7 @@ export function describeLook(look: Look): string {
   look.elements.forEach((e, i) => {
     const cx = Math.round(e.x + e.w / 2);
     const cy = Math.round(e.y + e.h / 2);
-    lines.push(`${i + 1}. ${e.type} "${e.name}" at ${cx},${cy}${e.enabled === false ? ' (greyed out)' : ''}`);
+    lines.push(`${i + 1}. ${e.type} "${e.name}" at ${cx},${cy}${e.enabled === false ? ' (greyed out)' : ''}${e.password ? ' (password field: never type here)' : ''}`);
   });
   if (look.windows.length) {
     const openWindows = look.windows.map((w, i) => `${i + 1}. ${w.title} (${w.app})`).join('; ');
@@ -120,6 +140,22 @@ const call = async (name: string, req: Record<string, unknown>) => {
   return callDesktop(name, scoped);
 };
 
+/** Plain sentence for the state read back after an action. It never claims more than the readback showed. */
+export function describeAfter(after: AfterState | undefined, foregroundVerified?: boolean): string {
+  if (!after) return '';
+  if (after.available !== true) return after.reason ? ` The screen after the action could not be read: ${after.reason}` : '';
+  const focus = after.focused?.name || after.focused?.type;
+  const changes = [
+    after.titleChanged ? 'window title changed' : '', after.focusChanged ? 'focus changed' : '',
+  ].filter(Boolean).join(', ');
+  const front = typeof foregroundVerified === 'boolean'
+    ? (foregroundVerified ? ' Verified: that window is now in front.' : ' Windows did not confirm that window is in front.')
+    : '';
+  const focusPart = focus ? `, focus on ${focus}` : '';
+  const changesPart = changes ? ` (${changes})` : '';
+  return ` After: active window "${after.window || ''}"${focusPart}${changesPart}.${front}`;
+}
+
 export async function runScreenToolOutput(name: string, args: Record<string, unknown>): Promise<ToolOutput> {
   // Failures are thrown, not returned as text (audit B09): the tool dispatcher then makes a real error ToolResult,
   // so the model, the UI and the audit log all see a failure instead of a success-shaped sentence.
@@ -133,26 +169,32 @@ export async function runScreenToolOutput(name: string, args: Record<string, unk
   try {
     if (name === 'screen_look') return lookOutput(await observe());
     if (name === 'screen_click') {
-      const r = await call('screen:click', { element: args.element, x: args.x, y: args.y, button: args.button, double: args.double });
-      return { content: `Clicked ${r.clicked} with the ${r.button} button${r.times > 1 ? ' twice' : ''}. The last look is used up: look at the screen again before the next action.` };
+      const r: AfterResult & { clicked: string; button: string; times: number } = await call('screen:click', { element: args.element, x: args.x, y: args.y, button: args.button, double: args.double });
+      return { content: `Clicked ${r.clicked} with the ${r.button} button${r.times > 1 ? ' twice' : ''}.${describeAfter(r.after)} The last look is used up: look at the screen again before the next action.` };
     }
-    if (name === 'screen_type') return { content: `Typed ${(await call('screen:type', { text: args.text })).typed} characters into the focused field. Look at the screen again before the next action.` };
-    if (name === 'screen_key') return { content: `Pressed ${(await call('screen:key', { combo: args.keys })).pressed}. Look at the screen again before the next action.` };
+    if (name === 'screen_type') {
+      const r: AfterResult & { typed: number } = await call('screen:type', { text: args.text });
+      return { content: `Typed ${r.typed} characters into the focused field.${describeAfter(r.after)} Look at the screen again before the next action.` };
+    }
+    if (name === 'screen_key') {
+      const r: AfterResult & { pressed: string } = await call('screen:key', { combo: args.keys });
+      return { content: `Pressed ${r.pressed}.${describeAfter(r.after)} Look at the screen again before the next action.` };
+    }
     if (name === 'screen_scroll') {
-      const r = await call('screen:scroll', { direction: args.direction, times: args.times, x: args.x, y: args.y });
-      return { content: `Scrolled ${r.scrolled} ${r.times} notch${r.times === 1 ? '' : 'es'}. Look at the screen again before the next action.` };
+      const r: AfterResult & { scrolled: string; times: number } = await call('screen:scroll', { direction: args.direction, times: args.times, x: args.x, y: args.y });
+      return { content: `Scrolled ${r.scrolled} ${r.times} notch${r.times === 1 ? '' : 'es'}.${describeAfter(r.after)} Look at the screen again before the next action.` };
     }
     if (name === 'screen_drag') {
-      const r = await call('screen:drag', { fromX: args.fromX, fromY: args.fromY, toX: args.toX, toY: args.toY });
-      return { content: `Dragged from ${r.fromX},${r.fromY} to ${r.toX},${r.toY}. The last look is used up: look at the screen again before the next action.` };
+      const r: AfterResult & { fromX: number; fromY: number; toX: number; toY: number } = await call('screen:drag', { fromX: args.fromX, fromY: args.fromY, toX: args.toX, toY: args.toY });
+      return { content: `Dragged from ${r.fromX},${r.fromY} to ${r.toX},${r.toY}.${describeAfter(r.after)} The last look is used up: look at the screen again before the next action.` };
     }
     if (name === 'screen_launch') {
-      const r = await call('screen:launch', { target: args.target });
-      return { content: `Asked Windows to open ${r.launched}. Look at the screen with screen_look to see what happened.` };
+      const r: AfterResult & { launched: string } = await call('screen:launch', { target: args.target });
+      return { content: `Asked Windows to open ${r.launched}.${describeAfter(r.after)} Look at the screen with screen_look to see what happened.` };
     }
     if (name === 'screen_focus') {
-      const r = await call('screen:focus', { window: args.window });
-      return { content: `Brought "${r.focused}" (${r.app}) to the front. Look at the screen again before clicking.` };
+      const r: AfterResult & { focused: string; app: string } = await call('screen:focus', { window: args.window });
+      return { content: `Brought "${r.focused}" (${r.app}) to the front.${describeAfter(r.after, r.foregroundVerified)} Look at the screen again before clicking.` };
     }
     if (name === 'screen_wait') {
       const r = await call('screen:wait', { seconds: args.seconds });

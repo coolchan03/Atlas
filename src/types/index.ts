@@ -285,7 +285,6 @@ export interface Message {
   waveformData?: number[];
   audioDurationSeconds?: number;
 }
-
 export type ConversationKind = 'chat' | 'coding' | 'agent';
 export interface Conversation {
   id: string;
@@ -326,8 +325,8 @@ export interface Conversation {
   enabledTools?: string[];
   /** Agent mode: the assistant may work this computer like a person (screen, commands, browser, files, code), step by step. */
   agentMode?: boolean;
+  syncConflictOrigin?: import('./syncConflict').SyncConflictOrigin;
 }
-
 // Hugging Face API types
 export interface HFModelSearchResult {
   _id: string;
@@ -426,6 +425,7 @@ export interface ImageGenerationProgress {
   progress: number;
 }
 export interface Project {
+  syncConflictOrigin?: import('./syncConflict').SyncConflictOrigin;
   /** The project this one is inside (a folder), when it is inside one. */
   parentId?: string;
   /** Whether this project's documents may be searched from its descendant projects. */

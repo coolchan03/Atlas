@@ -23,11 +23,12 @@ const READY_WAIT_MS = 12_000;
 const CHECK_WAIT_MS = 9_000;
 
 interface PendingReply { resolve: (r: SandboxResult) => void; reject: (e: Error) => void }
+interface ReadyWaiter { resolve: () => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
 
 class CodeSandbox {
   private bridge: SandboxBridge | null = null;
   private ready = false;
-  private readyWaiters: Array<() => void> = [];
+  private readyWaiters: ReadyWaiter[] = [];
   private pending = new Map<string, PendingReply>();
   private seq = 0;
   private queue: Promise<unknown> = Promise.resolve();
@@ -51,7 +52,7 @@ class CodeSandbox {
     this.ready = true;
     const waiters = this.readyWaiters;
     this.readyWaiters = [];
-    waiters.forEach((w) => w());
+    waiters.forEach((w) => { clearTimeout(w.timer); w.resolve(); });
   }
 
   receive(raw: string): void {
@@ -108,26 +109,36 @@ class CodeSandbox {
     });
   }
 
+  /** Stop from the screen: every run waiting for a page or a reply is refused and the page starts again. */
+  stop(): void {
+    this.stopAll();
+  }
+
   /** Stop: every run waiting for a reply is refused, and the playground starts again so a running loop stops. */
   private stopAll(): void {
     const waiting = [...this.pending.values()];
+    const readyWaiters = this.readyWaiters;
     this.pending.clear();
-    if (waiting.length > 0 && this.bridge) {
+    this.readyWaiters = [];
+    if ((waiting.length > 0 || readyWaiters.length > 0) && this.bridge) {
       this.ready = false;
       this.bridge.reset();
     }
     waiting.forEach((p) => p.reject(new Error(STOPPED_MESSAGE)));
+    readyWaiters.forEach((w) => { clearTimeout(w.timer); w.reject(new Error(STOPPED_MESSAGE)); });
   }
 
   private waitReady(): Promise<void> {
     if (this.ready) return Promise.resolve();
     return new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.readyWaiters = this.readyWaiters.filter((w) => w !== done);
-        reject(new Error('The code playground did not start. Try again in a moment.'));
-      }, READY_WAIT_MS);
-      const done = () => { clearTimeout(timer); resolve(); };
-      this.readyWaiters.push(done);
+      const waiter: ReadyWaiter = {
+        resolve, reject,
+        timer: setTimeout(() => {
+          this.readyWaiters = this.readyWaiters.filter((w) => w !== waiter);
+          reject(new Error('The code playground did not start. Try again in a moment.'));
+        }, READY_WAIT_MS),
+      };
+      this.readyWaiters.push(waiter);
     });
   }
 }

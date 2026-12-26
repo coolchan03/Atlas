@@ -50,5 +50,7 @@ export interface Agent {
   palProfile?: { age?: string; occupation?: string; origin?: string; appearance?: string };
   createdAt: string;
   updatedAt: string;
+  /** Set only on a sync conflict copy: which device it came from. */
+  syncConflictOrigin?: import('../types/syncConflict').SyncConflictOrigin;
 }
 

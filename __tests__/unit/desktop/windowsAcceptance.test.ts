@@ -13,6 +13,7 @@ const { REQUIRED_STEPS, buildTemplate, validateAcceptance, pngSize } = require('
 const repoRoot = path.join(__dirname, '../../..');
 const cli = path.join(repoRoot, 'scripts/windows-acceptance.cjs');
 const COMMIT = 'a'.repeat(40);
+const REDACTION = { reviewed: true, containsSensitiveData: false, note: 'Checked: no passwords, tokens or private chats are visible.' };
 const START = '2026-12-25T10:00:00.000Z';
 const END = '2026-12-25T11:30:00.000Z';
 
@@ -61,13 +62,27 @@ function makeRun() {
       action: templateStep.category === 'setup' ? 'manual check' : 'screen_look and approved tool action',
       result: required.outcome === 'refused' ? 'refused as required' : 'verified with before and after evidence',
       before: { observationId: `obs-${id}-before`, state: 'state before the action' },
-      after: { observationId: `obs-${id}-after`, state: 'state after the action' },
+      after: { observationId: `obs-${id}-after`, state: 'state after the action', proof: 'after-action UIA readback shows the expected window and control' },
       ...(required.requiresApproval ? { approval: { approvedBy: 'QA tester', approvedAt: capturedAt, decision: required.approvalDecision } } : {}),
       ...(required.requiresRestart ? { restart: { occurredAt: capturedAt, processEnded: true, recoveredIn: 'blocked' } } : {}),
       evidence: [
-        { kind: 'screenshot', ...before, capturedAt, source: 'installed-app' },
-        { kind: 'screenshot', ...after, capturedAt, source: 'installed-app' },
+        { kind: 'screenshot', ...before, capturedAt, source: 'installed-app', redaction: REDACTION },
+        { kind: 'screenshot', ...after, capturedAt, source: 'installed-app', redaction: REDACTION },
         { kind: 'log', ...log, capturedAt, source: 'installed-app' },
+      ],
+    };
+  });
+  const supplementalEvidenceAt = new Date(Date.parse(START) + 45 * 60000).toISOString();
+  receipt.supplementalChecks = receipt.supplementalChecks.map((item: any) => {
+    const shot = writeEvidence(dir, `evidence/${item.id}-after.png`, makePng());
+    const log = writeEvidence(dir, `evidence/${item.id}.log`, Buffer.from(`Supplemental check ${item.id} action log\nresult recorded\n`));
+    return {
+      ...item,
+      status: 'pass',
+      result: 'refused or verified as required by the check',
+      evidence: [
+        { kind: 'screenshot', ...shot, capturedAt: supplementalEvidenceAt, source: 'installed-app', redaction: REDACTION },
+        { kind: 'log', ...log, capturedAt: supplementalEvidenceAt, source: 'installed-app' },
       ],
     };
   });
@@ -85,6 +100,9 @@ describe('Windows Agent Mode acceptance harness (F03)', () => {
     expect(template.steps.map((s: any) => s.id)).toEqual(REQUIRED_STEPS.map((s: any) => s.id));
     expect(template.steps.every((s: any) => s.status === 'pending')).toBe(true);
     expect(template.steps.every((s: any) => s.evidence.length === 3 && s.evidence.every((e: any) => e.sha256 === ''))).toBe(true);
+    expect(template.steps.every((s: any) => s.after.proof === '')).toBe(true);
+    expect(template.steps.filter((s: any) => s.id !== 'W01' && s.id !== 'W02' && s.id !== 'W03').every((s: any) => s.evidence.filter((e: any) => e.kind === 'screenshot').every((e: any) => e.redaction.reviewed === false))).toBe(true);
+    expect(template.supplementalChecks.map((s: any) => s.id)).toEqual(['S01', 'S02', 'S03']);
     const result = validateAcceptance(template, { root: os.tmpdir() });
     expect(result.ok).toBe(false);
     expect(errorsOf(result)).toMatch(/Step W01 is not complete/);
@@ -109,6 +127,24 @@ describe('Windows Agent Mode acceptance harness (F03)', () => {
       const wrongCommit = spawnSync(process.execPath, [cli, '--check', receiptPath, '--commit', 'c'.repeat(40)], { encoding: 'utf8' });
       expect(wrongCommit.status).toBe(1);
       expect(wrongCommit.stdout).toMatch(/does not match the checked commit/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a missing post-state proof, an unreviewed screenshot and missing supplemental checks', () => {
+    const { dir, receipt } = makeRun();
+    try {
+      receipt.steps[4].after.proof = '';
+      expect(errorsOf(validateAcceptance(receipt, { root: dir }))).toMatch(/Step W05 needs after.proof/);
+      receipt.steps[4].after.proof = 'readback shows the saved title';
+      receipt.steps[4].evidence[0].redaction = { reviewed: false, containsSensitiveData: false, note: '' };
+      expect(errorsOf(validateAcceptance(receipt, { root: dir }))).toMatch(/Step W05 evidence\[0\] redaction.reviewed must be true/);
+      expect(errorsOf(validateAcceptance(receipt, { root: dir }))).toMatch(/Step W05 evidence\[0\] redaction.note/);
+      receipt.steps[4].evidence[0].redaction = REDACTION;
+      receipt.supplementalChecks = [];
+      expect(errorsOf(validateAcceptance(receipt, { root: dir }))).toMatch(/supplementalChecks is required/);
+      expect(errorsOf(validateAcceptance(receipt, { root: dir }))).toMatch(/Supplemental check S01 is missing/);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

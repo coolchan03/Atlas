@@ -42,7 +42,7 @@ const HookCard: React.FC<{ hook: ExtensionHook }> = ({ hook }) => {
 };
 
 /** Settings screen for hooks. */
-export const HooksScreen: React.FC = () => {
+export const HooksScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { colors } = useTheme();
   const hooks = useHookStore((s) => s.hooks);
   const [name, setName] = useState('');
@@ -75,8 +75,8 @@ export const HooksScreen: React.FC = () => {
 
   const inputStyle = [styles.input, { color: colors.text, borderColor: colors.border }];
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="hooks-screen">
-      <ScreenHeader title="Hooks" />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top', 'bottom']} testID="hooks-screen">
+      {!embedded && <ScreenHeader title="Hooks" />}
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.note}>
           Hooks run a command when a tool is about to run, after it runs, or when an ordinary chat starts or ends.

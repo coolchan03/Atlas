@@ -89,7 +89,7 @@ export const ToolsLibraryScreen: React.FC<{ phoneTab?: boolean }> = ({ phoneTab 
             ) : null}
             {hiddenItems.length ? (
               <Fold title={`Hidden tools (${hiddenItems.length})`} testID="tools-hidden">
-                <Text style={[styles.note, { color: colors.textSecondary }]}>Tools you hid. Tap the eye to show one in the list again.</Text>
+                <Text style={[styles.note, { color: colors.textSecondary }]}>Tools hidden from the main list. Game sheets and dice stay here unless you show them; the Game Master can still use them in chat. Tap the eye to show a tool again.</Text>
                 <View style={styles.group} testID="tools-hidden-list">
                   <View style={styles.grid}>{hiddenItems.map((item) => row(item, true))}</View>
                 </View>

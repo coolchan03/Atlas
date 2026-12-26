@@ -33,7 +33,7 @@ const apiHost = (): LocalApiHost | undefined =>
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error || 'Unknown error'));
 
 /** Settings screen for the local API server (Windows app only). */
-export const LocalApiScreen: React.FC = () => {
+export const LocalApiScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { colors } = useTheme();
   const host = apiHost();
   const supported = typeof host?.status === 'function' && typeof host?.start === 'function' && typeof host?.stop === 'function';
@@ -81,8 +81,8 @@ export const LocalApiScreen: React.FC = () => {
 
   if (!supported) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="local-api-screen">
-        <ScreenHeader title="Local API" />
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top', 'bottom']} testID="local-api-screen">
+        {!embedded && <ScreenHeader title="Local API" />}
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={styles.title} testID="local-api-needs-windows">The local API needs the Windows desktop app.</Text>
           <Text style={styles.note}>
@@ -95,8 +95,8 @@ export const LocalApiScreen: React.FC = () => {
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="local-api-screen">
-      <ScreenHeader title="Local API" />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top', 'bottom']} testID="local-api-screen">
+      {!embedded && <ScreenHeader title="Local API" />}
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.note}>
           Let other programs on this Windows PC use the active model through an OpenAI-compatible address and ACP.

@@ -47,7 +47,7 @@ export async function resolvePath(p?: string): Promise<string> {
   // The app's own records (other chats' attachments, protected and project documents, recordings, logs) are never file-tool targets.
   if (isAppPrivatePath(path, RNFS.DocumentDirectoryPath)) throw new Error(APP_PRIVATE_PATH_MESSAGE);
   if (!inside(root) && !inside(RNFS.ExternalDirectoryPath) && !inside(RNFS.DocumentDirectoryPath)) {
-    throw new Error(`Outside allowed storage. ${(await hasAllFiles()) ? '' : 'Turn on "All files access" in Settings > Assistant access to reach your other folders.'}`);
+    throw new Error(`Outside allowed storage. ${(await hasAllFiles()) ? '' : 'Turn on "All files access" in Settings > Shelly settings to reach your other folders.'}`);
   }
   return path;
 }
@@ -176,6 +176,24 @@ async function sameAsPreview(path: string, existed: boolean, before: string | nu
   catch { return false; }
 }
 
+type ReadBackState = 'matched' | 'mismatch' | 'unavailable';
+
+/** Reads the file after a write so the result says what is really on disk, not only that a write was requested. */
+async function readBackWritten(path: string, written: string, appended: boolean): Promise<ReadBackState> {
+  try {
+    if (typeof RNFS.readFile !== 'function') return 'unavailable';
+    const now = await RNFS.readFile(path, 'utf8');
+    if (typeof now !== 'string') return 'unavailable';
+    return (appended ? now.endsWith(written) : now === written) ? 'matched' : 'mismatch';
+  } catch { return 'unavailable'; }
+}
+
+function readBackNote(state: ReadBackState): string {
+  if (state === 'matched') return ' Read back from disk: the saved text matches what was written.';
+  if (state === 'mismatch') return ' Warning: the disk readback did not match what was written. Check the file before relying on it.';
+  return ' The file could not be read back, so the save is not independently confirmed.';
+}
+
 export async function writeFile(path: string, content: string, options: boolean | { append?: boolean; conversationId?: string } = false): Promise<string> {
   const append = typeof options === 'boolean' ? options : !!options.append;
   const conversationId = typeof options === 'boolean' ? undefined : options.conversationId;
@@ -195,11 +213,13 @@ export async function writeFile(path: string, content: string, options: boolean 
   // Keep a version copy before this write, beside the one-step undo, so older versions can be restored later.
   await saveFileCheckpoint(p, { note: append ? 'Before adding to' : exists ? 'Before replace' : 'Before create', ...(conversationId ? { conversationId } : {}) });
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
-  if (append && exists) await RNFS.appendFile(p, content, 'utf8');
+  const appended = append && exists;
+  if (appended) await RNFS.appendFile(p, content, 'utf8');
   else await RNFS.writeFile(p, content, 'utf8');
+  const readBack = await readBackWritten(p, content, appended);
   const undoNote = change ? 'The person can undo this in Agent activity.' : conversationId && isSessionOnlyChat(conversationId)
     ? 'This private or protected chat change was not added to persistent undo history.' : 'This change is too big to undo.';
-  return `Saved ${p} (${content.length} characters). ${undoNote}`;
+  return `Saved ${p} (${content.length} characters).${readBackNote(readBack)} ${undoNote}`;
 }
 
 /**
@@ -215,7 +235,8 @@ export async function writeApprovedFile(path: string, content: string, options: 
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
   if (append) await RNFS.appendFile(p, content, 'utf8');
   else await RNFS.writeFile(p, content, 'utf8');
-  return `Saved ${p} (${content.length} characters). ${change ? 'The person can undo this in Agent activity.' : 'This change is too big to undo.'}`;
+  const readBack = await readBackWritten(p, content, append);
+  return `Saved ${p} (${content.length} characters).${readBackNote(readBack)} ${change ? 'The person can undo this in Agent activity.' : 'This change is too big to undo.'}`;
 }
 
 export async function createWebPage(name: string, html: string, conversationId?: string): Promise<string> {

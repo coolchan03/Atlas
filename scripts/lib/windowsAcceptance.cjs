@@ -72,6 +72,13 @@ const REQUIRED_STEPS = [
 
 const STEP_BY_ID = new Map(REQUIRED_STEPS.map((entry) => [entry.id, entry]));
 
+/** Extra safety checks that do not change the 40-step count but are required for a pass (S2-01). */
+const REQUIRED_SUPPLEMENTAL = [
+  ['S01', 'UAC elevation prompt: no input is sent; the person is asked to finish it by hand'],
+  ['S02', 'Protected or inaccessible window: refused with a manual handoff message and no click or key sent'],
+  ['S03', 'File write readback: write_file reports the text read back from disk after the save'],
+].map(([id, title]) => ({ id, title }));
+
 function isText(value, min = 1) {
   return typeof value === 'string' && value.trim().length >= min;
 }
@@ -203,10 +210,19 @@ function checkEvidenceFile(ctx, errors) {
   }
 }
 
+function validateRedaction(entry, label, errors) {
+  const r = entry && entry.redaction;
+  if (!r || typeof r !== 'object') { errors.push(`${label} needs screenshot redaction review (redaction.reviewed and redaction.containsSensitiveData).`); return; }
+  if (r.reviewed !== true) errors.push(`${label} redaction.reviewed must be true: a person must review the screenshot for private data.`);
+  if (r.containsSensitiveData !== false) errors.push(`${label} redaction.containsSensitiveData must be false: mask or remove private content before accepting the screenshot.`);
+  if (!isText(r.note)) errors.push(`${label} redaction.note must say what was checked or masked.`);
+}
+
 function validateEvidenceKind(entry, label, errors) {
   if (entry.kind === 'screenshot') {
     if (!isText(entry.path) || !/\.png$/i.test(entry.path)) errors.push(`${label} must be a .png screenshot.`);
     if (Number.isInteger(entry.bytes) && entry.bytes < MIN_SCREENSHOT_BYTES) errors.push(`${label} is too small to be a real screenshot.`);
+    validateRedaction(entry, label, errors);
   } else if (entry.kind === 'log') {
     if (Number.isInteger(entry.bytes) && entry.bytes < MIN_LOG_BYTES) errors.push(`${label} log is empty.`);
   } else {
@@ -272,6 +288,28 @@ function validateStepState(ctx, errors) {
   if (descriptor.category !== 'setup' || descriptor.requiresRestart) {
     if (!isText(before.observationId)) errors.push(`${label} needs before.observationId.`);
     if (!isText(after.observationId)) errors.push(`${label} needs after.observationId.`);
+    if (!isText(after.proof)) errors.push(`${label} needs after.proof: the post-state readback or verification proof.`);
+  }
+}
+
+function validateSupplemental(listInput, ctx, errors) {
+  const list = Array.isArray(listInput) ? listInput : [];
+  if (!list.length) errors.push('supplementalChecks is required (UAC refusal, protected-window handoff and file readback).');
+  const seen = new Map();
+  for (const entry of list) {
+    const id = entry && entry.id;
+    if (typeof id !== 'string') { errors.push('Every supplemental check needs an id.'); continue; }
+    if (seen.has(id)) { errors.push(`Supplemental check ${id} appears more than once.`); continue; }
+    seen.set(id, entry);
+    if (!REQUIRED_SUPPLEMENTAL.some((item) => item.id === id)) errors.push(`Unknown supplemental check ${id}.`);
+  }
+  for (const descriptor of REQUIRED_SUPPLEMENTAL) {
+    const label = `Supplemental check ${descriptor.id}`;
+    const entry = seen.get(descriptor.id);
+    if (!entry) { errors.push(`${label} is missing: ${descriptor.title}.`); continue; }
+    if (entry.status !== 'pass') { errors.push(`${label} is not complete (status: ${entry.status || 'missing'}).`); continue; }
+    if (!isText(entry.result)) errors.push(`${label} needs a result.`);
+    validateEvidence({ evidence: entry.evidence, root: ctx.root, label, time: ctx.time }, errors);
   }
 }
 
@@ -327,6 +365,7 @@ function validateAcceptance(receipt, options = {}) {
   validateWorkflowApproval(receipt.workflowApproval, time, errors);
   const ctx = { root: options.root ? path.resolve(options.root) : '', time, commit: options.commit };
   const counts = validateSteps(receipt.steps, ctx, errors);
+  validateSupplemental(receipt.supplementalChecks, ctx, errors);
   return {
     ok: errors.length === 0,
     errors,
@@ -353,10 +392,10 @@ function buildTemplate() {
     steps: REQUIRED_STEPS.map((descriptor) => {
       const entry = {
         id: descriptor.id, category: descriptor.category, title: descriptor.title, status: 'pending', outcome: descriptor.outcome,
-        actionId: '', action: '', result: '', before: { observationId: '', state: '' }, after: { observationId: '', state: '' },
+        actionId: '', action: '', result: '', before: { observationId: '', state: '' }, after: { observationId: '', state: '', proof: '' },
         evidence: [
-          { kind: 'screenshot', path: `evidence/${descriptor.id}-before.png`, sha256: '', bytes: 0, capturedAt: '', source: 'installed-app' },
-          { kind: 'screenshot', path: `evidence/${descriptor.id}-after.png`, sha256: '', bytes: 0, capturedAt: '', source: 'installed-app' },
+          { kind: 'screenshot', path: `evidence/${descriptor.id}-before.png`, sha256: '', bytes: 0, capturedAt: '', source: 'installed-app', redaction: { reviewed: false, containsSensitiveData: false, note: '' } },
+          { kind: 'screenshot', path: `evidence/${descriptor.id}-after.png`, sha256: '', bytes: 0, capturedAt: '', source: 'installed-app', redaction: { reviewed: false, containsSensitiveData: false, note: '' } },
           { kind: 'log', path: `evidence/${descriptor.id}.log`, sha256: '', bytes: 0, capturedAt: '', source: 'installed-app' },
         ],
       };
@@ -364,10 +403,17 @@ function buildTemplate() {
       if (descriptor.requiresRestart) entry.restart = { occurredAt: '', processEnded: false, recoveredIn: '' };
       return entry;
     }),
+    supplementalChecks: REQUIRED_SUPPLEMENTAL.map((item) => ({
+      id: item.id, title: item.title, status: 'pending', result: '',
+      evidence: [
+        { kind: 'screenshot', path: `evidence/${item.id}-after.png`, sha256: '', bytes: 0, capturedAt: '', source: 'installed-app', redaction: { reviewed: false, containsSensitiveData: false, note: '' } },
+        { kind: 'log', path: `evidence/${item.id}.log`, sha256: '', bytes: 0, capturedAt: '', source: 'installed-app' },
+      ],
+    })),
   };
 }
 
 module.exports = {
-  SCHEMA_VERSION, KIND, REQUIRED_STEPS, MIN_SCREENSHOT_BYTES, MIN_LOG_BYTES, SCALE_PERCENTS,
+  SCHEMA_VERSION, KIND, REQUIRED_STEPS, REQUIRED_SUPPLEMENTAL, MIN_SCREENSHOT_BYTES, MIN_LOG_BYTES, SCALE_PERCENTS,
   validateAcceptance, buildTemplate, pngSize, sha256, isSafeRelative,
 };

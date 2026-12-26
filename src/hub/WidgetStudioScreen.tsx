@@ -1,6 +1,7 @@
 /**
- * Widgets in one screen: make a widget from a description, a starter or your saved designs, and design the simple
- * home-screen widget. Both are the existing screens, shown as tabs.
+ * Widget Studio: one place for widgets. The main tab is the full studio with AI-from-description, preview, editing,
+ * quick changes and saved layouts (the canvas widget runtime). The simple tab keeps the basic home-screen text widget
+ * editor, which can be copied into the full studio with one button. Each tab reuses an existing screen.
  */
 import React from 'react';
 import { HubScreen } from './HubScreen';
@@ -8,8 +9,8 @@ import { CanvasDesignerScreen } from '../widgets/canvas/CanvasDesignerScreen';
 import { WidgetDesignerScreen } from '../widgets/WidgetDesignerScreen';
 
 export const WidgetStudioScreen: React.FC = () => (
-  <HubScreen title="Widgets" testID="widget-studio" tabs={[
-    { id: 'design', label: 'Make a widget', icon: 'layers', render: () => <CanvasDesignerScreen embedded /> },
-    { id: 'designer', label: 'Home-screen widget', icon: 'layout', render: () => <WidgetDesignerScreen embedded /> },
+  <HubScreen title="Widget Studio" testID="widget-studio" tabs={[
+    { id: 'design', label: 'Widget Studio', icon: 'layers', render: () => <CanvasDesignerScreen embedded /> },
+    { id: 'designer', label: 'Simple widget', icon: 'layout', render: () => <WidgetDesignerScreen embedded /> },
   ]} />
 );

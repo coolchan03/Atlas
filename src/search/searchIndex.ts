@@ -11,7 +11,7 @@ import { currentTarget, shownOnly, type BuildTarget } from '../platform/featureS
 import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
-type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram' | 'Channels' | 'PhoneDocuments' | 'WidgetStudio' | 'CodeWorkspace' | 'DocumentsWorkspace' | 'WorkCenter' | 'Hooks' | 'MemoryProvider' | 'BackupServers' | 'SandboxBackend' | 'SshHosts' | 'LocalApi';
+type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram' | 'Channels' | 'PhoneDocuments' | 'WidgetStudio' | 'CodeWorkspace' | 'DocumentsWorkspace' | 'WorkCenter' | 'Hooks' | 'MemoryProvider' | 'BackupServers' | 'SandboxBackend' | 'SshHosts' | 'LocalApi' | 'LearningMemory' | 'KnowledgeLibrary' | 'FilesFolders' | 'DocumentsData' | 'ConnectionsAutomation' | 'Learn' | 'AndroidAgentMode' | 'SyncConflict' | 'UsageDetails';
 interface Destination { title: string; route: keyof RootStackParamList | RegisteredRoute; params?: object; icon: string; keywords: string }
 
 /** Screens and settings pages, with the words people use for them. */
@@ -24,7 +24,16 @@ const DESTINATIONS: Destination[] = [
   { title: 'Recorder', route: 'Recorder', icon: 'mic', keywords: 'record meeting transcript speakers audio' },
   { title: 'Appearance & AI style', route: 'Appearance', icon: 'sliders', keywords: 'theme dark mode light font text size color accent chat layout bubbles bottom bar tabs answer length tone' },
   { title: 'Storage', route: 'StorageSettings', icon: 'hard-drive', keywords: 'space delete files cache free models disk' },
-  { title: 'Sync conflicts', route: 'StorageSettings', params: { section: 'conflicts' }, icon: 'git-merge', keywords: 'sync conflicts keep both duplicate merge forked copy versions two devices nearby backup resolve conflict storage' },
+  { title: 'Sync conflicts', route: 'SyncConflict', icon: 'git-merge', keywords: 'sync conflicts keep both duplicate merge forked copy versions two devices nearby backup resolve conflict storage compare diff' },
+  { title: 'Sync conflict resolution', route: 'SyncConflict', icon: 'git-merge', keywords: 'sync conflict mini app compare versions side by side keep local keep remote merge defer restore dismiss receipt' },
+  { title: 'Learning & memory', route: 'LearningMemory', icon: 'book-open', keywords: 'learning memory history teach the ai what the assistant learned hub' },
+  { title: 'Knowledge & library', route: 'KnowledgeLibrary', icon: 'book-open', keywords: 'knowledge base offline library books wikipedia hub' },
+  { title: 'Files & folders', route: 'FilesFolders', icon: 'folder', keywords: 'files helper folder helper files and folders hub' },
+  { title: 'Documents & data', route: 'DocumentsData', icon: 'file-text', keywords: 'documents document editor csv editor spreadsheet versions presentations pdf forms database hub' },
+  { title: 'Connections & automation', route: 'ConnectionsAutomation', icon: 'plug', keywords: 'connections automation mcp servers apis hooks free key oauth local hub' },
+  { title: 'Learn', route: 'Learn', icon: 'book', keywords: 'learn hub study planner exam prep tutor practice languages travel phrases courses' },
+  { title: 'Android agent mode', route: 'AndroidAgentMode', icon: 'smartphone', keywords: 'android agent mode background job progress checkpoint stop resume doze notification handoff' },
+  { title: 'Show AI usage details', route: 'UsageDetails', icon: 'eye', keywords: 'usage details tokens speed tok/s reply time backend gpu npu probes context diagnostics performance show generation details' },
   { title: 'Security & PIN', route: 'SecuritySettings', icon: 'lock', keywords: 'pin lock password protect biometric fingerprint private' },
   { title: 'Text generation settings', route: 'ModelSettings', icon: 'cpu', keywords: 'threads gpu cpu context temperature speed backend vulkan opencl npu flash attention warm up' },
   { title: 'Remote servers', route: 'RemoteServers', icon: 'server', keywords: 'ollama lm studio openai api key server network' },
@@ -79,7 +88,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Voice lab', route: 'VoiceLab', icon: 'mic', keywords: 'voice clone sample recording reference speaker neural expressive tts' },
   { title: 'Voice call settings', route: 'CallSetup', icon: 'phone', keywords: 'hands free call video camera microphone speech recognition interruption' },
   { title: 'AI background settings', route: 'BackgroundSettings', icon: 'activity', keywords: 'background model tasks download battery power performance routing' },
-  { title: 'Assistant access', route: 'AssistantAccess', icon: 'shield', keywords: 'permissions files notifications calendar contacts storage assistant' },
+  { title: 'Shelly access', route: 'AssistantAccess', icon: 'shield', keywords: 'permissions files notifications calendar contacts storage shelly assistant' },
   { title: 'Self check', route: 'SelfCheck', icon: 'check-circle', keywords: 'diagnostics troubleshoot test errors status model download problem' },
   { title: 'Drug reference', route: 'DrugReference', icon: 'heart', keywords: 'medicine medication drug label fda pharmacy prescribing' },
   { title: 'CPA exam preparation', route: 'CpaPrep', icon: 'book-open', keywords: 'accounting cpa exam regulation tax far reg tcp aud practice' },

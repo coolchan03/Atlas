@@ -41,6 +41,8 @@ export interface WorkItem {
   actions: WorkAction[];
   artifact?: string;
   evidence: string[];
+  /** Short lines for the tool steps kept in the ledger, so folded chat work stays readable here. */
+  toolSteps?: string[];
   error?: string;
 }
 

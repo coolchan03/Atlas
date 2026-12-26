@@ -11,16 +11,19 @@ import { WidgetFrame } from '../widgets/host/WidgetFrame';
 import { placedIn, useWidgetInstances } from '../widgets/host/instances';
 import '../artifacts/editors/register';
 
-type Kind = 'code' | 'document';
-const WIDGET_ID: Record<Kind, string> = { code: 'code-editor', document: 'document-editor' };
+type Kind = 'code' | 'document' | 'sheet' | 'files';
+const WIDGET_ID: Record<Kind, string> = { code: 'code-editor', document: 'document-editor', sheet: 'spreadsheet', files: 'file-library' };
 /** Where the editor lives in the widget store, one place per kind, so the same file opens again after a tab switch. */
-const PLACE: Record<Kind, string> = { code: 'hub:code', document: 'hub:document' };
+const PLACE: Record<Kind, string> = { code: 'hub:code', document: 'hub:document', sheet: 'hub:sheet', files: 'hub:files' };
 
 /** The instance id to show: an editor already open in this hub, or a new empty file. */
 export function hubEditorInstance(kind: Kind): string {
   const open = placedIn(useWidgetInstances.getState().instances, PLACE[kind]).filter((i) => i.widgetId === WIDGET_ID[kind]);
   const last = open[open.length - 1];
-  return last ? last.id : openNewFile(kind, {}, PLACE[kind]);
+  if (last) return last.id;
+  // The file library has no unsaved state of its own, so it opens directly in the shared widget store.
+  if (kind === 'files') return useWidgetInstances.getState().open('file-library', { place: PLACE.files });
+  return openNewFile(kind, {}, PLACE[kind]);
 }
 
 export const EditorPane: React.FC<{ kind: Kind }> = ({ kind }) => {

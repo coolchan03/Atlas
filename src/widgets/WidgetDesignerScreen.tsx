@@ -10,6 +10,9 @@ import { useCustomWidget } from './customStore';
 import { CUSTOM_SOURCES } from './customSources';
 import { currentPayload, pushCustomWidget, type CustomWidgetPayload } from './customWidget';
 import type { Permission } from './design';
+import { canvasDesignFromCustom } from './customToCanvas';
+import { useCanvasWidget } from './canvas/canvasStore';
+import { useCanvasLibrary } from './canvas/canvasLibrary';
 import { HUE, ON_COLOR } from '../design/hues';
 
 const PERMISSIONS: { id: Permission; label: string }[] = [{ id: 'schedule', label: 'Scheduled tasks' }, { id: 'github', label: 'GitHub' }, { id: 'people', label: 'People' }];
@@ -22,6 +25,13 @@ export const WidgetDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
   const { design, granted, setDesign, addElement, updateElement, removeElement, moveElement, setGranted, reset } = useCustomWidget();
   const [preview, setPreview] = useState<CustomWidgetPayload | null>(null);
   const [placed, setPlaced] = useState<boolean | null>(null);
+  const [canvasNote, setCanvasNote] = useState<string | null>(null);
+  const openInStudio = (): void => {
+    const { design: converted } = canvasDesignFromCustom(design);
+    useCanvasWidget.getState().setDesign(converted);
+    const problem = useCanvasLibrary.getState().save(design.name, converted);
+    setCanvasNote(problem ?? 'Copied to the main Widget Studio flow. Open the Widget Studio tab to preview and edit it there.');
+  };
   useEffect(() => {
     // A slower, older calculation must not overwrite a newer one, so each run is dropped when the design changes again.
     let current = true;
@@ -82,6 +92,8 @@ export const WidgetDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
         {PERMISSIONS.map((p) => (
           <Button key={p.id} title={`${granted.includes(p.id) ? 'Allowed' : 'Not allowed'}: ${p.label}`} variant={granted.includes(p.id) ? 'primary' : 'outline'} onPress={() => setGranted(p.id, !granted.includes(p.id))} testID={`widget-permission-${p.id}`} />
         ))}
+        <Button title="Copy to the full widget editor" variant="outline" onPress={openInStudio} testID="widget-to-canvas" />
+        {canvasNote && <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-to-canvas-note">{canvasNote}</Text>}
         <Button title="Send to the home-screen widget now" onPress={() => { pushCustomWidget().then(setPlaced).catch(() => setPlaced(false)); }} testID="widget-push" />
         {placed === true && <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-pushed">Sent. If the widget is on your home screen it redraws now.</Text>}
         {placed === false && <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-not-pushed">This phone did not take the widget. The preview above is still your design.</Text>}

@@ -58,12 +58,12 @@ export const MODEL_HUB_TABS: ModelHubTabMeta[] = [
   },
   {
     id: 'backup',
-    label: 'Backups',
+    label: 'Failover & API keys',
     icon: 'repeat',
-    title: 'Backup providers',
-    description: 'Choose another server or API key when the active remote provider fails.',
+    title: 'Failover and API keys',
+    description: 'Choose another remote server or API key pool when the active provider fails. This is not a chat or file backup.',
     actions: [
-      { id: 'backup-servers', title: 'Backup servers', description: 'Try another remote server and rotate API keys when the active server fails', icon: 'repeat', destination: { screen: 'BackupServers' } },
+      { id: 'backup-servers', title: 'Backup servers', description: 'Open the full failover and API keys screen to add fallback remote servers and key pools (not chat or file backups)', icon: 'repeat', destination: { screen: 'BackupServers' } },
     ],
   },
   {

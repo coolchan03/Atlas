@@ -37,8 +37,8 @@ export const SlowReplyHint: React.FC = () => {
   void memory; // read so the hint follows a change to the model's own result
   const [cause, setCause] = useState<SlowCause | null>(null);
   const slow = !busy && !!modelId && shouldSuggestTuning({ modelId, speed, tuned, dismissed });
-  // First time on this model: offer the speed test once, in a calmer voice than the slow-reply warning.
-  const firstTest = !busy && !!modelId && shouldOfferFirstTest({ modelId, speed, tuned, dismissed });
+  // The speed test tip (which times CPU, GPU and NPU) belongs to the advanced AI usage details. Normal chat shows no benchmark prompt.
+  const firstTest = showUsage && !busy && !!modelId && shouldOfferFirstTest({ modelId, speed, tuned, dismissed });
   const show = slow;
 
   useEffect(() => {

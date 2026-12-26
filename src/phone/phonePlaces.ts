@@ -27,10 +27,15 @@ export const PHONE_PLACES: PhonePlace[] = [
   { id: 'tools', navId: 'tools', tab: 'ToolsTab', icon: 'tool', title: 'Tools and widgets', description: 'Widgets, offline tools and what the model may use' },
   { id: 'artifacts', navId: 'artifacts', screen: 'Artifacts', icon: 'layers', title: 'Artifacts', description: 'Documents, code and widgets you made' },
   { id: 'tasks', navId: 'tasks', screen: 'TaskCenter', icon: 'check-square', title: 'Tasks', description: 'Scheduled and long-running tasks' },
-  { id: 'documents', screen: 'PhoneDocuments', icon: 'file-text', title: 'Documents', description: 'Project documents, and asking about a file' },
+  { id: 'documents', screen: 'DocumentsData', icon: 'file-text', title: 'Documents & data', description: 'Project documents, document tools, CSV editor and previews' },
+  { id: 'files-folders', screen: 'FilesFolders', icon: 'folder', title: 'Files & folders', description: 'Files helper and folder helper' },
+  { id: 'learning-memory', screen: 'LearningMemory', icon: 'book-open', title: 'Learning & memory', description: 'AI learning history, Teach the AI and learned facts' },
+  { id: 'connections', screen: 'ConnectionsAutomation', icon: 'plug', title: 'Connections & automation', description: 'MCP servers, APIs and hooks' },
+  { id: 'learn', screen: 'Learn', icon: 'book', title: 'Learn', description: 'Study planner, exam prep, tutor and travel languages' },
   { id: 'models', navId: 'models', tab: 'ModelsTab', icon: 'cpu', title: 'Models', description: 'Download and choose models' },
   { id: 'model-manager', screen: 'ModelHub', params: { tab: 'installed' }, icon: 'cpu', title: 'Installed models', description: 'Load, unload, test and change the tool budget in the Models hub' },
-  { id: 'knowledge', screen: 'MemoryCenter', icon: 'database', title: 'Memory and knowledge', description: 'What the assistant remembers and your notes' },
+  { id: 'knowledge', screen: 'KnowledgeLibrary', icon: 'database', title: 'Knowledge & library', description: 'Your notes, saved facts, knowledge base and offline books' },
+  { id: 'sync-conflicts', screen: 'SyncConflict', icon: 'git-merge', title: 'Sync conflicts', description: 'Compare two versions and choose what to keep' },
 ];
 
 export const PHONE_SETTINGS: PhonePlace[] = [

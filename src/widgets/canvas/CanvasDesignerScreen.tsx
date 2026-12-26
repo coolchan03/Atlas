@@ -23,6 +23,7 @@ import { useCanvasLibrary } from './canvasLibrary';
 import { openNotificationAccess } from './canvasSync';
 import { DescribeWidget } from './DescribeWidget';
 import { StarterPicker } from './StarterPicker';
+import { SavedLayouts } from './SavedLayouts';
 import { QuickSettings } from './QuickSettings';
 import { PickedPart } from './PickedPart';
 import { CanvasAdvanced, PERMISSIONS } from './CanvasAdvanced';
@@ -111,7 +112,8 @@ export const CanvasDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
       {!embedded && <ScreenHeader title="Make a widget" onBack={() => navigation.goBack()} />}
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={step}>1. Say what you want</Text>
-        <DescribeWidget design={design} onNote={setNote} onDesign={replace} />
+        <DescribeWidget design={design} onNote={setNote} onDesign={replace}
+          onSave={(name, d) => useCanvasLibrary.getState().save(name, d)} />
         <Text style={muted}>Or start from one of these:</Text>
         <StarterPicker onUse={(d, name) => {
           const issues = replace(d);
@@ -137,6 +139,12 @@ export const CanvasDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
 
         <Text style={step}>3. Quick changes</Text>
         <QuickSettings design={design} version={version} onNote={setNote} onChange={(d) => { setDesign(d); bump(); }} />
+
+        <Text style={step}>Your saved widgets</Text>
+        <SavedLayouts granted={granted} onNote={setNote} onEdit={(name, d) => {
+          const issues = replace(d);
+          setNote(issues.length ? `Editing ${name}, with changes: ${issues.join('; ')}` : `Editing ${name}. Undo goes back.`);
+        }} />
 
         <Text style={step}>4. Put it on your home screen</Text>
         <Text style={muted}>Touch and hold your home screen, then Widgets, Atlantis canvas. Each one can show a different saved widget: pick it here.</Text>

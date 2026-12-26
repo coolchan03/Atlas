@@ -7,6 +7,7 @@ import { agentActivity, STOPPED_MESSAGE } from '../agentActivity';
 import { pyodidePage, PYTHON_OUTPUT_LIMIT } from './pyodidePage';
 import { SANDBOX_LIMITS } from './sandboxPage';
 import type { SandboxResult } from './codeSandbox';
+import { markSandboxRuntimeReady } from './runtimeStatus';
 
 /** The first run downloads the engine, which can take a while on a slow connection. */
 export const PYTHON_WAIT_MS = 120_000;
@@ -83,6 +84,11 @@ class PythonSandbox {
     });
   }
 
+  /** Stops the Python run in progress from the screen's Stop button. */
+  stop(): void {
+    this.stopAll();
+  }
+
   private finish(id: string, result: SandboxResult): void {
     const w = this.waiting.get(id);
     if (!w) return;
@@ -90,6 +96,8 @@ class PythonSandbox {
     this.waiting.delete(id);
     this.current = null;
     this.listener?.(null);
+    // A successful run proves the downloaded Python engine loaded on this device.
+    if (result.ok) void markSandboxRuntimeReady('python');
     w.resolve(result);
   }
 

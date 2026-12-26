@@ -13,6 +13,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import type { RootStackParamList } from '../navigation/types';
 import { InstalledModelsPanel } from '../components/models/InstalledModelsPanel';
 import { ModelPerformancePanel } from '../components/models/ModelPerformancePanel';
+import { BackupServersPanel } from './BackupServersScreen';
 import { MODEL_HUB_TABS, modelHubTab, type ModelHubAction, type ModelHubTab } from './modelHub';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'ModelHub'>;
@@ -65,6 +66,7 @@ export const ModelHubScreen: React.FC = () => {
         </View>
         {meta.id === 'installed' ? <InstalledModelsPanel /> : null}
         {meta.id === 'performance' ? <ModelPerformancePanel /> : null}
+        {meta.id === 'backup' ? <BackupServersPanel /> : null}
         <View style={styles.list}>
           {meta.actions.map((action, index) => (
             <TouchableOpacity

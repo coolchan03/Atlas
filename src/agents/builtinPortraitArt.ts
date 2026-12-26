@@ -20,7 +20,7 @@ export const BUILTIN_AGENT_PORTRAIT_ART: Readonly<Partial<Record<string, ImageSo
   'frontend-developer': require('../assets/agents/frontend-developer.png'),
   'growth-marketer': require('../assets/agents/growth-marketer.png'),
   friend: require('../assets/agents/friend.png'),
-  'jock-boyfriend': require('../assets/agents/jock-boyfriend.png'),
+  'jock-boyfriend': require('../assets/agents/jake.png'),
   girlfriend: require('../assets/agents/girlfriend.png'),
   mentor: require('../assets/agents/mentor.png'),
 };

@@ -246,18 +246,20 @@ class NearbySyncService {
     if (files.length) await restoreProjectFiles(files, [...allowed], true);
     // Re-read local state after file IO; users may edit while an offline transfer runs.
     const combined = combineTombstones(this.deleted, incomingDeleted);
+    const mergeOrigin = { localDevice: 'This device', remoteDevice: 'Other device', at: Date.now() };
     const nextProjects = mergeProjects(
       applyTombstones(dropSuperseded(useProjectStore.getState().projects, incomingResolved.projects), combined.projects),
-      applyTombstones(remote.projects, combined.projects), isProtectedProjectUnlocked);
+      applyTombstones(remote.projects, combined.projects), { isOpen: isProtectedProjectUnlocked, origin: mergeOrigin });
     const projectIds = new Set(nextProjects.items.filter(p => !p.pinVerifier && !p.protectedBlob).map(p => p.id));
     const removed = keepRemovedItems(combined);
+    // Conflict copies keep a plain device label so the conflict screen can show which version came from where.
     const nextChats = mergeConversations(
       applyTombstones(dropSuperseded(useChatStore.getState().conversations, incomingResolved.conversations), combined.conversations),
       applyTombstones(remote.conversations.filter(c => !c.projectId || projectIds.has(c.projectId) || c.pinVerifier),
-        combined.conversations), isLockedChatOpen);
+        combined.conversations), { isOpen: isLockedChatOpen, origin: mergeOrigin });
     const nextAgents = mergeAgents(
       applyTombstones(dropSuperseded(useAgentStore.getState().agents, incomingResolved.agents), combined.agents),
-      applyTombstones(remote.agents, combined.agents));
+      applyTombstones(remote.agents, combined.agents), mergeOrigin);
     this.applyingRemote = true;
     try {
       useProjectStore.setState({ projects: nextProjects.items });

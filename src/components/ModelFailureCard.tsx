@@ -11,6 +11,7 @@ import {
   type ModelFailure,
 } from '../stores/modelFailureStore';
 import { useChatStore } from '../stores/chatStore';
+import { isDataLossWarning, issueFingerprint, useCardDismissed } from './cardDismissals';
 
 /**
  * ModelFailureCard — the SINGLE, dismissible surface for every model failure
@@ -96,6 +97,21 @@ function FailureRow({ failure, onDismiss }: { failure: ModelFailure; onDismiss: 
   );
 }
 
+const failureFingerprint = (failure: ModelFailure): string =>
+  issueFingerprint(failure.modelType, failure.severity, failure.title, failure.message, failure.overridable ? 'overridable' : 'plain');
+
+/**
+ * A warning stays dismissed after a restart until its message changes. Errors and data-loss warnings are never
+ * remembered, so they show again the next time they happen.
+ */
+const FailureRowGate: React.FC<{ failure: ModelFailure; onDismiss: () => void }> = ({ failure, onDismiss }) => {
+  const persistent = failure.severity !== 'error' && !isDataLossWarning(`${failure.title} ${failure.message}`);
+  const { dismissed, dismiss } = useCardDismissed(persistent ? 'model-failure' : `model-failure-${failure.id}`, failureFingerprint(failure));
+  if (persistent && dismissed) return null;
+  const handleDismiss = () => { if (persistent) dismiss(); onDismiss(); };
+  return <FailureRow failure={failure} onDismiss={handleDismiss} />;
+};
+
 /**
  * Renders all active failure cards. Mount once near the chat composer — it reads
  * the store and shows nothing when there are no failures.
@@ -110,7 +126,7 @@ export const ModelFailureCard: React.FC = () => {
   return (
     <View>
       {failures.map((f) => (
-        <FailureRow key={f.id} failure={f} onDismiss={() => dismiss(f.id)} />
+        <FailureRowGate key={f.id} failure={f} onDismiss={() => dismiss(f.id)} />
       ))}
     </View>
   );

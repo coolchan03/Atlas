@@ -29,7 +29,7 @@ import { createStyles } from './RemoteServersScreen.styles';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'RemoteServers'>;
 
-export const RemoteServersScreen: React.FC = () => {
+export const RemoteServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigation = useNavigation<NavigationProp>();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -124,13 +124,15 @@ export const RemoteServersScreen: React.FC = () => {
   }, [activeServerId, setActiveServerId]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Icon name="chevron-left" size={24} color={theme.colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Remote Servers</Text>
-      </View>
+    <SafeAreaView style={styles.container} edges={embedded ? [] : ['top']}>
+      {!embedded && (
+        <View style={styles.header}>
+          <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Icon name="chevron-left" size={24} color={theme.colors.text} />
+          </TouchableOpacity>
+          <Text style={styles.title}>Remote Servers</Text>
+        </View>
+      )}
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
         {servers.length === 0 ? (

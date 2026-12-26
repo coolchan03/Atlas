@@ -49,9 +49,16 @@ describe('T048 (rendered) — remote parallel tool_calls render as bubbles + fin
 
     await h.tapSend('compute 47*83, 128*256, and 0.3*400');
 
-    // The three parallel calculator calls each render a tool-result bubble (accumulate-by-index worked).
-    await h.rtl.waitFor(() => { expect(h.view!.queryAllByTestId('tool-result-label-calculator').length).toBe(3); }, { timeout: 6000 });
-    // ...and the remote model's final reply renders.
+    // The remote model's final reply renders, and the three parallel calculator calls fold into one Work details line.
     await h.rtl.waitFor(() => { expect(h.view!.queryByText(/Results: 3901, 32768, and 120/)).not.toBeNull(); }, { timeout: 6000 });
+    await h.rtl.waitFor(() => { expect(h.view!.getByTestId('work-details-label')).toHaveTextContent('Work details · 3 steps'); }, { timeout: 6000 });
+    await h.rtl.act(async () => {
+      let node = h.view!.getByTestId('work-details-toggle') as unknown as { props?: { onPress?: () => void }; parent?: unknown } | null;
+      for (let depth = 0; node && depth < 12; depth++) {
+        if (typeof node.props?.onPress === 'function') { node.props.onPress(); break; }
+        node = node.parent as typeof node;
+      }
+    });
+    await h.rtl.waitFor(() => { expect(h.view!.queryAllByTestId('tool-result-label-calculator').length).toBe(3); }, { timeout: 6000 });
   });
 });

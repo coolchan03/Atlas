@@ -20,6 +20,7 @@ import {
 import { listResolutionReceipts, type ResolutionReceipt } from '../../services/nearbySync/conflictReceipts';
 import { confirmationFor, requiresConfirmation, type ConfirmationCopy } from '../../services/nearbySync/conflictConfirmation';
 import { useSyncConflictCount } from './syncConflictCount';
+import { go } from '../../shell/destinations';
 
 const KIND_TEXT: Record<ItemConflict['kind'], { label: string; icon: string }> = {
   chat: { label: 'Chat', icon: 'message-circle' },
@@ -138,6 +139,10 @@ export const SyncConflictsSection: React.FC<{ alwaysShow?: boolean; highlight?: 
     <Card style={{ ...styles.card, borderColor: highlight ? colors.primary : colors.border }} testID="sync-conflicts">
       <View style={styles.titleRow}>
         <Text style={[styles.title, { color: colors.text }]}>Sync conflicts</Text>
+        <TouchableOpacity style={styles.fullScreenLink} accessibilityRole="button"
+          accessibilityLabel="Open Sync Conflict Resolution to compare versions" onPress={() => go('SyncConflict')} testID="sync-open-full-screen">
+          <Text style={[styles.action, { color: colors.primary }]}>Compare versions</Text>
+        </TouchableOpacity>
         {total > 0 && (
           <View style={[styles.badge, { backgroundColor: colors.primary }]}>
             <Text testID="sync-conflicts-badge" style={[styles.badgeText, { color: colors.background }]}>{total}</Text>
@@ -258,6 +263,7 @@ const styles = StyleSheet.create({
   card: { marginHorizontal: SPACING.lg, marginBottom: SPACING.md, borderWidth: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   title: { ...TYPOGRAPHY.h3 },
+  fullScreenLink: { minHeight: 48, justifyContent: 'center', paddingHorizontal: SPACING.xs, marginLeft: 'auto' },
   badge: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: SPACING.xs, alignItems: 'center', justifyContent: 'center' },
   badgeText: { ...TYPOGRAPHY.label },
   note: { ...TYPOGRAPHY.meta, marginTop: SPACING.xs },

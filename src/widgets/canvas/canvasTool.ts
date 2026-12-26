@@ -9,6 +9,7 @@ import { FUNCTION_HELP, fillLive } from './formula';
 import { CANVAS_SOURCES } from './canvasSources';
 import { resolveCanvas, type CanvasRender } from './resolveCanvas';
 import { useCanvasWidget } from './canvasStore';
+import { useCanvasLibrary } from './canvasLibrary';
 import { TAP_HELP } from './canvasTaps';
 import { launchableApps, savedTaskNames } from './canvasApps';
 import type { FormulaContext } from './values';
@@ -46,11 +47,12 @@ export const CANVAS_TOOL_SPECS: ToolDefinition[] = [{
   id: 'design_canvas_widget',
   name: 'design_canvas_widget',
   displayName: 'Canvas widget: save',
-  description: 'Save a design for the free-form home-screen widget (call canvas_widget_show first for the format), or reset it to the starting design.',
+  description: 'Save a design for the free-form home-screen widget (call canvas_widget_show first for the format) and keep it as a named layout in the widget library for preview and editing, or reset it to the starting design.',
   icon: 'layout',
   parameters: {
     action: { type: 'string', description: 'set or reset', enum: ['set', 'reset'], required: true },
     design: { type: 'string', description: 'For set: the whole design as JSON' },
+    name: { type: 'string', description: 'For set: optional layout name to save under in the widget library; uses the design name when left out' },
   },
 }];
 
@@ -104,6 +106,14 @@ export async function runCanvasTool(args: Record<string, unknown>): Promise<stri
   if (action !== 'check' && action !== 'set') return 'Use show, check or apps with canvas_widget_show, set or reset with design_canvas_widget.';
   const parsed = parse(args.design);
   if (!parsed.design) return parsed.error ?? 'No design given.';
-  if (action === 'set') store.setDesign(parsed.design);
-  return report(parsed.design, parsed.issues, action === 'set');
+  if (action === 'set') {
+    store.setDesign(parsed.design);
+    // A widget the model made is kept as a saved layout too, so the person can preview and edit it later in Widget Studio.
+    const rawName = typeof args.name === 'string' && args.name.trim() ? args.name : parsed.design.name;
+    const clean = rawName.replace(/\s+/g, ' ').trim().slice(0, 40);
+    const problem = useCanvasLibrary.getState().save(clean, parsed.design);
+    const text = await report(parsed.design, parsed.issues, true);
+    return problem ? `${text}\nCould not save the layout: ${problem}` : `${text}\nSaved in your widgets as "${clean}".`;
+  }
+  return report(parsed.design, parsed.issues, false);
 }

@@ -16,15 +16,15 @@ export interface ScreenRequirement {
 
 /** Screens with no platform-only requirement: the core UI works the same on Android, Windows and the web. */
 export const CORE_SCREENS: readonly string[] = [
-  'About', 'AboutYou', 'AccountingImport', 'AgentActivity', 'AgentEdit', 'AgentsTab',
+  'About', 'AboutYou', 'AccountingImport', 'AgentActivity', 'AgentEdit', 'AgentsTab', 'AndroidAgentMode',
   'Appearance', 'Approvals', 'Artifacts', 'ArtifactsTab', 'AskDocument', 'AskNotes',
   'AssistantAccess', 'BackgroundSettings', 'BackupServers', 'BriefTab', 'BriefingPaper', 'Channels',
-  'Chat', 'ChatsTab', 'CodePreview', 'CodeSandbox', 'CodeWorkspace', 'CodingRules',
+  'Chat', 'ChatsTab', 'CodePreview', 'CodeSandbox', 'CodeWorkspace', 'CodingRules', 'ConnectionsAutomation',
   'CompassTab', 'Compose', 'CpaExam', 'CpaPrep', 'Crossword', 'Currency',
-  'DailyBrief', 'DeviceInfo', 'DocumentPreview', 'DocumentsWorkspace', 'DownloadManager', 'DrugReference',
+  'DailyBrief', 'DeviceInfo', 'DocumentPreview', 'DocumentsData', 'DocumentsWorkspace', 'DownloadManager', 'DrugReference',
   'EmergencyTab', 'FieldCalc', 'FieldGuides', 'FolderHelper', 'Formula', 'Gallery',
-  'GameSheets', 'GitHub', 'Help', 'Home', 'HomeTab', 'Hooks', 'HowTo',
-  'Jobs', 'Journal', 'Knowledge', 'KnowledgeBase', 'Language', 'LanguageTab',
+  'FilesFolders', 'GameSheets', 'GitHub', 'Help', 'Home', 'HomeTab', 'Hooks', 'HowTo',
+  'Jobs', 'Journal', 'Knowledge', 'KnowledgeBase', 'KnowledgeLibrary', 'Language', 'LanguageTab', 'Learn', 'LearningMemory',
   'Learning', 'LearningPath', 'LearningReliability', 'Lesson', 'LessonCards', 'LibraryTab',
   'Listening', 'LiteratureReview', 'LongRun', 'Main', 'Maps', 'McpServers',
   'MemoryCenter', 'MemoryProvider', 'ModelDownload', 'ModelHub', 'ModelManager', 'ModelSettings',
@@ -35,11 +35,11 @@ export const CORE_SCREENS: readonly string[] = [
   'QualityChecklist', 'QuickAnswer', 'Radio', 'RecorderTab', 'RecordingDetail', 'RemoteServers',
   'ResumeTools', 'Roundtable', 'Rubric', 'SandboxBackend', 'ScoreEditor', 'Search',
   'SecuritySettings', 'SelfCheck', 'Settings', 'SettingsTab', 'Share', 'Skills', 'SshHosts',
-  'Statistics', 'StorageSettings', 'Study', 'SurvivalManual', 'SurvivalTab', 'TaskCenter',
+  'Statistics', 'StorageSettings', 'Study', 'SurvivalManual', 'SurvivalTab', 'SyncConflict', 'TaskCenter',
   'TasksTab', 'TeachBack', 'TeachList', 'TeamDetail', 'Teams', 'TimeCapsule',
   'ToolAudit', 'Tools', 'ToolsLibrary', 'ToolsTab', 'TopicBoard', 'TopicSquare',
   'Topics', 'Trip', 'VacationBasics', 'VacationGame', 'Watchers', 'Widget',
-  'WordBook', 'WordSearch', 'WorkCenter', 'Workflows',
+  'UsageDetails', 'WordBook', 'WordSearch', 'WorkCenter', 'Workflows',
 ];
 
 const CORE: ScreenRequirement = Object.freeze({ operations: [] });

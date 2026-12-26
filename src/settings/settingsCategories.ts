@@ -47,6 +47,8 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     nameField: true,
     items: [
       { icon: 'database', title: 'Memory and knowledge', desc: 'What is remembered, where it came from, and which chats can use it', screen: 'MemoryCenter' },
+      { icon: 'book-open', title: 'Learning & memory hub', desc: 'AI learning history and Teach the AI in one place', screen: 'LearningMemory' },
+      { icon: 'book-open', title: 'Knowledge & library', desc: 'Knowledge base and offline library in one place', screen: 'KnowledgeLibrary' },
       { icon: 'cloud', title: 'Memory provider', desc: 'Store and recall facts on this device, Mem0, Supermemory or your own memory server', screen: 'MemoryProvider' },
       { icon: 'user', title: 'About you', desc: 'Your details, standing instructions, saved memories, and web form autofill', screen: 'AboutYou' },
       { icon: 'bookmark', title: 'Pinned', desc: 'Answers you pinned from any chat, in one place', screen: 'Pins' },
@@ -61,9 +63,8 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     items: [
       { icon: 'grid', title: 'Tools library', desc: 'Every tool and app, with favorites and pins', screen: 'ToolsLibrary' },
       { icon: 'search', title: 'Tools & Web Search', desc: 'Search provider (SearXNG, DuckDuckGo, Exa, Parallel, Tavily) and the tools agents may use', screen: 'Tools' },
-      { icon: 'plug', title: 'MCP tool servers', desc: 'Connect tool servers from other apps (MCP): list their tools and let the AI call them, with your yes each time', screen: 'McpServers' },
+      { icon: 'plug', title: 'Connections & automation', desc: 'MCP servers, APIs and hooks in one place, grouped by free, key needed, sign-in and local', screen: 'ConnectionsAutomation' },
       { icon: 'zap', title: 'Skills', desc: 'Reusable instructions in the SKILL.md format: import, switch on or off, call with /name', screen: 'Skills' },
-      { icon: 'anchor', title: 'Hooks', desc: 'Run a shell command before or after a tool call, or when a chat starts or ends', screen: 'Hooks' },
       { icon: 'box', title: 'Code sandbox', desc: 'Choose the built-in sandbox, Docker on Windows or a saved SSH host for run_code', screen: 'SandboxBackend' },
       { icon: 'terminal', title: 'SSH hosts', desc: 'Saved remote computers with key or password login, SSH commands and SFTP file transfer', screen: 'SshHosts' },
     ],
@@ -86,7 +87,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     description: 'Locks, device access and privacy guides.',
     items: [
       { icon: 'lock', title: 'Security', desc: 'Passphrase and app lock', screen: 'SecuritySettings' },
-      { icon: 'shield', title: 'Assistant settings', desc: 'Reminders and tips, requested Android permissions and assistant device access', screen: 'AssistantAccess' },
+      { icon: 'shield', title: 'Shelly settings', desc: 'Reminders and tips, requested Android permissions and Shelly device access', screen: 'AssistantAccess' },
       { icon: 'help-circle', title: 'Help and privacy', desc: 'Short guides, what stays on your device, and how to get help', screen: 'Help' },
     ],
   },
@@ -98,7 +99,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     performanceCards: true,
     items: [
       { icon: 'hard-drive', title: 'Storage', desc: 'Models and data usage', screen: 'StorageSettings' },
-      { icon: 'git-merge', title: 'Sync conflicts', desc: 'Choose which version to keep when two devices changed the same chat, project or agent', screen: 'StorageSettings', params: { section: 'conflicts' }, keywords: 'sync conflicts keep both versions two devices nearby backup forked copy duplicate merge resolve conflict' },
+      { icon: 'git-merge', title: 'Sync conflicts', desc: 'Compare two versions side by side and choose which to keep or merge', screen: 'SyncConflict', keywords: 'sync conflicts keep both versions two devices nearby backup forked copy duplicate merge resolve conflict' },
       { icon: 'save', title: 'Backup & sync', desc: 'Back up and restore; sync with nearby devices', screen: 'Backup', keywords: 'backup restore sync nearby devices conflicts' },
     ],
   },
@@ -136,6 +137,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     icon: 'activity',
     description: 'Self-checks and the record of tools the agents ran.',
     items: [
+      { icon: 'eye', title: 'Show AI usage details', desc: 'Show or hide token counts, speed, reply time, backend and test details in chat', screen: 'UsageDetails', keywords: 'showGenerationDetails show generation details tokens tok/s speed reply time backend gpu npu probes context diagnostics performance normal chat clean' },
       { icon: 'check-circle', title: 'Self-check', desc: 'Test what works on this device, and see backup, sync, storage and model fit', screen: 'SelfCheck' },
       { icon: 'clipboard', title: 'Tool activity', desc: 'Which tools agents ran, when, and what they returned', screen: 'ToolAudit' },
     ],
@@ -150,7 +152,7 @@ export const SETTINGS_SHORTCUTS: SettingsItem[] = [
   { icon: 'download', title: 'Download or browse models', desc: 'Open Discover in the Models hub to find text, image, voice and transcription models', screen: 'ModelHub', params: { tab: 'discover' }, keywords: 'download model get model browse models add model text image voice transcription' },
   { icon: 'package', title: 'Installed models and files', desc: 'Open Installed in the Models hub to load, test, move or delete models', screen: 'ModelHub', params: { tab: 'installed' }, keywords: 'installed models my models storage delete model sd card model manager load model unload memory' },
   { icon: 'wifi', title: 'Use Ollama or LM Studio', desc: 'Open Providers in the Models hub to connect a remote model server', screen: 'ModelHub', params: { tab: 'providers' }, keywords: 'use ollama lm studio remote model server provider api key network connect remote' },
-  { icon: 'repeat', title: 'Backup servers for remote models', desc: 'Open Backups in the Models hub to add a fallback remote server or API key', screen: 'ModelHub', params: { tab: 'backup' }, keywords: 'backup servers fallback server rotate api key remote backup model' },
+  { icon: 'repeat', title: 'Failover and API keys for remote models', desc: 'Open Failover & API keys in the Models hub to add a fallback remote server or key pool', screen: 'ModelHub', params: { tab: 'backup' }, keywords: 'backup servers failover fallback server rotate api key remote backup model' },
   { icon: 'sliders', title: 'Advanced model and performance settings', desc: 'Open Performance in the Models hub for generation, context, GPU and speed tuning', screen: 'ModelHub', params: { tab: 'performance' }, keywords: 'model settings performance generation context gpu threads temperature speed tuning advanced' },
   { icon: 'phone', title: 'Voice, speech and calls', desc: 'Set up voice replies, speech input and hands-free calls', screen: 'CallSetup', keywords: 'voice speech text to speech tts talk call microphone' },
   { icon: 'camera', title: 'OCR, receipts and text from images', desc: 'Find the receipt and image text tools in the Tools library', screen: 'ToolsLibrary', keywords: 'ocr receipt scan scan photo image text reader read receipt' },
@@ -166,6 +168,12 @@ export const SETTINGS_PLACES: SettingsItem[] = [
   { icon: 'check-square', title: 'Approvals', desc: 'Drafts and actions waiting for your yes. Open Work to review them.', screen: 'Approvals' },
   { icon: 'folder', title: 'Projects', desc: 'Project workspaces and their files. Open Projects to see them.', screen: 'ProjectsTab' },
   { icon: 'code', title: 'Code workspace', desc: 'Coding rules, the editor and GitHub steps in the code workspace.', screen: 'CodeWorkspace' },
+  { icon: 'book', title: 'Learn hub', desc: 'Study planner, exam prep, tutor, practice and travel languages.', screen: 'Learn' },
+  { icon: 'folder', title: 'Files & folders', desc: 'Files helper and folder helper in one hub.', screen: 'FilesFolders' },
+  { icon: 'file-text', title: 'Documents & data', desc: 'Documents, document editor, CSV editor and previews in one hub.', screen: 'DocumentsData' },
+  { icon: 'plug', title: 'MCP tool servers', desc: 'Connect tool servers from other apps (MCP). Also in Connections & automation.', screen: 'McpServers' },
+  { icon: 'anchor', title: 'Hooks', desc: 'Run a shell command before or after a tool call. Also in Connections & automation.', screen: 'Hooks' },
+  { icon: 'smartphone', title: 'Android agent mode', desc: 'Agent jobs on this phone with progress, checkpoints, Stop and Resume, and honest limits.', screen: 'AndroidAgentMode' },
   { icon: 'activity', title: 'Work center', desc: 'Running, waiting and finished work. Open Work to review it.', screen: 'WorkCenter' },
   { icon: 'list', title: 'Tasks', desc: 'Scheduled and running device jobs. Open Work or Scheduled tasks to see them.', screen: 'TaskCenter' },
   { icon: 'eye', title: 'Watchers', desc: 'Pages, repos and channels that Atlantis watches. Open Work to see them.', screen: 'Watchers' },
@@ -197,7 +205,7 @@ const MODEL_HUB_ROUTE_LABELS: Record<string, string> = {
   MyModels: 'Models > Installed',
   ModelsTab: 'Models > Discover',
   RemoteServers: 'Models > Providers',
-  BackupServers: 'Models > Backups',
+  BackupServers: 'Models > Failover & API keys',
   ModelSettings: 'Models > Performance',
 };
 

@@ -26,6 +26,47 @@ const HOST_APPROVAL = Symbol('atlas.screen.hostApproval');
 const STALE_LOOK_ERROR = 'The last look is more than 10 seconds old. Look at the screen again first.';
 const INTERACTIVE_TYPES = new Set(['Button', 'MenuItem', 'ListItem', 'Tab', 'TabItem', 'Hyperlink', 'Edit', 'ComboBox', 'CheckBox', 'RadioButton', 'Slider', 'SplitButton', 'TreeItem', 'DataItem']);
 
+/** Windows' own secure surfaces (UAC, sign-in, security prompts). Atlantis never sends input to them. */
+const PROTECTED_TITLE = /\b(user account control|administrator permission|windows security|security options|sign in to your|credential prompt|change your password)\b/i;
+const PROTECTED_PROCESSES = new Set(['consent', 'logonui', 'winlogon', 'credentialuibroker', 'lsass']);
+const PROTECTED_WINDOW_ERROR = 'This window is protected by Windows (for example a UAC prompt or sign-in screen). Atlantis cannot click or type in it. Ask the person to use it by hand, then look again.';
+
+function protectedWindow(state) {
+  if (!state || typeof state !== 'object') return false;
+  const process = String(state.process || '').toLowerCase().replace(/\.exe$/, '');
+  return PROTECTED_TITLE.test(String(state.window || '')) || PROTECTED_PROCESSES.has(process);
+}
+
+function assertControllable(state) {
+  if (protectedWindow(state)) throw new Error(PROTECTED_WINDOW_ERROR);
+}
+
+function sameMonitorList(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return true;
+  if (a.length !== b.length) return false;
+  const key = (m) => [Math.round(Number(m.x)), Math.round(Number(m.y)), Math.round(Number(m.w)), Math.round(Number(m.h)), m.primary === true ? 1 : 0].join(',');
+  const left = a.map(key).sort();
+  const right = b.map(key).sort();
+  return left.every((value, i) => value === right[i]);
+}
+
+function sameDisplays(before, live) {
+  if (!Array.isArray(before) || !before.length || !Array.isArray(live) || !live.length) return true;
+  if (before.length !== live.length) return false;
+  return before.every((old) => {
+    const now = live.find((d) => String(d.id) === String(old.id));
+    if (!now) return false;
+    const oldScale = Number(old.scaleFactor ?? old.dpi ?? 0);
+    const nowScale = Number(now.scaleFactor ?? now.dpi ?? 0);
+    if (Math.abs(oldScale - nowScale) > 0.001) return false;
+    const oldP = old.physical || old.displayPhysical;
+    const nowP = now.physical || now.displayPhysical;
+    if (oldP && nowP && !sameRect(oldP, nowP)) return false;
+    if (old.boundsDip && now.boundsDip && !sameRect(old.boundsDip, now.boundsDip)) return false;
+    return true;
+  });
+}
+
 /** Adds the private host symbol to a request that the trusted main process already checked and approved. */
 function hostRequest(req) {
   const out = { ...(req && typeof req === 'object' ? req : {}) };
@@ -62,6 +103,8 @@ $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
 $h = [AtlasM]::GetForegroundWindow()
 $procId = [uint32]0
 [void][AtlasM]::GetWindowThreadProcessId($h, [ref]$procId)
+$pname = ''
+try { $pname = [string](Get-Process -Id $procId -ErrorAction Stop).ProcessName } catch { $pname = '' }
 $wr = [AtlasM]::WindowRect($h)
 $wb = @{ x = $wr[0]; y = $wr[1]; w = ($wr[2] - $wr[0]); h = ($wr[3] - $wr[1]) }
 $root = [System.Windows.Automation.AutomationElement]::FromHandle($h)
@@ -83,11 +126,11 @@ foreach ($e in $all) {
   if ($r.IsEmpty -or $r.Width -lt 2 -or $r.Height -lt 2) { continue }
   $t = $c.ControlType.ProgrammaticName -replace 'ControlType\\.', ''
   if (-not $c.Name -and $t -notin @('Edit','Button','ComboBox','CheckBox')) { continue }
-  [void]$els.Add([pscustomobject]@{ name = [string]$c.Name; type = $t; automationId = [string]$c.AutomationId; className = [string]$c.ClassName; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; enabled = [bool]$c.IsEnabled })
+  [void]$els.Add([pscustomobject]@{ name = [string]$c.Name; type = $t; automationId = [string]$c.AutomationId; className = [string]$c.ClassName; password = [bool]$c.IsPassword; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; enabled = [bool]$c.IsEnabled })
 }
 $wins = Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -First 30 | ForEach-Object { [pscustomobject]@{ app = $_.ProcessName; title = $_.MainWindowTitle; hwnd = [int64]$_.MainWindowHandle } }
 $mons = [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { [pscustomobject]@{ deviceName = [string]$_.DeviceName; primary = [bool]$_.Primary; x = [int]$_.Bounds.X; y = [int]$_.Bounds.Y; w = [int]$_.Bounds.Width; h = [int]$_.Bounds.Height } }
-[pscustomobject]@{ window = [string]$root.Current.Name; hwnd = [int64]$h; processId = [int64]$procId; hung = [bool][AtlasM]::IsHungAppWindow($h); windowBounds = $wb; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; monitors = @($mons); elements = @($els); focused = $focused; windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
+[pscustomobject]@{ window = [string]$root.Current.Name; hwnd = [int64]$h; processId = [int64]$procId; process = $pname; hung = [bool][AtlasM]::IsHungAppWindow($h); windowBounds = $wb; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; monitors = @($mons); elements = @($els); focused = $focused; windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
 
 /** Moves the mouse to the point and presses the button (once or twice). */
 const CLICK_SCRIPT = `${DPI}
@@ -226,6 +269,7 @@ function windowTarget(look, req, now = Date.now()) {
 function clickTarget(look, req, now = Date.now()) {
   if (!look) throw new Error('Look at the screen first (screen_look), then click.');
   if (now - look.at > LOOK_MAX_AGE_MS) throw new Error(STALE_LOOK_ERROR);
+  assertControllable(look);
   let x;
   let y;
   let label;
@@ -286,9 +330,16 @@ function elementAtPoint(look, x, y) {
  * Compares a fresh UI Automation read with the look and the chosen target. Refuses a different foreground window,
  * process, title, focus, monitor layout, moved/resized/missing control, covering control or hung window.
  */
-function verifyFreshObservation(current, fresh, target, point) {
+function verifyFreshObservation(current, fresh, target, point, liveDisplays) {
   if (!fresh || typeof fresh !== 'object') throw new Error('The screen state could not be read before the action. Look at the screen again first.');
+  if (protectedWindow(current) || protectedWindow(fresh)) throw new Error(PROTECTED_WINDOW_ERROR);
   if (fresh.hung === true) throw new Error('The active window is not responding. Wait and look at the screen again.');
+  if (Array.isArray(current.monitors) && Array.isArray(fresh.monitors) && !sameMonitorList(current.monitors, fresh.monitors)) {
+    throw new Error('The monitor layout changed since the last look. Look at the screen again first.');
+  }
+  if (!sameDisplays(current.displays || (current.display ? [current.display] : undefined), liveDisplays)) {
+    throw new Error('The monitor position, size or display scale (DPI) changed since the last look. Look at the screen again first.');
+  }
   if (String(fresh.window || '') !== String(current.window || '')) throw new Error('The active window title changed since the last look. Look at the screen again first.');
   if (Number(fresh.hwnd) !== Number(current.hwnd)) throw new Error('The active window changed since the last look. Look at the screen again first.');
   if (current.processId !== undefined && fresh.processId !== undefined && Number(fresh.processId) !== Number(current.processId)) {
@@ -323,7 +374,7 @@ function verifyFreshObservation(current, fresh, target, point) {
   }
 }
 
-function create({ run = runPs, capture, isEnabled = () => false } = {}) {
+function create({ run = runPs, capture, isEnabled = () => false, receipts = null, getDisplays = null } = {}) {
   let look = null;
   let obsCount = 0;
   const guard = (req) => {
@@ -331,137 +382,245 @@ function create({ run = runPs, capture, isEnabled = () => false } = {}) {
     if (req.approved === true || req.enabled === true) throw new Error('Screen requests must not carry renderer approval or enable flags.');
     if (typeof isEnabled === 'function' && isEnabled() !== true) throw new Error('Screen control is off. Turn it on under Coding rules first.');
   };
-  const checkObservation = (req) => {
-    if (!req || req.observationId === undefined || req.observationId === null || req.observationId === '') return;
-    if (!look || String(req.observationId) !== look.observationId) throw new Error('The screen changed since that look. Look at the screen again first.');
+  // Every action needs the id of the current look. A missing id is refused as firmly as an old one.
+  const checkObservation = (req, required = true) => {
+    if (!look) {
+      if (required || (req?.observationId !== undefined && req?.observationId !== null && req?.observationId !== '')) {
+        throw new Error('Look at the screen first (screen_look) so the action has a current observation.');
+      }
+      return;
+    }
+    const id = req?.observationId;
+    if (id === undefined || id === null || id === '') {
+      if (required) throw new Error('Look at the screen first (screen_look) so the action has a current observation.');
+      return;
+    }
+    if (String(id) !== look.observationId) throw new Error('The screen changed since that look. Look at the screen again first.');
   };
   const readFresh = async () => lastJson(await run(LOOK_SCRIPT, {}, { timeoutMs: 30000 }));
+  const nowDisplays = async () => {
+    if (typeof getDisplays !== 'function') return undefined;
+    try { return await Promise.resolve(getDisplays()); } catch { return undefined; }
+  };
   const requireFresh = async (current, target, point) => {
     const fresh = await readFresh();
-    verifyFreshObservation(current, fresh, target, point);
+    verifyFreshObservation(current, fresh, target, point, await nowDisplays());
     return fresh;
+  };
+  const stateSummary = (state, previous) => {
+    if (!state || typeof state !== 'object') return { available: false, reason: 'The screen state could not be read after the action.' };
+    const focusKey = (s) => `${s?.type || ''}|${s?.name || ''}|${s?.automationId || ''}`;
+    return {
+      available: true,
+      window: String(state.window || ''),
+      hwnd: state.hwnd,
+      processId: state.processId,
+      focused: state.focused ? { name: state.focused.name, type: state.focused.type, automationId: state.focused.automationId } : null,
+      windowCount: Array.isArray(state.windows) ? state.windows.length : 0,
+      titleChanged: String(state.window || '') !== String(previous?.window || ''),
+      focusChanged: focusKey(state.focused) !== focusKey(previous?.focused),
+      protectedWindow: protectedWindow(state),
+    };
+  };
+  // Read the screen again after a change. This proves the state that followed the action; it does not replace a new look.
+  const readAfter = async (current) => {
+    try { return stateSummary(await readFresh(), current); }
+    catch (error) { return { available: false, reason: String(error && error.message || error) }; }
+  };
+  const record = (action, req, before, outcome) => {
+    if (!receipts || typeof receipts.record !== 'function') return;
+    try {
+      receipts.record({
+        action, ok: outcome.ok === true,
+        observationId: outcome.result?.observationId || req?.observationId || before?.observationId,
+        ...(outcome.error ? { error: outcome.error } : {}),
+        request: req,
+        ...(outcome.result !== undefined ? { result: outcome.result } : {}),
+        ...(outcome.afterState !== undefined ? { afterState: outcome.afterState } : {}),
+        screenshot: outcome.result?.image || before?.image || null,
+      });
+    } catch { /* receipts must never break an approved action */ }
+  };
+  // Runs one action and writes its receipt, whether it succeeded or failed. One observation ids per action is kept.
+  const recorded = async (action, req, fn) => {
+    const before = look;
+    try {
+      const result = await fn();
+      record(action, req, before, { ok: true, result, afterState: result?.after });
+      return result;
+    } catch (error) {
+      record(action, req, before, { ok: false, error: String(error && error.message || error) });
+      throw error;
+    }
   };
   const controller = {
     async look(req) {
-      guard(req);
-      const data = lastJson(await run(LOOK_SCRIPT, {}, { timeoutMs: 30000 }));
-      const base = { ...data, observationId: `obs-${Date.now()}-${++obsCount}`, elements: Array.isArray(data.elements) ? data.elements : [], windows: Array.isArray(data.windows) ? data.windows : [], at: Date.now() };
-      const image = capture ? await capture(base).catch(() => null) : null;
-      let display = null;
-      if (image) {
-        try {
-          display = screenGeometry.describeCapture(image);
-          screenGeometry.assertMeasuredProvenance(display);
-        } catch (error) {
-          look = null;
-          throw error;
+      return recorded('screen:look', req, async () => {
+        guard(req);
+        const data = lastJson(await run(LOOK_SCRIPT, {}, { timeoutMs: 30000 }));
+        const isProtected = protectedWindow(data);
+        const base = {
+          ...data, ...(isProtected ? { protected: true, protectedReason: PROTECTED_WINDOW_ERROR } : {}),
+          observationId: `obs-${Date.now()}-${++obsCount}`, elements: Array.isArray(data.elements) ? data.elements : [],
+          windows: Array.isArray(data.windows) ? data.windows : [], at: Date.now(),
+        };
+        const image = capture ? await capture(base).catch(() => null) : null;
+        let display = null;
+        if (image) {
+          try {
+            display = screenGeometry.describeCapture(image);
+            screenGeometry.assertMeasuredProvenance(display);
+          } catch (error) {
+            look = null;
+            throw error;
+          }
         }
-      }
-      let displayAgreement = null;
-      if (image && Array.isArray(data.monitors) && data.monitors.length) {
-        displayAgreement = screenGeometry.compareMonitorRects({ electronDisplays: image.displays || [], osDisplays: data.monitors });
-        if (displayAgreement.status === 'mismatch') {
-          look = null;
-          throw new Error('Windows reports a different monitor layout than the app. Look at the screen again first.');
+        let displayAgreement = null;
+        if (image && Array.isArray(data.monitors) && data.monitors.length) {
+          displayAgreement = screenGeometry.compareMonitorRects({ electronDisplays: image.displays || [], osDisplays: data.monitors });
+          if (displayAgreement.status === 'mismatch') {
+            look = null;
+            throw new Error('Windows reports a different monitor layout than the app. Look at the screen again first.');
+          }
         }
-      }
-      const displays = image && Array.isArray(image.displays) && image.displays.length ? image.displays : undefined;
-      look = { ...base, ...(display ? { display } : {}), ...(displays ? { displays } : {}), ...(displayAgreement ? { displayAgreement } : {}) };
-      return { ...look, image };
+        const displays = image && Array.isArray(image.displays) && image.displays.length ? image.displays : undefined;
+        look = { ...base, ...(display ? { display } : {}), ...(displays ? { displays } : {}), ...(displayAgreement ? { displayAgreement } : {}) };
+        return { ...look, image };
+      });
     },
     async launch(req) {
-      guard(req);
-      checkObservation(req);
-      const target = launchTarget(req);
-      lastJson(await run(LAUNCH_SCRIPT, { target }, { timeoutMs: 20000 }));
-      look = null; // a new window may cover the screen: the next click needs a fresh look
-      return { launched: target };
+      return recorded('screen:launch', req, async () => {
+        guard(req);
+        checkObservation(req, false);
+        assertControllable(look);
+        const target = launchTarget(req);
+        lastJson(await run(LAUNCH_SCRIPT, { target }, { timeoutMs: 20000 }));
+        const after = await readAfter(look);
+        look = null; // a new window may cover the screen: the next click needs a fresh look
+        return { launched: target, observationRequired: true, after };
+      });
     },
     async focus(req) {
-      guard(req);
-      checkObservation(req);
-      const win = windowTarget(look, req);
-      lastJson(await run(FOCUS_SCRIPT, { hwnd: win.hwnd }, { timeoutMs: 15000 }));
-      look = null; // the screen changed to another window
-      return { focused: win.title, app: win.app };
+      return recorded('screen:focus', req, async () => {
+        guard(req);
+        checkObservation(req);
+        const current = look;
+        assertControllable(current);
+        const win = windowTarget(current, req);
+        const fresh = await requireFresh(current, null, null);
+        const stillOpen = Array.isArray(fresh.windows) && fresh.windows.length
+          ? fresh.windows.find((w) => Number(w.hwnd) === Number(win.hwnd))
+          : null;
+        if (Array.isArray(fresh.windows) && fresh.windows.length && !stillOpen) {
+          throw new Error(`The window "${win.title}" is no longer open. Look at the screen again first.`);
+        }
+        lastJson(await run(FOCUS_SCRIPT, { hwnd: win.hwnd }, { timeoutMs: 15000 }));
+        const after = await readAfter(current);
+        look = null; // the screen changed to another window
+        const foregroundVerified = after.available === true && Number(after.hwnd) === Number(win.hwnd);
+        if (after.available && !foregroundVerified) {
+          throw new Error(`Windows did not bring "${win.title}" to the front. Click it yourself, then look again.`);
+        }
+        return { focused: win.title, app: win.app, foregroundVerified, observationRequired: true, after };
+      });
     },
     async wait(req) {
-      guard(req);
-      const seconds = req.seconds === undefined || req.seconds === null || req.seconds === '' ? 1 : Number(req.seconds);
-      if (!Number.isFinite(seconds) || seconds < 0 || seconds > 10) throw new Error('seconds must be from 0 to 10.');
-      const ms = Math.round(seconds * 1000);
-      if (ms > 0) lastJson(await run(WAIT_SCRIPT, { ms }, { timeoutMs: 15000 }));
-      return { seconds };
+      return recorded('screen:wait', req, async () => {
+        guard(req);
+        const seconds = req.seconds === undefined || req.seconds === null || req.seconds === '' ? 1 : Number(req.seconds);
+        if (!Number.isFinite(seconds) || seconds < 0 || seconds > 10) throw new Error('seconds must be from 0 to 10.');
+        const ms = Math.round(seconds * 1000);
+        if (ms > 0) lastJson(await run(WAIT_SCRIPT, { ms }, { timeoutMs: 15000 }));
+        return { seconds };
+      });
     },
     async click(req) {
-      guard(req);
-      checkObservation(req);
-      const current = look;
-      const t = clickTarget(current, req);
-      const byElement = req.element !== undefined && req.element !== null && req.element !== '';
-      const target = byElement ? current.elements[Number(req.element) - 1] : elementAtPoint(current, t.x, t.y);
-      await requireFresh(current, target, byElement ? null : { x: t.x, y: t.y });
-      lastJson(await run(CLICK_SCRIPT, { x: t.x, y: t.y, button: t.button, times: t.times, hwnd: current.hwnd, screen: current.screen, display: current.display?.physical }));
-      look = null; // the screen has changed: the next click needs a fresh look
-      return { clicked: t.label, x: t.x, y: t.y, button: t.button, times: t.times, observationRequired: true };
+      return recorded('screen:click', req, async () => {
+        guard(req);
+        checkObservation(req);
+        const current = look;
+        const t = clickTarget(current, req);
+        const byElement = req.element !== undefined && req.element !== null && req.element !== '';
+        const target = byElement ? current.elements[Number(req.element) - 1] : elementAtPoint(current, t.x, t.y);
+        await requireFresh(current, target, byElement ? null : { x: t.x, y: t.y });
+        lastJson(await run(CLICK_SCRIPT, { x: t.x, y: t.y, button: t.button, times: t.times, hwnd: current.hwnd, screen: current.screen, display: current.display?.physical }));
+        const after = await readAfter(current);
+        look = null; // the screen has changed: the next click needs a fresh look
+        return { clicked: t.label, x: t.x, y: t.y, button: t.button, times: t.times, observationRequired: true, after };
+      });
     },
     async scroll(req) {
-      guard(req);
-      checkObservation(req);
-      const direction = req.direction === 'up' ? 'up' : req.direction === 'down' ? 'down' : null;
-      if (!direction) throw new Error('Say up or down.');
-      const times = req.times === undefined || req.times === null || req.times === '' ? 3 : Number(req.times);
-      if (!Number.isInteger(times) || times < 1 || times > 20) throw new Error('times must be a whole number from 1 to 20.');
-      const current = look;
-      let x;
-      let y;
-      let target = null;
-      if (req.x !== undefined || req.y !== undefined) {
-        const t = clickTarget(current, { x: req.x, y: req.y });
-        x = t.x;
-        y = t.y;
-        target = elementAtPoint(current, x, y);
-      }
-      await requireFresh(current, target, target ? { x, y } : null);
-      lastJson(await run(SCROLL_SCRIPT, { x, y, times, delta: direction === 'up' ? 120 : 4294967176, hwnd: current?.hwnd, screen: current?.screen, display: current?.display?.physical }));
-      look = null; // the content may have moved: the next action needs a fresh look
-      return { scrolled: direction, times, observationRequired: true };
+      return recorded('screen:scroll', req, async () => {
+        guard(req);
+        checkObservation(req);
+        const direction = req.direction === 'up' ? 'up' : req.direction === 'down' ? 'down' : null;
+        if (!direction) throw new Error('Say up or down.');
+        const times = req.times === undefined || req.times === null || req.times === '' ? 3 : Number(req.times);
+        if (!Number.isInteger(times) || times < 1 || times > 20) throw new Error('times must be a whole number from 1 to 20.');
+        const current = look;
+        let x;
+        let y;
+        let target = null;
+        if (req.x !== undefined || req.y !== undefined) {
+          const t = clickTarget(current, { x: req.x, y: req.y });
+          x = t.x;
+          y = t.y;
+          target = elementAtPoint(current, x, y);
+        }
+        await requireFresh(current, target, target ? { x, y } : null);
+        lastJson(await run(SCROLL_SCRIPT, { x, y, times, delta: direction === 'up' ? 120 : 4294967176, hwnd: current?.hwnd, screen: current?.screen, display: current?.display?.physical }));
+        const after = await readAfter(current);
+        look = null; // the content may have moved: the next action needs a fresh look
+        return { scrolled: direction, times, observationRequired: true, after };
+      });
     },
     async drag(req) {
-      guard(req);
-      checkObservation(req);
-      const current = look;
-      const from = clickTarget(current, { x: req.fromX, y: req.fromY });
-      const to = clickTarget(current, { x: req.toX, y: req.toY });
-      await requireFresh(current, null, null);
-      lastJson(await run(DRAG_SCRIPT, { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, hwnd: current.hwnd, screen: current.screen, display: current.display?.physical }));
-      look = null; // the screen has changed: the next action needs a fresh look
-      return { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, observationRequired: true };
+      return recorded('screen:drag', req, async () => {
+        guard(req);
+        checkObservation(req);
+        const current = look;
+        const from = clickTarget(current, { x: req.fromX, y: req.fromY });
+        const to = clickTarget(current, { x: req.toX, y: req.toY });
+        await requireFresh(current, null, null);
+        lastJson(await run(DRAG_SCRIPT, { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, hwnd: current.hwnd, screen: current.screen, display: current.display?.physical }));
+        const after = await readAfter(current);
+        look = null; // the screen has changed: the next action needs a fresh look
+        return { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, observationRequired: true, after };
+      });
     },
     async type(req) {
-      guard(req);
-      checkObservation(req);
-      const text = String(req.text ?? '');
-      if (!text) throw new Error('Nothing to type.');
-      if (text.length > MAX_TYPE) throw new Error(`That is more than ${MAX_TYPE} characters. Type it in parts.`);
-      const current = look;
-      if (!current) throw new Error('Look at the screen first (screen_look), then type.');
-      await requireFresh(current, null, null);
-      lastJson(await run(KEYS_SCRIPT, { keys: literalKeys(text) }));
-      look = null; // typed text can change the window: the next action needs a fresh look
-      return { typed: text.length, observationRequired: true };
+      return recorded('screen:type', req, async () => {
+        guard(req);
+        checkObservation(req);
+        const text = String(req.text ?? '');
+        if (!text) throw new Error('Nothing to type.');
+        if (text.length > MAX_TYPE) throw new Error(`That is more than ${MAX_TYPE} characters. Type it in parts.`);
+        const current = look;
+        if (!current) throw new Error('Look at the screen first (screen_look), then type.');
+        if (current.focused?.password === true) throw new Error('That field is a password field. Atlantis never types a password; ask the person to type it themselves.');
+        const fresh = await readFresh();
+        if (fresh?.focused?.password === true) throw new Error('That field is a password field. Atlantis never types a password; ask the person to type it themselves.');
+        verifyFreshObservation(current, fresh, null, null, await nowDisplays());
+        lastJson(await run(KEYS_SCRIPT, { keys: literalKeys(text) }));
+        const after = await readAfter(current);
+        look = null; // typed text can change the window: the next action needs a fresh look
+        return { typed: text.length, observationRequired: true, after };
+      });
     },
     async key(req) {
-      guard(req);
-      checkObservation(req);
-      const keys = comboKeys(req.combo);
-      if (!keys) throw new Error(`"${req.combo}" is not a key Atlas presses. Use Enter, Tab, Esc, arrows, F1 to F12, or ctrl/shift/alt with a letter or digit.`);
-      const current = look;
-      if (!current) throw new Error('Look at the screen first (screen_look), then press keys.');
-      await requireFresh(current, null, null);
-      lastJson(await run(KEYS_SCRIPT, { keys }));
-      look = null;
-      return { pressed: String(req.combo), observationRequired: true };
+      return recorded('screen:key', req, async () => {
+        guard(req);
+        checkObservation(req);
+        const keys = comboKeys(req.combo);
+        if (!keys) throw new Error(`"${req.combo}" is not a key Atlas presses. Use Enter, Tab, Esc, arrows, F1 to F12, or ctrl/shift/alt with a letter or digit.`);
+        const current = look;
+        if (!current) throw new Error('Look at the screen first (screen_look), then press keys.');
+        await requireFresh(current, null, null);
+        lastJson(await run(KEYS_SCRIPT, { keys }));
+        const after = await readAfter(current);
+        look = null;
+        return { pressed: String(req.combo), observationRequired: true, after };
+      });
     },
     revoke() { look = null; },
   };
@@ -470,5 +629,5 @@ function create({ run = runPs, capture, isEnabled = () => false } = {}) {
 
 module.exports = {
   create, clickTarget, comboKeys, literalKeys, launchTarget, windowTarget, LOOK_MAX_AGE_MS, MAX_TYPE,
-  hostRequest, elementAtPoint, verifyFreshObservation, STALE_LOOK_ERROR,
+  hostRequest, elementAtPoint, verifyFreshObservation, STALE_LOOK_ERROR, protectedWindow, sameMonitorList, sameDisplays, PROTECTED_WINDOW_ERROR,
 };

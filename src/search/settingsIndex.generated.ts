@@ -242,4 +242,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "VOICES", route: "TopicSquare" },
   { label: "Your saved and cloned voices", route: "TopicSquare" },
   { label: "Say the translation aloud", route: "Translator" },
+  { label: "Batch Size", route: "UsageDetails" },
+  { label: "CPU Threads", route: "UsageDetails" },
+  { label: "Model health center", route: "UsageDetails" },
 ];

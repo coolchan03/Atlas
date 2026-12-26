@@ -37,6 +37,7 @@ import { FONT_SIZE } from '../../constants';
 import { useStableComposerKey } from './useStableComposerKey';
 import { ReplyControlPanel } from '../../workcenter/ReplyControlPanel';
 import { useReplyControl } from '../../workcenter/replyControl';
+import { groupWorkMessages } from './workDetails';
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -176,6 +177,11 @@ export function messageListContentAction(input: { ready: boolean; height: number
   return { reveal: !input.ready, scrollToEnd: firstLayout || input.nearBottom, markScrolled: firstLayout };
 }
 
+/** What the message list does when its own height changes (keyboard, rotation, panel resize). */
+export function messageListLayoutAction(input: { previousHeight: number; height: number; nearBottom: boolean }) {
+  return { scrollToEnd: input.previousHeight > 0 && input.height < input.previousHeight && input.nearBottom };
+}
+
 /** True for an Agent mode chat. */
 export function isAgentChatOf(chat: Pick<ChatMessageAreaProps['chat'], 'activeConversation'>): boolean {
   return !!chat.activeConversation?.agentMode;
@@ -254,6 +260,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   // A coding chat always runs on the Coder agent (see useCodingChat).
   const isCodingChat = useCodingChat(chat.activeConversationId, chat.activeProject);
   const activeChatId = chat.activeConversationId;
+  const listItems = useMemo(() => groupWorkMessages(chat.displayMessages), [chat.displayMessages]);
   const codingHandler = codingModeHandler(chat.activeConversationId, chat.activeProject?.id);
   // Every coding chat uses the normal tool loop; the direct runner is only the fallback for a model without tool calling.
   const composerSend = composerSendFor({ isCodingChat, hasProject: !!chat.activeProject?.id, toolsReachable: chat.toolsReachable, codingHandler, normal: chat.handleSend });
@@ -286,7 +293,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           <FlatList
             ref={flatListRef}
             style={[staticStyles.messageList, !isListReady && hiddenStyle.hidden]}
-            data={chat.displayMessages}
+            data={listItems}
             renderItem={renderItem}
             onScrollToIndexFailed={(info) => flatListRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true })}
             keyExtractor={(item) => item.id}
@@ -305,7 +312,8 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
               const newHeight = e.nativeEvent.layout.height;
               const prevHeight = flatListHeightRef.current;
               flatListHeightRef.current = newHeight;
-              if (prevHeight > 0 && newHeight < prevHeight) {
+              const action = messageListLayoutAction({ previousHeight: prevHeight, height: newHeight, nearBottom: isNearBottomRef.current });
+              if (action.scrollToEnd) {
                 setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
               }
             }}

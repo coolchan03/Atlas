@@ -39,7 +39,7 @@ const OPENED_ELSEWHERE: Record<string, string> = {
   // Settings pages
   About: 'Settings', AboutYou: 'Settings', Appearance: 'Settings', AssistantAccess: 'Settings', BackgroundSettings: 'Settings',
   Backup: 'Settings', DeviceInfo: 'Settings', SecuritySettings: 'Settings', StorageSettings: 'Settings', RemoteServers: 'Settings',
-  Tools: 'Settings (which tools the model may use) and the library notes', ToolAudit: 'Settings', ModelSettings: 'Models',
+  Tools: 'Settings (which tools the model may use) and the library notes', ToolAudit: 'Settings', ModelSettings: 'Models', UsageDetails: 'Settings > Advanced',
   MyModels: 'Models', ModelDownload: 'Models', ModelTest: 'Models', ModelHub: 'Settings (Models hub) and the Models entry',
   // Detail screens, opened from the screen that lists them
   AgentEdit: 'Agents', ProjectDetail: 'Projects', ProjectEdit: 'Projects', ProjectDocument: 'a project', ProjectChats: 'a project',

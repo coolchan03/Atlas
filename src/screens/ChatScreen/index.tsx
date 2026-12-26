@@ -34,6 +34,8 @@ import { LongRunActivity } from '../../longrun/LongRunActivity';
 import { LongRunEntryCard } from '../../longrun/LongRunEntryCard';
 import { useLongRuns } from '../../longrun/store';
 import { MessageRenderer } from './MessageRenderer';
+import { WorkDetailsGroup } from './WorkDetailsGroup';
+import { isWorkGroupItem } from './workDetails';
 import { shellyVariantFor } from '../../assistant/ShellyArt';
 import { useChatBranchActions } from './useChatBranchActions';
 import { BranchComparisonSheet } from './BranchComparisonSheet';
@@ -181,7 +183,8 @@ export const ChatScreen: React.FC = () => {
     ? formatRemoteRuntimeStatus(chat.activeModelName)
     : formatTextRuntimeStatus(localRuntimeInfo);
   const activeSpeed = useSpeedStats((s) => chat.activeModelInfo?.modelId ? s.byModel[chat.activeModelInfo.modelId]?.decode : undefined);
-  const textRuntimeDetail = activeSpeed && activeSpeed > 0
+  // Speed numbers belong to the advanced AI usage details; normal chat shows only the model state.
+  const textRuntimeDetail = chat.settings.showGenerationDetails && activeSpeed && activeSpeed > 0
     ? `${textRuntime.detail} · typical ${activeSpeed.toFixed(1)} tok/s (${speedHealthLabel(activeSpeed)})`
     : textRuntime.detail;
 
@@ -308,7 +311,8 @@ export const ChatScreen: React.FC = () => {
   React.useEffect(() => {
     const event = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const sub = Keyboard.addListener(event, () => {
-      flatListRef.current?.scrollToEnd({ animated: true });
+      // Keep the newest message in view on keyboard open, but never pull down someone reading older messages.
+      if (isNearBottomRef.current) flatListRef.current?.scrollToEnd({ animated: true });
     });
     return () => sub.remove();
   }, []);
@@ -375,7 +379,7 @@ export const ChatScreen: React.FC = () => {
     agentId: chat.activeConversation?.agentId,
   });
 
-  const renderItem = ({ item, index }: { item: any; index: number }) => (
+  const renderMessage = (item: any, index: number) => (
     <MessageRenderer
       conversationId={chat.activeConversation?.id}
       shellyVariant={shellyVariant}
@@ -402,6 +406,19 @@ export const ChatScreen: React.FC = () => {
       onImagePress={chat.handleImagePress}
     />
   );
+
+  const renderItem = ({ item, index }: { item: any; index: number }) => {
+    if (isWorkGroupItem(item)) {
+      return (
+        <WorkDetailsGroup item={item} defaultExpanded={!!chat.settings.showGenerationDetails}>
+          {item.messages.map((message, childIndex) => (
+            <React.Fragment key={message.id}>{renderMessage(message, childIndex)}</React.Fragment>
+          ))}
+        </WorkDetailsGroup>
+      );
+    }
+    return renderMessage(item, index);
+  };
 
   const imageCount = countConversationImages(chat.activeConversation);
 

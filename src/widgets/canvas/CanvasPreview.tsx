@@ -198,10 +198,10 @@ function LayerView({ l: raw, ctx, id }: { l: RenderLayer; ctx: Ctx; id: string }
   );
 }
 
-export const CanvasPreview: React.FC<{ render: CanvasRender; ctx: Ctx; width: number }> = ({ render, ctx, width }) => {
+export const CanvasPreview: React.FC<{ render: CanvasRender; ctx: Ctx; width: number; testID?: string }> = ({ render, ctx, width, testID = 'canvas-preview' }) => {
   const live = { ...ctx, globals: { ...render.globals, ...(ctx.globals ?? {}) } };
   return (
-    <Svg width={width} height={(width * render.h) / render.w} viewBox={`0 0 ${render.w} ${render.h}`} testID="canvas-preview">
+    <Svg width={width} height={(width * render.h) / render.w} viewBox={`0 0 ${render.w} ${render.h}`} testID={testID}>
       <Defs><Gradient id="bg" fill={render.bg} /></Defs>
       <Rect x={0} y={0} width={render.w} height={render.h} rx={render.bg.radius} fill={paint('bg', render.bg)} opacity={render.bg.opacity} />
       {render.layers.map((l, i) => <LayerView key={`${l.name}-${i}`} l={l} ctx={live} id={`layer-${i}`} />)}

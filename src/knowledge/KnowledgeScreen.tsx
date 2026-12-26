@@ -40,7 +40,7 @@ const STATUS_LABEL: Record<string, string> = {
  * Learning dashboard, expert agents, document learning, knowledge library and import/export in one place. It shows what the
  * knowledge services report and sends them the person's intents; the work and the state live in src/knowledge.
  */
-export const KnowledgeScreen: React.FC = () => {
+export const KnowledgeScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const status = useKnowledgeStatus();
@@ -108,11 +108,13 @@ export const KnowledgeScreen: React.FC = () => {
   const p = status.progress;
 
   return (
-    <SafeAreaView style={[uiStyles.fill, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={[uiStyles.rowCenter, { padding: SPACING.md, gap: SPACING.sm }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
-        <Text style={[s.text, uiStyles.fill]}>Knowledge</Text>
-      </View>
+    <SafeAreaView style={[uiStyles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
+      {!embedded && (
+        <View style={[uiStyles.rowCenter, { padding: SPACING.md, gap: SPACING.sm }]}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+          <Text style={[s.text, uiStyles.fill]}>Knowledge</Text>
+        </View>
+      )}
       <View style={[uiStyles.row, { paddingHorizontal: SPACING.md, gap: SPACING.xs }]}>
         {TABS.map(([id, label]) => (
           <TouchableOpacity key={id} onPress={() => setTab(id)} testID={`knowledge-tab-${id}`} style={[tabStyle, { borderBottomColor: tab === id ? colors.primary : NO_COLOR }]}>

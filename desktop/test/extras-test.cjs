@@ -35,7 +35,15 @@ const { lastJson, encode } = require('../lib/runps.cjs');
 
   // The controller: off and unapproved calls are refused before any script runs; a click clears the look.
   const ran = [];
-  const fake = async (script, input) => { ran.push(input); return { code: 0, out: script.includes('UIAutomation') ? JSON.stringify({ window: 'Notepad', hwnd: 5678, windowBounds: { x: 0, y: 0, w: 1200, h: 800 }, screen: look.screen, elements: look.elements, windows: [{ app: 'notepad', title: 'a.txt - Notepad', hwnd: 1234 }] }) : '{"ok":true}' }; };
+  let activeHwnd = 5678;
+  const fake = async (script, input) => {
+    if (script.includes('UIAutomation')) {
+      return { code: 0, out: JSON.stringify({ window: 'Notepad', hwnd: activeHwnd, windowBounds: { x: 0, y: 0, w: 1200, h: 800 }, screen: look.screen, elements: look.elements, windows: [{ app: 'notepad', title: 'a.txt - Notepad', hwnd: 1234 }] }) };
+    }
+    ran.push(input || {});
+    if (script.includes('SetForegroundWindow') && input && input.hwnd !== undefined) activeHwnd = input.hwnd;
+    return { code: 0, out: '{"ok":true}' };
+  };
   const rawCtl = screen.create({ run: fake, isEnabled: () => true });
   const offCtl = screen.create({ run: fake, isEnabled: () => false });
   await assert.rejects(rawCtl.look({ enabled: false, approved: true }), /host has not approved|must not carry/);
@@ -43,16 +51,18 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   await assert.rejects(rawCtl.look({}), /host has not approved/);
   await assert.rejects(offCtl.look(screen.hostRequest({})), /off/);
   assert.strictEqual(ran.length, 0);
+  let currentObs;
+  const attach = (req) => (req && req.observationId !== undefined ? req : { observationId: currentObs, ...(req || {}) });
   const ctl = {
-    look: (req = {}) => rawCtl.look(screen.hostRequest(req)),
-    click: (req = {}) => rawCtl.click(screen.hostRequest(req)),
-    type: (req = {}) => rawCtl.type(screen.hostRequest(req)),
-    key: (req = {}) => rawCtl.key(screen.hostRequest(req)),
-    scroll: (req = {}) => rawCtl.scroll(screen.hostRequest(req)),
-    drag: (req = {}) => rawCtl.drag(screen.hostRequest(req)),
-    launch: (req = {}) => rawCtl.launch(screen.hostRequest(req)),
-    focus: (req = {}) => rawCtl.focus(screen.hostRequest(req)),
-    wait: (req = {}) => rawCtl.wait(screen.hostRequest(req)),
+    look: async (req = {}) => { const seenLook = await rawCtl.look(screen.hostRequest(req)); currentObs = seenLook.observationId; return seenLook; },
+    click: (req = {}) => rawCtl.click(screen.hostRequest(attach(req))),
+    type: (req = {}) => rawCtl.type(screen.hostRequest(attach(req))),
+    key: (req = {}) => rawCtl.key(screen.hostRequest(attach(req))),
+    scroll: (req = {}) => rawCtl.scroll(screen.hostRequest(attach(req))),
+    drag: (req = {}) => rawCtl.drag(screen.hostRequest(attach(req))),
+    launch: (req = {}) => rawCtl.launch(screen.hostRequest(attach(req))),
+    focus: (req = {}) => rawCtl.focus(screen.hostRequest(attach(req))),
+    wait: (req = {}) => rawCtl.wait(screen.hostRequest(attach(req))),
   };
   const seen = await ctl.look({});
   assert.strictEqual(seen.window, 'Notepad');
@@ -82,7 +92,11 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   await assert.rejects(ctl.scroll({ direction: 'up', x: 5, y: 5 }), /Look at the screen first/);
   await ctl.look({});
   const scrolled = await ctl.scroll({ direction: 'down', times: 2 });
-  assert.deepStrictEqual(scrolled, { scrolled: 'down', times: 2, observationRequired: true });
+  assert.strictEqual(scrolled.scrolled, 'down');
+  assert.strictEqual(scrolled.times, 2);
+  assert.strictEqual(scrolled.observationRequired, true);
+  assert.strictEqual(scrolled.after.available, true);
+  assert.strictEqual(scrolled.after.window, 'Notepad');
   assert.strictEqual(ran[ran.length - 1].delta, 4294967176);
   assert.strictEqual(ran[ran.length - 1].times, 2);
   await ctl.look({});
@@ -95,7 +109,9 @@ const { lastJson, encode } = require('../lib/runps.cjs');
 
   // Drag: both points come from a fresh look and must be on the screen; the look is used up by the drag.
   const dragged = await ctl.drag({ fromX: 10, fromY: 20, toX: 100, toY: 80 });
-  assert.deepStrictEqual(dragged, { fromX: 10, fromY: 20, toX: 100, toY: 80, observationRequired: true });
+  assert.strictEqual(dragged.fromX, 10); assert.strictEqual(dragged.toY, 80);
+  assert.strictEqual(dragged.observationRequired, true);
+  assert.strictEqual(dragged.after.available, true);
   await assert.rejects(ctl.drag({ fromX: 10, fromY: 20, toX: 100, toY: 80 }), /Look at the screen first/);
   await ctl.look({});
   await assert.rejects(ctl.drag({ fromX: 10, fromY: 20, toX: 5000, toY: 80 }), /off the screen/);
@@ -105,12 +121,18 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   await assert.rejects(ctl.launch({ target: '   ' }), /Give an app/);
   await assert.rejects(ctl.launch({ target: '-x' }), /not an option/);
   await assert.rejects(ctl.launch({ target: 'a\nb' }), /characters/);
-  assert.deepStrictEqual(await ctl.launch({ target: ' notepad ' }), { launched: 'notepad' });
+  const launched = await ctl.launch({ target: ' notepad ' });
+  assert.strictEqual(launched.launched, 'notepad');
+  assert.strictEqual(launched.observationRequired, true);
+  assert.strictEqual(launched.after.available, true);
   assert.strictEqual(ran[ran.length - 1].target, 'notepad');
   await assert.rejects(ctl.focus({ window: 1 }), /Look at the screen first/);
   await ctl.look({});
   await assert.rejects(ctl.focus({ window: 2 }), /no open window 2/);
-  assert.deepStrictEqual(await ctl.focus({ window: 1 }), { focused: 'a.txt - Notepad', app: 'notepad' });
+  const focused = await ctl.focus({ window: 1 });
+  assert.strictEqual(focused.focused, 'a.txt - Notepad');
+  assert.strictEqual(focused.app, 'notepad');
+  assert.strictEqual(focused.foregroundVerified, true);
   assert.strictEqual(ran[ran.length - 1].hwnd, 1234);
   await assert.rejects(ctl.focus({ window: 1 }), /Look at the screen first/);
   assert.deepStrictEqual(await ctl.wait({ seconds: 2 }), { seconds: 2 });
@@ -259,6 +281,9 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   assert.deepStrictEqual(cap.origin, { x: -1280, y: 0 });
   assert.deepStrictEqual(captureAsk.thumbnailSize, { width: 1280, height: 1024 });
   assert.ok(fs.existsSync(captureDisk.real(cap.path)));
+  assert.strictEqual(typeof cap.sha256, 'string');
+  assert.strictEqual(cap.sha256.length, 64);
+  assert.ok(cap.bytes > 0);
   // With no window rectangle the primary display is used (also what single-display PCs do).
   const primaryCap = await captureScreen({ ...captureElectron, screen: { getPrimaryDisplay: () => ({ id: 1, size: { width: 2560, height: 1440 }, scaleFactor: 1 }) }, desktopCapturer: { getSources: async () => [{ display_id: '1', thumbnail: thumb }] } }, captureDisk, null);
   assert.strictEqual(primaryCap.displayId, 1);

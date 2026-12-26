@@ -145,7 +145,7 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
  * MCP servers: connect tool servers other AI apps use. A server lists its tools; the chat can then call them, and
  * every call asks the person first. Works on phone, tablet and desktop (one readable column on wide screens).
  */
-export const McpServersScreen: React.FC = () => {
+export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -206,16 +206,18 @@ export const McpServersScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
-          <Icon name="arrow-left" size={20} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>MCP tool servers</Text>
-        <TouchableOpacity accessibilityLabel="Check every server again" accessibilityRole="button" accessibilityState={{ busy: refreshingAll, disabled: refreshingAll }} disabled={refreshingAll} onPress={() => { void refreshEvery(); }} style={[styles.backButton, refreshingAll && styles.buttonDisabled]} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }} testID="mcp-refresh-all">
-          {refreshingAll ? <ActivityIndicator size="small" color={colors.text} /> : <Icon name="refresh-cw" size={18} color={colors.text} />}
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.container} edges={embedded ? [] : ['top', 'bottom']}>
+      {!embedded && (
+        <View style={styles.header}>
+          <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+            <Icon name="arrow-left" size={20} color={colors.text} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>MCP tool servers</Text>
+          <TouchableOpacity accessibilityLabel="Check every server again" accessibilityRole="button" accessibilityState={{ busy: refreshingAll, disabled: refreshingAll }} disabled={refreshingAll} onPress={() => { void refreshEvery(); }} style={[styles.backButton, refreshingAll && styles.buttonDisabled]} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }} testID="mcp-refresh-all">
+            {refreshingAll ? <ActivityIndicator size="small" color={colors.text} /> : <Icon name="refresh-cw" size={18} color={colors.text} />}
+          </TouchableOpacity>
+        </View>
+      )}
       <ScrollView contentContainerStyle={[styles.content, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           MCP lets Atlantis use tools, resources and ready-made prompts from other apps and servers: calendars, notes, databases, home devices and more. The server lists its tools, resources and prompts here, the chat can use one when your message needs it, and Atlantis asks for your yes before any call. Inputs you send go to that server, so only connect servers you trust. Private chats never use MCP tools. For a web server, press Sign in to use browser sign-in (OAuth) when the server offers it, or paste an access token. JSON import also keeps custom headers. A server that runs a local command works in the Windows app (add it with the JSON import below); on this device use a web address.

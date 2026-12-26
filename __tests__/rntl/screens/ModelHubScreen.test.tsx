@@ -44,7 +44,7 @@ describe('ModelHubScreen', () => {
     expect(getByTestId('installed-models-panel')).toBeTruthy();
     fireEvent.press(getByText('Files, storage and import'));
     expect(mockNavigate).toHaveBeenCalledWith('MyModels');
-    expect(getByText('Backups')).toBeTruthy();
+    expect(getByText('Failover & API keys')).toBeTruthy();
   });
 
   it('opens discover tabs, providers, backup and advanced performance screens', () => {

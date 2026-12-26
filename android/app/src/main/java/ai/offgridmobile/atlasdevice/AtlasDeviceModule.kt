@@ -183,6 +183,36 @@ class AtlasDeviceModule(private val ctx: ReactApplicationContext) : ReactContext
         promise.resolve(androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled())
     }
 
+    /**
+     * Read-only Android Agent Mode environment probe (S2-02): connection, Battery Saver, Doze, screen and notification
+     * state. Values this build cannot read are left out so JavaScript says "not available" instead of guessing.
+     */
+    @ReactMethod
+    fun agentEnvironment(promise: Promise) {
+        try {
+            val json = org.json.JSONObject()
+            try {
+                val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+                val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+                if (caps != null) json.put("online", caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET))
+            } catch (_: Exception) { /* unknown stays absent */ }
+            try {
+                val pm = ctx.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                if (pm != null) {
+                    json.put("batterySaver", pm.isPowerSaveMode)
+                    json.put("deviceIdle", pm.isDeviceIdleMode)
+                    json.put("screenOn", pm.isInteractive)
+                }
+            } catch (_: Exception) { /* unknown stays absent */ }
+            try {
+                json.put("notifications", androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled())
+            } catch (_: Exception) { /* unknown stays absent */ }
+            promise.resolve(json.toString())
+        } catch (e: Exception) {
+            promise.reject("AGENT_ENV", e.message ?: "Could not read the Android environment", e)
+        }
+    }
+
     @ReactMethod
     fun hasCompass(promise: Promise) {
         promise.resolve(sensors.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) != null)

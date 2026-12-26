@@ -6,6 +6,7 @@
  */
 const path = require('node:path');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const screenLib = require('./screen.cjs');
 const ocrLib = require('./ocr.cjs');
 const searxngLib = require('./searxng.cjs');
@@ -16,6 +17,7 @@ const connectedProjects = require('./connectedProjects.cjs');
 const ocrProvisioning = require('./ocrProvisioning.cjs');
 const screenGeometry = require('./screenGeometry.cjs');
 const agentReachLib = require('./agentReach.cjs');
+const screenReceiptsLib = require('./screenReceipts.cjs');
 
 let searx = null;
 let mcpStdio = null;
@@ -100,13 +102,15 @@ async function captureScreen(electron, diskfs, look = null) {
   if (!src) return null;
   const virtual = `/atlas/screens/screen-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
   const real = diskfs.real(virtual);
+  const png = src.thumbnail.toPNG();
   fs.mkdirSync(path.dirname(real), { recursive: true });
-  fs.writeFileSync(real, src.thumbnail.toPNG());
+  fs.writeFileSync(real, png);
   const context = screenGeometry.describeDisplay({ ...d, bounds: d.bounds || { x: 0, y: 0, width: d.size?.width || 0, height: d.size?.height || 0 } });
   const capture = {
     path: virtual, width: size.width, height: size.height, scale, displayId: d.id, displayPhysical: phys, origin: { x: phys.x, y: phys.y },
     scaleFactor: context.scaleFactor, dpi: context.dpi, boundsDip: context.boundsDip, displayLabel: context.label || '',
     capturedAt: Date.now(), displays: listDisplays(electron),
+    bytes: png.length, sha256: crypto.createHash('sha256').update(png).digest('hex'),
   };
   const described = screenGeometry.describeCapture(capture);
   return described ? { ...capture, provenance: described.provenance, geometryVersion: described.geometryVersion } : capture;
@@ -258,7 +262,11 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
   connectedProjects.setAuditSink((record) => {
     try { fs.appendFileSync(path.join(userData, 'connected-projects-audit.jsonl'), `${JSON.stringify(record)}\n`, 'utf8'); } catch { /* audit writes must not open access */ }
   });
-  const screen = screenLib.create({ capture: (current) => captureScreen(electron, diskfs, current), isEnabled: screenEnabled });
+  const receipts = screenReceiptsLib.createScreenReceipts({ file: userData ? path.join(userData, 'screen-receipts.jsonl') : '' });
+  const screen = screenLib.create({
+    capture: (current) => captureScreen(electron, diskfs, current), isEnabled: screenEnabled,
+    receipts, getDisplays: () => listDisplays(electron),
+  });
   const lookWithText = async (req) => readScreenText(await screen.look(req), ocrLib, (p) => diskfs.real(p));
   searx = searxngLib.create({ dir: path.join(userData, 'searxng'), onLog: (line) => send('ext:event', { kind: 'searxng', line }) });
   mcpStdio = mcpStdioLib.create();
@@ -288,6 +296,10 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
     'screen:wait': (req) => screen.wait(req),
     'screen:frame': (req) => screenFrame(electron, diskfs, req),
     'screen:displays': () => listDisplays(electron),
+    'screen:receipts': (req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can read screen receipts.');
+      return { receipts: receipts.read(req && req.limit), status: receipts.status() };
+    },
     // Open a file or folder in its own Windows app (Word, Excel, Notepad, Explorer). Only paths the file layer allows.
     'file:open': async (req) => {
       const virtual = typeof req.path === 'string' ? req.path.trim() : '';
@@ -344,7 +356,7 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
     ipcMain.handle(`ext:${name}`, async (e, rawReq) => {
       try {
         let req = rawReq && typeof rawReq === 'object' ? rawReq : {};
-        if (name === 'screen:control:set' || name === 'screen:control:status' || name === 'agentReach:status' || name === 'agentReach:run') return await fn(req, e);
+        if (name === 'screen:control:set' || name === 'screen:control:status' || name === 'screen:receipts' || name === 'agentReach:status' || name === 'agentReach:run') return await fn(req, e);
         const action = HOST_APPROVAL_ACTIONS[name];
         const isScreenRequest = action === 'screen:frame' || SCREEN_APPROVAL_ACTION.test(name);
         if (isScreenRequest) {

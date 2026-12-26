@@ -9,7 +9,7 @@ const KEY = 'atlas-sync-resolution-receipts';
 export const MAX_RESOLUTION_RECEIPTS = 50;
 
 export type ResolutionKind = 'chat' | 'project' | 'agent' | 'store' | 'multiple';
-export type ResolutionChoice = 'original' | 'fork' | 'both' | 'restore' | 'dismiss';
+export type ResolutionChoice = 'original' | 'fork' | 'both' | 'merge' | 'restore' | 'dismiss';
 
 export interface ResolutionReceipt {
   id: string;
@@ -24,9 +24,10 @@ export interface ResolutionReceipt {
 }
 
 const KINDS: readonly ResolutionKind[] = ['chat', 'project', 'agent', 'store', 'multiple'];
-const CHOICES: readonly ResolutionChoice[] = ['original', 'fork', 'both', 'restore', 'dismiss'];
+const CHOICES: readonly ResolutionChoice[] = ['original', 'fork', 'both', 'merge', 'restore', 'dismiss'];
 
 function bulkSummary(choice: ResolutionChoice, count: number): string {
+  if (choice === 'merge') return `Merged both versions of "${count}" conflicts.`;
   if (choice === 'original') return `Kept the originals for ${count} conflicts.`;
   if (choice === 'fork') return `Used the other device's copies for ${count} conflicts.`;
   if (choice === 'both') return `Kept both versions for ${count} conflicts.`;
@@ -45,6 +46,7 @@ export interface SummaryInput {
 export function resolutionSummary(input: SummaryInput): string {
   const { kind, choice, label } = input;
   const count = input.count ?? 1;
+  if (choice === 'merge') return `Merged both versions of "${label}".`;
   if (count > 1) return bulkSummary(choice, count);
   if (kind === 'store') {
     return choice === 'restore' ? `Put back the earlier version of ${label}.` : `Dismissed the replaced copy of ${label}.`;

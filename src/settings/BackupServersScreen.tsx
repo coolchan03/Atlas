@@ -142,8 +142,8 @@ const KeyPoolCard: React.FC<{ server: RemoteServer }> = ({ server }) => {
   );
 };
 
-/** Settings screen for backup remote servers and key pools. */
-export const BackupServersScreen: React.FC = () => {
+/** Failover servers and API key pools, shared by the Models hub Backups tab and the full screen. */
+export const BackupServersPanel: React.FC = () => {
   const { colors } = useTheme();
   const servers = useRemoteServerStore((s) => s.servers);
   const discovered = useRemoteServerStore((s) => s.discoveredModels);
@@ -162,14 +162,13 @@ export const BackupServersScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="backup-servers-screen">
-      <ScreenHeader title="Backup servers" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.note}>
-          When the active remote server fails because of a bad key, rate limit, quota, network or server error, Atlantis
-          tries the same request on the next server in this list. A request that already showed part of an answer is never
-          retried. Server addresses come from Remote Servers; keys you add here stay in the device&apos;s secure store.
-        </Text>
+    <View style={styles.panel} testID="backup-servers-panel">
+      <Text style={styles.note}>
+        When the active remote server fails because of a bad key, rate limit, quota, network or server error, Atlantis
+        tries the same request on the next server in this list. A request that already showed part of an answer is never
+        retried. Server addresses come from Remote Servers; keys you add here stay in the device&apos;s secure store.
+        This is not a chat or file backup; use Backup &amp; sync for those.
+      </Text>
         <View style={[styles.card, { borderColor: colors.border }]}>
           <View style={styles.row}>
             <Text style={styles.title}>Try backup servers when the active server fails</Text>
@@ -218,6 +217,18 @@ export const BackupServersScreen: React.FC = () => {
           key is tried before Atlantis moves to another server. Keys are never shown again after saving.
         </Text>
         {servers.map((server) => <KeyPoolCard key={server.id} server={server} />)}
+    </View>
+  );
+};
+
+/** Full screen for failover servers and API key pools. */
+export const BackupServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const { colors } = useTheme();
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top', 'bottom']} testID="backup-servers-screen">
+      {!embedded && <ScreenHeader title="Failover and API keys" />}
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <BackupServersPanel />
       </ScrollView>
     </SafeAreaView>
   );
@@ -225,6 +236,7 @@ export const BackupServersScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  panel: { gap: SPACING.sm },
   content: { padding: SPACING.lg, paddingBottom: SPACING.xxl * 2, gap: SPACING.sm },
   card: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, gap: SPACING.sm },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },

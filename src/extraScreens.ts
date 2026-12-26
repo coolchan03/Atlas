@@ -32,6 +32,13 @@ import { BackupServersScreen } from './settings/BackupServersScreen';
 import { SandboxBackendScreen } from './settings/SandboxBackendScreen';
 import { SshHostsScreen } from './settings/SshHostsScreen';
 import { LocalApiScreen } from './settings/LocalApiScreen';
+import {
+  LearningMemoryHubScreen, KnowledgeLibraryHubScreen, FilesFoldersHubScreen, DocumentsDataHubScreen,
+  ConnectionsAutomationHubScreen, LearnHubScreen,
+} from './hubs';
+import { AndroidAgentModeScreen } from './agentMode';
+import { SyncConflictScreen } from './screens/SyncConflictScreen';
+import { UsageDetailsScreen } from './settings/UsageDetailsScreen';
 import './widgets/host/builtin';
 import './artifacts/editors/register';
 import './toolsLibrary/register';
@@ -72,6 +79,16 @@ registerScreen({ name: 'BackupServers', component: BackupServersScreen });
 registerScreen({ name: 'SandboxBackend', component: SandboxBackendScreen });
 registerScreen({ name: 'SshHosts', component: SshHostsScreen });
 registerScreen({ name: 'LocalApi', component: LocalApiScreen });
+// Stage 2 consolidated hubs and mini apps. Old routes stay registered for saved deep links.
+registerScreen({ name: 'LearningMemory', component: LearningMemoryHubScreen });
+registerScreen({ name: 'KnowledgeLibrary', component: KnowledgeLibraryHubScreen });
+registerScreen({ name: 'FilesFolders', component: FilesFoldersHubScreen });
+registerScreen({ name: 'DocumentsData', component: DocumentsDataHubScreen });
+registerScreen({ name: 'ConnectionsAutomation', component: ConnectionsAutomationHubScreen });
+registerScreen({ name: 'Learn', component: LearnHubScreen });
+registerScreen({ name: 'AndroidAgentMode', component: AndroidAgentModeScreen });
+registerScreen({ name: 'SyncConflict', component: SyncConflictScreen });
+registerScreen({ name: 'UsageDetails', component: UsageDetailsScreen });
 
 // The canvas widget redraws itself on the phone; this keeps its data sources current while the app runs. Off without widget support.
 startCanvasWidget();

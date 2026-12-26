@@ -27,7 +27,20 @@ function makeCtl({ freshFor = () => null, enabled = () => true } = {}) {
     actions.push(input || {});
     return { code: 0, out: '{"ok":true}' };
   };
-  const ctl = screen.create({ run, isEnabled: () => enabled(state) });
+  const raw = screen.create({ run, isEnabled: () => enabled(state) });
+  let currentObs;
+  const attach = (req) => screen.hostRequest({ ...(req || {}), observationId: req && req.observationId !== undefined ? req.observationId : currentObs });
+  const ctl = {
+    look: async (req) => { const seenLook = await raw.look(req); currentObs = seenLook.observationId; return seenLook; },
+    click: (req) => raw.click(attach(req)),
+    type: (req) => raw.type(attach(req)),
+    key: (req) => raw.key(attach(req)),
+    scroll: (req) => raw.scroll(attach(req)),
+    drag: (req) => raw.drag(attach(req)),
+    launch: (req) => raw.launch(attach(req)),
+    focus: (req) => raw.focus(attach(req)),
+    wait: (req) => raw.wait(attach(req)),
+  };
   return { ctl, actions, state };
 }
 

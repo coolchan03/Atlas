@@ -15,6 +15,16 @@ export type RootStackParamList = {
   AgentEdit: { agentId?: string; kind?: 'agent' | 'pal' };
   Learning: { agentId?: string } | undefined;
   TeachList: undefined;
+  /** Stage 2 consolidated hubs. Old routes stay so saved links keep working. */
+  LearningMemory: { tab?: string } | undefined;
+  KnowledgeLibrary: { tab?: string } | undefined;
+  FilesFolders: { tab?: string } | undefined;
+  DocumentsData: { tab?: string } | undefined;
+  ConnectionsAutomation: { tab?: string } | undefined;
+  Learn: { tab?: string } | undefined;
+  AndroidAgentMode: undefined;
+  SyncConflict: undefined;
+  UsageDetails: undefined;
   /** `job`: a job to open at once (a skill run in steps). */
   Workflows: { job?: string; sharedText?: string; sharedFile?: SharedFile } | undefined;
   Sensors: undefined;

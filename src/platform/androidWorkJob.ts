@@ -57,6 +57,7 @@ function clip(text: string | undefined, limit: number): string {
 }
 
 function workStatus(status: string | undefined): AndroidWorkStatus {
+  if (status === 'interrupted') return 'interrupted';
   if (status === 'running' || status === 'paused' || status === 'done' || status === 'cancelled' || status === 'failed') {
     if (status === 'done') return 'completed';
     if (status === 'cancelled') return 'stopped';

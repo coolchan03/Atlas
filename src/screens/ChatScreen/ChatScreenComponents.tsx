@@ -23,6 +23,7 @@ import { PhoneActionSheet, type PhoneAction } from '../../phone/PhoneActionSheet
 import { useAgentStore } from '../../stores/agentStore';
 import { currentTarget } from '../../platform/featureSupport';
 import { ShellyArt, shellyVariantFor, type ShellyVariant } from '../../assistant/ShellyArt';
+import { useCharacterDirector } from '../../characters';
 import { agentModeBannerNote, agentModeShort } from '../../assistant/agentModeCopy';
 import { codingModeBannerNote } from '../../coding/codingModeCopy';
 import { projectType } from '../../projects/projectTypes';
@@ -241,6 +242,8 @@ export const ChatHeader: React.FC<{
   const agentName = useAgentStore((st) => st.getAgent(activeConversation?.agentId ?? st.activeAgentId)?.name);
   const coderChat = activeConversation?.kind === 'coding' || activeConversation?.agentId === 'coder';
   const shellyVariant = shellyVariantFor({ isCoding: coderChat, research: researchMode, agentId: activeConversation?.agentId });
+  // Shelly reacts to real work: reading, writing, coding, waiting, completed or failed (S2-04).
+  const character = useCharacterDirector(activeConversation?.id);
   const showOptions = !!(activeConversation && !activeConversation.isPrivate && onOpenChatOptions);
   const phoneActions: PhoneAction[] = [
     ...(onOpenSearch ? [{ id: 'search', label: 'Find in this chat', icon: 'search', onPress: onOpenSearch }] : []),
@@ -259,7 +262,7 @@ export const ChatHeader: React.FC<{
       )}
       <View style={styles.headerLeft}>
         <View style={styles.headerSubtitleRow}>
-          <ShellyArt size={28} variant={shellyVariant} testID="shelly-header-art" />
+          <ShellyArt size={28} variant={shellyVariant} state={character.state} testID="shelly-header-art" />
           <ChatKindIcon conversation={activeConversation} styles={styles} colors={colors} />
           <Text style={styles.headerTitle} numberOfLines={1}>
             {activeConversation?.isPrivate ? 'Incognito chat' : activeConversation?.title || 'New Chat'}

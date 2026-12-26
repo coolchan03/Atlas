@@ -109,6 +109,12 @@ export function resolveConflictItems<T extends ConflictItem>(
   if (!fork) return { items, changed: false };
   const field = labelField(kind);
   const stamp = new Date(now).toISOString();
+  // A resolved item is no longer a conflict, so its origin note is dropped.
+  const stripOrigin = (item: T): T => {
+    if (!('syncConflictOrigin' in (item as object))) return item;
+    const { syncConflictOrigin: _origin, ...rest } = item as T & { syncConflictOrigin?: unknown };
+    return rest as T;
+  };
 
   if (choice === 'original') {
     return { items: items.filter((item) => item.id !== forkId), changed: true };
@@ -120,7 +126,7 @@ export function resolveConflictItems<T extends ConflictItem>(
   if (choice === 'fork') {
     const original = items.find((item) => item.id === originalId && item.id !== forkId);
     if (original && isProtectedItem(original)) return { items, changed: false };
-    const clean = { ...fork, id: originalId, [field]: base, updatedAt: stamp } as T;
+    const clean = { ...stripOrigin(fork), id: originalId, [field]: base, updatedAt: stamp } as T;
     const out: T[] = [];
     for (const item of items) {
       if (item.id === forkId) {
@@ -145,7 +151,7 @@ export function resolveConflictItems<T extends ConflictItem>(
   let copyId = `${originalId}-copy`;
   for (let n = 2; usedIds.has(copyId) || copyId === forkId; n += 1) copyId = `${originalId}-copy-${n}`;
   return {
-    items: items.map((item) => (item.id === forkId ? ({ ...item, id: copyId, [field]: next, updatedAt: stamp } as T) : item)),
+    items: items.map((item) => (item.id === forkId ? ({ ...stripOrigin(item), id: copyId, [field]: next, updatedAt: stamp } as T) : item)),
     changed: true,
   };
 }

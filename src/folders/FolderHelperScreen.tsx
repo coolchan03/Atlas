@@ -20,7 +20,7 @@ import { applyMoves, canUndo, folderToProject, listEntries, pickAnyFolder, undoL
 
 const SHOWN = 30;
 
-export const FolderHelperScreen: React.FC = () => {
+export const FolderHelperScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const styles = useThemedStyles(createStyles);
   const navigation = useNavigation<any>();
   const [folder, setFolder] = useState<PickedFolder | null>(null);
@@ -77,8 +77,8 @@ export const FolderHelperScreen: React.FC = () => {
   });
 
   return (
-    <SafeAreaView style={styles.fill} edges={['top']}>
-      <ScreenHeader title="Folder helper" />
+    <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
+      {!embedded && <ScreenHeader title="Folder helper" />}
       <ScrollView contentContainerStyle={styles.body} testID="folder-helper">
         <Text style={styles.hint}>Pick a folder to ask questions about its documents with any model, or to tidy it into folders. Nothing is moved until you say so, and nothing is deleted.</Text>
         <Button title={folder ? 'Choose another folder' : 'Choose a folder'} onPress={choose} disabled={!!busy} testID="folder-choose" />
