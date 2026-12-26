@@ -194,9 +194,10 @@ class AtlasAiWorkService : Service() {
     }
 
     private fun buildNotification(): android.app.Notification {
+        val jobId = activeJobId
         val openApp = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            if (!activeJobId.isNullOrBlank()) putExtra(EXTRA_JOB_ID, activeJobId)
+            if (!jobId.isNullOrBlank()) putExtra(EXTRA_JOB_ID, jobId)
         }
         val pending = PendingIntent.getActivity(
             this,
@@ -206,7 +207,7 @@ class AtlasAiWorkService : Service() {
         )
         val stopIntent = Intent(this, AtlasAiWorkService::class.java).apply {
             action = ACTION_STOP
-            if (!activeJobId.isNullOrBlank()) putExtra(EXTRA_JOB_ID, activeJobId)
+            if (!jobId.isNullOrBlank()) putExtra(EXTRA_JOB_ID, jobId)
         }
         val stopPending = PendingIntent.getService(
             this,
@@ -219,7 +220,7 @@ class AtlasAiWorkService : Service() {
         lines.add("Atlas is working")
         val progress = progressLine()
         if (progress.isNotBlank()) lines.add(progress)
-        if (!activeJobId.isNullOrBlank()) lines.add("Job ${activeJobId.take(12)}")
+        if (!jobId.isNullOrBlank()) lines.add("Job ${jobId.take(12)}")
         if (!notificationsOn) lines.add("Notifications are off, so the Stop button is hidden")
         val body = lines.joinToString(" · ")
         val title = activeLabel.take(80).ifBlank { "Atlas is working" }
