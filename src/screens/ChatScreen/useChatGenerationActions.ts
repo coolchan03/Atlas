@@ -62,6 +62,9 @@ import { ensureDefaultClassifier } from '../../services/classifierProvisioning';
 import { abortPreload } from '../../services/modelPreloader';
 import { modelResidencyManager } from '../../services/modelResidency';
 import { reportModelFailure } from '../../services/modelFailureHandler';
+import { recordModelHealth } from '../../services/modelHealth';
+import { recordCompatibilityOutcome } from '../../services/modelCompatibility';
+import { activeModelHealthInfo } from '../../services/generationServiceHelpers';
 import { embeddingService } from '../../services/rag/embedding';
 import { useChatStore, useProjectStore, useRemoteServerStore, useAppStore } from '../../stores';
 import { callHook, HOOKS } from '../../bootstrap/hookRegistry';
@@ -892,6 +895,12 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   // NEXT turn's prepare — a concurrent retry raced it and this stopped turn read "not aborted",
   // painting the wrong 'No response / incompatible backend' card (device 2026-07-14 00:23).
   if (!turnStopped && !generationService.wasAborted() && lastMsg?.role === 'user') {
+    const info = activeModelHealthInfo();
+    void recordModelHealth({
+      stage: 'inference', errorCode: 'empty_output', message: 'The model produced no output.',
+      modelFile: info.model, modelId: info.modelId, backend: info.backend, contextLength: info.contextLength,
+    });
+    void recordCompatibilityOutcome({ modelFile: info.model, modelId: info.modelId, backend: info.backend, result: 'no-output', reasonCode: 'empty_output' });
     reportModelFailure('text', 'The model produced no output', {
       conversationId: targetConversationId,
       title: 'No response',

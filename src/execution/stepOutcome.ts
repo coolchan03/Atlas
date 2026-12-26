@@ -157,7 +157,7 @@ async function recordReviewOutcome<T>(ledger: StepReceiptWriter, review: ReviewI
   };
 }
 
-/** Turns one action result into a truthful receipt; unverified irreversible work is held for review in one write. */
+/** Turns one action result into a truthful receipt; claimed or unknown irreversible work is held for review in one write. */
 export async function completeStepExecution<T>(ledger: StepReceiptWriter, input: CompleteStepInput<T>): Promise<StepOnceResult<T>> {
   const { jobId, stepId, tool, irreversible, mutating, shared, out } = input;
   const ok = out.ok ?? true;
@@ -173,7 +173,9 @@ export async function completeStepExecution<T>(ledger: StepReceiptWriter, input:
     const receipt = await ledger.recordStepReceipt(jobId, stepId, { ...shared, ok: false, summary, verification: 'failed', ...extras });
     return { reused: false, value: out.value, ...(receipt ? { receipt } : {}), outcomeStatus: 'failed' };
   }
-  if (check.failedCheck || (check.unconfirmed && irreversible)) {
+  // A plain "unverified" means no verifier exists for this tool; the receipt says so and the real result is returned.
+  // Claims (reported-success), unknown checks and failed checks still hold an irreversible step for review.
+  if (check.failedCheck || (check.unconfirmed && irreversible && check.verdict !== 'unverified')) {
     return recordReviewOutcome(ledger, { input, check, extras, failed: check.failedCheck });
   }
   const receipt = await ledger.recordStepReceipt(jobId, stepId, { ...shared, ok: true, summary, verification: check.verdict, ...extras });

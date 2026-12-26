@@ -16,16 +16,32 @@ class AtlasBackupDestinationModule(private val context: ReactApplicationContext)
 
     private fun tree(value: String): Uri {
         val uri = Uri.parse(value)
-        check(uri.scheme == "content" && DocumentsContract.isTreeUri(uri)) { "Choose a document-provider folder." }
-        check(context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }) {
-            "Long-term write permission has been revoked. Select the backup folder again."
+        check(value.isNotBlank() && uri.scheme == "content" && DocumentsContract.isTreeUri(uri)) {
+            "The selected folder link is not valid. Choose the backup folder again."
         }
+        val permission = context.contentResolver.persistedUriPermissions.firstOrNull { it.uri == uri }
+        check(permission != null) {
+            "Atlantis no longer has long-term access to this backup folder. Choose the folder again."
+        }
+        check(permission.isWritePermission) {
+            "The backup folder is read-only or its write permission was revoked. Choose a writable folder again."
+        }
+        val parent = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
+        val opens = runCatching {
+            context.contentResolver.query(parent, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
+                ?.use { it.moveToFirst() } == true
+        }.getOrDefault(false)
+        check(opens) { "The backup folder can no longer be opened. It may have been deleted or is offline. Choose the folder again." }
         return uri
     }
 
     @ReactMethod fun validate(uri: String, promise: Promise) {
-        try { tree(uri); promise.resolve(true) }
-        catch (e: Exception) { promise.reject("BACKUP_DESTINATION", e.message, e) }
+        try {
+            tree(uri)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("BACKUP_DESTINATION", e.message ?: "The backup folder could not be checked. Choose the folder again.", e)
+        }
     }
 
     @ReactMethod fun writeEncrypted(uri: String, path: String, name: String, promise: Promise) {

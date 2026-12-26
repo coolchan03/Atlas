@@ -24,6 +24,10 @@ export interface DiagnosticsInput {
   perf?: string[];
   /** How the launch before this one ended, and the last lines it wrote. Survives a crash, unlike the call trace. */
   previous?: { health: string; ended: string; tail: string[]; exit?: string; lastMemory?: string };
+  /** Typed model health failures recorded on this device (no chat text or file paths). */
+  modelHealth?: string[];
+  /** What each model file did on this device only (never a universal recommendation). */
+  modelCompatibility?: string[];
 }
 
 const num = (n: number, d = 1) => (Number.isFinite(n) ? n.toFixed(d) : '?');
@@ -50,6 +54,8 @@ export function formatDiagnostics(d: DiagnosticsInput): string {
   if (d.model) lines.push(d.gpuChecks?.length ? `First-reply checks for this model:\n${d.gpuChecks.map((c) => '  '.concat(String(c))).join('\n')}` : 'First-reply checks for this model: none yet.');
   lines.push(`Last call: ${d.lastCall ?? 'none yet'}`);
   if (d.callTrace?.length) lines.push(`Call trace (newest 12):\n${d.callTrace.slice(-12).join('\n')}`);
+  if (d.modelHealth?.length) lines.push(...d.modelHealth);
+  if (d.modelCompatibility?.length) lines.push(...d.modelCompatibility);
   if (d.previous) {
     lines.push(`Load health: ${d.previous.health}`);
     lines.push(`The launch before this one ended: ${d.previous.ended}`);
@@ -147,6 +153,8 @@ export async function gatherDiagnostics(): Promise<string> {
     previous: await safe(previousLaunch, undefined),
     perf: await safe(() => gatherPerf(llmService, s), []),
     gpuChecks: active ? await safe(() => require('../services/outputHealth').describeVerdicts(String(active.fileName || String(active.filePath || '').split('/').pop() || '')) as Promise<string[]>, []) : [],
+    modelHealth: await safe(() => require('../services/modelHealth').describeModelHealth() as Promise<string[]>, []),
+    modelCompatibility: await safe(() => require('../services/modelCompatibility').describeModelCompatibility() as Promise<string[]>, []),
   });
   const { getBuildStamp, formatBuildStampLines } = require('../utils/buildStamp') as typeof import('../utils/buildStamp');
   const provenance = formatBuildStampLines(getBuildStamp());

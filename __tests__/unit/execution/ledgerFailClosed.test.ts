@@ -230,6 +230,26 @@ describe('unconfirmed and uncertain outcomes', () => {
     expect((await restarted.runStepOnce('job-throw', step, again)).blocked).toBe(true);
     expect(again).not.toHaveBeenCalled();
   });
+
+  it('returns the real result and records unverified when no verifier exists for an execute tool', async () => {
+    const h = makeStorage();
+    const ledger = createExecutionLedger(h.storage, { now: () => 5000 });
+    await ledger.createJob({ id: 'job-exec', kind: 'chat', title: 'Run code' });
+    await ledger.updateJob('job-exec', { status: 'running' });
+    const step = {
+      id: 'run-1', title: 'run_code (execute)', tool: 'run_code', idempotencyKey: 'job-exec:run-1',
+      argsHash: 'rh', argsPreview: '{"code":"1+1"}', irreversible: true,
+    };
+    const out = await ledger.runStepOnce('job-exec', step, async () => ({
+      value: 'sandbox ok', summary: 'sandbox ok',
+      verification: { verified: false, checked: false, status: 'unverified' as const, observedEffect: 'Reported: sandbox ok' },
+    }));
+    expect(out.verificationFailed).toBeUndefined();
+    expect(out.value).toBe('sandbox ok');
+    expect(out.receipt?.ok).toBe(true);
+    expect(out.receipt?.verification).toBe('unverified');
+    expect((await ledger.getJob('job-exec'))?.status).toBe('running');
+  });
 });
 
 describe('flow jobs fail closed without a durable ledger', () => {

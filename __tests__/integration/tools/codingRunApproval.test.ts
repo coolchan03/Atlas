@@ -9,6 +9,7 @@ import { useToolKillSwitch } from '../../../src/services/tools/killSwitch';
 import { answerToolApproval, useToolApprovalRequests } from '../../../src/services/tools/toolApprovalRequests';
 import { useChatStore } from '../../../src/stores/chatStore';
 import { useProjectStore } from '../../../src/stores/projectStore';
+import { startTurn } from '../../../src/services/tools/fetchedText';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
 
 const CODING_CHAT = 'coding-run-chat';
@@ -16,6 +17,8 @@ const PLAIN_CHAT = 'plain-chat';
 const done = (name: string): ToolResult => ({ name, content: `${name} done`, durationMs: 1 });
 
 beforeEach(() => {
+  startTurn(CODING_CHAT);
+  startTurn(PLAIN_CHAT);
   useToolApprovals.setState({ allowedByChat: {}, alwaysAllowed: [], runGranted: {} });
   useToolAudit.setState({ entries: [] });
   useToolKillSwitch.setState({ engaged: false });

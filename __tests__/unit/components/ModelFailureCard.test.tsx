@@ -59,6 +59,17 @@ describe('ModelFailureCard — Load Anyway affordance', () => {
     expect(queryByTestId('model-failure-load-anyway-image')).toBeNull();
   });
 
+  it('shows Change settings for an interrupted-reply recovery card and runs the handler', () => {
+    const onReconfigure = jest.fn();
+    const onRetry = jest.fn();
+    push({ modelType: 'text', id: 'unfinished-generation-c1', title: 'Reply interrupted', message: 'Check the chat first.', onRetry, onReconfigure });
+    const { getByTestId } = render(<ModelFailureCard />);
+    expect(getByTestId('model-failure-retry-text')).toBeTruthy();
+    fireEvent.press(getByTestId('model-failure-reconfigure-text'));
+    expect(onReconfigure).toHaveBeenCalledTimes(1);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
   it('offers Load Anyway for a NON-image model type too (uniform across surfaces)', () => {
     const onLoadAnyway = jest.fn();
     push({ modelType: 'tts', overridable: true, onLoadAnyway });

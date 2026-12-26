@@ -5,6 +5,7 @@ import RNFS from 'react-native-fs';
 import logger from '../utils/logger';
 import { audioSessionManager } from './audioSessionManager';
 import { audioRecorderService } from './audioRecorderService';
+import { NativeTaskError } from './nativeTaskGuard';
 import { backgroundDownloadService } from './backgroundDownloadService';
 import { useDownloadStore } from '../stores/downloadStore';
 import { makeModelKey } from '../utils/modelKey';
@@ -244,7 +245,7 @@ class WhisperService {
       maxLen?: number;
     }
   ): Promise<void> {
-    if (this.realtimeStarting || this.isReleasingContext) throw new Error('Microphone startup is already in progress');
+    if (this.realtimeStarting || this.isReleasingContext) throw new NativeTaskError('microphone', 'busy', 'Microphone startup is already in progress');
     this.realtimeStarting = true;
     const epoch = ++this.realtimeEpoch;
     try {
@@ -255,7 +256,7 @@ class WhisperService {
   }
 
   private async startRealtimeOnce(onResult: TranscriptionCallback, epoch: number, options?: { language?: string; maxLen?: number }): Promise<void> {
-    const assertCurrent = () => { if (epoch !== this.realtimeEpoch) throw new Error('Microphone startup cancelled'); };
+    const assertCurrent = () => { if (epoch !== this.realtimeEpoch) throw new NativeTaskError('microphone', 'cancelled', 'Microphone startup cancelled'); };
     logger.log('[WhisperService] startRealtimeTranscription called');
     logger.log('[WhisperService] Context exists:', !!this.context);
     logger.log('[WhisperService] isTranscribing:', this.isTranscribing);
@@ -264,11 +265,10 @@ class WhisperService {
       throw new Error('No Whisper model loaded');
     }
 
-    // If already transcribing, force stop before starting new
+    // Stop only the old session: do not bump the epoch here, or this new startup would cancel itself.
     if (this.isTranscribing || this.stopFn) {
-      logger.log('[WhisperService] Stopping previous transcription before starting new one');
-      await this.stopTranscription();
-      // Small delay to ensure cleanup
+      const oldStop = this.stopFn; this.stopFn = null; this.isTranscribing = false;
+      if (oldStop && this.context) { try { oldStop(); } catch (e) { logger.error('[WhisperService] Error stopping previous transcription:', e); } }
       await new Promise<void>(resolve => setTimeout(resolve, 100));
     }
 
@@ -410,6 +410,8 @@ class WhisperService {
 
   async stopTranscription(): Promise<void> {
     logger.log('[WhisperService] stopTranscription called');
+    // Cancels a startup still in permission or native setup, so a late grant cannot turn the mic on after Stop.
+    this.realtimeEpoch++;
     try {
       // Grab and clear stopFn atomically to prevent double-stop race conditions.
       // Two concurrent callers (e.g. trailing audio timeout + clearResult) could

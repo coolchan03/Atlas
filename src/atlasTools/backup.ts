@@ -33,6 +33,7 @@ import { pickSavedName } from '../utils/savePicker';
  */
 const MAGIC = 'OffGridAtlasBackup';
 import { sanitizeBackupValue, stripProtectedDerivatives } from './backupKeys';
+import { markRestoreVerified } from './automaticBackupStore';
 
 export { sanitizeBackupValue };
 function portableStoreValue(key: string, raw: string): string | null {
@@ -255,7 +256,13 @@ export async function checkBackup(password?: string): Promise<string | null> {
   if (!source) return null;
   const { describeBackup, formatBackupReport } = require('./backupSummary');
   const { testRestore, formatRestoreTest } = require('./backupRestoreTest');
-  return [formatBackupReport(describeBackup(source.data)), formatRestoreTest(testRestore(source.data))].join('\n\n');
+  const result = testRestore(source.data);
+  if (result.ok) {
+    // A passed scratch restore test is recorded separately from the last successful backup.
+    try { markRestoreVerified(Date.now()); }
+    catch (skippedError) { /* the restore test result is still shown */ logIgnored('backup.ts line 258')(skippedError); }
+  }
+  return [formatBackupReport(describeBackup(source.data)), formatRestoreTest(result)].join('\n\n');
 }
 
 /** Returns the number of restored entries. The app must be closed and reopened afterwards. */

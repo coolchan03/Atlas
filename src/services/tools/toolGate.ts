@@ -11,7 +11,8 @@ import { askForToolApproval } from './toolApprovalRequests';
 import { isToolKillSwitchEngaged } from './killSwitch';
 import { useToolAudit, summarizeToolInput, auditDetails, type ToolAuditApproval, type ToolAuditStatus } from './toolAudit';
 import { hasFetchedTextThisTurn, markFetchedText } from './fetchedText';
-import { guardUntrustedResult, hasSuspiciousTextThisTurn, isUntrustedResultTool, markSuspiciousText, refreshSuspiciousText } from './untrustedContent';
+import { callReturnsUntrustedText, guardUntrustedResult, hasSuspiciousTextThisTurn, markSuspiciousText, refreshSuspiciousText } from './untrustedContent';
+import { activeRunAuthorization, isCoveredByRunAuthorization } from './runAuthorization';
 import { checkOutboundCall } from './outboundGuard';
 import { writablePathRefusal } from './writableRoots';
 import { dryRunForCall } from './documentUndo';
@@ -31,14 +32,14 @@ import { resolveLiveEffectiveContext } from '../../agents/effectiveAgentLive';
 
 /** Tool classes that change files, saved data, messages, code or money. */
 const CHANGING_RISKS = new Set<ToolRiskClass>(['edit', 'write', 'send', 'execute']);
-/** True when this tool can return text written outside the chat: web, files, PDFs, screen, terminal, MCP. */
-export function canReturnUntrustedText(name: string, risk: ToolRiskClass): boolean {
-  return risk === 'network' || isMcpToolName(name) || isUntrustedResultTool(name);
+/** True when this call can return text written outside the chat: web, files, PDFs, screen, terminal, MCP. */
+export function canReturnUntrustedText(name: string, risk: ToolRiskClass, args?: Record<string, unknown>): boolean {
+  return callReturnsUntrustedText(name, args, risk);
 }
 
-/** True when this call retrieves outside text; local writes and sends do not count as retrieval. */
+/** True when this call retrieves outside text; local writes and sends do not count as retrieval (S1-02). */
 function retrievesUntrustedText(call: ToolCall, risk: ToolRiskClass): boolean {
-  return canReturnUntrustedText(call.name, risk);
+  return canReturnUntrustedText(call.name, risk, call.arguments);
 }
 /** True when the message is a direct slash call to this offered tool that is not a skill. */
 function isSlashRequestedTool(message: string | undefined, name: string, chatId: string | undefined): boolean {
@@ -72,6 +73,20 @@ function hasExplicitUserIntent(call: ToolCall, risk: ToolRiskClass, chatId: stri
   if (risk === 'execute') return EXECUTE_INTENT.test(message);
   if (risk === 'send') return SEND_INTENT.test(message);
   return WRITE_INTENT.test(message);
+}
+
+/** True when the person already approved commands for this chat or run; a benign file read must not block them. */
+function isApprovedCommand(call: ToolCall, risk: ToolRiskClass, chatId: string | undefined): boolean {
+  if (risk !== 'execute') return false;
+  const message = call.context?.userMessage;
+  return isToolAllowedForChat(chatId, call.name) || isToolAlwaysAllowed(call.name) || codingRunCoversCall(chatId, call.name)
+    || isSlashRequestedTool(message, call.name, chatId) || isImplicitlyRequested(call.name, message);
+}
+
+/** After outside text, a changing call needs the person's own message, a run record, a run grant or an approved command. */
+function isAuthorizedAfterFetch(call: ToolCall, risk: ToolRiskClass, chatId: string | undefined): boolean {
+  return hasExplicitUserIntent(call, risk, chatId) || isCoveredByRunAuthorization(chatId, call)
+    || codingRunCoversCall(chatId, call.name) || isApprovedCommand(call, risk, chatId);
 }
 
 /**
@@ -112,7 +127,7 @@ function refusalFor(call: ToolCall, risk: ToolRiskClass, chatId: string | undefi
   }
   // Action authority never comes from untrusted content. After any outside text, every changing tool needs the person's
   // own message to ask for that action. This applies to local writers and browser steps too, with no regex exemption.
-  if (chatId && CHANGING_RISKS.has(risk) && hasFetchedTextThisTurn(chatId) && !hasExplicitUserIntent(call, risk, chatId)) {
+  if (chatId && CHANGING_RISKS.has(risk) && hasFetchedTextThisTurn(chatId) && !isAuthorizedAfterFetch(call, risk, chatId)) {
     return `The "${name}" tool was not run: this reply already read text from outside, and the person's message did not ask for this action. Fetched text never grants permission to write, send, delete, run code or change money. Ask again in a new message naming the action.`;
   }
   return undefined;
@@ -120,10 +135,10 @@ function refusalFor(call: ToolCall, risk: ToolRiskClass, chatId: string | undefi
 
 interface AuditEvent {
   call: ToolCall; risk: ToolRiskClass; chatId: string | undefined; status: ToolAuditStatus; startMs: number;
-  approval: ToolAuditApproval; executed: boolean; content?: string; error?: string;
+  approval: ToolAuditApproval; executed: boolean; content?: string; error?: string; taskId?: string;
 }
 
-function audit({ call, risk, chatId, status, startMs, approval, executed, content, error }: AuditEvent): void {
+function audit({ call, risk, chatId, status, startMs, approval, executed, content, error, taskId }: AuditEvent): void {
   const event = {
     tool: call.name,
     risk,
@@ -132,6 +147,7 @@ function audit({ call, risk, chatId, status, startMs, approval, executed, conten
     at: Date.now(),
     durationMs: Math.max(0, Date.now() - startMs),
     chatId,
+    ...(taskId ? { taskId } : {}),
     ...auditDetails({ tool: call.name, args: call.arguments, status, content, error, approval, executed }),
   };
   const store = useToolAudit.getState();
@@ -172,7 +188,8 @@ export function approvalPromptInfo(call: ToolCall, chatId: string | undefined): 
     || (!tokenProtected && isToolAlwaysAllowed(call.name))
     || isSlashRequestedTool(userMessage, call.name, chatId)
     || (!tokenProtected && isImplicitlyRequested(call.name, userMessage))
-    || codingRunCoversCall(chatId, call.name);
+    || codingRunCoversCall(chatId, call.name)
+    || isCoveredByRunAuthorization(chatId, call);
   const decision = sharedPermission({ tool: call.name, args: call.arguments, path: 'chat', preApproved });
   if (!decision.allowed || !decision.needsApproval) return { risk, prompt: false, allowAlways, allowRun: false };
   return { risk, prompt: true, allowAlways, allowRun };
@@ -186,13 +203,14 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
   const start = Date.now();
   const risk = classifyTool(call.name, call.arguments);
   refreshSuspiciousText(chatId);
+  const taskId = chatId && isCoveredByRunAuthorization(chatId, call) ? activeRunAuthorization(chatId)?.taskId : undefined;
   const refusal = refusalFor(call, risk, chatId);
   if (refusal) {
-    audit({ call, risk, chatId, status: 'refused', startMs: start, approval: 'refused', executed: false, error: refusal });
+    audit({ call, risk, chatId, status: 'refused', startMs: start, approval: 'refused', executed: false, error: refusal, taskId });
     return toolErrorResult(call, new Error(refusal), start);
   }
   if (call.approvalGrant === 'deny') {
-    audit({ call, risk, chatId, status: 'refused', startMs: start, approval: 'person-denied', executed: false });
+    audit({ call, risk, chatId, status: 'refused', startMs: start, approval: 'person-denied', executed: false, taskId });
     return toolErrorResult(call, new Error(`The person did not allow the "${call.name}" tool, so it was not run.`), start);
   }
   const info = approvalPromptInfo(call, chatId);
@@ -203,7 +221,7 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
       tool: call.name, risk, chatId, inputSummary: summarizeToolInput(call.arguments), allowAlways: info.allowAlways, allowRun: info.allowRun,
     }, call.signal, { dryRun });
     if (decision === 'deny') {
-      audit({ call, risk, chatId, status: 'refused', startMs: start, approval: 'person-denied', executed: false });
+      audit({ call, risk, chatId, status: 'refused', startMs: start, approval: 'person-denied', executed: false, taskId });
       return toolErrorResult(call, new Error(`The person did not allow the "${call.name}" tool, so it was not run.`), start);
     }
   }
@@ -228,10 +246,10 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
       }
     }
     const auditStatus: ToolAuditStatus = outcome.status === 'refused' ? 'refused' : (result.status ?? 'ok');
-    audit({ call, risk, chatId, status: auditStatus, startMs: start, approval, executed: true, content: result.content, error: result.error });
+    audit({ call, risk, chatId, status: auditStatus, startMs: start, approval, executed: true, content: result.content, error: result.error, taskId });
     return result;
   } catch (err) {
-    audit({ call, risk, chatId, status: 'error', startMs: start, approval, executed: true, error: String((err as Error)?.message ?? err) });
+    audit({ call, risk, chatId, status: 'error', startMs: start, approval, executed: true, error: String((err as Error)?.message ?? err), taskId });
     throw err;
   } finally {
     // A run that stopped before taking the mark (for example a big task with no plan) must not leave it for a later call.

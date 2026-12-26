@@ -11,6 +11,7 @@ import { useToolAudit } from '../../../src/services/tools/toolAudit';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
 import { useMcpStore } from '../../../src/stores/mcpStore';
 import { useChatStore } from '../../../src/stores/chatStore';
+import { startTurn } from '../../../src/services/tools/fetchedText';
 
 const CHAT = 'approval-prompt-chat';
 const TOOL = 'manage_document';
@@ -18,6 +19,7 @@ const save = (id: string): ToolCall => ({ id, name: TOOL, arguments: { action: '
 const done = (name: string): ToolResult => ({ name, content: `${name} done`, durationMs: 1 });
 
 beforeEach(() => {
+  startTurn(CHAT);
   useToolApprovals.setState({ allowedByChat: {}, alwaysAllowed: [] });
   useToolAudit.setState({ entries: [] });
 });

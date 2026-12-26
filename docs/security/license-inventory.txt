@@ -1,4 +1,4 @@
-License inventory (2026-12-25T19:04:45.955Z)
+License inventory (2026-12-26T15:02:09.180Z)
 
 Dependencies: 1194 packages tracked in package-lock.json.
 Top licenses: MIT (994), ISC (75), Apache-2.0 (46), BSD-3-Clause (31), BSD-2-Clause (28), (MIT OR CC0-1.0) (3), 0BSD (3), BlueOak-1.0.0 (3).

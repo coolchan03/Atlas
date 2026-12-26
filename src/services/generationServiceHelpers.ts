@@ -11,10 +11,15 @@ import { runToolLoop, buildLiteRTHistory, toolReceiptThisTurn } from './generati
 import { effectiveCacheType } from './llmHelpers';
 import { modelInputImageUris, modelInputAudioUris } from './modelMedia';
 import { clearModelFailure } from './modelFailureHandler';
+import { saveGenerationCheckpoint } from './generationCheckpoint';
+import { classifyModelError, isModelInferenceError, recordModelHealth } from './modelHealth';
+import { recordCompatibilityOutcome } from './modelCompatibility';
+import { isSessionOnlyChat } from './tools/chatPrivacy';
 import type { ToolResult } from './tools/types';
 import type { GenerationOptions, CompletionResult, StreamCallbacks } from './providers/types';
 import { generateStreamWithFallback } from './remoteFallback';
 import logger from '../utils/logger';
+import { logIgnored } from '../utils/logIgnored';
 import { reconcileStreamedAnswer } from './streamReconcile';
 import { lessonsUsedThisTurn } from '../learning/learnedNote';
 import { turnSources } from './rag/turnSources';
@@ -43,6 +48,42 @@ type StreamChunk = string | { content?: string; reasoningContent?: string };
 /** Returns true when the currently active model uses LiteRT engine. */
 function isLiteRTActive(): boolean {
   return getActiveEngineService() === liteRTService;
+}
+
+/** Model metadata for health and compatibility records. No chat text. */
+export function activeModelHealthInfo(): { model?: string; modelId?: string; backend?: string; contextLength?: number } {
+  try {
+    const { downloadedModels, activeModelId, settings } = useAppStore.getState();
+    const model = downloadedModels.find((m: any) => m.id === activeModelId);
+    const file = model?.fileName || model?.filePath;
+    const lite = isLiteRTActive();
+    const backend = lite ? (liteRTService.getActiveBackend?.() ?? 'litert') : (llmService.getSelectedBackend?.() ?? settings.inferenceBackend);
+    const contextLength = lite ? undefined : llmService.getPerformanceSettings?.().contextLength;
+    return {
+      ...(file ? { model: String(file).split('/').pop() } : {}),
+      ...(activeModelId ? { modelId: activeModelId } : {}),
+      ...(backend ? { backend: String(backend) } : {}),
+      ...(contextLength ? { contextLength } : {}),
+    };
+  } catch { return {}; }
+}
+
+/** Records a local model failure and compatibility outcome. Skips duplicate health record when safeCompletion already wrote one. */
+export async function recordLocalModelFailure(conversationId: string, error: unknown, backendOverride?: string): Promise<void> {
+  try {
+    const code = classifyModelError(error);
+    const info = activeModelHealthInfo();
+    const backend = backendOverride ?? info.backend;
+    if (!isModelInferenceError(error)) {
+      const message = error instanceof Error ? error.message : String(error);
+      await recordModelHealth({
+        stage: 'inference', errorCode: code, error: message,
+        modelFile: info.model, modelId: info.modelId, backend, contextLength: info.contextLength,
+      });
+    }
+    await recordCompatibilityOutcome({ modelFile: info.model, modelId: info.modelId, backend, result: 'failed', reasonCode: code });
+  } catch (skippedError) { /* diagnostics only: never replace the generation error */ logIgnored('generationServiceHelpers.ts recordLocalModelFailure')(skippedError); }
+  void conversationId;
 }
 
 export interface GenerationRequest {
@@ -234,6 +275,16 @@ export async function prepareGenerationImpl(svc: any, conversationId: string): P
   svc.reasoningBuffer = '';
   svc.totalReasoningLength = 0;
   svc.remoteTimeToFirstToken = undefined;
+  // Save a checkpoint before inference starts, so a native crash leaves a named unfinished turn. Private
+  // chats are session-only and never get a persistent checkpoint.
+  if (!isSessionOnlyChat(conversationId)) {
+    const info = activeModelHealthInfo();
+    const remote = svc.isUsingRemoteProvider?.();
+    await saveGenerationCheckpoint({
+      chatId: conversationId,
+      ...(remote ? { model: 'Remote model', backend: 'remote' } : info),
+    });
+  }
   return true;
 }
 
@@ -330,12 +381,15 @@ async function runLiteRTResponseImpl(svc: any, req: GenerationRequest): Promise<
           chatStore.finalizeStreamingMessage(conversationId, generationTime, buildGenerationMetaImpl(svc));
           svc.checkSharePrompt();
           svc.resetState();
+          const liteInfo = activeModelHealthInfo();
+          void recordCompatibilityOutcome({ modelFile: liteInfo.model, modelId: liteInfo.modelId, backend: 'litert', result: 'reply-ok' });
         },
         onError: (err: Error) => {
           finishTurn();
           if (svc.abortRequested) return;
           logger.error('[LiteRT] sendMessage error:', diagnosticChatError(conversationId, err));
           nativeFailure = err;
+          void recordLocalModelFailure(conversationId, err, 'litert');
           keepShownPartialOnError(svc, conversationId); // keep the partial the user already saw
         },
       },
@@ -400,11 +454,14 @@ export async function generateResponseImpl(
         chatStore.finalizeStreamingMessage(conversationId, generationTime, buildGenerationMetaImpl(svc));
         svc.checkSharePrompt();
         svc.resetState();
+        const info = activeModelHealthInfo();
+        void recordCompatibilityOutcome({ modelFile: info.model, modelId: info.modelId, backend: info.backend, result: 'reply-ok' });
       },
     });
   } catch (error) {
     if (svc.abortRequested) return;
     logger.error('[GenerationService] Generation error:', diagnosticChatError(conversationId, error));
+    await recordLocalModelFailure(conversationId, error);
     keepShownPartialOnError(svc, conversationId);
     throw error;
   }

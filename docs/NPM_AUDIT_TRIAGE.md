@@ -5,6 +5,17 @@ tracks them. It is a triage and evidence record, not a claim that the app is fre
 clearance. No `npm audit fix --force` was applied. Major and native upgrades were selected only after peer-range checks
 and focused tests; see "Dependency updates applied in this pass" below.
 
+## Re-verified for 0.0.606 (26 December 2026)
+
+- `package-lock.json` changed with the 0.0.606 version bump. New SHA-256:
+  `a25c5cc191114426dfe3b4c784acd964b1038dc2f3720b7483ae8b88faf53522`.
+- Fresh `npm audit --json` and `npm audit --json --omit=dev` reports were saved again to
+  `docs/security/npm-audit-all.json` and `docs/security/npm-audit-production.json`: 8 advisories all (3 moderate,
+  5 high, 0 critical) and 5 production (3 moderate, 2 high, 0 critical); the same 5 documented exceptions apply.
+- `npm run security:gate` exit 0 (0 unexplained high/critical); `npm run security:sbom` regenerated
+  `docs/security/sbom.cdx.json` (1,194 components, new lockfile SHA-256 recorded in `metadata.properties`);
+  `npm run security:licenses` regenerated `docs/security/license-inventory.txt` with the same 2 findings.
+
 ## Fresh audit (25 December 2026, after the dependency updates)
 
 - Commands: `npm audit --json` and `npm audit --json --omit=dev`, run with npm 11.19.1 on Node 24.22.1 against the
@@ -67,7 +78,8 @@ test), and the `eslint-plugin-react-compiler` downgrade (removes the plugin and 
 - `scripts/security/sbom.cjs`: builds a deterministic CycloneDX 1.6 JSON SBOM from `package-lock.json` (root
   application, 1,194 components, purls, integrity hashes when present, licenses when present, resolved dependency
   graph). Committed baseline: `docs/security/sbom.cdx.json` (lockfile SHA-256
-  `892fe392d1af11c2692d512fa51ac54d87324691841f19cd100c126214d2227e`). `npm run security:sbom` regenerates it.
+  `a25c5cc191114426dfe3b4c784acd964b1038dc2f3720b7483ae8b88faf53522` after the 0.0.606 lockfile update).
+  `npm run security:sbom` regenerates it.
   Two license fields are absent from the lockfile: the root project (private, no license declared in package.json) and
   `exit@0.1.2` (dev transitive); the dependency inventory counts the latter.
 - `scripts/security/license-inventory.cjs`: reports dependency license counts, missing license fields, copyleft

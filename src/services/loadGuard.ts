@@ -16,6 +16,8 @@ import DeviceInfo from 'react-native-device-info';
 import logger from '../utils/logger';
 import { flushAppLog } from '../utils/appLog';
 import { __resetExitReasonsForTests, explainExit, isBenignExit, noteLastExit } from './exitReasons';
+import { recordModelHealth } from './modelHealth';
+import { recordCompatibilityOutcome } from './modelCompatibility';
 
 const STORAGE_KEY = '@atlas/loadGuard.v1';
 /** A crash is forgotten after this long, so a fixed driver or a freed-up phone gets another chance. */
@@ -164,6 +166,18 @@ function prune(now: number): void {
   state.failures = state.failures.slice(-MAX_FAILURES);
 }
 
+/** Keeps a typed model health record and per-device outcome for a recovered crash. Never deletes the model or a chat. */
+function noteRecoveredCrashHealth(crumb: Breadcrumb, exitNote?: string): void {
+  const promptNote = crumb.prompt ? ` (prompt ${crumb.prompt.chars} characters in ${crumb.prompt.messages} messages)` : '';
+  void recordModelHealth({
+    stage: 'recovered-crash', errorCode: 'native_crash',
+    message: `The app closed while ${STAGE_LABEL[crumb.stage]}${describeMemory(crumb)}${promptNote}.`,
+    modelFile: crumb.modelPath, backend: crumb.backend, contextLength: crumb.contextLength, gpuLayers: crumb.gpuLayers,
+    exitReason: exitNote, promptChars: crumb.prompt?.chars,
+  });
+  void recordCompatibilityOutcome({ modelFile: crumb.modelPath, backend: crumb.backend, result: 'crashed', reasonCode: `crash:${crumb.stage}` });
+}
+
 /**
  * Read the saved record once per process. If the previous process left a breadcrumb, it died mid-step:
  * turn it into a crash record. Safe to call from anywhere, any number of times.
@@ -208,6 +222,7 @@ export function recoverFromPreviousRun(now: number = Date.now()): Promise<CrashR
         state.crashes[signature] = recovered;
         state.inFlight = null;
         logger.error(`[LOAD-GUARD] the previous run ended while ${STAGE_LABEL[crumb.stage]} (${crumb.backend}${describeMemory(crumb)}, MTP ${crumb.mtp ? 'on' : 'off'}, pictures ${crumb.vision ? 'on' : 'off'}${crumb.contextLength ? ', context '.concat(String(crumb.contextLength)) : ''}): recorded as a crash${exitNote ? '; the system says '.concat(String(exitNote)) : ''}`);
+        noteRecoveredCrashHealth(crumb, exitNote);
       }
       const before = Object.keys(state.crashes).length;
       prune(now);

@@ -49,10 +49,12 @@ export interface ToolAuditEntry {
   verification?: ToolAuditVerification;
   /** One line that explains the verification value. */
   verificationNote?: string;
+  /** Task id of the active per-run authorization that covered this call, when one did. */
+  taskId?: string;
 }
 
 export type ToolAuditDetails = Pick<ToolAuditEntry,
-  'proposedAction' | 'approval' | 'executed' | 'outputSummary' | 'changedResources' | 'verification' | 'verificationNote'>;
+  'proposedAction' | 'approval' | 'executed' | 'outputSummary' | 'changedResources' | 'verification' | 'verificationNote' | 'taskId'>;
 
 export interface ToolAuditDetailInput {
   tool: string;
@@ -62,6 +64,7 @@ export interface ToolAuditDetailInput {
   error?: string;
   approval: ToolAuditApproval;
   executed: boolean;
+  taskId?: string;
   /** Optional explicit values; when absent they are derived from the call. */
   changedResources?: string[];
   verification?: ToolAuditVerification;
@@ -172,6 +175,7 @@ export function auditDetails(input: ToolAuditDetailInput): ToolAuditDetails {
     changedResources: resources,
     verification: input.verification ?? check.verification,
     verificationNote: input.verificationNote ?? check.note,
+    ...(input.taskId ? { taskId: input.taskId } : {}),
   };
 }
 

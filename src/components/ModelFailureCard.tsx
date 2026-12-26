@@ -58,7 +58,7 @@ function FailureRow({ failure, onDismiss }: { failure: ModelFailure; onDismiss: 
         </AnimatedPressable>
       </View>
       <Text style={styles.message}>{failure.message}</Text>
-      {(failure.onRetry || (failure.overridable && failure.onLoadAnyway)) && (
+      {(failure.onRetry || failure.onReconfigure || (failure.overridable && failure.onLoadAnyway)) && (
         <View style={styles.actionsRow}>
           {failure.onRetry && (
             <ActionButton
@@ -67,6 +67,16 @@ function FailureRow({ failure, onDismiss }: { failure: ModelFailure; onDismiss: 
               label={failure.memoryPressure ? 'Free memory & Retry' : 'Retry'}
               testID={`model-failure-retry-${failure.modelType}`}
               onPress={() => { onDismiss(); failure.onRetry?.(); }}
+              styles={styles}
+            />
+          )}
+          {failure.onReconfigure && (
+            <ActionButton
+              icon="sliders"
+              color={colors.textSecondary}
+              label="Change settings"
+              testID={`model-failure-reconfigure-${failure.modelType}`}
+              onPress={() => { onDismiss(); failure.onReconfigure?.(); }}
               styles={styles}
             />
           )}

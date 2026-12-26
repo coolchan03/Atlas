@@ -43,6 +43,7 @@ export const RESTORABLE_STORE_KEYS = new Set([
  */
 export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-tool-approvals': 'which chats the person allowed to use write, network or send tools; a restore must not grant tool access on another phone, so the person allows it again',
+  'atlas-writable-roots': 'full folder paths the person allowed as writable on this device; those paths belong to this phone or computer, so a restore must not grant write access to folders on another device',
   'atlas-desktop-settings': 'whether screen control and the local search server are on for this one computer; a restore must not switch screen control on elsewhere',
   'atlas-desktop-layout': 'the width of the chat list and the open chat tabs in one Windows window',
   'atlas-miniapp-results': 'paths of mini-app pages built overnight on this device, read by the next morning briefing',

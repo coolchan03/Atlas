@@ -32,6 +32,7 @@ import { parseGemmaNativeToolCalls, parseToolCallsFromText } from './toolCallPar
 import { LIBRARY_TOOL_IDS } from './researchLibrary/tools';
 import { buildDateContext, buildExactTimeNote, nowParts } from './toolLoopTime';
 import { runGatedTool } from './tools/toolGate';
+import { noteGenerationToolStep } from './generationCheckpoint';
 import { runHooks, blockedToolMessage } from '../extensions/hookRunner';
 import { asChatTool } from './backgroundWork';
 import { preApproveToolCalls } from './tools/toolBatchApproval';
@@ -39,6 +40,8 @@ import * as live from './progress/liveProgress';
 import { describeToolCall, describeToolResult } from './progress/toolLines';
 import { formatStreamActivity } from './progress/streamActivity';
 import { startTurn } from './tools/fetchedText';
+import { beginRunAuthorization } from './tools/runAuthorization';
+import { writableRootsFor } from './tools/writableRoots';
 import { trackToolAbort } from './tools/killSwitch';
 import { waitWhilePaused } from '../workcenter/replyControl';
 import { goalBackoffRemaining, goalBudgetReason, goalContinueMessage, MAX_GOAL_ROUNDS } from '../goals/goal';
@@ -267,6 +270,8 @@ async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefi
     tc.signal = controller.signal;
     // Pause holds the reply between tool steps; Stop aborts the signal and ends the wait (audit E06).
     await waitWhilePaused(chatId, tc.signal);
+    // Saved before the tool runs: a native crash or process kill leaves the unfinished tool step on record.
+    await noteGenerationToolStep({ chatId, tool: tc.name });
     const limit = toolTimeoutFor(tc.name);
     // A long coding or shell call keeps going while its live steps and files keep changing; it stops when it stops moving.
     // The chat reply is paused and waits for this tool, so a tool that needs the model itself runs its call beside the waiting reply.
@@ -1102,8 +1107,18 @@ async function finishAtToolCap(input: ToolCapInput): Promise<ToolLoopOutcome> {
   return { interrupted: false };
 }
 
-async function runToolLoopSteps(ctx: ToolLoopContext, preflight: AgentPreflight | null = null): Promise<ToolLoopOutcome> {
+function startToolLoopTurn(ctx: ToolLoopContext): void {
   startTurn(ctx.conversationId);
+  // One structured record for this turn: the person's own message sets the allowed classes and roots (S1-02).
+  beginRunAuthorization({
+    chatId: ctx.conversationId,
+    userMessage: getLastUserQuery(ctx.messages),
+    roots: ctx.projectId ? writableRootsFor(ctx.projectId) : [],
+  });
+}
+
+async function runToolLoopSteps(ctx: ToolLoopContext, preflight: AgentPreflight | null = null): Promise<ToolLoopOutcome> {
+  startToolLoopTurn(ctx);
   resetToolReceipt();
   const chatStore = useChatStore.getState();
   const builtInSchemas = getToolsAsOpenAISchema(ctx.enabledToolIds);
