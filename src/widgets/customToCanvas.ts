@@ -7,6 +7,7 @@
 import { normalizeCanvas, type CanvasDesign } from './canvas/canvasDesign';
 import { CANVAS_SOURCES } from './canvas/canvasSources';
 import type { Element, WidgetDesign } from './design';
+import { WIDGET_CONVERT_COLORS } from '../design/widgetDefaults';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const color = (value: string | undefined, fallback: string): string => (typeof value === 'string' && HEX.test(value) ? value.toUpperCase() : fallback);
@@ -21,16 +22,16 @@ interface LayerInput {
 function bodyLayer(el: Exclude<Element, { kind: 'divider' }>, index: number, y: number): LayerInput | null {
   if (el.kind === 'list') {
     if (!el.source) return null;
-    if (!SOURCE_IDS.has(el.source)) return { kind: 'text', name: `List ${index + 1}`, x: 24, y, w: 352, h: 28, text: `List: ${el.source}`, size: 16, color: color(el.color, '#EEEEEE'), align: 'left', maxLines: 2 };
-    return { kind: 'text', name: `List ${index + 1}`, x: 24, y, w: 352, h: 88, text: `$src(${el.source})$`, size: 16, color: color(el.color, '#EEEEEE'), align: 'left', maxLines: 6 };
+    if (!SOURCE_IDS.has(el.source)) return { kind: 'text', name: `List ${index + 1}`, x: 24, y, w: 352, h: 28, text: `List: ${el.source}`, size: 16, color: color(el.color, WIDGET_CONVERT_COLORS.text), align: 'left', maxLines: 2 };
+    return { kind: 'text', name: `List ${index + 1}`, x: 24, y, w: 352, h: 88, text: `$src(${el.source})$`, size: 16, color: color(el.color, WIDGET_CONVERT_COLORS.text), align: 'left', maxLines: 6 };
   }
   const fixed = typeof el.text === 'string' ? el.text.trim() : '';
   if (el.source) {
-    if (!SOURCE_IDS.has(el.source)) return { kind: 'text', name: `Text ${index + 1}`, x: 24, y, w: 352, h: 28, text: `Text: ${fixed || el.source}`, size: 16, color: color(el.color, '#EEEEEE'), align: 'left', maxLines: 2 };
-    return { kind: 'text', name: `Text ${index + 1}`, x: 24, y, w: 352, h: 28, text: `$src(${el.source}, 1)$`, size: 16, color: color(el.color, '#EEEEEE'), align: 'left', maxLines: 2 };
+    if (!SOURCE_IDS.has(el.source)) return { kind: 'text', name: `Text ${index + 1}`, x: 24, y, w: 352, h: 28, text: `Text: ${fixed || el.source}`, size: 16, color: color(el.color, WIDGET_CONVERT_COLORS.text), align: 'left', maxLines: 2 };
+    return { kind: 'text', name: `Text ${index + 1}`, x: 24, y, w: 352, h: 28, text: `$src(${el.source}, 1)$`, size: 16, color: color(el.color, WIDGET_CONVERT_COLORS.text), align: 'left', maxLines: 2 };
   }
   if (!fixed) return null;
-  return { kind: 'text', name: `Text ${index + 1}`, x: 24, y, w: 352, h: 28, text: fixed, size: 16, bold: false, color: color(el.color, '#EEEEEE'), align: 'left', maxLines: 2 };
+  return { kind: 'text', name: `Text ${index + 1}`, x: 24, y, w: 352, h: 28, text: fixed, size: 16, bold: false, color: color(el.color, WIDGET_CONVERT_COLORS.text), align: 'left', maxLines: 2 };
 }
 
 /** Turns a simple widget design into a clean canvas design. `now` is only used for the new design id. */
@@ -40,7 +41,7 @@ export function canvasDesignFromCustom(design: WidgetDesign, now = Date.now()): 
   const titleIndex = design.elements.findIndex((el) => el.kind === 'text');
   const first = titleIndex >= 0 ? design.elements[titleIndex] : undefined;
   let titleText = design.name;
-  let titleColor = '#FFFFFF';
+  let titleColor: string = WIDGET_CONVERT_COLORS.title;
   if (first && first.kind === 'text') {
     if (first.source && SOURCE_IDS.has(first.source)) titleText = `$src(${first.source}, 1)$`;
     else if ((first.text ?? '').trim()) titleText = (first.text ?? '').trim();
@@ -51,7 +52,7 @@ export function canvasDesignFromCustom(design: WidgetDesign, now = Date.now()): 
   design.elements.forEach((el, index) => {
     if (index === titleIndex) return;
     if (el.kind === 'divider') {
-      layers.push({ kind: 'shape', name: `Divider ${index + 1}`, shape: 'rect', x: 24, y, w: 352, h: 2, fill: { color: color(el.color, '#FFFFFF') } });
+      layers.push({ kind: 'shape', name: `Divider ${index + 1}`, shape: 'rect', x: 24, y, w: 352, h: 2, fill: { color: color(el.color, WIDGET_CONVERT_COLORS.divider) } });
       y += 14;
       return;
     }

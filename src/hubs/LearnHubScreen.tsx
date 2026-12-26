@@ -14,6 +14,8 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { PlannerScreen } from '../screens/PlannerScreen';
 import { CpaPrepScreen } from '../cpa/CpaScreens';
 import { LEARN_LANGUAGE_LINKS, LEARN_TUTOR_LINKS, type LearnDestination } from './learnDestinations';
+import { VisualNovelScreen } from '../visualNovel';
+import { ExamMaterialsScreen } from '../learning/examMaterials';
 
 function toDestinations(links: LearnDestination[]): Destination[] {
   return shownOnly(links, (link) => link.screen).map((link) => ({
@@ -39,6 +41,8 @@ const LinkList: React.FC<{ heading: string; links: LearnDestination[]; testID: s
 export const learnTabs = (): HubTab[] => [
   { id: 'planner', label: 'Study planner', icon: 'calendar', render: () => <PlannerScreen embedded /> },
   { id: 'exams', label: 'Exam prep', icon: 'award', render: () => <CpaPrepScreen embedded /> },
+  { id: 'story', label: 'Story lessons', icon: 'book-open', render: () => <VisualNovelScreen embedded /> },
+  { id: 'materials', label: 'Exam materials', icon: 'file-text', render: () => <ExamMaterialsScreen embedded /> },
   { id: 'tutor', label: 'Tutor & practice', icon: 'users', render: () => <LinkList heading="Tutor and study" links={LEARN_TUTOR_LINKS} testID="learn-tutor" /> },
   { id: 'languages', label: 'Languages & Travel', icon: 'globe', render: () => <LinkList heading="Languages and travel" links={LEARN_LANGUAGE_LINKS} testID="learn-languages" /> },
 ];

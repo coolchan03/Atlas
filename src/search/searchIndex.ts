@@ -11,7 +11,7 @@ import { currentTarget, shownOnly, type BuildTarget } from '../platform/featureS
 import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
-type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram' | 'Channels' | 'PhoneDocuments' | 'WidgetStudio' | 'CodeWorkspace' | 'DocumentsWorkspace' | 'WorkCenter' | 'Hooks' | 'MemoryProvider' | 'BackupServers' | 'SandboxBackend' | 'SshHosts' | 'LocalApi' | 'LearningMemory' | 'KnowledgeLibrary' | 'FilesFolders' | 'DocumentsData' | 'ConnectionsAutomation' | 'Learn' | 'AndroidAgentMode' | 'SyncConflict' | 'UsageDetails';
+type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram' | 'Channels' | 'PhoneDocuments' | 'WidgetStudio' | 'CodeWorkspace' | 'DocumentsWorkspace' | 'WorkCenter' | 'Hooks' | 'MemoryProvider' | 'BackupServers' | 'SandboxBackend' | 'SshHosts' | 'LocalApi' | 'LearningMemory' | 'KnowledgeLibrary' | 'FilesFolders' | 'DocumentsData' | 'ConnectionsAutomation' | 'Learn' | 'AndroidAgentMode' | 'SyncConflict' | 'UsageDetails' | 'VisualNovel' | 'HypothesisLab' | 'ModelCompare' | 'ExamMaterials' | 'MarketResearchStarter';
 interface Destination { title: string; route: keyof RootStackParamList | RegisteredRoute; params?: object; icon: string; keywords: string }
 
 /** Screens and settings pages, with the words people use for them. */
@@ -24,8 +24,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Recorder', route: 'Recorder', icon: 'mic', keywords: 'record meeting transcript speakers audio' },
   { title: 'Appearance & AI style', route: 'Appearance', icon: 'sliders', keywords: 'theme dark mode light font text size color accent chat layout bubbles bottom bar tabs answer length tone' },
   { title: 'Storage', route: 'StorageSettings', icon: 'hard-drive', keywords: 'space delete files cache free models disk' },
-  { title: 'Sync conflicts', route: 'SyncConflict', icon: 'git-merge', keywords: 'sync conflicts keep both duplicate merge forked copy versions two devices nearby backup resolve conflict storage compare diff' },
-  { title: 'Sync conflict resolution', route: 'SyncConflict', icon: 'git-merge', keywords: 'sync conflict mini app compare versions side by side keep local keep remote merge defer restore dismiss receipt' },
+  { title: 'Sync conflicts', route: 'SyncConflict', icon: 'git-merge', keywords: 'sync conflicts keep both duplicate merge forked copy versions two devices nearby backup resolve conflict storage compare diff conflict resolution mini app side by side keep local keep remote defer restore dismiss receipt' },
   { title: 'Learning & memory', route: 'LearningMemory', icon: 'book-open', keywords: 'learning memory history teach the ai what the assistant learned hub' },
   { title: 'Knowledge & library', route: 'KnowledgeLibrary', icon: 'book-open', keywords: 'knowledge base offline library books wikipedia hub' },
   { title: 'Files & folders', route: 'FilesFolders', icon: 'folder', keywords: 'files helper folder helper files and folders hub' },
@@ -34,6 +33,11 @@ const DESTINATIONS: Destination[] = [
   { title: 'Learn', route: 'Learn', icon: 'book', keywords: 'learn hub study planner exam prep tutor practice languages travel phrases courses' },
   { title: 'Android agent mode', route: 'AndroidAgentMode', icon: 'smartphone', keywords: 'android agent mode background job progress checkpoint stop resume doze notification handoff' },
   { title: 'Show AI usage details', route: 'UsageDetails', icon: 'eye', keywords: 'usage details tokens speed tok/s reply time backend gpu npu probes context diagnostics performance show generation details' },
+  { title: 'Story lessons', route: 'VisualNovel', icon: 'book-open', keywords: 'story lessons visual novel learning mode jake maya professor owl shelly tutor practice questions review' },
+  { title: 'Hypothesis Lab', route: 'HypothesisLab', icon: 'trending-up', keywords: 'hypothesis lab market research backtest walk-forward paper trading macro valuation prediction baseline csv research protocol' },
+  { title: 'Compare models', route: 'ModelCompare', icon: 'columns', keywords: 'compare models side by side local model speed ram compatibility check manual fixtures' },
+  { title: 'Exam materials', route: 'ExamMaterials', icon: 'file-text', keywords: 'exam materials study sources openstax ocw libretexts public domain open license citations practice planner cpa prep' },
+  { title: 'Market Research starter', route: 'MarketResearchStarter', icon: 'trending-up', keywords: 'market research starter project template hide restore research protocol hypothesis lab' },
   { title: 'Security & PIN', route: 'SecuritySettings', icon: 'lock', keywords: 'pin lock password protect biometric fingerprint private' },
   { title: 'Text generation settings', route: 'ModelSettings', icon: 'cpu', keywords: 'threads gpu cpu context temperature speed backend vulkan opencl npu flash attention warm up' },
   { title: 'Remote servers', route: 'RemoteServers', icon: 'server', keywords: 'ollama lm studio openai api key server network' },

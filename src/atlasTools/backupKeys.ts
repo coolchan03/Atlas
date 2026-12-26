@@ -3,7 +3,7 @@
 // Add other reviewed store keys here as their schemas are audited.
 export const RESTORABLE_STORE_KEYS = new Set([
   // Review cards, vacation pauses, agent team runs and draft versions.
-  'atlas-review-cards', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history', 'atlas-book-pipeline', 'atlas-language-trips', 'atlas-answer-strictness', 'atlas-contacts', 'atlas-jobs', 'atlas-job-preferences', 'atlas-practice', 'atlas-outreach', 'atlas-work-plans', 'atlas-ontology', 'atlas-result-alerts',
+  'atlas-review-cards', 'atlas-visual-novel-v1', 'atlas-hypothesis-lab-v1', 'atlas-exam-materials-saved-v1', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history', 'atlas-book-pipeline', 'atlas-language-trips', 'atlas-answer-strictness', 'atlas-contacts', 'atlas-jobs', 'atlas-job-preferences', 'atlas-practice', 'atlas-outreach', 'atlas-work-plans', 'atlas-ontology', 'atlas-result-alerts',
   'atlas-custom-widget',
   'atlas-canvas-widget', 'atlas-canvas-library', 'atlas-literature-reviews',
   'atlas-game-sheets',
@@ -114,6 +114,8 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-output-artifacts': 'generated output files with local paths on this device; export the files themselves',
   'atlas-reply-drafts': 'reply drafts waiting for a decision quote private chat text, so they stay on this device',
   'atlas-retry-queue': 'queued retries can quote private chat text and act on this device, so they are not carried over',
+  'atlas-model-compare-reports-v1': 'measured speed and memory of this device\'s models; results describe this device and are kept here for reference',
+  'atlas-market-research-starter': 'whether the Market Research starter project was offered or hidden on this device; the starter project itself is backed up with projects',
 };
 // Never export or restore credentials, vault contents, or authentication state.
 export const EXCLUDED_BACKUP_KEYS = /auth|passphrase|lock|vault|keychain|credential|secret|token|api.?key|atlas-search-settings/i;

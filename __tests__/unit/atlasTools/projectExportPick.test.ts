@@ -28,10 +28,12 @@ function setup() {
 }
 
 beforeEach(() => {
-  jest.spyOn(Date, 'now').mockReturnValue(NOW);
+  jest.useFakeTimers();
+  jest.setSystemTime(NOW);
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 

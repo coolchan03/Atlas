@@ -65,6 +65,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
       { icon: 'search', title: 'Tools & Web Search', desc: 'Search provider (SearXNG, DuckDuckGo, Exa, Parallel, Tavily) and the tools agents may use', screen: 'Tools' },
       { icon: 'plug', title: 'Connections & automation', desc: 'MCP servers, APIs and hooks in one place, grouped by free, key needed, sign-in and local', screen: 'ConnectionsAutomation' },
       { icon: 'zap', title: 'Skills', desc: 'Reusable instructions in the SKILL.md format: import, switch on or off, call with /name', screen: 'Skills' },
+      { icon: 'anchor', title: 'Hooks', desc: 'Shell commands that run before or after tool calls and when chats start or end', screen: 'Hooks' },
       { icon: 'box', title: 'Code sandbox', desc: 'Choose the built-in sandbox, Docker on Windows or a saved SSH host for run_code', screen: 'SandboxBackend' },
       { icon: 'terminal', title: 'SSH hosts', desc: 'Saved remote computers with key or password login, SSH commands and SFTP file transfer', screen: 'SshHosts' },
     ],
@@ -137,6 +138,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     icon: 'activity',
     description: 'Self-checks and the record of tools the agents ran.',
     items: [
+      { icon: 'trending-up', title: 'Market Research starter', desc: 'Read about the Market Research starter project, hide it, or restore it later', screen: 'MarketResearchStarter', keywords: 'market research starter project template hypothesis lab statistics paper only hide restore' },
       { icon: 'eye', title: 'Show AI usage details', desc: 'Show or hide token counts, speed, reply time, backend and test details in chat', screen: 'UsageDetails', keywords: 'showGenerationDetails show generation details tokens tok/s speed reply time backend gpu npu probes context diagnostics performance normal chat clean' },
       { icon: 'check-circle', title: 'Self-check', desc: 'Test what works on this device, and see backup, sync, storage and model fit', screen: 'SelfCheck' },
       { icon: 'clipboard', title: 'Tool activity', desc: 'Which tools agents ran, when, and what they returned', screen: 'ToolAudit' },
@@ -172,7 +174,6 @@ export const SETTINGS_PLACES: SettingsItem[] = [
   { icon: 'folder', title: 'Files & folders', desc: 'Files helper and folder helper in one hub.', screen: 'FilesFolders' },
   { icon: 'file-text', title: 'Documents & data', desc: 'Documents, document editor, CSV editor and previews in one hub.', screen: 'DocumentsData' },
   { icon: 'plug', title: 'MCP tool servers', desc: 'Connect tool servers from other apps (MCP). Also in Connections & automation.', screen: 'McpServers' },
-  { icon: 'anchor', title: 'Hooks', desc: 'Run a shell command before or after a tool call. Also in Connections & automation.', screen: 'Hooks' },
   { icon: 'smartphone', title: 'Android agent mode', desc: 'Agent jobs on this phone with progress, checkpoints, Stop and Resume, and honest limits.', screen: 'AndroidAgentMode' },
   { icon: 'activity', title: 'Work center', desc: 'Running, waiting and finished work. Open Work to review it.', screen: 'WorkCenter' },
   { icon: 'list', title: 'Tasks', desc: 'Scheduled and running device jobs. Open Work or Scheduled tasks to see them.', screen: 'TaskCenter' },

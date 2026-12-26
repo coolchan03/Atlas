@@ -31,6 +31,8 @@ import { KnowledgeBaseSection } from './ProjectDetailKnowledgeBaseSection';
 import { ProjectActionsSection } from './ProjectActionsSection';
 import { ProjectPinnedSection } from './ProjectPinnedSection';
 import { ProjectContextCard } from '../projects/ProjectContextCard';
+import { MarketResearchStartCard } from '../marketResearch/MarketResearchStartCard';
+import { isMarketResearchProject } from '../marketResearch/template';
 import { ProjectSnapshotsSection } from './ProjectSnapshotsSection';
 import { FolderContents } from './FolderContents';
 import { projectDocRoute } from '../artifacts/projectFiles';
@@ -373,6 +375,7 @@ export const ProjectDetailScreen: React.FC = () => {
 
       <ScrollView contentContainerStyle={styles.pageBody} testID="project-detail-scroll">
       {project.course === 'language' && <LanguageCourseCard />}
+      {isMarketResearchProject(project) && <MarketResearchStartCard projectId={projectId} />}
 
       {layout.primary.map((id) => <React.Fragment key={id}>{panel(id)}</React.Fragment>)}
 

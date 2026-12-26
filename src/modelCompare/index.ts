@@ -1,0 +1,11 @@
+export { ModelCompareScreen } from './ModelCompareScreen';
+export { BUILTIN_FIXTURES, makeCustomFixture, canAddCustomFixture, describeCheck, clampMaxTokens, capPrompt } from './fixtures';
+export { checkFixtureAnswer, parseJsonObject } from './scoring';
+export { estimateTokenCount, resolveSpeed, estimateRamGB, formatSpeed, formatDuration, formatGb, formatBytes, describeMemory, summarizeSpeed } from './metrics';
+export { assessCompatibility, describeRunError, DEVICE_ONLY_NOTE, SUPPORTED_COMPARE_ENGINES } from './verdict';
+export { compareModels } from './engine';
+export { formatComparisonReport } from './report';
+export { loadComparisonReports, saveComparisonReport, resetModelCompareForTests, MODEL_COMPARE_KEY } from './store';
+export { toCompareModel, chooseModel, canCompare } from './models';
+export { createRealCompareRunner } from './runner';
+export type * from './types';

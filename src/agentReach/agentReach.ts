@@ -11,7 +11,7 @@ import { loadGitHubToken } from '../services/github/githubToken';
 import { fetchPublicUrl, forceHttps, isBlockedUrl } from '../services/tools/urlSafety';
 import { readResponseTextCapped } from '../utils/boundedHtml';
 import { callDesktop, desktopExtrasAvailable } from '../windowsHost/host';
-import { AGENT_REACH_CHANNELS, channelInfo, type AgentReachChannelInfo } from './channels';
+import { AGENT_REACH_CHANNELS, channelInfo, type AgentReachChannel, type AgentReachChannelInfo } from './channels';
 
 const MAX_QUERY_CHARS = 500;
 const MAX_URL_CHARS = 2000;
@@ -23,16 +23,73 @@ const CLI_SETUP_MESSAGE = `Agent-Reach CLI is not installed on this Windows PC. 
 const IN_APP_READY = 'In-app channels are ready on this device: web, github, youtube, v2ex, bilibili.';
 const SIGN_IN_CHANNELS = 'reddit, xiaohongshu, xueqiu, boss, xiaoyuzhou, linkedin, twitter, facebook and instagram';
 
+export type AgentReachChannelState = 'signed-in' | 'needs-login' | 'unknown';
+
+export interface AgentReachChannelStatus {
+  id: AgentReachChannel;
+  label: string;
+  state: AgentReachChannelState;
+  experimental?: boolean;
+}
+
 export interface AgentReachStatus {
   available: boolean;
   mode: 'in-app' | 'windows';
   installed?: boolean;
   channels?: string[];
+  /** Login readiness for each sign-in channel the CLI listed. Empty when the CLI did not report it. */
+  channelStates?: AgentReachChannelStatus[];
   raw?: string;
   message: string;
 }
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text);
+
+/** Removes tokens, passwords and credentials from CLI text before it is shown to the person. Pure. */
+export function redactSecrets(value: unknown): string {
+  return String(value == null ? '' : value).replace(/\u001b\[[0-9;]*m/g, '')
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1[redacted]')
+    .replace(/\b(?:sk|pk|rk|ghp|gho|ghu|ghs|ghr|xox[baprs]|AKIA)[-_A-Za-z0-9]{8,}\b/g, '[redacted]')
+    .replace(/((?:access[_-]?token|refresh[_-]?token|api[_-]?key|id[_-]?token|token|password|passwd|secret|cookie|session(?:id)?|authorization)\s*[:=]\s*)[^\s,;"']+/gi, '$1[redacted]')
+    .replace(/([?&](?:token|key|api_key|access_token|auth|session|sig|signature)=)[^&\s]+/gi, '$1[redacted]');
+}
+
+/** Short plain label for one channel login state. Pure. */
+export function channelStateLabel(state: AgentReachChannelState): string {
+  if (state === 'signed-in') return 'signed in';
+  if (state === 'needs-login') return 'needs login';
+  return 'login state not reported';
+}
+
+/** Keeps only real sign-in channels from the desktop helper and maps their states to known values. Pure. */
+export function normalizeChannelStates(raw: unknown): AgentReachChannelStatus[] {
+  if (!Array.isArray(raw)) return [];
+  const seen: AgentReachChannel[] = [];
+  const out: AgentReachChannelStatus[] = [];
+  for (const item of raw) {
+    const id = String((item as { id?: unknown })?.id ?? '').trim().toLowerCase();
+    const info = channelInfo(id);
+    if (!info || info.mode !== 'cli' || seen.includes(info.id)) continue;
+    const rawState = String((item as { state?: unknown })?.state ?? '');
+    const state: AgentReachChannelState = rawState === 'signed-in' || rawState === 'needs-login' ? rawState : 'unknown';
+    seen.push(info.id);
+    out.push({ id: info.id, label: info.label, state, ...(info.experimental ? { experimental: true } : {}) });
+  }
+  return out;
+}
+
+/** Plain status message for the card and tests. Never claims a channel is usable when its login is unknown. Pure. */
+export function formatAgentReachStatus(status: Pick<AgentReachStatus, 'available' | 'installed' | 'channelStates' | 'message'>): string {
+  if (!status.installed) return status.message;
+  if (!status.available) {
+    return `Agent-Reach CLI is installed on this PC, but it did not report channel status. ${IN_APP_READY} Run agent-reach doctor in a terminal to check the sign-in channels.`;
+  }
+  const states = status.channelStates ?? [];
+  const listed = states.length
+    ? ` Channels listed by the CLI: ${states.map((s) => `${s.label} (${channelStateLabel(s.state)})`).join(', ')}.`
+    : ' The CLI did not list sign-in channel login states; check them in a terminal with: agent-reach channels.';
+  return `Agent-Reach CLI is installed on this PC. ${IN_APP_READY} Sign-in channels run through the CLI, and logins stay on this PC.${listed}`;
+}
 
 function cleanQuery(value: unknown): string {
   if (typeof value !== 'string') return '';
@@ -161,7 +218,7 @@ async function readChannel(rawUrl: string, signal?: AbortSignal): Promise<string
 function cliFailure(response: { code?: string; error?: string; hint?: string }, info: AgentReachChannelInfo): string {
   const code = String(response.code || '');
   const label = info.label;
-  const hint = typeof response.hint === 'string' && response.hint.trim() ? ` ${response.hint.trim()}` : '';
+  const hint = typeof response.hint === 'string' && response.hint.trim() ? ` ${redactSecrets(response.hint.trim())}` : '';
   switch (code) {
     case 'CLI_NOT_INSTALLED': return CLI_SETUP_MESSAGE;
     case 'NEED_SETUP': return `${label} is not set up yet on this PC.${hint || ` In a terminal, run: agent-reach add ${info.id}`}`;
@@ -173,7 +230,7 @@ function cliFailure(response: { code?: string; error?: string; hint?: string }, 
     case 'NOT_FOUND': return `${label} found nothing for that request.`;
     case 'BAD_INPUT': return `${label} refused the request as invalid. Check the words or link and try again.`;
     case 'UPSTREAM_BROKEN': return `${label} could not be reached by Agent Reach right now. Try web search instead.`;
-    default: return `${label} failed: ${response.error || 'unknown error'}.`;
+    default: return `${label} failed: ${redactSecrets(response.error || 'unknown error')}.`;
   }
 }
 
@@ -248,18 +305,25 @@ export async function agentReachStatus(): Promise<AgentReachStatus> {
     };
   }
   try {
-    const status = await callDesktop<{ available?: boolean; installed?: boolean; channels?: string[]; message?: string; raw?: string }>('agentReach:status');
-    if (status?.available) {
-      return {
-        available: true, mode: 'windows', installed: true, channels: status.channels, raw: status.raw,
-        message: `Agent-Reach CLI is installed on this PC. ${IN_APP_READY} Sign-in channels run through the CLI, and logins stay on this PC.`,
-      };
+    const status = await callDesktop<{ available?: boolean; installed?: boolean; channels?: string[]; channelStates?: unknown; message?: string; raw?: string }>('agentReach:status');
+    const installed = status?.installed === true || status?.available === true;
+    const available = status?.available === true;
+    const channelStates = normalizeChannelStates(status?.channelStates);
+    const base: AgentReachStatus = {
+      available, mode: 'windows', installed,
+      ...(Array.isArray(status?.channels) ? { channels: status!.channels!.map(String) } : {}),
+      ...(channelStates.length ? { channelStates } : {}),
+      ...(status?.raw ? { raw: redactSecrets(status.raw).slice(0, 1000) } : {}),
+      message: '',
+    };
+    if (installed) {
+      return { ...base, message: formatAgentReachStatus({ ...base, message: status?.message || '' }) };
     }
     return {
-      available: false, mode: 'windows', installed: false,
-      message: status?.message || `Agent-Reach CLI is not installed on this PC. ${SETUP_STEPS} ${IN_APP_READY}`,
+      ...base,
+      message: redactSecrets(status?.message || `Agent-Reach CLI is not installed on this PC. ${SETUP_STEPS} ${IN_APP_READY}`),
     };
   } catch (error: any) {
-    return { available: false, mode: 'windows', message: String(error?.message || error || 'Agent Reach status is not available.') };
+    return { available: false, mode: 'windows', message: redactSecrets(error?.message || error || 'Agent Reach status is not available.') };
   }
 }

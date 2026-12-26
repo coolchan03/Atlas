@@ -25,6 +25,12 @@ export type RootStackParamList = {
   AndroidAgentMode: undefined;
   SyncConflict: undefined;
   UsageDetails: undefined;
+  /** Stage 3 learning and research screens. */
+  VisualNovel: undefined;
+  HypothesisLab: undefined;
+  ModelCompare: undefined;
+  ExamMaterials: undefined;
+  MarketResearchStarter: undefined;
   /** `job`: a job to open at once (a skill run in steps). */
   Workflows: { job?: string; sharedText?: string; sharedFile?: SharedFile } | undefined;
   Sensors: undefined;

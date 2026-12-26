@@ -20,8 +20,8 @@ describe('search everything', () => {
     expect(searchEverything('delete files', data).map((h) => h.route)).toContain('StorageSettings');
     expect(searchEverything('pin', data).map((h) => h.route)).toContain('SecuritySettings');
     expect(searchEverything('threads', data).map((h) => h.route)).toContain('ModelSettings');
-    expect(searchEverything('sync conflicts', data).find((h) => h.title === 'Sync conflicts')).toMatchObject({ route: 'StorageSettings', params: { section: 'conflicts' } });
-    expect(searchEverything('keep both', data).find((h) => h.title === 'Sync conflicts')).toMatchObject({ route: 'StorageSettings', params: { section: 'conflicts' } });
+    expect(searchEverything('sync conflicts', data).find((h) => h.title === 'Sync conflicts')).toMatchObject({ route: 'SyncConflict' });
+    expect(searchEverything('keep both', data).find((h) => h.title === 'Sync conflicts')).toMatchObject({ route: 'SyncConflict' });
   });
 
   it('finds chats by title or by what was said, with the words around the match, and skips locked chats', () => {

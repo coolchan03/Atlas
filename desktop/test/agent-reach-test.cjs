@@ -104,6 +104,63 @@ async function main() {
   const absent = await reach.status({ spawnImpl: fakeSpawn({ errorCode: 'ENOENT' }).spawnImpl, env: { HOME: '/none' }, platform: 'linux' });
   assert.equal(absent.installed, false);
 
+  // Control characters, credentials in links and option-looking words are refused or kept as one argv item.
+  assert.equal(reach.parseRequest({ channel: 'reddit', query: 'news\u0000rm' }).ok, false);
+  assert.equal(reach.parseRequest({ channel: 'reddit', query: 'news\nrm -rf /' }).ok, false);
+  assert.equal(reach.parseRequest({ channel: 'reddit', action: 'read', url: 'https://reddit.test/a\u0007b' }).ok, false);
+  assert.equal(reach.parseRequest({ channel: 'reddit', action: 'read', url: 'https://user:pass@reddit.test/1' }).ok, false);
+  assert.equal(reach.parseRequest({ channel: 'reddit', query: '--timeout' }).ok, false);
+  // Shell-looking words are one literal argument; no shell is ever started.
+  const literal = fakeSpawn({ stdout: JSON.stringify({ ok: true, items: [] }) });
+  await reach.run({ channel: 'reddit', query: 'cats; rm -rf / && echo $(whoami)' }, { spawnImpl: literal.spawnImpl, env: { HOME: '/none' }, platform: 'linux' });
+  assert.deepEqual(literal.calls[0].args, ['reddit', 'search', 'cats; rm -rf / && echo $(whoami)']);
+  assert.equal(literal.calls[0].opts.shell, false);
+  // Public domain names that start with fc or fd are not mistaken for private IPv6 ranges.
+  assert.equal(reach.isPrivateHost('fdic.gov'), false);
+  assert.equal(reach.isPrivateHost('fcbarcelona.com'), false);
+  assert.equal(reach.isPrivateHost('fd00::1'), true);
+  assert.equal(reach.isPrivateHost('fe80::1'), true);
+
+  // Credentials in CLI errors, hints, output and status text are redacted before they leave the bridge.
+  const secretError = reach.parseOutput({ code: 0, stdout: JSON.stringify({ ok: false, error: { code: 'NEED_LOGIN', message: 'token=abc123secret failed for Bearer xyz987', hint: 'Cookie: sessionid=topsecret' } }) });
+  assert.equal(secretError.ok, false);
+  assert.doesNotMatch(secretError.error, /abc123secret|xyz987/);
+  assert.match(secretError.error, /\[redacted\]/);
+  assert.doesNotMatch(secretError.hint, /topsecret/);
+  assert.doesNotMatch(reach.redactSecrets('ghp_1234567890abcdef sk-abcdefghijklmnop https://x.test/?token=leakme password=hunter2'), /1234567890abcdef|sk-abcdef|leakme|hunter2/);
+
+  // Official `channels` JSON reports each channel's login state; other names and text are ignored.
+  const official = fakeSpawn({ stdout: JSON.stringify({ ok: true, channels: [
+    { name: 'reddit', login: { via: 'session', logged_in: true } },
+    { name: 'linkedin', login: { via: 'browser', logged_in: null } },
+    { name: 'xueqiu', login: { via: 'session', logged_in: false } },
+    { name: 'myspace', login: { logged_in: true } },
+  ] }) });
+  const fromJson = await reach.status({ spawnImpl: official.spawnImpl, env: { HOME: '/none' }, platform: 'linux' });
+  assert.equal(fromJson.available, true);
+  assert.equal(fromJson.installed, true);
+  assert.deepEqual(fromJson.channels, ['reddit', 'linkedin', 'xueqiu']);
+  assert.deepEqual(fromJson.channelStates, [
+    { id: 'reddit', state: 'signed-in' },
+    { id: 'linkedin', state: 'unknown' },
+    { id: 'xueqiu', state: 'needs-login' },
+  ]);
+  assert.equal(JSON.parse(fromJson.raw).channels.length, 4);
+
+  // Plain text listing gets honest states; a word like "boss" inside another word does not count as the channel.
+  const plainStates = reach.parseChannels({ code: 0, stdout: 'reddit: ready\nlinkedin: login needed\nembossed text is not a channel\n' });
+  assert.deepEqual(plainStates.channels, ['reddit', 'linkedin']);
+  assert.deepEqual(plainStates.channelStates, [
+    { id: 'reddit', state: 'signed-in' },
+    { id: 'linkedin', state: 'needs-login' },
+  ]);
+  // A crashing or failing status command still reports installed, but not available, and says so honestly.
+  const broken = await reach.status({ spawnImpl: fakeSpawn({ code: 2, stderr: 'trace token=leaktoken' }).spawnImpl, env: { HOME: '/none' }, platform: 'linux' });
+  assert.equal(broken.installed, true);
+  assert.equal(broken.available, false);
+  assert.match(broken.message, /did not list channel status/);
+  assert.doesNotMatch(broken.raw, /leaktoken/);
+
   console.log('agent-reach-test: ok');
 }
 

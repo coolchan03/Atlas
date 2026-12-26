@@ -22,12 +22,12 @@ export const CORE_SCREENS: readonly string[] = [
   'Chat', 'ChatsTab', 'CodePreview', 'CodeSandbox', 'CodeWorkspace', 'CodingRules', 'ConnectionsAutomation',
   'CompassTab', 'Compose', 'CpaExam', 'CpaPrep', 'Crossword', 'Currency',
   'DailyBrief', 'DeviceInfo', 'DocumentPreview', 'DocumentsData', 'DocumentsWorkspace', 'DownloadManager', 'DrugReference',
-  'EmergencyTab', 'FieldCalc', 'FieldGuides', 'FolderHelper', 'Formula', 'Gallery',
-  'FilesFolders', 'GameSheets', 'GitHub', 'Help', 'Home', 'HomeTab', 'Hooks', 'HowTo',
+  'EmergencyTab', 'ExamMaterials', 'FieldCalc', 'FieldGuides', 'FolderHelper', 'Formula', 'Gallery',
+  'FilesFolders', 'GameSheets', 'GitHub', 'Help', 'Home', 'HomeTab', 'Hooks', 'HowTo', 'HypothesisLab',
   'Jobs', 'Journal', 'Knowledge', 'KnowledgeBase', 'KnowledgeLibrary', 'Language', 'LanguageTab', 'Learn', 'LearningMemory',
   'Learning', 'LearningPath', 'LearningReliability', 'Lesson', 'LessonCards', 'LibraryTab',
   'Listening', 'LiteratureReview', 'LongRun', 'Main', 'Maps', 'McpServers',
-  'MemoryCenter', 'MemoryProvider', 'ModelDownload', 'ModelHub', 'ModelManager', 'ModelSettings',
+  'MarketResearchStarter', 'MemoryCenter', 'MemoryProvider', 'ModelCompare', 'ModelDownload', 'ModelHub', 'ModelManager', 'ModelSettings',
   'ModelTest', 'ModelsTab', 'MoreTab', 'MusicStudio', 'MyModels', 'MyPractice',
   'OfflineFeed', 'OfflineLibrary', 'Onboarding', 'Ontology', 'Outreach', 'People',
   'PhoneDocuments', 'Phrases', 'PhrasesTab', 'Pins', 'Planner', 'Practice',
@@ -39,7 +39,7 @@ export const CORE_SCREENS: readonly string[] = [
   'TasksTab', 'TeachBack', 'TeachList', 'TeamDetail', 'Teams', 'TimeCapsule',
   'ToolAudit', 'Tools', 'ToolsLibrary', 'ToolsTab', 'TopicBoard', 'TopicSquare',
   'Topics', 'Trip', 'VacationBasics', 'VacationGame', 'Watchers', 'Widget',
-  'UsageDetails', 'WordBook', 'WordSearch', 'WorkCenter', 'Workflows',
+  'UsageDetails', 'VisualNovel', 'WordBook', 'WordSearch', 'WorkCenter', 'Workflows',
 ];
 
 const CORE: ScreenRequirement = Object.freeze({ operations: [] });

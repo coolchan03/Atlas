@@ -79,6 +79,8 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Voices", route: "DailyBrief" },
   { label: "Your saved and cloned voices", route: "DailyBrief" },
   { label: "Edit mode", route: "Database" },
+  { label: "Opt in to daily paper test", route: "HypothesisLab" },
+  { label: "Walk-forward retraining", route: "HypothesisLab" },
   { label: "Cover letter", route: "Jobs" },
   { label: "Notes", route: "Jobs" },
   { label: "Resume to use", route: "Jobs" },

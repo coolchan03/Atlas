@@ -51,6 +51,8 @@ const HIGH_RISK_NAME = /^(?:github_(?:create|comment|merge|post|close|reopen|rev
 const DEFAULT_EXCLUSIONS = ['send', 'delete', 'money', 'github-write', 'third-party-account', 'mcp'];
 
 const active = new Map<string, RunAuthorization>();
+/** Chats where every changing tool must still ask the person, even when the message sounds like a request. Role action steps use this. */
+const perCallApproval = new Set<string>();
 let sequence = 0;
 
 /** Tool classes the person's own message clearly asks for. Never includes sends or high-risk actions. */
@@ -90,6 +92,7 @@ function withinRoots(call: ToolCall, roots: string[]): boolean {
 export function beginRunAuthorization(input: RunAuthorizationInput): RunAuthorization | null {
   const now = input.now ?? Date.now();
   active.delete(input.chatId);
+  if (perCallApproval.has(input.chatId)) return null;
   const source = input.source ?? 'user-message';
   const classes: ToolRiskClass[] = (input.classes ?? classesFromOriginMessage(input.userMessage)).filter((cls) => cls !== 'send');
   const tools = [...new Set(input.tools ?? [])].filter((tool) => !HIGH_RISK_NAME.test(tool) && tool !== 'email' && !tool.startsWith('mcp__'));
@@ -138,11 +141,26 @@ export function revokeRunAuthorization(chatId: string | undefined): void {
   if (chatId) active.delete(chatId);
 }
 
+/** Turns off automatic run authorization for one chat so every changing tool asks first (role action steps). */
+export function requirePerCallApproval(chatId: string): void {
+  perCallApproval.add(chatId);
+  active.delete(chatId);
+}
+
+/** Removes the per-call approval rule for a chat after its step ends. */
+export function releasePerCallApproval(chatId: string | undefined): void {
+  if (!chatId) return;
+  perCallApproval.delete(chatId);
+  active.delete(chatId);
+}
+
 export function revokeAllRunAuthorizations(): void {
   active.clear();
+  perCallApproval.clear();
 }
 
 /** Clears every record (tests and full resets). */
 export function clearRunAuthorizations(): void {
   active.clear();
+  perCallApproval.clear();
 }

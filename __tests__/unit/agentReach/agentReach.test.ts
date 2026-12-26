@@ -20,7 +20,10 @@ import { loadGitHubToken } from '../../../src/services/github/githubToken';
 import { callDesktop, desktopExtrasAvailable } from '../../../src/windowsHost/host';
 import { fetchPublicUrl, isBlockedUrl } from '../../../src/services/tools/urlSafety';
 import { readResponseTextCapped } from '../../../src/utils/boundedHtml';
-import { agentReachStatus, formatResults, runAgentReachTool } from '../../../src/agentReach/agentReach';
+import {
+  agentReachStatus, channelStateLabel, formatAgentReachStatus, formatResults, normalizeChannelStates,
+  redactSecrets, runAgentReachTool,
+} from '../../../src/agentReach/agentReach';
 
 const searchWebMock = searchWeb as jest.Mock;
 const youtubeMock = runYoutubeTool as jest.Mock;
@@ -180,6 +183,94 @@ describe('Agent Reach CLI channels', () => {
     const failed = await agentReachStatus();
     expect(failed.available).toBe(false);
     expect(failed.message).toBe('helper offline');
+  });
+});
+
+describe('Agent Reach honest channel availability', () => {
+  it('keeps only sign-in channels from the helper, maps unknown states honestly and labels them', () => {
+    const states = normalizeChannelStates([
+      { id: 'reddit', state: 'signed-in' },
+      { id: 'linkedin', state: 'needs-login' },
+      { id: 'twitter', state: 'weird' },
+      { id: 'web', state: 'signed-in' },
+      { id: 'reddit', state: 'needs-login' },
+      { id: 'myspace', state: 'signed-in' },
+      null,
+    ]);
+    expect(states).toEqual([
+      { id: 'reddit', label: 'Reddit', state: 'signed-in' },
+      { id: 'linkedin', label: 'LinkedIn', state: 'needs-login' },
+      { id: 'twitter', label: 'X (Twitter)', state: 'unknown', experimental: true },
+    ]);
+    expect(normalizeChannelStates('not-an-array')).toEqual([]);
+    expect(channelStateLabel('signed-in')).toBe('signed in');
+    expect(channelStateLabel('needs-login')).toBe('needs login');
+    expect(channelStateLabel('unknown')).toBe('login state not reported');
+  });
+
+  it('words status messages without guessing when channels were not listed', () => {
+    const notInstalled = formatAgentReachStatus({ available: false, installed: false, message: 'CLI is not installed on this PC.' });
+    expect(notInstalled).toBe('CLI is not installed on this PC.');
+    const unavailable = formatAgentReachStatus({ available: false, installed: true, message: 'old' });
+    expect(unavailable).toContain('installed on this PC, but it did not report channel status');
+    expect(unavailable).toContain('agent-reach doctor');
+    const noStates = formatAgentReachStatus({ available: true, installed: true, message: '' });
+    expect(noStates).toContain('CLI is installed');
+    expect(noStates).toContain('did not list sign-in channel login states');
+    expect(noStates).toContain('In-app channels are ready');
+    const withStates = formatAgentReachStatus({
+      available: true, installed: true, message: '',
+      channelStates: [{ id: 'reddit', label: 'Reddit', state: 'signed-in' }, { id: 'linkedin', label: 'LinkedIn', state: 'needs-login' }],
+    });
+    expect(withStates).toContain('Reddit (signed in), LinkedIn (needs login)');
+  });
+
+  it('reads channel states, filters bad names and redacts secrets from status responses', async () => {
+    desktopMock.mockReturnValue(true);
+    callDesktopMock.mockResolvedValue({
+      available: true, installed: true, channels: ['reddit', 'web'], raw: 'channels: token=verysecret123',
+      channelStates: [
+        { id: 'reddit', state: 'signed-in' },
+        { id: 'linkedin', state: 'needs-login' },
+        { id: 'web', state: 'signed-in' },
+      ],
+    });
+    const status = await agentReachStatus();
+    expect(status.mode).toBe('windows');
+    expect(status.installed).toBe(true);
+    expect(status.available).toBe(true);
+    expect(status.channelStates).toEqual([
+      { id: 'reddit', label: 'Reddit', state: 'signed-in' },
+      { id: 'linkedin', label: 'LinkedIn', state: 'needs-login' },
+    ]);
+    expect(status.raw).not.toContain('verysecret123');
+    expect(status.raw).toContain('[redacted]');
+    expect(status.message).toContain('Reddit (signed in), LinkedIn (needs login)');
+    expect(status.message).not.toContain('verysecret123');
+
+    callDesktopMock.mockResolvedValue({ available: false, installed: true, message: 'code 2 token=leakme' });
+    const broken = await agentReachStatus();
+    expect(broken.installed).toBe(true);
+    expect(broken.available).toBe(false);
+    expect(broken.message).toContain('installed on this PC, but it did not report channel status');
+    expect(broken.message).not.toContain('leakme');
+
+    callDesktopMock.mockResolvedValue({ available: false, installed: false, message: 'Agent-Reach CLI is not installed on this PC. Run agent-reach setup.' });
+    const absent = await agentReachStatus();
+    expect(absent.installed).toBe(false);
+    expect(absent.message).toContain('not installed');
+  });
+
+  it('redacts secrets in helper errors before they reach the person', async () => {
+    desktopMock.mockReturnValue(true);
+    callDesktopMock.mockResolvedValue({ ok: false, code: 'UPSTREAM', error: 'failed with token=supersecret and Bearer abc123xyz' });
+    await expect(runAgentReachTool({ channel: 'reddit', query: 'news' })).rejects.toThrow(/\[redacted\]/);
+    try {
+      await runAgentReachTool({ channel: 'reddit', query: 'news' });
+    } catch (error: any) {
+      expect(String(error.message)).not.toMatch(/supersecret|abc123xyz/);
+    }
+    expect(redactSecrets('ghp_1234567890abcdef sk-abcdefghijkl xhttps://a.test/?token=leakme password=hunter2')).not.toMatch(/1234567890abcdef|sk-abcdef|leakme|hunter2/);
   });
 });
 

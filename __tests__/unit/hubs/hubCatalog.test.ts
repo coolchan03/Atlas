@@ -45,7 +45,7 @@ describe('Learn hub destinations', () => {
     expect(LEARN_LANGUAGE_LINKS.find((l) => l.screen === 'Phrases')?.title).toBe('Travel phrases');
     const ids = [...LEARN_TUTOR_LINKS, ...LEARN_LANGUAGE_LINKS].map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(learnTabs().map((t) => t.id)).toEqual(['planner', 'exams', 'tutor', 'languages']);
+    expect(learnTabs().map((t) => t.id)).toEqual(['planner', 'exams', 'story', 'materials', 'tutor', 'languages']);
   });
 });
 

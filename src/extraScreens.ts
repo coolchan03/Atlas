@@ -39,6 +39,11 @@ import {
 import { AndroidAgentModeScreen } from './agentMode';
 import { SyncConflictScreen } from './screens/SyncConflictScreen';
 import { UsageDetailsScreen } from './settings/UsageDetailsScreen';
+import { VisualNovelScreen } from './visualNovel';
+import { HypothesisLabScreen } from './hypothesis';
+import { ModelCompareScreen } from './modelCompare';
+import { ExamMaterialsScreen } from './learning/examMaterials';
+import { MarketResearchStarterScreen } from './marketResearch/MarketResearchStarterScreen';
 import './widgets/host/builtin';
 import './artifacts/editors/register';
 import './toolsLibrary/register';
@@ -89,6 +94,12 @@ registerScreen({ name: 'Learn', component: LearnHubScreen });
 registerScreen({ name: 'AndroidAgentMode', component: AndroidAgentModeScreen });
 registerScreen({ name: 'SyncConflict', component: SyncConflictScreen });
 registerScreen({ name: 'UsageDetails', component: UsageDetailsScreen });
+// Stage 3: story lessons, Hypothesis Lab, manual model comparison, exam sources and the Market Research starter.
+registerScreen({ name: 'VisualNovel', component: VisualNovelScreen });
+registerScreen({ name: 'HypothesisLab', component: HypothesisLabScreen });
+registerScreen({ name: 'ModelCompare', component: ModelCompareScreen });
+registerScreen({ name: 'ExamMaterials', component: ExamMaterialsScreen });
+registerScreen({ name: 'MarketResearchStarter', component: MarketResearchStarterScreen });
 
 // The canvas widget redraws itself on the phone; this keeps its data sources current while the app runs. Off without widget support.
 startCanvasWidget();

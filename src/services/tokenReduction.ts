@@ -35,6 +35,35 @@ export const TOOL_COMPACT_MIN_CHARS = 600;
 export const TOOL_COMPACT_MIN_SAVED_CHARS = 120;
 export const TOOL_COMPACT_MIN_SAVED_RATIO = 0.12;
 
+/** Content kinds that must stay word-for-word exact: never compressed, folded or trimmed. */
+export type ProtectedTextReason = 'fenced-code' | 'source-code' | 'legal-tax' | 'financial-figures' | 'citations';
+
+const FENCED_CODE = /(^|\n)\s*(?:```|~~~)/;
+const SOURCE_CODE = /(^|\n)\s*(?:import\s+[\w{*'"]|export\s+(?:default\s+)?(?:function|class|const|let|var|interface|type)|from\s+['"][^'"]+['"]|#include\b|package\s+\w+|def\s+\w+\s*\(|class\s+\w+\s*[(:]|function\s+[\w$]*\s*\(|(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=|public\s+(?:static\s+)?[\w<>]+\s+\w+\s*\()/m;
+const CODE_LIKE_LINE = /(?:=>|\b(?:function|class|return|const|let|var|import|export)\b|\b(?:def|lambda)\s+[\w$]*\s*[:=(]|#include\b)/m;
+const LEGAL_TAX = /\b(?:statute|legislation|regulation|tax(?:es|able|ation)?|irs|hmrc|deductible|deduction|exemption|legal advice|attorney|lawyer|liability|warranty|compliance|jurisdiction|penalt(?:y|ies)|invoice)\b|§/i;
+const FINANCIAL_FIGURES = /(?:[$€£¥₹]\s?-?\d|\b(?:usd|eur|gbp|jpy|inr|cad|aud|chf|cny)\s?-?\d|\b(?:price|amount|balance|total|cost|fee|interest rate|revenue|profit|income|loss|debit|credit|net worth|market cap|return|drawdown|sharpe|eps|dividend|yield|premium|salary|wage|deduction|tax)\b[^\n]{0,24}\d|\d[^\n]{0,12}\b(?:percent|dollars|euros|pounds|shares)\b)/i;
+const CITATIONS = /(?:\bdoi:\s*10\.\d{4,}|\[\d+\]|\(\s*[A-Z][A-Za-z-]+(?:\s+et\s+al\.)?,?\s+(?:19|20)\d{2}\s*\))/;
+
+/**
+ * Lists the reasons text must stay exact, or an empty list when it is safe to compress. Pure. Conservative on
+ * purpose: a wrong skip costs a few tokens; a wrong change can alter code, law, money or a citation.
+ */
+export function protectedTextReasons(text: string): ProtectedTextReason[] {
+  const reasons: ProtectedTextReason[] = [];
+  if (FENCED_CODE.test(text)) reasons.push('fenced-code');
+  if (SOURCE_CODE.test(text) || (text.length >= TOOL_COMPACT_MIN_CHARS && CODE_LIKE_LINE.test(text))) reasons.push('source-code');
+  if (LEGAL_TAX.test(text)) reasons.push('legal-tax');
+  if (FINANCIAL_FIGURES.test(text)) reasons.push('financial-figures');
+  if (CITATIONS.test(text)) reasons.push('citations');
+  return reasons;
+}
+
+/** True when any content guard says this text must stay exact. Pure. */
+export function isProtectedText(text: string): boolean {
+  return protectedTextReasons(text).length > 0;
+}
+
 const SAFE_KEY = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
 const NUMBER_LIKE = /^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 const NEEDS_QUOTE = /[",\\:\n\r\t|]|^\s|\s$/;
@@ -204,14 +233,16 @@ function foldLines(text: string): { text: string; repeated: boolean } {
     let j = i + 1;
     while (j < rawLines.length && rawLines[j].replace(/[ \t]+$/, '') === line) j += 1;
     const count = j - i;
+    // A line with a number, identifier, link or code punctuation is never folded: the reader needs every exact token.
+    const keepEveryCopy = /[0-9]|https?:\/\/|[{}[\]()=;<>]|^[\w.$/-]+$/.test(line);
     if (line === '') {
       out.push('');
-    } else if (count > 1) {
+    } else if (count > 1 && !keepEveryCopy) {
       const folded = `${line} (repeated ${count} times)`;
       if (folded.length < line.length * count) { out.push(folded); repeated = true; }
       else for (let n = 0; n < count; n += 1) out.push(line);
     } else {
-      out.push(line);
+      for (let n = 0; n < count; n += 1) out.push(line);
     }
     i = j;
   }
@@ -231,6 +262,8 @@ export function compactToolOutput(text: string, options: CompactOptions = {}): R
   const minSavedChars = options.minSavedChars ?? TOOL_COMPACT_MIN_SAVED_CHARS;
   const minSavedRatio = options.minSavedRatio ?? TOOL_COMPACT_MIN_SAVED_RATIO;
   if (text.length < minChars) return unchanged(text);
+  // Code, legal/tax text, financial figures and citations stay exact, even when folding would save space.
+  if (isProtectedText(text)) return unchanged(text);
   let best: { text: string; format: 'toon' | 'json' | 'repeated-lines' | 'whitespace' } | null = compactJsonText(text);
   if (options.allowText !== false) {
     const folded = foldLines(text);
@@ -259,6 +292,7 @@ export function describeReduction(format: ReductionFormat): string {
 /** Cleanup for an older message before it is sent again. Short text, person-typed text and the newest turn stay exact. */
 export function compactContextContent(content: string, role: string): string {
   if (role === 'system' || role === 'user' || content.length < TOOL_COMPACT_MIN_CHARS) return content;
+  if (isProtectedText(content)) return content;
   const result = compactToolOutput(content, { minChars: TOOL_COMPACT_MIN_CHARS, minSavedChars: 80, minSavedRatio: 0.1 });
   return result.changed ? result.text : content;
 }
@@ -275,4 +309,151 @@ export function reduceOlderContextMessages<T extends ReducibleContextMessage>(me
     return { ...message, content };
   });
   return changed ? out : messages;
+}
+
+export interface TokenReductionBenchmarkItem {
+  id: string; category: string; description: string;
+  format: ReductionFormat; changed: boolean; expectedChanged: boolean;
+  originalChars: number; reducedChars: number; savedChars: number; savedRatio: number;
+  /** True when every value, number, word or line in the input survived in the output. */
+  preserved: boolean;
+  /** True when the change (or no change) matched what this fixture expects. */
+  changedAsExpected: boolean;
+  reasons: ProtectedTextReason[];
+}
+
+export interface TokenReductionBenchmarkResult {
+  items: TokenReductionBenchmarkItem[];
+  totalOriginalChars: number; totalReducedChars: number; totalSavedChars: number; totalSavedRatio: number;
+  changedCount: number; protectedCount: number;
+  /** Every fixture kept its content exact (including no-op fixtures). */
+  allPreserved: boolean;
+  /** Every fixture kept its content exact and behaved as expected. */
+  allPassed: boolean;
+}
+
+export interface TokenReductionFixture {
+  id: string; category: string; description: string; input: string;
+  expectedChanged: boolean; expectedFormat?: ReductionFormat;
+  verify: (input: string, result: ReductionResult) => boolean;
+}
+
+const sameJson = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
+
+function jsonPreserved(input: string, result: ReductionResult): boolean {
+  try {
+    const original = JSON.parse(input);
+    if (result.format === 'toon') return sameJson(decodeToon(result.text), original);
+    return sameJson(JSON.parse(result.text), original);
+  } catch { return false; }
+}
+
+function repeatCount(lines: string[], line: string): number {
+  return lines.reduce((count, value) => count + (value === line ? 1 : 0), 0);
+}
+
+/** Checks every folded line marker and exact line, and that the counts add up to every original line. */
+function foldedLinesPreserved(input: string, result: ReductionResult): boolean {
+  const original = input.split('\n');
+  const reduced = result.text.split('\n');
+  const covered = new Map<string, number>();
+  for (const line of reduced) {
+    const marker = /^(.*) \(repeated (\d+) times\)$/.exec(line);
+    if (marker) {
+      const run = Number(marker[2]);
+      if (!original.includes(marker[1]) || run < 2) return false;
+      covered.set(marker[1], (covered.get(marker[1]) ?? 0) + run);
+    } else if (original.includes(line)) {
+      covered.set(line, (covered.get(line) ?? 0) + 1);
+    } else {
+      return false;
+    }
+  }
+  for (const line of new Set(original)) {
+    if (covered.get(line) !== repeatCount(original, line)) return false;
+  }
+  return true;
+}
+
+function unchangedFixture(fixture: { id: string; category: string; description: string; input: string }): TokenReductionFixture {
+  return {
+    ...fixture, expectedChanged: false, expectedFormat: 'none',
+    verify: (text, result) => !result.changed && result.text === text,
+  };
+}
+
+const UNIFORM_ROWS = Array.from({ length: 10 }, (_, i) => ({
+  name: `Item ${String.fromCharCode(65 + i)}`, state: i % 2 ? 'open' : 'closed', score: (i + 1) / 2, active: i % 3 !== 0,
+}));
+const REPEATED_LOG = [
+  ...Array.from({ length: 50 }, () => 'connection waiting for worker'),
+  'worker started',
+  ...Array.from({ length: 30 }, () => 'connection waiting for worker'),
+].join('\n');
+const FENCED_PAYLOAD = ['Here is the function to check:', '', '```ts', ...Array.from({ length: 22 }, () => 'const total = items.reduce((sum, item) => sum + item.price, 0);'), '```', '', 'Call it after the list is ready.'].join('\n');
+const SOURCE_PAYLOAD = Array.from({ length: 28 }, () => 'export function parseOrder(raw: string) { return JSON.parse(raw); }').join('\n');
+const LEGAL_PAYLOAD = Array.from({ length: 14 }, () => 'Under Internal Revenue Code § 162, a business tax deduction needs a receipt. The IRS rule applies to the tax year.').join('\n');
+const FINANCIAL_PAYLOAD = Array.from({ length: 16 }, () => 'Invoice 2041: balance due $1,250.50, tax $100.00, total amount 1350.50 USD.').join('\n');
+const CITATION_PAYLOAD = Array.from({ length: 14 }, () => 'The trial found a small effect [1]. A second study agreed (Smith, 2024). doi:10.1000/example.1').join('\n');
+const WHITESPACE_PAYLOAD = Array.from({ length: 50 }, (_, i) => `value ${String.fromCharCode(97 + (i % 26))}     `).join('\n');
+const UNIQUE_PAYLOAD = Array.from({ length: 40 }, (_, i) => `unique line ${String.fromCharCode(97 + (i % 26))} ${String.fromCharCode(65 + Math.floor(i / 26))}`).join('\n');
+
+/** Local fixture corpus. It measures character savings and exact fidelity, never model answer quality. */
+export const TOKEN_REDUCTION_FIXTURES: TokenReductionFixture[] = [
+  {
+    id: 'uniform-json', category: 'json', description: 'Uniform rows become a TOON table with the same values.',
+    input: JSON.stringify({ users: UNIFORM_ROWS, count: UNIFORM_ROWS.length }, null, 2), expectedChanged: true, expectedFormat: 'toon', verify: jsonPreserved,
+  },
+  {
+    id: 'nested-json', category: 'json', description: 'Nested JSON becomes compact JSON with the same data.',
+    input: JSON.stringify({ config: { retries: 3, mode: 'safe', nested: { depth: 2, label: 'alpha', options: Array.from({ length: 24 }, (_, i) => `option ${String.fromCharCode(97 + (i % 26))}`) } }, flags: [true, false, null], labels: Array.from({ length: 20 }, (_, i) => `label ${String.fromCharCode(97 + i)}`), version: 2 }, null, 2), expectedChanged: true, expectedFormat: 'json', verify: jsonPreserved,
+  },
+  {
+    id: 'repeated-log', category: 'text', description: 'Repeated plain log lines fold with an exact count.',
+    input: REPEATED_LOG, expectedChanged: true, expectedFormat: 'repeated-lines', verify: foldedLinesPreserved,
+  },
+  {
+    id: 'trailing-whitespace', category: 'text', description: 'Trailing spaces are removed without touching words.',
+    input: WHITESPACE_PAYLOAD, expectedChanged: true, expectedFormat: 'whitespace',
+    verify: (input, result) => result.text === input.split('\n').map((line) => line.replace(/[ \t]+$/, '')).join('\n'),
+  },
+  unchangedFixture({ id: 'fenced-code', category: 'protected', description: 'A fenced code block stays exact.', input: FENCED_PAYLOAD }),
+  unchangedFixture({ id: 'source-code', category: 'protected', description: 'A source code payload stays exact.', input: SOURCE_PAYLOAD }),
+  unchangedFixture({ id: 'legal-tax', category: 'protected', description: 'Legal and tax wording with section numbers stays exact.', input: LEGAL_PAYLOAD }),
+  unchangedFixture({ id: 'financial-figures', category: 'protected', description: 'Invoice, tax and money figures stay exact.', input: FINANCIAL_PAYLOAD }),
+  unchangedFixture({ id: 'citations', category: 'protected', description: 'Citation markers, author years and DOIs stay exact.', input: CITATION_PAYLOAD }),
+  unchangedFixture({ id: 'short-output', category: 'no-op', description: 'Short output below the floor stays exact.', input: 'small result' }),
+  {
+    id: 'unique-text', category: 'no-op', description: 'Text with no repeated lines or savings stays exact.',
+    input: UNIQUE_PAYLOAD, expectedChanged: false, expectedFormat: 'none', verify: (text, result) => !result.changed && result.text === text,
+  },
+];
+
+/** Runs the local fixture corpus through compactToolOutput. Pure; no network, model or storage access. */
+export function benchmarkTokenReduction(fixtures: TokenReductionFixture[] = TOKEN_REDUCTION_FIXTURES): TokenReductionBenchmarkResult {
+  const items: TokenReductionBenchmarkItem[] = fixtures.map((fixture) => {
+    const result = compactToolOutput(fixture.input);
+    const reasons = protectedTextReasons(fixture.input);
+    const preserved = fixture.verify(fixture.input, result);
+    const formatOk = !fixture.expectedFormat || fixture.expectedFormat === result.format;
+    const changedAsExpected = result.changed === fixture.expectedChanged && formatOk;
+    return {
+      id: fixture.id, category: fixture.category, description: fixture.description,
+      format: result.format, changed: result.changed, expectedChanged: fixture.expectedChanged,
+      originalChars: result.originalChars, reducedChars: result.reducedChars, savedChars: result.savedChars,
+      savedRatio: result.originalChars ? Math.round((result.savedChars / result.originalChars) * 10000) / 10000 : 0,
+      preserved, changedAsExpected, reasons,
+    };
+  });
+  const totalOriginalChars = items.reduce((sum, item) => sum + item.originalChars, 0);
+  const totalReducedChars = items.reduce((sum, item) => sum + item.reducedChars, 0);
+  const totalSavedChars = totalOriginalChars - totalReducedChars;
+  return {
+    items, totalOriginalChars, totalReducedChars, totalSavedChars,
+    totalSavedRatio: totalOriginalChars ? Math.round((totalSavedChars / totalOriginalChars) * 10000) / 10000 : 0,
+    changedCount: items.filter((item) => item.changed).length,
+    protectedCount: items.filter((item) => item.reasons.length > 0).length,
+    allPreserved: items.every((item) => item.preserved),
+    allPassed: items.every((item) => item.preserved && item.changedAsExpected),
+  };
 }

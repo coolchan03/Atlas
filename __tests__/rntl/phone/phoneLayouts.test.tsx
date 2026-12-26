@@ -54,7 +54,7 @@ describe('More', () => {
     const view = inNav(<MoreScreen />);
     const places = view.getByTestId('more-places');
     expect(within(places).getByText('Home')).toBeTruthy();
-    expect(within(places).getByText('Documents')).toBeTruthy();
+    expect(within(places).getByText('Documents & data')).toBeTruthy();
     expect(within(places).queryByText('Projects')).toBeNull();
     expect(within(places).queryByText('Agents')).toBeNull();
     expect(view.getByTestId('dest-emergency')).toBeTruthy();
