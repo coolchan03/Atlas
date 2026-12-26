@@ -42,6 +42,8 @@ import { X_SEARCH_TOOL_IDS, runXSearchTool } from './xSearch';
 import { EXPORT_TRAJECTORY_TOOL_IDS, runExportTrajectoryTool } from './exportTrajectoryTool';
 import { currentTarget } from '../../platform/featureSupport';
 import { toolUnavailableReason } from '../../platform/toolAvailability';
+import { isToolDeclared } from '../../platform/toolManifest';
+import { currentToolKeyState } from './toolCredentials';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string; attachments?: ToolAttachment[] }): ToolResult {
   const durationMs = Date.now() - start;
@@ -68,10 +70,14 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   // Off-grid mode is enforced here, where tools actually run, not only when a
   // chat builds its tool list (remote providers, learning and other callers too).
   if (call.signal?.aborted) throw new Error(`The "${call.name}" tool was cancelled before it ran.`);
-  // Platform availability is checked again here, at the execution boundary (audit F22), so a stale saved tool
-  // list or a direct call cannot run a tool this build cannot execute.
-  const blocked = toolUnavailableReason(call.name, currentTarget());
-  if (blocked) throw new Error(blocked);
+  // Platform, manifest, host and API-key availability are checked again here, at the execution boundary
+  // (audit F22/A02), so a stale saved tool list, an undocumented tool or a direct call cannot run without its
+  // real prerequisites. The registry and dispatcher read the same toolManifest.ts entry.
+  const keys = currentToolKeyState();
+  const blocked = toolUnavailableReason(call.name, currentTarget(), {
+    apiKeys: { xai: keys.xaiKey, github: keys.githubToken }, checkHost: true,
+  });
+  if (blocked) throw new Error(isToolDeclared(call.name) ? blocked : `Unknown tool: ${call.name}`);
   if (NETWORK_TOOLS.includes(call.name) && offGridOn()) {
     return 'Off-grid mode is on, so internet tools are off. Answer from the offline library and what you know, and say the answer was not checked online.';
   }

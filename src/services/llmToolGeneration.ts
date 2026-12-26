@@ -12,6 +12,10 @@ import type { StreamToken } from './llmStreamTypes';
 import logger from '../utils/logger';
 import { TOOL_CALL_OPENERS, TOOL_CALL_CLOSERS, maxPartialTagSuffix, parseModelOutput } from '../utils/messageContent';
 import { GemmaChannelStreamParser } from '../utils/gemmaChannelStream';
+import { LocalOutputStreamSanitizer, sanitizeLocalReasoning, sanitizeLocalStreamText, type LocalSanitizerOptions } from './llmOutputSanitizer';
+
+/** Tool loops still parse  thinking and <tool_call> markup themselves; only chat-template leaks are removed here. */
+const STREAM_SANITIZE_OPTIONS: LocalSanitizerOptions = { preserveThinkTags: true, preserveToolTags: true };
 
 type ToolStreamCallback = (data: StreamToken) => void;
 type ToolCompleteCallback = (fullResponse: string, reasoningContent: string) => void;
@@ -151,10 +155,12 @@ interface ToolStreamState {
   toolCalls: ToolCall[];
   filter: ToolCallTokenFilter | null;
   channels: GemmaChannelStreamParser | null;
+  sanitizer: LocalOutputStreamSanitizer;
 }
 
 function pushVisibleContent(state: ToolStreamState, text: string, onStream?: ToolStreamCallback): void {
-  const visible = state.filter ? state.filter.process(text) : text;
+  const filtered = state.filter ? state.filter.process(text) : text;
+  const visible = state.sanitizer.push(filtered);
   state.fullResponse += visible;
   if (visible) onStream?.({ content: visible });
 }
@@ -182,16 +188,22 @@ function handleToolStreamData(args: { data: any; state: ToolStreamState; startTi
   }
   const reasoningPiece = getStreamingDelta(data.reasoning_content || undefined, state.reasoningSoFar);
   if (reasoningPiece) state.reasoningSoFar += reasoningPiece;
-  const newReasoning = (reasoningPiece ?? '') + parsedReasoning;
+  const newReasoning = sanitizeLocalReasoning((reasoningPiece ?? '') + parsedReasoning);
   if (newReasoning) { state.fullReasoning += newReasoning; onStream?.({ reasoningContent: newReasoning }); }
   if (contentPiece) pushVisibleContent(state, contentPiece, onStream);
 }
 
 function flushToolStream(state: ToolStreamState, onStream?: ToolStreamCallback): void {
-  if (!state.channels) return;
-  const tail = state.channels.flush();
-  if (tail.reasoning) { state.fullReasoning += tail.reasoning; onStream?.({ reasoningContent: tail.reasoning }); }
-  if (tail.content) pushVisibleContent(state, tail.content, onStream);
+  if (state.channels) {
+    const tail = state.channels.flush();
+    if (tail.reasoning) {
+      const reasoning = sanitizeLocalReasoning(tail.reasoning);
+      if (reasoning) { state.fullReasoning += reasoning; onStream?.({ reasoningContent: reasoning }); }
+    }
+    if (tail.content) pushVisibleContent(state, tail.content, onStream);
+  }
+  const tail = state.sanitizer.flushAll();
+  if (tail) { state.fullResponse += tail; onStream?.({ content: tail }); }
 }
 
 /** Fallback and reconciliation after the native call returns. Never returns raw Gemma channel text to the UI. */
@@ -205,11 +217,11 @@ function reconcileToolResult(args: { cr: any; state: ToolStreamState; isGemma: b
     const raw = (typeof cr?.content === 'string' && cr.content) || (typeof cr?.text === 'string' && cr.text) || '';
     if (isGemma) {
       const parsed = parseModelOutput(raw, nativeReasoning);
-      state.fullResponse = parsed.answer;
-      if (parsed.reasoning) state.fullReasoning = parsed.reasoning;
-      else if (raw) state.fullReasoning = nativeReasoning ?? '';
+      state.fullResponse = sanitizeLocalStreamText(parsed.answer, STREAM_SANITIZE_OPTIONS);
+      if (parsed.reasoning) state.fullReasoning = sanitizeLocalReasoning(parsed.reasoning);
+      else if (raw) state.fullReasoning = sanitizeLocalReasoning(nativeReasoning ?? '');
     } else {
-      state.fullResponse = raw;
+      state.fullResponse = sanitizeLocalStreamText(raw, STREAM_SANITIZE_OPTIONS);
     }
     state.tokenCount = cr?.tokens_predicted || state.tokenCount;
     logger.log(`[LLM-Tools] Using completionResult.content as response (${state.fullResponse.length} chars)`);
@@ -217,8 +229,9 @@ function reconcileToolResult(args: { cr: any; state: ToolStreamState; isGemma: b
   // The streamed text can lack the first letters or words when the parser revised what was already shown.
   // Skip a raw combined Gemma string here: it still carries the channel delimiters.
   if (typeof cr?.content === 'string' && !(isGemma && /<\|channel>thought|<channel\|>/i.test(cr.content))) {
-    state.fullResponse = restoreCutStart(state.fullResponse, cr.content);
+    state.fullResponse = restoreCutStart(state.fullResponse, sanitizeLocalStreamText(cr.content, STREAM_SANITIZE_OPTIONS));
   }
+  state.fullResponse = sanitizeLocalStreamText(state.fullResponse, STREAM_SANITIZE_OPTIONS);
   // Prefer completionResult tool_calls over streamed ones — streaming may deliver partial tool calls
   // (name only, no arguments) while the final result contains the complete tool call data.
   const resultToolCalls = cr?.tool_calls;
@@ -245,6 +258,7 @@ export async function generateWithToolsImpl(
     // delimiters, including tags split across chunks.
     filter: deps.isGemma4Model ? new ToolCallTokenFilter() : null,
     channels: deps.isGemma4Model ? new GemmaChannelStreamParser() : null,
+    sanitizer: new LocalOutputStreamSanitizer(STREAM_SANITIZE_OPTIONS),
   };
   try {
     // Reserve context space for tool schemas (~100 tokens per tool)
@@ -273,7 +287,8 @@ export async function generateWithToolsImpl(
     logger.log(`[LLM-Tools] Result: predicted=${cr?.tokens_predicted}, evaluated=${cr?.tokens_evaluated}, context_full=${cr?.context_full}, stopped_eos=${cr?.stopped_eos}`);
     reconcileToolResult({ cr, state, isGemma: deps.isGemma4Model });
     // The reasoning the user sees: prefer the runtime's parsed reasoning_content, else what streamed.
-    const finalReasoning = (typeof cr?.reasoning_content === 'string' && cr.reasoning_content) || state.fullReasoning;
+    const rawReasoning = (typeof cr?.reasoning_content === 'string' && cr.reasoning_content) || state.fullReasoning;
+    const finalReasoning = sanitizeLocalReasoning(rawReasoning);
     deps.setPerformanceStats({
       ...recordGenerationStats(startTime, state.firstTokenMs, state.tokenCount),
       // Flag a reply cut off at the n_predict cap so the UI can show it (B15) — but NOT a user stop

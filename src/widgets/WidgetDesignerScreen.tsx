@@ -14,6 +14,8 @@ import { canvasDesignFromCustom } from './customToCanvas';
 import { useCanvasWidget } from './canvas/canvasStore';
 import { useCanvasLibrary } from './canvas/canvasLibrary';
 import { HUE, ON_COLOR } from '../design/hues';
+import { ActionGateNotice, useActionGate } from '../components/ActionGate';
+import { currentTarget } from '../platform/featureSupport';
 
 const PERMISSIONS: { id: Permission; label: string }[] = [{ id: 'schedule', label: 'Scheduled tasks' }, { id: 'github', label: 'GitHub' }, { id: 'people', label: 'People' }];
 const asAlpha = (hex: string, opacity: number): string => `${hex}${Math.round(Math.min(1, Math.max(0, opacity)) * 255).toString(16).padStart(2, '0')}`;
@@ -22,6 +24,7 @@ const asAlpha = (hex: string, opacity: number): string => `${hex}${Math.round(Ma
 export const WidgetDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { colors } = useTheme();
   const navigation = useNavigation();
+  const homeWidgets = currentTarget() === 'android';
   const { design, granted, setDesign, addElement, updateElement, removeElement, moveElement, setGranted, reset } = useCustomWidget();
   const [preview, setPreview] = useState<CustomWidgetPayload | null>(null);
   const [placed, setPlaced] = useState<boolean | null>(null);
@@ -32,6 +35,8 @@ export const WidgetDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
     const problem = useCanvasLibrary.getState().save(design.name, converted);
     setCanvasNote(problem ?? 'Copied to the main Widget Studio flow. Open the Widget Studio tab to preview and edit it there.');
   };
+  const copyGate = useActionGate({ screen: 'WidgetStudio', action: 'save-widget', onPress: openInStudio });
+  const pushGate = useActionGate({ screen: 'WidgetStudio', action: 'publish-home-screen', onPress: () => { pushCustomWidget().then(setPlaced).catch(() => setPlaced(false)); } });
   useEffect(() => {
     // A slower, older calculation must not overwrite a newer one, so each run is dropped when the design changes again.
     let current = true;
@@ -44,7 +49,11 @@ export const WidgetDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
     <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
       {!embedded && <ScreenHeader title="Widget designer" onBack={() => navigation.goBack()} />}
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Text style={[styles.meta, { color: colors.textMuted }]}>This is how the widget looks. Add it from your home screen: touch and hold, Widgets, Atlantis custom widget.</Text>
+        <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-screen-scope">
+          {homeWidgets
+            ? 'This is how the widget looks. Add it from your home screen: touch and hold, Widgets, Atlantis custom widget.'
+            : 'This is how the widget looks. On this build the widget stays inside the app; home-screen widgets need Android.'}
+        </Text>
         <View style={[styles.preview, { backgroundColor: asAlpha(design.background.color, design.background.opacity), padding: design.padding }]} testID="widget-preview">
           <Text style={[styles.title, { color: preview?.titleColor ?? ON_COLOR }]}>{preview?.title ?? design.name}</Text>
           {(preview?.lines ?? []).map((line, i) => <Text key={`${i}-${line}`} style={[styles.line, { color: preview?.bodyColor }]}>{line}</Text>)}
@@ -92,9 +101,11 @@ export const WidgetDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
         {PERMISSIONS.map((p) => (
           <Button key={p.id} title={`${granted.includes(p.id) ? 'Allowed' : 'Not allowed'}: ${p.label}`} variant={granted.includes(p.id) ? 'primary' : 'outline'} onPress={() => setGranted(p.id, !granted.includes(p.id))} testID={`widget-permission-${p.id}`} />
         ))}
-        <Button title="Copy to the full widget editor" variant="outline" onPress={openInStudio} testID="widget-to-canvas" />
+        <Button title="Copy to the full widget editor" variant="outline" onPress={copyGate.onPress} testID="widget-to-canvas" />
+        <ActionGateNotice message={copyGate.notice} testID="widget-copy-gate" />
         {canvasNote && <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-to-canvas-note">{canvasNote}</Text>}
-        <Button title="Send to the home-screen widget now" onPress={() => { pushCustomWidget().then(setPlaced).catch(() => setPlaced(false)); }} testID="widget-push" />
+        <Button title={homeWidgets ? 'Send to the home-screen widget now' : 'Send to the home-screen widget (needs Android)'} onPress={pushGate.onPress} testID="widget-push" />
+        <ActionGateNotice message={pushGate.notice} testID="widget-push-gate" />
         {placed === true && <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-pushed">Sent. If the widget is on your home screen it redraws now.</Text>}
         {placed === false && <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-not-pushed">This phone did not take the widget. The preview above is still your design.</Text>}
         <Button title="Start over" variant="outline" onPress={reset} testID="widget-reset" />

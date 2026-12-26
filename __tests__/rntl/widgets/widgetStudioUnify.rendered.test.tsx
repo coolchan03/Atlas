@@ -62,13 +62,13 @@ it('shows a preview of each saved layout and reopens it in the editor', async ()
   expect(screen.getByTestId('canvas-saved-empty')).toBeTruthy();
 });
 
-it('copies a simple home-screen widget into the main canvas studio flow', () => {
+it('copies a simple home-screen widget into the main canvas studio flow', async () => {
   useCustomWidget.getState().setDesign({ name: 'Simple board' });
   const screen = render(<WidgetDesignerScreen />);
   fireEvent.press(screen.getByTestId('widget-to-canvas'));
-  expect(useCanvasWidget.getState().design.name).toBe('Simple board');
+  await waitFor(() => expect(useCanvasWidget.getState().design.name).toBe('Simple board'));
   expect(useCanvasLibrary.getState().saved[0]).toMatchObject({ name: 'Simple board' });
-  expect(screen.getByTestId('widget-to-canvas-note').props.children).toContain('Widget Studio tab');
+  await waitFor(() => expect(screen.getByTestId('widget-to-canvas-note').props.children).toContain('Widget Studio tab'));
 });
 
 it('shows the studio and simple widget tabs in one Widget Studio screen', () => {

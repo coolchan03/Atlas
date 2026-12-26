@@ -11,6 +11,7 @@ import {
 } from './skillCapabilities';
 import { skillPermissionManifest, type SkillPermissionKind } from './skillValidation';
 import { isApiKeyName } from './skillGate';
+import { buildSkillSetup, type SkillExecutionClass, type SkillSetupPlan } from './skillSetup';
 
 export type SkillHealthStatus = 'ready' | 'needs-setup' | 'needs-auth' | 'needs-key' | 'needs-approval' | 'unavailable' | 'recipe-only';
 export const SKILL_HEALTH_LABEL: Record<SkillHealthStatus, string> = {
@@ -56,6 +57,11 @@ export interface SkillHealth {
   requiredActions: string[];
   approvedActions: string[];
   license: { id: string | null; allowlisted: boolean };
+  /** Plain class that separates a text recipe from executable or blocked skills (audit A12). */
+  executionClass: SkillExecutionClass;
+  executionLabel: string;
+  /** Missing programs, consent rules and script references for this skill. */
+  setup: SkillSetupPlan;
 }
 
 type BlockingStatus = Exclude<SkillHealthStatus, 'ready' | 'recipe-only'>;
@@ -338,6 +344,7 @@ export function evaluateSkillHealth(skill: ParsedSkill, runtime: SkillRuntime = 
   const rt = liveRuntime(merged);
   const capability = analyzeSkillCapability(skill, rt);
   const executable = !capability.instructionOnly || (skill.mcpRequirements?.length ?? 0) > 0 || (skill.requiresSecrets?.length ?? 0) > 0;
+  const setup = buildSkillSetup(skill, rt, capability);
   const permissions = skillPermissionManifest(skill);
   const license = licenseFinding(skill, rt, executable);
   const findings: Finding[] = [license.finding];
@@ -362,6 +369,7 @@ export function evaluateSkillHealth(skill: ParsedSkill, runtime: SkillRuntime = 
       capability, reasons: recipeReasons, checks: findings.filter((item) => item.id !== 'platform' || item.ok !== 'unknown'),
       missing: [], missingText: '', lastReceipt: null, modelFit: model.fit,
       requiredActions: [], approvedActions: [...(rt.approvedActions ?? [])], license: license.info,
+      executionClass: setup.executionClass, executionLabel: setup.executionLabel, setup,
     };
   }
 
@@ -383,6 +391,7 @@ export function evaluateSkillHealth(skill: ParsedSkill, runtime: SkillRuntime = 
     checks: findings.map(({ id, ok, detail }) => ({ id, ok, detail })),
     missing, missingText: missing.join(', '), lastReceipt, modelFit: model.fit,
     requiredActions: approval.required, approvedActions: [...(rt.approvedActions ?? [])], license: license.info,
+    executionClass: setup.executionClass, executionLabel: setup.executionLabel, setup,
   };
 }
 

@@ -35,6 +35,8 @@ export const RESTORABLE_STORE_KEYS = new Set([
   'atlas-hidden-tools',
   // Leads found online and their status, and email drafts waiting to be sent: plain text records kept on the device.
   'atlas-leads', 'atlas-mail-drafts',
+  // Consent-gated program checks and local acceptance receipts: small records of what this app verified.
+  'atlas-skill-programs', 'atlas-acceptance-receipts',
 ]);
 
 /**

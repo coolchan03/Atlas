@@ -18,6 +18,9 @@
  */
 const { runPs, lastJson } = require('./runps.cjs');
 const screenGeometry = require('./screenGeometry.cjs');
+const screenLease = require('./screenLease.cjs');
+const CANCELLED_ERROR = 'The screen action was cancelled.';
+const cancelledError = () => screenLease.screenError('SCREEN_CANCELLED', CANCELLED_ERROR);
 
 const LOOK_MAX_AGE_MS = 10 * 1000;
 const MAX_TYPE = 2000;
@@ -374,30 +377,86 @@ function verifyFreshObservation(current, fresh, target, point, liveDisplays) {
   }
 }
 
-function create({ run = runPs, capture, isEnabled = () => false, receipts = null, getDisplays = null } = {}) {
+function create({ run = runPs, capture, isEnabled = () => false, receipts = null, getDisplays = null, now = Date.now, leaseTtlMs } = {}) {
   let look = null;
   let obsCount = 0;
-  const guard = (req) => {
+  let queue = Promise.resolve();
+  let currentToken = null;
+  const pending = new Set();
+  const leaseStore = screenLease.createLeaseStore({ now, ttlMs: leaseTtlMs });
+  const guardHost = (req) => {
     if (!req || req[HOST_APPROVAL] !== true) throw new Error('The host has not approved this screen action.');
     if (req.approved === true || req.enabled === true) throw new Error('Screen requests must not carry renderer approval or enable flags.');
+    screenLease.leaseIdOf(req);
+  };
+  const guard = (req) => {
+    guardHost(req);
     if (typeof isEnabled === 'function' && isEnabled() !== true) throw new Error('Screen control is off. Turn it on under Coding rules first.');
   };
-  // Every action needs the id of the current look. A missing id is refused as firmly as an old one.
-  const checkObservation = (req, required = true) => {
-    if (!look) {
-      if (required || (req?.observationId !== undefined && req?.observationId !== null && req?.observationId !== '')) {
-        throw new Error('Look at the screen first (screen_look) so the action has a current observation.');
-      }
-      return;
-    }
-    const id = req?.observationId;
-    if (id === undefined || id === null || id === '') {
-      if (required) throw new Error('Look at the screen first (screen_look) so the action has a current observation.');
-      return;
-    }
-    if (String(id) !== look.observationId) throw new Error('The screen changed since that look. Look at the screen again first.');
+  const assertAlive = (token) => {
+    if (token && token.cancelled) throw cancelledError();
   };
-  const readFresh = async () => lastJson(await run(LOOK_SCRIPT, {}, { timeoutMs: 30000 }));
+  // Every action runs one at a time through this queue. A cancel marks queued and active tokens so no input interleaves.
+  const enqueue = (leaseId, fn) => {
+    const token = { leaseId, cancelled: false, abort: new AbortController() };
+    pending.add(token);
+    const start = async () => {
+      if (token.cancelled) { pending.delete(token); throw cancelledError(); }
+      currentToken = token;
+      try { return await fn(token); }
+      finally { pending.delete(token); if (currentToken === token) currentToken = null; }
+    };
+    const result = queue.then(start, start);
+    queue = result.then(() => undefined, () => undefined);
+    return result;
+  };
+  // Every script run receives the current cancellation signal. A cancelled run never proceeds to its next step.
+  const exec = async (scriptText, input, opts = {}, token = currentToken) => {
+    assertAlive(token);
+    let result;
+    try {
+      result = await run(scriptText, input, { ...opts, signal: token ? token.abort.signal : undefined });
+    } catch (error) {
+      assertAlive(token);
+      throw error;
+    }
+    assertAlive(token);
+    return result;
+  };
+  const cancelTokens = (leaseId) => {
+    for (const token of pending) {
+      if (token.leaseId !== leaseId || token.cancelled) continue;
+      token.cancelled = true;
+      try { token.abort.abort(); } catch { /* already aborted */ }
+    }
+  };
+  const clearLook = () => {
+    look = null;
+    // The implicit legacy lease ends with its single observation. Explicit task leases stay owned until release or expiry.
+    try {
+      const current = leaseStore.status();
+      if (current.active && current.leaseId === screenLease.LEGACY_LEASE) leaseStore.release({ leaseId: current.leaseId });
+    } catch { /* an expired lease is already gone */ }
+  };
+  // Every action needs the owning lease, the id of the current look and that look's window identity.
+  const checkObservation = (req, required = true) => {
+    const hasObservation = req?.observationId !== undefined && req?.observationId !== null && req?.observationId !== '';
+    if (!look && !required && !hasObservation && !screenLease.hasExplicitLease(req)) return null;
+    const lease = leaseStore.requireActive(req);
+    if (!look) {
+      if (required || hasObservation) throw screenLease.screenError('SCREEN_OBSERVATION_REQUIRED', 'Look at the screen first (screen_look) so the action has a current observation.');
+      return lease;
+    }
+    if (!hasObservation) {
+      if (required) throw screenLease.screenError('SCREEN_OBSERVATION_REQUIRED', 'Look at the screen first (screen_look) so the action has a current observation.');
+      leaseStore.assertObservationOwner(lease, look, req);
+      return lease;
+    }
+    if (String(req.observationId) !== look.observationId) throw screenLease.screenError('SCREEN_OBSERVATION_STALE', 'The screen changed since that look. Look at the screen again first.');
+    leaseStore.assertObservationOwner(lease, look, req);
+    return lease;
+  };
+  const readFresh = async (token = currentToken) => lastJson(await exec(LOOK_SCRIPT, {}, { timeoutMs: 30000 }, token));
   const nowDisplays = async () => {
     if (typeof getDisplays !== 'function') return undefined;
     try { return await Promise.resolve(getDisplays()); } catch { return undefined; }
@@ -425,7 +484,10 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
   // Read the screen again after a change. This proves the state that followed the action; it does not replace a new look.
   const readAfter = async (current) => {
     try { return stateSummary(await readFresh(), current); }
-    catch (error) { return { available: false, reason: String(error && error.message || error) }; }
+    catch (error) {
+      if (error && error.code === 'SCREEN_CANCELLED') throw error;
+      return { available: false, reason: String(error && error.message || error) };
+    }
   };
   const record = (action, req, before, outcome) => {
     if (!receipts || typeof receipts.record !== 'function') return;
@@ -442,50 +504,67 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
     } catch { /* receipts must never break an approved action */ }
   };
   // Runs one action and writes its receipt, whether it succeeded or failed. One observation ids per action is kept.
-  const recorded = async (action, req, fn) => {
-    const before = look;
-    try {
-      const result = await fn();
-      record(action, req, before, { ok: true, result, afterState: result?.after });
-      return result;
-    } catch (error) {
-      record(action, req, before, { ok: false, error: String(error && error.message || error) });
-      throw error;
-    }
+  const recorded = (action, req, fn) => {
+    let leaseId;
+    try { leaseId = screenLease.leaseIdOf(req); } catch (error) { return Promise.reject(error); }
+    return enqueue(leaseId, async (token) => {
+      assertAlive(token);
+      const before = look;
+      try {
+        const result = await fn(token);
+        assertAlive(token);
+        record(action, req, before, { ok: true, result, afterState: result?.after });
+        return result;
+      } catch (error) {
+        record(action, req, before, { ok: false, error: String(error && error.message || error) });
+        throw error;
+      }
+    });
   };
   const controller = {
     async look(req) {
-      return recorded('screen:look', req, async () => {
+      return recorded('screen:look', req, async (token) => {
         guard(req);
-        const data = lastJson(await run(LOOK_SCRIPT, {}, { timeoutMs: 30000 }));
-        const isProtected = protectedWindow(data);
-        const base = {
-          ...data, ...(isProtected ? { protected: true, protectedReason: PROTECTED_WINDOW_ERROR } : {}),
-          observationId: `obs-${Date.now()}-${++obsCount}`, elements: Array.isArray(data.elements) ? data.elements : [],
-          windows: Array.isArray(data.windows) ? data.windows : [], at: Date.now(),
-        };
-        const image = capture ? await capture(base).catch(() => null) : null;
-        let display = null;
-        if (image) {
-          try {
+        const lease = leaseStore.acquire(req);
+        try {
+          assertAlive(token);
+          const data = lastJson(await exec(LOOK_SCRIPT, {}, { timeoutMs: 30000 }, token));
+          assertAlive(token);
+          const isProtected = protectedWindow(data);
+          const identity = screenLease.windowIdentity({ hwnd: data.hwnd, processId: data.processId, window: data.window });
+          const atWall = Date.now();
+          const base = {
+            ...data, ...(isProtected ? { protected: true, protectedReason: PROTECTED_WINDOW_ERROR } : {}),
+            observationId: `obs-${atWall}-${++obsCount}`, elements: Array.isArray(data.elements) ? data.elements : [],
+            windows: Array.isArray(data.windows) ? data.windows : [], at: atWall,
+            leaseId: lease.leaseId, windowIdentity: identity,
+          };
+          const image = capture ? await capture(base).catch(() => null) : null;
+          assertAlive(token);
+          let display = null;
+          if (image) {
             display = screenGeometry.describeCapture(image);
             screenGeometry.assertMeasuredProvenance(display);
-          } catch (error) {
-            look = null;
-            throw error;
           }
-        }
-        let displayAgreement = null;
-        if (image && Array.isArray(data.monitors) && data.monitors.length) {
-          displayAgreement = screenGeometry.compareMonitorRects({ electronDisplays: image.displays || [], osDisplays: data.monitors });
-          if (displayAgreement.status === 'mismatch') {
-            look = null;
-            throw new Error('Windows reports a different monitor layout than the app. Look at the screen again first.');
+          let displayAgreement = null;
+          if (image && Array.isArray(data.monitors) && data.monitors.length) {
+            displayAgreement = screenGeometry.compareMonitorRects({ electronDisplays: image.displays || [], osDisplays: data.monitors });
+            if (displayAgreement.status === 'mismatch') {
+              throw new Error('Windows reports a different monitor layout than the app. Look at the screen again first.');
+            }
           }
+          const displays = image && Array.isArray(image.displays) && image.displays.length ? image.displays : undefined;
+          const renewed = leaseStore.acquire(req, identity);
+          look = {
+            ...base, leaseExpiresAt: renewed.expiresAt,
+            ...(display ? { display } : {}), ...(displays ? { displays } : {}), ...(displayAgreement ? { displayAgreement } : {}),
+          };
+          return { ...look, image };
+        } catch (error) {
+          look = null;
+          try { leaseStore.release({ leaseId: lease.leaseId }); } catch { /* already released */ }
+          throw error;
         }
-        const displays = image && Array.isArray(image.displays) && image.displays.length ? image.displays : undefined;
-        look = { ...base, ...(display ? { display } : {}), ...(displays ? { displays } : {}), ...(displayAgreement ? { displayAgreement } : {}) };
-        return { ...look, image };
       });
     },
     async launch(req) {
@@ -494,9 +573,9 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
         checkObservation(req, false);
         assertControllable(look);
         const target = launchTarget(req);
-        lastJson(await run(LAUNCH_SCRIPT, { target }, { timeoutMs: 20000 }));
+        lastJson(await exec(LAUNCH_SCRIPT, { target }, { timeoutMs: 20000 }));
         const after = await readAfter(look);
-        look = null; // a new window may cover the screen: the next click needs a fresh look
+        clearLook(); // a new window may cover the screen: the next click needs a fresh look
         return { launched: target, observationRequired: true, after };
       });
     },
@@ -514,9 +593,9 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
         if (Array.isArray(fresh.windows) && fresh.windows.length && !stillOpen) {
           throw new Error(`The window "${win.title}" is no longer open. Look at the screen again first.`);
         }
-        lastJson(await run(FOCUS_SCRIPT, { hwnd: win.hwnd }, { timeoutMs: 15000 }));
+        lastJson(await exec(FOCUS_SCRIPT, { hwnd: win.hwnd }, { timeoutMs: 15000 }));
         const after = await readAfter(current);
-        look = null; // the screen changed to another window
+        clearLook(); // the screen changed to another window
         const foregroundVerified = after.available === true && Number(after.hwnd) === Number(win.hwnd);
         if (after.available && !foregroundVerified) {
           throw new Error(`Windows did not bring "${win.title}" to the front. Click it yourself, then look again.`);
@@ -530,7 +609,7 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
         const seconds = req.seconds === undefined || req.seconds === null || req.seconds === '' ? 1 : Number(req.seconds);
         if (!Number.isFinite(seconds) || seconds < 0 || seconds > 10) throw new Error('seconds must be from 0 to 10.');
         const ms = Math.round(seconds * 1000);
-        if (ms > 0) lastJson(await run(WAIT_SCRIPT, { ms }, { timeoutMs: 15000 }));
+        if (ms > 0) lastJson(await exec(WAIT_SCRIPT, { ms }, { timeoutMs: 15000 }));
         return { seconds };
       });
     },
@@ -543,9 +622,9 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
         const byElement = req.element !== undefined && req.element !== null && req.element !== '';
         const target = byElement ? current.elements[Number(req.element) - 1] : elementAtPoint(current, t.x, t.y);
         await requireFresh(current, target, byElement ? null : { x: t.x, y: t.y });
-        lastJson(await run(CLICK_SCRIPT, { x: t.x, y: t.y, button: t.button, times: t.times, hwnd: current.hwnd, screen: current.screen, display: current.display?.physical }));
+        lastJson(await exec(CLICK_SCRIPT, { x: t.x, y: t.y, button: t.button, times: t.times, hwnd: current.hwnd, screen: current.screen, display: current.display?.physical }));
         const after = await readAfter(current);
-        look = null; // the screen has changed: the next click needs a fresh look
+        clearLook(); // the screen has changed: the next click needs a fresh look
         return { clicked: t.label, x: t.x, y: t.y, button: t.button, times: t.times, observationRequired: true, after };
       });
     },
@@ -568,9 +647,9 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
           target = elementAtPoint(current, x, y);
         }
         await requireFresh(current, target, target ? { x, y } : null);
-        lastJson(await run(SCROLL_SCRIPT, { x, y, times, delta: direction === 'up' ? 120 : 4294967176, hwnd: current?.hwnd, screen: current?.screen, display: current?.display?.physical }));
+        lastJson(await exec(SCROLL_SCRIPT, { x, y, times, delta: direction === 'up' ? 120 : 4294967176, hwnd: current?.hwnd, screen: current?.screen, display: current?.display?.physical }));
         const after = await readAfter(current);
-        look = null; // the content may have moved: the next action needs a fresh look
+        clearLook(); // the content may have moved: the next action needs a fresh look
         return { scrolled: direction, times, observationRequired: true, after };
       });
     },
@@ -582,9 +661,9 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
         const from = clickTarget(current, { x: req.fromX, y: req.fromY });
         const to = clickTarget(current, { x: req.toX, y: req.toY });
         await requireFresh(current, null, null);
-        lastJson(await run(DRAG_SCRIPT, { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, hwnd: current.hwnd, screen: current.screen, display: current.display?.physical }));
+        lastJson(await exec(DRAG_SCRIPT, { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, hwnd: current.hwnd, screen: current.screen, display: current.display?.physical }));
         const after = await readAfter(current);
-        look = null; // the screen has changed: the next action needs a fresh look
+        clearLook(); // the screen has changed: the next action needs a fresh look
         return { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, observationRequired: true, after };
       });
     },
@@ -601,9 +680,9 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
         const fresh = await readFresh();
         if (fresh?.focused?.password === true) throw new Error('That field is a password field. Atlantis never types a password; ask the person to type it themselves.');
         verifyFreshObservation(current, fresh, null, null, await nowDisplays());
-        lastJson(await run(KEYS_SCRIPT, { keys: literalKeys(text) }));
+        lastJson(await exec(KEYS_SCRIPT, { keys: literalKeys(text) }));
         const after = await readAfter(current);
-        look = null; // typed text can change the window: the next action needs a fresh look
+        clearLook(); // typed text can change the window: the next action needs a fresh look
         return { typed: text.length, observationRequired: true, after };
       });
     },
@@ -616,13 +695,40 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
         const current = look;
         if (!current) throw new Error('Look at the screen first (screen_look), then press keys.');
         await requireFresh(current, null, null);
-        lastJson(await run(KEYS_SCRIPT, { keys }));
+        lastJson(await exec(KEYS_SCRIPT, { keys }));
         const after = await readAfter(current);
-        look = null;
+        clearLook();
         return { pressed: String(req.combo), observationRequired: true, after };
       });
     },
-    revoke() { look = null; },
+    async cancel(req) {
+      guardHost(req);
+      const result = leaseStore.cancel(req);
+      if (result.cancelled) {
+        cancelTokens(result.leaseId);
+        look = null;
+      }
+      return { ...result, observationRequired: true };
+    },
+    async release(req) {
+      guardHost(req);
+      const result = leaseStore.release(req);
+      if (result.released) {
+        cancelTokens(result.leaseId);
+        look = null;
+      }
+      return { ...result, observationRequired: true };
+    },
+    leaseStatus(req) {
+      if (req !== undefined) guardHost(req);
+      return leaseStore.status();
+    },
+    revoke() {
+      const current = leaseStore.status();
+      leaseStore.revokeAll();
+      if (current.active) cancelTokens(current.leaseId);
+      look = null;
+    },
   };
   return controller;
 }
@@ -630,4 +736,5 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
 module.exports = {
   create, clickTarget, comboKeys, literalKeys, launchTarget, windowTarget, LOOK_MAX_AGE_MS, MAX_TYPE,
   hostRequest, elementAtPoint, verifyFreshObservation, STALE_LOOK_ERROR, protectedWindow, sameMonitorList, sameDisplays, PROTECTED_WINDOW_ERROR,
+  screenError: screenLease.screenError,
 };

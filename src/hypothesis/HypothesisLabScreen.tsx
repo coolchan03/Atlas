@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -16,14 +17,19 @@ import { DataTab } from './ui/DataTab';
 import { TestTab } from './ui/TestTab';
 import { ResultsTab } from './ui/ResultsTab';
 import { PaperTab } from './ui/PaperTab';
+import { AnalysisTab } from './ui/AnalysisTab';
+import { takeStatisticsHandoff } from '../statistics/handoff';
+import { ActionGateNotice } from '../components/ActionGate';
+import { useScreenGuard } from '../platform/actionReadiness';
 
-type TabId = 'protocol' | 'data' | 'test' | 'report' | 'paper';
+type TabId = 'protocol' | 'data' | 'test' | 'report' | 'analysis' | 'paper';
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: 'protocol', label: 'Protocol' },
   { id: 'data', label: 'Data' },
   { id: 'test', label: 'Test' },
   { id: 'report', label: 'Report' },
+  { id: 'analysis', label: 'Analysis' },
   { id: 'paper', label: 'Paper test' },
 ];
 
@@ -35,11 +41,35 @@ export const HypothesisLabScreen: React.FC<{ embedded?: boolean; projectId?: str
   const protocol = useHypothesisStore((s) => s.protocol);
   const draftBaseline = useHypothesisStore((s) => s.draft.baseline);
   const setConfig = useHypothesisStore((s) => s.setConfig);
+  const navigation = useNavigation<any>();
+  const screenGuard = useScreenGuard('HypothesisLab');
 
   useEffect(() => {
     if (dataset && !config) setConfig(defaultEvalConfig(dataset, protocol?.baseline ?? draftBaseline));
   }, [dataset, config, protocol?.baseline, draftBaseline, setConfig]);
 
+  useEffect(() => {
+    const applyHandoff = () => {
+      const handoff = takeStatisticsHandoff();
+      if (!handoff) return;
+      const imported = useHypothesisStore.getState().importDataset({ text: handoff.dataText, fileName: handoff.fileName, source: { source: handoff.fileName } });
+      if (imported.ok) setTab('data');
+    };
+    applyHandoff();
+    const unsubscribe = navigation?.addListener?.('focus', applyHandoff);
+    return () => { if (typeof unsubscribe === 'function') unsubscribe(); };
+  }, [navigation]);
+
+  if (screenGuard.checked && !screenGuard.allowed) {
+    return (
+      <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']} testID="hypothesis-lab">
+        {!embedded && <ScreenHeader title="Hypothesis Lab" />}
+        <View style={styles.fill}>
+          <ActionGateNotice message={screenGuard.notice || screenGuard.reason} testID="hypothesis-lab-blocked" />
+        </View>
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
       {!embedded && <ScreenHeader title="Hypothesis Lab" />}
@@ -72,6 +102,7 @@ export const HypothesisLabScreen: React.FC<{ embedded?: boolean; projectId?: str
         {tab === 'data' && <DataTab />}
         {tab === 'test' && <TestTab onRan={() => setTab('report')} />}
         {tab === 'report' && <ResultsTab onPaperStarted={() => setTab('paper')} />}
+        {tab === 'analysis' && <AnalysisTab />}
         {tab === 'paper' && <PaperTab />}
       </View>
     </SafeAreaView>

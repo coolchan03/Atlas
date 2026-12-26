@@ -18,6 +18,10 @@ import { useNavigation } from '@react-navigation/native';
 import { SKILL_LIBRARY } from './library';
 import { OWN_CATEGORY, SKILL_CATEGORIES, categoryOf, type SkillCategory } from './skillCategories';
 import { EmptyState } from '../components/EmptyState';
+import { SkillsArchiveSection } from './SkillsArchiveSection';
+import { useAcceptanceStore } from '../acceptance/store';
+import { checkSkillProgramsWithConsent, type ProgramCheckOutcome } from './skillSetup';
+import { canCheckProgramsOnHost, probeProgramWithHost, useProgramChecks } from './programChecks';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
@@ -95,15 +99,82 @@ function SkillControl({ skill, installed, colors, allowed }: { skill: ParsedSkil
   );
 }
 
-function SkillDetails({ skill, installed, colors, capability, open, onRemove }: { skill: ParsedSkill; installed?: InstalledSkill; colors: Colors; capability: SkillCapability; open: boolean; onRemove: () => void }) {
+function SkillDetails({ skill, installed, colors, health, open, onRemove, onProgramsUpdated }: { skill: ParsedSkill; installed?: InstalledSkill; colors: Colors; health: SkillHealth; open: boolean; onRemove: () => void; onProgramsUpdated: () => void }) {
+  const [openResource, setOpenResource] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [programOutcome, setProgramOutcome] = useState<ProgramCheckOutcome | null>(null);
+  const recordPrograms = useProgramChecks((state) => state.record);
   if (!open) return null;
+  const canCheckPrograms = canCheckProgramsOnHost() && health.setup.missingPrograms.length > 0;
+  const checkPrograms = async () => {
+    setChecking(true);
+    try {
+      const outcome = await checkSkillProgramsWithConsent({ plan: health.setup, consent: true, platform: 'windows', probe: probeProgramWithHost });
+      setProgramOutcome(outcome);
+      recordPrograms(outcome.results);
+      if (outcome.results.some((result) => result.status === 'present')) onProgramsUpdated();
+    } catch (error) {
+      setProgramOutcome({ allowed: false, reason: error instanceof Error ? error.message : String(error), results: [] });
+    } finally {
+      setChecking(false);
+    }
+  };
+  const askToCheckPrograms = () => {
+    Alert.alert(
+      'Check programs with consent?',
+      `Atlantis will ask Windows where these programs are: ${health.setup.missingPrograms.join(', ')}. It does not install or run anything.`,
+      [{ text: 'Cancel', style: 'cancel' }, { text: 'Check', onPress: () => { void checkPrograms(); } }],
+    );
+  };
   const toolPlan = planSkillTools(skill);
   const permissions = skillPermissionManifest(skill);
+  const capability = health.capability;
   return (
     <View>
       {!capability.instructionOnly && <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`skill-adapter-detail-${skill.name}`}>{capability.adapters.map((adapter) => adapter.detail).join(' ')}</Text>}
       {!!capability.tools.length && <Text style={[styles.meta, { color: colors.textMuted }]} testID={`skill-tool-plan-${skill.name}`}>{toolPlan.note}</Text>}
       <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`skill-permissions-${skill.name}`}>Permissions: {permissions.map((permission) => permission.detail).join(' ')}</Text>
+      <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`skill-setup-${skill.name}`}>Kind: {health.executionLabel}. {health.setup.note}</Text>
+      {health.setup.scripts.map((item, index) => (
+        <View key={item.path} testID={`skill-script-${skill.name}-${index}`}>
+          <Text style={[styles.meta, { color: item.bundled ? colors.textSecondary : colors.error }]}>Script: {item.path}. {item.note}</Text>
+          {item.resourceName ? (
+            <TouchableOpacity style={styles.tapRow} onPress={() => setOpenResource((name) => name === item.resourceName ? null : item.resourceName || null)} accessibilityRole="button" testID={`skill-script-open-${skill.name}`}>
+              <Text style={[styles.linkText, { color: colors.primary }]}>{openResource === item.resourceName ? 'Hide script text' : 'View script text (not run)'}</Text>
+            </TouchableOpacity>
+          ) : null}
+          {item.resourceName && openResource === item.resourceName ? (
+            <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]} selectable testID={`skill-script-text-${skill.name}`}>
+              {(skill.resources ?? []).find((resource) => resource.name === item.resourceName)?.text.slice(0, 3000) ?? ''}
+            </Text>
+          ) : null}
+        </View>
+      ))}
+      {health.setup.needsConsentToCheckPrograms ? (
+        <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`skill-program-setup-${skill.name}`}>
+          {canCheckPrograms
+            ? 'These programs are not verified yet. Check them only after you agree; Atlantis does not install programs by itself.'
+            : 'Program checks need your explicit consent in the Windows app. Atlantis does not install programs by itself.'}
+        </Text>
+      ) : null}
+      {canCheckPrograms ? (
+        <TouchableOpacity style={styles.tapRow} onPress={askToCheckPrograms} disabled={checking} accessibilityRole="button"
+          accessibilityState={{ disabled: checking }} testID={`skill-program-check-${skill.name}`}>
+          <Text style={[styles.linkText, { color: colors.primary }]}>{checking ? 'Checking programs…' : 'Check programs with consent'}</Text>
+        </TouchableOpacity>
+      ) : null}
+      {programOutcome ? (
+        <View testID={`skill-program-result-${skill.name}`} accessibilityRole="alert">
+          <Text style={[styles.meta, { color: programOutcome.allowed ? colors.textSecondary : colors.error }]}>{programOutcome.reason}</Text>
+          {programOutcome.results.map((result) => (
+            <Text key={result.name} style={[styles.meta, { color: result.status === 'present' ? colors.success : colors.error }]}
+              testID={`skill-program-result-${skill.name}-${result.name}`}>{`${result.name}: ${result.status}. ${result.detail}`}</Text>
+          ))}
+          {programOutcome.results.some((result) => result.status === 'present') ? (
+            <Text style={[styles.meta, { color: colors.textMuted }]}>Program status updated. Turn this skill off and on again if it was off.</Text>
+          ) : null}
+        </View>
+      ) : null}
       <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]} selectable>{skill.body.slice(0, 3000)}{skill.body.length > 3000 ? '\n…' : ''}</Text>
       {installed ? (
         <TouchableOpacity style={styles.tapRow} onPress={onRemove} testID={`skill-remove-${skill.name}`} accessibilityRole="button" accessibilityLabel={`Remove ${skill.name}`}>
@@ -118,8 +189,10 @@ function SkillDetails({ skill, installed, colors, capability, open, onRemove }: 
 function SkillRow({ skill, installed, colors, onAdd, onRemove }: { skill: ParsedSkill; installed?: InstalledSkill; colors: Colors; onAdd: () => void; onRemove: () => void }) {
   const navigation = useNavigation<any>();
   const [open, setOpen] = useState(false);
+  const [, setProgramRevision] = useState(0);
   const steps = installed ? skillSteps(installed.body).length : 0;
-  const health = evaluateSkillHealth(skill);
+  const receipts = useAcceptanceStore((state) => state.receipts);
+  const health = evaluateSkillHealth(skill, { receipts: Object.fromEntries(receipts.filter((r) => r.kind === 'skill' && r.targetId === skill.name && (r.status === 'pass' || r.status === 'fail')).slice(-1).map((r) => [skill.name, { status: r.status === 'pass' ? 'pass' as const : 'fail' as const, at: r.finishedAt, reference: r.id, detail: r.postcondition.detail }])) });
   const gate = skillActivationCheck(skill);
   const baseWarning = activationWarning(health, gate);
   const missing = gate.missing.join(', ');
@@ -136,6 +209,7 @@ function SkillRow({ skill, installed, colors, onAdd, onRemove }: { skill: Parsed
           : <TouchableOpacity style={styles.addButton} onPress={onAdd} testID={`library-skill-${skill.name}`} accessibilityRole="button" accessibilityLabel={`Add the ${skill.name} skill`}><Text style={[styles.linkText, { color: colors.primary }]}>Add</Text></TouchableOpacity>}
       </View>
       <Text style={[styles.meta, { color: statusColor(health.status, colors) }]} testID={`skill-status-${skill.name}`}>{health.statusLabel}</Text>
+      <Text style={[styles.meta, { color: colors.textMuted }]} testID={`skill-class-${skill.name}`}>Kind: {health.executionLabel}</Text>
       {!gate.capability.instructionOnly && <Text style={[styles.meta, { color: colors.textMuted }]} testID={`skill-adapter-${skill.name}`}>How it runs: {adapterSummary(gate.capability)}</Text>}
       <Text style={[styles.meta, { color: colors.textMuted }]} testID={`skill-health-${skill.name}`}>{summary}</Text>
       {!!warning && <Text style={[styles.warn, { color: colors.error }]} testID={`skill-missing-${skill.name}`}>{warning}</Text>}
@@ -148,7 +222,8 @@ function SkillRow({ skill, installed, colors, onAdd, onRemove }: { skill: Parsed
         </TouchableOpacity>
       ) : null}
       {!!installed?.resources?.length && <Text style={[styles.meta, { color: colors.textSecondary }]}>{installed.resources.length} reference file{installed.resources.length === 1 ? '' : 's'} kept with it.</Text>}
-      <SkillDetails skill={skill} installed={installed} colors={colors} capability={gate.capability} open={open} onRemove={onRemove} />
+      <SkillDetails skill={skill} installed={installed} colors={colors} health={health} open={open} onRemove={onRemove}
+        onProgramsUpdated={() => setProgramRevision((value) => value + 1)} />
     </View>
   );
 }
@@ -185,6 +260,7 @@ function PendingPreview({ pending, colors, onAdd, onCancel }: { pending: ParsedS
       <Text style={[styles.title, { color: colors.text }]}>Add /{pending.name}?</Text>
       <Text style={[styles.meta, { color: colors.textSecondary }]}>{pending.description}</Text>
       <Text style={[styles.meta, { color: statusColor(health.status, colors) }]} testID="skill-preview-status">Status: {health.statusLabel}. {statusLine}</Text>
+      <Text style={[styles.meta, { color: colors.textMuted }]} testID="skill-preview-class">Kind: {health.executionLabel}.</Text>
       {!!warning && <Text style={[styles.warn, { color: colors.error }]} testID="skill-preview-warning">{warning}</Text>}
       {!!health.missingText && <Text style={[styles.meta, { color: colors.error }]} testID="skill-preview-missing">Missing: {health.missingText}.</Text>}
       {!gate.allowed && <KeyLink skill={pending} colors={colors} />}
@@ -286,8 +362,8 @@ export const SkillsScreen: React.FC = () => {
     }).catch((e) => setError(String(e?.message || e)));
   };
   const closePreview = () => { setPending(null); setPasted(''); setAdding(false); };
-  const confirmRemove = (name: string) => Alert.alert('Remove this skill?', `/${name}`, [
-    { text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => remove(name) },
+  const confirmRemove = (name: string) => Alert.alert('Archive this skill?', `/${name} moves to Archive. Nothing is deleted; you can restore it later.`, [
+    { text: 'Cancel', style: 'cancel' }, { text: 'Archive', onPress: () => remove(name) },
   ]);
 
   return (
@@ -305,6 +381,7 @@ export const SkillsScreen: React.FC = () => {
           if (category.id === OWN_CATEGORY.id && !mine.length) return null;
           return <CategoryCard key={category.id} category={category} skills={mine} colors={colors} onAdd={add} onRemove={confirmRemove} />;
         })}
+        <SkillsArchiveSection colors={colors} />
         <AddOwnCard
           colors={colors} adding={adding} pasted={pasted} url={url}
           onToggle={() => setAdding((v) => !v)} onPaste={setPasted} onUrl={setUrl}

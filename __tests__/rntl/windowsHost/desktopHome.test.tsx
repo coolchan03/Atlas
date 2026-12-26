@@ -44,12 +44,14 @@ it('lists recent chats and projects from the stores and opens them from the pane
   expect(navigation.navigate).toHaveBeenCalledWith('ProjectDetail', { projectId: 'p1' });
 });
 
-it('hides Android-only screens like Widgets on Windows', () => {
+it('shows the in-app Widgets workspace on Windows even without home-screen placement', () => {
   (globalThis as { atlasHost?: unknown }).atlasHost = {};
   try {
-    const view = render(<DesktopHomeScreen navigation={nav()} />);
+    const navigation = nav();
+    const view = render(<DesktopHomeScreen navigation={navigation} />);
     expect(view.getByTestId('desktop-home-explore-code')).toBeTruthy();
-    expect(view.queryByTestId('desktop-home-explore-widgets')).toBeNull();
+    fireEvent.press(view.getByTestId('desktop-home-explore-widgets'));
+    expect(navigation.navigate).toHaveBeenCalledWith('WidgetStudio');
   } finally {
     delete (globalThis as { atlasHost?: unknown }).atlasHost;
   }

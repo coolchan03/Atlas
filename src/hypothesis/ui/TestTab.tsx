@@ -9,6 +9,7 @@ import { BASELINE_LABELS } from '../templates';
 import type { EvalConfig } from '../types';
 import { ActionButton, ChipPicker, LabeledNumberInput, Notice } from './controls';
 import { createHypothesisStyles } from './theme';
+import { ActionGateNotice, useActionGate } from '../../components/ActionGate';
 
 export const TestTab: React.FC<{ onRan: () => void }> = ({ onRan }) => {
   const { colors } = useTheme();
@@ -21,6 +22,17 @@ export const TestTab: React.FC<{ onRan: () => void }> = ({ onRan }) => {
   const runEvaluation = useHypothesisStore((s) => s.runEvaluation);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const locked = !!protocol && !protocolChanged(draft, protocol);
+  const onRun = (): void => {
+    setError(''); setNotice('');
+    const result = runEvaluation();
+    if (!result.ok) { setError(result.error ?? 'The test could not run.'); return; }
+    setNotice('Test complete. The report was saved on this device.');
+    onRan();
+  };
+  const runGate = useActionGate({
+    screen: 'HypothesisLab', action: 'run-test', onPress: onRun, disabled: !protocol || !locked,
+  });
 
   if (!dataset) {
     return (
@@ -38,16 +50,7 @@ export const TestTab: React.FC<{ onRan: () => void }> = ({ onRan }) => {
   const dateChoices = [{ id: '__none', label: 'None (file order)' }, ...dateColumns.map((name) => ({ id: name, label: name }))];
   const availabilityChoices = dateChoices;
   const update = (patch: Partial<EvalConfig>): void => { setError(''); setConfig({ ...effective, ...patch }); };
-  const locked = !!protocol && !protocolChanged(draft, protocol);
   const baseline = protocol?.baseline ?? effective.baseline;
-
-  const onRun = (): void => {
-    setError(''); setNotice('');
-    const result = runEvaluation();
-    if (!result.ok) { setError(result.error ?? 'The test could not run.'); return; }
-    setNotice('Test complete. The report was saved on this device.');
-    onRan();
-  };
 
   const fields = [
     { id: 'train', label: 'Train share', hint: 'Fraction of rows used to fit, from 0.1 to 0.9. For example 0.6.', value: effective.trainFraction, onChange: (v: number) => update({ trainFraction: v }) },
@@ -130,11 +133,12 @@ export const TestTab: React.FC<{ onRan: () => void }> = ({ onRan }) => {
       ))}
       <ActionButton
         label={!protocol ? 'Lock the protocol before testing' : !locked ? 'Lock the new protocol revision first' : 'Run test and save report'}
-        onPress={onRun}
+        onPress={runGate.onPress}
         disabled={!protocol || !locked}
         primary
         testID="hypothesis-run"
       />
+      <ActionGateNotice message={runGate.notice} testID="hypothesis-run-gate" />
       <Notice text={error} tone="error" testID="hypothesis-test-error" />
       <Notice text={notice} tone="success" testID="hypothesis-test-notice" />
     </ScrollView>

@@ -8,6 +8,7 @@ import { localDateKey, paperSummary, describePaperOnly, type PaperScheduleState 
 import { isDateKey } from '../paperDates';
 import { ActionButton, LabeledInput, Notice, formatNum, formatStamp } from './controls';
 import { createHypothesisStyles } from './theme';
+import { PaperTestPanel } from '../../windowsHost/PaperTestPanel';
 
 const ExperimentChip: React.FC<{ id: string; title: string; active: boolean; onPick: () => void }> = ({ id, title, active, onPick }) => {
   const { colors } = useTheme();
@@ -67,6 +68,7 @@ export const PaperTab: React.FC = () => {
           Run a test first, open its report and press "Use for paper test". That freezes the trained model. You can
           then opt in to a once-per-day prediction with a later score when the ground truth is released.
         </Text>
+        <PaperTestPanel />
       </ScrollView>
     );
   }
@@ -141,6 +143,7 @@ export const PaperTab: React.FC = () => {
         </Text>
         <Text style={styles.muted}>Missed days catch up once at the next active time, not once per missed day. Offline runs back off and retry. Overlapping runs are skipped. Pause or stop takes effect at the next run.</Text>
       </View>
+      <PaperTestPanel frozenExperiment={experiment as unknown as Record<string, unknown>} />
       <LabeledInput label="Manual paper run day" hint="YYYY-MM-DD. Rows dated after this day, or released after it, are refused." value={runDate} onChangeText={setRunDate} testID="hypothesis-paper-run-date" />
       <LabeledInput label="New observations CSV" hint={`Needs columns: ${observationHeader}. Availability column is optional.`} value={observationsText} onChangeText={setObservationsText} multiline testID="hypothesis-paper-observations" />
       <LabeledInput label="Ground truth CSV (optional)" hint={`Needs columns: ${truthHeader}. Scores are added only when the availability date is on or before the run day.`} value={truthText} onChangeText={setTruthText} multiline testID="hypothesis-paper-truth" />

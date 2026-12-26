@@ -8,7 +8,7 @@ import { KNOWLEDGE_SHARE, buildWorkingContext } from './workingContext';
 import { applicationPrompt, applicationQuestions, keyFor } from './applicationQuestions';
 import { approvedCards, cardNotes, loadCards } from './knowledgeCards';
 import { EXAM_MODES, runExam, type Answerer, type ExamMetrics, type SecondOpinion } from './exams';
-import { L, PLAYBOOK_SHARE, ask, ctl, exams, playbook, safely, status, stepBudget } from './engineShared';
+import { L, PLAYBOOK_SHARE, ask, ctl, exams, playbook, safely, status, stepBudget, syncRoleConfig } from './engineShared';
 import { playbookBlock, selectBullets } from './playbook';
 import { research } from './engineResearch';
 
@@ -56,7 +56,7 @@ export async function judgeWritesQuestions(subjectId: string, onStatus: (message
   ctl.running = true; // one model call at a time: learning, an exam or this cannot start while it runs
   ctl.stopRequested = false;
   ctl.baseModel = useAppStore.getState().activeModelId || '';
-  ctl.roleModels = { learner: cfg.learnerModelId || ctl.baseModel, judge: cfg.judgeModelId || ctl.baseModel, manager: cfg.managerModelId || ctl.baseModel };
+  syncRoleConfig(cfg);
   holdScreenOnly('learning-exam', true);
   try {
     onStatus('The Judge is writing application questions…');
@@ -77,7 +77,7 @@ export async function runExamNow(subjectId: string, onStatus: (message: string) 
   ctl.running = true;
   ctl.stopRequested = false;
   ctl.baseModel = useAppStore.getState().activeModelId || '';
-  ctl.roleModels = { learner: cfg.learnerModelId || ctl.baseModel, judge: cfg.judgeModelId || ctl.baseModel, manager: cfg.managerModelId || ctl.baseModel };
+  syncRoleConfig(cfg);
   holdScreenOnly('learning-exam', true); // the phone must not sleep during the exam
   try {
     const results: ExamMetrics[] = [];

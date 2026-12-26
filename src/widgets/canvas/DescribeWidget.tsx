@@ -11,6 +11,7 @@ import { ensureTextModel } from '../../atlasTools/models';
 import { completeSmallTask } from '../../services/engines';
 import { whatToTry } from '../../utils/whatToTry';
 import { designFromDescription, type Ask } from './canvasDescribe';
+import { ActionGateNotice, useActionGate } from '../../components/ActionGate';
 import type { CanvasDesign } from './canvasDesign';
 
 interface Props {
@@ -63,6 +64,9 @@ export const DescribeWidget: React.FC<Props> = ({ design, onDesign, onNote, ask 
     onNote(message);
     if (!problem) setBuilt(null);
   };
+  const saveGate = useActionGate({
+    screen: 'WidgetStudio', action: 'save-widget', onPress: saveLayout, disabled: !built || !onSave || !saveName.trim(),
+  });
 
   return (
     <View style={styles.box}>
@@ -77,7 +81,8 @@ export const DescribeWidget: React.FC<Props> = ({ design, onDesign, onNote, ask 
         <View style={styles.saveBox} testID="canvas-describe-save-row">
           <TextInput value={saveName} onChangeText={setSaveName} placeholder="Name for this widget" placeholderTextColor={colors.textMuted}
             style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="canvas-describe-save-name" />
-          <Button title="Save layout" onPress={saveLayout} disabled={!saveName.trim()} size="small" testID="canvas-describe-save" />
+          <Button title="Save layout" onPress={saveGate.onPress} disabled={!saveName.trim()} size="small" testID="canvas-describe-save" />
+          <ActionGateNotice message={saveGate.notice} testID="canvas-describe-save-gate" />
         </View>
       )}
       {saveNote && <Text style={[styles.note, { color: colors.textMuted }]} testID="canvas-describe-saved">{saveNote}</Text>}

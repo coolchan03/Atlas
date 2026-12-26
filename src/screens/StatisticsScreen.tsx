@@ -1,8 +1,8 @@
 /**
- * Statistics mini app: paste a table, choose a target and predictors, and fit an OLS regression.
+ * Statistics mini app: paste a table, choose a target and predictors, fit an OLS regression, and run shared group tests.
  * The numerical work runs locally through src/statistics; an AI can explain the output but cannot invent it.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View, type StyleProp, type TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -18,6 +18,8 @@ import { runRegression } from '../statistics/fit';
 import type { HoldoutMode, MissingPolicy, RegressionResult } from '../statistics/types';
 import { statisticsInputSignature } from '../statistics/inputSignature';
 import { saveStatisticsCsv, saveStatisticsXlsx } from '../statistics/exportFiles';
+import { setStatisticsHandoff } from '../statistics/handoff';
+import { StatisticsAnalysisPanel } from '../components/StatisticsAnalysisPanel';
 import { StatisticsResults } from './StatisticsResults';
 
 const SAMPLE = [
@@ -139,14 +141,13 @@ const StatisticsSetup: React.FC<SetupProps> = (props) => {
   );
 };
 
-/** Statistics and regression screen. */
-export const StatisticsScreen: React.FC = () => {
-  const { colors } = useTheme();
-  const wide = useWideLayout(860);
+/** Screen state and handlers, split out so the screen component stays within the complexity limit. */
+function useStatisticsState() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const handoffData = typeof route?.params?.dataText === 'string' ? route.params.dataText : '';
   const [dataText, setDataText] = useState(handoffData);
+  const [mode, setMode] = useState<'regression' | 'analysis'>('regression');
   const [targetChoice, setTargetChoice] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[] | null>(null);
   const [includeIntercept, setIncludeIntercept] = useState(true);
@@ -161,6 +162,12 @@ export const StatisticsScreen: React.FC = () => {
   const [error, setError] = useState('');
   const [exportNote, setExportNote] = useState('');
   const [exporting, setExporting] = useState<'csv' | 'xlsx' | null>(null);
+
+  useEffect(() => {
+    if (!handoffData) return;
+    setDataText(handoffData); setTargetChoice(null); setPicked(null);
+    setResult(null); setResultSignature(''); setError(''); setExportNote('');
+  }, [handoffData]);
 
   const parsed = useMemo(() => parseDataText(dataText), [dataText]);
   const table = parsed.table;
@@ -207,6 +214,24 @@ export const StatisticsScreen: React.FC = () => {
       setExporting(null);
     }
   };
+  return {
+    navigation, dataText, reset, parsed, table, numeric, mode, setMode, choices, candidates, target, setTargetChoice, predictors,
+    confidence, setConfidence, missingPolicy, setMissingPolicy, includeIntercept, setIncludeIntercept, robust, setRobust,
+    foldsText, setFoldsText, holdoutText, setHoldoutText, holdoutMode, setHoldoutMode, togglePredictor, run,
+    stale, result, exportNote, exporting, exportResult, error,
+  };
+}
+
+/** Statistics and regression screen. */
+export const StatisticsScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const wide = useWideLayout(860);
+  const {
+    navigation, dataText, reset, parsed, table, numeric, mode, setMode, choices, candidates, target, setTargetChoice, predictors,
+    confidence, setConfidence, missingPolicy, setMissingPolicy, includeIntercept, setIncludeIntercept, robust, setRobust,
+    foldsText, setFoldsText, holdoutText, setHoldoutText, holdoutMode, setHoldoutMode, togglePredictor, run,
+    stale, result, exportNote, exporting, exportResult, error,
+  } = useStatisticsState();
   const inputStyle = [styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }];
 
   return (
@@ -214,7 +239,7 @@ export const StatisticsScreen: React.FC = () => {
       <ScreenHeader title="Statistics" />
       <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled" testID="statistics-screen">
         <Text style={[styles.intro, { color: colors.textSecondary }]}>
-          Fit an ordinary least squares regression to your own data. Calculations and intervals run on this device. An AI may explain the result, but it cannot change or invent these numbers.
+          Fit a regression or run group tests, paired tests, correlation and ANOVA on your own data. Calculations, charts and intervals run on this device. An AI may explain the result, but it cannot change or invent these numbers.
         </Text>
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.label, { color: colors.text }]}>DATA</Text>
@@ -227,6 +252,7 @@ export const StatisticsScreen: React.FC = () => {
           <Button title="Use example data" variant="outline" size="small" onPress={() => reset(SAMPLE)} testID="stats-example"
             icon={<Icon name="file-text" size={16} color={colors.textSecondary} />} />
           <Button title="Open Formula helper with this table" variant="outline" size="small" onPress={() => navigation.navigate('Formula', { sample: dataText })} disabled={!dataText.trim()} testID="stats-open-formula-button" />
+          <Button title="Open Hypothesis Lab with this table" variant="outline" size="small" onPress={() => { setStatisticsHandoff(dataText, 'statistics.csv'); navigation.navigate('HypothesisLab'); }} disabled={!dataText.trim()} testID="stats-open-hypothesis-button" />
           {!table && !!dataText.trim() && !!parsed.error && (
             <Text style={[styles.error, { color: colors.error }]} testID="stats-parse-error">{parsed.error}</Text>
           )}
@@ -238,20 +264,33 @@ export const StatisticsScreen: React.FC = () => {
         </View>
 
         {table && (
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="stats-mode-card">
+            <Text style={[styles.label, { color: colors.text }]}>WHAT TO DO</Text>
+            <View style={styles.chips}>
+              <ChoiceChip label="Regression" selected={mode === 'regression'} onPress={() => setMode('regression')} testID="stats-mode-regression" />
+              <ChoiceChip label="Group tests and charts" selected={mode === 'analysis'} onPress={() => setMode('analysis')} testID="stats-mode-analysis" />
+            </View>
+          </View>
+        )}
+
+        {table && mode === 'regression' && (
           <StatisticsSetup choices={choices} candidates={candidates} target={target} predictors={predictors} confidence={confidence}
             missingPolicy={missingPolicy} includeIntercept={includeIntercept} robust={robust} foldsText={foldsText} holdoutText={holdoutText}
             holdoutMode={holdoutMode} error={error} inputStyle={inputStyle} onTarget={setTargetChoice} onTogglePredictor={togglePredictor}
             onConfidence={setConfidence} onMissing={setMissingPolicy} onIntercept={setIncludeIntercept} onRobust={setRobust}
             onFolds={setFoldsText} onHoldout={setHoldoutText} onHoldoutMode={setHoldoutMode} onRun={run} />
         )}
+        {table && mode === 'analysis' && (
+          <StatisticsAnalysisPanel table={table} testIDPrefix="stats" initialKind="two-sample" />
+        )}
 
-        {stale && (
+        {mode === 'regression' && stale && (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="stats-stale">
             <Text style={[styles.label, { color: colors.text }]}>Settings changed — rerun</Text>
             <Text style={[styles.hint, { color: colors.textSecondary }]}>An input or option changed after the last run. The old result is hidden and exports are disabled until you run the regression again.</Text>
           </View>
         )}
-        {result && !stale && (
+        {mode === 'regression' && result && !stale && (
           <StatisticsResults result={result} exportNote={exportNote} exporting={exporting}
             onExportCsv={() => { void exportResult('csv'); }} onExportXlsx={() => { void exportResult('xlsx'); }} />
         )}

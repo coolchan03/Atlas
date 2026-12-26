@@ -18,6 +18,8 @@ const ocrProvisioning = require('./ocrProvisioning.cjs');
 const screenGeometry = require('./screenGeometry.cjs');
 const agentReachLib = require('./agentReach.cjs');
 const screenReceiptsLib = require('./screenReceipts.cjs');
+const paperTestHostLib = require('./paperTestHost.cjs');
+const programCheckLib = require('./programCheck.cjs');
 
 let searx = null;
 let mcpStdio = null;
@@ -215,11 +217,17 @@ const HOST_APPROVAL_ACTIONS = {
   'screen:scroll': 'screen:scroll', 'screen:drag': 'screen:drag', 'screen:launch': 'screen:launch', 'screen:focus': 'screen:focus',
   'screen:wait': 'screen:wait', 'screen:frame': 'screen:frame', 'file:open': 'file:open', 'mail:send': 'mail:send', 'vscode:open': 'vscode:open',
   'connected:save': 'connected:save', 'connected:remove': 'connected:remove', 'ocr:provision': 'ocr:provision',
+  'paper:task:register': 'paper:task:register', 'paper:task:unregister': 'paper:task:unregister', 'paper:run:now': 'paper:run:now',
 };
+const TRUSTED_ONLY_ACTIONS = new Set([
+  'screen:control:set', 'screen:control:status', 'screen:receipts', 'agentReach:status', 'agentReach:run',
+  'screen:cancel', 'screen:release', 'screen:lease:status',
+  'paper:status', 'paper:config:get', 'paper:config:save', 'paper:schedule:set', 'program:check',
+]);
 const SCREEN_APPROVAL_ACTION = /^screen:(look|click|type|key|scroll|drag|launch|focus|wait)$/;
 const FRAME_SESSION_MS = 2 * 60 * 1000;
 
-function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, isTrustedSender, settings } = {}) {
+function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, isTrustedSender, settings, paperTestOptions } = {}) {
   let frameSession = null;
   let screenSetting = false;
   const settingsFile = userData ? path.join(userData, 'screen-control.json') : '';
@@ -268,6 +276,10 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
     receipts, getDisplays: () => listDisplays(electron),
   });
   const lookWithText = async (req) => readScreenText(await screen.look(req), ocrLib, (p) => diskfs.real(p));
+  const paperHost = paperTestHostLib.create({
+    nodePath: process.env.ATLAS_PAPER_NODE_PATH || 'node.exe', ...(paperTestOptions || {}), userData: userData || '',
+    scriptPath: (paperTestOptions && paperTestOptions.scriptPath) || path.join(__dirname, 'paperTest.cjs'),
+  });
   searx = searxngLib.create({ dir: path.join(userData, 'searxng'), onLog: (line) => send('ext:event', { kind: 'searxng', line }) });
   mcpStdio = mcpStdioLib.create();
   const handlers = {
@@ -294,11 +306,49 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
     },
     'screen:focus': (req) => screen.focus(req),
     'screen:wait': (req) => screen.wait(req),
+    'screen:cancel': (req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can cancel screen control.');
+      if (req && typeof req === 'object' && hasTrustFields(req)) throw Object.assign(new Error('Screen requests may not include approved or enabled flags.'), { code: 'SCREEN_TRUST_FIELDS_FORBIDDEN' });
+      return screen.cancel(screenLib.hostRequest(req));
+    },
+    'screen:release': (req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can release screen control.');
+      if (req && typeof req === 'object' && hasTrustFields(req)) throw Object.assign(new Error('Screen requests may not include approved or enabled flags.'), { code: 'SCREEN_TRUST_FIELDS_FORBIDDEN' });
+      return screen.release(screenLib.hostRequest(req));
+    },
+    'screen:lease:status': (_req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can read the screen lease.');
+      return screen.leaseStatus();
+    },
     'screen:frame': (req) => screenFrame(electron, diskfs, req),
     'screen:displays': () => listDisplays(electron),
     'screen:receipts': (req, e) => {
       if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can read screen receipts.');
       return { receipts: receipts.read(req && req.limit), status: receipts.status() };
+    },
+    'paper:status': (_req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can read the paper test.');
+      return paperHost.status();
+    },
+    'paper:config:get': (_req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can read the paper test.');
+      return paperHost.getConfig();
+    },
+    'paper:config:save': (req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can change the paper test.');
+      return paperHost.saveConfig(req);
+    },
+    'paper:schedule:set': (req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can change the paper test.');
+      return paperHost.setSchedule(req);
+    },
+    'paper:task:register': () => paperHost.registerTask(),
+    'paper:task:unregister': () => paperHost.unregisterTask(),
+    'paper:run:now': () => paperHost.runNow(),
+    // Read-only program lookup for skill setup, only from the trusted window. Never runs or installs the program.
+    'program:check': async (req, e) => {
+      if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can check programs.');
+      return programCheckLib.checkProgram(req && req.name);
     },
     // Open a file or folder in its own Windows app (Word, Excel, Notepad, Explorer). Only paths the file layer allows.
     'file:open': async (req) => {
@@ -356,7 +406,7 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
     ipcMain.handle(`ext:${name}`, async (e, rawReq) => {
       try {
         let req = rawReq && typeof rawReq === 'object' ? rawReq : {};
-        if (name === 'screen:control:set' || name === 'screen:control:status' || name === 'screen:receipts' || name === 'agentReach:status' || name === 'agentReach:run') return await fn(req, e);
+        if (TRUSTED_ONLY_ACTIONS.has(name)) return await fn(req, e);
         const action = HOST_APPROVAL_ACTIONS[name];
         const isScreenRequest = action === 'screen:frame' || SCREEN_APPROVAL_ACTION.test(name);
         if (isScreenRequest) {

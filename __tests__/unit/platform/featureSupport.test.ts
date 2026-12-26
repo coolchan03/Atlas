@@ -38,9 +38,19 @@ describe('feature support by build', () => {
     expect(isScreenShown('Recorder', 'windows')).toBe(true);
     expect(supportLevel('Trail', 'web')).toBe('partial');
   });
-  it('keeps the compass on the web, where phones report orientation', () => {
+  it('keeps the compass on the web, where phones report orientation, and shows Voice lab on Windows for Voicebox', () => {
     expect(isScreenShown('Compass', 'web')).toBe(true);
     expect(isScreenShown('VoiceLab', 'web')).toBe(false);
+    expect(isScreenShown('VoiceLab', 'windows')).toBe(true);
+    expect(supportLevel('VoiceLab', 'windows')).toBe('partial');
+    expect(isScreenShown('VoiceLab', 'android')).toBe(true);
+    expect(supportLevel('VoiceLab', 'android')).toBe('full');
+  });
+  it('shows Android Agent Mode only on Android', () => {
+    expect(isScreenShown('AndroidAgentMode', 'android')).toBe(true);
+    expect(isScreenShown('AndroidAgentMode', 'web')).toBe(false);
+    expect(isScreenShown('AndroidAgentMode', 'windows')).toBe(false);
+    expect(supportLevel('AndroidAgentMode', 'android')).toBe('full');
   });
   it('shows Telegram only on Windows and keeps Game Sheets discoverable by intent', () => {
     expect(isScreenShown('Telegram', 'windows')).toBe(true);
@@ -48,11 +58,17 @@ describe('feature support by build', () => {
     expect(isScreenShown('Telegram', 'web')).toBe(false);
     for (const target of ['android', 'web', 'windows'] as const) expect(isScreenShown('GameSheets', target)).toBe(true);
   });
-  it('hides launcher widgets from Windows navigation while leaving Android widget tools available', () => {
+  it('splits in-app widget design from Android home-screen widgets', () => {
     expect(isScreenShown('CanvasWidget', 'windows')).toBe(false);
+    expect(isScreenShown('CanvasWidget', 'web')).toBe(false);
     expect(isScreenShown('WidgetDesigner', 'windows')).toBe(false);
     expect(isScreenShown('CanvasWidget', 'android')).toBe(true);
     expect(isScreenShown('WidgetDesigner', 'android')).toBe(false);
+    expect(isScreenShown('WidgetStudio', 'android')).toBe(true);
+    expect(isScreenShown('WidgetStudio', 'web')).toBe(true);
+    expect(isScreenShown('WidgetStudio', 'windows')).toBe(true);
+    expect(featureAvailability('WidgetStudio', 'web').status).toBe('available');
+    expect(featureAvailability('WidgetStudio', 'web').notes.map((entry) => entry.operation)).toEqual(['home-widgets']);
   });
   it('offers only automatic (GPU when available) and CPU on Windows, and no separate Vulkan anywhere', () => {
     expect(backendsForTarget('windows', 'web').map((backend) => backend.id)).toEqual(['auto', 'cpu']);

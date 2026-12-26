@@ -1,6 +1,7 @@
 import { WebStatusCard } from '../learning/WebStatusCard';
 import { SourceRulesFields } from '../components/SourceRulesBox';
 import { LearningDigestCard } from './LearningDigestCard';
+import { RoleThinkingPanel } from '../learning/RoleThinkingPanel';
 import React, { useEffect, useMemo, useState } from 'react';
 import { shareItem } from '../utils/shareItem';
 import { StyleSheet, Alert, Switch, View, Text, TextInput, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
@@ -459,6 +460,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           </View>
         </View>
       ))}
+      <RoleThinkingPanel cfg={cfg} disabled={running} onChange={(patch) => setConfig(agentId, patch)} />
 
           <TouchableOpacity disabled={running} onPress={() => auditNow(agentId)} style={styles.smallBtn}>
           <Text style={styles.smallBtnText}>Manager audit now</Text>

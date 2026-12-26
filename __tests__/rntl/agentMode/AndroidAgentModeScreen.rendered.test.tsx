@@ -7,6 +7,7 @@ import { useLongRuns } from '../../../src/longrun/store';
 import type { LongJob } from '../../../src/longrun/types';
 import { agentActivity } from '../../../src/services/agentActivity';
 import { workJobRecordFrom } from '../../../src/platform/androidWorkJob';
+import { useAppStore } from '../../../src/stores/appStore';
 
 let mockTwoPane = false;
 jest.mock('../../../src/hooks/useLayoutClass', () => ({
@@ -54,6 +55,7 @@ describe('AndroidAgentModeScreen', () => {
     Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
     jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() } as never);
     useLongRuns.setState({ jobs: [] });
+    useAppStore.setState({ activeModelId: 'gate-test-model' });
     agentActivity.stop(0);
     mockTwoPane = false;
   });

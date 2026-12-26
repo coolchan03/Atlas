@@ -6,16 +6,26 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { actionById, characterById, DEFAULT_LESSON_ID, lessonById } from './catalog';
+import { actionById, CHARACTERS, characterById, DEFAULT_LESSON_ID, lessonById } from './catalog';
 import {
   advanceSession, answerQuestion, chooseAction as applyAction, createSession, reviewKey, scheduleReview,
 } from './engine';
+import { generateGroundedScene } from './aiScene';
 import type {
-  ActionId, AnswerOutcome, CharacterId, CharacterSubjectProgress, Difficulty, ReviewRecord, SessionLength,
+  ActionId, AiSceneState, AnswerOutcome, CharacterId, CharacterSubjectProgress, Difficulty, ReviewRecord, SessionLength,
   SessionSummary, VisualNovelSession,
 } from './types';
 
 export const VISUAL_NOVEL_STORAGE_KEY = 'atlas-visual-novel-v1';
+export const VISUAL_NOVEL_STORE_VERSION = 2;
+
+let sceneRequest = 0;
+
+export function emptyAiScene(): AiSceneState {
+  return { status: 'idle', text: '', at: null, error: null, sessionId: null, sourceTitle: null };
+}
+
+const isCharacterId = (value: unknown): value is CharacterId => CHARACTERS.some((character) => character.id === value);
 
 export interface VisualNovelData {
   characterId: CharacterId | null;
@@ -30,6 +40,12 @@ export interface VisualNovelData {
   /** True after "Save and exit" on a lesson in progress. */
   paused: boolean;
   lastSummary: SessionSummary | null;
+  /** Optional source-grounded AI scene for the active lesson. Off by default; built-in scenes work offline. */
+  aiScenes: boolean;
+  sceneNarration: AiSceneState;
+  /** Optional visual-novel presentation for ordinary chat. */
+  chatPresentation: boolean;
+  chatGuideId: CharacterId;
 }
 
 export interface VisualNovelActions {
@@ -54,6 +70,12 @@ export interface VisualNovelActions {
   /** Starts the same lesson again with the same guide. */
   restart: (now?: number) => void;
   dismissSummary: () => void;
+  setAiScenes: (enabled: boolean) => void;
+  /** Writes one short scene from the lesson's own source; keeps built-in scene on failure. */
+  generateAiScene: () => Promise<void>;
+  clearAiScene: () => void;
+  setChatPresentation: (enabled: boolean) => void;
+  setChatGuideId: (characterId: CharacterId) => void;
 }
 
 export type VisualNovelState = VisualNovelData & VisualNovelActions;
@@ -79,6 +101,49 @@ export function initialVisualNovelData(): VisualNovelData {
     activeSession: null,
     paused: false,
     lastSummary: null,
+    aiScenes: false,
+    sceneNarration: emptyAiScene(),
+    chatPresentation: false,
+    chatGuideId: 'shelly',
+  };
+}
+
+function normalizeAiScene(raw: unknown): AiSceneState {
+  if (!raw || typeof raw !== 'object') return emptyAiScene();
+  const value = raw as Partial<AiSceneState>;
+  const status = value.status === 'loading' || value.status === 'ready' || value.status === 'error' ? value.status : 'idle';
+  if (status === 'loading') return emptyAiScene();
+  return {
+    status,
+    text: typeof value.text === 'string' ? value.text : '',
+    at: typeof value.at === 'number' && Number.isFinite(value.at) ? value.at : null,
+    error: typeof value.error === 'string' ? value.error : null,
+    sessionId: typeof value.sessionId === 'string' ? value.sessionId : null,
+    sourceTitle: typeof value.sourceTitle === 'string' ? value.sourceTitle : null,
+  };
+}
+
+/** Additive migration: every v1 field is preserved and the new optional features default to off. Pure. */
+export function migrateVisualNovelData(persisted: unknown): VisualNovelData {
+  const base = initialVisualNovelData();
+  if (!persisted || typeof persisted !== 'object') return base;
+  const raw = persisted as Partial<VisualNovelData>;
+  return {
+    characterId: isCharacterId(raw.characterId) ? raw.characterId : null,
+    lessonId: typeof raw.lessonId === 'string' ? lessonById(raw.lessonId).id : base.lessonId,
+    difficulty: raw.difficulty === 'easy' || raw.difficulty === 'standard' || raw.difficulty === 'challenge' ? raw.difficulty : base.difficulty,
+    length: raw.length === 3 || raw.length === 5 || raw.length === 7 ? raw.length : base.length,
+    romance: raw.romance === true,
+    skipStory: raw.skipStory === true,
+    progress: raw.progress && typeof raw.progress === 'object' ? raw.progress : {},
+    reviews: raw.reviews && typeof raw.reviews === 'object' ? raw.reviews : {},
+    activeSession: raw.activeSession ?? null,
+    paused: raw.paused === true,
+    lastSummary: raw.lastSummary ?? null,
+    aiScenes: raw.aiScenes === true,
+    sceneNarration: normalizeAiScene(raw.sceneNarration),
+    chatPresentation: raw.chatPresentation === true,
+    chatGuideId: isCharacterId(raw.chatGuideId) ? raw.chatGuideId : base.chatGuideId,
   };
 }
 
@@ -123,10 +188,12 @@ export const useVisualNovelStore = create<VisualNovelState>()(
           lessonId: lesson.id, characterId: character.id, difficulty: state.difficulty, length: state.length,
           skipStory: state.skipStory, romance: state.romance, now, attempt: previous.sessions,
         });
+        sceneRequest += 1;
         set({
           activeSession: session,
           paused: false,
           lastSummary: null,
+          sceneNarration: emptyAiScene(),
           progress: { ...state.progress, [key]: { ...previous, sessions: previous.sessions + 1, lastAt: now } },
         });
       },
@@ -139,7 +206,10 @@ export const useVisualNovelStore = create<VisualNovelState>()(
         if (get().activeSession) set({ paused: true });
       },
 
-      discardPaused: () => set({ activeSession: null, paused: false }),
+      discardPaused: () => {
+        sceneRequest += 1;
+        set({ activeSession: null, paused: false, sceneNarration: emptyAiScene() });
+      },
 
       chooseAction: (action) => {
         const session = get().activeSession;
@@ -224,10 +294,46 @@ export const useVisualNovelStore = create<VisualNovelState>()(
       },
 
       dismissSummary: () => set({ lastSummary: null }),
+
+      setAiScenes: (aiScenes) => set({ aiScenes }),
+
+      generateAiScene: async () => {
+        const state = get();
+        const session = state.activeSession;
+        if (!session || session.phase !== 'scene') return;
+        const lesson = lessonById(session.lessonId);
+        const character = characterById(session.characterId);
+        const sessionId = session.id;
+        const requestId = ++sceneRequest;
+        set({ sceneNarration: { status: 'loading', text: '', at: null, error: null, sessionId, sourceTitle: lesson.source.title } });
+        try {
+          const text = await generateGroundedScene(lesson, character);
+          if (requestId !== sceneRequest) return;
+          set({
+            sceneNarration: {
+              status: 'ready', text, at: Date.now(), error: null, sessionId, sourceTitle: lesson.source.title,
+            },
+          });
+        } catch (error) {
+          if (requestId !== sceneRequest) return;
+          const message = error instanceof Error ? error.message : 'Could not write the AI scene. The built-in scene still works offline.';
+          set({ sceneNarration: { status: 'error', text: '', at: null, error: message, sessionId, sourceTitle: lesson.source.title } });
+        }
+      },
+
+      clearAiScene: () => {
+        sceneRequest += 1;
+        set({ sceneNarration: emptyAiScene() });
+      },
+
+      setChatPresentation: (chatPresentation) => set({ chatPresentation }),
+      setChatGuideId: (characterId) => set({ chatGuideId: isCharacterId(characterId) ? characterId : get().chatGuideId }),
     }),
     {
       name: VISUAL_NOVEL_STORAGE_KEY,
       storage: createJSONStorage(() => AsyncStorage),
+      version: VISUAL_NOVEL_STORE_VERSION,
+      migrate: (persistedState) => migrateVisualNovelData(persistedState),
       partialize: (state): VisualNovelData => ({
         characterId: state.characterId,
         lessonId: state.lessonId,
@@ -240,6 +346,10 @@ export const useVisualNovelStore = create<VisualNovelState>()(
         activeSession: state.activeSession,
         paused: state.paused,
         lastSummary: state.lastSummary,
+        aiScenes: state.aiScenes,
+        sceneNarration: state.sceneNarration.status === 'loading' ? emptyAiScene() : state.sceneNarration,
+        chatPresentation: state.chatPresentation,
+        chatGuideId: state.chatGuideId,
       }),
     },
   ),

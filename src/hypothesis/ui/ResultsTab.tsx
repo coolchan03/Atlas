@@ -1,11 +1,13 @@
 /** Report tab: read and edit a saved report, check reproducibility, export it, or freeze it as a paper test. */
 import React, { useState } from 'react';
 import { Alert, Clipboard, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { useHypothesisStore, type SavedRun } from '../store';
 import { evaluationToJson } from '../evaluate';
 import { manifestText } from '../report';
 import { BASELINE_LABELS } from '../templates';
+import { openDatasetInStatistics } from '../handoff';
 import type { SplitReport } from '../types';
 import { ActionButton, LabeledInput, Notice, formatNum, formatPct } from './controls';
 import { createHypothesisStyles } from './theme';
@@ -42,7 +44,9 @@ const RunChip: React.FC<{ run: SavedRun; active: boolean; onPick: () => void }> 
 export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperStarted }) => {
   const { colors } = useTheme();
   const styles = createHypothesisStyles(colors);
+  const navigation = useNavigation<any>();
   const runs = useHypothesisStore((s) => s.runs);
+  const dataset = useHypothesisStore((s) => s.dataset);
   const activeRunId = useHypothesisStore((s) => s.activeRunId);
   const setActiveRun = useHypothesisStore((s) => s.setActiveRun);
   const updateReport = useHypothesisStore((s) => s.updateReport);
@@ -179,6 +183,7 @@ export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperSt
         <ActionButton label="Check reproducibility" onPress={onReproduce} testID="hypothesis-reproduce" />
         <ActionButton label="Copy JSON export" onPress={onCopy} testID="hypothesis-export" />
         <ActionButton label="Use for paper test" onPress={onPaper} primary testID="hypothesis-start-paper" />
+        <ActionButton label="Open data in Statistics" onPress={() => { openDatasetInStatistics(navigation, dataset); }} disabled={!dataset} testID="hypothesis-open-statistics" />
         <ActionButton label="Delete run" onPress={confirmDelete} testID="hypothesis-delete-run" />
       </View>
       <Notice text={error} tone="error" testID="hypothesis-report-error" />

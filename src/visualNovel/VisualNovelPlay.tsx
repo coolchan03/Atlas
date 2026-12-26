@@ -10,7 +10,7 @@ import { hintAvailable, moodFor } from './engine';
 import { useVisualNovelStore } from './store';
 import { VisualNovelChoice } from './VisualNovelChoice';
 import { VisualNovelPortrait } from './VisualNovelPortrait';
-import type { PendingFeedback, SceneDef, VisualNovelCharacter, VisualNovelLesson, VisualNovelSession } from './types';
+import type { AiSceneState, PendingFeedback, SceneDef, VisualNovelCharacter, VisualNovelLesson, VisualNovelSession } from './types';
 
 const timeLabel = (at: number): string => new Date(at).toLocaleString();
 const difficultyLabel = (level: string): string => level.charAt(0).toUpperCase() + level.slice(1);
@@ -22,10 +22,13 @@ interface SceneCardProps {
   scene: SceneDef;
   mood: string;
   spot: string;
+  narration: AiSceneState;
 }
 
-const SceneCard: React.FC<SceneCardProps> = ({ session, lesson, character, scene, mood, spot }) => {
+const SceneCard: React.FC<SceneCardProps> = ({ session, lesson, character, scene, mood, spot, narration }) => {
   const { colors } = useTheme();
+  const narrationHere = narration.sessionId === session.id ? narration : null;
+  const narrationSource = narrationHere?.sourceTitle ?? lesson.source.title;
   return (
     <View style={[styles.sceneCard, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="vn-scene-card">
       <View style={styles.sceneHeader}>
@@ -47,8 +50,27 @@ const SceneCard: React.FC<SceneCardProps> = ({ session, lesson, character, scene
       {session.dialogue.map((line, index) => (
         <Text key={`${index}-${line.slice(0, 12)}`} style={[styles.dialogue, { color: colors.text }]} testID={`vn-dialogue-${index}`}>{line}</Text>
       ))}
+      {session.phase === 'scene' && narrationHere && narrationHere.status === 'loading' && (
+        <View style={[styles.aiSceneBox, { borderColor: colors.border, backgroundColor: colors.surfaceLight }]} testID="vn-ai-scene-box">
+          <Text style={[styles.help, { color: colors.textSecondary }]} testID="vn-ai-scene-loading">Writing a short scene from the lesson source…</Text>
+        </View>
+      )}
+      {session.phase === 'scene' && narrationHere && narrationHere.status === 'ready' && !!narrationHere.text && (
+        <View style={[styles.aiSceneBox, { borderColor: colors.primary, backgroundColor: colors.surfaceLight }]} testID="vn-ai-scene-box">
+          <Text style={[styles.label, { color: colors.primary }]} testID="vn-ai-scene-label">AI scene · grounded in {narrationSource}</Text>
+          <Text style={[styles.dialogue, { color: colors.text }]} testID="vn-ai-scene-text">{narrationHere.text}</Text>
+          <Text style={[styles.help, { color: colors.textMuted }]} testID="vn-ai-scene-grounding">
+            {"Built with your model from this lesson's source notes only. The built-in scene stays available."}
+          </Text>
+        </View>
+      )}
+      {session.phase === 'scene' && narrationHere && narrationHere.status === 'error' && !!narrationHere.error && (
+        <View style={[styles.aiSceneBox, { borderColor: colors.error, backgroundColor: colors.surfaceLight }]} testID="vn-ai-scene-box">
+          <Text style={[styles.help, { color: colors.error }]} testID="vn-ai-scene-error">{narrationHere.error}</Text>
+        </View>
+      )}
       <Text style={[styles.help, { color: colors.textMuted }]} testID="vn-session-note">
-        {`Built-in lesson: ${lesson.source.title}. Offline grading; no model is needed.`}
+        {`Built-in lesson: ${lesson.source.title}. Offline grading; no model is needed for questions.`}
       </Text>
     </View>
   );
@@ -100,6 +122,10 @@ export const VisualNovelPlay: React.FC = () => {
   const answer = useVisualNovelStore((s) => s.answer);
   const advance = useVisualNovelStore((s) => s.advance);
   const pauseAndExit = useVisualNovelStore((s) => s.pauseAndExit);
+  const aiScenes = useVisualNovelStore((s) => s.aiScenes);
+  const sceneNarration = useVisualNovelStore((s) => s.sceneNarration);
+  const generateAiScene = useVisualNovelStore((s) => s.generateAiScene);
+  const setAiScenes = useVisualNovelStore((s) => s.setAiScenes);
   if (!session) return null;
 
   const lesson = lessonById(session.lessonId);
@@ -109,6 +135,19 @@ export const VisualNovelPlay: React.FC = () => {
   const showChoices = !!question && (session.phase === 'question' || session.phase === 'feedback');
   const isLast = session.index + 1 >= session.questionIds.length;
   const spot = session.spot ? ` · ${session.spot}` : '';
+  const narrationHere = sceneNarration.sessionId === session.id ? sceneNarration : null;
+  const narrationLoading = narrationHere?.status === 'loading';
+  const narrationTitle = narrationLoading
+    ? 'Writing scene…'
+    : narrationHere?.status === 'ready'
+      ? 'Write another AI scene'
+      : narrationHere?.status === 'error'
+        ? 'Try AI scene again'
+        : aiScenes ? 'Generate AI scene' : 'Turn on AI scene';
+  const onAiScenePress = (): void => {
+    if (!aiScenes) setAiScenes(true);
+    void generateAiScene();
+  };
   const progressText = session.phase === 'scene'
     ? `Scene · ${lesson.title}`
     : `Question ${session.index + 1} of ${session.questionIds.length} · ${difficultyLabel(session.effectiveDifficulty)}`;
@@ -120,7 +159,15 @@ export const VisualNovelPlay: React.FC = () => {
         <Button title="Save and exit" variant="outline" size="small" onPress={pauseAndExit} testID="vn-save-exit" style={styles.exitBtn} />
       </View>
 
-      <SceneCard session={session} lesson={lesson} character={character} scene={scene} mood={moodFor(session)} spot={spot} />
+      <SceneCard
+        session={session}
+        lesson={lesson}
+        character={character}
+        scene={scene}
+        mood={moodFor(session)}
+        spot={spot}
+        narration={sceneNarration}
+      />
 
       {session.phase === 'scene' && (
         <View style={styles.section}>
@@ -128,6 +175,20 @@ export const VisualNovelPlay: React.FC = () => {
           <Text style={[styles.help, { color: colors.textMuted }]} testID="vn-choice-note">
             Your choice changes the scene, working difficulty and mastery points. It never changes whether an answer is right.
           </Text>
+          <Button
+            title={narrationTitle}
+            variant="outline"
+            size="small"
+            onPress={onAiScenePress}
+            disabled={narrationLoading}
+            testID="vn-ai-scene-generate"
+            style={styles.aiSceneButton}
+          />
+          {!aiScenes && (
+            <Text style={[styles.help, { color: colors.textMuted }]} testID="vn-ai-scene-off">
+              AI scene narration is off. The built-in scene works offline. Turning it on uses your selected model for one short scene.
+            </Text>
+          )}
           {ACTIONS.map((action) => (
             <VisualNovelChoice
               key={action.id}
@@ -199,4 +260,6 @@ const styles = StyleSheet.create({
   hint: { ...TYPOGRAPHY.bodySmall },
   feedbackCard: { borderWidth: 1, borderRadius: 14, padding: SPACING.md, gap: SPACING.sm },
   nextBtn: { minHeight: 48, marginTop: SPACING.xs },
+  aiSceneBox: { borderWidth: 1, borderRadius: 10, padding: SPACING.sm, gap: SPACING.xs },
+  aiSceneButton: { minHeight: 48, alignSelf: 'flex-start' },
 });

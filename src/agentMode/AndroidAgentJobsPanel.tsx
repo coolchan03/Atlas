@@ -9,6 +9,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { useTheme } from '../theme';
 import type { LongJob } from '../longrun/types';
 import type { AndroidWorkJobRecord } from '../platform/androidWorkJob';
+import { ActionGateNotice, useActionGate } from '../components/ActionGate';
 import {
   androidAgentForegroundPlan, androidAgentJobFrom, planAndroidAgentResume, resumeAndroidAgentJob, stopAndroidAgentJob,
   type AndroidAgentEnvironment, type AndroidAgentJobView,
@@ -179,6 +180,12 @@ const JobActions: React.FC<JobActionsProps> = ({
   job, view, environment, record, checked, busy, onToggleReview, onStop, onResume,
 }) => {
   const { colors } = useTheme();
+  const plan = planAndroidAgentResume({ job, record, environment, reviewed: checked });
+  const draft = plan.action === 'start-draft';
+  const disabled = view.status !== 'paused' || !plan.canResume || busy;
+  const startGate = useActionGate({
+    screen: 'AndroidAgentMode', action: draft ? 'start-job' : 'resume-job', onPress: onResume, disabled,
+  });
   if (view.status === 'running') {
     return (
       <TouchableOpacity
@@ -194,9 +201,6 @@ const JobActions: React.FC<JobActionsProps> = ({
     );
   }
   if (view.status !== 'paused') return null;
-  const plan = planAndroidAgentResume({ job, record, environment, reviewed: checked });
-  const disabled = !plan.canResume || busy;
-  const draft = plan.action === 'start-draft';
   const buttonWord = busy ? 'Working' : draft ? 'Start saved draft' : 'Resume';
   return (
     <>
@@ -217,7 +221,7 @@ const JobActions: React.FC<JobActionsProps> = ({
         {plan.reason}
       </Text>
       <TouchableOpacity
-        onPress={onResume}
+        onPress={startGate.onPress}
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={draft ? `Start saved draft ${view.title}` : `Resume ${view.title}`}
@@ -228,6 +232,7 @@ const JobActions: React.FC<JobActionsProps> = ({
         <Icon name="play" size={16} color={colors.primary} />
         <Text style={[styles.actionText, { color: colors.primary }]}>{buttonWord}</Text>
       </TouchableOpacity>
+      <ActionGateNotice message={startGate.notice} testID={`android-agent-gate-${view.id}`} />
     </>
   );
 };

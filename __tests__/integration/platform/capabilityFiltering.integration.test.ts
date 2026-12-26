@@ -90,17 +90,25 @@ describe('capability filtering across the app', () => {
       expect(schemaNames(TOOL_IDS)).toEqual(['browse_open', 'calculator', 'calendar_events', 'edit_calendar_event', 'web_search']);
       expect(isScreenShown('Database')).toBe(false);
       expect(isScreenShown('VoiceLab')).toBe(true);
+      expect(isScreenShown('AndroidAgentMode')).toBe(true);
+      expect(isScreenShown('WidgetStudio')).toBe(true);
     });
     await withTarget('windows', () => {
       expect(schemaNames(TOOL_IDS)).toEqual(['browse_open', 'calculator', 'email', 'query_database', 'run_shell', 'web_search']);
       expect(isScreenShown('Database')).toBe(true);
-      expect(isScreenShown('VoiceLab')).toBe(false);
+      expect(isScreenShown('VoiceLab')).toBe(true);
+      expect(featureAvailability('VoiceLab').status).toBe('needs-setup');
+      expect(isScreenShown('AndroidAgentMode')).toBe(false);
+      expect(isScreenShown('WidgetStudio')).toBe(true);
       expect(featureAvailability('Database').status).toBe('available');
       expect(featureAvailability('Recorder').status).toBe('needs-setup');
     });
     await withTarget('web', () => {
       expect(schemaNames(TOOL_IDS)).toEqual(['calculator', 'web_search']);
       expect(isScreenShown('Browser')).toBe(false);
+      expect(isScreenShown('VoiceLab')).toBe(false);
+      expect(isScreenShown('WidgetStudio')).toBe(true);
+      expect(isScreenShown('AndroidAgentMode')).toBe(false);
       expect(featureAvailability('Schedule').status).toBe('needs-setup');
     });
   });

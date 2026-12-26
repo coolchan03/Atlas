@@ -7,6 +7,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { ActionGateNotice } from '../components/ActionGate';
+import { useScreenGuard } from '../platform/actionReadiness';
 import { useLayoutClass } from '../hooks/useLayoutClass';
 import { SPACING } from '../constants';
 import { useTheme } from '../theme';
@@ -30,6 +32,7 @@ export const AndroidAgentModeScreen: React.FC<AndroidAgentModeScreenProps> = ({ 
   const [environment, setEnvironment] = useState<AndroidAgentEnvironment>(UNKNOWN_ANDROID_ENVIRONMENT);
   const [nativeRecord, setNativeRecord] = useState<AndroidWorkJobRecord | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const screenGuard = useScreenGuard('AndroidAgentMode');
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -67,6 +70,16 @@ export const AndroidAgentModeScreen: React.FC<AndroidAgentModeScreenProps> = ({ 
     />
   );
 
+  if (screenGuard.checked && !screenGuard.allowed) {
+    return (
+      <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']} testID="android-agent-mode-screen">
+        {!embedded && <ScreenHeader title="Android Agent Mode" />}
+        <View style={styles.content}>
+          <ActionGateNotice message={screenGuard.notice || screenGuard.reason} testID="android-agent-mode-blocked" />
+        </View>
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']} testID="android-agent-mode-screen">
       {!embedded && <ScreenHeader title="Android Agent Mode" />}

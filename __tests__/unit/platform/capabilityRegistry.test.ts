@@ -48,7 +48,9 @@ describe('capability registry', () => {
     expectStatus('browser-webview', 'available', 'unavailable', 'available');
     expectStatus('device-calendar', 'available', 'unavailable', 'unavailable');
     expectStatus('home-widgets', 'available', 'unavailable', 'unavailable');
-    expectStatus('voice-clone', 'available', 'unavailable', 'unavailable');
+    expectStatus('in-app-widgets', 'available', 'available', 'available');
+    expectStatus('android-agent-mode', 'available', 'unavailable', 'unavailable');
+    expectStatus('voice-clone', 'available', 'unavailable', 'needs-setup');
     expectStatus('offline-emergency', 'available', 'available', 'unavailable');
     expectStatus('camera', 'available', 'needs-setup', 'needs-setup');
     expectStatus('microphone', 'available', 'needs-setup', 'needs-setup');
@@ -84,7 +86,7 @@ describe('capability registry', () => {
       if ((requirement?.operations ?? []).length === 0 && !requirement?.optional) expect(core.has(screen)).toBe(true);
     }
     // Special screens that need platform operations must not sit in the core list as an implicit fallback.
-    for (const screen of ['Database', 'Telegram', 'VoiceLab', 'CanvasWidget', 'WidgetStudio', 'WidgetDesigner', 'Browser', 'Trail', 'Sensors', 'StormWatch', 'Pedometer', 'MetalDetector', 'PdfForms', 'Schedule']) {
+    for (const screen of ['Database', 'Telegram', 'VoiceLab', 'CanvasWidget', 'WidgetStudio', 'WidgetDesigner', 'Browser', 'Trail', 'Sensors', 'StormWatch', 'Pedometer', 'MetalDetector', 'PdfForms', 'Schedule', 'AndroidAgentMode', 'CodeSandbox', 'HypothesisLab', 'McpServers', 'SshHosts']) {
       expect(core.has(screen)).toBe(false);
       expect(SCREEN_MANIFEST[screen]).toBeDefined();
     }
@@ -93,10 +95,15 @@ describe('capability registry', () => {
   it('derives screen availability from operations and fails closed on unknown screens', () => {
     const levels: Array<[string, string, string, string]> = [
       ['Database', 'none', 'none', 'full'],
-      ['WidgetStudio', 'full', 'none', 'none'],
+      ['WidgetStudio', 'full', 'full', 'full'],
       ['CanvasWidget', 'full', 'none', 'none'],
       ['WidgetDesigner', 'none', 'none', 'none'],
-      ['VoiceLab', 'full', 'none', 'none'],
+      ['VoiceLab', 'full', 'none', 'partial'],
+      ['AndroidAgentMode', 'full', 'none', 'none'],
+      ['CodeSandbox', 'full', 'full', 'full'],
+      ['HypothesisLab', 'full', 'full', 'full'],
+      ['McpServers', 'full', 'full', 'full'],
+      ['SshHosts', 'full', 'full', 'full'],
       ['Telegram', 'none', 'none', 'full'],
       ['Browser', 'full', 'none', 'full'],
       ['Emergency', 'full', 'full', 'none'],
@@ -135,8 +142,28 @@ describe('capability registry', () => {
     expect(scheduleWeb.status).toBe('needs-setup');
     expect(scheduleWeb.reason).toMatch(/tab stays open/);
     const windows = featureAvailability('VoiceLab', 'windows');
-    expect(windows.status).toBe('unavailable');
+    expect(windows.status).toBe('needs-setup');
+    expect(windows.available).toBe(true);
+    expect(windows.reason).toMatch(/Voicebox/);
     expect(windows.allOperations.map((entry) => entry.operation)).toEqual(['voice-clone']);
+    const androidAgent = featureAvailability('AndroidAgentMode', 'android');
+    expect(androidAgent.status).toBe('available');
+    expect(featureAvailability('AndroidAgentMode', 'web').available).toBe(false);
+    expect(featureAvailability('AndroidAgentMode', 'windows').reason).toMatch(/Android app/);
+    const studio = featureAvailability('WidgetStudio', 'windows');
+    expect(studio.status).toBe('available');
+    expect(studio.notes.map((entry) => entry.operation)).toEqual(['home-widgets']);
+    expect(studio.actions).toEqual(expect.arrayContaining(['open', 'design-widget', 'publish-home-screen']));
+    expect(featureAvailability('CanvasWidget', 'windows').missing.map((entry) => entry.operation)).toEqual(['home-widgets']);
+  });
+
+  it('declares explicit feature entries and notes for the key audit screens', () => {
+    const keyScreens = ['AndroidAgentMode', 'CodeSandbox', 'HypothesisLab', 'SshHosts', 'McpServers', 'WidgetStudio', 'VoiceLab', 'Telegram', 'Backup', 'LocalApi'];
+    for (const screen of keyScreens) expect(screenRequirement(screen)).toBeDefined();
+    for (const screen of ['AndroidAgentMode', 'CodeSandbox', 'HypothesisLab', 'SshHosts', 'McpServers', 'WidgetStudio', 'VoiceLab']) {
+      expect(CORE_SCREENS).not.toContain(screen);
+      expect((SCREEN_MANIFEST[screen].note ?? '').length).toBeGreaterThan(10);
+    }
   });
 
   it('filters Search and Settings entries with the same declaration on every target', () => {

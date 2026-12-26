@@ -16,7 +16,7 @@ import { atlasAgent, directorySections, AGENT_FILTERS, filterDirectoryAgents, ty
 import { ATLAS_AGENT_ID } from '../agents/atlasWorkspace';
 import { DestinationList } from './DestinationList';
 import { go, goTab, openEmergency } from './destinations';
-import { isScreenShown } from '../platform/featureSupport';
+import { menuScreenReady, useNavigationAvailability } from '../navigation/navigateGuarded';
 import { useShellNav } from '../design/useShellNav';
 import { tabTopEdges } from '../phone/tabTopEdges';
 import { startAgentChat } from '../chats/startAgentChat';
@@ -103,6 +103,7 @@ const ViewToggle: React.FC<{ view: AgentView; onPick: (view: AgentView) => void 
 
 export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: React.ReactElement }> = ({ embedded = false, headerAccessory }) => {
   const { colors, shape } = useTheme();
+  useNavigationAvailability();
   const shell = useShellNav();
   const { width } = useWindowDimensions();
   const agents = useAgentStore((s) => s.agents);
@@ -152,11 +153,11 @@ export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: Reac
           </View>
         </View>
 
-        {isScreenShown('Emergency') && <DestinationList items={[
+        {menuScreenReady('Emergency') && <DestinationList items={[
           { id: 'emergency', title: 'Emergency', description: 'First aid and what to do now, offline', icon: 'alert-triangle', onPress: openEmergency, urgent: true },
         ]} />}
 
-        {isScreenShown('AtlasHub') && <AtlasCard agent={atlas} active={activeAgentId === ATLAS_AGENT_ID} onAsk={() => chatWith(ATLAS_AGENT_ID)} />}
+        {menuScreenReady('AtlasHub') && <AtlasCard agent={atlas} active={activeAgentId === ATLAS_AGENT_ID} onAsk={() => chatWith(ATLAS_AGENT_ID)} />}
         <AgentCleanupCard />
 
         <TextInput testID="agent-search" value={query} onChangeText={setQuery} placeholder="Find an agent" placeholderTextColor={colors.textMuted}

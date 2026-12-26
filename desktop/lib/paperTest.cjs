@@ -247,7 +247,15 @@ function runPaperFile(input) {
   if (Number.isNaN(now.getTime())) throw new Error('Invalid --now time.');
   const schedule = { ...(readJson(scheduleFile, {}) || {}), ...(config.schedule || {}) };
   const active = fs.existsSync(lockFile);
-  let plan = planPaperRun({ now, schedule, online: input.online !== false, alreadyRunning: active });
+  // A person-requested run still checks the single-instance lock, but may run before the time, after a skip day or
+  // while paused/backoff; predictions are de-duplicated, and the real schedule records the successful run.
+  const planSchedule = input.force === true
+    ? { ...schedule, enabled: true, paused: false, lastRunDateKey: undefined, failures: 0, nextRetryAt: undefined }
+    : schedule;
+  let plan = planPaperRun({ now, schedule: planSchedule, online: input.online !== false, alreadyRunning: active });
+  if (input.force === true && plan.action === 'skip' && String(plan.reason || '').startsWith('before the scheduled local time')) {
+    plan = { ...plan, action: 'run', reason: 'manual run requested', catchUp: false };
+  }
   if (plan.action === 'skip' && (plan.reason === 'disabled' || plan.reason === 'paused by the person' || plan.reason === 'already ran today' || plan.reason === 'another paper-test run is still active' || plan.reason === 'waiting before a retry')) {
     return { ran: false, plan, addedPredictions: 0, addedScores: 0, reasons: [] };
   }

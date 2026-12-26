@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -16,6 +16,8 @@ import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
 import { loadGitHubToken } from '../services/github/githubToken';
 import { mcpServerCredentialNeed } from '../services/mcp/credentialGate';
+import { ActionGateNotice, useActionGate } from '../components/ActionGate';
+import { useScreenGuard } from '../platform/actionReadiness';
 
 function statusText(server: McpServer): string {
   if (server.status === 'new') return 'Not checked yet';
@@ -45,6 +47,12 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
   const promptNames = (server.prompts ?? []).slice(0, 8).map((p) => p.name).join(', ');
   const need = mcpServerCredentialNeed(server);
   const blockedOn = need.needed && !server.enabled;
+  const pendingOn = useRef(false);
+  const toggleGate = useActionGate({
+    screen: 'McpServers', action: server.command ? 'add-local-command' : 'connect-server',
+    onPress: () => onToggle(pendingOn.current), disabled: busy || blockedOn,
+  });
+  const requestToggle = (next: boolean) => { pendingOn.current = next; toggleGate.onPress(); };
   return (
     <View style={styles.card} testID={`mcp-server-${server.id}`}>
       <View style={styles.row}>
@@ -55,7 +63,7 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
         <Switch
           value={server.enabled}
           disabled={busy || blockedOn}
-          onValueChange={onToggle}
+          onValueChange={requestToggle}
           testID={`mcp-toggle-${server.id}`}
           accessibilityLabel={`${server.enabled ? 'Turn off' : 'Turn on'} ${server.name}`}
           accessibilityState={{ disabled: busy || blockedOn, checked: server.enabled }}
@@ -67,6 +75,7 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
         {busy ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name={server.status === 'ok' ? 'check-circle' : server.status === 'error' ? 'alert-circle' : 'help-circle'} size={14} color={server.status === 'error' ? colors.error : colors.textMuted} />}
         <Text style={[styles.note, { color: server.status === 'error' ? colors.error : colors.textSecondary }]} testID={`mcp-status-${server.id}`}>{statusText(server)}</Text>
       </View>
+      <ActionGateNotice message={toggleGate.notice} testID={`mcp-toggle-gate-${server.id}`} />
       {need.needed ? (
         <View style={styles.credentialBox} testID={`mcp-credential-needed-${server.id}`}>
           <Text style={[styles.note, { color: colors.error }]}>{need.note}</Text>
@@ -185,6 +194,7 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
   const [refreshingAll, setRefreshingAll] = useState(false);
   const [jsonOpen, setJsonOpen] = useState(false);
   const [jsonText, setJsonText] = useState('');
+  const screenGuard = useScreenGuard('McpServers');
 
   const handleAdd = async () => {
     setError(null); setNote(null);
@@ -263,6 +273,19 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
     } catch (e) { setError(String((e as Error)?.message || e)); } finally { setBusyId(null); }
   };
 
+  const addGate = useActionGate({ screen: 'McpServers', action: 'add-remote-server', onPress: handleAdd, disabled: adding });
+  const importGate = useActionGate({
+    screen: 'McpServers', action: 'add-remote-server', onPress: handleImport, disabled: adding || !jsonText.trim(),
+  });
+  if (screenGuard.checked && !screenGuard.allowed) {
+    return (
+      <SafeAreaView style={styles.container} edges={embedded ? [] : ['top', 'bottom']} testID="mcp-servers-screen">
+        <View style={styles.content} testID="mcp-servers-blocked">
+          <ActionGateNotice message={screenGuard.notice || screenGuard.reason} testID="mcp-servers-blocked-notice" />
+        </View>
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView style={styles.container} edges={embedded ? [] : ['top', 'bottom']}>
       {!embedded && (
@@ -287,13 +310,14 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
           <TextInput value={url} onChangeText={setUrl} placeholder="Address, https://example.com/mcp" placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} keyboardType="url" accessibilityLabel="Server address" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="mcp-add-url" />
           <TextInput value={token} onChangeText={setToken} placeholder="Access token (if the server needs one)" placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} secureTextEntry accessibilityLabel="Access token" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="mcp-add-token" />
           <View style={styles.actions}>
-            <TouchableOpacity style={[styles.primaryButton, adding && styles.buttonDisabled]} disabled={adding} onPress={() => { void handleAdd(); }} testID="mcp-add-button" accessibilityRole="button" accessibilityLabel="Add and check server">
+            <TouchableOpacity style={[styles.primaryButton, adding && styles.buttonDisabled]} disabled={adding} onPress={addGate.onPress} testID="mcp-add-button" accessibilityRole="button" accessibilityLabel="Add and check server">
               {adding ? <ActivityIndicator size="small" color={colors.background} /> : <Text style={[styles.primaryButtonText, { color: colors.background }]}>Add and check</Text>}
             </TouchableOpacity>
             <TouchableOpacity style={styles.linkButton} onPress={() => setJsonOpen((v) => !v)} testID="mcp-json-toggle" accessibilityRole="button">
               <Text style={[styles.linkButtonText, { color: colors.primary }]}>{jsonOpen ? 'Hide JSON import' : 'Import from a JSON config'}</Text>
             </TouchableOpacity>
           </View>
+          <ActionGateNotice message={addGate.notice} testID="mcp-add-gate" />
         </View>
 
         {jsonOpen && (
@@ -301,9 +325,10 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
             <Text style={[styles.cardTitle, { color: colors.text }]}>Import servers from JSON</Text>
             <Text style={[styles.note, { color: colors.textSecondary }]}>Paste the mcpServers part of a Claude or OpenClaw config. Web (url) servers are added everywhere, and their custom headers are kept. Local command servers (command, args, env) are added in the Windows app; on other devices they are skipped.</Text>
             <TextInput value={jsonText} onChangeText={setJsonText} multiline placeholder={'{"mcpServers":{"my-server":{"url":"https://example.com/mcp"}}}'} placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.jsonInput, { color: colors.text, borderColor: colors.border }]} testID="mcp-json-input" />
-            <TouchableOpacity style={[styles.primaryButton, (adding || !jsonText.trim()) && styles.buttonDisabled]} disabled={adding || !jsonText.trim()} onPress={() => { void handleImport(); }} testID="mcp-json-import" accessibilityRole="button" accessibilityLabel="Import servers from JSON">
+            <TouchableOpacity style={[styles.primaryButton, (adding || !jsonText.trim()) && styles.buttonDisabled]} disabled={adding || !jsonText.trim()} onPress={importGate.onPress} testID="mcp-json-import" accessibilityRole="button" accessibilityLabel="Import servers from JSON">
               <Text style={[styles.primaryButtonText, { color: colors.background }]}>Import servers</Text>
             </TouchableOpacity>
+            <ActionGateNotice message={importGate.notice} testID="mcp-json-gate" />
           </View>
         )}
 

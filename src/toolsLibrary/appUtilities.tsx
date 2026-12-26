@@ -9,7 +9,8 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY, SIZES, radius } from '../design/tokens';
 import { go } from '../shell/destinations';
-import { currentTarget, featureAvailability, type BuildTarget } from '../platform/featureSupport';
+import { currentTarget, type BuildTarget } from '../platform/featureSupport';
+import { navigationReadiness } from '../platform/actionReadiness';
 import { databaseBrowserAvailable } from '../database/dbClient';
 import { registerWidget, getWidget } from '../widgets/host/registry';
 import { useWidgetInstances } from '../widgets/host/instances';
@@ -28,7 +29,7 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'Skills', title: 'Skills', description: 'Thinking and writing guidance for chats and agents, and switches to turn each skill on or off', icon: 'list', category: 'system' },
   { route: 'Approvals', title: 'Approvals', description: 'Actions waiting for your yes', icon: 'check-circle', category: 'system' },
   { route: 'AgentActivity', title: 'Agent activity', description: 'What your agents did and are doing', icon: 'activity', category: 'system' },
-  { route: 'AndroidAgentMode', title: 'Android agent mode', description: 'Agent jobs on this phone with progress, checkpoints, Stop and Resume, and honest limits', icon: 'smartphone', category: 'system' },
+  { route: 'AndroidAgentMode', title: 'Android Agent Mode', description: 'Agent jobs in the Android app with progress, checkpoints, Stop and Resume, and honest limits', icon: 'smartphone', category: 'system' },
   { route: 'SyncConflict', title: 'Sync conflict resolution', description: 'Compare two versions side by side and choose which to keep or merge', icon: 'git-merge', category: 'system' },
   { route: 'ModelCompare', title: 'Compare models', description: 'Run the same fixed prompts on two local models and compare speed, memory and errors', icon: 'columns', category: 'system' },
   { route: 'ConnectionsAutomation', title: 'Connections & automation', description: 'MCP servers, APIs and hooks in one place, grouped by what they need', icon: 'plug', category: 'system' },
@@ -61,7 +62,7 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'FieldGuides', title: 'Stitching and knitting', description: 'Step-by-step craft guides', icon: 'scissors', category: 'productivity' },
   // Coding and development
   { route: 'CodeWorkspace', title: 'Code workspace', description: 'Code editor, code sandbox, coding rules and the GitHub how-to steps in one place', icon: 'code', category: 'coding' },
-  { route: 'WidgetStudio', title: 'Widgets', description: 'Make a widget or design a home-screen widget', icon: 'layout', category: 'coding' },
+  { route: 'WidgetStudio', title: 'Widgets', description: 'Make an in-app widget; design home-screen widgets on Android', icon: 'layout', category: 'coding' },
   { route: 'GitHub', title: 'GitHub', description: 'Connect a token, choose the repos Atlantis may use, and see the how-to steps', icon: 'github', category: 'coding' },
   // Finance and calculations
   { route: 'Statistics', title: 'Statistics', description: 'Fit a regression, check residuals and export results', icon: 'trending-up', category: 'finance' },
@@ -111,7 +112,7 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'FilesFolders', title: 'Files & folders', description: 'Files helper and folder helper in one hub', icon: 'folder', category: 'files' },
   // Media and games
   { route: 'ReadAloud', title: 'Read aloud', description: 'Listen to a document or any text', icon: 'volume-2', category: 'media' },
-  { route: 'VoiceLab', title: 'Voice lab', description: 'Make and test voices for reading aloud', icon: 'mic', category: 'media' },
+  { route: 'VoiceLab', title: 'Voice lab', description: 'Make and test voices for reading aloud; Windows uses the desktop Voicebox server', icon: 'mic', category: 'media' },
   { route: 'ScoreEditor', title: 'Music score editor', description: 'Write and edit sheet music', icon: 'edit', category: 'media' },
   { route: 'DailyBrief', title: 'Daily briefing', description: 'A short news podcast on the topics you pick', icon: 'sunrise', category: 'media' },
   { route: 'OfflineFeed', title: 'Offline feed', description: 'Posts and channels made on this device', icon: 'rss', category: 'media' },
@@ -127,8 +128,8 @@ export const appUtilityId = (route: string): string => `app:${route}`;
 /** Why a utility can't open here, if it can't. `needs-setup` utilities stay listed; their screen explains what is missing. */
 export function utilityUnavailable(u: AppUtility, target: BuildTarget = currentTarget()): string | undefined {
   if (u.windowsOnly && !databaseBrowserAvailable()) return 'Needs the Windows app';
-  const availability = featureAvailability(u.route, target);
-  return availability.status === 'unavailable' ? availability.reason : undefined;
+  const nav = navigationReadiness(u.route, target);
+  return nav.allowed ? undefined : nav.reason;
 }
 
 /** The inline card a pinned utility shows: what it does, and a button that opens it. */

@@ -38,6 +38,8 @@ import { useStableComposerKey } from './useStableComposerKey';
 import { ReplyControlPanel } from '../../workcenter/ReplyControlPanel';
 import { useReplyControl } from '../../workcenter/replyControl';
 import { groupWorkMessages } from './workDetails';
+import { VisualNovelChatStage } from '../../visualNovel/VisualNovelChatStage';
+import { useVisualNovelStore } from '../../visualNovel/store';
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -212,6 +214,26 @@ function scrollToBottomPlacement(inputHeight: number): { bottom: number; right: 
   return { bottom: inputHeight + 8, right: 16 };
 }
 
+/** Optional visual-novel stage above the normal chat list. Keeps its own store subscriptions out of ChatMessageArea. */
+const ChatVisualNovelStage: React.FC<{ messages: any[]; isStreaming: boolean; isCodingChat: boolean }> = ({
+  messages, isStreaming, isCodingChat,
+}) => {
+  const enabled = useVisualNovelStore((s) => s.chatPresentation);
+  const guideId = useVisualNovelStore((s) => s.chatGuideId);
+  const setGuideId = useVisualNovelStore((s) => s.setChatGuideId);
+  const setPresentation = useVisualNovelStore((s) => s.setChatPresentation);
+  if (!enabled || isCodingChat) return null;
+  return (
+    <VisualNovelChatStage
+      messages={messages}
+      isStreaming={isStreaming}
+      guideId={guideId}
+      onSelectGuide={setGuideId}
+      onExit={() => setPresentation(false)}
+    />
+  );
+};
+
 export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   flatListRef, isNearBottomRef, chat, styles, colors, handleScroll, renderItem, chatSpotlight,
 }) => {
@@ -265,31 +287,38 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   // Every coding chat uses the normal tool loop; the direct runner is only the fallback for a model without tool calling.
   const composerSend = composerSendFor({ isCodingChat, hasProject: !!chat.activeProject?.id, toolsReachable: chat.toolsReachable, codingHandler, normal: chat.handleSend });
   const codingPanel = useCodingPanel(isCodingChat);
+  const visualNovelStage = (
+    <ChatVisualNovelStage messages={chat.displayMessages} isStreaming={isStreaming} isCodingChat={isCodingChat} />
+  );
   return (
     <>
       <PersonQuestionCard />
       {chat.displayMessages.length === 0 ? (
         // Voice mode gets its own welcome hero (big "tap to speak" mic); free
         // builds / chat mode fall back to the standard empty chat.
-        (() => {
-          const AudioEmpty = getSlot(SLOTS.chatEmptyAudio);
-          return AudioEmpty && interfaceMode === 'audio' ? <AudioEmpty /> : (
-        <EmptyChat
-          styles={styles} colors={colors}
-          activeModel={chat.activeModel}
-          activeModelName={chat.activeModelName}
-          activeProject={chat.activeProject}
-          setShowProjectSelector={chat.setShowProjectSelector}
-          isRemote={chat.activeModelInfo.isRemote}
-          isAgent={isAgentChat}
-          onTryAsk={(ask) => setTryAsk({ text: ask, for: chat.activeConversationId, nonce: Date.now() })}
-          variant={shellyVariantFor({ isCoding: isCodingChat, research: chat.researchMode, agentId: chat.activeConversation?.agentId })}
-        />
-          );
-        })()
+        <>
+          {visualNovelStage}
+          {(() => {
+            const AudioEmpty = getSlot(SLOTS.chatEmptyAudio);
+            return AudioEmpty && interfaceMode === 'audio' ? <AudioEmpty /> : (
+          <EmptyChat
+            styles={styles} colors={colors}
+            activeModel={chat.activeModel}
+            activeModelName={chat.activeModelName}
+            activeProject={chat.activeProject}
+            setShowProjectSelector={chat.setShowProjectSelector}
+            isRemote={chat.activeModelInfo.isRemote}
+            isAgent={isAgentChat}
+            onTryAsk={(ask) => setTryAsk({ text: ask, for: chat.activeConversationId, nonce: Date.now() })}
+            variant={shellyVariantFor({ isCoding: isCodingChat, research: chat.researchMode, agentId: chat.activeConversation?.agentId })}
+          />
+            );
+          })()}
+        </>
       ) : (
         <CodingSplit show={codingPanel} chatId={activeChatId}>
         <ReadableColumn>
+          {visualNovelStage}
           <FlatList
             ref={flatListRef}
             style={[staticStyles.messageList, !isListReady && hiddenStyle.hidden]}

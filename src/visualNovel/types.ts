@@ -195,3 +195,15 @@ export interface SessionSummary {
   completedAt: number;
   reviews: Array<{ concept: string; question: string; nextReviewAt: number; outcome: AnswerOutcome }>;
 }
+
+export type AiSceneStatus = 'idle' | 'loading' | 'ready' | 'error';
+
+/** Optional AI-written scene for the active lesson. Stored with its session id so an old scene never shows on a new lesson. */
+export interface AiSceneState {
+  status: AiSceneStatus;
+  text: string;
+  at: number | null;
+  error: string | null;
+  sessionId: string | null;
+  sourceTitle: string | null;
+}

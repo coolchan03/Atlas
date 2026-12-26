@@ -7,7 +7,8 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { formatStat } from '../statistics/interpret';
 import type { RegressionResult } from '../statistics/types';
-import { StatisticsChart } from './StatisticsChart';
+import type { AnalysisChart } from '../statistics/analysisTypes';
+import { AnalysisChartView } from '../components/AnalysisChart';
 
 interface Props {
   result: RegressionResult;
@@ -62,6 +63,17 @@ export const StatisticsResults: React.FC<Props> = ({ result, exportNote, exporti
   const confidence = `${formatStat(result.confidence * 100, 1)}${CI}`;
   const flagged = result.rows.filter((row) => row.outlier || row.highLeverage);
   const highlight = result.rows.map((row) => row.outlier || row.highLeverage);
+  const actualPoints = result.charts.actualVsFitted.map((point, index) => ({ ...point, label: `Row ${result.rows[index]?.sourceIndex ?? index + 1}` }));
+  const residualPoints = result.charts.residualsVsFitted.map((point, index) => ({ ...point, label: `Row ${result.rows[index]?.sourceIndex ?? index + 1}` }));
+  const coefficientIntervals = result.coefficients
+    .filter((term) => !term.aliased && term.ciLower !== null && term.ciUpper !== null)
+    .map((term) => ({ label: term.name, estimate: term.estimate, lower: term.ciLower as number, upper: term.ciUpper as number }));
+  const charts: AnalysisChart[] = [
+    { type: 'scatter', testID: 'stats-chart-actual', title: 'Observed and fitted values', xLabel: 'Fitted', yLabel: 'Observed', points: actualPoints, highlight },
+    { type: 'scatter', testID: 'stats-chart-residuals', title: 'Residuals by fitted value', xLabel: 'Fitted', yLabel: 'Residual', points: residualPoints, referenceY: 0, highlight },
+    { type: 'timeSeries', testID: 'stats-chart-residual-order', title: 'Residuals in row order', xLabel: 'Row', yLabel: 'Residual', points: result.charts.residualsVsIndex, referenceY: 0 },
+    ...(coefficientIntervals.length ? [{ type: 'interval' as const, testID: 'stats-chart-coefficients', title: `Coefficient estimates with ${confidence} intervals`, xLabel: 'Estimate', intervals: coefficientIntervals, referenceX: 0 }] : []),
+  ];
   return (
     <View testID="stats-result" style={styles.root}>
       <ResultSection title="Model summary" testID="stats-summary">
@@ -138,11 +150,12 @@ export const StatisticsResults: React.FC<Props> = ({ result, exportNote, exporti
       )}
 
       <ResultSection title="Charts" testID="stats-charts">
-        <StatisticsChart title="Observed and fitted values" testID="stats-chart-actual" points={result.charts.actualVsFitted}
-          highlight={highlight} xLabel="Fitted" yLabel="Observed" />
-        <StatisticsChart title="Residuals by fitted value" testID="stats-chart-residuals" points={result.charts.residualsVsFitted}
-          highlight={highlight} xLabel="Fitted" yLabel="Residual" />
-        <Text style={[styles.bodySmall, { color: colors.textMuted }]}>Each point is one row. Red points are flagged for a large residual or high influence.</Text>
+        {charts.map((chart) => (
+          <View key={chart.testID} style={styles.chartBlock}>
+            <AnalysisChartView chart={chart} />
+          </View>
+        ))}
+        <Text style={[styles.bodySmall, { color: colors.textMuted }]}>Each point is one row. Red points are flagged for a large residual or high influence. Tap a chart or use its arrow buttons to read a point or interval.</Text>
       </ResultSection>
 
       <ResultSection title="Rows to check" testID="stats-influential">
@@ -186,4 +199,5 @@ const styles = StyleSheet.create({
   term: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: SPACING.sm, gap: 2 },
   termName: { ...TYPOGRAPHY.body },
   exportRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  chartBlock: { gap: SPACING.sm },
 });

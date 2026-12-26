@@ -11,7 +11,7 @@ import { VisualNovelPortrait } from './VisualNovelPortrait';
 import type { CharacterSubjectProgress, CharacterId, VisualNovelCharacter, VisualNovelLesson } from './types';
 
 const ROMANCE_HELP = 'Off by default. A light optional line from the guide only. Lessons never depend on romance or spending.';
-const MODEL_HELP = 'Every built-in lesson works offline with no model or download. No AI story text is generated here, so nothing waits for a download.';
+const MODEL_HELP = 'Every built-in lesson works offline with no model or download. AI scene narration is optional: when off, nothing waits for a model or download.';
 const STORY_HELP = 'A short branching scene comes first. Your choice changes the scene, working difficulty and mastery points, never right or wrong.';
 
 interface ResumeProps {
@@ -79,6 +79,7 @@ export const VisualNovelSetup: React.FC<{ onOpenTutor?: () => void }> = ({ onOpe
   const length = useVisualNovelStore((s) => s.length);
   const romance = useVisualNovelStore((s) => s.romance);
   const skipStory = useVisualNovelStore((s) => s.skipStory);
+  const aiScenes = useVisualNovelStore((s) => s.aiScenes);
   const progress = useVisualNovelStore((s) => s.progress);
   const activeSession = useVisualNovelStore((s) => s.activeSession);
   const paused = useVisualNovelStore((s) => s.paused);
@@ -217,6 +218,21 @@ export const VisualNovelSetup: React.FC<{ onOpenTutor?: () => void }> = ({ onOpe
         style={styles.toggle}
       />
       <Text style={[styles.help, { color: colors.textMuted }]}>{skipStory ? 'The questions start right away.' : 'A short scene comes before the first question.'}</Text>
+
+      <Text style={[styles.sectionTitle, { color: colors.text }]}>5. AI scene (optional)</Text>
+      <Button
+        title={`AI scene narration: ${aiScenes ? 'On' : 'Off'}`}
+        variant="outline"
+        active={aiScenes}
+        onPress={() => actions.setAiScenes(!aiScenes)}
+        testID="vn-ai-scene-toggle"
+        style={styles.toggle}
+      />
+      <Text style={[styles.help, { color: colors.textMuted }]} testID="vn-ai-scene-help">
+        {aiScenes
+          ? 'At the start of a lesson you can ask your selected model for one short scene grounded in the lesson source. The built-in scene and all questions stay available.'
+          : 'Off. The built-in scene works offline. Turn this on to add an optional short scene from your selected model; nothing downloads by itself.'}
+      </Text>
 
       <Button
         title={characterId ? `Start with ${characterById(characterId).name}` : 'Pick a guide to start'}

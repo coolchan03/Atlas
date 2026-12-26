@@ -66,6 +66,7 @@ import { SIZES } from '../../design/tokens';
 import { SPACING } from '../../constants';
 import { WorkIndicator } from '../../workcenter/WorkIndicator';
 import { WorkPermitBar } from '../../workcenter/ApprovalsPanel';
+import { useVisualNovelStore } from '../../visualNovel/store';
 
 function countConversationImages(conv: Conversation | undefined): number {
   return (conv?.messages || []).reduce((n: number, m: Message) =>
@@ -78,6 +79,8 @@ export const ChatScreen: React.FC = () => {
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const chat = useChatScreen();
+  const visualNovelChat = useVisualNovelStore((s) => s.chatPresentation);
+  const setVisualNovelChat = useVisualNovelStore((s) => s.setChatPresentation);
   // Leaving an empty chat deletes it: an empty chat is never left behind in the chat list.
   useFocusEffect(useCallback(() => () => {
     const store = useChatStore.getState();
@@ -445,6 +448,9 @@ export const ChatScreen: React.FC = () => {
           modelRuntimeState={textRuntime.state}
           onToggleAgentMode={chat.activeConversation ? () => { const conv = chat.activeConversation; if (conv) useChatStore.getState().setConversationAgentMode(conv.id, !conv.agentMode); } : undefined}
           onOpenLongTasks={chat.activeConversation ? () => setLongTasksOpen(true) : undefined}
+          visualNovelChat={visualNovelChat}
+          onToggleVisualNovelChat={chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder'
+            ? undefined : () => setVisualNovelChat(!visualNovelChat)}
         />
         <WorkIndicator
           testID="chat-work-indicator"

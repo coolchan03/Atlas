@@ -26,6 +26,8 @@ export interface DiagnosticsInput {
   previous?: { health: string; ended: string; tail: string[]; exit?: string; lastMemory?: string };
   /** Typed model health failures recorded on this device (no chat text or file paths). */
   modelHealth?: string[];
+  /** Bounded local-generation failure records with model metadata and a redacted native-log tail. */
+  generationFailures?: string[];
   /** What each model file did on this device only (never a universal recommendation). */
   modelCompatibility?: string[];
 }
@@ -55,6 +57,7 @@ export function formatDiagnostics(d: DiagnosticsInput): string {
   lines.push(`Last call: ${d.lastCall ?? 'none yet'}`);
   if (d.callTrace?.length) lines.push(`Call trace (newest 12):\n${d.callTrace.slice(-12).join('\n')}`);
   if (d.modelHealth?.length) lines.push(...d.modelHealth);
+  if (d.generationFailures?.length) lines.push(...d.generationFailures);
   if (d.modelCompatibility?.length) lines.push(...d.modelCompatibility);
   if (d.previous) {
     lines.push(`Load health: ${d.previous.health}`);
@@ -154,6 +157,7 @@ export async function gatherDiagnostics(): Promise<string> {
     perf: await safe(() => gatherPerf(llmService, s), []),
     gpuChecks: active ? await safe(() => require('../services/outputHealth').describeVerdicts(String(active.fileName || String(active.filePath || '').split('/').pop() || '')) as Promise<string[]>, []) : [],
     modelHealth: await safe(() => require('../services/modelHealth').describeModelHealth() as Promise<string[]>, []),
+    generationFailures: await safe(() => require('../services/llmFailureDiagnostics').describeGenerationFailures() as Promise<string[]>, []),
     modelCompatibility: await safe(() => require('../services/modelCompatibility').describeModelCompatibility() as Promise<string[]>, []),
   });
   const { getBuildStamp, formatBuildStampLines } = require('../utils/buildStamp') as typeof import('../utils/buildStamp');

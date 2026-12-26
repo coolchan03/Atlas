@@ -107,12 +107,14 @@ describe('Gemma 4 channel parsing in the tool generation path', () => {
     expect(reasoning.join('')).toBe('native thought');
   });
 
-  it('does not strip ordinary angle-bracket text from a Gemma 4 answer', async () => {
-    const raw = 'Use <channel> tags and the <div> element.';
+  it('keeps ordinary HTML angle-bracket text but strips a leaked <channel> control token', async () => {
+    // `<channel>` is a Gemma control token that leaked on installed builds; normal HTML must survive.
+    const raw = 'Use <div> and <b>bold</b> tags. <channel>Done';
     const completion = jest.fn();
     streamRaw(completion, raw, 5);
     const result = await generateWithToolsImpl(gemmaDeps(completion), [createUserMessage('HTML?')], { tools: TOOLS });
-    expect(result.fullResponse).toBe(raw);
+    expect(result.fullResponse).toBe('Use <div> and <b>bold</b> tags. Done');
+    expect(result.fullResponse).not.toContain('<channel>');
   });
 
   it('uses auto reasoning format for Gemma 4 with thinking enabled', async () => {

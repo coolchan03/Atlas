@@ -30,6 +30,7 @@ import { CanvasAdvanced, PERMISSIONS } from './CanvasAdvanced';
 import { designNeeds } from './canvasQuick';
 import type { CanvasDesign } from './canvasDesign';
 import type { FormulaContext } from './values';
+import { currentTarget } from '../../platform/featureSupport';
 
 /** Lets the person pick a picture and keeps a copy where the widget can read it. Null when they cancel. */
 async function pickPicture(): Promise<string | null> {
@@ -73,6 +74,7 @@ export const CanvasDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
   const { width } = useWindowDimensions();
   const { design, granted, past, future, setDesign, updateLayer, addLayer, removeLayer, moveLayer, duplicateLayer, undo, redo } = useCanvasWidget();
   const saved = useCanvasLibrary((s) => s.saved);
+  const homeWidgets = currentTarget() === 'android';
   const [selected, setSelected] = useState<number | null>(null);
   const [drawn, setDrawn] = useState<{ render: CanvasRender; ctx: FormulaContext } | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -146,9 +148,15 @@ export const CanvasDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
           setNote(issues.length ? `Editing ${name}, with changes: ${issues.join('; ')}` : `Editing ${name}. Undo goes back.`);
         }} />
 
-        <Text style={step}>4. Put it on your home screen</Text>
-        <Text style={muted}>Touch and hold your home screen, then Widgets, Atlantis canvas. Each one can show a different saved widget: pick it here.</Text>
-        <PlacedWidgets designs={choices} onNote={setNote} />
+        <Text style={step}>{homeWidgets ? '4. Put it on your home screen' : '4. Use it inside the app'}</Text>
+        {homeWidgets ? (
+          <>
+            <Text style={muted}>Touch and hold your home screen, then Widgets, Atlantis canvas. Each one can show a different saved widget: pick it here.</Text>
+            <PlacedWidgets designs={choices} onNote={setNote} />
+          </>
+        ) : (
+          <Text style={muted} testID="canvas-in-app-note">Home-screen placement needs Android. On this build your saved widgets work inside the app; the design, preview and saved list above stay the same.</Text>
+        )}
 
         <Fold title="Advanced: layers, formulas, values and data" testID="canvas-fold-more">
           <CanvasAdvanced selected={selected} version={version} bump={bump} actions={actions} onNote={setNote} />

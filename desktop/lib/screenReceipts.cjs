@@ -17,7 +17,7 @@ const MAX_TEXT = 240;
 const SAFE_RESULT_KEYS = [
   'observationId', 'window', 'hwnd', 'protected', 'clicked', 'x', 'y', 'button', 'times', 'typed', 'pressed',
   'scrolled', 'fromX', 'fromY', 'toX', 'toY', 'launched', 'focused', 'app', 'seconds', 'foregroundVerified',
-  'observationRequired',
+  'observationRequired', 'leaseId',
 ];
 
 function clip(value, max = MAX_TEXT) {
@@ -45,6 +45,7 @@ function sanitizeRequest(action, req) {
   const r = req && typeof req === 'object' ? req : {};
   const out = {};
   if (r.observationId !== undefined) out.observationId = clip(r.observationId, 80);
+  if (r.leaseId !== undefined) out.leaseId = clip(r.leaseId, 128);
   for (const key of ['element', 'x', 'y', 'fromX', 'fromY', 'toX', 'toY', 'times', 'window', 'seconds']) {
     if (r[key] !== undefined && r[key] !== null && r[key] !== '') out[key] = typeof r[key] === 'number' ? r[key] : clip(r[key], 40);
   }

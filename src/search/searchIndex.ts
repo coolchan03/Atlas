@@ -11,7 +11,7 @@ import { currentTarget, shownOnly, type BuildTarget } from '../platform/featureS
 import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
-type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'Telegram' | 'Channels' | 'PhoneDocuments' | 'WidgetStudio' | 'CodeWorkspace' | 'WorkCenter' | 'Hooks' | 'MemoryProvider' | 'BackupServers' | 'SandboxBackend' | 'SshHosts' | 'LocalApi' | 'LearningMemory' | 'KnowledgeLibrary' | 'FilesFolders' | 'DocumentsData' | 'ConnectionsAutomation' | 'Learn' | 'AndroidAgentMode' | 'SyncConflict' | 'UsageDetails' | 'VisualNovel' | 'HypothesisLab' | 'ModelCompare' | 'ExamMaterials' | 'MarketResearchStarter';
+type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'Telegram' | 'Channels' | 'PhoneDocuments' | 'WidgetStudio' | 'CodeWorkspace' | 'WorkCenter' | 'Hooks' | 'MemoryProvider' | 'BackupServers' | 'FolderHelper' | 'SandboxBackend' | 'SshHosts' | 'LocalApi' | 'LearningMemory' | 'KnowledgeLibrary' | 'FilesFolders' | 'DocumentsData' | 'ConnectionsAutomation' | 'Learn' | 'AndroidAgentMode' | 'SyncConflict' | 'UsageDetails' | 'VisualNovel' | 'HypothesisLab' | 'ModelCompare' | 'ExamMaterials' | 'MarketResearchStarter';
 interface Destination { title: string; route: keyof RootStackParamList | RegisteredRoute; params?: object; icon: string; keywords: string }
 
 /** Screens and settings pages, with the words people use for them. */
@@ -31,7 +31,14 @@ const DESTINATIONS: Destination[] = [
   { title: 'Offline library', route: 'KnowledgeLibrary', params: { tab: 'library' }, icon: 'book-open', keywords: 'wikipedia zim kiwix books packs offline reference emergency knowledge download' },
   { title: 'Files & folders', route: 'FilesFolders', icon: 'folder', keywords: 'files helper folder helper files and folders hub' },
   { title: 'Folder helper', route: 'FilesFolders', params: { tab: 'folders' }, icon: 'folder', keywords: 'folder files organize organise tidy clean up sort downloads desktop ask about my files computer documents duplicates move' },
+  { title: 'Folder helper workspace', route: 'FolderHelper', icon: 'folder', keywords: 'folder helper workspace files organize clean up sort desktop' },
+  { title: 'Teach sessions list', route: 'TeachList', icon: 'book', keywords: 'teach ai sessions list training subjects' },
+  { title: 'Learning history', route: 'Learning', icon: 'book-open', keywords: 'learning history progress teach training' },
+  { title: 'Knowledge workspace', route: 'Knowledge', icon: 'book-open', keywords: 'knowledge base documents wiki study' },
+  { title: 'Offline library files', route: 'OfflineLibrary', icon: 'book-open', keywords: 'offline library wikipedia zim files download reference' },
   { title: 'Documents & data', route: 'DocumentsData', icon: 'file-text', keywords: 'documents document editor write edit word powerpoint slides pptx presentation deck csv spreadsheet versions presentations pdf form fill database sqlite tables query browser workspace hub' },
+  { title: 'Documents workspace', route: 'DocumentsWorkspace', icon: 'file-text', keywords: 'documents workspace editor previews forms slides csv pdf' },
+  { title: 'Backup servers (full screen)', route: 'BackupServers', icon: 'server', keywords: 'backup servers remote failover sync storage' },
   { title: 'Connections & automation', route: 'ConnectionsAutomation', icon: 'plug', keywords: 'connections automation mcp servers apis hooks free key oauth local hub' },
   { title: 'Learn', route: 'Learn', icon: 'book', keywords: 'learn hub study planner exam prep tutor practice languages travel phrases courses' },
   { title: 'Android agent mode', route: 'AndroidAgentMode', icon: 'smartphone', keywords: 'android agent mode background job progress checkpoint stop resume doze notification handoff' },

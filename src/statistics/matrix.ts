@@ -191,13 +191,16 @@ function betaFraction(a: number, b: number, x: number): number {
   return h;
 }
 
-function regularizedBeta(x: number, a: number, b: number): number {
+/** Regularized incomplete beta function I_x(a, b), shared by the t and F distribution helpers. */
+export function regularizedIncompleteBeta(x: number, a: number, b: number): number {
   if (x <= 0) return 0;
   if (x >= 1) return 1;
   const front = Math.exp(logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
   if (x < (a + 1) / (a + b + 2)) return (front * betaFraction(a, b, x)) / a;
   return 1 - (front * betaFraction(b, a, 1 - x)) / b;
 }
+
+const regularizedBeta = regularizedIncompleteBeta;
 
 /** Two-sided tail helper: P(T <= t) for Student t with df degrees of freedom. */
 export function studentTCdf(t: number, df: number): number {

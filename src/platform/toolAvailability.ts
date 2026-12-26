@@ -1,81 +1,138 @@
 /**
- * Explicit platform needs for tools (audit F22). Every tool that is not plain cross-platform work names the
- * operations it needs; the model tool list, the Tools screens, the search palette and the execution boundary
- * all read this same table, so a tool a build cannot run is never offered or executed there.
+ * Explicit dependencies for every executable tool (audit A02). All tools are registered in toolManifest.ts with
+ * platform operations, a runtime adapter and runtime prerequisites. The model tool list, the Tools screens, the
+ * search palette and the execution boundary all read this table. An undocumented executable tool fails closed:
+ * toolAvailableOnTarget() and toolReady() return false and toolUnavailableReason() explains that it is blocked.
  */
 import { capabilityFor, type BuildTarget, type OperationId } from './capabilities';
+import {
+  TOOL_MANIFEST, declaredToolIds, toolManifest, type ToolApiKey, type ToolHost, type ToolRequirement,
+} from './toolManifest';
 
-export interface ToolRequirement {
-  operations: OperationId[];
+/** Kept as the single manifest table so the release provenance matrix and all callers read the same metadata. */
+export const TOOL_REQUIREMENTS: Record<string, ToolRequirement> = TOOL_MANIFEST;
+
+export type { ToolApiKey, ToolHost, ToolRequirement } from './toolManifest';
+export { declaredToolIds, isToolDeclared, toolManifest } from './toolManifest';
+
+export interface ToolRuntimeState {
+  /** Live key presence from the credential store. Missing entries fail closed for keyed tools. */
+  apiKeys?: Partial<Record<ToolApiKey, boolean>>;
+  /** Explicit host bridge presence. Undefined falls back to the live `atlasHost` bridge when checkHost is true. */
+  hosts?: Partial<Record<ToolHost, boolean>>;
+  /** Enforce the runtime adapter's host bridge requirement at execution time. */
+  checkHost?: boolean;
 }
 
-/** Tools that need a specific platform or host operation. Tools not listed here are core and work everywhere. */
-export const TOOL_REQUIREMENTS: Record<string, ToolRequirement> = {
-  screen_look: { operations: ['screen-control'] },
-  screen_launch: { operations: ['screen-control'] },
-  screen_focus: { operations: ['screen-control'] },
-  screen_wait: { operations: ['screen-control'] },
-  screen_click: { operations: ['screen-control'] },
-  screen_type: { operations: ['screen-control'] },
-  screen_key: { operations: ['screen-control'] },
-  screen_scroll: { operations: ['screen-control'] },
-  screen_drag: { operations: ['screen-control'] },
-  run_shell: { operations: ['shell'] },
-  query_database: { operations: ['database'] },
-  open_in_vscode: { operations: ['desktop-tools'] },
-  email: { operations: ['desktop-tools'] },
-  ssh_hosts: { operations: ['desktop-tools'] },
-  ssh_exec: { operations: ['desktop-tools'] },
-  ssh_transfer: { operations: ['desktop-tools'] },
-  git_pull_request: { operations: ['desktop-tools'] },
-  capture_api: { operations: ['desktop-tools'] },
-  browse_open: { operations: ['browser-webview'] },
-  browse_read: { operations: ['browser-webview'] },
-  browse_click: { operations: ['browser-webview'] },
-  browse_type: { operations: ['browser-webview'] },
-  browse_scroll: { operations: ['browser-webview'] },
-  browse_back: { operations: ['browser-webview'] },
-  browse_resume: { operations: ['browser-webview'] },
-  browse_key: { operations: ['browser-webview'] },
-  browse_autofill: { operations: ['browser-webview'] },
-  calendar_events: { operations: ['device-calendar'] },
-  edit_calendar_event: { operations: ['device-calendar'] },
+const KEY_HINTS: Record<ToolApiKey, { label: string; setup: string }> = {
+  xai: { label: 'xAI API key', setup: 'Add an xAI API key under Default tools > Web search.' },
+  github: { label: 'GitHub token', setup: 'Add a GitHub token in Settings > GitHub.' },
 };
 
-/** Operations a tool needs, or an empty list for cross-platform tools. */
+function bridgeHostPresent(host: ToolHost): boolean {
+  const bridge = (globalThis as {
+    atlasHost?: { ext?: unknown; shell?: { run?: unknown }; db?: { query?: unknown } };
+  }).atlasHost;
+  if (!bridge) return false;
+  if (host === 'desktop-shell') return typeof bridge.shell?.run === 'function';
+  if (host === 'desktop-db') return typeof bridge.db?.query === 'function';
+  // Screen control and desktop helpers both go through the trusted extras bridge (atlasHost.ext).
+  return typeof bridge.ext === 'function';
+}
+
+function hostBlockedReason(toolId: string, manifest: ToolRequirement, runtime: ToolRuntimeState): string | undefined {
+  const host = manifest.host;
+  if (!host) return undefined;
+  const explicit = runtime.hosts?.[host];
+  if (explicit === true) return undefined;
+  if (explicit === undefined && !runtime.checkHost) return undefined;
+  if (explicit === false || (explicit === undefined && !bridgeHostPresent(host))) {
+    return `This build cannot run the ${toolId} tool. The Windows desktop host bridge is not connected. Use the installed Windows app.`;
+  }
+  return undefined;
+}
+
+function apiKeyBlockedReason(toolId: string, manifest: ToolRequirement, runtime: ToolRuntimeState): string | undefined {
+  for (const key of manifest.apiKeys ?? []) {
+    if (runtime.apiKeys?.[key] === true) continue;
+    const hint = KEY_HINTS[key];
+    return `This build cannot run the ${toolId} tool. The ${hint.label} is missing. ${hint.setup}`;
+  }
+  return undefined;
+}
+
+/** Operation ids a declared tool needs; an undocumented tool returns an empty list and is blocked elsewhere. */
 export function toolOperations(toolId: string): OperationId[] {
-  return TOOL_REQUIREMENTS[toolId]?.operations ?? [];
+  return toolManifest(toolId)?.operations ?? [];
 }
 
 /**
- * True when the build target has every operation this tool needs. `needs-setup` is not enough for a tool: a tool
- * is offered only when it can actually run on that build (the host process is checked separately by toolOfferedHere).
+ * True when the build target has every platform operation this tool needs and the tool is documented. Unknown
+ * tools fail closed. `needs-setup` is not enough for a tool; the host and key checks run at execution time.
  */
 export function toolAvailableOnTarget(toolId: string, target: BuildTarget): boolean {
-  return toolOperations(toolId).every((operation) => capabilityFor(operation, target).status === 'available');
+  const manifest = toolManifest(toolId);
+  if (!manifest) return false;
+  return manifest.operations.every((operation) => capabilityFor(operation, target).status === 'available');
 }
 
-/** Ids of every tool with a platform requirement. */
+/** Ids of every declared tool that needs a platform operation. */
 export function platformToolIds(): string[] {
-  return Object.keys(TOOL_REQUIREMENTS);
+  return Object.keys(TOOL_REQUIREMENTS).filter((id) => TOOL_REQUIREMENTS[id].operations.length > 0);
 }
 
-/** Tools this build cannot use, with a plain reason. Used by capability reports, Execution and filters. */
+/** Tools this build cannot use, with a plain reason. Unknown ids are not iterated; callers check them directly. */
 export function unavailableToolIds(target: BuildTarget): string[] {
-  return platformToolIds().filter((id) => !toolAvailableOnTarget(id, target));
+  return Object.keys(TOOL_REQUIREMENTS).filter((id) => !toolAvailableOnTarget(id, target));
 }
 
 /**
- * Plain-English reason a tool cannot run on this build, or undefined when its platform needs are met.
- * The execution boundary calls this again when a call arrives, even if a stale list still named the tool.
+ * Plain-English reason a tool cannot run on this build, or undefined when its declared needs are met. Undocumented
+ * tools fail closed. With a runtime state, key and host adapter requirements are also checked. The execution
+ * boundary calls this again when a call arrives, even if a stale list still named the tool.
  */
-export function toolUnavailableReason(toolId: string, target: BuildTarget): string | undefined {
-  for (const operation of toolOperations(toolId)) {
+export function toolUnavailableReason(
+  toolId: string,
+  target: BuildTarget,
+  runtime: ToolRuntimeState = {},
+): string | undefined {
+  const manifest = toolManifest(toolId);
+  if (!manifest) {
+    return `This build cannot run the ${toolId} tool. The tool is not declared in the tool manifest, so it is blocked.`;
+  }
+  for (const operation of manifest.operations) {
     const cap = capabilityFor(operation, target);
     if (cap.status !== 'available') {
       const next = cap.action ? ` ${cap.action}` : '';
       return `This build cannot run the ${toolId} tool. ${cap.reason}${next}`;
     }
   }
-  return undefined;
+  return hostBlockedReason(toolId, manifest, runtime) ?? apiKeyBlockedReason(toolId, manifest, runtime);
+}
+
+/** True only when the tool is declared and every platform, API-key and host requirement is ready. Fail closed. */
+export function toolReady(toolId: string, target: BuildTarget, runtime: ToolRuntimeState = {}): boolean {
+  return toolUnavailableReason(toolId, target, runtime) === undefined;
+}
+
+/**
+ * Dependency ids for a tool, for action-graph or audit displays. Undocumented tools return an empty list and fail
+ * closed through toolUnavailableReason(); the returned ids are all declared graph nodes.
+ */
+export function toolDependencyIds(toolId: string): string[] {
+  const manifest = toolManifest(toolId);
+  if (!manifest) return [];
+  const ids: string[] = manifest.operations.map((operation) => `op:${operation}`);
+  for (const key of manifest.apiKeys ?? []) ids.push(`api-key:${key}`);
+  if (manifest.host) ids.push(`host:${manifest.host}`);
+  for (const permission of manifest.permissions ?? []) ids.push(`permission:${permission}`);
+  for (const storage of manifest.storage ?? []) ids.push(`storage:${storage}`);
+  if (manifest.requiresNetwork) ids.push('network');
+  if (manifest.requiresModel) ids.push('model:text');
+  return [...new Set(ids)];
+}
+
+/** Every tool id with an explicit manifest entry (the coverage inventory uses this list). */
+export function manifestToolIds(): string[] {
+  return declaredToolIds();
 }

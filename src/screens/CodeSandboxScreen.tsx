@@ -8,6 +8,8 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ErrorState } from '../components/ErrorState';
+import { ActionGateNotice, useActionGate } from '../components/ActionGate';
+import { useScreenGuard } from '../platform/actionReadiness';
 import { runPlaygroundProgram, stopPlayground } from '../services/sandbox/playgroundRunner';
 import {
   availablePlaygroundLanguages, getSandboxRuntimeStatus, type PlaygroundLanguage, type SandboxRuntimeStatus,
@@ -48,6 +50,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   useReportSelection(codeSelection(code, range, output));
   // Code typed here is kept nowhere else, so closing its pane on a tablet asks first.
   useUnsavedInPane(code !== STARTER_CODE && code.trim() !== '', 'Code sandbox');
+  const screenGuard = useScreenGuard('CodeSandbox');
 
   useEffect(() => {
     let active = true;
@@ -98,6 +101,10 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   const stop = (): void => {
     stopPlayground();
   };
+  const runAction = language === 'python' ? 'run-python' : language === 'typescript' ? 'run-typescript' : 'run-javascript';
+  const runGate = useActionGate({
+    screen: 'CodeSandbox', action: runAction, onPress: run, disabled: busy || !code.trim(),
+  });
 
   const pasteCode = async (): Promise<void> => {
     try {
@@ -151,6 +158,16 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
     await refreshSnippets();
   };
 
+  if (screenGuard.checked && !screenGuard.allowed) {
+    return (
+      <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
+        {!embedded && <ScreenHeader title="Code sandbox" />}
+        <View style={styles.body} testID="code-sandbox-blocked">
+          <ActionGateNotice message={screenGuard.notice || screenGuard.reason} testID="code-sandbox-blocked-notice" />
+        </View>
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
       {!embedded && <ScreenHeader title="Code sandbox" />}
@@ -189,11 +206,12 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
           testID="code-sandbox-stdin"
         />
         <View style={styles.buttonRow}>
-          <Button title={busy ? 'Running…' : 'Run'} disabled={busy || !code.trim()} onPress={() => { void run(); }} testID="code-sandbox-run" />
+          <Button title={busy ? 'Running…' : 'Run'} disabled={busy || !code.trim()} onPress={runGate.onPress} testID="code-sandbox-run" />
           <Button title="Stop" variant="secondary" disabled={!busy} onPress={stop} testID="code-sandbox-stop" />
           <Button title="Clear output" variant="ghost" size="small" disabled={output === null && error === null}
             onPress={() => { setOutput(null); setError(null); }} testID="code-sandbox-clear" />
         </View>
+        <ActionGateNotice message={runGate.notice} testID="code-sandbox-run-gate" />
         {output !== null && (
           <View style={styles.box} testID="code-sandbox-output">
             <Text style={styles.output} selectable>{output}</Text>

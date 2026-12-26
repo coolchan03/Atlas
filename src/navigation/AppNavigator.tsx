@@ -113,12 +113,12 @@ import { CallSetupScreen } from '../screens/CallSetupScreen';
 import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
 import { useRegisteredScreens } from './screenRegistry'; import { tabScreenId } from '../windowsHost/tabScreens'; // Windows: one screen per tab
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
+import { guardTabPress, useNavigationAvailability } from './navigateGuarded';
 import { useShellNav } from '../design/useShellNav';
 import { AppReducedMotion } from '../design/AppReducedMotion'; // the motion choice for every reanimated animation
 import { BESIDE, TabletChatRoute } from '../tablet/besideRoutes'; // on tablets and foldables, a pane beside the chat and the work screens
 import { useMotionReduced } from '../design/motion';
-import { MoreScreen, AgentsScreen } from '../shell'; import { phoneTopBarOptions } from '../phone/phoneTopBar';
-import { ToolsTabScreen } from '../phone/ToolsTabScreen';
+import { MoreScreen, AgentsScreen } from '../shell'; import { phoneTopBarOptions } from '../phone/phoneTopBar'; import { ToolsTabScreen } from '../phone/ToolsTabScreen';
 import { openAppLink } from './appLinks';
 import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
 import { RecordingDetailScreen } from '../atlasRecorder/RecordingDetailScreen';
@@ -150,7 +150,6 @@ import { FONT_SIZE } from '../constants';
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
-
 // Animated tab icon with scale spring on focus. Icons come from the bottom-bar registry.
 const TAB_ICON_MAP: Record<string, string> = Object.fromEntries(NAV_ITEMS.map((i) => [i.route, i.icon]));
 
@@ -230,7 +229,8 @@ const MainTabs: React.FC = () => {
   const appearance = useAppStore((s) => s.settings?.appearance);
   const still = useMotionReduced();
   const shell = useShellNav(); // bar, rail or sidebar; re-renders only when that changes, not on every pixel of a resize
-  const { order, visible, labels } = useMemo(() => resolveShellNav(navBar, shell.destinations), [navBar, shell.destinations]);
+  useNavigationAvailability();
+  const { order, visible, labels } = resolveShellNav(navBar, shell.destinations);
   const bottomInset = Math.max(insets.bottom, 20);
   const density = appearance?.density ?? (appearance?.layoutMode === 'compact' ? 'compact' : appearance?.layoutMode === 'simple' ? 'spacious' : 'comfortable');
   const bar = density === 'compact' ? (labels ? 48 : 43) : density === 'spacious' ? (labels ? 70 : 57) : (labels ? 60 : 48);
@@ -263,7 +263,7 @@ const MainTabs: React.FC = () => {
         // Start on the first shown tab that is a real page (a shortcut has no page of its own).
         initialRouteName={fab.initialTab as keyof MainTabParamList}
         backBehavior="history"
-        screenListeners={({ route }) => ({ focus: () => fab.onTabFocus(route.name) })}
+        screenListeners={({ route, navigation }) => ({ focus: () => fab.onTabFocus(route.name), tabPress: (event) => guardTabPress(route.name, () => (navigation as { navigate: (name: any) => void }).navigate(route.name), event) })}
         screenOptions={({ route }) => ({
           headerShown: false,
           animation: still ? 'none' : 'fade',

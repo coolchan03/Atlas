@@ -14,6 +14,7 @@ import { useXSearchSettings } from '../services/tools/xSearch';
 import { useRemoteServerStore } from '../stores/remoteServerStore';
 import { currentTarget } from '../platform/featureSupport';
 import { toolAvailableOnTarget } from '../platform/toolAvailability';
+import { canCheckProgramsOnHost, verifiedProgramNames } from './programChecks';
 
 /** Status of one MCP tool the skill needs: schema hash and required inputs reported by the live server. */
 export interface SkillMcpToolRuntime { schemaHash?: string; requiredParams?: readonly string[] }
@@ -124,7 +125,10 @@ function liveSecretStates(): Record<string, SkillSecretRuntime> {
 
 export function defaultSkillRuntime(): SkillRuntime {
   const host = (globalThis as { atlasHost?: Record<string, unknown> }).atlasHost;
-  const verified = Array.isArray(host?.availablePrograms) ? host.availablePrograms.filter((name): name is string => typeof name === 'string' && name.trim().length > 0) : [];
+  const hostPrograms = Array.isArray(host?.availablePrograms) ? host.availablePrograms.filter((name): name is string => typeof name === 'string' && name.trim().length > 0) : [];
+  // Persisted Windows checks only count while this build has the Windows host; other builds cannot run those programs.
+  const checkedPrograms = canCheckProgramsOnHost() ? verifiedProgramNames() : [];
+  const verified = Array.from(new Set([...hostPrograms, ...checkedPrograms]));
   const flag = (key: string): boolean => !!host && host[key] === true;
   const target = currentTarget();
   const registry = registryToolIds().filter((toolId) => toolAvailableOnTarget(toolId, target));

@@ -3,7 +3,8 @@ import { runBackgroundJob } from '../services/llmJobQueue';
 import { activeModelService } from '../services/activeModelService';
 import { llmService } from '../services/llm';
 import { liteRTService } from '../services/litert';
-import type { Ask } from './engine';
+import type { Ask, Turn } from './engine';
+import { normalizeRoleThinking, resolveRoleRequest, type RoundtableThinkingMap } from './thinking';
 
 export function defaultRoundtableModel(): string {
   const {activeModelId,lastTextModelId,downloadedModels}=useAppStore.getState();
@@ -13,15 +14,17 @@ export function defaultRoundtableModel(): string {
   return id;
 }
 
-export function createLocalRoundtable(defaultId:string,shouldStop:()=>boolean) {
+export function createLocalRoundtable(defaultId:string,shouldStop:()=>boolean,options:{roleThinking?:RoundtableThinkingMap}={}) {
   let requested=defaultId;
   let used:string|undefined;
+  let thinking: Turn['thinking'] | undefined;
+  const roleThinking=normalizeRoleThinking(options.roleThinking);
   const selection=useAppStore.getState().activeModelId;
   const original=useAppStore.getState().loadedTextModelId;
   // Changing roles selects the next model, but loading happens inside the queued call.
   // Every retry checks the actual loaded engine; the UI's chosen model never changes.
   const useModel=async(id:string|null)=>{requested=id??defaultId;};
-  const ask:Ask=(system,user)=>runBackgroundJob(async()=>{
+  const ask:Ask=(system,user,askOpts)=>runBackgroundJob(async()=>{
     if(shouldStop())throw new Error('Roundtable stopped.');
     const target=requested;
     const model=useAppStore.getState().downloadedModels.find(m=>m.id===target);
@@ -30,9 +33,22 @@ export function createLocalRoundtable(defaultId:string,shouldStop:()=>boolean) {
     const ready=model.engine==='litert'?liteRTService.isModelLoaded():llmService.isModelLoaded();
     if(!ready||useAppStore.getState().loadedTextModelId!==target)throw new Error('The requested role model did not load.');
     if(shouldStop())throw new Error('Roundtable stopped.');
-    const answer=model.engine==='litert'
-      ? await liteRTService.generateToolSelection(system,user)
-      : await llmService.generateResponse([{id:'rt-system',role:'system',content:system,timestamp:0},{id:'rt-user',role:'user',content:user,timestamp:0}],{disableThinking:true});
+    if(model.engine==='litert'){
+      const resolved=resolveRoleRequest(roleThinking,askOpts?.roleId,{engine:'litert'});
+      thinking=resolved.status;
+      const answer=await liteRTService.generateToolSelection(system,user);
+      used=target;
+      return answer;
+    }
+    const probe=llmService as unknown as {supportsThinking?:()=>boolean};
+    const supportsNative=typeof probe.supportsThinking==='function'&&probe.supportsThinking();
+    const resolved=resolveRoleRequest(roleThinking,askOpts?.roleId,{engine:'llama',supportsNative});
+    thinking=resolved.status;
+    const generationOptions=resolved.options as Parameters<typeof llmService.generateResponse>[1];
+    const answer=await llmService.generateResponse([
+      {id:'rt-system',role:'system',content:system,timestamp:0},
+      {id:'rt-user',role:'user',content:user,timestamp:0},
+    ],generationOptions);
     used=target;
     return answer;
   },{label:'Roundtable local model',maxWaitMs:10*60_000,shouldStop});
@@ -44,5 +60,5 @@ export function createLocalRoundtable(defaultId:string,shouldStop:()=>boolean) {
       if(state.activeModelId===selection&&state.downloadedModels.some(m=>m.id===original))await activeModelService.loadTextModel(original,undefined,{preserveSelection:true});
     },{label:'Restore roundtable model',maxWaitMs:10*60_000});
   };
-  return {ask,useModel,modelUsed:()=>used,restore};
+  return {ask,useModel,modelUsed:()=>used,thinkingUsed:()=>thinking,restore};
 }

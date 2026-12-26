@@ -9,15 +9,19 @@
  * - 'partial' shown: the core works, some parts need setup first (the screen says which).
  * - 'none'    hidden from menus and refused at execution.
  */
+import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import {
   capabilityFor, type AvailabilityStatus, type BuildTarget, type OperationId, type SupportLevel,
 } from './capabilities';
 import { screenRequirement } from './screenManifest';
+import { declaredActionsFor } from './actionManifest';
+import { availabilityRevision, notifyAvailabilityChanged, subscribeAvailability } from './availabilityEvents';
 
 export type { BuildTarget, OperationId, SupportLevel, AvailabilityStatus } from './capabilities';
 export { BUILD_TARGETS, CAPABILITY_MATRIX, OPERATION_IDS, capabilityFor, capabilityStatus, operationAvailable, unavailableOperations } from './capabilities';
 export { CORE_SCREENS, SCREEN_MANIFEST, declaredScreenNames, screenRequirement } from './screenManifest';
+export { notifyAvailabilityChanged };
 
 export interface OperationAvailability {
   operation: OperationId;
@@ -38,6 +42,8 @@ export interface FeatureAvailability {
   available: boolean;
   reason: string;
   action: string;
+  /** Action ids declared for this screen, including the generated `open` action (audit A01). */
+  actions: string[];
   /** Required operations that are not available now. */
   missing: OperationAvailability[];
   /** Optional operations that are not available now, plus the screen note. */
@@ -76,13 +82,14 @@ function undeclaredAvailability(screen: string, target: BuildTarget): FeatureAva
     screen, target, declared: false, level: 'none', status: 'unavailable', available: false,
     reason: `The screen "${screen}" is not declared in the capability registry.`,
     action: 'Declare its required operations in screenManifest.ts.',
-    missing: [], notes: [], allOperations: [],
+    actions: [], missing: [], notes: [], allOperations: [],
   };
 }
 
 function computeAvailability(screen: string, target: BuildTarget): FeatureAvailability {
   const requirement = screenRequirement(screen);
   if (!requirement) return undeclaredAvailability(screen, target);
+  const actions = Object.keys(declaredActionsFor(screen));
   const allOperations = requirementList(screen, target);
   const required = allOperations.filter((entry) => entry.required);
   const missing = required.filter((entry) => entry.status !== 'available');
@@ -92,18 +99,18 @@ function computeAvailability(screen: string, target: BuildTarget): FeatureAvaila
   if (firstUnavailable) {
     return {
       screen, target, declared: true, level: 'none', status: 'unavailable', available: false,
-      reason: firstUnavailable.reason, action: firstUnavailable.action, missing, notes, allOperations,
+      reason: firstUnavailable.reason, action: firstUnavailable.action, actions, missing, notes, allOperations,
     };
   }
   if (firstSetup) {
     return {
       screen, target, declared: true, level: 'partial', status: 'needs-setup', available: true,
-      reason: firstSetup.reason, action: firstSetup.action, missing, notes, allOperations,
+      reason: firstSetup.reason, action: firstSetup.action, actions, missing, notes, allOperations,
     };
   }
   return {
     screen, target, declared: true, level: 'full', status: 'available', available: true,
-    reason: requirement.note ?? 'Works on this build.', action: '', missing, notes, allOperations,
+    reason: requirement.note ?? 'Works on this build.', action: '', actions, missing, notes, allOperations,
   };
 }
 
@@ -124,6 +131,15 @@ export function supportLevel(screen: string, target: BuildTarget = currentTarget
 /** False when this build hides the screen from menus or refuses to open it. */
 export function isScreenShown(screen: string, target: BuildTarget = currentTarget()): boolean {
   return featureAvailability(screen, target).level !== 'none';
+}
+
+/**
+ * Reactive screen availability for navigation and hubs. It re-renders when a runtime probe or permission, model or
+ * key change calls notifyAvailabilityChanged(). Action-level readiness is available from actionReadiness.ts.
+ */
+export function useFeatureAvailability(screen: string, target: BuildTarget = currentTarget()): FeatureAvailability {
+  useSyncExternalStore(subscribeAvailability, availabilityRevision, availabilityRevision);
+  return featureAvailability(screen, target);
 }
 
 /** Drops the entries whose screen this build hides. `key` reads the screen name from an entry. */

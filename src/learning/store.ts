@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { localUniqueId } from '../utils/uniqueId';
+import type { ThinkingSetting } from './roleThinking';
 
 type LearnEventKind = 'bank' | 'appeal' | 'question' | 'report' | 'judge' | 'manager' | 'info' | 'error';
 export interface LearnEvent { id: string; at: number; kind: LearnEventKind; agentId: string; title: string; body: string }
@@ -40,6 +41,10 @@ export interface LearnConfig {
   learnerModelId?: string;
   judgeModelId?: string;
   managerModelId?: string;
+  /** Independent reasoning effort and token budget for each learning role. */
+  learnerThinking?: ThinkingSetting;
+  judgeThinking?: ThinkingSetting;
+  managerThinking?: ThinkingSetting;
 }
 
 export type BankStatus = 'pending' | 'approved' | 'rejected' | 'answered' | 'uncertain' | 'failed' | 'dropped';

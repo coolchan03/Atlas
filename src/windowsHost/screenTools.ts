@@ -34,6 +34,9 @@ type Look = {
   focused?: FocusedElement;
   protected?: boolean;
   protectedReason?: string;
+  leaseId?: string;
+  leaseExpiresAt?: number;
+  windowIdentity?: { hwnd?: number | null; processId?: number | null; title?: string };
 };
 
 type AfterResult = { after?: AfterState; foregroundVerified?: boolean };
@@ -90,6 +93,7 @@ export function describeLook(look: Look): string {
   const lines = [`Active window: ${look.window || '(no title)'}. Screen ${look.screen.w} by ${look.screen.h}.`];
   lines.push(...lookGuardLines(look));
   if (look.observationId) lines.push(`Observation id: ${look.observationId}. This look is valid for 10 seconds only and must be taken again before every action.`);
+  if (look.leaseId) lines.push(`Lease: ${look.leaseId}. Only this task can use the look and actions under that lease.`);
   if (look.display) {
     const d = look.display;
     const p = d.physical;
@@ -127,18 +131,57 @@ export function describeLook(look: Look): string {
   return lines.join('\n');
 }
 
-let lastObservationId: string | undefined;
+/** Optional task/session routing for concurrent screen agents. Without it, one legacy session is used. */
+export type ScreenSessionContext = { sessionId?: string; taskId?: string };
 
-/** Tests use this between cases so a previous look does not leak into the next one. */
-export function resetScreenObservation(): void {
-  lastObservationId = undefined;
+const observations = new Map<string, string>();
+const DEFAULT_SESSION = 'default';
+
+/** Stable key and explicit lease id for one tool caller. No context keeps the old single-session payloads. */
+function sessionOf(context?: ScreenSessionContext): { key: string; leaseId?: string } {
+  const raw = (context?.taskId || context?.sessionId || '').trim();
+  if (!raw) return { key: DEFAULT_SESSION };
+  return { key: raw, leaseId: raw };
 }
 
-const call = async (name: string, req: Record<string, unknown>) => {
-  const scoped = name !== 'screen:look' && lastObservationId ? { observationId: lastObservationId, ...req } : req;
+/** Tests use this between cases so a previous look does not leak into the next one. */
+export function resetScreenObservation(sessionId?: string): void {
+  if (sessionId === undefined) observations.clear();
+  else {
+    observations.delete(sessionId);
+    observations.delete(sessionOf({ sessionId }).key);
+  }
+}
+
+const call = async (name: string, req: Record<string, unknown>, leaseId?: string) => {
+  const observed = name !== 'screen:look' ? observations.get(leaseId || DEFAULT_SESSION) : undefined;
+  const scoped: Record<string, unknown> = {
+    ...(leaseId ? { leaseId } : {}),
+    ...(observed ? { observationId: observed } : {}),
+    ...req,
+  };
   // The trusted host owns enablement and approval. Do not send approved/enabled fields; it refuses them.
   return callDesktop(name, scoped);
 };
+
+/** Cancels the current task's screen lease and queued input. No renderer approval flag is sent. */
+export async function cancelScreenLease(context?: ScreenSessionContext): Promise<{ cancelled: boolean; leaseId?: string }> {
+  const { key, leaseId } = sessionOf(context);
+  observations.delete(key);
+  return callDesktop('screen:cancel', leaseId ? { leaseId } : {});
+}
+
+/** Releases the current task's screen lease without running any action. */
+export async function releaseScreenLease(context?: ScreenSessionContext): Promise<{ released: boolean; leaseId?: string }> {
+  const { key, leaseId } = sessionOf(context);
+  observations.delete(key);
+  return callDesktop('screen:release', leaseId ? { leaseId } : {});
+}
+
+/** Read-only lease status for diagnostics. */
+export function screenLeaseStatus(): Promise<{ active: boolean; leaseId?: string; expiresAt?: number }> {
+  return callDesktop('screen:lease:status', {});
+}
 
 /** Plain sentence for the state read back after an action. It never claims more than the readback showed. */
 export function describeAfter(after: AfterState | undefined, foregroundVerified?: boolean): string {
@@ -156,48 +199,51 @@ export function describeAfter(after: AfterState | undefined, foregroundVerified?
   return ` After: active window "${after.window || ''}"${focusPart}${changesPart}.${front}`;
 }
 
-export async function runScreenToolOutput(name: string, args: Record<string, unknown>): Promise<ToolOutput> {
+export async function runScreenToolOutput(name: string, args: Record<string, unknown>, context?: ScreenSessionContext): Promise<ToolOutput> {
   // Failures are thrown, not returned as text (audit B09): the tool dispatcher then makes a real error ToolResult,
   // so the model, the UI and the audit log all see a failure instead of a success-shaped sentence.
   if (!useDesktopSettings.getState().screenControl) throw new Error(OFF);
+  const { key, leaseId } = sessionOf(context);
   const observe = async () => {
-    const look = await call('screen:look', {});
-    lastObservationId = typeof look?.observationId === 'string' && look.observationId ? look.observationId : undefined;
+    const look = await call('screen:look', {}, leaseId);
+    const id = typeof look?.observationId === 'string' && look.observationId ? look.observationId : undefined;
+    if (id) observations.set(key, id);
+    else observations.delete(key);
     return look;
   };
   const invalidates = name !== 'screen_look' && name !== 'screen_wait';
   try {
     if (name === 'screen_look') return lookOutput(await observe());
     if (name === 'screen_click') {
-      const r: AfterResult & { clicked: string; button: string; times: number } = await call('screen:click', { element: args.element, x: args.x, y: args.y, button: args.button, double: args.double });
+      const r: AfterResult & { clicked: string; button: string; times: number } = await call('screen:click', { element: args.element, x: args.x, y: args.y, button: args.button, double: args.double }, leaseId);
       return { content: `Clicked ${r.clicked} with the ${r.button} button${r.times > 1 ? ' twice' : ''}.${describeAfter(r.after)} The last look is used up: look at the screen again before the next action.` };
     }
     if (name === 'screen_type') {
-      const r: AfterResult & { typed: number } = await call('screen:type', { text: args.text });
+      const r: AfterResult & { typed: number } = await call('screen:type', { text: args.text }, leaseId);
       return { content: `Typed ${r.typed} characters into the focused field.${describeAfter(r.after)} Look at the screen again before the next action.` };
     }
     if (name === 'screen_key') {
-      const r: AfterResult & { pressed: string } = await call('screen:key', { combo: args.keys });
+      const r: AfterResult & { pressed: string } = await call('screen:key', { combo: args.keys }, leaseId);
       return { content: `Pressed ${r.pressed}.${describeAfter(r.after)} Look at the screen again before the next action.` };
     }
     if (name === 'screen_scroll') {
-      const r: AfterResult & { scrolled: string; times: number } = await call('screen:scroll', { direction: args.direction, times: args.times, x: args.x, y: args.y });
+      const r: AfterResult & { scrolled: string; times: number } = await call('screen:scroll', { direction: args.direction, times: args.times, x: args.x, y: args.y }, leaseId);
       return { content: `Scrolled ${r.scrolled} ${r.times} notch${r.times === 1 ? '' : 'es'}.${describeAfter(r.after)} Look at the screen again before the next action.` };
     }
     if (name === 'screen_drag') {
-      const r: AfterResult & { fromX: number; fromY: number; toX: number; toY: number } = await call('screen:drag', { fromX: args.fromX, fromY: args.fromY, toX: args.toX, toY: args.toY });
+      const r: AfterResult & { fromX: number; fromY: number; toX: number; toY: number } = await call('screen:drag', { fromX: args.fromX, fromY: args.fromY, toX: args.toX, toY: args.toY }, leaseId);
       return { content: `Dragged from ${r.fromX},${r.fromY} to ${r.toX},${r.toY}.${describeAfter(r.after)} The last look is used up: look at the screen again before the next action.` };
     }
     if (name === 'screen_launch') {
-      const r: AfterResult & { launched: string } = await call('screen:launch', { target: args.target });
+      const r: AfterResult & { launched: string } = await call('screen:launch', { target: args.target }, leaseId);
       return { content: `Asked Windows to open ${r.launched}.${describeAfter(r.after)} Look at the screen with screen_look to see what happened.` };
     }
     if (name === 'screen_focus') {
-      const r: AfterResult & { focused: string; app: string } = await call('screen:focus', { window: args.window });
+      const r: AfterResult & { focused: string; app: string } = await call('screen:focus', { window: args.window }, leaseId);
       return { content: `Brought "${r.focused}" (${r.app}) to the front.${describeAfter(r.after, r.foregroundVerified)} Look at the screen again before clicking.` };
     }
     if (name === 'screen_wait') {
-      const r = await call('screen:wait', { seconds: args.seconds });
+      const r = await call('screen:wait', { seconds: args.seconds }, leaseId);
       const out = lookOutput(await observe());
       return { ...out, content: `Waited ${r.seconds} seconds. ${out.content}` };
     }
@@ -205,7 +251,7 @@ export async function runScreenToolOutput(name: string, args: Record<string, unk
     // Re-throw as a real Error: the dispatcher builds the structured failed ToolResult (which already names the tool).
     throw e instanceof Error ? e : new Error(String(e));
   } finally {
-    if (invalidates) lastObservationId = undefined;
+    if (invalidates) observations.delete(key);
   }
   throw new Error(`Unknown screen tool: ${name}`);
 }
@@ -215,9 +261,9 @@ export async function runScreenToolOutput(name: string, args: Record<string, unk
  * on failure so the tool result carries the error status. This helper keeps the old readable sentence for callers
  * that only want text.
  */
-export async function runScreenTool(name: string, args: Record<string, unknown>): Promise<string> {
+export async function runScreenTool(name: string, args: Record<string, unknown>, context?: ScreenSessionContext): Promise<string> {
   try {
-    return (await runScreenToolOutput(name, args)).content;
+    return (await runScreenToolOutput(name, args, context)).content;
   } catch (e) {
     return `That did not happen: ${e instanceof Error ? e.message : String(e)}`;
   }

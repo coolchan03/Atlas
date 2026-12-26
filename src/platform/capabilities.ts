@@ -13,8 +13,8 @@ export type OperationId =
   | 'location' | 'motion-sensors' | 'compass' | 'magnetometer' | 'barometer' | 'pedometer'
   | 'device-calendar' | 'speech-to-text' | 'text-to-speech' | 'voice-clone'
   | 'browser-webview' | 'screen-control' | 'shell' | 'database' | 'desktop-tools'
-  | 'desktop-local-api' | 'telegram-bridge' | 'home-widgets' | 'widget-designer'
-  | 'binary-file-write' | 'nearby-sync' | 'background-tasks' | 'ocr-engine' | 'offline-emergency';
+  | 'desktop-local-api' | 'telegram-bridge' | 'home-widgets' | 'in-app-widgets' | 'widget-designer'
+  | 'android-agent-mode' | 'binary-file-write' | 'nearby-sync' | 'background-tasks' | 'ocr-engine' | 'offline-emergency';
 
 export interface CapabilityEntry {
   status: AvailabilityStatus;
@@ -37,8 +37,8 @@ export const OPERATION_IDS: readonly OperationId[] = [
   'location', 'motion-sensors', 'compass', 'magnetometer', 'barometer', 'pedometer',
   'device-calendar', 'speech-to-text', 'text-to-speech', 'voice-clone',
   'browser-webview', 'screen-control', 'shell', 'database', 'desktop-tools',
-  'desktop-local-api', 'telegram-bridge', 'home-widgets', 'widget-designer',
-  'binary-file-write', 'nearby-sync', 'background-tasks', 'ocr-engine', 'offline-emergency',
+  'desktop-local-api', 'telegram-bridge', 'home-widgets', 'in-app-widgets', 'widget-designer',
+  'android-agent-mode', 'binary-file-write', 'nearby-sync', 'background-tasks', 'ocr-engine', 'offline-emergency',
 ];
 
 const OK: CapabilityEntry = Object.freeze({ status: 'available', reason: 'Works on this build.', action: '' });
@@ -72,7 +72,7 @@ export const CAPABILITY_MATRIX: Record<OperationId, Record<BuildTarget, Capabili
   'device-calendar': perTarget(OK, no('A browser has no phone calendar. add_calendar_event saves an .ics file instead.', 'Open the .ics file in your calendar app.'), no('Windows has no phone calendar. add_calendar_event saves an .ics file instead.', 'Open the .ics file in your calendar app.')),
   'speech-to-text': perTarget(SPEECH, SPEECH, SPEECH),
   'text-to-speech': perTarget(OK, ns('Browser speech voices vary and may need permission.', 'Allow audio and check the browser speech voices.'), ns('Text to speech needs a system voice or a downloaded voice model.', 'Check the Windows speech voices.')),
-  'voice-clone': perTarget(OK, no('Voice cloning needs the Android app local voice engine.', 'Use the Android app to clone a voice.'), no('Voice cloning needs the Android app local voice engine.', 'Use the Android app to clone a voice.')),
+  'voice-clone': perTarget(OK, no('Voice cloning needs the Android app or Atlantis for Windows.', 'Use the Android app or Atlantis for Windows to clone a voice.'), ns('Voice cloning on Windows uses the desktop Voicebox server. Set it up first.', 'Open Voice lab and set up the desktop voice server.')),
   'browser-webview': perTarget(OK, no('The plain web build has no in-app browser for agents to drive.', 'Use web search and read page instead.'), OK),
   'screen-control': perTarget(no('Screen control needs the Windows app.', WINDOWS_APP), no('Screen control needs the Windows app.', WINDOWS_APP), OK),
   shell: perTarget(no('PowerShell commands need the Windows app.', WINDOWS_APP), no('PowerShell commands need the Windows app.', WINDOWS_APP), OK),
@@ -81,6 +81,8 @@ export const CAPABILITY_MATRIX: Record<OperationId, Record<BuildTarget, Capabili
   'desktop-local-api': perTarget(no('The local API server only runs in the Windows app.', WINDOWS_APP), no('The local API server only runs in the Windows app.', WINDOWS_APP), OK),
   'telegram-bridge': perTarget(no('The Telegram bridge runs only in the Windows app.', WINDOWS_APP), no('The Telegram bridge runs only in the Windows app.', WINDOWS_APP), OK),
   'home-widgets': perTarget(OK, no('Home-screen widgets exist only on Android.', 'Use the Android app for home-screen widgets.'), no('Home-screen widgets exist only on Android.', 'Use the Android app for home-screen widgets.')),
+  'in-app-widgets': perTarget(OK, OK, OK),
+  'android-agent-mode': perTarget(OK, no('Android Agent Mode needs the Android app.', `${ANDROID_APP} Android Agent Mode is not part of the web build.`), no('Android Agent Mode needs the Android app.', `${ANDROID_APP} Android Agent Mode is not part of the Windows app.`)),
   'widget-designer': perTarget(no('The old widget designer preview is not shipped. Use Widgets on Android.', 'Open Widgets on Android.'), no('The old widget designer preview is not shipped.', 'Open Widgets on Android.'), no('The old widget designer preview is not shipped.', 'Open Widgets on Android.')),
   'binary-file-write': perTarget(OK, no('Filling PDF forms needs binary file access that this build does not have yet.', 'Use the Android app to fill PDF forms.'), no('Filling PDF forms needs binary file access that this build does not have yet.', 'Use the Android app to fill PDF forms.')),
   'nearby-sync': perTarget(OK, no('Nearby sync needs the Android app or the Windows desktop app.', 'Use the Android or Windows app to sync nearby devices.'), OK),

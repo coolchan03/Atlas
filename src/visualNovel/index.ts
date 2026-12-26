@@ -6,8 +6,11 @@ export {
   moodFor, createSession, chooseAction, reviewKey, scheduleReview, answerQuestion, advanceSession, buildSummary,
 } from './engine';
 export {
-  VISUAL_NOVEL_STORAGE_KEY, useVisualNovelStore, initialVisualNovelData, progressFor, progressKey, dueReviewsFor,
-  emptyProgress, describeGuide, describeAction,
+  VISUAL_NOVEL_STORAGE_KEY, VISUAL_NOVEL_STORE_VERSION, useVisualNovelStore, initialVisualNovelData, progressFor,
+  progressKey, dueReviewsFor, emptyProgress, emptyAiScene, migrateVisualNovelData, describeGuide, describeAction,
 } from './store';
+export { buildScenePrompt, cleanSceneText, generateGroundedScene, MAX_SCENE_CHARS, MAX_SCENE_WORDS } from './aiScene';
+export { VisualNovelChatStage } from './VisualNovelChatStage';
+export type { VisualNovelChatMessage } from './VisualNovelChatStage';
 export type { VisualNovelState, VisualNovelData, VisualNovelActions } from './store';
 export type * from './types';

@@ -11,6 +11,8 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
+import { ActionGateNotice, useActionGate } from '../components/ActionGate';
+import { useScreenGuard } from '../platform/actionReadiness';
 import {
   SSH_NEEDS_WINDOWS, SSH_PASSWORD_NEEDS_UPDATE, shellEnvAvailable, sshRunnerAvailable, sshTest, useSshHosts,
   type SshAuthMode, type SshHost,
@@ -48,6 +50,8 @@ const HostCard: React.FC<{ host: SshHost }> = ({ host }) => {
       setBusy(false);
     }
   };
+
+  const testGate = useActionGate({ screen: 'SshHosts', action: 'test-host', onPress: test, disabled: busy });
 
   const storePassword = async () => {
     if (busy) return;
@@ -121,9 +125,10 @@ const HostCard: React.FC<{ host: SshHost }> = ({ host }) => {
         </>
       )}
       <View style={styles.buttons}>
-        <Button title="Test" size="small" onPress={() => { void test(); }} loading={busy} testID={`ssh-test-${host.id}`} />
+        <Button title="Test" size="small" onPress={testGate.onPress} loading={busy} testID={`ssh-test-${host.id}`} />
         <Button title="Remove host" size="small" variant="outline" onPress={() => { useSshHosts.getState().removeHost(host.id); }} testID={`ssh-remove-${host.id}`} />
       </View>
+      <ActionGateNotice message={testGate.notice} testID={`ssh-test-gate-${host.id}`} />
       {note ? <Text style={[styles.note, { color: colors.textSecondary }]} testID={`ssh-host-note-${host.id}`}>{note}</Text> : null}
     </View>
   );
@@ -176,7 +181,19 @@ export const SshHostsScreen: React.FC = () => {
     }
   };
 
+  const addGate = useActionGate({ screen: 'SshHosts', action: 'add-host', onPress: add });
+  const screenGuard = useScreenGuard('SshHosts');
   const inputStyle = [styles.input, { color: colors.text, borderColor: colors.border }];
+  if (screenGuard.checked && !screenGuard.allowed) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="ssh-hosts-screen">
+        <ScreenHeader title="SSH hosts" />
+        <View style={styles.content}>
+          <ActionGateNotice message={screenGuard.notice || screenGuard.reason} testID="ssh-hosts-blocked" />
+        </View>
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="ssh-hosts-screen">
       <ScreenHeader title="SSH hosts" />
@@ -213,7 +230,8 @@ export const SshHostsScreen: React.FC = () => {
               <Text style={[styles.note, { color: colors.textSecondary }]}>{envReady ? 'The password is passed to OpenSSH in a private environment variable and is never in the command line.' : SSH_PASSWORD_NEEDS_UPDATE}</Text>
             </>
           )}
-          <Button title="Add host" onPress={() => { void add(); }} testID="ssh-add" />
+          <Button title="Add host" onPress={addGate.onPress} testID="ssh-add" />
+          <ActionGateNotice message={addGate.notice} testID="ssh-add-gate" />
           {note ? <Text style={[styles.note, { color: colors.textSecondary }]} testID="ssh-note">{note}</Text> : null}
         </View>
 

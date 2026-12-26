@@ -88,7 +88,12 @@ export interface CrossValidationResult {
   seed?: number;
 }
 
-export interface ChartPoint { x: number; y: number }
+export interface ChartPoint {
+  x: number;
+  y: number;
+  /** Optional short label shown when the point is selected. */
+  label?: string;
+}
 
 export interface ChartData {
   actualVsFitted: ChartPoint[];

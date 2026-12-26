@@ -5,6 +5,7 @@
  */
 import { sha256 } from 'js-sha256';
 import type { Cell, ColumnType, DataRow, DataSourceMeta, DatasetColumn, ParsedDataset } from './types';
+import type { DataTable } from '../statistics/types';
 
 export const MAX_CSV_CHARS = 400_000;
 export const MAX_CSV_ROWS = 5000;
@@ -255,4 +256,30 @@ export function suggestTarget(dataset: ParsedDataset): string {
     if (found) return found;
   }
   return numeric[numeric.length - 1] ?? '';
+}
+
+/** Convert a parsed Hypothesis dataset to the shared DataTable shape for analysis. Pure. */
+export function datasetToTable(dataset: ParsedDataset): DataTable {
+  const columns = dataset.columns.map((column) => column.name);
+  const rows = dataset.rows.map((row) => columns.map((name) => {
+    const value = row[name];
+    if (value === null || value === undefined) return '';
+    return String(value);
+  }));
+  return { columns, rows };
+}
+
+function csvTextCell(value: Cell): string {
+  if (value === null || value === undefined) return '';
+  const text = String(value);
+  if (!/[",\r\n]/.test(text)) return text;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+/** Serialize a parsed Hypothesis dataset back to CSV for the Statistics handoff. Pure. */
+export function datasetToCsv(dataset: ParsedDataset): string {
+  const columns = dataset.columns.map((column) => column.name);
+  const lines = [columns.map(csvTextCell).join(',')];
+  for (const row of dataset.rows) lines.push(columns.map((name) => csvTextCell(row[name] ?? null)).join(','));
+  return `${lines.join('\n')}\n`;
 }
