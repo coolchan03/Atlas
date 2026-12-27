@@ -28,7 +28,7 @@ const IGNORED_KEYS = new Set(['approved', 'enabled', 'grantId', 'id']);
 const ACTIONS = new Set([
   'shell:run', 'shell:start',
   'screen:look', 'screen:click', 'screen:type', 'screen:key', 'screen:scroll', 'screen:drag',
-  'screen:launch', 'screen:focus', 'screen:wait', 'screen:frame',
+  'screen:launch', 'screen:focus', 'screen:wait', 'screen:window', 'screen:clipboard', 'screen:frame',
   'file:open', 'mail:send', 'vscode:open', 'voice:start',
   'connected:save', 'connected:remove', 'ocr:provision',
 ]);
@@ -68,8 +68,8 @@ function describeAction(action, rawParams) {
       return {
         title: 'Click on the screen?',
         detail: p.element !== undefined && p.element !== null && p.element !== ''
-          ? `Atlantis will click control number ${clean(p.element, 20)} from the last look with the ${p.button === 'right' ? 'right' : 'left'} button.`
-          : `Atlantis will click the point ${clean(p.x, 20)}, ${clean(p.y, 20)} with the ${p.button === 'right' ? 'right' : 'left'} button.`,
+          ? `Atlantis will click control number ${clean(p.element, 20)} from the last look with the ${p.button === 'right' ? 'right' : p.button === 'middle' ? 'middle' : 'left'} button.`
+          : `Atlantis will click the point ${clean(p.x, 20)}, ${clean(p.y, 20)} with the ${p.button === 'right' ? 'right' : p.button === 'middle' ? 'middle' : 'left'} button.`,
       };
     case 'screen:type':
       return { title: 'Type into the focused window?', detail: `Atlantis will type ${clean(p.text, 2000).length} characters into whichever app has the focus:\n\n${clean(p.text, 240)}` };
@@ -79,12 +79,34 @@ function describeAction(action, rawParams) {
       return { title: 'Scroll the screen?', detail: `Atlantis will scroll ${p.direction === 'up' ? 'up' : 'down'} ${clean(p.times ?? 3, 10)} notches.` };
     case 'screen:drag':
       return { title: 'Drag on the screen?', detail: `Atlantis will drag from ${clean(p.fromX, 12)}, ${clean(p.fromY, 12)} to ${clean(p.toX, 12)}, ${clean(p.toY, 12)}.` };
-    case 'screen:launch':
-      return { title: 'Open this on this PC?', detail: `Atlantis will ask Windows to open:\n\n${clean(p.target, 500)}` };
+    case 'screen:launch': {
+      const args = list(p.args);
+      const folder = clean(p.workingFolder, 500);
+      return {
+        title: 'Open this on this PC?',
+        detail: [`Atlantis will ask Windows to open:\n\n${clean(p.target, 500)}`, args ? `Arguments:\n${args}` : '', folder ? `Working folder:\n${folder}` : ''].filter(Boolean).join('\n\n'),
+      };
+    }
     case 'screen:focus':
       return { title: 'Switch to another window?', detail: `Atlantis will bring window number ${clean(p.window, 12)} from the last look to the front.` };
     case 'screen:wait':
       return { title: 'Wait on the screen?', detail: `Atlantis will wait ${clean(p.seconds ?? 1, 12)} seconds, then look at the screen.` };
+    case 'screen:window': {
+      const act = clean(p.action, 20);
+      const target = p.window !== undefined && p.window !== null && p.window !== ''
+        ? `window number ${clean(p.window, 12)} from the last look`
+        : 'the active window';
+      const position = p.x !== undefined && p.x !== null && p.x !== '' ? ` Position ${clean(p.x, 12)}, ${clean(p.y, 12)}.` : '';
+      const size = p.width !== undefined && p.width !== null && p.width !== '' ? ` Size ${clean(p.width, 12)} by ${clean(p.height, 12)}.` : '';
+      return {
+        title: 'Change a window on this PC?',
+        detail: `Atlantis will ${act === 'set-bounds' ? 'move and resize' : act || 'change'} ${target}.${position}${size}`,
+      };
+    }
+    case 'screen:clipboard':
+      return p.action === 'get'
+        ? { title: 'Read the clipboard?', detail: 'Atlantis will read the text on the Windows clipboard.' }
+        : { title: 'Change the clipboard?', detail: `Atlantis will put ${String(p.text ?? '').length} characters on the clipboard:\n\n${clean(p.text, 240)}` };
     case 'screen:frame':
       return { title: 'Share your screen with Atlantis?', detail: 'Atlantis will capture a small screen preview and one frame for the video call. Screen sharing in this call stops after 2 minutes and asks again after that.' };
     case 'file:open':

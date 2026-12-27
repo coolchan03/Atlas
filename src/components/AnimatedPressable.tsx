@@ -28,6 +28,9 @@ export interface AnimatedPressableProps {
   hitSlop?: TouchableOpacityProps['hitSlop'];
   accessibilityLabel?: string;
   accessibilityRole?: TouchableOpacityProps['accessibilityRole'];
+  accessibilityState?: TouchableOpacityProps['accessibilityState'];
+  accessibilityValue?: TouchableOpacityProps['accessibilityValue'];
+  accessibilityHint?: TouchableOpacityProps['accessibilityHint'];
 }
 
 export function AnimatedPressable({
@@ -44,6 +47,9 @@ export function AnimatedPressable({
   hitSlop,
   accessibilityLabel,
   accessibilityRole,
+  accessibilityState,
+  accessibilityValue,
+  accessibilityHint,
 }: AnimatedPressableProps) {
   const scale = useSharedValue(1);
   const reducedMotion = useMotionReduced();
@@ -87,6 +93,9 @@ export function AnimatedPressable({
       hitSlop={hitSlop}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole={accessibilityRole}
+      accessibilityState={accessibilityState}
+      accessibilityValue={accessibilityValue}
+      accessibilityHint={accessibilityHint}
       style={[animatedStyle, styles.base, disabled && styles.disabled, style]}
     >
       {children}

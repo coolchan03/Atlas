@@ -25,7 +25,7 @@ import { RoundtableSavedList } from './RoundtableSavedList';
 import { RoundtableActions } from './RoundtableActions';
 import { useRoundtables } from './store';
 import { useAppStore } from '../stores/appStore';
-import { createLocalRoundtable, defaultRoundtableModel } from './localModel';
+import { createRoundtable, roundtableModelInfo, roundtableModelNote } from './localModel';
 import { saveEpisode } from './episode';
 import { NavigationRouteContext, useNavigation } from '@react-navigation/native';
 import { canDraw, illustrateScene } from './illustrate';
@@ -38,9 +38,10 @@ import {
   saveProjectRoundtable, saveRoundtableDecision,
 } from './projectSessions';
 import { ResumeRoastIntakePanel } from './ResumeRoastIntake';
-import { emptyResumeRoastIntake, buildResumeRoastNotes, topicFromPosting, validateResumeRoastIntake, type ResumeRoastIntake } from './resumeRoast';
-import { clearResumeRoastDraft, loadResumeRoastDraft, saveResumeRoastDraft } from './resumeRoastDraft';
-import { useResumeFiles } from '../resume/resumeStore';
+import type { ResumeRoastIntake } from './resumeRoast';
+import { startResumeRoast } from './roastStart';
+import { RoundtableMaterials } from './RoundtableMaterials';
+import { useResumeRoastIntake } from './useResumeRoastIntake';
 import { useAboutMe } from '../stores/aboutMeStore';
 import { useJobs } from '../jobs/jobStore';
 import { followOnContentSize, followOnLayout, followOnScroll, initialFollowState, jumpToLatest, jumpToLatestLabel, pauseFollow, type FollowState } from './followScroll';
@@ -53,9 +54,9 @@ type Styles = ReturnType<typeof createStyles>;
 /** Pick a format, a topic and how long it runs; or go back to a saved one. */
 const SetupView: React.FC<{
   onStart: (s: Session) => void; onOpen: (s: Session) => void; styles: Styles; savedSessions: Session[]; savedArchived: Session[];
-  projectName?: string; initialTopic?:string; initialFormat?:string; initialNotes?:string;
+  projectName?: string; projectId?: string; initialTopic?:string; initialFormat?:string; initialNotes?:string; initialRoastSeed?: Partial<ResumeRoastIntake>;
   onArchive: (id: string) => void; onRestore: (id: string) => void; onDelete: (id: string) => void; onRerun: (s: Session) => void;
-}> = ({ onStart, onOpen, styles, savedSessions, savedArchived, projectName, initialTopic, initialFormat, initialNotes, onArchive, onRestore, onDelete, onRerun }) => {
+}> = ({ onStart, onOpen, styles, savedSessions, savedArchived, projectName, projectId, initialTopic, initialFormat, initialNotes, initialRoastSeed, onArchive, onRestore, onDelete, onRerun }) => {
   const { colors } = useTheme();
   const wide = useWideLayout(760);
   const [format, setFormat] = useState<RoundtableFormat>(formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]);
@@ -69,57 +70,32 @@ const SetupView: React.FC<{
   const [answerLength, setAnswerLength] = useState<AnswerLength>('standard');
   const [roleThinking, setRoleThinking] = useState<RoundtableThinkingMap>({});
   const [research, setResearch] = useState(false);
-  const [intake, setIntake] = useState<ResumeRoastIntake>(emptyResumeRoastIntake);
-  const draftReady = useRef(false);
-  const resumeFiles = useResumeFiles((s) => s.files);
-  const resumeInUseId = useResumeFiles((s) => s.inUseId);
   const about = useAboutMe((s) => s.about);
   const jobs = useJobs((s) => s.jobs);
   const models = useAppStore((s) => s.downloadedModels);
+  const modelInfo = roundtableModelInfo();
   const canIllustrate = formatDraws(format) && canDraw();
   const shown = clampRounds(format, rounds);
   const isDebate = format.id === 'debate';
   const isRoast = format.id === 'resume-roast';
+  const { intake, setIntake, resumeFiles, clearDraft } = useResumeRoastIntake(isRoast, initialRoastSeed);
   const setRoundsValue = (value: number) => { const next = clampRounds(format, value); setRounds(next); setRoundsText(String(next)); };
   const changeRoundsText = (value: string) => {
     const digits = value.replace(/[^0-9]/g, '');
     setRoundsText(digits);
     if (digits) setRounds(clampRounds(format, Number(digits)));
   };
-  useEffect(() => {
-    if (!isRoast) { draftReady.current = false; return undefined; }
-    let alive = true;
-    draftReady.current = false;
-    loadResumeRoastDraft().then((saved) => {
-      if (!alive) return;
-      draftReady.current = true;
-      if (saved) setIntake(saved);
-    }).catch(() => { if (alive) draftReady.current = true; });
-    return () => { alive = false; };
-  }, [isRoast]);
-  useEffect(() => {
-    if (!isRoast || !draftReady.current) return;
-    void saveResumeRoastDraft(intake).catch(() => undefined);
-  }, [isRoast, intake]);
-  useEffect(() => {
-    if (!isRoast || intake.resumeId) return;
-    const pick = resumeFiles.find((f) => f.id === resumeInUseId) ?? resumeFiles[0];
-    if (pick) setIntake((prev) => (prev.resumeId ? prev : { ...prev, resumeId: pick.id }));
-  }, [isRoast, intake.resumeId, resumeFiles, resumeInUseId]);
   const start = () => {
-    try { defaultRoundtableModel(); } catch (e) { Alert.alert('No local model',(e as Error).message); return; }
+    if (!roundtableModelInfo()) {
+      Alert.alert('No model', 'Download a local text model or choose a remote model before starting a roundtable.');
+      return;
+    }
     if (isRoast) {
-      const resume = resumeFiles.find((f) => f.id === intake.resumeId) ?? null;
-      const errors = validateResumeRoastIntake(intake, { resumeSelected: !!resume });
-      const roastTopic = topic.trim() || topicFromPosting(intake.posting);
-      if (!roastTopic) errors.push('Add a topic or a target job posting.');
-      if (errors.length) { Alert.alert('Check the Resume roast details', errors.join('\n')); return; }
-      const coverLetter = jobs.find((j) => j.id === intake.coverLetterJobId)?.coverLetter;
-      const profile = intake.useProfile ? [about.name, about.work, about.helpWith, about.interests, about.notes].filter((part) => part.trim()).join('\n') : '';
-      const finalNotes = buildResumeRoastNotes({ baseNotes: notes, intake, resume: resume ? { name: resume.name, kind: resume.kind, text: resume.text } : null, coverLetter, profile });
-      draftReady.current = false;
-      void clearResumeRoastDraft().catch(() => undefined);
-      onStart(newSession(format, { topic: roastTopic, rounds: shown, notes: finalNotes, pictures: canIllustrate && pictures, roleModels, answerLength, roleThinking, research }));
+      startResumeRoast({
+        format, topic, rounds: shown, notes, intake, resumeFiles, jobs,
+        aboutText: [about.name, about.work, about.helpWith, about.interests, about.notes].filter((part) => part.trim()).join('\n'),
+        pictures: canIllustrate && pictures, roleModels, answerLength, roleThinking, research, clearDraft, onStart,
+      });
       return;
     }
     if (!topic.trim()) { Alert.alert('Add a topic first', format.topicHint); return; }
@@ -127,7 +103,7 @@ const SetupView: React.FC<{
   };
   return (
     <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled" testID="roundtable-setup">
-      <Text style={styles.hint}>Different roles take turns on your phone's model: they argue, build, attack, teach or play a story with you. Everything stays on the phone.</Text>
+      <Text style={styles.hint} testID="roundtable-model-note">{roundtableModelNote(modelInfo)}</Text>
       {!!projectName && <Text style={styles.hint} testID="roundtable-project-context">Business project: {projectName}. Relevant project passages will be included, and saved sessions stay with this project.</Text>}
       <Text style={styles.label}>FORMAT</Text>
       <View style={styles.chips}>
@@ -152,10 +128,11 @@ const SetupView: React.FC<{
       </View>
       {isDebate && <Text style={styles.hint} testID="roundtable-rounds-hint">Type any number of rounds from 1 to {format.maxRounds}. Round 1 is the opening, later rounds are rebuttals, then closing statements and the judge’s verdict.</Text>}
       {isDebate && <RequiredPointsEditor points={requiredPoints} sides={format.roles('').filter((r) => !r.human && r.id !== 'judge').slice(0, 2).map((r) => ({ id: r.id, name: r.name }))} onChange={setRequiredPoints} />}
+      <RoundtableMaterials formatId={format.id} notes={notes} onChangeNotes={setNotes} topic={topic} onChangeTopic={setTopic} projectId={projectId} />
       <Text style={styles.label}>NOTES (OPTIONAL)</Text>
       <TextInput value={notes} onChangeText={setNotes} multiline placeholder="Paste facts the roles may use" placeholderTextColor={colors.textMuted} style={[styles.input, styles.notes]} testID="roundtable-notes" />
       {isRoast ? <ResumeRoastIntakePanel value={intake} onChange={setIntake} /> : null}
-      {models.length >= 2 && (
+      {models.length >= 2 && modelInfo?.mode === 'local' && (
         <>
           <Text style={styles.label}>A MODEL FOR EACH ROLE (OPTIONAL)</Text>
           <Text style={styles.hint}>Each role can think on a different downloaded model. Switching models takes a while on a phone, so roles that share a model go together. Your own model is put back at the end.</Text>
@@ -370,7 +347,7 @@ const RunView: React.FC<{
 /** Roles take turns on one model: pick a format, give it a topic, watch it run, and join in where the format asks you to. */
 export const RoundtableScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
-  const route=React.useContext(NavigationRouteContext) as {params?:{topic?:string;formatId?:string;notes?:string;projectId?:string}}|undefined;
+  const route=React.useContext(NavigationRouteContext) as {params?:{topic?:string;formatId?:string;notes?:string;projectId?:string;resumeRoastSeed?: Partial<ResumeRoastIntake>}}|undefined;
   const projectId = route?.params?.projectId;
   const project = useProjectStore((s) => projectId ? s.projects.find((p) => p.id === projectId) : undefined);
   const allSavedSessions = useRoundtables((s) => s.sessions);
@@ -404,8 +381,8 @@ export const RoundtableScreen: React.FC = () => {
     const mine = { stopped: false, left: false };
     current.current = mine;
     const live = () => current.current === mine && !mine.left;
-    let local:ReturnType<typeof createLocalRoundtable>;
-    try { local=createLocalRoundtable(defaultRoundtableModel(),()=>mine.stopped,{roleThinking:from.roleThinking}); }
+    let runner:ReturnType<typeof createRoundtable>;
+    try { runner=createRoundtable(()=>mine.stopped,{roleThinking:from.roleThinking}); }
     catch(e){ current.current=null; Alert.alert('Roundtable',(e as Error).message); return; }
     setWorking(true);
     setSession(from);
@@ -413,7 +390,7 @@ export const RoundtableScreen: React.FC = () => {
     try {
       const prepared = await researchBeforeRun(from, live, setSession);
       persist(prepared);
-      let done = await advance(prepared, { ask: local.ask, shouldStop: () => mine.stopped, onUpdate: (s) => { persist(s); if (live()) setSession(s); }, useModel: local.useModel, modelUsed: local.modelUsed, thinkingUsed: local.thinkingUsed, illustrate: (turn, sess) => illustrateScene(turn, sess, local.ask) });
+      let done = await advance(prepared, { ask: runner.ask, shouldStop: () => mine.stopped, onUpdate: (s) => { persist(s); if (live()) setSession(s); }, useModel: runner.useModel, modelUsed: runner.modelUsed, thinkingUsed: runner.thinkingUsed, illustrate: (turn, sess) => illustrateScene(turn, sess, runner.ask) });
       done = keepBusinessChat(done);
       if (live()) keep(done); else persist(done); // a run that was left still keeps what it wrote, without touching the screen
     } catch (error) {
@@ -421,7 +398,7 @@ export const RoundtableScreen: React.FC = () => {
       if (live()) { setSession(failed); Alert.alert('Roundtable stopped', failed.error); }
       try { persist(failed); } catch { /* The project may have locked while a turn was running. */ }
     } finally {
-      try { await local.restore(); } catch(e) { if(live())Alert.alert('Roundtable model restoration',(e as Error).message); }
+      try { await runner.restore(); } catch(e) { if(live())Alert.alert('Roundtable model restoration',(e as Error).message); }
       if (current.current===mine) { current.current=null; setWorking(false); keepScreenOn(false, 'roundtable'); }
     }
   };
@@ -451,8 +428,8 @@ export const RoundtableScreen: React.FC = () => {
         ? <RunView session={session} working={working} styles={styles} onRun={(s) => { void run(s); }} onStop={halt} onLeave={leave} onSaveSummary={() => saveDecision(session)}
           onRerun={() => rerunSaved(session)} onArchive={() => archiveSaved(session.id)} onDelete={() => confirmDeleteCurrent(session)}
           onSend={(text) => { const next = playerSays(session, text); keep(next); void run(next); }} />
-        : <SetupView styles={styles} savedSessions={savedSessions} savedArchived={savedArchived} projectName={project?.kind === 'business' ? project.name : undefined}
-          initialTopic={route?.params?.topic} initialFormat={route?.params?.formatId} initialNotes={route?.params?.notes}
+        : <SetupView styles={styles} savedSessions={savedSessions} savedArchived={savedArchived} projectName={project?.kind === 'business' ? project.name : undefined} projectId={projectId}
+          initialTopic={route?.params?.topic} initialFormat={route?.params?.formatId} initialNotes={route?.params?.notes} initialRoastSeed={route?.params?.resumeRoastSeed}
           onStart={start} onOpen={setSession} onArchive={archiveSaved} onRestore={restoreSaved} onDelete={deleteSaved} onRerun={rerunSaved} />}
     </SafeAreaView>
   );

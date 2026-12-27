@@ -6,18 +6,43 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { actionById, CHARACTERS, characterById, DEFAULT_LESSON_ID, lessonById } from './catalog';
+import { actionById, allLessons, CHARACTERS, characterById, DEFAULT_LESSON_ID, lessonById } from './catalog';
 import {
   advanceSession, answerQuestion, chooseAction as applyAction, createSession, reviewKey, scheduleReview,
 } from './engine';
 import { generateGroundedScene } from './aiScene';
+import {
+  cleanMaterialText, createLessonFromMaterial, isImportedMaterial, lessonFromImportedMaterial, materialLessonTitle, MAX_MATERIAL_CHARS,
+} from './materials';
 import type {
-  ActionId, AiSceneState, AnswerOutcome, CharacterId, CharacterSubjectProgress, Difficulty, ReviewRecord, SessionLength,
-  SessionSummary, VisualNovelSession,
+  ActionId, AiSceneState, AnswerOutcome, CharacterId, CharacterSubjectProgress, Difficulty, ImportedMaterial, ReviewRecord,
+  SessionLength, SessionSummary, VisualNovelLesson, VisualNovelSession,
 } from './types';
 
 export const VISUAL_NOVEL_STORAGE_KEY = 'atlas-visual-novel-v1';
-export const VISUAL_NOVEL_STORE_VERSION = 2;
+export const VISUAL_NOVEL_STORE_VERSION = 3;
+
+let materialSequence = 0;
+
+function nextMaterialId(existing: Set<string>): string {
+  let id = '';
+  do {
+    materialSequence += 1;
+    id = `mat-${Date.now().toString(36)}-${materialSequence}`;
+  } while (existing.has(id));
+  return id;
+}
+
+export interface MaterialInput {
+  title?: string;
+  sourceName?: string;
+  text: string;
+  license?: 'imported' | 'user';
+}
+
+export type AddMaterialResult =
+  | { ok: true; materialId: string; lessonId: string }
+  | { ok: false; error: string };
 
 let sceneRequest = 0;
 
@@ -46,6 +71,10 @@ export interface VisualNovelData {
   /** Optional visual-novel presentation for ordinary chat. */
   chatPresentation: boolean;
   chatGuideId: CharacterId;
+  /** Materials the person imported. Kept on this device only. */
+  materials: ImportedMaterial[];
+  /** Offline lessons built from `materials`, one per material. */
+  customLessons: VisualNovelLesson[];
 }
 
 export interface VisualNovelActions {
@@ -76,6 +105,10 @@ export interface VisualNovelActions {
   clearAiScene: () => void;
   setChatPresentation: (enabled: boolean) => void;
   setChatGuideId: (characterId: CharacterId) => void;
+  /** Builds an offline lesson from text and selects it. Returns a plain error when the text is too short or unclear. */
+  addMaterial: (input: MaterialInput) => AddMaterialResult;
+  /** Removes one imported material and its lesson. A session on that lesson is cleared; built-in lessons stay. */
+  removeMaterial: (materialId: string) => void;
 }
 
 export type VisualNovelState = VisualNovelData & VisualNovelActions;
@@ -105,6 +138,8 @@ export function initialVisualNovelData(): VisualNovelData {
     sceneNarration: emptyAiScene(),
     chatPresentation: false,
     chatGuideId: 'shelly',
+    materials: [],
+    customLessons: [],
   };
 }
 
@@ -123,20 +158,54 @@ function normalizeAiScene(raw: unknown): AiSceneState {
   };
 }
 
-/** Additive migration: every v1 field is preserved and the new optional features default to off. Pure. */
-export function migrateVisualNovelData(persisted: unknown): VisualNovelData {
-  const base = initialVisualNovelData();
-  if (!persisted || typeof persisted !== 'object') return base;
-  const raw = persisted as Partial<VisualNovelData>;
+/** Restores saved imported material and rebuilds each lesson. Drops entries that no longer make a valid lesson. */
+function restoreImportedMaterials(rawMaterials: unknown): { materials: ImportedMaterial[]; customLessons: VisualNovelLesson[] } {
+  const materials: ImportedMaterial[] = [];
+  const customLessons: VisualNovelLesson[] = [];
+  for (const entry of Array.isArray(rawMaterials) ? rawMaterials : []) {
+    if (!isImportedMaterial(entry)) continue;
+    const clean = cleanMaterialText(entry.text);
+    if (!clean) continue;
+    const text = clean.length > MAX_MATERIAL_CHARS ? clean.slice(0, MAX_MATERIAL_CHARS) : clean;
+    const material: ImportedMaterial = {
+      id: entry.id,
+      title: materialLessonTitle({ title: entry.title, sourceName: entry.sourceName, text }),
+      sourceName: cleanMaterialSource(entry),
+      text,
+      license: entry.license,
+      createdAt: finiteNumberOrZero(entry.createdAt),
+      lessonId: entry.lessonId || `material-${entry.id}`,
+    };
+    try {
+      const lesson = lessonFromImportedMaterial(material);
+      const duplicate = materials.some((item) => item.id === material.id) || customLessons.some((item) => item.id === lesson.id);
+      if (duplicate) continue;
+      materials.push({ ...material, title: lesson.title });
+      customLessons.push(lesson);
+    } catch { /* Drop a saved material that can no longer make a lesson. */ }
+  }
+  return { materials, customLessons };
+}
+
+const cleanMaterialSource = (entry: ImportedMaterial): string => (entry.sourceName || (entry.license === 'user' ? 'Pasted notes' : 'Imported file')).slice(0, 100);
+const finiteNumberOrZero = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+const restoreDifficulty = (value: unknown, fallback: Difficulty): Difficulty =>
+  value === 'easy' || value === 'standard' || value === 'challenge' ? value : fallback;
+const restoreLength = (value: unknown, fallback: VisualNovelData['length']): VisualNovelData['length'] =>
+  value === 3 || value === 5 || value === 7 ? value : fallback;
+const restoreRecord = <T,>(value: unknown): Record<string, T> => (value && typeof value === 'object' ? value as Record<string, T> : {});
+
+/** Restores the saved settings, with safe defaults for every field. */
+function restoreVisualNovelSettings(raw: Partial<VisualNovelData>, base: VisualNovelData): Omit<VisualNovelData, 'materials' | 'customLessons'> {
   return {
     characterId: isCharacterId(raw.characterId) ? raw.characterId : null,
-    lessonId: typeof raw.lessonId === 'string' ? lessonById(raw.lessonId).id : base.lessonId,
-    difficulty: raw.difficulty === 'easy' || raw.difficulty === 'standard' || raw.difficulty === 'challenge' ? raw.difficulty : base.difficulty,
-    length: raw.length === 3 || raw.length === 5 || raw.length === 7 ? raw.length : base.length,
+    lessonId: base.lessonId,
+    difficulty: restoreDifficulty(raw.difficulty, base.difficulty),
+    length: restoreLength(raw.length, base.length),
     romance: raw.romance === true,
     skipStory: raw.skipStory === true,
-    progress: raw.progress && typeof raw.progress === 'object' ? raw.progress : {},
-    reviews: raw.reviews && typeof raw.reviews === 'object' ? raw.reviews : {},
+    progress: restoreRecord(raw.progress),
+    reviews: restoreRecord(raw.reviews),
     activeSession: raw.activeSession ?? null,
     paused: raw.paused === true,
     lastSummary: raw.lastSummary ?? null,
@@ -147,11 +216,22 @@ export function migrateVisualNovelData(persisted: unknown): VisualNovelData {
   };
 }
 
+/** Additive migration: every v1 field is preserved and the new optional features default to off. Pure. */
+export function migrateVisualNovelData(persisted: unknown): VisualNovelData {
+  const base = initialVisualNovelData();
+  if (!persisted || typeof persisted !== 'object') return base;
+  const raw = persisted as Partial<VisualNovelData>;
+  const { materials, customLessons } = restoreImportedMaterials(raw.materials);
+  const allIds = new Set(allLessons(customLessons).map((lesson) => lesson.id));
+  const savedLesson = typeof raw.lessonId === 'string' && allIds.has(raw.lessonId) ? raw.lessonId : base.lessonId;
+  return { ...restoreVisualNovelSettings(raw, base), lessonId: savedLesson, materials, customLessons };
+}
+
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
 /** Saved progress for one subject and character, or an empty record when none exists yet. */
 export function progressFor(data: VisualNovelData, subjectId: string, characterId: CharacterId): CharacterSubjectProgress {
-  const lesson = lessonById(data.lessonId);
+  const lesson = lessonById(data.lessonId, data.customLessons);
   return data.progress[progressKey(subjectId, characterId)] ?? emptyProgress(subjectId, lesson.subjectId === subjectId ? lesson.subject : subjectId, characterId);
 }
 
@@ -171,7 +251,7 @@ export const useVisualNovelStore = create<VisualNovelState>()(
       ...initialVisualNovelData(),
 
       selectCharacter: (characterId) => set({ characterId }),
-      selectLesson: (lessonId) => set({ lessonId: lessonById(lessonId).id }),
+      selectLesson: (lessonId) => { set({ lessonId: lessonById(lessonId, get().customLessons).id }); },
       setDifficulty: (difficulty) => set({ difficulty }),
       setLength: (length) => set({ length }),
       setRomance: (romance) => set({ romance }),
@@ -180,14 +260,14 @@ export const useVisualNovelStore = create<VisualNovelState>()(
       start: (now = Date.now()) => {
         const state = get();
         if (!state.characterId) return;
-        const lesson = lessonById(state.lessonId);
+        const lesson = lessonById(state.lessonId, state.customLessons);
         const character = characterById(state.characterId);
         const key = progressKey(lesson.subjectId, character.id);
         const previous = state.progress[key] ?? emptyProgress(lesson.subjectId, lesson.subject, character.id);
         const session = createSession({
           lessonId: lesson.id, characterId: character.id, difficulty: state.difficulty, length: state.length,
           skipStory: state.skipStory, romance: state.romance, now, attempt: previous.sessions,
-        });
+        }, state.customLessons);
         sceneRequest += 1;
         set({
           activeSession: session,
@@ -212,16 +292,17 @@ export const useVisualNovelStore = create<VisualNovelState>()(
       },
 
       chooseAction: (action) => {
-        const session = get().activeSession;
+        const state = get();
+        const session = state.activeSession;
         if (!session) return;
-        set({ activeSession: applyAction(session, action) });
+        set({ activeSession: applyAction(session, action, state.customLessons) });
       },
 
       answer: (choiceIndex, now = Date.now()) => {
         const state = get();
         const session = state.activeSession;
         if (!session || session.phase !== 'question') return;
-        const lesson = lessonById(session.lessonId);
+        const lesson = lessonById(session.lessonId, state.customLessons);
         const question = lesson.questions.find((item) => item.id === session.questionIds[session.index]);
         if (!question) return;
         const correct = choiceIndex === question.answer;
@@ -254,14 +335,14 @@ export const useVisualNovelStore = create<VisualNovelState>()(
         const state = get();
         const session = state.activeSession;
         if (!session || session.phase !== 'feedback') return;
-        const result = advanceSession(session, now);
+        const result = advanceSession(session, now, state.customLessons);
         if (result.session) {
           set({ activeSession: result.session });
           return;
         }
         const summary = result.summary;
         if (!summary) return;
-        const lesson = lessonById(summary.lessonId);
+        const lesson = lessonById(summary.lessonId, state.customLessons);
         const character = characterById(summary.characterId);
         const pKey = progressKey(lesson.subjectId, character.id);
         const previous = state.progress[pKey] ?? emptyProgress(lesson.subjectId, lesson.subject, character.id);
@@ -301,7 +382,7 @@ export const useVisualNovelStore = create<VisualNovelState>()(
         const state = get();
         const session = state.activeSession;
         if (!session || session.phase !== 'scene') return;
-        const lesson = lessonById(session.lessonId);
+        const lesson = lessonById(session.lessonId, state.customLessons);
         const character = characterById(session.characterId);
         const sessionId = session.id;
         const requestId = ++sceneRequest;
@@ -328,6 +409,50 @@ export const useVisualNovelStore = create<VisualNovelState>()(
 
       setChatPresentation: (chatPresentation) => set({ chatPresentation }),
       setChatGuideId: (characterId) => set({ chatGuideId: isCharacterId(characterId) ? characterId : get().chatGuideId }),
+
+      addMaterial: (input) => {
+        const state = get();
+        const clean = cleanMaterialText(input.text);
+        const text = clean.length > MAX_MATERIAL_CHARS ? clean.slice(0, MAX_MATERIAL_CHARS) : clean;
+        const license = input.license === 'imported' ? 'imported' : 'user';
+        const id = nextMaterialId(new Set(state.materials.map((material) => material.id)));
+        const lessonId = `material-${id}`;
+        const sourceName = (input.sourceName ?? '').trim() || (license === 'user' ? 'Pasted notes' : 'Imported file');
+        const now = Date.now();
+        try {
+          const lesson = createLessonFromMaterial({
+            id, lessonId, title: input.title, sourceName, text, license, createdAt: now,
+          });
+          const material: ImportedMaterial = {
+            id, title: lesson.title, sourceName: sourceName.slice(0, 100), text, license, createdAt: now, lessonId: lesson.id,
+          };
+          set({
+            materials: [...state.materials, material],
+            customLessons: [...state.customLessons, lesson],
+            lessonId: lesson.id,
+          });
+          return { ok: true, materialId: id, lessonId: lesson.id };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : 'That material could not be used. Try again.' };
+        }
+      },
+
+      removeMaterial: (materialId) => {
+        const state = get();
+        const material = state.materials.find((item) => item.id === materialId);
+        if (!material) return;
+        const activeRemoved = state.activeSession?.lessonId === material.lessonId;
+        const summaryRemoved = state.lastSummary?.lessonId === material.lessonId;
+        const selectedRemoved = state.lessonId === material.lessonId;
+        if (activeRemoved) sceneRequest += 1;
+        set({
+          materials: state.materials.filter((item) => item.id !== materialId),
+          customLessons: state.customLessons.filter((lesson) => lesson.id !== material.lessonId),
+          ...(selectedRemoved ? { lessonId: DEFAULT_LESSON_ID } : {}),
+          ...(activeRemoved ? { activeSession: null, paused: false, sceneNarration: emptyAiScene() } : {}),
+          ...(summaryRemoved ? { lastSummary: null } : {}),
+        });
+      },
     }),
     {
       name: VISUAL_NOVEL_STORAGE_KEY,
@@ -350,6 +475,8 @@ export const useVisualNovelStore = create<VisualNovelState>()(
         sceneNarration: state.sceneNarration.status === 'loading' ? emptyAiScene() : state.sceneNarration,
         chatPresentation: state.chatPresentation,
         chatGuideId: state.chatGuideId,
+        materials: state.materials,
+        customLessons: state.customLessons,
       }),
     },
   ),

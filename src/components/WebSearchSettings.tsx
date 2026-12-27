@@ -8,10 +8,8 @@ import { XAI_KEY_URL } from '../services/tools/toolCredentials';
 import { desktopExtrasAvailable } from '../windowsHost/host';
 import { LocalSearxngPanel } from '../windowsHost/LocalSearxngPanel';
 import { AgentReachCard } from './AgentReachCard';
-import { ON_COLOR } from '../design/hues';
 import { FONT_SIZE, SPACING } from '../constants';
 
-const COLOR_FFF = ON_COLOR;
 type Colors = ReturnType<typeof useTheme>['colors'];
 
 /** Opens an outside key page in the phone or PC browser. Never logs or copies the key. */
@@ -62,7 +60,7 @@ function KeyPanel({ provider, colors, testID }: { provider: SearchProviderInfo; 
           accessibilityLabel={`Use ${provider.name}`}
           testID={`web-key-use-${provider.id}`}
         >
-          <Text style={[st.useText, { color: COLOR_FFF }]}>Use {provider.name}</Text>
+          <Text style={[st.useText, { color: colors.onPrimary }]}>Use {provider.name}</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -124,8 +122,8 @@ export function WebSearchSettings() {
                 accessibilityLabel={`${p.name}${locked ? ', needs API key' : ''}`}
                 testID={`web-provider-${p.id}`}
               >
-                {locked && <Icon name="lock" size={13} color={on ? COLOR_FFF : colors.textMuted} />}
-                <Text style={[{ color: on ? COLOR_FFF : colors.text }, st.optionLabel]}>{p.name}</Text>
+                {locked && <Icon name="lock" size={13} color={on ? colors.onPrimary : colors.textMuted} />}
+                <Text style={[{ color: on ? colors.onPrimary : colors.text }, st.optionLabel]}>{p.name}</Text>
               </TouchableOpacity>
             );
           })}
@@ -159,7 +157,7 @@ export function WebSearchSettings() {
               accessibilityState={{ selected: s.results === n }}
               testID={`web-results-${n}`}
             >
-              <Text style={{ color: s.results === n ? COLOR_FFF : colors.text }}>{n}</Text>
+              <Text style={{ color: s.results === n ? colors.onPrimary : colors.text }}>{n}</Text>
             </TouchableOpacity>
           ))}
           <TouchableOpacity

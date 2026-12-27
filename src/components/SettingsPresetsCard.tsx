@@ -41,7 +41,7 @@ export const SettingsPresetsCard: React.FC = () => {
               onPress={() => apply(preset)}
               style={[styles.pill, { backgroundColor: on ? colors.primary : colors.background, borderColor: on ? colors.primary : colors.border }]}
             >
-              <Text style={[styles.pillText, { color: on ? colors.surface : colors.text }]}>{preset.label}</Text>
+              <Text style={[styles.pillText, { color: on ? colors.onPrimary : colors.text }]}>{preset.label}</Text>
             </TouchableOpacity>
           );
         })}
@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   title: { ...TYPOGRAPHY.body },
   note: { ...TYPOGRAPHY.meta },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SPACING.sm },
-  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: 36, justifyContent: 'center' },
+  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: 44, justifyContent: 'center' },
   pillText: { ...TYPOGRAPHY.label },
   custom: { ...TYPOGRAPHY.meta },
 });

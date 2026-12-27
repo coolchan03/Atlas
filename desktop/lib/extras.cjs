@@ -215,7 +215,7 @@ const MAIL_PASS_KEY = 'mail.password';
 const HOST_APPROVAL_ACTIONS = {
   'screen:look': 'screen:look', 'screen:click': 'screen:click', 'screen:type': 'screen:type', 'screen:key': 'screen:key',
   'screen:scroll': 'screen:scroll', 'screen:drag': 'screen:drag', 'screen:launch': 'screen:launch', 'screen:focus': 'screen:focus',
-  'screen:wait': 'screen:wait', 'screen:frame': 'screen:frame', 'file:open': 'file:open', 'mail:send': 'mail:send', 'vscode:open': 'vscode:open',
+  'screen:wait': 'screen:wait', 'screen:window': 'screen:window', 'screen:clipboard': 'screen:clipboard', 'screen:frame': 'screen:frame', 'file:open': 'file:open', 'mail:send': 'mail:send', 'vscode:open': 'vscode:open',
   'connected:save': 'connected:save', 'connected:remove': 'connected:remove', 'ocr:provision': 'ocr:provision',
   'paper:task:register': 'paper:task:register', 'paper:task:unregister': 'paper:task:unregister', 'paper:run:now': 'paper:run:now',
 };
@@ -224,7 +224,7 @@ const TRUSTED_ONLY_ACTIONS = new Set([
   'screen:cancel', 'screen:release', 'screen:lease:status',
   'paper:status', 'paper:config:get', 'paper:config:save', 'paper:schedule:set', 'program:check',
 ]);
-const SCREEN_APPROVAL_ACTION = /^screen:(look|click|type|key|scroll|drag|launch|focus|wait)$/;
+const SCREEN_APPROVAL_ACTION = /^screen:(look|click|type|key|scroll|drag|launch|focus|wait|window|clipboard)$/;
 const FRAME_SESSION_MS = 2 * 60 * 1000;
 
 function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, isTrustedSender, settings, paperTestOptions } = {}) {
@@ -306,6 +306,8 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
     },
     'screen:focus': (req) => screen.focus(req),
     'screen:wait': (req) => screen.wait(req),
+    'screen:window': (req) => screen.window(req),
+    'screen:clipboard': (req) => screen.clipboard(req),
     'screen:cancel': (req, e) => {
       if (typeof isTrustedSender === 'function' && !isTrustedSender(e)) throw new Error('Only the Atlantis window can cancel screen control.');
       if (req && typeof req === 'object' && hasTrustFields(req)) throw Object.assign(new Error('Screen requests may not include approved or enabled flags.'), { code: 'SCREEN_TRUST_FIELDS_FORBIDDEN' });

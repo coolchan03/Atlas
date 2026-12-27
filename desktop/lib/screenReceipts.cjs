@@ -17,7 +17,7 @@ const MAX_TEXT = 240;
 const SAFE_RESULT_KEYS = [
   'observationId', 'window', 'hwnd', 'protected', 'clicked', 'x', 'y', 'button', 'times', 'typed', 'pressed',
   'scrolled', 'fromX', 'fromY', 'toX', 'toY', 'launched', 'focused', 'app', 'seconds', 'foregroundVerified',
-  'observationRequired', 'leaseId',
+  'observationRequired', 'leaseId', 'action', 'width', 'height', 'argCount', 'length', 'truncated',
 ];
 
 function clip(value, max = MAX_TEXT) {
@@ -46,10 +46,10 @@ function sanitizeRequest(action, req) {
   const out = {};
   if (r.observationId !== undefined) out.observationId = clip(r.observationId, 80);
   if (r.leaseId !== undefined) out.leaseId = clip(r.leaseId, 128);
-  for (const key of ['element', 'x', 'y', 'fromX', 'fromY', 'toX', 'toY', 'times', 'window', 'seconds']) {
+  for (const key of ['element', 'x', 'y', 'width', 'height', 'fromX', 'fromY', 'toX', 'toY', 'times', 'window', 'seconds']) {
     if (r[key] !== undefined && r[key] !== null && r[key] !== '') out[key] = typeof r[key] === 'number' ? r[key] : clip(r[key], 40);
   }
-  for (const key of ['button', 'direction', 'double', 'combo', 'keys']) {
+  for (const key of ['button', 'direction', 'double', 'combo', 'keys', 'action', 'workingFolder']) {
     if (r[key] !== undefined && r[key] !== null && r[key] !== '') out[key] = redactText(r[key], 80);
   }
   if (r.text !== undefined && r.text !== null) out.text = { chars: String(r.text).length };

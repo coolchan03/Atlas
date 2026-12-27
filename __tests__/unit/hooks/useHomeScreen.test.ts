@@ -6,9 +6,9 @@
  * - handleDeleteConversation alert flow
  * - handleEjectAll (no-op, success, remote, error)
  * - handleSelectRemoteTextModel / handleUnloadRemoteTextModel
- * - handleSelectRemoteImageModel / handleUnloadRemoteImageModel
+ * - removed remote image picker handlers
  * - activeTextModel / activeImageModel computation
- * - remoteTextModels / remoteImageModels filtering
+ * - remoteTextModels filtering
  */
 
 import { renderHook, act } from '@testing-library/react-native';
@@ -274,30 +274,12 @@ describe('useHomeScreen', () => {
     });
   });
 
-  describe('handleSelectRemoteImageModel', () => {
-    it('calls setActiveRemoteImageModel', async () => {
+  describe('unsupported remote image-generation handlers', () => {
+    it('does not expose the removed remote image picker handlers', () => {
       const { result } = renderHook(() => useHomeScreen(mockNavigation));
-      const model = { id: 'img-1', serverId: 'server-1', name: 'Vision Model', capabilities: {} } as any;
-      await act(async () => { await result.current.handleSelectRemoteImageModel(model); });
-      expect(remoteServerManager.setActiveRemoteImageModel).toHaveBeenCalledWith('server-1', 'img-1');
-    });
-
-    it('shows error alert when setActiveRemoteImageModel fails', async () => {
-      (remoteServerManager.setActiveRemoteImageModel as jest.Mock).mockRejectedValueOnce(
-        new Error('Vision unavailable'),
-      );
-      const { result } = renderHook(() => useHomeScreen(mockNavigation));
-      const model = { id: 'img-1', serverId: 'server-1', name: 'Vision', capabilities: {} } as any;
-      await act(async () => { await result.current.handleSelectRemoteImageModel(model); });
-      expect(showAlert).toHaveBeenCalledWith('Error', expect.stringContaining('Vision unavailable'));
-    });
-  });
-
-  describe('handleUnloadRemoteImageModel', () => {
-    it('calls clearActiveRemoteModel', async () => {
-      const { result } = renderHook(() => useHomeScreen(mockNavigation));
-      await act(async () => { await result.current.handleUnloadRemoteImageModel(); });
-      expect(remoteServerManager.clearActiveRemoteModel).toHaveBeenCalled();
+      expect('remoteImageModels' in result.current).toBe(false);
+      expect('handleSelectRemoteImageModel' in result.current).toBe(false);
+      expect('handleUnloadRemoteImageModel' in result.current).toBe(false);
     });
   });
 
@@ -355,17 +337,6 @@ describe('useHomeScreen', () => {
     });
   });
 
-  describe('handleUnloadRemoteImageModel error path', () => {
-    it('shows error alert when clearActiveRemoteModel throws', async () => {
-      (remoteServerManager.clearActiveRemoteModel as jest.Mock).mockImplementationOnce(() => {
-        throw new Error('Clear failed');
-      });
-      const { result } = renderHook(() => useHomeScreen(mockNavigation));
-      await act(async () => { await result.current.handleUnloadRemoteImageModel(); });
-      expect(showAlert).toHaveBeenCalledWith('Error', 'Failed to disconnect remote model');
-    });
-  });
-
   // ==========================================================================
   // activeRemoteImageModel computation
   // ==========================================================================
@@ -384,8 +355,8 @@ describe('useHomeScreen', () => {
     });
   });
 
-  describe('remoteTextModels / remoteImageModels filtering', () => {
-    it('includes all remote models (including VL) in remoteTextModels', () => {
+  describe('remoteTextModels filtering', () => {
+    it('includes all remote models (including vision-language models) in remoteTextModels', () => {
       const textModel = { id: 't1', serverId: 's1', name: 'Text', capabilities: { supportsVision: false } } as any;
       const vlModel = { id: 'i1', serverId: 's1', name: 'Vision', capabilities: { supportsVision: true } } as any;
       (useRemoteServerStore as unknown as jest.Mock).mockImplementation((sel?: any) => { const st = {
@@ -396,15 +367,15 @@ describe('useHomeScreen', () => {
         activeServerId: null,
       }; return sel ? sel(st) : st; });
       const { result } = renderHook(() => useHomeScreen(mockNavigation));
-      // All remote models (including VL) go into remoteTextModels — remote image gen not supported
+      // All remote models (including vision-language models) go into remoteTextModels; remote image generation is unsupported.
       expect(result.current.remoteTextModels).toEqual([textModel, vlModel]);
-      expect(result.current.remoteImageModels).toEqual([]);
+      expect('remoteImageModels' in result.current).toBe(false);
     });
 
-    it('returns empty arrays when no servers', () => {
+    it('returns an empty list when there are no servers', () => {
       const { result } = renderHook(() => useHomeScreen(mockNavigation));
       expect(result.current.remoteTextModels).toEqual([]);
-      expect(result.current.remoteImageModels).toEqual([]);
+      expect('remoteImageModels' in result.current).toBe(false);
     });
   });
 });

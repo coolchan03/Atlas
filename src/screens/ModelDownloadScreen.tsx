@@ -71,7 +71,6 @@ const RecommendedModelCard: React.FC<RecommendedCardProps> = ({ model, recFile, 
     isCompatible={model.minRam <= totalRamGB && (!model.maxRam || totalRamGB <= model.maxRam)}
     isTrending={isTrending}
     supportsAcceleration={isAccelerableQuant(recFile.quantization)}
-    onPress={() => {}}
     onDownload={downloaded ? undefined : onDownload}
     onCancel={progress ? onCancel : undefined}
   />
@@ -112,7 +111,6 @@ const LiteRTModelCard: React.FC<LiteRTCardProps> = ({ file, index, curatedEntry,
     isCompatible={!fileExceedsBudget(file.size, totalRamGB) || curatedLiteRTDownloadWarning(file.name, file.size, totalRamGB) !== null}
     recommended={{ pillLabel: 'Recommended' }}
     supportsAcceleration
-    onPress={() => {}}
     onDownload={downloaded ? undefined : onDownload}
     onCancel={progress ? onCancel : undefined}
   />

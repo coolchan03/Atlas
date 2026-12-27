@@ -62,7 +62,7 @@ export const PROJECT_DEFAULT_TOOL_IDS = ['manage_document', 'list_files', 'remem
  * code and steps). Platform-only tools are filtered out when the model's tool list is built.
  */
 export const AGENT_MODE_TOOL_IDS: string[] = [
-  'screen_look', 'screen_launch', 'screen_focus', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag', 'email',
+  'screen_look', 'screen_launch', 'screen_focus', 'screen_window', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag', 'screen_clipboard', 'email',
   'run_shell', 'query_database', 'git_pull_request', 'open_in_vscode', 'clipboard_copy', 'share_text',
   'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_autofill', 'check_page',
   'run_code', 'run_checks', 'build_mini_app', 'create_web_page', 'coding_task', 'queue_for_approval',

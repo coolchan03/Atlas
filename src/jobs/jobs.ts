@@ -144,12 +144,20 @@ export function jobAlarms(jobs: Job[], now: number): JobAlarm[] {
   return out.sort((a, b) => a.at - b.at).slice(0, 30);
 }
 
-/** Text handed to the mock interview and resume roast as their notes. */
+/** Text handed to the mock interview and salary talk as their notes. */
 export function practiceNotes(job: Job, resume: string): string {
   return [
     `JOB: ${job.title} at ${job.company}`,
     `POSTING:\n${job.posting.slice(0, 6000)}`,
     job.companyBrief ? `ABOUT THE COMPANY:\n${job.companyBrief.slice(0, 2500)}` : '',
     resume.trim() ? `RESUME:\n${resume.slice(0, 8000)}` : '',
+  ].filter(Boolean).join('\n\n');
+}
+
+/** Extra job notes for Resume Roast. The posting, resume and cover letter come from the structured intake. */
+export function resumeRoastJobNotes(job: Job): string {
+  return [
+    job.companyBrief ? `ABOUT THE COMPANY:\n${job.companyBrief.slice(0, 2500)}` : '',
+    job.notes.trim() ? `JOB NOTES:\n${job.notes.slice(0, 1500)}` : '',
   ].filter(Boolean).join('\n\n');
 }

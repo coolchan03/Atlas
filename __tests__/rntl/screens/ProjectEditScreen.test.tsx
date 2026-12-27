@@ -19,9 +19,13 @@
  */
 
 import React from 'react';
+import { Alert, StyleSheet } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
+import { getTheme } from '../../../src/theme/useTheme';
 
 const mockGoBack = jest.fn();
+const mockDispatch = jest.fn();
+let mockBeforeRemoveListener: ((event: any) => void) | null = null;
 
 let mockRouteParams: any = { projectId: 'proj1' };
 
@@ -32,8 +36,12 @@ jest.mock('@react-navigation/native', () => {
     useNavigation: () => ({
       navigate: jest.fn(),
       goBack: mockGoBack,
+      dispatch: mockDispatch,
       setOptions: jest.fn(),
-      addListener: jest.fn(() => jest.fn()),
+      addListener: jest.fn((event: string, listener: any) => {
+        if (event === 'beforeRemove') mockBeforeRemoveListener = listener;
+        return jest.fn();
+      }),
     }),
     useRoute: () => ({
       params: mockRouteParams,
@@ -140,6 +148,7 @@ import { ProjectEditScreen } from '../../../src/screens/ProjectEditScreen';
 describe('ProjectEditScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockBeforeRemoveListener = null;
     mockRouteParams = { projectId: 'proj1' };
     mockGetProject.mockReturnValue(mockProject);
   });
@@ -384,10 +393,79 @@ describe('ProjectEditScreen', () => {
   // Cancel / Navigation
   // ============================================================================
   describe('navigation', () => {
-    it('calls goBack when Cancel is pressed', () => {
+    it('calls goBack without a prompt when Cancel is pressed on a clean form', () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
       const { getByText } = render(<ProjectEditScreen />);
       fireEvent.press(getByText('Cancel'));
+      expect(alert).not.toHaveBeenCalled();
       expect(mockGoBack).toHaveBeenCalled();
+      alert.mockRestore();
+    });
+
+    it('asks before closing a dirty form and stays when the person keeps editing', () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      const { getByDisplayValue, getByText } = render(<ProjectEditScreen />);
+      fireEvent.changeText(getByDisplayValue('Test Project'), 'Changed name');
+      fireEvent.press(getByText('Cancel'));
+      expect(alert).toHaveBeenCalledWith('Unsaved changes', expect.stringContaining('Changed name'), expect.anything());
+      expect(mockGoBack).not.toHaveBeenCalled();
+      alert.mockRestore();
+    });
+
+    it('closes when the person chooses Discard changes on Cancel', () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title: any, _message: any, buttons: any) => {
+        buttons?.find((button: any) => button.text === 'Discard changes')?.onPress?.();
+      });
+      const { getByDisplayValue, getByText } = render(<ProjectEditScreen />);
+      fireEvent.changeText(getByDisplayValue('Test Project'), 'Changed name');
+      fireEvent.press(getByText('Cancel'));
+      expect(alert).toHaveBeenCalled();
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      alert.mockRestore();
+    });
+
+    it('blocks back navigation when dirty and dispatches the action only after discard', () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title: any, _message: any, buttons: any) => {
+        buttons?.find((button: any) => button.text === 'Discard changes')?.onPress?.();
+      });
+      const { getByDisplayValue } = render(<ProjectEditScreen />);
+      fireEvent.changeText(getByDisplayValue('Test Project'), 'Changed name');
+      expect(mockBeforeRemoveListener).toBeTruthy();
+      const preventDefault = jest.fn();
+      mockBeforeRemoveListener!({ preventDefault, data: { action: { type: 'GO_BACK' } } });
+      expect(preventDefault).toHaveBeenCalled();
+      expect(alert).toHaveBeenCalledWith('Unsaved changes', expect.stringContaining('Leave anyway'), expect.anything());
+      expect(mockDispatch).toHaveBeenCalledWith({ type: 'GO_BACK' });
+      alert.mockRestore();
+    });
+
+    it('does not block back navigation on a clean form', () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      render(<ProjectEditScreen />);
+      expect(mockBeforeRemoveListener).toBeTruthy();
+      const preventDefault = jest.fn();
+      mockBeforeRemoveListener!({ preventDefault, data: { action: { type: 'GO_BACK' } } });
+      expect(preventDefault).not.toHaveBeenCalled();
+      expect(alert).not.toHaveBeenCalled();
+      alert.mockRestore();
+    });
+
+    it('saves edits without an unsaved prompt and then closes', () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      const { getByDisplayValue, getByText } = render(<ProjectEditScreen />);
+      fireEvent.changeText(getByDisplayValue('Test Project'), 'Saved name');
+      fireEvent.press(getByText('Save'));
+      expect(mockUpdateProject).toHaveBeenCalledWith('proj1', expect.objectContaining({ name: 'Saved name' }));
+      expect(mockGoBack).toHaveBeenCalled();
+      expect(alert).not.toHaveBeenCalled();
+      alert.mockRestore();
+    });
+
+    it('uses the readable primary text token on the PIN confirm button', () => {
+      const view = render(<ProjectEditScreen />);
+      fireEvent.press(view.getByText('Encrypt project settings with a PIN'));
+      expect(view.getByLabelText('Confirm PIN')).toBeTruthy();
+      expect(StyleSheet.flatten(view.getByText('Confirm').props.style).color).toBe(getTheme('light').colors.onPrimary);
     });
   });
 });

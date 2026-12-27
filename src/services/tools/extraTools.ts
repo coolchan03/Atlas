@@ -61,7 +61,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
 export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
-  { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen (numbered controls, screen text and a screenshot a vision model can see), click, type, press keys, scroll and drag. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_launch', 'screen_focus', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag'] },
+  { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen (numbered controls, screen text and a screenshot a vision model can see), click, type, press keys (including Win shortcuts and volume/media keys), scroll, drag, open apps with arguments, control windows, and read or set the clipboard. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_launch', 'screen_focus', 'screen_window', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag', 'screen_clipboard'] },
   { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code (Windows app) and read Vercel deploy status (read only)', tools: ['open_in_vscode', 'vercel_status'] },
   { id: 'reverse', label: 'Reverse engineering', hint: 'Coding mode helpers: read API calls from a HAR file, decode tokens, turn JSON into types, identify a file from its header, and on Windows capture a site\'s API to a client with reverse-api-engineer (asks first). Coder chats always include both', tools: ['reverse_engineer', 'capture_api'] },
   { id: 'searchcode', label: 'Search code', hint: 'Finds a name or message in the project files, like grep (reads only)', tools: ['search_code'] },
@@ -90,15 +90,17 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
 
 /** When each tool is worth sending with a message (relevantTools.ts). */
 export const EXTRA_TRIGGERS: Record<string, RegExp> = {
-  screen_look: /\b(screen|window|click|press|button|desktop|app on (my|the) (pc|computer)|open .{0,30}(app|program|settings)|what('s| is) (open|on))\b/i,
-  screen_launch: /\b(open|start|launch) .{0,40}\b(app|program|notepad|calculator|explorer|edge|chrome|folder|file|website|link)\b|\b(notepad|calculator|explorer)\b/i,
+  screen_look: /\b(screen|window|desktop|taskbar|tray|click|press|button|type|enter|scroll|drag|slider|minimi[sz]e|maximi[sz]e|restore|resize|close|clipboard|copy|paste|cut|volume|mute|play|pause|media|shortcut|ctrl|alt|win|windows key|keyboard)\b|\b(open|start|launch)\b.{0,40}\b(app|program|notepad|calculator|explorer|edge|chrome|folder|file|website|link)\b|\bwhat('s| is) (open|on)\b/i,
+  screen_launch: /\b(open|start|launch) .{0,40}\b(app|program|notepad|calculator|explorer|edge|chrome|folder|file|website|link)\b|\b(notepad|calculator|explorer)\b|\b(working folder|command line arguments?|arguments?|args?)\b/i,
   screen_focus: /\b(switch|focus|go|bring) .{0,30}\b(window|app)\b|\bopen windows?\b/i,
+  screen_window: /\b(minimi[sz]e|maximi[sz]e|restore|resize|set[- ]bounds|move)\b.{0,40}\b(window|app|it|this)\b|\b(window|app)\b.{0,40}\b(minimi[sz]e|maximi[sz]e|restore|close|resize|move)\b|\bclose\b.{0,30}\b(window|app)\b/i,
   screen_wait: /\b(wait|give it) .{0,20}(seconds?|load|open)|still loading|finish(ed)? opening\b/i,
   screen_click: /\b(screen|window|click|press|button|desktop)\b/i,
   screen_type: /\b(type|enter|fill|write) .{0,40}\b(in|into)\b|\bscreen\b/i,
-  screen_key: /\b(press|shortcut|ctrl|alt|enter|tab|escape|key)\b/i,
+  screen_key: /\b(press|shortcut|ctrl|alt|win|windows key|enter|tab|escape|key|keys|volume|volumedown|volumeup|mute|unmute|play|pause|next track|previous track|media)\b/i,
   screen_scroll: /\b(scroll|wheel|down the page|up the page)\b/i,
   screen_drag: /\b(drag|slider|move .{0,30} (window|to)|resize)\b/i,
+  screen_clipboard: /\b(clipboard|copy|paste|cut)\b/i,
   open_in_vscode: /\b(vs ?code|visual studio code|open .{0,30}(editor|file|line))\b/i,
   vercel_status: /\b(vercel|deploy(ed|ment|ments|s)?|preview url|production build)\b/i,
   reverse_engineer: /\b(reverse[- ]?engineer\w*|har file|\.har\b|api (calls|endpoints)|endpoints|jwt|decode|base64|hex|json (to )?types?|typescript types?|what (kind of )?file|magic bytes|strings in)\b/i,

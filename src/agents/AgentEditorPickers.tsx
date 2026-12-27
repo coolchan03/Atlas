@@ -9,11 +9,17 @@ import { AVAILABLE_TOOLS } from '../services/tools/registry';
 import { toolOfferedHere } from '../services/tools/shellTool';
 import { isToolKeyReady, toolKeyRequirement, useToolKeyState } from '../services/tools/toolCredentials';
 import { useSkills } from '../skills/skillsStore';
+import { BUNDLED_PACKS, findCuratedSkill } from '../skills/catalog';
 import { buildSkillPicker, buildToolPicker, editorSkills, type SkillPickerItem, type ToolPickerItem } from './agentEditorData';
 
 interface ToolsProps { tools: string[]; onChange: (tools: string[]) => void }
 
 type PickerStyles = ReturnType<typeof createStyles>;
+
+function packSourceLabel(packTitle: string, source?: string): string {
+  const suffix = source ? ` (${source})` : '';
+  return `Bundled pack: ${packTitle}${suffix}`;
+}
 
 /** One plain link that opens the real page where the person gets a missing key. */
 function KeyLink({ url, label, colors, styles, testID }: { url: string; label: string; colors: ThemeColors; styles: PickerStyles; testID: string }) {
@@ -166,6 +172,11 @@ function SkillRow({ item, onToggle }: { item: SkillPickerItem; onToggle: (value:
         </View>
         <Text style={styles.rowMeta} numberOfLines={2}>{item.description}</Text>
         <Text style={styles.rowMeta}>{`${item.version} | ${item.statusLabel}`}</Text>
+        {item.packTitle && (
+          <Text style={styles.rowMeta} numberOfLines={2} testID={`agent-skill-pack-${item.name}`}>
+            {packSourceLabel(item.packTitle, item.source)}
+          </Text>
+        )}
         <Text style={styles.rowMeta}>{`Test state: ${item.testState}`}</Text>
         {item.blocked && (
           <View style={styles.keyBox}>
@@ -202,7 +213,10 @@ export function AgentSkillsSection({ skills, onChange, visible = true }: SkillsP
   const styles = useThemedStyles(createStyles);
   const installed = useSkills((state) => state.skills);
   const [search, setSearch] = useState('');
-  const all = useMemo(() => editorSkills(installed), [installed]);
+  // Keep the first render light: load the curated library at once. Load the 20 MB pack data only when
+  // searching, or when this agent already has a bundled pack skill that is not installed.
+  const needsPacks = search.trim().length > 0 || skills.some((name) => !installed.some((s) => s.name === name) && !findCuratedSkill(name));
+  const all = useMemo(() => editorSkills(installed, { includePacks: needsPacks }), [installed, needsPacks]);
   const items = useMemo(() => buildSkillPicker({ installed: all.installed, library: all.library, assigned: skills, query: search }), [all, skills, search]);
   if (!visible) return null;
   const shown = items.slice(0, 40);
@@ -214,7 +228,7 @@ export function AgentSkillsSection({ skills, onChange, visible = true }: SkillsP
   return (
     <View>
       <Text style={styles.label}>Skills</Text>
-      <Text style={styles.hint}>Skills change how the model thinks and writes. They do not add new abilities; tools add outside abilities. Assigned skills apply when matching; blocked skills stay off until their missing setup exists. {`${skills.length} assigned.`}</Text>
+      <Text style={styles.hint}>Skills change how the model thinks and writes. They do not add new abilities; tools add outside abilities. Assigned skills apply when matching; blocked skills stay off until their missing setup exists. {`${skills.length} assigned.`} Type in the search box to search all {BUNDLED_PACKS.length} bundled skill packs.</Text>
       <TextInput
         style={styles.input}
         value={search}

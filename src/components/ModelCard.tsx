@@ -67,6 +67,11 @@ interface ModelCardProps {
   };
 }
 
+/** Accessibility props for an optional card press target. */
+function cardPressProps(onPress: (() => void) | undefined, name: string) {
+  return onPress ? { accessible: true, accessibilityRole: 'button' as const, accessibilityLabel: `Open ${name}` } : {};
+}
+
 function resolveQuantInfo(file?: ModelFile, downloadedModel?: DownloadedModel) {
   const quant = file?.quantization ?? downloadedModel?.quantization;
   return quant ? (QUANTIZATION_INFO[quant] ?? null) : null;
@@ -222,6 +227,7 @@ export const ModelCard: React.FC<ModelCardProps> = ({
       onPress={onPress}
       activeOpacity={0.7}
       disabled={!onPress}
+      {...cardPressProps(onPress, model.name)}
       testID={testID}
     >
 <View style={styles.cardRow}>

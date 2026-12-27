@@ -13,8 +13,10 @@ jest.mock('../../src/services/tools/webSearchProviders', () => ({
 
 const prompts: string[] = [];
 jest.mock('../../src/roundtable/localModel', () => ({
-  defaultRoundtableModel: () => 'test-model',
-  createLocalRoundtable: () => ({
+  roundtableModelInfo: () => ({ mode: 'local', name: 'Test model', id: 'test-model' }),
+  roundtableModelNote: () => 'Test model note.',
+  createRoundtable: () => ({
+    mode: 'local',
     ask: async (_system: string, user: string) => { prompts.push(user); return 'Panel reply from the local model.'; },
     useModel: async () => undefined, modelUsed: () => 'test-model', restore: async () => undefined,
   }),

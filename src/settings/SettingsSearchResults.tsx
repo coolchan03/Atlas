@@ -30,7 +30,7 @@ export const SettingsSearchResults: React.FC<{ query: string; onOpen: (screen: s
   return (
     <View testID="settings-results" style={styles.wrap}>
       {shownPages.map((p) => row({ key: `page-${p.screen}-${p.title}`, icon: p.icon, title: p.title, sub: p.desc, onPress: () => onOpen(p.screen, p.params) }))}
-      {shownSettings.map((s) => row({ key: `setting-${s.route}-${s.label}`, icon: 'toggle-right', title: s.label, sub: `On ${s.page}`, onPress: () => onOpen(s.route) }))}
+      {shownSettings.map((s) => row({ key: `setting-${s.route}-${s.label}`, icon: 'toggle-right', title: s.label, sub: `On ${s.page}`, onPress: () => (s.params ? onOpen(s.route, s.params) : onOpen(s.route)) }))}
     </View>
   );
 };

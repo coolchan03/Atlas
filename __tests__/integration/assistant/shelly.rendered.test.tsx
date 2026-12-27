@@ -37,6 +37,28 @@ describe('Shelly in the empty chat and the assistant card', () => {
     expect(screen.getByText("Hi, I'm Shelly, your assistant.")).toBeTruthy();
     expect(screen.getByText('Start a Conversation')).toBeTruthy();
     expect(screen.getByText(/begin chatting with Phi-3-Mini/)).toBeTruthy();
+    expect(screen.getByText(/This chat runs on this device/)).toBeTruthy();
+    expect(screen.queryByText(/completely private/)).toBeNull();
+  });
+
+  it('says when a remote model sends messages to its server', () => {
+    const theme = getTheme('light');
+    const styles = createStyles(theme.colors, theme.shadows);
+    const screen = render(
+      <NavigationContainer>
+        <EmptyChat
+          styles={styles as any}
+          colors={theme.colors as any}
+          activeModel={null}
+          activeModelName="Remote model"
+          activeProject={{ name: 'Book' }}
+          setShowProjectSelector={jest.fn()}
+          isRemote
+        />
+      </NavigationContainer>
+    );
+    expect(screen.getByText(/uses a remote model/)).toBeTruthy();
+    expect(screen.getByText(/sent to the remote server/)).toBeTruthy();
   });
 
   it('shows a Meet Shelly welcome card and lets the person open Help or dismiss it', () => {

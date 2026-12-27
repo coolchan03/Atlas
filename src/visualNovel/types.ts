@@ -55,8 +55,21 @@ export interface VisualNovelQuestion {
 export interface LessonSource {
   title: string;
   note: string;
-  /** Built-in lessons are authored for Atlas, not copied from a paid bank. */
-  license: 'original';
+  /** Built-in lessons are authored for Atlas. Imported lessons come from the person's own file or notes. */
+  license: 'original' | 'imported' | 'user';
+  /** Short excerpt of an imported material, used to ground an optional AI scene without sending the whole file. */
+  excerpt?: string;
+}
+
+/** A file or pasted notes the person added for story lessons. Kept on this device only. */
+export interface ImportedMaterial {
+  id: string;
+  title: string;
+  sourceName: string;
+  text: string;
+  license: 'imported' | 'user';
+  createdAt: number;
+  lessonId: string;
 }
 
 export interface VisualNovelLesson {

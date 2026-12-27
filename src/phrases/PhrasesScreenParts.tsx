@@ -4,7 +4,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOp
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { SPACING, TYPOGRAPHY, FONT_SIZE } from '../constants';
-import { ON_COLOR } from '../design/hues';
+import { bestOnPrimary } from '../theme/palettes';
 import { PHRASE_LANGUAGES } from './data';
 import { PHRASE_CATEGORIES, type PhraseCategoryId, type PhraseCategoryMeta, type PhraseEntry } from './catalog';
 import type { AiPhrase } from './aiPhrases';
@@ -32,7 +32,7 @@ export const LanguageChips: React.FC<{ code: string; onPick: (code: string) => v
         <TouchableOpacity key={l.code} testID={`phrase-lang-${l.code}`} accessibilityRole="button" accessibilityLabel={`${l.name} phrases`}
           accessibilityState={{ selected: on }} onPress={() => onPick(l.code)}
           style={[styles.chip, touch, { backgroundColor: on ? accent : colors.surface, borderColor: on ? accent : colors.border }]}>
-          <Text style={[styles.chipText, { color: on ? ON_COLOR : colors.text }]}>{l.name} · {l.native}</Text>
+          <Text style={[styles.chipText, { color: on ? bestOnPrimary(accent) : colors.text }]}>{l.name} · {l.native}</Text>
         </TouchableOpacity>
       );
     })}
@@ -64,16 +64,16 @@ export const CategoryChips: React.FC<{ category: PhraseCategoryId | 'all'; onPic
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow} testID="phrase-categories">
     <TouchableOpacity testID="phrase-cat-all" accessibilityRole="button" accessibilityLabel="All situations" accessibilityState={{ selected: category === 'all' }}
       onPress={() => onPick('all')} style={[styles.catChip, touch, { backgroundColor: category === 'all' ? accent : colors.surface, borderColor: category === 'all' ? accent : colors.border }]}>
-      <Icon name="grid" size={16} color={category === 'all' ? ON_COLOR : colors.textSecondary} />
-      <Text style={[styles.chipText, { color: category === 'all' ? ON_COLOR : colors.text }]}>All</Text>
+      <Icon name="grid" size={16} color={category === 'all' ? bestOnPrimary(accent) : colors.textSecondary} />
+      <Text style={[styles.chipText, { color: category === 'all' ? bestOnPrimary(accent) : colors.text }]}>All</Text>
     </TouchableOpacity>
     {PHRASE_CATEGORIES.map((c) => {
       const on = category === c.id;
       return (
         <TouchableOpacity key={c.id} testID={`phrase-cat-${c.id}`} accessibilityRole="button" accessibilityLabel={`${c.label} phrases`} accessibilityState={{ selected: on }}
           onPress={() => onPick(c.id)} style={[styles.catChip, touch, { backgroundColor: on ? accent : colors.surface, borderColor: on ? accent : colors.border }]}>
-          <Icon name={c.icon} size={16} color={on ? ON_COLOR : colors.textSecondary} />
-          <Text style={[styles.chipText, { color: on ? ON_COLOR : colors.text }]}>{c.label}</Text>
+          <Icon name={c.icon} size={16} color={on ? bestOnPrimary(accent) : colors.textSecondary} />
+          <Text style={[styles.chipText, { color: on ? bestOnPrimary(accent) : colors.text }]}>{c.label}</Text>
         </TouchableOpacity>
       );
     })}
@@ -110,7 +110,7 @@ export const PhraseBigView: React.FC<{
       <View style={styles.bigActions}>
         <TouchableOpacity style={[styles.primaryBtn, touch, { backgroundColor: accent }]} onPress={onPlay}
           accessibilityRole="button" accessibilityLabel={`Play in ${langName}`} testID="phrase-big-play">
-          <Icon name="volume-2" size={22} color={ON_COLOR} /><Text style={styles.primaryBtnText}>Play</Text>
+          <Icon name="volume-2" size={22} color={bestOnPrimary(accent)} /><Text style={[styles.primaryBtnText, { color: bestOnPrimary(accent) }]}>Play</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.secondaryBtn, touch, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={onBack}
           accessibilityRole="button" accessibilityLabel="Back" testID="phrase-big-back">
@@ -145,8 +145,8 @@ export const AiPanel: React.FC<{
       <View style={styles.buttonRow}>
         <TouchableOpacity style={[styles.primaryBtn, touch, { backgroundColor: accent }, disabled && styles.disabled]} onPress={onGenerate} disabled={disabled}
           accessibilityRole="button" accessibilityLabel="Generate with AI" accessibilityState={{ disabled }} testID="phrase-ai-go">
-          {busy ? <ActivityIndicator size="small" color={ON_COLOR} /> : <Icon name="zap" size={18} color={ON_COLOR} />}
-          <Text style={styles.primaryBtnText}>{busy ? 'Translating…' : 'Generate with AI'}</Text>
+          {busy ? <ActivityIndicator size="small" color={bestOnPrimary(accent)} /> : <Icon name="zap" size={18} color={bestOnPrimary(accent)} />}
+          <Text style={[styles.primaryBtnText, { color: bestOnPrimary(accent) }]}>{busy ? 'Translating…' : 'Generate with AI'}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.secondaryBtn, touch, { backgroundColor: colors.background, borderColor: colors.border }]} onPress={onClose}
           accessibilityRole="button" accessibilityLabel="Hide AI translation" testID="phrase-ai-close">
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: SPACING.md, minHeight: 48, ...TYPOGRAPHY.body },
   primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.xs, borderRadius: 24, paddingHorizontal: SPACING.lg },
   disabled: { opacity: 0.5 },
-  primaryBtnText: { ...TYPOGRAPHY.body, color: ON_COLOR },
+  primaryBtnText: { ...TYPOGRAPHY.body },
   secondaryBtn: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 24, paddingHorizontal: SPACING.lg },
   secondaryBtnText: { ...TYPOGRAPHY.body },
   errorText: { ...TYPOGRAPHY.bodySmall },

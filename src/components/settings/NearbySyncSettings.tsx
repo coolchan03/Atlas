@@ -119,12 +119,12 @@ export function NearbySyncSettings() {
           <Text testID="nearby-pairing-check-code" style={[styles.subtitle, { color: colors.primary }]}>{`Code: ${status.pairingCheck.code}`}</Text>
           <Text style={[styles.note, { color: colors.textSecondary }]}>Confirm only if the other phone shows this same code.</Text>
           <Pressable testID="nearby-pairing-confirm" style={[styles.button, { backgroundColor: colors.primary }]} onPress={() => nearbySync.answerPairing(true)}>
-            <Text style={styles.buttonText}>Codes match</Text>
+            <Text style={[styles.buttonText, { color: colors.onPrimary ?? ON_COLOR }]}>Codes match</Text>
           </Pressable>
           <Pressable testID="nearby-pairing-cancel" onPress={() => nearbySync.answerPairing(false)}><Text style={{ color: colors.primary }}>Cancel</Text></Pressable>
         </View>}
         <Pressable testID="nearby-pair-button" style={[styles.button, { backgroundColor: colors.primary }]} disabled={working} onPress={onInvite}>
-          <Text style={styles.buttonText}>Show pairing QR code</Text>
+          <Text style={[styles.buttonText, { color: colors.onPrimary ?? ON_COLOR }]}>Show pairing QR code</Text>
         </Pressable>
         {invitation ? <View style={styles.qrWrapper}>
           <Text testID="nearby-pairing-code" accessibilityLabel={`Pairing code ${pairingCodeFor(invitation)}`}>{`Code: ${pairingCodeFor(invitation)}`}</Text>
@@ -137,7 +137,7 @@ export function NearbySyncSettings() {
         </View> : null}
         {qrScanAvailable && (
           <Pressable testID="nearby-scan-button" style={[styles.button, { backgroundColor: colors.primary }]} disabled={working} onPress={onScan}>
-            <Text style={styles.buttonText}>Scan the other device's code</Text>
+            <Text style={[styles.buttonText, { color: colors.onPrimary ?? ON_COLOR }]}>Scan the other device's code</Text>
           </Pressable>
         )}
         <TextInput testID="nearby-pair-link" value={paste} onChangeText={setPaste}
@@ -146,7 +146,7 @@ export function NearbySyncSettings() {
           style={[styles.input, { borderColor: colors.border, color: colors.text }]} />
         <Pressable testID="nearby-join-button" disabled={working || paste.length === 0}
           onPress={() => onPair(paste)} style={[styles.button, { backgroundColor: colors.primary }]}>
-          <Text style={styles.buttonText}>Pair from link</Text>
+          <Text style={[styles.buttonText, { color: colors.onPrimary ?? ON_COLOR }]}>Pair from link</Text>
         </Pressable>
         <Text style={[styles.subtitle, { color: colors.text }]}>Trusted devices</Text>
         {status.peers.length === 0 && <EmptyState icon="smartphone" title="No devices paired yet" body="Tap Pair a phone below, then enter the code on the other phone to sync chats and settings." />}

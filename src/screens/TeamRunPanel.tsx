@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, ActivityIndicator } from 'reac
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useTeamStore, type TeamRunRecord } from '../teams/store';
 import { isTeamRunRunning, resumeTeamInProject, runTeamInProject, stopTeamRun } from '../teams/runner';
 import type { Team, TeamDeliverable, TeamPhase, WorkstreamSummary } from '../teams/types';
@@ -80,7 +81,8 @@ function RunHeader({ team, run, styles, leader, busy, interrupted, paused, runni
 
 function PanelButton({ testID, label, styles, onPress, disabled }: { testID: string; label: string; styles: PanelStyles; onPress: () => void; disabled?: boolean }) {
   return (
-    <TouchableOpacity testID={testID} onPress={onPress} disabled={disabled} style={styles.actionBtn}>
+    <TouchableOpacity testID={testID} onPress={onPress} disabled={disabled} style={styles.actionBtn}
+      accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }}>
       <Text style={styles.actionText}>{label}</Text>
     </TouchableOpacity>
   );
@@ -223,8 +225,9 @@ export const TeamRunPanel: React.FC<{ team: Team }> = ({ team }) => {
   return (
     <View>
       <Text style={styles.section}>Run</Text>
-      <TextInput testID="team-task" style={[styles.input, styles.multi]} multiline value={task} onChangeText={setTask} placeholder="What should the writer produce?" placeholderTextColor={colors.textMuted} />
-      <TouchableOpacity testID="team-run" onPress={start} disabled={running || !task.trim()} style={[styles.runBtn, (running || !task.trim()) && styles.disabled]}>
+      <TextInput testID="team-task" style={[styles.input, styles.multi]} multiline value={task} onChangeText={setTask} placeholder="What should the writer produce?" placeholderTextColor={colors.textMuted} accessibilityLabel="What should the team produce?" />
+      <TouchableOpacity testID="team-run" onPress={start} disabled={running || !task.trim()} style={[styles.runBtn, (running || !task.trim()) && styles.disabled]}
+        accessibilityRole="button" accessibilityLabel={running ? 'Team run in progress' : 'Run team'} accessibilityState={{ disabled: running || !task.trim(), busy: running }}>
         {running ? <ActivityIndicator color={colors.primary} /> : <Text style={styles.runText}>Run team</Text>}
       </TouchableOpacity>
       {error && <ErrorState message={String(error)} />}
@@ -248,7 +251,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   section: { ...TYPOGRAPHY.h2, color: colors.text, marginTop: SPACING.lg, marginBottom: SPACING.sm },
   input: { ...TYPOGRAPHY.body, color: colors.text, backgroundColor: colors.surface, borderRadius: 8, borderWidth: 1, borderColor: colors.border, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.sm },
   multi: { minHeight: 70, textAlignVertical: 'top' as const },
-  runBtn: { backgroundColor: colors.primary, borderRadius: 8, alignItems: 'center' as const, paddingVertical: SPACING.md },
+  runBtn: { backgroundColor: colors.primary, borderRadius: 8, alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: SIZES.touchTarget, paddingVertical: SPACING.md },
   disabled: { opacity: 0.5 },
   runText: { ...TYPOGRAPHY.body, color: colors.background },
   verdict: { ...TYPOGRAPHY.body, color: colors.text, marginTop: SPACING.md },
@@ -259,6 +262,6 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   deliverableText: { ...TYPOGRAPHY.bodySmall, color: colors.text, marginTop: SPACING.sm },
   meta: { ...TYPOGRAPHY.metaSmall, color: colors.textMuted, marginTop: 4 },
   row: { flexDirection: 'row' as const, gap: SPACING.sm, marginTop: SPACING.sm },
-  actionBtn: { borderWidth: 1, borderColor: colors.primary, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs },
+  actionBtn: { borderWidth: 1, borderColor: colors.primary, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
   actionText: { ...TYPOGRAPHY.bodySmall, color: colors.primary },
 });

@@ -381,7 +381,7 @@ export const EmptyChat: React.FC<{
       <Text style={styles.privacyText}>
         {isRemote
           ? 'This conversation uses a remote model. Your messages will be sent to the remote server.'
-          : 'This conversation is completely private. All processing happens on your device.'}
+          : 'This chat runs on this device. Messages leave the device only if you use a remote model or an online tool.'}
       </Text>
     </AnimatedEntry>
     <TryAsks />

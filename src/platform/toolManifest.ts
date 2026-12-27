@@ -102,8 +102,8 @@ const GROUPS: Array<[string[], ToolDependencyManifest]> = [
     entry('windows-desktop', { operations: ['desktop-tools'], host: 'desktop-ext', note: 'Windows app only; uses the trusted desktop helper bridge.' })],
   [['ssh_hosts', 'ssh_exec', 'ssh_transfer', 'git_pull_request', 'capture_api'],
     entry('windows-shell', { operations: ['desktop-tools'], host: 'desktop-shell', note: 'Windows app only; uses the trusted desktop shell bridge.' })],
-  [['screen_look', 'screen_launch', 'screen_focus', 'screen_wait', 'screen_click', 'screen_type', 'screen_key',
-    'screen_scroll', 'screen_drag'], entry('windows-screen', { operations: ['screen-control'], host: 'desktop-screen', permissions: ['screen-control'], note: 'Windows app only; screen control must be on and every action asks first.' })],
+  [['screen_look', 'screen_launch', 'screen_focus', 'screen_window', 'screen_wait', 'screen_click', 'screen_type', 'screen_key',
+    'screen_scroll', 'screen_drag', 'screen_clipboard'], entry('windows-screen', { operations: ['screen-control'], host: 'desktop-screen', permissions: ['screen-control'], note: 'Windows app only; screen control must be on and every action asks first.' })],
   [['design_canvas_widget', 'canvas_widget_show', 'open_widget'], entry('in-app', { storage: ['local'], optionalDependencies: ['op:in-app-widgets'], note: 'In-app widget studio works everywhere; home-screen placement needs Android.' })],
 ];
 

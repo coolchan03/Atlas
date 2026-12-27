@@ -13,7 +13,8 @@ import { useAboutMe } from '../stores/aboutMeStore';
 import { useResumeFiles } from '../resume/resumeStore';
 import { draftTailoredResume, rewrittenTitle, saveRewrittenResume } from '../resume/tailorResume';
 import type { ResumeKind } from '../resume/resumeStore';
-import { JOB_STAGES, practiceNotes, type Job } from './jobs';
+import { JOB_STAGES, practiceNotes, resumeRoastJobNotes, type Job } from './jobs';
+import { resumeRoastSeedFromJob } from '../roundtable/resumeRoast';
 import { buildIntroDraft } from './outreachDraft';
 import { useJobs } from './jobStore';
 import { researchCompany, writeCoverLetter } from './jobWriting';
@@ -70,7 +71,18 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
     update(job.id, { coverLetter: await writeCoverLetter(job, resume.text, name ?? '') });
     return 'Cover letter drafted below. Copy it, then fill in anything in [brackets] before you send it.';
   }));
-  const practise = (formatId: string) => nav.navigate('Roundtable', { formatId, topic: `${job.title} at ${job.company}`, notes: practiceNotes(job, resume?.text ?? '') });
+  const practise = (formatId: string) => {
+    const base = { formatId, topic: `${job.title} at ${job.company}` };
+    if (formatId === 'resume-roast') {
+      nav.navigate('Roundtable', {
+        ...base,
+        notes: resumeRoastJobNotes(job),
+        resumeRoastSeed: resumeRoastSeedFromJob(job, resume?.id ?? ''),
+      });
+      return;
+    }
+    nav.navigate('Roundtable', { ...base, notes: practiceNotes(job, resume?.text ?? '') });
+  };
   const openPosting = async () => {
     if (!job.link) return;
     setBusy('open'); setNote(null);

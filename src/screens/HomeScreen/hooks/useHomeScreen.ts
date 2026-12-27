@@ -95,8 +95,6 @@ export const useHomeScreen = (navigation: HomeScreenNavigationProp) => {
   const {
     handleSelectRemoteTextModel,
     handleUnloadRemoteTextModel,
-    handleSelectRemoteImageModel,
-    handleUnloadRemoteImageModel,
   } = useRemoteModelHandlers({ activeModelId, setPickerType, setLoadingState, setAlertState });
 
   // Mount-only: the functions are read as they were at mount, not re-run on every render.
@@ -216,10 +214,8 @@ export const useHomeScreen = (navigation: HomeScreenNavigationProp) => {
     remoteDiscoveredModels[server.id] || []
   );
 
-  // Remote image generation models — Ollama/LM Studio don't serve image gen models,
-  // so this is intentionally empty. Vision-language models belong in remoteTextModels.
-  const remoteImageModels: RemoteModel[] = [];
-
+  // Remote image generation models are not supported (Ollama/LM Studio serve no image-generation models).
+  // Vision-language models belong in remoteTextModels, so there is no remote image picker.
   return {
     pickerType,
     setPickerType,
@@ -239,7 +235,6 @@ export const useHomeScreen = (navigation: HomeScreenNavigationProp) => {
     recentConversations,
     // Remote model state
     remoteTextModels,
-    remoteImageModels,
     activeRemoteTextModelId,
     activeRemoteImageModelId,
     handleSelectTextModel,
@@ -249,8 +244,6 @@ export const useHomeScreen = (navigation: HomeScreenNavigationProp) => {
     // Remote model handlers
     handleSelectRemoteTextModel,
     handleUnloadRemoteTextModel,
-    handleSelectRemoteImageModel,
-    handleUnloadRemoteImageModel,
     handleEjectAll,
     startNewChat,
     continueChat,

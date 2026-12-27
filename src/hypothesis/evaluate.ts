@@ -16,7 +16,7 @@ import type {
 import { renderReport } from './report';
 
 export const ENGINE_VERSION = '1.0.0';
-export const APP_VERSION = '0.0.606';
+export const APP_VERSION = '0.0.607';
 const MIN_SPLIT_ROWS = 2;
 
 export interface SeriesInput { dataset: ParsedDataset; config: EvalConfig; baseline: EvalConfig['baseline'] }

@@ -25,6 +25,14 @@ const cancelledError = () => screenLease.screenError('SCREEN_CANCELLED', CANCELL
 const LOOK_MAX_AGE_MS = 10 * 1000;
 const MAX_TYPE = 2000;
 const MAX_ELEMENTS = 150;
+const MAX_CLIPBOARD = 20000;
+const MAX_LAUNCH_ARGS = 20;
+const MAX_ARG_LENGTH = 500;
+const MAX_FOLDER_LENGTH = 500;
+const MIN_WINDOW_WIDTH = 200;
+const MIN_WINDOW_HEIGHT = 120;
+const MAX_WINDOW_DIMENSION = 10000;
+const WINDOW_ACTIONS = new Set(['minimize', 'maximize', 'restore', 'close', 'move', 'resize', 'set-bounds']);
 const HOST_APPROVAL = Symbol('atlas.screen.hostApproval');
 const STALE_LOOK_ERROR = 'The last look is more than 10 seconds old. Look at the screen again first.';
 const INTERACTIVE_TYPES = new Set(['Button', 'MenuItem', 'ListItem', 'Tab', 'TabItem', 'Hyperlink', 'Edit', 'ComboBox', 'CheckBox', 'RadioButton', 'Slider', 'SplitButton', 'TreeItem', 'DataItem']);
@@ -89,6 +97,9 @@ public class AtlasM {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int n);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
@@ -147,6 +158,7 @@ if ($a.display -and ($a.x -lt [int]$a.display.x -or $a.y -lt [int]$a.display.y -
 Start-Sleep -Milliseconds 60
 $down = 0x02; $up = 0x04
 if ($a.button -eq 'right') { $down = 0x08; $up = 0x10 }
+if ($a.button -eq 'middle') { $down = 0x20; $up = 0x40 }
 for ($i = 0; $i -lt [int]$a.times; $i++) { [AtlasM]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); [AtlasM]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
 '{"ok":true}'`;
 
@@ -194,9 +206,42 @@ Start-Sleep -Milliseconds 80
 [AtlasM]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
 '{"ok":true}'`;
 
-/** Opens an app, file, folder or web address with the Windows default handler. No arguments are passed. */
+/** Opens an app, file, folder or web address with the Windows default handler, with optional arguments and folder. */
 const LAUNCH_SCRIPT = `$a = $env:ATLAS_ARG | ConvertFrom-Json
-Start-Process -FilePath ([string]$a.target)
+$p = @{ FilePath = [string]$a.target }
+if ($a.argumentList) { $p['ArgumentList'] = [string]$a.argumentList }
+if ($a.workingFolder) {
+  if (-not (Test-Path -LiteralPath ([string]$a.workingFolder) -PathType Container)) { throw 'The working folder does not exist.' }
+  $p['WorkingDirectory'] = [string]$a.workingFolder
+}
+Start-Process @p
+'{"ok":true}'`;
+
+/** Minimizes, maximizes, restores, closes or moves/resizes a window after a fresh look. */
+const WINDOW_SCRIPT = `${DPI}
+$a = $env:ATLAS_ARG | ConvertFrom-Json
+$vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+if ($a.screen -and (($vs.X -ne [int]$a.screen.x) -or ($vs.Y -ne [int]$a.screen.y) -or ($vs.Width -ne [int]$a.screen.w) -or ($vs.Height -ne [int]$a.screen.h))) { throw 'The screen layout changed since the last look. Look at the screen again first.' }
+if ($a.foregroundHwnd -and ([int64][AtlasM]::GetForegroundWindow() -ne [int64]$a.foregroundHwnd)) { throw 'The active window changed since the last look. Look at the screen again first.' }
+$h = [IntPtr]([int64]$a.hwnd)
+if ($h -eq [IntPtr]::Zero) { throw 'There is no window to change.' }
+$act = [string]$a.action
+if ($act -eq 'minimize') {
+  if (-not [AtlasM]::ShowWindowAsync($h, 6)) { throw 'Windows did not minimize that window.' }
+} elseif ($act -eq 'maximize') {
+  if (-not [AtlasM]::ShowWindowAsync($h, 3)) { throw 'Windows did not maximize that window.' }
+} elseif ($act -eq 'restore') {
+  if (-not [AtlasM]::ShowWindowAsync($h, 9)) { throw 'Windows did not restore that window.' }
+} elseif ($act -eq 'close') {
+  if (-not [AtlasM]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)) { throw 'Windows did not close that window.' }
+} elseif ($act -eq 'move' -or $act -eq 'resize' -or $act -eq 'set-bounds') {
+  [void][AtlasM]::ShowWindowAsync($h, 9)
+  Start-Sleep -Milliseconds 80
+  if ($act -eq 'move') { $flags = 0x0015; $x = [int]$a.x; $y = [int]$a.y; $w = 0; $hgt = 0 }
+  elseif ($act -eq 'resize') { $flags = 0x0016; $x = 0; $y = 0; $w = [int]$a.width; $hgt = [int]$a.height }
+  else { $flags = 0x0014; $x = [int]$a.x; $y = [int]$a.y; $w = [int]$a.width; $hgt = [int]$a.height }
+  if (-not [AtlasM]::SetWindowPos($h, [IntPtr]::Zero, $x, $y, $w, $hgt, [uint32]$flags)) { throw 'Windows did not move or resize that window.' }
+} else { throw 'Say minimize, maximize, restore, close, move, resize or set-bounds.' }
 '{"ok":true}'`;
 
 /** Brings an open window from the last look to the front, restoring it when it was minimized. */
@@ -213,10 +258,30 @@ const WAIT_SCRIPT = `$a = $env:ATLAS_ARG | ConvertFrom-Json
 Start-Sleep -Milliseconds ([int]$a.ms)
 '{"ok":true}'`;
 
-/** Sends keys to the window that has the focus. The renderer-side code has already turned the text into a SendKeys string. */
+/** Sends SendKeys text to the focused window. The renderer-side code has already built the SendKeys string. */
 const KEYS_SCRIPT = `${DPI}
 $a = $env:ATLAS_ARG | ConvertFrom-Json
 [System.Windows.Forms.SendKeys]::SendWait([string]$a.keys)
+'{"ok":true}'`;
+
+/** Presses virtual-key codes with keybd_event, for Win shortcuts and media keys SendKeys cannot send. */
+const VK_KEYS_SCRIPT = `${DPI}
+$a = $env:ATLAS_ARG | ConvertFrom-Json
+foreach ($vk in @($a.vks)) { [AtlasM]::keybd_event([byte][int]$vk, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }
+Start-Sleep -Milliseconds 80
+for ($i = @($a.vks).Count - 1; $i -ge 0; $i--) { [AtlasM]::keybd_event([byte][int]$a.vks[$i], 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 30 }
+'{"ok":true}'`;
+
+/** Reads the clipboard text as JSON. Text longer than 20000 characters is shortened and marked truncated. */
+const CLIPBOARD_GET_SCRIPT = `$a = $env:ATLAS_ARG | ConvertFrom-Json
+$text = [string](Get-Clipboard -Raw)
+$truncated = $false
+if ($text.Length -gt ${MAX_CLIPBOARD}) { $text = $text.Substring(0, ${MAX_CLIPBOARD}); $truncated = $true }
+[pscustomobject]@{ text = $text; truncated = $truncated } | ConvertTo-Json -Compress`;
+
+/** Puts text on the clipboard. Text is checked and capped before this runs. */
+const CLIPBOARD_SET_SCRIPT = `$a = $env:ATLAS_ARG | ConvertFrom-Json
+Set-Clipboard -Value ([string]$a.text)
 '{"ok":true}'`;
 
 /** Text as SendKeys reads it literally: each special character wrapped in braces, line breaks as Enter. */
@@ -226,28 +291,89 @@ function literalKeys(text) {
 
 const NAMED_KEYS = {
   enter: 'ENTER', return: 'ENTER', tab: 'TAB', esc: 'ESC', escape: 'ESC', backspace: 'BACKSPACE', delete: 'DELETE', del: 'DELETE',
-  up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', home: 'HOME', end: 'END', pageup: 'PGUP', pagedown: 'PGDN', space: ' ',
+  insert: 'INS', ins: 'INS', up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', home: 'HOME', end: 'END',
+  pageup: 'PGUP', pgup: 'PGUP', pagedown: 'PGDN', pgdn: 'PGDN', space: ' ',
   f1: 'F1', f2: 'F2', f3: 'F3', f4: 'F4', f5: 'F5', f6: 'F6', f7: 'F7', f8: 'F8', f9: 'F9', f10: 'F10', f11: 'F11', f12: 'F12',
 };
 const MODIFIERS = { ctrl: '^', control: '^', shift: '+', alt: '%' };
+const PUNCTUATION = {
+  '.': '.', period: '.', ',': ',', comma: ',', '/': '/', slash: '/', '\\': '\\', backslash: '\\',
+  ';': ';', semicolon: ';', "'": "'", apostrophe: "'", quote: "'", '-': '-', minus: '-', dash: '-',
+  '=': '=', equals: '=', equal: '=', '+': '+', plus: '+', '[': '[', leftbracket: '[', bracketleft: '[',
+  ']': ']', rightbracket: ']', bracketright: ']', '`': '`', grave: '`', backtick: '`', '~': '~', tilde: '~',
+  '!': '!', '?': '?', ':': ':', '"': '"',
+};
+const VK_MODIFIERS = { ctrl: 0x11, control: 0x11, shift: 0x10, alt: 0x12, win: 0x5B, meta: 0x5B, lwin: 0x5B, rwin: 0x5C };
+const VK_NAMES = {
+  enter: 0x0D, return: 0x0D, tab: 0x09, esc: 0x1B, escape: 0x1B, backspace: 0x08, delete: 0x2E, del: 0x2E, insert: 0x2D, ins: 0x2D,
+  up: 0x26, down: 0x28, left: 0x25, right: 0x27, home: 0x24, end: 0x23, pageup: 0x21, pgup: 0x21, pagedown: 0x22, pgdn: 0x22,
+  space: 0x20, printscreen: 0x2C, prtsc: 0x2C,
+  f1: 0x70, f2: 0x71, f3: 0x72, f4: 0x73, f5: 0x74, f6: 0x75, f7: 0x76, f8: 0x77, f9: 0x78, f10: 0x79, f11: 0x7A, f12: 0x7B,
+  win: 0x5B, meta: 0x5B, lwin: 0x5B, rwin: 0x5C,
+  volumeup: 0xAF, volumedown: 0xAE, volumemute: 0xAD, mute: 0xAD, volume: 0xAF,
+  playpause: 0xB3, play: 0xB3, pause: 0xB3, nexttrack: 0xB0, next: 0xB0, prevtrack: 0xB1, previous: 0xB1, mediastop: 0xB2,
+  browserback: 0xA6, browserforward: 0xA7, browserrefresh: 0xA8, browsersearch: 0xAA, browserhome: 0xAC,
+};
 
-/** A combo such as "ctrl+s", "enter" or "alt+f4" as a SendKeys string, or null when it is not one Atlas sends. */
-function comboKeys(combo) {
-  const parts = String(combo).toLowerCase().split('+').map((p) => p.trim()).filter(Boolean);
-  if (!parts.length || parts.length > 4) return null;
-  const key = parts.pop();
-  let prefix = '';
-  for (const m of parts) {
-    if (!MODIFIERS[m]) return null;
-    prefix += MODIFIERS[m];
-  }
-  if (prefix.includes('%') && key === 'f4') return null; // closing a window is done by the person
-  if (NAMED_KEYS[key]) return `${prefix}${NAMED_KEYS[key].length > 1 ? `{${NAMED_KEYS[key]}}` : NAMED_KEYS[key]}`;
-  if (/^[a-z0-9]$/.test(key)) return `${prefix}${key}`;
+/** One key token as a SendKeys string (a named key or a safe punctuation character). */
+function sendKeysToken(key) {
+  if (NAMED_KEYS[key]) return NAMED_KEYS[key].length > 1 ? `{${NAMED_KEYS[key]}}` : NAMED_KEYS[key];
+  if (/^[a-z0-9]$/.test(key)) return key;
+  if (PUNCTUATION[key] !== undefined) return literalKeys(PUNCTUATION[key]);
   return null;
 }
 
-/** A target for launch: an app name, path or web address, with no arguments or control characters. */
+function vkFor(key) {
+  if (VK_NAMES[key] !== undefined) return VK_NAMES[key];
+  if (/^[a-z]$/.test(key)) return key.toUpperCase().charCodeAt(0);
+  if (/^[0-9]$/.test(key)) return key.charCodeAt(0);
+  return null;
+}
+
+/**
+ * A key combo as a plan: SendKeys for normal keys (with ctrl/shift/alt) and virtual keys for Win shortcuts,
+ * media keys or print screen. Returns null for unknown or unsafe combos. A single `win` key is allowed.
+ */
+function keyPlan(combo) {
+  const raw = String(combo ?? '').trim();
+  if (!raw || raw.length > 80) return null;
+  const parts = raw.toLowerCase().split('+').map((p) => p.trim());
+  if (parts.length < 1 || parts.length > 5 || parts.some((p) => !p)) return null;
+  let key = parts.pop();
+  if (key === 'plus' || key === '+') key = 'plus';
+  if (PUNCTUATION[key] === '+') key = '+';
+  const mods = [];
+  for (const m of parts) {
+    const id = m === 'control' ? 'ctrl' : m === 'meta' ? 'win' : m;
+    if (!(id in VK_MODIFIERS)) return null;
+    if (!mods.includes(id)) mods.push(id);
+  }
+  const sendKey = key === '+' ? '+' : key;
+  const sendToken = sendKeysToken(sendKey === 'plus' ? '+' : sendKey);
+  const needsWin = mods.includes('win') || mods.includes('lwin') || mods.includes('rwin');
+  const vk = vkFor(key === 'plus' ? '+' : key);
+  const sendMods = mods.every((m) => m in MODIFIERS);
+  if (!needsWin && sendMods && sendToken !== null) {
+    let prefix = '';
+    const order = ['ctrl', 'shift', 'alt'];
+    for (const id of order) if (mods.includes(id)) prefix += MODIFIERS[id];
+    return { kind: 'sendkeys', keys: `${prefix}${sendToken}` };
+  }
+  if (vk === null) return null;
+  const vks = [];
+  const order = ['win', 'lwin', 'rwin', 'ctrl', 'shift', 'alt'];
+  for (const id of order) if (mods.includes(id)) vks.push(VK_MODIFIERS[id]);
+  vks.push(vk);
+  return { kind: 'vk', vks };
+}
+
+/** SendKeys string for a combo, or null when the combo needs virtual keys (Win shortcut or media key). */
+function comboKeys(combo) {
+  const plan = keyPlan(combo);
+  return plan && plan.kind === 'sendkeys' ? plan.keys : null;
+}
+
+/** A target for launch: an app name, path or web address, without control characters or a leading option dash. */
 function launchTarget(req) {
   const target = typeof req?.target === 'string' ? req.target.trim() : '';
   if (!target) throw new Error('Give an app, file, folder or web address to open.');
@@ -255,6 +381,103 @@ function launchTarget(req) {
   if (/[\x00-\x1f\x7f]/.test(target)) throw new Error('That target has characters Atlas does not send.');
   if (/^-/.test(target)) throw new Error('Give an app name, path or web address, not an option.');
   return target;
+}
+
+/** Optional launch arguments: one string or a list of strings, each checked and capped. */
+function launchArgs(req) {
+  const raw = req?.args;
+  if (raw === undefined || raw === null) return [];
+  const list = Array.isArray(raw) ? raw : [raw];
+  if (list.length > MAX_LAUNCH_ARGS) throw new Error(`Use ${MAX_LAUNCH_ARGS} arguments or fewer.`);
+  return list.map((item) => {
+    if (typeof item !== 'string') throw new Error('Give arguments as text.');
+    if (!item.trim()) throw new Error('An argument is empty.');
+    if (item.length > MAX_ARG_LENGTH) throw new Error(`An argument is longer than ${MAX_ARG_LENGTH} characters.`);
+    if (/[\x00-\x1f\x7f]/.test(item)) throw new Error('An argument has characters Atlas does not send.');
+    return item;
+  });
+}
+
+/** One Windows command-line argument, quoted so spaces and quotes stay inside that argument. */
+function quoteWindowsArg(arg) {
+  const text = String(arg);
+  if (!text) return '""';
+  if (!/[\s"]/.test(text)) return text;
+  const escaped = text.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1');
+  return `"${escaped}"`;
+}
+
+/** A complete, checked launch request. */
+function launchRequest(req) {
+  const target = launchTarget(req);
+  const args = launchArgs(req);
+  let workingFolder = '';
+  if (req?.workingFolder !== undefined && req?.workingFolder !== null) {
+    if (typeof req.workingFolder !== 'string') throw new Error('Give the working folder as a path.');
+    workingFolder = req.workingFolder.trim();
+    if (workingFolder) {
+      if (workingFolder.length > MAX_FOLDER_LENGTH) throw new Error('That folder path is too long.');
+      if (/[\x00-\x1f\x7f]/.test(workingFolder)) throw new Error('That folder path has characters Atlas does not send.');
+      if (/^-/.test(workingFolder)) throw new Error('Give a folder path, not an option.');
+    }
+  }
+  return { target, args, argumentList: args.map(quoteWindowsArg).join(' '), workingFolder };
+}
+
+/** Checks clipboard text for set: newlines and tabs are allowed; other control characters are refused. */
+function clipboardText(req) {
+  if (typeof req?.text !== 'string') throw new Error('Give text to put on the clipboard.');
+  const text = req.text;
+  if (text.length > MAX_CLIPBOARD) throw new Error(`Clipboard text is limited to ${MAX_CLIPBOARD} characters.`);
+  if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)) throw new Error('Clipboard text has characters Atlas does not send.');
+  return text;
+}
+
+/** Checks a window action and its optional bounds against the virtual screen from the look. */
+function windowAction(look, req) {
+  const action = String(req?.action ?? '').trim().toLowerCase();
+  if (!WINDOW_ACTIONS.has(action)) throw new Error('Say minimize, maximize, restore, close, move, resize or set-bounds.');
+  const hasWindow = req?.window !== undefined && req?.window !== null && req?.window !== '';
+  const win = hasWindow ? windowTarget(look, req) : null;
+  const hwnd = win ? win.hwnd : look?.hwnd;
+  if (!hwnd) throw new Error('There is no active window to change. Look at the screen first (screen_look).');
+  const screen = look?.screen || { x: 0, y: 0, w: 1920, h: 1080 };
+  const screenRight = Number(screen.x || 0) + Number(screen.w || 0);
+  const screenBottom = Number(screen.y || 0) + Number(screen.h || 0);
+  const whole = (value, name) => {
+    const n = Number(value);
+    if (!Number.isInteger(n)) throw new Error(`${name} must be a whole number.`);
+    return n;
+  };
+  const plan = {
+    action, hwnd, foregroundHwnd: look?.hwnd, screen: look?.screen,
+    targetTitle: win ? win.title : String(look?.window || ''),
+    ...(win ? { windowIndex: win.index } : {}),
+  };
+  const needsX = action === 'move' || action === 'set-bounds';
+  const needsSize = action === 'resize' || action === 'set-bounds';
+  if (needsX) {
+    plan.x = whole(req?.x, 'x');
+    plan.y = whole(req?.y, 'y');
+    if (plan.x < screen.x || plan.y < screen.y || plan.x >= screenRight || plan.y >= screenBottom) {
+      throw new Error('The new window position is off the screen.');
+    }
+  }
+  if (needsSize) {
+    plan.width = whole(req?.width, 'width');
+    plan.height = whole(req?.height, 'height');
+    if (plan.width < MIN_WINDOW_WIDTH || plan.height < MIN_WINDOW_HEIGHT || plan.width > MAX_WINDOW_DIMENSION || plan.height > MAX_WINDOW_DIMENSION) {
+      throw new Error(`The window size must be from ${MIN_WINDOW_WIDTH} by ${MIN_WINDOW_HEIGHT} to ${MAX_WINDOW_DIMENSION} by ${MAX_WINDOW_DIMENSION}.`);
+    }
+  }
+  const bounds = look?.windowBounds;
+  if (action === 'set-bounds' && (plan.x + plan.width > screenRight || plan.y + plan.height > screenBottom)) {
+    throw new Error('The new window size does not fit on the screen.');
+  }
+  if (action === 'resize' && !win && bounds?.x !== undefined && bounds?.y !== undefined && (bounds.x + plan.width > screenRight || bounds.y + plan.height > screenBottom)) {
+    throw new Error('The new window size does not fit on the screen.');
+  }
+  return plan;
 }
 
 /** The open window to focus by its number in the last look. */
@@ -292,7 +515,7 @@ function clickTarget(look, req, now = Date.now()) {
     label = `the point ${x}, ${y}`;
   }
   screenGeometry.resolveScreenPoint({ look, x, y, displayId: req.displayId, now, maxAgeMs: LOOK_MAX_AGE_MS, displays: look.displays });
-  const button = req.button === 'right' ? 'right' : 'left';
+  const button = req.button === 'right' ? 'right' : req.button === 'middle' ? 'middle' : 'left';
   const times = req.double === true || req.double === 'true' ? 2 : 1;
   return { x, y, button, times, label };
 }
@@ -572,11 +795,14 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
         guard(req);
         checkObservation(req, false);
         assertControllable(look);
-        const target = launchTarget(req);
-        lastJson(await exec(LAUNCH_SCRIPT, { target }, { timeoutMs: 20000 }));
+        const launch = launchRequest(req);
+        const input = { target: launch.target };
+        if (launch.argumentList) input.argumentList = launch.argumentList;
+        if (launch.workingFolder) input.workingFolder = launch.workingFolder;
+        lastJson(await exec(LAUNCH_SCRIPT, input, { timeoutMs: 20000 }));
         const after = await readAfter(look);
         clearLook(); // a new window may cover the screen: the next click needs a fresh look
-        return { launched: target, observationRequired: true, after };
+        return { launched: launch.target, ...(launch.args.length ? { argCount: launch.args.length } : {}), observationRequired: true, after };
       });
     },
     async focus(req) {
@@ -686,16 +912,66 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
         return { typed: text.length, observationRequired: true, after };
       });
     },
+    async window(req) {
+      return recorded('screen:window', req, async () => {
+        guard(req);
+        checkObservation(req);
+        const current = look;
+        assertControllable(current);
+        const plan = windowAction(current, req);
+        const fresh = await requireFresh(current, null, null);
+        if (plan.windowIndex) {
+          const stillOpen = Array.isArray(fresh.windows) && fresh.windows.length
+            ? fresh.windows.find((w) => Number(w.hwnd) === Number(plan.hwnd))
+            : null;
+          if (Array.isArray(fresh.windows) && fresh.windows.length && !stillOpen) {
+            throw new Error(`The window "${plan.targetTitle}" is no longer open. Look at the screen again first.`);
+          }
+        }
+        lastJson(await exec(WINDOW_SCRIPT, plan, { timeoutMs: 15000 }));
+        const after = await readAfter(current);
+        clearLook();
+        return {
+          action: plan.action, window: plan.targetTitle, hwnd: plan.hwnd,
+          ...(plan.x !== undefined ? { x: plan.x, y: plan.y } : {}),
+          ...(plan.width !== undefined ? { width: plan.width, height: plan.height } : {}),
+          observationRequired: true, after,
+        };
+      });
+    },
+    async clipboard(req) {
+      return recorded('screen:clipboard', req, async () => {
+        guard(req);
+        const action = String(req?.action ?? '').trim().toLowerCase();
+        if (action !== 'get' && action !== 'set') throw new Error('Say get or set for the clipboard.');
+        const text = action === 'set' ? clipboardText(req) : null;
+        checkObservation(req);
+        const current = look;
+        assertControllable(current);
+        await requireFresh(current, null, null);
+        if (action === 'get') {
+          const result = lastJson(await exec(CLIPBOARD_GET_SCRIPT, {}, { timeoutMs: 15000 }));
+          const value = typeof result?.text === 'string' ? result.text.slice(0, MAX_CLIPBOARD) : '';
+          clearLook();
+          return { action: 'get', text: value, length: value.length, truncated: result?.truncated === true, observationRequired: true };
+        }
+        lastJson(await exec(CLIPBOARD_SET_SCRIPT, { text }, { timeoutMs: 15000 }));
+        const after = await readAfter(current);
+        clearLook();
+        return { action: 'set', length: text.length, observationRequired: true, after };
+      });
+    },
     async key(req) {
       return recorded('screen:key', req, async () => {
         guard(req);
         checkObservation(req);
-        const keys = comboKeys(req.combo);
-        if (!keys) throw new Error(`"${req.combo}" is not a key Atlas presses. Use Enter, Tab, Esc, arrows, F1 to F12, or ctrl/shift/alt with a letter or digit.`);
+        const plan = keyPlan(req.combo);
+        if (!plan) throw new Error(`"${req.combo}" is not a key Atlas presses. Use Enter, Tab, Esc, arrows, F1 to F12, letters or digits with ctrl/shift/alt/win, media or volume keys, or punctuation.`);
         const current = look;
         if (!current) throw new Error('Look at the screen first (screen_look), then press keys.');
         await requireFresh(current, null, null);
-        lastJson(await exec(KEYS_SCRIPT, { keys }));
+        if (plan.kind === 'vk') lastJson(await exec(VK_KEYS_SCRIPT, { vks: plan.vks }, { timeoutMs: 15000 }));
+        else lastJson(await exec(KEYS_SCRIPT, { keys: plan.keys }, { timeoutMs: 15000 }));
         const after = await readAfter(current);
         clearLook();
         return { pressed: String(req.combo), observationRequired: true, after };
@@ -734,7 +1010,8 @@ function create({ run = runPs, capture, isEnabled = () => false, receipts = null
 }
 
 module.exports = {
-  create, clickTarget, comboKeys, literalKeys, launchTarget, windowTarget, LOOK_MAX_AGE_MS, MAX_TYPE,
+  create, clickTarget, comboKeys, keyPlan, literalKeys, launchTarget, launchArgs, launchRequest, quoteWindowsArg, windowAction,
+  windowTarget, LOOK_MAX_AGE_MS, MAX_TYPE, MAX_CLIPBOARD,
   hostRequest, elementAtPoint, verifyFreshObservation, STALE_LOOK_ERROR, protectedWindow, sameMonitorList, sameDisplays, PROTECTED_WINDOW_ERROR,
   screenError: screenLease.screenError,
 };

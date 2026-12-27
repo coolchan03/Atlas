@@ -355,6 +355,8 @@ describe('ModelDownloadScreen', () => {
     await flushPromises();
 
     expect(result.getByTestId('recommended-model-0')).toBeTruthy();
+    // A card with no card action must not show a dead press target.
+    expect(result.queryByTestId('recommended-model-0-press')).toBeNull();
   });
 
   it('shows warning card when no compatible models', async () => {

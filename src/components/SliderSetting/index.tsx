@@ -83,6 +83,8 @@ export const SliderSetting: React.FC<SliderSettingProps> = ({
         {editing ? (
           <TextInput
             testID={testID ? `${testID}-input` : undefined}
+            accessibilityLabel={`${label} value`}
+            accessibilityHint="Type an exact number, then press Done."
             style={[styles.value, { color: colors.primary, borderColor: colors.primary, backgroundColor: colors.surfaceLight }]}
             value={editText}
             onChangeText={setEditText}
@@ -96,6 +98,9 @@ export const SliderSetting: React.FC<SliderSettingProps> = ({
         ) : (
           <TouchableOpacity
             testID={testID ? `${testID}-value-button` : undefined}
+            accessibilityRole="button"
+            accessibilityLabel={`${label}: ${display}. Edit value.`}
+            accessibilityHint="Tap to type an exact number."
             onPress={startEdit}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
@@ -118,6 +123,8 @@ export const SliderSetting: React.FC<SliderSettingProps> = ({
 
       <Slider
         testID={testID ? `${testID}-slider` : undefined}
+        accessibilityLabel={label}
+        accessibilityValue={{ min, max, now: shown, text: display }}
         style={styles.slider}
         minimumValue={min}
         maximumValue={max}

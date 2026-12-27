@@ -12,9 +12,9 @@ import {
   TouchableOpacity,
   Clipboard,
   Share,
-  SafeAreaView,
   Modal,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
 import { useDebugLogsStore } from '../../stores/debugLogsStore';
@@ -90,14 +90,14 @@ export const DebugLogsScreen: React.FC<DebugLogsScreenProps> = ({ visible, onClo
             <Text style={styles.title}>Debug Logs</Text>
             <Text style={styles.subtitle}>{logs.length} entries{level === 'all' ? '' : ` (of ${allLogs.length})`}</Text>
           </View>
-          <TouchableOpacity accessibilityLabel="Close" onPress={onClose} hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close debug logs" onPress={onClose} hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }} style={styles.closeButton}>
             <Icon name="x" size={24} color={theme.colors.text} />
           </TouchableOpacity>
         </View>
 
         <View style={styles.actionBar}>
           {(['all', 'warn', 'error'] as const).map(l => (
-            <TouchableOpacity key={l} accessibilityLabel={`Show ${l === 'all' ? 'all logs' : l === 'warn' ? 'warnings and errors' : 'errors only'}`} accessibilityState={{ selected: level === l }} style={styles.actionButton} onPress={() => setLevel(l)}>
+            <TouchableOpacity key={l} accessibilityRole="button" accessibilityLabel={`Show ${l === 'all' ? 'all logs' : l === 'warn' ? 'warnings and errors' : 'errors only'}`} accessibilityState={{ selected: level === l }} style={styles.actionButton} onPress={() => setLevel(l)}>
               <Text style={[styles.actionButtonText, level !== l && { color: theme.colors.textSecondary }]}>
                 {l === 'all' ? 'All' : l === 'warn' ? 'Warnings' : 'Errors'}
               </Text>
@@ -107,22 +107,22 @@ export const DebugLogsScreen: React.FC<DebugLogsScreenProps> = ({ visible, onClo
 
         {/* Action Buttons */}
         <View style={styles.actionBar}>
-          <TouchableOpacity style={styles.actionButton} onPress={handleCopyAllLogs}>
+          <TouchableOpacity style={styles.actionButton} onPress={handleCopyAllLogs} accessibilityRole="button" accessibilityLabel="Copy all logs">
             <Icon name="copy" size={16} color={theme.colors.primary} style={styles.actionIcon} />
             <Text style={styles.actionButtonText}>Copy All</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.actionButton} onPress={handleShare}>
+          <TouchableOpacity style={styles.actionButton} onPress={handleShare} accessibilityRole="button" accessibilityLabel="Share logs">
             <Icon name="share-2" size={16} color={theme.colors.primary} style={styles.actionIcon} />
             <Text style={styles.actionButtonText}>Share</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.actionButton} onPress={handleShareLastLaunch} testID="share-last-launch-log">
+          <TouchableOpacity style={styles.actionButton} onPress={handleShareLastLaunch} testID="share-last-launch-log" accessibilityRole="button" accessibilityLabel="Share last launch log">
             <Icon name="alert-triangle" size={16} color={theme.colors.primary} style={styles.actionIcon} />
             <Text style={styles.actionButtonText}>Last launch</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.actionButton} onPress={clearLogs}>
+          <TouchableOpacity style={styles.actionButton} onPress={clearLogs} accessibilityRole="button" accessibilityLabel="Clear logs">
             <Icon name="trash-2" size={16} color={theme.colors.error} style={styles.actionIcon} />
             <Text style={[styles.actionButtonText, { color: theme.colors.error }]}>Clear</Text>
           </TouchableOpacity>

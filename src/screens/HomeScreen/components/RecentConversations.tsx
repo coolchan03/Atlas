@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { AnimatedListItem } from '../../../components/AnimatedListItem';
 import { useTheme, useThemedStyles } from '../../../theme';
@@ -7,6 +7,7 @@ import { createStyles } from '../styles';
 import { Conversation } from '../../../types';
 import { useChatOptions } from '../../../components/ChatOptions';
 import { formatChatDate } from '../../../utils/formatChatDate';
+import { SIZES } from '../../../design/tokens';
 
 
 
@@ -35,7 +36,7 @@ export const RecentConversations: React.FC<Props> = ({
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Recent</Text>
-        <TouchableOpacity onPress={onSeeAll} testID="conversation-list-button">
+        <TouchableOpacity onPress={onSeeAll} testID="conversation-list-button" accessibilityRole="button" accessibilityLabel="See all chats" style={localStyles.seeAllButton} hitSlop={8}>
           <Text style={styles.seeAll}>
             See all{typeof totalCount === 'number' ? ` (${totalCount})` : ''}
           </Text>
@@ -50,6 +51,9 @@ export const RecentConversations: React.FC<Props> = ({
             style={styles.conversationItem}
             onPress={() => onContinueChat(conv.id)}
             onLongPress={() => chatOptions.open(conv)}
+            accessibilityRole="button"
+            accessibilityLabel={conv.pinVerifier ? 'Locked conversation' : conv.title}
+            accessibilityHint="Long press for chat options"
             testID={`conversation-item-${index}`}
           >
             <View style={styles.conversationInfo}>
@@ -77,3 +81,7 @@ export const RecentConversations: React.FC<Props> = ({
     </View>
   );
 };
+
+const localStyles = StyleSheet.create({
+  seeAllButton: { minHeight: SIZES.touchTarget, minWidth: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
+});

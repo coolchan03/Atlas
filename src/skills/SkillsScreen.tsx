@@ -17,6 +17,8 @@ import { skillJobId, skillSteps } from './skillSteps';
 import { useNavigation } from '@react-navigation/native';
 import { SKILL_LIBRARY } from './library';
 import { OWN_CATEGORY, SKILL_CATEGORIES, categoryOf, type SkillCategory } from './skillCategories';
+import { isBundledPackSkill, packInfoForSkill } from './catalog';
+import { BundledPacksSection, InstalledPackCard, packSourceLine, type SkillRowProps } from './SkillsPacksSection';
 import { EmptyState } from '../components/EmptyState';
 import { SkillsArchiveSection } from './SkillsArchiveSection';
 import { useAcceptanceStore } from '../acceptance/store';
@@ -65,7 +67,7 @@ function adapterSummary(capability: SkillCapability): string {
 }
 
 /** A clickable link to get the API key a blocked skill needs. Only known https pages are shown. */
-function KeyLink({ skill, colors }: { skill: ParsedSkill; colors: Colors }) {
+function KeyLink({ skill, colors, idPrefix = 'skill' }: { skill: ParsedSkill; colors: Colors; idPrefix?: string }) {
   const link = skillKeyLink(skill);
   if (!link) return null;
   const open = () => { void Promise.resolve(Linking.openURL(link.url)).catch(() => undefined); };
@@ -75,7 +77,7 @@ function KeyLink({ skill, colors }: { skill: ParsedSkill; colors: Colors }) {
       style={styles.linkButton}
       accessibilityRole="link"
       accessibilityLabel={`Get API key for ${skill.name}`}
-      testID={`skill-key-link-${skill.name}`}
+      testID={`${idPrefix}-key-link-${skill.name}`}
     >
       <Icon name="external-link" size={16} color={colors.primary} />
       <Text style={[styles.linkText, { color: colors.primary }]}>Get API key ({link.name})</Text>
@@ -83,7 +85,7 @@ function KeyLink({ skill, colors }: { skill: ParsedSkill; colors: Colors }) {
   );
 }
 
-function SkillControl({ skill, installed, colors, allowed }: { skill: ParsedSkill; installed: InstalledSkill; colors: Colors; allowed: boolean }) {
+function SkillControl({ skill, installed, colors, allowed, idPrefix = 'skill' }: { skill: ParsedSkill; installed: InstalledSkill; colors: Colors; allowed: boolean; idPrefix?: string }) {
   const { setEnabled } = useSkills();
   const on = installed.enabled && allowed;
   return (
@@ -95,13 +97,13 @@ function SkillControl({ skill, installed, colors, allowed }: { skill: ParsedSkil
         trackColor={{ false: colors.border, true: `${colors.primary}80` }}
         thumbColor={on ? colors.primary : colors.textMuted}
         accessibilityLabel={`Switch ${skill.name} ${on ? 'off' : 'on'}`}
-        testID={`skill-switch-${skill.name}`}
+        testID={`${idPrefix}-switch-${skill.name}`}
       />
     </View>
   );
 }
 
-function SkillDetails({ skill, installed, colors, health, open, onRemove, onProgramsUpdated }: { skill: ParsedSkill; installed?: InstalledSkill; colors: Colors; health: SkillHealth; open: boolean; onRemove: () => void; onProgramsUpdated: () => void }) {
+function SkillDetails({ skill, installed, colors, health, open, onRemove, onProgramsUpdated, idPrefix = 'skill' }: { skill: ParsedSkill; installed?: InstalledSkill; colors: Colors; health: SkillHealth; open: boolean; onRemove: () => void; onProgramsUpdated: () => void; idPrefix?: string }) {
   const [openResource, setOpenResource] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkingReadiness, setCheckingReadiness] = useState(false);
@@ -146,27 +148,27 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
   const capability = health.capability;
   return (
     <View>
-      {!capability.instructionOnly && <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`skill-adapter-detail-${skill.name}`}>{capability.adapters.map((adapter) => adapter.detail).join(' ')}</Text>}
-      {!!capability.tools.length && <Text style={[styles.meta, { color: colors.textMuted }]} testID={`skill-tool-plan-${skill.name}`}>{toolPlan.note}</Text>}
-      <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`skill-permissions-${skill.name}`}>Permissions: {permissions.map((permission) => permission.detail).join(' ')}</Text>
-      <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`skill-setup-${skill.name}`}>Kind: {health.executionLabel}. {health.setup.note}</Text>
+      {!capability.instructionOnly && <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`${idPrefix}-adapter-detail-${skill.name}`}>{capability.adapters.map((adapter) => adapter.detail).join(' ')}</Text>}
+      {!!capability.tools.length && <Text style={[styles.meta, { color: colors.textMuted }]} testID={`${idPrefix}-tool-plan-${skill.name}`}>{toolPlan.note}</Text>}
+      <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`${idPrefix}-permissions-${skill.name}`}>Permissions: {permissions.map((permission) => permission.detail).join(' ')}</Text>
+      <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`${idPrefix}-setup-${skill.name}`}>Kind: {health.executionLabel}. {health.setup.note}</Text>
       {health.setup.scripts.map((item, index) => (
-        <View key={item.path} testID={`skill-script-${skill.name}-${index}`}>
+        <View key={item.path} testID={`${idPrefix}-script-${skill.name}-${index}`}>
           <Text style={[styles.meta, { color: item.bundled ? colors.textSecondary : colors.error }]}>Script: {item.path}. {item.note}</Text>
           {item.resourceName ? (
-            <TouchableOpacity style={styles.tapRow} onPress={() => setOpenResource((name) => name === item.resourceName ? null : item.resourceName || null)} accessibilityRole="button" testID={`skill-script-open-${skill.name}`}>
+            <TouchableOpacity style={styles.tapRow} onPress={() => setOpenResource((name) => name === item.resourceName ? null : item.resourceName || null)} accessibilityRole="button" testID={`${idPrefix}-script-open-${skill.name}`}>
               <Text style={[styles.linkText, { color: colors.primary }]}>{openResource === item.resourceName ? 'Hide script text' : 'View script text (not run)'}</Text>
             </TouchableOpacity>
           ) : null}
           {item.resourceName && openResource === item.resourceName ? (
-            <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]} selectable testID={`skill-script-text-${skill.name}`}>
+            <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]} selectable testID={`${idPrefix}-script-text-${skill.name}`}>
               {(skill.resources ?? []).find((resource) => resource.name === item.resourceName)?.text.slice(0, 3000) ?? ''}
             </Text>
           ) : null}
         </View>
       ))}
       {health.setup.needsConsentToCheckPrograms ? (
-        <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`skill-program-setup-${skill.name}`}>
+        <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`${idPrefix}-program-setup-${skill.name}`}>
           {canCheckPrograms
             ? 'These programs are not verified yet. Check them only after you agree; Atlantis does not install programs by itself.'
             : 'Program checks need your explicit consent in the Windows app. Atlantis does not install programs by itself.'}
@@ -174,21 +176,21 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
       ) : null}
       {canCheckPrograms ? (
         <TouchableOpacity style={styles.tapRow} onPress={askToCheckPrograms} disabled={checking} accessibilityRole="button"
-          accessibilityState={{ disabled: checking }} testID={`skill-program-check-${skill.name}`}>
+          accessibilityState={{ disabled: checking }} testID={`${idPrefix}-program-check-${skill.name}`}>
           <Text style={[styles.linkText, { color: colors.primary }]}>{checking ? 'Checking programs…' : 'Check programs with consent'}</Text>
         </TouchableOpacity>
       ) : null}
       <TouchableOpacity style={styles.tapRow} onPress={() => { void checkReadiness(); }} disabled={checkingReadiness} accessibilityRole="button"
-        accessibilityState={{ disabled: checkingReadiness }} testID={`skill-readiness-check-${skill.name}`}>
+        accessibilityState={{ disabled: checkingReadiness }} testID={`${idPrefix}-readiness-check-${skill.name}`}>
         <Text style={[styles.linkText, { color: colors.primary }]}>{checkingReadiness ? 'Checking readiness…' : 'Check readiness'}</Text>
       </TouchableOpacity>
-      {!!readinessText && <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`skill-readiness-result-${skill.name}`}>{readinessText}</Text>}
+      {!!readinessText && <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`${idPrefix}-readiness-result-${skill.name}`}>{readinessText}</Text>}
       {programOutcome ? (
-        <View testID={`skill-program-result-${skill.name}`} accessibilityRole="alert">
+        <View testID={`${idPrefix}-program-result-${skill.name}`} accessibilityRole="alert">
           <Text style={[styles.meta, { color: programOutcome.allowed ? colors.textSecondary : colors.error }]}>{programOutcome.reason}</Text>
           {programOutcome.results.map((result) => (
             <Text key={result.name} style={[styles.meta, { color: result.status === 'present' ? colors.success : colors.error }]}
-              testID={`skill-program-result-${skill.name}-${result.name}`}>{`${result.name}: ${result.status}. ${result.detail}`}</Text>
+              testID={`${idPrefix}-program-result-${skill.name}-${result.name}`}>{`${result.name}: ${result.status}. ${result.detail}`}</Text>
           ))}
           {programOutcome.results.some((result) => result.status === 'present') ? (
             <Text style={[styles.meta, { color: colors.textMuted }]}>Program status updated. Turn this skill off and on again if it was off.</Text>
@@ -197,7 +199,7 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
       ) : null}
       <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]} selectable>{skill.body.slice(0, 3000)}{skill.body.length > 3000 ? '\n…' : ''}</Text>
       {installed ? (
-        <TouchableOpacity style={styles.tapRow} onPress={onRemove} testID={`skill-remove-${skill.name}`} accessibilityRole="button" accessibilityLabel={`Remove ${skill.name}`}>
+        <TouchableOpacity style={styles.tapRow} onPress={onRemove} testID={`${idPrefix}-remove-${skill.name}`} accessibilityRole="button" accessibilityLabel={`Remove ${skill.name}`}>
           <Text style={[styles.linkText, { color: colors.error }]}>Remove this skill</Text>
         </TouchableOpacity>
       ) : null}
@@ -205,44 +207,77 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
   );
 }
 
+function skillRowReceipts(receipts: ReturnType<typeof useAcceptanceStore.getState>['receipts'], name: string) {
+  return Object.fromEntries(receipts
+    .filter((r) => r.kind === 'skill' && r.targetId === name && (r.status === 'pass' || r.status === 'fail'))
+    .slice(-1)
+    .map((r) => [name, { status: r.status === 'pass' ? 'pass' as const : 'fail' as const, at: r.finishedAt, reference: r.id, detail: r.postcondition.detail }]));
+}
+
+function rowTestId(name: string, installed: InstalledSkill | undefined, idPrefix: string): string | undefined {
+  if (idPrefix !== 'skill') return `${idPrefix}-row-${name}`;
+  return installed ? `skill-${name}` : undefined;
+}
+
+function addButtonTestId(name: string, idPrefix: string): string {
+  return idPrefix === 'skill' ? `library-skill-${name}` : `${idPrefix}-add-${name}`;
+}
+
+function fullActivationWarning(health: SkillHealth, gate: SkillActivationCheck): string {
+  const base = activationWarning(health, gate);
+  const missing = gate.missing.join(', ');
+  return missing && !base.includes(missing) ? `Missing: ${missing}. ${base}`.trim() : base;
+}
+
+function packAndSource(skill: ParsedSkill, packTitle?: string): { pack?: string; source?: string } {
+  const pack = packTitle ?? packInfoForSkill(skill)?.title;
+  const source = skill.source && skill.source !== 'Atlantis built-in skill library' ? skill.source : undefined;
+  return { pack, source };
+}
+
 /** One skill: on/off when added, Add when it is only offered. Tap the name to read it. */
-function SkillRow({ skill, installed, colors, onAdd, onRemove }: { skill: ParsedSkill; installed?: InstalledSkill; colors: Colors; onAdd: () => void; onRemove: () => void }) {
+function SkillRow({ skill, installed, colors, onAdd, onRemove, idPrefix = 'skill', packTitle }: SkillRowProps) {
   const navigation = useNavigation<any>();
   const [open, setOpen] = useState(false);
   const [, setProgramRevision] = useState(0);
   const steps = installed ? skillSteps(installed.body).length : 0;
   const receipts = useAcceptanceStore((state) => state.receipts);
-  const health = evaluateSkillHealth(skill, { receipts: Object.fromEntries(receipts.filter((r) => r.kind === 'skill' && r.targetId === skill.name && (r.status === 'pass' || r.status === 'fail')).slice(-1).map((r) => [skill.name, { status: r.status === 'pass' ? 'pass' as const : 'fail' as const, at: r.finishedAt, reference: r.id, detail: r.postcondition.detail }])) });
+  const health = evaluateSkillHealth(skill, { receipts: skillRowReceipts(receipts, skill.name) });
   const gate = skillActivationCheck(skill);
-  const baseWarning = activationWarning(health, gate);
-  const missing = gate.missing.join(', ');
-  const warning = missing && !baseWarning.includes(missing) ? `Missing: ${missing}. ${baseWarning}`.trim() : baseWarning;
+  const warning = fullActivationWarning(health, gate);
   const summary = gate.capability.instructionOnly ? 'Text instructions only; nothing is run.' : skillHealthLine(health);
+  const { pack, source } = packAndSource(skill, packTitle);
+  const sourceLine = packSourceLine(pack, source);
+  const rowTestID = rowTestId(skill.name, installed, idPrefix);
+  const addTestID = addButtonTestId(skill.name, idPrefix);
   return (
-    <View style={[styles.skill, { borderTopColor: colors.border }]} testID={installed ? `skill-${skill.name}` : undefined}>
+    <View style={[styles.skill, { borderTopColor: colors.border }]} testID={rowTestID}>
       <View style={styles.row}>
         <TouchableOpacity style={[styles.grow, styles.tapRow]} onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={`Show ${skill.name}`} accessibilityState={{ expanded: open }}>
           <Text style={[styles.name, { color: colors.text }]}>/{skill.name}</Text>
           <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={open ? undefined : 2}>{skill.description}</Text>
         </TouchableOpacity>
-        {installed ? <SkillControl skill={skill} installed={installed} colors={colors} allowed={gate.allowed} />
-          : <TouchableOpacity style={styles.addButton} onPress={onAdd} testID={`library-skill-${skill.name}`} accessibilityRole="button" accessibilityLabel={`Add the ${skill.name} skill`}><Text style={[styles.linkText, { color: colors.primary }]}>Add</Text></TouchableOpacity>}
+        {installed ? <SkillControl skill={skill} installed={installed} colors={colors} allowed={gate.allowed} idPrefix={idPrefix} />
+          : <TouchableOpacity style={styles.addButton} onPress={onAdd} testID={addTestID} accessibilityRole="button" accessibilityLabel={`Add the ${skill.name} skill`}><Text style={[styles.linkText, { color: colors.primary }]}>Add</Text></TouchableOpacity>}
       </View>
-      <Text style={[styles.meta, { color: statusColor(health.status, colors) }]} testID={`skill-status-${skill.name}`}>{health.statusLabel}</Text>
-      <Text style={[styles.meta, { color: colors.textMuted }]} testID={`skill-class-${skill.name}`}>Kind: {health.executionLabel}</Text>
-      {!gate.capability.instructionOnly && <Text style={[styles.meta, { color: colors.textMuted }]} testID={`skill-adapter-${skill.name}`}>How it runs: {adapterSummary(gate.capability)}</Text>}
-      <Text style={[styles.meta, { color: colors.textMuted }]} testID={`skill-health-${skill.name}`}>{summary}</Text>
-      {!!warning && <Text style={[styles.warn, { color: colors.error }]} testID={`skill-missing-${skill.name}`}>{warning}</Text>}
-      {!gate.allowed && <KeyLink skill={skill} colors={colors} />}
+      <Text style={[styles.meta, { color: statusColor(health.status, colors) }]} testID={`${idPrefix}-status-${skill.name}`}>{health.statusLabel}</Text>
+      <Text style={[styles.meta, { color: colors.textMuted }]} testID={`${idPrefix}-class-${skill.name}`}>Kind: {health.executionLabel}</Text>
+      {!gate.capability.instructionOnly && <Text style={[styles.meta, { color: colors.textMuted }]} testID={`${idPrefix}-adapter-${skill.name}`}>How it runs: {adapterSummary(gate.capability)}</Text>}
+      <Text style={[styles.meta, { color: colors.textMuted }]} testID={`${idPrefix}-health-${skill.name}`}>{summary}</Text>
+      {!!warning && <Text style={[styles.warn, { color: colors.error }]} testID={`${idPrefix}-missing-${skill.name}`}>{warning}</Text>}
+      {!gate.allowed && <KeyLink skill={skill} colors={colors} idPrefix={idPrefix} />}
       {!gate.allowed && installed ? <Text style={[styles.meta, { color: colors.textMuted }]}>This skill stays off until its requirement is ready.</Text> : null}
-      <Text style={[styles.meta, { color: colors.textMuted }]} testID={`skill-license-${skill.name}`}>License: {health.license.id ? `${health.license.id} (${health.license.allowlisted ? 'allowlisted' : 'not allowlisted'})` : 'not recorded'}.</Text>
+      <Text style={[styles.meta, { color: colors.textMuted }]} testID={`${idPrefix}-license-${skill.name}`}>License: {health.license.id ? `${health.license.id} (${health.license.allowlisted ? 'allowlisted' : 'not allowlisted'})` : 'not recorded'}.</Text>
+      {sourceLine ? (
+        <Text style={[styles.meta, { color: colors.textMuted }]} testID={`${idPrefix}-source-${skill.name}`}>{sourceLine}</Text>
+      ) : null}
       {steps > 0 ? (
-        <TouchableOpacity style={styles.tapRow} onPress={() => navigation.navigate('Workflows', { job: skillJobId(skill.name) })} testID={`skill-steps-${skill.name}`} accessibilityRole="button">
+        <TouchableOpacity style={styles.tapRow} onPress={() => navigation.navigate('Workflows', { job: skillJobId(skill.name) })} testID={`${idPrefix}-steps-${skill.name}`} accessibilityRole="button">
           <Text style={[styles.linkText, { color: colors.primary }]}>Run it in {steps} steps</Text>
         </TouchableOpacity>
       ) : null}
       {!!installed?.resources?.length && <Text style={[styles.meta, { color: colors.textSecondary }]}>{installed.resources.length} reference file{installed.resources.length === 1 ? '' : 's'} kept with it.</Text>}
-      <SkillDetails skill={skill} installed={installed} colors={colors} health={health} open={open} onRemove={onRemove}
+      <SkillDetails skill={skill} installed={installed} colors={colors} health={health} open={open} onRemove={onRemove} idPrefix={idPrefix}
         onProgramsUpdated={() => setProgramRevision((value) => value + 1)} />
     </View>
   );
@@ -359,7 +394,7 @@ function AddOwnCard({ colors, adding, pasted, url, onToggle, onPaste, onUrl, onP
  */
 export const SkillsScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { skills, add, addMany, remove } = useSkills();
+  const { skills, retention, add, addMany, remove } = useSkills();
   const [pending, setPending] = useState<ParsedSkill | null>(null);
   const [pendingPack, setPendingPack] = useState<ParsedSkill[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -397,10 +432,17 @@ export const SkillsScreen: React.FC = () => {
         {pendingPack ? <PackPreview pack={pendingPack} colors={colors} onAdd={() => { addMany(pendingPack); closePreview(); }} onCancel={() => setPendingPack(null)} /> : null}
         {error ? <Text style={[styles.warn, { color: colors.error }]} testID="skill-error">{error}</Text> : null}
         {[...SKILL_CATEGORIES, OWN_CATEGORY].map((category) => {
-          const mine = skills.filter((s) => categoryOf(s.name).id === category.id);
+          const mine = skills.filter((s) => {
+            if (categoryOf(s.name).id !== category.id) return false;
+            // Bundled pack skills have their own installed list, so they are not listed as "My own skills".
+            return category.id !== OWN_CATEGORY.id || !isBundledPackSkill(s);
+          });
           if (category.id === OWN_CATEGORY.id && !mine.length) return null;
           return <CategoryCard key={category.id} category={category} skills={mine} colors={colors} onAdd={add} onRemove={confirmRemove} />;
         })}
+        <InstalledPackCard skills={skills} colors={colors} onAdd={add} onRemove={confirmRemove} SkillRowComponent={SkillRow} />
+        <BundledPacksSection skills={skills} colors={colors} retentionLimit={retention?.maxActive ?? 600}
+          onAdd={add} onAddMany={addMany} onRemove={confirmRemove} SkillRowComponent={SkillRow} />
         <SkillsArchiveSection colors={colors} />
         <AddOwnCard
           colors={colors} adding={adding} pasted={pasted} url={url}

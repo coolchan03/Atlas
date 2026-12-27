@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import RNFS from 'react-native-fs';
 import { pick as pickDocument, keepLocalCopy, types, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 import { useThemedStyles } from '../theme/useThemedStyles';
@@ -43,6 +43,13 @@ export const ResumeFilesCard: React.FC<{ selectedId: string | null; onSelect: (f
     } finally { setBusy(false); }
   };
 
+  const confirmRemove = (file: ResumeFile) => {
+    Alert.alert('Remove this resume?', `${file.name} will be removed from Atlantis. A copy saved in Downloads stays.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => remove(file.id) },
+    ]);
+  };
+
   const saveToDownloads = async (file: ResumeFile) => {
     setError(null); setNote(null);
     try {
@@ -74,7 +81,7 @@ export const ResumeFilesCard: React.FC<{ selectedId: string | null; onSelect: (f
           <View style={styles.actions}>
             <Button title="Use for tools" size="small" variant="outline" disabled={f.id === selectedId} onPress={() => onSelect(f)} testID={`resume-use-${f.id}`} />
             <Button title="Save to Downloads" size="small" variant="outline" onPress={() => saveToDownloads(f)} testID={`resume-share-${f.id}`} />
-            <Button title="Remove" size="small" variant="outline" onPress={() => remove(f.id)} testID={`resume-remove-${f.id}`} />
+            <Button title="Remove" size="small" variant="outline" onPress={() => confirmRemove(f)} testID={`resume-remove-${f.id}`} />
           </View>
         </View>
       ))}

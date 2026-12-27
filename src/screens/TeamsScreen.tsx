@@ -1,26 +1,55 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { useTeamStore } from '../teams/store';
 import { TEAM_PRESETS } from '../teams/presets';
 import { MAX_MEMBER_STEPS } from '../teams/memberTurn';
 import type { Team } from '../teams/types';
+import { useAgentStore } from '../stores/agentStore';
 
 /** Teams: two or more agents that review each other's work in rounds. Start from a preset, or open a team to edit and run it. */
 export const TeamsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>() as { params?: { agentId?: string } };
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const teams = useTeamStore((s) => s.teams);
   const createFromPreset = useTeamStore((s) => s.createFromPreset);
+  const saveTeam = useTeamStore((s) => s.saveTeam);
   const runs = useTeamStore((s) => s.runs);
+  const agents = useAgentStore((s) => s.agents);
+  const handledAgent = useRef<string | null>(null);
 
   const openTeam = (team: Team) => navigation.navigate('TeamDetail', { teamId: team.id });
+
+  // "Use in team" opens an existing team with this agent, or makes a two-member team with it.
+  useEffect(() => {
+    const agentId = route.params?.agentId;
+    if (!agentId || handledAgent.current === agentId) return;
+    const agent = agents.find((a) => a.id === agentId);
+    if (!agent) return;
+    handledAgent.current = agentId;
+    const existing = teams.find((team) => team.members.some((member) => member.agentId === agentId));
+    if (existing) { navigation.navigate('TeamDetail', { teamId: existing.id }); return; }
+    const created = createFromPreset('two-agent-review');
+    if (!created) return;
+    const [first, ...rest] = created.members;
+    const team: Team = {
+      ...created,
+      name: `${agent.name} team`,
+      members: first
+        ? [{ ...first, name: agent.name, agentId: agent.id, rolePrompt: agent.systemPrompt || first.rolePrompt }, ...rest]
+        : created.members,
+    };
+    saveTeam(team);
+    navigation.navigate('TeamDetail', { teamId: team.id });
+  }, [route.params?.agentId, agents, teams, createFromPreset, saveTeam, navigation]);
 
   const startFromPreset = (presetId: string) => {
     const team = createFromPreset(presetId);
@@ -35,9 +64,9 @@ export const TeamsScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="teams-screen">
+      <ScreenHeader title="Teams" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Teams</Text>
         <Text style={styles.help}>
           A team is two or more agents that talk in rounds on a project. The first member writes. The others review and name
           each passage they question. Checks run first. Open points after the round limit come back to you.
@@ -76,8 +105,7 @@ export const TeamsScreen: React.FC = () => {
 const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: SPACING.lg, paddingBottom: 120 },
-  title: { ...TYPOGRAPHY.h1, color: colors.text },
-  help: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: SPACING.sm, marginBottom: SPACING.lg, lineHeight: 18 },
+  help: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginBottom: SPACING.lg, lineHeight: 18 },
   sectionTitle: { ...TYPOGRAPHY.h3, color: colors.text, marginTop: SPACING.md, marginBottom: SPACING.sm },
   hint: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginBottom: SPACING.sm },
   card: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: colors.surface, borderRadius: 10, padding: SPACING.md, marginBottom: SPACING.md, ...shadows.small },

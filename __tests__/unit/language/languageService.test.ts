@@ -58,6 +58,32 @@ describe('languageService', () => {
     expect(typeof svc.languageService.unlocked('colors')).toBe('boolean');
   });
 
+  it('uses imported study materials in lesson help and in the Learn a language project prompt', async () => {
+    const { svc } = load();
+    const { useTutorMaterials } = require('../../../src/language/tutorMaterials');
+    const { useProjectStore } = require('../../../src/stores/projectStore');
+    useTutorMaterials.setState({ materials: [{
+      id: 'tm1', title: 'Family words', sourceName: 'Notes', docId: 1, createdAt: 1,
+      text: 'La familia es importante. Mi madre cocina paella los domingos.',
+    }] });
+    mockReplies.push('A tutor reply.');
+    expect(await svc.languageService.askTutor('What does familia mean?', 'Exercise: La familia')).toBe('A tutor reply.');
+    const sent = (mockGenerate.mock.calls[0] as unknown as [Array<{ role: string; content: string }>])[0];
+    expect(sent[0].content).toContain('friendly Spanish tutor');
+    expect(sent[1].content).toContain('STUDY MATERIALS');
+    expect(sent[1].content).toContain('MATERIAL: Family words');
+    expect(sent[1].content).toContain('La familia es importante');
+    expect(sent[1].content).toContain('My question: What does familia mean?');
+
+    svc.languageService.setLanguage('es-ES');
+    const project = useProjectStore.getState().getProject('spanish-learning');
+    expect(project.systemPrompt).toContain('Study materials added to this project: Family words');
+    expect(project.systemPrompt).toContain('patient Spanish tutor');
+    useProjectStore.getState().updateProject('spanish-learning', { systemPrompt: 'mine' });
+    svc.languageService.refreshTutorProject();
+    expect(useProjectStore.getState().getProject('spanish-learning').systemPrompt).toBe('mine');
+  });
+
   it('looks a word up once, then from the kept meaning', async () => {
     const { svc, store } = load();
     store.setState({ language: 'es-ES' });

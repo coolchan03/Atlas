@@ -136,6 +136,10 @@ export function cleanReply(raw: string, name: string, opts: { others?: string[];
   return t.trim().slice(0, limit);
 }
 
+/** Notes are cut to fit the model context, except where the format is built from long source text. */
+const NOTES_LIMITS: Record<string, number> = { 'resume-roast': 12000, class: 7000, 'peer-review': 7000 };
+export const notesLimitFor = (formatId: string): number => NOTES_LIMITS[formatId] ?? 3000;
+
 interface TurnInput {
   role: Role;
   step: Step;
@@ -170,7 +174,7 @@ function turnPrompt(i: TurnInput): { system: string; user: string } {
   const system = `${i.role.persona}\n${i.format.rules}\nYou are ${i.role.name}. Speak only as ${i.role.name}, in at most ${sentences} sentences.${lengthNote}`;
   const parts = [
     `Topic: ${i.topic}`,
-    i.notes ? `Notes (facts may come from these):\n${i.notes.slice(0, 3000)}` : '',
+    i.notes ? `Notes (facts may come from these):\n${i.notes.slice(0, notesLimitFor(i.format.id))}` : '',
     i.research ?? '',
     i.state ? `STATE:\n${i.state}` : '',
     i.summary ? `Earlier in this session: ${i.summary}` : '',

@@ -4,10 +4,11 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
-import { CHARACTERS, DIFFICULTIES, DIFFICULTY_INFO, LESSONS, SESSION_LENGTHS, SUBJECTS, characterById, lessonById } from './catalog';
+import { CHARACTERS, DIFFICULTIES, DIFFICULTY_INFO, SESSION_LENGTHS, allLessons, characterById, lessonById, subjectsWith } from './catalog';
 import { useVisualNovelStore } from './store';
 import { VisualNovelChoice } from './VisualNovelChoice';
 import { VisualNovelPortrait } from './VisualNovelPortrait';
+import { VisualNovelMaterials } from './VisualNovelMaterials';
 import type { CharacterSubjectProgress, CharacterId, VisualNovelCharacter, VisualNovelLesson } from './types';
 
 const ROMANCE_HELP = 'Off by default. A light optional line from the guide only. Lessons never depend on romance or spending.';
@@ -83,26 +84,30 @@ export const VisualNovelSetup: React.FC<{ onOpenTutor?: () => void }> = ({ onOpe
   const progress = useVisualNovelStore((s) => s.progress);
   const activeSession = useVisualNovelStore((s) => s.activeSession);
   const paused = useVisualNovelStore((s) => s.paused);
+  const customLessons = useVisualNovelStore((s) => s.customLessons);
   const actions = useVisualNovelStore.getState();
-  const lesson = lessonById(lessonId);
+  const lesson = lessonById(lessonId, customLessons);
   const subjectId = lesson.subjectId;
+  const subjects = subjectsWith(customLessons);
+  const subjectLessons = allLessons(customLessons).filter((item) => item.subjectId === subjectId);
   const selectedCharacter = characterId ? characterById(characterId) : null;
   const pausedCharacter = activeSession ? characterById(activeSession.characterId) : null;
-  const pausedLesson = activeSession ? lessonById(activeSession.lessonId) : null;
+  const pausedLesson = activeSession ? lessonById(activeSession.lessonId, customLessons) : null;
   const currentProgress = characterId ? progress[`${lesson.subjectId}:${characterId}`] : undefined;
   const savedRows = Object.values(progress).filter((row) => row.total > 0 || row.sessions > 0 || Object.keys(row.lessons).length > 0);
 
   const chooseSubject = (id: string): void => {
     if (lesson.subjectId === id) return;
-    const first = LESSONS.find((item) => item.subjectId === id);
+    const first = allLessons(customLessons).find((item) => item.subjectId === id);
     if (first) actions.selectLesson(first.id);
   };
 
   return (
     <ScrollView contentContainerStyle={styles.content} testID="vn-setup" keyboardShouldPersistTaps="handled">
       <Text style={[styles.intro, { color: colors.textSecondary }]}>
-        Learn through a short branching story with a guide. Built-in lessons are original and work offline. All guides are
-        adults. You can swap guides or return to plain questions at any time.
+        Learn through a short branching story with a guide. Built-in lessons are original and work offline. You can also
+        add your own material and Atlantis will make a lesson from it. All guides are adults. You can swap guides or
+        return to plain questions at any time.
       </Text>
 
       {!!activeSession && paused && !!pausedCharacter && !!pausedLesson && (
@@ -138,7 +143,7 @@ export const VisualNovelSetup: React.FC<{ onOpenTutor?: () => void }> = ({ onOpe
 
       <Text style={[styles.sectionTitle, { color: colors.text }]}>2. Pick a subject and lesson</Text>
       <View style={styles.chipRow}>
-        {SUBJECTS.map((subject) => (
+        {subjects.map((subject) => (
           <Button
             key={subject.id}
             title={subject.label}
@@ -151,7 +156,7 @@ export const VisualNovelSetup: React.FC<{ onOpenTutor?: () => void }> = ({ onOpe
           />
         ))}
       </View>
-      {LESSONS.filter((item) => item.subjectId === subjectId).map((item) => (
+      {subjectLessons.map((item) => (
         <VisualNovelChoice
           key={item.id}
           title={item.title}
@@ -166,7 +171,14 @@ export const VisualNovelSetup: React.FC<{ onOpenTutor?: () => void }> = ({ onOpe
         <Text style={[styles.label, { color: colors.textMuted }]}>Source material</Text>
         <Text style={[styles.body, { color: colors.text }]}>{lesson.source.title}</Text>
         <Text style={[styles.help, { color: colors.textSecondary }]}>{lesson.source.note}</Text>
+        {!!lesson.source.excerpt && (
+          <Text style={[styles.help, { color: colors.textMuted }]} numberOfLines={4} testID="vn-source-excerpt">
+            {lesson.source.excerpt}
+          </Text>
+        )}
       </View>
+
+      <VisualNovelMaterials />
 
       <Text style={[styles.sectionTitle, { color: colors.text }]}>3. Difficulty and session length</Text>
       <View style={styles.chipRow}>

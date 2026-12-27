@@ -9,6 +9,7 @@ import type { ParsedSkill } from '../skills/parseSkill';
 import type { Skill } from '../skills/skillsStore';
 import { classifyTool, type ToolRiskClass } from '../services/tools/toolPolicy';
 import { skillActivationCheck } from '../skills/skillGate';
+import { packTitleForLoadedSkill } from '../skills/catalog';
 
 const SCOPE_LABEL: Record<ToolRiskClass, string> = {
   read: 'Reads only',
@@ -91,10 +92,15 @@ export interface SkillPickerItem {
   blockReason: string;
   keyName?: string;
   keyUrl?: string;
+  /** Bundled pack title when the skill comes from a pack. */
+  packTitle?: string;
+  /** Where the skill text came from, when known. */
+  source?: string;
 }
 
-function skillVersion(skill: ParsedSkill & { addedAt?: number }): string {
-  return skill.addedAt ? `Installed ${new Date(skill.addedAt).toISOString().slice(0, 10)}` : 'Built-in';
+function skillVersion(skill: ParsedSkill & { addedAt?: number }, packTitle?: string): string {
+  if (skill.addedAt) return `Installed ${new Date(skill.addedAt).toISOString().slice(0, 10)}`;
+  return packTitle ? `Bundled pack: ${packTitle}` : 'Built-in';
 }
 
 export interface SkillPickerInput { installed: Skill[]; library: ParsedSkill[]; assigned: string[]; query: string }
@@ -111,11 +117,12 @@ export function buildSkillPicker(input: SkillPickerInput): SkillPickerItem[] {
     const prerequisites = [...(skill.needs ?? [])];
     const needs = prerequisites.length > 0;
     const gate = skillActivationCheck(skill);
+    const packTitle = packTitleForLoadedSkill(skill.name);
     items.push({
       name: skill.name,
       description: skill.description,
       assigned: assigned.includes(skill.name),
-      version: skillVersion(skill),
+      version: skillVersion(skill, packTitle),
       prerequisites,
       status: needs ? 'needs-programs' : 'instructions-only',
       statusLabel: needs ? `Needs programs: ${prerequisites.join(', ')}` : gate.allowed ? 'Instructions only' : 'Needs setup',
@@ -124,15 +131,30 @@ export function buildSkillPicker(input: SkillPickerInput): SkillPickerItem[] {
       blockReason: gate.reason,
       ...(gate.keyName ? { keyName: gate.keyName } : {}),
       ...(gate.keyUrl ? { keyUrl: gate.keyUrl } : {}),
+      ...(packTitle ? { packTitle } : {}),
+      ...(skill.source ? { source: skill.source } : {}),
     });
   }
   return items.sort((a, b) => Number(b.assigned) - Number(a.assigned) || a.name.localeCompare(b.name));
 }
 
-/** Installed skills plus the built-in library, loaded lazily so the editor stays light. */
-export function editorSkills(installed: Skill[]): { installed: Skill[]; library: ParsedSkill[] } {
+/**
+ * Installed skills plus the library for the agent picker. The curated library is loaded without the pack data
+ * when includePacks is false (the first light render); the full catalog, including bundled packs, is loaded
+ * lazily when a search needs it. Other callers get the full catalog by default.
+ */
+export function editorSkills(installed: Skill[], options: { includePacks?: boolean } = {}): { installed: Skill[]; library: ParsedSkill[] } {
   try {
-    const { SKILL_LIBRARY } = require('../skills/library') as typeof import('../skills/library');
-    return { installed, library: SKILL_LIBRARY };
-  } catch { return { installed, library: [] }; }
+    if (options.includePacks === false) {
+      const { SKILL_LIBRARY } = require('../skills/library') as typeof import('../skills/library');
+      return { installed, library: SKILL_LIBRARY };
+    }
+    const { catalogSkills } = require('../skills/catalog') as typeof import('../skills/catalog');
+    return { installed, library: catalogSkills() };
+  } catch {
+    try {
+      const { SKILL_LIBRARY } = require('../skills/library') as typeof import('../skills/library');
+      return { installed, library: SKILL_LIBRARY };
+    } catch { return { installed, library: [] }; }
+  }
 }

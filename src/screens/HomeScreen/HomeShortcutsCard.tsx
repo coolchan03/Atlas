@@ -84,15 +84,36 @@ function otherSubtitle(widget: HomeShortcut, ctx: { dueNow: number | null; cours
   return [actionLabel(a), ctx.dueNow === null ? undefined : `${ctx.dueNow} due`, course, project, target].filter(Boolean).join(' · ');
 }
 
+/** The active remote text model, or null when its server or model is not known. */
+function knownRemoteTextModelId(remote: {
+  activeServerId: string | null;
+  activeRemoteTextModelId: string | null;
+  discoveredModels: Record<string, Array<{ id: string }>>;
+}): string | null {
+  if (!remote.activeServerId || !remote.activeRemoteTextModelId) return null;
+  const known = (remote.discoveredModels[remote.activeServerId] || []).some((m) => m.id === remote.activeRemoteTextModelId);
+  return known ? remote.activeRemoteTextModelId : null;
+}
+
+function activeRemoteTextModelId(): string | null {
+  return knownRemoteTextModelId(useRemoteServerStore.getState());
+}
+
+/** Label for the "current model" choice in the widget editor. */
+function currentModelLabel(activeModelId: string | null, remoteModelId: string | null): string {
+  if (activeModelId) return 'Current model';
+  return remoteModelId ? 'Current model (remote)' : 'Current model (none loaded)';
+}
+
 /** Title and message for the first reason a chat widget cannot start, or null when it can. */
 function launchProblem(
   shortcut: HomeShortcut,
   destination: ReturnType<typeof shortcutDestination>,
-  app: { activeModelId: string | null; downloadedModels: Array<{ id: string }> },
+  app: { activeModelId: string | null; downloadedModels: Array<{ id: string }>; remoteModelId?: string | null },
 ): [string, string] | null {
   if (destination === 'locked') return ['Unlock first', 'Open the PIN-locked chat normally before using a widget.'];
   if (shortcut.conversationId && destination !== 'existing') return ['Chat not available', 'This widget points to a removed or private chat. Edit it to choose another.'];
-  if (!(shortcut.modelId || app.activeModelId) && destination !== 'existing') return ['Select a model', 'Load a text model first in the Models tab.'];
+  if (!(shortcut.modelId || app.activeModelId || app.remoteModelId) && destination !== 'existing') return ['Select a model', 'Load a text model first in the Models tab, or connect a remote model.'];
   if (shortcut.modelId && !app.downloadedModels.some((m) => m.id === shortcut.modelId)) return ['Model missing', 'The selected model is not installed. Edit this widget or reinstall the model.'];
   return null;
 }
@@ -100,7 +121,11 @@ function launchProblem(
 /** One tap means the model this call uses is loaded before the call opens (a resumed chat keeps its own model). */
 async function loadCallModel(shortcut: HomeShortcut, resumedModel: string | undefined, fallback: string) {
   const loadId = shortcut.modelId || resumedModel || fallback;
-  if (loadId) await prepareCallModel(loadId, shortcut.id);
+  if (loadId) {
+    // A remote model needs no local load. A local model is loaded before the call opens.
+    const isLocal = useAppStore.getState().downloadedModels.some((m) => m.id === loadId);
+    if (isLocal) await prepareCallModel(loadId, shortcut.id);
+  }
   // An explicitly chosen on-device model must not be shadowed by a previously active remote model.
   if (shortcut.modelId && !shortcut.conversationId) useRemoteServerStore.getState().setActiveRemoteTextModelId(null);
 }
@@ -129,9 +154,10 @@ export function useShortcutLauncher(navigation: any) {
     const startCall = shortcut.action === 'call';
     if (startCall && !ttsAvailable()) { Alert.alert('Voice unavailable', 'The Android speech engine is not available in this build.'); return; }
     const destination = shortcutDestination(shortcut.conversationId, chats.conversations, false);
-    const problem = launchProblem(shortcut, destination, app);
+    const remoteModelId = activeRemoteTextModelId();
+    const problem = launchProblem(shortcut, destination, { activeModelId: app.activeModelId, downloadedModels: app.downloadedModels, remoteModelId });
     if (problem) { Alert.alert(problem[0], problem[1]); return; }
-    const modelId = shortcut.modelId || app.activeModelId || '';
+    const modelId = shortcut.modelId || remoteModelId || app.activeModelId || '';
     const existing = destination === 'existing';
     if (startCall) {
       setLaunchingId(shortcut.id);
@@ -184,6 +210,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
   const voices = useVoiceProfiles((s) => s.profiles);
   const localModels = useAppStore((s) => s.downloadedModels);
   const activeModelId = useAppStore((s) => s.activeModelId);
+  const remoteModelId = useRemoteServerStore(knownRemoteTextModelId);
   const conversations = useChatStore((s) => s.conversations);
   const courses = useTopics((s) => s.courses);
   const undo = useUndo();
@@ -217,8 +244,8 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
   const closeEditor = () => { setDraft(initial()); setEditingId(''); setOpen(false); };
   const add = () => {
     if (!draft.title?.trim()) { Alert.alert('Name the widget', 'Choose a short name such as Call my assistant.'); return; }
-    if (draft.action === 'call' && !draft.conversationId && !draft.modelId && !activeModelId) {
-      Alert.alert('Choose a model', 'Pick a downloaded model, or load the current model first.'); return;
+    if (draft.action === 'call' && !draft.conversationId && !draft.modelId && !activeModelId && !remoteModelId) {
+      Alert.alert('Choose a model', 'Pick a downloaded model, load the current model first, or connect a remote model.'); return;
     }
     if (draft.action === 'course' && !draft.courseId) { Alert.alert('Choose a course', 'Pick the course this widget opens.'); return; }
     if (draft.action === 'project' && !draft.projectId) { Alert.alert('Choose a project', 'Pick the project this widget opens.'); return; }
@@ -299,7 +326,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
               choices: [{ id: '', label: 'Default agent' }, ...agents.filter((a) => !isHiddenAgent(a)).map((a) => ({ id: a.id, label: a.name }))] })}
             {select({ caption: 'Project', value: draft.projectId, setter: (projectId) => update({ projectId }), choices: [{ id: '', label: 'None' }, ...projects.map((p) => ({ id: p.id, label: p.name }))] })}
             {select({ caption: 'Text model', value: draft.modelId, setter: (modelId) => update({ modelId }),
-              choices: [{ id: '', label: `Current model${activeModelId ? '' : ' (none loaded)'}` }, ...localModels.map((m) => ({ id: m.id, label: m.name }))] })}
+              choices: [{ id: '', label: currentModelLabel(activeModelId, remoteModelId) }, ...localModels.map((m) => ({ id: m.id, label: m.name }))] })}
             <View style={styles.selector}>
               <Text style={[styles.caption, { color: colors.textSecondary }]}>Voice (any voice, including your cloned ones)</Text>
               <VoicePicker testID="widget-voice" value={draft.voiceProfileId} onPick={(voiceProfileId) => update({ voiceProfileId })} defaultLabel="Default/agent voice" />

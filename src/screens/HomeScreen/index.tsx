@@ -85,7 +85,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     recentConversations,
     // Remote model state
     remoteTextModels,
-    remoteImageModels,
     activeRemoteTextModelId,
     activeRemoteImageModelId,
     handleSelectTextModel,
@@ -95,8 +94,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     // Remote model handlers
     handleSelectRemoteTextModel,
     handleUnloadRemoteTextModel,
-    handleSelectRemoteImageModel,
-    handleUnloadRemoteImageModel,
     handleEjectAll,
     startNewChat,
     continueChat,
@@ -329,9 +326,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         activeImageModelId={activeImageModelId}
         memoryInfo={memoryInfo}
         remoteTextModels={remoteTextModels}
-        remoteImageModels={remoteImageModels}
         activeRemoteTextModelId={activeRemoteTextModelId}
-        activeRemoteImageModelId={activeRemoteImageModelId}
         onClose={() => setPickerType(null)}
         onSelectTextModel={handleSelectTextModel}
         onUnloadTextModel={handleUnloadTextModel}
@@ -339,8 +334,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         onUnloadImageModel={handleUnloadImageModel}
         onSelectRemoteTextModel={handleSelectRemoteTextModel}
         onUnloadRemoteTextModel={handleUnloadRemoteTextModel}
-        onSelectRemoteImageModel={handleSelectRemoteImageModel}
-        onUnloadRemoteImageModel={handleUnloadRemoteImageModel}
         onBrowseModels={(tab) => {
           setPickerType(null);
           navigation.navigate('ModelsTab', { initialTab: tab });

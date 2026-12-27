@@ -5,6 +5,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useAppStore } from '../stores';
 import {
   MIN_VISIBLE, canHide, editNavBar, navItem, navLimit, resolveShellNav,
@@ -40,10 +41,10 @@ export const NavBarSettings: React.FC = () => {
                 <Text style={styles.rowTitle}>{item.label}</Text>
                 <Text style={styles.rowDesc}>{item.description}</Text>
               </View>
-              <TouchableOpacity accessibilityLabel={`Move ${item.label} earlier`} disabled={index === 0} onPress={() => updateSettings({ navBar: editNavBar(navBar, { id, dir: -1 }, { current }) })} style={styles.arrow}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Move ${item.label} earlier`} accessibilityState={{ disabled: index === 0 }} disabled={index === 0} onPress={() => updateSettings({ navBar: editNavBar(navBar, { id, dir: -1 }, { current }) })} style={styles.arrow}>
                 <Icon name="chevron-up" size={18} color={index === 0 ? colors.border : colors.textSecondary} />
               </TouchableOpacity>
-              <TouchableOpacity accessibilityLabel={`Move ${item.label} later`} disabled={index === order.length - 1} onPress={() => updateSettings({ navBar: editNavBar(navBar, { id, dir: 1 }, { current }) })} style={styles.arrow}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Move ${item.label} later`} accessibilityState={{ disabled: index === order.length - 1 }} disabled={index === order.length - 1} onPress={() => updateSettings({ navBar: editNavBar(navBar, { id, dir: 1 }, { current }) })} style={styles.arrow}>
                 <Icon name="chevron-down" size={18} color={index === order.length - 1 ? colors.border : colors.textSecondary} />
               </TouchableOpacity>
               <Switch testID={`navbar-switch-${id}`} accessibilityLabel={`Show ${item.label} in the bottom bar`} value={on} disabled={!canToggle}
@@ -75,8 +76,8 @@ const createStyles = (colors: ThemeColors) => ({
   rowText: { flex: 1 },
   rowTitle: { ...TYPOGRAPHY.body, color: colors.text },
   rowDesc: { ...TYPOGRAPHY.metaSmall, color: colors.textMuted },
-  arrow: { padding: SPACING.xs },
+  arrow: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   labelRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, marginTop: SPACING.md },
-  reset: { marginTop: SPACING.md, alignSelf: 'flex-start' as const },
+  reset: { marginTop: SPACING.md, alignSelf: 'flex-start' as const, minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
   resetText: { ...TYPOGRAPHY.body, color: colors.primary },
 });

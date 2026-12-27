@@ -27,8 +27,14 @@ export interface AnimatedListItemProps {
   disabled?: boolean;
   /** Screen reader label for the whole row */
   accessibilityLabel?: string;
-  /** Screen reader role, normally button */
+  /** Screen reader role; defaults to button when the item can be pressed. */
   accessibilityRole?: React.ComponentProps<typeof AnimatedPressable>['accessibilityRole'];
+  /** Screen reader state, such as selected or disabled. */
+  accessibilityState?: React.ComponentProps<typeof AnimatedPressable>['accessibilityState'];
+  /** Screen reader value, such as a slider or progress value. */
+  accessibilityValue?: React.ComponentProps<typeof AnimatedPressable>['accessibilityValue'];
+  /** Short hint that says what pressing does. */
+  accessibilityHint?: React.ComponentProps<typeof AnimatedPressable>['accessibilityHint'];
   /** Test ID */
   testID?: string;
   children: React.ReactNode;
@@ -51,9 +57,13 @@ export function AnimatedListItem({
   disabled,
   accessibilityLabel,
   accessibilityRole,
+  accessibilityState,
+  accessibilityValue,
+  accessibilityHint,
   testID,
   children,
 }: AnimatedListItemProps) {
+  const resolvedRole = accessibilityRole ?? (onPress || onLongPress ? 'button' : undefined);
   return (
     <AnimatedEntry index={index} staggerMs={staggerMs} maxItems={maxItems} trigger={trigger}>
       <AnimatedPressable
@@ -64,7 +74,10 @@ export function AnimatedListItem({
         onLongPress={onLongPress}
         disabled={disabled}
         accessibilityLabel={accessibilityLabel}
-        accessibilityRole={accessibilityRole}
+        accessibilityRole={resolvedRole}
+        accessibilityState={accessibilityState}
+        accessibilityValue={accessibilityValue}
+        accessibilityHint={accessibilityHint}
         testID={testID}
       >
         {children}

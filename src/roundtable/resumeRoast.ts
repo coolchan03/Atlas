@@ -3,7 +3,7 @@
  * role level, location, pay constraints, user-authorized career profile, dated labor-market evidence and an ATS read.
  * Pure and local: nothing is fetched or sent. Rule checks never invent credentials or facts.
  */
-import { readPosting } from '../jobs/jobs';
+import { readPosting, type Job } from '../jobs/jobs';
 import { missingKeywords, postingKeywords } from '../resume/tailor';
 
 export type SourceCredibility = 'official' | 'employer' | 'job-board' | 'unknown';
@@ -37,6 +37,14 @@ export interface ResumeRoastIntake {
   pay: string;
   useProfile: boolean;
   laborMarket: LaborMarketEvidence[];
+}
+
+/** Job fields handed to Resume Roast so the person does not paste the posting again. */
+export interface ResumeRoastSeed {
+  resumeId: string;
+  coverLetterJobId: string;
+  posting: string;
+  employerUrl: string;
 }
 
 export interface AtsCheck { id: 'contact' | 'headings' | 'layout' | 'bullets' | 'numbers' | 'keywords'; ok: boolean; detail: string }
@@ -122,6 +130,16 @@ const normalizeUrl = (value: string): string | null => {
   } catch { /* invalid URL */ }
   return null;
 };
+
+/** Builds a Resume Roast seed from a saved job. An invalid link is left blank so the form can start. */
+export function resumeRoastSeedFromJob(job: Job, resumeId: string): ResumeRoastSeed {
+  return {
+    resumeId,
+    coverLetterJobId: job.coverLetter?.trim() ? job.id : '',
+    posting: job.posting,
+    employerUrl: normalizeUrl(job.link ?? '') ?? '',
+  };
+}
 
 /** True for a real YYYY-MM-DD calendar date that is not after today (UTC). */
 export function validEvidenceDate(value: string, now = Date.now()): boolean {

@@ -70,7 +70,9 @@ const SceneCard: React.FC<SceneCardProps> = ({ session, lesson, character, scene
         </View>
       )}
       <Text style={[styles.help, { color: colors.textMuted }]} testID="vn-session-note">
-        {`Built-in lesson: ${lesson.source.title}. Offline grading; no model is needed for questions.`}
+        {lesson.source.license === 'original'
+          ? `Built-in lesson: ${lesson.source.title}. Offline grading; no model is needed for questions.`
+          : `Your material: ${lesson.source.title}. Offline grading; no model is needed for questions.`}
       </Text>
     </View>
   );
@@ -126,9 +128,10 @@ export const VisualNovelPlay: React.FC = () => {
   const sceneNarration = useVisualNovelStore((s) => s.sceneNarration);
   const generateAiScene = useVisualNovelStore((s) => s.generateAiScene);
   const setAiScenes = useVisualNovelStore((s) => s.setAiScenes);
+  const customLessons = useVisualNovelStore((s) => s.customLessons);
   if (!session) return null;
 
-  const lesson = lessonById(session.lessonId);
+  const lesson = lessonById(session.lessonId, customLessons);
   const character = characterById(session.characterId);
   const scene = sceneById(session.sceneId);
   const question = lesson.questions.find((item) => item.id === session.questionIds[session.index]);

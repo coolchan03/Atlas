@@ -105,7 +105,7 @@ function blockerFor(intent: AgentPreflightIntent, input: AgentPreflightInput, te
   if (intent === 'email' && EMAIL_ACTION.test(text) && !tools.includes('email')) {
     return 'Email actions need a connected mailbox and the email tool. Connect a mailbox first, or use the draft tool for a text you can send yourself.';
   }
-  if (intent === 'browser' && BROWSER_CONTROL.test(text) && !hasAny(tools, ['browse_open', 'browse_click', 'browse_type', 'screen_click', 'screen_look'])) {
+  if (intent === 'browser' && BROWSER_CONTROL.test(text) && !hasAny(tools, ['browse_open', 'browse_click', 'browse_type', 'screen_click', 'screen_look', 'screen_type', 'screen_key', 'screen_window', 'screen_clipboard', 'screen_launch'])) {
     if (platform === 'web') {
       return 'Browser control is not available on the web build. Open the site in your own browser, or use web search and read link to gather the page text.';
     }

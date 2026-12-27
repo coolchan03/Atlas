@@ -68,9 +68,26 @@ it('keeps an uploaded CV, copies it to Downloads and tells the browser', async (
   expect((RNFS as any).copyFile).toHaveBeenCalledWith('/app/Jane_CV.pdf', '/storage/Download/Jane_CV.pdf');
   expect(resumeNote(useResumeFiles.getState().files)).toContain('pick that file');
 
+  const alert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(((_title: string, _message: string, buttons?: Array<{ text?: string; onPress?: () => void }>) => {
+    buttons?.find((button) => button.text === 'Remove')?.onPress?.();
+  }) as never);
   fireEvent.press(screen.getByTestId(`resume-remove-${file.id}`));
+  expect(alert).toHaveBeenCalledWith('Remove this resume?', expect.stringContaining('Jane_CV.pdf'), expect.any(Array));
   expect(useResumeFiles.getState().files).toHaveLength(0);
+  expect(useResumeFiles.getState().inUseId).toBeNull();
   expect(screen.getByTestId('resume-files-empty')).toBeTruthy();
+  alert.mockRestore();
+});
+
+it('moves the in-use resume to the next file and clears it when the last one is removed', () => {
+  useResumeFiles.setState({ files: [], inUseId: null });
+  const first = useResumeFiles.getState().add({ kind: 'resume', name: 'first.pdf', uri: '/first.pdf', text: 'first' });
+  const second = useResumeFiles.getState().add({ kind: 'resume', name: 'second.pdf', uri: '/second.pdf', text: 'second' });
+  useResumeFiles.getState().setInUse(second);
+  useResumeFiles.getState().remove(second);
+  expect(useResumeFiles.getState().inUseId).toBe(first);
+  useResumeFiles.getState().remove(first);
+  expect(useResumeFiles.getState().inUseId).toBeNull();
 });
 
 it('uses the browser save dialog on web so the file can be picked on a website', async () => {

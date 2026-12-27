@@ -83,8 +83,8 @@ export interface CreateSessionInput {
 }
 
 /** Starts a fresh session. With skipStory the scenes are left out and the first question shows at once. */
-export function createSession(input: CreateSessionInput): VisualNovelSession {
-  const lesson = lessonById(input.lessonId);
+export function createSession(input: CreateSessionInput, customLessons: VisualNovelLesson[] = []): VisualNovelSession {
+  const lesson = lessonById(input.lessonId, customLessons);
   const character = characterById(input.characterId);
   const scene = sceneById(lesson.sceneId);
   const seed = [input.characterId, lesson.id, String(input.attempt ?? 0)].join(':');
@@ -123,10 +123,10 @@ export function createSession(input: CreateSessionInput): VisualNovelSession {
 }
 
 /** Applies the learner's educational action choice: it changes the scene spot, dialogue and working difficulty. */
-export function chooseAction(session: VisualNovelSession, actionId: ActionId): VisualNovelSession {
+export function chooseAction(session: VisualNovelSession, actionId: ActionId, customLessons: VisualNovelLesson[] = []): VisualNovelSession {
   if (session.phase !== 'scene') return session;
   const action = actionById(actionId);
-  const lesson = lessonById(session.lessonId);
+  const lesson = lessonById(session.lessonId, customLessons);
   const character = characterById(session.characterId);
   const scene = sceneById(session.sceneId);
   const spot = scene.spots[actionId];
@@ -200,12 +200,13 @@ export function answerQuestion(
 export function advanceSession(
   session: VisualNovelSession,
   now: number,
+  customLessons: VisualNovelLesson[] = [],
 ): { session: VisualNovelSession | null; summary: SessionSummary | null } {
   if (session.phase !== 'feedback') return { session, summary: null };
   if (session.index + 1 >= session.questionIds.length) {
-    return { session: null, summary: buildSummary(session, now) };
+    return { session: null, summary: buildSummary(session, now, customLessons) };
   }
-  const lesson = lessonById(session.lessonId);
+  const lesson = lessonById(session.lessonId, customLessons);
   const nextQuestion = lesson.questions.find((item) => item.id === session.questionIds[session.index + 1]);
   return {
     session: {
@@ -217,8 +218,8 @@ export function advanceSession(
 }
 
 /** Builds the end-of-session summary from a finished session. A failed item stays a valid result. */
-export function buildSummary(session: VisualNovelSession, now: number): SessionSummary {
-  const lesson = lessonById(session.lessonId);
+export function buildSummary(session: VisualNovelSession, now: number, customLessons: VisualNovelLesson[] = []): SessionSummary {
+  const lesson = lessonById(session.lessonId, customLessons);
   const character = characterById(session.characterId);
   const correct = session.answers.filter((answer) => answer.correct).length;
   return {

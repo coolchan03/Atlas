@@ -27,7 +27,7 @@ export const createHypothesisStyles = (colors: any) => StyleSheet.create({
   button: { minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: SPACING.lg, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   buttonPrimary: { borderColor: colors.primary, backgroundColor: colors.primary },
   buttonText: { ...TYPOGRAPHY.body, color: colors.text },
-  buttonTextPrimary: { color: ON_COLOR },
+  buttonTextPrimary: { color: colors.onPrimary ?? ON_COLOR },
   buttonDisabled: { opacity: 0.5 },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: 48, color: colors.text, backgroundColor: colors.background, ...TYPOGRAPHY.body },
   multiline: { minHeight: 120, textAlignVertical: 'top' },

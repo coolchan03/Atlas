@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
-import { actionById } from './catalog';
+import { actionById, lessonById } from './catalog';
 import { useVisualNovelStore } from './store';
 
 const timeLabel = (at: number): string => new Date(at).toLocaleString();
@@ -14,7 +14,12 @@ export const VisualNovelSummary: React.FC = () => {
   const summary = useVisualNovelStore((s) => s.lastSummary);
   const restart = useVisualNovelStore((s) => s.restart);
   const dismissSummary = useVisualNovelStore((s) => s.dismissSummary);
+  const customLessons = useVisualNovelStore((s) => s.customLessons);
   if (!summary) return null;
+  const lesson = lessonById(summary.lessonId, customLessons);
+  const sourceText = lesson.source.license === 'original'
+    ? 'Facts in this lesson come from original Atlas notes. No model was needed and nothing was downloaded.'
+    : `Facts in this lesson come from your material “${lesson.source.title}”. No model was needed and nothing was downloaded.`;
   const missed = summary.total - summary.correct;
   const actionText = summary.action ? actionById(summary.action).label : 'Story skipped';
 
@@ -52,7 +57,7 @@ export const VisualNovelSummary: React.FC = () => {
       ))}
 
       <Text style={[styles.help, { color: colors.textMuted }]} testID="vn-summary-source">
-        Facts in this lesson come from original Atlas notes. No model was needed and nothing was downloaded.
+        {sourceText}
       </Text>
       <Button title="Try this lesson again" onPress={() => restart()} testID="vn-restart" style={styles.btn} />
       <Button title="Choose another lesson or guide" variant="outline" onPress={() => dismissSummary()} testID="vn-home" style={styles.btn} />
