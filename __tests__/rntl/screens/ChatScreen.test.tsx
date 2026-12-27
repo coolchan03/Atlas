@@ -852,10 +852,11 @@ describe('ChatScreen', () => {
       expect(getByText(/begin chatting with Phi-3-Mini/)).toBeTruthy();
     });
 
-    it('shows privacy text', () => {
+    it('shows truthful privacy text', () => {
       setupFullChat();
       const { getByText } = renderChatScreen();
-      expect(getByText(/completely private/)).toBeTruthy();
+      expect(getByText(/runs on this device/)).toBeTruthy();
+      expect(getByText(/Messages leave the device only if you use a remote model or an online tool/)).toBeTruthy();
     });
 
     it('shows project hint with "Default" when no project assigned', () => {
