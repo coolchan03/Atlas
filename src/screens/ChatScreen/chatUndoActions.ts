@@ -18,12 +18,14 @@ export function deleteMessageWithUndo(chatId: string, message: Message, doDelete
 }
 
 /** Runs the edit-and-resend, then offers Undo for the text and the replies it removed. */
-export async function editAndResendWithUndo(o: { chatId: string | null; message: Message; doEdit: () => Promise<void> }): Promise<void> {
-  if (!o.chatId) return o.doEdit();
+export async function editAndResendWithUndo(o: { chatId: string | null; message: Message; doEdit: () => Promise<void | boolean> }): Promise<void> {
+  if (!o.chatId) return o.doEdit().then(() => undefined);
   const { chatId, message, doEdit } = { ...o, chatId: o.chatId };
   const { messages, index } = messagesFrom(chatId, message.id);
   const undoIds = [rememberChatEdit(chatId, message.id, message.content), rememberChatRemoval(chatId, messages.slice(1), index + 1)];
-  await doEdit();
+  // A refused edit (no model loaded, another reply still running) changes nothing, so do not offer Undo for it.
+  const applied = await doEdit();
+  if (applied === false) return;
   if (undoIds.every((id) => !id)) return;
   Alert.alert('Message changed', 'The replies after it were removed.', [
     { text: 'OK', style: 'cancel' },

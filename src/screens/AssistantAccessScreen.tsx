@@ -22,11 +22,11 @@ export const AssistantAccessScreen: React.FC = () => {
         <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Assistant settings</Text>
+        <Text style={styles.headerTitle}>Shelly settings</Text>
         <View style={styles.backButton} />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        <DefaultAssistantCard />
+        <DefaultAssistantCard onOpenLookUp={() => (navigation as any).navigate('LookUp')} />
         <NudgesCard group="Reminders and tips" />
         <AssistantAccessCard />
         <AppPermissionsCard />

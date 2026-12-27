@@ -1,5 +1,6 @@
-import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
+import { NativeEventEmitter, NativeModules } from 'react-native';
 import { nearbyAvailableFor } from './availability';
+import { currentTarget } from '../../platform/featureSupport';
 
 type NativeReply = { peerId: string; payload: string; transport: 'wifi' | 'bluetooth' };
 type Peer = { id: string; address: string };
@@ -31,7 +32,7 @@ const hostBridge = (): DesktopNearby | undefined =>
   (globalThis as { atlasHost?: { nearby?: DesktopNearby } }).atlasHost?.nearby;
 
 export const nearbyAvailable = nearbyAvailableFor(
-  Platform.OS,
+  currentTarget() === 'android' ? 'android' : 'web',
   Boolean(NativeModules.AtlasNearbySync),
   Boolean((globalThis as { atlasHost?: unknown }).atlasHost),
 );
@@ -42,13 +43,13 @@ export function nearbyTransport(): NativeNearby {
   if (!nearbyAvailable) throw new Error('Offline sync needs the Windows desktop app or updated Android build.');
   const bridge = hostBridge();
   if (bridge) return bridge as unknown as NativeNearby;
-  if (Platform.OS === 'web') throw new Error('Offline sync needs the Windows desktop app.');
+  if (currentTarget() !== 'android') throw new Error('Offline sync needs the Windows desktop app.');
   return NativeModules.AtlasNearbySync as NativeNearby;
 }
 
 export function nearbyEventListener(onMessage: (event: Incoming) => void): { remove(): void } {
   const bridge = hostBridge();
-  if (bridge || Platform.OS === 'web') {
+  if (bridge || currentTarget() !== 'android') {
     const unsubscribe = bridge?.onMessage(onMessage);
     return { remove: () => unsubscribe?.() };
   }

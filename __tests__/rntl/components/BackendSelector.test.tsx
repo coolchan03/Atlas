@@ -17,6 +17,6 @@ describe('BackendSelector (Android)', () => {
     fireEvent.press(view.getByTestId('backend-htp-button'));
     expect(useAppStore.getState().settings.inferenceBackend).toBe('htp');
     expect((useAppStore.getState().settings as any).backendUserChosen).toBe(true);
-    expect(view.getByText(/Needs a Q4_0 or Q8_0/)).toBeTruthy();
+    expect(view.getByText(/Needs a Q1_0/)).toBeTruthy();
   });
 });

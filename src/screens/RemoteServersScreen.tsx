@@ -12,6 +12,7 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -25,11 +26,12 @@ import { remoteServerManager } from '../services/remoteServerManager';
 import { discoverLANServers } from '../services/networkDiscovery';
 import { CustomAlert, AlertState, initialAlertState, showAlert } from '../components/CustomAlert';
 import { createStyles } from './RemoteServersScreen.styles';
+import { CLOUD_PROVIDER_KEY_PAGES } from '../services/remoteServerKeys';
 
-
+export { CLOUD_PROVIDER_KEY_PAGES };
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'RemoteServers'>;
 
-export const RemoteServersScreen: React.FC = () => {
+export const RemoteServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigation = useNavigation<NavigationProp>();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -124,13 +126,15 @@ export const RemoteServersScreen: React.FC = () => {
   }, [activeServerId, setActiveServerId]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Icon name="chevron-left" size={24} color={theme.colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Remote Servers</Text>
-      </View>
+    <SafeAreaView style={styles.container} edges={embedded ? [] : ['top']}>
+      {!embedded && (
+        <View style={styles.header}>
+          <TouchableOpacity testID="remote-servers-back" accessibilityRole="button" accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Icon name="chevron-left" size={24} color={theme.colors.text} />
+          </TouchableOpacity>
+          <Text style={styles.title}>Remote Servers</Text>
+        </View>
+      )}
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
         {servers.length === 0 ? (
@@ -142,11 +146,14 @@ export const RemoteServersScreen: React.FC = () => {
             <Text style={styles.emptyText}>
               Connect to Ollama, LM Studio, or other LLM servers on your network
             </Text>
-            <TouchableOpacity style={styles.addButton} onPress={() => setShowAddModal(true)}>
+            <Text style={styles.emptyText}>
+              Hosted providers such as OpenAI, Groq and OpenRouter also work. Add their API key in the server form; they cannot connect without it.
+            </Text>
+            <TouchableOpacity testID="remote-add-button" accessibilityRole="button" accessibilityLabel="Add Server" style={styles.addButton} onPress={() => setShowAddModal(true)}>
               <Icon name="plus" size={20} color={theme.colors.background} />
               <Text style={styles.addButtonText}>Add Server</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.scanButton} onPress={handleScanNetwork} disabled={isScanning}>
+            <TouchableOpacity testID="remote-scan-button" accessibilityRole="button" accessibilityLabel="Scan Network" style={styles.scanButton} onPress={handleScanNetwork} disabled={isScanning}>
               {isScanning ? (
                 <ActivityIndicator size="small" color={theme.colors.text} />
               ) : (
@@ -186,6 +193,9 @@ export const RemoteServersScreen: React.FC = () => {
 
                   <View style={styles.serverActions}>
                     <TouchableOpacity
+                      testID={`remote-test-${server.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Test connection to ${server.name}`}
                       style={styles.actionButton}
                       onPress={() => handleTestServer(server.id)}
                       disabled={isTesting}
@@ -200,6 +210,9 @@ export const RemoteServersScreen: React.FC = () => {
                       )}
                     </TouchableOpacity>
                     <TouchableOpacity
+                      testID={`remote-edit-${server.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit ${server.name}`}
                       style={styles.actionButton}
                       onPress={() => setEditingServer(server)}
                     >
@@ -207,6 +220,9 @@ export const RemoteServersScreen: React.FC = () => {
                       <Text style={styles.actionButtonText}>Edit</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      testID={`remote-delete-${server.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete ${server.name}`}
                       style={[styles.actionButton, styles.deleteButton]}
                       onPress={() => handleDeleteServer(server)}
                     >
@@ -218,11 +234,11 @@ export const RemoteServersScreen: React.FC = () => {
               );
             })}
 
-            <TouchableOpacity style={styles.addButton} onPress={() => setShowAddModal(true)}>
+            <TouchableOpacity testID="remote-add-another-button" accessibilityRole="button" accessibilityLabel="Add Another Server" style={styles.addButton} onPress={() => setShowAddModal(true)}>
               <Icon name="plus" size={20} color={theme.colors.background} />
               <Text style={styles.addButtonText}>Add Another Server</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.scanButton} onPress={handleScanNetwork} disabled={isScanning}>
+            <TouchableOpacity testID="remote-scan-another-button" accessibilityRole="button" accessibilityLabel="Scan Network" style={styles.scanButton} onPress={handleScanNetwork} disabled={isScanning}>
               {isScanning ? (
                 <ActivityIndicator size="small" color={theme.colors.text} />
               ) : (
@@ -232,6 +248,27 @@ export const RemoteServersScreen: React.FC = () => {
             </TouchableOpacity>
           </>
         )}
+
+        <View style={styles.infoCard} testID="remote-cloud-keys">
+          <Text style={styles.infoTitle}>API keys for hosted providers</Text>
+          <Text style={styles.infoText}>
+            Local servers (Ollama, LM Studio) need no key. Hosted providers need their API key in the server form before they can connect.
+          </Text>
+          {CLOUD_PROVIDER_KEY_PAGES.map((provider) => (
+            <TouchableOpacity
+              key={provider.id}
+              testID={`remote-cloud-key-${provider.id}`}
+              accessibilityRole="link"
+              accessibilityLabel={`Get an ${provider.name} API key`}
+              style={styles.providerKeyLink}
+              onPress={() => { void Linking.openURL(provider.url).catch(() => undefined); }}
+            >
+              <Icon name="key" size={16} color={theme.colors.primary} />
+              <Text style={styles.providerKeyLinkText}>{provider.name} API key</Text>
+              <Icon name="external-link" size={14} color={theme.colors.primary} />
+            </TouchableOpacity>
+          ))}
+        </View>
 
         <View style={styles.infoCard}>
           <Text style={styles.infoTitle}>About Remote Servers</Text>

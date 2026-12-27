@@ -29,8 +29,10 @@ describe('Q3 (behavioral) — stringified tool args surface an error bubble', ()
     await h.rtl.waitFor(() => { expect(h.view!.queryByText(/Calculating\./)).not.toBeNull(); });
     await h.settle();
 
-    // The tool ran and produced a result bubble...
-    expect(h.view!.queryByTestId('tool-result-label-calculator')).not.toBeNull();
+    // The tool ran and produced a result bubble inside Work details...
+    const details = h.view!.queryByTestId('work-details-toggle');
+    if (details) h.rtl.fireEvent.press(details);
+    await h.rtl.waitFor(() => { expect(h.view!.queryByTestId('tool-result-label-calculator')).not.toBeNull(); });
     // ...which must show the computed answer, NOT an internal failure. Today the stringified args break the
     // calculator so the bubble shows a failure → RED.
     expect(h.view!.queryByText(/failed \(internal\)|Cannot read properties|error/i)).toBeNull();

@@ -13,6 +13,7 @@ import { codeSandbox, SandboxResult } from './codeSandbox';
 import { MAX_TEST_CASES } from './limits';
 import { SuiteCase, findSuite, saveSuite, useTestSuites } from './testSuites';
 import { withActivity } from '../agentActivity';
+import { runOnSandboxBackend, selectedSandboxBackend } from './sandboxBackends';
 
 interface TestCase { name?: string; code?: string; input?: string }
 
@@ -118,6 +119,17 @@ async function dispatchRunCode(args: Record<string, unknown>): Promise<string> {
   if (!lang) throw new Error(`The sandbox does not know the language "${String(args.language)}".`);
   const checked = checkWithoutRunning(lang, code);
   if (checked !== null) return checked;
+  return runProgramWith(lang, code, args);
+}
+
+/** Runs a program the sandbox knows how to run: on the chosen docker or SSH backend when one is picked, else locally. */
+async function runProgramWith(lang: SandboxLanguage, code: string, args: Record<string, unknown>): Promise<string> {
+  // A chosen docker or SSH backend runs JavaScript and Python off this device; JSON stays local, and a language those
+  // backends do not know comes back with a clear reason instead of quietly running in the phone's sandbox.
+  if (selectedSandboxBackend() !== 'local' && lang.id !== 'json') {
+    const result = await runOnSandboxBackend(lang.id, code, { input: await inputFor(args) });
+    return describeRun(result ?? { ok: false, output: '', error: 'The chosen backend did not run the program.' });
+  }
   if (lang.id === 'typescript') return runTypeScript(code, args);
   if (lang.id === 'python') {
     const syntax = pythonReport(code);

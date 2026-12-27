@@ -117,13 +117,17 @@ export async function* parseSSEStream(
       }
     }
 
+    // Flush the decoder and any last line that had no newline at the end of the stream.
+    buffer += decoder.decode();
+    const tail = buffer.trim();
+    if (tail && parseSSELine(tail, currentEvent)) {
+      yield yieldSSEvent(currentEvent);
+      currentEvent = {};
+    }
     // Yield any remaining event
     if (currentEvent.data !== undefined) {
-      yield {
-        event: currentEvent.event,
-        data: currentEvent.data,
-        id: currentEvent.id,
-      } as SSEEvent;
+      yield yieldSSEvent(currentEvent);
+      currentEvent = {};
     }
   } finally {
     reader.releaseLock();

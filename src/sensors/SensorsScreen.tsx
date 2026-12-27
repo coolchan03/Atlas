@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
-import { SPACING, TYPOGRAPHY } from '../constants';
+import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
 import { Card } from '../components';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ScreenBackground } from '../components/ScreenBackground';
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.xs },
   title: { ...TYPOGRAPHY.h3, fontWeight: '400', flex: 1 },
   reading: { ...TYPOGRAPHY.body, fontWeight: '400' },
-  big: { ...TYPOGRAPHY.body, fontSize: 18, fontWeight: '400', letterSpacing: 0.2, marginBottom: 2 },
+  big: { ...TYPOGRAPHY.body, fontSize: FONT_SIZE.title, fontWeight: '400', letterSpacing: 0.2, marginBottom: 2 },
   meta: { ...TYPOGRAPHY.bodySmall, marginTop: 4 },
   dot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1 },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },

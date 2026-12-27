@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { projectReadingQueue, type ProjectReading } from './projectReadingQueue';
+import { readingDocId } from './readingItemId';
 import { ReadingNoteForm } from './ReadingNoteForm';
 import { useReadingQueue } from '../researchDraft/readingQueueStore';
 
@@ -30,6 +31,7 @@ export function ReadingQueuePanel({ projectId }: { projectId: string }) {
 
   if (error) return <Text style={[styles.note, { color: colors.error }]} testID="reading-queue-error">{error}</Text>;
   if (!reading) return null;
+  const nextDocId = reading.next ? readingDocId(reading.next.id) : null;
   if (reading.queue.length === 0) {
     return <Text style={[styles.note, { color: colors.textSecondary }]} testID="reading-queue">No documents in this project are waiting to be read.</Text>;
   }
@@ -39,8 +41,8 @@ export function ReadingQueuePanel({ projectId }: { projectId: string }) {
         {`${reading.queue.length} ${reading.queue.length === 1 ? 'document' : 'documents'} to read`}
       </Text>
       {reading.next && <Text style={[styles.note, { color: colors.textSecondary }]} testID="reading-queue-next">{`Next: ${reading.next.title}`}</Text>}
-      {reading.next && reading.next.id.startsWith('doc-') && (
-        <ReadingNoteForm itemId={reading.next.id} projectId={projectId} docId={Number(reading.next.id.slice(4))} title={reading.next.title} />
+      {reading.next && nextDocId !== null && (
+        <ReadingNoteForm itemId={reading.next.id} projectId={projectId} docId={nextDocId} title={reading.next.title} />
       )}
       {savedNotes.map((n) => (
         <Text key={n.id} style={[styles.note, { color: colors.text }]} testID="reading-note-saved">{savedNoteText(n)}</Text>

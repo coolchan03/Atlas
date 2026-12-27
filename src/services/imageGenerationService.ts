@@ -359,7 +359,7 @@ class ImageGenerationService {
       useChatStore.getState().addMessage(params.conversationId, {
         role: 'assistant',
         content: `Generated image for: "${params.prompt}"`
-          + (meta.fallbackNotes?.length ? `\n\n${meta.fallbackNotes.join('. ')}. Made on ${meta.computeBackend === 'cpu' ? 'the CPU' : meta.computeBackend === 'opencl' ? 'OpenCL' : 'Vulkan'} instead.` : ''),
+          + (meta.fallbackNotes?.length ? `\n\n${meta.fallbackNotes.join('. ')}. Made on ${meta.computeBackend === 'cpu' ? 'the CPU' : 'the GPU'} instead.` : ''),
         attachments: [{ id: result.id, type: 'image', uri: `file://${result.imagePath}`, width: result.width, height: result.height }],
         generationTimeMs: genTime,
         generationMeta: buildImageGenMeta(activeImageModel, { steps: meta.steps, guidanceScale: meta.guidanceScale, result, useOpenCL: meta.useOpenCL, computeBackend: meta.computeBackend }),
@@ -384,7 +384,7 @@ class ImageGenerationService {
     let warmupStatus = 'Optimizing GPU for your device (~120s, one-time)…';
     if (runtimeModel.backend === 'sdcpp') {
       // Native Vulkan first run is not OpenCL kernel warmup. Avoid false ETAs.
-      warmupStatus = 'Preparing native image model and checking Vulkan GPU…';
+      warmupStatus = 'Preparing native image model and checking the GPU…';
     }
     if (runtimeModel.backend === 'qnn') warmupStatus = 'Preparing NPU image model (one-time)…';
     else if (Platform.OS === 'ios') warmupStatus = 'Preparing Core ML image model (one-time)…';
@@ -452,7 +452,7 @@ class ImageGenerationService {
       const message = String(error?.message || error || '');
       const [next, ...later] = opts.fallbacks ?? [];
       if (next && !this.cancelRequested && !/cancel/i.test(message)) {
-        const label = (b?: string) => b === 'opencl' ? 'OpenCL' : b === 'cpu' ? 'CPU' : 'Vulkan';
+        const label = (b?: string) => b === 'cpu' ? 'CPU' : 'GPU';
         const why = `${label(computeBackend)} failed (${message.slice(0, 160)})`;
         logger.warn(`[ImageGen] ${why}; trying ${label(next.computeBackend)}`);
         // The failed attempt's picture is gone (the next run clears it), so do not keep showing it.
@@ -553,7 +553,7 @@ class ImageGenerationService {
     const allowSlowCpu = Platform.OS !== 'android' || activeImageModel.backend !== 'sdcpp'
       || settings.imageAllowCpuFallback === true || imageComputeMode(settings) === 'cpu';
     if (imageBackend.selected === 'cpu' && !allowSlowCpu) {
-      return this._fail('No usable Vulkan/OpenCL image accelerator found. Enable "Allow slow CPU fallback" in Advanced Image Settings if you want to continue on CPU.');
+      return this._fail('No usable GPU image accelerator found. Enable "Allow slow CPU fallback" in Advanced Image Settings if you want to continue on CPU.');
     }
     // Never silently start a potentially hours-long CPU image job without opting in.
     const allowedFallbacks = allowSlowCpu ? imageBackend.fallbacks : imageBackend.fallbacks?.filter(option => option.selected !== 'cpu');

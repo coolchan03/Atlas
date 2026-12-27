@@ -3,21 +3,44 @@ import { isProtectedProjectUnlocked } from '../stores/protectionState';
 import { useProjectStore } from '../stores/projectStore';
 import type { Project } from '../types';
 import type { Session } from './engine';
+import {
+  PROJECT_ROUNDTABLE_ACTIVE_LIMIT, archiveSessionAt, combineProjectSessions, deleteSessionAt, restoreSessionAt,
+  saveSessionAt, splitProjectSessions, type RoundtableLibrary,
+} from './retention';
 
-const MAX_PROJECT_ROUNDTABLES = 8;
+function unlockedProject(projectId: string, message: string): Project {
+  const project = useProjectStore.getState().getProject(projectId);
+  if (!project || project.kind !== 'business') throw new Error('Business Roundtables need an existing Business project.');
+  if (project.pinVerifier && !isProtectedProjectUnlocked(projectId)) throw new Error(message);
+  return project;
+}
+
+function updateProjectLibrary(projectId: string, change: (library: RoundtableLibrary) => RoundtableLibrary): void {
+  const project = unlockedProject(projectId, 'Unlock this project before changing its Roundtables.');
+  const next = change(splitProjectSessions(project.businessRoundtables));
+  useProjectStore.getState().updateProject(projectId, { businessRoundtables: combineProjectSessions(next) });
+}
 
 /** Keep Business sessions with their project metadata, which is encrypted when the project is PIN-protected. */
 export function saveProjectRoundtable(session: Session): void {
   const projectId = session.projectId;
   if (!projectId) throw new Error('This Roundtable is not attached to a project.');
-  const project = useProjectStore.getState().getProject(projectId);
-  if (!project || project.kind !== 'business') throw new Error('Business Roundtables need an existing Business project.');
-  if (project.pinVerifier && !isProtectedProjectUnlocked(projectId)) throw new Error('Unlock this project before saving its Roundtable.');
-  const sessions = project.businessRoundtables ?? [];
-  const saved = session.status === 'running' ? { ...session, status: 'stopped' as const } : session;
-  useProjectStore.getState().updateProject(projectId, {
-    businessRoundtables: [saved, ...sessions.filter((item) => item.id !== session.id)].slice(0, MAX_PROJECT_ROUNDTABLES),
-  });
+  const message = 'Unlock this project before saving its Roundtable.';
+  const project = unlockedProject(projectId, message);
+  const library = saveSessionAt(splitProjectSessions(project.businessRoundtables), session, { limit: PROJECT_ROUNDTABLE_ACTIVE_LIMIT });
+  useProjectStore.getState().updateProject(projectId, { businessRoundtables: combineProjectSessions(library) });
+}
+
+export function archiveProjectRoundtable(projectId: string, id: string): void {
+  updateProjectLibrary(projectId, (library) => archiveSessionAt(library, id));
+}
+
+export function restoreProjectRoundtable(projectId: string, id: string): void {
+  updateProjectLibrary(projectId, (library) => restoreSessionAt(library, id, { limit: PROJECT_ROUNDTABLE_ACTIVE_LIMIT }));
+}
+
+export function deleteProjectRoundtable(projectId: string, id: string): void {
+  updateProjectLibrary(projectId, (library) => deleteSessionAt(library, id));
 }
 
 /** Retrieve only relevant project passages, using the same injection-filtered formatter as project chats. */
@@ -53,4 +76,7 @@ export function roundtableDecisionText(session: Session): string | undefined {
   return [...session.turns].reverse().find((turn) => turn.role === 'ceo' && !turn.hidden)?.text?.trim() || undefined;
 }
 
-export const projectRoundtables = (project?: Project): Session[] => project?.businessRoundtables ?? [];
+/** Active project roundtables, newest first. Archived ones stay with the project and are listed separately. */
+export const projectRoundtables = (project?: Project): Session[] => splitProjectSessions(project?.businessRoundtables).sessions;
+
+export const archivedProjectRoundtables = (project?: Project): Session[] => splitProjectSessions(project?.businessRoundtables).archived;

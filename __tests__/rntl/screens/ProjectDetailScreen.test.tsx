@@ -37,6 +37,7 @@ jest.mock('@react-navigation/native', () => {
 });
 
 const mockDeleteProject = jest.fn();
+const mockUpdateProject = jest.fn();
 const mockDeleteConversation = jest.fn();
 const mockSetActiveConversation = jest.fn();
 const mockCreateConversation = jest.fn(() => 'new-conv-1');
@@ -62,6 +63,7 @@ jest.mock('../../../src/stores', () => ({
   }),
   useProjectStore: jest.fn(() => ({
     getProject: jest.fn(() => mockProject),
+    updateProject: mockUpdateProject,
     deleteProject: mockDeleteProject,
   })),
   useChatStore: jest.fn(() => ({
@@ -245,6 +247,18 @@ describe('ProjectDetailScreen', () => {
     it('shows Delete Project button', () => {
       const { getByText } = render(<ProjectDetailScreen />);
       expect(getByText('Delete Project')).toBeTruthy();
+    });
+
+    it('archives the project from its page and offers to unarchive an archived project', () => {
+      const view = render(<ProjectDetailScreen />);
+      fireEvent.press(view.getByText('Archive project'));
+      expect(mockUpdateProject).toHaveBeenCalledWith('proj1', { isArchived: true });
+      mockProject = { ...mockProject, isArchived: true };
+      view.unmount();
+      const archived = render(<ProjectDetailScreen />);
+      expect(archived.getByText('Unarchive project')).toBeTruthy();
+      fireEvent.press(archived.getByText('Unarchive project'));
+      expect(mockUpdateProject).toHaveBeenLastCalledWith('proj1', { isArchived: false });
     });
   });
 
@@ -504,6 +518,13 @@ describe('ProjectDetailScreen', () => {
       expect(getByText('Knowledge Base')).toBeTruthy();
     });
 
+    it('opens the Add menu without also opening the knowledge base screen', () => {
+      const { getByTestId, queryByTestId } = render(<ProjectDetailScreen />);
+      fireEvent.press(getByTestId('button-Add'));
+      expect(queryByTestId('menu-new-markdown')).toBeTruthy();
+      expect(mockNavigate).not.toHaveBeenCalledWith('KnowledgeBase', expect.anything());
+    });
+
     it('shows empty state when no documents', () => {
       const { getByText } = render(<ProjectDetailScreen />);
       expect(getByText('No documents added')).toBeTruthy();
@@ -512,6 +533,25 @@ describe('ProjectDetailScreen', () => {
     it('shows Add button', () => {
       const { getByText } = render(<ProjectDetailScreen />);
       expect(getByText('Add')).toBeTruthy();
+    });
+
+    it('offers a new Markdown file from the Add menu and opens the editor with the .md name', () => {
+      const { getByTestId, getByText } = render(<ProjectDetailScreen />);
+      fireEvent.press(getByTestId('button-Add'));
+      expect(getByText('Files from this device')).toBeTruthy();
+      fireEvent.press(getByTestId('menu-new-markdown'));
+      fireEvent.changeText(getByTestId('prompt-input'), 'Story bible');
+      fireEvent.press(getByText('Create'));
+      expect(mockNavigate).toHaveBeenCalledWith('ProjectDocument', { projectId: 'proj1', name: 'Story bible.md' });
+    });
+
+    it('offers a new text file from the Add menu and opens the editor with the .txt name', () => {
+      const { getByTestId, getByText } = render(<ProjectDetailScreen />);
+      fireEvent.press(getByTestId('button-Add'));
+      fireEvent.press(getByTestId('menu-new-text'));
+      fireEvent.changeText(getByTestId('prompt-input'), 'Characters');
+      fireEvent.press(getByText('Create'));
+      expect(mockNavigate).toHaveBeenCalledWith('ProjectDocument', { projectId: 'proj1', name: 'Characters.txt' });
     });
 
     it('shows documents when loaded', async () => {
@@ -650,9 +690,12 @@ describe('ProjectDetailScreen', () => {
       // Button starts enabled
       expect(addButton.props.disabled).toBeFalsy();
 
-      // Trigger the add flow (starts indexing but doesn't finish yet)
+      // Open the Add menu and choose files from this device (starts indexing but doesn't finish yet)
       act(() => {
         fireEvent.press(addButton);
+      });
+      act(() => {
+        fireEvent.press(getByTestId('menu-files-device'));
       });
 
       // Even while indexing is in progress the button must remain enabled
@@ -683,9 +726,10 @@ describe('ProjectDetailScreen', () => {
       // Wait for the initial load to complete
       await waitFor(() => expect(mockGetDocumentsByProject).toHaveBeenCalledTimes(1));
 
-      // Press Add and wait for the full indexing cycle to complete
+      // Press Add, choose files from this device, and wait for the full indexing cycle to complete
+      fireEvent.press(getByTestId('button-Add'));
       await act(async () => {
-        fireEvent.press(getByTestId('button-Add'));
+        fireEvent.press(getByTestId('menu-files-device'));
       });
 
       // loadKbDocs must have been called at least twice:
@@ -712,9 +756,10 @@ describe('ProjectDetailScreen', () => {
       // Wait for initial mount load
       await waitFor(() => expect(mockGetDocumentsByProject).toHaveBeenCalledTimes(1));
 
-      // Press Add and wait for both files to be indexed
+      // Press Add, choose files from this device, and wait for both files to be indexed
+      fireEvent.press(getByTestId('button-Add'));
       await act(async () => {
-        fireEvent.press(getByTestId('button-Add'));
+        fireEvent.press(getByTestId('menu-files-device'));
       });
 
       // Expect: 1 (mount) + 1 (after file1) + 1 (after file2) + 1 (final after loop) = 4

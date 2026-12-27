@@ -52,8 +52,11 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     zIndex: 1,
   },
   backButton: {
-    padding: SPACING.xs,
-    marginRight: SPACING.md,
+    width: 48,
+    height: 48,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    marginRight: SPACING.xs,
   },
   headerCenter: {
     flex: 1,
@@ -61,10 +64,13 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   headerTitle: {
     ...TYPOGRAPHY.h2,
     color: colors.text,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
   },
   addButton: {
-    padding: SPACING.sm,
+    width: 48,
+    height: 48,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   listContent: {
     padding: SPACING.lg,
@@ -224,6 +230,8 @@ export const ProjectChatsScreen: React.FC = () => {
     return (
         <TouchableOpacity
           style={styles.chatItem}
+          accessibilityRole="button"
+          accessibilityLabel={item.pinVerifier && !isChatUnlocked(item.id) ? 'Locked conversation' : item.title}
           onPress={() => handleChatPress(item)}
           onLongPress={() => chatOptions.open(item)}
         >
@@ -251,7 +259,7 @@ export const ProjectChatsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
@@ -259,13 +267,13 @@ export const ProjectChatsScreen: React.FC = () => {
             {project?.name || 'Chats'}
           </Text>
         </View>
-        <TouchableOpacity accessibilityLabel="Add an existing chat" testID="add-existing-chat" onPress={() => setAddOpen(true)} style={styles.addButton}>
+        <TouchableOpacity accessibilityLabel="Add an existing chat" accessibilityRole="button" testID="add-existing-chat" onPress={() => setAddOpen(true)} style={styles.addButton}>
           <Icon name="folder-plus" size={20} color={colors.primary} />
         </TouchableOpacity>
-        <TouchableOpacity accessibilityLabel="New coding chat" testID="new-coding-chat" onPress={handleNewCodingChat} style={styles.addButton} disabled={!hasModels}>
+        <TouchableOpacity accessibilityLabel="New coding chat" accessibilityRole="button" accessibilityState={{ disabled: !hasModels }} testID="new-coding-chat" onPress={handleNewCodingChat} style={styles.addButton} disabled={!hasModels}>
           <Icon name="code" size={20} color={hasModels ? colors.primary : colors.textMuted} />
         </TouchableOpacity>
-        <TouchableOpacity accessibilityLabel="New chat" onPress={handleNewChat} style={styles.addButton} disabled={!hasModels}>
+        <TouchableOpacity accessibilityLabel="New chat" accessibilityRole="button" accessibilityState={{ disabled: !hasModels }} onPress={handleNewChat} style={styles.addButton} disabled={!hasModels}>
           <Icon name="plus" size={20} color={hasModels ? colors.primary : colors.textMuted} />
         </TouchableOpacity>
       </View>
@@ -275,7 +283,7 @@ export const ProjectChatsScreen: React.FC = () => {
           icon="message-circle"
           title="No chats yet"
           body={hasModels ? 'Start a new conversation for this project.' : 'Download a model to start chatting.'}
-          action={hasModels ? { label: 'New Chat', onPress: handleNewChat } : undefined}
+          action={hasModels ? { label: 'New Chat', onPress: handleNewChat } : { label: 'Browse Models', onPress: () => navigation.navigate('Main', { screen: 'ModelsTab', params: { initialTab: 'text' } }) }}
         />
       ) : (
         <FlatList

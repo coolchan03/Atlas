@@ -1,0 +1,42 @@
+# Audit response: cross-platform Windows, Agent Mode and OCR audit (24 December 2026)
+
+## Follow-up in 0.0.604
+
+A follow-up audit pass fixed four items that were open after 0.0.603. Full detail is in `docs/AUDIT_2026-12-24_0.0.604.md`.
+
+- The Windows OCR readiness probe now checks that it actually read its test word `ATLAS`; an unread sample is not reported as ready.
+- Deep Research chat replies now always show the deterministic source and evidence appendix and citation check.
+- Research date extraction rejects impossible calendar dates and continues to a later valid date.
+- Agent Mode background or costly requests now show a separate Start run prompt and do not start until the person confirms; the tool loop also refuses the run without that approval.
+
+The remaining open items below are unchanged unless a later evidence file records a physical device, live Windows desktop or provider check.
+
+This file records what version 0.0.603 changes from the attached audit and what is still open. It does not claim a physical device, live Windows desktop, provider or browser profile test unless a later evidence file records one.
+
+## Addressed in 0.0.603
+
+- **CRM date tests are deterministic.** `__tests__/unit/crm/crm.test.ts` now freezes the clock and checks due steps on 20 December, 24 December and the year end (2026 to 2027), plus the start-of-day boundary in `dueReason`.
+- **Windows OCR is probed, not assumed.** `desktop/lib/ocr.cjs` has a `probe()` that draws a small sample PNG, reads it with `Windows.Media.Ocr` and returns `{ ok, engine, language, languages, maxImageDimension, error }`. The Windows main process exposes `ocr:probe`; browser screenshot text reading waits for a passing probe and throws a clear error when the reader is not ready.
+- **OCR status is structured and never silently swallowed.** `desktop/lib/extras.cjs` `readScreenText()` returns an `ocr` object with status `ok`, `unavailable` or `error`, engine, language, line count, `textFound` and the reason. `screen_look` describes the real state: text found, no readable text, or a failed read with its reason. The model is told not to claim it read text when the read did not run.
+- **Screenshot capture follows the active window's display.** `captureScreen()` picks the display with the largest overlap with the foreground window rectangle, captures that display by `display_id`, and records `displayId`, physical rectangle, pixel scale and origin. OCR word boxes map through the captured display's physical rectangle and origin, so screen coordinates match click and element coordinates on left-hand and DPI-scaled monitors.
+- **Screen action provenance and stale-state checks.** Each `screen_look` gets an `observationId` and the foreground window handle and bounds. The renderer passes the observation id with the next action. The host rejects an old observation id, and the mouse scripts reject a changed foreground window or virtual-screen layout. Any click, drag, scroll, key, type, launch, focus or wait-then-look invalidates the old look; the next action needs a fresh look. The Windows helper class also declares the `IsIconic`, `ShowWindowAsync`, `SetForegroundWindow` and `GetWindowRect` calls that focus and window bounds need.
+- **Capability filtering.** Tools the current build cannot offer (`windowsOnly` on other platforms, WebView-only on plain web, Android calendar tools outside Android) are left out of the Tools library, search results and command palette, not shown as dead entries. Utilities whose screen is not part of the build are filtered out of the library.
+- **AI tool cards start a scoped chat.** Tapping an AI Tool entry in the library opens Chat with the starter text and that tool id in a new `scopedTools` route parameter. The new conversation gets the union of the user's enabled tools and the scoped tools; settings are not changed. Chat, skill and agent entries open Chat, Skills and the agents directory as before.
+- **Guided workflows are not blocked by switched-off tools.** A workflow's real prerequisites are a model, a project (documents only) and two agents (agent team only). Start opens Chat with the starter text and the workflow's tools added for that chat only. "Set it up" opens Models, Projects or Agents; no workflow sends the person to Tools for a tool switch.
+- **Labels and cleanup.** Tools library labels and filters now say Mini App (widgets and utilities), AI Tool, Skill and Agent. More has one Settings entry; Appearance and Diagnostics remain inside Settings. An empty destination group renders nothing. The basic Calculator Mini App is hidden by default for new installs (`hidden: ['calculator']`); saved choices are kept and Hidden tools can restore it.
+- **Version labels match.** The web PWA shows the package version (Vite builds `__ATLAS_VERSION__` from the root `package.json`) instead of a placeholder. Windows `app:version` returns `x.y.z (build N)` when `atlasBuild` is set by CI, the same pattern Android uses. Android `versionName` is `0.0.603 (build N)`, GitHub Android tags/titles use the same run number, and Windows release titles are `Atlantis for Windows 0.0.603 (build N)`.
+
+## Still open from the audit
+
+- **OCR auto-provisioning is not shipped.** This release does not download Tesseract or another fallback OCR engine and does not add a checksum manifest. If Windows has no OCR language installed, the screen look reports `unavailable` with the reason. A native fallback installer with verifiable hashes and a real Windows test remains work to do.
+- **Live Windows desktop checks were not run.** The OCR probe and real screen capture were not exercised on a physical Windows PC or an interactive cloud Windows desktop session. Automated tests use stand-ins for PowerShell and Electron.
+- **Physical device checks remain unverified.** Install, update, rollback, DPI/multi-monitor behavior, live Android WebView OCR and a human walkthrough were not run on a physical phone, tablet or Windows PC.
+- **The full audit acceptance matrix is not complete.** The 75 acceptance tests and historical L01-L35/golden scenarios were not all implemented or run in this pass. Remaining larger items include the MCP/GitHub credential reuse broker, the Converters/mini-app consolidation, the Circle-to-Search overlay completion, a single capability registry covering every screen and permission path, and broader Agent Mode ledger and recovery work.
+- **Web and Android browser visual fallback limits remain.** Plain web iframes still fail closed with the manual handoff message; live Android WebView capture and OCR on a real page were not exercised beyond the emulator smoke test.
+
+## Evidence and CI results for 0.0.603
+
+- Code commit `89cdcd252c0bf1b56f173d469d40b84c2b5b48fd` passed Core Audit run 1341: 2,064 suites and 15,096 tests in 780.037 s, plus version consistency, typecheck, lint, dependency-cruiser and generated Settings index checks.
+- Web developer run 132 passed the PWA, server backend, LLM, voice, ZIM, map, video, nearby UI and fatal-screen checks against the 0.0.603 production build (headless Chromium on GitHub Actions). Windows preview run 180 passed packaged shell self-tests and created prerelease `atlas-windows-0.0.603-180` on the cloud Windows Server 2025 runner. Android x86_64 test build run 639 passed its gates with `versionName='0.0.603 (build 639)'` and produced `Atlantis-639-x86_64.apk`; Android emulator smoke run `51639315896` installed it with `Success`, cold-started MainActivity with `Status: ok`, kept PID 5432 alive after 15 seconds, captured a 1080x1920 screenshot and found no app fatal error in logcat.
+- Final evidence commit `b8f925c1b5b4fa56fbb2c35cf205fdec66400afe` passed Core Audit run 1344 (2,064 suites, 15,096 tests, 921.296 s) and manual dispatch run 1345 (attempt 2) at the same commit. Stable releases from that commit: web run 133 deployed to GitHub Pages (`assets/index-D6M7W7lu.js` contains `0.0.603`); Windows run 181 created `atlas-windows-0.0.603-181` (`Atlantis for Windows 0.0.603 (build 181)`) and replaced `atlas-windows-latest`; Android run 640 published `atlas-640` (`Atlantis build 640`, app `0.0.603 (build 640)`) as the latest release. All three published manifests validated with `ok: true`, no errors and no warnings.
+- These are automated CI checks only. The evidence files are in `docs/release-evidence/` and the full ledger is in `docs/RELEASE_0.0.603_LEDGER_2026-12-24.md`. Physical phone and Windows PC checks, live Windows desktop OCR and provider or human walkthrough checks remain unverified.

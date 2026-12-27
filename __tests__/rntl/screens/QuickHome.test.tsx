@@ -30,19 +30,60 @@ it('names the tiles clearly: models to get, a model to load, a language or a top
   expect(view.getByText('Learn a topic')).toBeTruthy();
 });
 
-it('offers the Atlas emergency tools as tiles that are off until turned on under Customize', () => {
+it('shows only the core tiles on a fresh Home, and a starred tool is added', () => {
+  const { useAppStore } = require('../../../src/stores/appStore');
+  useAppStore.getState().updateSettings({ homeTiles: undefined });
+  const navigation = { navigate: jest.fn(), getParent: () => ({ navigate: jest.fn() }) };
+  const view = render(<QuickHomeScreen navigation={navigation} mode="simple" />);
+  expect(view.getByTestId('quick-home-chat')).toBeTruthy();
+  expect(view.getByTestId('quick-home-settings')).toBeTruthy();
+  expect(view.queryByTestId('quick-home-jobs')).toBeNull();
+  expect(view.queryByTestId('quick-home-journal')).toBeNull();
+  fireEvent.press(view.getByTestId('home-customize'));
+  fireEvent.press(view.getByTestId('tile-fav-jobs'));
+  fireEvent.press(view.getByTestId('home-customize')); // Done
+  expect(view.getByTestId('quick-home-jobs')).toBeTruthy();
+  expect(useAppStore.getState().settings.homeTiles?.favorites).toContain('jobs');
+});
+
+it('keeps the emergency and other optional tools off Home until they are favorited or shown under Customize', () => {
   const { useAppStore } = require('../../../src/stores/appStore');
   useAppStore.getState().updateSettings({ homeTiles: undefined });
   const parentNavigate = jest.fn();
   const navigation = { navigate: jest.fn(), getParent: () => ({ navigate: parentNavigate }) };
   const view = render(<QuickHomeScreen navigation={navigation} mode="simple" />);
   expect(view.queryByTestId('quick-home-emergency')).toBeNull();
-  expect(view.getByTestId('quick-home-teach')).toBeTruthy();
+  expect(view.queryByTestId('quick-home-teach')).toBeNull();
   fireEvent.press(view.getByTestId('home-customize'));
+  fireEvent.press(view.getByTestId('tile-fav-teach'));
   fireEvent.press(view.getByTestId('tile-toggle-emergency'));
   fireEvent.press(view.getByTestId('home-customize')); // Done
+  expect(view.getByTestId('quick-home-teach')).toBeTruthy();
+  fireEvent.press(view.getByTestId('quick-home-teach'));
+  expect(parentNavigate).toHaveBeenCalledWith('TeachList');
   fireEvent.press(view.getByTestId('quick-home-emergency'));
   expect(parentNavigate).toHaveBeenCalledWith('Emergency');
+});
+
+it('opens the consolidated hubs for knowledge, files and documents tiles', () => {
+  const { useAppStore } = require('../../../src/stores/appStore');
+  useAppStore.getState().updateSettings({ homeTiles: undefined });
+  const parentNavigate = jest.fn();
+  const navigation = { navigate: jest.fn(), getParent: () => ({ navigate: parentNavigate }) };
+  const view = render(<QuickHomeScreen navigation={navigation} mode="simple" />);
+  fireEvent.press(view.getByTestId('home-customize'));
+  fireEvent.press(view.getByTestId('tile-fav-textbook'));
+  fireEvent.press(view.getByTestId('tile-fav-folders'));
+  fireEvent.press(view.getByTestId('tile-fav-documents-workspace'));
+  fireEvent.press(view.getByTestId('home-customize'));
+  fireEvent.press(view.getByTestId('quick-home-textbook'));
+  expect(parentNavigate).toHaveBeenCalledWith('KnowledgeLibrary');
+  fireEvent.press(view.getByTestId('quick-home-folders'));
+  expect(parentNavigate).toHaveBeenCalledWith('FilesFolders');
+  fireEvent.press(view.getByTestId('quick-home-documents-workspace'));
+  expect(parentNavigate).toHaveBeenCalledWith('DocumentsData');
+  expect(view.getByText('Documents & data')).toBeTruthy();
+  expect(view.getByText('Files & folders')).toBeTruthy();
 });
 
 it('a widget the person makes is a tile in the list like Music Studio, with the icon they chose, and opens what it points to', () => {

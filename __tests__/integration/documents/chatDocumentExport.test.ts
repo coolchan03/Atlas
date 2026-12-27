@@ -42,6 +42,7 @@ describe('exporting a chat as a Word document', () => {
     expect(text).toContain('Landlord email');
     expect(text).toContain('2026-11-02');
     expect(text).toContain('When does the lease renew?');
+    expect(text).toContain('Shelly');
   });
 
   it('the Markdown copy of a chat carries the sources line and the date', () => {

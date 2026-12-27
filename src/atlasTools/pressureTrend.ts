@@ -49,8 +49,11 @@ const HINTS: Record<TrendLabel, string> = {
 export function pressureTrend(samples: PressureSample[], now: number): Trend | null {
   const recent = samples.filter((s) => s.at >= now - WINDOW && s.at <= now && Number.isFinite(s.hpa)).sort((a, b) => a.at - b.at);
   if (recent.length < 2 || recent[recent.length - 1].at - recent[0].at < MIN_SPAN) return null;
-  const head = recent.slice(0, Math.min(3, recent.length));
-  const tail = recent.slice(-Math.min(3, recent.length));
+  // With only two or three readings, taking up to three for each end would pick the same readings twice, so the time
+  // between the ends would be zero and the change could not be worked out. Halve the readings so the ends never overlap.
+  const spanCount = Math.min(3, Math.floor(recent.length / 2));
+  const head = recent.slice(0, spanCount);
+  const tail = recent.slice(-spanCount);
   const gpsBoth = head.every((s) => s.gpsM !== undefined) && tail.every((s) => s.gpsM !== undefined);
   const climbed = gpsBoth ? Math.abs(average(tail.map((s) => s.gpsM!)) - average(head.map((s) => s.gpsM!))) > CLIMB_M : false;
   const read = (group: PressureSample[]) => (gpsBoth ? average(group.map((s) => seaLevelPressure(s.hpa, s.gpsM!))) : average(group.map((s) => s.hpa)));

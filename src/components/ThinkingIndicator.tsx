@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { useTheme } from '../theme';
 import { useMotionReduced } from '../design/motion';
+import { FONT_SIZE } from '../constants';
 
 interface ThinkingIndicatorProps {
   text?: string;
@@ -82,7 +83,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 2,
   },
   thinkingText: {
-    fontSize: 12,
+    fontSize: FONT_SIZE.small,
     fontStyle: 'italic',
   },
 });

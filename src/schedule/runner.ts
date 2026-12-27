@@ -38,7 +38,7 @@ function whatToAsk(task: ScheduledTask): { system: string; user: string } {
   const ctx = Number(llmService.getPerformanceSettings?.()?.contextLength) || 4096;
   const skills = skillsNote(task.prompt, useSkills.getState().skills, ctx);
   return {
-    system: `You are Atlantis, running a scheduled task for the user on their phone. Today is ${today}. Do the task directly and give the result, with no preamble.${skills}`,
+    system: `You are Shelly, running a scheduled task for the user on their phone. Today is ${today}. Do the task directly and give the result, with no preamble.${skills}`,
     user: task.prompt,
   };
 }
@@ -83,6 +83,11 @@ interface TaskResult { chatId?: string; warning?: string; lastText?: string }
 /** A coding task: the coding agent runs the saved task. Its file writes are tagged with a run, so Agent activity can undo the whole run. Dependency changes are still held for approval. */
 async function runScheduledCoding(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
   const { runCodingTask } = require('../coding/codingTool') as typeof import('../coding/codingTool');
+  // One shared permission decision for the scheduled path (audit H24/H30): an edit runs unattended; anything that
+  // needs a person's yes is refused in plain words.
+  const { sharedPermission } = require('../services/shared') as typeof import('../services/shared');
+  const decision = sharedPermission({ tool: 'coding_task', args: { task: task.prompt }, path: 'schedule', unattended: true });
+  if (!decision.allowed) throw new Error(decision.reason);
   // A scheduled run has nobody to approve each file, so its files are held as one change to approve later.
   const reply = (await runCodingTask(task.prompt, { unattended: true })).trim();
   if (!reply) throw new Error('The coding agent gave an empty reply.');
@@ -171,8 +176,19 @@ async function runCompanyWatch(task: ScheduledTask, options: RunOptions): Promis
   return r.text ? { chatId: await keepAsChat(task, r.text, options.headless), lastText: r.lastText } : { lastText: r.lastText };
 }
 
+/** A daily lead check: searches public posts, saves new leads, and makes a chat when new ones match. */
+async function runLeadWatch(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
+  const { runLeadSearch, formatLeadReport } = require('../leads/runLeadSearch') as typeof import('../leads/runLeadSearch');
+  const result = await runLeadSearch({ query: task.prompt, kind: task.lead?.kind ?? 'clients', area: task.lead?.area, projectId: task.lead?.projectId });
+  if (!result.fresh.length) return {};
+  if (!await permitted(options)) throw new Error('Background task deferred.');
+  const text = formatLeadReport(result);
+  return { chatId: await keepAsChat(task, text, options.headless) };
+}
+
 async function doTask(task: ScheduledTask, options:RunOptions): Promise<TaskResult> {
   if(!await permitted(options))throw new Error('Background task deferred.');
+  if (task.kind === 'leads') return runLeadWatch(task, options);
   if (task.kind === 'overnight') {
     const { runOvernightPlan } = require('../overnight/scheduled') as typeof import('../overnight/scheduled');
     return runOvernightPlan(task.plan);

@@ -5,7 +5,7 @@
  * app's screen only through a share, so this starts from a screenshot.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, PanResponder, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Clipboard, Image, PanResponder, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -55,7 +55,9 @@ function useBoxDrawing(picture: Rect, enabled: boolean) {
 export const LookUpScreen: React.FC = () => {
   const { colors } = useTheme();
   const nav = useNavigation<any>();
-  const routed = ((useRoute<any>().params ?? {}) as { picture?: { uri: string } }).picture;
+  const params = (useRoute<any>().params ?? {}) as { picture?: { uri: string }; text?: string };
+  const routed = params.picture;
+  const sharedText = String(params.text ?? '').trim().slice(0, 1200);
   const [picture, setPicture] = useState(routed);
   const [mode, setMode] = useState<Mode>('box');
   const { size, failed } = usePictureSize(picture?.uri);
@@ -99,7 +101,13 @@ export const LookUpScreen: React.FC = () => {
   };
 
   const onLayout = (e: LayoutChangeEvent) => setFrame({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
-  if (!picture) return <Empty onChoose={(s) => void choose(s)} />;
+  if (!picture) return (
+    <Empty
+      onChoose={(s) => void choose(s)}
+      initialText={sharedText}
+      onSearchText={(text) => openChat(textModel(), searchPrompt(text))}
+    />
+  );
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Look up" />
@@ -140,18 +148,39 @@ export const LookUpScreen: React.FC = () => {
   );
 };
 
-function Empty({ onChoose }: { onChoose: (source: 'library' | 'camera') => void }) {
+function Empty({ onChoose, initialText, onSearchText }: {
+  onChoose: (source: 'library' | 'camera') => void; initialText?: string; onSearchText?: (text: string) => void;
+}) {
   const { colors } = useTheme();
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Look up" />
+      {initialText ? (
+        <View style={[styles.shared, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="lookup-initial-text">
+          <Text style={[styles.sharedTitle, { color: colors.text }]}>Words from your screen</Text>
+          <Text selectable style={[styles.sharedBody, { color: colors.textSecondary }]} numberOfLines={6}>{initialText}</Text>
+          {onSearchText && (
+            <View style={styles.row}>
+              <Action label="Search this text" id="lookup-initial-search" disabled={false} press={() => onSearchText(initialText)} primary />
+              <Action label="Copy text" id="lookup-initial-copy" disabled={false} press={() => Clipboard.setString(initialText)} />
+            </View>
+          )}
+        </View>
+      ) : null}
       <Text style={[styles.hint, { color: colors.textSecondary }]} testID="lookup-empty">
-        Choose a screenshot or photo, then box what you want to look up or select its text. From any app, take a screenshot and share it to Atlas to come here.
+        {initialText
+          ? 'Search the words above, or choose a screenshot or photo to box part of it or select its text.'
+          : 'Circle to search: take a screenshot in any app and share it to Atlas, or choose a picture here. Then box what you want to look up, search the whole picture, or select text to copy or search.'}
       </Text>
       <View style={styles.row}>
         <Action label="Choose a picture" id="lookup-choose" disabled={false} press={() => onChoose('library')} primary />
         <Action label="Take a photo" id="lookup-camera" disabled={false} press={() => onChoose('camera')} />
       </View>
+      {!initialText && (
+        <Text style={[styles.steps, { color: colors.textMuted }]} testID="lookup-steps">
+          1. Take a screenshot. 2. Share it to Atlantis, or open Atlantis from your assistant. 3. Box, search or copy the words.
+        </Text>
+      )}
     </SafeAreaView>
   );
 }
@@ -181,6 +210,10 @@ const styles = StyleSheet.create({
   tab: { flex: 1, borderBottomWidth: 2, paddingVertical: SPACING.sm, alignItems: 'center' },
   hint: { ...TYPOGRAPHY.bodySmall, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.sm },
   meta: { ...TYPOGRAPHY.meta, paddingHorizontal: SPACING.xs },
+  shared: { marginHorizontal: SPACING.md, marginBottom: SPACING.sm, padding: SPACING.md, borderWidth: 1, borderRadius: 12, gap: SPACING.sm },
+  sharedTitle: { ...TYPOGRAPHY.label },
+  sharedBody: { ...TYPOGRAPHY.bodySmall },
+  steps: { ...TYPOGRAPHY.meta, paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm },
   frame: { flex: 1, marginHorizontal: SPACING.md },
   box: { position: 'absolute', borderWidth: 2, borderRadius: 8 },
   actions: { padding: SPACING.md, gap: SPACING.sm },

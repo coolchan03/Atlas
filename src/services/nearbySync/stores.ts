@@ -28,8 +28,10 @@ export const RECORDINGS = 'atlas-recordings';
 export const LANGUAGE = 'atlas-language';
 /** @public Reached by name through require() (tests, other modules): the export is used. */
 export const EXERCISES = 'atlas-exercises';
+/** Shared profile: merged field by field and fact by fact, so two phones editing different parts keep both (audit E04). */
+export const ABOUT_ME = 'atlas-about-me';
 /** Stores merged item by item every time, so work done on both phones is all kept. */
-const ALWAYS_MERGE = new Set([RECORDINGS, LANGUAGE, EXERCISES, ...LIST_STORES]);
+const ALWAYS_MERGE = new Set([RECORDINGS, LANGUAGE, EXERCISES, ABOUT_ME, ...LIST_STORES]);
 /** The offline library list holds file paths that exist only on one phone: syncing it breaks the other's list. */
 const NOT_SYNCED = new Set(['atlas-offline-library']);
 const BASELINE = 'atlas-sync-list-baseline-v1';
@@ -72,7 +74,67 @@ const settingFields = (shared: string): Record<string, unknown> => {
 const WHOLE_STORE_MERGE: Record<string, (local: string, remote: string, remoteNewer: boolean) => string> = {
   [LANGUAGE]: (l, r, n) => mergeLanguage(l, r, n),
   [EXERCISES]: (l, r, n) => mergeExercises(l, r, n),
+  [ABOUT_ME]: (l, r, n) => mergeAboutMe(l, r, n),
 };
+
+const ABOUT_FIELDS = ['name', 'age', 'work', 'helpWith', 'interests', 'notes'] as const;
+const ABOUT_MEMORY_LIMIT = 300;
+
+/** Keeps short, non-empty facts in order, without repeats that differ only by letter case. */
+function profileMemories(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of value) {
+    if (typeof raw !== 'string') continue;
+    const fact = raw.trim().slice(0, 600);
+    const folded = fact.toLowerCase();
+    if (!fact || seen.has(folded)) continue;
+    seen.add(folded);
+    out.push(fact);
+  }
+  return out;
+}
+
+/**
+ * About Me from both phones: the newer phone is the base, empty profile fields on it are filled from the other phone,
+ * and lasting facts from both are kept. A rule attached to a fact travels with that fact. Deterministic when the same
+ * phone is newer on both sides, so the two phones converge.
+ * @public Reached by name through require() (tests, other modules): the export is used.
+ */
+export function mergeAboutMe(localRaw: string, remoteRaw: string, remoteNewer = true): string {
+  const a = parseRecord(localRaw, 'Saved About me');
+  const b = parseRecord(remoteRaw, 'Shared About me');
+  const x: Obj = a.state ?? {};
+  const y: Obj = b.state ?? {};
+  const base = (remoteNewer ? y : x) as Obj;
+  const other = (remoteNewer ? x : y) as Obj;
+  const baseAbout = (base.about ?? {}) as Record<string, unknown>;
+  const otherAbout = (other.about ?? {}) as Record<string, unknown>;
+  const about = Object.fromEntries(ABOUT_FIELDS.map((key) => {
+    const mine = typeof baseAbout[key] === 'string' ? (baseAbout[key] as string).trim() : '';
+    const theirs = typeof otherAbout[key] === 'string' ? (otherAbout[key] as string).trim() : '';
+    return [key, mine || theirs || ''];
+  }));
+  // The newer phone's facts stay last, as its own store keeps the newest facts when it is full.
+  const seen = new Set<string>();
+  const memories: string[] = [];
+  for (const fact of [...profileMemories(other.memories), ...profileMemories(base.memories)]) {
+    const folded = fact.toLowerCase();
+    if (seen.has(folded)) continue;
+    seen.add(folded);
+    memories.push(fact);
+  }
+  const keptMemories = memories.slice(-ABOUT_MEMORY_LIMIT);
+  const kept = new Set(keptMemories);
+  const baseRules = (base.memoryRules ?? {}) as Obj;
+  const otherRules = (other.memoryRules ?? {}) as Obj;
+  const memoryRules = Object.fromEntries(Object.keys({ ...otherRules, ...baseRules })
+    .filter((fact) => kept.has(fact) && (baseRules[fact] !== undefined || otherRules[fact] !== undefined))
+    .map((fact) => [fact, baseRules[fact] !== undefined ? baseRules[fact] : otherRules[fact]]));
+  const state = { ...other, ...base, about, memories: keptMemories, memoryRules };
+  return JSON.stringify({ ...(remoteNewer ? { ...a, ...b } : { ...b, ...a }), state, version: Math.max(a.version ?? 0, b.version ?? 0) });
+}
 
 export function combine(key: string, { local, remote, deletedRecordings = {}, remoteNewer = true, times, baseline }: {
   local: string | null; remote: string; deletedRecordings?: Record<string, number>; remoteNewer?: boolean;

@@ -4,6 +4,8 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Button} from '../components/Button';
 import {useTheme} from '../theme';
 import {compareRevisions} from './compare';
+import { FONT_SIZE } from '../constants';
+
 export function RevisionComparison({older,latest,onClose,title='Compare with latest'}:{older:string;latest:string;onClose:()=>void;title?:string}) {
   const {colors}=useTheme();
   const diff=useMemo(()=>compareRevisions(older,latest),[older,latest]);
@@ -20,4 +22,4 @@ export function RevisionComparison({older,latest,onClose,title='Compare with lat
     </SafeAreaView>
   </Modal>;
 }
-const s=StyleSheet.create({fill:{flex:1},header:{padding:14,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},heading:{fontSize:18,fontWeight:'400'},content:{padding:16,gap:8},line:{fontSize:13}});
+const s=StyleSheet.create({fill:{flex:1},header:{padding:14,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},heading:{fontSize: FONT_SIZE.title,fontWeight:'400'},content:{padding:16,gap:8},line:{fontSize: FONT_SIZE.compact}});

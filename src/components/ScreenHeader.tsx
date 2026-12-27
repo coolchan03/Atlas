@@ -5,6 +5,8 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useInWideFrame } from './WideFrameContext';
+import { useCurrentRoute } from '../windowsHost/useCurrentRoute';
+import { tabForRoute } from '../windowsHost/workspaceTabs';
 
 interface Props {
   title: string;
@@ -24,8 +26,10 @@ export const ScreenHeader: React.FC<Props> = ({ title, left, right, colors: give
   const { colors: theme } = useTheme();
   const colors = given ?? theme;
   const inWideFrame = useInWideFrame();
-  if (inWideFrame) {
-    // The frame's tab bar already shows the title and closes the tab, so only the screen's own controls are kept.
+  const route = useCurrentRoute();
+  // A workspace tab (chat, artifact, widget, project document) has its title and close button in the tab strip,
+  // so only its own controls are kept. Every other screen in the wide frame keeps its title and back arrow.
+  if (inWideFrame && tabForRoute(route) !== null) {
     if (!left && !right) return null;
     return <View style={styles.controls}>{left}{right}</View>;
   }
@@ -43,7 +47,7 @@ export const ScreenHeader: React.FC<Props> = ({ title, left, right, colors: give
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, borderBottomWidth: 1 },
-  back: { padding: SPACING.xs, marginRight: SPACING.sm },
+  back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', marginRight: SPACING.xs },
   title: { ...TYPOGRAPHY.h2, flex: 1 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: SPACING.lg, paddingVertical: SPACING.xs },
 });

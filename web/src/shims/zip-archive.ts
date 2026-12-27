@@ -20,20 +20,34 @@ export async function zip(source: string | string[], target: string) {
   return norm(target);
 }
 export const zipFiles = zip;
+
+/** A zip entry as a relative path inside the target folder, or null for an empty one; throws when it tries to leave it. */
+export function safeZipEntry(name: string): string | null {
+  const clean = String(name).replace(/\\/g, '/');
+  if (clean.startsWith('/')) throw new Error('The zip has an unsafe file name.');
+  const parts = clean.split('/');
+  if (parts.some((part) => part === '..' || /^[A-Za-z]:/.test(part))) throw new Error('The zip has an unsafe file name.');
+  const kept = parts.filter((part) => part && part !== '.');
+  return kept.length ? kept.join('/') : null;
+}
+
 export async function unzip(source: string, target: string, _charset?: string) {
   // fflate unzips in memory; large model archives are streamed by the app's own zipDirectory reader.
   const files = unzipSync(await fs().readFile(source));
-  await fs().mkdir(target);
+  const root = norm(target);
+  await fs().mkdir(root);
   for (const [name, data] of Object.entries(files)) {
-    if (name.endsWith('/')) {
-      await fs().mkdir(`${norm(target)}/${name}`);
+    const rel = safeZipEntry(name);
+    if (!rel) continue;
+    const dest = `${root}/${rel}`;
+    if (/[\\/]$/.test(name)) {
+      await fs().mkdir(dest);
       continue;
     }
-    const dest = `${norm(target)}/${name}`;
     await fs().mkdir(dirName(dest));
     await fs().writeFile(dest, data);
   }
-  return norm(target);
+  return root;
 }
 export const unzipAssets = async () => { throw new Error('unzipAssets is not available on the web'); };
 export const isPasswordProtected = async () => false;

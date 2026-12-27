@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Text, TouchableOpacity, View } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors } from '../theme';
@@ -9,6 +10,7 @@ import { TIERS, missingTierSubjects, packsForTier, tierBytes, type TierId } from
 import { whatToTry } from '../utils/whatToTry';
 import { EmptyState } from './EmptyState';
 import { ErrorState } from './ErrorState';
+import { FONT_SIZE } from '../constants';
 
 const KEY = 'atlas-installed-packs';
 const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
@@ -140,7 +142,10 @@ export function AtlasPacksSection() {
               <Text style={styles.packSize}>{mb(p.size)}{isBusy ? ` · ${busy?.msg}` : ''}</Text>
             </View>
             {isBusy ? <ActivityIndicator color={colors.primary} /> : have && !outdated ? (
-              <Text style={styles.link}>Added ✓</Text>
+              <View style={styles.addedRow}>
+                <Icon name="check" size={14} color={colors.primary} />
+                <Text style={styles.link}>Added</Text>
+              </View>
             ) : (
               <TouchableOpacity disabled={!!busy} onPress={() => install(p)} style={busy ? styles.smallButtonOff : styles.smallButton}>
                 <Text style={styles.link}>{outdated ? 'Update' : 'Get'}</Text>
@@ -157,11 +162,11 @@ const makeStyles = (colors: ThemeColors) => {
   const outlined = { borderWidth: 1, borderColor: colors.primary, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 };
   const plain = { borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 };
   const tier = { borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 7 };
-  const body = { color: colors.textSecondary, fontSize: 13, lineHeight: 18 };
+  const body = { color: colors.textSecondary, fontSize: FONT_SIZE.compact, lineHeight: 18 };
   return {
     card: { backgroundColor: colors.surface, borderRadius: 10, padding: 14, marginBottom: 12 },
-    heading: { color: colors.text, fontSize: 15, fontWeight: '400' as const },
-    headingLibrary: { color: colors.text, fontSize: 15, fontWeight: '400' as const, marginTop: 16 },
+    heading: { color: colors.text, fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' as const },
+    headingLibrary: { color: colors.text, fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' as const, marginTop: 16 },
     body: { ...body, marginTop: 4 },
     bodyTop: { ...body, marginTop: 8 },
     bodyLibrary: { ...body, marginTop: 4, marginBottom: 6 },
@@ -170,19 +175,20 @@ const makeStyles = (colors: ThemeColors) => {
     tierOn: { ...tier, borderColor: colors.primary },
     text: { color: colors.text },
     link: { color: colors.primary },
-    size: { color: colors.text, fontSize: 13, marginTop: 4 },
+    size: { color: colors.text, fontSize: FONT_SIZE.compact, marginTop: 4 },
     button: outlined,
     buttonOff: { ...outlined, opacity: 0.5 },
     plainButton: plain,
     plainButtonOff: { ...plain, opacity: 0.5 },
     smallButton: { ...outlined, paddingVertical: 6 },
     smallButtonOff: { ...outlined, paddingVertical: 6, opacity: 0.5 },
-    status: { color: colors.textSecondary, fontSize: 12, marginTop: 6 },
-    error: { color: colors.error, fontSize: 13 },
-    muted: { color: colors.textMuted, fontSize: 13 },
+    status: { color: colors.textSecondary, fontSize: FONT_SIZE.small, marginTop: 6 },
+    error: { color: colors.error, fontSize: FONT_SIZE.compact },
+    muted: { color: colors.textMuted, fontSize: FONT_SIZE.compact },
     packRow: { flexDirection: 'row' as const, alignItems: 'center' as const, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border },
     packText: { flex: 1, paddingRight: 8 },
-    packLabel: { color: colors.text, fontSize: 14, fontWeight: '400' as const },
-    packSize: { color: colors.textSecondary, fontSize: 12 },
+    packLabel: { color: colors.text, fontSize: FONT_SIZE.body, fontWeight: '400' as const },
+    packSize: { color: colors.textSecondary, fontSize: FONT_SIZE.small },
+    addedRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4 },
   };
 };

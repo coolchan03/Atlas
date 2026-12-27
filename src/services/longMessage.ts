@@ -12,18 +12,38 @@ export const MAX_TOTAL_CHARS = 1_000_000;
 /** Cuts at a paragraph break, then a line break, then a sentence end, then a space, and only as a last resort mid-word. */
 export function splitIntoParts(text: string, size = SPLIT_CHARS): string[] {
   const parts: string[] = [];
-  let rest = text.trim();
-  while (rest.length > size) {
-    const window = rest.slice(0, size);
-    const floor = Math.floor(size * 0.5);
-    const cut = [window.lastIndexOf('\n\n'), window.lastIndexOf('\n'), window.lastIndexOf('. '), window.lastIndexOf(' ')]
-      .find((i) => i >= floor);
-    const end = cut === undefined ? size : cut + 1;
-    parts.push(rest.slice(0, end).trim());
-    rest = rest.slice(end).trim();
+  const source = text.trim();
+  let start = 0;
+  while (start < source.length) {
+    // Skip white space left by the previous cut without copying the whole remainder of a huge message each time.
+    while (start < source.length && /\s/.test(source[start])) start += 1;
+    if (start >= source.length) break;
+    if (source.length - start <= size) { parts.push(source.slice(start).trim()); break; }
+    const windowEnd = start + size;
+    const floor = start + Math.floor(size * 0.5);
+    const cut = [
+      source.lastIndexOf('\n\n', windowEnd - 1),
+      source.lastIndexOf('\n', windowEnd - 1),
+      source.lastIndexOf('. ', windowEnd - 1),
+      source.lastIndexOf(' ', windowEnd - 1),
+    ].find((i) => i >= floor);
+    const end = cut === undefined ? windowEnd : cut + 1;
+    const piece = source.slice(start, end).trim();
+    if (piece) parts.push(piece);
+    start = end;
   }
-  if (rest) parts.push(rest);
   return parts;
+}
+
+/**
+ * While a reply is still arriving, only the newest window is drawn: Markdown re-layout of a very long
+ * streaming reply is slow on low-memory phones. The full text stays in the message and shows in pages once done.
+ */
+export function streamingTail(text: string, size = SPLIT_CHARS): string {
+  if (text.length <= size) return text;
+  const start = text.length - size;
+  const line = text.indexOf('\n', start);
+  return line >= 0 && line - start < 1000 ? text.slice(line + 1) : text.slice(start);
 }
 
 /** The text of one part, with the label people read and, on the first part, the note for the assistant. */

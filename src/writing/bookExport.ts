@@ -1,16 +1,26 @@
 /**
- * Export a project's documents as Markdown, or as XHTML ready for an EPUB package. The table of
- * contents is built from the headings in the text, in reading order, so the two outputs always
- * agree. Pure: the caller writes the string to a file.
+ * Export a project's documents as Markdown, as XHTML ready for an EPUB package, or as a structured book
+ * (title, summary, chapters, sections and subheadings) for PDF, Word, Markdown and plain text.
+ * The table of contents is built from the headings in the text, in reading order, so the outputs agree.
  */
 
-export interface ExportDocument { title: string; markdown: string }
+export interface ExportDocument { title: string; markdown: string; name?: string }
 export interface TocEntry { level: number; text: string; id: string }
+export interface BookChapter { title: string; markdown: string }
+export interface BookModel { title: string; summary: string; chapters: BookChapter[] }
+export interface BookStats { words: number; chapters: number; headings: number }
 
 type Block = { kind: 'heading'; level: number; text: string } | { kind: 'para'; text: string };
 
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
 const FENCE = /^\s*```/;
+const PUBLISHED_DOC = /^book\s*-\s*published(?:\.md)?$/i;
+const STAGE_DOC = /^book\s*-\s*\d+/i;
+const SETUP_DOCS = new Set(['story bible', 'story bible.md', 'running summary', 'running summary.md', 'book so far', 'book so far.md']);
+
+const baseName = (name: string): string => name.replace(/\.[a-z0-9]{1,8}$/i, '').trim();
+const normalize = (s: string): string => s.trim().toLowerCase().replace(/\s+/g, ' ');
+const docName = (doc: ExportDocument): string => doc.name ?? doc.title;
 
 /** Blocks of one document: headings, and paragraphs split on blank lines. Code fences stay as text. */
 function blocksOf(markdown: string): Block[] {
@@ -78,4 +88,203 @@ export function toEpubHtml(title: string, docs: ExportDocument[]): string {
     '</body>',
     '</html>',
   ].join('\n');
+}
+
+/** True when a source document is the finished story written by the book runner. */
+export function isPublishedBookDoc(doc: ExportDocument): boolean {
+  return PUBLISHED_DOC.test(docName(doc)) || PUBLISHED_DOC.test(baseName(doc.title));
+}
+
+/**
+ * Which documents make the book. A finished story uses only its final published document; a writing project
+ * without one leaves out the story bible, running summary and working drafts. Other projects use every document.
+ */
+export function selectBookDocuments(project: { kind?: string }, docs: ExportDocument[]): ExportDocument[] {
+  const usable = docs.filter((doc) => doc.markdown.trim());
+  const published = usable.find(isPublishedBookDoc);
+  if (published) return [published];
+  if (project.kind !== 'writing') return usable;
+  return usable.filter((doc) => {
+    const name = baseName(docName(doc));
+    return !STAGE_DOC.test(name) && !SETUP_DOCS.has(name.toLowerCase());
+  });
+}
+
+interface Stripped { lines: string[]; headingTitle: string }
+
+/** Remove a leading H1 that is the book's title (or the published story's own title), keeping it as the title. */
+function stripLeadingTitle(markdown: string, title: string, force: boolean): Stripped {
+  const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
+  const first = lines.findIndex((line) => line.trim() !== '');
+  if (first < 0) return { lines: [], headingTitle: '' };
+  const match = /^#\s+(.+?)\s*#*\s*$/.exec(lines[first].trim());
+  if (!match) return { lines, headingTitle: '' };
+  if (!force && normalize(match[1]) !== normalize(title)) return { lines, headingTitle: '' };
+  return { lines: lines.slice(first + 1), headingTitle: match[1].trim() };
+}
+
+function headingLevels(lines: string[]): number[] {
+  const levels: number[] = [];
+  let fenced = false;
+  for (const line of lines) {
+    if (FENCE.test(line)) { fenced = !fenced; continue; }
+    const match = !fenced ? HEADING.exec(line.trim()) : null;
+    if (match) levels.push(match[1].length);
+  }
+  return levels;
+}
+
+/** Split one source into chapters. Headings at the chapter level start chapters; deeper headings become ## and ###. */
+function chaptersFromLines(lines: string[], fallbackTitle: string, chapterLevel: number): BookChapter[] {
+  const chapters: BookChapter[] = [];
+  let current: { title: string; body: string[] } | null = null;
+  let fenced = false;
+  const push = () => {
+    if (!current) return;
+    const markdown = current.body.join('\n').trim();
+    if (current.title.trim() || markdown) chapters.push({ title: current.title.trim() || fallbackTitle, markdown });
+    current = null;
+  };
+  for (const raw of lines) {
+    if (FENCE.test(raw)) {
+      fenced = !fenced;
+      if (!current) current = { title: fallbackTitle, body: [] };
+      current.body.push(raw);
+      continue;
+    }
+    const heading = !fenced ? HEADING.exec(raw.trim()) : null;
+    if (heading) {
+      const level = heading[1].length;
+      const text = heading[2].trim();
+      if (level <= chapterLevel) {
+        push();
+        current = { title: text, body: [] };
+      } else {
+        if (!current) current = { title: fallbackTitle, body: [] };
+        current.body.push(level === chapterLevel + 1 ? `## ${text}` : `### ${text}`);
+      }
+      continue;
+    }
+    if (!current) {
+      if (!raw.trim()) continue;
+      current = { title: fallbackTitle, body: [] };
+    }
+    current.body.push(raw);
+  }
+  push();
+  return chapters;
+}
+
+/** The first ordinary paragraph of a document, used as the summary when the project has no description. */
+function firstParagraph(markdown: string): string {
+  let fenced = false;
+  const lines: string[] = [];
+  for (const raw of markdown.split('\n')) {
+    if (FENCE.test(raw)) { fenced = !fenced; continue; }
+    if (fenced) continue;
+    const line = raw.trim();
+    if (!line || HEADING.test(line)) {
+      if (lines.length) break;
+      continue;
+    }
+    lines.push(line);
+  }
+  const text = lines.join(' ').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/`(.+?)`/g, '$1').trim();
+  return text.length > 900 ? `${text.slice(0, 897).trimEnd()}...` : text;
+}
+
+/** Build a structured book from selected documents: title, summary, chapters and their subheadings. */
+export function compileBook(title: string, summary: string, docs: ExportDocument[]): BookModel {
+  const usable = docs.filter((doc) => doc.markdown.trim());
+  const explicitTitle = title.trim();
+  if (!usable.length) {
+    return { title: explicitTitle || 'Untitled book', summary: summary.trim() || 'No documents yet.', chapters: [] };
+  }
+  const publishedSingle = usable.length === 1 && isPublishedBookDoc(usable[0]);
+  const firstHeading = publishedSingle ? stripLeadingTitle(usable[0].markdown, '', true).headingTitle : '';
+  const bookTitle = explicitTitle || firstHeading || 'Untitled book';
+  const chapters: BookChapter[] = [];
+  usable.forEach((doc) => {
+    const force = publishedSingle || normalize(doc.title) === normalize(bookTitle);
+    const stripped = stripLeadingTitle(doc.markdown, bookTitle, force);
+    const levels = headingLevels(stripped.lines);
+    const chapterLevel = levels.includes(1) ? 1 : publishedSingle && levels.includes(2) ? 2 : 1;
+    const fallback = baseName(doc.title) || baseName(docName(doc)) || bookTitle;
+    chapters.push(...chaptersFromLines(stripped.lines, fallback, chapterLevel));
+  });
+  const fallbackSummary = firstParagraph(usable[0].markdown);
+  return {
+    title: bookTitle,
+    summary: summary.trim() || fallbackSummary || 'A book compiled from the project documents.',
+    chapters,
+  };
+}
+
+/** Counts words, chapters and section/subheading titles in a compiled book for the preview. */
+export function bookStats(book: BookModel): BookStats {
+  if (!book.chapters.length) return { words: 0, chapters: 0, headings: 0 };
+  let headings = 0;
+  for (const chapter of book.chapters) {
+    for (const line of chapter.markdown.split('\n')) {
+      if (/^#{2,3}\s+/.test(line.trim())) headings += 1;
+    }
+  }
+  const text = [book.summary, ...book.chapters.map((chapter) => chapter.markdown)].join('\n')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_`~|]/g, ' ');
+  const words = text.split(/\s+/).filter((word) => /[A-Za-z0-9]/.test(word) || Array.from(word).some((ch) => ch.charCodeAt(0) > 0x7F)).length;
+  return { words, chapters: book.chapters.length, headings };
+}
+
+/** Markdown of a structured book: title page with summary, then one page per chapter. */
+export function bookMarkdown(book: BookModel): string {
+  const parts: string[] = [`# ${book.title}`, '', '## Summary', '', book.summary.trim(), ''];
+  book.chapters.forEach((chapter) => {
+    parts.push('---', '', `# ${chapter.title}`, '', chapter.markdown.trim(), '');
+  });
+  return `${parts.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd()}\n`;
+}
+
+const plainLine = (line: string): string => line
+  .replace(/\*\*(.+?)\*\*/g, '$1')
+  .replace(/\*(.+?)\*/g, '$1')
+  .replace(/`(.+?)`/g, '$1');
+
+/** Ordinary text of a chapter, with section and subheader lines kept clearly separated. */
+function plainChapterBody(markdown: string): string {
+  const out: string[] = [];
+  let fenced = false;
+  for (const raw of markdown.split('\n')) {
+    if (FENCE.test(raw)) { fenced = !fenced; out.push(raw); continue; }
+    const line = raw.trimEnd();
+    if (!fenced) {
+      const section = /^##\s+(.+)$/.exec(line.trim());
+      if (section) {
+        const text = plainLine(section[1]).trim();
+        out.push('', text.toUpperCase(), '-'.repeat(Math.min(60, Math.max(8, text.length))));
+        continue;
+      }
+      const sub = /^###\s+(.+)$/.exec(line.trim());
+      if (sub) { out.push('', plainLine(sub[1]).trim()); continue; }
+    }
+    out.push(fenced ? line : plainLine(line));
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Plain .txt of a structured book, with form-feed page breaks and clear titles, summaries and headings. */
+export function bookText(book: BookModel): string {
+  const rule = '='.repeat(Math.min(72, Math.max(8, book.title.length)));
+  const pages: string[] = [
+    [book.title.toUpperCase(), rule, '', 'SUMMARY', '', book.summary.trim()].join('\n'),
+    ...book.chapters.map((chapter) => [
+      chapter.title.toUpperCase(),
+      '-'.repeat(Math.min(72, Math.max(8, chapter.title.length))),
+      '',
+      plainChapterBody(chapter.markdown),
+    ].join('\n')),
+  ];
+  return `${pages.join('\n\f\n').trimEnd()}\n`;
 }

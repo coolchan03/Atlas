@@ -1,34 +1,40 @@
 import { navigationRef } from '../utils/navigationRef';
 import { startCodingChat } from '../chats/startCodingChat';
+import { startAgentChat } from '../chats/startAgentChat';
 import { useCommandPaletteOpen, useLayoutsSheetOpen, useShortcutsListOpen } from './commandPaletteOpen';
 import { useShellPrefs } from '../design/shellPrefs';
 import { openEmergency } from '../shell/destinations';
 import { useDesktopLayout } from '../windowsHost/desktopLayout';
 import { closeActiveTab, closeBeside, cycleTab, reopenClosedTab, showTab, toggleAssistant } from '../windowsHost/workspaceActions';
-import { isScreenShown } from '../platform/featureSupport';
+import { navigationReadiness } from '../platform/actionReadiness';
+import { navigateGuarded, navigateTabGuarded } from './navigateGuarded';
 import { SHORTCUTS, describeCombo, type ShortcutAction } from './keyboardShortcuts';
-import type { PaletteItem } from './commandPalette';
+import { parseSettingPaletteId, type PaletteItem } from './commandPalette';
 
 /** One handler per action. Shared by keyboard shortcuts and the command palette, so each action has one definition. */
+const open = (screen: string, params?: object) => { void navigateGuarded(screen, params); };
+const openTab = (tab: string) => { void navigateTabGuarded(tab); };
+
 export const ACTION_HANDLERS: Partial<Record<ShortcutAction, () => void>> = {
   openCommandPalette: () => useCommandPaletteOpen.getState().setOpen(true),
-  newChat: () => navigationRef.navigate('Chat'),
-  newCodingChat: () => { const id = startCodingChat(); navigationRef.navigate('Chat', id ? { conversationId: id } : undefined); },
-  searchChats: () => navigationRef.navigate('Search'),
-  openSettings: () => navigationRef.navigate('Main', { screen: 'SettingsTab' }),
+  newChat: () => open('Chat'),
+  newCodingChat: () => { const id = startCodingChat(); open('Chat', id ? { conversationId: id } : undefined); },
+  newAgentChat: () => { const id = startAgentChat(); open('Chat', id ? { conversationId: id } : undefined); },
+  searchChats: () => open('Search'),
+  openSettings: () => openTab('SettingsTab'),
   showShortcuts: () => useShortcutsListOpen.getState().setOpen(true),
-  goHome: () => navigationRef.navigate('Main', { screen: 'HomeTab' }),
-  goChats: () => navigationRef.navigate('Main', { screen: 'ChatsTab' }),
-  goWorkspace: () => navigationRef.navigate('Main', { screen: 'ProjectsTab' }),
-  goModels: () => navigationRef.navigate('Main', { screen: 'ModelsTab' }),
-  openDatabase: () => { if (isScreenShown('Database')) navigationRef.navigate('Database'); },
-  openGitHub: () => navigationRef.navigate('GitHub'),
+  goHome: () => openTab('HomeTab'),
+  goChats: () => openTab('ChatsTab'),
+  goWorkspace: () => openTab('ProjectsTab'),
+  goModels: () => openTab('ModelsTab'),
+  openDatabase: () => open('Database'),
+  openGitHub: () => open('GitHub'),
   goBack: () => { if (navigationRef.canGoBack()) navigationRef.goBack(); },
-  goAgents: () => navigationRef.navigate('Main', { screen: 'AgentsTab' }),
-  goArtifacts: () => navigationRef.navigate('Artifacts'),
-  goTools: () => navigationRef.navigate('Tools'),
-  goTasks: () => navigationRef.navigate('TaskCenter'),
-  newProject: () => navigationRef.navigate('ProjectEdit', {}),
+  goAgents: () => openTab('AgentsTab'),
+  goArtifacts: () => open('Artifacts'),
+  goTools: () => open('Tools'),
+  goTasks: () => open('TaskCenter'),
+  newProject: () => open('ProjectEdit', {}),
   openEmergency,
   toggleSidebar: () => useShellPrefs.getState().toggleSidebar(),
   toggleInspector: () => useShellPrefs.getState().toggleInspector(),
@@ -42,13 +48,26 @@ export const ACTION_HANDLERS: Partial<Record<ShortcutAction, () => void>> = {
   layoutStandard: () => { useDesktopLayout.getState().applyLayout('Standard'); },
   layoutFocus: () => { useDesktopLayout.getState().applyLayout('Focus'); },
   layoutReview: () => { useDesktopLayout.getState().applyLayout('Review'); },
-  openAbout: () => navigationRef.navigate('About'),
+  openAbout: () => open('About'),
 };
+
+/** Screen each palette entry opens, for live menu filtering (audit A01). Actions with no screen are always listed. */
+const PALETTE_SCREENS: Partial<Record<string, string>> = {
+  openGitHub: 'GitHub', openSettings: 'SettingsTab', goHome: 'HomeTab', goChats: 'ChatsTab', goWorkspace: 'ProjectsTab',
+  goAgents: 'AgentsTab', goArtifacts: 'Artifacts', goTools: 'Tools', goTasks: 'TaskCenter', goModels: 'ModelsTab',
+  newProject: 'ProjectEdit', openEmergency: 'Emergency',
+};
+
+export function paletteEntryReady(id: string, _revision = 0): boolean {
+  const screen = PALETTE_SCREENS[id];
+  return !screen || navigationReadiness(screen).allowed;
+}
 
 /** Palette entries for the actions that have a handler. Ids are action ids. */
 export const PALETTE_ITEMS: PaletteItem[] = [
   { id: 'newChat', label: 'New chat', kind: 'action', keywords: ['chat', 'conversation'] },
   { id: 'newCodingChat', label: 'New coding chat', kind: 'action', keywords: ['code', 'programming', 'chat'] },
+  { id: 'newAgentChat', label: 'New agent chat', kind: 'action', keywords: ['agent', 'computer', 'book', 'long run', 'work'] },
   { id: 'searchChats', label: 'Search everything', kind: 'action', keywords: ['find', 'history', 'settings', 'pages'] },
   { id: 'showShortcuts', label: 'Keyboard shortcuts', kind: 'action', keywords: ['keys', 'hotkeys'] },
   { id: 'openGitHub', label: 'GitHub', kind: 'screen', keywords: ['code', 'repo', 'push'] },
@@ -74,14 +93,23 @@ export const PALETTE_ITEMS: PaletteItem[] = [
   { id: 'layoutReview', label: 'Review layout', kind: 'action', keywords: ['layout', 'inspector'] },
 ];
 
-/** Runs the handler for a palette entry, or opens the chat, project or artifact it names. Unknown ids do nothing. */
+/** Runs the handler for a palette entry, or opens the chat, project, artifact, agent, model or setting it names. */
 export function runPaletteItem(id: string): void {
   if (!navigationRef.isReady()) return;
   const [kind, ...rest] = id.split(':');
   const itemId = rest.join(':');
   if (itemId && kind === 'chat') return showTab({ kind: 'chat', id: itemId });
   if (itemId && kind === 'artifact') return showTab({ kind: 'artifact', id: itemId });
-  if (itemId && kind === 'project') return navigationRef.navigate('ProjectDetail', { projectId: itemId });
+  if (itemId && kind === 'project') return open('ProjectDetail', { projectId: itemId });
+  if (itemId && kind === 'agent') return open('AgentEdit', { agentId: itemId });
+  if (itemId && kind === 'model') return open('ModelTest', { modelId: itemId });
+  if (itemId && kind === 'skill') return open('Skills');
+  if (itemId && kind === 'tool') return open('Tools');
+  if (kind === 'setting' && itemId) {
+    const target = parseSettingPaletteId(itemId);
+    if (target) open(target.route, target.params);
+    return;
+  }
   const handler = ACTION_HANDLERS[id as ShortcutAction];
   if (handler) handler();
 }

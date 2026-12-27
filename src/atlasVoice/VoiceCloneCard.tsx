@@ -10,6 +10,7 @@ import { useVoiceCreation } from './useVoiceCreation';
 import { CombineVoiceSamples } from './CombineVoiceSamples';
 import { SPEEDS } from './VoiceProfilesCard';
 import { HUE } from '../design/hues';
+import { FONT_SIZE } from '../constants';
 
 const STEPS = [0, 2, 3, 5, 8];
 const STEP_LABELS: Record<number, string> = { 0: 'Automatic (recommended): best quality this phone keeps up with', 2: 'Fastest (2): phone calls', 3: 'Balanced (3)', 5: 'Smoother (5)', 8: 'Best quality (8)' };
@@ -275,16 +276,16 @@ const ACTION_BORDER = HUE.gray450;
 
 const styles = StyleSheet.create({
   card: { borderRadius: 10, padding: 14, marginBottom: 12 },
-  heading: { fontSize: 16, fontWeight: '700', marginBottom: 6 },
-  note: { fontSize: 13, lineHeight: 19 },
+  heading: { fontSize: FONT_SIZE.subtitle, fontWeight: '400', marginBottom: 6 },
+  note: { fontSize: FONT_SIZE.compact, lineHeight: 19 },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   action: { borderWidth: 1, borderColor: ACTION_BORDER, borderRadius: 8, padding: 10 },
   step: { marginTop: 16, gap: 8 },
-  stepTitle: { fontSize: 15, fontWeight: '600' },
+  stepTitle: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
   primary: { borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
-  primaryText: { fontSize: 16, fontWeight: '600' },
+  primaryText: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   wizard: { marginTop: 12, padding: 10, borderRadius: 9, borderWidth: 1 },
-  strong: { fontWeight: '600' },
+  strong: { fontWeight: '400' },
   input: { borderWidth: 1, borderRadius: 8, padding: 9, marginTop: 12 },
   flex: { flex: 1 },
 });

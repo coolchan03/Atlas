@@ -3,7 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOp
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
-import { SPACING, TYPOGRAPHY } from '../constants';
+import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useAtlasVoiceStore } from '../atlasVoice/store';
 import { ReadVoiceChooser } from '../atlasVoice/ReadVoiceChooser';
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   body: { padding: SPACING.lg, paddingBottom: SPACING.xxl, gap: SPACING.md },
   note: { ...TYPOGRAPHY.bodySmall },
   label: { ...TYPOGRAPHY.h3 },
-  meta: { ...TYPOGRAPHY.bodySmall, fontSize: 12 },
+  meta: { ...TYPOGRAPHY.bodySmall, fontSize: FONT_SIZE.small },
   preparing: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.xs },
   input: { ...TYPOGRAPHY.body, minHeight: 160, borderWidth: 1, borderRadius: 10, padding: SPACING.md },
   card: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, borderWidth: 1, borderRadius: 10, padding: SPACING.md },

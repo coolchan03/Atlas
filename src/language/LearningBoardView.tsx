@@ -3,7 +3,7 @@ import { Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
-import { TYPOGRAPHY, SPACING } from '../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { lessonsUntilExam, type Space, type SpaceKind } from './board';
 
 const COLS = 4;
@@ -130,8 +130,8 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   link: { width: GAP, height: TRACK },
   current: { borderColor: colors.primary, borderWidth: 3 },
   locked: { opacity: 0.45 },
-  number: { ...TYPOGRAPHY.meta, color: colors.textMuted, position: 'absolute' as const, top: BAND + 1, left: 4, fontSize: 9 },
-  label: { ...TYPOGRAPHY.meta, fontSize: 10, lineHeight: 12, color: colors.text, textAlign: 'center' as const, flexShrink: 1 },
+  number: { ...TYPOGRAPHY.meta, color: colors.textMuted, position: 'absolute' as const, top: BAND + 1, left: 4, fontSize: FONT_SIZE.micro },
+  label: { ...TYPOGRAPHY.meta, fontSize: FONT_SIZE.tiny, lineHeight: 12, color: colors.text, textAlign: 'center' as const, flexShrink: 1 },
   onPrimary: { color: colors.background },
   pawn: {
     position: 'absolute' as const, top: BAND, right: 2, width: 22, height: 22, borderRadius: 11,

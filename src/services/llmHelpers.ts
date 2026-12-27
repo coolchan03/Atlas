@@ -1,6 +1,6 @@
 import { logIgnored } from '../utils/logIgnored';
 import { initLlama, LlamaContext } from 'llama.rn';
-import { activeAgentOverrides } from '../stores/agentStore';
+import { activeAgentOverrides } from '../agents/activeAgentOverrides';
 import RNFS from 'react-native-fs';
 import { Platform } from 'react-native';
 import { APP_CONFIG } from '../constants';
@@ -31,7 +31,8 @@ const REPACKABLE_QUANTS = ['q4_0', 'iq4_nl'];
 const MOE_CACHE_MB = 256;
 /** Detect repackable quant formats where disabling mmap improves inference speed. */
 export function shouldDisableMmap(modelPath: string): boolean {
-  if (Platform.OS !== 'android') return false;
+  // The Windows app's shims report Android, but its llama-server uses mmap normally and has no Android repack path.
+  if (Platform.OS !== 'android' || (globalThis as { atlasHost?: unknown }).atlasHost) return false;
   return REPACKABLE_QUANTS.some(q => modelPath.toLowerCase().includes(q));
 }
 export function hashString(str: string): string {
@@ -269,7 +270,7 @@ export async function initContextWithFallback(
     const context = await tryGpuInit((onProgress) => initWith({ ...params, n_ctx: contextLength, n_gpu_layers: nGpuLayers }, onProgress), nGpuLayers, isHtp);
     if (!allowCpuFallback && nGpuLayers > 0 && context.gpu !== true) {
       await safeRelease(context);
-      throw new Error('Native context did not confirm GPU/NPU acceleration');
+      throw new Error('Native context did not confirm hardware acceleration');
     }
     logger.log('[LLM] GPU init succeeded');
     return { context, gpuAttemptFailed, actualLength: contextLength };
@@ -277,7 +278,7 @@ export async function initContextWithFallback(
     const gpuMsg = gpuError?.message || String(gpuError);
     if (isNativeLlamaRuntimeError(gpuMsg)) throwNativeLlamaRuntimeError(gpuMsg);
     if (!allowCpuFallback && nGpuLayers > 0) {
-      throw new Error(`GPU/NPU initialization failed: ${gpuMsg}. CPU fallback is disabled.`);
+      throw new Error(`Acceleration initialization failed: ${gpuMsg}. CPU fallback is disabled.`);
     }
     if (nGpuLayers > 0) {
       logger.warn(`[LLM] Attempt 1/3 failed (GPU): ${gpuMsg}`);
@@ -566,8 +567,8 @@ export function getGpuLayersForDevice(
   const totalGB = totalMemoryBytes / BYTES_PER_GB;
   if (totalGB <= 4) return 0;
 
-  // Android / Adreno-specific caps to prevent GPU ANRs
-  if (Platform.OS === 'android') {
+  // Android / Adreno-specific caps to prevent GPU ANRs (the Windows host has its own llama-server GPU handling).
+  if (Platform.OS === 'android' && !(globalThis as { atlasHost?: unknown }).atlasHost) {
     if (opts?.modelBytes && opts.modelBytes <= totalMemoryBytes * ANDROID_FULL_OFFLOAD_RAM_SHARE) return requestedLayers;
     const tier = ANDROID_GPU_LAYER_CAPS.find(t => totalGB <= t.maxGB);
     const maxLayers = tier ? tier.layers : ANDROID_GPU_LAYERS_FALLBACK;

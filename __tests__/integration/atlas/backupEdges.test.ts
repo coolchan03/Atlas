@@ -1,5 +1,10 @@
-import { NativeModules, Platform } from 'react-native';
-import { exportBackup, importBackup, checkBackup } from '../../../src/atlasTools/backup';
+export {};
+type BackupApi = typeof import('../../../src/atlasTools/backup');
+type RNModule = typeof import('react-native');
+let RN: RNModule;
+let exportBackup: BackupApi['exportBackup'];
+let importBackup: BackupApi['importBackup'];
+let checkBackup: BackupApi['checkBackup'];
 const mockStore = new Map<string, string>();
 let mockArchive = '';
 let mockPicked: unknown[] = [{ uri: 'file:///cache/backup.atlasbackup', name: 'backup.atlasbackup' }];
@@ -43,7 +48,6 @@ jest.mock('../../../src/stores/encryptedChatStorage', () => ({
   encryptedChatStorage: { getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) },
 }));
 const projects = () => JSON.stringify({state:{projects:[{id:'therapy',name:'Therapy',systemPrompt:'Notes'}]},version:0});
-require('../../utils/registerStores').registerStoreRefs();
 
 
 const wrap = (data: unknown) => JSON.stringify(data);
@@ -54,8 +58,11 @@ describe('backup edge cases', () => {
     jest.clearAllMocks(); mockStore.clear(); mockArchive = ''; mockSize = null; mockFailSet = false;
     mockPicked = [{ uri: 'file:///cache/backup.atlasbackup', name: 'backup.atlasbackup' }];
     mockStore.set('local-llm-project-storage', projects());
-    (Platform as any).OS = 'android';
-    (NativeModules as any).AtlasDevice = {
+    // Fresh module graph so the AsyncStorage mock below is the one backup.ts sees (not the shared setup mock).
+    jest.resetModules();
+    RN = require('react-native') as RNModule;
+    (RN.Platform as any).OS = 'android';
+    (RN.NativeModules as any).AtlasDevice = {
       encryptPortableBackup: jest.fn(async (raw: string, password: string) => `atlasbackup:v1:${Buffer.from(JSON.stringify({ raw, password })).toString('base64')}`),
       decryptPortableBackup: jest.fn(async (v: string, password: string) => {
         const payload = JSON.parse(Buffer.from(v.slice('atlasbackup:v1:'.length), 'base64').toString());
@@ -63,10 +70,13 @@ describe('backup edge cases', () => {
         return payload.raw;
       }),
     };
+    require('../../utils/registerStores').registerStoreRefs();
+    const api = require('../../../src/atlasTools/backup') as BackupApi;
+    exportBackup = api.exportBackup; importBackup = api.importBackup; checkBackup = api.checkBackup;
   });
 
   it('says the update is needed when the phone cannot encrypt', async () => {
-    (NativeModules as any).AtlasDevice = {};
+    (RN.NativeModules as any).AtlasDevice = {};
     await expect(exportBackup('very-long-backup-password')).rejects.toThrow('updated Android');
   });
 

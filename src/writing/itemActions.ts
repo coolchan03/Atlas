@@ -19,12 +19,12 @@ const shortName = (name: string): string => (name.trim() || 'Untitled').slice(0,
 const trimmed = (text: string): { text: string; cut: boolean } => ({ text: text.slice(0, LIMIT), cut: text.length > LIMIT });
 const cutNote = (cut: boolean): string => (cut ? ' Only the first part was read, because the rest was too long for the model.' : '');
 
-/** What was said in a chat, as "Me:" and "Atlas:" lines. Empty for a locked chat. */
+/** What was said in a chat, as "Me:" and "Shelly:" lines. Empty for a locked chat. */
 export function chatTranscript(chat: ChatLike): string {
   if (chat.pinVerifier) return '';
   return chat.messages
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content.trim())
-    .map((m) => `${m.role === 'user' ? 'Me' : 'Atlantis'}: ${m.content.trim()}`)
+    .map((m) => `${m.role === 'user' ? 'Me' : 'Shelly'}: ${m.content.trim()}`)
     .join('\n');
 }
 

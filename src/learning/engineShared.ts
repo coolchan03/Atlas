@@ -15,6 +15,11 @@ import { MemoryLedger } from './memoryLedger';
 import { budgetFor } from './workingContext';
 import { ExamStore } from './exams';
 import { Playbook } from './playbook';
+import type { LearnConfig } from './store';
+import {
+  defaultThinkingSetting, normalizeThinkingSetting, resolveThinkingRequest, thinkingCapabilities,
+  thinkingGenerationOptions, type ThinkingSetting,
+} from './roleThinking';
 
 export type Role = 'learner' | 'judge' | 'manager';
 /** The one owner of the running cycle's flags, models and stop request. Every step reads and writes it here, never a copy. */
@@ -22,8 +27,23 @@ export const ctl = {
   running: false,
   stopRequested: false,
   roleModels: { learner: '', judge: '', manager: '' } as Record<Role, string>,
+  roleThinking: { learner: defaultThinkingSetting(), judge: defaultThinkingSetting(), manager: defaultThinkingSetting() } as Record<Role, ThinkingSetting>,
   baseModel: '',
 };
+
+/** Copy the saved per-role models and reasoning settings into the running cycle. */
+export function syncRoleConfig(cfg: LearnConfig): void {
+  ctl.roleModels = {
+    learner: cfg.learnerModelId || ctl.baseModel,
+    judge: cfg.judgeModelId || ctl.baseModel,
+    manager: cfg.managerModelId || ctl.baseModel,
+  };
+  ctl.roleThinking = {
+    learner: normalizeThinkingSetting(cfg.learnerThinking),
+    judge: normalizeThinkingSetting(cfg.judgeThinking),
+    manager: normalizeThinkingSetting(cfg.managerThinking),
+  };
+}
 let statusListener: ((s: string) => void) | null = null;
 
 export const mastery = new MasteryStore(learningKnowledgeDb);
@@ -81,9 +101,16 @@ export async function ask(system: string, user: string, role: Role): Promise<str
   // Keep both the start (task) and the end (instructions and reply format) when trimming;
   // cutting only the end used to drop the instructions, so the reply could not be parsed.
   const u = fitPrompt(user, Math.max(800, maxChars - system.length));
-  const out = !llmService.isModelLoaded() && liteRTService.isModelLoaded()
+  const usingLiteRT = !llmService.isModelLoaded() && liteRTService.isModelLoaded();
+  const supportsNative = !usingLiteRT && typeof (llmService as unknown as { supportsThinking?: () => boolean }).supportsThinking === 'function'
+    ? llmService.supportsThinking()
+    : false;
+  const request = resolveThinkingRequest(ctl.roleThinking[role], thinkingCapabilities({ engine: usingLiteRT ? 'litert' : 'llama', supportsNative }));
+  if (request.status === 'unsupported') logger.log(`[Learning] Thinking setting for ${role} is unsupported: ${request.reason ?? ''}`);
+  const options = thinkingGenerationOptions(request);
+  const out = usingLiteRT
     ? await liteRTService.generateToolSelection(system, u)
-    : await llmService.generateResponse([msg('system', system), msg('user', u)], { disableThinking: true });
+    : await llmService.generateResponse([msg('system', system), msg('user', u)], options as Parameters<typeof llmService.generateResponse>[1]);
   return clean(out);
   }, { maxWaitMs: 30 * 60_000, shouldStop: () => ctl.stopRequested, label: 'Teach the AI' });
 }

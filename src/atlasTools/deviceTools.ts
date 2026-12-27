@@ -4,6 +4,7 @@ import { Alert, NativeModules, PermissionsAndroid } from 'react-native';
 import { askRemotely } from '../messaging/remoteApprovals';
 import RNFS from 'react-native-fs';
 import { rememberBeforeChange } from '../services/undo/undoLog';
+import { saveFileCheckpoint } from '../services/checkpoints/fileCheckpoints';
 import { isSessionOnlyChat } from '../services/tools/chatPrivacy';
 import { changesText } from '../coding/lineDiff';
 
@@ -46,7 +47,7 @@ export async function resolvePath(p?: string): Promise<string> {
   // The app's own records (other chats' attachments, protected and project documents, recordings, logs) are never file-tool targets.
   if (isAppPrivatePath(path, RNFS.DocumentDirectoryPath)) throw new Error(APP_PRIVATE_PATH_MESSAGE);
   if (!inside(root) && !inside(RNFS.ExternalDirectoryPath) && !inside(RNFS.DocumentDirectoryPath)) {
-    throw new Error(`Outside allowed storage. ${(await hasAllFiles()) ? '' : 'Turn on "All files access" in Settings > Assistant access to reach your other folders.'}`);
+    throw new Error(`Outside allowed storage. ${(await hasAllFiles()) ? '' : 'Turn on "All files access" in Settings > Shelly settings to reach your other folders.'}`);
   }
   return path;
 }
@@ -175,6 +176,24 @@ async function sameAsPreview(path: string, existed: boolean, before: string | nu
   catch { return false; }
 }
 
+type ReadBackState = 'matched' | 'mismatch' | 'unavailable';
+
+/** Reads the file after a write so the result says what is really on disk, not only that a write was requested. */
+async function readBackWritten(path: string, written: string, appended: boolean): Promise<ReadBackState> {
+  try {
+    if (typeof RNFS.readFile !== 'function') return 'unavailable';
+    const now = await RNFS.readFile(path, 'utf8');
+    if (typeof now !== 'string') return 'unavailable';
+    return (appended ? now.endsWith(written) : now === written) ? 'matched' : 'mismatch';
+  } catch { return 'unavailable'; }
+}
+
+function readBackNote(state: ReadBackState): string {
+  if (state === 'matched') return ' Read back from disk: the saved text matches what was written.';
+  if (state === 'mismatch') return ' Warning: the disk readback did not match what was written. Check the file before relying on it.';
+  return ' The file could not be read back, so the save is not independently confirmed.';
+}
+
 export async function writeFile(path: string, content: string, options: boolean | { append?: boolean; conversationId?: string } = false): Promise<string> {
   const append = typeof options === 'boolean' ? options : !!options.append;
   const conversationId = typeof options === 'boolean' ? undefined : options.conversationId;
@@ -191,25 +210,33 @@ export async function writeFile(path: string, content: string, options: boolean 
   if (!ok) return 'The user declined, or did not answer in time. Nothing was written.';
   if (!(await sameAsPreview(p, exists, preview.before))) return 'The file changed after the preview. Nothing was written; ask again to review the current file.';
   const change = await rememberBeforeChange(p, append ? 'Added to' : exists ? 'Replaced' : 'Created', conversationId);
+  // Keep a version copy before this write, beside the one-step undo, so older versions can be restored later.
+  await saveFileCheckpoint(p, { note: append ? 'Before adding to' : exists ? 'Before replace' : 'Before create', ...(conversationId ? { conversationId } : {}) });
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
-  if (append && exists) await RNFS.appendFile(p, content, 'utf8');
+  const appended = append && exists;
+  if (appended) await RNFS.appendFile(p, content, 'utf8');
   else await RNFS.writeFile(p, content, 'utf8');
+  const readBack = await readBackWritten(p, content, appended);
   const undoNote = change ? 'The person can undo this in Agent activity.' : conversationId && isSessionOnlyChat(conversationId)
     ? 'This private or protected chat change was not added to persistent undo history.' : 'This change is too big to undo.';
-  return `Saved ${p} (${content.length} characters). ${undoNote}`;
+  return `Saved ${p} (${content.length} characters).${readBackNote(readBack)} ${undoNote}`;
 }
 
 /**
  * Writes a file the person has already approved, as part of a held coding change they pressed Approve on. Their press covered the
  * whole change and its files, so it is not asked again file by file. The old text is still kept, so it can be undone.
  */
-export async function writeApprovedFile(path: string, content: string): Promise<string> {
+export async function writeApprovedFile(path: string, content: string, options: { append?: boolean; conversationId?: string } = {}): Promise<string> {
   const p = await resolvePath(path);
   const exists = await RNFS.exists(p);
-  const change = await rememberBeforeChange(p, exists ? 'Replaced' : 'Created');
+  const append = !!options.append && exists;
+  const change = await rememberBeforeChange(p, append ? 'Added to' : exists ? 'Replaced' : 'Created', options.conversationId);
+  await saveFileCheckpoint(p, { note: append ? 'Before adding to' : exists ? 'Before replace' : 'Before create', ...(options.conversationId ? { conversationId: options.conversationId } : {}) });
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
-  await RNFS.writeFile(p, content, 'utf8');
-  return `Saved ${p} (${content.length} characters). ${change ? 'The person can undo this in Agent activity.' : 'This change is too big to undo.'}`;
+  if (append) await RNFS.appendFile(p, content, 'utf8');
+  else await RNFS.writeFile(p, content, 'utf8');
+  const readBack = await readBackWritten(p, content, append);
+  return `Saved ${p} (${content.length} characters).${readBackNote(readBack)} ${change ? 'The person can undo this in Agent activity.' : 'This change is too big to undo.'}`;
 }
 
 export async function createWebPage(name: string, html: string, conversationId?: string): Promise<string> {
@@ -217,7 +244,8 @@ export async function createWebPage(name: string, html: string, conversationId?:
   const ws = await workspaceDir();
   const page = /<html[\s>]/i.test(html) ? html : `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${name}</title></head><body>${html}</body></html>`;
   const res = await writeFile(`${ws}/Sites/${slug}/index.html`, page, conversationId ? { conversationId } : false);
-  if (res.startsWith('The user declined')) return res;
+  // Only a page that really reached disk is previewed: a declined, too-large, unsafe or changed file says so.
+  if (!res.startsWith('Saved ')) return res;
   const path = `${ws}/Sites/${slug}/index.html`;
   return `${res}\n${await tryOpenPreview(path)} Path: ${path}`;
 }
@@ -240,6 +268,16 @@ async function tryOpenPreview(path: string): Promise<string> {
 export async function openFile(path: string): Promise<string> {
   const p = await resolvePath(path);
   if (!(await RNFS.exists(p))) return `File not found: ${p}`;
+  // On Windows, open the real file in its own app (Word, Excel, Notepad, Explorer), not in a browser tab.
+  const host = (globalThis as { atlasHost?: { ext?: (name: string, req?: Record<string, unknown>) => Promise<any> } }).atlasHost;
+  if (typeof host?.ext === 'function') {
+    try {
+      await host.ext('file:open', { path: p });
+      return `Opened ${p} in its Windows app.`;
+    } catch (e) {
+      return `Could not open ${p} in its app: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
   await Native.openFile(p);
   return `Opened ${p}.`;
 }
@@ -256,7 +294,7 @@ export async function calendarEvents(daysAhead = 7, daysBack = 0): Promise<strin
   const ev: any[] = await Native.calendarEvents(start, end);
   if (!ev.length) return 'No events in that period.';
   const f = (ms: number, allDay: boolean) => new Date(ms).toLocaleString(undefined, allDay ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  return ev.map((e) => `- ${f(e.begin, e.allDay)}${e.allDay ? ' (all day)' : ' to '.concat(String(new Date(e.end).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))}: ${e.title}${e.location ? ' @ '.concat(String(e.location)) : ''}`).join('\n');
+  return ev.map((e) => `- ${f(e.begin, e.allDay)}${e.allDay ? ' (all day)' : ' to '.concat(String(new Date(e.end).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))}: ${e.title}${e.location ? ' @ '.concat(String(e.location)) : ''}${e.id ? ` [ref: ${e.id}]` : ''}`).join('\n');
 }
 
 export async function addCalendarEvent(title: string, start: string, more: { end?: string; location?: string; description?: string } = {}): Promise<string> {
@@ -266,6 +304,52 @@ export async function addCalendarEvent(title: string, start: string, more: { end
   const e = end && !isNaN(Date.parse(end)) ? Date.parse(end) : s + 3600000;
   await Native.addCalendarEvent(title, s, e, location, description);
   return 'Opened the calendar with the event filled in. The user confirms and saves it there.';
+}
+
+export interface CalendarEdit { ref?: string; match?: string; title?: string; start?: string; end?: string; location?: string; description?: string }
+
+function calendarTime(value: string | undefined, label: string): number | undefined {
+  const text = String(value ?? '').trim();
+  if (!text) return undefined;
+  const ms = Date.parse(text);
+  if (isNaN(ms)) throw new Error(`Could not understand the ${label} time. Use a format like 2026-10-05T14:00.`);
+  return ms;
+}
+
+interface CalendarRefResult { ref?: string; error?: string }
+
+/** Finds the one nearby event whose title contains the wanted words, and returns its ref or a plain reason. */
+async function calendarRefForTitle(wanted: string): Promise<CalendarRefResult> {
+  if (!(await calendarPermission())) return { error: 'Calendar permission was not granted.' };
+  const now = Date.now();
+  const events: any[] = await Native.calendarEvents(now - 7 * 86400000, now + 365 * 86400000) || [];
+  const needle = wanted.toLowerCase();
+  const hits = events.filter((e) => String(e.title ?? '').toLowerCase().includes(needle));
+  if (!hits.length) return { error: `No event titled "${wanted}" was found in the next year. Call calendar_events to find its ref.` };
+  if (hits.length > 1) return { error: `More than one event matches "${wanted}". Call calendar_events and give the ref of the one to change.` };
+  const ref = String(hits[0].id ?? '').trim();
+  return ref ? { ref } : { error: 'That event has no reference. Call calendar_events and try again.' };
+}
+
+/** Opens the calendar app to edit one event, passing only the fields that change. */
+export async function editCalendarEvent(edit: CalendarEdit): Promise<string> {
+  if (!Native?.editCalendarEvent) return 'This build can read and add calendar events, but it cannot open an existing event for editing. Use the calendar app on your phone to change it.';
+  const title = String(edit.title ?? '').trim();
+  const location = String(edit.location ?? '').trim();
+  const description = String(edit.description ?? '').trim();
+  const start = calendarTime(edit.start, 'start');
+  const end = calendarTime(edit.end, 'end');
+  if (!title && start === undefined && end === undefined && !location && !description) return 'Give at least one new value to change: title, start, end, location or description.';
+  let ref = String(edit.ref ?? '').trim();
+  if (!ref) {
+    const wanted = String(edit.match ?? '').trim();
+    if (!wanted) return 'Call calendar_events first and give the event ref, or give the title of the event to change.';
+    const found = await calendarRefForTitle(wanted);
+    if (found.error || !found.ref) return found.error ?? 'That event has no reference. Call calendar_events and try again.';
+    ref = found.ref;
+  }
+  await Native.editCalendarEvent(ref, title, start ?? 0, end ?? 0, location, description);
+  return 'Opened the calendar event for editing with the new values filled in. The user confirms and saves it there.';
 }
 
 /** Pure: the repeat rule for a daily event, ending on a day (YYYY-MM-DD) when one is given. */

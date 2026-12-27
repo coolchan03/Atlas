@@ -1,5 +1,5 @@
 import type { ThemeColors, ThemeShadows } from '../../theme';
-import { FONTS, TYPOGRAPHY, SPACING } from '../../constants';
+import { FONTS, TYPOGRAPHY, SPACING , FONT_SIZE } from '../../constants';
 import { Platform } from 'react-native';
 
 export const PILL_ICON_SIZE = 32;
@@ -28,7 +28,7 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   dropHintText: {
     color: colors.primary,
-    fontSize: 12,
+    fontSize: FONT_SIZE.small,
     fontFamily: FONTS.mono,
   },
   // Attachment previews row
@@ -58,14 +58,14 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     padding: 4,
   },
   documentName: {
-    fontSize: 10,
+    fontSize: FONT_SIZE.tiny,
     fontFamily: FONTS.mono,
     color: colors.textMuted,
     textAlign: 'center' as const,
     marginTop: 4,
   },
   attachmentStatus: {
-    fontSize: 9,
+    fontSize: FONT_SIZE.micro,
     fontFamily: FONTS.mono,
     color: colors.textMuted,
     textAlign: 'center' as const,
@@ -84,8 +84,8 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   removeAttachmentText: {
     color: colors.text,
-    fontSize: 14,
-    fontWeight: 'bold' as const,
+    fontSize: FONT_SIZE.body,
+    fontWeight: '400' as const,
     marginTop: -2,
   },
   // Queue badge row (above input)
@@ -106,13 +106,13 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     flex: 1,
   },
   queueBadgeText: {
-    fontSize: 11,
+    fontSize: FONT_SIZE.caption,
     fontFamily: FONTS.mono,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
     color: colors.primary,
   },
   queuePreview: {
-    fontSize: 11,
+    fontSize: FONT_SIZE.caption,
     fontFamily: FONTS.mono,
     fontWeight: '300' as const,
     color: colors.textMuted,
@@ -145,7 +145,7 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   pillInput: {
     flex: 1,
     color: colors.text,
-    fontSize: 15,
+    fontSize: FONT_SIZE.bodyLarge,
     fontFamily: FONTS.mono,
     minHeight: 36,
     maxHeight: 150,
@@ -224,9 +224,9 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     backgroundColor: colors.textMuted,
   },
   iconBadgeText: {
-    fontSize: 7,
+    fontSize: FONT_SIZE.micro,
     fontFamily: FONTS.mono,
-    fontWeight: '700' as const,
+    fontWeight: '400' as const,
     color: colors.background,
     lineHeight: 10,
   },
@@ -265,9 +265,9 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     borderRadius: 8,
   },
   visionBadgeText: {
-    fontSize: 10,
+    fontSize: FONT_SIZE.tiny,
     fontFamily: FONTS.mono,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
     color: colors.primary,
   },
   // Audio mode layout

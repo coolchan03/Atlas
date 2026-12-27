@@ -170,13 +170,13 @@ describe('ModelSettingsScreen', () => {
   });
 
   // ============================================================================
-  // Show Generation Details Toggle
+  // AI usage details toggle
   // ============================================================================
-  describe('show generation details toggle', () => {
+  describe('AI usage details toggle', () => {
     it('renders the toggle with label and description', () => {
       const { getByText } = renderWithSections('text');
-      expect(getByText('Show Generation Details')).toBeTruthy();
-      expect(getByText('Display GPU, model, tok/s, and image settings below each message')).toBeTruthy();
+      expect(getByText('Show AI usage details')).toBeTruthy();
+      expect(getByText('Show token counts, speed, reply time, and model details in chat. Off keeps chat clean.')).toBeTruthy();
     });
 
     it('defaults to off', () => {
@@ -207,7 +207,7 @@ describe('ModelSettingsScreen', () => {
       useAppStore.getState().updateSettings({ showGenerationDetails: true });
 
       const { getByText } = renderWithSections('text');
-      expect(getByText('Show Generation Details')).toBeTruthy();
+      expect(getByText('Show AI usage details')).toBeTruthy();
       expect(useAppStore.getState().settings.showGenerationDetails).toBe(true);
     });
   });

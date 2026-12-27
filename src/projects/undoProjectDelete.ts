@@ -35,11 +35,12 @@ export function deleteProjectWithUndo(projectId: string): void {
   const projects = useProjectStore.getState();
   const project = projects.getProject(projectId);
   if (!project) return;
-  // A previous deletion can no longer be undone once a new one starts.
-  finishProject();
   const childIds = projects.projects.filter((p) => p.parentId === projectId).map((p) => p.id);
   const chatIds = useChatStore.getState().conversations.filter((c) => c.projectId === projectId).map((c) => c.id);
+  // Delete first: a protected project that is locked throws here, and the deletion waiting for Undo stays recoverable.
   projects.deleteProject(projectId, { keepDocuments: true });
+  // A previous deletion can no longer be undone once the new deletion has started.
+  finishProject();
   pending = { project, childIds, chatIds, timer: setTimeout(finishProject, PROJECT_UNDO_MS) };
   emit();
 }

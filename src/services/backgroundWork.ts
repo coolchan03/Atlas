@@ -10,7 +10,18 @@ let chatProbe: () => boolean = () => false;
 /** The chat generator says here whether a chat reply is being written (this file imports nothing, so there is no import cycle). */
 export const setChatProbe = (probe: () => boolean): void => { chatProbe = probe; };
 export const chatIsGenerating = (): boolean => { try { return chatProbe(); } catch { return false; } };
-export const inBackgroundWork = (): boolean => depth > 0 && !chatIsGenerating();
+/**
+ * A tool that runs inside a chat reply: the reply is paused and waits for the tool's result. A tool that needs the model
+ * itself (ask_specialist, work_in_steps) runs its model call beside the waiting reply, on the chat's loaded model, and its
+ * answer is a whole answer (the chat's short-answer limits do not cut it off).
+ */
+let toolDepth = 0;
+export const insideChatTool = (): boolean => toolDepth > 0;
+export async function asChatTool<T>(job: () => Promise<T>): Promise<T> {
+  toolDepth += 1;
+  try { return await job(); } finally { toolDepth -= 1; }
+}
+export const inBackgroundWork = (): boolean => depth > 0 && (!chatIsGenerating() || toolDepth > 0);
 export async function asBackground<T>(job: () => Promise<T>): Promise<T> {
   depth += 1;
   try { return await job(); } finally { depth -= 1; }

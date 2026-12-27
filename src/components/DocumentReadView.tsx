@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { MarkdownText } from './MarkdownText';
 import { useTheme } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 
 const PAGE = 12000;
 const PREVIEW_LIMIT = 40000;
@@ -26,21 +27,21 @@ export function DocumentReadView({ text, initialFormatted = false, focus }: { te
   return <View style={styles.container}>
     {!!focus && <Text testID="passage-notice" style={[styles.notice, { color: colors.textSecondary }]}>{focusPage >= 0 ? `Showing the passage the answer quoted, on page ${focusPage + 1} of ${pages}.` : 'The quoted passage is not in this text.'}</Text>}
     <View style={styles.actions}>
-      <TouchableOpacity accessibilityRole="button" onPress={() => setFormatted(v => !v)} testID="document-preview-format">
+      <TouchableOpacity accessibilityRole="button" onPress={() => setFormatted(v => !v)} testID="document-preview-format" style={styles.action}>
         <Text style={{ color: colors.primary }}>{formatted ? 'Plain text' : 'Formatted preview'}</Text>
       </TouchableOpacity>
       {!formatted && pages > 1 && <>
-        <TouchableOpacity disabled={current === 0} accessibilityRole="button" onPress={() => setPage(current - 1)} testID="document-preview-prev">
+        <TouchableOpacity disabled={current === 0} accessibilityRole="button" onPress={() => setPage(current - 1)} testID="document-preview-prev" style={styles.action}>
           <Text style={{ color: current === 0 ? colors.textMuted : colors.primary }}>Previous</Text>
         </TouchableOpacity>
         <Text style={{ color: colors.textSecondary }}>{current + 1} / {pages}</Text>
-        <TouchableOpacity disabled={current + 1 === pages} accessibilityRole="button" onPress={() => setPage(current + 1)} testID="document-preview-next">
+        <TouchableOpacity disabled={current + 1 === pages} accessibilityRole="button" onPress={() => setPage(current + 1)} testID="document-preview-next" style={styles.action}>
           <Text style={{ color: current + 1 === pages ? colors.textMuted : colors.primary }}>Next</Text>
         </TouchableOpacity>
       </>}
     </View>
     {formatted && text.length > PREVIEW_LIMIT && <Text style={[styles.notice, { color: colors.textSecondary }]}>Formatted preview shows the first 40,000 characters. Switch to plain text to read the entire document.</Text>}
-    <ScrollView style={styles.reader} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.reader} contentContainerStyle={styles.readerContent} keyboardShouldPersistTaps="handled">
       {formatted ? <MarkdownText offlineOnly>{text.slice(0, PREVIEW_LIMIT)}</MarkdownText>
         : <Text selectable style={[styles.text, { color: colors.text }]}>{text.slice(current * PAGE, (current + 1) * PAGE)}</Text>}
     </ScrollView>
@@ -48,8 +49,10 @@ export function DocumentReadView({ text, initialFormatted = false, focus }: { te
 }
 const styles = StyleSheet.create({
   container: { flex: 1, minHeight: 0 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.sm },
+  action: { minHeight: SIZES.touchTarget, minWidth: SIZES.touchTarget, paddingHorizontal: SPACING.xs, alignItems: 'center', justifyContent: 'center' },
   reader: { flex: 1 },
+  readerContent: { paddingBottom: SPACING.lg },
   text: { ...TYPOGRAPHY.body, lineHeight: 20 },
   notice: { ...TYPOGRAPHY.meta, marginBottom: SPACING.sm },
 });

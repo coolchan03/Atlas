@@ -47,8 +47,8 @@ test('the tool reads the newest attached document of the open chat and saves the
 
 test('the tool reads attachments from the originating chat if the person has switched chats mid-generation', async () => {
   const originId = useChatStore.getState().createConversation('m', 'Origin');
-  const visibleId = useChatStore.getState().createConversation('m', 'Currently open');
   useChatStore.getState().addMessage(originId, { role: 'user', content: 'convert origin', attachments: [{ id: 'origin-file', type: 'document', uri: 'file:///origin.pdf', fileName: 'origin.pdf', textContent: STATEMENT }] });
+  const visibleId = useChatStore.getState().createConversation('m', 'Currently open');
   useChatStore.getState().addMessage(visibleId, { role: 'user', content: 'other statement', attachments: [{ id: 'visible-file', type: 'document', uri: 'file:///visible.pdf', fileName: 'visible.pdf', textContent: STATEMENT }] });
   useChatStore.getState().setActiveConversation(visibleId);
   const { documentService } = require('../../../src/services/documentService');

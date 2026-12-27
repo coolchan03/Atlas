@@ -1,6 +1,6 @@
 import { replaceUnsafeText } from '../utils/safeText';
 import { sha256 } from 'js-sha256';
-import { parse } from 'node-html-parser';
+import { parseBoundedHtml } from '../utils/boundedHtml';
 import type { Conversation, Message } from '../types';
 
 export type HistoryProvider = 'chatgpt' | 'claude' | 'gemini';
@@ -73,7 +73,7 @@ function claude(row: Row, report: HistoryPreview): Turn[] {
   return turns;
 }
 function htmlText(value: string): string {
-  const root = parse(value, { blockTextElements: { script: false, style: false, noscript: false, pre: true } });
+  const root = parseBoundedHtml(value, { parse: { blockTextElements: { script: false, style: false, noscript: false, pre: true } } });
   for (const el of root.querySelectorAll('script,style,noscript,iframe,object,embed,img,svg,video,audio')) el.remove();
   return root.structuredText.trim();
 }

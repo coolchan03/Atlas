@@ -9,6 +9,10 @@ import { invoiceTotal } from '../../accounting/invoicePdf';
 import { triageLog } from '../../diagnostics/logTriage';
 import { checkDocsDrift, type Claim, type Fact } from '../../diagnostics/docsDrift';
 import { reviewSkill } from '../../skills/skillReview';
+import { formatSkillValidation, reviewSkillDeep } from '../../skills/skillValidation';
+import { extractReceiptFromImage, formatReceiptExtraction, getReceiptReader, type ReceiptImageInput } from './receiptOcr';
+import { createDeviceReceiptReader } from './receiptDeviceReader';
+import { formatReconciliation, parseBankRows, parseLedgerEntries, reconcileLedger } from '../../accounting/bankStatements/reconcileLedger';
 import { reviewDiff as prReviewDiff } from '../../coding/prChecklist';
 import { cleanMechanical, styleReportText } from '../../writing/aiPatterns';
 import { planWorktree, BranchKind } from '../../coding/worktreePlan';
@@ -199,6 +203,35 @@ function reviewSkillTool(text: string): string {
   return reviewSkill(text).map((c) => `${c.ok ? 'PASS' : 'FAIL'} ${c.id}: ${c.reason}`).join('\n');
 }
 
+/** Deep review used by the review_skill tool (audit C02): format checks plus dependencies, permissions and smoke test. */
+export async function runReviewSkillDeepTool(text: string): Promise<string> {
+  if (!text.trim()) throw new Error('The skill text is needed.');
+  return formatSkillValidation(await reviewSkillDeep(text));
+}
+
+/** Builds the receipt image input from the tool arguments: an image path, a data link or base64 data. */
+export function receiptImageInput(args: Record<string, unknown>): ReceiptImageInput {
+  const raw = typeof args.image === 'string' ? args.image.trim() : '';
+  const data = typeof args.image_base64 === 'string' ? args.image_base64.trim() : '';
+  const input: ReceiptImageInput = {};
+  if (data) input.base64 = data.replace(/^data:[^,]*,/, '');
+  else if (raw.startsWith('data:')) {
+    const m = raw.match(/^data:([^;,]+)?(?:;base64)?,(.*)$/s);
+    input.mimeType = m?.[1];
+    input.base64 = m?.[2] ?? '';
+  } else if (raw) input.uri = raw;
+  if (typeof args.mime_type === 'string' && args.mime_type.trim()) input.mimeType = args.mime_type.trim();
+  if (typeof args.file_name === 'string' && args.file_name.trim()) input.fileName = args.file_name.trim();
+  return input;
+}
+
+/** Reads a receipt photo through the installed OCR/vision reader; fails plainly when no reader is available. */
+export async function runReceiptImageTool(args: Record<string, unknown>): Promise<string> {
+  const input = receiptImageInput(args);
+  const reader = getReceiptReader() ?? createDeviceReceiptReader();
+  return formatReceiptExtraction(await extractReceiptFromImage(input, { reader }));
+}
+
 function triageTool(tail: string): string {
   const hit = triageLog(tail);
   if (!hit) return 'No error line found in this log.';
@@ -241,6 +274,21 @@ function docsDriftTool(args: Record<string, unknown>): string {
     : `UNVERIFIED ${i.key} (${i.where}): docs say "${i.claimed}", no source fact was given`)).join('\n');
 }
 
+function reconciliationTool(args: Record<string, unknown>): string {
+  const bank = parseBankRows(args.bank_rows ?? args.statement_rows);
+  const ledger = parseLedgerEntries(args.ledger);
+  const rules = Array.isArray(args.account_rules)
+    ? (args.account_rules as Array<Record<string, unknown>>).map((rule) => ({ match: String(rule.match ?? ''), account: String(rule.account ?? '') })).filter((rule) => rule.match && rule.account)
+    : [];
+  const window = Number(args.date_window_days);
+  const result = reconcileLedger(bank, ledger, {
+    fileName: typeof args.file_name === 'string' ? args.file_name : undefined,
+    dateWindowDays: Number.isFinite(window) ? window : undefined,
+    accountRules: rules,
+  });
+  return formatReconciliation(result);
+}
+
 export function runWorkTool(name: string, args: Record<string, unknown>): string {
   if (DRAFTING_TOOL_IDS.has(name)) return runDraftingTool(name, args);
   const text = typeof args.text === 'string' ? args.text : '';
@@ -255,6 +303,7 @@ export function runWorkTool(name: string, args: Record<string, unknown>): string
   if (name === 'pr_checklist') return prChecklistTool(args);
   if (name === 'check_writing_style') return writingStyleTool(args);
   if (name === 'review_skill') return reviewSkillTool(text);
+  if (name === 'statement_reconcile') return reconciliationTool(args);
   if (name === 'invoice_total') return invoiceTotalTool(args.lines);
   if (name === 'triage_log') return triageTool(String(args.tail ?? ''));
   if (name === 'check_docs_drift') return docsDriftTool(args);

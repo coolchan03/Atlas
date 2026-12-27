@@ -1,6 +1,6 @@
 /**
- * A skill that matches the message by meaning (no shared word) is offered with a question: a yes adds its instructions, a no adds
- * nothing. A keyword match is used without asking. Only the embedding model and the system Alert are faked.
+ * A skill that matches the message by meaning (no shared word) is used automatically with no question. A keyword match is also
+ * used without a question. Only the embedding model and the system Alert are faked.
  */
 import { Alert } from 'react-native';
 import { installNativeBoundary } from '../../harness/nativeBoundary';
@@ -22,26 +22,27 @@ function fakeEmbedding() {
   jest.spyOn(embeddingService, 'embed').mockImplementation(async (text: string) => vectors[text] ?? [0, 1, 0]);
 }
 
-it('asks before using a skill matched by meaning, and uses it only on yes', async () => {
+it('uses a skill matched by meaning automatically, with no question', async () => {
   fakeEmbedding();
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => { (buttons as any[])[1].onPress(); });
+  const alert = jest.spyOn(Alert, 'alert');
   const skills = [skill('trip-planner', 'Plan a trip to see family in Spain')];
   const message = 'book somewhere to stay abroad with my relatives';
 
   const approved = await approvedSkillFor(message, skills);
-  expect(alert).toHaveBeenCalledWith('Use the skill "trip-planner" for this?', expect.any(String), expect.any(Array), expect.anything());
+  expect(alert).not.toHaveBeenCalled();
   expect(approved?.name).toBe('trip-planner');
   expect(skillsNote(message, skills, { contextTokens: 4096, approved })).toContain('SKILL "trip-planner"');
 });
 
-it('adds nothing when the person says not this time', async () => {
+it('shows the skill catalog with no tool enabled, so skills work without a tool switch', async () => {
   fakeEmbedding();
-  jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => { (buttons as any[])[0].onPress(); });
   const skills = [skill('trip-planner', 'Plan a trip to see family in Spain')];
-  expect(await approvedSkillFor('book somewhere to stay abroad with my relatives', skills)).toBeUndefined();
+  const note = skillsNote('hello', skills, { contextTokens: 4096 });
+  expect(note).toContain('/trip-planner:');
+  expect(note).toMatch(/skills are not tools/);
 });
 
-it('does not ask when nothing is close enough', async () => {
+it('adds no skill when nothing is close enough, and never asks', async () => {
   fakeEmbedding();
   const alert = jest.spyOn(Alert, 'alert');
   expect(await approvedSkillFor('what is the weather like', [skill('trip-planner', 'Plan a trip to see family in Spain')])).toBeUndefined();

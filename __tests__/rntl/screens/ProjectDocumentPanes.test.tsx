@@ -1,6 +1,6 @@
 /**
  * A shared project document on a wide window: the document is pane 0 and the draft tools are pane 1.
- * On a phone width the draft tools stay inline under the editor and there is a single pane.
+ * On a phone width the draft tools are behind a button under the editor and there is a single pane.
  */
 const mockParams: any = { projectId: 'notes', docId: 7, name: 'Current Progress.md' };
 jest.mock('@react-navigation/native', () => ({
@@ -15,7 +15,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 
 import React from 'react';
 import { useWindowDimensions } from 'react-native';
-import { render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { ragService } from '../../../src/services/rag';
 import { ProjectDocumentScreen } from '../../../src/screens/ProjectDocumentScreen';
 
@@ -42,12 +42,15 @@ describe('project document screen panes', () => {
     expect(screen.queryByTestId('pane-2')).toBeNull();
   });
 
-  it('keeps one pane on a phone width with the draft tools under the editor', async () => {
+  it('keeps one pane on a phone width and shows the draft tools only when the button is tapped', async () => {
     mockedDims.mockReturnValue(phone);
     const screen = render(<ProjectDocumentScreen />);
     await waitFor(() => expect(screen.getByTestId('project-doc-text')).toBeTruthy());
     expect(screen.getByTestId('pane-layout')).toBeTruthy();
     expect(screen.queryByTestId('pane-1')).toBeNull();
     expect(screen.queryByTestId('project-doc-tools-pane')).toBeNull();
+    expect(screen.queryByTestId('project-doc-tools-inline')).toBeNull();
+    fireEvent.press(screen.getByTestId('project-doc-tools-toggle'));
+    expect(screen.getByTestId('project-doc-tools-inline')).toBeTruthy();
   });
 });

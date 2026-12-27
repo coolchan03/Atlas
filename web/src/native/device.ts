@@ -33,6 +33,11 @@ async function setTorch(on: boolean) {
     await track.applyConstraints({ advanced: [{ torch: true } as any] });
     return true;
   } catch {
+    // A camera opened for a torch the browser cannot light must be closed again, or the camera light stays on.
+    if (on && torchStream) {
+      try { torchStream.getTracks().forEach((t) => t.stop()); } catch { /* already stopped */ }
+      torchStream = null;
+    }
     return false; // desktop browsers have no torch
   }
 }
@@ -128,7 +133,14 @@ registerNativeModule('AtlasDevice', {
   async hasAllFilesAccess() { return true; },
   async requestAllFilesAccess() { return true; },
   async storageRoot() { return '/atlas/storage'; },
-  async openFile(path: string) { window.open(await blobUrlFor(norm(path)), '_blank', 'noopener'); return true; },
+  async openFile(path: string) {
+    const p = norm(path);
+    const h = host();
+    // The Windows shell blocks window.open for atlas-file addresses; hand the file to its Windows app instead.
+    if (typeof h?.ext === 'function') { await h.ext('file:open', { path: p }); return true; }
+    window.open(await blobUrlFor(p), '_blank', 'noopener');
+    return true;
+  },
   async shareFile(path: string, title: string) {
     const p = norm(path);
     const file = await fs().getFile(p);

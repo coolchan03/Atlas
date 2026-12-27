@@ -65,7 +65,7 @@ function parseDevices(output) {
 }
 /** Plain reasons for the Windows exit codes the image engine is known to return. Unknown codes are shown as numbers. */
 const WINDOWS_EXIT_REASONS = {
-  3221225781: 'this PC has no Vulkan runtime (vulkan-1.dll), which comes with the graphics driver. Update the GPU driver, or use the CPU engine',
+  3221225781: 'this PC has no GPU runtime (support/vulkan-1.dll), which comes with the graphics driver. Update the GPU driver, or use the CPU engine',
   3221225477: 'the image engine crashed reading memory (access violation). Try the CPU engine, or update the GPU driver',
   3221226505: 'the image engine was stopped by Windows (heap corruption). Restart Atlas and try again',
   3221225595: 'the processor lacks an instruction the image engine uses (AVX2). Use the CPU engine on this machine',
@@ -87,7 +87,7 @@ let vulkanDevice = null;
 function probe(api) {
   const exe = api === 'vulkan' ? exeFor('vulkan') : null;
   if (!exe) {
-    return { enumerated: false, backend: `${api} (unverified)`, detail: api === 'vulkan' ? 'The Vulkan image engine is not in this build' : 'The Windows app uses Vulkan', nativeOutput: '' };
+    return { enumerated: false, backend: 'GPU (unverified)', detail: api === 'vulkan' ? 'The GPU image engine is not in this build' : 'The Windows app uses its own GPU image engine, not OpenCL', nativeOutput: '' };
   }
   const r = spawnSyncProcess(exe, ['--list-devices'], { encoding: 'utf8', timeout: 30000, windowsHide: true, cwd: path.dirname(exe) });
   const output = `${r.stdout || ''}\n${r.stderr || ''}`;
@@ -95,9 +95,13 @@ function probe(api) {
   const nativeOutput = summarize(output, r.status ?? -1, !!timedOut);
   const dev = r.status === 0 ? parseDevices(output)[0] : null;
   vulkanDevice = dev ? dev.name : null;
-  return dev
-    ? { enumerated: true, backend: dev.name, detail: `Vulkan ${dev.name}: ${dev.description}`, nativeOutput }
-    : { enumerated: false, backend: 'vulkan0 (unverified)', detail: `Native Vulkan probe inconclusive. ${nativeOutput.slice(-360)}`, nativeOutput };
+  if (dev) return { enumerated: true, backend: 'GPU', detail: `GPU ${dev.name}: ${dev.description}`, nativeOutput };
+  const status = r.status ?? -1;
+  const reason = WINDOWS_EXIT_REASONS[status >>> 0] || WINDOWS_EXIT_REASONS[status];
+  const detail = reason
+    ? `No usable GPU was found. ${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`
+    : `Native GPU probe inconclusive. ${nativeOutput.slice(-360)}`;
+  return { enumerated: false, backend: 'GPU (unverified)', detail, nativeOutput };
 }
 
 // ---- reading sd-cli's output ----------------------------------------------------------------------
@@ -257,14 +261,14 @@ async function generate(req) {
   const wantGpu = requested !== 'cpu';
   let variant = 'cpu', device = null, deviceLabel = 'GPU disabled in settings';
   if (wantGpu) {
-    status = { ...status, running: true, stage: 'Checking Vulkan GPU', computeBackend: 'Vulkan GPU requested (unverified)' };
+    status = { ...status, running: true, stage: 'Checking GPU', computeBackend: 'GPU requested (unverified)' };
     const p = probe('vulkan');
     if (cancelled) throw new Error('Generation cancelled');
-    if (!p.enumerated) throw new Error(`No usable Vulkan diffusion GPU was detected by the native image engine. Device probe: ${p.detail.slice(-380)}.`);
+    if (!p.enumerated) throw new Error(`No usable GPU was detected by the native image engine. Device probe: ${p.detail.slice(-380)}.`);
     variant = 'vulkan'; device = vulkanDevice; deviceLabel = p.detail;
   }
   const exe = exeFor(variant);
-  if (!exe) throw new Error(variant === 'cpu' ? 'The image engine is missing from this build of Atlas.' : 'The Vulkan image engine is missing from this build of Atlas.');
+  if (!exe) throw new Error(variant === 'cpu' ? 'The image engine is missing from this build of Atlas.' : 'The GPU image engine is missing from this build of Atlas.');
 
   // Attachments (VAE, text encoders, LoRAs) come from the manifest; paths inside it are virtual.
   const attachments = {}, loras = [];
@@ -302,7 +306,7 @@ async function generate(req) {
   });
 
   const startedAt = Date.now();
-  status = { running: true, stage: `Starting ${wantGpu ? 'Vulkan' : 'CPU'}`, computeBackend: wantGpu ? 'Vulkan' : 'CPU', deviceLabel, step: 0, totalSteps: steps, startedAt, lastStepAt: 0, lastOutputAt: startedAt };
+  status = { running: true, stage: `Starting ${wantGpu ? 'GPU' : 'CPU'}`, computeBackend: wantGpu ? 'GPU' : 'CPU', deviceLabel, step: 0, totalSteps: steps, startedAt, lastStepAt: 0, lastOutputAt: startedAt };
   const child = spawnProcess(exe, args, { cwd: path.dirname(exe), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   running = child;
   const tail = [];
@@ -318,7 +322,7 @@ async function generate(req) {
       if (!frame) continue;
       status.lastOutputAt = Date.now();
       tail.push(frame.slice(0, 300)); if (tail.length > 15) tail.shift();
-      if (wantGpu && /compute pipeline creation failed|createComputePipeline ErrorUnknown/i.test(frame)) { shaderFailed = true; status.stage = 'Vulkan shader compilation failed'; killTree(child); }
+      if (wantGpu && /compute pipeline creation failed|createComputePipeline ErrorUnknown/i.test(frame)) { shaderFailed = true; status.stage = 'GPU shader compilation failed'; killTree(child); }
       const stage = stageOf(frame); if (stage) status.stage = stage;
       const step = parseStep(frame, steps);
       if (step && step > reported) {
@@ -333,11 +337,11 @@ async function generate(req) {
   try {
     const code = await new Promise((resolve, reject) => { child.on('error', reject); child.on('close', resolve); });
     if (cancelled) throw new Error('Generation cancelled');
-    if (shaderFailed) throw new Error(`The Vulkan driver rejected a diffusion compute pipeline. Device: ${deviceLabel.slice(-250)}. Native log: ${tail.join(' | ').slice(-600)}`);
-    if (stalled) throw new Error(`Image generation stopped without a completed diffusion step on ${wantGpu ? 'the requested Vulkan GPU' : 'the CPU'}. Try a smaller quantized checkpoint or resolution.`);
+    if (shaderFailed) throw new Error(`The GPU driver rejected a diffusion compute pipeline. Device: ${deviceLabel.slice(-250)}. Native log: ${tail.join(' | ').slice(-600)}`);
+    if (stalled) throw new Error(`Image generation stopped without a completed diffusion step on ${wantGpu ? 'the requested GPU' : 'the CPU'}. Try a smaller quantized checkpoint or resolution.`);
     if (code !== 0 || !fs.existsSync(output) || fs.statSync(output).size === 0) {
       fs.rmSync(output, { force: true });
-      const hint = wantGpu ? `Vulkan backend could not generate an image. Device probe: ${deviceLabel.slice(-380)}. ` : 'CPU image generation failed. ';
+      const hint = wantGpu ? `GPU backend could not generate an image. Device probe: ${deviceLabel.slice(-380)}. ` : 'CPU image generation failed. ';
       throw new Error(`${hint}Native engine exit ${code}: ${tail.join(' | ').slice(-900)}`);
     }
     const size = pngSize(output);

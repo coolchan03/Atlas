@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
-import { SPACING } from '../constants';
+import { SPACING , FONT_SIZE } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { displayTitle, isActive, progressPercent, useTasks, type Task } from './taskRegistry';
 import { readAiStatus } from './aiStatus';
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 12 },
   card: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-  title: { fontSize: 15, flexShrink: 1 },
+  title: { fontSize: FONT_SIZE.bodyLarge, flexShrink: 1 },
   action: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, minHeight: 44, justifyContent: 'center' },
 });
 

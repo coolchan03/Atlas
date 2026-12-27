@@ -18,12 +18,34 @@ let stream: { getTracks: () => Array<{ stop: () => void }> } | null = null;
 let video: any = null;
 let cameraError = '';
 let preview = '';
+let displayId: string | number | null = null;
+
+export interface DesktopDisplay {
+  id: string | number; label: string; primary: boolean;
+  boundsDip: { x: number; y: number; w: number; h: number }; physical: { x: number; y: number; w: number; h: number };
+  origin: { x: number; y: number }; scaleFactor: number; dpi: number;
+}
 
 /** The Windows app can show the screen; a webcam also needs the browser camera API. */
 export const desktopFramesAvailable = (): boolean => desktopExtrasAvailable();
 export const desktopCameraPresent = (): boolean => typeof media()?.getUserMedia === 'function';
 export const desktopSource = (): DesktopSource => source;
 export const latestPreview = (): string => preview;
+export const desktopDisplayId = (): string | number | null => displayId;
+
+/** Lists displays so the call window can show a picker with labels and previews. Empty off Windows or on error. */
+export async function listDesktopDisplays(): Promise<DesktopDisplay[]> {
+  try {
+    const list = await callDesktop<DesktopDisplay[]>('screen:displays', {});
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
+
+/** Chooses which display to share. The host approval names this display id and fails closed if it disconnects. */
+export function setDesktopDisplayId(next: string | number | null): void {
+  displayId = next;
+  preview = '';
+}
 
 export function stopDesktopFrames(): void {
   stream?.getTracks().forEach((t) => t.stop());
@@ -73,7 +95,8 @@ export async function desktopFrameStatus(): Promise<string> {
 /** Refreshes the small preview without saving a file. */
 export async function refreshPreview(): Promise<string> {
   if (source === 'screen') {
-    const r = await callDesktop<{ preview?: string } | null>('screen:frame', { previewOnly: true }).catch(() => null);
+    const req = { previewOnly: true, ...(displayId !== null ? { displayId } : {}) };
+    const r = await callDesktop<{ preview?: string } | null>('screen:frame', req).catch(() => null);
     preview = r?.preview ?? preview;
   } else {
     preview = cameraDataUrl(480) ?? preview;
@@ -84,7 +107,8 @@ export async function refreshPreview(): Promise<string> {
 /** One frame for the model, saved to the cache. */
 export async function captureDesktopFrame(): Promise<CameraFrame | null> {
   if (source === 'screen') {
-    const r = await callDesktop<{ path?: string; preview?: string } | null>('screen:frame', {}).catch(() => null);
+    const req = displayId !== null ? { displayId } : {};
+    const r = await callDesktop<{ path?: string; preview?: string } | null>('screen:frame', req).catch(() => null);
     if (!r?.path) return null;
     if (r.preview) preview = r.preview;
     return { uri: `file://${r.path}`, ageMs: 0 };

@@ -1,4 +1,4 @@
-import { DAY, dueContacts, findContact, logContact, newContact } from '../../../src/crm/contacts';
+import { DAY, dueContacts, dueReason, findContact, logContact, newContact } from '../../../src/crm/contacts';
 import { useContacts } from '../../../src/crm/contactStore';
 import { runCrmTool } from '../../../src/crm/crmTool';
 
@@ -14,6 +14,15 @@ describe('crm rules', () => {
     expect(due.map((x) => x.contact.name)).toEqual(['Ben Ito', 'Cy Park', 'Ada Cole']);
     expect(due[1].reason).toContain('send the quote');
     expect(dueContacts([a], T0 + 2 * DAY)).toEqual([]);
+  });
+
+  it('treats a step as due from the start of its day and keeps year-end dates ordered', () => {
+    const endOfYear = newContact('Year End', { nextStep: 'file report', nextDate: Date.parse('2026-12-31T00:00:00Z') }, T0);
+    expect(dueReason(endOfYear, Date.parse('2026-12-30T23:59:59Z'))).toBeNull();
+    expect(dueReason(endOfYear, Date.parse('2026-12-31T00:00:00Z'))).toBe('file report (was due 2026-12-31)');
+    const newYear = newContact('New Year', { nextStep: 'renew', nextDate: Date.parse('2027-01-01T00:00:00Z') }, T0);
+    expect(dueReason(newYear, Date.parse('2026-12-31T23:59:59Z'))).toBeNull();
+    expect(dueReason(newYear, Date.parse('2027-01-01T09:00:00Z'))).toBe('renew (was due 2027-01-01)');
   });
 
   it('finds a person by exact name or one partial match, not several', () => {
@@ -38,12 +47,33 @@ describe('people_crm tool', () => {
     expect(await runCrmTool({ action: 'add', name: 'Ada Cole', role: 'client', every_days: 14 })).toBe('Saved Ada Cole.');
     expect(await runCrmTool({ action: 'add', name: 'ada cole' })).toBe('Ada Cole is already saved.');
     expect(await runCrmTool({ action: 'log', name: 'ada', note: 'asked about the audit' })).toBe('Logged a contact with Ada Cole.');
-    expect(await runCrmTool({ action: 'next', name: 'Ada', next_step: 'send the audit plan', next_date: '2026-12-20' })).toBe('Next step for Ada Cole saved.');
+    expect(await runCrmTool({ action: 'next', name: 'Ada', next_step: 'send the audit plan', next_date: '2099-01-01' })).toBe('Next step for Ada Cole saved.');
     const shown = await runCrmTool({ action: 'show', name: 'Ada' });
     expect(shown).toContain('Next: send the audit plan');
     expect(shown).toContain('asked about the audit');
     expect(await runCrmTool({ action: 'list' })).toContain('Ada Cole (client)');
     expect(await runCrmTool({ action: 'due' })).toBe('Nobody is due.');
+  });
+
+  it('uses a frozen clock and lists steps due on 20 and 24 December, but not a step in the new year', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(new Date('2026-12-24T12:00:00Z'));
+      await runCrmTool({ action: 'add', name: 'Overdue Person' });
+      await runCrmTool({ action: 'next', name: 'Overdue Person', next_step: 'send invoice', next_date: '2026-12-20' });
+      await runCrmTool({ action: 'add', name: 'Due Today' });
+      await runCrmTool({ action: 'next', name: 'Due Today', next_step: 'call back', next_date: '2026-12-24' });
+      await runCrmTool({ action: 'add', name: 'New Year' });
+      await runCrmTool({ action: 'next', name: 'New Year', next_step: 'file report', next_date: '2027-01-02' });
+      const due = await runCrmTool({ action: 'due' });
+      expect(due).toBe('Overdue Person: send invoice (was due 2026-12-20)\nDue Today: call back (was due 2026-12-24)');
+      jest.setSystemTime(new Date('2027-01-03T12:00:00Z'));
+      const afterNewYear = await runCrmTool({ action: 'due' });
+      expect(afterNewYear).toContain('New Year: file report (was due 2027-01-02)');
+      expect(afterNewYear).toContain('Overdue Person: send invoice (was due 2026-12-20)');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('says so when a name matches nobody or needs a name', async () => {

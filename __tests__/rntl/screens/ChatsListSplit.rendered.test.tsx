@@ -44,6 +44,16 @@ describe('ChatsListScreen split layout', () => {
   });
   afterAll(() => { width = realWidth; });
 
+  it('keeps both New chat actions visible beside an open chat pane', () => {
+    width = 1280;
+    const { getByTestId } = render(<ChatsListScreen />);
+    fireEvent.press(getByTestId('conversation-item-0'));
+    expect(getByTestId('chat-pane')).toBeTruthy();
+    expect(getByTestId('new-chat-fab')).toBeTruthy();
+    expect(getByTestId('chats-new-chat-header')).toBeTruthy();
+    require('../../../src/tablet/workspaceStore').useWorkspace.getState().setChat(null);
+  });
+
   it('opens the chat in the right pane on a wide window instead of navigating', () => {
     width = 1280;
     const { getByTestId, queryByTestId } = render(<ChatsListScreen />);

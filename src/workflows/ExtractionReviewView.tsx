@@ -4,6 +4,8 @@ import { Button } from '../components/Button';
 import { useTheme } from '../theme';
 import { extractionRecords,type ExtractRecord } from './extraction';
 import type { ExtractionEdit } from './extractionReview';
+import { FONT_SIZE } from '../constants';
+
 type Props={rows:ExtractRecord[];source:string;busy:boolean;onChange:(edit:ExtractionEdit)=>void};
 function CellEditor({row,field,source,busy,save,close}:{row:number;field:string;source:string;busy:boolean;save:(edit:ExtractionEdit)=>void;close:()=>void}) {
   const {colors}=useTheme();
@@ -41,4 +43,4 @@ export function ExtractionReview({rows,source,busy,onChange}:Props) {
     </View>)}
   </View>;
 }
-const s=StyleSheet.create({body:{gap:10},card:{borderWidth:1,borderRadius:8,padding:10,gap:10},cell:{gap:6,paddingVertical:5},row:{flexDirection:'row',flexWrap:'wrap',gap:16},source:{fontSize:13,lineHeight:18},input:{borderWidth:1,borderRadius:8,padding:8}});
+const s=StyleSheet.create({body:{gap:10},card:{borderWidth:1,borderRadius:8,padding:10,gap:10},cell:{gap:6,paddingVertical:5},row:{flexDirection:'row',flexWrap:'wrap',gap:16},source:{fontSize: FONT_SIZE.compact,lineHeight:18},input:{borderWidth:1,borderRadius:8,padding:8}});

@@ -11,6 +11,7 @@ import { useJournal, dayKey } from '../journal/store';
 import type { SharedFile } from '../navigation/types';
 import { sharedKind, sharedName } from './sharedFile';
 import { ShareDestinations } from './ShareDestinations';
+import { FONT_SIZE } from '../constants';
 
 /** What Atlas can do with text another app shared (or that was selected and sent with "Ask Atlas"). Each choice opens a chat with the request typed. */
 const SHARE_ACTIONS: { id: string; label: string; icon: string; prompt: (text: string) => string }[] = [
@@ -113,9 +114,9 @@ export const ShareScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  title: { fontSize: 20, fontWeight: '400', flexShrink: 1 },
+  title: { fontSize: FONT_SIZE.heading, fontWeight: '400', flexShrink: 1 },
   body: { padding: 16, gap: 10 },
-  preview: { fontSize: 13, borderWidth: 1, borderRadius: 10, padding: 12 },
+  preview: { fontSize: FONT_SIZE.compact, borderWidth: 1, borderRadius: 10, padding: 12 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1, borderRadius: 12 },
-  label: { fontSize: 16 },
+  label: { fontSize: FONT_SIZE.subtitle },
 });

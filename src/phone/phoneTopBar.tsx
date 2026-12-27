@@ -8,8 +8,8 @@ import React from 'react';
 import type { NavItemId } from '../utils/navBar';
 import { ShellTopBar } from '../shell/ShellTopBar';
 
-/** Pages that draw the top bar themselves, with the page's name as its title. */
-export const PAGES_WITH_OWN_TOP_BAR: ReadonlySet<NavItemId> = new Set<NavItemId>(['more']);
+/** Pages that draw the top bar themselves: More, and the main pages whose header puts Atlantis, the page name and its actions on one row. */
+export const PAGES_WITH_OWN_TOP_BAR: ReadonlySet<NavItemId> = new Set<NavItemId>(['more', 'home', 'chats', 'workspace']);
 
 const header = () => <ShellTopBar />;
 const toolsHeader = () => <ShellTopBar title="Tools" />;

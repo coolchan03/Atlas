@@ -1,12 +1,20 @@
 import { useProjectStore } from '../../src/stores/projectStore';
-import { applyProjectScope, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS, toolsForConversation, canonicalizeToolIds } from '../../src/services/tools/chatTools';
+import { applyProjectScope, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS, toolSections, toolsForConversation, canonicalizeToolIds } from '../../src/services/tools/chatTools';
 import { AVAILABLE_TOOLS, getToolsAsOpenAISchema } from '../../src/services/tools';
+import { saveGitHubToken } from '../../src/services/github/githubToken';
 
 describe('tool permission groups', () => {
   it('only name tools that exist', () => {
     const ids = AVAILABLE_TOOLS.map((t) => t.id);
     for (const g of TOOL_GROUPS) for (const t of g.tools) expect(ids).toContain(t);
     for (const t of PROJECT_TOOL_IDS) expect(ids).toContain(t);
+  });
+  it('names only visible tools in a group, so its switch matches the saved list', () => {
+    const visible = new Set(AVAILABLE_TOOLS.filter((t) => !t.hidden).map((t) => t.id));
+    for (const g of TOOL_GROUPS) for (const t of g.tools) expect(visible.has(t)).toBe(true);
+    const files = TOOL_GROUPS.find((g) => g.id === 'files')!.tools;
+    expect(canonicalizeToolIds(withGroup([], files, true))).toEqual(files);
+    expect(groupIsOn(files, toolsForConversation({ enabledTools: files }))).toBe(true);
   });
   it('turn a whole group on and off without touching other tools', () => {
     const files = TOOL_GROUPS.find((g) => g.id === 'files')!.tools;
@@ -62,11 +70,37 @@ describe('tool permission groups', () => {
     expect(toolsForConversation({ projectId: 'p1' })).not.toContain('practice_clients');
     expect(toolsForConversation({ enabledTools: ['practice_clients'] })).toContain('practice_clients');
   });
+  it('gives a project linked to a GitHub repo the GitHub tools only while a token is saved, and no other project', async () => {
+    useProjectStore.setState({ projects: [
+      { id: 'g1', name: 'octo/hello', kind: 'general', githubRepo: 'octo/hello' },
+      { id: 'p4', name: 'Plain', kind: 'general' },
+    ] as never });
+    await saveGitHubToken('');
+    try {
+      // No token: the GitHub tools stay off even when the project names a repo.
+      expect(toolsForConversation({ enabledTools: [], projectId: 'g1' })).not.toContain('github_read');
+      await saveGitHubToken('github-token');
+      const repo = toolsForConversation({ enabledTools: [], projectId: 'g1' });
+      for (const t of ['github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_merge_pr', 'github_run_workflow']) expect(repo).toContain(t);
+      expect(toolsForConversation({ enabledTools: ['github_read'], projectId: 'p4' })).not.toContain('github_list');
+      expect(toolsForConversation({ enabledTools: ['github_read'], projectId: 'g1', isPrivate: true })).not.toContain('github_list');
+    } finally {
+      await saveGitHubToken('');
+    }
+  });
   it('hides device-wide persistent role tasks from session-only chats', () => {
     const privateTools = toolsForConversation({
       isPrivate: true,
       enabledTools: ['calculator', 'start_role', 'role_status', 'answer_role', 'stop_role', 'needs_person'],
     });
     expect(privateTools).toEqual(['calculator']);
+  });
+  it('shows only groups that have at least one tool offered on this build or screen', () => {
+    const shown = AVAILABLE_TOOLS.filter((t) => !t.hidden && t.id !== 'run_shell' && t.id !== 'query_database' && t.id !== 'git_pull_request');
+    const sections = toolSections(shown);
+    expect(sections.find((s) => s.id === 'computer')).toBeUndefined();
+    const ids = sections.flatMap((s) => s.tools.map((t) => t.id));
+    expect(ids).toContain('manage_document');
+    expect(ids).not.toContain('read_file');
   });
 });

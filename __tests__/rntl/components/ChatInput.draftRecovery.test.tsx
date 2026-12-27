@@ -90,6 +90,33 @@ describe('ChatInput draft recovery', () => {
     expect(useChatDrafts.getState().drafts['private-chat']).toBeUndefined();
   });
 
+  it('clears the new-chat draft when its first message is sent, so the next new chat starts empty', () => {
+    const onSend = jest.fn();
+    const first = render(<ChatInput onSend={onSend} />);
+    fireEvent.changeText(first.getByTestId('chat-input'), 'the first thing I typed into an old chat');
+    expect(useChatDrafts.getState().drafts[NEW_CHAT_DRAFT]).toBe('the first thing I typed into an old chat');
+
+    fireEvent.press(first.getByTestId('send-button'));
+
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(onSend.mock.calls[0][0]).toBe('the first thing I typed into an old chat');
+    expect(useChatDrafts.getState().drafts[NEW_CHAT_DRAFT]).toBeUndefined();
+    first.unmount();
+    // Opening another new chat now shows an empty box, not the text sent in the old one.
+    const next = render(<ChatInput onSend={jest.fn()} />);
+    expect(next.getByTestId('chat-input').props.value).toBe('');
+  });
+
+  it('does not bring a sent starter text back in the next new chat', () => {
+    const first = render(<ChatInput onSend={jest.fn()} starterText="Summarise this page" />);
+    expect(first.getByTestId('chat-input').props.value).toBe('Summarise this page');
+    fireEvent.press(first.getByTestId('send-button'));
+    expect(useChatDrafts.getState().drafts[NEW_CHAT_DRAFT]).toBeUndefined();
+    first.unmount();
+    const next = render(<ChatInput onSend={jest.fn()} />);
+    expect(next.getByTestId('chat-input').props.value).toBe('');
+  });
+
   it('clears a new-chat draft when that composer becomes an incognito chat', () => {
     const { getByTestId, rerender } = render(<ChatInput onSend={jest.fn()} />);
     fireEvent.changeText(getByTestId('chat-input'), 'private thought before creating chat');

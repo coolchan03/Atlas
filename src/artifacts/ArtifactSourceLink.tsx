@@ -6,6 +6,7 @@ import { useChatStore } from '../stores/chatStore';
 import { useProjectStore } from '../stores/projectStore';
 import { isPublicPinSource } from '../pins/privacy';
 import type { ArtifactSource } from './model';
+import { FONT_SIZE } from '../constants';
 
 /**
  * Where an artifact came from, with a way back to that chat. A chat that is now private, PIN-protected or gone is not named,
@@ -34,6 +35,6 @@ export const ArtifactSourceLink: React.FC<{ source?: ArtifactSource }> = ({ sour
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 4 },
-  line: { fontSize: 13, paddingHorizontal: 12, paddingVertical: 4 },
+  line: { fontSize: FONT_SIZE.compact, paddingHorizontal: 12, paddingVertical: 4 },
   flex: { flex: 1 },
 });

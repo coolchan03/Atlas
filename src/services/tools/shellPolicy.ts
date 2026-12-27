@@ -22,9 +22,16 @@ const SEGMENT_SPLIT = /;|&&|\|\||\||\r?\n/;
 
 export type ShellDecision = { allowed: true } | { allowed: false; reason: string };
 
+/** Commands that ask Windows for administrator rights or another account. They are never allowed (audit AG-021). */
+export function isElevatedShellCommand(command: string): boolean {
+  const text = String(command ?? '');
+  return /\b(?:runas|gsudo|sudo|psexec)\b|\b(?:start-process|saps|powershell|pwsh)\b[^;\n]*\b-verb\s+['"]?runas\b|\b-verb\s+['"]?runas\b|\bschtasks\b[^;\n]*\/ru\s+['"]?(?:system|nt authority\\system)\b/i.test(text);
+}
+
 /** Decides one command under a mode and an allow list. */
 export function decideShell(mode: ShellMode, allowed: string[], command: string): ShellDecision {
   if (mode === 'deny') return { allowed: false, reason: 'Shell commands are turned off. Turn them on under Coding rules.' };
+  if (isElevatedShellCommand(command)) return { allowed: false, reason: 'Elevated commands that ask for administrator rights or another account are not allowed. Run the step as the signed-in person, or ask the person to do it themselves.' };
   if (mode !== 'allowlist') return { allowed: true };
   if (HIDDEN_COMMAND.test(command)) return { allowed: false, reason: 'Allow-list mode does not run commands that chain, redirect, or start another command inside one.' };
   const list = new Set(allowed.map((a) => a.toLowerCase()));

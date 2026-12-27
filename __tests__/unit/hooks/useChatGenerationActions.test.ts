@@ -23,6 +23,8 @@ import {
 import * as generationActions from '../../../src/screens/ChatScreen/useChatGenerationActions';
 import * as hookRegistry from '../../../src/bootstrap/hookRegistry';
 import { useRemoteServerStore } from '../../../src/stores/remoteServerStore';
+import { useGoalStore } from '../../../src/goals/goalStore';
+import { useSkills } from '../../../src/skills/skillsStore';
 import { generationSession } from '../../../src/services/generationSession';
 import { createDownloadedModel } from '../../utils/factories';
 
@@ -159,7 +161,7 @@ jest.mock('../../../src/stores/chatStore', () => ({
 
 const mockProjectStoreGetProject = jest.fn((_id: string) => null as any);
 jest.mock('../../../src/stores/projectStore', () => ({
-  useProjectStore: { getState: () => ({ getProject: mockProjectStoreGetProject }) },
+  useProjectStore: { getState: () => ({ getProject: mockProjectStoreGetProject, projects: [{ id: 'p1', kind: 'general' }] }) },
 }));
 
 jest.mock('../../../src/components', () => ({
@@ -682,7 +684,7 @@ describe('handleSendFn', () => {
     expect(ensureTextModelForChat).toHaveBeenCalled();
     expect(startGeneration).not.toHaveBeenCalled();
     // The message is remembered so it can be replayed after the user picks a model.
-    expect(setPendingMessage).toHaveBeenCalledWith('tell me a joke', undefined);
+    expect(setPendingMessage).toHaveBeenCalledWith('tell me a joke', undefined, expect.anything());
   });
 
   it('keeps a text message sent with no model, to send once a model is selected', async () => {
@@ -832,7 +834,7 @@ describe('dispatchGenerationFn (single routing layer)', () => {
     await dispatchGenerationFn(deps, { text: 'Hi', conversationId: 'conv-1' }, startText);
     expect(startText).not.toHaveBeenCalled();
     expect(mockGenerateImage).not.toHaveBeenCalled();
-    expect(setPendingMessage).toHaveBeenCalledWith('Hi', undefined);
+    expect(setPendingMessage).toHaveBeenCalledWith('Hi', undefined, 'conv-1');
   });
 });
 
@@ -841,6 +843,35 @@ describe('startGenerationFn', () => {
     const deps = makeGenerationDeps({ activeModel: undefined, hasActiveModel: false });
     await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: 'hi' });
     expect(mockGenerateResponse).not.toHaveBeenCalled();
+  });
+
+  it('asks for Start run before background or costly Agent Mode work begins, then runs with consent', async () => {
+    (llmService.supportsToolCalling as jest.Mock).mockReturnValue(true);
+    const text = 'Research three sources in the background overnight, compare them, write a report and save it as a document.';
+    const tools = ['goal', 'web_search', 'read_url', 'manage_document'];
+    const conversation = {
+      id: 'conv-1', agentMode: true, enabledTools: tools,
+      messages: [{ id: 'u1', role: 'user', content: text, timestamp: 1 }],
+    };
+    mockChatStoreGetState.mockReturnValue({ conversations: [conversation], activeConversationId: 'conv-1', updateCompactionState: jest.fn() } as any);
+    mockProjectStoreGetProject.mockReturnValue(null);
+    const deps = makeGenerationDeps({
+      activeConversationId: 'conv-1', activeConversation: conversation,
+      settings: { ...makeGenerationDeps().settings, enabledTools: tools },
+    });
+    await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: text });
+
+    expect(mockGenerateWithTools).not.toHaveBeenCalled();
+    expect(mockGenerateResponse).not.toHaveBeenCalled();
+    const alert = deps.setAlertState.mock.calls.at(-1)?.[0];
+    expect(alert?.title).toBe('Start Agent run?');
+    expect(alert?.message).toMatch(/No work has started/);
+    const start = alert?.buttons?.find((button: { text: string }) => button.text === 'Start run');
+    expect(start).toBeDefined();
+
+    start.onPress();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mockGenerateWithTools).toHaveBeenCalledWith('conv-1', expect.any(Array), expect.objectContaining({ agentConsentApproved: true }));
   });
 
   it('never routes to image — image-vs-text is decided upstream in dispatch', async () => {
@@ -943,6 +974,55 @@ describe('startGenerationFn', () => {
     expect(mockGenerateResponse).not.toHaveBeenCalled();
   });
 
+  it('adds a tool called with a slash command for the turn even when no tools are switched on, and tells the model to call it', async () => {
+    (llmService.supportsToolCalling as jest.Mock).mockReturnValue(true);
+    const deps = makeGenerationDeps({
+      settings: { ...makeGenerationDeps().settings, enabledTools: [] },
+    });
+
+    await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: '/calculator 2 + 2' });
+
+    expect(mockGenerateWithTools).toHaveBeenCalledWith('conv-1', expect.any(Array), expect.objectContaining({ enabledToolIds: ['calculator'] }));
+    const [, messages] = mockGenerateWithTools.mock.calls.at(-1)!;
+    expect(messages[0].content).toContain('called the tool "calculator" directly');
+  });
+
+  it('honours the project tool preset for a slash tool', async () => {
+    (llmService.supportsToolCalling as jest.Mock).mockReturnValue(true);
+    mockChatStoreGetState.mockReturnValue({ conversations: [{ id: 'conv-1', projectId: 'p1', messages: [], enabledTools: [] }], updateCompactionState: jest.fn() });
+    const deps = makeGenerationDeps({ settings: { ...makeGenerationDeps().settings, enabledTools: [] } });
+    mockProjectStoreGetProject.mockReturnValue({ id: 'p1', toolPreset: 'read' } as never);
+    await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: '/remember that I like tea' });
+    expect(mockGenerateWithTools.mock.calls.at(-1)?.[2]?.enabledToolIds ?? []).not.toContain('remember');
+
+    mockGenerateWithTools.mockClear();
+    mockProjectStoreGetProject.mockReturnValue({ id: 'p1', toolPreset: 'act' } as never);
+    await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: '/remember that I like tea' });
+    expect(mockGenerateWithTools).toHaveBeenCalledWith('conv-1', expect.any(Array), expect.objectContaining({ enabledToolIds: expect.arrayContaining(['remember']) }));
+  });
+
+  it('keeps the goal tool on a later turn while a goal is still active', async () => {
+    (llmService.supportsToolCalling as jest.Mock).mockReturnValue(true);
+    mockChatStoreGetState.mockReturnValue({ conversations: [{ id: 'conv-1', messages: [], enabledTools: [] }], updateCompactionState: jest.fn() });
+    useGoalStore.setState({ goals: { 'conv-1': { text: 'Finish the app', status: 'active', note: '', createdAt: 1, updatedAt: 1, rounds: 0 } } });
+    const deps = makeGenerationDeps({ settings: { ...makeGenerationDeps().settings, enabledTools: [] } });
+    await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: 'What is next?' });
+    expect(mockGenerateWithTools).toHaveBeenCalledWith('conv-1', expect.any(Array), expect.objectContaining({ enabledToolIds: expect.arrayContaining(['goal']) }));
+    useGoalStore.setState({ goals: {} });
+  });
+
+  it('loads a skill instead of adding a tool when a hyphenated slash name matches both', async () => {
+    (llmService.supportsToolCalling as jest.Mock).mockReturnValue(true);
+    useSkills.setState({ skills: [{ name: 'debug-code', description: 'Find a bug.', body: 'Find it.', enabled: true, userInvocable: true, addedAt: 1 } as never] });
+    mockChatStoreGetState.mockReturnValue({ conversations: [{ id: 'conv-1', messages: [], enabledTools: [] }], updateCompactionState: jest.fn() });
+    const deps = makeGenerationDeps({ settings: { ...makeGenerationDeps().settings, enabledTools: [] } });
+    await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: '/debug-code find the crash' });
+    expect(mockGenerateWithTools).not.toHaveBeenCalled();
+    expect(mockGenerateResponse).toHaveBeenCalled();
+    expect(mockGenerateResponse.mock.calls.at(-1)![1][0].content).toContain('SKILL "debug-code"');
+    useSkills.setState({ skills: [] });
+  });
+
   it('uses generateResponse when no tools are enabled', async () => {
     (llmService.supportsToolCalling as jest.Mock).mockReturnValue(true);
     const deps = makeGenerationDeps({
@@ -964,7 +1044,9 @@ describe('startGenerationFn', () => {
 
     await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: 'What time is it?' });
 
-    expect(mockGenerateWithTools).toHaveBeenCalledWith('conv-1', expect.any(Array), { enabledToolIds: ['get_current_datetime'] });
+    expect(mockGenerateWithTools).toHaveBeenCalledWith('conv-1', expect.any(Array), expect.objectContaining({
+      enabledToolIds: ['get_current_datetime'], modelTier: 'standard',
+    }));
   });
 });
 
@@ -1073,7 +1155,8 @@ describe('SO4 engine tool-routing (LiteRT native path via engine registry)', () 
     const [, messages] = mockGenerateWithTools.mock.calls[0];
     // The always-on style note (no idle follow-up questions, no invented facts) is allowed; a tool hint is not.
     const { NO_IDLE_QUESTIONS, BE_HONEST } = require('../../../src/services/aiStyle');
-    expect(messages[0].content).toBe(`Be helpful\n\nHOW THE USER WANTS YOU TO ANSWER (always follow, unless a safety rule says otherwise):\n${NO_IDLE_QUESTIONS} ${BE_HONEST}`);
+    const { sessionFactsNote } = require('../../../src/agents/sessionFacts');
+    expect(messages[0].content).toBe(`Be helpful\n\nHOW THE USER WANTS YOU TO ANSWER (always follow, unless a safety rule says otherwise):\n${NO_IDLE_QUESTIONS} ${BE_HONEST}${sessionFactsNote()}`);
   });
 
   // The two Gemma-4 <|think|> tests that lived here drove the token via deps.settings.thinkingEnabled

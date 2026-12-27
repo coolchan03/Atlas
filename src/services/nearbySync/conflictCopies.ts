@@ -24,6 +24,14 @@ export async function keepConflictCopy(key: string, value: string, now = Date.no
 
 export const listConflictCopies = async (): Promise<ConflictCopy[]> => (await read()).sort((a, b) => b.replacedAt - a.replacedAt);
 
+/** Drops a kept copy without putting it back: the person chose the version they already have. */
+export async function dismissConflictCopy(id: string): Promise<boolean> {
+  const items = await read();
+  if (!items.some((c) => c.id === id)) return false;
+  await write(items.filter((c) => c.id !== id));
+  return true;
+}
+
 /** Puts a kept copy back as this phone's store. The copy that is replaced in turn is kept, so this can be undone too. */
 export async function restoreConflictCopy(id: string): Promise<boolean> {
   const items = await read();

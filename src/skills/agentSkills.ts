@@ -5,16 +5,22 @@
  * tools that load a skill (activate_skill and work_in_steps), so a skill the prompt offers is always one those tools can load.
  */
 import { useAgentStore } from '../stores/agentStore';
+import { effectiveAgentIdForChatLive } from '../agents/effectiveAgentLive';
 import { projectType } from '../projects/projectTypes';
 import { SKILL_LIBRARY } from './library';
 import { useSkills, type Skill } from './skillsStore';
+import { skillActivationCheck } from './skillGate';
 
 /** What is needed of a chat to decide its skills. */
 export type SkillChat = { agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | null | undefined;
 
+/** The built-in Accountant agent id, kept for callers that refer to it. */
+export const ACCOUNTANT_AGENT_ID = 'accountant';
+
 /** Names of the skills this agent specialises in (none for an ordinary agent). */
-export const agentSkillNames = (agentId: string | null | undefined): string[] =>
-  (agentId ? useAgentStore.getState().getAgent(agentId)?.skills : undefined) ?? [];
+export const agentSkillNames = (agentId: string | null | undefined): string[] => {
+  return (agentId ? useAgentStore.getState().getAgent(agentId)?.skills : undefined) ?? [];
+};
 
 /** Names of the skills the chat's kind of project specialises in. A private chat is not treated as part of a project. */
 export function projectSkillNames(chat: SkillChat): string[] {
@@ -28,15 +34,15 @@ export function projectSkillNames(chat: SkillChat): string[] {
 
 /** The agent's specialties first, then the project kind's, without repeats. */
 export const chatSkillNames = (chat: SkillChat): string[] =>
-  [...new Set([...agentSkillNames(chat?.agentId), ...projectSkillNames(chat)])];
+  [...new Set([...agentSkillNames(effectiveAgentIdForChatLive(chat ?? null)), ...projectSkillNames(chat)])];
 
-/** The installed skills, plus the library skills the given specialties name that are not installed yet (those are always on). */
+/** The installed skills, plus the library skills the given specialties name that are not installed yet (those are always on when their gate allows it). */
 function withSpecialties(names: string[]): Skill[] {
   const installed = useSkills.getState().skills;
   const own = names
     .filter((name) => !installed.some((s) => s.name === name))
     .flatMap((name) => SKILL_LIBRARY.filter((l) => l.name === name))
-    .map((l): Skill => ({ ...l, enabled: true, addedAt: 0 }));
+    .map((l): Skill => ({ ...l, enabled: skillActivationCheck(l).allowed, addedAt: 0 }));
   return [...installed, ...own];
 }
 
@@ -49,5 +55,5 @@ export const chatSkills = (chat: SkillChat): Skill[] => withSpecialties(chatSkil
 /** The enabled skill of this name that the chat can use, or undefined. A leading slash and letter case are ignored. */
 export function findChatSkill(chat: SkillChat, name: string): Skill | undefined {
   const wanted = name.trim().toLowerCase().replace(/^\//, '');
-  return wanted ? chatSkills(chat).find((s) => s.enabled && s.name === wanted) : undefined;
+  return wanted ? chatSkills(chat).find((s) => s.enabled && s.name === wanted && skillActivationCheck(s).allowed) : undefined;
 }

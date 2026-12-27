@@ -13,6 +13,7 @@ import { RADII, SIZES } from '../../design/tokens';
 import { go } from '../../shell/destinations';
 import { isProjectLocked, isProtectedProject, loadProjectDocs, projectById, projectDocRoute, type ProjectDoc } from '../projectFiles';
 import { MenuSheet, type MenuItem } from './MenuSheet';
+import { projectType } from '../../projects/projectTypes';
 
 /** Runs on focus when inside a navigator, and once otherwise (the library widget can sit outside one). */
 function useOnFocus(fn: () => void): void {
@@ -23,17 +24,18 @@ function useOnFocus(fn: () => void): void {
 export function ProjectPicker({ projectId, projects, onChange }: { projectId?: string; projects: Array<{ id: string; name: string }>; onChange: (id?: string) => void }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
-  const name = projectId ? projectById(projectId)?.name ?? 'Project' : undefined;
+  const chosen = projectId ? projectById(projectId) : undefined;
+  const name = projectId ? chosen?.name ?? 'Project' : undefined;
   const items: MenuItem[] = [
     { id: 'project-all', label: 'All files', icon: 'folder', onPress: () => onChange(undefined) },
-    ...projects.map((p) => ({ id: `project-${p.id}`, label: p.name || 'Untitled project', icon: isProtectedProject(p.id) ? 'lock' : 'briefcase', onPress: () => onChange(p.id) })),
+    ...projects.map((p) => ({ id: `project-${p.id}`, label: p.name || 'Untitled project', icon: isProtectedProject(p.id) ? 'lock' : projectType(projectById(p.id)?.kind).icon, onPress: () => onChange(p.id) })),
   ];
   if (!projects.length) return null;
   return (
     <>
       <TouchableOpacity testID="library-project" accessibilityRole="button" accessibilityLabel={name ? `Showing files in ${name}. Change project` : 'Showing all files. Pick a project'}
         onPress={() => setOpen(true)} style={[styles.picker, { borderColor: projectId ? colors.primary : colors.border }]}>
-        <Icon name={projectId ? 'briefcase' : 'folder'} size={SIZES.icon.sm} color={projectId ? colors.primary : colors.textSecondary} />
+        <Icon name={projectId ? projectType(chosen?.kind).icon : 'folder'} size={SIZES.icon.sm} color={projectId ? colors.primary : colors.textSecondary} />
         <Text style={[styles.pickerText, { color: projectId ? colors.primary : colors.textSecondary }]} numberOfLines={1}>{name ?? 'All files'}</Text>
         <Icon name="chevron-down" size={SIZES.icon.sm} color={colors.textSecondary} />
       </TouchableOpacity>
@@ -54,6 +56,8 @@ export function ProjectDocuments({ projectId, compact }: { projectId: string; co
     loadProjectDocs(projectId).then((d) => { if (live) setDocs(d); }).catch((e: Error) => { if (live) { setDocs([]); setError(e.message); } });
     return () => { live = false; };
   }, [projectId]);
+  // Never show the documents of the project picked before while the newly picked project's list loads.
+  useEffect(() => { setDocs(null); setError(null); }, [projectId]);
   useEffect(load, [load]);
   useOnFocus(load);
 

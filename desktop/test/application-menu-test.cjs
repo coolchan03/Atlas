@@ -25,12 +25,14 @@ const walk = (items) => items.flatMap((item) => [item, ...walk(item.submenu ?? [
 for (const item of walk(menu)) if (item.accelerator && !item.role) assert.equal(item.registerAccelerator, false, item.label);
 click(submenu('File'), 'New Chat');
 click(submenu('File'), 'New Coding Chat');
+click(submenu('File'), 'New Agent Chat');
 click(submenu('File'), 'Close Tab');
 click(submenu('View'), 'Projects');
 click(submenu('View'), 'Inspector');
 click(submenu('View').find((i) => i.label === 'Layout').submenu, 'Focus');
 click(submenu('Project'), 'New Project');
 click(submenu('Agent'), 'Atlas Emergency Agent');
+click(submenu('Agent'), 'New Agent Chat');
 click(submenu('Tools'), 'Command Palette');
 click(submenu('Tools'), 'Search Everything');
 click(submenu('Tools'), 'Settings');
@@ -38,7 +40,7 @@ click(submenu('Help'), 'Keyboard Shortcuts');
 click(submenu('Help'), 'Open the data folder');
 click(submenu('Help'), 'Atlantis on GitHub');
 click(submenu('File'), 'Exit');
-assert.deepEqual(actions, ['newChat', 'newCodingChat', 'closeTab', 'goWorkspace', 'toggleInspector', 'layoutFocus', 'newProject', 'openEmergency',
+assert.deepEqual(actions, ['newChat', 'newCodingChat', 'newAgentChat', 'closeTab', 'goWorkspace', 'toggleInspector', 'layoutFocus', 'newProject', 'openEmergency', 'newAgentChat',
   'openCommandPalette', 'searchChats', 'openSettings', 'showShortcuts']);
 assert.equal(dataFolderOpened, true);
 assert.equal(githubOpened, true);

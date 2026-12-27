@@ -7,6 +7,8 @@ import { useChatStore } from '../stores/chatStore';
 import { logIgnored } from '../utils/logIgnored';
 import { useCodingRunMeasure } from './codingRunMeasure';
 import { testWrittenFiles } from './sandboxTestRun';
+import { previewableFile } from './safeFilePreview';
+import { openSafePreview } from './openSafePreview';
 
 // One shared empty list: a selector that returns a new [] on every read makes the store report a change each time and React renders forever.
 const NO_FILES: never[] = [];
@@ -19,9 +21,16 @@ export const CodingTestBar: React.FC<{ conversationId: string | null | undefined
   if (!show || !conversationId) return null;
   const press = () => {
     setBusy(true);
+    const preview = previewableFile(files);
     testWrittenFiles(files)
       .catch((e: Error) => `The sandbox test could not run: ${e.message}`)
-      .then((text) => useChatStore.getState().addMessage(conversationId, { role: 'assistant', content: text }))
+      .then((text) => {
+        // A safe file opens in the protected preview even when it needs no sandbox to run.
+        if (preview) {
+          try { openSafePreview(preview.file.path, preview.language, preview.file.content); } catch (e) { logIgnored('opening the safe file preview')(e); }
+        }
+        return useChatStore.getState().addMessage(conversationId, { role: 'assistant', content: text });
+      })
       .catch(logIgnored('posting the sandbox test result'))
       .finally(() => setBusy(false));
   };

@@ -36,6 +36,35 @@ describe('ask another agent', () => {
     expect(alert).toHaveBeenCalledWith('Ask Home Chef?', expect.stringMatching(/How long do I roast a whole 2 kg chicken\?[\s\S]*sees only this question/), expect.anything(), expect.anything());
   });
 
+  it('llama.cpp: the specialist answers during the chat reply and the chat model passes its answer on', async () => {
+    const h = await setupChatScreen({ engine: 'llama' });
+    h.enableToolViaUI('ask_specialist');
+    const { useChatStore } = require('../../../src/stores');
+    const { useToolApprovals } = require('../../../src/services/tools/toolApprovals');
+    const conversationId: string = useChatStore.getState().createConversation('test-model');
+    useToolApprovals.getState().allowForChat(conversationId, 'ask_specialist');
+    require('../../harness/chatHarness').routeHolder.params = { conversationId };
+    h.render();
+    const chefAnswer = 'Roast it for 1 hour 20 minutes at 200C.';
+    // When the person taps Ask, the specialist's model call is the next one: script its answer.
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
+      h.boundary.llama!.scriptCompletion({ text: chefAnswer });
+      buttons?.find((b) => b.text === 'Ask')?.onPress?.();
+    });
+    await h.send('how long should I roast a whole chicken?', {
+      // llama.rn returns tool calls in the OpenAI-compatible shape.
+      toolCalls: [{ id: 'call_1', type: 'function', function: { name: 'ask_specialist', arguments: JSON.stringify({ question: 'How long do I roast a whole 2 kg chicken?' }) } }],
+    });
+    await h.rtl.waitFor(() => { expect(h.view!.queryAllByText(/1 hour 20 minutes at 200C/).length).toBeGreaterThan(0); }, { timeout: 10000 });
+    expect(alert).toHaveBeenCalledWith('Ask Home Chef?', expect.stringMatching(/How long do I roast a whole 2 kg chicken\?/), expect.anything(), expect.anything());
+    // Three model calls: the chat's tool call, the specialist's answer, and the chat's final answer built from it.
+    const calls = h.boundary.llama!.calls.completion;
+    expect(calls.length).toBe(3);
+    expect(JSON.stringify(calls[2][0])).toContain(chefAnswer);
+    const messages = useChatStore.getState().conversations.find((c: { id: string }) => c.id === conversationId)?.messages ?? [];
+    expect(messages.some((m: { role: string; content: string }) => m.role === 'tool' && m.content.includes('Asked Home Chef') && m.content.includes(chefAnswer))).toBe(true);
+  });
+
   it('does not ask the other agent when the person says no', async () => {
     const h = await setupChatScreen({ engine: 'litert' });
     h.enableToolViaUI('ask_specialist');

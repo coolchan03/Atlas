@@ -13,6 +13,7 @@ import { NavigationContext, NavigationRouteContext, useNavigation, type Navigati
 import { ChatScreen } from './ChatScreen';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { useChatStore } from '../stores';
+import { EmptyState } from '../components/EmptyState';
 import { nameChatsInBackground } from '../services/autoChatTitle';
 import { useTheme } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
@@ -79,7 +80,7 @@ export const ChatsSplitPane: React.FC<{ pane: PaneRoute | null; onClose: () => v
   if (!route) {
     return (
       <View style={[styles.empty, { backgroundColor: colors.background }]} testID="chat-pane-empty">
-        <Text style={[styles.emptyText, { color: colors.textMuted }]}>Pick a chat to read it here, or start a new one.</Text>
+        <EmptyState icon="message-circle" title="No chat open" body="Pick a chat to read it here, or start a new one." />
       </View>
     );
   }
@@ -118,7 +119,6 @@ const styles = StyleSheet.create({
   list: { flex: 1, minHeight: 0 },
   pane: { flex: 1 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
-  emptyText: { ...TYPOGRAPHY.body, textAlign: 'center' },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, borderTopWidth: StyleSheet.hairlineWidth },
   toggleText: { ...TYPOGRAPHY.bodySmall },
 });

@@ -11,18 +11,58 @@ export interface CheckResult extends CheckOutcome { id: string; name: string; ms
 /** The longest one check may take. */
 const CHECK_TIMEOUT_MS = 25_000;
 
-const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T> => new Promise<T>((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error(`no answer after ${Math.round(ms / 1000)} seconds`)), ms);
-  p.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
-});
+/** Stops any model work left by a timed-out check, so the next check does not hit a busy model. Returns true when a probe was running. */
+function cancelTimedOutCheck(): boolean {
+  try {
+    const checks = require('./probeControl') as { hasActiveProbes?: () => boolean; abortActiveProbes?: () => void };
+    const hadProbe = typeof checks.hasActiveProbes === 'function' && checks.hasActiveProbes();
+    checks.abortActiveProbes?.();
+    return hadProbe;
+  } catch { return false; }
+}
+
+/** Waits for a timed-out check to finish stopping, up to a limit, and clears its timer either way. */
+async function settleWithin(work: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      work.catch(() => undefined),
+      new Promise<void>((resolve) => { timer = setTimeout(resolve, ms); }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 /** Runs the checks one after another (so they do not compete for the phone), reporting each as it finishes. */
 export async function runChecks(checks: Check[], onResult?: (r: CheckResult) => void, timeoutMs = CHECK_TIMEOUT_MS): Promise<CheckResult[]> {
   const out: CheckResult[] = [];
   for (const c of checks) {
     const started = Date.now();
+    const limit = c.timeoutMs ?? timeoutMs;
+    const work = Promise.resolve().then(() => c.run());
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timedOut = false;
     let outcome: CheckOutcome;
-    try { outcome = await withTimeout(c.run(), c.timeoutMs ?? timeoutMs); } catch (e) { outcome = { status: 'fail', detail: String((e as Error)?.message || e).slice(0, 200) }; }
+    const guard = new Promise<{ kind: 'timeout' }>((resolve) => {
+      timer = setTimeout(() => { timedOut = true; resolve({ kind: 'timeout' }); }, limit);
+    });
+    try {
+      const settled = await Promise.race([
+        work.then((value) => ({ kind: 'value' as const, value }), (error) => ({ kind: 'error' as const, error })),
+        guard,
+      ]);
+      if (settled.kind === 'value') outcome = settled.value;
+      else if (settled.kind === 'error') outcome = { status: 'fail', detail: String((settled.error as Error)?.message || settled.error).slice(0, 200) };
+      else outcome = { status: 'fail', detail: `no answer after ${Math.round(limit / 1000)} seconds` };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    if (timedOut) {
+      // Abort the probe's generation and give it a moment to release the model before the next check.
+      const hadProbe = cancelTimedOutCheck();
+      if (hadProbe) await settleWithin(work, 15_000);
+    }
     const result = { id: c.id, name: c.name, ms: Date.now() - started, ...outcome };
     out.push(result);
     onResult?.(result);

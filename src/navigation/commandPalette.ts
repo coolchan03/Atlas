@@ -1,13 +1,16 @@
 /**
- * Command palette matching: a fuzzy match over screen names and actions. Every query character must appear in the label in order;
- * matches score higher when they are contiguous, start a word, or start the label. Pure, so it is tested without a device.
+ * Command palette matching: a fuzzy match over screens, actions, chats, projects, artifacts, agents, skills, tools,
+ * models and settings. Every query character must appear in the label in order; matches score higher when they are
+ * contiguous, start a word, or start the label. Pure, so it is tested without a device.
  */
+
+export type PaletteKind = 'screen' | 'action' | 'chat' | 'project' | 'artifact' | 'agent' | 'skill' | 'tool' | 'model' | 'setting';
 
 export interface PaletteItem {
   id: string;
   label: string;
-  /** 'screen' opens a route, 'action' runs a named action; 'chat', 'project' and 'artifact' open that item (ids `kind:id`). */
-  kind: 'screen' | 'action' | 'chat' | 'project' | 'artifact';
+  /** Kinds open a route or run an action; chats, projects, artifacts, agents, models and settings open that item. */
+  kind: PaletteKind;
   /** Second line, such as the project a chat is in. */
   detail?: string;
   /** Extra words that match too (e.g. 'settings' for the Settings screen). */
@@ -52,15 +55,76 @@ export function rankPaletteItems(items: PaletteItem[], query: string, limit = 20
   return scored.slice(0, limit).map((s) => s.item);
 }
 
-export const KIND_LABELS: Record<PaletteItem['kind'], string> = { screen: 'Screen', action: 'Action', chat: 'Chat', project: 'Project', artifact: 'Artifact' };
+export const KIND_LABELS: Record<PaletteKind, string> = {
+  screen: 'Screen', action: 'Action', chat: 'Chat', project: 'Project', artifact: 'Artifact',
+  agent: 'Agent', skill: 'Skill', tool: 'Tool', model: 'Model', setting: 'Setting',
+};
 
-/** Chats, projects and artifacts as palette entries, so the palette also finds things by name. Newest chats first, capped. */
+export type PaletteScope = 'all' | PaletteKind;
+
+/** Scope filters shown as chips in the palette. "All" keeps the old mixed list. */
+export const PALETTE_SCOPES: Array<{ id: PaletteScope; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'screen', label: 'Screens' },
+  { id: 'action', label: 'Actions' },
+  { id: 'chat', label: 'Chats' },
+  { id: 'project', label: 'Projects' },
+  { id: 'artifact', label: 'Files' },
+  { id: 'agent', label: 'Agents' },
+  { id: 'skill', label: 'Skills' },
+  { id: 'tool', label: 'Tools' },
+  { id: 'model', label: 'Models' },
+  { id: 'setting', label: 'Settings' },
+];
+
+/** Keeps only items of the chosen scope ("all" keeps everything). */
+export const filterByScope = (items: PaletteItem[], scope: PaletteScope): PaletteItem[] =>
+  scope === 'all' ? items : items.filter((item) => item.kind === scope);
+
+/** Encodes a settings page (and its params, when it needs one) into a palette id that runPaletteItem can decode. */
+export function settingPaletteId(route: string, params?: object): string {
+  return params && Object.keys(params).length > 0
+    ? `setting:${encodeURIComponent(JSON.stringify({ route, params }))}`
+    : `setting:${route}`;
+}
+
+/** Decodes a setting palette id back to its route and params, or null when it is malformed. */
+export function parseSettingPaletteId(itemId: string): { route: string; params?: object } | null {
+  if (!itemId) return null;
+  if (itemId.startsWith('{') || itemId.startsWith('%7B')) {
+    let decoded: string;
+    try {
+      decoded = itemId.startsWith('{') ? itemId : decodeURIComponent(itemId);
+    } catch {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(decoded) as { route?: unknown; params?: unknown };
+      if (typeof parsed.route === 'string' && parsed.route) {
+        return { route: parsed.route, params: typeof parsed.params === 'object' && parsed.params ? parsed.params : undefined };
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+  return { route: itemId };
+}
+
+export interface PaletteEntrySources {
+  chats: Array<{ id: string; title: string; updatedAt: string }>;
+  projects: Array<{ id: string; name: string }>;
+  artifacts: Array<{ id: string; title: string }>;
+  agents?: Array<{ id: string; name: string; hidden?: boolean }>;
+  skills?: Array<{ name: string }>;
+  tools?: Array<{ id: string; displayName: string }>;
+  models?: Array<{ id: string; name?: string }>;
+  settings?: Array<{ label: string; route: string; params?: object }>;
+}
+
+/** Chats, projects, artifacts, agents, skills, tools, models and settings as palette entries. Newest chats first, capped. */
 export function itemEntries(
-  { chats, projects, artifacts }: {
-    chats: Array<{ id: string; title: string; updatedAt: string }>;
-    projects: Array<{ id: string; name: string }>;
-    artifacts: Array<{ id: string; title: string }>;
-  },
+  { chats, projects, artifacts, agents = [], skills = [], tools = [], models = [], settings = [] }: PaletteEntrySources,
   limit = 40,
 ): PaletteItem[] {
   const recent = [...chats].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit);
@@ -68,6 +132,11 @@ export function itemEntries(
     ...recent.map((c) => ({ id: `chat:${c.id}`, label: c.title || 'New chat', kind: 'chat' as const })),
     ...projects.slice(0, limit).map((p) => ({ id: `project:${p.id}`, label: p.name, kind: 'project' as const })),
     ...artifacts.slice(0, limit).map((a) => ({ id: `artifact:${a.id}`, label: a.title, kind: 'artifact' as const })),
+    ...agents.filter((a) => !a.hidden && a.name.trim()).slice(0, limit).map((a) => ({ id: `agent:${a.id}`, label: a.name, kind: 'agent' as const, detail: 'Agent' })),
+    ...skills.filter((s) => s.name.trim()).slice(0, limit).map((s) => ({ id: `skill:${s.name}`, label: s.name, kind: 'skill' as const, detail: 'Skill' })),
+    ...tools.slice(0, limit).map((t) => ({ id: `tool:${t.id}`, label: t.displayName || t.id, kind: 'tool' as const, detail: 'Tool' })),
+    ...models.slice(0, limit).map((m) => ({ id: `model:${m.id}`, label: m.name || m.id, kind: 'model' as const, detail: 'Model' })),
+    ...settings.slice(0, limit).map((s) => ({ id: settingPaletteId(s.route, s.params), label: s.label, kind: 'setting' as const, detail: 'Setting' })),
   ];
 }
 

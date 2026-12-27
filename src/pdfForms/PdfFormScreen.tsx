@@ -68,7 +68,7 @@ const FieldRow: React.FC<{ field: FieldInfo; value: FieldValue | undefined; onCh
   );
 };
 
-export const PdfFormScreen: React.FC = () => {
+export const PdfFormScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { colors } = useTheme();
   const navigation = useNavigation();
   const [file, setFile] = useState<{ path: string; name: string; base64: string } | null>(null);
@@ -111,8 +111,8 @@ export const PdfFormScreen: React.FC = () => {
 
   const muted = [styles.meta, { color: colors.textMuted }];
   return (
-    <SafeAreaView style={styles.fill} edges={['top']}>
-      <ScreenHeader title="PDF forms" onBack={() => navigation.goBack()} />
+    <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
+      {!embedded && <ScreenHeader title="PDF forms" onBack={() => navigation.goBack()} />}
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={muted}>Choose a PDF form, fill it in, and Atlantis saves a filled copy in the Forms folder. Your original stays as it is. You can also ask Atlantis in a chat to fill a form for you.</Text>
         <Button title={file ? 'Choose another PDF' : 'Choose a PDF'} onPress={() => { void choose(); }} testID="pdf-choose" />

@@ -34,7 +34,16 @@ export function resultNotice(taskName: string, answer: string): { title: string;
 
 /** Shows a notice when the setting is on, the phone can show one and quiet hours are not on. True when it was shown. */
 export async function postNotice(notice: { id: string; title: string; body: string }, now = Date.now()): Promise<boolean> {
-  if (Platform.OS !== 'android' || !useResultAlerts.getState().enabled || quietNow(now)) return false;
+  if (!useResultAlerts.getState().enabled || quietNow(now)) return false;
+  // The Windows app shows its own system notice for results found by a scheduled task.
+  const desktop = (globalThis as { atlasHost?: { notify?: (title: string, body: string) => Promise<void> | void } }).atlasHost;
+  if (typeof desktop?.notify === 'function') {
+    try { await desktop.notify(notice.title, notice.body); return true; } catch (error) {
+      logger.warn('[ResultAlerts] could not show the desktop notice:', error instanceof Error ? error.message : String(error));
+      return false;
+    }
+  }
+  if (Platform.OS !== 'android') return false;
   const module = NativeModules.AtlasTaskAlarms as { postAlert?: (id: string, title: string, body: string) => Promise<boolean> } | undefined;
   if (!module?.postAlert) return false;
   try { return !!(await module.postAlert(notice.id, notice.title, notice.body)); } catch (error) {

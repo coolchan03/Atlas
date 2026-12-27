@@ -16,6 +16,7 @@ import { whatToTry } from '../utils/whatToTry';
 import { SourceDecayCard } from '../learning/SourceDecayCard';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
+import { FONT_SIZE } from '../constants';
 
 /** Human-facing evidence ledger, deliberately not a self-certifying learning loop. */
 export function LearningReliabilityScreen() {
@@ -114,11 +115,11 @@ const styles = StyleSheet.create({
   intro: { lineHeight: 19 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', marginVertical: 14 },
   stat: { minWidth: 98, padding: 11, borderWidth: 1, borderRadius: 10, margin: 3 },
-  statValue: { fontSize: 21, fontWeight: '700' },
-  section: { fontSize: 17, fontWeight: '700', marginBottom: 10 },
+  statValue: { fontSize: FONT_SIZE.display, fontWeight: '400' },
+  section: { fontSize: FONT_SIZE.section, fontWeight: '400', marginBottom: 10 },
   claim: { padding: 12, borderRadius: 12, borderWidth: 1, marginBottom: 10 },
-  strong: { fontWeight: '600' },
-  small: { fontSize: 12 },
+  strong: { fontWeight: '400' },
+  small: { fontSize: FONT_SIZE.small },
   meta: { marginTop: 5 },
   showEvidence: { marginTop: 8 },
   evidence: { borderTopWidth: 1, marginTop: 10, paddingTop: 10 },

@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors, ThemeShadows } from '../theme';
+import { FONT_SIZE } from '../constants';
 
 interface CardProps {
   children: React.ReactNode;
@@ -68,12 +69,12 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flex: 1,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '600' as const,
+    fontSize: FONT_SIZE.title,
+    fontWeight: '400' as const,
     color: colors.text,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: FONT_SIZE.body,
     color: colors.textSecondary,
     marginTop: 4,
   },

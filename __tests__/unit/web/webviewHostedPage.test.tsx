@@ -78,10 +78,13 @@ describe('web WebView shim on the desktop', () => {
     expect(frames(r)[0].props.srcDoc).toContain('<p>big</p>');
   });
 
-  it('leaves pages loaded from an address alone', async () => {
+  it('opens a real website in the desktop guest webview, not an iframe, so page scripts can run', async () => {
     const host = installHost();
     const r = await render(<WebView source={{ uri: 'https://example.com' }} />);
     expect(host.register).not.toHaveBeenCalled();
-    expect(frames(r)[0].props.src).toBe('https://example.com');
+    expect(frames(r)).toHaveLength(0);
+    const [guest] = r.root.findAll((n) => n.type === 'webview');
+    expect(guest.props.src).toBe('https://example.com');
+    expect(guest.props.partition).toBe('persist:atlas-browser');
   });
 });

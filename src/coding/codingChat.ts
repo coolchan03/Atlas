@@ -1,13 +1,16 @@
 /**
- * Which chats write code, and who may. One agent, the Coder, is the only one that writes or runs code. A chat is a coding chat when it was
- * started as one, when its agent is the Coder, or when it belongs to a project linked to a GitHub repository. Every other agent has
- * the coding tools taken away, so nothing else in the app writes code by accident. Pure: no stores, so it is easy to test.
+ * Which chats write code, and who may. One agent, the Coder, is the only one that writes or runs code. A chat is a coding workspace
+ * when it was started as a coding chat, when its agent is the Coder, or when it belongs to a project linked to a GitHub repository or
+ * marked as a coding project. The coding-only tools are offered and executed only when the effective agent is the Coder, so a coding
+ * project with another agent still cannot run code by accident. Pure: no stores, so it is easy to test.
  */
+import { classifyTaskSize } from './taskSize';
+
 export const CODER_AGENT_ID = 'coder';
 
 /** Tools only the Coder gets. They write files, run code, or plan and review code changes. */
 export const CODING_ONLY_TOOLS: readonly string[] = [
-  'coding_task', 'run_code', 'check_page', 'run_checks', 'plan_worktree', 'pr_checklist', 'build_gate_plan', 'draft_coding_rule',
+  'coding_task', 'debug_code', 'run_code', 'check_page', 'run_checks', 'run_shell', 'capture_api', 'plan_worktree', 'pr_checklist', 'build_gate_plan', 'draft_coding_rule',
 ];
 
 /**
@@ -15,28 +18,31 @@ export const CODING_ONLY_TOOLS: readonly string[] = [
  * test. run_shell is offered on the Windows app only (the tool list leaves Windows-only tools out elsewhere), so there the Coder
  * builds and runs the project's real tests; each chat still asks the person before its first command.
  */
-export const CODER_CORE_TOOLS: readonly string[] = ['step_plan', 'coding_task', 'run_code', 'run_checks', 'check_page', 'read_file', 'list_files', 'search_code', 'run_shell', 'git_pull_request'];
+export const CODER_CORE_TOOLS: readonly string[] = ['step_plan', 'coding_task', 'coding_tasks', 'run_code', 'run_checks', 'check_page', 'create_web_page', 'manage_document', 'list_files', 'search_code', 'run_shell', 'reverse_engineer', 'capture_api', 'git_pull_request', 'goal', 'deep_research', 'activate_skill'];
 
 interface ChatLike { kind?: string; agentId?: string | null }
 interface ProjectLike { githubRepo?: string | null; kind?: string | null }
 
 /** True for a chat that started as a coding chat, one run by the Coder, or one inside a GitHub project or a Coding project. */
-export function isCodingConversation(conv: ChatLike | null | undefined, project?: ProjectLike | null): boolean {
-  return conv?.kind === 'coding' || conv?.agentId === CODER_AGENT_ID || !!project?.githubRepo || project?.kind === 'coding';
+export function isCodingConversation(conv: ChatLike | null | undefined, project?: ProjectLike | null, effectiveAgentId?: string | null): boolean {
+  return conv?.kind === 'coding' || (conv?.agentId ?? effectiveAgentId) === CODER_AGENT_ID || !!project?.githubRepo || project?.kind === 'coding';
+}
+
+/** True only when the effective agent for this chat is the Coder. Tool lists and the runtime gate use this same rule. */
+export function canUseCodingTools(effectiveAgentId: string | null | undefined): boolean {
+  return effectiveAgentId === CODER_AGENT_ID;
 }
 
 /** The tool list for a chat after the coding rule: the Coder keeps its core tools, everyone else loses the coding tools. */
-export function gateCodingTools(tools: string[], conv: ChatLike | null | undefined): string[] {
-  if (conv?.agentId === CODER_AGENT_ID) return [...tools, ...CODER_CORE_TOOLS.filter((t) => !tools.includes(t))];
+export function gateCodingTools(tools: string[], conv: ChatLike | null | undefined, effectiveAgentId?: string | null): string[] {
+  if (canUseCodingTools(conv?.agentId ?? effectiveAgentId)) return [...tools, ...CODER_CORE_TOOLS.filter((t) => !tools.includes(t))];
   return tools.filter((t) => !CODING_ONLY_TOOLS.includes(t));
 }
 
-const BIG_WORDS = /\b(website|web ?site|web ?app|app|application|game|dashboard|api|backend|frontend|from scratch|entire|complete|full|multiple|several|pages|database|login|system|platform|portal|store|blog)\b/i;
-
-/** Whether a coding request is a big job that has to be planned before any code is written. */
+/** Whether a coding request is a large or extra large job that has to be planned before any code is written. */
 export function isBigTask(task: string): boolean {
-  const t = task.trim();
-  return t.length > 400 || (t.length > 60 && BIG_WORDS.test(t));
+  const { size } = classifyTaskSize(task);
+  return size === 'large' || size === 'xlarge';
 }
 
 /** The prompt that asks the model for the steps of a big job. */

@@ -8,11 +8,13 @@ import { Button } from '../components/Button';
 import { checkDraft, parseRubric, type CriterionResult } from '../study/rubric';
 import { ErrorState } from '../components/ErrorState';
 import { HUE } from '../design/hues';
+import { FONT_SIZE } from '../constants';
+
 const OK = HUE.green600;
 
 const st = StyleSheet.create({
-  flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { fontSize: 18, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 120, marginTop: 6 }, top10: { marginTop: 10 }, top14: { marginTop: 14 }, semi: { fontWeight: '600' },
+  flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { fontSize: FONT_SIZE.title, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },
+  input: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 120, marginTop: 6 }, top10: { marginTop: 10 }, top14: { marginTop: 14 }, semi: { fontWeight: '400' },
 });
 
 export const RubricScreen: React.FC = () => {

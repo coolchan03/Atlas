@@ -26,3 +26,13 @@ it('lists recent chats on a wide layout and opens one when tapped', () => {
   fireEvent.press(screen.getByTestId('side-rail-chat-new'));
   expect(onOpenChat).toHaveBeenCalledWith('new');
 });
+
+it('shows a first-class Agent mode button on the rail, next to Coding mode', () => {
+  jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 1024, height: 768, scale: 1, fontScale: 1 });
+  useChatStore.setState({ conversations: [] } as never);
+  const onAgent = jest.fn();
+  const screen = render(<SideRail embedded onNewChat={noop} onOpenChat={noop} onOpenProjects={noop} onCodingMode={noop} onAgentMode={onAgent} />);
+  expect(screen.getByText('Agent mode')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('side-rail-agent'));
+  expect(onAgent).toHaveBeenCalled();
+});

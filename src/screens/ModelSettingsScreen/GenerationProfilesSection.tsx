@@ -6,6 +6,8 @@ import { useAppStore } from '../../stores/appStore';
 import { useGenerationProfiles } from '../../stores/generationProfileStore';
 import type { GenerationProfile } from '../../services/generationProfiles';
 import { EmptyState } from '../../components/EmptyState';
+import { FONT_SIZE } from '../../constants';
+
 function ProfileRow({profile,selected,edit}:{profile:GenerationProfile;selected:boolean;edit:()=>void}) {
   const {colors}=useTheme();
   const apply=()=>{try { useGenerationProfiles.getState().apply(profile.id); Alert.alert('Profile applied','Sampling settings are updated. Reload your model if its context settings changed.'); } catch(e) { Alert.alert('Cannot apply profile',String((e as Error).message)); }};
@@ -43,7 +45,7 @@ export function GenerationProfilesSection() {
     <Text style={[styles.title,{color:colors.text}]}>Model profiles</Text>
     <Text style={[styles.note,{color:colors.textSecondary}]}>Save response settings per installed model. Applying a profile never changes hardware backends, safety settings, files or remote connections.</Text>
     <Text style={{color:colors.textMuted}}>{model?.name ?? 'Select a local text model first'}</Text>
-    <TextInput value={name} onChangeText={setName} maxLength={60} placeholder="Profile name (e.g. Careful analysis)" placeholderTextColor={colors.textMuted} style={[styles.input,{color:colors.text,borderColor:colors.border}]} testID="generation-profile-name"/>
+    <TextInput value={name} onChangeText={setName} maxLength={60} placeholder="Profile name (e.g. Careful analysis)" placeholderTextColor={colors.textMuted} accessibilityLabel="Profile name" style={[styles.input,{color:colors.text,borderColor:colors.border}]} testID="generation-profile-name"/>
     <View style={styles.row}>
       {current && <Button title="Rename" size="small" variant="outline" disabled={!name.trim()} onPress={()=>save('rename')}/>}
       <Button title={current?'Replace with current settings':'Save current settings'} size="small" disabled={!model||!name.trim()||!!current&&current.modelId!==model?.id} onPress={()=>save('capture')} testID="generation-profile-save"/>
@@ -57,7 +59,7 @@ export function GenerationProfilesSection() {
 const styles=StyleSheet.create({
   card:{padding:12,borderWidth:1,borderRadius:10,gap:9,marginVertical:6},
   row:{flexDirection:'row',gap:8,flexWrap:'wrap'},
-  title:{fontSize:15,fontWeight:'400'},
-  note:{fontSize:13,lineHeight:18},
-  input:{borderWidth:1,borderRadius:8,padding:10},
+  title:{fontSize: FONT_SIZE.bodyLarge,fontWeight:'400'},
+  note:{fontSize: FONT_SIZE.compact,lineHeight:18},
+  input:{borderWidth:1,borderRadius:8,padding:10,minHeight:48},
 });

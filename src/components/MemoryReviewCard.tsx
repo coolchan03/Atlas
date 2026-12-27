@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
 import { useAutoMemory } from '../stores/autoMemory';
+import { FONT_SIZE } from '../constants';
 
 /** Opt-in memory review; sensitive therapy facts always require confirmation. */
 export function MemoryReviewCard() {
@@ -50,8 +51,8 @@ export function MemoryReviewCard() {
 }
 const styles = StyleSheet.create({
   card: { padding: 12, borderRadius: 10, marginBottom: 12 },
-  title: { fontSize: 14, fontWeight: '600', marginBottom: 6 },
-  note: { fontSize: 12, lineHeight: 18 },
+  title: { fontSize: FONT_SIZE.body, fontWeight: '400', marginBottom: 6 },
+  note: { fontSize: FONT_SIZE.small, lineHeight: 18 },
   row: { flexDirection: 'row', alignItems: 'center', paddingTop: 9 },
   flex: { flex: 1 },
   item: { borderTopWidth: 1, paddingVertical: 10, marginTop: 8 },

@@ -16,7 +16,10 @@ export function hasFetchedTextThisTurn(chatId: string): boolean {
   return chatsWithFetchedText.has(chatId);
 }
 
-/** Starts a new turn for the chat: the rule about fetched text no longer applies. */
+import { revokeRunAuthorization } from './runAuthorization';
+
+/** Starts a new turn for the chat: the rule about fetched text no longer applies and the previous run record ends. */
 export function startTurn(chatId: string): void {
   chatsWithFetchedText.delete(chatId);
+  revokeRunAuthorization(chatId);
 }

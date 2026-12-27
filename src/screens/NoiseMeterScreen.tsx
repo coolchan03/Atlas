@@ -18,7 +18,7 @@ import { useEmergencyColors, useOffGrid } from '../atlasTools/offGrid';
 import { audioSessionManager } from '../services/audioSessionManager';
 import { ScreenBackground } from '../components/ScreenBackground';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { TYPOGRAPHY, SPACING } from '../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { HUE, NIGHT, ON_COLOR } from '../design/hues';
 
 const DB_MIN = 0;
@@ -36,19 +36,19 @@ function dbLabel(db: number): string {
 /** Text and icon color on the accent-filled Start button. */
 const ON_ACCENT = ON_COLOR;
 
-const literalStyles = StyleSheet.create({
-  s1: { flex: 1 },
-  s5: { flex: 1, alignItems: 'center', paddingVertical: 24, paddingHorizontal: 16 },
-  s6: { width: 32, height: 240, borderRadius: 6, overflow: 'hidden', marginBottom: 20 },
-  s7: { position: 'absolute', bottom: 0, left: 0, right: 0 },
-  s8: { fontSize: 64 },
-  s9: { marginTop: 4 },
-  s10: { marginTop: 24, paddingHorizontal: 24, paddingVertical: 14, borderRadius: 10, alignItems: 'center' },
-  s11: { fontSize: 16 },
-  s12: { marginTop: 8, fontSize: 12, textAlign: 'center' },
-  s13: { flexDirection: 'row', marginTop: 24, gap: 32 },
-  s14: { alignItems: 'center' },
-  s15: { fontSize: 11, marginTop: 2 },
+const uiStyles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { flex: 1, alignItems: 'center', paddingVertical: SPACING.xl, paddingHorizontal: SPACING.lg },
+  barBox: { width: 32, height: 240, borderRadius: 6, overflow: 'hidden', marginBottom: 20 },
+  barFill: { position: 'absolute', bottom: 0, left: 0, right: 0 },
+  reading: { fontSize: FONT_SIZE.display4xl },
+  subReading: { marginTop: SPACING.xs },
+  toggleButton: { marginTop: SPACING.xl, paddingHorizontal: SPACING.xl, paddingVertical: 14, borderRadius: 10, alignItems: 'center' },
+  toggleText: { fontSize: FONT_SIZE.subtitle },
+  hint: { marginTop: SPACING.sm, fontSize: FONT_SIZE.small, textAlign: 'center' },
+  statsRow: { flexDirection: 'row', marginTop: SPACING.xl, gap: SPACING.xxl },
+  statItem: { alignItems: 'center' },
+  statLabel: { fontSize: FONT_SIZE.caption, marginTop: 2 },
   outlined: { borderWidth: 1 },
 });
 
@@ -121,40 +121,40 @@ export const NoiseMeterScreen: React.FC = () => {
   const barHeight = barAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
   return (
-    <SafeAreaView style={[literalStyles.s1, { backgroundColor: colors.background }]}>
+    <SafeAreaView style={[uiStyles.screen, { backgroundColor: colors.background }]}>
       <ScreenBackground screenKey="NoiseMeter" />
       <ScreenHeader title="Noise Meter" colors={colors} />
-      <ScrollView contentContainerStyle={literalStyles.s5}>
-        <View style={[literalStyles.s6, literalStyles.outlined, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Animated.View style={[literalStyles.s7, { height: barHeight, backgroundColor: barColor }]} />
+      <ScrollView contentContainerStyle={uiStyles.content}>
+        <View style={[uiStyles.barBox, uiStyles.outlined, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Animated.View style={[uiStyles.barFill, { height: barHeight, backgroundColor: barColor }]} />
         </View>
-        <Text style={[{ color: colors.text, ...TYPOGRAPHY.body }, literalStyles.s8]}>
+        <Text style={[{ color: colors.text, ...TYPOGRAPHY.body }, uiStyles.reading]}>
           {db !== null ? `${db}` : '--'}
         </Text>
-        <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }, literalStyles.s9]}>
+        <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }, uiStyles.subReading]}>
           {db !== null ? `dB SPL - ${dbLabel(db)}` : 'dB SPL'}
         </Text>
         <TouchableOpacity
           onPress={toggle}
-          style={[literalStyles.s10, running && literalStyles.outlined, { backgroundColor: running ? colors.surface : accent, borderColor: colors.border }]}>
+          style={[uiStyles.toggleButton, running && uiStyles.outlined, { backgroundColor: running ? colors.surface : accent, borderColor: colors.border }]}>
           <Icon name={running ? 'square' : 'mic'} size={20} color={running ? colors.text : ON_ACCENT} />
-          <Text style={[{ color: running ? colors.text : ON_ACCENT, marginTop: SPACING.xs }, literalStyles.s11]}>
+          <Text style={[{ color: running ? colors.text : ON_ACCENT, marginTop: SPACING.xs }, uiStyles.toggleText]}>
             {running ? 'Stop' : 'Start'}
           </Text>
         </TouchableOpacity>
-        <Text style={[{ color: colors.textMuted }, literalStyles.s12]}>
+        <Text style={[{ color: colors.textMuted }, uiStyles.hint]}>
           Readings are approximate. Phone microphones vary by device.
         </Text>
-        <View style={literalStyles.s13}>
+        <View style={uiStyles.statsRow}>
           {[
             { label: 'Quiet', value: '< 40 dB' },
             { label: 'Moderate', value: '40-60 dB' },
             { label: 'Loud', value: '60-80 dB' },
             { label: 'Dangerous', value: '> 100 dB' },
           ].map((r) => (
-            <View key={r.label} style={literalStyles.s14}>
+            <View key={r.label} style={uiStyles.statItem}>
               <Text style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }}>{r.label}</Text>
-              <Text style={[{ color: colors.textSecondary }, literalStyles.s15]}>{r.value}</Text>
+              <Text style={[{ color: colors.textSecondary }, uiStyles.statLabel]}>{r.value}</Text>
             </View>
           ))}
         </View>

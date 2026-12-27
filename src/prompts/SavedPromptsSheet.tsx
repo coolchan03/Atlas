@@ -4,6 +4,7 @@ import { AppSheet } from '../components/AppSheet';
 import { useTheme } from '../theme';
 import { MAX_PROMPT_TEXT, MAX_PROMPT_TITLE, STARTER_PROMPTS, type PromptDraft, type SavedPrompt } from './policy';
 import { usePromptLibrary } from './store';
+import { FONT_SIZE } from '../constants';
 
 interface Props { onClose: () => void; onInsert: (text: string) => void }
 function PromptEditor({ draft, onCancel, onSave }: { draft: PromptDraft; onCancel: () => void; onSave: (value: PromptDraft) => void }) {
@@ -67,10 +68,10 @@ export function SavedPromptsSheet({ onClose, onInsert }: Props) {
 const styles = StyleSheet.create({
   body: { padding: 16, gap: 12, paddingBottom: 32 },
   form: { gap: 12 },
-  note: { fontSize: 13, lineHeight: 19 },
+  note: { fontSize: FONT_SIZE.compact, lineHeight: 19 },
   input: { borderWidth: 1, borderRadius: 10, padding: 12 },
   editor: { minHeight: 140 },
   card: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
-  title: { fontWeight: '400', fontSize: 17 },
+  title: { fontWeight: '400', fontSize: FONT_SIZE.section },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 18 },
 });

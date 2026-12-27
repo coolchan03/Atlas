@@ -10,11 +10,11 @@ const { runShell, startShell, folderAllowed, blockedReason } = require('../lib/s
   await assert.rejects(runShell({ command: 'echo hi', cwd: os.tmpdir(), enabled: false, approved: true }), /off/);
   await assert.rejects(runShell({ command: 'echo hi', cwd: os.tmpdir(), enabled: true, approved: false }), /approved/);
   await assert.rejects(runShell({ command: 'echo hi', cwd: '/no/such/folder', enabled: true, approved: true }), /folder/);
-  for (const bad of ['Remove-Item -Recurse -Force C:\\', 'rm -rf /', 'Format-Volume -DriveLetter D', 'shutdown /s /t 0', 'Stop-Computer', 'Set-ExecutionPolicy Unrestricted', 'diskpart', 'del /s /q C:\\Windows\\System32', 'bcdedit /set']) {
+  for (const bad of ['Remove-Item -Recurse -Force C:\\', 'rm -rf /', 'rd /s /q C:\\', 'rd /s /q C:\\Windows', 'rd C:\\Users', 'Format-Volume -DriveLetter D', 'shutdown /s /t 0', 'Stop-Computer', 'Set-ExecutionPolicy Unrestricted', 'diskpart', 'del /s /q C:\\Windows\\System32', 'bcdedit /set']) {
     assert.ok(blockedReason(bad), `should block: ${bad}`);
     await assert.rejects(runShell({ command: bad, cwd: os.tmpdir(), enabled: true, approved: true }), /does not run commands/);
   }
-  for (const fine of ['npm install', 'git status', 'Get-ChildItem', 'Remove-Item build -Recurse', 'rm -rf node_modules', 'dir C:\\Users\\me\\project']) {
+  for (const fine of ['npm install', 'git status', 'Get-ChildItem', 'Remove-Item build -Recurse', 'rm -rf node_modules', 'rd build', 'node card.js', 'echo order', 'dir C:\\Users\\me\\project']) {
     assert.strictEqual(blockedReason(fine), null, `should allow: ${fine}`);
   }
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-shell-'));
@@ -38,6 +38,10 @@ const { runShell, startShell, folderAllowed, blockedReason } = require('../lib/s
   const end = await long.done;
   assert.ok(end.stopped); assert.ok(Date.now() - started < 10000, 'stop ends the command quickly');
   assert.strictEqual(long.stop(), false);
+  // A command that runs past its limit is stopped and says so.
+  const limited = await startShell({ command: slow, cwd: inside, enabled: true, approved: true, timeoutMs: 300 }).done;
+  assert.strictEqual(limited.timedOut, true, 'timeout is reported');
+  assert.strictEqual(limited.stopped, false, 'a timeout is not a person stop');
   if (process.platform === 'win32') {
     const r = await runShell({ command: 'Write-Output hello', cwd: os.tmpdir(), enabled: true, approved: true });
     assert.strictEqual(r.code, 0); assert.match(r.output, /hello/);

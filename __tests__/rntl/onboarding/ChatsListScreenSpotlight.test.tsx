@@ -4,7 +4,7 @@
  * Renders the actual ChatsListScreen and verifies:
  * - Reactive spotlight for imageNewChat (step 14) fires when image model is loaded
  * - Spotlight does NOT fire when already shown or triedImageGen completed
- * - AttachStep indices 2 and 14 wrap the "New" button
+ * - AttachStep indices 2 and 14 wrap the New chat button
  */
 
 import React from 'react';
@@ -140,16 +140,18 @@ describe('ChatsListScreen Spotlight Integration', () => {
   });
 
   // ========================================================================
-  // "New" button renders (verifies component mounts correctly)
+  // The New chat button renders (verifies component mounts correctly)
   // ========================================================================
-  describe('New button', () => {
+  describe('New chat button', () => {
     it('renders when models are downloaded', () => {
       act(() => {
         useAppStore.getState().addDownloadedModel(createDownloadedModel());
       });
 
-      const { getByText } = renderScreen();
-      expect(getByText('New')).toBeTruthy();
+      const { getAllByLabelText, getByTestId } = renderScreen();
+      expect(getByTestId('new-chat-fab')).toBeTruthy();
+      expect(getAllByLabelText('New chat').length).toBe(2);
+      expect(getByTestId('chats-new-chat-header')).toBeTruthy();
     });
   });
 });

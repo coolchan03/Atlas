@@ -1,3 +1,4 @@
+import { FONT_SIZE } from '../constants';
 /**
  * Chat looks borrowed from messaging apps: the colours, corner shapes and widths of each app's bubbles. The colours are
  * fixed (a green bubble is what makes it WhatsApp), with a light and a dark version chosen from the screen's background.
@@ -75,7 +76,7 @@ export function messageLookStyle(look: MessageLook, isUser: boolean, dark: boole
     return {
       bubble: { backgroundColor: isUser ? 'transparent' : dark ? '#2B2D31' : base, borderRadius: 6, maxWidth: '100%', width: '100%', minWidth: undefined, paddingHorizontal: 12, paddingVertical: 8 },
       textColor: dark ? '#DBDEE1' : '#2E3338',
-      label: isUser ? 'You' : 'Assistant',
+      label: isUser ? 'You' : 'Shelly',
     };
   }
   const spec = PALETTES[look];
@@ -103,5 +104,5 @@ export function applyMessageLook<S extends { userText: object; assistantText: ob
   if (!isMessageLook(o.layout)) return { lookStyles: o.styles };
   const look = messageLookStyle(o.layout, o.isUser, isDarkColor(o.background));
   const lookStyles = { ...o.styles, userText: { ...o.styles.userText, color: look.textColor }, assistantText: { ...o.styles.assistantText, color: look.textColor } };
-  return { look, lookStyles, timeStyle: { color: look.textColor, opacity: 0.6, fontSize: 11, alignSelf: 'flex-end', marginTop: 2 } };
+  return { look, lookStyles, timeStyle: { color: look.textColor, opacity: 0.6, fontSize: FONT_SIZE.caption, alignSelf: 'flex-end', marginTop: 2 } };
 }

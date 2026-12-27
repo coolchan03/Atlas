@@ -3,10 +3,9 @@ import { Text, TextInput, View } from 'react-native';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
-import { checkTyped, type Exercise } from './lessons';
+import { checkTyped, type Attempt, type Exercise } from './lessons';
 import { createStyles as lessonStyles } from './LessonScreen.styles';
 import { encodeCells } from './conjugationTables';
-import type { Attempt } from './Exercises';
 
 type ConjugateEx = Extract<Exercise, { kind: 'conjugate' }>;
 

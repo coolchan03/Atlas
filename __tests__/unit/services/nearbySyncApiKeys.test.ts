@@ -13,6 +13,7 @@ jest.mock('react-native-keychain', () => ({
   resetGenericPassword: jest.fn(async (o: { service: string }) => { mockChain.delete(o.service); return true; }),
 }));
 
+import * as Keychain from 'react-native-keychain';
 import { applySecrets, localSecrets } from '../../../src/services/nearbySync/secrets';
 import { useRemoteServerStore } from '../../../src/stores/remoteServerStore';
 import { useSearchSettings } from '../../../src/services/tools/webSearchProviders';
@@ -22,6 +23,15 @@ const server = { id: 'srv-1', name: 'Home server', endpoint: 'http://192.168.1.5
 async function phone(keys: Record<string, string>) {
   await AsyncStorage.clear();
   mockChain = new Map(Object.entries(keys));
+  // Bind the keychain mock on the module the services actually import (the test setup has a global mock).
+  (Keychain.getGenericPassword as jest.Mock).mockImplementation(async (o: { service: string }) =>
+    (mockChain.has(o.service) ? { username: 'u', password: mockChain.get(o.service) } : false));
+  (Keychain.setGenericPassword as jest.Mock).mockImplementation(async (_u: string, p: string, o: { service: string }) => {
+    mockChain.set(o.service, p); return true;
+  });
+  (Keychain.resetGenericPassword as jest.Mock).mockImplementation(async (o: { service: string }) => {
+    mockChain.delete(o.service); return true;
+  });
   useRemoteServerStore.setState({ servers: [server] } as never);
 }
 

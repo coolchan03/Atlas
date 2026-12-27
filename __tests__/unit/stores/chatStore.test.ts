@@ -135,9 +135,11 @@ describe('chatStore', () => {
     });
 
     it('prepends new conversation to list', () => {
-      const { createConversation } = useChatStore.getState();
+      const { createConversation, addMessage } = useChatStore.getState();
 
       const first = createConversation('model-1');
+      // A chat with a message stays when the next chat is started; a blank one is removed.
+      addMessage(first, { role: 'user', content: 'hello' });
       const second = createConversation('model-2');
 
       const state = getChatState();
@@ -1022,9 +1024,9 @@ describe('chatStore', () => {
     it('messages are isolated between conversations', () => {
       const store = useChatStore.getState();
       const conv1 = store.createConversation('model-1');
+      store.addMessage(conv1, { role: 'user', content: 'Conv1 message' });
       const conv2 = store.createConversation('model-2');
 
-      store.addMessage(conv1, { role: 'user', content: 'Conv1 message' });
       store.addMessage(conv2, { role: 'user', content: 'Conv2 message' });
 
       const conv1Messages = store.getConversationMessages(conv1);
@@ -1039,9 +1041,9 @@ describe('chatStore', () => {
     it('deleting a conversation does not affect other conversations', () => {
       const store = useChatStore.getState();
       const conv1 = store.createConversation('model-1');
+      store.addMessage(conv1, { role: 'user', content: 'Keep this' });
       const conv2 = store.createConversation('model-2');
 
-      store.addMessage(conv1, { role: 'user', content: 'Keep this' });
       store.addMessage(conv2, { role: 'user', content: 'Delete with conv' });
 
       store.deleteConversation(conv2);
@@ -1087,8 +1089,10 @@ describe('chatStore', () => {
     it('most recently created conversation is first', () => {
       const store = useChatStore.getState();
 
-      store.createConversation('model-1', 'First');
-      store.createConversation('model-1', 'Second');
+      const first = store.createConversation('model-1', 'First');
+      store.addMessage(first, { role: 'user', content: 'one' });
+      const second = store.createConversation('model-1', 'Second');
+      store.addMessage(second, { role: 'user', content: 'two' });
       store.createConversation('model-1', 'Third');
 
       const convs = getChatState().conversations;

@@ -1269,6 +1269,37 @@ describe('appStore', () => {
   describe('migratePersistedState via persist merge', () => {
     const getMergeFn = () => (useAppStore as any).persist?.getOptions?.().merge as (p: any, c: any) => any;
 
+    it('has web search and reading links on by default, and no other tool', () => {
+      const { DEFAULT_SETTINGS } = require('../../../src/stores/appStore');
+      expect(DEFAULT_SETTINGS.enabledTools).toEqual(['web_search', 'read_url']);
+    });
+
+    it('restores web search and reading links once for installs that had them turned off, and keeps other choices', () => {
+      const merge = getMergeFn();
+      // An install that ran the older migration: web search and reading links were stripped.
+      const result = merge(
+        { settings: { enabledTools: ['calculator'], toolsOffByDefault: true } },
+        useAppStore.getState(),
+      );
+      expect(result.settings.enabledTools).toEqual(['calculator', 'web_search', 'read_url']);
+      expect(result.settings.webToolsRestored).toBe(true);
+      // An install from before that migration: only the non-web old defaults are turned off.
+      const older = merge(
+        { settings: { enabledTools: ['calculator', 'web_search', 'work_in_steps', 'search_knowledge_base'] } },
+        useAppStore.getState(),
+      );
+      expect(older.settings.enabledTools).toEqual(['calculator', 'web_search', 'read_url']);
+    });
+
+    it('keeps a later choice to turn web search off once it was restored', () => {
+      const merge = getMergeFn();
+      const result = merge(
+        { settings: { enabledTools: ['calculator'], toolsOffByDefault: true, webToolsRestored: true } },
+        useAppStore.getState(),
+      );
+      expect(result.settings.enabledTools).toEqual(['calculator']);
+    });
+
     it('migrates missing cacheType with flashAttn=true to q8_0', () => {
       const merge = getMergeFn();
       const result = merge(
@@ -1295,6 +1326,21 @@ describe('appStore', () => {
       );
       // Should be set to something (not undefined)
       expect(result.settings.inferenceBackend).toBeDefined();
+    });
+
+    it('moves old Vulkan and OpenCL image choices to Automatic', () => {
+      const merge = getMergeFn();
+      const result = merge(
+        { settings: { inferenceBackend: 'vulkan', imageBackendMode: 'vulkan', imageAccelerationAutoMigrated: true } },
+        useAppStore.getState(),
+      );
+      expect(result.settings.inferenceBackend).toBe('auto');
+      expect(result.settings.imageBackendMode).toBe('auto');
+      const opencl = merge(
+        { settings: { imageBackendMode: 'opencl', imageAccelerationAutoMigrated: true } },
+        useAppStore.getState(),
+      );
+      expect(opencl.settings.imageBackendMode).toBe('auto');
     });
 
     it('resets checklistDismissed when checklist is incomplete', () => {
@@ -1376,6 +1422,21 @@ describe('appStore', () => {
       const settings = store.getState().settings;
       expect(settings.temperature).not.toBe(1.9);
       expect(settings).toMatchObject({ userName: 'Alex', hapticsOff: true, appearance: { font: 'serif' } });
+    });
+
+    it('keeps choices made on other screens, such as tools and thinking', () => {
+      const { useAppStore: store } = require('../../../src/stores/appStore');
+      store.getState().updateSettings({
+        temperature: 1.9, enabledTools: ['web_search'], safeMode: true, thinkingEnabled: true,
+        workThroughSteps: true, sendWhileBusy: 'interrupt', autoBackgroundModel: true,
+      });
+      store.getState().resetSettings();
+      const settings = store.getState().settings;
+      expect(settings.temperature).toBe(0.7);
+      expect(settings).toMatchObject({
+        enabledTools: ['web_search'], safeMode: true, thinkingEnabled: true,
+        workThroughSteps: true, sendWhileBusy: 'interrupt', autoBackgroundModel: true,
+      });
     });
   });
 });

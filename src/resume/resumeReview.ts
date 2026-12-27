@@ -75,6 +75,7 @@ export async function applyResumeChanges(file: ResumeFile): Promise<string> {
   const written = (await completeSmallTask(message(applyPrompt(file.text, file.changes)), 'Wait for the current reply to finish, then make the changes.')).trim();
   if (!looksUsable(written)) throw new Error('The model did not return a usable resume. Try again, or use a larger model.');
   const title = rewrittenTitle(file.name, 'updated');
-  await saveRewrittenResume(title, file.kind, written);
+  const id = await saveRewrittenResume(title, file.kind, written);
+  useResumeFiles.getState().setInUse(id);
   return `${title}.pdf`;
 }

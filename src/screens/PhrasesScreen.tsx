@@ -1,77 +1,51 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+/**
+ * Travel phrases (S2-06): modern offline phrase cards grouped by situation, a phrase of the day, a language switch
+ * and an optional AI translation box that runs only after the person taps it. Works as a standalone screen or
+ * embedded inside Learn > Languages & Travel (`embedded`).
+ */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../theme';
 import { useEmergencyColors, useOffGrid } from '../atlasTools/offGrid';
-import { PHRASES_EN, PHRASE_LANGUAGES, Phrase } from '../phrases/data';
+import { PHRASE_LANGUAGES } from '../phrases/data';
+import {
+  categoryMeta, entriesInCategory, phraseOfDay, type PhraseCategoryId, type PhraseEntry,
+} from '../phrases/catalog';
+import { clearCachedPhrases, listCachedPhrases, translatePhrase } from '../phrases/aiPhrases';
+import {
+  AiPanel, CategoryChips, LanguageChips, PhraseBigView, PhraseOfDayCard, PhraseRow, SavedAiList,
+  touch, type SavedPhrase, type ShownPhrase,
+} from '../phrases/PhrasesScreenParts';
 import { speakIn, stop, onMissingLanguage } from '../atlasVoice/tts';
-import { ensureTextModel } from '../atlasTools/models';
-import { completeSmallTask } from '../services/engines';
-import { whatToTry } from '../utils/whatToTry';
+import { SPACING, TYPOGRAPHY } from '../constants';
 import { HUE, NIGHT, ON_COLOR } from '../design/hues';
-const BACKGROUNDCOLOR_111 = HUE.gray900;
-const COLOR_FFF = ON_COLOR;
-const COLOR_CCC = HUE.gray300;
-const COLOR_888 = HUE.gray400;
-const BACKGROUNDCOLOR_2563EB = HUE.blue600;
-const BACKGROUNDCOLOR_333 = HUE.gray800;
-const literalStyles = StyleSheet.create({
-  s1: { flex: 1, backgroundColor: BACKGROUNDCOLOR_111 },
-  s2: { flex: 1, justifyContent: 'center', padding: 24 },
-  s3: { color: COLOR_FFF },
-  s4: { fontWeight: '700', textAlign: 'center' },
-  s5: { color: COLOR_CCC },
-  s6: { textAlign: 'center', marginTop: 16 },
-  s7: { color: COLOR_888, fontSize: 16, textAlign: 'center', marginTop: 28 },
-  s8: { flexDirection: 'row', justifyContent: 'center', paddingBottom: 30, gap: 16 },
-  s9: { backgroundColor: BACKGROUNDCOLOR_2563EB, borderRadius: 30, paddingHorizontal: 26, paddingVertical: 14, flexDirection: 'row', alignItems: 'center' },
-  s10: { color: COLOR_FFF, fontSize: 18, marginLeft: 8 },
-  s11: { backgroundColor: BACKGROUNDCOLOR_333, borderRadius: 30, paddingHorizontal: 26, paddingVertical: 14 },
-  s12: { color: COLOR_FFF, fontSize: 18 },
-  s13: { flex: 1 },
-  s14: { flexDirection: 'row', alignItems: 'center', padding: 12 },
-  s15: { padding: 6 },
-  s16: { color: COLOR_FFF, fontSize: 21, fontWeight: '800', marginLeft: 8 },
-  s17: { flexGrow: 0 },
-  s18: { padding: 10 },
-  s19: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, marginRight: 8 },
-  s20: { padding: 12, paddingBottom: 120, width: '100%', maxWidth: 920, alignSelf: 'center' },
-  s21: { fontSize: 12, marginBottom: 10 },
-  s22: { borderRadius: 10, padding: 12, marginBottom: 12 },
-  s23: { fontWeight: '600', marginBottom: 6 },
-  s24: { flexDirection: 'row' },
-  s25: { borderRadius: 8, padding: 10 },
-  s26: { marginLeft: 8, backgroundColor: BACKGROUNDCOLOR_2563EB, borderRadius: 8, paddingHorizontal: 14, justifyContent: 'center' },
-  s27: { flexDirection: 'row', alignItems: 'center' },
-  s28: { borderRadius: 10, marginBottom: 8 },
-  s29: { flex: 1, padding: 14 },
-  s30: { fontSize: 12 },
-  s31: { fontSize: 20, fontWeight: '600', marginTop: 2 },
-  s32: { fontSize: 14, marginTop: 2 },
-  s33: { padding: 16 },
-});
-
 
 const LAST_LANG = 'atlas-phrases-lang';
 
-/** Travel phrase cards: show big to the other person, or play aloud in their language. Offline. */
-export const PhrasesScreen: React.FC = () => {
+/** Travel phrase cards: show big to the other person, or play aloud in their language. Offline first. */
+export const PhrasesScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigation = useNavigation<any>();
   const { colors: baseColors } = useTheme();
   const colors = useEmergencyColors(baseColors);
-  const night = useOffGrid((st) => st.nightRed);
-  const bar = (c: string) => (night ? NIGHT.bar : c);
+  const night = useOffGrid((s) => s.nightRed);
   const { width } = useWindowDimensions();
   const [code, setCode] = useState(PHRASE_LANGUAGES[0].code);
-  const [shown, setShown] = useState<{ text: string; roman?: string; en: string } | null>(null);
+  const [category, setCategory] = useState<PhraseCategoryId | 'all'>('all');
+  const [shown, setShown] = useState<ShownPhrase | null>(null);
   const [custom, setCustom] = useState('');
   const [busy, setBusy] = useState(false);
-  const lang = PHRASE_LANGUAGES.find((l) => l.code === code)!;
-  const langRef = React.useRef(lang);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<SavedPhrase[]>([]);
+  const [cacheTick, setCacheTick] = useState(0);
+  const lang = PHRASE_LANGUAGES.find((l) => l.code === code) ?? PHRASE_LANGUAGES[0];
+  const langRef = useRef(lang);
   langRef.current = lang;
+  const accent = night ? NIGHT.bar : colors.primary;
 
   useEffect(() => {
     AsyncStorage.getItem(LAST_LANG).then((v) => { if (v && PHRASE_LANGUAGES.some((l) => l.code === v)) setCode(v); }).catch(() => undefined);
@@ -79,85 +53,106 @@ export const PhrasesScreen: React.FC = () => {
     return () => { onMissingLanguage(null); stop(); };
   }, []);
 
-  const pickLang = (c: string) => { setCode(c); AsyncStorage.setItem(LAST_LANG, c).catch(() => undefined); };
+  useEffect(() => {
+    let live = true;
+    listCachedPhrases(code).then((list) => { if (live) setSaved(list); }).catch(() => { if (live) setSaved([]); });
+    return () => { live = false; };
+  }, [code, cacheTick]);
 
-  const translate = async () => {
-    if (!custom.trim()) return;
+  const pickLang = (next: string): void => {
+    setCode(next);
+    setShown(null);
+    setAiError(null);
+    AsyncStorage.setItem(LAST_LANG, next).catch(() => undefined);
+  };
+  const daily = useMemo(() => phraseOfDay(lang, new Date()), [lang]);
+  const dailyMeta = categoryMeta(daily.category);
+  const entries = useMemo(() => entriesInCategory(lang, category), [lang, category]);
+  const categoryInfo = category === 'all' ? null : categoryMeta(category);
+  const showEntry = (entry: PhraseEntry, label?: string): void => {
+    setShown({ text: entry.text, ...(entry.roman ? { roman: entry.roman } : {}), en: entry.english, label: label ?? categoryMeta(entry.category).label });
+  };
+
+  const generate = async (): Promise<void> => {
+    const english = custom.trim();
+    if (!english || busy) return;
     setBusy(true);
+    setAiError(null);
     try {
-      await ensureTextModel(null);
-      const out: string = await completeSmallTask([
-        { id: 's', role: 'system', content: `You translate short phrases into ${lang.name}. Reply with ONLY the translation${/^(ja|zh|ar|hi|ru)/.test(code) ? ', then on a new line the pronunciation in Latin letters' : ''}. No explanations.`, timestamp: 0 },
-        { id: 'u', role: 'user', content: custom.trim(), timestamp: 0 },
-      ], 'The model is busy with a chat. Try again in a moment.');
-      const lines = out.replace(/<think>[\s\S]*?<\/think>/g, '').trim().split('\n').map((l) => l.trim()).filter(Boolean);
-      setShown({ text: lines[0] || '', roman: /^(ja|zh|ar|hi|ru)/.test(code) ? lines[1] : undefined, en: `${custom.trim()} (translated by the AI - may contain mistakes)` });
-    } catch (e: any) {
-      Alert.alert('Could not translate', whatToTry(e));
-    } finally { setBusy(false); }
+      const result = await translatePhrase(english, lang);
+      if (!result.ok) { setAiError(result.message); return; }
+      setShown({
+        text: result.phrase.text, ...(result.phrase.roman ? { roman: result.phrase.roman } : {}),
+        en: `${result.phrase.en} (translated by the AI - may contain mistakes)`,
+        label: result.cached ? 'Saved AI translation' : 'AI translation', ai: true, cached: result.cached,
+      });
+      setCustom('');
+      setCacheTick((n) => n + 1);
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (shown) {
-    const big = Math.min(64, Math.max(30, width / 12));
     return (
-      <SafeAreaView style={literalStyles.s1}>
-        <TouchableOpacity style={literalStyles.s2} activeOpacity={1} onPress={() => { stop(); setShown(null); }}>
-          <Text style={[literalStyles.s3, { fontSize: big }, literalStyles.s4]}>{shown.text}</Text>
-          {!!shown.roman && <Text style={[literalStyles.s5, { fontSize: big * 0.45 }, literalStyles.s6]}>{shown.roman}</Text>}
-          <Text style={literalStyles.s7}>{shown.en}</Text>
-        </TouchableOpacity>
-        <View style={literalStyles.s8}>
-          <TouchableOpacity onPress={() => speakIn(shown.text, code)} style={literalStyles.s9}>
-            <Icon name="volume-2" size={22} color={ON_COLOR} /><Text style={literalStyles.s10}>Play</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => { stop(); setShown(null); }} style={literalStyles.s11}>
-            <Text style={literalStyles.s12}>Back</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+      <PhraseBigView shown={shown} langName={lang.name} embedded={embedded} width={width} colors={colors} accent={accent}
+        onPlay={() => speakIn(shown.text, code)} onBack={() => { stop(); setShown(null); }} />
     );
   }
 
   return (
-    <SafeAreaView style={[literalStyles.s13, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={[literalStyles.s14, { backgroundColor: bar(HUE.blue600) }]}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={literalStyles.s15}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
-        <Text style={literalStyles.s16}>Phrases</Text>
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={literalStyles.s17} contentContainerStyle={literalStyles.s18}>
-        {PHRASE_LANGUAGES.map((l) => (
-          <TouchableOpacity key={l.code} onPress={() => pickLang(l.code)} style={[literalStyles.s19, { backgroundColor: l.code === code ? BACKGROUNDCOLOR_2563EB : colors.surface }]}>
-            <Text style={{ color: l.code === code ? COLOR_FFF : colors.text }}>{l.name} · {l.native}</Text>
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']} testID="phrases-screen">
+      {!embedded && (
+        <View style={[styles.header, { backgroundColor: night ? NIGHT.bar : HUE.blue600 }]}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={[styles.iconBtn, touch]} testID="phrases-back">
+            <Icon name="arrow-left" size={22} color={ON_COLOR} />
           </TouchableOpacity>
-        ))}
-      </ScrollView>
-      <ScrollView contentContainerStyle={literalStyles.s20} keyboardShouldPersistTaps="handled">
-        <Text style={[{ color: colors.textMuted }, literalStyles.s21]}>
-          Tap a phrase to show it big to the other person; the speaker plays it in {lang.name} with your phone's voice. Translations were written by an AI - the meaning should be clear, but check important ones with a local when you can.
-        </Text>
-        <View style={[{ backgroundColor: colors.surface }, literalStyles.s22]}>
-          <Text style={[{ color: colors.text }, literalStyles.s23]}>Translate anything (uses the loaded AI model, offline)</Text>
-          <View style={literalStyles.s24}>
-            <TextInput value={custom} onChangeText={setCustom} onSubmitEditing={translate} placeholder="e.g. My friend is not breathing" placeholderTextColor={colors.textMuted}
-              style={[literalStyles.s13, { backgroundColor: colors.background, color: colors.text }, literalStyles.s25]} />
-            <TouchableOpacity accessibilityLabel="Next" onPress={translate} disabled={busy} style={literalStyles.s26}>
-              {busy ? <ActivityIndicator color={ON_COLOR} /> : <Icon name="arrow-right" size={18} color={ON_COLOR} />}
-            </TouchableOpacity>
-          </View>
+          <Text style={[styles.headerTitle, { color: ON_COLOR }]}>Travel phrases</Text>
         </View>
-        {lang.phrases.map((p: Phrase, i: number) => (
-          <View key={i} style={[literalStyles.s27, { backgroundColor: colors.surface }, literalStyles.s28]}>
-            <TouchableOpacity style={literalStyles.s29} onPress={() => setShown({ text: p[0], roman: p[1], en: PHRASES_EN[i] })}>
-              <Text style={[{ color: colors.textMuted }, literalStyles.s30]}>{PHRASES_EN[i]}</Text>
-              <Text style={[{ color: colors.text }, literalStyles.s31]}>{p[0]}</Text>
-              {!!p[1] && <Text style={[{ color: colors.textSecondary }, literalStyles.s32]}>{p[1]}</Text>}
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => speakIn(p[0], code)} style={literalStyles.s33} accessibilityLabel="Play">
-              <Icon name="volume-2" size={22} color={HUE.blue600} />
-            </TouchableOpacity>
-          </View>
+      )}
+      <LanguageChips code={code} onPick={pickLang} colors={colors} accent={accent} />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {embedded && <Text style={[styles.pageTitle, { color: colors.text }]}>Travel phrases</Text>}
+        <Text style={[styles.intro, { color: colors.textSecondary }]}>
+          Tap a phrase to show it big to the other person, or tap the speaker to play it in {lang.name}. Works offline. Translations were written by an AI, so check important ones with a local when you can.
+        </Text>
+
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Phrase of the day</Text>
+        <PhraseOfDayCard daily={daily} meta={dailyMeta} colors={colors} accent={accent} langName={lang.name}
+          onShow={() => showEntry(daily, `Phrase of the day · ${dailyMeta.label}`)} onPlay={() => speakIn(daily.text, code)} />
+
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Phrases by situation</Text>
+        <CategoryChips category={category} onPick={setCategory} colors={colors} accent={accent} />
+        <Text style={[styles.help, { color: colors.textMuted }]} testID="phrase-category-note">
+          {categoryInfo ? categoryInfo.description : 'All offline phrases for this language, in one list.'}
+        </Text>
+        {entries.map((entry) => (
+          <PhraseRow key={entry.index} entry={entry} colors={colors} accent={accent}
+            onShow={() => showEntry(entry)} onPlay={() => speakIn(entry.text, code)} />
         ))}
+
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Say something else</Text>
+        <AiPanel open={aiOpen} value={custom} busy={busy} error={aiError} colors={colors} accent={accent}
+          onOpen={() => setAiOpen(true)} onClose={() => { setAiOpen(false); setAiError(null); }}
+          onChange={(t) => { setCustom(t); if (aiError) setAiError(null); }} onGenerate={() => { void generate(); }} />
+
+        <SavedAiList saved={saved} langName={lang.name} colors={colors} accent={accent}
+          onShow={(item) => setShown({ text: item.text, ...(item.roman ? { roman: item.roman } : {}), en: item.english, label: 'Saved AI translation', ai: true, cached: true })}
+          onPlay={(item) => speakIn(item.text, code)}
+          onClear={() => { const current = lang.code; setSaved([]); void clearCachedPhrases(current).then(() => setCacheTick((n) => n + 1)); }} />
       </ScrollView>
     </SafeAreaView>
   );
 };
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs },
+  headerTitle: { ...TYPOGRAPHY.h1, marginLeft: SPACING.xs },
+  iconBtn: { alignItems: 'center', justifyContent: 'center' },
+  content: { padding: SPACING.md, paddingBottom: 96, width: '100%', maxWidth: 920, alignSelf: 'center', gap: SPACING.sm },
+  pageTitle: { ...TYPOGRAPHY.h2 },
+  intro: { ...TYPOGRAPHY.bodySmall },
+  sectionTitle: { ...TYPOGRAPHY.h2, marginTop: SPACING.sm },
+  help: { ...TYPOGRAPHY.bodySmall },
+});

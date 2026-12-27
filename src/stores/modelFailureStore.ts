@@ -17,6 +17,8 @@ export interface ModelFailure {
   severity: ModelFailureSeverity;
   title: string;
   message: string;
+  /** The chat this failure belongs to; the card shows it only while that chat is open. Unset = every chat. */
+  conversationId?: string | null;
   /** When set, the card shows a Retry button that runs this. */
   onRetry?: () => void;
   /** Insufficient-memory failure → the card adds "close other apps to free RAM". */
@@ -28,6 +30,8 @@ export interface ModelFailure {
   /** When set (and `overridable`), the card shows a "Load Anyway" button that runs
    *  this — re-attempts the load forcing past the budget ({ override: true }). */
   onLoadAnyway?: () => void;
+  /** Optional secondary action for recovery cases (for example change model or context before retrying). */
+  onReconfigure?: () => void;
 }
 
 interface ModelFailureState {

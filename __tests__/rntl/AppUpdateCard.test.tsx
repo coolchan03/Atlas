@@ -4,6 +4,7 @@ import { render, fireEvent, waitFor } from '@testing-library/react-native';
 const mockInstall = jest.fn(async () => 'started');
 jest.mock('../../src/services/appUpdate', () => ({
   installedBuild: () => 143,
+  platformUpdateAvailable: () => false,
   checkForUpdate: jest.fn(async () => ({ current: 143, update: { build: 144, tag: 'atlas-144', name: 'Atlas build 144', apkUrl: 'u', size: 258_000_000, notes: 'What is new' } })),
   downloadAndInstall: (...a: unknown[]) => (mockInstall as any)(...a),
   UpdateCancelled: class UpdateCancelled extends Error {},
@@ -18,6 +19,13 @@ it('says a newer build is published and downloads and installs it on one tap', a
   fireEvent.press(view.getByTestId('app-update-install'));
   await waitFor(() => expect(mockInstall).toHaveBeenCalled());
   expect((mockInstall.mock.calls[0] as any)[0].build).toBe(144);
+});
+
+it('shows the Windows release name without a fake size when the release gives none', async () => {
+  const { checkForUpdate } = require('../../src/services/appUpdate');
+  (checkForUpdate as jest.Mock).mockResolvedValueOnce({ current: null, update: { build: 0, tag: '0.0.274', name: 'Atlantis 0.0.274', apkUrl: '', size: 0, notes: '' } });
+  const view = render(<AppUpdateCard />);
+  await waitFor(() => expect(view.getByTestId('app-update-status').props.children).toBe('Atlantis 0.0.274 is available.'));
 });
 
 it('shows what is new only when asked', async () => {

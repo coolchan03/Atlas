@@ -82,7 +82,11 @@ export async function braveSearch(query: string): Promise<SearchResult[]> {
         'Accept': 'text/html',
       },
     });
-    return parseBraveResults(await response.text());
+    const html = await response.text();
+    if (response.ok === false) throw new Error(`Brave search blocked the request (HTTP ${response.status})`);
+    // A captcha page has no results: say so, so the caller can fall back to another engine.
+    if (/<title>[^<]*captcha/i.test(html)) throw new Error('Brave search blocked the request (captcha)');
+    return parseBraveResults(html);
   } finally {
     clearTimeout(timeout);
   }

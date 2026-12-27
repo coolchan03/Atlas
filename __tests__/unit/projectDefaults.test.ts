@@ -31,7 +31,9 @@ describe('project defaults, in the app', () => {
     const agentId = useAgentStore.getState().agents[0].id;
     useProjectStore.setState({ projects: [project('p', { defaultAgentId: agentId }), project('q', {})] });
     const inP = useChatStore.getState().createConversation('m', undefined, 'p');
+    useChatStore.getState().addMessage(inP, { role: 'user', content: 'in p' });
     const inQ = useChatStore.getState().createConversation('m', undefined, 'q');
+    useChatStore.getState().addMessage(inQ, { role: 'user', content: 'in q' });
     const loose = useChatStore.getState().createConversation('m');
     const byId = (id: string) => useChatStore.getState().conversations.find((c: any) => c.id === id);
     expect(byId(inP).agentId).toBe(agentId);

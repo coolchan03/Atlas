@@ -3,7 +3,8 @@ import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'reac
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
-import { SPACING, TYPOGRAPHY } from '../constants';
+import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 
 export interface RowAction { id: string; label: string; icon: string; destructive?: boolean; onPress: () => void }
 
@@ -59,11 +60,11 @@ export function SwipeRow({ actions, title, onPress, children, testID }: { action
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'stretch' },
-  action: { minWidth: 72, paddingHorizontal: SPACING.md, alignItems: 'center', justifyContent: 'center', gap: SPACING.xs },
+  action: { minWidth: 76, paddingHorizontal: SPACING.md, alignItems: 'center', justifyContent: 'center', gap: SPACING.xs },
   actionText: { ...TYPOGRAPHY.meta },
   backdrop: { flex: 1, justifyContent: 'flex-end' },
   sheet: { padding: SPACING.lg, paddingBottom: SPACING.xl, borderTopLeftRadius: SPACING.lg, borderTopRightRadius: SPACING.lg, gap: SPACING.xs },
   title: { ...TYPOGRAPHY.body, marginBottom: SPACING.sm },
-  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.md },
-  sheetText: { ...TYPOGRAPHY.body },
+  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: SIZES.touchTarget + 8, paddingVertical: SPACING.md, paddingHorizontal: SPACING.xs },
+  sheetText: { ...TYPOGRAPHY.body, fontSize: FONT_SIZE.subtitle },
 });

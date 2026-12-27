@@ -588,7 +588,7 @@ describe('initContextWithFallback — HTP device stripping and timeout', () => {
   const { initLlama } = require('llama.rn');
   const mockedInitLlama = initLlama as jest.MockedFunction<typeof initLlama>;
 
-  const baseParams = { model: '/model.gguf', devices: ['HTP0'] };
+  const baseParams = { model: '/model.gguf', devices: ['HTP*'] };
 
   it('passes devices to initLlama on the first (GPU/HTP) attempt', async () => {
     const mockCtx = { gpu: true, release: jest.fn() };
@@ -598,7 +598,7 @@ describe('initContextWithFallback — HTP device stripping and timeout', () => {
 
     // A GPU/HTP load also gets a progress callback, so a slow load can be told apart from a hung one.
     expect(mockedInitLlama).toHaveBeenCalledWith(
-      expect.objectContaining({ devices: ['HTP0'], n_gpu_layers: 99 }), expect.any(Function),
+      expect.objectContaining({ devices: ['HTP*'], n_gpu_layers: 99 }), expect.any(Function),
     );
   });
 
@@ -641,7 +641,7 @@ describe('initContextWithFallback — HTP device stripping and timeout', () => {
   });
 
   // HTP is currently disabled via HTP_ENABLED feature flag
-  it('logs backend=HTP when devices contains HTP0', async () => {
+  it('logs backend=HTP when devices contains HTP*', async () => {
     const mockCtx = { gpu: true, release: jest.fn() };
     mockedInitLlama.mockResolvedValueOnce(mockCtx as any);
     const logger = require('../../../src/utils/logger').default;

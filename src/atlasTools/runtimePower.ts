@@ -21,6 +21,7 @@ const labelFor = (): string => {
   if (has('image-generation')) return 'Generating an image locally';
   if (has('text-model-load')) return 'Loading a local AI model';
   if (has('learning')) return 'Learning in the background';
+  if (has('feature-review')) return 'Running the overnight review';
   return 'Generating a local AI response';
 };
 

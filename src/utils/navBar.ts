@@ -1,4 +1,12 @@
-import { isScreenShown } from '../platform/featureSupport';
+import { currentTarget, featureAvailability } from '../platform/featureSupport';
+import { resolveAction } from '../platform/dependencyGraph';
+
+/** Pure static readiness check for bar items; keeping it here avoids a store/readiness import cycle. */
+function barScreenAllowed(screen: string): boolean {
+  const target = currentTarget();
+  if (!featureAvailability(screen, target).available) return false;
+  return resolveAction(screen, 'open', { target }).allowed;
+}
 
 /**
  * The customizable bottom bar. Every destination is always registered as a tab route (so
@@ -153,8 +161,12 @@ export const isNavCustomized = (setting?: NavBarSetting): boolean => !!(setting?
  * navigation in use (five on a phone's bottom bar with Settings inside More; up to eight on a rail or sidebar).
  */
 export function resolveShellNav(setting: NavBarSetting | undefined, destinations: string[]): ResolvedNavBar {
-  // Screens this build does not have (the Compass on Windows) are never offered in the bar (device feedback row 27).
-  const offered = (id: NavItemId) => { const target = navItem(id).target; return !target || isScreenShown(target); };
+  // Screens this build cannot open now (the Compass on Windows, an undeclared screen) are never offered in the bar
+  // (device feedback row 27, audit A01). Readiness includes the screen's own requirements and the open action.
+  const offered = (id: NavItemId) => {
+    const item = navItem(id);
+    return barScreenAllowed(item.target ?? item.route);
+  };
   // A sidebar or rail holds more than a phone's bottom bar, so a customised bar there may keep that many.
   if (isNavCustomized(setting)) {
     const r = resolveNavBar(setting, navLimit(destinations));

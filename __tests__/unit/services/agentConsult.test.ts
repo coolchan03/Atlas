@@ -40,6 +40,12 @@ describe('agent consults', () => {
     expect(specialistRelevant('what time is it')).toBe(false);
   });
 
+  it('auto-routes a fitting regular-chat question to ask_specialist, even with other tools off', () => {
+    const { routeSpecialists } = require('../../../src/services/tools/specialistRouting');
+    expect(routeSpecialists('how long do I roast a chicken', [])).toEqual(['ask_specialist']);
+    expect(routeSpecialists('hello there', [])).toEqual([]);
+  });
+
   it('asks first, then gives the specialist only the question, in its own voice', async () => {
     const alert = answerAlert('Ask');
     const out = await consultSpecialist({ question: 'How long do I roast a 2 kg chicken?' });

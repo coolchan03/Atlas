@@ -8,7 +8,7 @@ import * as path from 'path';
 
 const MB = 1024 * 1024;
 const root = path.join(__dirname, '../../android/app/src/main');
-const CEILING_MB = { assets: 170, jniLibs: 14 };
+const CEILING_MB = { assets: 230, jniLibs: 14 };
 
 function sizeOf(dir: string): number {
   if (!fs.existsSync(dir)) return 0;

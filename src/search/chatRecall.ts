@@ -31,7 +31,7 @@ function scoreChat(c: Chat, words: string[]): RecallHit | null {
     const hits = words.filter((w) => low.includes(w));
     if (!hits.length) continue;
     hits.forEach((w) => found.add(w));
-    candidates.push({ hits: hits.length, text: `${m.role === 'user' ? 'You' : 'Atlantis'}: ${excerpt(m.content, low.indexOf(hits[0]))}` });
+    candidates.push({ hits: hits.length, text: `${m.role === 'user' ? 'You' : 'Shelly'}: ${excerpt(m.content, low.indexOf(hits[0]))}` });
   }
   const inTitle = words.filter((w) => norm(c.title).includes(w)).length;
   if (found.size + inTitle < Math.min(2, words.length)) return null;

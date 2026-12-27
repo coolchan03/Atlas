@@ -15,7 +15,7 @@ import { ChatFileImportSection } from '../components/settings/ChatFileImportSect
 import { CompactLongChatsSection } from '../components/settings/CompactLongChatsSection';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
-import { TYPOGRAPHY, SPACING } from '../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { whatToTry } from '../utils/whatToTry';
 import { getSlot, SLOTS } from '../bootstrap/slotRegistry';
 import { scrim } from '../design/hues';
@@ -75,7 +75,7 @@ export const BackupScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.backButton} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{'Backup & sync'}</Text>
@@ -217,13 +217,13 @@ export const BackupScreen: React.FC = () => {
             <Text style={styles.backupTitle}>Which project?</Text>
             <ScrollView style={styles.projectList}>
               {exportableProjects().map((p) => (
-                <TouchableOpacity key={p.id} style={styles.navItem} accessibilityLabel={`Back up ${p.name}`}
+                <TouchableOpacity key={p.id} style={styles.navItem} accessibilityRole="button" accessibilityLabel={`Back up ${p.name}`}
                   onPress={() => { setPickingProject(false); setProjectId(p.id); setBackupPassword(''); setBackupPasswordAction('exportProject'); }}>
                   <View style={styles.navItemContent}><Text style={styles.navItemTitle}>{p.name}</Text></View>
                 </TouchableOpacity>
               ))}
             </ScrollView>
-            <TouchableOpacity onPress={() => setPickingProject(false)}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setPickingProject(false)} accessibilityRole="button" accessibilityLabel="Cancel" style={styles.modalButton}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -233,12 +233,12 @@ export const BackupScreen: React.FC = () => {
           <View style={styles.backupSheet}>
             <Text style={styles.backupTitle}>{backupPasswordAction === 'export' || backupPasswordAction === 'exportProject' ? 'Protect your backup' : backupPasswordAction === 'check' ? 'Password to check the backup' : 'Unlock encrypted backup'}</Text>
             <Text style={{ color: colors.textSecondary }}>Use a password of at least 12 characters and keep it safe. Encrypted backups include chats (PIN-locked chats stay locked), project knowledge-base files and searchable text (up to 25 MB of project files), agents and settings. Protected projects are included only if they are unlocked when you back up: they stay sealed with their own PIN and open on a new phone with that PIN. Locked protected projects and downloaded models are not included. Restoring never deletes a protected project or locked chat that is only on this phone.</Text>
-            <TextInput placeholder="Backup password" placeholderTextColor={colors.textMuted} secureTextEntry value={backupPassword} onChangeText={setBackupPassword} autoCapitalize="none" autoCorrect={false} style={styles.backupInput} />
+            <TextInput placeholder="Backup password" placeholderTextColor={colors.textMuted} secureTextEntry value={backupPassword} onChangeText={setBackupPassword} autoCapitalize="none" autoCorrect={false} style={styles.backupInput} accessibilityLabel="Backup password" />
             <View style={styles.backupActions}>
-              <TouchableOpacity disabled={backupBusy} onPress={() => { setBackupPassword(''); setBackupPasswordAction(null); }}>
+              <TouchableOpacity disabled={backupBusy} onPress={() => { setBackupPassword(''); setBackupPasswordAction(null); }} accessibilityRole="button" accessibilityLabel="Cancel" style={styles.modalButton}>
                 <Text style={{ color: colors.text }}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity disabled={backupBusy} onPress={runEncryptedBackup}>
+              <TouchableOpacity disabled={backupBusy} onPress={runEncryptedBackup} accessibilityRole="button" accessibilityLabel={backupBusy ? 'Working' : 'Continue'} accessibilityState={{ busy: backupBusy, disabled: backupBusy }} style={styles.modalButton}>
                 <Text style={styles.backupContinueLabel}>{backupBusy ? 'Working…' : 'Continue'}</Text>
               </TouchableOpacity>
             </View>
@@ -256,7 +256,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, minHeight: 60,
     borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface,
   },
-  backButton: { width: 36, padding: SPACING.xs },
+  backButton: { width: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerTitle: { ...TYPOGRAPHY.h2, color: colors.text },
   content: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: SPACING.xxl },
   navSection: { backgroundColor: colors.surface, borderRadius: 8, marginBottom: SPACING.lg, overflow: 'hidden' as const },
@@ -269,10 +269,11 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   backupBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: scrim(0.55) },
   backupSheet: { backgroundColor: colors.surface, borderRadius: 14, padding: 20, gap: 14 },
   projectList: { maxHeight: 320 },
-  backupTitle: { color: colors.text, fontSize: 18, fontWeight: '600' as const },
+  backupTitle: { color: colors.text, fontSize: FONT_SIZE.title, fontWeight: '400' as const },
   backupInput: { color: colors.text, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 8 },
-  backupActions: { flexDirection: 'row' as const, justifyContent: 'flex-end' as const, gap: 18 },
-  backupContinueLabel: { color: colors.primary, fontWeight: '600' as const },
+  backupActions: { flexDirection: 'row' as const, justifyContent: 'flex-end' as const, alignItems: 'center' as const, gap: 12 },
+  modalButton: { minHeight: 44, minWidth: 44, paddingHorizontal: SPACING.sm, alignItems: 'center' as const, justifyContent: 'center' as const },
+  backupContinueLabel: { color: colors.primary, fontWeight: '400' as const },
   twoPane: { flexDirection: 'row' as const, gap: 16 },
   paneHalf: { flex: 1 },
 });

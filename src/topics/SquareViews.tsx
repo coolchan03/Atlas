@@ -29,6 +29,7 @@ import { definedTermsIn, type TermEntry } from './termIndex';
 import { alsoIn } from './bookLinks';
 import { bookLabel } from './chapters';
 import { HUE } from '../design/hues';
+import { FONT_SIZE } from '../constants';
 
 type Of<K extends SquareContent['kind']> = Extract<SquareContent, { kind: K }>;
 interface ViewProps<K extends SquareContent['kind']> { content: Of<K>; onDone: (stars: 1 | 2 | 3, missed?: number[]) => void }
@@ -37,9 +38,9 @@ function useText() {
   const { colors } = useTheme();
   return {
     colors,
-    body: { color: colors.text, fontSize: 16, lineHeight: 24 },
-    meta: { color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
-    head: { color: colors.text, fontSize: 18, marginTop: 8 },
+    body: { color: colors.text, fontSize: FONT_SIZE.subtitle, lineHeight: 24 },
+    meta: { color: colors.textSecondary, fontSize: FONT_SIZE.body, lineHeight: 20 },
+    head: { color: colors.text, fontSize: FONT_SIZE.title, marginTop: 8 },
     card: { borderColor: colors.border, backgroundColor: colors.surface },
   };
 }
@@ -648,11 +649,11 @@ const styles = StyleSheet.create({
   step: { borderWidth: 1, borderRadius: 10, padding: 12 },
   input: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 120, textAlignVertical: 'top' },
   shortInput: { minHeight: 70 },
-  code: { fontFamily: 'monospace', fontSize: 14 },
+  code: { fontFamily: 'monospace', fontSize: FONT_SIZE.body },
   tableRow: { flexDirection: 'row', gap: 6, alignItems: 'center' },
   cell: { flex: 1, minWidth: 0, paddingVertical: 6 },
   headCell: { fontWeight: '400', textTransform: 'uppercase' },
   blank: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 4 },
   chipsRow: { gap: 6 },
-  numberInput: { borderWidth: 1, borderRadius: 8, padding: 10, fontSize: 18 },
+  numberInput: { borderWidth: 1, borderRadius: 8, padding: 10, fontSize: FONT_SIZE.title },
 });

@@ -13,6 +13,8 @@ export interface PhonePlace {
   tab?: string;
   /** A full-screen route in the root stack. */
   screen?: string;
+  /** Starting values for the screen (for example the open Models hub tab). */
+  params?: object;
   /** The bar item this place is, when it can be on the bar; it is left out of More while it is. */
   navId?: NavItemId;
 }
@@ -22,19 +24,23 @@ export const PHONE_PLACES: PhonePlace[] = [
   { id: 'chats', navId: 'chats', tab: 'ChatsTab', icon: 'message-circle', title: 'Chats', description: 'All conversations' },
   { id: 'projects', navId: 'workspace', tab: 'ProjectsTab', icon: 'folder', title: 'Projects', description: 'Chats, files and instructions grouped by topic' },
   { id: 'agents', navId: 'agents', tab: 'AgentsTab', icon: 'users', title: 'Agents', description: 'Your agents, pals and the Atlas emergency agent' },
-  { id: 'tools', navId: 'tools', tab: 'ToolsTab', icon: 'tool', title: 'Tools and widgets', description: 'Widgets, offline tools and what the model may use' },
+  { id: 'tools', navId: 'tools', tab: 'ToolsTab', icon: 'tool', title: 'Tools library', description: 'Mini apps, AI tools, skills and agents' },
   { id: 'artifacts', navId: 'artifacts', screen: 'Artifacts', icon: 'layers', title: 'Artifacts', description: 'Documents, code and widgets you made' },
   { id: 'tasks', navId: 'tasks', screen: 'TaskCenter', icon: 'check-square', title: 'Tasks', description: 'Scheduled and long-running tasks' },
-  { id: 'documents', screen: 'PhoneDocuments', icon: 'file-text', title: 'Documents', description: 'Project documents, and asking about a file' },
+  { id: 'documents', screen: 'DocumentsData', icon: 'file-text', title: 'Documents & data', description: 'Project documents, document tools, CSV editor and previews' },
+  { id: 'files-folders', screen: 'FilesFolders', icon: 'folder', title: 'Files & folders', description: 'Files helper and folder helper' },
+  { id: 'learning-memory', screen: 'LearningMemory', icon: 'book-open', title: 'Learning & memory', description: 'AI learning history, Teach the AI and learned facts' },
+  { id: 'connections', screen: 'ConnectionsAutomation', icon: 'plug', title: 'Connections & automation', description: 'MCP servers, APIs and hooks' },
+  { id: 'learn', screen: 'Learn', icon: 'book', title: 'Learn', description: 'Study planner, exam prep, tutor and travel languages' },
   { id: 'models', navId: 'models', tab: 'ModelsTab', icon: 'cpu', title: 'Models', description: 'Download and choose models' },
-  { id: 'model-manager', screen: 'ModelManager', icon: 'sliders', title: 'Model manager', description: 'Which models are loaded, and freeing up space' },
-  { id: 'knowledge', screen: 'MemoryCenter', icon: 'database', title: 'Memory and knowledge', description: 'What the assistant remembers and your notes' },
+  { id: 'model-manager', screen: 'ModelHub', params: { tab: 'installed' }, icon: 'cpu', title: 'Installed models', description: 'Load, unload, test and change the tool budget in the Models hub' },
+  { id: 'knowledge', screen: 'KnowledgeLibrary', icon: 'database', title: 'Knowledge & library', description: 'Your notes, saved facts, knowledge base and offline books' },
+  { id: 'sync-conflicts', screen: 'SyncConflict', icon: 'git-merge', title: 'Sync conflicts', description: 'Compare two versions and choose what to keep' },
 ];
 
 export const PHONE_SETTINGS: PhonePlace[] = [
+  // Appearance and Diagnostics live inside Settings, so More keeps one Settings entry instead of listing them again.
   { id: 'settings', navId: 'settings', tab: 'SettingsTab', icon: 'settings', title: 'Settings', description: 'Appearance, models, privacy and more' },
-  { id: 'appearance', screen: 'Appearance', icon: 'droplet', title: 'Appearance', description: 'Theme, chat look and layout' },
-  { id: 'diagnostics', screen: 'SelfCheck', icon: 'activity', title: 'Diagnostics', description: 'Check that everything works' },
 ];
 
 /** The places not already one tap away on the bar. */

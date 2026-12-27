@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "reviewedAt": "2026-12-25",
+  "reviewBy": "2027-03-31",
+  "policy": "High and critical advisories need an exact package, severity and environment exception with a rationale, owner and expiry. Moderate and low advisories are reported but do not block. Expired or unmatched exceptions fail or warn in scripts/security/security-gate.cjs.",
+  "exceptions": [
+    {
+      "id": "prod-css-select-high",
+      "packages": ["css-select"],
+      "severity": "high",
+      "environment": "production",
+      "rationale": "No fixed release is available for the current lockfile. css-select is transitive through node-html-parser (HTML reads) and react-native-svg; npm offers no fix, and a css-select major bump also requires a tested react-native-svg upgrade and native Android/Windows rebuild.",
+      "mitigation": "Untrusted HTML is bounded before parsing by src/utils/boundedHtml.ts (size, depth, element count, tag length). read_url and external history import cap response sizes. User-supplied CSS selectors are not evaluated by the app.",
+      "owner": "Atlantis maintainers",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "prod-domutils-high",
+      "packages": ["domutils"],
+      "severity": "high",
+      "environment": "production",
+      "rationale": "Transitive through css-select; no fixed release is available from the current lockfile. Deeply nested or wide documents can cause high CPU use or stack overflow in domutils helpers. The advisory is reachable only when HTML is parsed.",
+      "mitigation": "Same bounded HTML path as css-select (src/utils/boundedHtml.ts) runs before parsing for read_url and external history import; trust boundaries reject scripts/styles/comments and cap nesting and element counts.",
+      "owner": "Atlantis maintainers",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "dev-eslint-plugin-react-compiler-high",
+      "packages": ["eslint-plugin-react-compiler"],
+      "severity": "high",
+      "environment": "development",
+      "rationale": "Development-only direct dependency (pulled into zod and zod-validation-error). npm's offered fix is a major downgrade to 0.0.0, which removes the lint plugin rather than patching it. The package is not in the shipped Android, Windows or web bundles.",
+      "mitigation": "npm audit --omit=dev excludes it. ESLint runs only on developer machines and CI; review a fixed plugin release before shipping any change. No untrusted input reaches this plugin in the app.",
+      "owner": "Atlantis maintainers",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "dev-zod-high",
+      "packages": ["zod"],
+      "severity": "high",
+      "environment": "development",
+      "rationale": "Transitive development dependency of eslint-plugin-react-compiler. Not part of the shipped production dependency graph. Only the plugin downgrade to 0.0.0 is offered, which is not a useful remediation.",
+      "mitigation": "Excluded by npm audit --omit=dev; used only inside the development lint toolchain. Re-evaluate on a fixed eslint-plugin-react-compiler release.",
+      "owner": "Atlantis maintainers",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "dev-zod-validation-error-high",
+      "packages": ["zod-validation-error"],
+      "severity": "high",
+      "environment": "development",
+      "rationale": "Transitive development dependency of eslint-plugin-react-compiler through zod. Not shipped in any app bundle; npm offers only the unhelpful plugin downgrade to 0.0.0.",
+      "mitigation": "Excluded by npm audit --omit=dev; development lint toolchain only. Remove when the plugin ships a fixed dependency range.",
+      "owner": "Atlantis maintainers",
+      "expires": "2027-03-31"
+    }
+  ]
+}

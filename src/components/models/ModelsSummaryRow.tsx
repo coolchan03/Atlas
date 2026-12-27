@@ -4,7 +4,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { useTheme, useThemedStyles } from '../../theme';
 import type { ThemeColors, ThemeShadows } from '../../theme';
-import { TYPOGRAPHY, SPACING } from '../../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../../constants';
 import type { ModelRowType } from './ModelsManagerSheet';
 
 type Props = {
@@ -101,6 +101,6 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   // Numeral to the right of the icon+label. Thin (weight 200) and only modestly
   // larger than the icon so it reads as a quiet secondary count, not a loud hero —
   // matches the restrained terminal look. lineHeight spans the stack for centering.
-  count: { ...TYPOGRAPHY.display, fontSize: 18, lineHeight: 34, color: colors.textMuted },
+  count: { ...TYPOGRAPHY.display, fontSize: FONT_SIZE.title, lineHeight: 34, color: colors.textMuted },
   countActive: { color: colors.primary },
 });

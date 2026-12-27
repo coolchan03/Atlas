@@ -13,7 +13,7 @@ export interface FallbackFacts {
   attemptedGpuLayers: number;
 }
 
-const ACCELERATOR: Record<string, string> = { opencl: 'The GPU (OpenCL)', htp: 'The NPU', vulkan: 'The GPU (Vulkan)', metal: 'The GPU (Metal)' };
+const ACCELERATOR: Record<string, string> = { opencl: 'The GPU (OpenCL)', htp: 'The NPU', vulkan: 'The GPU', metal: 'The GPU (Metal)' };
 
 export function loadFallbackNotes(f: FallbackFacts): string[] {
   const notes: string[] = [];

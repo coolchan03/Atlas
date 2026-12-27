@@ -164,15 +164,46 @@ describe('ChatsListScreen', () => {
       expect(getByText('Chats')).toBeTruthy();
     });
 
-    it('renders the New button', () => {
-      const { getByText } = render(<ChatsListScreen />);
-      expect(getByText('New')).toBeTruthy();
+    it('renders the floating New chat button and a header New chat action', () => {
+      const { getByTestId, getAllByLabelText, queryByText } = render(<ChatsListScreen />);
+      const fab = getByTestId('new-chat-fab');
+      const flat = require('react-native').StyleSheet.flatten(fab.props.style);
+      expect(fab).toBeTruthy();
+      expect(flat.position).toBe('relative');
+      expect(flat.width).toBe(56);
+      expect(flat.height).toBe(56);
+      expect(getByTestId('chats-new-chat-header')).toBeTruthy();
+      expect(getAllByLabelText('New chat').length).toBe(2);
+      expect(queryByText('New')).toBeNull();
+    });
+
+    it('keeps the header New chat action in empty, populated and search states, and opens the model picker without models', () => {
+      const view = render(<ChatsListScreen />);
+      fireEvent.press(view.getByTestId('chats-new-chat-header'));
+      expect(view.getByText('Select Model')).toBeTruthy();
+      view.unmount();
+
+      const model = createDownloadedModel();
+      useAppStore.setState({ downloadedModels: [model], activeModelId: model.id });
+      useChatStore.setState({ conversations: [createConversation({ title: 'Existing chat' })] });
+      const withChats = render(<ChatsListScreen />);
+      fireEvent.press(withChats.getByLabelText('Search chats'));
+      fireEvent.press(withChats.getByTestId('chats-new-chat-header'));
+      expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
+    });
+
+    it('hides the floating New chat button while picking chats for a bulk action', () => {
+      useChatStore.setState({ conversations: [createConversation({ title: 'First chat' })] });
+      const view = render(<ChatsListScreen />);
+      expect(view.getByTestId('new-chat-fab')).toBeTruthy();
+      fireEvent(view.getByTestId('conversation-item-0'), 'longPress');
+      expect(view.queryByTestId('new-chat-fab')).toBeNull();
     });
 
     it('enables New when downloadable models exist but none are loaded', () => {
       useAppStore.setState({ downloadedModels: [createDownloadedModel()], activeModelId: null, downloadedImageModels: [], activeImageModelId: null });
-      const { getByText } = render(<ChatsListScreen />);
-      fireEvent.press(getByText('New'));
+      const { getByText, getByTestId } = render(<ChatsListScreen />);
+      fireEvent.press(getByTestId('new-chat-fab'));
       expect(getByText('Select Model')).toBeTruthy();
     });
   });
@@ -209,8 +240,8 @@ describe('ChatsListScreen', () => {
 
     it('shows New button flow when only image models are available', () => {
       useAppStore.setState({ downloadedModels: [], activeModelId: null, downloadedImageModels: [createONNXImageModel()], activeImageModelId: null });
-      const { getByText } = render(<ChatsListScreen />);
-      fireEvent.press(getByText('New'));
+      const { getByText, getByTestId } = render(<ChatsListScreen />);
+      fireEvent.press(getByTestId('new-chat-fab'));
       expect(getByText('Select Model')).toBeTruthy();
     });
 
@@ -361,9 +392,9 @@ describe('ChatsListScreen', () => {
       const model = createDownloadedModel();
       useAppStore.setState({ downloadedModels: [model], activeModelId: model.id });
       jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-      const { getByText } = render(<ChatsListScreen />);
+      const { getByTestId } = render(<ChatsListScreen />);
       const alertSpy = jest.spyOn(require('react-native').Alert, 'alert');
-      fireEvent.press(getByText('New'));
+      fireEvent.press(getByTestId('new-chat-fab'));
 
       expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
       expect(alertSpy).not.toHaveBeenCalled(); // No Regular/Private startup dialog.
@@ -371,8 +402,8 @@ describe('ChatsListScreen', () => {
     });
 
     it('does not navigate when New is pressed and no models downloaded', () => {
-      const { getByText } = render(<ChatsListScreen />);
-      fireEvent.press(getByText('New'));
+      const { getByTestId } = render(<ChatsListScreen />);
+      fireEvent.press(getByTestId('new-chat-fab'));
 
       expect(mockNavigate).not.toHaveBeenCalled();
     });
@@ -546,7 +577,7 @@ describe('ChatsListScreen search filters', () => {
     fireEvent.press(getByLabelText('Search chats'));
 
     fireEvent.press(getByTestId('chat-filter-project-p1'));
-    fireEvent.press(getByTestId('project-chat-folder-p1'));
+    fireEvent.press(getByTestId('project-chat-folder-expand-p1'));
     expect(getByText('Trip notes')).toBeTruthy();
     expect(queryByText('Plain question')).toBeNull();
     fireEvent.press(getByTestId('chat-filter-project-p1'));
@@ -573,5 +604,46 @@ describe('ChatsListScreen search filters', () => {
 
     expect(getByText('Plain question')).toBeTruthy();
     expect(getByText('Trip notes')).toBeTruthy();
+  });
+});
+
+describe('project folders in the chat list', () => {
+  beforeEach(() => {
+    resetStores();
+    jest.clearAllMocks();
+    useProjectStore.setState({ projects: [
+      { ...createProject({ id: 'pw', name: 'My novel' }), kind: 'writing' },
+      { ...createProject({ id: 'ps', name: 'Biology' }), kind: 'school' },
+      { ...createProject({ id: 'pb', name: 'Shop' }), kind: 'business' },
+    ] as any });
+    useChatStore.setState({ conversations: [
+      createConversation({ id: 'c1', title: 'Chapter talk', projectId: 'pw' }),
+      createConversation({ id: 'c2', title: 'Homework', projectId: 'ps' }),
+      createConversation({ id: 'c3', title: 'Clients', projectId: 'pb' }),
+    ] });
+    useChatPrefs.setState({ hideLockedChats: false } as any);
+  });
+
+  it('opens the project window when a project row is tapped', () => {
+    const { getByTestId } = render(<ChatsListScreen />);
+    fireEvent.press(getByTestId('project-chat-folder-pw'));
+    expect(mockNavigate).toHaveBeenCalledWith('ProjectDetail', { projectId: 'pw' });
+  });
+
+  it('shows the project type icon on each folder row, with a book for Writing', () => {
+    const { getByTestId } = render(<ChatsListScreen />);
+    expect(getByTestId('project-chat-folder-icon-pw').props.name).toBe('book');
+    expect(getByTestId('project-chat-folder-icon-ps').props.name).toBe('book-open');
+    expect(getByTestId('project-chat-folder-icon-pb').props.name).toBe('trending-up');
+  });
+
+  it('shows and hides the chats inside a project with the chevron button, without leaving the list', () => {
+    const { getByTestId, queryByText, getByText } = render(<ChatsListScreen />);
+    expect(queryByText('Chapter talk')).toBeNull();
+    fireEvent.press(getByTestId('project-chat-folder-expand-pw'));
+    expect(getByText('Chapter talk')).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    fireEvent.press(getByTestId('project-chat-folder-expand-pw'));
+    expect(queryByText('Chapter talk')).toBeNull();
   });
 });

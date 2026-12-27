@@ -4,6 +4,8 @@ export interface HFImageModel {
   displayName: string;
   backend: 'mnn' | 'qnn' | 'sdcpp';
   variant?: string;
+  /** QNN model architecture: SD 1.5 (512px) or SDXL (1024px). Defaults to sd15. */
+  family?: 'sd15' | 'sdxl';
   /** sd.cpp checkpoints (the Windows app's catalog): the architecture and variant of the weights. */
   nativeImageFamily?: 'sd15' | 'sdxl' | 'flux' | 'z_image' | 'anima' | 'chroma';
   nativeImageVariant?: 'base' | 'turbo';
@@ -23,12 +25,14 @@ interface HFTreeEntry {
 const REPOS = {
   mnn: 'xororz/sd-mnn',
   qnn: 'xororz/sd-qnn',
+  sdxl: 'xororz/sdxl-qnn',
 } as const;
 
 const VARIANT_LABELS: Record<string, string> = {
   min: 'For non-flagship Snapdragon chips',
   '8gen1': 'For Snapdragon 8 Gen 1',
   '8gen2': 'For Snapdragon 8 Gen 2/3/4/5',
+  '8gen3': 'SDXL for Snapdragon 8 Gen 3 or newer',
 };
 
 const cache = new Map<string, { models: HFImageModel[]; timestamp: number }>();
@@ -40,23 +44,28 @@ function insertSpaces(name: string): string {
   return name.replaceAll(/([a-z\d])([A-Z])/g, '$1 $2');
 }
 
-function parseFileName(fileName: string, backend: 'mnn' | 'qnn'): Omit<HFImageModel, 'downloadUrl' | 'size' | 'repo'> | null {
+function parseFileName(fileName: string, backend: 'mnn' | 'qnn', family: 'sd15' | 'sdxl' = 'sd15'): Omit<HFImageModel, 'downloadUrl' | 'size' | 'repo'> | null {
   if (!fileName.endsWith('.zip')) return null;
 
   const baseName = fileName.replace('.zip', '');
 
   if (backend === 'qnn') {
-    // NPU: e.g. "AnythingV5_qnn2.28_8gen2.zip"
+    // NPU: e.g. "AnythingV5_qnn2.28_8gen2.zip" or "dreamshaper_qnn2.28_8gen3.zip" (SDXL)
     const match = baseName.match(/^(.+?)_qnn[\d.]+_(.+)$/);
     if (!match) return null;
     const [, name, variant] = match;
     const displayVariant = variant === 'min' ? 'non-flagship' : variant;
     return {
-      id: `${name.toLowerCase()}_npu_${variant}`,
+      id: family === 'sdxl'
+        ? `${name.toLowerCase()}_npu_sdxl_${variant}`
+        : `${name.toLowerCase()}_npu_${variant}`,
       name,
-      displayName: `${insertSpaces(name)} (NPU ${displayVariant})`,
+      displayName: family === 'sdxl'
+        ? `${insertSpaces(name)} (NPU SDXL ${variant})`
+        : `${insertSpaces(name)} (NPU ${displayVariant})`,
       backend: 'qnn',
       variant,
+      family,
       fileName,
     };
   }
@@ -86,9 +95,11 @@ export async function fetchAvailableModels(forceRefresh = false, opts?: { skipQn
   if (!forceRefresh && cached && Date.now() - cached.timestamp < CACHE_TTL) {
     return cached.models;
   }
-  const [mnnFiles, qnnFiles] = await Promise.all([
+  const [mnnFiles, qnnFiles, sdxlFiles] = await Promise.all([
     fetchRepoFiles(REPOS.mnn),
     fetchQnn ? fetchRepoFiles(REPOS.qnn) : Promise.resolve([] as HFTreeEntry[]),
+    // Keep the SD 1.5 list working when the SDXL repo cannot be read.
+    fetchQnn ? fetchRepoFiles(REPOS.sdxl).catch(() => [] as HFTreeEntry[]) : Promise.resolve([] as HFTreeEntry[]),
   ]);
 
   const models: HFImageModel[] = [];
@@ -114,6 +125,18 @@ export async function fetchAvailableModels(forceRefresh = false, opts?: { skipQn
       downloadUrl: `https://huggingface.co/${REPOS.qnn}/resolve/main/${entry.path}`,
       size: entry.lfs?.size ?? entry.size,
       repo: REPOS.qnn,
+    });
+  }
+
+  for (const entry of sdxlFiles) {
+    if (entry.type !== 'file') continue;
+    const parsed = parseFileName(entry.path, 'qnn', 'sdxl');
+    if (!parsed) continue;
+    models.push({
+      ...parsed,
+      downloadUrl: `https://huggingface.co/${REPOS.sdxl}/resolve/main/${entry.path}`,
+      size: entry.lfs?.size ?? entry.size,
+      repo: REPOS.sdxl,
     });
   }
 

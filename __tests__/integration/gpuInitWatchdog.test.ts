@@ -47,7 +47,7 @@ it('says the weights stalled, and where, when the percentage stops moving', asyn
   await tick(5_000); t.pending[0].onProgress!(63);
   await tick(46_000);
   const error = (await failure) as Error;
-  expect(error.message).toMatch(/GPU\/NPU initialization failed: GPU context init timed out after 45000ms/);
+  expect(error.message).toMatch(/Acceleration initialization failed: GPU context init timed out after 45000ms/);
   expect(error.message).toMatch(/weights stopped loading at 63%/);
 });
 

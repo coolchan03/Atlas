@@ -1,8 +1,12 @@
 /**
- * Business leads from public sources only: Reddit's public search listing and Craigslist search pages.
+ * Business and job leads from public sources only: Reddit's public search listing, Craigslist search pages,
+ * Hacker News, Remotive job listings and public search results from social sites (Facebook, LinkedIn and others).
  * No login, no posting, no contact. This file builds the search addresses and reads the results into leads
  * with the source shown. Fetching happens in the caller, so the parts here stay pure and testable.
  */
+
+export type LeadSource = 'reddit' | 'craigslist' | 'hackernews' | 'remotive' | 'web';
+export type LeadAccessScope = 'public-only';
 
 export interface Lead {
   id: string;
@@ -10,9 +14,11 @@ export interface Lead {
   /** Where the post is, so the person can open it themselves. */
   url: string;
   /** Which public source it came from, shown next to the lead. */
-  source: 'reddit' | 'craigslist';
-  /** Where it was posted: a subreddit name, or a Craigslist area. */
+  source: LeadSource;
+  /** Where it was posted: a subreddit name, a Craigslist area, a company or a social site name. */
   place: string;
+  /** A short piece of the public post that matched, when the source gives one. */
+  snippet?: string;
   postedAt?: number;
 }
 
@@ -23,6 +29,28 @@ export function redditSearchUrl(query: string): string {
 export function craigslistSearchUrl(area: string, query: string): string {
   return `https://${area}.craigslist.org/search/sss?query=${encodeURIComponent(query)}&sort=date`;
 }
+
+export function hackerNewsSearchUrl(query: string): string {
+  return `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(query)}&tags=(story,comment)&hitsPerPage=20`;
+}
+
+export function remotiveSearchUrl(query: string): string {
+  return `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(query)}&limit=20`;
+}
+
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#x27': "'", nbsp: ' ', apos: "'" } as Record<string, string>;
+
+/** Plain text from a small HTML fragment, with common entities decoded. */
+export function plainText(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&(amp|lt|gt|quot|#39|#x27|nbsp|apos);/g, (_, code: string) => NAMED[code] ?? ' ')
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const clip = (text: string, n = 240): string => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
 
 interface RedditChild { data?: { id?: string; title?: string; permalink?: string; subreddit?: string; created_utc?: number } }
 
@@ -60,8 +88,121 @@ export function leadsFromCraigslist(html: string, area: string): Lead[] {
   return leads;
 }
 
-/** Drops duplicates by id, keeps the first, and keeps the list in the order it was read. */
+interface HnHit { objectID?: string; title?: string | null; story_title?: string | null; comment_text?: string | null; created_at_i?: number }
+
+/** Reads Hacker News search hits (stories and comments). Each links to the discussion on Hacker News. */
+export function leadsFromHackerNews(json: unknown): Lead[] {
+  const hits = (json as { hits?: HnHit[] } | null)?.hits ?? [];
+  const leads: Lead[] = [];
+  for (const hit of hits) {
+    if (!hit?.objectID) continue;
+    const text = hit.comment_text ? plainText(hit.comment_text) : '';
+    const heading = hit.title ? plainText(hit.title) : (hit.story_title ? plainText(hit.story_title) : '');
+    const title = heading || clip(text, 100);
+    if (!title) continue;
+    leads.push({
+      id: `hackernews-${hit.objectID}`,
+      title,
+      url: `https://news.ycombinator.com/item?id=${hit.objectID}`,
+      source: 'hackernews',
+      place: 'Hacker News',
+      ...(text ? { snippet: clip(text) } : {}),
+      postedAt: hit.created_at_i ? hit.created_at_i * 1000 : undefined,
+    });
+  }
+  return leads;
+}
+
+interface RemotiveJob { id?: number; title?: string; company_name?: string; url?: string; candidate_required_location?: string; publication_date?: string }
+
+/** Reads Remotive's public remote job list. Jobs without a title or link are skipped. */
+export function leadsFromRemotive(json: unknown): Lead[] {
+  const jobs = (json as { jobs?: RemotiveJob[] } | null)?.jobs ?? [];
+  const leads: Lead[] = [];
+  for (const job of jobs) {
+    if (!job?.id || !job.title || !job.url) continue;
+    const company = job.company_name?.trim() || 'Remotive';
+    const location = job.candidate_required_location?.trim() ?? '';
+    const posted = job.publication_date ? Date.parse(job.publication_date) : NaN;
+    leads.push({
+      id: `remotive-${job.id}`,
+      title: job.title,
+      url: job.url,
+      source: 'remotive',
+      place: company,
+      snippet: clip([company, location].filter(Boolean).join(' · ')),
+      ...(Number.isNaN(posted) ? {} : { postedAt: posted }),
+    });
+  }
+  return leads;
+}
+
+const PLATFORMS: Array<[RegExp, string]> = [
+  [/(^|\.)facebook\.com$/i, 'Facebook'],
+  [/(^|\.)reddit\.com$/i, 'Reddit'],
+  [/(^|\.)linkedin\.com$/i, 'LinkedIn'],
+  [/(^|\.)nextdoor\.com$/i, 'Nextdoor'],
+  [/(^|\.)(x|twitter)\.com$/i, 'X'],
+  [/(^|\.)indeed\.com$/i, 'Indeed'],
+];
+
+/** The social or job site a result comes from, when it is one of the public platforms this app reads. */
+export function platformOf(url: string): string | null {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+    return PLATFORMS.find(([re]) => re.test(host))?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function urlId(url: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < url.length; i += 1) hash = Math.imul(hash ^ url.charCodeAt(i), 16777619) >>> 0;
+  return hash.toString(36);
+}
+
+export interface WebHit { title?: string; snippet?: string; url?: string }
+
+/** Turns public web search results from known social or job sites into leads. Results from other sites are skipped. */
+export function leadsFromWebResults(results: WebHit[], platforms?: readonly string[]): Lead[] {
+  const leads: Lead[] = [];
+  for (const result of results) {
+    const url = result.url?.trim() ?? '';
+    if (!url) continue;
+    const place = platformOf(url);
+    if (!place || (platforms && !platforms.includes(place))) continue;
+    const title = (result.title?.trim() || url).slice(0, 160);
+    const snippet = clip((result.snippet ?? '').trim());
+    leads.push({
+      id: `web-${urlId(url)}`,
+      title,
+      url,
+      source: 'web',
+      place,
+      ...(snippet ? { snippet } : {}),
+    });
+  }
+  return leads;
+}
+
+/** Stable key for a lead page: ignores scheme, www, tracking query words, hash and a trailing slash, but keeps identifying query words such as id or v. */
+export function leadPageKey(url: string): string {
+  const clean = String(url ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/#.*$/, '');
+  const [base, query = ''] = clean.split('?');
+  const kept = query.split('&').filter((part) => part && !/^(utm_[^=]*|fbclid|gclid|mc_[^=]*|ref|source|si)=/.test(part)).join('&');
+  return (kept ? `${base}?${kept}` : base).replace(/\/+$/, '');
+}
+
+/** Drops duplicates by id or normalized page address, keeps the first and the original order. */
 export function uniqueLeads(leads: Lead[]): Lead[] {
-  const seen = new Set<string>();
-  return leads.filter((l) => (seen.has(l.id) ? false : (seen.add(l.id), true)));
+  const seenIds = new Set<string>();
+  const seenUrls = new Set<string>();
+  return leads.filter((l) => {
+    const url = leadPageKey(l.url);
+    if (seenIds.has(l.id) || (url && seenUrls.has(url))) return false;
+    seenIds.add(l.id);
+    if (url) seenUrls.add(url);
+    return true;
+  });
 }

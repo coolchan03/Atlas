@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '../theme';
+import { useTheme, useThemedStyles } from '../theme';
+import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { MemoryManager } from '../components/MemoryManager';
@@ -20,6 +21,7 @@ import { forgetEverythingAboutMe, forgetSummary, whatWouldBeForgotten } from '..
  */
 export const AboutYouScreen: React.FC = () => {
   const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const about = useAboutMe(st => st.about);
   const setAbout = useAboutMe(st => st.setField);
   const settings = useAppStore(s => s.settings);
@@ -37,7 +39,7 @@ export const AboutYouScreen: React.FC = () => {
   ]);
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="about-you-screen">
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="about-you-screen">
       <ScreenHeader title="About you" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.note}>Every chat knows this, so you do not have to repeat it. Fill in only what you want; each box is optional.</Text>
@@ -65,10 +67,15 @@ export const AboutYouScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
+const createStyles = (colors: ThemeColors) => ({
+  container: { flex: 1, backgroundColor: colors.background },
   content: { padding: SPACING.lg, paddingBottom: SPACING.xxl * 2, gap: SPACING.sm },
-  label: { ...TYPOGRAPHY.label, marginTop: SPACING.md, marginBottom: SPACING.sm, textTransform: 'uppercase' },
-  note: { ...TYPOGRAPHY.bodySmall },
-  input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, padding: SPACING.md, minHeight: 44, textAlignVertical: 'top' },
+  label: { ...TYPOGRAPHY.label, color: colors.textSecondary, marginTop: SPACING.md, marginBottom: SPACING.sm, textTransform: 'uppercase' as const },
+  note: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
+  input: {
+    ...TYPOGRAPHY.body, color: colors.text, backgroundColor: colors.surface,
+    borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.md,
+    minHeight: 44, textAlignVertical: 'top' as const,
+  },
 });
+

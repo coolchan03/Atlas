@@ -1,6 +1,7 @@
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { HUE } from '../design/hues';
+import { SIZES } from '../design/tokens';
 
 export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   container: {
@@ -42,5 +43,12 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   headerClose: {
     ...TYPOGRAPHY.body,
     color: colors.primary,
+  },
+  headerCloseButton: {
+    minWidth: SIZES.touchTarget + 8,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: SPACING.sm,
   },
 });

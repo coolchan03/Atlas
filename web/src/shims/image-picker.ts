@@ -5,6 +5,13 @@ export interface Asset { uri?: string; fileName?: string; type?: string; fileSiz
 export interface ImagePickerResponse { didCancel?: boolean; errorCode?: string; errorMessage?: string; assets?: Asset[] }
 interface Opts { mediaType?: 'photo' | 'video' | 'mixed'; quality?: number; maxWidth?: number; maxHeight?: number; selectionLimit?: number; includeBase64?: boolean; cameraType?: 'back' | 'front' }
 
+/** Bytes to base64 in chunks: spreading a whole photo into one call overflows the stack on most phones. */
+export function bytesToBase64(bytes: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
 async function dims(url: string): Promise<{ width: number; height: number }> {
   return new Promise((res) => {
     const img = new Image();
@@ -25,7 +32,7 @@ async function run(opts: Opts, capture?: 'environment' | 'user'): Promise<ImageP
       const d = p.type?.startsWith('image/') ? await dims(url) : { width: 0, height: 0 };
       URL.revokeObjectURL(url);
       let base64: string | undefined;
-      if (opts.includeBase64) base64 = btoa(String.fromCharCode(...new Uint8Array(await file.arrayBuffer())));
+      if (opts.includeBase64) base64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
       assets.push({ uri: p.uri, fileName: p.name, type: p.type ?? undefined, fileSize: p.size, ...d, base64 });
     }
     return { assets };

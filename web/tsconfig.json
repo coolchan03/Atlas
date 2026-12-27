@@ -22,6 +22,12 @@
     "paths": {
       "@atlas-web/requireInterop": [
         "./src/shims/requireInterop.ts"
+      ],
+      "react-native-fs": [
+        "./src/shims/react-native-fs.ts"
+      ],
+      "@dr.pogodin/react-native-fs": [
+        "./src/shims/react-native-fs.ts"
       ]
     }
   },

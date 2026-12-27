@@ -99,5 +99,5 @@ async function createDocument(args: Record<string, unknown>, conversationId?: st
   const title = String(args.title ?? 'Document').trim() || 'Document';
   const requestedPath = typeof args.path === 'string' && args.path.trim() ? args.path : `${title}.${ext}`;
   const path = await pathForChat(requestedPath, conversationId);
-  return require('./officeCreate').runOfficeCreateTool(names[format], { ...args, path });
+  return require('./officeCreate').runOfficeCreateTool(names[format], { ...args, path }, conversationId);
 }

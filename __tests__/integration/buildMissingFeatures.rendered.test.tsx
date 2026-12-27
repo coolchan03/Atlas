@@ -15,7 +15,7 @@ it('a 32-bit ARM build says which features it lacks, in the version card, on the
   const { llmService } = require('../../src/services/llm');
 
   const card = rtl.render(React.createElement(BuildFeaturesCard));
-  expect(card.getByTestId('build-abi').props.children.join('')).toMatch(/Built for 32-bit ARM \(armeabi-v7a\)\. 6 features are not in this version\./);
+  expect(card.getByTestId('build-abi').props.children.join('')).toMatch(/Built for 32-bit ARM \(armeabi-v7a\)\. 5 features are not in this version\./);
   expect(card.getByText('On-device AI models: not in this version')).toBeTruthy();
   expect(card.getByText('Offline transcription (Whisper)')).toBeTruthy(); // present, so no "missing"
   expect(card.queryByText(/Offline transcription \(Whisper\): not in this version/)).toBeNull();
@@ -34,7 +34,8 @@ it('a 32-bit ARM build says which features it lacks, in the version card, on the
   const backends = rtl.render(React.createElement(BackendSelector));
   expect(backends.getByText('NPU (missing)')).toBeTruthy();
   expect(backends.getByText('OpenCL (missing)')).toBeTruthy();
-  expect(backends.getByText('Vulkan (missing)')).toBeTruthy();
+  expect(backends.queryByText('Vulkan (missing)')).toBeNull();
+  expect(backends.queryByText('Vulkan')).toBeNull();
   expect(backends.getByText('CPU only')).toBeTruthy();
   expect(backends.getByTestId('backend-htp-button').props.accessibilityState?.disabled ?? backends.getByTestId('backend-htp-button').props.disabled).toBeTruthy();
 

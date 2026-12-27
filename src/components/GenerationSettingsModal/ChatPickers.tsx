@@ -9,6 +9,7 @@ import { useVoiceProfiles } from '../../atlasVoice/profiles';
 import { CHAT_TONES, type ChatTonePreset } from '../../services/chatTone';
 import type { Conversation } from '../../types';
 import { whatToTry } from '../../utils/whatToTry';
+import { FONT_SIZE } from '../../constants';
 
 type Option = { id: string; label: string };
 
@@ -63,7 +64,7 @@ const makeStyles = (colors: ThemeColors) => {
     chipRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, marginTop: 8, gap: 8 },
     chip: { ...chip, backgroundColor: colors.background },
     chipOn: { ...chip, backgroundColor: colors.primary },
-    chipText: { color: colors.text, fontSize: 13 },
-    chipTextOn: { color: colors.background, fontSize: 13 },
+    chipText: { color: colors.text, fontSize: FONT_SIZE.compact },
+    chipTextOn: { color: colors.background, fontSize: FONT_SIZE.compact },
   };
 };

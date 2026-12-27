@@ -14,6 +14,7 @@ import { getMmProjFileSize } from '../../../utils/modelHelpers';
 import { DownloadedModel, ONNXImageModel, RemoteModel } from '../../../types';
 import { ModelPickerType, LoadingState } from '../hooks/useHomeScreen';
 import { useRemoteServerStore } from '../../../stores';
+import { FONT_SIZE } from '../../../constants';
 
 type Props = {
   pickerType: ModelPickerType;
@@ -301,7 +302,7 @@ const TRANSPARENT = 'transparent' as const;
 
 const localStyles = StyleSheet.create({
   highlightBorder: { borderWidth: 2, borderRadius: 10 },
-  highlightHint: { fontSize: 11, fontStyle: 'italic', paddingHorizontal: 12, paddingBottom: 4 },
+  highlightHint: { fontSize: FONT_SIZE.caption, fontStyle: 'italic', paddingHorizontal: 12, paddingBottom: 4 },
   actionRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   actionRowButton: { flex: 1 },
   iconOnlyButton: { flex: 1 },

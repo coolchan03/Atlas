@@ -63,6 +63,7 @@ describe('Tool Registry', () => {
           name: 'calculator',
           description: 'Evaluate math expressions',
           parameters: {
+            additionalProperties: false,
             type: 'object',
             properties: {
               expression: {
@@ -103,12 +104,12 @@ describe('Tool Registry', () => {
     it('includes enum values when present in parameters', () => {
       const schema = getToolsAsOpenAISchema(['get_device_info']);
 
-      const infoType = schema[0].function.parameters.properties.info_type;
-      expect(infoType.enum).toEqual(['battery', 'storage', 'memory', 'all']);
+      const infoType = schema[0].function.parameters.properties?.info_type;
+      expect(infoType?.enum).toEqual(['battery', 'storage', 'memory', 'all']);
 
       // Tools without enums should not have the enum key
       const calcSchema = getToolsAsOpenAISchema(['calculator']);
-      const expressionProp = calcSchema[0].function.parameters.properties.expression;
+      const expressionProp = calcSchema[0].function.parameters.properties?.expression;
       expect(expressionProp).not.toHaveProperty('enum');
     });
   });

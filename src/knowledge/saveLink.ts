@@ -26,7 +26,7 @@ interface SaveDeps {
 
 const defaultDeps = (): SaveDeps => ({
   offGrid: () => (require('../atlasTools/offGridState') as typeof import('../atlasTools/offGridState')).offGridOn(),
-  read: (url, max) => (require('../services/tools/handlers') as typeof import('../services/tools/handlers')).readPage(url, max),
+  read: (url, max) => (require('../services/tools/webPageReader') as typeof import('../services/tools/webPageReader')).readPageForTool(url, max),
   save: (p) => (require('../services/rag') as typeof import('../services/rag')).ragService.saveProjectNote({ ...p, mode: 'replace' }),
 });
 

@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { useAppStore } from '../../../src/stores/appStore';
 import { resetStores, setupWithActiveModel } from '../../utils/testHelpers';
@@ -243,6 +243,21 @@ describe('AppNavigator', () => {
       useAppStore.setState({ settings: { ...useAppStore.getState().settings, navBar: { labels: false } } });
       const { queryByText } = renderAppNavigator();
       expect(queryByText('Projects')).toBeNull();
+    });
+  });
+
+  describe('floating New chat button', () => {
+    it('stays anchored on phone pages except Chats, and starts a new chat', async () => {
+      mockShellSize.width = 390;
+      const view = renderAppNavigator();
+      fireEvent.press(view.getByTestId('projects-tab'));
+      await waitFor(() => expect(view.getByTestId('global-new-chat-fab')).toBeTruthy());
+      fireEvent.press(view.getByTestId('chats-tab'));
+      await waitFor(() => expect(view.queryByTestId('global-new-chat-fab')).toBeNull());
+      fireEvent.press(view.getByTestId('projects-tab'));
+      await waitFor(() => expect(view.getByTestId('global-new-chat-fab')).toBeTruthy());
+      fireEvent.press(view.getByTestId('global-new-chat-fab'));
+      expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
     });
   });
 

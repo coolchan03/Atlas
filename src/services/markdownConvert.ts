@@ -7,9 +7,13 @@ import { logIgnored } from '../utils/logIgnored';
  */
 
 const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', hellip: '…', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“' };
-const decodeEntities = (s: string): string => s
-  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+// A malformed numeric entity (too large, zero or a lone surrogate) must not throw from String.fromCodePoint:
+// keep the text as written, so one bad entity does not stop a whole page or document from opening.
+const entityChar = (n: number, raw: string): string =>
+  Number.isFinite(n) && n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : raw;
+export const decodeEntities = (s: string): string => s
+  .replace(/&#x([0-9a-f]+);/gi, (m, h) => entityChar(parseInt(h, 16), m))
+  .replace(/&#(\d+);/g, (m, d) => entityChar(Number(d), m))
   .replace(/&([a-z]+);/gi, (m, n) => ENT[n.toLowerCase()] ?? m);
 
 const squeeze = (s: string) => s.replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();

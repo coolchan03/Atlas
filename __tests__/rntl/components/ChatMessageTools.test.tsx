@@ -70,9 +70,13 @@ describe('ChatMessage — Tool message rendering', () => {
       expect(getByText('Calculated')).toBeTruthy();
     });
 
-    it('shows duration when generationTimeMs is set', () => {
-      const { getByText } = renderToolResult('web_search', 'Result data', { generationTimeMs: 350 });
-      expect(getByText(/350ms/)).toBeTruthy();
+    it('shows duration only when AI usage details are on', () => {
+      const message = makeMessage({ role: 'tool', content: 'Result data', toolName: 'web_search', generationTimeMs: 350 });
+      const hidden = render(<ChatMessage message={message} />);
+      expect(hidden.queryByText(/350ms/)).toBeNull();
+      hidden.unmount();
+      const shown = render(<ChatMessage message={message} showGenerationDetails={true} />);
+      expect(shown.getByText(/350ms/)).toBeTruthy();
     });
 
     it('does not show duration when generationTimeMs is not set', () => {

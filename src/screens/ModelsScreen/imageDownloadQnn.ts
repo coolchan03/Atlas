@@ -3,12 +3,18 @@ import { ImageModelDescriptor, ImageDownloadDeps } from './types';
 
 export function getQnnWarningMessage(
   modelInfo: ImageModelDescriptor,
-  socInfo: { hasNPU: boolean; qnnVariant?: string },
+  socInfo: { hasNPU: boolean; qnnVariant?: string; qnnSdxlCapable?: boolean },
 ): string | null {
   if (!socInfo.hasNPU) {
     return 'NPU models require a Qualcomm Snapdragon processor. ' +
       'Your device does not have a compatible NPU and this model will not work. ' +
       'Consider downloading a CPU model instead.';
+  }
+  const isSdxl = modelInfo.family === 'sdxl' || modelInfo.variant === '8gen3';
+  if (isSdxl) {
+    if (socInfo.qnnSdxlCapable) return null;
+    return 'This image model is SDXL and needs a Snapdragon 8 Gen 3 or newer NPU. ' +
+      'Your device cannot run this variant. Choose an SD 1.5 NPU model (8gen2, 8gen1 or min), or use a GPU (MNN) model.';
   }
   if (!modelInfo.variant || !socInfo.qnnVariant) return null;
 

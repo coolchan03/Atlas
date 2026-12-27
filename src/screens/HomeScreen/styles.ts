@@ -1,5 +1,5 @@
 import type { ThemeColors, ThemeShadows } from '../../theme';
-import { TYPOGRAPHY, SPACING } from '../../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../../constants';
 import { scrim } from '../../design/hues';
 const createLayoutStyles = (colors: ThemeColors) => ({
   container: {
@@ -36,6 +36,43 @@ const createLayoutStyles = (colors: ThemeColors) => ({
   title: {
     ...TYPOGRAPHY.h2,
     color: colors.text,
+  },
+  headerButton: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  agentModeCard: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    padding: 14,
+    marginBottom: 16,
+  },
+  agentModeIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: colors.surfaceLight,
+  },
+  agentModeBody: {
+    flex: 1,
+  },
+  agentModeTitle: {
+    ...TYPOGRAPHY.h3,
+    color: colors.text,
+  },
+  agentModeText: {
+    ...TYPOGRAPHY.bodySmall,
+    color: colors.textSecondary,
+    marginTop: 2,
   },
 });
 const createModelCardStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
@@ -106,9 +143,9 @@ const createModelCardStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     backgroundColor: colors.surface,
   },
   ejectAllText: {
-    fontSize: 14,
+    fontSize: FONT_SIZE.body,
     color: colors.error,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
   },
   newChatButton: {
     marginBottom: 20,
@@ -130,7 +167,7 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   galleryCardTitle: {
     ...TYPOGRAPHY.body,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     color: colors.text,
   },
   galleryCardMeta: {
@@ -155,7 +192,7 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   desktopCardTitle: {
     ...TYPOGRAPHY.body,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     color: colors.text,
     flex: 1,
   },
@@ -188,7 +225,7 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   desktopCardCtaText: {
     ...TYPOGRAPHY.bodySmall,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     color: colors.primary,
   },
   desktopCardCopy: {
@@ -346,8 +383,8 @@ const createPickerStyles = (colors: ThemeColors) => ({
   },
   pickerItemName: {
     ...TYPOGRAPHY.body,
-    fontSize: 15,
-    fontWeight: '500' as const,
+    fontSize: FONT_SIZE.bodyLarge,
+    fontWeight: '400' as const,
     color: colors.text,
   },
   pickerItemMeta: {

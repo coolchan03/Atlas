@@ -101,8 +101,9 @@ it('the Call tile lets you call a chosen agent, with a chosen model and project 
   expect(useAtlasVoiceStore.getState().handsFree).toBe(true);
   expect(useCallPrefs.getState().last).toMatchObject({ agentId: therapist.id, modelId: 'm2', projectId: project.id }); // remembered for next time
 
-  // The next time, one tap calls the same agent again.
+  // The next time, one tap calls the same agent again. Give the first call a message so it is not an empty chat.
   expect(view.getByText('Call Therapist again')).toBeTruthy();
+  useChatStore.getState().addMessage(chat!.id, { role: 'user', content: 'Hello' });
   const before = useChatStore.getState().conversations.length;
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('call-again')); });
   await rtl.waitFor(() => expect(useChatStore.getState().conversations.length).toBe(before + 1));
@@ -128,6 +129,7 @@ it('home can hold several call buttons, each with its own agent, model, project 
   const therapist = useAgentStore.getState().agents.find((a: { name: string }) => a.name === 'Therapist');
   const jake = useAgentStore.getState().agents.find((a: { name: string }) => a.name.startsWith('Jake'));
   const past = useChatStore.getState().createConversation('m1', 'Monday session', project.id);
+  useChatStore.getState().addMessage(past, { role: 'user', content: 'How was Monday?' });
   const { useHomeShortcuts: shortcutsStore } = require('../../../src/screens/HomeScreen/homeShortcutStore');
   let ids: string[] = [];
   rtl.act(() => {

@@ -23,6 +23,9 @@ describe('the music widget on Home', () => {
   it('opens the studio when nothing is saved, and when the open button is pressed', async () => {
     const { press, openStudio, view } = await setup({ tracks: 0 });
     expect(view.getByText(/0 saved tracks/)).toBeTruthy();
+    expect(view.getByTestId('home-music-song-catalog')).toHaveTextContent(/sample local catalog, five tracks/i);
+    expect(view.getByTestId('home-music-song-catalog')).toHaveTextContent(/CC0/);
+    expect(view.getByTestId('home-music-song-catalog')).toHaveTextContent(/not saved or uploaded/i);
     await press('widget-music-toggle');
     expect(openStudio).toHaveBeenCalledTimes(1);
     await press('widget-music-open');

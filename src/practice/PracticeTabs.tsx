@@ -1,5 +1,6 @@
 /** The practice screen's other tabs: deadlines across clients, the setup checklist, the pricing helper, and finding clients. */
 import React, { useState } from 'react';
+import { LeadsCard } from '../leads/LeadsCard';
 import { Clipboard, Linking, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
@@ -108,6 +109,7 @@ export const FindClientsTab: React.FC<{ projectId?: string }> = ({ projectId }) 
       <Text style={styles.text} testID="practice-pipeline">{`${counts.lead} leads, ${counts.proposal} proposals out, ${counts.active} clients.`}</Text>
       <Text style={styles.label}>Who you want as clients</Text>
       <TextInput value={idealClient} onChangeText={(t) => set({ idealClient: t.slice(0, 1000) }, projectId)} multiline placeholder="For example: restaurants and food trucks in Austin with under 20 staff, behind on their books" style={[styles.input, styles.multi]} accessibilityLabel="Ideal client" testID="practice-ideal" />
+      <LeadsCard kind="clients" projectId={projectId} defaultQuery={idealClient} />
       {leads.length === 0 ? <Text style={styles.meta}>Add people as leads on the Clients tab, with a note on what you know about them, to draft a first message.</Text> : null}
       {leads.map((l) => (
         <View key={l.id} style={styles.item}>

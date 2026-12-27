@@ -48,8 +48,12 @@ const HEADING_SIZE: Record<number, number> = { 1: 36, 2: 30, 3: 26 };
 export function paragraphFor(line: string, style: DocumentStyle = 'plain'): string {
   const look = DOCUMENT_LOOKS[style];
   const body = { font: look.font };
-  const heading = /^(#{1,3})\s+(.*)$/.exec(line);
-  if (heading) return para(inline(heading[2], { ...body, bold: true, size: HEADING_SIZE[heading[1].length], color: look.headingColor }), '<w:spacing w:before="240" w:after="80"/>');
+  if (/^\s*-{3,}\s*$/.test(line)) return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+  const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+  if (heading) {
+    const level = Math.min(3, heading[1].length);
+    return para(inline(heading[2], { ...body, bold: true, size: HEADING_SIZE[level], color: look.headingColor }), '<w:spacing w:before="240" w:after="80"/>');
+  }
   const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
   if (bullet) return para(run({ ...body, text: '• ' }) + inline(bullet[1], body), '<w:ind w:left="540" w:hanging="270"/>');
   const numbered = /^\s*(\d{1,3})[.)]\s+(.*)$/.exec(line);
@@ -68,7 +72,12 @@ export function docxParts(title: string, markdown: string, style: DocumentStyle 
   const look = DOCUMENT_LOOKS[style];
   const rule = look.ruleColor ? `<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="${look.ruleColor}"/></w:pBdr><w:spacing w:after="240"/>` : '';
   const titleBlock = para(run({ text: title || 'Atlantis', bold: true, size: 44, font: look.font, color: look.titleColor }), rule);
-  const body = [titleBlock, ...markdown.split('\n').map((line) => paragraphFor(line, style))].filter(Boolean).join('');
+  const lines = markdown.split('\n');
+  // A leading H1 that repeats the document title would otherwise appear twice.
+  const first = lines.findIndex((line) => line.trim() !== '');
+  const firstHeading = first >= 0 ? /^#\s+(.+?)\s*#*\s*$/.exec(lines[first].trim()) : null;
+  if (firstHeading && firstHeading[1].trim().toLowerCase() === (title || '').trim().toLowerCase()) lines.splice(first, 1);
+  const body = [titleBlock, ...lines.map((line) => paragraphFor(line, style))].filter(Boolean).join('');
   return {
     '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
     '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',

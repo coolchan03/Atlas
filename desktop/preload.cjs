@@ -14,6 +14,7 @@ ipcRenderer.on('nearby:message', (_e, m) => { for (const cb of listeners.get('ne
 ipcRenderer.on('ext:event', (_e, ev) => { for (const cb of listeners.get('ext:event') || []) cb(ev); });
 ipcRenderer.on('shell:data', (_e, id, chunk) => { for (const cb of listeners.get('shell:data') || []) cb(id, chunk); });
 ipcRenderer.on('llama:progress', (_e, id, pct) => { for (const cb of listeners.get('llama:progress') || []) cb(id, pct); });
+ipcRenderer.on('app:update-progress', (_e, fraction) => { for (const cb of listeners.get('app:update-progress') || []) cb(fraction); });
 // Files opened before the page has registered a listener (a double click that launched the app) are kept and delivered later.
 const waitingOpen = [];
 ipcRenderer.on('app:open-file', (_e, p) => {
@@ -29,6 +30,22 @@ ipcRenderer.on('app:menu-action', (_e, action) => {
   if (typeof action === 'string' && /^[a-zA-Z]+$/.test(action)) {
     for (const cb of listeners.get('app:menu-action') || []) cb(action);
   }
+});
+// A request from the local API server (another program on this PC). The page answers it by id.
+ipcRenderer.on('api:request', (_e, message) => {
+  if (!message) return;
+  const id = String(message.id || '');
+  const cbs = listeners.get('api:request');
+  if (!cbs || !cbs.size) {
+    // No page handler is registered yet: answer at once instead of leaving the API client waiting.
+    ipcRenderer.send('api:respond', id, { error: 'Atlantis is not ready to answer API requests yet. Open the app and try again.' });
+    return;
+  }
+  const helpers = {
+    sendToken: (token) => { if (typeof token === 'string' && token) ipcRenderer.send('api:token', id, token); },
+    respond: (result) => ipcRenderer.send('api:respond', id, result || {}),
+  };
+  for (const cb of cbs) cb(message, helpers);
 });
 const on = (ev, cb) => {
   if (!listeners.has(ev)) listeners.set(ev, new Set());
@@ -61,18 +78,18 @@ contextBridge.exposeInMainWorld('atlasHost', {
   saveFile: (req) => inv('dialog:save', req),
   showItemInFolder: (p) => inv('shell:showItem', p),
   openExternal: (url) => inv('shell:openExternal', url),
-  shell: { run: (req) => inv('shell:run', req), start: (req) => inv('shell:start', req), stop: (id) => inv('shell:stop', id), onData: (cb) => on('shell:data', cb) },
+  shell: { run: (req) => inv('shell:run', req), start: (req) => inv('shell:start', req), stop: (id) => inv('shell:stop', id), onData: (cb) => on('shell:data', cb), env: true },
   pickFolder: () => inv('dev:pickFolder'),
   grantFolder: (dir) => inv('dev:grantFolder', dir),
   db: { pick: () => inv('db:pick'), schema: (file) => inv('db:schema', file), preview: (file, table, page) => inv('db:preview', file, table, page), query: (file, sql, page) => inv('db:query', file, sql, page), change: (file, sql) => inv('db:change', file, sql) },
-  voice: { start: (req) => inv('voice:start', req), request: (req) => inv('voice:request', req), stop: () => inv('voice:stop') },
+  voice: { start: (req) => inv('voice:start', req), request: (req) => inv('voice:request', req), stop: () => inv('voice:stop'), install: () => inv('voice:install'), status: () => inv('voice:status') },
   secrets: { get: (k) => inv('secrets:get', k), set: (k, v) => inv('secrets:set', k, v), remove: (k) => inv('secrets:remove', k) },
   llama: {
     capabilities: () => inv('llama:capabilities'), start: (o) => inv('llama:start', o), stop: (id) => inv('llama:stop', id),
     memory: () => inv('llama:memory'),
     onProgress: (cb) => on('llama:progress', cb),
   },
-  ocr: { available: ipcRenderer.sendSync('ocr:available'), read: (uris, opts) => inv('ocr:read', uris, opts) },
+  ocr: { available: ipcRenderer.sendSync('ocr:available'), probe: (opts) => inv('ocr:probe', opts), read: (uris, opts) => inv('ocr:read', uris, opts), readDataUrl: (dataUrl) => inv('browser:ocr', dataUrl) },
   image: {
     available: ipcRenderer.sendSync('image:available'),
     probe: (api) => inv('image:probe', api), status: () => inv('image:status'), cancel: () => inv('image:cancel'),
@@ -89,6 +106,7 @@ contextBridge.exposeInMainWorld('atlasHost', {
   powerSaveBlocker: (on_) => inv('power:block', on_),
   notify: (title, body) => inv('notify', title, body),
   initialUrl: ipcRenderer.sendSync('app:initial-url'),
+  version: ipcRenderer.sendSync('app:version'),
   onOpenUrl: (cb) => { const off = on('app:open-url', cb); for (const u of waitingUrls.splice(0)) cb(u); return off; },
   onMenuAction: (cb) => on('app:menu-action', cb),
   setBusy: (on_) => inv('app:busy', !!on_),
@@ -97,5 +115,11 @@ contextBridge.exposeInMainWorld('atlasHost', {
   window: { minimize: () => inv('win:minimize'), toggleMaximize: () => inv('win:maximize'), close: () => inv('win:close'), setTitleBar: (c) => inv('win:titlebar', c) },
   // Screen control, local SearXNG and the VS Code link (lib/extras.cjs): ext('screen:look', req) and so on.
   ext: (name, req) => inv(`ext:${name}`, req), onExtEvent: (cb) => on('ext:event', cb),
-  update: { check: () => inv('update:check'), install: () => inv('update:install') },
+  // Native approval grants (lib/grants.cjs). The main process shows its own Windows dialog; the page cannot mint a grant.
+  grants: { request: (req) => inv('grant:request', req) },
+  update: { check: () => inv('update:check'), install: () => inv('update:install'), onProgress: (cb) => on('app:update-progress', cb) },
+  api: {
+    status: () => inv('api:status'), start: () => inv('api:start'), stop: () => inv('api:stop'),
+    onRequest: (cb) => on('api:request', cb),
+  },
 });

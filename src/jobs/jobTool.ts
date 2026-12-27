@@ -2,6 +2,7 @@
 import type { ToolDefinition } from '../services/tools/types';
 import { JOB_STAGES, followUpsDue, isOpen, jobLine, newJob, type Job, type JobStage } from './jobs';
 import { MAX_JOBS, useJobs } from './jobStore';
+import { JOB_FLOW_STEPS, advanceJobFlow, hasSubmissionEvidence, jobFlowSummary, type JobFlowStep } from './jobFlow';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const when = (v: unknown): number | undefined => {
@@ -20,9 +21,22 @@ export function findJob(jobs: Job[], name: string): Job | null {
 
 function jobAction(action: string, args: Record<string, unknown>, job: Job): string {
   const store = useJobs.getState();
+  if (action === 'flow') return jobFlowSummary(job);
+  if (action === 'application_step') {
+    const step = str(args.step) as JobFlowStep;
+    if (!JOB_FLOW_STEPS.some((item) => item.id === step)) throw new Error(`step must be one of ${JOB_FLOW_STEPS.map((item) => item.id).join(', ')}`);
+    const outcome = advanceJobFlow(job, step, { note: str(args.note), confirmation: str(args.confirmation) });
+    if (outcome.ok) store.update(job.id, {
+      application: outcome.job.application, stage: outcome.job.stage, appliedAt: outcome.job.appliedAt, followUpAt: outcome.job.followUpAt,
+    });
+    return outcome.message;
+  }
   if (action === 'stage') {
     const stage = str(args.stage).toLowerCase() as JobStage;
     if (!JOB_STAGES.some((s) => s.id === stage)) throw new Error(`stage must be one of ${JOB_STAGES.map((s) => s.id).join(', ')}`);
+    if (stage === 'applied' && !hasSubmissionEvidence(job)) {
+      throw new Error('Moving to applied needs a recorded submission with a real confirmation identifier. After the person submits in the browser, use application_step with step submitted and the confirmation from the site. Atlantis does not submit applications by itself.');
+    }
     store.stage(job.id, stage);
     return `Moved ${job.title} at ${job.company} to ${stage}.`;
   }
@@ -42,7 +56,12 @@ function jobAction(action: string, args: Record<string, unknown>, job: Job): str
     if (!str(args.note).trim()) throw new Error('Say what to note.');
     store.update(job.id, { notes: `${job.notes}\n${str(args.note)}`.trim().slice(0, 4000) }); return `Note added to ${job.company}.`;
   }
-  if (action === 'show') return [jobLine(job), job.notes, job.companyBrief ? `Company brief:\n${job.companyBrief}` : '', `Posting:\n${job.posting.slice(0, 3000)}`].filter(Boolean).join('\n\n');
+  if (action === 'show') return [
+    jobLine(job), jobFlowSummary(job), job.link ? `Link: ${job.link}` : '', job.notes,
+    job.coverLetter ? `Cover letter:\n${job.coverLetter}` : '',
+    job.companyBrief ? `Company brief:\n${job.companyBrief}` : '',
+    `Posting:\n${job.posting.slice(0, 3000)}`,
+  ].filter(Boolean).join('\n\n');
   throw new Error(`Unknown action: ${action}`);
 }
 
@@ -67,9 +86,11 @@ export async function runJobTool(args: Record<string, unknown>): Promise<string>
 export const JOB_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'job_applications', name: 'job_applications', displayName: 'Job applications', icon: 'briefcase',
-    description: 'The person\'s job applications. Actions: add (posting text, company, title, link), list (open ones), due (follow-ups due), show (job), stage (job, stage: saved, applied, interview, offer, rejected, withdrawn), follow_up (job, date YYYY-MM-DD), interview (job, date and time), note (job, note). job is the company name or words from the title. Stays on this device. Atlantis never applies or sends anything for the person.',
+    description: 'The person\'s job applications. Collecting and tracking is separate from applying: this tool saves postings and tracks stages, and records the application preparation flow. Actions: add (posting text, company, title, link), list (open ones), due (follow-ups due), show (job, includes the application flow), stage (job, stage: saved, interview, offer, rejected, withdrawn; applied is refused unless application_step submitted already recorded a real confirmation identifier), flow (job: show the preparation steps), application_step (job, step: resume_tailored, cover_letter_ready, reviewed, approved or submitted; note or confirmation as needed), follow_up (job, date YYYY-MM-DD), interview (job, date and time), note (job, note). job is the company name or words from the title. Step rules: reviewed needs resume_tailored and cover_letter_ready and a note; approved needs reviewed; submitted needs approved and a real confirmation identifier from the site (not a placeholder), and then marks the job applied. Atlantis never submits job applications by itself. browse_autofill can fill form fields in the app browser after browse_open and a verified login, but it never sends or submits the application; the person reviews and submits in the browser, then records the real confirmation identifier with application_step. Stays on this device.',
     parameters: {
-      action: { type: 'string', description: 'add, list, due, show, stage, follow_up, interview or note (default list)' },
+      action: { type: 'string', description: 'add, list, due, show, flow, application_step, stage, follow_up, interview or note (default list)' },
+      step: { type: 'string', description: 'For application_step: resume_tailored, cover_letter_ready, reviewed, approved or submitted' },
+      confirmation: { type: 'string', description: 'For application_step submitted: the real confirmation identifier or reference from the site (not a placeholder)' },
       job: { type: 'string', description: 'The company or job title' },
       posting: { type: 'string', description: 'The job posting text, for add' },
       company: { type: 'string', description: 'Company, for add' },

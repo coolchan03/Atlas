@@ -5,6 +5,7 @@ describe('launcher shortcut links', () => {
     expect(appLinkTarget('atlas://app/chat')).toBe('chat');
     expect(appLinkTarget('atlas://app/CALL/')).toBe('call');
     expect(appLinkTarget('atlas://app/assist')).toBe('assist');
+    expect(appLinkTarget('atlas://app/lookup')).toBe('lookup');
     expect(appLinkTarget('atlas://app/record')).toBe('record');
     expect(appLinkTarget('atlas://app/brief')).toBe('brief');
     expect(appLinkTarget('atlas://app/schedule')).toBe('schedule');
@@ -23,6 +24,13 @@ describe('ask and run links', () => {
     expect(parseAppLink('atlas://app/ask?q=weather+this+week')).toEqual({ target: 'ask', text: 'weather this week' });
     expect(parseAppLink('atlas://app/run?task=Morning%20news')).toEqual({ target: 'run', text: 'Morning news' });
     expect(parseAppLink('atlas://app/chat?x=1')).toEqual({ target: 'chat' });
+  });
+  it('reads the shared text of a lookup link, and keeps a lookup link with no text', () => {
+    expect(parseAppLink('atlas://app/lookup?text=Golden%20Gate%20Bridge')).toEqual({ target: 'lookup', text: 'Golden Gate Bridge' });
+    expect(parseAppLink('atlas://app/lookup?q=Open%2024%20hours')).toEqual({ target: 'lookup', text: 'Open 24 hours' });
+    expect(parseAppLink('atlas://app/lookup')).toEqual({ target: 'lookup' });
+    expect(parseAppLink('atlas://app/lookup?text=')).toEqual({ target: 'lookup' });
+    expect(parseAppLink('atlas://app/lookup?text=%E0%A4%A')).toEqual({ target: 'lookup' });
   });
   it('turns down ask and run links with nothing to ask or run, or bad escapes', () => {
     expect(parseAppLink('atlas://app/ask')).toBeNull();

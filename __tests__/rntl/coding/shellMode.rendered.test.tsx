@@ -50,6 +50,14 @@ it('in Allow list mode runs listed programs only, takes an edited list, and refu
   expect(await runShellCommand('curl http://example.com')).toContain('Exit code 0');
 });
 
+it('says when a command reached the time limit and kept its output', async () => {
+  run.mockResolvedValueOnce({ code: -1, output: 'partial build output', timedOut: true } as never);
+  const reply = await runShellCommand('npm run build');
+  expect(reply).toContain('reached the time limit');
+  expect(reply).toContain('partial build output');
+  expect(reply).not.toContain('Time limit');
+});
+
 it('Full mode allows any command, and the rules are the same for a plain program name with .exe', () => {
   expect(decideShell('full', [], 'anything at all')).toEqual({ allowed: true });
   expect(decideShell('allowlist', ['git'], 'git.exe status')).toEqual({ allowed: true });

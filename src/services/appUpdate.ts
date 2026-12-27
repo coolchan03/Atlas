@@ -6,6 +6,7 @@ import { logIgnored } from '../utils/logIgnored';
  */
 import { NativeModules, Platform } from 'react-native';
 import { ATLAS_REPO } from '../constants';
+import { installDesktopUpdater } from './windowsUpdaterHost';
 
 export interface UpdateInfo { build: number; tag: string; name: string; apkUrl: string; size: number; notes: string }
 
@@ -56,7 +57,15 @@ export interface UpdateCheck { current: number | null; update: UpdateInfo | null
 
 /** The web and Windows builds set this: they update themselves (service worker / the Windows installer), never with an Android package. */
 interface PlatformUpdater { check(): Promise<UpdateCheck>; install(update: UpdateInfo, onProgress: (fraction: number) => void): Promise<'started' | 'needs-permission'> }
-const platformUpdater = (): PlatformUpdater | undefined => (globalThis as { __ATLAS_UPDATER__?: PlatformUpdater }).__ATLAS_UPDATER__;
+const platformUpdater = (): PlatformUpdater | undefined => {
+  const g = globalThis as { __ATLAS_UPDATER__?: PlatformUpdater };
+  // Inside the Windows shell the updater is always ready, even before the web start-up code runs.
+  if (!g.__ATLAS_UPDATER__) installDesktopUpdater();
+  return g.__ATLAS_UPDATER__;
+};
+
+/** True on builds that update themselves (the web app and the Windows app). */
+export const platformUpdateAvailable = (): boolean => !!platformUpdater();
 
 /** The CPU types this phone runs apps for, most preferred first. Empty when the device cannot say, so no APK is offered. */
 export async function deviceAbis(): Promise<string[]> {
@@ -66,15 +75,26 @@ export async function deviceAbis(): Promise<string[]> {
   } catch (skippedError) { logIgnored('appUpdate.ts deviceAbis')(skippedError); return []; }
 }
 
+const checkCancelled = (signal?: AbortSignal): boolean => signal?.aborted === true;
+const UPDATE_CANCELLED = 'Update check cancelled.';
+
 /** Asks GitHub for the latest published build. Throws with a readable message when it cannot be reached. */
-export async function checkForUpdate(): Promise<UpdateCheck> {
+export async function checkForUpdate(signal?: AbortSignal): Promise<UpdateCheck> {
   const own = platformUpdater();
   if (own) return own.check();
+  if (checkCancelled(signal)) throw new Error(UPDATE_CANCELLED);
   const current = installedBuild();
-  const r = await fetch(`https://api.github.com/repos/${ATLAS_REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
+  // A build with no release number can never match a release, so there is nothing to ask GitHub for.
+  if (current === null) return { current: null, update: null };
+  const r = await fetch(`https://api.github.com/repos/${ATLAS_REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' }, ...(signal ? { signal } : {}) });
+  if (checkCancelled(signal)) throw new Error(UPDATE_CANCELLED);
   if (r.status === 404) return { current, update: null };
   if (!r.ok) throw new Error(`GitHub answered HTTP ${r.status}`);
-  return { current, update: updateFromRelease(await r.json(), current, await deviceAbis()) };
+  const release = await r.json();
+  if (checkCancelled(signal)) throw new Error(UPDATE_CANCELLED);
+  const abis = await deviceAbis();
+  if (checkCancelled(signal)) throw new Error(UPDATE_CANCELLED);
+  return { current, update: updateFromRelease(release, current, abis) };
 }
 
 /** Downloads the APK into the cache and starts Android's installer. Resolves 'started', or 'needs-permission' when Android first needs the install setting turned on. */

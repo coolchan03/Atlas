@@ -120,7 +120,9 @@ function parseGemmaToolCallBody(raw: string, toolCalls: ToolCall[]): void {
   args = normalizeToolArgs(args);
 
   if (name === 'web_search' && !args.query && args.queries) {
-    args = { ...args, query: Array.isArray(args.queries) ? args.queries[0] : args.queries };
+    // Use the model's "queries" value as "query" and drop the unknown key, so the schema check lets the call run.
+    const { queries, ...restArgs } = args;
+    args = { ...restArgs, query: Array.isArray(queries) ? queries[0] : queries };
   }
   toolCalls.push({ id: `gemma-tc-${Date.now()}-${toolCalls.length}`, name, arguments: args });
 }

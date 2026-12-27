@@ -8,36 +8,38 @@ import {
 } from '../../study/games/logic';
 import { Banner, BAD, Card, Choice, Finished, GameButton, GOOD, ScoreLine, SourceLinks, useGameColors, useRecord, type GameProps } from './kit';
 import { HUE, ON_COLOR } from '../../design/hues';
+import { FONT_SIZE, SPACING } from '../../constants';
+
 const COLOR_FFF = ON_COLOR;
 const FONTSIZE_15 = 15;
 const FONTSIZE_12 = 12;
-const FONTWEIGHT_700 = '700';
+const FONTWEIGHT_700 = '400';
 const FONTWEIGHT_400 = '400';
-const literalStyles = StyleSheet.create({
-  s1: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
-  s2: { padding: 4 },
-  s3: { minHeight: 86, borderRadius: 10, padding: 8, justifyContent: 'center', alignItems: 'center' },
-  s4: { textAlign: 'center' },
-  s5: { fontWeight: '700' },
-  s6: { flexDirection: 'row', gap: 8 },
-  s7: { padding: 8, borderRadius: 8 },
-  s8: { fontSize: 17 },
-  s9: { fontSize: 28, letterSpacing: 4, textAlign: 'center', marginVertical: 12, fontWeight: '700' },
-  s10: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 10 },
-  s11: { width: 34, height: 42, margin: 2, borderRadius: 6, justifyContent: 'center', alignItems: 'center' },
-  s12: { flexDirection: 'row', justifyContent: 'center', marginVertical: 2 },
-  s13: { width: 32, height: 36, margin: 2, borderRadius: 4, justifyContent: 'center', alignItems: 'center' },
-  s14: { color: COLOR_FFF, fontWeight: '800' },
-  s15: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  s16: { flex: 1 },
-  s17: { borderRadius: 8, padding: 12, letterSpacing: 3 },
-  s18: { textAlign: 'center', marginTop: 8 },
-  s19: { fontWeight: '800' },
-  s20: { fontWeight: '700', textAlign: 'center', marginTop: 8 },
-  s21: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  s22: { fontSize: 17, lineHeight: 25 },
-  s23: { borderRadius: 8, padding: 12 },
-  s24: { fontWeight: '700', marginTop: 6 },
+const uiStyles = StyleSheet.create({
+  pairsGrid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
+  pairCell: { padding: SPACING.xs },
+  pairCard: { minHeight: 86, borderRadius: 10, padding: SPACING.sm, justifyContent: 'center', alignItems: 'center' },
+  centeredText: { textAlign: 'center' },
+  strongText: { fontWeight: '400' },
+  actionRow: { flexDirection: 'row', gap: SPACING.sm },
+  answerButton: { padding: SPACING.sm, borderRadius: 8 },
+  clueText: { fontSize: FONT_SIZE.section },
+  scrambledWord: { fontSize: FONT_SIZE.displayXl, letterSpacing: 4, textAlign: 'center', marginVertical: SPACING.md, fontWeight: '400' },
+  letterRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 10 },
+  letterTile: { width: 34, height: 42, margin: 2, borderRadius: 6, justifyContent: 'center', alignItems: 'center' },
+  maskRow: { flexDirection: 'row', justifyContent: 'center', marginVertical: 2 },
+  maskTile: { width: 32, height: 36, margin: 2, borderRadius: 4, justifyContent: 'center', alignItems: 'center' },
+  onColorText: { color: COLOR_FFF, fontWeight: '400' },
+  actionRowTop: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
+  flexOne: { flex: 1 },
+  clozeInput: { borderRadius: 8, padding: SPACING.md, letterSpacing: 3 },
+  centeredTextTop: { textAlign: 'center', marginTop: SPACING.sm },
+  strongLabel: { fontWeight: '400' },
+  strongCentered: { fontWeight: '400', textAlign: 'center', marginTop: SPACING.sm },
+  spacedRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  fillBlankText: { fontSize: FONT_SIZE.section, lineHeight: 25 },
+  fillBlankInput: { borderRadius: 8, padding: SPACING.md },
+  strongNote: { fontWeight: '400', marginTop: 6 },
 });
 
 
@@ -76,14 +78,14 @@ export function PairsGame({ result, projectId, onOpenSource }: GameProps) {
     <View>
       <Banner>Flip two cards. Match each term with its clue from your documents.</Banner>
       <ScoreLine score={matched.length} max={pairs} extra={`${moves} moves`} />
-      <View style={literalStyles.s1}>
+      <View style={uiStyles.pairsGrid}>
         {cards.map((c) => {
           const shown = open.includes(c.id) || matched.includes(c.pair);
           return (
-            <View key={c.id} style={[{ width: `${100 / cols}%` }, literalStyles.s2]}>
+            <View key={c.id} style={[{ width: `${100 / cols}%` }, uiStyles.pairCell]}>
               <TouchableOpacity onPress={() => tap(c)} accessibilityLabel={shown ? c.text : 'Hidden card'} accessibilityRole="button"
-                style={[literalStyles.s3, { backgroundColor: matched.includes(c.pair) ? `${GOOD}33` : shown ? colors.surface : colors.primary }]}>
-                <Text style={[{ color: shown ? colors.text : COLOR_FFF, fontSize: c.kind === 'term' ? FONTSIZE_15 : FONTSIZE_12, fontWeight: c.kind === 'term' ? FONTWEIGHT_700 : FONTWEIGHT_400 }, literalStyles.s4]}>
+                style={[uiStyles.pairCard, { backgroundColor: matched.includes(c.pair) ? `${GOOD}33` : shown ? colors.surface : colors.primary }]}>
+                <Text style={[{ color: shown ? colors.text : COLOR_FFF, fontSize: c.kind === 'term' ? FONTSIZE_15 : FONTSIZE_12, fontWeight: c.kind === 'term' ? FONTWEIGHT_700 : FONTWEIGHT_400 }, uiStyles.centeredText]}>
                   {shown ? c.text : '?'}
                 </Text>
               </TouchableOpacity>
@@ -96,7 +98,7 @@ export function PairsGame({ result, projectId, onOpenSource }: GameProps) {
           <Finished score={pairs} max={pairs} note={`${moves} moves, ${Math.round((Date.now() - started) / 1000)} s, ${'★'.repeat(starsEarned)}`}
             onAgain={() => { setCards(shuffle(cards)); setOpen([]); setMatched([]); setMoves(0); }} />
           {terms.slice(0, pairs).map((t) => (
-            <Card key={t.answer}><Text style={[{ color: colors.text }, literalStyles.s5]}>{t.answer}</Text><Text style={{ color: colors.textSecondary }}>{t.clue}</Text><SourceLinks nums={t.src} result={result} onOpenSource={onOpenSource} /></Card>
+            <Card key={t.answer}><Text style={[{ color: colors.text }, uiStyles.strongText]}>{t.answer}</Text><Text style={{ color: colors.textSecondary }}>{t.clue}</Text><SourceLinks nums={t.src} result={result} onOpenSource={onOpenSource} /></Card>
           ))}
         </View>
       )}
@@ -138,26 +140,26 @@ export function HangmanGame({ result, projectId, onOpenSource }: GameProps) {
   };
   return (
     <View>
-      <View style={literalStyles.s6}>
+      <View style={uiStyles.actionRow}>
         {(['hangman', 'guess'] as const).map((m) => (
-          <TouchableOpacity key={m} onPress={() => setMode(m)} accessibilityRole="button" style={[literalStyles.s7, { backgroundColor: mode === m ? colors.primary : colors.surface }]}>
+          <TouchableOpacity key={m} onPress={() => setMode(m)} accessibilityRole="button" style={[uiStyles.answerButton, { backgroundColor: mode === m ? colors.primary : colors.surface }]}>
             <Text style={{ color: mode === m ? COLOR_FFF : colors.text }}>{m === 'hangman' ? 'Hangman' : 'Term guess'}</Text>
           </TouchableOpacity>
         ))}
       </View>
       <ScoreLine score={score} max={terms.length} extra={`term ${index + 1} of ${terms.length}`} />
-      <Card><Text style={{ color: colors.textSecondary }}>Clue</Text><Text style={[{ color: colors.text }, literalStyles.s8]}>{term.clue}</Text><SourceLinks nums={term.src} result={result} onOpenSource={onOpenSource} /></Card>
+      <Card><Text style={{ color: colors.textSecondary }}>Clue</Text><Text style={[{ color: colors.text }, uiStyles.clueText]}>{term.clue}</Text><SourceLinks nums={term.src} result={result} onOpenSource={onOpenSource} /></Card>
       {mode === 'hangman' ? (
         <View>
-          <Text style={[{ color: colors.text }, literalStyles.s9]}>{status === 'lost' ? [...term.answer].join(' ') : hangmanMask(state)}</Text>
-          <Text style={[{ color: colors.textSecondary }, literalStyles.s4]}>{'♥'.repeat(Math.max(0, state.lives))}{'♡'.repeat(HANGMAN_LIVES - Math.max(0, state.lives))}</Text>
-          <View style={literalStyles.s10}>
+          <Text style={[{ color: colors.text }, uiStyles.scrambledWord]}>{status === 'lost' ? [...term.answer].join(' ') : hangmanMask(state)}</Text>
+          <Text style={[{ color: colors.textSecondary }, uiStyles.centeredText]}>{'♥'.repeat(Math.max(0, state.lives))}{'♡'.repeat(HANGMAN_LIVES - Math.max(0, state.lives))}</Text>
+          <View style={uiStyles.letterRow}>
             {KEYS.map((l) => {
               const used = state.guessed.includes(l);
               return (
                 <TouchableOpacity key={l} disabled={used || status !== 'playing'} onPress={() => pressLetter(l)} accessibilityLabel={`Letter ${l}`}
-                  style={[literalStyles.s11, { backgroundColor: used ? (term.answer.includes(l) ? `${GOOD}55` : `${BAD}44`) : colors.surface }]}>
-                  <Text style={[{ color: colors.text }, literalStyles.s5]}>{l}</Text>
+                  style={[uiStyles.letterTile, { backgroundColor: used ? (term.answer.includes(l) ? `${GOOD}55` : `${BAD}44`) : colors.surface }]}>
+                  <Text style={[{ color: colors.text }, uiStyles.strongText]}>{l}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -167,27 +169,27 @@ export function HangmanGame({ result, projectId, onOpenSource }: GameProps) {
         <View>
           <Banner>{term.answer.length} letters, 6 tries. Green: right place. Yellow: in the word. Grey: not in it.</Banner>
           {guesses.map((g, i) => (
-            <View key={i} style={literalStyles.s12}>
+            <View key={i} style={uiStyles.maskRow}>
               {[...g.word].map((c, k) => (
-                <View key={k} style={[literalStyles.s13, { backgroundColor: g.fb[k] === 'g' ? GOOD : g.fb[k] === 'y' ? HUE.yellow600 : HUE.gray500 }]}>
-                  <Text style={literalStyles.s14}>{c}</Text>
+                <View key={k} style={[uiStyles.maskTile, { backgroundColor: g.fb[k] === 'g' ? GOOD : g.fb[k] === 'y' ? HUE.yellow600 : HUE.gray500 }]}>
+                  <Text style={uiStyles.onColorText}>{c}</Text>
                 </View>
               ))}
             </View>
           ))}
           {status === 'playing' && (
-            <View style={literalStyles.s15}>
+            <View style={uiStyles.actionRowTop}>
               <TextInput value={typed} onChangeText={(v) => setTyped(v.toUpperCase().replace(/[^A-Z]/g, '').slice(0, term.answer.length))} autoCapitalize="characters" autoCorrect={false}
-                placeholder={'_'.repeat(term.answer.length)} placeholderTextColor={colors.textMuted} style={[literalStyles.s16, { color: colors.text, backgroundColor: colors.surface }, literalStyles.s17]} />
+                placeholder={'_'.repeat(term.answer.length)} placeholderTextColor={colors.textMuted} style={[uiStyles.flexOne, { color: colors.text, backgroundColor: colors.surface }, uiStyles.clozeInput]} />
               <GameButton label="Guess" onPress={submitGuess} disabled={typed.length !== term.answer.length} />
             </View>
           )}
-          {status === 'lost' && <Text style={[{ color: colors.text }, literalStyles.s18]}>It was <Text style={literalStyles.s19}>{term.answer}</Text></Text>}
+          {status === 'lost' && <Text style={[{ color: colors.text }, uiStyles.centeredTextTop]}>It was <Text style={uiStyles.strongLabel}>{term.answer}</Text></Text>}
         </View>
       )}
       {status !== 'playing' && (
         <View>
-          <Text style={[{ color: status === 'won' ? GOOD : BAD }, literalStyles.s20]}>{status === 'won' ? 'Correct.' : `The answer: ${term.answer}`}</Text>
+          <Text style={[{ color: status === 'won' ? GOOD : BAD }, uiStyles.strongCentered]}>{status === 'won' ? 'Correct.' : `The answer: ${term.answer}`}</Text>
           <GameButton label={index + 1 < terms.length ? 'Next term' : 'See score'} onPress={next} />
         </View>
       )}
@@ -232,14 +234,14 @@ export function ClozeGame({ result, projectId, onOpenSource }: GameProps) {
   const ok = picked !== null && (hard ? closeEnough(picked, item.answer) : picked === item.answer);
   return (
     <View>
-      <View style={literalStyles.s21}>
+      <View style={uiStyles.spacedRow}>
         <ScoreLine score={score} max={items.length} extra={streak >= 2 ? `streak x${streak}` : undefined} />
         <TouchableOpacity onPress={() => setHard((h) => !h)} accessibilityRole="switch" accessibilityState={{ checked: hard }}><Text style={{ color: colors.primary }}>{hard ? 'Hard: typing' : 'Easy: word bank'}</Text></TouchableOpacity>
       </View>
-      <Card><Text style={[{ color: colors.text }, literalStyles.s22]}>{item.sentence}</Text><SourceLinks nums={item.src} result={result} onOpenSource={onOpenSource} /></Card>
+      <Card><Text style={[{ color: colors.text }, uiStyles.fillBlankText]}>{item.sentence}</Text><SourceLinks nums={item.src} result={result} onOpenSource={onOpenSource} /></Card>
       {hard ? (
         <View>
-          <TextInput value={typed} onChangeText={setTyped} editable={picked === null} autoCapitalize="characters" placeholder="Type the missing word" placeholderTextColor={colors.textMuted} style={[{ color: colors.text, backgroundColor: colors.surface }, literalStyles.s23]} />
+          <TextInput value={typed} onChangeText={setTyped} editable={picked === null} autoCapitalize="characters" placeholder="Type the missing word" placeholderTextColor={colors.textMuted} style={[{ color: colors.text, backgroundColor: colors.surface }, uiStyles.fillBlankInput]} />
           <GameButton label="Check" onPress={() => answer(typed)} disabled={!typed.trim() || picked !== null} />
         </View>
       ) : item.options.map((o) => (
@@ -248,7 +250,7 @@ export function ClozeGame({ result, projectId, onOpenSource }: GameProps) {
       ))}
       {picked !== null && (
         <View>
-          <Text style={[{ color: ok ? GOOD : BAD }, literalStyles.s24]}>{ok ? 'Correct.' : `Answer: ${item.answer}`}</Text>
+          <Text style={[{ color: ok ? GOOD : BAD }, uiStyles.strongNote]}>{ok ? 'Correct.' : `Answer: ${item.answer}`}</Text>
           <GameButton label="Next" onPress={() => { setI((x) => x + 1); setPicked(null); setTyped(''); }} />
         </View>
       )}

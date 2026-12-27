@@ -19,7 +19,7 @@ export interface ProjectTypeDef {
 export const PROJECT_TYPES: ProjectTypeDef[] = [
   { id: 'general', name: 'General', icon: 'folder', hint: 'Your own instructions and documents', instructions: '', starts: [] },
   {
-    id: 'school', name: 'School', icon: 'book', hint: 'Notes and homework: explain, quiz, plan',
+    id: 'school', name: 'School', icon: 'book-open', hint: 'Notes and homework: explain, quiz, plan',
     instructions: 'You are a patient study helper for school work. Use the project\'s documents first and say which one you used. Explain step by step in plain words and check understanding with a short question. For homework, show how to get to the answer instead of only giving it. If the subject or level is unclear, ask.',
     starts: [
       { label: 'Quiz me', icon: 'help-circle', prompt: 'Quiz me on my documents: ask one question at a time and wait for my answer before the next.' },
@@ -41,6 +41,7 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
   {
     id: 'business', name: 'Business', icon: 'trending-up', hint: 'A working space for your business, clients, decisions and plans',
     instructions: `You are the operating partner for this business project. Use its documents and project-scoped client records as the shared source of truth. Keep a concise running context in the project documents: goals, decisions and their reasons, open tasks with owners and dates, assumptions, risks and blockers. Do not invent financial or client facts; label estimates and ask before changing a decision or client record. For business discussions, consider the perspectives of a CEO, CFO, HR lead, marketing lead, compliance lead and salesperson when useful. Keep advice practical and mark tax, legal and employment rules as location-specific and needing verification.`,
+    skills: ['lead-finder', 'sales-outreach'],
     starts: [
       { label: 'Business roundtable', icon: 'users', formatId: 'business-team', roundtable: true, prompt: 'Run a business roundtable in this project chat. Use my project documents as the shared brief. Speak in order as CEO, CFO, HR lead, marketing lead, compliance lead and salesperson; each role should add a distinct perspective and respond to earlier points when useful. End with the CEO summarizing the decision, open questions and next steps with owners. Do not invent figures or silently update project records.' },
       { label: 'CEO priorities', icon: 'target', prompt: 'Act as the CEO for this business. Review the project brief, identify the most important decision and priorities, and explain the tradeoffs. End with a short decision and next steps.' },
@@ -49,6 +50,8 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
       { label: 'Marketing plan', icon: 'volume-2', prompt: 'Act as the marketing lead for this business. Using the project brief and ideal clients, suggest who to reach, where, and with what message, and list three small things to try this month. Do not invent results or figures.' },
       { label: 'Compliance check', icon: 'shield', prompt: 'Act as the compliance lead for this business. From the project documents, list the licences, filings, records and data-privacy duties that may apply, mark each as location-specific and needing verification, and say where to check. Do not state a rule or deadline as fact without a source.' },
       { label: 'Sales pipeline', icon: 'trending-up', prompt: 'Review this business project’s client and lead pipeline. Summarize the stages, identify follow-ups that are due or missing, and suggest next actions without contacting anyone.' },
+      { label: 'Sales outreach', icon: 'send', prompt: 'Review this Business project\'s sales outreach list. Show what needs my decision, follow up on prospects without a next step, and suggest who to reach out to next from the project brief. Use only real sources and do not approve or send anything.' },
+      { label: 'My practice', icon: 'clipboard', prompt: 'Review my practice clients and leads in this project. List deadlines that are due, work not yet billed and follow-ups, without changing any client record.' },
     ],
   },
   {
@@ -84,9 +87,13 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
     ],
   },
   {
-    id: 'writing', name: 'Writing', icon: 'edit-3', hint: 'Stories and drafts, with a story bible kept up to date',
+    id: 'writing', name: 'Writing', icon: 'book', hint: 'Stories and drafts, with a story bible kept up to date',
     instructions: 'You are a careful writing partner for fiction and long-form drafts. Check new scenes against the story bible in this project\'s documents and say where they disagree. Give feedback on specific lines and explain why. Keep the author\'s voice; change wording only when asked.',
-    starts: [],
+    starts: [
+      { label: 'Plan my book', icon: 'list', prompt: 'Help me plan a book. Ask me for the title, the premise, the main characters and the ending I want, then write a chapter outline and save it in this project.' },
+      { label: 'Write chapter 1', icon: 'edit-3', prompt: 'Write chapter 1 from the outline and story bible in this project. Match the tone and point of view already there, then tell me what you did.' },
+      { label: 'Check story bible', icon: 'book-open', prompt: 'Read the story bible in this project and list what is missing or inconsistent for the characters, places, timeline and rules.' },
+    ],
   },
   {
     id: 'therapy', name: 'Therapy', icon: 'heart', hint: 'Reflection and session notes, kept in this project',

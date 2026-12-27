@@ -5,6 +5,7 @@ import { usePressureLog } from '../../atlasTools/pressureLog';
 import { pressureTrend } from '../../atlasTools/pressureTrend';
 import type { Units } from '../../atlasTools/units';
 import { HUE, ON_COLOR } from '../../design/hues';
+import { FONT_SIZE } from '../../constants';
 
 const INK = ON_COLOR;
 const INK_DIM = HUE.gray350;
@@ -51,8 +52,8 @@ export const PressureCard: React.FC<Props> = ({ pressure, gps, units, ink = INK,
 
 const styles = StyleSheet.create({
   card: { alignSelf: 'stretch', borderWidth: 1, borderColor: BORDER, borderRadius: 10, padding: 12, marginTop: 16, gap: 4 },
-  title: { fontSize: 16, fontWeight: '400' },
-  row: { fontSize: 15 },
-  hint: { fontSize: 15, fontWeight: '400' },
-  note: { color: INK_DIM, fontSize: 12 },
+  title: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
+  row: { fontSize: FONT_SIZE.bodyLarge },
+  hint: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
+  note: { color: INK_DIM, fontSize: FONT_SIZE.small },
 });

@@ -8,17 +8,19 @@ import { useTheme } from '../theme';
 import { useNavigation } from '@react-navigation/native';
 import { formatWait, pinWaitRemaining, recordPinFailure, recordPinSuccess } from '../services/pinThrottle';
 import { ErrorState } from './ErrorState';
+import { FONT_SIZE, SPACING } from '../constants';
+
 const OPACITY_0_5 = 0.5;
 const OPACITY_1 = 1;
-const literalStyles = StyleSheet.create({
-  s1: { flex: 1, justifyContent: 'center', padding: 32, gap: 18 },
-  s2: { fontSize: 24, fontWeight: '700' },
-  s3: { padding: 12, borderRadius: 9, borderWidth: 1 },
-  s4: { padding: 10 },
-  s5: { textAlign: 'center' },
-  s6: { padding: 14, borderRadius: 10 },
-  s7: { textAlign: 'center', fontWeight: '700' },
-  s8: { padding: 12, borderRadius: 10, borderWidth: 1 },
+const pinGateStyles = StyleSheet.create({
+  gate: { flex: 1, justifyContent: 'center', padding: SPACING.xxl, gap: 18 },
+  title: { fontSize: FONT_SIZE.displayLg, fontWeight: '400' },
+  pinInput: { padding: SPACING.md, borderRadius: 9, borderWidth: 1 },
+  backButton: { padding: 10 },
+  centerText: { textAlign: 'center' },
+  primaryButton: { padding: 14, borderRadius: 10 },
+  primaryText: { textAlign: 'center', fontWeight: '400' },
+  secondaryButton: { padding: SPACING.md, borderRadius: 10, borderWidth: 1 },
 });
 
 
@@ -65,17 +67,17 @@ export function ChatPinGate({ conversationId }: { conversationId?: string | null
     } finally { setBusy(false); }
   };
   return <Modal visible={locked} animationType="fade" onRequestClose={() => navigation.goBack()} transparent={false}>
-    <KeyboardSafeView style={[literalStyles.s1, { backgroundColor: colors.background }]}>
-      <Text style={[{ color: colors.text }, literalStyles.s2]}>Locked conversation</Text>
+    <KeyboardSafeView style={[pinGateStyles.gate, { backgroundColor: colors.background }]}>
+      <Text style={[{ color: colors.text }, pinGateStyles.title]}>Locked conversation</Text>
       <Text style={{ color: colors.textSecondary }}>Enter this chat's PIN to open it.</Text>
-      <TextInput value={pin} onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, 12))} secureTextEntry keyboardType="number-pad" placeholder="4–12 digit PIN" placeholderTextColor={colors.textMuted} style={[{ color: colors.text }, literalStyles.s3, { borderColor: colors.border }]} />
+      <TextInput value={pin} onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, 12))} secureTextEntry keyboardType="number-pad" placeholder="4–12 digit PIN" placeholderTextColor={colors.textMuted} style={[{ color: colors.text }, pinGateStyles.pinInput, { borderColor: colors.border }]} />
       {!!error && <ErrorState message={String(error)} />}
-      <TouchableOpacity onPress={() => navigation.goBack()} style={literalStyles.s4}><Text style={[{ color: colors.text }, literalStyles.s5]}>Back to chats</Text></TouchableOpacity>
-      <TouchableOpacity disabled={busy || pin.length < 4} onPress={() => submit(false)} style={[{ backgroundColor: colors.primary }, literalStyles.s6, { opacity: busy ? OPACITY_0_5 : OPACITY_1 }]}>
-        <Text style={[{ color: colors.background }, literalStyles.s7]}>Unlock this chat</Text>
+      <TouchableOpacity onPress={() => navigation.goBack()} style={pinGateStyles.backButton}><Text style={[{ color: colors.text }, pinGateStyles.centerText]}>Back to chats</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy || pin.length < 4} onPress={() => submit(false)} style={[{ backgroundColor: colors.primary }, pinGateStyles.primaryButton, { opacity: busy ? OPACITY_0_5 : OPACITY_1 }]}>
+        <Text style={[{ color: colors.background }, pinGateStyles.primaryText]}>Unlock this chat</Text>
       </TouchableOpacity>
-      <TouchableOpacity disabled={busy || pin.length < 4} onPress={() => submit(true)} style={[literalStyles.s8, { borderColor: colors.border }]}>
-        <Text style={[{ color: colors.text }, literalStyles.s5]}>Unlock other chats using the same PIN</Text>
+      <TouchableOpacity disabled={busy || pin.length < 4} onPress={() => submit(true)} style={[pinGateStyles.secondaryButton, { borderColor: colors.border }]}>
+        <Text style={[{ color: colors.text }, pinGateStyles.centerText]}>Unlock other chats using the same PIN</Text>
       </TouchableOpacity>
     </KeyboardSafeView>
   </Modal>;

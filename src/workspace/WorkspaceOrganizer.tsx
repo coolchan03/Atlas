@@ -5,6 +5,7 @@ import {Button} from '../components/Button';
 import {useTheme} from '../theme';
 import {listWorkspaceFiles,organizeWorkspaceFiles} from './organizeFiles';
 import {organizePlan,type WorkspaceFile} from './organizationPlan';
+import { FONT_SIZE } from '../constants';
 
 export function WorkspaceOrganizer({onClose}:{onClose:()=>void}) {
   const {colors}=useTheme();
@@ -54,4 +55,4 @@ export function WorkspaceOrganizer({onClose}:{onClose:()=>void}) {
     </SafeAreaView>
   </Modal>;
 }
-const s=StyleSheet.create({fill:{flex:1},bar:{padding:14,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},heading:{fontSize:18,fontWeight:'400'},body:{padding:16,gap:12},file:{borderWidth:1,borderRadius:8,padding:10,gap:4}});
+const s=StyleSheet.create({fill:{flex:1},bar:{padding:14,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},heading:{fontSize: FONT_SIZE.title,fontWeight:'400'},body:{padding:16,gap:12},file:{borderWidth:1,borderRadius:8,padding:10,gap:4}});

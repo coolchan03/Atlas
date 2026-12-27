@@ -10,6 +10,8 @@ describe('image runtime accelerator selection', () => {
     expect(imageComputeMode({ imageUseOpenCL: true })).toBe('auto');
     expect(imageComputeMode({ imageUseOpenCL: false })).toBe('cpu');
     expect(imageComputeMode({ imageBackendMode: 'gpu', imageUseOpenCL: false })).toBe('gpu');
+    expect(imageComputeMode({ imageBackendMode: 'vulkan' })).toBe('auto');
+    expect(imageComputeMode({ imageBackendMode: 'opencl' })).toBe('auto');
   });
   it('selects Vulkan only for native imported checkpoints', async () => {
     const probe = probes();

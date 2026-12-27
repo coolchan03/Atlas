@@ -40,6 +40,7 @@ jest.mock('../../../src/constants', () => ({
   },
   SPACING: { sm: 4, md: 8, lg: 12, xl: 16 },
   FONTS: { mono: 'SpaceMono' },
+  FONT_SIZE: { small: 12, body: 14, meta: 10, caption: 11 },
 }));
 
 const mockColors = {

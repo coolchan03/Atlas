@@ -1,3 +1,4 @@
+import { useInWideFrame } from '../../components/WideFrameContext';
 import { useLayoutClass } from '../../hooks/useLayoutClass';
 import React, { useCallback, useRef } from 'react';
 import { OfflineNote } from '../../components/OfflineNote';
@@ -8,7 +9,7 @@ import { MainTabParamList } from '../../navigation/types';
 import Icon from 'react-native-vector-icons/Feather';
 import { AttachStep } from 'react-native-spotlight-tour';
 import { CustomAlert, hideAlert } from '../../components/CustomAlert';
-import { RECOMMENDED_MODELS } from '../../constants';
+import { RECOMMENDED_MODELS, SPACING } from '../../constants';
 import { useTheme, useThemedStyles } from '../../theme';
 import { useModelsScreen } from './useModelsScreen';
 import { createStyles } from './styles';
@@ -18,14 +19,19 @@ import { ImageModelsTab } from './ImageModelsTab';
 import { MissingFeatureForTab } from '../../components/MissingFeatureNote';
 import { TranscriptionModelsTab } from './TranscriptionModelsTab';
 import { useSlot, SLOTS } from '../../bootstrap/slotRegistry';
-const literalStyles = StyleSheet.create({
-  s1: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', marginRight: 8 },
-  s2: { marginLeft: 6, fontWeight: '600' },
+import { useShellNav } from '../../design/useShellNav';
+import { tabTopEdges } from '../../phone/tabTopEdges';
+const uiStyles = StyleSheet.create({
+  downloadManagerRow: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', marginRight: SPACING.sm },
+  myModelsTitle: { marginLeft: 6, fontWeight: '400' },
 });
 
 
+// eslint-disable-next-line complexity -- the screen renders the header, tabs and model detail.
 export const ModelsScreen: React.FC = () => {
+  const inWideFrame = useInWideFrame();
   const { colors } = useTheme();
+  const shell = useShellNav();
   const styles = useThemedStyles(createStyles);
   const vm = useModelsScreen();
   // The voice feature fills this slot with the real voice-models panel (engine + downloads).
@@ -74,7 +80,7 @@ export const ModelsScreen: React.FC = () => {
   const isShowingDetail = vm.activeTab === 'text' && vm.selectedModel !== null && !twoPane;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']} testID="models-screen">
+    <SafeAreaView style={styles.container} edges={tabTopEdges(shell.kind)} testID="models-screen">
       <OfflineNote what="downloading models" />
       {/* Collapse header/import/tabs when showing model detail - detail has its own header.
            Use height:0 + overflow:hidden instead of unmounting so AttachStep components
@@ -82,21 +88,24 @@ export const ModelsScreen: React.FC = () => {
       <View style={isShowingDetail ? collapsedStyle.hidden : undefined}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>Models</Text>
+          {!inWideFrame && <Text style={styles.title}>Models</Text>}
           <TouchableOpacity
-            style={[styles.downloadManagerButton, literalStyles.s1]}
+            style={[styles.downloadManagerButton, uiStyles.downloadManagerRow]}
             onPress={() => vm.navigation.navigate('MyModels')}
             testID="my-models"
+            accessibilityRole="button"
             accessibilityLabel="My models: delete, move to SD card, add vision file"
           >
             <Icon name="hard-drive" size={18} color={colors.text} />
-            <Text style={[{ color: colors.text }, literalStyles.s2]}>My models</Text>
+            <Text style={[{ color: colors.text }, uiStyles.myModelsTitle]}>My models</Text>
           </TouchableOpacity>
           <AttachStep index={10}>
             <TouchableOpacity
               style={styles.downloadManagerButton}
               onPress={() => vm.navigation.navigate('DownloadManager')}
               testID="downloads-icon"
+              accessibilityRole="button"
+              accessibilityLabel={vm.downloadBadgeCount > 0 ? `Downloads, ${vm.downloadBadgeCount} active` : 'Downloads'}
             >
               <Icon name="download" size={20} color={colors.text} />
               {vm.downloadBadgeCount > 0 && (
@@ -126,7 +135,8 @@ export const ModelsScreen: React.FC = () => {
               </Text>
             </View>
           ) : (
-            <TouchableOpacity style={styles.importButton} onPress={vm.handleImportLocalModel} testID="import-local-model" disabled={vm.isImporting}>
+            <TouchableOpacity style={styles.importButton} onPress={vm.handleImportLocalModel} testID="import-local-model" disabled={vm.isImporting}
+              accessibilityRole="button" accessibilityState={{ disabled: vm.isImporting }}>
               <Icon name="folder-plus" size={20} color={colors.primary} />
               <Text style={styles.importButtonText}>Import Local File</Text>
             </TouchableOpacity>
@@ -141,6 +151,8 @@ export const ModelsScreen: React.FC = () => {
         >
           <TouchableOpacity
             style={styles.tabItem}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: vm.activeTab === 'text' }}
             onPress={() => {
               vm.setActiveTab('text');
               vm.setFilterState(initialFilterState);
@@ -154,6 +166,8 @@ export const ModelsScreen: React.FC = () => {
           <AttachStep index={4}>
             <TouchableOpacity
               style={styles.tabItem}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: vm.activeTab === 'image' }}
               onPress={() => {
                 vm.setActiveTab('image');
                 vm.setFilterState(initialFilterState);
@@ -168,6 +182,8 @@ export const ModelsScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.tabItem}
             testID="voice-models-tab"
+            accessibilityRole="tab"
+            accessibilityState={{ selected: vm.activeTab === 'voice' }}
             onPress={() => {
               vm.setActiveTab('voice');
               vm.setFilterState(initialFilterState);
@@ -181,6 +197,8 @@ export const ModelsScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.tabItem}
             testID="transcription-models-tab"
+            accessibilityRole="tab"
+            accessibilityState={{ selected: vm.activeTab === 'transcription' }}
             onPress={() => {
               vm.setActiveTab('transcription');
               vm.setFilterState(initialFilterState);

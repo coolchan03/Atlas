@@ -3,14 +3,13 @@ import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import { Choice } from '../components/games/kit';
-import { rng, type Exercise, type Item } from './lessons';
+import { rng, type Attempt, type Exercise, type Item } from './lessons';
+export type { Attempt } from './lessons';
 import { createStyles } from './LessonScreen.styles';
 import { Tappable } from './Tappable';
 import { ConjugationTable } from './ConjugationTable';
 import { speakVaried } from './voices';
 
-/** What the learner has picked so far, and whether the answer was checked. */
-export interface Attempt { value: string; checked: boolean }
 
 function Say({ item, lang, autoPlay }: { item: Item; lang: string; autoPlay?: boolean }) {
   const { colors } = useTheme();

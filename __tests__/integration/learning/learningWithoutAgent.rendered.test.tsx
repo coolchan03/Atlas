@@ -45,7 +45,9 @@ it('shows each report in full with the judge\'s verdict, and chats without an ag
   rtl.fireEvent.press(view.getByTestId('learn-report-a:1'));
   expect(view.getByText(/Judge: Matches the source/)).toBeTruthy();
   expect(view.getByText(/Sources it had/)).toBeTruthy();
-  expect(learnedNote('anything at all')).toContain('Always say the unit');
+  // The general lesson is added only when the turn relates to it (unit), never for unrelated text.
+  expect(learnedNote('anything at all')).not.toContain('Always say the unit');
+  expect(learnedNote('What unit should I use?')).toContain('Always say the unit');
 });
 
 it('each expert learns on its own: adding Taxes does not touch General, and only a chat about taxes gets the Taxes lessons', () => {
@@ -80,12 +82,18 @@ it('each expert learns on its own: adding Taxes does not touch General, and only
   expect(useLearningStore.getState().get(taxes.id).lessons).toBe('- Check the filing deadline');
   expect(useLearningStore.getState().get(NO_AGENT).lessons).toBe('- General rule'); // General is untouched
 
+  // The Taxes expert is used only when the text is about taxes; its lessons are included then.
   const about = learnedNote('How do I file my taxes this year?');
-  expect(about).toContain('General rule');
   expect(about).toContain('expert in Taxes');
   expect(about).toContain('Check the filing deadline');
+  // A general lesson is added only when the turn relates to it (rule), and unrelated text gets no lesson at all.
+  expect(about).not.toContain('General rule');
+  const relatedGeneral = learnedNote('What rule should I use for my taxes filing?');
+  expect(relatedGeneral).toContain('General rule');
+  expect(relatedGeneral).toContain('Check the filing deadline');
   const other = learnedNote('What is a good pasta recipe?');
-  expect(other).toContain('General rule');
+  expect(other).toBe('');
+  expect(other).not.toContain('General rule');
   expect(other).not.toContain('Check the filing deadline');
 });
 

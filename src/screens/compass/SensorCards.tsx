@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { CompassSensors } from './useCompassSensors';
 import { fmtTemp, useUnits } from '../../atlasTools/units';
+import { FONT_SIZE } from '../../constants';
 
 interface Card { label: string; value: string; detail?: string }
 
@@ -35,7 +36,7 @@ const styles = StyleSheet.create({
   wrap: { marginTop: 16, paddingHorizontal: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   card: { padding: 12, borderRadius: 10, borderWidth: 1, minWidth: 136, alignItems: 'center' },
-  label: { fontSize: 11 },
-  value: { fontSize: 18, fontWeight: '400', marginTop: 4 },
-  detail: { fontSize: 11, marginTop: 2 },
+  label: { fontSize: FONT_SIZE.caption },
+  value: { fontSize: FONT_SIZE.title, fontWeight: '400', marginTop: 4 },
+  detail: { fontSize: FONT_SIZE.caption, marginTop: 2 },
 });

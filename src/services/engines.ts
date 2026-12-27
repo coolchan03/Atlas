@@ -9,10 +9,21 @@ import { predictGgufCapabilities, type PredictedGgufCapabilities } from '../util
 /** Every text-generation engine, defined ONCE here so callers never hardcode the concrete set. */
 const TEXT_ENGINES = [liteRTService, llmService];
 
-/** One small text job (rewrite, translate) on the loaded model. Throws `busyMessage` while a chat answer is still being written. */
-export async function completeSmallTask(messages: Message[], busyMessage: string): Promise<string> {
-  if (llmService.isCurrentlyGenerating()) throw new Error(busyMessage);
-  return llmService.generateResponse(messages, { disableThinking: true });
+/** One small text job (rewrite, translate, code file) on the active text engine. Throws `busyMessage` while an answer is still being written. */
+export async function completeSmallTask(messages: Message[], busyMessage: string, onToken?: (token: string) => void): Promise<string> {
+  const active = getActiveEngineService();
+  if (active?.isCurrentlyGenerating?.() || llmService.isCurrentlyGenerating() || liteRTService.isCurrentlyGenerating()) throw new Error(busyMessage);
+  // Use the engine that is really in use: a loaded LiteRT or llama model, or a remote model picked for chat.
+  // A remote server that is only selected (no remote text model in use) must not take the job away from the local model.
+  const { activeServerId, activeRemoteTextModelId } = useRemoteServerStore.getState();
+  const remoteInUse = !!(activeServerId && activeRemoteTextModelId) && !llmService.isModelLoaded() && !liteRTService.isModelLoaded();
+  if (liteRTService.isModelLoaded() || llmService.isModelLoaded() || remoteInUse) return generateStandalone(messages, onToken);
+  // No local model is loaded yet and no remote model is in use: let the default llama engine load or report its own error.
+  if (!onToken) return llmService.generateResponse(messages, { disableThinking: true });
+  return llmService.generateResponse(messages, {
+    disableThinking: true,
+    onStream: (data) => { if (typeof (data as { content?: string })?.content === 'string') onToken((data as { content: string }).content); },
+  });
 }
 
 /** Which accelerator the loaded local model runs on, and how many layers (for the settings and hint text). */

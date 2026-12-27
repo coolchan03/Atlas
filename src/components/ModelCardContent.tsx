@@ -116,7 +116,7 @@ export const CompactModelCardContent: React.FC<CompactModelCardContentProps> = (
           {credibilityInfo && (
             <View style={[styles.credibilityBadge, { backgroundColor: `${credibilityInfo.color}25` }]}>
               {credibility?.source === 'lmstudio' && (
-                <Text style={[styles.credibilityIcon, { color: credibilityInfo.color }]}>★</Text>
+                <Icon name="star" size={10} color={credibilityInfo.color} testID="credibility-icon-lmstudio" />
               )}
               <Text style={[styles.credibilityText, { color: credibilityInfo.color }]}>
                 {credibilityInfo.label}
@@ -221,13 +221,13 @@ export const StandardModelCardContent: React.FC<StandardModelCardContentProps> =
         {credibilityInfo && (
           <View style={[styles.credibilityBadge, { backgroundColor: `${credibilityInfo.color}25` }]}>
             {credibility?.source === 'lmstudio' && (
-              <Text style={[styles.credibilityIcon, { color: credibilityInfo.color }]}>★</Text>
+              <Icon name="star" size={10} color={credibilityInfo.color} testID="credibility-icon-lmstudio" />
             )}
             {credibility?.source === 'official' && (
-              <Text style={[styles.credibilityIcon, { color: credibilityInfo.color }]}>✓</Text>
+              <Icon name="check-circle" size={10} color={credibilityInfo.color} testID="credibility-icon-official" />
             )}
             {credibility?.source === 'verified-quantizer' && (
-              <Text style={[styles.credibilityIcon, { color: credibilityInfo.color }]}>◆</Text>
+              <Icon name="shield" size={10} color={credibilityInfo.color} testID="credibility-icon-verified-quantizer" />
             )}
             <Text style={[styles.credibilityText, { color: credibilityInfo.color }]}>
               {credibilityInfo.label}

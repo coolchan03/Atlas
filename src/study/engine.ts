@@ -93,7 +93,7 @@ async function liteRtOneShot(system: string, user: string, progress?: AskProgres
     if (llmService.isModelLoaded?.()) return null;
     const { liteRTService } = require('../services/litert');
     if (!liteRTService.isModelLoaded()) return null;
-    if (require('../services/generationService').generationService.getState().isGenerating) return null;
+    if (require('../services/chatBusy').isChatGenerating()) return null;
     return await (progress ? liteRTService.generateToolSelection(system, user, (token: string) => progress('writing', token)) : liteRTService.generateToolSelection(system, user));
   } catch (e) {
     logger.warn(`[AI] the LiteRT one-shot call failed: ${String((e as Error)?.message || e).slice(0, 160)}`);

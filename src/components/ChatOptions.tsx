@@ -25,6 +25,8 @@ import { whatToTry } from '../utils/whatToTry';
 import { chatWorkMenu } from '../chats/chatWorkMenu';
 import { scrim } from '../design/hues';
 
+import { FONT_SIZE } from '../constants';
+import { SIZES } from '../design/tokens';
 
 /** `onDeleted` runs after a chat is deleted (an open chat uses it to leave the screen). */
 export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => void }): { open: (c: Conversation) => void; confirmDelete: (c: Conversation) => void; element: React.ReactElement } {
@@ -151,8 +153,8 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
             {pinAction === 'set' && <TextInput value={newPin2} onChangeText={v => setNewPin2(v.replace(/\D/g, '').slice(0, 12))} placeholder="Type the PIN again" placeholderTextColor={colors.textMuted} secureTextEntry keyboardType="number-pad" style={input} testID="chat-pin-confirm" />}
             {pinAction === 'set' && <Text style={[styles.note, { color: colors.textMuted }]}>If you forget this PIN the chat cannot be recovered.</Text>}
             <View style={styles.buttons}>
-              <TouchableOpacity onPress={closePin}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity disabled={pinBusy} onPress={savePin}><Text style={{ color: colors.primary }}>{pinAction === 'remove' ? 'Remove PIN' : 'Set PIN'}</Text></TouchableOpacity>
+              <TouchableOpacity onPress={closePin} style={staticStyles.dialogButton} accessibilityRole="button" accessibilityLabel="Cancel"><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity disabled={pinBusy} onPress={savePin} style={staticStyles.dialogButton} accessibilityRole="button" accessibilityLabel={pinAction === 'remove' ? 'Remove PIN' : 'Set PIN'}><Text style={{ color: colors.primary }}>{pinAction === 'remove' ? 'Remove PIN' : 'Set PIN'}</Text></TouchableOpacity>
             </View>
           </View>
         </View>
@@ -163,8 +165,8 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
             <Text style={[styles.title, { color: colors.text }]}>Rename chat</Text>
             <TextInput value={renameTitle} onChangeText={setRenameTitle} maxLength={100} autoFocus selectTextOnFocus style={input} testID="chat-rename-input" />
             <View style={styles.buttons}>
-              <TouchableOpacity onPress={() => setRenameTarget(null)}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => { if (renameTarget) useChatStore.getState().renameConversation(renameTarget.id, renameTitle); setRenameTarget(null); }}><Text style={{ color: colors.primary }}>Save</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setRenameTarget(null)} style={staticStyles.dialogButton} accessibilityRole="button" accessibilityLabel="Cancel"><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => { if (renameTarget) useChatStore.getState().renameConversation(renameTarget.id, renameTitle); setRenameTarget(null); }} style={staticStyles.dialogButton} accessibilityRole="button" accessibilityLabel="Save"><Text style={{ color: colors.primary }}>Save</Text></TouchableOpacity>
             </View>
           </View>
         </View>
@@ -183,14 +185,15 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 18 },
-  note: { fontSize: 12 },
+  title: { fontSize: FONT_SIZE.title },
+  note: { fontSize: FONT_SIZE.small },
   buttons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 18 },
 });
 
 const staticStyles = StyleSheet.create({
-  h1: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 20 },
-  h2: { fontSize: 16 },
+  h1: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: SIZES.touchTarget + 8, paddingVertical: 14, paddingHorizontal: 20 },
+  h2: { fontSize: FONT_SIZE.subtitle },
+  dialogButton: { minHeight: SIZES.touchTarget, minWidth: 64, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
   h3: { paddingBottom: 12 },
   h4: { paddingHorizontal: 20, paddingBottom: 7 },
   h5: { height: 1, marginVertical: 7 },

@@ -315,8 +315,8 @@ class LocalDreamGeneratorService {
         DEFAULT_GUIDANCE_SCALE: 7.5,
         DEFAULT_WIDTH: 512,
         DEFAULT_HEIGHT: 512,
-        SUPPORTED_WIDTHS: [128, 192, 256, 320, 384, 448, 512],
-        SUPPORTED_HEIGHTS: [128, 192, 256, 320, 384, 448, 512],
+        SUPPORTED_WIDTHS: [128, 192, 256, 320, 384, 448, 512, 640, 768, 1024],
+        SUPPORTED_HEIGHTS: [128, 192, 256, 320, 384, 448, 512, 640, 768, 1024],
       };
     }
     const __c = DiffusionModule.getConstants();

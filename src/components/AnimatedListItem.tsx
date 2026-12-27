@@ -25,6 +25,10 @@ export interface AnimatedListItemProps {
   onLongPress?: () => void;
   /** Disabled state */
   disabled?: boolean;
+  /** Screen reader label for the whole row */
+  accessibilityLabel?: string;
+  /** Screen reader role, normally button */
+  accessibilityRole?: React.ComponentProps<typeof AnimatedPressable>['accessibilityRole'];
   /** Test ID */
   testID?: string;
   children: React.ReactNode;
@@ -45,6 +49,8 @@ export function AnimatedListItem({
   onPress,
   onLongPress,
   disabled,
+  accessibilityLabel,
+  accessibilityRole,
   testID,
   children,
 }: AnimatedListItemProps) {
@@ -57,6 +63,8 @@ export function AnimatedListItem({
         onPress={onPress}
         onLongPress={onLongPress}
         disabled={disabled}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityRole={accessibilityRole}
         testID={testID}
       >
         {children}

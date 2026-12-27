@@ -1,7 +1,5 @@
 /** Everything added for studying survives a backup and a restore: document marks, roles and tax info, courses with their written lessons and sources, exam prep with its folder, and the missed questions. Only storage, the file picker and the password encryption are faked. */
-import { NativeModules, Platform } from 'react-native';
-import { exportBackup, importBackup } from '../../../src/atlasTools/backup';
-
+export {};
 const mockStore = new Map<string, string>();
 let mockArchive = '';
 jest.mock('../../../src/atlasTools/projectBackupFiles', () => ({
@@ -23,6 +21,9 @@ jest.mock('@react-native-documents/picker', () => ({
 }));
 jest.mock('../../../src/utils/resolvePickedFileUri', () => ({ resolvePickedFileUri: jest.fn(async () => '/cache/backup.atlasbackup') }));
 jest.mock('../../../src/stores/encryptedChatStorage', () => ({ encryptedChatStorage: { getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) } }));
+jest.resetModules();
+const { NativeModules, Platform } = require('react-native');
+const { exportBackup, importBackup } = require('../../../src/atlasTools/backup');
 require('../../utils/registerStores').registerStoreRefs();
 
 const persisted = (state: unknown) => JSON.stringify({ state, version: 0 });

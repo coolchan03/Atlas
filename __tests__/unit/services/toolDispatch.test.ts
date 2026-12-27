@@ -1,7 +1,7 @@
 const mockDT = {
   listFiles: jest.fn(async (p?: string) => `listed ${p}`), readFile: jest.fn(async (p: string, o: number) => `read ${p} @${o}`), writeFile: jest.fn(async (p: string, b: string, o: { append?: boolean }) => `wrote ${p} ${b.length} ${!!o.append}`),
   createWebPage: jest.fn(async (n: string, h: string) => `page ${n} ${h.length}`), openFile: jest.fn(async (p: string) => `opened ${p}`), calendarEvents: jest.fn(async (a: number, b: number) => `events ${a} ${b}`),
-  addCalendarEvent: jest.fn(async (t: string, s: string) => `added ${t} ${s}`), draftMessage: jest.fn(async (k: string, b: string) => `draft ${k} ${b}`), rememberFact: jest.fn(async (f: string) => `remembered ${f}`),
+  addCalendarEvent: jest.fn(async (t: string, s: string) => `added ${t} ${s}`), editCalendarEvent: jest.fn(async (e: Record<string, unknown>) => `edited ${e.ref} ${e.title}`), draftMessage: jest.fn(async (k: string, b: string) => `draft ${k} ${b}`), rememberFact: jest.fn(async (f: string) => `remembered ${f}`),
   confirm: jest.fn(async () => true), lastFileRead: 0, __esModule: true,
 };
 const mockSearchWeb = jest.fn<Promise<unknown>, unknown[]>();
@@ -64,6 +64,7 @@ describe('every tool validates its arguments and routes to the right place', () 
     expect((await call('calendar_events', { days_ahead: 'x', days_back: 'y' })).content).toBe('events 7 0');
     expect((await call('add_calendar_event', { title: 'Exam', start: '2026-12-01T10:00' })).content).toBe('added Exam 2026-12-01T10:00');
     expect((await call('add_calendar_event', {})).content).toBe('added Event ');
+    expect((await call('edit_calendar_event', { ref: '42', title: 'Final' })).content).toBe('edited 42 Final');
     expect((await call('remember', { fact: 'likes tea' })).content).toBe('remembered likes tea');
   });
   it('draft_message needs text unless it is a call', async () => {

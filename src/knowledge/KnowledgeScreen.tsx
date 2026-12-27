@@ -17,12 +17,13 @@ import {
   addPdfs, allReportsMarkdown, autoBackup, listBackups, restoreBackup, decide, deleteDocument, evaluateAgent, exportKnowledge, importPackage, listDocuments, listProfiles, pauseStudy,
   previewPackage, snapshotFor, startStudy, transferHistory, useKnowledgeStatus,
 } from './controller';
-const literalStyles = StyleSheet.create({
-  s1: { flex: 1 },
-  s2: { flexDirection: 'row', alignItems: 'center' },
-  s3: { flexDirection: 'row' },
-  s4: { borderWidth: 1 },
+const uiStyles = StyleSheet.create({
+  fill: { flex: 1 },
+  rowCenter: { flexDirection: 'row', alignItems: 'center' },
+  row: { flexDirection: 'row' },
+  input: { borderWidth: 1 },
 });
+
 
 const NO_COLOR = 'transparent';
 const rowGap = { flexDirection: 'row' as const, gap: SPACING.sm };
@@ -39,7 +40,7 @@ const STATUS_LABEL: Record<string, string> = {
  * Learning dashboard, expert agents, document learning, knowledge library and import/export in one place. It shows what the
  * knowledge services report and sends them the person's intents; the work and the state live in src/knowledge.
  */
-export const KnowledgeScreen: React.FC = () => {
+export const KnowledgeScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const status = useKnowledgeStatus();
@@ -107,12 +108,14 @@ export const KnowledgeScreen: React.FC = () => {
   const p = status.progress;
 
   return (
-    <SafeAreaView style={[literalStyles.s1, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={[literalStyles.s2, { padding: SPACING.md, gap: SPACING.sm }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
-        <Text style={[s.text, literalStyles.s1]}>Knowledge</Text>
-      </View>
-      <View style={[literalStyles.s3, { paddingHorizontal: SPACING.md, gap: SPACING.xs }]}>
+    <SafeAreaView style={[uiStyles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
+      {!embedded && (
+        <View style={[uiStyles.rowCenter, { padding: SPACING.md, gap: SPACING.sm }]}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+          <Text style={[s.text, uiStyles.fill]}>Knowledge</Text>
+        </View>
+      )}
+      <View style={[uiStyles.row, { paddingHorizontal: SPACING.md, gap: SPACING.xs }]}>
         {TABS.map(([id, label]) => (
           <TouchableOpacity key={id} onPress={() => setTab(id)} testID={`knowledge-tab-${id}`} style={[tabStyle, { borderBottomColor: tab === id ? colors.primary : NO_COLOR }]}>
             <Text style={{ color: tab === id ? colors.primary : colors.textSecondary, ...TYPOGRAPHY.meta }}>{label}</Text>
@@ -176,8 +179,8 @@ export const KnowledgeScreen: React.FC = () => {
         {tab === 'library' && (
           <View>
             <TextInput value={query} onChangeText={setQuery} placeholder="Search what has been learned" placeholderTextColor={colors.textMuted} testID="knowledge-search"
-              style={[literalStyles.s4, { borderColor: colors.border, color: colors.text, padding: SPACING.sm, marginBottom: SPACING.sm }]} />
-            <View style={[literalStyles.s2, { gap: SPACING.sm, marginBottom: SPACING.sm }]}>
+              style={[uiStyles.input, { borderColor: colors.border, color: colors.text, padding: SPACING.sm, marginBottom: SPACING.sm }]} />
+            <View style={[uiStyles.rowCenter, { gap: SPACING.sm, marginBottom: SPACING.sm }]}>
               <Switch value={conflictsOnly} onValueChange={setConflictsOnly} /><Text style={s.meta}>Only findings that conflict</Text>
             </View>
             {findings.map((f) => (
@@ -200,7 +203,7 @@ export const KnowledgeScreen: React.FC = () => {
 
         {tab === 'transfer' && (
           <View>
-            <View style={[literalStyles.s2, { gap: SPACING.sm, marginBottom: SPACING.sm }]}>
+            <View style={[uiStyles.rowCenter, { gap: SPACING.sm, marginBottom: SPACING.sm }]}>
               <Switch value={includePdfs} onValueChange={setIncludePdfs} /><Text style={s.meta}>Include the original PDFs (larger, and may contain private material)</Text>
             </View>
             <Text style={s.meta}>Nothing leaves this phone until you pick where to save the file.</Text>
@@ -216,8 +219,8 @@ export const KnowledgeScreen: React.FC = () => {
               <Button title="Back up now" variant="outline" onPress={backUpNow} testID="knowledge-backup-now" />
             </View>
             {backups.map((b) => (
-              <View key={b.name} style={[literalStyles.s2, { gap: SPACING.sm, marginBottom: SPACING.xs }]} testID={`backup-${b.day}`}>
-                <Text style={[s.meta, literalStyles.s1]}>{b.day} · {Math.round(b.bytes / 1024)} KB</Text>
+              <View key={b.name} style={[uiStyles.rowCenter, { gap: SPACING.sm, marginBottom: SPACING.xs }]} testID={`backup-${b.day}`}>
+                <Text style={[s.meta, uiStyles.fill]}>{b.day} · {Math.round(b.bytes / 1024)} KB</Text>
                 <Button title="Restore" size="small" variant="outline" onPress={() => restore(b)} testID={`backup-restore-${b.day}`} />
                 <Button title="Save to Files" size="small" variant="ghost" onPress={() => copyOut(b)} />
               </View>

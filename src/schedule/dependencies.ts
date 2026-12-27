@@ -1,4 +1,4 @@
-import type { ScheduledTask } from './store';
+import type { ScheduledTask } from './types';
 
 /** Refuse missing predecessors and cycles, including chains imported from older backups. */
 export function dependencyChoice(id: string | undefined, predecessor: string, tasks: ScheduledTask[]): boolean {

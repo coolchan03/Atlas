@@ -38,7 +38,7 @@ export interface TuneResult {
 const ACCELERATOR_OPTION: Record<TextAccelerator, { backend: InferenceBackend; label: string }> = {
   htp: { backend: INFERENCE_BACKENDS.HTP, label: 'NPU (Hexagon)' },
   opencl: { backend: INFERENCE_BACKENDS.OPENCL, label: 'GPU (OpenCL)' },
-  vulkan: { backend: INFERENCE_BACKENDS.VULKAN, label: 'GPU (Vulkan)' },
+  vulkan: { backend: INFERENCE_BACKENDS.VULKAN, label: 'GPU' },
 };
 
 export function tuneOptions(cores: number, recommended: number, accelerators: TextAccelerator[] = []): TuneOption[] {
@@ -46,7 +46,7 @@ export function tuneOptions(cores: number, recommended: number, accelerators: Te
   const cpu = (threads: number): TuneOption => ({ id: `cpu-${threads}`, label: `CPU, ${threads} threads`, backend: INFERENCE_BACKENDS.CPU, threads });
   const counts = [...new Set([rec, Math.max(2, Math.round(rec * 0.67)), Math.min(cores, rec + 2)])].filter((n) => n >= 1 && n <= cores);
   return [
-    { id: 'auto', label: 'Automatic (GPU or NPU if the phone has one)', backend: INFERENCE_BACKENDS.AUTO, threads: rec },
+    { id: 'auto', label: 'Automatic (fastest backend)', backend: INFERENCE_BACKENDS.AUTO, threads: rec },
     // Each accelerator this phone and model can use is timed on its own, so the history says which one is fastest here.
     ...accelerators.map((a): TuneOption => ({ id: a, ...ACCELERATOR_OPTION[a], threads: rec })),
     ...counts.map(cpu),

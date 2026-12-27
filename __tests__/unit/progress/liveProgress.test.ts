@@ -10,6 +10,8 @@ describe('plain lines for tool calls', () => {
     expect(describeToolCall('write_file', { path: 'notes/plan.md', content: 'secret text' })).not.toContain('secret');
     expect(describeToolCall('read_url', { url: 'https://www.example.com/a/b?c=1' })).toBe('Reading example.com');
     expect(describeToolCall('some_new_tool', {})).toBe('Using some new tool');
+    expect(describeToolCall('create_web_page', { name: 'demo' })).toBe('Building the web page "demo"');
+    expect(describeToolCall('check_page', {})).toBe('Checking the web page');
   });
 
   it('says how it went, with a count the result states', () => {
@@ -65,6 +67,30 @@ describe('a run, step by step', () => {
     const run = live.endRun('chat-3', { stopped: 'You stopped it.' })!;
     expect(run.steps[0]).toMatchObject({ outcome: 'failed', why: 'You stopped it.' });
     expect(live.summaryLine(run)).toContain('stopped early');
+  });
+
+  it('shows live model output under a running step and warns when it goes quiet', () => {
+    live.beginRun('chat-4');
+    const id = live.startStep('chat-4', 'Asking the model for the change');
+    live.setStepDetail('chat-4', id, 'Writing src/app.ts · 120 characters');
+    const step = live.useLiveProgress.getState().runs['chat-4'].steps[0];
+    expect(step.detail).toBe('Writing src/app.ts · 120 characters');
+    expect(live.stepStuckHint(step, (step.lastActivityAt ?? 0) + 5_000)).toBe('');
+    expect(live.stepStuckHint(step, (step.lastActivityAt ?? 0) + 25_000)).toBe('No new output for 25 s. Stop it if it stays like this.');
+    live.endStep('chat-4', id, { ok: true });
+    live.setStepDetail('chat-4', id, 'Late text');
+    expect(live.useLiveProgress.getState().runs['chat-4'].steps[0].detail).toBe('Writing src/app.ts · 120 characters');
+  });
+
+  it('shows live phase output and warns when the phase goes quiet', () => {
+    live.beginRun('chat-5');
+    live.setPhase('chat-5', 'Writing');
+    live.setPhaseDetail('chat-5', 'Writing · 1,240 characters');
+    const run = live.useLiveProgress.getState().runs['chat-5'];
+    expect(run.detail).toBe('Writing · 1,240 characters');
+    expect(live.phaseStuckHint(run, (run.lastActivityAt ?? 0) + 25_000)).toMatch(/No new output for/);
+    live.setPhase('chat-5', 'Reading what the last step found');
+    expect(live.useLiveProgress.getState().runs['chat-5'].detail).toBeUndefined();
   });
 });
 

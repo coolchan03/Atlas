@@ -5,8 +5,12 @@ describe('text accelerator candidate selection', () => {
     expect(acceleratorCandidates({ npu: true, vulkan: true, opencl: true }, '/models/qwen-Q4_0.gguf', false))
       .toEqual(['htp', 'opencl', 'vulkan']);
   });
-  it('skips NPU on unsupported quantization and never adds CPU', () => {
+  it('offers the NPU for supported K-quants and skips it for unsupported formats', () => {
     expect(acceleratorCandidates({ npu: true, vulkan: true, opencl: true }, '/models/qwen-Q5_K_M.gguf', false))
+      .toEqual(['htp', 'opencl', 'vulkan']);
+    expect(acceleratorCandidates({ npu: true, vulkan: true, opencl: true }, '/models/qwen-Q4_K_M.gguf', false))
+      .toEqual(['htp', 'opencl', 'vulkan']);
+    expect(acceleratorCandidates({ npu: true, vulkan: true, opencl: true }, '/models/qwen-Q8_K.gguf', false))
       .toEqual(['opencl', 'vulkan']);
     expect(acceleratorCandidates({ npu: false, vulkan: false, opencl: false }, 'x.gguf', false)).toEqual([]);
   });

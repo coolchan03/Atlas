@@ -66,6 +66,17 @@ describe('getQnnWarningMessage', () => {
     const msg = getQnnWarningMessage(makeModel({ variant: '8gen2' }), { hasNPU: true, qnnVariant: '8gen1' });
     expect(msg).toContain('8gen1');
   });
+
+  it('accepts an SDXL 8gen3 model on an SDXL-capable device', () => {
+    const model = makeModel({ variant: '8gen3', family: 'sdxl' });
+    expect(getQnnWarningMessage(model, { hasNPU: true, qnnVariant: '8gen2', qnnSdxlCapable: true })).toBeNull();
+  });
+
+  it('warns when an SDXL model is tried on a device without SDXL capability', () => {
+    const model = makeModel({ variant: '8gen3', family: 'sdxl' });
+    const msg = getQnnWarningMessage(model, { hasNPU: true, qnnVariant: '8gen2' });
+    expect(msg).toContain('Snapdragon 8 Gen 3 or newer');
+  });
 });
 
 describe('showQnnWarningAlert', () => {

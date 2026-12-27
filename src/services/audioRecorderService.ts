@@ -2,6 +2,7 @@ import { logIgnored } from '../utils/logIgnored';
 import { AudioRecorder, FileFormat, FileDirectory, BitDepth, IOSAudioQuality, FlacCompressionLevel } from 'react-native-audio-api';
 import { PermissionsAndroid, Platform } from 'react-native';
 import { audioSessionManager } from './audioSessionManager';
+import { NativeTaskError } from './nativeTaskGuard';
 import logger from '../utils/logger';
 
 /** Supported formats for llama.rn audio input */
@@ -55,7 +56,7 @@ class AudioRecorderService {
   }
 
   private async startOnce(epoch: number): Promise<void> {
-    const check = () => { if (epoch !== this.startEpoch) throw new Error('Recording start cancelled'); };
+    const check = () => { if (epoch !== this.startEpoch) throw new NativeTaskError('microphone', 'cancelled', 'Recording start cancelled'); };
     check();
     if (this.isRecording) {
       await this.stopRecording().catch(logIgnored('this.stopRecording()'));
@@ -124,7 +125,7 @@ class AudioRecorderService {
 
   async stopRecording(): Promise<{ path: string; durationSeconds: number }> {
     if (!this.isRecording || !this.recorder) {
-      throw new Error('No active recording');
+      throw new NativeTaskError('microphone', 'cancelled', 'No active recording');
     }
     const recorder = this.recorder;
     this.isRecording = false;

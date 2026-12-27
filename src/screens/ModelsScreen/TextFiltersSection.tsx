@@ -27,7 +27,10 @@ export const TextFiltersSection: React.FC<Props> = ({
   const renderPill = ({ label, isActive, dim, badge }: { label: string; isActive: boolean; dim: FilterDimension; badge?: number }) => (
     <TouchableOpacity
       style={[styles.filterPill, isActive && styles.filterPillActive]}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: filterState.expandedDimension === dim }}
       onPress={() => toggleFilterDimension(dim)}
+      testID={`filter-pill-${dim}`}
     >
       <Text style={[styles.filterPillText, isActive && styles.filterPillTextActive]}>
         {label} {filterState.expandedDimension === dim ? '\u25B4' : '\u25BE'}
@@ -54,7 +57,7 @@ export const TextFiltersSection: React.FC<Props> = ({
         {renderPill({ label: sizeLabel, isActive: filterState.size !== 'all', dim: 'size' })}
         {renderPill({ label: quantLabel, isActive: filterState.quant !== 'all', dim: 'quant' })}
         {hasActiveFilters && (
-          <TouchableOpacity style={styles.clearFiltersButton} onPress={clearFilters}>
+          <TouchableOpacity style={styles.clearFiltersButton} accessibilityRole="button" onPress={clearFilters}>
             <Text style={styles.clearFiltersText}>Clear</Text>
           </TouchableOpacity>
         )}

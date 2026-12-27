@@ -1,4 +1,4 @@
-import type { Team, TeamCheck, TeamMember } from './types';
+import type { Team, TeamCheck, TeamMember, TeamMode } from './types';
 
 /** Omit applied to each member of the check union (plain Omit would merge the union and lose the variant fields). */
 type CheckWithoutId = TeamCheck extends infer C ? (C extends TeamCheck ? Omit<C, 'id'> : never) : never;
@@ -11,6 +11,8 @@ export interface TeamPreset {
   members: Omit<TeamMember, 'id'>[];
   checks: CheckWithoutId[];
   roundLimit: number;
+  /** Unset = review mode (one writer, reviewers in turn). 'parallel' runs separate workstreams merged by a reviewer. */
+  mode?: TeamMode;
 }
 
 export const TEAM_PRESETS: TeamPreset[] = [
@@ -40,6 +42,20 @@ export const TEAM_PRESETS: TeamPreset[] = [
     checks: [{ kind: 'banned', name: 'Banned words', words: [] }],
     roundLimit: 3,
   },
+  {
+    id: 'parallel-workstreams',
+    name: 'Parallel workstreams',
+    description: 'Three workers do separate subtasks at the same time. A reviewer resolves conflicting files and checks the merged result.',
+    mode: 'parallel',
+    members: [
+      { name: 'Writer', agentId: 'writer', teamRole: 'worker', rolePrompt: 'Draft your part of the task in plain language. Say what you produced and which files you changed.', tools: [] },
+      { name: 'Researcher', teamRole: 'worker', rolePrompt: 'Find the facts your part of the task needs. Give a short report with sources where you have them.', tools: [] },
+      { name: 'Checker', teamRole: 'worker', rolePrompt: 'Check the numbers, names and steps in your part of the task. Report errors and what you checked.', tools: [] },
+      { name: 'Reviewer', teamRole: 'reviewer', rolePrompt: 'Resolve conflicting files and review the merged result against the task. Quote the passage for each finding.', tools: [] },
+    ],
+    checks: [{ kind: 'banned', name: 'Banned words', words: ['utilize', 'leverage', 'delve'] }],
+    roundLimit: 1,
+  },
 ];
 
 /** A new team from a preset. `newId` supplies ids so the module stays pure. */
@@ -53,6 +69,7 @@ export function instantiatePreset(preset: TeamPreset, newId: () => string, now: 
     checks: preset.checks.map((c) => ({ ...c, id: newId() }) as TeamCheck),
     createdAt: now,
     updatedAt: now,
+    ...(preset.mode ? { mode: preset.mode } : {}),
   };
 }
 

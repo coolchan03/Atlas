@@ -15,6 +15,16 @@ import { MissingItemScreen } from '../components/MissingItemScreen';
 
 const splitList = (text: string): string[] => text.split(',').map((s) => s.trim()).filter(Boolean);
 
+/** The member a parallel run will treat as the reviewer: a marked reviewer, else the last member when there are two or more (same rule as splitWorkers). */
+function reviewerMemberId(members: TeamMember[]): string | undefined {
+  const marked = members.find((m) => m.teamRole === 'reviewer');
+  const hasWorker = members.some((m) => m.teamRole !== 'reviewer');
+  if (marked && (hasWorker || members.length === 1)) return marked.id;
+  return members.length >= 2 ? members[members.length - 1].id : undefined;
+}
+
+/** Clamps the parallel worker count to 1..6. */
+const clampParallelWorkers = (value: number): number => Math.min(6, Math.max(1, value));
 /** Edit one team: its name, project, round limit, members, and checks. Changes save as you type. */
 export const TeamDetailScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -39,6 +49,20 @@ export const TeamDetailScreen: React.FC = () => {
   const updateCheck = (id: string, patch: Partial<TeamCheck>) =>
     update({ checks: team.checks.map((c) => (c.id === id ? ({ ...c, ...patch } as TeamCheck) : c)) });
   const removeCheck = (id: string) => update({ checks: team.checks.filter((c) => c.id !== id) });
+  const mode = team.mode === 'parallel' ? 'parallel' : 'review';
+  const reviewerId = reviewerMemberId(team.members);
+  const setMemberReviewer = (id: string) => {
+    if (!team.members.some((m) => m.id === id)) return;
+    const demoting = reviewerId === id;
+    const fallback = demoting ? [...team.members].reverse().find((m) => m.id !== id) : undefined;
+    update({
+      members: team.members.map((m) => {
+        if (m.id === id) return { ...m, teamRole: demoting ? 'worker' as const : 'reviewer' as const };
+        if (fallback && m.id === fallback.id) return { ...m, teamRole: 'reviewer' as const };
+        return !demoting && m.teamRole === 'reviewer' ? { ...m, teamRole: 'worker' as const } : m;
+      }),
+    });
+  };
 
   const addPhraseCheck = () => {
     const p = phrase.trim();
@@ -75,6 +99,49 @@ export const TeamDetailScreen: React.FC = () => {
           }}
         />
 
+        <Text style={styles.section}>How the team works</Text>
+        <View style={styles.chips}>
+          <TouchableOpacity
+            testID="team-mode-review"
+            accessibilityRole="button"
+            accessibilityState={{ selected: mode === 'review' }}
+            onPress={() => update({ mode: 'review' })}
+            style={[styles.chip, mode === 'review' && styles.chipOn]}
+          >
+            <Text style={[styles.chipText, mode === 'review' && styles.chipTextOn]}>Review</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID="team-mode-parallel"
+            accessibilityRole="button"
+            accessibilityState={{ selected: mode === 'parallel' }}
+            onPress={() => update({ mode: 'parallel' })}
+            style={[styles.chip, mode === 'parallel' && styles.chipOn]}
+          >
+            <Text style={[styles.chipText, mode === 'parallel' && styles.chipTextOn]}>Parallel</Text>
+          </TouchableOpacity>
+        </View>
+        {mode === 'review' ? (
+          <Text style={styles.hint}>Review: the first member writes a draft. The others review it in turn until the open points close or the round limit is reached.</Text>
+        ) : (
+          <View testID="team-parallel-help">
+            <Text style={styles.hint}>Parallel: members work on separate subtasks at the same time. One reviewer resolves conflicting files and checks the merged result. The last member reviews unless you mark a reviewer below.</Text>
+            {team.members.length < 2 && (
+              <Text testID="team-parallel-warning" style={[styles.hint, { color: colors.warning }]}>Parallel mode needs at least two members. Add another member before you run this team.</Text>
+            )}
+            <Text style={styles.label}>Most members working at the same time (1 to 6)</Text>
+            <TextInput
+              testID="team-max-parallel"
+              style={styles.input}
+              keyboardType="number-pad"
+              value={String(team.maxParallel ?? 3)}
+              onChangeText={(t) => {
+                const n = parseInt(t, 10);
+                if (n >= 1) update({ maxParallel: clampParallelWorkers(n) });
+              }}
+            />
+          </View>
+        )}
+
         <View style={styles.switchRow}>
           <View style={styles.switchText}>
             <Text style={styles.label}>Members may use tools that change things or go online</Text>
@@ -96,10 +163,25 @@ export const TeamDetailScreen: React.FC = () => {
         </View>
 
         <Text style={styles.section}>Members</Text>
-        <Text style={styles.hint}>The first member writes. The others review in turn. A member with an agent uses that agent's prompt too.</Text>
-        {team.members.map((m, i) => (
+        <Text style={styles.hint}>{mode === 'parallel'
+          ? 'Workers do separate subtasks. The reviewer resolves conflicts and checks the merged result. A member with an agent uses that agent\'s prompt too.'
+          : 'The first member writes. The others review in turn. A member with an agent uses that agent\'s prompt too.'}</Text>
+        {team.members.map((m, i) => {
+          const reviewer = m.id === reviewerId;
+          return (
           <View key={m.id} style={styles.card}>
-            <Text style={styles.meta}>{i === 0 ? 'Writes first' : `Reviewer ${i}`}{m.agentId ? ' · uses an agent' : ''}</Text>
+            <Text style={styles.meta}>{mode === 'parallel' ? (reviewer ? 'Reviewer' : 'Worker') : (i === 0 ? 'Writes first' : `Reviewer ${i}`)}{m.agentId ? ' · uses an agent' : ''}</Text>
+            {mode === 'parallel' && (
+              <TouchableOpacity
+                testID={`member-role-toggle-${m.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={reviewer ? `Make ${m.name} a worker` : `Make ${m.name} the reviewer`}
+                onPress={() => setMemberReviewer(m.id)}
+                style={styles.roleBtn}
+              >
+                <Text style={styles.actionText}>{reviewer ? 'Make worker' : 'Make reviewer'}</Text>
+              </TouchableOpacity>
+            )}
             <TextInput testID={`member-name-${m.id}`} style={styles.input} value={m.name} onChangeText={(name) => updateMember(m.id, { name })} />
             <TextInput
               testID={`member-role-${m.id}`}
@@ -110,7 +192,8 @@ export const TeamDetailScreen: React.FC = () => {
             />
             <Text style={styles.meta}>Tools: {m.tools.length ? m.tools.join(', ') : 'none'}</Text>
           </View>
-        ))}
+          );
+        })}
 
         <Text style={styles.section}>Checks</Text>
         <Text style={styles.hint}>Checks run before any reviewer. Lists are comma separated.</Text>
@@ -179,6 +262,8 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   chip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   chipOn: { borderColor: colors.primary },
   chipText: { ...TYPOGRAPHY.bodySmall, color: colors.text },
+  chipTextOn: { color: colors.primary },
+  roleBtn: { alignSelf: 'flex-start' as const, marginBottom: SPACING.xs, paddingVertical: SPACING.xs },
   addBtn: { padding: SPACING.sm },
   actionBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, padding: SPACING.sm },
   actionText: { ...TYPOGRAPHY.body, color: colors.primary },

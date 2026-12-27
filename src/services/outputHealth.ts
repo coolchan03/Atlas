@@ -35,7 +35,7 @@ const EXPECTED_ANSWER = /\b12\b|twelve/i;
  * check that decides whether a model may load uses a prompt of realistic length; the short one is judged separately.
  */
 const REALISTIC_SYSTEM_PROMPT = [
-  'You are Atlantis, a helpful assistant that runs entirely on the phone it is installed on. Nothing you are told leaves the device.',
+  'You are Shelly, the helpful assistant inside Atlantis, running entirely on the phone it is installed on. Nothing you are told leaves the device.',
   'Answer the question that was asked, in plain language, in the order the person needs it. Give the answer first and the reasons after it.',
   'When a question has a short answer, give the short answer. When it needs steps, number them. When you are not sure, say what you are not sure of.',
   'Use the person\'s own words where you can. Do not repeat the question back, do not apologise unless something went wrong, and do not add warnings nobody asked for.',

@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
-import { CommandPalette } from '../../../src/components/CommandPalette';
+import { CommandPalette } from '../../../src/navigation/CommandPalette';
 import { useCommandPaletteOpen } from '../../../src/navigation/commandPaletteOpen';
 import { navigationRef } from '../../../src/utils/navigationRef';
 

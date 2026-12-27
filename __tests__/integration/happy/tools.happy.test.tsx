@@ -25,7 +25,8 @@ describe('happy — a tool runs and its result renders (heavy entry point)', () 
     // The model emits a calculator tool call; after the tool runs it answers with the result.
     await h.send('what is 2 + 2', { toolCalls: [{ name: 'calculator', arguments: { expression: '2+2' } }], content: 'The answer is 4.' });
 
-    // The user sees the tool-result bubble (the calculator actually ran)...
+    // The user sees the tool-result bubble (the calculator actually ran), folded under Work details...
+    h.rtl.fireEvent.press(await h.rtl.waitFor(() => h.view!.getByTestId('work-details-toggle')));
     await h.rtl.waitFor(() => { expect(h.view!.queryByTestId('tool-result-label-calculator')).not.toBeNull(); });
     // ...and the model's final answer.
     await h.rtl.waitFor(() => { expect(h.view!.queryByText(/The answer is 4\./)).not.toBeNull(); });
@@ -74,7 +75,8 @@ describe('happy — a tool runs and its result renders (heavy entry point)', () 
       ],
       content: 'Results: 160500 and 25.',
     });
-    // Two tool-result bubbles render (both calculator runs are visible).
+    // Two tool-result bubbles render (both calculator runs are visible after expanding Work details).
+    h.rtl.fireEvent.press(await h.rtl.waitFor(() => h.view!.getByTestId('work-details-toggle')));
     await h.rtl.waitFor(() => { expect(h.view!.queryAllByTestId('tool-result-label-calculator').length).toBe(2); });
     // ...and the answer with both results renders.
     await h.rtl.waitFor(() => { expect(h.view!.queryByText(/160500 and 25/)).not.toBeNull(); });

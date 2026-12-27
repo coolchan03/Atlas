@@ -133,17 +133,16 @@ export async function createStreamingRequest(
     // does not support real-time streaming with progress events.
     // Requests are validated by isPrivateNetworkEndpoint before use.
     const xhr = new XMLHttpRequest(); // NOSONAR
-
-    if (signal) {
-      const onAbort = () => { xhr.abort(); resolve(); };
-      signal.addEventListener('abort', onAbort);
-      xhr.addEventListener?.('loadend', () => signal.removeEventListener?.('abort', onAbort)); // a reused signal must not pile up listeners
-    }
-
     const timeoutId = setTimeout(() => {
       xhr.abort();
       reject(new Error('Request timeout'));
     }, timeout);
+
+    if (signal) {
+      const onAbort = () => { clearTimeout(timeoutId); xhr.abort(); resolve(); };
+      signal.addEventListener('abort', onAbort);
+      xhr.addEventListener?.('loadend', () => signal.removeEventListener?.('abort', onAbort)); // a reused signal must not pile up listeners
+    }
 
     xhr.open('POST', url, true);
     xhr.setRequestHeader('Content-Type', 'application/json');
@@ -225,14 +224,13 @@ export async function createNDJSONStreamingRequest(
   logger.log('[HttpClient] Creating NDJSON streaming request to:', safeEndpointForLog(url));
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest(); // NOSONAR
+    const timeoutId = setTimeout(() => { xhr.abort(); reject(new Error('Request timeout')); }, timeout);
 
     if (signal) {
-      const onAbort = () => { xhr.abort(); resolve(); };
+      const onAbort = () => { clearTimeout(timeoutId); xhr.abort(); resolve(); };
       signal.addEventListener('abort', onAbort);
       xhr.addEventListener?.('loadend', () => signal.removeEventListener?.('abort', onAbort)); // a reused signal must not pile up listeners
     }
-
-    const timeoutId = setTimeout(() => { xhr.abort(); reject(new Error('Request timeout')); }, timeout);
 
     xhr.open('POST', url, true);
     xhr.setRequestHeader('Content-Type', 'application/json');

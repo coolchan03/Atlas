@@ -1,7 +1,7 @@
 import { logIgnored } from '../utils/logIgnored';
 /**
  * Makes the Appearance font and text size apply to every piece of text at once, without a
- * restart. Many screens use plain inline or static styles (fontSize: 16, no fontFamily) that
+ * restart. Many screens use plain inline or static styles (a bare font size, no fontFamily) that
  * never see the theme; instead of rewriting each one, Text and TextInput adjust their own
  * style as they render. A tiny store tells every mounted text when the choice changes.
  */

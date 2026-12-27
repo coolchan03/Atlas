@@ -220,6 +220,7 @@ class OpfsFs implements FsBackend {
     }
   }
   async copy(from: string, to: string) {
+    if (norm(from) === norm(to)) return;
     const st = await this.stat(from);
     if (st.isDirectory) {
       await this.mkdir(to);
@@ -229,6 +230,7 @@ class OpfsFs implements FsBackend {
     await this.writeFile(to, await this.getFile(from));
   }
   async move(from: string, to: string) {
+    if (norm(from) === norm(to)) return;
     const h: any = await this.fileHandle(from).catch(() => null);
     if (h && typeof h.move === 'function') {
       try {
@@ -326,11 +328,13 @@ class MemoryFs implements FsBackend {
     for (const k of [...this.dirs]) if (k === p || k.startsWith(p + '/')) this.dirs.delete(k);
   }
   async move(from: string, to: string) {
+    if (norm(from) === norm(to)) return;
     await this.copy(from, to);
     await this.unlink(from);
   }
   async copy(from: string, to: string) {
     const f = norm(from);
+    if (f === norm(to)) return;
     for (const [k, v] of [...this.files]) if (k === f || k.startsWith(f + '/')) await this.writeFile(norm(to) + k.slice(f.length), v.data.slice());
     if (this.dirs.has(f)) this.mkp(to);
   }

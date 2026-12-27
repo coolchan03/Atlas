@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
-import { SPACING, TYPOGRAPHY } from '../constants';
+import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
 import { rollDice } from '../services/tools/randomTool';
 
 export const DICE = [4, 6, 8, 10, 12, 20, 100];
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   mod: { borderWidth: 1, borderRadius: 4, minWidth: 56, paddingHorizontal: SPACING.sm, paddingVertical: 2 },
   dice: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   die: { borderWidth: 1.5, borderRadius: 6, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minWidth: 52, alignItems: 'center' },
-  dieText: { ...TYPOGRAPHY.body, fontSize: 18 },
-  latest: { ...TYPOGRAPHY.body, fontSize: 17 },
+  dieText: { ...TYPOGRAPHY.body, fontSize: FONT_SIZE.title },
+  latest: { ...TYPOGRAPHY.body, fontSize: FONT_SIZE.section },
   old: { ...TYPOGRAPHY.meta },
 });

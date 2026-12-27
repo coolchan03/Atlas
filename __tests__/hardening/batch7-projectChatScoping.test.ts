@@ -61,33 +61,38 @@ describe('BATCH7 project chat scoping (real chatStore)', () => {
     expect(chatCount('alpha')).toBe(0);
   });
 
+  /** Creates a chat and puts a message in it, so the blank-chat rule keeps it when the next chat opens. */
+  function newChat(title?: string, projectId?: string): string {
+    const { createConversation, addMessage } = useChatStore.getState();
+    const id = createConversation('model-1', title, projectId);
+    addMessage(id, { role: 'user', content: 'hello' });
+    return id;
+  }
+
   it('counts only THIS project\'s conversations (case 28/30/32)', () => {
-    const { createConversation } = useChatStore.getState();
-    createConversation('model-1', undefined, 'alpha');
-    createConversation('model-1', undefined, 'alpha');
-    createConversation('model-1', undefined, 'beta');
-    createConversation('model-1'); // orphan, no project
+    newChat(undefined, 'alpha');
+    newChat(undefined, 'alpha');
+    newChat(undefined, 'beta');
+    newChat(); // orphan, no project
 
     expect(chatCount('alpha')).toBe(2);
     expect(chatCount('beta')).toBe(1);
   });
 
   it('a chat created in Beta counts only in Beta, Alpha unchanged (case 35)', () => {
-    const { createConversation } = useChatStore.getState();
-    createConversation('model-1', undefined, 'alpha');
-    createConversation('model-1', undefined, 'alpha');
+    newChat(undefined, 'alpha');
+    newChat(undefined, 'alpha');
     expect(chatCount('alpha')).toBe(2);
 
-    createConversation('model-1', undefined, 'beta');
+    newChat(undefined, 'beta');
     expect(chatCount('beta')).toBe(1);
     expect(chatCount('alpha')).toBe(2); // Alpha not disturbed
   });
 
   it("Alpha's chat list contains exactly its own chats — Beta's absent (case 36)", () => {
-    const { createConversation } = useChatStore.getState();
-    const a1 = createConversation('model-1', 'Alpha One', 'alpha');
-    const a2 = createConversation('model-1', 'Alpha Two', 'alpha');
-    const b1 = createConversation('model-1', 'Beta One', 'beta');
+    const a1 = newChat('Alpha One', 'alpha');
+    const a2 = newChat('Alpha Two', 'alpha');
+    const b1 = newChat('Beta One', 'beta');
 
     const alphaIds = chatsForProject('alpha').map((c) => c.id).sort();
     expect(alphaIds).toEqual([a1, a2].sort());
@@ -95,10 +100,10 @@ describe('BATCH7 project chat scoping (real chatStore)', () => {
   });
 
   it('deleting a project\'s conversation drops that project\'s count only', () => {
-    const { createConversation, deleteConversation } = useChatStore.getState();
-    const a1 = createConversation('model-1', undefined, 'alpha');
-    createConversation('model-1', undefined, 'alpha');
-    createConversation('model-1', undefined, 'beta');
+    const { deleteConversation } = useChatStore.getState();
+    const a1 = newChat(undefined, 'alpha');
+    newChat(undefined, 'alpha');
+    newChat(undefined, 'beta');
 
     deleteConversation(a1);
     expect(chatCount('alpha')).toBe(1);
@@ -106,8 +111,8 @@ describe('BATCH7 project chat scoping (real chatStore)', () => {
   });
 
   it('re-associating a conversation via setConversationProject moves it between counts', () => {
-    const { createConversation, setConversationProject } = useChatStore.getState();
-    const c = createConversation('model-1', undefined, 'alpha');
+    const { setConversationProject } = useChatStore.getState();
+    const c = newChat(undefined, 'alpha');
     expect(chatCount('alpha')).toBe(1);
     expect(chatCount('beta')).toBe(0);
 
@@ -123,6 +128,7 @@ describe('BATCH7 project chat scoping (real chatStore)', () => {
 
   it('ProjectDetail ordering: newest-updated conversation is first in the project list', () => {
     const { createConversation, addMessage } = useChatStore.getState();
+    const create = (title: string) => { const id = createConversation('model-1', title, 'alpha'); addMessage(id, { role: 'user', content: 'start' }); return id; };
     // Control the clock so the three updatedAt stamps STRICTLY increase. createConversation stamps
     // updatedAt with a raw `new Date()` while addMessage bumps via `max(now, prev+1)`; if `newer`'s
     // creation and `older`'s bump land in the same wall-clock millisecond, the two updatedAt values
@@ -131,9 +137,9 @@ describe('BATCH7 project chat scoping (real chatStore)', () => {
     // tests the real "the conversation you just touched sorts to the top" behavior deterministically.
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
-    const older = createConversation('model-1', 'Older', 'alpha');
+    const older = create('Older');
     jest.setSystemTime(new Date('2026-01-01T00:00:00.100Z'));
-    const newer = createConversation('model-1', 'Newer', 'alpha');
+    const newer = create('Newer');
     // Touch the OLDER one LAST so its updatedAt is the latest.
     jest.setSystemTime(new Date('2026-01-01T00:00:00.200Z'));
     addMessage(older, { role: 'user', content: 'bump' });

@@ -5,7 +5,7 @@
  * "Generation already in progress". Jobs now run one at a time, and each waits
  * for a running chat reply to finish first.
  */
-import { asBackground, chatIsGenerating } from './backgroundWork';
+import { asBackground, chatIsGenerating, insideChatTool } from './backgroundWork';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { aiActivity } from './aiActivity';
 
@@ -13,11 +13,22 @@ let tail: Promise<unknown> = Promise.resolve();
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/**
+ * Inside a chat tool call (ask_specialist, work_in_steps) the chat reply is paused and waits for that tool, so it cannot
+ * finish first and waiting for it deadlocks. When the llama engine is idle and loaded, the tool's own model call runs
+ * beside the waiting reply on the same loaded model. A LiteRT reply writes on its one loaded session and cannot share it,
+ * so there the job gives up at once with a clear reason instead of waiting two minutes for a reply that cannot end.
+ */
 async function waitForChat(maxMs: number, shouldStop?: () => boolean): Promise<void> {
   const { llmService } = require('./llm');
   if (shouldStop?.()) throw new Error('stopped');
   const until = Date.now() + maxMs;
   while (llmService.isCurrentlyGenerating() || chatIsGenerating()) {
+    const llamaWriting = llmService.isCurrentlyGenerating();
+    if (insideChatTool() && !llamaWriting) {
+      if (llmService.isModelLoaded?.()) return; // the loaded llama model is idle: run beside the waiting reply
+      throw new Error('The reply is being written on a model engine that cannot run a second call at the same time. Answer with what you know.');
+    }
     if (shouldStop?.()) throw new Error('stopped');
     if (Date.now() > until) throw new Error('The AI is busy answering a chat. Wait for it to finish (or stop it), then try again.');
     await sleep(500);

@@ -5,7 +5,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
-import { TYPOGRAPHY, SPACING } from '../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { Button } from '../components/Button';
 import { LANGUAGES, PRACTICE, languageService } from './languageService';
 import { useLanguage } from './store';
@@ -150,7 +150,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   cell: { position: 'absolute' as const, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   cellLit: { backgroundColor: `${colors.primary}44` },
   cellSolved: { backgroundColor: `${colors.success}55` },
-  num: { ...TYPOGRAPHY.meta, position: 'absolute' as const, top: 0, left: 2, fontSize: 9, color: colors.textMuted },
+  num: { ...TYPOGRAPHY.meta, position: 'absolute' as const, top: 0, left: 2, fontSize: FONT_SIZE.micro, color: colors.textMuted },
   letter: { ...TYPOGRAPHY.body, color: colors.text },
   clues: { alignSelf: 'stretch' as const, gap: SPACING.xs },
   clue: { padding: SPACING.sm, borderRadius: 8, borderWidth: 1, borderColor: colors.border },

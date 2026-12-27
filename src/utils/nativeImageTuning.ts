@@ -7,8 +7,12 @@ export type ImageSettings = { imageSteps?: number; imageWidth?: number; imageHei
 export const isDirectSDXL = (model: ImageIdentity): boolean =>
   model?.backend === 'sdcpp' && model?.nativeImageFamily === 'sdxl';
 
+const isQnnSdxl = (model: ImageIdentity): boolean =>
+  model?.backend === 'qnn' && model?.nativeImageFamily === 'sdxl';
+
 const isModernImageModel = (model: ImageIdentity): boolean =>
-  model?.backend === 'sdcpp' && ['sdxl', 'z_image', 'anima', 'chroma'].includes(model.nativeImageFamily || '');
+  isQnnSdxl(model) ||
+  (model?.backend === 'sdcpp' && ['sdxl', 'z_image', 'anima', 'chroma'].includes(model.nativeImageFamily || ''));
 
 const isTurbo = (model: ImageIdentity) => model?.nativeImageVariant === 'turbo';
 
@@ -74,7 +78,7 @@ export function imageTestPreset(model: ImageIdentity, mode: ImageTestMode | bool
       height: m === 'quick' ? 512 : 768, guidanceScale: 1 };
   }
   if (m === 'quick') {
-    const size = isModernImageModel(model) ? 512 : 256;
+    const size = model?.nativeImageFamily === 'sdxl' ? 1024 : isModernImageModel(model) ? 512 : 256;
     return { steps: model?.nativeImageFamily === 'anima' ? 4 : 8,
       width: size, height: size, guidanceScale };
   }

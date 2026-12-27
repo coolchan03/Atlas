@@ -1,26 +1,27 @@
-/** Skills grouped by what they are for, so the list reads as a handful of choices instead of thirty names. */
+/** Skills grouped by what they are for. Every built-in skill is plain instruction guidance for thinking or writing. */
 export interface SkillCategory { id: string; title: string; hint: string; names: string[] }
 
 export const SKILL_CATEGORIES: SkillCategory[] = [
-  { id: 'explain', title: 'Explain and teach', hint: 'Make something clear',
+  { id: 'explain', title: 'Explain and teach', hint: 'Make something clear', 
     names: ['summarize', 'explain-simply', 'code-explainer', 'socratic-method'] },
-  { id: 'make', title: 'Make something', hint: 'Quizzes, flashcards, tables, notes and ideas',
+  { id: 'make', title: 'Make something', hint: 'Quizzes, flashcards, tables, notes and ideas', 
     names: ['study-quiz', 'flashcards', 'text-to-table', 'meeting-notes', 'brainstorm', 'frontend-design'] },
-  { id: 'pictures', title: 'Pictures', hint: 'Describe image styles in detail and write image prompts',
+  { id: 'pictures', title: 'Pictures', hint: 'Describe image styles in detail and write image prompts', 
     names: ['photo-styles'] },
-  { id: 'rewrite', title: 'Rewrite and fix writing', hint: 'Proofread, change the tone, answer messages',
-    names: ['proofread', 'rewrite-tone', 'email-reply'] },
-  { id: 'language', title: 'Change how it is written', hint: 'Plain, simple or controlled language and special styles',
+  { id: 'rewrite', title: 'Rewrite and fix writing', hint: 'Proofread, change the tone, answer messages', 
+    names: ['proofread', 'rewrite-tone', 'email-reply', 'writing-coach'] },
+  { id: 'language', title: 'Change how it is written', hint: 'Plain, simple or controlled language and special styles', 
     names: ['simplified-technical-english', 'basic-english', 'plain-legal-language', 'special-english-voa', 'procedure-controlled-language',
       'zero-adjective', 'phenomenological-description', 'historical-era-voice', 'pseudocode-to-prose'] },
-  { id: 'think', title: 'Think and decide', hint: 'Careful reasoning, checking facts, solving problems',
+  { id: 'think', title: 'Think and decide', hint: 'Careful reasoning, checking facts, solving problems', 
     names: ['math-steps', 'decision-helper', 'fact-check-careful', 'grounded-answers', 'first-principles', 'steelman-redteam', 'morphological-analysis'] },
-  { id: 'life', title: 'Plan your life', hint: 'Trips, meals and your day',
-    names: ['trip-planner', 'recipe-from-ingredients', 'daily-planner'] },
-  { id: 'business', title: 'Marketing and business', hint: 'Copy, search listings, ads, prices and social posts',
-    names: ['copywriting', 'seo-basics', 'ad-copy', 'pricing-page', 'social-posts'] },
-  { id: 'jobs', title: 'Multi-step jobs', hint: 'Work through a job step by step: statements, repairs, dinner, letters, contracts and more',
-    names: ['bank-statement-to-csv', 'pain-point-mining', 'git-playbook', 'repair-helper', 'dinner-from-what-i-have', 'explain-this-letter', 'writing-coach', 'how-does-this-work', 'contract-reader', 'meeting-followups', 'bill-and-warranty-reminders', 'debug-code', 'review', 'test'] },
+  { id: 'life', title: 'Plan and fix', hint: 'Trips, meals, your day and household repairs', 
+    names: ['trip-planner', 'recipe-from-ingredients', 'daily-planner', 'dinner-from-what-i-have', 'repair-helper', 'bill-and-warranty-reminders'] },
+  { id: 'business', title: 'Marketing and business', hint: 'Copy, search listings, ads, prices and outreach guidance', 
+    names: ['copywriting', 'seo-basics', 'ad-copy', 'pricing-page', 'social-posts', 'lead-finder', 'sales-outreach'] },
+  { id: 'jobs', title: 'Multi-step thinking', hint: 'Work through a job step by step: statements, reading letters, code and more', 
+    names: ['bank-statement-to-csv', 'expense-categorization', 'monthly-close', 'tax-prep', 'bank-reconciliation', 'pain-point-mining',
+      'git-playbook', 'explain-this-letter', 'how-does-this-work', 'contract-reader', 'meeting-followups', 'debug-code', 'review', 'test'] },
 ];
 
 /** Skills the person added themselves, which belong to no ready-made group. */

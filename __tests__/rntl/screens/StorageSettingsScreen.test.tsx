@@ -15,7 +15,7 @@
  */
 
 import React from 'react';
-import { render, fireEvent, act } from '@testing-library/react-native';
+import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
 import { TouchableOpacity } from 'react-native';
 
 // Navigation is globally mocked in jest.setup.ts
@@ -140,6 +140,7 @@ jest.mock('../../../src/services', () => ({
 import { StorageSettingsScreen } from '../../../src/screens/StorageSettingsScreen';
 
 const mockGoBack = jest.fn();
+let mockRouteParams: Record<string, unknown> = {};
 
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
@@ -151,7 +152,7 @@ jest.mock('@react-navigation/native', () => {
       setOptions: jest.fn(),
       addListener: jest.fn(() => jest.fn()),
     }),
-    useRoute: () => ({ params: {} }),
+    useRoute: () => ({ params: mockRouteParams }),
   };
 });
 
@@ -162,6 +163,7 @@ describe('StorageSettingsScreen', () => {
     mockDownloadedImageModels = [];
     mockStaleDownloadStoreEntries = [];
     mockConversations = [];
+    mockRouteParams = {};
     mockGetOrphanedFiles.mockResolvedValue([]);
   });
 
@@ -184,6 +186,24 @@ describe('StorageSettingsScreen', () => {
     const { getByText } = render(<StorageSettingsScreen />);
     expect(getByText('Storage Usage')).toBeTruthy();
     expect(getByText('Breakdown')).toBeTruthy();
+  });
+
+  it('shows the Sync conflicts entry and opens the section from a deep link even when there are none', async () => {
+    mockRouteParams = { section: 'conflicts' };
+    const view = render(<StorageSettingsScreen />);
+    await waitFor(() => expect(view.getByTestId('sync-conflicts-empty')).toBeTruthy());
+    const entry = view.getByTestId('storage-sync-conflicts-entry');
+    expect(entry.props.accessibilityState).toEqual({ expanded: true });
+    expect(view.queryByTestId('sync-conflicts-entry-badge')).toBeNull();
+  });
+
+  it('opens the Sync conflicts section when the Storage entry is pressed', async () => {
+    const view = render(<StorageSettingsScreen />);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(view.queryByTestId('sync-conflicts-empty')).toBeNull();
+    expect(view.getByTestId('storage-sync-conflicts-entry')).toBeTruthy();
+    await act(async () => { fireEvent.press(view.getByTestId('storage-sync-conflicts-entry')); });
+    expect(view.getByTestId('sync-conflicts-empty')).toBeTruthy();
   });
 
   it('shows hint text at the bottom', () => {

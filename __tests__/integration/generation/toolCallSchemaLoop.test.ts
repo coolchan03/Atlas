@@ -78,4 +78,22 @@ describe('tool call schema check in the tool loop', () => {
 
     expect(executeToolCall).toHaveBeenCalledWith(expect.objectContaining({ name: 'calculator', arguments: { expression: '2 + 2' } }));
   });
+
+  it('keeps a tool picture in the loop for the next model call but not in saved chat history', async () => {
+    const shot = { id: 'shot-1', type: 'image', uri: '/atlas/screens/screen-1.png', mimeType: 'image/png' };
+    executeToolCall.mockResolvedValueOnce({ name: 'calculator', content: '4', durationMs: 1, attachments: [shot] });
+    llmService.generateResponseWithTools
+      .mockResolvedValueOnce({ fullResponse: '', toolCalls: [{ id: 'c3', name: 'calculator', arguments: { expression: '2 + 2' } }] })
+      .mockResolvedValueOnce({ fullResponse: 'Four.', toolCalls: [] });
+    const ctx = makeCtx();
+
+    await runToolLoop(ctx);
+
+    const nextCall = llmService.generateResponseWithTools.mock.calls[1][0] as Array<{ role: string; toolName?: string; attachments?: unknown[] }>;
+    expect(nextCall.find((m) => m.role === 'tool' && m.toolName === 'calculator')?.attachments).toEqual([shot]);
+    const saved = useChatStore.getState().conversations.find((c) => c.id === ctx.conversationId)?.messages ?? [];
+    const savedTool = saved.find((m) => m.role === 'tool' && m.toolName === 'calculator');
+    expect(savedTool).toBeDefined();
+    expect(savedTool?.attachments).toBeUndefined();
+  });
 });

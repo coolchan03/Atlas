@@ -10,7 +10,26 @@ export interface SavedDraft {
   savedAt: number;
 }
 
-export const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/**
+ * Default retention for unsent text: seven days (longer than one day, so a phone restart or a weekend
+ * away does not lose a draft). The value can be changed from Settings code with setDraftRetentionDays
+ * (1 to 30 days); drafts stay keyed by chat, so a draft never appears in another chat.
+ */
+export const DEFAULT_DRAFT_RETENTION_DAYS = 7;
+export const MAX_DRAFT_RETENTION_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+let retentionDays = DEFAULT_DRAFT_RETENTION_DAYS;
+export const DRAFT_MAX_AGE_MS = DEFAULT_DRAFT_RETENTION_DAYS * DAY_MS;
+
+/** Sets how many days an unsent draft is kept (whole days, clamped to 1..30). Returns the value in use. */
+export function setDraftRetentionDays(days: number): number {
+  retentionDays = Math.min(MAX_DRAFT_RETENTION_DAYS, Math.max(1, Math.round(Number.isFinite(days) ? days : DEFAULT_DRAFT_RETENTION_DAYS)));
+  return retentionDays;
+}
+export function getDraftRetentionDays(): number { return retentionDays; }
+export function draftMaxAgeMs(): number { return retentionDays * DAY_MS; }
+/** Test helper: back to the seven-day default. */
+export function resetDraftRetentionForTests(): void { retentionDays = DEFAULT_DRAFT_RETENTION_DAYS; }
 
 export type DraftRecoveryDecision =
   | { action: 'restore'; text: string }
@@ -22,6 +41,6 @@ export function decideDraftRecovery(saved: SavedDraft | null, currentChatId: str
   if (!saved) return { action: 'none' };
   if (!saved.text.trim()) return { action: 'discard', reason: 'empty' };
   if (saved.chatId !== currentChatId) return { action: 'none' };
-  if (now - saved.savedAt > DRAFT_MAX_AGE_MS) return { action: 'discard', reason: 'expired' };
+  if (now - saved.savedAt > draftMaxAgeMs()) return { action: 'discard', reason: 'expired' };
   return { action: 'restore', text: saved.text };
 }

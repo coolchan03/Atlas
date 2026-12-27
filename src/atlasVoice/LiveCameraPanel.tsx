@@ -10,6 +10,8 @@ import {speak} from './tts';
 import {useAtlasVoiceStore} from './store';
 import {DesktopLivePanel} from './DesktopLivePanel';
 import {desktopFramesAvailable} from './desktopFrames';
+import { FONT_SIZE } from '../constants';
+
 type CameraProps=ViewProps&{sessionId:string;front:boolean;enabled:boolean};
 const Preview=Platform.OS==='android'&&liveCameraAvailable()?requireNativeComponent<CameraProps>('AtlasLiveCameraView'):null;
 function PhoneLivePanel({supportsVision,onClose,canObserve=true,canSpeak=false}:{supportsVision:boolean;onClose:()=>void;canObserve?:boolean;canSpeak?:boolean}){
@@ -98,4 +100,4 @@ type PanelProps={supportsVision:boolean;onClose:()=>void;canObserve?:boolean;can
 export function LiveCameraPanel(props:PanelProps){
   return Platform.OS!=='android'&&desktopFramesAvailable()?<DesktopLivePanel supportsVision={props.supportsVision} onClose={props.onClose}/>:<PhoneLivePanel {...props}/>;
 }
-const s=StyleSheet.create({container:{flex:1,alignSelf:'stretch',minHeight:180,gap:5},preview:{flex:1,minHeight:120,borderRadius:12,overflow:'hidden'},note:{fontSize:12,textAlign:'center'},row:{flexDirection:'row',justifyContent:'space-around',paddingVertical:8}});
+const s=StyleSheet.create({container:{flex:1,alignSelf:'stretch',minHeight:180,gap:5},preview:{flex:1,minHeight:120,borderRadius:12,overflow:'hidden'},note:{fontSize: FONT_SIZE.small,textAlign:'center'},row:{flexDirection:'row',justifyContent:'space-around',paddingVertical:8}});

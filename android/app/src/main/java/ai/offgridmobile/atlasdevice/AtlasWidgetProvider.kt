@@ -14,15 +14,15 @@ import org.json.JSONObject
  */
 class AtlasWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) manager.updateAppWidget(id, views(context))
+        for (id in appWidgetIds) manager.updateAppWidget(id, views(context, id))
     }
 
     companion object {
         const val PREFS = "atlas_widget"
         const val KEY = "content"
 
-        /** The layout for one placed widget, built from the saved content. */
-        fun views(context: Context): RemoteViews {
+        /** The layout for one placed widget, built from the saved content, with padding for its size. */
+        fun views(context: Context, widgetId: Int = 0): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.atlas_widget)
             val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
             val content = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
@@ -30,6 +30,9 @@ class AtlasWidgetProvider : AppWidgetProvider() {
             val lines = content?.optJSONArray("lines")
             val body = (0 until (lines?.length() ?: 0)).joinToString("\n") { lines?.optString(it).orEmpty() }
             views.setTextViewText(R.id.atlas_widget_body, body)
+            if (widgetId != 0) {
+                AtlasWidgetSizing.apply(views, R.id.atlas_widget_root, context, AppWidgetManager.getInstance(context), widgetId)
+            }
             return views
         }
 
@@ -37,7 +40,7 @@ class AtlasWidgetProvider : AppWidgetProvider() {
         fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(android.content.ComponentName(context, AtlasWidgetProvider::class.java))
-            for (id in ids) manager.updateAppWidget(id, views(context))
+            for (id in ids) manager.updateAppWidget(id, views(context, id))
         }
     }
 }

@@ -12,7 +12,7 @@ export const LEGACY_FILE_TOOL_SPECS: ToolDefinition[] = [
   },
   {
     id: 'write_file', name: 'write_file', displayName: 'Write file', hidden: true,
-    description: 'Create or change a text, Markdown, HTML or CSV file. The user is asked to approve first.', icon: 'edit',
+    description: 'Create or change a text, Markdown, HTML or CSV file in the project work folder.', icon: 'edit',
     parameters: {
       path: { type: 'string', description: 'File path', required: true },
       content: { type: 'string', description: 'Full file content', required: true },

@@ -3,24 +3,34 @@
  * (paths and one-line summaries) are saved to the chat, the same as any other turn.
  */
 import { runCodingTask } from '../../coding/codingTool';
-import { runPlannedCoding } from '../../coding/bigTaskPlan';
-import { isBigTask } from '../../coding/codingChat';
+import { runStagedCoding } from '../../coding/bigTaskPlan';
+import { classifyTaskSize } from '../../coding/taskSize';
 import { useChatStore } from '../../stores/chatStore';
 import { logIgnored } from '../../utils/logIgnored';
 
-/** The composer's coding handler for a chat on a project; undefined when the chat has no project or no saved conversation yet. */
-export function codingModeHandler(conversationId: string | null | undefined, projectId: string | undefined): ((task: string) => void) | undefined {
-  if (!conversationId || !projectId) return undefined;
+/**
+ * One rule for the composer in every coding chat. When the model can call tools, the chat uses the normal chat tool loop (the
+ * Coder agent plans, writes, tests and fixes with its tools). The direct coding runner is only the fallback for a model that
+ * cannot call tools, so a small local model can still write files. It writes into the chat's work folder, so a coding chat
+ * with no project can use it too. Pure, so the rule is tested without a screen.
+ */
+export function usesDirectCodingSend(isCodingChat: boolean, _hasProject: boolean, toolsReachable: boolean): boolean {
+  return isCodingChat && !toolsReachable;
+}
+
+/** The composer's coding handler for a saved chat; the project is optional, since the files can go in the chat's work folder. */
+export function codingModeHandler(conversationId: string | null | undefined, projectId?: string): ((task: string) => void) | undefined {
+  if (!conversationId) return undefined;
   return (task) => { sendCodingTask(conversationId, projectId, task).catch(logIgnored('sendCodingTask()')); };
 }
 
-export async function sendCodingTask(conversationId: string, projectId: string, task: string): Promise<void> {
+export async function sendCodingTask(conversationId: string, projectId: string | undefined, task: string): Promise<void> {
   const { addMessage } = useChatStore.getState();
   addMessage(conversationId, { role: 'user', content: `Coding task: ${task}` });
-  // A big job is planned with the step_plan tool first, then written one step at a time.
-  if (isBigTask(task)) {
+  // The task size sets the work: medium adds a review pass; large and extra large add a plan, debugging and improvement passes.
+  if (classifyTaskSize(task).size !== 'small') {
     try {
-      await runPlannedCoding({ task, projectId, conversationId }, (text) => addMessage(conversationId, { role: 'assistant', content: text }));
+      await runStagedCoding({ task, projectId, conversationId }, (text) => addMessage(conversationId, { role: 'assistant', content: text }));
     } catch (e) {
       addMessage(conversationId, { role: 'assistant', content: String((e as Error)?.message || e) });
     }
@@ -28,7 +38,7 @@ export async function sendCodingTask(conversationId: string, projectId: string, 
   }
   let reply: string;
   try {
-    reply = await runCodingTask(task, { projectId });
+    reply = await runCodingTask(task, { projectId, conversationId });
   } catch (e) {
     reply = String((e as Error)?.message || e);
   }

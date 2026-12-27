@@ -17,8 +17,9 @@ import { JOB_STAGES, practiceNotes, type Job } from './jobs';
 import { buildIntroDraft } from './outreachDraft';
 import { useJobs } from './jobStore';
 import { researchCompany, writeCoverLetter } from './jobWriting';
+import { browserService, normalizeBrowseUrl } from '../services/browser/browserService';
 
-type Busy = 'research' | 'tailor' | 'letter' | null;
+type Busy = 'research' | 'tailor' | 'letter' | 'open' | null;
 
 export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
   const styles = useThemedStyles(createStyles);
@@ -70,6 +71,15 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
     return 'Cover letter drafted below. Copy it, then fill in anything in [brackets] before you send it.';
   }));
   const practise = (formatId: string) => nav.navigate('Roundtable', { formatId, topic: `${job.title} at ${job.company}`, notes: practiceNotes(job, resume?.text ?? '') });
+  const openPosting = async () => {
+    if (!job.link) return;
+    setBusy('open'); setNote(null);
+    try {
+      await browserService.open(normalizeBrowseUrl(job.link), (url) => nav.navigate('Browser', { url }));
+      setNote('Opened the posting in the browser. In a chat, ask Atlantis to fill the application: browse_autofill with this job fills your details and cover letter.');
+    } catch (e) { setNote(e instanceof Error ? e.message : 'The browser could not open that link.'); }
+    finally { setBusy(null); }
+  };
 
   return (
     <View style={styles.box} testID={`job-detail-${job.id}`}>
@@ -91,6 +101,7 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
           ))}
         </View>
       ) : <Text style={styles.meta} testID="job-no-resume">No resume saved yet. Add one in Resume tools.</Text>}
+      {job.link ? <Button title={busy === 'open' ? 'Opening' : 'Open the posting in the browser'} variant="outline" onPress={openPosting} disabled={!!busy} testID="job-open-link" /> : null}
       <Button title={busy === 'research' ? 'Researching' : 'Research the company'} onPress={research} disabled={!!busy} testID="job-research" />
       <Button title="Draft a follow-up" variant="outline" onPress={draftFollowUp} testID="job-draft-follow-up" />
       <Button title={busy === 'tailor' ? 'Tailoring' : 'Tailor my resume'} onPress={tailor} disabled={!!busy || !resume} testID="job-tailor" />

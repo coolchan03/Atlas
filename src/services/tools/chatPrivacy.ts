@@ -1,7 +1,7 @@
 import { chatStoreRef, projectStoreRef } from '../../stores/storeRefs';
 
 /** These tools read or create a single device-wide role runner that persists goals and results outside the chat. */
-export const SESSION_ONLY_BACKGROUND_TOOL_IDS = new Set(['start_role', 'role_status', 'answer_role', 'stop_role', 'needs_person']);
+export const SESSION_ONLY_BACKGROUND_TOOL_IDS = new Set(['start_role', 'role_status', 'answer_role', 'stop_role', 'needs_person', 'write_book', 'start_long_run']);
 
 /** Private, PIN-locked, protected-project and unknown chat scopes stay in memory only. */
 export function isSessionOnlyChat(chatId: string | undefined): boolean {

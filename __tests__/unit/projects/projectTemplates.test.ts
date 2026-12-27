@@ -17,6 +17,10 @@ describe('project templates', () => {
     expect(projectType('business').starts.map((s) => s.label)).toEqual(expect.arrayContaining(['Business roundtable', 'CEO priorities', 'CFO review', 'People and hiring', 'Marketing plan', 'Compliance check', 'Sales pipeline']));
   });
 
+  it('gives a Writing project quick starts for a book', () => {
+    expect(projectType('writing').starts.map((s) => s.label)).toEqual(['Plan my book', 'Write chapter 1', 'Check story bible']);
+  });
+
   it('names only agents and library skills that exist', () => {
     const library = new Set(SKILL_LIBRARY.map((s) => s.name));
     for (const t of PROJECT_TYPES) {

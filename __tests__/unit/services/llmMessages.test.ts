@@ -225,6 +225,42 @@ describe('buildOAIMessages', () => {
     );
   });
 
+  it('sends a tool screenshot as an image part when the model can see pictures', () => {
+    const messages: Message[] = [
+      createMessage({
+        role: 'tool',
+        content: 'Active window: Notepad.',
+        toolCallId: 'call_shot',
+        toolName: 'screen_look',
+        attachments: [createImageAttachment({ uri: '/atlas/screens/screen-1.png', mimeType: 'image/png' })],
+      }),
+    ];
+
+    const result = buildOAIMessages(messages, false, true);
+    const parts = result[0].content as any[];
+
+    expect(result[0].role).toBe('user');
+    expect(parts.find((p) => p.type === 'image_url').image_url.url).toBe('file:///atlas/screens/screen-1.png');
+    expect(parts.find((p) => p.type === 'text').text).toContain('[Tool Result: screen_look]');
+  });
+
+  it('leaves the picture out of a tool result for a text-only model', () => {
+    const messages: Message[] = [
+      createMessage({
+        role: 'tool',
+        content: 'Active window: Notepad.',
+        toolCallId: 'call_shot',
+        toolName: 'screen_look',
+        attachments: [createImageAttachment({ uri: '/atlas/screens/screen-1.png', mimeType: 'image/png' })],
+      }),
+    ];
+
+    const result = buildOAIMessages(messages, false, false);
+
+    expect(typeof result[0].content).toBe('string');
+    expect(result[0].content).toContain('[Tool Result: screen_look]');
+  });
+
   it('flattens assistant tool calls into plain text content', () => {
     const messages: Message[] = [
       createMessage({

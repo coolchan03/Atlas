@@ -1,6 +1,7 @@
 import { remember } from '../../../src/language/review';
 import { courseRate, SLOW_RATE } from '../../../src/language/slowVoice';
 import { mistakeItemsFor } from '../../../src/language/wordPools';
+import { missedWords } from '../../../src/language/lessons';
 import { languageService, MISTAKES } from '../../../src/language/languageService';
 import { useLanguage } from '../../../src/language/store';
 
@@ -26,6 +27,13 @@ describe('the words you miss', () => {
     expect(mistakeItemsFor('es-ES').map((x) => x.t)).toEqual(['tres', 'dos', 'uno']);
     expect(languageService.unlocked(MISTAKES, 'es-ES')).toBe(true);
   });
+});
+
+it('lists the words missed in a lesson once each, in order, for the done screen', () => {
+  expect(missedWords([
+    { t: 'uno', right: true }, { t: 'dos', right: false }, { t: 'tres', right: false }, { t: 'dos', right: false },
+  ])).toEqual(['dos', 'tres']);
+  expect(missedWords([{ t: 'uno', right: true }])).toEqual([]);
 });
 
 describe('slower voice', () => {

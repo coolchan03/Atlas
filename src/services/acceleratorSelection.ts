@@ -1,4 +1,5 @@
 import { INFERENCE_BACKENDS, type InferenceBackend } from '../types';
+import { isHtpEligibleFileName } from '../utils/acceleration';
 import { cpuOnlyQuantOf } from './cpuOnlyQuants';
 
 /** Hardware candidates, ordered before the CPU fallback appended by LLMService in Auto mode. */
@@ -11,9 +12,10 @@ export type AcceleratorAvailability = {
 };
 
 /**
- * Prioritize NPU when the model filename identifies an eligible quantization,
- * then attempt Vulkan and OpenCL. Native loading remains the definitive test.
- * Vulkan text currently has no projector/multimodal support.
+ * Prioritize NPU when the model filename identifies an NPU-supported quantization
+ * (Q4_0/Q8_0 and the K-quants the Hexagon backend repacks), then attempt OpenCL
+ * and Vulkan. Native loading remains the definitive test. Vulkan text currently has
+ * no projector/multimodal support.
  */
 export function acceleratorCandidates(
   availability: AcceleratorAvailability,
@@ -23,13 +25,12 @@ export function acceleratorCandidates(
   // A CPU-only quantization has no GPU or NPU kernel: no accelerator is a candidate (the CPU is appended by the caller).
   if (cpuOnlyQuantOf(modelPath)) return [];
   const result: TextAccelerator[] = [];
-  const eligibleHtpQuant = /(?:^|[-_.])(q4_0|q8_0)(?:[-_.]|$)/i.test(
-    modelPath.split('/').pop() ?? modelPath,
-  );
-  // NPU first (fastest for Q4_0/Q8_0 text), then OpenCL: the mature llama.rn GPU path on
-  // Adreno that keeps tools and vision. Vulkan (no tools/vision yet) is next, so Mali and
-  // other GPUs without OpenCL still get the GPU: for a model with a picture file it loads
-  // text only (a GPU text chat beats CPU with pictures). CPU is appended last by LLMService.
+  const eligibleHtpQuant = isHtpEligibleFileName(modelPath);
+  // NPU first for quantizations the Hexagon backend supports, then OpenCL: the mature
+  // llama.rn GPU path on Adreno that keeps tools and vision. Vulkan (no tools/vision yet)
+  // is next, so Mali and other GPUs without OpenCL still get the GPU: for a model with a
+  // picture file it loads text only (a GPU text chat beats CPU with pictures). CPU is
+  // appended last by LLMService.
   if (availability.npu && eligibleHtpQuant && !vision) result.push('htp');
   if (availability.opencl) result.push('opencl');
   if (availability.vulkan) result.push('vulkan');

@@ -13,7 +13,7 @@ export interface ProjectReading {
 export async function projectReadingQueue(projectId: string): Promise<ProjectReading> {
   const sources = await notebookSources(projectId);
   const queue = sources.reduce<ReadingItem[]>((q, s) => enqueueReading(q, {
-    id: `${projectId}:${s.id}`,
+    id: `${projectId}:doc-${s.id}`,
     projectId,
     title: s.name,
     kind: /\.pdf$/i.test(s.name) ? 'pdf' : 'text',

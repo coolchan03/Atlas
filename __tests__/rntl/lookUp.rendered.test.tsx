@@ -86,4 +86,18 @@ it('offers to choose a picture when opened without one', () => {
   const screen = render(<LookUpScreen />);
   expect(screen.getByTestId('lookup-empty')).toBeTruthy();
   expect(screen.getByTestId('lookup-choose')).toBeTruthy();
+  expect(screen.getByTestId('lookup-steps')).toBeTruthy();
+});
+
+it('shows words shared from the assistant, and searches or copies them', () => {
+  mockParams = { text: 'Golden Gate Bridge' };
+  const screen = render(<LookUpScreen />);
+  expect(screen.getByTestId('lookup-initial-text')).toBeTruthy();
+  expect(screen.getByText('Golden Gate Bridge')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('lookup-initial-copy'));
+  expect(Clipboard.setString).toHaveBeenCalledWith('Golden Gate Bridge');
+  fireEvent.press(screen.getByTestId('lookup-initial-search'));
+  const [route, params] = mockReplace.mock.calls[0];
+  expect(route).toBe('Chat');
+  expect(params.starter).toMatch(/Search the web for "Golden Gate Bridge"/);
 });

@@ -12,10 +12,15 @@ function crypto(): DeviceCrypto | undefined {
   return Platform.OS === 'android' && typeof mod?.encryptChatState === 'function' && typeof mod?.decryptChatState === 'function' ? mod : undefined;
 }
 export const longRunEncryptionAvailable = (): boolean => !!crypto();
+/** True when a saved Long Run blob carries device encryption. */
+export const isSealedLongRun = (raw: string): boolean => raw.startsWith(PREFIX);
+/** Explicit encryption state for stored Long Run files: device-encrypted or plaintext. */
+export const longRunEncryptionState = (raw: string): 'device' | 'none' => isSealedLongRun(raw) ? 'device' : 'none';
+/** Seals a Long Run value. With `required` true it refuses to write plaintext when device encryption is unavailable. */
 export async function sealLongRun(context: string, value: string, required = false): Promise<string> {
   const api = crypto();
   if (!api) {
-    if (required) throw new Error('Android device encryption is unavailable.');
+    if (required) throw new Error('Device encryption is unavailable, so sensitive data cannot be saved.');
     return value;
   }
   const encrypted = await api.encryptChatState(JSON.stringify({ context, value }));

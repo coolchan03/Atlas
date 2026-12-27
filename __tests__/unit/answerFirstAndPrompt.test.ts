@@ -19,12 +19,15 @@ describe('prompt improver', () => {
 });
 
 describe('new specialist agents', () => {
-  it('ship as hidden specialists with unique ids', () => {
+  it('ship with unique ids, with Shelly and Cody as visible Agents and the other extras as specialists', () => {
     const ids = DEFAULT_AGENTS.map((a) => a.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const a of EXTRA_AGENTS) {
-      expect(ids).toContain(a.id);
-      expect(a.hidden).toBe(true);
+    for (const a of EXTRA_AGENTS) expect(ids).toContain(a.id);
+    expect(DEFAULT_AGENTS.find((a) => a.id === 'phone-assistant')).toMatchObject({ name: 'Shelly' });
+    expect(DEFAULT_AGENTS.find((a) => a.id === 'phone-assistant')?.hidden).not.toBe(true);
+    expect(DEFAULT_AGENTS.find((a) => a.id === 'security-reviewer')?.hidden).toBe(false);
+    for (const id of ['product-manager', 'frontend-developer', 'growth-marketer']) {
+      expect(DEFAULT_AGENTS.find((a) => a.id === id)?.hidden).toBe(true);
     }
   });
   it('only name skills that exist in the library', () => {

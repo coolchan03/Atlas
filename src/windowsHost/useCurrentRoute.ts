@@ -5,7 +5,7 @@ import { navigationRef } from '../utils/navigationRef';
 export interface CurrentRoute { name: string; params?: object }
 
 const read = (): CurrentRoute | undefined => {
-  if (!navigationRef.isReady()) return undefined;
+  if (!navigationRef.isReady() || typeof navigationRef.getCurrentRoute !== 'function') return undefined;
   const r = navigationRef.getCurrentRoute();
   return r ? { name: r.name, params: r.params as object | undefined } : undefined;
 };

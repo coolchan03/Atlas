@@ -2481,7 +2481,7 @@ describe('LLMService', () => {
       (hardwareService as any).cachedSoCInfo = null;
     });
 
-    it('passes devices:HTP0 and 99 gpu_layers when inferenceBackend is htp on Android', async () => {
+    it('passes devices:HTP* and 99 gpu_layers when inferenceBackend is htp on Android', async () => {
       jest.spyOn(Platform, 'OS', 'get').mockReturnValue('android');
       jest.spyOn(hardwareService, 'getSoCInfo').mockResolvedValue({
         vendor: 'qualcomm', hasNPU: true, qnnVariant: '8gen3',
@@ -2497,8 +2497,26 @@ describe('LLMService', () => {
       await llmService.loadModel('/models/test-Q4_0.gguf');
 
       expect(mockedInitLlama).toHaveBeenCalledWith(
-        expect.objectContaining({ devices: ['HTP0'], n_gpu_layers: 99 }), expect.any(Function),
+        expect.objectContaining({ devices: ['HTP*'], n_gpu_layers: 99 }), expect.any(Function),
       );
+    });
+
+    it('accepts an NPU-supported K-quant and refuses an unsupported format on HTP', async () => {
+      jest.spyOn(Platform, 'OS', 'get').mockReturnValue('android');
+      jest.spyOn(hardwareService, 'getSoCInfo').mockResolvedValue({
+        vendor: 'qualcomm', hasNPU: true, qnnVariant: '8gen2',
+      });
+      mockedInitLlama.mockResolvedValue(createMockLlamaContext({ gpu: true }) as any);
+      useAppStore.setState({
+        settings: { ...useAppStore.getState().settings, inferenceBackend: 'htp' as const, gpuLayers: 99 },
+      });
+
+      await llmService.loadModel('/models/qwen-Q4_K_M.gguf');
+      expect(mockedInitLlama).toHaveBeenCalledWith(
+        expect.objectContaining({ devices: ['HTP*'], n_gpu_layers: 99 }), expect.any(Function),
+      );
+
+      await expect(llmService.loadModel('/models/qwen-Q8_K.gguf')).rejects.toThrow(/not supported by the NPU/);
     });
 
     it('does not use HTP when inferenceBackend is cpu on Android', async () => {
@@ -2581,6 +2599,48 @@ describe('LLMService', () => {
     it('is false when images are present but multimodal is NOT initialized', () => {
       (llmService as any).multimodalInitialized = false;
       expect((llmService as any).hasVisionInputs([withImage()])).toBe(false);
+    });
+  });
+
+  // A reply that Android froze while the app was away is stopped when the app comes back. Tokens and a
+  // completion that arrived in the meantime are delivered only on return, so first give them time to land.
+  describe('recoverStalledReply (app back from the background)', () => {
+    afterEach(() => { jest.useRealTimers(); });
+
+    it('waits a moment for what arrived while away, then stops a reply that is still stalled', () => {
+      jest.useFakeTimers();
+      const stop = jest.spyOn(llmService, 'stopGeneration').mockResolvedValue(undefined);
+      (llmService as any).isGenerating = true;
+      (llmService as any).lastTokenAt = Date.now() - 60000;
+      (llmService as any).recoverStalledReply();
+      expect(stop).not.toHaveBeenCalled(); // not stopped before the queued work can land
+      jest.advanceTimersByTime(3000);
+      expect(stop).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not stop a reply whose tokens or completion land during that moment', () => {
+      jest.useFakeTimers();
+      const stop = jest.spyOn(llmService, 'stopGeneration').mockResolvedValue(undefined);
+      (llmService as any).isGenerating = true;
+      (llmService as any).lastTokenAt = Date.now() - 60000;
+      (llmService as any).recoverStalledReply();
+      (llmService as any).lastTokenAt = Date.now(); // a token arrived from the background
+      jest.advanceTimersByTime(5000);
+      expect(stop).not.toHaveBeenCalled();
+      (llmService as any).recoverStalledReply();
+      (llmService as any).isGenerating = false; // the completion landed
+      jest.advanceTimersByTime(5000);
+      expect(stop).not.toHaveBeenCalled();
+    });
+
+    it('leaves a reply that is still reading the prompt alone, since it has no token yet', () => {
+      jest.useFakeTimers();
+      const stop = jest.spyOn(llmService, 'stopGeneration').mockResolvedValue(undefined);
+      (llmService as any).isGenerating = true;
+      (llmService as any).lastTokenAt = 0;
+      (llmService as any).recoverStalledReply();
+      jest.advanceTimersByTime(60000);
+      expect(stop).not.toHaveBeenCalled();
     });
   });
 });

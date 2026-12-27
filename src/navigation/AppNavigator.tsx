@@ -17,6 +17,7 @@ import { sectionColor } from '../theme/appearance';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { triggerHaptic } from '../services/haptics';
 import { useAppStore } from '../stores';
+import { GlobalNewChatFab, useMainTabFab } from './GlobalNewChatFab';
 import { createSpotlightSteps } from '../components/onboarding/spotlightConfig';
 import {
   OnboardingScreen,
@@ -57,13 +58,14 @@ import {
 } from '../screens';
 import { KnowledgeScreen } from '../knowledge/KnowledgeScreen';
 import { BackupScreen } from '../screens/BackupScreen';
+import { ModelHubScreen } from '../settings/ModelHubScreen';
 import { AssistantAccessScreen } from '../screens/AssistantAccessScreen';
 import { BackgroundSettingsScreen } from '../screens/BackgroundSettingsScreen';
 import { TranslatorScreen } from '../translator/TranslatorScreen';
 import { RadioScreen } from '../radio/RadioScreen';
 import { StormWatchScreen } from '../storm/StormWatchScreen';
 import { TimeCapsuleScreen } from '../capsule/TimeCapsuleScreen';
-import { FormulaScreen } from '../formulas/FormulaScreen';
+import { FormulaScreen } from '../formulas/FormulaScreen'; import { StatisticsScreen } from '../screens/StatisticsScreen';
 import { AskNotesScreen } from '../notes/AskNotesScreen';
 import { TeachBackScreen } from '../teachback/TeachBackScreen';
 import { RoundtableScreen } from '../roundtable/RoundtableScreen';
@@ -74,6 +76,8 @@ import { CodingRulesScreen } from '../coding/CodingRulesScreen';
 import { LearningPathScreen } from '../study/LearningPathScreen';
 import { ResumeToolsScreen } from '../resume/ResumeToolsScreen';
 import { WideNavLayout, HIDDEN_BAR } from './WideNavLayout';
+import { currentTarget } from '../platform/featureSupport';
+import { DesktopHomeScreen } from '../windowsHost/DesktopHomeScreen';
 import { AccountingImportScreen } from '../accounting/AccountingImportScreen';
 import { TrailScreen } from '../trail/TrailScreen';
 import { CurrencyScreen } from '../currency/CurrencyScreen';
@@ -94,6 +98,7 @@ import { ScoreEditorScreen } from '../screens/ScoreEditorScreen';
 import { ComposeScreen } from '../screens/ComposeScreen';
 import { ReadAloudScreen } from '../screens/ReadAloudScreen';
 import { VoiceLabScreen } from '../screens/VoiceLabScreen';
+import { QualityChecklistScreen } from '../screens/QualityChecklistScreen';
 import { SelfCheckScreen } from '../screens/SelfCheckScreen';
 import { DrugReferenceScreen } from '../screens/DrugReferenceScreen';
 import { BrowserScreen } from '../screens/BrowserScreen';
@@ -108,12 +113,12 @@ import { CallSetupScreen } from '../screens/CallSetupScreen';
 import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
 import { useRegisteredScreens } from './screenRegistry'; import { tabScreenId } from '../windowsHost/tabScreens'; // Windows: one screen per tab
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
+import { guardTabPress, useNavigationAvailability } from './navigateGuarded';
 import { useShellNav } from '../design/useShellNav';
 import { AppReducedMotion } from '../design/AppReducedMotion'; // the motion choice for every reanimated animation
 import { BESIDE, TabletChatRoute } from '../tablet/besideRoutes'; // on tablets and foldables, a pane beside the chat and the work screens
 import { useMotionReduced } from '../design/motion';
-import { MoreScreen, AgentsScreen } from '../shell'; import { phoneTopBarOptions } from '../phone/phoneTopBar';
-import { ToolsTabScreen } from '../phone/ToolsTabScreen';
+import { MoreScreen, AgentsScreen } from '../shell'; import { phoneTopBarOptions } from '../phone/phoneTopBar'; import { ToolsTabScreen } from '../phone/ToolsTabScreen';
 import { openAppLink } from './appLinks';
 import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
 import { RecordingDetailScreen } from '../atlasRecorder/RecordingDetailScreen';
@@ -125,6 +130,7 @@ import { CallScreen } from '../language/CallScreen';
 import { CrosswordScreen } from '../language/CrosswordScreen';
 import { SearchScreen } from '../search/SearchScreen';
 import { SkillsScreen } from '../skills/SkillsScreen';
+import { OutreachScreen } from '../outreach/OutreachScreen';
 import { ScheduledTasksRoute } from '../tasks/TaskCenterScreen';
 import { GitHubScreen } from '../screens/GitHubScreen';
 import { ApprovalsScreen } from '../screens/ApprovalsScreen';
@@ -140,10 +146,10 @@ import { NoiseMeterScreen } from '../screens/NoiseMeterScreen';
 import { MetalDetectorScreen } from '../screens/MetalDetectorScreen';
 import { PedometerScreen } from '../screens/PedometerScreen';
 import { FieldGuidesScreen } from '../screens/FieldGuidesScreen';
+import { FONT_SIZE } from '../constants';
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
-
 // Animated tab icon with scale spring on focus. Icons come from the bottom-bar registry.
 const TAB_ICON_MAP: Record<string, string> = Object.fromEntries(NAV_ITEMS.map((i) => [i.route, i.icon]));
 
@@ -197,6 +203,8 @@ const mainTabsStyles = StyleSheet.create({
 
 const AdaptiveHomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const mode = useAppStore(s => s.settings.appearance?.layoutMode ?? 'standard');
+  // Windows gets its own compact desktop dashboard, whatever home layout mode the phone setting holds.
+  if (currentTarget() === 'windows') return <DesktopHomeScreen navigation={navigation} />;
   if (mode === 'standard') return <HomeScreen navigation={navigation} />;
   return <QuickHomeScreen navigation={navigation} mode={mode} />;
 };
@@ -221,7 +229,8 @@ const MainTabs: React.FC = () => {
   const appearance = useAppStore((s) => s.settings?.appearance);
   const still = useMotionReduced();
   const shell = useShellNav(); // bar, rail or sidebar; re-renders only when that changes, not on every pixel of a resize
-  const { order, visible, labels } = useMemo(() => resolveShellNav(navBar, shell.destinations), [navBar, shell.destinations]);
+  useNavigationAvailability();
+  const { order, visible, labels } = resolveShellNav(navBar, shell.destinations);
   const bottomInset = Math.max(insets.bottom, 20);
   const density = appearance?.density ?? (appearance?.layoutMode === 'compact' ? 'compact' : appearance?.layoutMode === 'simple' ? 'spacious' : 'comfortable');
   const bar = density === 'compact' ? (labels ? 48 : 43) : density === 'spacious' ? (labels ? 70 : 57) : (labels ? 60 : 48);
@@ -247,13 +256,14 @@ const MainTabs: React.FC = () => {
       paddingTop: density === 'compact' ? 4 : density === 'spacious' ? 13 : 10,
       ...shadows.medium,
     };
-
+  const fab = useMainTabFab(visible, (id) => !!TAB_PAGES[id as NavItemId], desktopNav);
   return (
     <View style={mainTabsStyles.container}>
       <Tab.Navigator
         // Start on the first shown tab that is a real page (a shortcut has no page of its own).
-        initialRouteName={(NAV_ITEMS.find((i) => visible.includes(i.id) && TAB_PAGES[i.id]) ?? NAV_ITEMS[0]).route as keyof MainTabParamList}
+        initialRouteName={fab.initialTab as keyof MainTabParamList}
         backBehavior="history"
+        screenListeners={({ route, navigation }) => ({ focus: () => fab.onTabFocus(route.name), tabPress: (event) => guardTabPress(route.name, () => (navigation as { navigate: (name: any) => void }).navigate(route.name), event) })}
         screenOptions={({ route }) => ({
           headerShown: false,
           animation: still ? 'none' : 'fade',
@@ -267,8 +277,8 @@ const MainTabs: React.FC = () => {
           tabBarIcon: ({ focused }) => renderTabBarIcon(route.name, focused),
           sceneStyle: readableContentStyle(),
           tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: '500' as const,
+            fontSize: FONT_SIZE.caption,
+            fontWeight: '400' as const,
           },
         })}
       >
@@ -308,6 +318,7 @@ const MainTabs: React.FC = () => {
           );
         })}
       </Tab.Navigator>
+      <GlobalNewChatFab show={fab.show} bottom={navigationRail ? Math.max(insets.bottom, 16) + 12 : tabBarHeight + 16} />
     </View >
   );
 };
@@ -392,6 +403,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="StormWatch" component={StormWatchScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="TimeCapsule" component={TimeCapsuleScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Formula" component={FormulaScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="Statistics" component={StatisticsScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="AskNotes" component={AskNotesScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="TeachBack" component={TeachBackScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Roundtable" component={RoundtableScreen} options={{ headerShown: false }} />
@@ -409,6 +421,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Compass" component={CompassScreen} />
         <RootStack.Screen name="Maps" component={MapsScreen} />
         <RootStack.Screen name="AtlasHub" component={AtlasHubScreen} />
+        <RootStack.Screen name="ModelHub" component={ModelHubScreen} />
         <RootStack.Screen name="MyModels" component={MyModelsScreen} />
         <RootStack.Screen name="ModelTest" component={ModelTestScreen} />
         <RootStack.Screen name="DailyBrief" component={DailyBriefScreen} />
@@ -425,6 +438,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Crossword" component={CrosswordScreen} />
         <RootStack.Screen name="Search" component={SearchScreen} />
         <RootStack.Screen name="Skills" component={SkillsScreen} />
+        <RootStack.Screen name="Outreach" component={OutreachScreen} />
         <RootStack.Screen name="Schedule" component={ScheduledTasksRoute} />
         <RootStack.Screen name="GitHub" component={GitHubScreen} />
         <RootStack.Screen name="Approvals" component={ApprovalsScreen} />
@@ -455,6 +469,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Compose" component={ComposeScreen as any} options={{ headerShown: false }} />
         <RootStack.Screen name="ReadAloud" component={ReadAloudScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="VoiceLab" component={VoiceLabScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="QualityChecklist" component={QualityChecklistScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="SelfCheck" component={SelfCheckScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="DrugReference" component={DrugReferenceScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Browser" component={BrowserScreen} options={{ headerShown: false }} />

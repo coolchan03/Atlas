@@ -178,7 +178,7 @@ describe('Image Generation Flow Integration', () => {
       const backends = mockLocalDreamService.generateImage.mock.calls.map(c => (c[0] as any).computeBackend);
       expect(backends).toEqual(['vulkan', 'cpu']);
       const last = getChatState().conversations.find(c => c.id === conversationId)!.messages.slice(-1)[0];
-      expect(last.content).toMatch(/Vulkan failed/);
+      expect(last.content).toMatch(/GPU failed/);
       expect(last.content).toMatch(/Made on the CPU instead/);
     });
   });

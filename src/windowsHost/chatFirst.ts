@@ -9,7 +9,6 @@ export interface DesktopTool { id: string; label: string; icon: string; screen: 
 /** Features that work in the Windows app, as quiet links in the chat list's Tools section. */
 export const DESKTOP_TOOLS: DesktopTool[] = [
   { id: 'jobs', label: 'Job applications', icon: 'briefcase', screen: 'Jobs' },
-  { id: 'practice', label: 'My practice', icon: 'clipboard', screen: 'MyPractice' },
   { id: 'quick', label: 'Quick answer', icon: 'zap', screen: 'QuickAnswer' },
   { id: 'folders', label: 'Folder helper', icon: 'folder', screen: 'FolderHelper' },
   { id: 'schedule', label: 'Overnight and scheduled', icon: 'moon', screen: 'Schedule' },
@@ -18,7 +17,7 @@ export const DESKTOP_TOOLS: DesktopTool[] = [
   { id: 'ontology', label: 'People and places', icon: 'share-2', screen: 'Ontology' },
   { id: 'knowledge', label: 'Knowledge base', icon: 'book', screen: 'KnowledgeBase' },
   { id: 'github', label: 'GitHub', icon: 'github', screen: 'GitHub' },
-  { id: 'database', label: 'Database browser', icon: 'database', screen: 'Database' },
+  { id: 'documents', label: 'Documents', icon: 'file-text', screen: 'DocumentsWorkspace' },
   { id: 'roundtable', label: 'Roundtable', icon: 'users', screen: 'Roundtable' },
   { id: 'literature', label: 'Literature reviews', icon: 'book-open', screen: 'LiteratureReview' },
 ];

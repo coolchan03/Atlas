@@ -4,16 +4,11 @@
  */
 import { safeUnzip } from '../utils/safeExtract';
 import RNFS from 'react-native-fs';
-import { docxToMarkdown, htmlToMarkdown, sheetMarkdown, slideMarkdown } from './markdownConvert';
+import { decodeEntities, docxToMarkdown, htmlToMarkdown, sheetMarkdown, slideMarkdown } from './markdownConvert';
 
 export const OFFICE_EXTENSIONS = ['.docx', '.pptx', '.xlsx', '.odt', '.ods', '.odp', '.epub', '.rtf'];
 
-const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-const decode = (s: string) => s
-  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-  .replace(/&([a-z]+);/gi, (m, n) => ENT[n.toLowerCase()] ?? m);
-const tidy = (s: string) => decode(s.replace(/<[^>]+>/g, '')).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+const tidy = (s: string) => decodeEntities(s.replace(/<[^>]+>/g, '')).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 const read = async (p: string) => ((await RNFS.exists(p)) ? RNFS.readFile(p, 'utf8') : '');
 const num = (name: string) => Number(name.match(/(\d+)\.xml$/)?.[1] ?? 0);
 
@@ -62,7 +57,7 @@ async function xlsxSheets(dir: string): Promise<Array<{ name: string; rows: stri
   const ss = await read(`${dir}/xl/sharedStrings.xml`);
   for (const m of ss.matchAll(/<si>([\s\S]*?)<\/si>/g)) shared.push(tidy(m[1]));
   const wb = await read(`${dir}/xl/workbook.xml`);
-  const names = [...wb.matchAll(/<sheet [^>]*name="([^"]*)"/g)].map((m) => decode(m[1]));
+  const names = [...wb.matchAll(/<sheet [^>]*name="([^"]*)"/g)].map((m) => decodeEntities(m[1]));
   const wsDir = `${dir}/xl/worksheets`;
   if (!(await RNFS.exists(wsDir))) return [];
   const sheets = (await RNFS.readDir(wsDir)).filter((f) => /^sheet\d+\.xml$/.test(f.name)).sort((a, b) => num(a.name) - num(b.name));
@@ -79,7 +74,7 @@ async function xlsxSheets(dir: string): Promise<Array<{ name: string; rows: stri
         let v = body.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? '';
         if (type === 's') v = shared[Number(v)] ?? '';
         else if (type === 'inlineStr') v = tidy(body);
-        else v = decode(v);
+        else v = decodeEntities(v);
         const i = ref ? colIndex(ref) : cells.length;
         while (cells.length < i) cells.push('');
         cells[i] = v;

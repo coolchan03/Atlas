@@ -1,4 +1,4 @@
-import { withTimeout, TimeoutError } from '../../src/utils/withTimeout';
+import { withTimeout, withIdleTimeout, TimeoutError } from '../../src/utils/withTimeout';
 import { startStallWatchdog } from '../../src/services/generationWatchdog';
 import { toolTimeoutFor, TOOL_TIMEOUT_MS } from '../../src/services/generationToolLoop';
 
@@ -17,6 +17,38 @@ describe('withTimeout', () => {
   });
   it('keeps the original error when the work fails first', async () => {
     await expect(withTimeout(Promise.reject(new Error('boom')), 1000, 'x')).rejects.toThrow('boom');
+  });
+});
+
+describe('withIdleTimeout', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('stops work that makes no progress for the idle limit', async () => {
+    const onTimeout = jest.fn();
+    const p = withIdleTimeout(new Promise(() => undefined), 10_000, { what: 'The "coding_task" tool', onTimeout, progress: () => 'same' });
+    const check = p.then(() => null, (e: unknown) => e);
+    jest.advanceTimersByTime(10_000);
+    const err = await check;
+    expect((err as Error | null)?.name).toBe('TimeoutError');
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a long job going while its steps keep changing, up to the total cap', async () => {
+    const onTimeout = jest.fn();
+    let mark = 0;
+    const p = withIdleTimeout(new Promise(() => undefined), 10_000, { what: 'long job', onTimeout, progress: () => mark, maxMs: 35_000 });
+    const check = p.then(() => null, (e: unknown) => e);
+    for (let i = 0; i < 3; i++) { mark++; jest.advanceTimersByTime(10_000); }
+    expect(onTimeout).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(5_000);
+    const err = await check;
+    expect(err).toBeInstanceOf(TimeoutError);
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes the result through when the work finishes in time', async () => {
+    await expect(withIdleTimeout(Promise.resolve(5), 10_000, { what: 'quick job', progress: () => 1 })).resolves.toBe(5);
   });
 });
 

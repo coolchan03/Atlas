@@ -357,7 +357,7 @@ describe('ModelCard', () => {
     });
 
     it('shows credibility badge in compact mode for lmstudio', () => {
-      const { getByText } = render(
+      const { getByText, getByTestId } = render(
         <ModelCard
           model={{
             ...baseModel,
@@ -372,7 +372,7 @@ describe('ModelCard', () => {
         />
       );
       expect(getByText('LM Studio')).toBeTruthy();
-      expect(getByText('★')).toBeTruthy();
+      expect(getByTestId('credibility-icon-lmstudio')).toBeTruthy();
     });
 
     it('shows trending icon in compact mode', () => {
@@ -388,7 +388,7 @@ describe('ModelCard', () => {
   // ============================================================================
   describe('credibility badges', () => {
     it('shows star for lmstudio-community', () => {
-      const { getByText } = render(
+      const { getByText, getByTestId } = render(
         <ModelCard
           model={{
             ...baseModel,
@@ -401,12 +401,12 @@ describe('ModelCard', () => {
           }}
         />
       );
-      expect(getByText('★')).toBeTruthy();
+      expect(getByTestId('credibility-icon-lmstudio')).toBeTruthy();
       expect(getByText('LM Studio')).toBeTruthy();
     });
 
     it('shows checkmark for official authors', () => {
-      const { getByText } = render(
+      const { getByText, getByTestId } = render(
         <ModelCard
           model={{
             ...baseModel,
@@ -419,12 +419,12 @@ describe('ModelCard', () => {
           }}
         />
       );
-      expect(getByText('✓')).toBeTruthy();
+      expect(getByTestId('credibility-icon-official')).toBeTruthy();
       expect(getByText('Official')).toBeTruthy();
     });
 
     it('shows diamond for verified quantizers', () => {
-      const { getByText } = render(
+      const { getByText, getByTestId } = render(
         <ModelCard
           model={{
             ...baseModel,
@@ -437,12 +437,12 @@ describe('ModelCard', () => {
           }}
         />
       );
-      expect(getByText('◆')).toBeTruthy();
+      expect(getByTestId('credibility-icon-verified-quantizer')).toBeTruthy();
       expect(getByText('Verified')).toBeTruthy();
     });
 
     it('shows no badge icon for community models', () => {
-      const { queryByText, getByText } = render(
+      const { queryByTestId, getByText } = render(
         <ModelCard
           model={{
             ...baseModel,
@@ -455,9 +455,9 @@ describe('ModelCard', () => {
         />
       );
       expect(getByText('Community')).toBeTruthy();
-      expect(queryByText('★')).toBeNull();
-      expect(queryByText('✓')).toBeNull();
-      expect(queryByText('◆')).toBeNull();
+      expect(queryByTestId('credibility-icon-lmstudio')).toBeNull();
+      expect(queryByTestId('credibility-icon-official')).toBeNull();
+      expect(queryByTestId('credibility-icon-verified-quantizer')).toBeNull();
     });
 
     it('shows credibility from downloadedModel when model has none', () => {

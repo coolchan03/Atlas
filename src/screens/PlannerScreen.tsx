@@ -7,14 +7,15 @@ import { useTheme } from '../theme';
 import { Button } from '../components/Button';
 import { buildPlan, behind, daysToGo, todaysTarget, type PlanDay } from '../study/planner';
 import { parseExamLines, usePlanStore } from '../study/planStore';
+import { FONT_SIZE } from '../constants';
 
 const st = StyleSheet.create({
-  flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { fontSize: 18, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 90 }, top8: { marginTop: 8 }, line: { borderWidth: 1, borderRadius: 8, padding: 10 }, top14: { marginTop: 14 }, row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }, semi: { fontWeight: '600' }, gap: { marginLeft: 8 },
+  flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { fontSize: FONT_SIZE.title, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },
+  input: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 90 }, top8: { marginTop: 8 }, line: { borderWidth: 1, borderRadius: 8, padding: 10 }, top14: { marginTop: 14 }, row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }, semi: { fontWeight: '400' }, gap: { marginLeft: 8 },
 });
 const toLine = (e: { name: string; date: string; topics: string[] }) => `${e.name} | ${e.date} | ${e.topics.join(', ')}`;
 
-export const PlannerScreen: React.FC = () => {
+export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const { exams, done, setExams, toggleDone } = usePlanStore();
@@ -50,11 +51,13 @@ export const PlannerScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[st.flex, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={st.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
-        <Text style={[st.title, { color: colors.text }]}>Study plan</Text>
-      </View>
+    <SafeAreaView style={[st.flex, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
+      {!embedded && (
+        <View style={st.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
+          <Text style={[st.title, { color: colors.text }]}>Study plan</Text>
+        </View>
+      )}
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         <Text style={[st.semi, { color: colors.text }]}>Add an exam</Text>
         {(['name', 'date', 'topics'] as const).map((k) => (

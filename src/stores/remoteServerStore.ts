@@ -7,6 +7,7 @@
  */
 
 import { create } from 'zustand';
+import { notifyAvailabilityChanged } from '../platform/availabilityEvents';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -343,4 +344,15 @@ export const useRemoteServerStore = create<RemoteServerState>()(
     }
   )
 );
+
+// Remote model/server changes refresh mounted action and feature gates.
+const remoteAvailabilityKey = (state: ReturnType<typeof useRemoteServerStore.getState>): string =>
+  `${state.activeServerId ?? ''}|${state.activeRemoteTextModelId ?? ''}|${(state.discoveredModels[state.activeServerId ?? ''] ?? []).length}`;
+let lastRemoteAvailabilityKey = remoteAvailabilityKey(useRemoteServerStore.getState());
+useRemoteServerStore.subscribe((state) => {
+  const next = remoteAvailabilityKey(state);
+  if (next === lastRemoteAvailabilityKey) return;
+  lastRemoteAvailabilityKey = next;
+  notifyAvailabilityChanged();
+});
 

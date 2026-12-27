@@ -26,7 +26,7 @@ import { conflictReason, isStandaloneClaim } from './claimText';
 import { holdBackgroundWork, holdScreenOnly, refreshPower } from '../atlasTools/runtimePower';
 import { KNOWLEDGE_SHARE, budgetFor } from './workingContext';
 import { progressSections, type ProgressSection } from './progressSummary';
-import { L, ctl, exams, mastery, modelContextTokens, safely, sleep, status, underPressure } from './engineShared';
+import { L, ctl, exams, mastery, modelContextTokens, safely, sleep, status, syncRoleConfig, underPressure } from './engineShared';
 import { buildBank, degradedTold, saveNote, writeReport } from './engineLearner';
 import { judgeReports } from './engineJudge';
 import { notesBoost, practiceDue } from './enginePractice';
@@ -93,7 +93,7 @@ export async function startLearning(agentId: string): Promise<void> {
     while (!ctl.stopRequested) {
       const agent = learningAgent(agentId);
       const cfg = L().getConfig(agentId);
-      ctl.roleModels = { learner: cfg.learnerModelId || ctl.baseModel, judge: cfg.judgeModelId || ctl.baseModel, manager: cfg.managerModelId || ctl.baseModel };
+      syncRoleConfig(cfg);
       if (!agent) throw new Error('Agent not found');
       if (!cfg.topic.trim()) throw new Error('Set a task first');
       try {
@@ -180,7 +180,7 @@ export async function auditNow(agentId: string): Promise<void> {
   if (!agent || ctl.running) return;
   ctl.running = true;
   ctl.baseModel = useAppStore.getState().activeModelId || '';
-  ctl.roleModels = { learner: cfg.learnerModelId || ctl.baseModel, judge: cfg.judgeModelId || ctl.baseModel, manager: cfg.managerModelId || ctl.baseModel };
+  syncRoleConfig(cfg);
   try { await managerReview(agent, cfg); } catch (e: any) { L().log({ agentId, kind: 'error', title: 'Problem', body: String(e?.message || e) }); } finally { ctl.running = false; status('Idle'); }
 }
 

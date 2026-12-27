@@ -5,6 +5,11 @@ export interface ProjectNoteTarget {
   createOnly?: boolean;
 }
 
+/** The stored name of a project note: keep .md or .txt when typed, else add .md. */
+export function projectNoteFileName(name: string): string {
+  return /\.(md|txt)$/i.test(name) ? name : `${name}.md`;
+}
+
 /** Names are case-insensitive and the optional Markdown extension is not a second document. */
 export function projectNoteTarget<T extends NamedDocument>(docs: T[], target: ProjectNoteTarget): T | undefined {
   const key = (name: string) => name.trim().replace(/\.md$/i, '').toLowerCase();

@@ -311,7 +311,8 @@ it('restores the previous recording when the final file move fails', async () =>
 
 it('keeps this phone\'s version of a store the other phone\'s newer copy replaces, and puts it back on request', async () => {
   const { listConflictCopies, restoreConflictCopy } = require('../../../src/services/nearbySync/conflictCopies');
-  const KEY = 'atlas-about-me';
+  // About me now merges field by field (see nearbySyncAuditE04); a plain newer-copy store still keeps a conflict copy.
+  const KEY = 'atlas-nudges';
   await phone({ [KEY]: store({ note: 'My edit on the phone' }) });
   const theirs = store({ note: 'Edited on the tablet' });
   const changed = await applyStores({ [KEY]: { value: theirs, changedAt: Date.now() + 60_000 } });

@@ -4,6 +4,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { agentActivity, STOP_COOLDOWN_MS } from '../services/agentActivity';
+import { ShellyArt } from '../assistant/ShellyArt';
 
 /**
  * Shown while the agent is browsing or running code, with a Stop button. After Stop it says so for two minutes,
@@ -31,6 +32,7 @@ export const AgentStatusBanner: React.FC = () => {
   return (
     <View pointerEvents="box-none" style={styles.wrap}>
       <View style={[styles.bar, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="agent-status">
+        <ShellyArt size={24} variant={working ? 'desk' : 'sleeping'} decorative testID="agent-status-art" />
         <Text style={[styles.text, { color: colors.text }]} numberOfLines={2}>{text}</Text>
         {working && (
           <TouchableOpacity onPress={stop} accessibilityRole="button" accessibilityLabel="Stop Atlantis" style={styles.stop} testID="agent-stop">

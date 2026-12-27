@@ -4,6 +4,7 @@ import { Button } from './Button';
 import { useTheme } from '../theme';
 import { generateId } from '../utils/generateId';
 import { keepCheckpoint, type Checkpoint } from '../configuration/checkpoints';
+import { FONT_SIZE } from '../constants';
 
 export function ConfigurationCheckpoints<T>({ history, readSaved, save, restore }: {
   history?: Checkpoint<T>[];
@@ -34,6 +35,6 @@ export function ConfigurationCheckpoints<T>({ history, readSaved, save, restore 
 }
 const styles = StyleSheet.create({
   panel: { gap: 8, paddingVertical: 8 },
-  title: { fontSize: 16, fontWeight: '400' },
+  title: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

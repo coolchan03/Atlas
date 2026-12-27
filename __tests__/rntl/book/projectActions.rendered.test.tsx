@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { ProjectActionsSection } from '../../../src/screens/ProjectActionsSection';
 import { BookCard } from '../../../src/book/BookCard';
 import { useBookRuns } from '../../../src/book/bookRun';
@@ -88,7 +89,7 @@ it('lists a book inside the writing folder by its path and starts it from its do
 
   fireEvent.press(screen.getByTestId('book-project-empty'));
   fireEvent.press(screen.getByTestId('book-add'));
-  await waitFor(() => expect(screen.getByTestId('book-notice')).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(/nothing in this project to read yet/)).toBeTruthy());
   expect(useBookRuns.getState().runs).toHaveLength(1);
 });
 
@@ -111,7 +112,7 @@ describe('a book from a project chats and files', () => {
     expect(first.message).toMatch(/from 1 chat and 1 file/);
     const premise = useBookRuns.getState().runs[0].premise;
     expect(premise).toContain('Me: Mara keeps a lighthouse logbook.');
-    expect(premise).toContain('Atlantis: The logbook could hide the keeper clue.');
+    expect(premise).toContain('Shelly: The logbook could hide the keeper clue.');
     expect(premise).toContain('Mara finds the lighthouse locked.');
     expect(premise).not.toContain('hidden system text');
     expect(premise).not.toContain('a private locked note');
@@ -129,4 +130,84 @@ describe('a book from a project chats and files', () => {
     expect(r.message).toMatch(/from 1 chat and 0 files/);
     expect(useBookRuns.getState().runs[0].premise).toContain('A story about a fox.');
   });
+
+  it('reads every chat in the project in full, however many and however long they are', async () => {
+    const big = (n: number) => `${n}-START ${'x'.repeat(9000)} ${n}-END`;
+    useChatStore.setState({ conversations: [1, 2, 3, 4].map((n) => ({
+      id: `big${n}`, title: `Chat ${n}`, projectId: 'empty', createdAt: `2026-12-0${n}T00:00:00Z`, updatedAt: `2026-12-0${n}T00:00:00Z`, modelId: 'm',
+      messages: [msg('user', big(n)), msg('assistant', `Reply ${n} ${'y'.repeat(5000)} REPLY-END-${n}`)],
+    })) });
+    const { startBookFromProject } = require('../../../src/writing/projectActions');
+    const r = await startBookFromProject('empty');
+    expect(r.message).toMatch(/from 4 chats and 0 files/);
+    const premise = useBookRuns.getState().runs[0].premise;
+    for (const n of [1, 2, 3, 4]) {
+      expect(premise).toContain(`${n}-START`);
+      expect(premise).toContain(`${n}-END`);
+      expect(premise).toContain(`REPLY-END-${n}`);
+    }
+    expect(premise).not.toMatch(/Only the first part was read/);
+  });
+
+  it('does not make a book from blank setup documents only', async () => {
+    const templates: Record<number, string> = { 10: '# Story bible\n\n## Characters\n\n## Places\n', 11: '# Running summary\n', 12: '# Book so far\n' };
+    const docs = [{ id: 10, name: 'Story bible.md' }, { id: 11, name: 'Running summary.md' }, { id: 12, name: 'Book so far.md' }];
+    (ragService.getDocumentsByProject as jest.Mock).mockImplementation(async (id: string) => (id === 'empty' ? docs : []));
+    (ragService.readDocumentText as jest.Mock).mockImplementation(async (_id: string, doc: number) => templates[doc] ?? '');
+    useChatStore.setState({ conversations: [] });
+    const { startBookFromProject } = require('../../../src/writing/projectActions');
+    const r = await startBookFromProject('empty');
+    expect(r.runId).toBeUndefined();
+    expect(r.message).toMatch(/nothing in this project to read yet/);
+    expect(useBookRuns.getState().runs).toHaveLength(0);
+  });
+
+  it('writes the book from a chat menu, using the project files and all the project chats', async () => {
+    (completeSmallTask as jest.Mock).mockImplementation(async (m: Array<{ content: string }>) => (/Write the outline/.test(m[0].content) ? '1. First\n2. Second' : 'written text'));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(((_t: string, _m: string, buttons: Array<{ text: string; onPress?: () => void }>) => {
+      buttons?.find((b) => b.text === 'Write a book')?.onPress?.();
+    }) as never);
+    const { chatWorkMenu } = require('../../../src/chats/chatWorkMenu');
+    chatWorkMenu({ title: 'Plot ideas', projectId: 'novel', messages: [{ role: 'user', content: 'Mara keeps a lighthouse logbook.' }] });
+    await waitFor(() => expect(useBookRuns.getState().runs).toHaveLength(1));
+    const run = useBookRuns.getState().runs[0];
+    expect(run.premise).toContain('Me: Mara keeps a lighthouse logbook.');
+    expect(run.premise).toContain('Mara finds the lighthouse locked.');
+    expect(run.premise).not.toContain('a private locked note');
+    await waitFor(() => expect(useBookRuns.getState().runs[0].status).toBe('done'));
+    expect(alert).toHaveBeenCalledWith('Plot ideas', expect.stringMatching(/Writing has started/));
+    alert.mockRestore();
+  });
+});
+
+it('uses an existing story bible and starts the run at the outline stage', async () => {
+  const bible = '# Story bible\n\n## Characters\n\nMara keeps the lighthouse.';
+  (ragService.getDocumentsByProject as jest.Mock).mockImplementation(async (id: string) => (id === 'novel' ? [{ id: 20, name: 'Story bible.md' }] : []));
+  (ragService.readDocumentText as jest.Mock).mockResolvedValue(bible);
+  const { startBookFromProject } = require('../../../src/writing/projectActions');
+  const started = await startBookFromProject('novel');
+  expect(started.message).toMatch(/starts from your story bible/);
+  const run = useBookRuns.getState().runs[0];
+  expect(run.stage).toBe(1);
+  expect(run.texts.bible).toEqual([bible]);
+  expect(run.premise).toContain('Story bible.md');
+});
+
+it('presses Write a book from this and starts writing straight away', async () => {
+  const { useChatStore } = require('../../../src/stores/chatStore');
+  useChatStore.setState({ conversations: [
+    { id: 'c1', title: 'Plot ideas', projectId: 'novel', createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', modelId: 'm', messages: [{ id: 'u1', role: 'user', content: 'Mara keeps a lighthouse logbook.', timestamp: 1 }] },
+  ] });
+  (completeSmallTask as jest.Mock).mockImplementation(async (m: Array<{ content: string }>) => (/Write the outline/.test(m[0].content) ? '1. First\n2. Second' : 'written text'));
+  const screen = render(<ProjectActionsSection projectId="novel" />);
+  fireEvent.press(screen.getByTestId('project-action-book'));
+  await waitFor(() => expect(screen.getByText(/Writing has started/)).toBeTruthy());
+  const run = useBookRuns.getState().runs[0];
+  expect(run.status).not.toBe('ready');
+  await waitFor(() => expect(useBookRuns.getState().runs[0].status).toBe('done'));
+  expect(ragService.saveProjectNote).toHaveBeenCalledWith(expect.objectContaining({ name: 'Book - 1 Story bible.md' }));
+  expect(ragService.saveProjectNote).toHaveBeenCalledWith(expect.objectContaining({ name: 'Book - Published.md' }));
+  const firstPrompt = (completeSmallTask as jest.Mock).mock.calls[0][0][0].content as string;
+  expect(firstPrompt).toContain('Mara keeps a lighthouse logbook.');
+  expect(firstPrompt).not.toContain('an old summary');
 });

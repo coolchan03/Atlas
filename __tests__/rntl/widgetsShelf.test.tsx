@@ -21,13 +21,14 @@ beforeEach(() => { (go as jest.Mock).mockClear(); useCanvasLibrary.setState({ sa
 it('lists the maker, the designer, every starter and every saved design while browsing', () => {
   const screen = render(<WidgetsShelf />);
   expect(screen.getByTestId('widgets-create')).toBeTruthy();
-  expect(screen.getByTestId('widgets-designer')).toBeTruthy();
+  expect(screen.getByTestId('widgets-studio')).toBeTruthy();
+  expect(screen.queryByTestId('widgets-designer')).toBeNull();
   for (const p of CANVAS_PRESETS) expect(screen.getByTestId(`widgets-open-preset:${p.id}`)).toBeTruthy();
   expect(screen.getByTestId('widgets-open-saved:Morning')).toBeTruthy();
   fireEvent.press(screen.getByTestId('widgets-create'));
   expect(go).toHaveBeenCalledWith('CanvasWidget', { start: 'blank' });
-  fireEvent.press(screen.getByTestId('widgets-designer'));
-  expect(go).toHaveBeenCalledWith('WidgetDesigner');
+  fireEvent.press(screen.getByTestId('widgets-studio'));
+  expect(go).toHaveBeenCalledWith('WidgetStudio');
 });
 
 it('opens each starting point in the widget maker', () => {

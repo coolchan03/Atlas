@@ -23,7 +23,7 @@ function readsNote(url: string | undefined): string {
   return url ? ` It reads ${url} first, text only, and does not press anything there.` : '';
 }
 
-const KINDS = ['prompt', 'briefing', 'routine', 'watch', 'github'] as const;
+const KINDS = ['prompt', 'briefing', 'routine', 'watch', 'github', 'leads'] as const;
 type Kind = typeof KINDS[number];
 const MAX_STEPS = 10;
 
@@ -32,7 +32,7 @@ export function stepsFrom(raw: unknown): string[] {
   return String(raw ?? '').split('\n').map((line) => line.replace(/^\s*(\d+[.)]|[-*])\s*/, '').trim()).filter(Boolean).slice(0, MAX_STEPS);
 }
 
-interface Draft { kind: Kind; prompt: string; steps: string[]; url?: string }
+interface Draft { kind: Kind; prompt: string; steps: string[]; url?: string; lead?: { kind: 'clients' | 'jobs'; area?: string; projectId?: string } }
 
 function kindFrom(raw: unknown): Kind {
   const word = String(raw ?? 'prompt').toLowerCase();
@@ -43,17 +43,44 @@ function kindFrom(raw: unknown): Kind {
 function taskProblem(d: Draft): string | null {
   if (d.kind === 'routine' && d.steps.length === 0) return 'A routine needs its steps, one per line.';
   if (d.kind === 'watch' && !d.url) return 'A watch needs the web page to watch.';
-  if (d.kind === 'prompt' && !d.prompt) return 'Say what the task should do.';
+  if ((d.kind === 'prompt' || d.kind === 'leads') && !d.prompt) return 'Say what the task should do.';
   if (d.kind === 'github' && useGitHubRepos.getState().repos.length === 0) return 'Add a GitHub repo in Settings first, so there is something to watch.';
   return null;
 }
 
-function defaultName(d: Draft): string {
+function defaultName(d: Draft, args: Record<string, unknown>): string {
   if (d.kind === 'briefing') return 'Daily briefing';
   if (d.kind === 'github') return 'GitHub pull requests and checks';
   if (d.kind === 'watch') return `Watch ${(d.url ?? '').replace(/^https?:\/\//, '').slice(0, 40)}`;
   if (d.kind === 'routine') return `Routine: ${d.steps[0] ?? ''}`.slice(0, 40);
+  if (d.kind === 'leads') return `${String(args.lead_kind ?? '') === 'jobs' ? 'Job leads' : 'Client leads'}: ${d.prompt}`.slice(0, 60);
   return d.prompt.slice(0, 40);
+}
+
+function buildDraft(args: Record<string, unknown>): Draft | string {
+  const page = pageFrom(args.url);
+  if (page.error) return page.error;
+  const kind = kindFrom(args.kind);
+  const d: Draft = { kind, prompt: String(args.task ?? '').trim(), steps: stepsFrom(args.steps), url: page.url };
+  if (kind === 'leads') {
+    const leadKind = String(args.lead_kind ?? '') === 'jobs' ? 'jobs' : 'clients';
+    const area = String(args.area ?? '').trim().slice(0, 60);
+    const leadProject = String(args.project_id ?? '').trim().slice(0, 80);
+    d.lead = { kind: leadKind, ...(area ? { area } : {}), ...(leadProject ? { projectId: leadProject } : {}) };
+  }
+  return d;
+}
+
+function timingFor(input: { clock: { hour: number; minute: number }; repeat: Repeat; weekday: number; now: number }) {
+  const { clock, repeat, weekday, now } = input;
+  return { repeat, hour: clock.hour, minute: clock.minute, ...(repeat === 'weekly' ? { weekday } : {}), ...(repeat === 'once' ? { onceAt: nextTimeOfDay(clock.hour, clock.minute, now) } : {}) };
+}
+
+function taskNote(d: Draft): string {
+  if (d.kind === 'github') return ' It tells you about new pull requests and failed checks on your listed repos.';
+  if (d.kind === 'watch') return ` It checks ${d.url} and tells you when it changes.`;
+  if (d.kind === 'leads') return ' It searches public posts and listings, saves new leads and tells you when new ones match.';
+  return readsNote(d.url);
 }
 
 export function createScheduledTask(args: Record<string, unknown>, now = Date.now()): string {
@@ -63,16 +90,15 @@ export function createScheduledTask(args: Record<string, unknown>, now = Date.no
   if (!REPEATS.includes(repeat)) return 'The repeat must be once, daily, weekdays or weekly.';
   const weekday = DAYS.indexOf(String(args.weekday ?? '').toLowerCase());
   if (repeat === 'weekly' && weekday < 0) return 'For a weekly task, say which day of the week.';
-  const page = pageFrom(args.url);
-  if (page.error) return page.error;
-  const d: Draft = { kind: kindFrom(args.kind), prompt: String(args.task ?? '').trim(), steps: stepsFrom(args.steps), url: page.url };
+  const built = buildDraft(args);
+  if (typeof built === 'string') return built;
+  const d = built;
   const problem = taskProblem(d);
   if (problem) return problem;
-  const name = String(args.name ?? '').trim().slice(0, 60) || defaultName(d);
-  const timing = { repeat, hour: clock.hour, minute: clock.minute, ...(repeat === 'weekly' ? { weekday } : {}), ...(repeat === 'once' ? { onceAt: nextTimeOfDay(clock.hour, clock.minute, now) } : {}) };
+  const name = String(args.name ?? '').trim().slice(0, 60) || defaultName(d, args);
+  const timing = timingFor({ clock, repeat, weekday, now });
   const stored = d.kind === 'routine' ? d.steps.join('\n') : d.kind === 'briefing' ? '' : d.prompt;
-  useSchedule.getState().add({ name, kind: d.kind, prompt: stored, url: d.url, ...(d.kind === 'routine' ? { steps: d.steps } : {}), ...timing });
+  useSchedule.getState().add({ name, kind: d.kind, prompt: stored, url: d.url, ...(d.kind === 'routine' ? { steps: d.steps } : {}), ...(d.lead ? { lead: d.lead } : {}), ...timing });
   // Only the saving is reported here. Whether a notification will really appear is checked separately (see notificationNote).
-  const note = d.kind === 'github' ? ' It tells you about new pull requests and failed checks on your listed repos.' : d.kind === 'watch' ? ` It checks ${d.url} and tells you when it changes.` : readsNote(d.url);
-  return `Saved the schedule "${name}": ${describeTiming({ ...timing, createdAt: now }).toLowerCase()}.${note} It can be seen or changed in Settings > Scheduled tasks.`;
+  return `Saved the schedule "${name}": ${describeTiming({ ...timing, createdAt: now }).toLowerCase()}.${taskNote(d)} It can be seen or changed in Settings > Scheduled tasks.`;
 }

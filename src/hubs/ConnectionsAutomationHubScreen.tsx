@@ -1,0 +1,109 @@
+/**
+ * Connections & Automation hub: MCP tool servers, APIs and hooks in one screen, plus an overview grouped by cost and
+ * login (free/no key, needs a key, OAuth sign-in, local). Every card points at the existing screen that holds the real
+ * setup and test controls; no configuration is copied or stored here.
+ */
+import React from 'react';
+import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
+import { HubScreen, type HubTab } from '../hub/HubScreen';
+import { Button } from '../components/Button';
+import { DestinationList, type Destination } from '../shell/DestinationList';
+import { go } from '../shell/destinations';
+import { useTheme } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
+import { McpServersScreen } from '../screens/McpServersScreen';
+import { HooksScreen } from '../settings/HooksScreen';
+import { connectionsByCategory } from './connectionCatalog';
+
+const ConnectionOverview: React.FC = () => {
+  const { colors } = useTheme();
+  return (
+    <ScrollView contentContainerStyle={styles.content} testID="connections-overview" keyboardShouldPersistTaps="handled">
+      <Text style={[styles.intro, { color: colors.textSecondary }]}>
+        Connect tools, model providers and automation. Passwords, API keys and tokens stay in the device secure store;
+        they are never put in chat text or backups. Each card opens the screen with the real setup and test controls.
+      </Text>
+      {connectionsByCategory().map(({ category, entries }) => (
+        <View key={category.id} testID={`connection-category-${category.id}`} style={styles.group}>
+          <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">{category.label}</Text>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>{category.description}</Text>
+          {entries.map((entry) => (
+            <View key={entry.id} testID={`connection-${entry.id}`} style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+              <Text style={[styles.title, { color: colors.text }]}>{entry.title}</Text>
+              <Text style={[styles.note, { color: colors.textSecondary }]}>{entry.description}</Text>
+              <Text style={[styles.note, { color: colors.text }]} testID={`connection-cost-${entry.id}`}>{entry.costNote}</Text>
+              <Text style={[styles.note, { color: colors.textSecondary }]} testID={`connection-test-${entry.id}`}>{entry.testNote}</Text>
+              {entry.getKeyLinks?.length ? (
+                <View style={styles.keyLinks} testID={`connection-key-links-${entry.id}`}>
+                  <Text style={[styles.note, { color: colors.textSecondary }]}>Get the key or token:</Text>
+                  {entry.getKeyLinks.map((link, index) => (
+                    <TouchableOpacity
+                      key={link.url}
+                      style={styles.keyLink}
+                      onPress={() => { Linking.openURL(link.url).catch(() => undefined); }}
+                      accessibilityRole="link"
+                      testID={`connection-key-${entry.id}-${index}`}
+                    >
+                      <Icon name="external-link" size={15} color={colors.primary} />
+                      <Text style={[styles.note, { color: colors.primary }]}>{link.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ) : null}
+              <Button title="Open setup and test" variant="outline" size="small" onPress={() => go(entry.screen, entry.params)}
+                testID={`connection-open-${entry.id}`} numberOfLines={2} />
+            </View>
+          ))}
+        </View>
+      ))}
+    </ScrollView>
+  );
+};
+
+/** Existing API and model-provider screens, with the honest note that keys may cost money. */
+export const connectionApiLinks = (): Destination[] => [
+  { id: 'api-remote-servers', title: 'Remote servers and API keys', description: 'Add a local or remote model server, test it and set its keys', icon: 'server', onPress: () => go('RemoteServers') },
+  { id: 'api-failover', title: 'Failover and API key pools', description: 'Backup servers and key rotation in Models > Backups (not a file backup)', icon: 'repeat', onPress: () => go('ModelHub', { tab: 'backup' }) },
+  { id: 'api-local-api', title: 'Local API', description: 'Let other programs on this Windows PC use the active model', icon: 'terminal', onPress: () => go('LocalApi') },
+  { id: 'api-ssh-hosts', title: 'SSH hosts', description: 'Saved remote computers for SSH commands and file transfer', icon: 'hard-drive', onPress: () => go('SshHosts') },
+  { id: 'api-sandbox', title: 'Code sandbox backend', description: 'Built-in sandbox, Docker on Windows or a saved SSH host', icon: 'box', onPress: () => go('SandboxBackend') },
+];
+
+const ApiPanel: React.FC = () => {
+  const { colors } = useTheme();
+  return (
+    <ScrollView contentContainerStyle={styles.content} testID="connections-apis" keyboardShouldPersistTaps="handled">
+      <Text style={[styles.intro, { color: colors.textSecondary }]}>
+        API keys for remote model providers are kept in the device secure store. Providers may charge for use. Remote
+        servers that run on your own network need no key.
+      </Text>
+      <DestinationList heading="APIs and providers" items={connectionApiLinks()} />
+    </ScrollView>
+  );
+};
+
+/** Tabs of the Connections & Automation hub. Exported so tests and the hub agree on the tab order. */
+export const connectionsAutomationTabs = (): HubTab[] => [
+  { id: 'overview', label: 'Overview', icon: 'grid', render: () => <ConnectionOverview /> },
+  { id: 'mcp', label: 'MCP servers', icon: 'plug', render: () => <McpServersScreen embedded /> },
+  { id: 'apis', label: 'APIs', icon: 'key', render: () => <ApiPanel /> },
+  { id: 'hooks', label: 'Hooks', icon: 'anchor', render: () => <HooksScreen embedded /> },
+];
+
+export const ConnectionsAutomationHubScreen: React.FC = () => (
+  <HubScreen title="Connections & Automation" testID="connections-automation-hub" tabs={connectionsAutomationTabs()} />
+);
+
+const styles = StyleSheet.create({
+  content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
+  intro: { ...TYPOGRAPHY.bodySmall, marginBottom: SPACING.md },
+  group: { marginBottom: SPACING.lg, gap: SPACING.xs },
+  heading: { ...TYPOGRAPHY.h3 },
+  note: { ...TYPOGRAPHY.bodySmall },
+  card: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, gap: SPACING.xs, marginTop: SPACING.xs },
+  title: { ...TYPOGRAPHY.body },
+  keyLinks: { gap: SPACING.xs, marginTop: SPACING.xs },
+  keyLink: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, minHeight: SIZES.touchTarget },
+});

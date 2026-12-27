@@ -7,7 +7,11 @@ import { listenForOpenedFiles } from './host/openFile';
 import { installUpdater } from './updater';
 import { showFatal, watchStartup } from './fatal';
 
+declare const __ATLAS_VERSION__: string;
+
 async function start() {
+  // Plain web builds have no host to report the version, so use the package version built in by Vite.
+  if (!(globalThis as any).__ATLAS_VERSION__) (globalThis as any).__ATLAS_VERSION__ = __ATLAS_VERSION__;
   installUpdater();
   await boot();
   // WebGPU models join the Models list (see engines/llm/webgpuCatalog.ts); must be set before the app's modules load.

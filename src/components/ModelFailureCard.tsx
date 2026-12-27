@@ -10,6 +10,8 @@ import {
   useModelFailureStore,
   type ModelFailure,
 } from '../stores/modelFailureStore';
+import { useChatStore } from '../stores/chatStore';
+import { isDataLossWarning, issueFingerprint, useCardDismissed } from './cardDismissals';
 
 /**
  * ModelFailureCard — the SINGLE, dismissible surface for every model failure
@@ -57,7 +59,7 @@ function FailureRow({ failure, onDismiss }: { failure: ModelFailure; onDismiss: 
         </AnimatedPressable>
       </View>
       <Text style={styles.message}>{failure.message}</Text>
-      {(failure.onRetry || (failure.overridable && failure.onLoadAnyway)) && (
+      {(failure.onRetry || failure.onReconfigure || (failure.overridable && failure.onLoadAnyway)) && (
         <View style={styles.actionsRow}>
           {failure.onRetry && (
             <ActionButton
@@ -66,6 +68,16 @@ function FailureRow({ failure, onDismiss }: { failure: ModelFailure; onDismiss: 
               label={failure.memoryPressure ? 'Free memory & Retry' : 'Retry'}
               testID={`model-failure-retry-${failure.modelType}`}
               onPress={() => { onDismiss(); failure.onRetry?.(); }}
+              styles={styles}
+            />
+          )}
+          {failure.onReconfigure && (
+            <ActionButton
+              icon="sliders"
+              color={colors.textSecondary}
+              label="Change settings"
+              testID={`model-failure-reconfigure-${failure.modelType}`}
+              onPress={() => { onDismiss(); failure.onReconfigure?.(); }}
               styles={styles}
             />
           )}
@@ -85,18 +97,36 @@ function FailureRow({ failure, onDismiss }: { failure: ModelFailure; onDismiss: 
   );
 }
 
+const failureFingerprint = (failure: ModelFailure): string =>
+  issueFingerprint(failure.modelType, failure.severity, failure.title, failure.message, failure.overridable ? 'overridable' : 'plain');
+
+/**
+ * A warning stays dismissed after a restart until its message changes. Errors and data-loss warnings are never
+ * remembered, so they show again the next time they happen.
+ */
+const FailureRowGate: React.FC<{ failure: ModelFailure; onDismiss: () => void }> = ({ failure, onDismiss }) => {
+  const persistent = failure.severity !== 'error' && !isDataLossWarning(`${failure.title} ${failure.message}`);
+  const { dismissed, dismiss } = useCardDismissed(persistent ? 'model-failure' : `model-failure-${failure.id}`, failureFingerprint(failure));
+  if (persistent && dismissed) return null;
+  const handleDismiss = () => { if (persistent) dismiss(); onDismiss(); };
+  return <FailureRow failure={failure} onDismiss={handleDismiss} />;
+};
+
 /**
  * Renders all active failure cards. Mount once near the chat composer — it reads
  * the store and shows nothing when there are no failures.
  */
 export const ModelFailureCard: React.FC = () => {
-  const failures = useModelFailureStore((s) => s.failures);
+  const all = useModelFailureStore((s) => s.failures);
   const dismiss = useModelFailureStore((s) => s.dismiss);
+  const activeId = useChatStore((s) => s.activeConversationId);
+  // A failure from another chat (with a Retry for that chat's turn) is not shown here.
+  const failures = all.filter((f) => !f.conversationId || f.conversationId === activeId);
   if (failures.length === 0) return null;
   return (
     <View>
       {failures.map((f) => (
-        <FailureRow key={f.id} failure={f} onDismiss={() => dismiss(f.id)} />
+        <FailureRowGate key={f.id} failure={f} onDismiss={() => dismiss(f.id)} />
       ))}
     </View>
   );

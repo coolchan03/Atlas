@@ -205,6 +205,51 @@ describe('EmbeddingService', () => {
   });
 });
 
+describe('EmbeddingService — NPU load', () => {
+  const { Platform } = require('react-native');
+  const { hardwareService } = require('../../../../src/services/hardware');
+  let capSpy: jest.SpyInstance;
+  let os: string;
+
+  beforeEach(() => {
+    os = Platform.OS;
+    (Platform as any).OS = 'android';
+    (embeddingService as any).context = null;
+    (embeddingService as any).loading = null;
+    modelResidencyManager._reset();
+    mockExists.mockResolvedValue(true);
+    mockRelease.mockResolvedValue(undefined);
+    mockInitLlama.mockResolvedValue({ embedding: mockEmbedding, release: mockRelease } as any);
+    capSpy = jest.spyOn(hardwareService, 'getAccelerationCapability').mockResolvedValue({ hasNpu: true, hasGpu: true });
+  });
+
+  afterEach(() => {
+    (Platform as any).OS = os;
+    capSpy.mockRestore();
+  });
+
+  it('loads the embedding model on HTP when the NPU is available', async () => {
+    await embeddingService.load();
+
+    expect(mockInitLlama).toHaveBeenCalledWith(expect.objectContaining({
+      embedding: true, devices: ['HTP*'], n_gpu_layers: 99,
+    }));
+    expect(embeddingService.isLoaded()).toBe(true);
+  });
+
+  it('falls back to CPU when the NPU embedding load fails', async () => {
+    mockInitLlama.mockRejectedValueOnce(new Error('HTP init failed'))
+      .mockResolvedValueOnce({ embedding: mockEmbedding, release: mockRelease } as any);
+
+    await embeddingService.load();
+
+    expect(mockInitLlama).toHaveBeenCalledTimes(2);
+    expect((mockInitLlama.mock.calls[1][0] as Record<string, unknown>).n_gpu_layers).toBe(0);
+    expect((mockInitLlama.mock.calls[1][0] as Record<string, unknown>).devices).toBeUndefined();
+    expect(embeddingService.isLoaded()).toBe(true);
+  });
+});
+
 describe('native queued embedding batches',()=>{
   beforeEach(()=>{
     (embeddingService as any).context=null;(embeddingService as any).loading=null;modelResidencyManager._reset();

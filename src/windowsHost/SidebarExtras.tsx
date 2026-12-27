@@ -1,57 +1,37 @@
 /**
- * The quiet parts of the Windows app's chat list in chat-first mode: a folded Tools list, a short line on what is
- * running, and a row of the app's other places at the foot. Chats stay the main thing; the rest is one click away.
+ * The quiet part of the Windows app's chat list: one short line on what is running (scheduled tasks and watchers),
+ * shown only when there is something. The Tools list itself is the Tools destination in the sidebar, not repeated here.
  */
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useSchedule } from '../schedule/store';
 import { watcherRows } from '../watchers/watchers';
-import { isScreenShown } from '../platform/featureSupport';
-import { useDesktopLayout } from './desktopLayout';
-import { activityLine, DESKTOP_TOOLS } from './chatFirst';
+import { activityLine } from './chatFirst';
 
 type Open = (screen: string, params?: object) => void;
 
-export function SidebarTools({ open }: { open: Open }) {
+/** What is running now: scheduled tasks and enabled watchers. Renders nothing when nothing is running. */
+export function SidebarActivity({ open }: { open: Open }) {
   const { colors } = useTheme();
-  const toolsOpen = useDesktopLayout((s) => s.toolsOpen);
-  const setToolsOpen = useDesktopLayout((s) => s.setToolsOpen);
   const tasks = useSchedule((s) => s.tasks);
   const line = useMemo(() => {
     const watching = watcherRows(tasks).filter((w) => w.enabled).length;
     const scheduled = tasks.filter((t) => t.enabled).length - watching;
     return activityLine(watching, scheduled);
   }, [tasks]);
-  const tools = DESKTOP_TOOLS.filter((t) => isScreenShown(t.screen));
+  if (!line) return null;
   return (
-    <View testID="sidebar-tools">
-      <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: toolsOpen }} onPress={() => setToolsOpen(!toolsOpen)} style={styles.item} testID="sidebar-tools-toggle">
-        <Icon name={toolsOpen ? 'chevron-down' : 'chevron-right'} size={16} color={colors.textMuted} />
-        <Text style={[styles.text, { color: colors.textSecondary }]}>Tools</Text>
-      </TouchableOpacity>
-      {toolsOpen ? tools.map((t) => (
-        <TouchableOpacity key={t.id} accessibilityRole="button" onPress={() => open(t.screen, t.params)} style={[styles.item, styles.indent]} testID={`sidebar-tool-${t.id}`}>
-          <Icon name={t.icon} size={14} color={colors.textMuted} />
-          <Text style={[styles.small, { color: colors.textSecondary }]} numberOfLines={1}>{t.label}</Text>
-        </TouchableOpacity>
-      )) : null}
-      {line ? (
-        <TouchableOpacity accessibilityRole="button" onPress={() => open('Schedule')} style={styles.item} testID="sidebar-activity">
-          <Icon name="activity" size={14} color={colors.textMuted} />
-          <Text style={[styles.small, { color: colors.textMuted }]} numberOfLines={1}>{line}</Text>
-        </TouchableOpacity>
-      ) : null}
-    </View>
+    <TouchableOpacity accessibilityRole="button" onPress={() => open('Schedule')} style={styles.item} testID="sidebar-activity">
+      <Icon name="activity" size={14} color={colors.textMuted} />
+      <Text style={[styles.small, { color: colors.textMuted }]} numberOfLines={1}>{line}</Text>
+    </TouchableOpacity>
   );
 }
 
-
 const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs },
-  indent: { paddingLeft: SPACING.md + SPACING.lg },
-  text: { ...TYPOGRAPHY.body },
   small: { ...TYPOGRAPHY.bodySmall, flexShrink: 1 },
 });

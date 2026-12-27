@@ -24,6 +24,12 @@ const llama = require('../lib/llama.cjs');
   p.line('main: server is listening on http://127.0.0.1:1234');
   assert.equal(p.value, 99);
 
+  // A GPU build that crashes is ended by a signal, so exitCode stays null. The wait must stop at once, not poll for 15 minutes.
+  const crashed = { exitCode: null, signalCode: 'SIGSEGV' };
+  const t0 = Date.now();
+  await assert.rejects(llama.waitHealthy(1, crashed, 15 * 60 * 1000), /signal SIGSEGV/);
+  assert.ok(Date.now() - t0 < 1000, 'a crashed engine fails fast');
+
   // With the stand-in engine, which prints its dots over about 0.75 s: the page sees a value between 60 and 80 on the way.
   if (process.platform !== 'win32') {
     const seen = [];

@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { Alert, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../theme';
+import { ErrorState } from '../../components/ErrorState';
 import { learningKnowledgeDb, type OpenContradiction } from '../../learning/knowledgeDb';
 import { MasteryStore, type MasterySummary } from '../../learning/masteryStore';
 import { exams } from '../../learning/engine';
@@ -50,7 +51,7 @@ export const ProgressSection: React.FC<{ refreshKey: number; onChanged: () => vo
     { text: 'Cancel', style: 'cancel' },
     { text: 'Resolved', onPress: () => { learningKnowledgeDb.resolveContradiction(c.id, 'Settled by the device owner after review'); onChanged(); } },
   ]);
-  if (problem) return <Text style={[s.note, { color: colors.error }]}>{problem}</Text>;
+  if (problem) return <ErrorState message={problem} retry={{ onPress: onChanged }} />;
   if (!data) return null;
   return (
     <View testID="learning-progress">

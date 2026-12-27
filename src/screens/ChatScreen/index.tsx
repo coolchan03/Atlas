@@ -1,5 +1,5 @@
 import { isBranchableText } from '../../services/chatBranchPolicy';
-/* eslint-disable max-lines-per-function, complexity -- Existing chat orchestrator coordinates many native model and UI lifecycles. */
+/* eslint-disable max-lines-per-function, complexity, max-lines -- Existing chat orchestrator coordinates many native model and UI lifecycles. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOfflineSendQueue } from '../../services/chat/offlineSendQueue';
 import { useChatStore } from '../../stores';
@@ -12,8 +12,10 @@ import { FlatList, Keyboard, InteractionManager, Platform, StyleSheet, View } fr
 // this one reconciles the keyboard frame against the navigation-bar inset.
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useUiModeStore } from '../../stores/uiModeStore';
+import { useVoiceSummary } from '../../atlasVoice/voiceSummary';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { generationService } from '../../services/generationService';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { useSpotlightTour } from 'react-native-spotlight-tour';
@@ -29,13 +31,21 @@ import { isMessageLook, lookBackground } from '../../theme/messageLooks';
 import { createStyles } from './styles';
 import { useChatScreen } from './useChatScreen';
 import { LongRunActivity } from '../../longrun/LongRunActivity';
+import { LongRunEntryCard } from '../../longrun/LongRunEntryCard';
 import { useLongRuns } from '../../longrun/store';
 import { MessageRenderer } from './MessageRenderer';
+import { WorkDetailsGroup } from './WorkDetailsGroup';
+import { isWorkGroupItem } from './workDetails';
+import { shellyVariantFor } from '../../assistant/ShellyArt';
 import { useChatBranchActions } from './useChatBranchActions';
 import { BranchComparisonSheet } from './BranchComparisonSheet';
 import { NoModelScreen, ChatHeader } from './ChatScreenComponents';
 import { OfflineNote } from '../../components/OfflineNote';
+import { OfflineBanner } from '../../components/OfflineBanner';
 import { ChatModalSection } from './ChatModalSection';
+import { AppSheet } from '../../components/AppSheet';
+import { LongTasksPanel, lastUserMessageText } from '../../assistant/LongTasksPanel';
+import { AgentComputerCard } from '../../assistant/AgentComputerCard';
 import { ChatPinGate } from '../../components/ChatPinGate';
 import { ChatMessageArea } from './ChatMessageArea';
 import { ChatSearchBar } from './ChatSearchBar';
@@ -52,6 +62,11 @@ import { addSourceCheckNote } from '../../services/sourceCheck';
 import { formatRemoteRuntimeStatus, formatTextRuntimeStatus } from '../../services/modelRuntimeStatus';
 import { speedHealthLabel, useSpeedStats } from '../../atlasTools/speed';
 import { confirmRewind } from './rewindMessage';
+import { SIZES } from '../../design/tokens';
+import { SPACING } from '../../constants';
+import { WorkIndicator } from '../../workcenter/WorkIndicator';
+import { WorkPermitBar } from '../../workcenter/ApprovalsPanel';
+import { useVisualNovelStore } from '../../visualNovel/store';
 
 function countConversationImages(conv: Conversation | undefined): number {
   return (conv?.messages || []).reduce((n: number, m: Message) =>
@@ -64,11 +79,36 @@ export const ChatScreen: React.FC = () => {
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const chat = useChatScreen();
+  const visualNovelChat = useVisualNovelStore((s) => s.chatPresentation);
+  const setVisualNovelChat = useVisualNovelStore((s) => s.setChatPresentation);
+  // Leaving an empty chat deletes it: an empty chat is never left behind in the chat list.
+  useFocusEffect(useCallback(() => () => {
+    const store = useChatStore.getState();
+    const conv = store.conversations.find((c) => c.id === store.activeConversationId);
+    // A chat with a queued first message is not empty: it is waiting to send.
+    const waiting = !!conv && (generationService.getState().queuedMessages.some((m) => m.conversationId === conv.id)
+      || useOfflineSendQueue.getState().items.some((i) => i.conversationId === conv.id));
+    if (conv && conv.messages.length === 0 && store.streamingForConversationId !== conv.id && !waiting) store.deleteConversation(conv.id);
+  }, []));
   // Find in this chat: the matches are positions in the list as shown; the list jumps to the current one.
   const [searchOpen, setSearchOpen] = useState(false);
+  const [longTasksOpen, setLongTasksOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   useFindFromRoute((q) => { setSearchOpen(true); setSearchQuery(q); });
   const [matchIndex, setMatchIndex] = useState(0);
+  const route = useRoute();
+  const findFromRoute = (route.params as { find?: string } | undefined)?.find;
+  // A different chat starts at the newest message, with no old find bar or scroll button; a find request still opens the bar.
+  const findChatIdRef = useRef(chat.activeConversationId);
+  useEffect(() => {
+    if (findChatIdRef.current === chat.activeConversationId) return;
+    findChatIdRef.current = chat.activeConversationId;
+    isNearBottomRef.current = true;
+    chat.setShowScrollToBottom(false);
+    if (findFromRoute) return;
+    setSearchOpen(false); setSearchQuery(''); setMatchIndex(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the chat setter is stable
+  }, [chat.activeConversationId, findFromRoute]);
   const matches = useMemo(() => messageMatches(chat.displayMessages, searchQuery), [chat.displayMessages, searchQuery]);
   const currentMatch = Math.min(matchIndex, Math.max(0, matches.length - 1));
   // Keyed on the positions, not the array: a streaming reply changes the messages, and must not pull the list back to a match.
@@ -116,14 +156,14 @@ export const ChatScreen: React.FC = () => {
   const [modelSelectorTab, setModelSelectorTab] = useState<'text' | 'image'>('text');
   const [whisperOpen, setWhisperOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
-  const voiceSummary = useUiModeStore((s) => s.voiceSummary);
+  const voiceInfo = useVoiceSummary();
   const whisperModelId = useWhisperStore((s) => s.downloadedModelId);
   const modelNicknames = useAppStore(s => s.modelNicknames);
   const modelLabels: Record<ModelRowType, string> = {
     text: chat.activeModelInfo?.modelId && modelNicknames[chat.activeModelInfo.modelId]
       || chat.activeModelName || chat.activeModel?.name || '—',
     image: chat.activeImageModel?.name ?? '—',
-    voice: voiceSummary ?? '—',
+    voice: voiceInfo.label,
     speech: WHISPER_MODELS.find((m) => m.id === whisperModelId)?.name ?? '—',
   };
 
@@ -146,7 +186,8 @@ export const ChatScreen: React.FC = () => {
     ? formatRemoteRuntimeStatus(chat.activeModelName)
     : formatTextRuntimeStatus(localRuntimeInfo);
   const activeSpeed = useSpeedStats((s) => chat.activeModelInfo?.modelId ? s.byModel[chat.activeModelInfo.modelId]?.decode : undefined);
-  const textRuntimeDetail = activeSpeed && activeSpeed > 0
+  // Speed numbers belong to the advanced AI usage details; normal chat shows only the model state.
+  const textRuntimeDetail = chat.settings.showGenerationDetails && activeSpeed && activeSpeed > 0
     ? `${textRuntime.detail} · typical ${activeSpeed.toFixed(1)} tok/s (${speedHealthLabel(activeSpeed)})`
     : textRuntime.detail;
 
@@ -193,7 +234,8 @@ export const ChatScreen: React.FC = () => {
 
   // Clean layout (the default) uses more of a tablet's width; Bubbles keeps the narrower reading column.
   const chatLayout = useAppStore((s) => s.settings.appearance?.chatLayout ?? 'clean');
-  const wide = useWideLayout(chatLayout === 'clean' ? 1180 : undefined);
+  // Keep the chat in a readable column on a wide desktop window instead of stretching it across the screen.
+  const wide = useWideLayout(SIZES.readableColumn);
   // A messaging-app chat look also sets the screen's background (WhatsApp's beige, Telegram's blue-grey...).
   const lookBackgroundStyle = useMemo(() => (isMessageLook(chatLayout) ? { backgroundColor: lookBackground(chatLayout, isDark) } : undefined), [chatLayout, isDark]);
   const [sharePromptVisible, setSharePromptVisible] = useState(false);
@@ -272,7 +314,8 @@ export const ChatScreen: React.FC = () => {
   React.useEffect(() => {
     const event = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const sub = Keyboard.addListener(event, () => {
-      flatListRef.current?.scrollToEnd({ animated: true });
+      // Keep the newest message in view on keyboard open, but never pull down someone reading older messages.
+      if (isNearBottomRef.current) flatListRef.current?.scrollToEnd({ animated: true });
     });
     return () => sub.remove();
   }, []);
@@ -331,9 +374,18 @@ export const ChatScreen: React.FC = () => {
     chat.setShowScrollToBottom(!isNearBottomRef.current);
   };
 
-  const renderItem = ({ item, index }: { item: any; index: number }) => (
+  const isCodingChat = chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder';
+  const showLongRunEntry = !!chat.activeConversation && (!!chat.activeConversation.agentMode || isCodingChat);
+  const shellyVariant = shellyVariantFor({
+    isCoding: isCodingChat,
+    research: chat.researchMode,
+    agentId: chat.activeConversation?.agentId,
+  });
+
+  const renderMessage = (item: any, index: number) => (
     <MessageRenderer
       conversationId={chat.activeConversation?.id}
+      shellyVariant={shellyVariant}
       item={item} index={index}
       displayMessagesLength={chat.displayMessages.length}
       animateLastN={chat.animateLastN}
@@ -358,6 +410,19 @@ export const ChatScreen: React.FC = () => {
     />
   );
 
+  const renderItem = ({ item, index }: { item: any; index: number }) => {
+    if (isWorkGroupItem(item)) {
+      return (
+        <WorkDetailsGroup item={item} defaultExpanded={!!chat.settings.showGenerationDetails}>
+          {item.messages.map((message, childIndex) => (
+            <React.Fragment key={message.id}>{renderMessage(message, childIndex)}</React.Fragment>
+          ))}
+        </WorkDetailsGroup>
+      );
+    }
+    return renderMessage(item, index);
+  };
+
   const imageCount = countConversationImages(chat.activeConversation);
 
   // Bottom safe-area is applied on the input footer (ChatMessageArea), not here
@@ -381,9 +446,29 @@ export const ChatScreen: React.FC = () => {
           isRemote={chat.activeModelInfo?.isRemote}
           modelRuntimeLabel={textRuntime.compact}
           modelRuntimeState={textRuntime.state}
+          onToggleAgentMode={chat.activeConversation ? () => { const conv = chat.activeConversation; if (conv) useChatStore.getState().setConversationAgentMode(conv.id, !conv.agentMode); } : undefined}
+          onOpenLongTasks={chat.activeConversation ? () => setLongTasksOpen(true) : undefined}
+          visualNovelChat={visualNovelChat}
+          onToggleVisualNovelChat={chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder'
+            ? undefined : () => setVisualNovelChat(!visualNovelChat)}
+        />
+        <WorkIndicator
+          testID="chat-work-indicator"
+          style={{ marginHorizontal: SPACING.lg }}
+          onNavigate={(screen, params) => (rootNavigation.navigate as (name: string, args?: Record<string, unknown>) => void)(screen, params)}
         />
         <OfflineNote mode="status" />
+        <OfflineBanner />
         {longRun && <LongRunActivity job={longRun} compact />}
+        {showLongRunEntry && (
+          <LongRunEntryCard
+            mode={chat.activeConversation?.agentMode ? 'agent' : 'code'}
+            starter={lastUserMessageText(chat.activeConversation)}
+          />
+        )}
+        {chat.activeConversation?.agentMode && <AgentComputerCard text={lastUserMessageText(chat.activeConversation)} />}
+        {chat.activeConversation?.agentMode && <View style={{ marginHorizontal: SPACING.lg }}><WorkPermitBar /></View>}
+        {chat.activeConversation?.agentMode && <LongTasksPanel compact starter={lastUserMessageText(chat.activeConversation)} />}
         </View>
         <ModelsManagerSheet
           visible={modelsManagerOpen}
@@ -405,6 +490,9 @@ export const ChatScreen: React.FC = () => {
         />
         <WhisperPickerSheet visible={whisperOpen} onClose={() => setWhisperOpen(false)} />
         <VoiceModelsSheet visible={voiceOpen} onClose={() => setVoiceOpen(false)} />
+        <AppSheet visible={longTasksOpen} onClose={() => setLongTasksOpen(false)} title="Long tasks" enableDynamicSizing>
+          <LongTasksPanel compact starter={lastUserMessageText(chat.activeConversation)} onNavigate={() => setLongTasksOpen(false)} />
+        </AppSheet>
         <TabletDocumentPane projectId={chat.activeConversation?.isPrivate || chat.activeConversation?.pinVerifier ? undefined : chat.activeProject?.id}>
         <View style={[flexOne.fill, wide.column]}>
         {searchOpen && (

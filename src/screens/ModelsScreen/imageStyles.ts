@@ -1,10 +1,13 @@
-import { TYPOGRAPHY, SPACING } from '../../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../../constants';
 import type { ThemeColors, ThemeShadows } from '../../theme';
 import { HUE } from '../../design/hues';
 
 const createImageModelsStylesPart1 = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   recToggle: {
-    padding: 12,
+    width: 48,
+    height: 48,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     borderRadius: 12,
     backgroundColor: colors.surface,
   },
@@ -14,6 +17,7 @@ const createImageModelsStylesPart1 = (colors: ThemeColors, _shadows: ThemeShadow
   recHint: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    minHeight: 48,
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -48,8 +52,8 @@ const createImageModelsStylesPart1 = (colors: ThemeColors, _shadows: ThemeShadow
   recommendedBadgeText: {
     ...TYPOGRAPHY.meta,
     color: colors.background,
-    fontWeight: '700' as const,
-    fontSize: 10,
+    fontWeight: '400' as const,
+    fontSize: FONT_SIZE.tiny,
     letterSpacing: 0.5,
   },
   imageModelCard: { marginBottom: 12 },
@@ -78,12 +82,14 @@ const createImageModelsStylesPart1 = (colors: ThemeColors, _shadows: ThemeShadow
   },
   setActiveButton: {
     backgroundColor: `${colors.primary}20`,
+    minHeight: 48,
+    justifyContent: 'center' as const,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
   },
   setActiveButtonText: { ...TYPOGRAPHY.bodySmall, color: colors.primary },
-  deleteImageButton: { padding: 8 },
+  deleteImageButton: { width: 48, height: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
   imageModelCompactRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
@@ -97,7 +103,7 @@ const createImageModelsStylesPart1 = (colors: ThemeColors, _shadows: ThemeShadow
     gap: 8,
   },
   imageModelCompactInfo: { flex: 1, gap: 2 },
-  imageModelCompactName: { ...TYPOGRAPHY.bodySmall, color: colors.text, fontWeight: '600' as const },
+  imageModelCompactName: { ...TYPOGRAPHY.bodySmall, color: colors.text, fontWeight: '400' as const },
   imageModelCompactMeta: { ...TYPOGRAPHY.metaSmall, color: colors.textMuted },
   activeBadgeCompact: {
     backgroundColor: `${colors.info}25`,
@@ -105,15 +111,17 @@ const createImageModelsStylesPart1 = (colors: ThemeColors, _shadows: ThemeShadow
     paddingVertical: 3,
     borderRadius: 10,
   },
-  activeBadgeCompactText: { ...TYPOGRAPHY.metaSmall, color: colors.info, fontWeight: '600' as const },
+  activeBadgeCompactText: { ...TYPOGRAPHY.metaSmall, color: colors.info, fontWeight: '400' as const },
   setActiveButtonCompact: {
     backgroundColor: `${colors.primary}20`,
+    minHeight: 48,
+    justifyContent: 'center' as const,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
   },
-  setActiveButtonCompactText: { ...TYPOGRAPHY.metaSmall, color: colors.primary, fontWeight: '600' as const },
-  deleteImageButtonCompact: { padding: 4 },
+  setActiveButtonCompactText: { ...TYPOGRAPHY.metaSmall, color: colors.primary, fontWeight: '400' as const },
+  deleteImageButtonCompact: { width: 48, height: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
   availableTitle: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginBottom: 8 },
 });
 
@@ -122,6 +130,7 @@ const createImageModelsStylesPart2 = (colors: ThemeColors, _shadows: ThemeShadow
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
+    minHeight: 48,
     backgroundColor: 'transparent' as const,
     borderWidth: 1,
     borderColor: colors.primary,
@@ -162,6 +171,8 @@ const createImageModelsStylesPart2 = (colors: ThemeColors, _shadows: ThemeShadow
   hfErrorText: { ...TYPOGRAPHY.bodySmall, color: colors.error, textAlign: 'center' as const },
   retryButton: {
     backgroundColor: `${colors.primary}20`,
+    minHeight: 48,
+    justifyContent: 'center' as const,
     paddingHorizontal: 20,
     paddingVertical: 8,
     borderRadius: 8,
@@ -177,6 +188,7 @@ const createImageModelsStylesPart2 = (colors: ThemeColors, _shadows: ThemeShadow
   imageSearchInput: {
     ...TYPOGRAPHY.body,
     flex: 1,
+    minHeight: 48,
     backgroundColor: colors.surface,
     borderRadius: 12,
     paddingHorizontal: 16,

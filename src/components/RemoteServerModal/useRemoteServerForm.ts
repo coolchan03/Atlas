@@ -4,6 +4,7 @@ import { remoteServerManager } from '../../services/remoteServerManager';
 import { useRemoteServerStore } from '../../stores';
 import { RemoteServer, RemoteModel } from '../../types';
 import { isPrivateNetworkEndpoint } from '../../services/httpClient';
+import { hostedProviderForEndpoint } from '../../services/remoteServerKeys';
 import { AlertState, initialAlertState, showAlert } from '../CustomAlert';
 
 interface FormOptions {
@@ -11,6 +12,17 @@ interface FormOptions {
   visible: boolean;
   onSave?: (server: RemoteServer) => void;
   onClose: () => void;
+}
+
+/** True for a valid URL that is not on the person's own network, so it needs an API key. */
+function isPublicEndpoint(value: string): boolean {
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+    return !isPrivateNetworkEndpoint(value.trim());
+  } catch {
+    return false;
+  }
 }
 
 export function useRemoteServerForm({ server, visible, onSave, onClose }: FormOptions) {
@@ -56,16 +68,26 @@ export function useRemoteServerForm({ server, visible, onSave, onClose }: FormOp
     if (endpoint.trim()) {
       try {
         // Validate URL format by parsing it - constructor throws on invalid URLs
-        new URL(endpoint); // eslint-disable-line no-new
+        const url = new URL(endpoint.trim());
+        // Plain http to a server outside your own network would send the API key and every message readable by anyone on the way.
+        if (url.protocol === 'http:' && !isPrivateNetworkEndpoint(endpoint.trim())) {
+          newErrors.endpoint = 'Use https:// for a server outside your own network.';
+        }
       } catch {
         newErrors.endpoint = 'Invalid URL format';
+      }
+      const hosted = hostedProviderForEndpoint(endpoint);
+      if (isPublicEndpoint(endpoint) && !apiKey.trim()) {
+        newErrors.apiKey = hosted
+          ? `Enter the ${hosted.name} API key. It is required for this hosted provider.`
+          : 'Enter the API key for this server. Any server outside your own network needs its API key.';
       }
     } else {
       newErrors.endpoint = 'Endpoint URL is required';
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [name, endpoint]);
+  }, [name, endpoint, apiKey]);
 
   const handleTestConnection = useCallback(async () => {
     if (!validateForm()) return;
@@ -148,6 +170,8 @@ export function useRemoteServerForm({ server, visible, onSave, onClose }: FormOp
     isTesting,
     testResult,
     discoveredModels,
+    keyProvider: hostedProviderForEndpoint(endpoint),
+    requiresApiKey: isPublicEndpoint(endpoint),
     handleTestConnection,
     handleSave,
     isPublicNetwork: !!(endpoint && !isPrivateNetworkEndpoint(endpoint)),

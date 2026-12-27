@@ -18,6 +18,9 @@ const MAX_READ_CHARS = 8_000;
 /** The most text Atlas will commit in one write. */
 const MAX_WRITE_CHARS = 50_000;
 const MAX_LIST_ITEMS = 20;
+/** The most files one pull or publish may move at once. */
+const MAX_PULL_FILES = 30;
+const MAX_PUBLISH_FILES = 30;
 
 /** The connection for a repo the person listed, or an error the model is told about. */
 async function connect(repoArg: unknown): Promise<api.Conn> {
@@ -59,33 +62,181 @@ async function readText(args: Record<string, unknown>): Promise<string> {
   return `${path} (sha ${file.sha}):\n${body}`;
 }
 
+/** Checks a file's size and length the same way for every upload and direct write. */
+function checkTextSize(path: string, body: string): number {
+  if (body.length > MAX_WRITE_CHARS) throw new Error(`The file ${path} is too long (over ${MAX_WRITE_CHARS} characters). Split the change.`);
+  const bytes = utf8Bytes(body);
+  if (!checkGithubWrite({ kind: 'create', bytes }).ok) throw new Error(`The file ${path} is too large to write (over ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB).`);
+  return bytes;
+}
+
+/** The chat that is open, so a file path in a coding chat is read from its work folder. */
+function activeConversationId(): string | undefined {
+  try {
+    const { useChatStore } = require('../../stores/chatStore') as typeof import('../../stores/chatStore');
+    return useChatStore.getState().activeConversationId ?? undefined;
+  } catch { return undefined; }
+}
+
+/** Reads a local text file from the Atlas workspace (or the coding work folder on Windows). */
+async function readLocalFile(localPath: string): Promise<string> {
+  const DT = require('../../atlasTools/deviceTools') as typeof import('../../atlasTools/deviceTools');
+  const { pathForChat } = require('../../coding/workFolder') as typeof import('../../coding/workFolder');
+  const target = await pathForChat(localPath, activeConversationId());
+  const body = await DT.readWholeText(target);
+  if (body === null) throw new Error(`File not found in the workspace: ${localPath}`);
+  return body;
+}
+
+/** Confirms, then commits one file's text to an atlas/ branch. Shared by direct writes and uploads. */
+async function commitFile(c: api.Conn, input: { path: string; body: string; message: string; branch?: string; title: string; about: string }): Promise<string> {
+  const problem = pathProblem(input.path);
+  if (problem) throw new Error(problem);
+  const bytes = checkTextSize(input.path, input.body);
+  const message = input.message || 'Update from Atlantis';
+  const info = await api.getRepo(c);
+  const branch = input.branch || newBranchName(message);
+  const branchProblem = branchWriteProblem(branch, info.default_branch);
+  if (branchProblem) throw new Error(branchProblem);
+  const workflowNote = touchesWorkflow(input.path) ? ' This changes a GitHub workflow file, which can run code on GitHub.' : '';
+  const yes = await allowed(
+    input.title,
+    `${input.about} in ${c.owner}/${c.repo}, on branch ${branch} (made if it is new). The default branch ${info.default_branch} is not touched.${workflowNote}`,
+  );
+  if (!yes) return DECLINED;
+  await api.ensureBranch(c, branch, info.default_branch);
+  const sha = await api.fileShaOnBranch(c, input.path, branch);
+  // The person's yes above is the confirmation for an overwrite; the shared rule enforces it at the write.
+  const verdict = checkGithubWrite(sha ? { kind: 'overwrite', bytes, confirmed: yes } : { kind: 'create', bytes });
+  if (!verdict.ok) throw new Error('Atlantis needs your confirmation before it overwrites a file.');
+  const url = await api.putFile(c, { path: input.path, text: input.body, message, branch, sha });
+  return `Committed ${input.path} on branch ${branch}: ${url}`;
+}
+
 async function writeFile(args: Record<string, unknown>): Promise<string> {
+  const c = await connect(args.repo);
+  const path = text(args, 'path');
+  const body = String(args.text ?? '');
+  const done = await commitFile(c, {
+    path, body, message: text(args, 'message'), branch: text(args, 'branch') || undefined,
+    title: 'Change a file on GitHub?', about: `Write ${body.length} characters to ${path}`,
+  });
+  return done === DECLINED ? done : `${done}. Open a pull request with github_open_pr only when the person asks.`;
+}
+
+/** Saves a repo file into the Atlas workspace, after a yes. Replacing a local copy is covered by the same yes. */
+async function downloadFile(args: Record<string, unknown>): Promise<string> {
   const c = await connect(args.repo);
   const path = text(args, 'path');
   const problem = pathProblem(path);
   if (problem) throw new Error(problem);
-  const body = String(args.text ?? '');
-  if (body.length > MAX_WRITE_CHARS) throw new Error(`The file is too long (over ${MAX_WRITE_CHARS} characters). Split the change.`);
-  const bytes = utf8Bytes(body);
-  if (!checkGithubWrite({ kind: 'create', bytes }).ok) throw new Error(`The file is too large to write (over ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB).`);
-  const message = text(args, 'message') || 'Update from Atlantis';
+  const ref = text(args, 'ref') || undefined;
+  const file = await api.readFile(c, path, ref);
+  checkTextSize(path, file.text);
+  const saveTo = text(args, 'saveTo') || `GitHub/${c.owner}/${c.repo}/${path}`;
+  const DT = require('../../atlasTools/deviceTools') as typeof import('../../atlasTools/deviceTools');
+  await DT.resolvePath(saveTo); // refuse a bad or private path before asking
+  const yes = await allowed(
+    'Download a file from GitHub?',
+    `Save ${path} from ${c.owner}/${c.repo}${ref ? ` (${ref})` : ''} to ${saveTo} in the Atlas workspace (${file.size} bytes). An existing local file with that name is replaced.`,
+  );
+  if (!yes) return DECLINED;
+  await DT.writeApprovedFile(saveTo, file.text);
+  return `Downloaded ${path} to ${saveTo} (${file.size} bytes).`;
+}
+
+/** Pulls the latest copies of one or more repo files from a branch into the workspace GitHub folder, after one yes. */
+async function pullFiles(args: Record<string, unknown>): Promise<string> {
+  const c = await connect(args.repo);
+  const raw = text(args, 'paths') || text(args, 'path');
+  const paths = [...new Set(raw.split(/[\n,]/).map((p) => p.trim()).filter(Boolean))];
+  if (!paths.length) throw new Error('Give one or more file paths in the repo, one per line.');
+  if (paths.length > MAX_PULL_FILES) throw new Error(`Pull ${MAX_PULL_FILES} files at most in one step.`);
+  for (const p of paths) { const problem = pathProblem(p); if (problem) throw new Error(`${p}: ${problem}`); }
+  const ref = text(args, 'ref') || undefined;
+  const files: Array<{ path: string; text: string }> = [];
+  let total = 0;
+  for (const p of paths) {
+    const file = await api.readFile(c, p, ref);
+    checkTextSize(p, file.text);
+    total += utf8Bytes(file.text);
+    if (total > MAX_UPLOAD_BYTES) throw new Error(`The files are too large to pull in one step (over ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB). Pull fewer files.`);
+    files.push({ path: p, text: file.text });
+  }
+  const folder = `GitHub/${c.owner}/${c.repo}`;
+  const yes = await allowed(
+    'Pull files from GitHub?',
+    `Pull the latest ${files.length} file${files.length === 1 ? '' : 's'} from ${c.owner}/${c.repo}${ref ? ` on ${ref}` : ''} into ${folder} in the Atlas workspace. Local copies with the same names are replaced.`,
+  );
+  if (!yes) return DECLINED;
+  const DT = require('../../atlasTools/deviceTools') as typeof import('../../atlasTools/deviceTools');
+  const saved: string[] = [];
+  for (const f of files) {
+    await DT.writeApprovedFile(`${folder}/${f.path}`, f.text);
+    saved.push(`${folder}/${f.path}`);
+  }
+  return `Pulled ${saved.length} file${saved.length === 1 ? '' : 's'} from ${c.owner}/${c.repo}${ref ? ` on ${ref}` : ''} to:\n${saved.map((p) => `- ${p}`).join('\n')}`;
+}
+
+/** Uploads a local workspace file to the repo on an atlas/ branch, after a yes. */
+async function uploadFile(args: Record<string, unknown>): Promise<string> {
+  const c = await connect(args.repo);
+  const localPath = text(args, 'localPath');
+  if (!localPath) throw new Error('Give the localPath of the file to upload (a path in the Atlas workspace or the work folder).');
+  const body = await readLocalFile(localPath);
+  const path = text(args, 'path') || localPath.replace(/\\/g, '/').replace(/^\.\//, '');
+  const done = await commitFile(c, {
+    path, body, message: text(args, 'message') || `Upload ${path}`, branch: text(args, 'branch') || undefined,
+    title: 'Upload a file to GitHub?', about: `Upload ${localPath} (${utf8Bytes(body)} bytes) to ${path}`,
+  });
+  return done === DECLINED ? done : `${done}. Open a pull request with github_open_pr or github_publish only when the person asks.`;
+}
+
+/** The files a publish will send: local paths listed in `paths` and repo-to-local (or text:) pairs in `files`. */
+async function publishEntries(args: Record<string, unknown>): Promise<Array<{ repoPath: string; body: string }>> {
+  const entries: Array<{ repoPath: string; body: string }> = [];
+  const rawPaths = text(args, 'paths');
+  for (const localPath of rawPaths.split(/\r?\n/).map((p) => p.trim()).filter(Boolean)) {
+    entries.push({ repoPath: localPath.replace(/\\/g, '/').replace(/^\.\//, ''), body: await readLocalFile(localPath) });
+  }
+  const map = args.files && typeof args.files === 'object' && !Array.isArray(args.files) ? args.files as Record<string, unknown> : {};
+  for (const [repoPath, value] of Object.entries(map)) {
+    const v = String(value ?? '');
+    entries.push({ repoPath, body: v.startsWith('text:') ? v.slice(5) : await readLocalFile(v) });
+  }
+  if (!entries.length) throw new Error('Give the files to publish: local file paths under paths, or repo paths mapped to local paths (or text:...) under files.');
+  if (entries.length > MAX_PUBLISH_FILES) throw new Error(`Publish ${MAX_PUBLISH_FILES} files at most in one step.`);
+  for (const e of entries) { const problem = pathProblem(e.repoPath); if (problem) throw new Error(`${e.repoPath}: ${problem}`); checkTextSize(e.repoPath, e.body); }
+  return entries;
+}
+
+/** Uploads local files to an atlas/ branch and opens a pull request in one approved step. */
+async function publishFiles(args: Record<string, unknown>): Promise<string> {
+  const c = await connect(args.repo);
+  const title = text(args, 'title');
+  if (!title) throw new Error('Give the pull request a title.');
+  const entries = await publishEntries(args);
+  const message = text(args, 'message') || title;
   const info = await api.getRepo(c);
-  const branch = text(args, 'branch') || newBranchName(message);
+  const branch = text(args, 'branch') || newBranchName(title);
   const branchProblem = branchWriteProblem(branch, info.default_branch);
   if (branchProblem) throw new Error(branchProblem);
-  const workflowNote = touchesWorkflow(path) ? ' This changes a GitHub workflow file, which can run code on GitHub.' : '';
+  const workflowNote = entries.some((e) => touchesWorkflow(e.repoPath)) ? ' It changes a GitHub workflow file, which can run code on GitHub.' : '';
   const yes = await allowed(
-    'Change a file on GitHub?',
-    `Write ${body.length} characters to ${path} in ${c.owner}/${c.repo}, on branch ${branch} (made if it is new). The default branch ${info.default_branch} is not touched.${workflowNote}`,
+    'Publish files to GitHub?',
+    `Commit ${entries.length} file${entries.length === 1 ? '' : 's'} to ${c.owner}/${c.repo} on branch ${branch} (made if it is new) and open a pull request "${title}" into ${info.default_branch}. The default branch is not touched.${workflowNote}`,
   );
   if (!yes) return DECLINED;
   await api.ensureBranch(c, branch, info.default_branch);
-  const sha = await api.fileShaOnBranch(c, path, branch);
-  // The person's yes above is the confirmation for an overwrite; the shared rule enforces it at the write.
-  const verdict = checkGithubWrite(sha ? { kind: 'overwrite', bytes, confirmed: yes } : { kind: 'create', bytes });
-  if (!verdict.ok) throw new Error('Atlantis needs your confirmation before it overwrites a file.');
-  const url = await api.putFile(c, { path, text: body, message, branch, sha });
-  return `Committed ${path} on branch ${branch}: ${url}. Open a pull request with github_open_pr only when the person asks.`;
+  for (const e of entries) {
+    const sha = await api.fileShaOnBranch(c, e.repoPath, branch);
+    const bytes = utf8Bytes(e.body);
+    const verdict = checkGithubWrite(sha ? { kind: 'overwrite', bytes, confirmed: yes } : { kind: 'create', bytes });
+    if (!verdict.ok) throw new Error('Atlantis needs your confirmation before it overwrites a file.');
+    await api.putFile(c, { path: e.repoPath, text: e.body, message, branch, sha });
+  }
+  const pr = await api.openPullRequest(c, { head: branch, base: info.default_branch, title, body: text(args, 'body') || 'Published by Atlantis.' });
+  return `Published ${entries.length} file${entries.length === 1 ? '' : 's'} to branch ${branch} and opened pull request #${pr.number}: ${pr.html_url}. Merge it with github_merge_pr only when the person asks.`;
 }
 
 async function openPr(args: Record<string, unknown>): Promise<string> {
@@ -122,17 +273,25 @@ async function runWorkflow(args: Record<string, unknown>): Promise<string> {
   return `Started ${workflow} on ${ref}. Check it with github_runs.`;
 }
 
-/** One line for the activity log. File contents are never logged. */
+/** One line for the activity log, one formatter per tool. File contents are never logged. */
+const SUMMARY_FORMS: Record<string, (args: Record<string, unknown>) => string> = {
+  github_repos: () => 'listed repos',
+  github_create_repo: (a) => `created a private repo ${String(a.name ?? '?')}`,
+  github_write: (a) => `wrote ${String(a.path ?? '?')} in ${String(a.repo ?? '?')}`,
+  github_upload: (a) => `uploaded ${String(a.path ?? a.localPath ?? '?')} to ${String(a.repo ?? '?')}`,
+  github_download: (a) => `downloaded ${String(a.path ?? '?')} from ${String(a.repo ?? '?')}`,
+  github_pull: (a) => `pulled files from ${String(a.repo ?? '?')}`,
+  github_publish: (a) => `published files to ${String(a.repo ?? '?')}`,
+  github_read: (a) => `${String(a.repo ?? '?')} ${String(a.path ?? '')}`.trim(),
+  github_list: (a) => `${String(a.repo ?? '?')} ${String(a.path ?? '')}`.trim(),
+  github_open_pr: (a) => `opened a pull request in ${String(a.repo ?? '?')}`,
+  github_merge_pr: (a) => `merged #${String(a.number ?? '?')} in ${String(a.repo ?? '?')}`,
+  github_run_workflow: (a) => `started ${String(a.workflow ?? '?')} in ${String(a.repo ?? '?')}`,
+};
+
 function githubSummary(name: string, args: Record<string, unknown>): string {
-  const repo = String(args.repo ?? '?');
-  if (name === 'github_repos') return 'listed repos';
-  if (name === 'github_create_repo') return `created a private repo ${String(args.name ?? '?')}`;
-  if (name === 'github_write') return `wrote ${String(args.path ?? '?')} in ${repo}`;
-  if (name === 'github_read' || name === 'github_list') return `${repo} ${String(args.path ?? '')}`.trim();
-  if (name === 'github_open_pr') return `opened a pull request in ${repo}`;
-  if (name === 'github_merge_pr') return `merged #${String(args.number ?? '?')} in ${repo}`;
-  if (name === 'github_run_workflow') return `started ${String(args.workflow ?? '?')} in ${repo}`;
-  return repo;
+  const form = SUMMARY_FORMS[name];
+  return form ? form(args) : String(args.repo ?? '?');
 }
 
 async function listRepos(): Promise<string> {
@@ -200,6 +359,10 @@ async function dispatchGitHubTool(name: string, args: Record<string, unknown>): 
     case 'github_list': return listText(await api.listDirectory(await connect(args.repo), text(args, 'path'), text(args, 'ref') || undefined));
     case 'github_read': return readText(args);
     case 'github_write': return writeFile(args);
+    case 'github_download': return downloadFile(args);
+    case 'github_pull': return pullFiles(args);
+    case 'github_upload': return uploadFile(args);
+    case 'github_publish': return publishFiles(args);
     case 'github_prs': return prList(args);
     case 'github_open_pr': return openPr(args);
     case 'github_merge_pr': return mergePr(args);

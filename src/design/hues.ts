@@ -36,6 +36,11 @@ export const NIGHT = {
 /** The Atlantis brand navy and silver, for the few places drawn outside the theme (the mark, the splash). */
 export const BRAND_HUES = { navy: '#0C1B32', navyLight: '#1E3A5F', silver: '#E6ECF2' } as const;
 
+/** Frutiger Aero decorative hues for the glassy weather motifs drawn at the screen edges. */
+export const AERO_HUES = {
+  sky: '#7CC9FF', ice: '#A9DEFF', blue: '#3A9BFF', deepBlue: '#2A6FD6', pink: '#FFD6F0', teal: '#6BE0E8',
+} as const;
+
 /** A black scrim over content (modal backdrops, image captions), by opacity. */
 export function scrim(opacity: number): string {
   return `rgba(0,0,0,${opacity})`;

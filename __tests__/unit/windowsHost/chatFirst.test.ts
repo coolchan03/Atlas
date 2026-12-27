@@ -18,3 +18,8 @@ it('names a screen and icon for every tool, each once', () => {
   expect(new Set(DESKTOP_TOOLS.map((t) => t.id)).size).toBe(DESKTOP_TOOLS.length);
   for (const t of DESKTOP_TOOLS) { expect(t.screen).toBeTruthy(); expect(t.icon).toBeTruthy(); }
 });
+
+it('keeps My practice inside business projects and opens the combined Documents screen', () => {
+  expect(DESKTOP_TOOLS.some((t) => t.id === 'practice')).toBe(false);
+  expect(DESKTOP_TOOLS.find((t) => t.id === 'documents')?.screen).toBe('DocumentsWorkspace');
+});

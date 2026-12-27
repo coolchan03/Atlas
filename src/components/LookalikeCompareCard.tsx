@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
-import { SPACING } from '../constants';
+import { SPACING , FONT_SIZE } from '../constants';
 import { isFungusName, MUSHROOM_WARNING, PLANT_WARNING } from '../utils/forageSafety';
 
 export interface Lookalike {
@@ -51,9 +51,9 @@ const createStyles = (colors: ThemeColors) => ({
   card: { backgroundColor: colors.surface, padding: SPACING.lg, borderRadius: 8, margin: SPACING.lg },
   columns: { flexDirection: 'row' as const, gap: SPACING.md },
   column: { flex: 1 },
-  heading: { fontSize: 12, color: colors.textSecondary, marginBottom: SPACING.xs },
-  name: { fontSize: 14, color: colors.text },
-  meta: { fontSize: 12, color: colors.textSecondary, marginTop: SPACING.xs },
+  heading: { fontSize: FONT_SIZE.small, color: colors.textSecondary, marginBottom: SPACING.xs },
+  name: { fontSize: FONT_SIZE.body, color: colors.text },
+  meta: { fontSize: FONT_SIZE.small, color: colors.textSecondary, marginTop: SPACING.xs },
   lookalike: { marginBottom: SPACING.md },
-  warning: { fontSize: 13, color: colors.text, marginTop: SPACING.md },
+  warning: { fontSize: FONT_SIZE.compact, color: colors.text, marginTop: SPACING.md },
 });

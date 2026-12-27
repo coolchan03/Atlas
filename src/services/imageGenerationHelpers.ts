@@ -45,7 +45,7 @@ export function buildImageGenMeta(
   const gpuBackend = Platform.OS === 'ios' ? 'Core ML (accelerator selected by OS)' :
     backend === 'qnn' ? 'QNN (NPU)' :
       backend === 'sdcpp' ? (!opts.useOpenCL || opts.computeBackend === 'cpu' ? 'Native CPU'
-        : opts.computeBackend === 'opencl' ? 'OpenCL (requested; compute unverified)' : 'Vulkan (requested; compute unverified)') :
+        : 'GPU (requested; compute unverified)') :
         isGpu ? 'MNN (OpenCL requested; compute unverified)' : 'MNN (CPU)';
   return {
     gpu: isGpu,

@@ -96,7 +96,7 @@ describe('choosing a skill for a message', () => {
   it('adds the instructions to the prompt, cut to the room a small model has', () => {
     expect(skillsNote('summarize meeting notes', all, 4096)).toContain('SKILL "summarize-meeting-notes"');
     expect(skillsNote('summarize meeting notes', all, 4096)).toContain('List decisions, then action items.');
-    expect(skillsNote('capital of France', all, 4096)).toBe('');
+    expect(skillsNote('capital of France', [poems], 4096)).not.toContain('SKILL "');
     const long = skill({ name: 'long', description: 'Long skill for essays about anything', body: 'x'.repeat(10000) });
     const note = skillsNote('/long essays', [long], 4096);
     expect(note.length).toBeLessThan(skillBudgetChars(4096) + 300);
@@ -104,13 +104,15 @@ describe('choosing a skill for a message', () => {
     expect(skillBudgetChars(16384)).toBeGreaterThan(skillBudgetChars(4096));
   });
 
-  it('shows the model the enabled skill catalog only when the activation capability is available', () => {
+  it('shows the enabled skill catalog automatically, with no tool switch, and says skills are not tools', () => {
     const disabled = { ...poems, name: 'disabled-poet', enabled: false };
-    expect(skillsNote('hello', [notes, disabled], { contextTokens: 4096 })).toBe('');
-    const note = skillsNote('hello', [notes, disabled], { contextTokens: 4096, activationAvailable: true });
+    expect(skillsNote('hello', [disabled], { contextTokens: 4096 })).toBe('');
+    const note = skillsNote('hello', [notes, disabled], { contextTokens: 4096 });
     expect(note).toContain('/summarize-meeting-notes: Turn raw meeting notes');
     expect(note).not.toContain('disabled-poet');
     expect(note).toContain('activate_skill');
+    expect(note).toMatch(/skills are not tools and need no permission/);
+    expect(note).toMatch(/follow it automatically/);
   });
 });
 

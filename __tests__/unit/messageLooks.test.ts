@@ -32,7 +32,7 @@ describe('messaging-app chat looks', () => {
   });
   it('Discord: no bubble for you, a row for the reply, a name above each', () => {
     expect(messageLookStyle('discord', true, false).label).toBe('You');
-    expect(messageLookStyle('discord', false, false).label).toBe('Assistant');
+    expect(messageLookStyle('discord', false, false).label).toBe('Shelly');
     expect(messageLookStyle('discord', true, false).bubble.backgroundColor).toBe('transparent');
   });
   it('every look has enough contrast: text is light on dark bubbles, dark on light ones', () => {

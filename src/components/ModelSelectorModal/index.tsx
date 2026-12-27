@@ -23,6 +23,7 @@ import {
   isSuspiciousRecoveredTextModel,
 } from '../../utils/modelSelectorFilters';
 import logger from '../../utils/logger';
+import { FONT_SIZE } from '../../constants';
 
 type TabType = 'text' | 'image';
 
@@ -305,7 +306,7 @@ const localStyles = {
     gap: 8,
   },
   browseMoreText: {
-    fontSize: 14,
+    fontSize: FONT_SIZE.body,
     fontWeight: '400' as const,
   },
 };

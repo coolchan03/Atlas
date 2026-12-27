@@ -13,38 +13,40 @@ import { speak, stop } from '../atlasVoice/tts';
 import { useAtlasVoiceStore } from '../atlasVoice/store';
 import { prepareMessageForSpeech } from '../utils/messageContent';
 import { HUE, NIGHT, ON_COLOR } from '../design/hues';
+import { FONT_SIZE, SPACING } from '../constants';
+
 const BACKGROUNDCOLOR_FFF = HUE.white;
 const COLOR_888 = HUE.gray400;
 const COLOR_FFF = ON_COLOR;
 const COLOR_333 = HUE.gray800;
-const literalStyles = StyleSheet.create({
-  s1: { alignItems: 'center', marginVertical: 10 },
-  s2: { backgroundColor: BACKGROUNDCOLOR_FFF, borderRadius: 6 },
-  s3: { fontSize: 12, color: COLOR_888, marginTop: 4, textAlign: 'center' },
-  s4: { borderRadius: 8, padding: 12, minHeight: 90, marginTop: 8, fontSize: 15 },
-  s5: { flex: 1 },
-  s6: { flexDirection: 'row', alignItems: 'center', padding: 12 },
-  s7: { padding: 6 },
-  s8: { color: COLOR_FFF, fontSize: 19, fontWeight: '700', flex: 1, marginLeft: 8 },
-  s9: { padding: 8 },
-  s10: { color: COLOR_FFF },
-  s11: { color: COLOR_FFF, fontSize: 18 },
-  s12: { padding: 18, paddingBottom: 120, width: '100%', maxWidth: 920, alignSelf: 'center' },
-  s13: { fontSize: 16, fontWeight: '700', marginTop: 24 },
-  s14: { fontSize: 12, marginTop: 24 },
-  s15: { flex: 1, backgroundColor: BACKGROUNDCOLOR_FFF, justifyContent: 'center' },
-  s16: { width: '100%', height: '85%' },
-  s17: { textAlign: 'center', color: COLOR_333, padding: 12 },
-  s18: { color: COLOR_FFF, fontSize: 21, fontWeight: '800', marginLeft: 8, flex: 1 },
-  s19: { padding: 14, paddingBottom: 120, width: '100%', maxWidth: 1200, alignSelf: 'center' },
-  s20: { borderRadius: 10, padding: 12, fontSize: 16, marginBottom: 12 },
-  s21: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },
-  s22: { padding: 5 },
-  s23: { borderRadius: 12, padding: 16, flexDirection: 'row', alignItems: 'center', minHeight: 64 },
-  s24: { fontSize: 17, fontWeight: '600', marginLeft: 12, flex: 1 },
-  s25: { fontSize: 12 },
-  s26: { fontSize: 12, paddingHorizontal: 8, paddingTop: 4 },
-  s27: { marginTop: 10 },
+const uiStyles = StyleSheet.create({
+  figure: { alignItems: 'center', marginVertical: 10 },
+  figureImage: { backgroundColor: BACKGROUNDCOLOR_FFF, borderRadius: 6 },
+  figureCaption: { fontSize: FONT_SIZE.small, color: COLOR_888, marginTop: SPACING.xs, textAlign: 'center' },
+  notesInput: { borderRadius: 8, padding: SPACING.md, minHeight: 90, marginTop: SPACING.sm, fontSize: FONT_SIZE.bodyLarge },
+  flexOne: { flex: 1 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
+  headerButton: { padding: 6 },
+  headerTitle: { color: COLOR_FFF, fontSize: FONT_SIZE.heading, fontWeight: '400', flex: 1, marginLeft: SPACING.sm },
+  headerAction: { padding: SPACING.sm },
+  whiteText: { color: COLOR_FFF },
+  headerActionLarge: { color: COLOR_FFF, fontSize: FONT_SIZE.title },
+  chapterContent: { padding: 18, paddingBottom: 120, width: '100%', maxWidth: 920, alignSelf: 'center' },
+  notesTitle: { fontSize: FONT_SIZE.subtitle, fontWeight: '400', marginTop: SPACING.xl },
+  sourceNote: { fontSize: FONT_SIZE.small, marginTop: SPACING.xl },
+  zoomModal: { flex: 1, backgroundColor: BACKGROUNDCOLOR_FFF, justifyContent: 'center' },
+  zoomImage: { width: '100%', height: '85%' },
+  zoomCaption: { textAlign: 'center', color: COLOR_333, padding: SPACING.md },
+  listHeaderTitle: { color: COLOR_FFF, fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: SPACING.sm, flex: 1 },
+  listContent: { padding: 14, paddingBottom: 120, width: '100%', maxWidth: 1200, alignSelf: 'center' },
+  searchInput: { borderRadius: 10, padding: SPACING.md, fontSize: FONT_SIZE.subtitle, marginBottom: SPACING.md },
+  gridRow: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },
+  gridCell: { padding: 5 },
+  chapterCard: { borderRadius: 12, padding: SPACING.lg, flexDirection: 'row', alignItems: 'center', minHeight: 64 },
+  chapterTitle: { fontSize: FONT_SIZE.section, fontWeight: '400', marginLeft: SPACING.md, flex: 1 },
+  matchCount: { fontSize: FONT_SIZE.small },
+  snippet: { fontSize: FONT_SIZE.small, paddingHorizontal: SPACING.sm, paddingTop: SPACING.xs },
+  emptyText: { marginTop: 10 },
 });
 
 
@@ -63,9 +65,9 @@ function ManualImage({ src, alt, width, onZoom }: { src: string; alt: string; wi
   const w = Math.min(width, meta?.width ? meta.width * 1.6 : width);
   const h = meta?.width ? (w * meta.height) / meta.width : w * 0.6;
   return (
-    <TouchableOpacity activeOpacity={0.85} onPress={() => onZoom(src, alt)} style={literalStyles.s1}>
-      <Image source={mod} style={[{ width: w, height: h }, literalStyles.s2]} resizeMode="contain" accessibilityLabel={alt} />
-      {!!alt && <Text style={literalStyles.s3}>{alt} (tap to enlarge)</Text>}
+    <TouchableOpacity activeOpacity={0.85} onPress={() => onZoom(src, alt)} style={uiStyles.figure}>
+      <Image source={mod} style={[{ width: w, height: h }, uiStyles.figureImage]} resizeMode="contain" accessibilityLabel={alt} />
+      {!!alt && <Text style={uiStyles.figureCaption}>{alt} (tap to enlarge)</Text>}
     </TouchableOpacity>
   );
 }
@@ -86,7 +88,7 @@ function NotesBox({ id, colors }: { id: string; colors: any }) {
       placeholderTextColor={colors.textMuted}
       multiline
       textAlignVertical="top"
-      style={[{ backgroundColor: colors.surface, color: colors.text }, literalStyles.s4]}
+      style={[{ backgroundColor: colors.surface, color: colors.text }, uiStyles.notesInput]}
     />
   );
 }
@@ -161,10 +163,10 @@ export const SurvivalManualScreen: React.FC = () => {
 
   const mdStyles = useMemo(() => ({
     body: { color: colors.text, fontSize: size, lineHeight: size * 1.5 },
-    heading1: { color: colors.text, fontSize: size + 8, fontWeight: '700' as const, marginTop: 16, marginBottom: 8 },
-    heading2: { color: colors.text, fontSize: size + 6, fontWeight: '700' as const, marginTop: 16, marginBottom: 8 },
-    heading3: { color: colors.primary, fontSize: size + 3, fontWeight: '700' as const, marginTop: 18, marginBottom: 6 },
-    heading4: { color: colors.text, fontSize: size + 1, fontWeight: '700' as const, marginTop: 12 },
+    heading1: { color: colors.text, fontSize: size + 8, fontWeight: '400' as const, marginTop: 16, marginBottom: 8 },
+    heading2: { color: colors.text, fontSize: size + 6, fontWeight: '400' as const, marginTop: 16, marginBottom: 8 },
+    heading3: { color: colors.primary, fontSize: size + 3, fontWeight: '400' as const, marginTop: 18, marginBottom: 6 },
+    heading4: { color: colors.text, fontSize: size + 1, fontWeight: '400' as const, marginTop: 12 },
     blockquote: { backgroundColor: colors.surface, borderLeftColor: colors.primary, borderLeftWidth: 4, paddingHorizontal: 12, paddingVertical: 6 },
     link: { color: colors.primary, textDecorationLine: 'underline' as const },
     table: { borderColor: colors.border },
@@ -187,15 +189,15 @@ export const SurvivalManualScreen: React.FC = () => {
 
   if (chapter) {
     return (
-      <SafeAreaView style={[literalStyles.s5, { backgroundColor: colors.background }]} edges={['top']}>
-        <View style={[literalStyles.s6, { backgroundColor: bar(HUE.lime800) }]}>
-          <TouchableOpacity accessibilityLabel="Go back" onPress={() => { stop(); setChapter(null); }} style={literalStyles.s7}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
-          <Text style={literalStyles.s8} numberOfLines={1}>{chapter.title}</Text>
-          <TouchableOpacity accessibilityLabel={speaking ? 'Stop reading' : 'Read aloud'} onPress={() => (speaking ? stop() : speak(prepareMessageForSpeech(chapter.md.replace(/!\[[^\]]*\]\([^)]*\)/g, '')), 'survival-chapter'))} style={literalStyles.s9}>
+      <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
+        <View style={[uiStyles.headerRow, { backgroundColor: bar(HUE.lime800) }]}>
+          <TouchableOpacity accessibilityLabel="Go back" onPress={() => { stop(); setChapter(null); }} style={uiStyles.headerButton}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
+          <Text style={uiStyles.headerTitle} numberOfLines={1}>{chapter.title}</Text>
+          <TouchableOpacity accessibilityLabel={speaking ? 'Stop reading' : 'Read aloud'} onPress={() => (speaking ? stop() : speak(prepareMessageForSpeech(chapter.md.replace(/!\[[^\]]*\]\([^)]*\)/g, '')), 'survival-chapter'))} style={uiStyles.headerAction}>
             <Icon name={speaking ? 'volume-x' : 'volume-2'} size={20} color={ON_COLOR} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => setSize((s) => Math.max(13, s - 2))} style={literalStyles.s9}><Text style={literalStyles.s10}>A-</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setSize((s) => Math.min(28, s + 2))} style={literalStyles.s9}><Text style={literalStyles.s11}>A+</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setSize((s) => Math.max(13, s - 2))} style={uiStyles.headerAction}><Text style={uiStyles.whiteText}>A-</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setSize((s) => Math.min(28, s + 2))} style={uiStyles.headerAction}><Text style={uiStyles.headerActionLarge}>A+</Text></TouchableOpacity>
         </View>
         <ScrollView
           ref={scrollRef}
@@ -204,22 +206,22 @@ export const SurvivalManualScreen: React.FC = () => {
             const now = Date.now();
             if (now - lastSave.current > 1500) { lastSave.current = now; setPos(chapter.id, e.nativeEvent.contentOffset.y); }
           }}
-          contentContainerStyle={literalStyles.s12}
+          contentContainerStyle={uiStyles.chapterContent}
           keyboardShouldPersistTaps="handled"
         >
           <Markdown style={mdStyles} rules={rules} onLinkPress={onLink}>{chapter.md}</Markdown>
-          <Text style={[{ color: colors.text }, literalStyles.s13]}>My notes</Text>
+          <Text style={[{ color: colors.text }, uiStyles.notesTitle]}>My notes</Text>
           <NotesBox key={chapter.id} id={chapter.id} colors={colors} />
-          <Text style={[{ color: colors.textMuted }, literalStyles.s14]}>
+          <Text style={[{ color: colors.textMuted }, uiStyles.sourceNote]}>
             From the Survival Manual (github.com/ligi/SurvivalManual), based on US Army FM 21-76. Community edited; not medical advice.
           </Text>
         </ScrollView>
         <Modal visible={!!zoom} transparent={false} animationType="fade" onRequestClose={() => setZoom(null)}>
-          <TouchableOpacity activeOpacity={1} onPress={() => setZoom(null)} style={literalStyles.s15}>
+          <TouchableOpacity activeOpacity={1} onPress={() => setZoom(null)} style={uiStyles.zoomModal}>
             {!!zoom && !!SURVIVAL_IMAGES[zoom.src] && (
-              <Image source={SURVIVAL_IMAGES[zoom.src]} style={literalStyles.s16} resizeMode="contain" />
+              <Image source={SURVIVAL_IMAGES[zoom.src]} style={uiStyles.zoomImage} resizeMode="contain" />
             )}
-            <Text style={literalStyles.s17}>{zoom?.alt} · tap to close (turn the phone sideways for more detail)</Text>
+            <Text style={uiStyles.zoomCaption}>{zoom?.alt} · tap to close (turn the phone sideways for more detail)</Text>
           </TouchableOpacity>
         </Modal>
       </SafeAreaView>
@@ -227,34 +229,34 @@ export const SurvivalManualScreen: React.FC = () => {
   }
 
   return (
-    <SafeAreaView style={[literalStyles.s5, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={[literalStyles.s6, { backgroundColor: bar(HUE.lime800) }]}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={literalStyles.s7}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
-        <Text style={literalStyles.s18}>Survival Manual</Text>
-        <TouchableOpacity onPress={() => setNight(!night)} style={literalStyles.s9} accessibilityLabel="Red night mode"><Icon name="moon" size={20} color={ON_COLOR} /></TouchableOpacity>
+    <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
+      <View style={[uiStyles.headerRow, { backgroundColor: bar(HUE.lime800) }]}>
+        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={uiStyles.headerButton}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
+        <Text style={uiStyles.listHeaderTitle}>Survival Manual</Text>
+        <TouchableOpacity onPress={() => setNight(!night)} style={uiStyles.headerAction} accessibilityLabel="Red night mode"><Icon name="moon" size={20} color={ON_COLOR} /></TouchableOpacity>
       </View>
-      <ScrollView contentContainerStyle={literalStyles.s19} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={uiStyles.listContent} keyboardShouldPersistTaps="handled">
         <TextInput
           value={q} onChangeText={setQ}
           placeholder="Search the manual: snare, purify, splint, shelter..."
           placeholderTextColor={colors.textMuted}
-          style={[{ backgroundColor: colors.surface, color: colors.text }, literalStyles.s20]}
+          style={[{ backgroundColor: colors.surface, color: colors.text }, uiStyles.searchInput]}
         />
-        <View style={literalStyles.s21}>
+        <View style={uiStyles.gridRow}>
           {results.map(({ c, count, titleHit }) => (
-            <View key={c.id} style={[{ width: `${100 / cols}%` }, literalStyles.s22]}>
-              <TouchableOpacity onPress={() => openChapter(c.id)} style={[{ backgroundColor: colors.surface }, literalStyles.s23]}>
+            <View key={c.id} style={[{ width: `${100 / cols}%` }, uiStyles.gridCell]}>
+              <TouchableOpacity onPress={() => openChapter(c.id)} style={[{ backgroundColor: colors.surface }, uiStyles.chapterCard]}>
                 <Icon name={ICONS[c.id] || 'book-open'} size={22} color={HUE.lime800} />
-                <Text style={[{ color: colors.text }, literalStyles.s24]}>{c.title}</Text>
-                {(count > 0 || titleHit) && <Text style={[{ color: colors.textMuted }, literalStyles.s25]}>{titleHit ? 'title' : `${count}×`}</Text>}
+                <Text style={[{ color: colors.text }, uiStyles.chapterTitle]}>{c.title}</Text>
+                {(count > 0 || titleHit) && <Text style={[{ color: colors.textMuted }, uiStyles.matchCount]}>{titleHit ? 'title' : `${count}×`}</Text>}
               </TouchableOpacity>
               {!!q.trim() && count > 0 && !titleHit && (
-                <Text style={[{ color: colors.textSecondary }, literalStyles.s26]} numberOfLines={2}>{snippetFor(c, q)}</Text>
+                <Text style={[{ color: colors.textSecondary }, uiStyles.snippet]} numberOfLines={2}>{snippetFor(c, q)}</Text>
               )}
             </View>
           ))}
         </View>
-        {results.length === 0 && <Text style={[{ color: colors.textSecondary }, literalStyles.s27]}>Nothing found. Try one simple word.</Text>}
+        {results.length === 0 && <Text style={[{ color: colors.textSecondary }, uiStyles.emptyText]}>Nothing found. Try one simple word.</Text>}
       </ScrollView>
     </SafeAreaView>
   );

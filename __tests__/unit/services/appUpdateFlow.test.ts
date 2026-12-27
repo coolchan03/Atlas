@@ -3,13 +3,14 @@ import { installNativeBoundary } from '../../harness/nativeBoundary';
 
 function load(o: { os?: string; installApk?: unknown; version?: string; offGrid?: boolean; checkUpdates?: boolean } = {}) {
   jest.resetModules();
+  const memory = new Map<string, string>();
+  const storage = { getItem: async (k: string) => memory.get(k) ?? null, setItem: async (k: string, v: string) => { memory.set(k, v); }, removeItem: async (k: string) => { memory.delete(k); } };
+  // Mock storage first: the native boundary may load a module that imports AsyncStorage.
+  jest.doMock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: storage }));
   const boundary = installNativeBoundary({ fs: true });
   const rn = require('react-native');
   rn.Platform.OS = o.os ?? 'android';
   rn.NativeModules.AtlasDevice = o.installApk === null ? undefined : { installApk: o.installApk ?? jest.fn(async () => 'started'), supportedAbis: async () => ARM };
-  const memory = new Map<string, string>();
-  const storage = { getItem: async (k: string) => memory.get(k) ?? null, setItem: async (k: string, v: string) => { memory.set(k, v); }, removeItem: async (k: string) => { memory.delete(k); } };
-  jest.doMock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: storage }));
   jest.doMock('../../../src/utils/appVersion', () => ({ appVersionLabel: () => o.version ?? '0.0.170 (build 100)' }));
   jest.doMock('../../../src/atlasTools/offGrid', () => ({ offGridOn: () => !!o.offGrid }));
   const mod = require('../../../src/services/appUpdate');

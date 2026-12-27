@@ -155,6 +155,13 @@ describe('ProjectChatsScreen', () => {
       expect(getByText('Download a model to start chatting.')).toBeTruthy();
     });
 
+    it('offers Browse Models when no models and opens the Models tab', () => {
+      mockDownloadedModels = [];
+      const { getByText } = render(<ProjectChatsScreen />);
+      fireEvent.press(getByText('Browse Models'));
+      expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'ModelsTab', params: { initialTab: 'text' } });
+    });
+
     it('shows New Chat button when models available', () => {
       const { getByText } = render(<ProjectChatsScreen />);
       expect(getByText('New Chat')).toBeTruthy();

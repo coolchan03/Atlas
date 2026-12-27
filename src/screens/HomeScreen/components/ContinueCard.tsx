@@ -11,6 +11,7 @@ import { useSchedule } from '../../../schedule/store';
 import { Alert, TouchableOpacity } from 'react-native';
 import { swipeHandlers } from '../../../utils/swipe';
 import { useHomeHidden } from '../homeHidden';
+import { FONT_SIZE } from '../../../constants';
 
 /**
  * "Pick up where you left off" for the two things Home does not already resume: your next Learn square and today's
@@ -64,6 +65,6 @@ const styles = StyleSheet.create({
   wrap: { gap: 8, marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, borderWidth: 1 },
   text: { flex: 1 },
-  title: { fontSize: 15 },
-  meta: { fontSize: 12, marginTop: 2 },
+  title: { fontSize: FONT_SIZE.bodyLarge },
+  meta: { fontSize: FONT_SIZE.small, marginTop: 2 },
 });

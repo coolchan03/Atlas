@@ -1,0 +1,45 @@
+{
+  "changelog": [
+    "Follow-up audit fixes: the Windows OCR probe must read the ATLAS sample and reports not ready on a miss; Deep Research chat answers append the real source list and citation audit; research date extraction accepts only real calendar dates and keeps looking after an invalid date; Agent Mode background, overnight or paid/costly work needs a separate Start run confirmation before any model or tool work starts.",
+    "New-build reaudit fixes: an open Android and web chat has a floating New chat button above the composer that hides while the keyboard is open; Actions and phone action sheets scroll so lower rows are not clipped; the Work center is task-first with approvals first and a collapsed Advanced details panel, and model suitability refreshes after a model switch.",
+    "Local model tool budget: models below 1B get no tools in ordinary chat (at most one safe explicit slash tool), models from 1B to 2B get at most three relevant tools, full Agent Mode applies only to standard models, and tiny models get a short direct-answer note without external or MCP tool catalogs. Core Audit run 1356 at code commit da820386 passed 2,067 suites and 15,111 tests in 673.436 s.",
+    "Version 0.0.604 for the web PWA, Windows app and Android app; the web PWA shows 0.0.604."
+  ],
+  "knownIssues": [
+    "Plain web iframes cannot take screenshots or run OCR, so the browser visual fallback stays unavailable there and uses manual handoff.",
+    "The tested web device is an automated headless Chromium run on GitHub Actions, not a human browser profile. The informational WebGPU step logged a software-GPU device-lost message and is not a hardware GPU test.",
+    "Physical Android phone and Windows PC install, update and rollback checks were not run; the Android and Windows evidence files describe automated CI emulator and cloud Windows runner checks only. The 0.0.604 UI fixes were not viewed on a physical phone.",
+    "Windows OCR auto-provisioning is not included; if Windows has no OCR language installed, screen_look reports unavailable with the reason. Live desktop OCR was not exercised on a real Windows session.",
+    "Still open from the 24 December new-build reaudit: sync conflict discovery, Models Manager duplication and consolidation, offline custom-topic feed, debate judge, Resume Roast upload, Android widgets that are too small, consolidation of Files/learning/knowledge/Hooks settings, remaining Windows Agent Mode W01-W03 and W05-W06, OCR auto-provisioning and fallback, and the larger capability registry."
+  ],
+  "migrations": [],
+  "testedDevices": [
+    {
+      "platform": "web",
+      "device": "Chromium headless via Playwright on GitHub Actions ubuntu-latest",
+      "os": "Ubuntu runner (ubuntu-latest)",
+      "model": "Atlas web PWA 0.0.604 production build served on localhost:4173",
+      "result": "pass",
+      "notes": "PWA check, service worker, offline reload and isolation, server backend, LLM reply, voice, ZIM library, map, video, nearby UI and fatal-screen checks passed. The run was at commit 342b138371d2; the next code commit 667da7db6474 only updated a stale test assertion and did not change runtime code. This manual developer channel run (deploy=false) ran before the final evidence commit, so its gate reported checks as not run; release checks come from Core Audit run 1356 on code commit da820386 and the Core Audit run on the final evidence commit. Automated CI browser run only, not a human browser profile. The informational WebGPU step logged a software-GPU device-lost message.",
+      "scenario": "Web preview run 135 (51666702128) at commit 342b138371d250f1a3d039a2692222c245c4562e: PWA check, server backend, LLM, voice, ZIM, map, video, nearby UI and fatal-screen scripts against the 0.0.604 production build (gate line: Release gate passed: web developer 0.0.604 (342b138371d2)).",
+      "logs": "https://github.com/coolchan03/Atlas/actions/runs/51666702128",
+      "screenshots": [
+        "GitHub Actions artifact atlas-web-smoke (id 17802260363) from run 51666702128 (web/smoke.png, web/nearby-smoke.png)"
+      ]
+    }
+  ],
+  "checks": {
+    "typecheck": "pass",
+    "lint": "pass",
+    "unitTests": "pass",
+    "integrationTests": "pass",
+    "deviceTests": "pass"
+  },
+  "rollback": {
+    "artifacts": [
+      "GitHub Actions artifact atlas-web (id 17791699062, 72,164,267 bytes) from run 51644006274 (0.0.603 stable web build at b8f925c1b5b4fa56fbb2c35cf205fdec66400afe)",
+      "Saved GitHub Pages deployment artifact github-pages (id 17791594379) and bundle assets/index-D6M7W7lu.js from run 51644006274"
+    ],
+    "notes": "Redeploy the saved atlas-web artifact from run 51644006274 or dispatch Build Atlas web (PWA) at b8f925c1b5b4fa56fbb2c35cf205fdec66400afe with deploy=true and preview=false; Core Audit runs 1344 and 1345 succeeded at that commit. No stored-data migration is added in 0.0.604; browser chats and settings stay in local storage and remain compatible with 0.0.603."
+  }
+}

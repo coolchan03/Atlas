@@ -7,7 +7,7 @@ import { WhyAnswerSheet } from '../WhyAnswerSheet';
 
 import { sourcesBefore, citedNumbers, markSources } from '../../study/replySources';
 import React, { useMemo, useState } from 'react';
-import { Alert, View, Text, TouchableOpacity, Clipboard } from 'react-native';
+import { Alert, View, Text, TouchableOpacity, Clipboard, StyleSheet } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useTheme, useThemedStyles } from '../../theme';
 import { useUiModeStore, useAccordionExpanded, useAppStore, useChatStore } from '../../stores';
@@ -41,6 +41,8 @@ import { ResumeResultCard } from '../../resume/ResumeResultCard';
 import { RESUME_TOOL_IDS } from '../../resume/resumeTools';
 import { RoleStatusCard } from '../../roles/RoleStatusCard';
 import { ROLE_TOOL_IDS } from '../../roles/roleTools';
+import { SPACING } from '../../constants';
+import { ShellyArt, type ShellyVariant } from '../../assistant/ShellyArt';
 
 /** The "Ask a stronger model" action shows only when a computer or cloud model is set up. */
 const hasRemoteServer = (): boolean => { try { return require('../../stores').useRemoteServerStore.getState().servers.length > 0; } catch { return false; } };
@@ -147,10 +149,10 @@ const RoutedToolsRow: React.FC<{ message: Message; isUser: boolean; isStreaming?
   return <ToolsSentCollapsible names={names} stableKey={message.id} styles={styles} colors={colors} />;
 };
 
-const ToolResultMessage: React.FC<{ message: Message; styles: any; colors: any }> = ({ message, styles, colors }) => {
+const ToolResultMessage: React.FC<{ message: Message; styles: any; colors: any; showGenerationDetails: boolean }> = ({ message, styles, colors, showGenerationDetails }) => {
   const toolIcon = getToolIcon(message.toolName);
   const toolLabel = getToolLabel(message.toolName, message.content);
-  const durationLabel = message.generationTimeMs == null ? '' : ` (${message.generationTimeMs}ms)`;
+  const durationLabel = showGenerationDetails && message.generationTimeMs != null ? ` (${message.generationTimeMs}ms)` : '';
   const hasDetails = !!(message.content && message.content.length > 0 && !message.content.startsWith('No results'));
   // Prefer toolCallId (carried on every tool-result message and stable across the
   // streaming→finalized remount); fall back to the message id.
@@ -215,14 +217,15 @@ type MetaRowProps = {
   styles: ReturnType<typeof createStyles>;
   isStreaming?: boolean;
   showActions: boolean;
+  showGenerationDetails: boolean;
   onMenuOpen: () => void;
   metaExtra?: React.ReactNode;
 };
 
-const MessageMetaRow: React.FC<MetaRowProps> = ({ message, styles, isStreaming, showActions, onMenuOpen, metaExtra }) => (
+const MessageMetaRow: React.FC<MetaRowProps> = ({ message, styles, isStreaming, showActions, showGenerationDetails, onMenuOpen, metaExtra }) => (
   <View style={styles.metaRow}>
     <Text style={styles.timestamp}>{formatTime(message.timestamp)}</Text>
-    {message.generationTimeMs != null && message.role === 'assistant' && (
+    {showGenerationDetails && message.generationTimeMs != null && message.role === 'assistant' && (
       <Text style={styles.generationTime}>{formatDuration(message.generationTimeMs)}</Text>
     )}
     {metaExtra}
@@ -369,11 +372,12 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
       styles={styles}
       isStreaming={isStreaming}
       showActions={showActions}
+      showGenerationDetails={showGenerationDetails}
       onMenuOpen={onMenuOpen}
       metaExtra={metaExtra}
     />
 
-    {!isUser && !showGenerationDetails && !!explainDelay(message.generationMeta) && (
+    {showGenerationDetails && !isUser && !!explainDelay(message.generationMeta) && (
       <Text style={styles.generationMetaText} testID="delay-note">{explainDelay(message.generationMeta)}</Text>
     )}
     {showGenerationDetails && !isUser && message.generationMeta && (
@@ -381,6 +385,22 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
     )}
   </TouchableOpacity>
 );
+
+/** A small Shelly pose beside an assistant reply; the reply itself already says who is speaking. */
+const ReplyAvatar: React.FC<{ variant: ShellyVariant; children: React.ReactNode }> = ({ variant, children }) => (
+  <View style={replyStyles.row}>
+    <View style={replyStyles.avatar}>
+      <ShellyArt size={22} variant={variant} testID="shelly-reply-art" decorative />
+    </View>
+    <View style={replyStyles.body}>{children}</View>
+  </View>
+);
+
+const replyStyles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: SPACING.xs },
+  avatar: { width: 22, marginTop: 12, marginRight: SPACING.xs },
+  body: { flex: 1, minWidth: 0 },
+});
 
 export const ChatMessage: React.FC<ChatMessageProps> = ({
   message,
@@ -405,6 +425,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   showGenerationDetails = false,
   animateEntry = false,
   metaExtra,
+  shellyVariant = 'mascot',
 }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -421,12 +442,14 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   const sources = useMemo(() => {
     if (message.role !== 'assistant' || !/\[\d{1,2}\]/.test(rawParsed.response ?? '')) return [];
     const chat = useChatStore.getState();
-    const msgs = chat.conversations.find((c: { id: string }) => c.id === chat.activeConversationId)?.messages ?? [];
+    // Use this message's own chat, not whichever chat happens to be open elsewhere on screen.
+    const chatId = conversationId ?? chat.activeConversationId;
+    const msgs = chat.conversations.find((c: { id: string }) => c.id === chatId)?.messages ?? [];
     const searched = sourcesBefore(msgs as any, message.id);
     if (searched.length) return searched;
     // No web search led to this reply: the numbers refer to the project-document excerpts it was written from.
     return (message.generationMeta?.sources ?? []).map((s) => ({ title: s.title, quote: s.quote, file: s.file, verified: true, ignored: s.ignored }));
-  }, [message.id, message.role, rawParsed.response, message.generationMeta?.sources]);
+  }, [conversationId, message.id, message.role, rawParsed.response, message.generationMeta?.sources]);
   const cited = citedNumbers(rawParsed.response ?? '', sources.length).length > 0;
   const parsedContent = cited ? { ...rawParsed, response: markSources(rawParsed.response ?? '', sources.length) } : rawParsed;
 
@@ -567,12 +590,12 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     return <SystemInfoMessage content={displayContent} styles={styles}
       alertState={alertState} onCloseAlert={() => setAlertState(hideAlert())} />;
   }
-  if (message.role === 'tool') return <ToolResultMessage message={message} styles={styles} colors={colors} />;
+  if (message.role === 'tool') return <ToolResultMessage message={message} styles={styles} colors={colors} showGenerationDetails={showGenerationDetails} />;
   if (message.role === 'assistant' && message.toolCalls?.length) {
     return <ToolCallWithThinking message={message} showThinking={showThinking}
       onToggle={() => setShowThinking(!showThinking)} styles={styles} colors={colors} />;
   }
-  const messageBody = (
+  const bubble = (
     <MessageBubble
       clean={clean}
       label={look?.label ? `${look.label} · ${messageTime(message.timestamp)}` : undefined}
@@ -598,6 +621,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
       onMenuOpen={() => setShowActionMenu(true)}
     />
   );
+  const messageBody = isUser ? bubble : <ReplyAvatar variant={shellyVariant}>{bubble}</ReplyAvatar>;
 
   return (
     <>

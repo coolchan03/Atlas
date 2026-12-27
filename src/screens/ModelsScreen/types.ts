@@ -28,6 +28,8 @@ export interface ImageModelDescriptor {
   style: string;
   backend: 'mnn' | 'qnn' | 'coreml' | 'sdcpp';
   variant?: string;
+  /** QNN model architecture: SD 1.5 (512px) or SDXL (1024px). */
+  family?: 'sd15' | 'sdxl';
   /** sd.cpp checkpoints (the Windows app's catalog): the architecture and variant, known before the file is opened. */
   nativeImageFamily?: ONNXImageModel['nativeImageFamily'];
   nativeImageVariant?: ONNXImageModel['nativeImageVariant'];

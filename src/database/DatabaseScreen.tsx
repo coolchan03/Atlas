@@ -62,8 +62,16 @@ export function shownText(result: DbRows): string {
   return result.truncated ? `Showing the first ${count(shown)} rows. More follow.` : `${count(shown)} rows.`;
 }
 
+/** The screen frame: the top inset and the header, skipped when the screen sits inside a tab of another screen. */
+const DbShell: React.FC<{ embedded?: boolean; styles: ReturnType<typeof createStyles>; children: React.ReactNode }> = ({ embedded, styles, children }) => (
+  <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
+    {embedded ? null : <ScreenHeader title="Database browser" />}
+    {children}
+  </SafeAreaView>
+);
+
 /** Windows only. Opens a SQLite file read only by default: tables on one side, and a box for SQL or a plain-English question on the other. */
-export const DatabaseScreen: React.FC = () => {
+export const DatabaseScreen: React.FC<{ embedded?: boolean }> = ({ embedded }) => {
   const styles = useThemedStyles(createStyles);
   const { isWide } = useWideLayout();
   const [file, setFile] = useState<string | null>(null);
@@ -139,10 +147,9 @@ export const DatabaseScreen: React.FC = () => {
 
   if (!databaseBrowserAvailable()) {
     return (
-      <SafeAreaView style={styles.fill} edges={['top']}>
-        <ScreenHeader title="Database browser" />
+      <DbShell embedded={embedded} styles={styles}>
         <EmptyState icon="database" title="Not available here" body="The database browser runs in the Windows app." testID="db-unavailable" />
-      </SafeAreaView>
+      </DbShell>
     );
   }
 
@@ -158,8 +165,7 @@ export const DatabaseScreen: React.FC = () => {
   );
 
   return (
-    <SafeAreaView style={styles.fill} edges={['top']}>
-      <ScreenHeader title="Database browser" />
+    <DbShell embedded={embedded} styles={styles}>
       <View style={styles.bar}>
         <Button title={file ? 'Open another file' : 'Open a database'} onPress={() => { open().catch(logIgnored('db open')); }} disabled={busy} testID="db-open" />
         {busy && <ActivityIndicator />}
@@ -198,7 +204,7 @@ export const DatabaseScreen: React.FC = () => {
           </ScrollView>
         </View>
       )}
-    </SafeAreaView>
+    </DbShell>
   );
 };
 

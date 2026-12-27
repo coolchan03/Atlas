@@ -9,6 +9,7 @@ import { useAppStore } from '../../stores';
 import { ModelRow } from '../ModelRow';
 import { createAllStyles } from './styles';
 import { HUE } from '../../design/hues';
+import { FONT_SIZE } from '../../constants';
 
 export interface TextTabProps {
   downloadedModels: DownloadedModel[];
@@ -227,7 +228,7 @@ const localStyles = StyleSheet.create({
     borderWidth: 1,
   },
   actionButtonText: {
-    fontSize: 13,
+    fontSize: FONT_SIZE.compact,
     fontWeight: '400',
   },
 });

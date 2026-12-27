@@ -1,0 +1,42 @@
+/** Shared look for Hypothesis Lab tabs: flat cards, 48dp touch targets, no emoji, light and dark safe. */
+import { StyleSheet } from 'react-native';
+import { SPACING, TYPOGRAPHY } from '../../constants';
+import { ON_COLOR } from '../../design/hues';
+
+export const createHypothesisStyles = (colors: any) => StyleSheet.create({
+  fill: { flex: 1, backgroundColor: colors.background },
+  content: { padding: SPACING.lg, paddingBottom: 96, gap: SPACING.md, width: '100%', maxWidth: 920, alignSelf: 'center' },
+  tabBar: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, paddingBottom: SPACING.sm, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.background },
+  tab: { minHeight: 48, justifyContent: 'center', paddingHorizontal: SPACING.md, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  tabActive: { borderColor: colors.primary },
+  tabText: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
+  tabTextActive: { color: colors.primary },
+  pageTitle: { ...TYPOGRAPHY.h2, color: colors.text },
+  sectionTitle: { ...TYPOGRAPHY.h3, color: colors.text, marginTop: SPACING.sm },
+  body: { ...TYPOGRAPHY.body, color: colors.text },
+  small: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
+  muted: { ...TYPOGRAPHY.meta, color: colors.textMuted },
+  error: { ...TYPOGRAPHY.bodySmall, color: colors.error },
+  success: { ...TYPOGRAPHY.bodySmall, color: colors.success },
+  card: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: SPACING.md, gap: SPACING.sm, backgroundColor: colors.surface },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, alignItems: 'center' },
+  chip: { minHeight: 48, justifyContent: 'center', paddingHorizontal: SPACING.md, borderRadius: 24, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  chipActive: { borderColor: colors.primary, backgroundColor: colors.surfaceAlt ?? colors.surface },
+  chipText: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
+  chipTextActive: { color: colors.primary },
+  button: { minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: SPACING.lg, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  buttonPrimary: { borderColor: colors.primary, backgroundColor: colors.primary },
+  buttonText: { ...TYPOGRAPHY.body, color: colors.text },
+  buttonTextPrimary: { color: ON_COLOR },
+  buttonDisabled: { opacity: 0.5 },
+  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: 48, color: colors.text, backgroundColor: colors.background, ...TYPOGRAPHY.body },
+  multiline: { minHeight: 120, textAlignVertical: 'top' },
+  label: { ...TYPOGRAPHY.label, color: colors.textSecondary, textTransform: 'uppercase' },
+  banner: { borderWidth: 1, borderColor: colors.warning ?? colors.border, borderRadius: 10, padding: SPACING.md, backgroundColor: colors.surface },
+  divider: { height: 1, backgroundColor: colors.border },
+  tableRow: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.sm, paddingVertical: SPACING.xs, borderBottomWidth: 1, borderBottomColor: colors.border },
+  flexOne: { flex: 1 },
+  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  metricCard: { flexGrow: 1, minWidth: 140, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: SPACING.md, backgroundColor: colors.surface, gap: 2 },
+  metricValue: { ...TYPOGRAPHY.h2, color: colors.text },
+});

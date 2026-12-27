@@ -70,7 +70,14 @@ export function ActionMenuSheet({
       enableDynamicSizing
       title="Actions"
     >
-      <View testID="action-menu" style={styles.actionSheetContent}>
+      <ScrollView
+        testID="action-menu"
+        style={styles.actionSheetScroll}
+        contentContainerStyle={styles.actionSheetContent}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <AnimatedPressable
           testID="action-copy"
           hapticType="selection"
@@ -244,7 +251,7 @@ export function ActionMenuSheet({
             <Text style={styles.actionSheetText}>Speak</Text>
           </AnimatedPressable>
         )}
-      </View>
+      </ScrollView>
     </AppSheet>
   );
 }

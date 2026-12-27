@@ -61,14 +61,15 @@ class AtlasCanvasWidgetProvider : AppWidgetProvider() {
             R.id.atlas_canvas_cell_30, R.id.atlas_canvas_cell_31, R.id.atlas_canvas_cell_32, R.id.atlas_canvas_cell_33, R.id.atlas_canvas_cell_34, R.id.atlas_canvas_cell_35,
         )
 
-        /** The widget's size in pixels from what the launcher reports, scaled down to stay within MAX_PIXELS. */
+        /** The drawing size in pixels inside the widget's padding, scaled down to stay within MAX_PIXELS. */
         private fun sizeOf(context: Context, manager: AppWidgetManager, id: Int): Pair<Int, Int> {
             val options = manager.getAppWidgetOptions(id)
             val density = context.resources.displayMetrics.density
+            val pad = AtlasWidgetSizing.paddingPx(context, manager, id)
             val wDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0).takeIf { it > 0 } ?: 250
             val hDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0).takeIf { it > 0 } ?: 120
-            var w = wDp * density
-            var h = hDp * density
+            var w = maxOf(1f, wDp * density - pad * 2)
+            var h = maxOf(1f, hDp * density - pad * 2)
             val shrink = sqrt(MAX_PIXELS / (w * h))
             if (shrink < 1f) { w *= shrink; h *= shrink }
             return Pair(max(1, w.toInt()), max(1, h.toInt()))
@@ -76,6 +77,7 @@ class AtlasCanvasWidgetProvider : AppWidgetProvider() {
 
         fun draw(context: Context, manager: AppWidgetManager, id: Int) {
             val views = RemoteViews(context.packageName, R.layout.atlas_canvas_widget)
+            AtlasWidgetSizing.apply(views, R.id.atlas_canvas_root, context, manager, id)
             val design = AtlasCanvasStore.designFor(context, id)
             val size = sizeOf(context, manager, id)
             val env = design?.let { runCatching { AtlasCanvasRenderer.env(context, it, AtlasCanvasStore.globals(context, id, it)) }.getOrNull() }

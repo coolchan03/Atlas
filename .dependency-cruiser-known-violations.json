@@ -407,6 +407,106 @@
   {
     "type": "cycle",
     "from": "src/coding/bigTaskPlan.ts",
+    "to": "src/coding/codingTool.ts",
+    "unresolvedTo": "./codingTool",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/agentConsult.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/study/engine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationService.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/generationServiceHelpers.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationToolLoop.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/plans/workPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/bigTaskPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/coding/bigTaskPlan.ts",
     "to": "src/plans/workPlan.ts",
     "unresolvedTo": "../plans/workPlan",
     "dependencyTypes": [
@@ -462,6 +562,227 @@
         "dependencyTypes": [
           "local",
           "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/coding/debugMode.ts",
+    "to": "src/coding/codingTool.ts",
+    "unresolvedTo": "./codingTool",
+    "dependencyTypes": [
+      "local",
+      "require"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/agentConsult.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/study/engine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationService.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/generationServiceHelpers.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationToolLoop.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/handlers.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "src/services/tools/extraTools.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/debugMode.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/coding/debugMode.ts",
+    "to": "src/coding/sandboxTestRunner.ts",
+    "unresolvedTo": "./sandboxTestRunner",
+    "dependencyTypes": [
+      "local",
+      "require"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/agentConsult.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/study/engine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationService.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/generationServiceHelpers.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationToolLoop.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/handlers.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "src/services/tools/extraTools.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/debugMode.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
         ]
       }
     ]
@@ -775,55 +1096,6 @@
         ]
       },
       {
-        "name": "src/music/composerAgent.ts",
-        "dependencyTypes": [
-          "local",
-          "require"
-        ]
-      },
-      {
-        "name": "src/study/engine.ts",
-        "dependencyTypes": [
-          "local",
-          "require"
-        ]
-      },
-      {
-        "name": "src/services/generationService.ts",
-        "dependencyTypes": [
-          "local",
-          "require"
-        ]
-      },
-      {
-        "name": "src/services/generationServiceHelpers.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/services/generationToolLoop.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/services/progress/toolLines.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/services/tools/registry.ts",
-        "dependencyTypes": [
-          "local",
-          "require"
-        ]
-      },
-      {
         "name": "src/services/tools/extraTools.ts",
         "dependencyTypes": [
           "local",
@@ -997,6 +1269,127 @@
   },
   {
     "type": "cycle",
+    "from": "src/music/composerAgent.ts",
+    "to": "src/study/engine.ts",
+    "unresolvedTo": "../study/engine",
+    "dependencyTypes": [
+      "local",
+      "require"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/study/engine.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/generationService.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/generationServiceHelpers.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationToolLoop.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/plans/workPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/bigTaskPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/extraTools.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/knowledge/saveLink.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/handlers.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/music/composerAgent.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "src/pins/privacy.ts",
     "to": "src/types/index.ts",
     "unresolvedTo": "../types",
@@ -1122,7 +1515,42 @@
         ]
       },
       {
-        "name": "src/services/progress/toolLines.ts",
+        "name": "src/plans/workPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/bigTaskPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -1132,7 +1560,7 @@
         "name": "src/services/tools/registry.ts",
         "dependencyTypes": [
           "local",
-          "require"
+          "import"
         ]
       },
       {
@@ -1356,9 +1784,9 @@
   },
   {
     "type": "cycle",
-    "from": "src/services/agentConsult.ts",
-    "to": "src/study/engine.ts",
-    "unresolvedTo": "../study/engine",
+    "from": "src/services/acceleratorSelection.ts",
+    "to": "src/utils/acceleration.ts",
+    "unresolvedTo": "../utils/acceleration",
     "dependencyTypes": [
       "local",
       "import"
@@ -1369,52 +1797,111 @@
     },
     "cycle": [
       {
-        "name": "src/study/engine.ts",
+        "name": "src/utils/acceleration.ts",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "src/services/generationService.ts",
+        "name": "src/types/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/configuration/checkpoints.ts",
+        "dependencyTypes": [
+          "local",
+          "type-import"
+        ]
+      },
+      {
+        "name": "src/stores/agentStore.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/memoryPrompt.ts",
         "dependencyTypes": [
           "local",
           "require"
         ]
       },
       {
-        "name": "src/services/generationServiceHelpers.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/services/generationToolLoop.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/services/progress/toolLines.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/services/tools/registry.ts",
+        "name": "src/stores/chatStore.ts",
         "dependencyTypes": [
           "local",
           "require"
         ]
       },
       {
-        "name": "src/services/agentConsult.ts",
+        "name": "src/stores/agentFolder.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/projectStore.ts",
         "dependencyTypes": [
           "local",
           "require"
+        ]
+      },
+      {
+        "name": "src/services/rag/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/llm.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/acceleratorSelection.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/services/deepResearch.ts",
+    "to": "src/services/tools/handlers.ts",
+    "unresolvedTo": "./tools/handlers",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/services/tools/handlers.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/deepResearch.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
         ]
       }
     ]
@@ -1608,6 +2095,92 @@
         ]
       },
       {
+        "name": "src/plans/workPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/bigTaskPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/agentConsult.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/study/engine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationService.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/services/generationToolLoop.ts",
+    "to": "src/services/progress/toolLines.ts",
+    "unresolvedTo": "./progress/toolLines",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
         "name": "src/services/progress/toolLines.ts",
         "dependencyTypes": [
           "local",
@@ -1641,6 +2214,13 @@
           "local",
           "require"
         ]
+      },
+      {
+        "name": "src/services/generationToolLoop.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
       }
     ]
   },
@@ -1673,7 +2253,49 @@
         ]
       },
       {
-        "name": "src/music/composerAgent.ts",
+        "name": "src/coding/bigTaskPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/agentConsult.ts",
         "dependencyTypes": [
           "local",
           "require"
@@ -1683,7 +2305,7 @@
         "name": "src/study/engine.ts",
         "dependencyTypes": [
           "local",
-          "require"
+          "import"
         ]
       },
       {
@@ -1716,6 +2338,143 @@
       "name": "no-circular"
     },
     "cycle": [
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/agentConsult.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/study/engine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationService.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/generationToolLoop.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/services/generationToolLoop.ts",
+    "to": "src/services/tools/toolBatchApproval.ts",
+    "unresolvedTo": "./tools/toolBatchApproval",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/services/tools/toolBatchApproval.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/agentConsult.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/study/engine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationService.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/generationToolLoop.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/services/generationToolLoop.ts",
+    "to": "src/services/tools/toolGate.ts",
+    "unresolvedTo": "./tools/toolGate",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
       {
         "name": "src/services/tools/registry.ts",
         "dependencyTypes": [
@@ -2545,6 +3304,93 @@
   },
   {
     "type": "cycle",
+    "from": "src/services/llm.ts",
+    "to": "src/utils/acceleration.ts",
+    "unresolvedTo": "../utils/acceleration",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/utils/acceleration.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/types/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/configuration/checkpoints.ts",
+        "dependencyTypes": [
+          "local",
+          "type-import"
+        ]
+      },
+      {
+        "name": "src/stores/agentStore.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/memoryPrompt.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/stores/chatStore.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/stores/agentFolder.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/projectStore.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/rag/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/llm.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "src/services/llmHelpers.ts",
     "to": "src/services/hardware.ts",
     "unresolvedTo": "./hardware",
@@ -3281,6 +4127,158 @@
   },
   {
     "type": "cycle",
+    "from": "src/services/progress/toolLines.ts",
+    "to": "src/services/tools/registry.ts",
+    "unresolvedTo": "../tools/registry",
+    "dependencyTypes": [
+      "local",
+      "require"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/agentConsult.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/study/engine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationService.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/generationServiceHelpers.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationToolLoop.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/progress/toolLines.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/services/rag/embedding.ts",
+    "to": "src/services/hardware.ts",
+    "unresolvedTo": "../hardware",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/services/hardware.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/types/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/configuration/checkpoints.ts",
+        "dependencyTypes": [
+          "local",
+          "type-import"
+        ]
+      },
+      {
+        "name": "src/stores/agentStore.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/memoryPrompt.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/stores/chatStore.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/stores/agentFolder.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/projectStore.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/rag/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/rag/embedding.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "src/services/rag/embedding.ts",
     "to": "src/services/modelResidency/index.ts",
     "unresolvedTo": "../modelResidency",
@@ -3496,13 +4494,6 @@
         ]
       },
       {
-        "name": "src/services/modelResidency/index.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
         "name": "src/services/hardware.ts",
         "dependencyTypes": [
           "local",
@@ -3590,13 +4581,6 @@
         ]
       },
       {
-        "name": "src/services/modelResidency/index.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
         "name": "src/services/hardware.ts",
         "dependencyTypes": [
           "local",
@@ -3672,8 +4656,8 @@
   {
     "type": "cycle",
     "from": "src/services/tools/extraTools.ts",
-    "to": "src/knowledge/saveLink.ts",
-    "unresolvedTo": "../../knowledge/saveLink",
+    "to": "src/coding/debugMode.ts",
+    "unresolvedTo": "../../coding/debugMode",
     "dependencyTypes": [
       "local",
       "import"
@@ -3684,17 +4668,45 @@
     },
     "cycle": [
       {
-        "name": "src/knowledge/saveLink.ts",
+        "name": "src/coding/debugMode.ts",
         "dependencyTypes": [
           "local",
           "require"
         ]
       },
       {
-        "name": "src/services/tools/handlers.ts",
+        "name": "src/coding/codingTool.ts",
         "dependencyTypes": [
           "local",
           "require"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
         ]
       },
       {
@@ -3702,6 +4714,271 @@
         "dependencyTypes": [
           "local",
           "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/services/tools/extraTools.ts",
+    "to": "src/plans/workPlan.ts",
+    "unresolvedTo": "../../plans/workPlan",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/plans/workPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/bigTaskPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/extraTools.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/services/tools/handlers.ts",
+    "to": "src/coding/codingTool.ts",
+    "unresolvedTo": "../../coding/codingTool",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/agentConsult.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/study/engine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationService.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/generationServiceHelpers.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationToolLoop.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/handlers.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/services/tools/handlers.ts",
+    "to": "src/coding/sandboxTestRunner.ts",
+    "unresolvedTo": "../../coding/sandboxTestRunner",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/agentConsult.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/study/engine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationService.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/generationServiceHelpers.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationToolLoop.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/handlers.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
         ]
       }
     ]
@@ -3756,7 +5033,42 @@
         ]
       },
       {
-        "name": "src/services/progress/toolLines.ts",
+        "name": "src/plans/workPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/bigTaskPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -3766,7 +5078,7 @@
         "name": "src/services/tools/registry.ts",
         "dependencyTypes": [
           "local",
-          "require"
+          "import"
         ]
       },
       {
@@ -3842,7 +5154,42 @@
         ]
       },
       {
-        "name": "src/services/progress/toolLines.ts",
+        "name": "src/plans/workPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/bigTaskPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -3852,7 +5199,7 @@
         "name": "src/services/tools/registry.ts",
         "dependencyTypes": [
           "local",
-          "require"
+          "import"
         ]
       },
       {
@@ -3928,7 +5275,42 @@
         ]
       },
       {
-        "name": "src/services/progress/toolLines.ts",
+        "name": "src/plans/workPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/bigTaskPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -3938,7 +5320,7 @@
         "name": "src/services/tools/registry.ts",
         "dependencyTypes": [
           "local",
-          "require"
+          "import"
         ]
       },
       {
@@ -3986,7 +5368,49 @@
         ]
       },
       {
-        "name": "src/music/composerAgent.ts",
+        "name": "src/coding/bigTaskPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/agentConsult.ts",
         "dependencyTypes": [
           "local",
           "require"
@@ -3996,7 +5420,7 @@
         "name": "src/study/engine.ts",
         "dependencyTypes": [
           "local",
-          "require"
+          "import"
         ]
       },
       {
@@ -4154,9 +5578,9 @@
   },
   {
     "type": "cycle",
-    "from": "src/services/tools/registry.ts",
-    "to": "src/services/tools/extraTools.ts",
-    "unresolvedTo": "./extraTools",
+    "from": "src/services/tools/toolBatchApproval.ts",
+    "to": "src/services/tools/toolGate.ts",
+    "unresolvedTo": "./toolGate",
     "dependencyTypes": [
       "local",
       "import"
@@ -4167,28 +5591,28 @@
     },
     "cycle": [
       {
-        "name": "src/services/tools/extraTools.ts",
+        "name": "src/services/tools/toolGate.ts",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "src/knowledge/saveLink.ts",
+        "name": "src/services/tools/slashCommands.ts",
         "dependencyTypes": [
           "local",
-          "require"
+          "import"
         ]
       },
       {
-        "name": "src/services/tools/handlers.ts",
+        "name": "src/services/tools/registry.ts",
         "dependencyTypes": [
           "local",
-          "require"
+          "import"
         ]
       },
       {
-        "name": "src/music/composerAgent.ts",
+        "name": "src/services/agentConsult.ts",
         "dependencyTypes": [
           "local",
           "require"
@@ -4198,7 +5622,7 @@
         "name": "src/study/engine.ts",
         "dependencyTypes": [
           "local",
-          "require"
+          "import"
         ]
       },
       {
@@ -4223,7 +5647,79 @@
         ]
       },
       {
+        "name": "src/services/tools/toolBatchApproval.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/services/tools/toolGate.ts",
+    "to": "src/services/tools/slashCommands.ts",
+    "unresolvedTo": "./slashCommands",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/services/tools/slashCommands.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
         "name": "src/services/tools/registry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/agentConsult.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/study/engine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationService.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/generationServiceHelpers.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/generationToolLoop.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -6199,7 +7695,42 @@
         ]
       },
       {
-        "name": "src/services/progress/toolLines.ts",
+        "name": "src/plans/workPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/bigTaskPlan.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/coding/codingTool.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/coding/sandboxTestRunner.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/toolGate.ts",
+        "dependencyTypes": [
+          "local",
+          "require"
+        ]
+      },
+      {
+        "name": "src/services/tools/slashCommands.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -6209,7 +7740,7 @@
         "name": "src/services/tools/registry.ts",
         "dependencyTypes": [
           "local",
-          "require"
+          "import"
         ]
       },
       {

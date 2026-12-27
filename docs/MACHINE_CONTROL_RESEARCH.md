@@ -31,7 +31,7 @@ docs/plugins/llama-cpp.md, extensions/cua-computer. Nothing here was run; it is 
 OpenClaw integration is cancelled. Atlas builds its own machine control and permission gate; the sections below are the reference for that.
 
 ## What this means for Atlas on Windows
-- Own the `computer` tool ourselves: depend on `@trycua/cua-driver` (after a license check) with frameId-checked actions and our own
-  permission gate. That is the part worth copying.
+- Atlas has its own screen tools in `src/windowsHost/screenTools.ts` and `desktop/lib/screen.cjs`: Electron's own desktopCapturer takes the screenshot (attached to the tool result for the model's vision projector) and Windows' own user32, SendKeys and UI Automation list controls and send input. No third-party driver is used.
+- The permission gate is `src/services/tools/toolPolicy.ts` and `src/services/tools/toolGate.ts`; the shell permission modes are `src/services/tools/shellPolicy.ts`.
 - Do not port OpenClaw plugins: the SDK is experimental and plugins are written against OpenClaw's host. Connect to a running
   OpenClaw Gateway instead when someone wants its plugin ecosystem.

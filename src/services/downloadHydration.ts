@@ -1,9 +1,9 @@
 import { backgroundDownloadService } from './backgroundDownloadService';
-import { useDownloadStore, DownloadEntry, DownloadStatus, ModelType, isActiveStatus } from '../stores/downloadStore';
+import { useDownloadStore, DownloadEntry, DownloadStatus, ModelType, isActiveStatus, isQueuedStatus } from '../stores/downloadStore';
 import { makeModelKey, ModelKey } from '../utils/modelKey';
 import { BackgroundDownloadStatus } from '../types';
 import { isMMProjFile } from './mmproj';
-import { loadActiveDownloads } from './activeDownloadPersistence';
+import { loadActiveDownloads, saveActiveDownloads } from './activeDownloadPersistence';
 import logger from '../utils/logger';
 
 type NativeDownloadRow = {
@@ -213,4 +213,9 @@ export async function hydrateDownloadStore(): Promise<void> {
   entries.push(...strandInterruptedEntries(hydratedKeys, persistedPrior));
 
   useDownloadStore.getState().hydrate(entries);
+  // Keep the durable in-flight snapshot equal to what is actually running now: a stale snapshot
+  // whose task is gone has just become a failed row, so it must not be read again on the next launch.
+  const activeNow = Object.values(useDownloadStore.getState().downloads)
+    .filter((e) => isActiveStatus(e.status) && !isQueuedStatus(e.status));
+  await saveActiveDownloads(activeNow);
 }

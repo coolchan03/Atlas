@@ -21,7 +21,7 @@ describe('editing slide text', () => {
   });
 
   it('stops with a reason, changing nothing, when text is missing, repeated or empty', () => {
-    expect(editSlides(FILES, [{ old: 'Quarterly plan', new: 'x' }, { old: 'gone', new: 'y' }])).toEqual({ ok: false, reason: expect.stringContaining('Edit 2 did not match any slide text') });
+    expect(editSlides(FILES, [{ old: 'Quarterly plan', new: 'x' }, { old: 'gone', new: 'y' }])).toEqual({ ok: false, reason: expect.stringContaining('Edit 2 did not match any slide or notes text') });
     expect(editSlides(FILES, [{ old: 'plan', new: 'x' }])).toEqual({ ok: false, reason: expect.stringContaining('Edit 1 matched 2 places') });
     expect(editSlides(FILES, [{ old: '', new: 'x' }])).toEqual({ ok: false, reason: 'Edit 1 has no old text.' });
     expect(editSlides(FILES, [])).toEqual({ ok: false, reason: 'No edits were given.' });

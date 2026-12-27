@@ -22,12 +22,21 @@ jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true
   multiSet: jest.fn(async () => undefined),
   multiRemove: jest.fn(async () => undefined),
   getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
 }}));
 
 const projects = JSON.stringify({ state: { projects: [{ id: 'therapy', name: 'Therapy' }] }, version: 0 });
 const backup = (items: Record<string, string>) => JSON.stringify({ format: 'OffGridAtlasBackup', version: 1, items });
 
 describe('backup restore test (Check backup)', () => {
+  beforeEach(() => {
+    mockArchive = '';
+    const { useAutomaticBackup } = require('../../../src/atlasTools/automaticBackup');
+    useAutomaticBackup.setState({ lastSuccess: 0, lastVerifiedRestore: 0, lastError: '', lastName: '' });
+    jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+  });
+  afterEach(() => { jest.restoreAllMocks(); });
+
   it('passes a good backup and says the parts open in a scratch copy', async () => {
     mockArchive = backup({ 'local-llm-project-storage': projects, 'atlas-topics': JSON.stringify({ state: { courses: [{}] } }) });
     const report = await checkBackup();
@@ -45,5 +54,19 @@ describe('backup restore test (Check backup)', () => {
   it('says clearly when the whole file is not a readable backup', async () => {
     mockArchive = '{"format": "OffGridAtlasBackup", "version": 1, "items": {';
     await expect(checkBackup()).rejects.toThrow('This file is damaged: it is not a readable Atlantis backup.');
+  });
+
+  it('records a passing restore test separately, and a failed check does not move either timestamp', async () => {
+    const { useAutomaticBackup } = require('../../../src/atlasTools/automaticBackup');
+    useAutomaticBackup.setState({ lastSuccess: 1_700_000_000_000, lastVerifiedRestore: 0, lastError: '' });
+    mockArchive = backup({ 'local-llm-project-storage': projects });
+    await checkBackup();
+    expect(useAutomaticBackup.getState().lastVerifiedRestore).toBe(1_800_000_000_000);
+    expect(useAutomaticBackup.getState().lastSuccess).toBe(1_700_000_000_000);
+
+    mockArchive = backup({ 'local-llm-project-storage': '{not json' });
+    await checkBackup();
+    expect(useAutomaticBackup.getState().lastVerifiedRestore).toBe(1_800_000_000_000);
+    expect(useAutomaticBackup.getState().lastSuccess).toBe(1_700_000_000_000);
   });
 });

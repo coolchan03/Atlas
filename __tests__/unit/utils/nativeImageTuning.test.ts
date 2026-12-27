@@ -63,4 +63,15 @@ describe('SDXL tuning without altering tuned mobile image models', () => {
     expect(getImageSizeSlider(sdxl)).toMatchObject({ min: 512, max: 1024 });
     expect(getImageSizeSlider(mnn)).toMatchObject({ min: 256, max: 512 });
   });
+
+  it('tunes QNN SDXL models to 1024px and 28 steps, but leaves QNN SD 1.5 alone', () => {
+    const qnnSdxl = { backend: 'qnn' as const, nativeImageFamily: 'sdxl' as const };
+    const qnnSd15 = { backend: 'qnn' as const, nativeImageFamily: 'sd15' as const };
+    const settings = { imageSteps: 8, imageWidth: 256, imageHeight: 256 };
+    expect(isDirectSDXL(qnnSdxl)).toBe(false);
+    expect(getImageTuning(qnnSdxl, settings)).toEqual({ steps: 28, width: 1024, height: 1024 });
+    expect(getImageTuning(qnnSd15, settings)).toEqual({ steps: 8, width: 256, height: 256 });
+    expect(getImageSizeSlider(qnnSdxl)).toMatchObject({ min: 512, max: 1024 });
+    expect(getImageSizeSlider(qnnSd15)).toMatchObject({ min: 256, max: 512 });
+  });
 });

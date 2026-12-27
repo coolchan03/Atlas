@@ -35,6 +35,8 @@ const LINES: Record<string, Lines> = {
   browse_type: { now: () => 'Typing into a field on the page', done: () => 'Typed into a field' },
   read_file: { now: (a) => `Reading ${fileName(a.path)}`, done: (a) => `Read ${fileName(a.path)}` },
   write_file: { now: (a) => `Writing ${fileName(a.path)}`, done: (a) => `Wrote ${fileName(a.path)}` },
+  create_web_page: { now: (a) => `Building the web page${quoted(a.name)}`, done: (a) => `Built the web page${quoted(a.name)}` },
+  check_page: { now: () => 'Checking the web page', done: () => 'Checked the web page' },
   list_files: { now: (a) => `Looking at the files in ${named(a.path ?? a.folder, 'the folder')}`, done: () => 'Listed the files' },
   open_file: { now: (a) => `Opening ${fileName(a.path)}`, done: (a) => `Opened ${fileName(a.path)}` },
   manage_document: { now: (a) => `${String(a.action ?? 'Working with')} ${fileName(a.path ?? a.title ?? 'document')}`, done: (a) => `${String(a.action ?? 'Finished')} ${fileName(a.path ?? a.title ?? 'document')}` },

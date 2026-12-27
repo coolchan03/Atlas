@@ -35,7 +35,7 @@ const createStatsStyles = (colors: ThemeColors) => ({
   statsValue: {
     ...TYPOGRAPHY.meta,
     color: colors.primary,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
   },
   statsSeparator: {
     ...TYPOGRAPHY.meta,
@@ -201,7 +201,7 @@ const createModelPickerStyles = (colors: ThemeColors) => ({
   },
   modelPickerValue: {
     ...TYPOGRAPHY.bodySmall,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     color: colors.text,
   },
   modelPickerList: {

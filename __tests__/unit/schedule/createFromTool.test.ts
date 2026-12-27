@@ -33,6 +33,12 @@ describe('making a scheduled task from what you say', () => {
     expect(createScheduledTask({ time: '9:00', repeat: 'daily' })).toMatch(/what the task should do/);
     expect(useSchedule.getState().tasks).toHaveLength(0);
   });
+  it('saves a daily lead check with its kind, area and project', () => {
+    const said = createScheduledTask({ kind: 'leads', task: 'bookkeeping for trades', lead_kind: 'clients', area: 'leeds', project_id: 'p1', time: '08:00', repeat: 'daily' });
+    expect(said).toMatch(/lead/i);
+    expect(useSchedule.getState().tasks[0]).toMatchObject({ kind: 'leads', prompt: 'bookkeeping for trades', lead: { kind: 'clients', area: 'leeds', projectId: 'p1' } });
+    expect(createScheduledTask({ kind: 'leads', time: '08:00', repeat: 'daily' })).toMatch(/what the task should do/);
+  });
   it('a one-time task is set for the next time that clock reading comes round', () => {
     const now = new Date(2026, 10, 4, 9, 0).getTime();
     createScheduledTask({ task: 'Call the bank', time: '8am', repeat: 'once' }, now);

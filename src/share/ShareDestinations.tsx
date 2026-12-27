@@ -8,6 +8,7 @@ import {documentService} from '../services/documentService';
 import {MAX_REVISION_CHARS} from '../artifacts/model';
 import {checkedSharedText,MAX_SHARED_TOPIC,MAX_SHARED_WORKFLOW} from './boundedText';
 import {sharedKind,sharedName} from './sharedFile';
+import { FONT_SIZE } from '../constants';
 
 export function ShareDestinations({text,file}:{text:string;file?:SharedFile}) {
   const {colors}=useTheme();
@@ -53,4 +54,4 @@ function Destination({label,icon,id,disabled,press}:{label:string;icon:string;id
     <Icon name={icon} size={18} color={colors.primary}/><Text style={[s.label,{color:colors.text}]}>{label}</Text>
   </TouchableOpacity>;
 }
-const s=StyleSheet.create({list:{gap:10},row:{borderWidth:1,borderRadius:10,padding:14,flexDirection:'row',alignItems:'center',gap:12},label:{fontSize:15,flex:1}});
+const s=StyleSheet.create({list:{gap:10},row:{borderWidth:1,borderRadius:10,padding:14,flexDirection:'row',alignItems:'center',gap:12},label:{fontSize: FONT_SIZE.bodyLarge,flex:1}});

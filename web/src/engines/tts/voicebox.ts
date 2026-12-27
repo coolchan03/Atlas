@@ -5,7 +5,15 @@ import { clearestPart, decodeWav, encodeWav } from './voiceReference';
 import type { Chunk } from './pcmPlayer';
 
 type Reply = { status?: number; json?: unknown; base64?: string; type?: string; __err?: { message: string } };
-type VoiceHost = { start: (r: Record<string, unknown>) => Promise<{ port?: number; __err?: { message: string } }>; request: (r: Record<string, unknown>) => Promise<Reply>; stop: () => Promise<boolean> };
+type VoiceHost = {
+  start: (r: Record<string, unknown>) => Promise<{ port?: number; __err?: { message: string } }>;
+  request: (r: Record<string, unknown>) => Promise<Reply>;
+  stop: () => Promise<boolean>;
+  install?: () => Promise<VoiceboxStatus | { __err?: { message: string } }>;
+  status?: () => Promise<VoiceboxStatus>;
+};
+
+export type VoiceboxStatus = { installed: boolean; running: boolean; installing: boolean; log: string[] };
 
 const host = (): VoiceHost | undefined => (globalThis as { atlasHost?: { voice?: VoiceHost } }).atlasHost?.voice;
 
@@ -21,8 +29,26 @@ function must(reply: Reply, what: string): Reply {
   return reply;
 }
 
-/** Starts the voice server from the program the person chose in Settings. */
-export async function startVoicebox(opts: { command: string; args?: string[]; dataDir?: string }): Promise<void> {
+/** Where the voice server is: set up, running, or still being downloaded. */
+export async function voiceboxStatus(): Promise<VoiceboxStatus> {
+  const h = host();
+  if (!h) return { installed: false, running: false, installing: false, log: [] };
+  if (!h.status) return { installed: true, running: false, installing: false, log: [] };
+  return h.status();
+}
+
+/** Downloads and prepares the voice server once into the Atlas data folder. */
+export async function installVoicebox(): Promise<VoiceboxStatus> {
+  const h = host();
+  if (!h) throw new Error('The voice lab needs the Windows app.');
+  if (!h.install) throw new Error('This build cannot set up the voice server. Update Atlantis first.');
+  const r = await h.install();
+  if (r && (r as { __err?: { message: string } }).__err) throw new Error((r as { __err: { message: string } }).__err.message);
+  return voiceboxStatus();
+}
+
+/** Starts the voice server: the one set up in the data folder, or a program the person chose in Settings. */
+export async function startVoicebox(opts: { command?: string; args?: string[]; dataDir?: string } = {}): Promise<void> {
   const h = host();
   if (!h) throw new Error('The voice lab needs the Windows app.');
   const r = await h.start({ ...opts, enabled: true });

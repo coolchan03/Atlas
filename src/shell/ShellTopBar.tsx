@@ -1,6 +1,7 @@
 /**
- * The phone top bar: the Atlantis mark, the place you are in (a project or page), the active agent under it,
- * the emergency shortcut and up to two actions of the page. Tablets and Windows use the rail or sidebar instead.
+ * The phone top bar: the Atlantis mark, the place you are in (a project or page), an optional subtitle the page chooses,
+ * the emergency shortcut and the page's actions. It does not show the active agent: an agent picked in one chat is not a
+ * mode for every page. Tablets and Windows use the rail or sidebar instead.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -9,38 +10,52 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import { AtlantisMark } from '../design/AtlantisMark';
-import { useAgentStore } from '../stores/agentStore';
+import { aeroGlass } from '../theme/themeMood';
 import { EmergencyShortcut } from './EmergencyShortcut';
 
 interface Props {
   /** The place: a project's name, or the page's name. Defaults to Atlantis. */
   title?: string;
-  /** Under the title. Defaults to the active agent's name, if one is on. */
+  /** Under the title, when the page has something to add. No default. */
   subtitle?: string;
-  /** Up to two page actions, already sized to a 48dp target. */
+  /** Up to two page actions, already sized to a touch target. */
   actions?: React.ReactNode;
   /** Pass false where the page itself is the emergency page. */
   emergency?: boolean;
   safeTop?: boolean;
+  /** Show the app name Atlantis before the page name on the same row (the main phone pages). */
+  brand?: boolean;
+  /** Long press on the page name, such as the long press that opens locked chats. */
+  onTitleLongPress?: () => void;
 }
 
-export const ShellTopBar: React.FC<Props> = ({ title = 'Atlantis', subtitle, actions, emergency = true, safeTop = true }) => {
-  const { colors } = useTheme();
+export const ShellTopBar: React.FC<Props> = ({ title, subtitle, actions, emergency = true, safeTop = true, brand = false, onTitleLongPress }) => {
+  const { colors, mood } = useTheme();
   const insets = useSafeAreaInsets();
-  const agentName = useAgentStore((s) => s.agents.find((a) => a.id === s.activeAgentId)?.name);
-  const sub = subtitle ?? agentName;
+  const sub = subtitle;
   const frame = { paddingTop: safeTop ? insets.top : 0, backgroundColor: colors.surface, borderBottomColor: colors.border };
+  const glass = aeroGlass(colors, mood);
   return (
     <View
       testID="shell-top-bar"
       accessibilityRole="header"
-      style={[styles.bar, frame]}
+      style={[styles.bar, frame, glass.style]}
+      {...(glass.dataSet ? { dataSet: glass.dataSet } as object : {})}
     >
       <AtlantisMark size={SIZES.icon.lg} color={colors.text} accessibilityLabel="" />
-      <View style={styles.place}>
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
-        {sub ? <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>{sub}</Text> : null}
-      </View>
+      {brand ? (
+        <View style={styles.inline}>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>Atlantis</Text>
+          {title ? (
+            <Text style={[styles.page, { color: colors.textSecondary }]} numberOfLines={1} onLongPress={onTitleLongPress}>{title}</Text>
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.place}>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title || 'Atlantis'}</Text>
+          {sub ? <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>{sub}</Text> : null}
+        </View>
+      )}
       {actions}
       {emergency ? <EmergencyShortcut /> : null}
     </View>
@@ -50,6 +65,8 @@ export const ShellTopBar: React.FC<Props> = ({ title = 'Atlantis', subtitle, act
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: SIZES.topBar, paddingHorizontal: SPACING.md, borderBottomWidth: StyleSheet.hairlineWidth },
   place: { flex: 1, minWidth: 0 },
+  inline: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: SPACING.xs },
   title: { ...TYPOGRAPHY.h3 },
+  page: { ...TYPOGRAPHY.body, flexShrink: 1 },
   sub: { ...TYPOGRAPHY.metaSmall },
 });

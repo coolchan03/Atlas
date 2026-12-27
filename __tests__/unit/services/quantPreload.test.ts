@@ -5,9 +5,9 @@
 import { cpuOnlyQuantOf, cacheBasisBytes } from '../../../src/services/cpuOnlyQuants';
 import { planLoad, __resetLoadGuardForTests } from '../../../src/services/loadGuard';
 
-const GPU_OK = ['Q2_K', 'Q3_K_S', 'Q3_K_M', 'Q4_0', 'Q4_K_S', 'Q4_K_M', 'Q5_0', 'Q5_K_M', 'Q6_K', 'Q8_0',
+const GPU_OK = ['Q1_0', 'Q2_0', 'NVFP4', 'F8_E4M3', 'Q2_K', 'Q3_K_S', 'Q3_K_M', 'Q4_0', 'Q4_K_S', 'Q4_K_M', 'Q5_0', 'Q5_K_M', 'Q6_K', 'Q8_0',
   'IQ1_S', 'IQ1_M', 'IQ2_XXS', 'IQ2_XS', 'IQ2_M', 'IQ3_XXS', 'IQ3_M', 'IQ4_XS', 'IQ4_NL', 'TQ1_0', 'TQ2_0', 'F16', 'BF16'];
-const CPU_ONLY = ['Q1_0', 'PQ1_0', 'PTQ1_0', 'Q2_0', 'PQ2_0'];
+const CPU_ONLY = ['PQ1_0', 'PTQ1_0', 'PQ2_0'];
 const GB = 1024 ** 3;
 
 beforeEach(() => __resetLoadGuardForTests());

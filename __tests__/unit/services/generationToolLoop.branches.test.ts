@@ -340,6 +340,40 @@ describe('runToolLoop — LiteRT loop branches', () => {
     expect(ctx.onFinalResponse).toHaveBeenCalledWith('recovered answer');
   });
 
+  it('gives a LiteRT tool call the last user message, so an implicit request needs no prompt', async () => {
+    useToolApprovals.getState().allowForChat('conv-1', 'web_search');
+    mockedLiteRT.generateRaw.mockImplementation(async (_t: any, _m: any, handlers: any) => {
+      await handlers.onToolCall('web_search', { query: 'cats' });
+      return 'done';
+    });
+    const ctx = createContext({ messages: [makeMessage({ role: 'user', content: 'find cats' })] });
+    await runToolLoop(ctx);
+    expect(mockExecuteToolCall).toHaveBeenCalledWith(expect.objectContaining({ context: expect.objectContaining({ userMessage: 'find cats' }) }));
+  });
+
+  it('fills an empty web_search query with the person\'s message for a LiteRT tool call', async () => {
+    useToolApprovals.getState().allowForChat('conv-1', 'web_search');
+    mockedLiteRT.generateRaw.mockImplementation(async (_t: any, _m: any, handlers: any) => {
+      await handlers.onToolCall('web_search', {});
+      return 'done';
+    });
+    const ctx = createContext({ messages: [makeMessage({ role: 'user', content: 'find cats' })] });
+    await runToolLoop(ctx);
+    expect(mockExecuteToolCall).toHaveBeenCalledWith(expect.objectContaining({ name: 'web_search', arguments: expect.objectContaining({ query: 'find cats' }) }));
+  });
+
+  it('refuses an unknown tool name from a LiteRT tool call without running it or asking', async () => {
+    mockedLiteRT.generateRaw.mockImplementation(async (_t: any, _m: any, handlers: any) => {
+      await handlers.onToolCall('made_up_tool', { x: 1 });
+      return 'done';
+    });
+    const ctx = createContext({ messages: [makeMessage({ role: 'user', content: 'do it' })] });
+    await runToolLoop(ctx);
+    expect(mockExecuteToolCall).not.toHaveBeenCalled();
+    const toolMessages = mockAddMessage.mock.calls.map((c) => c[1]).filter((m: any) => m?.role === 'tool');
+    expect(toolMessages.some((m: any) => /does not exist/.test(String(m.content)))).toBe(true);
+  });
+
   it('rethrows a non-parse error without retrying (line 427 negative branch)', async () => {
     mockedLiteRT.generateRaw.mockRejectedValue(new Error('out of memory'));
 

@@ -13,6 +13,28 @@ const STATUS_LABEL: Record<ToolAuditEntry['status'], string> = {
   error: 'failed',
   refused: 'refused',
 };
+const APPROVAL_LABEL: Record<NonNullable<ToolAuditEntry['approval']>, string> = {
+  'not-needed': 'no approval needed',
+  'policy-allowed': 'allowed by an existing rule',
+  'person-approved': 'approved by you',
+  'person-denied': 'you declined',
+  refused: 'refused before asking',
+};
+const VERIFY_LABEL: Record<NonNullable<ToolAuditEntry['verification']>, string> = {
+  'not-applicable': 'nothing to check',
+  unverified: 'not checked',
+  verified: 'checked',
+  failed: 'failed',
+};
+
+/** The one-line decision part of an entry: approval, whether it ran, and the check state. */
+function decisionLine(entry: ToolAuditEntry): string {
+  const parts: string[] = [];
+  if (entry.approval) parts.push(`Approval: ${APPROVAL_LABEL[entry.approval] ?? entry.approval}`);
+  if (entry.executed !== undefined) parts.push(entry.executed ? 'Ran: yes' : 'Ran: no');
+  if (entry.verification) parts.push(`Check: ${VERIFY_LABEL[entry.verification] ?? entry.verification}`);
+  return parts.join(' · ');
+}
 
 /** Persisted tool calls on this phone, newest first. Session-only calls stay out of the global history. */
 export const ToolAuditScreen: React.FC = () => {
@@ -32,7 +54,12 @@ export const ToolAuditScreen: React.FC = () => {
             <Text style={[styles.meta, { color: colors.textSecondary }]}>
               {`${STATUS_LABEL[entry.status]} · ${entry.risk} · ${new Date(entry.at).toLocaleString()} · ${entry.durationMs} ms`}
             </Text>
+            {decisionLine(entry) ? <Text style={[styles.meta, { color: colors.textSecondary }]}>{decisionLine(entry)}</Text> : null}
+            {entry.proposedAction ? <Text style={[styles.body, { color: colors.text }]}>{`Proposed: ${entry.proposedAction}`}</Text> : null}
             {entry.inputSummary ? <Text style={[styles.body, { color: colors.text }]}>{entry.inputSummary}</Text> : null}
+            {entry.outputSummary ? <Text style={[styles.meta, { color: colors.textSecondary }]}>{`Output: ${entry.outputSummary}`}</Text> : null}
+            {entry.changedResources?.length ? <Text style={[styles.meta, { color: colors.textSecondary }]}>{`Resources named: ${entry.changedResources.join(', ')}`}</Text> : null}
+            {entry.verificationNote ? <Text style={[styles.meta, { color: colors.textSecondary }]}>{`Verification: ${entry.verificationNote}`}</Text> : null}
           </View>
         ))}
       </ScrollView>

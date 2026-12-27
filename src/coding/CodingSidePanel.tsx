@@ -11,6 +11,7 @@ import { useTheme } from '../theme';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { useCodingTaskLists, type CodingStep } from './codingTaskList';
 import { LiveShellCard } from './LiveShellCard';
+import { ShellyArt } from '../assistant/ShellyArt';
 
 const ICON: Record<CodingStep['state'], string> = { todo: 'circle', doing: 'arrow-right-circle', done: 'check-circle' };
 /** Wider than this, a coding chat gets the side panel. */
@@ -25,7 +26,12 @@ export function useCodingPanel(isCodingChat: boolean): boolean {
 const CodingSteps: React.FC<{ chatId: string | null | undefined }> = ({ chatId }) => {
   const { colors } = useTheme();
   const steps = useCodingTaskLists((s) => (chatId ? s.lists[chatId]?.steps : undefined)) ?? [];
-  if (!steps.length) return <Text style={[styles.meta, { color: colors.textMuted }]}>The task list shows here once a coding job starts.</Text>;
+  if (!steps.length) return (
+    <View style={styles.empty}>
+      <ShellyArt size={104} variant="coding" testID="shelly-coding-art" />
+      <Text style={[styles.meta, { color: colors.textMuted }]}>The task list shows here once a coding job starts.</Text>
+    </View>
+  );
   const done = steps.filter((s) => s.state === 'done').length;
   return (
     <View style={styles.steps} testID="coding-panel-steps">
@@ -67,4 +73,5 @@ const styles = StyleSheet.create({
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
   text: { ...TYPOGRAPHY.bodySmall, flex: 1 },
   meta: { ...TYPOGRAPHY.meta },
+  empty: { alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.md },
 });

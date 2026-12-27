@@ -11,6 +11,7 @@ import { docxParts, DOCUMENT_LOOKS, type DocumentStyle } from '../services/docxE
 import { pptxParts } from '../services/presentationExport';
 import { cleanPresentationSlides, PRESENTATION_TEMPLATES, SLIDE_LAYOUTS, type PresentationSlide, type SlideLayout } from '../services/presentationTemplates';
 import { cellXml } from './sheetXml';
+import { saveFileCheckpoint } from '../services/checkpoints/fileCheckpoints';
 
 type Parts = Record<string, string>;
 export type CellValue = string | number;
@@ -89,10 +90,13 @@ export function readSlides(raw: unknown): PresentationSlide[] {
 }
 
 /** Packs the parts into a file at `target`, asking first if a file is there already. Returns what to tell the person. */
-async function save(target: string, parts: Parts, what: string): Promise<string> {
+async function save(target: string, parts: Parts, meta: { what: string; conversationId?: string }): Promise<string> {
+  const { what, conversationId } = meta;
   if (await RNFS.exists(target)) {
     const ok = await confirm('Replace file?', `${target}\n\nA new ${what} would take its place.`, 'Replace');
     if (!ok) return 'The person said no, or did not answer in time. Nothing was saved.';
+    // Replacing an existing file keeps a checkpoint of its current text, like every other file write.
+    await saveFileCheckpoint(target, { note: 'Before replace', ...(conversationId ? { conversationId } : {}) });
   }
   const temp = `${RNFS.CachesDirectoryPath}/office-new-${Date.now()}`;
   const built = `${temp}.zip`;
@@ -119,22 +123,22 @@ async function targetFor(args: Record<string, unknown>, ext: string): Promise<st
   return resolvePath(new RegExp(`\\.${ext}$`, 'i').test(given) ? given : `${given}.${ext}`);
 }
 
-export async function runOfficeCreateTool(name: string, args: Record<string, unknown>): Promise<string> {
+export async function runOfficeCreateTool(name: string, args: Record<string, unknown>, conversationId?: string): Promise<string> {
   if (name === 'create_spreadsheet') {
     const sheets = readSheets(args);
     if (!sheets.length) return 'Nothing was made. Give at least one row of cells.';
-    return save(await targetFor(args, 'xlsx'), xlsxParts(sheets, args.header !== false), 'Excel workbook');
+    return save(await targetFor(args, 'xlsx'), xlsxParts(sheets, args.header !== false), { what: 'Excel workbook', conversationId });
   }
   if (name === 'create_presentation') {
     const slides = readSlides(args.slides);
     if (!slides.length) return 'Nothing was made. Give at least one slide with a title or points.';
     const look = PRESENTATION_TEMPLATES.find((t) => t.id === args.style) ?? PRESENTATION_TEMPLATES[0];
-    return save(await targetFor(args, 'pptx'), pptxParts(slides, look), `PowerPoint deck of ${slides.length} slide${slides.length === 1 ? '' : 's'}`);
+    return save(await targetFor(args, 'pptx'), pptxParts(slides, look), { what: `PowerPoint deck of ${slides.length} slide${slides.length === 1 ? '' : 's'}`, conversationId });
   }
   const content = typeof args.content === 'string' ? args.content : '';
   if (!content.trim()) return 'Nothing was made. Give the document text in Markdown.';
   const style = (Object.keys(DOCUMENT_LOOKS) as DocumentStyle[]).includes(args.style as DocumentStyle) ? args.style as DocumentStyle : 'professional';
-  return save(await targetFor(args, 'docx'), docxParts(String(args.title ?? ''), content, style), 'Word document');
+  return save(await targetFor(args, 'docx'), docxParts(String(args.title ?? ''), content, style), { what: 'Word document', conversationId });
 }
 
 export const OFFICE_CREATE_TOOL_SPECS: ToolDefinition[] = [

@@ -7,11 +7,11 @@ export type SearchKind = 'screen' | 'setting' | 'chat' | 'project' | 'model' | '
 export interface SearchHit { kind: SearchKind; id: string; title: string; detail?: string; route: string; params?: object; icon: string; score: number }
 
 import type {RootStackParamList} from '../navigation/types';
-import { shownOnly } from '../platform/featureSupport';
+import { currentTarget, shownOnly, type BuildTarget } from '../platform/featureSupport';
 import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
-type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram' | 'PhoneDocuments';
+type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'Telegram' | 'Channels' | 'PhoneDocuments' | 'WidgetStudio' | 'CodeWorkspace' | 'WorkCenter' | 'Hooks' | 'MemoryProvider' | 'BackupServers' | 'FolderHelper' | 'SandboxBackend' | 'SshHosts' | 'LocalApi' | 'LearningMemory' | 'KnowledgeLibrary' | 'FilesFolders' | 'DocumentsData' | 'ConnectionsAutomation' | 'Learn' | 'AndroidAgentMode' | 'SyncConflict' | 'UsageDetails' | 'VisualNovel' | 'HypothesisLab' | 'ModelCompare' | 'ExamMaterials' | 'MarketResearchStarter';
 interface Destination { title: string; route: keyof RootStackParamList | RegisteredRoute; params?: object; icon: string; keywords: string }
 
 /** Screens and settings pages, with the words people use for them. */
@@ -24,24 +24,47 @@ const DESTINATIONS: Destination[] = [
   { title: 'Recorder', route: 'Recorder', icon: 'mic', keywords: 'record meeting transcript speakers audio' },
   { title: 'Appearance & AI style', route: 'Appearance', icon: 'sliders', keywords: 'theme dark mode light font text size color accent chat layout bubbles bottom bar tabs answer length tone' },
   { title: 'Storage', route: 'StorageSettings', icon: 'hard-drive', keywords: 'space delete files cache free models disk' },
+  { title: 'Sync conflicts', route: 'SyncConflict', icon: 'git-merge', keywords: 'sync conflicts keep both duplicate merge forked copy versions two devices nearby backup resolve conflict storage compare diff conflict resolution mini app side by side keep local keep remote defer restore dismiss receipt' },
+  { title: 'Learning & memory', route: 'LearningMemory', icon: 'book-open', keywords: 'learning memory history teach the ai what the assistant learned hub' },
+  { title: 'Knowledge & library', route: 'KnowledgeLibrary', icon: 'book-open', keywords: 'knowledge base offline library books wikipedia hub' },
+  { title: 'Knowledge base', route: 'KnowledgeLibrary', params: { tab: 'knowledge' }, icon: 'book-open', keywords: 'documents pdf notes ask my files practice questions' },
+  { title: 'Offline library', route: 'KnowledgeLibrary', params: { tab: 'library' }, icon: 'book-open', keywords: 'wikipedia zim kiwix books packs offline reference emergency knowledge download' },
+  { title: 'Files & folders', route: 'FilesFolders', icon: 'folder', keywords: 'files helper folder helper files and folders hub' },
+  { title: 'Folder helper', route: 'FilesFolders', params: { tab: 'folders' }, icon: 'folder', keywords: 'folder files organize organise tidy clean up sort downloads desktop ask about my files computer documents duplicates move' },
+  { title: 'Folder helper workspace', route: 'FolderHelper', icon: 'folder', keywords: 'folder helper workspace files organize clean up sort desktop' },
+  { title: 'Teach sessions list', route: 'TeachList', icon: 'book', keywords: 'teach ai sessions list training subjects' },
+  { title: 'Learning history', route: 'Learning', icon: 'book-open', keywords: 'learning history progress teach training' },
+  { title: 'Knowledge workspace', route: 'Knowledge', icon: 'book-open', keywords: 'knowledge base documents wiki study' },
+  { title: 'Offline library files', route: 'OfflineLibrary', icon: 'book-open', keywords: 'offline library wikipedia zim files download reference' },
+  { title: 'Documents & data', route: 'DocumentsData', icon: 'file-text', keywords: 'documents document editor write edit word powerpoint slides pptx presentation deck csv spreadsheet versions presentations pdf form fill database sqlite tables query browser workspace hub' },
+  { title: 'Documents workspace', route: 'DocumentsWorkspace', icon: 'file-text', keywords: 'documents workspace editor previews forms slides csv pdf' },
+  { title: 'Backup servers (full screen)', route: 'BackupServers', icon: 'server', keywords: 'backup servers remote failover sync storage' },
+  { title: 'Connections & automation', route: 'ConnectionsAutomation', icon: 'plug', keywords: 'connections automation mcp servers apis hooks free key oauth local hub' },
+  { title: 'Learn', route: 'Learn', icon: 'book', keywords: 'learn hub study planner exam prep tutor practice languages travel phrases courses' },
+  { title: 'Android agent mode', route: 'AndroidAgentMode', icon: 'smartphone', keywords: 'android agent mode background job progress checkpoint stop resume doze notification handoff' },
+  { title: 'Show AI usage details', route: 'UsageDetails', icon: 'eye', keywords: 'usage details tokens speed tok/s reply time backend gpu npu probes context diagnostics performance show generation details' },
+  { title: 'Story lessons', route: 'VisualNovel', icon: 'book-open', keywords: 'story lessons visual novel learning mode jake maya professor owl shelly tutor practice questions review' },
+  { title: 'Hypothesis Lab', route: 'HypothesisLab', icon: 'trending-up', keywords: 'hypothesis lab market research backtest walk-forward paper trading macro valuation prediction baseline csv research protocol' },
+  { title: 'Compare models', route: 'ModelCompare', icon: 'columns', keywords: 'compare models side by side local model speed ram compatibility check manual fixtures' },
+  { title: 'Exam materials', route: 'ExamMaterials', icon: 'file-text', keywords: 'exam materials study sources openstax ocw libretexts public domain open license citations practice planner cpa prep' },
+  { title: 'Market Research starter', route: 'MarketResearchStarter', icon: 'trending-up', keywords: 'market research starter project template hide restore research protocol hypothesis lab' },
   { title: 'Security & PIN', route: 'SecuritySettings', icon: 'lock', keywords: 'pin lock password protect biometric fingerprint private' },
   { title: 'Text generation settings', route: 'ModelSettings', icon: 'cpu', keywords: 'threads gpu cpu context temperature speed backend vulkan opencl npu flash attention warm up' },
   { title: 'Remote servers', route: 'RemoteServers', icon: 'server', keywords: 'ollama lm studio openai api key server network' },
   { title: 'Device info', route: 'DeviceInfo', icon: 'smartphone', keywords: 'ram memory phone specs hardware battery' },
   { title: 'Downloads', route: 'DownloadManager', icon: 'download', keywords: 'download progress models queue' },
   { title: 'My models', route: 'MyModels', icon: 'layers', keywords: 'downloaded models speed test delete' },
+  { title: 'Models hub', route: 'ModelHub', icon: 'box', keywords: 'models download model use ollama install switch local remote providers backup servers performance find model manage' },
   { title: 'Image gallery', route: 'Gallery', icon: 'image', keywords: 'pictures generated images photos' },
-  { title: 'Presentations', route: 'Presentations', icon: 'monitor', keywords: 'slides powerpoint pptx pdf deck' },
   { title: 'Maps', route: 'Maps', icon: 'map', keywords: 'offline map places navigation' },
   { title: 'Read aloud', route: 'ReadAloud', icon: 'volume-2', keywords: 'text to speech tts read document pdf speak voice listen' },
   { title: 'Music studio', route: 'MusicStudio', icon: 'music', keywords: 'compose instrumental background music tune' },
   { title: 'Compass', route: 'Compass', icon: 'compass', keywords: 'direction north sensor' },
   { title: 'Emergency mode', route: 'Emergency', icon: 'alert-triangle', keywords: 'sos survival first aid help flashlight' },
   { title: 'Offline feed', route: 'OfflineFeed', icon: 'rss', keywords: 'feed posts channels generated offline fiction model' },
-  { title: 'Coding rules', route: 'CodingRules', icon: 'code', keywords: 'coding rules memory project dependencies approve lockfile' },
+  { title: 'Code workspace', route: 'CodeWorkspace', icon: 'code', keywords: 'coding rules memory project dependencies approve lockfile code editor sandbox javascript playground terminal how to github guide steps commands push pull build apk publish site' },
   { title: 'Learning path', route: 'LearningPath', icon: 'map', keywords: 'learning path goal weeks plan checkpoints prerequisites study' },
   { title: 'Resume tools', route: 'ResumeTools', icon: 'file-text', keywords: 'resume cv review keywords job posting about me' },
-  { title: 'Offline library', route: 'OfflineLibrary', icon: 'book-open', keywords: 'wikipedia zim kiwix books packs offline reference emergency knowledge download' },
   { title: 'Survival manual', route: 'SurvivalManual', icon: 'life-buoy', keywords: 'first aid water shelter fire guide' },
   { title: 'Phrase trainer', route: 'Phrases', icon: 'globe', keywords: 'travel phrases translate' },
   { title: 'Ask a document', route: 'AskDocument', icon: 'file-text', keywords: 'pdf file question answer long document read summarise summarize contract report ask' },
@@ -50,6 +73,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Storm watch', route: 'StormWatch', icon: 'cloud-lightning', keywords: 'storm weather barometer pressure falling rain wind forecast hiking camping' },
   { title: 'Time capsule', route: 'TimeCapsule', icon: 'archive', keywords: 'letter future self seal open year later memory message to myself' },
   { title: 'Formula helper', route: 'Formula', icon: 'percent', keywords: 'spreadsheet excel sheets formula sum sumif average vlookup cells columns' },
+  { title: 'Statistics and regression', route: 'Statistics', icon: 'trending-up', keywords: 'statistics stats regression ols linear multivariate scatter correlation data analysis csv xlsx excel predict forecast residual outlier cross validation confidence interval' },
   { title: 'Ask my notes', route: 'AskNotes', icon: 'search', keywords: 'my notes journal chats recordings remember what did i say decide search memory personal wiki' },
   { title: 'Photo studio', route: 'PhotoStudio', icon: 'camera', keywords: 'photo picture camera narrator describe time machine past future sketch drawing paint image vision look' },
   { title: 'Roundtable', route: 'Roundtable', icon: 'message-circle', keywords: 'debate panel red team critique game master story tutor quiz roles argue discuss roleplay agents talk to each other' },
@@ -60,7 +84,6 @@ const DESTINATIONS: Destination[] = [
   { title: 'AI radio', route: 'Radio', icon: 'radio', keywords: 'radio station music songs poems genre playlist endless dj theme' },
   { title: 'Translator', route: 'Translator', icon: 'repeat', keywords: 'translate translation interpreter interpret conversation language camera sign menu speak' },
   { title: 'Learn a topic', route: 'Topics', icon: 'grid', keywords: 'lessons quiz exercises course study exam prep topic teach me' },
-  { title: 'Knowledge base', route: 'Knowledge', icon: 'book-open', keywords: 'documents pdf notes ask my files practice questions' },
   { title: 'Planner', route: 'Planner', icon: 'calendar', keywords: 'exam dates study schedule day by day plan' },
   { title: 'Multi-step helpers', route: 'Workflows', icon: 'list', keywords: 'helper workflow steps bank statement recipe split bill calculator reply writer' },
   { title: 'Scheduled tasks', route: 'Schedule', icon: 'clock', keywords: 'schedule remind later repeat daily task alarm automatic background messages outgoing incoming overnight while i sleep night coding loop mini app book prototype' },
@@ -68,7 +91,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Sensors', route: 'Sensors', icon: 'cpu', keywords: 'gps pressure light motion accelerometer sensors phone' },
   { title: 'Tools', route: 'Tools', icon: 'tool', keywords: 'web search calculator tools enable' },
   { title: 'Task center', route: 'TaskCenter', icon: 'activity', keywords: 'running tasks download jobs status cancel' },
-  { title: 'Teach the AI', route: 'TeachList', icon: 'book', keywords: 'learning teach expert training subject' },
+  { title: 'Teach the AI', route: 'LearningMemory', params: { tab: 'teach' }, icon: 'book', keywords: 'learning teach expert training subject' },
   { title: 'Learning reliability', route: 'LearningReliability', icon: 'check-circle', keywords: 'mistakes evidence knowledge graph reviews accuracy' },
   { title: 'Artifacts', route: 'Artifacts', icon: 'folder', keywords: 'files documents export word markdown csv generated artifact' },
   { title: 'Backup and restore', route: 'Backup', icon: 'save', keywords: 'backup restore data transfer cloud scheduled encrypted password history import' },
@@ -76,13 +99,13 @@ const DESTINATIONS: Destination[] = [
   { title: 'Voice lab', route: 'VoiceLab', icon: 'mic', keywords: 'voice clone sample recording reference speaker neural expressive tts' },
   { title: 'Voice call settings', route: 'CallSetup', icon: 'phone', keywords: 'hands free call video camera microphone speech recognition interruption' },
   { title: 'AI background settings', route: 'BackgroundSettings', icon: 'activity', keywords: 'background model tasks download battery power performance routing' },
-  { title: 'Assistant access', route: 'AssistantAccess', icon: 'shield', keywords: 'permissions files notifications calendar contacts storage assistant' },
+  { title: 'Shelly access', route: 'AssistantAccess', icon: 'shield', keywords: 'permissions files notifications calendar contacts storage shelly assistant' },
   { title: 'Self check', route: 'SelfCheck', icon: 'check-circle', keywords: 'diagnostics troubleshoot test errors status model download problem' },
   { title: 'Drug reference', route: 'DrugReference', icon: 'heart', keywords: 'medicine medication drug label fda pharmacy prescribing' },
   { title: 'CPA exam preparation', route: 'CpaPrep', icon: 'book-open', keywords: 'accounting cpa exam regulation tax far reg tcp aud practice' },
   { title: 'Rubric and marking', route: 'Rubric', icon: 'check-square', keywords: 'grade essay marking feedback assignment assessment' },
   { title: 'Saved pins', route: 'Pins', icon: 'bookmark', keywords: 'pin bookmark save answer collection favourite' },
-  { title: 'AI learning history', route: 'Learning', icon: 'book', keywords: 'teach learning training history reports evidence past sessions' },
+  { title: 'AI learning history', route: 'LearningMemory', params: { tab: 'history' }, icon: 'book', keywords: 'teach learning training history reports evidence past sessions' },
   { title: 'Noise meter', route: 'NoiseMeter', icon: 'volume-2', keywords: 'sound decibel noise loudness microphone' },
   { title: 'Metal detector', route: 'MetalDetector', icon: 'compass', keywords: 'magnet magnetic field magnetometer metal sensor' },
   { title: 'Pedometer', route: 'Pedometer', icon: 'activity', keywords: 'steps walking step count exercise fitness sensor' },
@@ -99,22 +122,32 @@ const DESTINATIONS: Destination[] = [
   { title: 'Peer review', route: 'Roundtable', params: { formatId: 'peer-review' }, icon: 'users', keywords: 'paper peer review methods literature essay thesis research academic' },
   { title: 'Class from a document', route: 'Roundtable', params: { formatId: 'class' }, icon: 'users', keywords: 'class lesson teacher classmate quiz document learn study' },
   { title: 'My practice', route: 'MyPractice', icon: 'clipboard', keywords: 'clients consulting bookkeeping tax business practice deadlines invoice billable hours time tracking engagement letter proposal intake pricing rates setup ein ptin leads' },
-  { title: 'Folder helper', route: 'FolderHelper', icon: 'folder', keywords: 'folder files organize organise tidy clean up sort downloads desktop ask about my files computer documents duplicates move' },
+  { title: 'Sales outreach', route: 'Outreach', icon: 'send', keywords: 'sales outreach prospects cold email follow up pipeline leads approve draft mail opt out business' },
+  { title: 'Coding rules', route: 'CodingRules', icon: 'list', keywords: 'coding rules instructions code project style' },
+  { title: 'Code sandbox', route: 'CodeSandbox', icon: 'terminal', keywords: 'code sandbox run javascript typescript python playground test' },
+  { title: 'Presentations', route: 'Presentations', icon: 'monitor', keywords: 'slides presentation deck powerpoint pptx pdf export' },
+  { title: 'Canvas widget', route: 'CanvasWidget', icon: 'layers', keywords: 'widget canvas design shapes home screen' },
+  { title: 'PDF forms', route: 'PdfForms', icon: 'file-text', keywords: 'pdf forms fill fields fillable document' },
+  { title: 'MCP servers', route: 'McpServers', icon: 'server', keywords: 'mcp model context protocol servers tools connect external' },
+  { title: 'Help', route: 'Help', icon: 'help-circle', keywords: 'help how to guide tips support' },
   { title: 'Documents', route: 'PhoneDocuments', icon: 'file', keywords: 'documents files pdf forms ask a document project files knowledge base artifacts' },
   { title: 'Quick answer', route: 'QuickAnswer', icon: 'zap', keywords: 'quick answer what is who is how do i google search web fast short sources cite facts look up question' },
   { title: 'Look up a picture', route: 'LookUp', icon: 'crop', keywords: 'circle to search screenshot photo picture select copy text ocr lens identify what is this' },
-  { title: 'PDF forms', route: 'PdfForms', icon: 'file-text', keywords: 'pdf form fill fields fillable application save copy' },
   { title: 'Watchers', route: 'Watchers', icon: 'eye', keywords: 'watch monitor page changes github repo youtube channel earnings competitor news alerts' },
   { title: 'Game sheets and dice', route: 'GameSheets', icon: 'hexagon', keywords: 'dnd dungeons dragons tabletop rpg character sheet dice roll game master gm text adventure' },
-  { title: 'Make a widget', route: 'CanvasWidget', icon: 'layers', keywords: 'canvas widget designer make build kwgt home screen design layers shapes progress ring weather battery clock tap action launcher uv playlist shuffle news starter music notifications tasker' },
-  { title: 'Widget designer', route: 'WidgetDesigner', icon: 'layout', keywords: 'widget home screen simple colors background launcher' },
+  { title: 'Widgets', route: 'WidgetStudio', icon: 'layers', keywords: 'widget designer canvas make build kwgt home screen design layers shapes colors background progress ring weather battery clock tap action launcher uv playlist shuffle news starter music notifications tasker' },
   { title: 'People, projects and places', route: 'Ontology', icon: 'share-2', keywords: 'ontology map graph entities people projects places links relationships knowledge' },
   { title: 'People', route: 'People', icon: 'users', keywords: 'crm contacts keep in touch friends follow up birthday reminders relationships' },
   { title: 'Literature review', route: 'LiteratureReview', icon: 'book', keywords: 'papers literature review research citations sources compare table academic' },
-  { title: 'How-to steps in GitHub', route: 'GitHub', params: { howTo: true }, icon: 'help-circle', keywords: 'how to guide steps commands push pull build apk windows publish site' },
-  { title: 'Code sandbox', route: 'CodeSandbox', icon: 'terminal', keywords: 'javascript run code playground sandbox script' },
-  { title: 'Database browser', route: 'Database', icon: 'database', keywords: 'sqlite database tables sql query db file' },
   { title: 'Telegram', route: 'Telegram', icon: 'send', keywords: 'telegram phone message remote approve approvals whatsapp signal bot chat from phone away' },
+  { title: 'Chat channels', route: 'Channels', icon: 'message-square', keywords: 'discord slack whatsapp signal channels bridge bot message from phone away' },
+  { title: 'Hooks', route: 'Hooks', icon: 'anchor', keywords: 'hooks pre_tool_call post_tool_call session_start session_end shell command lifecycle hermes' },
+  { title: 'Memory provider', route: 'MemoryProvider', icon: 'cloud', keywords: 'memory mem0 supermemory custom provider external facts recall remember api key' },
+  { title: 'Failover servers and API keys', route: 'ModelHub', params: { tab: 'backup' }, icon: 'repeat', keywords: 'backup fallback provider servers key pool rotate api keys remote rotation' },
+  { title: 'Code sandbox', route: 'SandboxBackend', icon: 'box', keywords: 'sandbox docker ssh run_code backend container code python javascript' },
+  { title: 'SSH hosts', route: 'SshHosts', icon: 'terminal', keywords: 'ssh sftp remote host server password key openssh transfer upload download' },
+  { title: 'Local API', route: 'LocalApi', icon: 'terminal', keywords: 'local api server openai compatible acp token 127.0.0.1 other programs windows' },
+  { title: 'Work center', route: 'WorkCenter', icon: 'activity', keywords: 'work center jobs tasks running waiting blocked approval failed done paused retry stop resume progress checkpoints artifacts outputs capabilities permissions model suitability offline drafts' },
   { title: 'GitHub', route: 'GitHub', icon: 'github', keywords: 'github repo issues pull requests code git' },
   { title: 'Browser', route: 'Browser', icon: 'globe', keywords: 'browser website sign in log in web page agent' },
   { title: 'Teams', route: 'Teams', icon: 'users', keywords: 'team agents roles group several agents work together' },
@@ -135,7 +168,7 @@ const DESTINATIONS: Destination[] = [
 ];
 
 /** The screens the search can open, for the AI that picks one (askWhere.ts). */
-export const listDestinations = (): Array<{ title: string; route: string; params?: object; icon: string; keywords: string }> => shownOnly(DESTINATIONS, (d) => d.route);
+export const listDestinations = (target: BuildTarget = currentTarget()): Array<{ title: string; route: string; params?: object; icon: string; keywords: string }> => shownOnly(DESTINATIONS, (d) => d.route, target);
 
 const TAB_ROUTES = new Set(['HomeTab', 'ChatsTab', 'ProjectsTab', 'ModelsTab', 'SettingsTab', 'BriefTab']);
 
@@ -153,8 +186,8 @@ function pageOf(route: string): { title: string; route: string; params?: object 
  * Single settings (a switch, a slider, a choice) on pages the search can open. Settings that sit on a page needing
  * an item (one agent, one project) are left out: there is no one page to open.
  */
-export const listSettings = (): Array<{ label: string; route: string; params?: object; page: string }> =>
-  shownOnly([...SETTINGS_INDEX], (s) => s.route).flatMap((s) => {
+export const listSettings = (target: BuildTarget = currentTarget()): Array<{ label: string; route: string; params?: object; page: string }> =>
+  shownOnly([...SETTINGS_INDEX], (s) => s.route, target).flatMap((s) => {
     const page = pageOf(s.route);
     return page ? [{ label: s.label, route: page.route, params: page.params, page: page.title }] : [];
   });

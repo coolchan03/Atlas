@@ -15,8 +15,9 @@ import { shownOnly } from '../platform/featureSupport';
 
 const TOOLS = [
   { id: 'ask', screen: 'AskDocument', icon: 'help-circle', title: 'Ask about a document', description: 'Pick a file and ask questions; answers quote the page' },
-  { id: 'pdf-forms', screen: 'PdfForms', icon: 'file-text', title: 'PDF forms', description: 'Fill in a PDF form and save a filled copy' },
-  { id: 'folders', screen: 'FolderHelper', icon: 'folder', title: 'Folder helper', description: 'Ask about the files in a folder, or tidy it' },
+  { id: 'documents-workspace', screen: 'DocumentsData', icon: 'file-text', title: 'Documents & data', description: 'Write and edit documents, CSV files, fill PDF forms, make slide decks and browse a database' },
+  { id: 'folders', screen: 'FilesFolders', icon: 'folder', title: 'Files & folders', description: 'Ask about files and folders, or tidy a folder (nothing is deleted)' },
+  { id: 'library', screen: 'KnowledgeLibrary', icon: 'book-open', title: 'Knowledge & library', description: 'Your knowledge base and offline books' },
   { id: 'artifacts', screen: 'Artifacts', icon: 'layers', title: 'Artifacts', description: 'Documents, code and widgets you made in chats' },
 ];
 

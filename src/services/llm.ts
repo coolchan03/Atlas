@@ -14,6 +14,7 @@ import { modelLayerTotal, effectiveOffloadedLayers, embeddedMtpLayers } from './
 import { fastestBackend, setBackendProvider, useSpeedStats, useTuned, withModelMemory } from '../atlasTools/speed';
 import { acceleratorCandidates, preferMeasured, requireGpuLayers, isExplicitAndroidAccelerator } from './acceleratorSelection';
 import { cpuOnlyQuantOf, cpuOnlyNote, cacheBasisBytes } from './cpuOnlyQuants';
+import { isHtpEligibleFileName, HTP_QUANT_LABEL } from '../utils/acceleration';
 import type { InferenceBackend } from '../types';
 import RNFS from 'react-native-fs';
 import { Message, INFERENCE_BACKENDS } from '../types';
@@ -22,6 +23,7 @@ const VISION_IDLE_MS = 3 * 60_000;
 import { APP_CONFIG } from '../constants';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { useAppStore } from '../stores/appStore';
+import { activeAgentOverrides } from '../agents/activeAgentOverrides';
 import {
   initContextWithFallback, captureGpuInfo, logContextMetadata, getModelMaxContext,
   initMultimodal, checkContextMultimodal, recordGenerationStats, getStreamingDelta, nextStreamedContent,
@@ -44,11 +46,20 @@ import { generateWithToolsImpl } from './llmToolGeneration';
 import { fitMessagesToContext, capOlderMessages, capNewestMessage } from './contextWindow';
 import type { ToolCall } from './tools/types';
 import type { MultimodalSupport, LLMPerformanceSettings, LLMPerformanceStats, LoadReport } from './llmTypes';
-import { recentNativeLog } from './llmNativeLog';
+import { ensureNativeLogCapture, recentNativeLog, resetNativeLogCapture } from './llmNativeLog';
 import { noteReplyPrompt, recoverFromPreviousRun, enterStage, leaveStage, recordLoadSuccess, recordLoadFailure, planLoad, type LoadStage } from './loadGuard';
 import logger from '../utils/logger';
 import { isGemma4Path, knownVerdict, recordVerdict, runOutputCheck, logOutputReport, describeBadOutput, primeFirstWord, estimatePromptTokens, scanPromptLengths, SHORT_PROMPT_TOKENS, createNoiseWatch, describeBadReply, judgeText, type OutputCheck, type VerdictKey } from './outputHealth';
 ;
+import { currentTarget } from '../platform/featureSupport';
+import { parseModelOutput } from '../utils/messageContent';
+import { GemmaChannelStreamParser } from '../utils/gemmaChannelStream';
+import { LocalOutputStreamSanitizer, sanitizeLocalAnswer, sanitizeLocalReasoning, sanitizeLocalStreamText } from './llmOutputSanitizer';
+import { recordGenerationFailure, shouldRecordGenerationFailure } from './llmFailureDiagnostics';
+import type { GenerationStage } from './llmFailureDiagnostics';
+import { NativeTaskError } from './nativeTaskGuard';
+import { classifyModelError, recordModelHealth } from './modelHealth';
+import { recordCompatibilityOutcome } from './modelCompatibility';
 import type { StreamToken } from './llmStreamTypes';
 export type { StreamToken };
 type StreamCallback = (data: StreamToken) => void;
@@ -58,6 +69,35 @@ function resolveGpuBackend(enabled: boolean, devices: string[]): string {
   if (!enabled) return 'CPU';
   return Platform.OS === 'ios' ? 'Metal' : (devices.length > 0 ? devices.join(', ') : 'OpenCL');
 }
+/**
+ * Forwards visible tokens while holding trailing whitespace until the next real text, so a trimmed final answer
+ * and the joined token stream match. A trailing space before a stripped control marker is never shown.
+ */
+function createTrimmedTokenWriter(onToken?: (token: string) => void): { push: (text: string) => void; finish: () => void } {
+  let held = '';
+  const emit = (text: string, final: boolean) => {
+    if (!onToken) return;
+    held += text;
+    if (final) {
+      const out = held.replace(/\s+$/, '');
+      held = '';
+      if (out) onToken(out);
+      return;
+    }
+    const trailing = /\s+$/.exec(held);
+    if (trailing) {
+      const ready = held.slice(0, trailing.index);
+      held = trailing[0];
+      if (ready) onToken(ready);
+    } else if (held) {
+      const out = held;
+      held = '';
+      onToken(out);
+    }
+  };
+  return { push: (text) => emit(text, false), finish: () => emit('', true) };
+}
+
 class LLMService {
   private context: LlamaContext | null = null;
   private vulkanLoaded = false;
@@ -85,6 +125,10 @@ class LLMService {
   private lastTokenAt = 0;
   /** Stalled after the app was in the background: longer than this without a token, the reply is treated as lost. */
   private static readonly STALL_MS = 20000;
+  /** Longest stopGeneration waits for an in-flight native completion to unwind before reporting a timeout. */
+  private static readonly STOP_UNWIND_MS = 15000;
+  /** Time given to tokens and a completion that arrived while the app was away to reach JS before the reply counts as lost. */
+  private static readonly STALL_GRACE_MS = 3000;
   private readonly backgroundWatch = (() => {
     try { return AppState.addEventListener('change', (state) => { if (state === 'active') this.recoverStalledReply(); }); }
     catch { return null; }
@@ -136,18 +180,15 @@ class LLMService {
     const modelId = useAppStore.getState().downloadedModels.find((m) => m.filePath === modelPath)?.id;
     const rawSettings = withModelMemory(baseSettings, modelId);
     const backend = backendOverride ?? rawSettings.inferenceBackend;
-    // HTP only accelerates selected quants. OpenCL can also support Q4_K
-    // (subject to the actual native runtime); let its load probe decide.
+    // HTP accelerates the quants llama.cpp's Hexagon backend repacks. OpenCL is tried for
+    // the same list (plus whatever the native loader accepts); let its load probe decide.
     const accelerated = backend === INFERENCE_BACKENDS.OPENCL || backend === INFERENCE_BACKENDS.HTP;
     const quant = modelPath.split('/').pop() ?? '';
-    const htpEligible = /(?:^|[-_.])(q4_0|q8_0)(?:\.|-|_|$)/i.test(quant);
-    const openclEligible = htpEligible || /(?:^|[-_.])q4_k(?:_[sml])?(?:\.|-|$)/i.test(quant);
+    const htpEligible = isHtpEligibleFileName(quant);
     this.cpuForFileType = false;
     if (Platform.OS === 'android' && accelerated && backend === INFERENCE_BACKENDS.HTP && !htpEligible) {
-      throw new Error('This quantization is not supported by the NPU. Choose Auto to try another accelerator or explicitly select CPU.');
+      throw new Error(`This quantization is not supported by the NPU. The NPU runs ${HTP_QUANT_LABEL} text models. Choose Auto to try another accelerator or explicitly select CPU.`);
     }
-    // OpenCL supports more quants than the HTP list; let the actual native load decide.
-    void openclEligible;
     // The model's own header: its trained context and its real KV cache size per token (see ggufHeader.ts). Null when unreadable.
     const header = await readGgufArch(modelPath);
     // Automatic context never goes past what the model was trained for: the extra cache would cost memory and give nothing usable.
@@ -305,25 +346,31 @@ class LLMService {
       this.loadReport = null;
       this.clearPendingVision();
 
+      const windowsApp = currentTarget() === 'windows';
       const auto = Platform.OS === 'android' && requested === INFERENCE_BACKENDS.AUTO;
       let candidates: InferenceBackend[] = [requested];
       if (auto) {
-        const [acceleration, vulkanFound, slowGpu] = await Promise.all([
-          hardwareService.getAccelerationCapability(),
-          vulkanEngine.isAvailable(),
-          vulkanEngine.isSlowTextGpu(),
-        ]);
-        // The Mali-G57 runs text slower than the CPU (see isSlowTextGpu): Automatic uses the CPU there.
-        candidates = acceleratorCandidates(
-          { npu: acceleration.hasNpu, opencl: acceleration.hasGpu, vulkan: vulkanFound && !slowGpu },
-          modelPath, !!mmProjPath,
-        );
-        candidates.push(INFERENCE_BACKENDS.CPU);
-        // Measured speed on this phone beats a guess: the backend that wrote fastest for this model in real runs goes first.
-        try {
-          const id = loadingId; // not activeModelId: that still names the previous model until this load finishes
-          if (id) candidates = preferMeasured(candidates, useTuned.getState().accelerator[id] ?? fastestBackend(useSpeedStats.getState().byConfig, id)?.backend);
-        } catch (skippedError) { /* no speed history: keep the default order */ logIgnored('llm.ts line 295')(skippedError); }
+        if (windowsApp) {
+          // The Windows llama-server manager tries CUDA, then Vulkan, then the CPU inside one start call.
+          candidates = [INFERENCE_BACKENDS.AUTO];
+        } else {
+          const [acceleration, vulkanFound, slowGpu] = await Promise.all([
+            hardwareService.getAccelerationCapability(),
+            vulkanEngine.isAvailable(),
+            vulkanEngine.isSlowTextGpu(),
+          ]);
+          // The Mali-G57 runs text slower than the CPU (see isSlowTextGpu): Automatic uses the CPU there.
+          candidates = acceleratorCandidates(
+            { npu: acceleration.hasNpu, opencl: acceleration.hasGpu, vulkan: vulkanFound && !slowGpu },
+            modelPath, !!mmProjPath,
+          );
+          candidates.push(INFERENCE_BACKENDS.CPU);
+          // Measured speed on this phone beats a guess: the backend that wrote fastest for this model in real runs goes first.
+          try {
+            const id = loadingId; // not activeModelId: that still names the previous model until this load finishes
+            if (id) candidates = preferMeasured(candidates, useTuned.getState().accelerator[id] ?? fastestBackend(useSpeedStats.getState().byConfig, id)?.backend);
+          } catch (skippedError) { /* no speed history: keep the default order */ logIgnored('llm.ts line 295')(skippedError); }
+        }
       }
       // A CPU-only quantization (Q1_0, Q2_0, PQ2_0, PTQ1_0 ...) has no GPU or NPU kernel in the engine. An explicit GPU or NPU choice
       // fails with the reason; Automatic (and any other choice) runs on the CPU and says so on the load report.
@@ -350,7 +397,7 @@ class LLMService {
           const memory = loadMemoryFor(backend, settings, modelPath);
           const plan = planLoad(
             { modelPath, backend, mtp: !!draftCandidate || embeddedCandidate, vision: !!mmProjPath, cache: memory.cache, flash: memory.flash },
-            { explicitBackend: !auto, cpuBackend: INFERENCE_BACKENDS.CPU },
+            { explicitBackend: !auto && !(windowsApp && backend === INFERENCE_BACKENDS.VULKAN), cpuBackend: INFERENCE_BACKENDS.CPU },
           );
           notes.push(...plan.notes);
           if (plan.blocked || plan.backend !== backend) {
@@ -372,7 +419,7 @@ class LLMService {
           logger.log(`[LLM] Trying ${backend}: ctx=${ctxLen}, file=${(fileSize / (1024 * 1024)).toFixed(0)}MB, RAM=${memCheck.availableMB.toFixed(0)}MB`);
           let mtpStarted = false;
           let mtpLayersMissing = false;
-          if (backend === INFERENCE_BACKENDS.VULKAN) {
+          if (backend === INFERENCE_BACKENDS.VULKAN && !windowsApp) {
             attempt = { mtp: false, vision: false };
             const runtime = await vulkanEngine.runtimeStatus();
             if (runtime.status !== 'ok') throw new Error(describeVulkanStatus(runtime));
@@ -415,7 +462,7 @@ class LLMService {
           } else {
             // An explicitly selected GPU/NPU must not silently initialize on CPU.
             // Auto may try other candidate engines, including CPU, and report the choice.
-            const requireAcceleration = Platform.OS === 'android' &&
+            const requireAcceleration = !windowsApp && Platform.OS === 'android' &&
               backend !== INFERENCE_BACKENDS.CPU;
             const checkOutput = isGemma4Path(modelPath);
             const verdictKey = { model: modelPath, size: fileSize, backend, gpuLayers: nGpuLayers, variant: `batch ${nBatch}${settings.cpuRepack === false ? ', CPU kernels off' : ''}` };
@@ -506,6 +553,7 @@ class LLMService {
           // With the cache and flash settings it ran with: the crash records carry them, and a success recorded without them
           // never cleared the record of the very configuration that just loaded (it stayed "suspected" until it expired).
           await recordLoadSuccess({ modelPath, backend, mtp: attempt.mtp, vision: attempt.vision, cache: this.loadedMemory.cache, flash: this.loadedMemory.flash });
+          void recordCompatibilityOutcome({ modelFile: modelPath, modelId: loadingId, backend, result: 'loaded' });
           this.pendingProjector = deferredProjector && backend !== INFERENCE_BACKENDS.VULKAN ? deferredProjector : null; // the Vulkan engine is text only: nothing to keep ready
           useAccelRecord.getState().recordLoad(modelPath, backend, Date.now() - loadBegan);
           noteStage('loading', Date.now() - loadBegan);
@@ -534,9 +582,15 @@ class LLMService {
             // Only a failure of the plainest setup counts against the accelerator: one that also had MTP or pictures switched on may have failed for those, and running out of memory is about the model, not the accelerator.
             if (!abandoned && !attempt.mtp && !attempt.vision && !/memory|RAM/i.test(message)) useAccelRecord.getState().recordFailure(modelPath, backend);
           }
+          const healthCode = classifyModelError(message);
+          await recordModelHealth({
+            stage: stage === 'output-check' ? 'output-check' : 'load', errorCode: healthCode, error: message,
+            modelFile: modelPath, modelId: loadingId, backend, contextLength: this.currentSettings.contextLength,
+          });
+          await recordCompatibilityOutcome({ modelFile: modelPath, modelId: loadingId, backend, result: 'failed', reasonCode: healthCode });
           // A memory refusal is about the model, not the backend: keep its type so the UI
           // can offer "Load Anyway" (wrapping it in a plain Error lost that button).
-          if (backend === INFERENCE_BACKENDS.VULKAN) {
+          if (backend === INFERENCE_BACKENDS.VULKAN && !windowsApp) {
             try { await vulkanEngine.unload(); } catch (skippedError) { /* bridge may be unavailable */ logIgnored('llm.ts line 491')(skippedError); }
             this.vulkanFallbackReason = message;
           }
@@ -552,7 +606,7 @@ class LLMService {
           // them in a generic Error removed the Load Anyway action in chat.
           if (isOverridableMemoryError(error)) throw error;
           if (!auto) {
-            if (backend === INFERENCE_BACKENDS.VULKAN)
+            if (!windowsApp && backend === INFERENCE_BACKENDS.VULKAN)
               throw new Error(`Vulkan GPU unavailable: ${message}. To keep going, set the backend to Automatic or CPU in the chat's generation settings.`);
             throw new Error(message);
           }
@@ -577,7 +631,7 @@ class LLMService {
     });
     if (safeGpuLayers !== params.nGpuLayers) logger.log(`[LLM] GPU layers capped (${(deviceInfo.totalMemory / BYTES_PER_GB).toFixed(1)}GB RAM, ${Platform.OS}): ${params.nGpuLayers} → ${safeGpuLayers}`);
     let resolvedBaseParams: object = params.baseParams;
-    if (Platform.OS === 'android') {
+    if (Platform.OS === 'android' && currentTarget() !== 'windows') {
       const settings = useAppStore.getState().settings;
       const backend = selectedBackend ?? (settings?.inferenceBackend ?? INFERENCE_BACKENDS.CPU);
       if (backend === INFERENCE_BACKENDS.HTP) {
@@ -586,7 +640,8 @@ class LLMService {
         if (!(await hardwareService.getSoCInfo()).hasNPU && strictAcceleration)
           throw new Error('HTP/NPU not supported by this device');
         safeGpuLayers = deviceInfo.totalMemory / BYTES_PER_GB > 4 ? (params.nGpuLayers || 99) : 0;
-        resolvedBaseParams = { ...params.baseParams, devices: ['HTP0'] };
+        // HTP* uses every Hexagon session the runtime exposes; one HTP0 session leaves NPU performance on the table.
+        resolvedBaseParams = { ...params.baseParams, devices: ['HTP*'] };
         const socInfo = await hardwareService.getSoCInfo();
         logger.log(`[LLM] HTP backend — offloading ${safeGpuLayers} layers to NPU (${socInfo.qnnVariant ?? 'unknown'})`);
       } else if (backend === INFERENCE_BACKENDS.OPENCL) {
@@ -664,6 +719,12 @@ class LLMService {
     this.multimodalSupport = await checkContextMultimodal(this.context); return this.multimodalSupport;
   }
   getMultimodalSupport(): MultimodalSupport | null { return this.multimodalSupport; }
+  /** Raw GGUF metadata from the loaded llama context, for model capability checks. Null when unloaded or unavailable. */
+  getModelMetadata(): Record<string, unknown> | null {
+    if (!this.context) return null;
+    const metadata = (this.context as any).model?.metadata;
+    return metadata && typeof metadata === 'object' ? metadata as Record<string, unknown> : null;
+  }
   /** Whether this model can take pictures: its vision file is running, or is kept ready to attach when one is used. */
   supportsVision(): boolean { return this.multimodalSupport?.vision || this.pendingProjector !== null; }
 
@@ -747,6 +808,22 @@ class LLMService {
   isGemma4Model(): boolean {
     const path = this.currentModelPath?.toLowerCase() ?? '';
     return path.includes('gemma-4') || path.includes('gemma4');
+  }
+  /** Save a bounded generation failure record for diagnostics. Never includes prompt text. */
+  private noteGenerationFailure(stage: GenerationStage, error: unknown, extra: { promptChars?: number; tokensGenerated?: number; backend?: string } = {}): void {
+    if (!shouldRecordGenerationFailure(error)) return;
+    const shape = this.getLoadShape();
+    const metadata = this.getModelMetadata();
+    const architecture = typeof metadata?.['general.architecture'] === 'string' ? metadata['general.architecture'] as string : undefined;
+    void recordGenerationFailure({
+      stage, error, promptChars: extra.promptChars, tokensGenerated: extra.tokensGenerated,
+      modelPath: this.currentModelPath, architecture,
+      backend: extra.backend ?? this.selectedBackend,
+      contextLength: this.currentSettings.contextLength,
+      trainedContext: shape?.trainedContext, kvCacheType: shape?.cacheType,
+      gpuLayers: this.activeGpuLayers, mtp: this.mtpActive, vision: this.multimodalInitialized,
+      thinkingSupported: this.thinkingSupported, gemma4: this.isGemma4Model(),
+    }).catch(() => undefined);
   }
   /** Android OpenCL/HTP shifting can crash in KV-cache ggml ops. Backend selection
    * is more reliable than reported layer count, which some drivers omit. */
@@ -834,6 +911,9 @@ class LLMService {
   private async inNativeCompletion<T>(run: () => Promise<T>): Promise<T> {
     holdScreenAwake('native-completion');
     try {
+      // Reply-scoped bounded native log: a generation failure attaches only this reply's tail.
+      ensureNativeLogCapture();
+      resetNativeLogCapture();
       const modelPath = this.currentModelPath;
       if (!modelPath) return await run();
       await enterStage({
@@ -860,15 +940,18 @@ class LLMService {
     const messages = (await this.preparePictures(input, !!opts.requireVision)) ?? input;
     if (opts.requireVision && this.vulkanLoaded) throw new Error('This inference backend cannot inspect images.');
     if (this.vulkanLoaded) {
-      if (this.isGenerating) throw new Error('Generation already in progress');
+      if (this.isGenerating) throw new NativeTaskError('model-inference', 'busy', 'Generation already in progress');
       this.isGenerating = true;
       const started = Date.now();
+      const promptChars = input.reduce((n, m) => n + (m.content?.length ?? 0), 0);
       let output = '';
       let firstTokenMs = 0;
       let tokenCount = 0;
+      const streamSanitizer = new LocalOutputStreamSanitizer({ preserveThinkTags: true });
       const task = (async () => {
         const { settings } = useAppStore.getState();
-        const maxTokens = Math.max(1, Math.min(settings.maxTokens || 512, 4096,
+        const overrides = activeAgentOverrides();
+        const maxTokens = Math.max(1, Math.min(overrides.maxTokens ?? settings.maxTokens ?? 512, 4096,
           Math.floor(this.currentSettings.contextLength * 0.4)));
         const managed = await this.manageContextWindow(messages, maxTokens);
         const prompt = await vulkanEngine.formatChat(managed.map(m => ({ role: m.role === 'tool' ? 'user' : m.role, content: m.content })));
@@ -877,20 +960,29 @@ class LLMService {
           if (!firstTokenMs) firstTokenMs = Date.now() - started;
           tokenCount++;
           output += token;
-          onStream?.({ content: token, reasoningContent: '' });
-        }, sampling: { temperature: settings.temperature, topP: settings.topP,
-          repeatPenalty: settings.repeatPenalty } });
+          const visible = streamSanitizer.push(token);
+          if (visible) onStream?.({ content: visible, reasoningContent: '' });
+        }, sampling: { temperature: overrides.temperature ?? settings.temperature, topP: overrides.topP ?? settings.topP,
+          repeatPenalty: overrides.repeatPenalty ?? settings.repeatPenalty } });
+        const tail = streamSanitizer.flushAll();
+        if (tail) onStream?.({ content: tail, reasoningContent: '' });
+        const cleanOutput = sanitizeLocalAnswer(output);
         this.performanceStats = recordGenerationStats(started, firstTokenMs, tokenCount);
-        onComplete?.({ content: output, reasoningContent: '' });
-        return output;
+        onComplete?.({ content: cleanOutput, reasoningContent: '' });
+        return cleanOutput;
       })();
       this.activeCompletionPromise = task.then(() => {}, () => {});
-      try { return await task; } finally { this.isGenerating = false; this.activeCompletionPromise = null; }
+      try { return await task; } catch (error) {
+        this.noteGenerationFailure('generate', error, { promptChars, tokensGenerated: tokenCount, backend: 'vulkan' });
+        throw error;
+      } finally { this.isGenerating = false; this.activeCompletionPromise = null; }
     }
     if (!this.context) throw new Error('No model loaded');
-    if (this.isGenerating) throw new Error('Generation already in progress');
+    if (this.isGenerating) throw new NativeTaskError('model-inference', 'busy', 'Generation already in progress');
     this.isGenerating = true;
     const ctx = this.context;
+    const promptChars = input.reduce((n, m) => n + (m.content?.length ?? 0), 0);
+    let generatedTokens = 0;
     const completionWork = (async () => {
       const managed = await this.dropMissingImageAttachments(await this.manageContextWindow(messages, opts.maxTokens ?? 0));
       noteReplyPrompt(managed.reduce((n, m) => n + (m.content?.length ?? 0), 0), managed.length);
@@ -904,7 +996,7 @@ class LLMService {
       const { settings } = useAppStore.getState();
       const startTime = Date.now();
       let firstTokenMs = 0, tokenCount = 0, firstReceived = false;
-      let fullContent = '', fullReasoningContent = '', streamedContentSoFar = '', streamedReasoningSoFar = '';
+      let fullContent = '', fullReasoningContent = '', streamedReasoningSoFar = '';
       // A caller may force thinking OFF (e.g. the image-prompt enhancement utility call),
       // regardless of the global thinkingEnabled — a rewrite is not a reasoning task, and
       // letting it think leaked "Thinking Process:..." into the enhanced prompt (B30).
@@ -917,33 +1009,86 @@ class LLMService {
       if (!hasImages && this.shouldPrime(oaiMessages)) await primeFirstWord(ctx, completionParams);
       const noiseWatch = createNoiseWatch();
       let noise = '';
+      // Gemma 4 may return its reasoning channel raw when the runtime does not separate it. Split only
+      // the validated <|channel>thought ... <channel|> delimiters, including tags split across chunks.
+      const channelParser = this.isGemma4Model() ? new GemmaChannelStreamParser() : null;
+      // Final safety net for every local model: drops leaked <channel>/<|channel|>/<channel|> control tags.
+      // Keep <think> tags in the stream so the chat parser can show the reasoning block while it is open.
+      const outputSanitizer = new LocalOutputStreamSanitizer({ preserveThinkTags: true });
+      let rawStreamedSoFar = '';
       const completionResult = await this.inNativeCompletion(() => safeCompletion(ctx, () => ctx.completion(completionParams, (data: any) => {
         if (!this.isGenerating || !data.token || noise) return;
         this.lastTokenAt = Date.now();
         if (!firstReceived) { firstReceived = true; firstTokenMs = Date.now() - startTime; logger.log('[LLM] First token received'); }
         tokenCount++;
-        const content = getStreamingDelta(nextStreamedContent(data, streamedContentSoFar), streamedContentSoFar);
-        const reasoningContent = getStreamingDelta(data.reasoning_content || undefined, streamedReasoningSoFar);
-        // Track what was displayed, not the parser's latest value (see getStreamingDelta).
-        if (content) streamedContentSoFar += content;
-        if (reasoningContent) streamedReasoningSoFar += reasoningContent;
+        const rawNext = nextStreamedContent(data, rawStreamedSoFar);
+        const rawDelta = getStreamingDelta(rawNext, rawStreamedSoFar);
+        if (rawDelta) rawStreamedSoFar += rawDelta;
+        let contentDelta = rawDelta;
+        let parsedReasoningDelta = '';
+        if (rawDelta && channelParser) {
+          const split = channelParser.push(rawDelta);
+          contentDelta = split.content || undefined;
+          parsedReasoningDelta = split.reasoning;
+        }
+        if (contentDelta) contentDelta = outputSanitizer.push(contentDelta) || undefined;
+        parsedReasoningDelta = sanitizeLocalReasoning(parsedReasoningDelta);
+        const rawReasoningDelta = getStreamingDelta(data.reasoning_content || undefined, streamedReasoningSoFar) ?? '';
+        if (rawReasoningDelta) streamedReasoningSoFar += rawReasoningDelta;
+        const reasoningDelta = sanitizeLocalReasoning(rawReasoningDelta);
+        const content = contentDelta || undefined;
+        const reasoningContent = ((reasoningDelta || '') + parsedReasoningDelta) || undefined;
         if (content) fullContent += content;
         if (reasoningContent) fullReasoningContent += reasoningContent;
         // A reply made of placeholder tokens is stopped as soon as that is clear, instead of running to the length limit.
         noise = noiseWatch.check(fullContent, tokenCount);
         if (noise) { logger.error(`[LLM][OUTPUT-CHECK] reply stopped: ${noise}`); void ctx.stopCompletion().catch(() => undefined); return; }
-        onStream?.({ reasoningContent, content });
-      }), 'generateResponse'));
+        if (content || reasoningContent) onStream?.({ reasoningContent, content });
+      }), { label: 'generateResponse', modelFile: this.currentModelPath ?? undefined, backend: this.selectedBackend, contextLength: this.currentSettings.contextLength, gpuLayers: this.activeGpuLayers }));
       const cr = completionResult as any;
+      generatedTokens = tokenCount;
       logger.log(`[LLM] Native completion finished: content=${!!(cr?.content || cr?.text)}, reasoning=${!!cr?.reasoning_content}, toolCalls=${Array.isArray(cr?.tool_calls) ? cr.tool_calls.length : 0}`);
       this.performanceStats = recordGenerationStats(startTime, firstTokenMs, tokenCount);
       if (firstTokenMs > 0) noteStage('first word', firstTokenMs); // no word arrived (stopped, failed): nothing to time
       // Capture truncation (hit n_predict cap without EOS) so the UI can flag a cut-off
       // reply instead of it looking finished (B15).
       this.performanceStats.lastTruncated = isTruncatedResult(cr);
-      recordLlamaTimings(cr, this.performanceStats.lastDecodeTokensPerSecond, this.mtpActive);
+      recordLlamaTimings(cr, { fallbackDecode: this.performanceStats.lastDecodeTokensPerSecond, drafting: this.mtpActive, ...(firstTokenMs > 0 ? { ttftMs: firstTokenMs } : {}) });
       if (completionResult?.context_full) { logger.log('[LLM] Context full detected — signalling for compaction'); throw new Error('Context is full'); }
-      const result = { content: cr?.content || cr?.text || fullContent, reasoningContent: cr?.reasoning_content || fullReasoningContent, parsedContent: typeof cr?.content === 'string' ? cr.content : undefined };
+      if (channelParser) {
+        const tail = channelParser.flush();
+        if (tail.content) {
+          const clean = outputSanitizer.push(tail.content);
+          if (clean) { fullContent += clean; onStream?.({ content: clean }); }
+        }
+        if (tail.reasoning) {
+          const reasoning = sanitizeLocalReasoning(tail.reasoning);
+          if (reasoning) { fullReasoningContent += reasoning; onStream?.({ reasoningContent: reasoning, content: '' }); }
+        }
+      }
+      const flushed = outputSanitizer.flushAll();
+      if (flushed) { fullContent += flushed; onStream?.({ content: flushed }); }
+      const rawResultContent = cr?.content || cr?.text || fullContent;
+      let resultContent = sanitizeLocalAnswer(rawResultContent);
+      let resultReasoning = sanitizeLocalReasoning(cr?.reasoning_content || fullReasoningContent || '');
+      const rawHasControl = /<\|channel>thought|<channel\|>|<\s*\|?\s*channel\s*\|?\s*>|<\s*\/?\s*think\s*>/i.test(rawResultContent);
+      if (rawHasControl) {
+        // Parse the raw text itself so embedded reasoning channels never land in the answer.
+        const parsed = parseModelOutput(rawResultContent);
+        resultContent = sanitizeLocalAnswer(parsed.answer);
+        resultReasoning = sanitizeLocalReasoning(resultReasoning || parsed.reasoning || '');
+      }
+      // Streamed raw text with only  thinking tags must stay raw for the chat stream parser, so the
+      // reasoning block survives until finalizeStreamingMessage splits it. Channel leaks use the clean answer.
+      const rawHasChannel = /<\s*\|?\s*channel\s*\|?\s*>|<\|channel>|<channel\|>/i.test(rawResultContent);
+      const rawHasThinkTags = /<\s*\/?\s*think\s*>/i.test(rawResultContent);
+      let parsedContent: string | undefined;
+      if (rawHasChannel) parsedContent = resultContent;
+      else if (typeof cr?.content === 'string') {
+        const safeRaw = sanitizeLocalStreamText(cr.content, { preserveThinkTags: rawHasThinkTags });
+        parsedContent = safeRaw === cr.content ? cr.content : resultContent;
+      } else if (channelParser) parsedContent = resultContent;
+      const result = { content: resultContent, reasoningContent: resultReasoning, parsedContent };
       // Noise is not an answer. It is reported (with the cause) instead of being shown or saved as one, and the setup is marked so it is not trusted again.
       const badReply = noise || judgeText(result.content);
       if (badReply) {
@@ -956,7 +1101,10 @@ class LLMService {
       return result.content;
     })();
     this.activeCompletionPromise = completionWork.then(() => { }, () => { });
-    try { return await completionWork; } finally { this.isGenerating = false; this.activeCompletionPromise = null; }
+    try { return await completionWork; } catch (error) {
+      this.noteGenerationFailure('generate', error, { promptChars, tokensGenerated: generatedTokens });
+      throw error;
+    } finally { this.isGenerating = false; this.activeCompletionPromise = null; }
   }
   async generateResponseWithTools(input: Message[], options: { tools: any[]; onStream?: StreamCallback; onComplete?: CompleteCallback }): Promise<{ fullResponse: string; toolCalls: ToolCall[]; interrupted?: boolean }> {
     const messages = (await this.preparePictures(input, false)) ?? input;
@@ -966,6 +1114,9 @@ class LLMService {
       throw new Error('Tools are not available on the Vulkan GPU engine (llama.kt has no tool calling). Switch the text backend setting to OpenCL, Automatic or CPU to use tools. Atlantis does not change your choice by itself.');
     }
     await this.useVisionForPictures(messages.some((m) => m.attachments?.some((a) => a.type === 'image')));
+    ensureNativeLogCapture();
+    resetNativeLogCapture();
+    const promptChars = messages.reduce((n, m) => n + (m.content?.length ?? 0), 0);
     const work = generateWithToolsImpl({
       context: this.context, isGenerating: this.isGenerating,
       isThinkingEnabled: this.isThinkingEnabled(),
@@ -984,7 +1135,10 @@ class LLMService {
         ? ((onComplete) => (fullResponse: string, reasoningContent: string) => onComplete({ content: fullResponse, reasoningContent }))(options.onComplete) : undefined,
     });
     this.activeCompletionPromise = work.then(() => { }, () => { });
-    try { return await work; } finally { this.activeCompletionPromise = null; }
+    try { return await work; } catch (error) {
+      this.noteGenerationFailure('tools', error, { promptChars });
+      throw error;
+    } finally { this.activeCompletionPromise = null; }
   }
   /** Bound the active prompt for every local backend. Saved chat history is untouched. */
   private async manageContextWindow(messages: Message[], extraReserve = 0): Promise<Message[]> {
@@ -1056,40 +1210,65 @@ class LLMService {
    * follows it; the Vulkan engine has no grammar support, so there the reply is unconstrained and the caller's own checks apply.
    */
   async generateWithMaxTokens(messages: Message[], maxTokens: number, extra: { grammar?: string; onToken?: (token: string) => void } = {}): Promise<string> {
+    const promptChars = messages.reduce((n, m) => n + (m.content?.length ?? 0), 0);
     if (this.vulkanLoaded) {
-      if (this.isGenerating) throw new Error('Generation already in progress');
+      if (this.isGenerating) throw new NativeTaskError('model-inference', 'busy', 'Generation already in progress');
       this.isGenerating = true;
       let response = '';
+      const streamSanitizer = new LocalOutputStreamSanitizer();
+      const tokenWriter = createTrimmedTokenWriter(extra.onToken);
       const task = (async () => {
         const managed = await this.manageContextWindow(messages, maxTokens);
         const prompt = await vulkanEngine.formatChat(managed.map(m => ({ role: m.role === 'tool' ? 'user' : m.role, content: m.content })));
-        await vulkanEngine.generate(prompt, { maxTokens: Math.max(1, Math.min(maxTokens, 4096)), onToken: token => { if (this.isGenerating) { response += token; extra.onToken?.(token); } } });
-        return response.trim();
+        await vulkanEngine.generate(prompt, { maxTokens: Math.max(1, Math.min(maxTokens, 4096)), onToken: token => {
+          if (!this.isGenerating) return;
+          response += token;
+          tokenWriter.push(streamSanitizer.push(token));
+        } });
+        tokenWriter.push(streamSanitizer.flushAll());
+        tokenWriter.finish();
+        return sanitizeLocalAnswer(response);
       })();
       this.activeCompletionPromise = task.then(() => {}, () => {});
-      try { return await task; } finally { this.isGenerating = false; this.activeCompletionPromise = null; }
+      try { return await task; } catch (error) {
+        this.noteGenerationFailure('max-tokens', error, { promptChars, backend: 'vulkan' });
+        throw error;
+      } finally { this.isGenerating = false; this.activeCompletionPromise = null; }
     }
     if (!this.context) throw new Error('No model loaded');
-    if (this.isGenerating) throw new Error('Generation already in progress');
+    if (this.isGenerating) throw new NativeTaskError('model-inference', 'busy', 'Generation already in progress');
     this.isGenerating = true;
     try {
       const managed = await this.manageContextWindow(messages, maxTokens);
       const oaiMessages = this.convertToOAIMessages(managed);
       const { settings } = useAppStore.getState();
       let fullResponse = '';
+      const streamSanitizer = new LocalOutputStreamSanitizer();
+      const tokenWriter = createTrimmedTokenWriter(extra.onToken);
       const ctx = this.context;
       const maxParams = { messages: oaiMessages, ...buildCompletionParams(settings, { disableCtxShift: this.shouldDisableCtxShift(), modelPath: this.currentModelPath, contextLength: this.currentSettings.contextLength }), n_predict: maxTokens, ...(extra.grammar ? { grammar: extra.grammar } : {}) };
       if (!extra.grammar && this.shouldPrime(oaiMessages)) await primeFirstWord(ctx, maxParams);
       const completionWork = this.inNativeCompletion(() => safeCompletion(ctx, () => ctx.completion(
         maxParams,
-        (data) => { if (this.isGenerating && data.token) { fullResponse += data.token; extra.onToken?.(data.token); } },
-      ), 'generateWithMaxTokens'));
+        (data) => {
+          if (!this.isGenerating || !data.token) return;
+          fullResponse += data.token;
+          tokenWriter.push(streamSanitizer.push(data.token));
+        },
+      ), { label: 'generateWithMaxTokens', modelFile: this.currentModelPath ?? undefined, backend: this.selectedBackend, contextLength: this.currentSettings.contextLength, gpuLayers: this.activeGpuLayers }));
       this.activeCompletionPromise = completionWork.then(() => { }, () => { });
-      const result = await completionWork;
-      // Preserve the native prefill/decode timings for the existing model tester.
-      // Wall-clock prompt time includes generation and must not be labeled prefill.
-      recordLlamaTimings(result);
-      return fullResponse.trim();
+      try {
+        const result = await completionWork;
+        tokenWriter.push(streamSanitizer.flushAll());
+        tokenWriter.finish();
+        // Preserve the native prefill/decode timings for the existing model tester.
+        // Wall-clock prompt time includes generation and must not be labeled prefill.
+        recordLlamaTimings(result);
+        return sanitizeLocalAnswer(fullResponse);
+      } catch (error) {
+        this.noteGenerationFailure('max-tokens', error, { promptChars });
+        throw error;
+      }
     } finally { this.isGenerating = false; this.activeCompletionPromise = null; }
   }
 
@@ -1105,16 +1284,46 @@ class LLMService {
   private recoverStalledReply(): void {
     if (!this.isGenerating || !this.lastTokenAt) return;
     if (Date.now() - this.lastTokenAt < LLMService.STALL_MS) return;
-    logger.warn('[LLM] reply stalled while the app was in the background; stopping it');
-    this.lastTokenAt = 0;
-    this.stopGeneration().catch(logIgnored('llm recoverStalledReply'));
+    const seenAt = this.lastTokenAt;
+    // Tokens, and a completion that finished while the app was away, reach JS only now. Let them land first:
+    // a reply that moved on in the background must not be stopped just because JS could not see it.
+    setTimeout(() => {
+      if (!this.isGenerating || this.lastTokenAt !== seenAt) return;
+      if (Date.now() - this.lastTokenAt < LLMService.STALL_MS) return;
+      logger.warn('[LLM] reply stalled while the app was in the background; stopping it');
+      this.lastTokenAt = 0;
+      this.stopGeneration().catch(logIgnored('llm recoverStalledReply'));
+    }, LLMService.STALL_GRACE_MS);
   }
 
+  /**
+   * Waits for the in-flight native completion to unwind after a stop request, bounded so a hung native
+   * call cannot leave the Stop button spinning forever. A timed-out native call may still be active, so
+   * the generating flag stays set and the next send receives the typed busy error instead of racing it.
+   */
+  private async waitForCompletionUnwind(): Promise<boolean> {
+    const active = this.activeCompletionPromise;
+    if (active === null) return true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const done = await Promise.race([
+        active.then(() => true, () => true),
+        new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), LLMService.STOP_UNWIND_MS); }),
+      ]);
+      if (done) this.activeCompletionPromise = null;
+      return done;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
   async stopGeneration(): Promise<void> {
     if (this.vulkanLoaded) {
       await vulkanEngine.interrupt();
-      if (this.activeCompletionPromise) await this.activeCompletionPromise;
-      this.activeCompletionPromise = null;
+      if (!(await this.waitForCompletionUnwind())) {
+        logger.warn('[LLM] stop timed out: the native Vulkan call is still unwinding');
+        await recordModelHealth({ stage: 'inference', errorCode: 'timeout', message: 'Stopping the Vulkan reply took longer than 15 seconds; the native call is still active.', modelFile: this.currentModelPath ?? undefined, backend: 'vulkan' });
+        return;
+      }
       this.isGenerating = false;
       return;
     }
@@ -1123,7 +1332,11 @@ class LLMService {
     // stop during prefill (a 2.6k-token KB prefill unwound ~9s on-device), so clearing the flag
     // early made the readiness check say "free" while the native context was still busy, racing
     // the user's next send straight into 'LLM service busy' / a stale-stop-killed empty turn.
-    if (this.activeCompletionPromise !== null) { await this.activeCompletionPromise; this.activeCompletionPromise = null; }
+    if (!(await this.waitForCompletionUnwind())) {
+      logger.warn('[LLM] stop timed out: the native completion is still unwinding');
+      await recordModelHealth({ stage: 'inference', errorCode: 'timeout', message: 'Stopping the reply took longer than 15 seconds; the native call is still active.', modelFile: this.currentModelPath ?? undefined, backend: this.selectedBackend, contextLength: this.currentSettings.contextLength });
+      return;
+    }
     this.isGenerating = false;
   }
   /** Wait (bounded) until no completion is in flight. Returns true when idle. */
@@ -1180,7 +1393,7 @@ class LLMService {
   }
   isCurrentlyGenerating(): boolean { return this.isGenerating; }
   private formatMessages(messages: Message[]): string { return formatLlamaMessages(messages, this.supportsVision(), this.multimodalSupport?.audio ?? false); }
-  private convertToOAIMessages(messages: Message[]): RNLlamaOAICompatibleMessage[] { return buildOAIMessages(messages, this.multimodalSupport?.audio ?? false); }
+  private convertToOAIMessages(messages: Message[]): RNLlamaOAICompatibleMessage[] { return buildOAIMessages(messages, this.multimodalSupport?.audio ?? false, this.supportsVision()); }
   async getModelInfo() { return (this.vulkanLoaded || this.context) ? { contextLength: this.currentSettings.contextLength, vocabSize: 0 } : null; }
   async tokenize(text: string) {
     if (this.vulkanLoaded) return vulkanEngine.tokenize(text);

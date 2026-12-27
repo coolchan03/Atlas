@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
@@ -7,20 +7,21 @@ import { TYPOGRAPHY, SPACING } from '../constants';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useAppStore } from '../stores';
 import { getImageGenAdvice } from '../utils/imageGenAdvice';
+import { currentTarget } from '../platform/featureSupport';
+import { issueFingerprint, useCardDismissed } from './cardDismissals';
 
 /**
  * In-chat advisory for the GPU (mnn) image path — where the device has no compatible NPU,
  * so a full SD1.5 model is a real speed/quality trade the user must steer. It lives in the
  * CHAT (above the composer, beside the other advisories) rather than buried in settings, so
  * a user hitting slow or garbled generations actually sees the fix. It self-hides once the
- * settings are good (256 / >=20 steps) and can be dismissed for the session.
+ * settings are good (256 / >=20 steps) and a dismissal stays until those settings change.
  *
  * Design: tokens only (COLORS/SPACING/TYPOGRAPHY), Feather vector icons, weights <=400.
  */
 export const ImageGenAdviceCard: React.FC = () => {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  const [dismissed, setDismissed] = useState(false);
   const { settings, downloadedImageModels, activeImageModelId } = useAppStore();
   const backend = downloadedImageModels.find(m => m.id === activeImageModelId)?.backend;
 
@@ -29,6 +30,8 @@ export const ImageGenAdviceCard: React.FC = () => {
     steps: settings.imageSteps ?? 0,
     width: settings.imageWidth ?? 0,
   });
+  const fingerprint = issueFingerprint(backend, settings.imageSteps ?? 0, settings.imageWidth ?? 0, currentTarget(), advice.raiseSteps, advice.lowerSize, advice.raiseSize);
+  const { dismissed, dismiss } = useCardDismissed('image-gen-advice', fingerprint);
   if (!advice.show || dismissed) return null;
 
   return (
@@ -36,12 +39,14 @@ export const ImageGenAdviceCard: React.FC = () => {
       <View style={styles.headerRow}>
         <Icon name="cpu" size={14} color={colors.primary} style={styles.leadIcon} />
         <Text style={styles.title}>Tips for your device</Text>
-        <AnimatedPressable onPress={() => setDismissed(true)} hitSlop={8} accessibilityLabel="Dismiss" testID="image-gen-advice-dismiss">
+        <AnimatedPressable onPress={dismiss} hitSlop={8} accessibilityLabel="Dismiss" testID="image-gen-advice-dismiss">
           <Icon name="x" size={16} color={colors.textSecondary} />
         </AnimatedPressable>
       </View>
       <Text style={styles.intro}>
-        This device generates on the GPU (no compatible NPU), so quality and speed depend on these settings.
+        {currentTarget() === 'android'
+          ? 'This device generates on the GPU (no compatible NPU), so quality and speed depend on these settings.'
+          : 'This device generates on the GPU, so quality and speed depend on these settings.'}
       </Text>
       {advice.raiseSteps && (
         <View style={styles.tipRow} testID="image-gen-advice-steps">

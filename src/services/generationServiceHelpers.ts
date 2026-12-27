@@ -5,18 +5,26 @@ import { llmService } from './llm';
 import { liteRTService } from './litert';
 import { getActiveEngineService } from './engines';
 import { useAppStore, useChatStore, useRemoteServerStore } from '../stores';
+import { activeAgentOverrides } from '../agents/activeAgentOverrides';
 import type { Message, GenerationMeta } from '../types';
-import { runToolLoop, buildLiteRTHistory } from './generationToolLoop';
+import { runToolLoop, buildLiteRTHistory, toolReceiptThisTurn } from './generationToolLoop';
 import { effectiveCacheType } from './llmHelpers';
 import { modelInputImageUris, modelInputAudioUris } from './modelMedia';
 import { clearModelFailure } from './modelFailureHandler';
+import { saveGenerationCheckpoint } from './generationCheckpoint';
+import { classifyModelError, isModelInferenceError, recordModelHealth } from './modelHealth';
+import { recordCompatibilityOutcome } from './modelCompatibility';
+import { isSessionOnlyChat } from './tools/chatPrivacy';
 import type { ToolResult } from './tools/types';
-import type { GenerationOptions, CompletionResult } from './providers/types';
+import type { GenerationOptions, CompletionResult, StreamCallbacks } from './providers/types';
+import { generateStreamWithFallback } from './remoteFallback';
 import logger from '../utils/logger';
+import { logIgnored } from '../utils/logIgnored';
 import { reconcileStreamedAnswer } from './streamReconcile';
 import { lessonsUsedThisTurn } from '../learning/learnedNote';
 import { turnSources } from './rag/turnSources';
 import { diagnosticChatId, diagnosticChatError } from './tools/chatPrivacy';
+import { currentUndoRun } from './undo/undoLog';
 
 // ~12 streamed UI updates/sec stays smooth while reducing redraw competition with inference.
 const FLUSH_INTERVAL_MS = 80;
@@ -42,6 +50,42 @@ function isLiteRTActive(): boolean {
   return getActiveEngineService() === liteRTService;
 }
 
+/** Model metadata for health and compatibility records. No chat text. */
+export function activeModelHealthInfo(): { model?: string; modelId?: string; backend?: string; contextLength?: number } {
+  try {
+    const { downloadedModels, activeModelId, settings } = useAppStore.getState();
+    const model = downloadedModels.find((m: any) => m.id === activeModelId);
+    const file = model?.fileName || model?.filePath;
+    const lite = isLiteRTActive();
+    const backend = lite ? (liteRTService.getActiveBackend?.() ?? 'litert') : (llmService.getSelectedBackend?.() ?? settings.inferenceBackend);
+    const contextLength = lite ? undefined : llmService.getPerformanceSettings?.().contextLength;
+    return {
+      ...(file ? { model: String(file).split('/').pop() } : {}),
+      ...(activeModelId ? { modelId: activeModelId } : {}),
+      ...(backend ? { backend: String(backend) } : {}),
+      ...(contextLength ? { contextLength } : {}),
+    };
+  } catch { return {}; }
+}
+
+/** Records a local model failure and compatibility outcome. Skips duplicate health record when safeCompletion already wrote one. */
+export async function recordLocalModelFailure(conversationId: string, error: unknown, backendOverride?: string): Promise<void> {
+  try {
+    const code = classifyModelError(error);
+    const info = activeModelHealthInfo();
+    const backend = backendOverride ?? info.backend;
+    if (!isModelInferenceError(error)) {
+      const message = error instanceof Error ? error.message : String(error);
+      await recordModelHealth({
+        stage: 'inference', errorCode: code, error: message,
+        modelFile: info.model, modelId: info.modelId, backend, contextLength: info.contextLength,
+      });
+    }
+    await recordCompatibilityOutcome({ modelFile: info.model, modelId: info.modelId, backend, result: 'failed', reasonCode: code });
+  } catch (skippedError) { /* diagnostics only: never replace the generation error */ logIgnored('generationServiceHelpers.ts recordLocalModelFailure')(skippedError); }
+  void conversationId;
+}
+
 export interface GenerationRequest {
   conversationId: string;
   messages: Message[];
@@ -54,6 +98,8 @@ export interface GenerationWithToolsRequest {
   options: {
     enabledToolIds: string[];
     projectId?: string;
+    agentConsentApproved?: boolean;
+    modelTier?: import('./tools/modelToolBudget').ModelTier;
     onToolCallStart?: (name: string, args: Record<string, any>) => void;
     onToolCallComplete?: (name: string, result: ToolResult) => void;
     onFirstToken?: () => void;
@@ -95,6 +141,10 @@ export function buildGenerationMetaImpl(svc: any): GenerationMeta {
   if (lessons.length > 0) meta.lessonsUsed = lessons;
   const excerpts = turnSources();
   if (excerpts.length > 0) meta.sources = excerpts;
+  const tools = toolReceiptThisTurn();
+  if (tools.length > 0) meta.toolsUsed = tools;
+  const run = currentUndoRun();
+  if (run) meta.undoRun = run;
   return meta;
 }
 function buildBaseGenerationMeta(svc: any): GenerationMeta {
@@ -225,6 +275,16 @@ export async function prepareGenerationImpl(svc: any, conversationId: string): P
   svc.reasoningBuffer = '';
   svc.totalReasoningLength = 0;
   svc.remoteTimeToFirstToken = undefined;
+  // Save a checkpoint before inference starts, so a native crash leaves a named unfinished turn. Private
+  // chats are session-only and never get a persistent checkpoint.
+  if (!isSessionOnlyChat(conversationId)) {
+    const info = activeModelHealthInfo();
+    const remote = svc.isUsingRemoteProvider?.();
+    await saveGenerationCheckpoint({
+      chatId: conversationId,
+      ...(remote ? { model: 'Remote model', backend: 'remote' } : info),
+    });
+  }
   return true;
 }
 
@@ -321,12 +381,15 @@ async function runLiteRTResponseImpl(svc: any, req: GenerationRequest): Promise<
           chatStore.finalizeStreamingMessage(conversationId, generationTime, buildGenerationMetaImpl(svc));
           svc.checkSharePrompt();
           svc.resetState();
+          const liteInfo = activeModelHealthInfo();
+          void recordCompatibilityOutcome({ modelFile: liteInfo.model, modelId: liteInfo.modelId, backend: 'litert', result: 'reply-ok' });
         },
         onError: (err: Error) => {
           finishTurn();
           if (svc.abortRequested) return;
           logger.error('[LiteRT] sendMessage error:', diagnosticChatError(conversationId, err));
           nativeFailure = err;
+          void recordLocalModelFailure(conversationId, err, 'litert');
           keepShownPartialOnError(svc, conversationId); // keep the partial the user already saw
         },
       },
@@ -391,11 +454,14 @@ export async function generateResponseImpl(
         chatStore.finalizeStreamingMessage(conversationId, generationTime, buildGenerationMetaImpl(svc));
         svc.checkSharePrompt();
         svc.resetState();
+        const info = activeModelHealthInfo();
+        void recordCompatibilityOutcome({ modelFile: info.model, modelId: info.modelId, backend: info.backend, result: 'reply-ok' });
       },
     });
   } catch (error) {
     if (svc.abortRequested) return;
     logger.error('[GenerationService] Generation error:', diagnosticChatError(conversationId, error));
+    await recordLocalModelFailure(conversationId, error);
     keepShownPartialOnError(svc, conversationId);
     throw error;
   }
@@ -420,14 +486,19 @@ export async function generateRemoteResponseImpl(
   const { signal: generationSignal } = svc.currentRemoteAbortController;
 
   const { temperature, maxTokens, topP, thinkingEnabled } = useAppStore.getState().settings;
+  const overrides = activeAgentOverrides();
   const options: GenerationOptions = {
-    temperature, maxTokens, topP,
+    temperature: overrides.temperature ?? temperature,
+    maxTokens: overrides.maxTokens ?? maxTokens,
+    topP: overrides.topP ?? topP,
     stopSequences: [],
     enableThinking: thinkingEnabled && provider.capabilities.supportsThinking,
   };
 
   try {
-    await provider.generate(messages, options, {
+    // Key rotation and backup servers run inside the fallback runner. An error here means every attempt failed;
+    // the catch below logs it and keeps whatever words already reached the screen.
+    const callbacks: StreamCallbacks = {
       onToken: (token: string) => {
         if (generationSignal.aborted) return;
         if (!firstTokenReceived) {
@@ -460,12 +531,12 @@ export async function generateRemoteResponseImpl(
         svc.checkSharePrompt();
         svc.resetState();
       },
-      onError: (error: Error) => {
-        if (generationSignal.aborted) return;
-        logger.error('[GenerationService] Remote generation error:', diagnosticChatError(conversationId, error));
-        keepShownPartialOnError(svc, conversationId);
-        throw error;
-      },
+      onError: () => { /* The runner rejects with this error; the catch below handles it once. */ },
+    };
+    await generateStreamWithFallback({
+      provider, messages, options, callbacks,
+      thinkingRequested: thinkingEnabled,
+      hasOutput: () => firstTokenReceived,
     });
   } catch (error) {
     if (generationSignal.aborted) return;
@@ -494,12 +565,12 @@ export async function generateRemoteWithToolsImpl(
   if (!provider) { svc.resetState(); throw new Error('No remote provider available'); }
   logger.log(`[GenService][DEBUG] Provider ready — type=${provider.type}, capabilities=${JSON.stringify(provider.capabilities)}`);
 
-  const { enabledToolIds, projectId, ...callbacks } = options;
+  const { enabledToolIds, projectId, agentConsentApproved, modelTier, ...callbacks } = options;
 
   try {
     // Use the same tool loop but with remote provider
     await runToolLoop({
-      conversationId, messages, enabledToolIds, projectId, callbacks,
+      conversationId, messages, enabledToolIds, projectId, callbacks, agentConsentApproved, modelTier,
       ...buildToolLoopHandlersImpl(svc),
       forceRemote: true,
     });

@@ -3,7 +3,7 @@ import { render, fireEvent, waitFor } from '@testing-library/react-native';
 
 const mockCheck = jest.fn(async () => ({ current: 143, update: null }));
 jest.mock('../../src/atlasTools/offGrid', () => ({ offGridOn: () => true }));
-jest.mock('../../src/services/appUpdate', () => ({ installedBuild: () => 143, checkForUpdate: (...a: unknown[]) => (mockCheck as any)(...a), downloadAndInstall: jest.fn() }));
+jest.mock('../../src/services/appUpdate', () => ({ installedBuild: () => 143, platformUpdateAvailable: () => false, checkForUpdate: (...a: unknown[]) => (mockCheck as any)(...a), downloadAndInstall: jest.fn() }));
 
 import { AppUpdateCard } from '../../src/components/settings/AppUpdateCard';
 

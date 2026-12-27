@@ -1,6 +1,6 @@
 // whisper.rn over transformers.js (see engines/stt/whisper.ts). The ggml .bin the app "downloads" is a small
 // marker file that names the matching ONNX model, which is fetched into the browser cache instead.
-import { fs, norm } from '../host/fs';
+import { fs, norm, dirName } from '../host/fs';
 import { decodeTo16k, loadWhisper, readMarker, transcribe } from '../engines/stt/whisper';
 
 export type RealtimeTranscribeEvent = {
@@ -26,7 +26,21 @@ class WhisperContextWeb {
     })();
     return { stop: async () => { stopped = true; }, promise };
   }
-  transcribeData(data: ArrayBuffer, opts: { language?: string } = {}) { return this.transcribe(`/atlas/cache/${Date.now()}.wav`, opts); }
+  transcribeData(data: ArrayBuffer, opts: { language?: string; onProgress?: (p: number) => void } = {}) {
+    const path = `/atlas/cache/whisper-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`;
+    let stopped = false;
+    let inner: { stop: () => Promise<void> } | null = null;
+    const promise = (async () => {
+      await fs().mkdir(dirName(path));
+      await fs().writeFile(path, new Uint8Array(data));
+      if (stopped) return { result: '', segments: [], isAborted: true };
+      const job = this.transcribe(path, opts);
+      inner = job;
+      if (stopped) await job.stop();
+      try { return await job.promise; } finally { void fs().unlink(path).catch(() => undefined); }
+    })();
+    return { stop: async () => { stopped = true; if (inner) await inner.stop(); }, promise };
+  }
 
   /** Live captions: the microphone is captured at 16 kHz and the audio so far is re-transcribed every few seconds. */
   async transcribeRealtime(opts: { language?: string; realtimeAudioSec?: number; realtimeAudioSliceSec?: number } = {}) {

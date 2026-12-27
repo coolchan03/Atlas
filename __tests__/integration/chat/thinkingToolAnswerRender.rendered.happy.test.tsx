@@ -43,8 +43,9 @@ describe('T038 (rendered) — thinking + tool-result + answer all render in a re
     await h.rtl.waitFor(() => {
       expect(h.rtl.within(h.view!.getByTestId('thinking-block-content')).queryByText(/multiply 128 by 256/)).not.toBeNull();
     }, { timeout: 4000 });
-    // ...the tool-result bubble (the calculator actually ran)...
-    expect(h.view!.queryByTestId('tool-result-label-calculator')).not.toBeNull();
+    // ...the tool-result bubble (the calculator actually ran), inside the expandable Work details line...
+    h.rtl.fireEvent.press(await h.rtl.waitFor(() => h.view!.getByTestId('work-details-toggle'), { timeout: 4000 }));
+    await h.rtl.waitFor(() => { expect(h.view!.queryByTestId('tool-result-label-calculator')).not.toBeNull(); }, { timeout: 4000 });
     // ...and the final answer.
     await h.rtl.waitFor(() => { expect(h.view!.queryByText(/The answer is 32768\./)).not.toBeNull(); });
   });

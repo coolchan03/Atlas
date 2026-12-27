@@ -47,6 +47,7 @@ import { useNearbyPairingIntent } from './src/services/nearbySync/useNearbyPairi
 import { startShareIntake, flushShare } from './src/share/shareIntake';
 import { UndoBar } from './src/chats/UndoBar';
 import { RootHosts } from './src/components/RootHosts';
+import { ThemeAtmosphere } from './src/components/ThemeAtmosphere';
 import { startScheduler } from './src/schedule/runner';
 import { startWidgetSync } from './src/widgets/sync';
 import { startNextUpWidget } from './src/widgets/nextUp';
@@ -62,10 +63,15 @@ import { navigationRef } from './src/utils/navigationRef';
 import { startAppLinks, flushAppLink } from './src/navigation/appLinks';
 import { startDraftPrune } from './src/chats/draftPrune';
 import { registerAtlasHooks } from './src/bootstrap/atlasHooks';
+import { registerMcpToolExtension } from './src/mcp/toolExtension';
+import { migrateWritingProjects } from './src/projects/projectSetupWriter';
+import { hydrateModelTierOverrides } from './src/services/models/modelTierOverrides';
+import { ensureMarketResearchStarter } from './src/marketResearch/starter';
 
 // Atlas: free read-aloud + voice mode + hands-free mode using the phone's own voice.
 registerAtlasVoice();
 registerAtlasHooks();
+registerMcpToolExtension();
 connectMusicControls();
 autoPickAcceleration();
 startCtxRecovery();
@@ -141,7 +147,7 @@ function App() {
     void refreshLastFix();
     void refreshNearbyPOI();
     void require('./src/knowledge/controller').recoverKnowledge().catch(() => undefined);
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') { void refreshLastFix(); void refreshNearbyPOI(); } });
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') { void refreshLastFix(); void refreshNearbyPOI(); require('./src/platform/availabilityEvents').notifyAvailabilityChanged(); } });
     return () => sub.remove();
   }, []);
   useDownloadListeners();
@@ -283,7 +289,8 @@ function App() {
     try {
       // Ensure persisted download metadata is loaded before restore logic reads it.
       await ensureAppStoreHydrated();
-      purgePrivateChatImages().catch(() => undefined); // pictures from private chats do not outlive them
+      await hydrateModelTierOverrides().catch((error) => logger.warn('[App] Model tier overrides could not load:', error));
+      purgePrivateChatImages().catch(() => undefined); void ensureMarketResearchStarter().catch((error) => logger.warn('[App] Market Research starter was not offered:', error));
 
       // Project the persisted "aggressive model loading" setting onto the residency
       // manager (single owner of the runtime load policy) now that settings are
@@ -337,7 +344,9 @@ function App() {
       }
 
       // Initialize RAG database tables
-      ragService.ensureReady().catch((err) => logger.error('Failed to initialize RAG service on startup', err));
+      ragService.ensureReady()
+        .then(() => migrateWritingProjects())
+        .catch((err) => logger.error('Failed to initialize RAG service on startup', err));
 
       // Show the UI immediately
       setIsInitializing(false);
@@ -448,6 +457,7 @@ function App() {
         >
           <AppNavigator />
         </NavigationContainer>
+        <ThemeAtmosphere />
         <UndoBar />
         <RootHosts />
       </SafeAreaProvider>

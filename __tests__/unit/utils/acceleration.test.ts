@@ -14,15 +14,31 @@ import { INFERENCE_BACKENDS } from '../../../src/types';
 const file = (name: string, quantization: string) => ({ name, size: 1, quantization, downloadUrl: '' });
 
 describe('isAccelerableQuant', () => {
-  it('accepts the NPU/GPU-accelerable GGUF quants (case-insensitive)', () => {
+  it('accepts the NPU-supported GGUF quants, including K-quants (case-insensitive)', () => {
     expect(isAccelerableQuant('Q4_0')).toBe(true);
     expect(isAccelerableQuant('q4_0')).toBe(true);
     expect(isAccelerableQuant('Q8_0')).toBe(true);
+    expect(isAccelerableQuant('Q4_K_M')).toBe(true);
+    expect(isAccelerableQuant('Q6_K')).toBe(true);
+    expect(isAccelerableQuant('Q5_K_M')).toBe(true);
+    expect(isAccelerableQuant('IQ4_NL')).toBe(true);
+    expect(isAccelerableQuant('MXFP4')).toBe(true);
+    expect(isAccelerableQuant('Q1_0')).toBe(true);
+    expect(isAccelerableQuant('Q2_0')).toBe(true);
+    expect(isAccelerableQuant('IQ2_XXS')).toBe(true);
+    expect(isAccelerableQuant('NVFP4')).toBe(true);
+    expect(isAccelerableQuant('F8_E4M3')).toBe(true);
   });
 
-  it('rejects K-quants and unknowns (they silently fall back to CPU)', () => {
-    expect(isAccelerableQuant('Q4_K_M')).toBe(false);
-    expect(isAccelerableQuant('Q6_K')).toBe(false);
+  it('does not read PQ1_0 or PQ2_0 as Q1_0 or Q2_0', () => {
+    expect(isAccelerableQuant('PQ1_0')).toBe(false);
+    expect(isAccelerableQuant('PQ2_0')).toBe(false);
+    expect(isAccelerableQuant('PTQ1_0')).toBe(false);
+  });
+
+  it('rejects formats without an NPU/GPU kernel and unknowns', () => {
+    expect(isAccelerableQuant('Q8_K')).toBe(false);
+    expect(isAccelerableQuant('IQ3_M')).toBe(false);
     expect(isAccelerableQuant('Unknown')).toBe(false);
     expect(isAccelerableQuant(undefined)).toBe(false);
     expect(isAccelerableQuant('')).toBe(false);
@@ -30,9 +46,10 @@ describe('isAccelerableQuant', () => {
 });
 
 describe('modelSupportsNpuGpu', () => {
-  it('true when the model offers a Q4_0 or Q8_0 GGUF file', () => {
-    expect(modelSupportsNpuGpu({ files: [file('m-Q4_K_M.gguf', 'Q4_K_M'), file('m-Q4_0.gguf', 'Q4_0')] })).toBe(true);
+  it('true when the model offers an NPU-supported GGUF file', () => {
+    expect(modelSupportsNpuGpu({ files: [file('m-Q8_K.gguf', 'Q8_K'), file('m-Q4_0.gguf', 'Q4_0')] })).toBe(true);
     expect(modelSupportsNpuGpu({ files: [file('m-Q8_0.gguf', 'Q8_0')] })).toBe(true);
+    expect(modelSupportsNpuGpu({ files: [file('m-Q4_K_M.gguf', 'Q4_K_M')] })).toBe(true);
   });
 
   it('true for a LiteRT model (runs on GPU regardless of quant)', () => {
@@ -40,8 +57,8 @@ describe('modelSupportsNpuGpu', () => {
     expect(modelSupportsNpuGpu({ files: [file('x.litertlm', 'Unknown')] })).toBe(true);
   });
 
-  it('false when the model only offers K-quants (no acceleration)', () => {
-    expect(modelSupportsNpuGpu({ files: [file('m-Q4_K_M.gguf', 'Q4_K_M'), file('m-Q6_K.gguf', 'Q6_K')] })).toBe(false);
+  it('false when the model only offers unsupported formats', () => {
+    expect(modelSupportsNpuGpu({ files: [file('m-Q8_K.gguf', 'Q8_K'), file('m-IQ3_M.gguf', 'IQ3_M')] })).toBe(false);
   });
 
   it('false when there are no files', () => {
@@ -55,7 +72,8 @@ describe('isDownloadedModelAccelerable / findAccelerableModel', () => {
 
   it('true only for llama models in an accelerable quant', () => {
     expect(isDownloadedModelAccelerable({ engine: 'llama', quantization: 'Q4_0' })).toBe(true);
-    expect(isDownloadedModelAccelerable({ engine: 'llama', quantization: 'Q4_K_M' })).toBe(false);
+    expect(isDownloadedModelAccelerable({ engine: 'llama', quantization: 'Q4_K_M' })).toBe(true);
+    expect(isDownloadedModelAccelerable({ engine: 'llama', quantization: 'Q8_K' })).toBe(false);
     expect(isDownloadedModelAccelerable({ engine: 'litert', quantization: 'Q4_0' })).toBe(false);
   });
 
@@ -93,7 +111,7 @@ describe('planAcceleration', () => {
   // Default test device: GPU (Adreno) — so the recommended accelerator is GPU.
   const base = {
     engine: 'llama', isRemote: false, inferenceBackend: INFERENCE_BACKENDS.CPU,
-    capability: { hasNpu: false, hasGpu: true }, activeQuant: 'Q4_K_M',
+    capability: { hasNpu: false, hasGpu: true }, activeQuant: 'Q8_K',
     modelName: 'gemma-4-E4B-it-GGUF', downloadedAccelerable: null,
   };
 
@@ -103,18 +121,18 @@ describe('planAcceleration', () => {
     expect(plan.backend).toBe('gpu');
   });
 
-  it('switch: K-quant active but an accelerable build is downloaded → recommends GPU', () => {
+  it('switch: unsupported format active but an accelerable build is downloaded → recommends GPU', () => {
     const plan = planAcceleration({ ...base, downloadedAccelerable: { id: 'x/E4B-Q4_0', name: 'gemma-4-E4B-it-GGUF' } });
     expect(plan.action).toBe('switch');
     expect(plan.backend).toBe('gpu');
     expect(plan.targetModelId).toBe('x/E4B-Q4_0');
   });
 
-  it('download: K-quant active and nothing accelerable downloaded', () => {
+  it('download: unsupported format active and nothing accelerable downloaded', () => {
     expect(planAcceleration(base).action).toBe('download');
   });
 
-  it('fallback: GPU-capable device but an accelerator was selected and the K-quant runs on CPU', () => {
+  it('fallback: GPU-capable device but an accelerator was selected and the unsupported format runs on CPU', () => {
     const plan = planAcceleration({ ...base, inferenceBackend: INFERENCE_BACKENDS.OPENCL });
     expect(plan.action).toBe('download');
     expect(plan.fellBack).toBe(true);
@@ -166,9 +184,14 @@ describe('automaticBackendForModel', () => {
     expect(automaticBackendForModel({ hasNpu: true, hasGpu: false }, 'gemma-4-E4B-it-GGUF', 'Q4_0')).toBe(INFERENCE_BACKENDS.CPU);
   });
 
-  it('keeps non-accelerable K-quants on CPU even when accelerators exist', () => {
-    expect(automaticBackendForModel({ hasNpu: true, hasGpu: true }, 'Llama-3-8B', 'Q4_K_M')).toBe(INFERENCE_BACKENDS.OPENCL);
-    expect(automaticBackendForModel({ hasNpu: false, hasGpu: true }, 'Llama-3-8B', 'Q6_K')).toBe(INFERENCE_BACKENDS.CPU);
+  it('uses HTP for NPU-supported K-quants when a Llama-family model and NPU exist', () => {
+    expect(automaticBackendForModel({ hasNpu: true, hasGpu: true }, 'Llama-3-8B', 'Q4_K_M')).toBe(INFERENCE_BACKENDS.HTP);
+    expect(automaticBackendForModel({ hasNpu: true, hasGpu: false }, 'Llama-3-8B', 'Q5_K_M')).toBe(INFERENCE_BACKENDS.HTP);
+  });
+
+  it('keeps unsupported formats on CPU even when accelerators exist', () => {
+    expect(automaticBackendForModel({ hasNpu: true, hasGpu: true }, 'Llama-3-8B', 'Q8_K')).toBe(INFERENCE_BACKENDS.CPU);
+    expect(automaticBackendForModel({ hasNpu: false, hasGpu: true }, 'Llama-3-8B', 'IQ3_M')).toBe(INFERENCE_BACKENDS.CPU);
   });
 });
 
