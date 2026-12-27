@@ -7,9 +7,12 @@ import { ACCEPTANCE_TOOL_PROBES, runToolReadiness, type ProbeExecutor } from '..
 import { useAcceptanceStore } from '../acceptance/store';
 import type { ReadinessReceipt } from '../acceptance/types';
 import { executeToolCall } from '../services/tools/handlers';
+import { runGatedTool } from '../services/tools/toolGate';
+import type { ToolCall } from '../services/tools/types';
 
 const runRealTool: ProbeExecutor = async ({ toolId, args, signal }) => {
-  const result = await executeToolCall({ id: `acceptance-${toolId}`, name: toolId, arguments: args, signal });
+  const call: ToolCall = { id: `acceptance-${toolId}`, name: toolId, arguments: args, signal };
+  const result = await runGatedTool(call, undefined, () => executeToolCall(call));
   if (result.error) return { ok: false, type: 'string', error: result.error };
   return { ok: true, type: typeof result.content === 'string' ? 'string' : 'unknown', value: result.content };
 };
