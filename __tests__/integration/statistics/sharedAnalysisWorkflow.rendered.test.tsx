@@ -124,6 +124,24 @@ it('lets a two-sample test choose which two of three or more groups to compare',
   expectReportMatches(view, 'stats', expected);
 });
 
+it('offers only groups with numeric values in the selected value column and clears stale group picks', () => {
+  const parsed = parseDataText('arm,score,other\nA,1,10\nA,2,11\nB,3,12\nB,4,13\nC,5,14\nC,6,15\nD,,16\nD,,17');
+  const table = parsed.table!;
+  const rtl = requireRTL();
+  const React = require('react');
+  const { StatisticsAnalysisPanel } = require('../../../src/components/StatisticsAnalysisPanel');
+  const view = rtl.render(React.createElement(StatisticsAnalysisPanel, { table, testIDPrefix: 'stats', initialKind: 'two-sample' }));
+  expect(view.queryByTestId('stats-analysis-first-group-D')).toBeNull();
+  expect(view.getByTestId('stats-analysis-second-group-B')).toBeTruthy();
+  rtl.fireEvent.press(view.getByTestId('stats-analysis-value-other'));
+  expect(view.getByTestId('stats-analysis-first-group-D')).toBeTruthy();
+  rtl.fireEvent.press(view.getByTestId('stats-analysis-first-group-D'));
+  expect(view.getByTestId('stats-analysis-first-group-D').props.accessibilityState).toMatchObject({ selected: true });
+  rtl.fireEvent.press(view.getByTestId('stats-analysis-value-score'));
+  expect(view.queryByTestId('stats-analysis-first-group-D')).toBeNull();
+  expect(view.getByTestId('stats-analysis-first-group-A').props.accessibilityState).toMatchObject({ selected: true });
+});
+
 it('runs the same engine from the Hypothesis Analysis tab and opens the dataset in Statistics', () => {
   const dataset = parseCsv();
   const result = resultOf(analyzeTable(datasetToTable(dataset), TWO_SAMPLE));

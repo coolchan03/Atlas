@@ -2,7 +2,7 @@
 import {
   DEPENDENCY_NODES, declaredActionIds, resolveAction, type DependencyContext,
 } from '../../../src/platform/dependencyGraph';
-import { navigationReadiness } from '../../../src/platform/actionReadiness';
+import { navigationReadiness, probeActionReadiness } from '../../../src/platform/actionReadiness';
 import { actionRequirementFor, SCREEN_ACTIONS } from '../../../src/platform/actionManifest';
 import { screenRequirement } from '../../../src/platform/screenManifest';
 
@@ -78,6 +78,27 @@ describe('recursive action dependencies (A01)', () => {
     expect(resolveAction('VoiceLab', 'clone-voice', { ...windows, binaries: { voicebox: true } }).ready).toBe(true);
     expect(resolveAction('VoiceLab', 'clone-voice', windows).reason).toMatch(/Voicebox/);
     expect(resolveAction('VoiceLab', 'run-voice-lab', { ...android, binaries: { 'android-voice-lab': true } }).ready).toBe(true);
+  });
+
+  it('probes the host node runtime through paper:status for scheduled paper tests', async () => {
+    const host = globalThis as { atlasHost?: unknown };
+    const ext = (nodeAvailable: boolean) => jest.fn(async (name: string) => {
+      if (name === 'paper:status') return { runtime: { nodePath: '/fake/node.exe', nodeAvailable }, task: { supported: true } };
+      if (name === 'screen:control:status') return { enabled: false };
+      if (name === 'program:check') throw new Error('program:check must not replace the host node path check');
+      return {};
+    });
+    try {
+      host.atlasHost = { ext: ext(false) };
+      const blocked = await probeActionReadiness('HypothesisLab', 'start-paper-test', 'windows');
+      expect(blocked.ready).toBe(false);
+      expect(blocked.reason).toMatch(/Node\.js runtime/);
+      host.atlasHost = { ext: ext(true) };
+      const ready = await probeActionReadiness('HypothesisLab', 'start-paper-test', 'windows');
+      expect(ready.ready).toBe(true);
+    } finally {
+      delete host.atlasHost;
+    }
   });
 
   it('fails closed for undeclared screens and actions', () => {

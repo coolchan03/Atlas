@@ -15,6 +15,7 @@ import { resolveLiveEffectiveContext } from '../../agents/effectiveAgentLive';
 import { sharedAgentContext } from '../shared';
 import { currentTarget } from '../../platform/featureSupport';
 import { toolHostReady } from '../../platform/toolAvailability';
+import { cachedToolRuntimeState } from '../../platform/toolRuntimeState';
 import { isToolKeyReady } from './toolCredentials';
 
 /** Every GitHub tool. A project linked to a GitHub repo gets these beside its project tools, whatever its kind. */
@@ -192,7 +193,8 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   // Platform filter (audit F22): a tool this build cannot run is never sent to the model, even if an old chat saved it.
   const target = currentTarget();
   // Credential filter: a keyed tool with no saved key is never sent, even when an old chat or project asks for it.
-  return preset.filter((toolId) => toolHostReady(toolId, target) && isToolKeyReady(toolId));
+  const runtime = cachedToolRuntimeState(target);
+  return preset.filter((toolId) => toolHostReady(toolId, target, runtime) && isToolKeyReady(toolId));
 }
 
 const LEGACY_DOCUMENT_TOOL_IDS = new Set(['read_file', 'read_attached_document', 'write_file', 'open_file', 'edit_document', 'edit_spreadsheet', 'edit_presentation', 'edit_pdf', 'create_document', 'create_spreadsheet', 'create_presentation', 'read_spreadsheet', 'write_pdf']);

@@ -6,6 +6,7 @@ import { executeToolCall } from '../../../src/services/tools/handlers';
 import * as DT from '../../../src/atlasTools/deviceTools';
 import { completeSmallTask } from '../../../src/services/engines';
 import { approveHeldChange, listHeldChanges } from '../../../src/coding/dependencyGate';
+import { useAppStore } from '../../../src/stores/appStore';
 
 jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
 jest.mock('../../../src/atlasTools/deviceTools', () => {
@@ -21,6 +22,7 @@ const WITH_NEW_DEP = JSON.stringify({ dependencies: { react: '18.0.0', 'left-pad
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useAppStore.setState({ activeModelId: 'test-model' });
   files.clear();
   files.set('package.json', EXISTING);
   (DT.readFile as jest.Mock).mockImplementation(async (p: string) => files.get(p) ?? 'File not found');

@@ -102,8 +102,9 @@ export const useSkills = create<SkillsState>()(persist((set, get) => ({
     try {
       const s = get();
       const out = parseSkillsExport(raw, { skills: s.skills, archived: s.archived, retention: s.retention });
+      const skills = out.skills.map((skill) => ({ ...skill, enabled: skill.enabled && allowedNow(skill) }));
       set({
-        skills: out.skills, archived: out.archived, retention: out.retention,
+        skills, archived: out.archived, retention: out.retention,
         lastArchiveNotice: out.archived.length ? { at: Date.now(), moved: [] } : s.lastArchiveNotice,
       });
       return { ok: true, imported: out.imported, skipped: out.skipped };

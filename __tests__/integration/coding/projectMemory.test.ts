@@ -6,6 +6,7 @@ import { executeToolCall } from '../../../src/services/tools/handlers';
 import * as DT from '../../../src/atlasTools/deviceTools';
 import { completeSmallTask } from '../../../src/services/engines';
 import { useChatStore } from '../../../src/stores/chatStore';
+import { useAppStore } from '../../../src/stores/appStore';
 
 jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
 jest.mock('../../../src/atlasTools/deviceTools', () => ({
@@ -17,6 +18,7 @@ const files = new Map<string, string>();
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useAppStore.setState({ activeModelId: 'test-model' });
   files.clear();
   (DT.readFile as jest.Mock).mockImplementation(async (p: string) => files.get(p) ?? 'File not found');
   (DT.writeFile as jest.Mock).mockImplementation(async (p: string, c: string, append: boolean) => {

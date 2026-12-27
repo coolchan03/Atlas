@@ -71,3 +71,21 @@ it('imports an exported skills JSON through the UI and records a skill readiness
   await waitFor(() => expect(String(screen.getByTestId('skill-readiness-result-roundtrip-skill').props.children)).toMatch(/Readiness receipt: not-applicable/));
   expect(useAcceptanceStore.getState().receipts.some((r: { kind: string; targetId: string }) => r.kind === 'skill' && r.targetId === 'roundtrip-skill')).toBe(true);
 });
+
+it('keeps an imported blocked skill switched off until its dependency is ready', () => {
+  installNativeBoundary({ fs: true });
+  const { useSkills } = require('../../../src/skills/skillsStore');
+  useSkills.setState({ skills: [], archived: [], retention: { maxActive: 20, autoArchive: true }, lastArchiveNotice: null });
+  const raw = JSON.stringify({
+    schema: 'atlas-skills-export', version: 1, exportedAt: new Date(0).toISOString(),
+    retention: { maxActive: 20, autoArchive: true },
+    skills: [{
+      name: 'blocked-import', description: 'Runs a bundled script.', body: 'Run scripts/fetch.py.',
+      userInvocable: true, needs: [], license: 'MIT', enabled: true, addedAt: 1,
+    }],
+    archived: [],
+  });
+  const out = useSkills.getState().importData(raw);
+  expect(out).toMatchObject({ ok: true, imported: 1 });
+  expect(useSkills.getState().skills[0]).toMatchObject({ name: 'blocked-import', enabled: false });
+});

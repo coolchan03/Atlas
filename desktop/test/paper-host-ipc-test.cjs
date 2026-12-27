@@ -33,6 +33,8 @@ const experiment = {
       revokeAll: () => {},
     };
     const tasks = [];
+    const fakeNode = path.join(root, 'node.exe');
+    fs.writeFileSync(fakeNode, '');
     const clock = new Date('2026-01-10T10:00:00Z');
     extras.register({
       ipcMain,
@@ -49,7 +51,7 @@ const experiment = {
       isTrustedSender: (e) => !!e && e.trusted === true,
       settings: { getScreenControl: () => true, setScreenControl: () => {} },
       paperTestOptions: {
-        platform: 'win32', nodePath: 'C:\\Atlas\\node.exe', now: () => clock,
+        platform: 'win32', nodePath: fakeNode, now: () => clock,
         runTask: async (bin, args) => { tasks.push({ bin, args }); return { code: 0, stdout: 'SUCCESS', stderr: '' }; },
       },
     });

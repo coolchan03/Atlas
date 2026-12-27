@@ -35,7 +35,9 @@ async function main() {
       if (failNext) { const error = new Error(failNext); throw error; }
       return { code: 0, stdout: 'SUCCESS', stderr: '' };
     };
-    const host = hostLib.create({ userData: root, platform: 'win32', nodePath: 'C:\\Program Files\\nodejs\\node.exe', now: () => clock, runTask });
+    const nodeExe = path.join(root, 'node.exe');
+    fs.writeFileSync(nodeExe, '');
+    const host = hostLib.create({ userData: root, platform: 'win32', nodePath: nodeExe, now: () => clock, runTask });
     const files = host.files;
 
     // Initial state is empty and clearly not configured.
@@ -86,7 +88,7 @@ async function main() {
     assert.equal(calls.length, 1);
     assert.equal(calls[0].bin, 'schtasks.exe');
     assert.deepEqual(calls[0].args.slice(0, 8), ['/Create', '/TN', taskName, '/SC', 'DAILY', '/ST', '09:00', '/TR']);
-    assert.equal(calls[0].args[8], `"C:\\Program Files\\nodejs\\node.exe" "${path.join(__dirname, '..', 'lib', 'paperTest.cjs')}" --config "${files.config}"`);
+    assert.equal(calls[0].args[8], `"${nodeExe}" "${path.join(__dirname, '..', 'lib', 'paperTest.cjs')}" --config "${files.config}"`);
     assert.deepEqual(calls[0].args.slice(9), ['/F']);
     status = host.status();
     assert.equal(status.task.registered, true);
@@ -211,6 +213,26 @@ async function main() {
     // while the scheduled CLI honors pause/off: verify the persisted schedule stays off for scheduled runs.
     await host.setSchedule({ mode: 'off' });
     assert.equal(JSON.parse(fs.readFileSync(files.schedule, 'utf8')).enabled, false);
+
+    // The host validates the exact node.exe path the task will run, and refuses missing or relative paths.
+    calls.length = 0;
+    const missingHost = hostLib.create({
+      userData: path.join(root, 'missing-node'), platform: 'win32', nodePath: path.join(root, 'missing-node', 'node.exe'),
+      now: () => clock, runTask,
+    });
+    await missingHost.saveConfig({ experiment, schedule: { enabled: true, timezone: localZone, runAtLocal: '09:00' } });
+    assert.equal(missingHost.status().runtime.nodeAvailable, false);
+    assert.match(missingHost.status().runtime.reason, /Node\.js was not found/);
+    assert.match(missingHost.status().warnings.join(' '), /Node\.js was not found/);
+    await assert.rejects(missingHost.registerTask(), (e) => e.code === 'PAPER_NODE_MISSING');
+    const relativeHost = hostLib.create({
+      userData: path.join(root, 'relative-node'), platform: 'win32', nodePath: 'node.exe', now: () => clock, runTask,
+    });
+    await relativeHost.saveConfig({ experiment, schedule: { enabled: true, timezone: localZone, runAtLocal: '09:00' } });
+    await assert.rejects(relativeHost.registerTask(), (e) => e.code === 'PAPER_NODE_MISSING');
+    assert.equal(calls.length, 0, 'a missing or relative node path never reaches Task Scheduler');
+    assert.equal(hostLib.resolveNodeExecutable('relative/node.exe', { platform: 'win32', existsSync: () => true }).available, false);
+    assert.equal(hostLib.resolveNodeExecutable(nodeExe, { platform: 'win32' }).available, true);
 
     // A build without Windows Task Scheduler reports it and refuses registration with a typed error.
     const root2 = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-paper-linux-'));

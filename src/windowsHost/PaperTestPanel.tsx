@@ -11,109 +11,19 @@ import { useTheme } from '../theme';
 import { currentTarget } from '../platform/featureSupport';
 import { createHypothesisStyles } from '../hypothesis/ui/theme';
 import { ActionButton, LabeledInput, Notice } from '../hypothesis/ui/controls';
+import { ActionGateNotice, useActionGate } from '../components/ActionGate';
 import {
   paperTestHost, paperTestHostAvailable,
-  type PaperTestConfigView, type PaperTestRunResult, type PaperTestSchedule, type PaperTestStatusView,
-  type PaperTestTaskView,
+  type PaperTestConfigView, type PaperTestRunResult, type PaperTestStatusView,
 } from './paperTestHost';
-
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DEFAULT_TASK_NAME = 'Atlantis Paper Test';
-
-interface PaperDraft {
-  taskName: string;
-  timezone: string;
-  runAtLocal: string;
-  enabled: boolean;
-  paused: boolean;
-}
+import {
+  TIME_RE, validZone, errorText, initialDraft, draftFrom, scheduleLine, taskLine,
+  lastRunText, runResultText, type PaperDraft,
+} from './paperTestText';
 
 export interface PaperTestPanelProps {
   /** Plain JSON copy of the frozen model from the current paper-tab experiment, used to fill the form. */
   frozenExperiment?: Record<string, unknown> | null;
-}
-
-function localZone(): string {
-  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
-}
-
-function validZone(value: string): boolean {
-  const zone = value.trim();
-  if (!zone || zone.length > 80) return false;
-  try { return Boolean(new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone); } catch { return false; }
-}
-
-function errorText(error: unknown): string {
-  const message = (error as { message?: string } | null)?.message ?? error;
-  return String(message || 'The Windows host did not answer.').replace(/\s+/g, ' ').slice(0, 300);
-}
-
-function formatUtc(iso?: string | null): string {
-  if (!iso) return 'unknown time';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return `${date.toISOString().replace('T', ' ').slice(0, 16)} UTC`;
-}
-
-function initialDraft(): PaperDraft {
-  return { taskName: DEFAULT_TASK_NAME, timezone: localZone(), runAtLocal: '09:00', enabled: false, paused: false };
-}
-
-function draftFrom(config: PaperTestConfigView, status: PaperTestStatusView): PaperDraft {
-  const schedule = status.schedule ?? config.schedule;
-  return {
-    taskName: config.taskName || DEFAULT_TASK_NAME,
-    timezone: schedule.timezone,
-    runAtLocal: schedule.runAtLocal,
-    enabled: schedule.enabled,
-    paused: schedule.paused,
-  };
-}
-
-function scheduleLine(schedule?: PaperTestSchedule): string {
-  if (!schedule) return 'Daily schedule: not reported by the host.';
-  const mode = !schedule.enabled ? 'off' : schedule.paused ? 'on but paused' : 'on';
-  const parts = [`Daily schedule is ${mode} at ${schedule.runAtLocal} (${schedule.timezone}).`];
-  const lastAt = schedule.lastRunAt ? ` at ${formatUtc(schedule.lastRunAt)}` : '';
-  parts.push(schedule.lastRunDateKey
-    ? `Last finished day: ${schedule.lastRunDateKey}${lastAt}.`
-    : 'No scheduled run has finished yet.');
-  if (schedule.failures) {
-    const retry = schedule.nextRetryAt ? `; next retry ${formatUtc(schedule.nextRetryAt)}` : '';
-    const plural = schedule.failures === 1 ? '' : 's';
-    parts.push(`Failed ${schedule.failures} time${plural}${retry}.`);
-  }
-  if (schedule.lastError) parts.push(`Last error: ${schedule.lastError}`);
-  return parts.join(' ');
-}
-
-function taskLine(task?: PaperTestTaskView): string {
-  if (!task) return 'Task Scheduler: not reported by the host.';
-  if (!task.supported) return 'Task Scheduler registration is not supported on this host.';
-  if (!task.registered) return task.lastError ? `No Windows task is registered. Last error: ${task.lastError}` : 'No Windows task is registered yet.';
-  let line = `Task "${task.taskName ?? 'unknown'}" is registered`;
-  if (task.runAt || task.timezone) line += ` for ${task.runAt ?? '?'} (${task.timezone ?? '?'})`;
-  line += task.inSync === false ? ', but it is out of sync with the saved schedule; register again to update it.' : '.';
-  if (task.lastRegisteredAt) line += ` Registered at ${formatUtc(task.lastRegisteredAt)}.`;
-  if (task.lastError) line += ` Last error: ${task.lastError}`;
-  return line;
-}
-
-function lastRunText(run: Record<string, unknown> | null): string {
-  if (!run) return 'No host run has been recorded yet.';
-  const parts: string[] = [];
-  for (const key of ['dateKey', 'addedPredictions', 'addedScores', 'action', 'message']) {
-    if (run[key] !== undefined) parts.push(`${key}: ${String(run[key])}`);
-  }
-  return parts.length ? `Last host run: ${parts.join('; ')}.` : `Last host run: ${JSON.stringify(run).slice(0, 240)}.`;
-}
-
-function runResultText(result: PaperTestRunResult): string {
-  if (result.ran) {
-    const reasons = result.reasons?.length ? ` ${result.reasons.slice(0, 3).join(' ')}` : '';
-    return `Host paper run done: ${result.addedPredictions} prediction${result.addedPredictions === 1 ? '' : 's'} and ${result.addedScores} score${result.addedScores === 1 ? '' : 's'} added.${reasons}`;
-  }
-  return `Host paper run skipped: ${result.plan?.reason || result.plan?.action || 'no run was planned'}.`;
 }
 
 const HostHeader: React.FC = () => {
@@ -311,6 +221,10 @@ const ScheduleControls: React.FC<ControlsProps> = (props) => {
   const styles = createHypothesisStyles(colors);
   const flags = baseFlags(status);
   const blocked = baseDisabled(flags);
+  const registerGate = useActionGate({ screen: 'HypothesisLab', action: 'start-paper-test', onPress: onRegister });
+  const unregisterGate = useActionGate({ screen: 'HypothesisLab', action: 'stop-paper-test', onPress: onUnregister });
+  blocked.register = blocked.register || (registerGate.checked && !registerGate.ready);
+  blocked.unregister = blocked.unregister || (unregisterGate.checked && !unregisterGate.ready);
   const labels = controlLabels(busy, flags);
   return (
     <View style={styles.card} testID="paper-host-controls">
@@ -325,10 +239,12 @@ const ScheduleControls: React.FC<ControlsProps> = (props) => {
         <ActionButton label={labels.stop} onPress={() => onMode('off', 'Daily schedule stopped. Unregister the Windows task when you no longer need it.')} disabled={!!busy || blocked.stop} testID="paper-host-stop" />
       </View>
       <View style={styles.row}>
-        <ActionButton label={labels.register} onPress={onRegister} primary disabled={!!busy || blocked.register} testID="paper-host-register" />
-        <ActionButton label={labels.unregister} onPress={onUnregister} disabled={!!busy || blocked.unregister} testID="paper-host-unregister" />
+        <ActionButton label={labels.register} onPress={registerGate.onPress} primary disabled={!!busy || blocked.register} testID="paper-host-register" />
+        <ActionButton label={labels.unregister} onPress={unregisterGate.onPress} disabled={!!busy || blocked.unregister} testID="paper-host-unregister" />
         <ActionButton label={labels.run} onPress={onRunNow} disabled={!!busy || blocked.run} testID="paper-host-run-now" />
       </View>
+      <ActionGateNotice message={registerGate.notice} testID="paper-host-register-gate" />
+      <ActionGateNotice message={unregisterGate.notice} testID="paper-host-unregister-gate" />
       <Text style={styles.muted}>
         Registering asks for one native approval. The task runs node.exe with fixed arguments and no shell. Task Scheduler uses this PC's time zone, so register requires the saved time zone to match it. Run now asks for approval too and works even when the daily schedule is paused.
       </Text>

@@ -12,6 +12,7 @@ const frozenExperiment = {
 interface HostOptions {
   configured?: boolean;
   unsupported?: boolean;
+  nodeAvailable?: boolean;
   failOn?: string;
   failMessage?: string;
 }
@@ -19,13 +20,16 @@ interface HostOptions {
 function makeHost(options: HostOptions = {}) {
   const configured = options.configured !== false;
   const supported = options.unsupported !== true;
+  const nodeAvailable = options.nodeAvailable !== false;
   let schedule: Record<string, any> = { enabled: false, paused: false, timezone: 'UTC', runAtLocal: '09:00', failures: 0 };
   let status: Record<string, any> = {
     available: supported, configured, experimentId: configured ? 'exp-1' : null, taskName: 'Atlantis Paper Test',
     schedule,
     task: { supported, registered: false, taskName: null, runAt: null, timezone: null, inSync: false, lastRegisteredAt: null, lastError: null },
     lastRun: { dateKey: '2026-12-25', addedPredictions: 1, addedScores: 1 },
-    totals: { predictions: 2, scores: 1, open: 1, runs: 1 }, observations: 3, truths: 2, warnings: ['Small sample.'],
+    totals: { predictions: 2, scores: 1, open: 1, runs: 1 }, observations: 3, truths: 2,
+    runtime: { nodePath: "/fake/node.exe", nodeAvailable, reason: nodeAvailable ? '' : 'Node.js was not found at /fake/node.exe.' },
+    warnings: ['Small sample.'],
   };
   let config: Record<string, any> = {
     configured, experiment: configured ? { ...frozenExperiment } : null, taskName: 'Atlantis Paper Test', schedule,
@@ -151,6 +155,20 @@ it('loads status, saves config, enables, registers, runs now, pauses, resumes an
   rtl.fireEvent.press(view.getByTestId('paper-host-unregister'));
   await rtl.waitFor(() => expect(String(view.getByTestId('paper-host-task-status').props.children)).toMatch(/No Windows task is registered yet/));
   expect(host.calls.some((call) => call.name === 'paper:task:unregister')).toBe(true);
+  view.unmount();
+});
+
+it('blocks Task Scheduler registration through the action gate when the host reports a missing Node runtime', async () => {
+  const host = makeHost({ configured: true, nodeAvailable: false });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { PaperTestPanel } = require('../../../src/windowsHost/PaperTestPanel');
+  const view = rtl.render(React.createElement(PaperTestPanel, { frozenExperiment }));
+  await rtl.waitFor(() => expect(view.getByTestId('paper-host-register-gate')).toBeTruthy());
+  await rtl.waitFor(() => expect(view.getByText(/Node\.js was not found/)).toBeTruthy());
+  expect(view.getByTestId('paper-host-register').props.accessibilityState.disabled).toBe(true);
+  rtl.fireEvent.press(view.getByTestId('paper-host-register'));
+  expect(host.calls.some((call) => call.name === 'paper:task:register')).toBe(false);
   view.unmount();
 });
 

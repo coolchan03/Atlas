@@ -6,6 +6,7 @@ import { executeToolCall } from '../../../src/services/tools/handlers';
 import { AVAILABLE_TOOLS } from '../../../src/services/tools/registry';
 import * as DT from '../../../src/atlasTools/deviceTools';
 import { completeSmallTask } from '../../../src/services/engines';
+import { useAppStore } from '../../../src/stores/appStore';
 
 jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
 jest.mock('../../../src/atlasTools/deviceTools', () => ({
@@ -21,6 +22,7 @@ const modelReply = JSON.stringify({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useAppStore.setState({ activeModelId: 'test-model' });
   (DT.readFile as jest.Mock).mockResolvedValue('File not found: CODING_RULES.md');
   (DT.writeFile as jest.Mock).mockResolvedValue('Wrote src/generated/constants.ts');
   (completeSmallTask as jest.Mock).mockResolvedValue(`Here you go:\n${modelReply}`);

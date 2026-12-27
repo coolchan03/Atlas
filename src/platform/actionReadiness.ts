@@ -85,8 +85,12 @@ async function readBinaries(target: BuildTarget): Promise<Record<string, boolean
     } catch { out.voicebox = false; }
     try {
       const ext = bridge()?.ext;
-      const check = typeof ext === 'function' ? await ext('program:check', { name: 'node' }) : null;
-      out.node = check?.available === true;
+      const paper = typeof ext === 'function' ? await ext('paper:status', {}) : null;
+      if (typeof paper?.runtime?.nodeAvailable === 'boolean') out.node = paper.runtime.nodeAvailable;
+      else {
+        const check = typeof ext === 'function' ? await ext('program:check', { name: 'node' }) : null;
+        out.node = check?.available === true;
+      }
     } catch { out.node = false; }
   }
   if (target === 'android') {

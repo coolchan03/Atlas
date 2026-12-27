@@ -144,8 +144,10 @@ export function toolReady(toolId: string, target: BuildTarget, runtime: ToolRunt
 }
 
 /** Platform and host ready, ignoring API keys so keyed tools stay visible for setup. Used by every offered-tool list. */
-export function toolHostReady(toolId: string, target: BuildTarget): boolean {
-  return toolUnavailableReason(toolId, target, { apiKeys: { xai: true, github: true }, checkHost: true }) === undefined;
+export function toolHostReady(toolId: string, target: BuildTarget, runtime: ToolRuntimeState = {}): boolean {
+  return toolUnavailableReason(toolId, target, {
+    apiKeys: { xai: true, github: true }, checkHost: true, ...runtime,
+  }) === undefined;
 }
 
 /**

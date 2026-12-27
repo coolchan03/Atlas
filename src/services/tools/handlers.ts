@@ -44,6 +44,7 @@ import { currentTarget } from '../../platform/featureSupport';
 import { toolUnavailableReason } from '../../platform/toolAvailability';
 import { isToolDeclared } from '../../platform/toolManifest';
 import { currentToolKeyState } from './toolCredentials';
+import { liveToolRuntimeState } from '../../platform/toolRuntimeState';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string; attachments?: ToolAttachment[] }): ToolResult {
   const durationMs = Date.now() - start;
@@ -73,9 +74,11 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   // Platform, manifest, host and API-key availability are checked again here, at the execution boundary
   // (audit F22/A02), so a stale saved tool list, an undocumented tool or a direct call cannot run without its
   // real prerequisites. The registry and dispatcher read the same toolManifest.ts entry.
+  const target = currentTarget();
   const keys = currentToolKeyState();
-  const blocked = toolUnavailableReason(call.name, currentTarget(), {
-    apiKeys: { xai: keys.xaiKey, github: keys.githubToken }, checkHost: true,
+  const runtime = await liveToolRuntimeState(target);
+  const blocked = toolUnavailableReason(call.name, target, {
+    ...runtime, apiKeys: { xai: keys.xaiKey, github: keys.githubToken },
   });
   if (blocked) throw new Error(isToolDeclared(call.name) ? blocked : `Unknown tool: ${call.name}`);
   if (NETWORK_TOOLS.includes(call.name) && offGridOn()) {

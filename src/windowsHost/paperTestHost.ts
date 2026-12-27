@@ -48,6 +48,7 @@ export interface PaperTestStatusView {
   totals: { predictions: number; scores: number; open: number; runs: number };
   observations: number;
   truths: number;
+  runtime?: { nodePath: string; nodeAvailable: boolean; reason?: string };
   warnings: string[];
 }
 

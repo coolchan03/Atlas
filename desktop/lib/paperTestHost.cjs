@@ -8,7 +8,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFile } = require('node:child_process');
+const { execFile, execFileSync } = require('node:child_process');
 const paper = require('./paperTest.cjs');
 
 const DEFAULT_TASK_NAME = 'Atlantis Paper Test';
@@ -158,13 +158,47 @@ function defaultRunTask(bin, args) {
   });
 }
 
+function defaultFileExists(file) {
+  try { return fs.statSync(file).isFile(); } catch { return false; }
+}
+
+/** Resolve the exact node.exe path the scheduled task will run, or report why it cannot run. */
+function resolveNodeExecutable(input, options = {}) {
+  const raw = typeof input === 'string' ? input.trim() : '';
+  const platform = options.platform || process.platform;
+  const exists = typeof options.existsSync === 'function' ? options.existsSync : defaultFileExists;
+  if (!raw) return { path: '', available: false, reason: 'No node.exe path is set for scheduled paper tests.' };
+  if (path.isAbsolute(raw)) {
+    const available = exists(raw);
+    return { path: raw, available, reason: available ? '' : `Node.js was not found at ${raw}. Install Node.js or set ATLAS_PAPER_NODE_PATH to node.exe.` };
+  }
+  const bare = raw.replace(/\\/g, '/').split('/').pop().toLowerCase();
+  const simpleName = !raw.includes('/') && !raw.includes('\\') && (bare === 'node.exe' || bare === 'node');
+  if (platform === 'win32' && simpleName) {
+    try {
+      const out = execFileSync('where.exe', ['node.exe'], { windowsHide: true, timeout: 3000, encoding: 'utf8' });
+      const found = String(out || '').split(/\r?\n/).map((line) => line.trim()).find(Boolean) || '';
+      if (found && path.isAbsolute(found) && exists(found)) return { path: found, available: true, reason: '' };
+      return { path: found || raw, available: false, reason: 'Windows did not find node.exe on PATH. Install Node.js or set ATLAS_PAPER_NODE_PATH to an absolute node.exe path.' };
+    } catch {
+      return { path: raw, available: false, reason: 'Windows did not find node.exe on PATH. Install Node.js or set ATLAS_PAPER_NODE_PATH to an absolute node.exe path.' };
+    }
+  }
+  return { path: raw, available: false, reason: `The Node.js path for scheduled paper tests must be an absolute node.exe path, not "${raw}".` };
+}
+
 function createPaperTestHost(options = {}) {
   const userData = options.userData;
   if (typeof userData !== 'string' || !userData) throw new Error('Paper-test host needs a userData folder.');
   const platform = options.platform || process.platform;
   const runTask = typeof options.runTask === 'function' ? options.runTask : defaultRunTask;
   const now = typeof options.now === 'function' ? options.now : () => new Date();
-  const nodePath = options.nodePath || 'node.exe';
+  const rawNodePath = typeof options.nodePath === 'string' ? options.nodePath : 'node.exe';
+  let resolvedNode = null;
+  const nodeRuntime = () => {
+    if (!resolvedNode) resolvedNode = resolveNodeExecutable(rawNodePath, { platform });
+    return resolvedNode;
+  };
   const scriptPath = options.scriptPath || path.join(__dirname, 'paperTest.cjs');
   const dir = path.join(userData, 'paper-test');
   const files = {
@@ -199,6 +233,9 @@ function createPaperTestHost(options = {}) {
     const schedule = readSchedule();
     const task = readTaskState();
     const { events, warnings } = ledgers();
+    const runtime = nodeRuntime();
+    const allWarnings = [...warnings];
+    if (platform === 'win32' && !runtime.available) allWarnings.push(runtime.reason);
     const predictions = events.filter((e) => e.type === 'prediction');
     const scores = events.filter((e) => e.type === 'score');
     const runEvents = events.filter((e) => e.type === 'run');
@@ -223,7 +260,8 @@ function createPaperTestHost(options = {}) {
       totals: { predictions: predictions.length, scores: scores.length, open: predictions.length - scores.filter((s) => scored.has(s.predictionId)).length, runs: runEvents.length },
       observations: readRows(files.observations).length,
       truths: readRows(files.truths).length,
-      warnings,
+      runtime: { nodePath: runtime.path || rawNodePath, nodeAvailable: runtime.available, reason: runtime.reason || '' },
+      warnings: allWarnings,
     };
   }
 
@@ -274,12 +312,12 @@ function createPaperTestHost(options = {}) {
     if (schedule.timezone !== localZone) {
       throw hostError('PAPER_INVALID_SCHEDULE', `Windows Task Scheduler uses this PC's time zone (${localZone}). Change the saved time zone to ${localZone} before registering.`);
     }
-    if (path.isAbsolute(nodePath) && !fs.existsSync(nodePath)) {
-      throw hostError('PAPER_NODE_MISSING', `Node.js was not found at ${nodePath}. Install Node.js or set ATLAS_PAPER_NODE_PATH to node.exe.`);
-    }
+    if (platform !== 'win32') throw hostError('PAPER_TASK_UNSUPPORTED', 'Windows Task Scheduler is only available in the Windows app.');
+    const runtime = nodeRuntime();
+    if (!runtime.available) throw hostError('PAPER_NODE_MISSING', runtime.reason || 'Node.js was not found for scheduled paper tests.');
     const taskName = taskNameFor(config);
     const args = paper.buildScheduledTaskArgs({
-      taskName, nodePath, scriptPath, configPath: files.config, runAt: schedule.runAtLocal,
+      taskName, nodePath: runtime.path, scriptPath, configPath: files.config, runAt: schedule.runAtLocal,
     });
     await runSchtasks(args);
     const state = {
@@ -331,5 +369,5 @@ function createPaperTestHost(options = {}) {
 
 module.exports = {
   create: createPaperTestHost, sanitizeExperiment, sanitizeSchedule, sanitizeTaskName, sanitizeRows,
-  validTimezone, defaultSchedule, defaultRunTask, hostError, DEFAULT_TASK_NAME,
+  validTimezone, defaultSchedule, defaultRunTask, hostError, DEFAULT_TASK_NAME, resolveNodeExecutable,
 };

@@ -134,6 +134,20 @@ describe('tool capability registry', () => {
     });
   });
 
+  it('blocks a network tool at execution when the live app state is offline', async () => {
+    const { useNetworkStatus } = require('../../../src/services/networkStatus');
+    useNetworkStatus.setState({ offline: true });
+    try {
+      await withTarget('android', async () => {
+        const result = await executeToolCall({ id: 'offline-1', name: 'web_search', arguments: { query: 'x' } });
+        expect(result.content).toBe('');
+        expect(result.error).toMatch(/device is offline/);
+      });
+    } finally {
+      useNetworkStatus.setState({ offline: false });
+    }
+  });
+
   it('marks Tools library utilities hidden only when this build lacks a required operation', () => {
     withTarget('web', () => {
       const browser = APP_UTILITIES.find((utility) => utility.route === 'Browser')!;

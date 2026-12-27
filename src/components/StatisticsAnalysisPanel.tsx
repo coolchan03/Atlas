@@ -8,7 +8,7 @@ import { SIZES } from '../design/tokens';
 import { Button } from './Button';
 import { AnalysisReport } from './AnalysisReport';
 import { analyzeTable } from '../statistics/analysisTable';
-import { numericColumns } from '../statistics/parse';
+import { numericColumns, parseNumberCell } from '../statistics/parse';
 import { buildAnalysisPresentation } from '../statistics/presentation';
 import type {
   AnalysisKind, AnalysisOutcome, AnalysisResult, CorrelationMethod, TableAnalysisConfig, VarianceChoice,
@@ -76,14 +76,20 @@ function pickAllowed(pick: string | null, allowed: string[], fallback: string): 
   return pick && allowed.includes(pick) ? pick : fallback;
 }
 
-function groupValues(table: DataTable | null, column: string): string[] {
+function groupValues(table: DataTable | null, column: string, valueColumn: string): string[] {
   if (!table) return [];
   const index = table.columns.indexOf(column);
+  const valueIndex = table.columns.indexOf(valueColumn);
   if (index < 0) return [];
   const values: string[] = [];
   for (const row of table.rows) {
     const value = String(row[index] ?? '').trim();
-    if (value && !values.includes(value)) values.push(value);
+    if (!value || values.includes(value)) continue;
+    if (valueIndex >= 0) {
+      const parsed = parseNumberCell(row[valueIndex]);
+      if (parsed === null || Number.isNaN(parsed)) continue;
+    }
+    values.push(value);
   }
   return values;
 }
@@ -138,7 +144,7 @@ function useAnalysisForm(table: DataTable | null, initialKind: AnalysisKind) {
   const [error, setError] = useState('');
 
   const columns = resolveColumns({ table, numeric, defaultGroup, picks: { group: groupPick, value: valuePick, x: xPick, y: yPick } });
-  const groups = useMemo(() => groupValues(table, columns.groupColumn), [table, columns.groupColumn]);
+  const groups = useMemo(() => groupValues(table, columns.groupColumn, columns.valueColumn), [table, columns.groupColumn, columns.valueColumn]);
   const firstGroup = pickAllowed(firstGroupPick, groups, groups[0] ?? '');
   const secondChoices = groups.filter((group) => group !== firstGroup);
   const secondGroup = pickAllowed(secondGroupPick, secondChoices, secondChoices[0] ?? '');
@@ -150,7 +156,7 @@ function useAnalysisForm(table: DataTable | null, initialKind: AnalysisKind) {
   const chooseGroup = (name: string) => choose(() => { setGroupPick(name); setFirstGroupPick(null); setSecondGroupPick(null); });
   const chooseFirstGroup = (name: string) => choose(() => setFirstGroupPick(name));
   const chooseSecondGroup = (name: string) => choose(() => setSecondGroupPick(name));
-  const chooseValue = (name: string) => choose(() => setValuePick(name));
+  const chooseValue = (name: string) => choose(() => { setValuePick(name); setFirstGroupPick(null); setSecondGroupPick(null); });
   const chooseX = (name: string) => choose(() => setXPick(name));
   const chooseY = (name: string) => choose(() => setYPick(name));
   const chooseVariance = (next: VarianceChoice) => choose(() => setVariance(next));

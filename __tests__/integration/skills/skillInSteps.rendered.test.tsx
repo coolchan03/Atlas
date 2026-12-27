@@ -64,6 +64,7 @@ it('lets the chat do an installed skill in steps with the work_in_steps tool, an
   const { executeToolCall } = require('../../../src/services/tools');
   const { useSkills } = require('../../../src/skills/skillsStore');
   const { skillsNote } = require('../../../src/skills/selectSkills');
+  require('../../../src/stores/appStore').useAppStore.setState({ activeModelId: 'test-model' });
   const long = `${BODY}\n\n${'Extra background paragraph about policy. '.repeat(120)}`;
   useSkills.setState({ skills: [
     { name: 'refund-helper', description: 'Answer customers about refunds and returns.', body: long, userInvocable: true, needs: [], enabled: true, addedAt: 1, resources: [{ name: 'policy.md', text: POLICY }] },

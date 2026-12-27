@@ -5,6 +5,11 @@ jest.mock('../../src/study/engine', () => ({ askModel: (...a: unknown[]) => mock
 
 import { relevantTools } from '../../src/services/tools/relevantTools';
 import { workInSteps } from '../../src/workflows/autoSteps';
+import { useAppStore } from '../../src/stores/appStore';
+
+beforeEach(() => {
+  useAppStore.setState({ activeModelId: 'test-model' });
+});
 
 describe('work_in_steps', () => {
   it('reads a long text in parts first, plans the job, does each step alone from the notes with the latest result handed on, and gives the last result back with the steps listed', async () => {

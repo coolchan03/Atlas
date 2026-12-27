@@ -13,7 +13,7 @@ import { useSearchSettings } from '../services/tools/webSearchProviders';
 import { useXSearchSettings } from '../services/tools/xSearch';
 import { useRemoteServerStore } from '../stores/remoteServerStore';
 import { currentTarget } from '../platform/featureSupport';
-import { toolAvailableOnTarget } from '../platform/toolAvailability';
+import { toolHostReady } from '../platform/toolAvailability';
 import { canCheckProgramsOnHost, verifiedProgramNames } from './programChecks';
 
 /** Status of one MCP tool the skill needs: schema hash and required inputs reported by the live server. */
@@ -131,7 +131,7 @@ export function defaultSkillRuntime(): SkillRuntime {
   const verified = Array.from(new Set([...hostPrograms, ...checkedPrograms]));
   const flag = (key: string): boolean => !!host && host[key] === true;
   const target = currentTarget();
-  const registry = registryToolIds().filter((toolId) => toolAvailableOnTarget(toolId, target));
+  const registry = registryToolIds().filter((toolId) => toolHostReady(toolId, target));
   const hostSecrets = host?.secretStates && typeof host.secretStates === 'object' ? host.secretStates as SkillRuntime['secretStates'] : undefined;
   return {
     availableTools: Array.isArray(host?.availableTools) ? host.availableTools.filter((name): name is string => typeof name === 'string') : registry,
