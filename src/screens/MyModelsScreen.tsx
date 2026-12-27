@@ -60,7 +60,7 @@ export const MyModelsScreen: React.FC = () => {
 
   const phone = vols.find((v) => !v.removable);
   const card = { backgroundColor: colors.surface, borderRadius: 12, padding: 14, marginBottom: 10 };
-  const btn = (color: string) => ({ flexDirection: 'row' as const, alignItems: 'center' as const, borderWidth: 1, borderColor: color, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, marginRight: 8, marginTop: 8 });
+  const btn = (color: string) => ({ flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, borderWidth: 1, borderColor: color, borderRadius: 8, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, marginRight: 8, marginTop: 8 });
 
   const confirm = (title: string, msg: string, action: string, fn: () => void) =>
     Alert.alert(title, msg, [{ text: 'Cancel', style: 'cancel' }, { text: action, style: 'destructive', onPress: fn }]);
@@ -145,7 +145,7 @@ export const MyModelsScreen: React.FC = () => {
     <SafeAreaView style={[styles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
       {!inWideFrame && (
         <View style={styles.headerRow}>
-          <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
+          <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.backButton}><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
           <Text style={[styles.titleText, { color: colors.text }]}>My models</Text>
         </View>
       )}
@@ -162,7 +162,8 @@ export const MyModelsScreen: React.FC = () => {
           {!!sd && (
             <View style={styles.sdRow}>
               <Text style={[styles.sdLabel, { color: colors.text }]}>Save new library, maps and voice downloads to the SD card</Text>
-              <Switch value={useSd} onValueChange={async (v) => { const r = await chooseSd(v); if (!r.ok) setAlertState(showAlert('SD card', r.message || '')); }} />
+              <Switch value={useSd} accessibilityLabel="Save new downloads to the SD card" onValueChange={async (v) => { const r = await chooseSd(v); if (!r.ok) setAlertState(showAlert('SD card', r.message || '')); }}
+                trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={useSd ? colors.primary : colors.textMuted} />
             </View>
           )}
           <Text style={[styles.mutedNote, { color: colors.textMuted }]}>
@@ -170,7 +171,7 @@ export const MyModelsScreen: React.FC = () => {
           </Text>
         </View>
 
-        <TouchableOpacity onPress={doImport} style={[card, styles.rowCenter]}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Import a model file from this device" onPress={doImport} style={[card, styles.rowCenter]}>
           <Icon name="folder-plus" size={20} color={colors.primary} />
           <View style={styles.flexText}>
             <Text style={[styles.textBase, { color: colors.text }]}>Import a model file from this device</Text>
@@ -342,9 +343,9 @@ export const MyModelsScreen: React.FC = () => {
               placeholderTextColor={colors.textMuted}
               style={[styles.textInput, { color: colors.text, borderColor: colors.border }]} />
             <View style={styles.dialogActions}>
-              <TouchableOpacity onPress={() => setNicknameTarget(null)}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => {
-                if (nicknameTarget) setModelNickname(nicknameTarget.id, nicknameText);
+              <TouchableOpacity accessibilityRole="button" style={styles.dialogAction} onPress={() => setNicknameTarget(null)}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" style={styles.dialogAction} onPress={() => {
+                if (nicknameTarget) setModelNickname(nicknameTarget.id, nicknameText.trim());
                 setNicknameTarget(null);
               }}><Text style={[styles.textBase, { color: colors.primary }]}>Save</Text></TouchableOpacity>
             </View>
@@ -364,11 +365,11 @@ const styles = StyleSheet.create({
   startSelf: { alignSelf: 'flex-start' },
   flexOne: { flex: 1 },
   headerRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
-  backButton: { padding: 6 },
+  backButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   titleText: { fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: 8, flex: 1 },
   sectionHeading: { fontWeight: '400', fontSize: FONT_SIZE.subtitle },
   storageNote: { marginTop: SPACING.xs },
-  sdRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
+  sdRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginTop: 10 },
   sdLabel: { flex: 1, paddingRight: 8 },
   mutedNote: { fontSize: FONT_SIZE.small, marginTop: SPACING.sm },
   flexText: { flex: 1, marginLeft: 12 },
@@ -384,7 +385,7 @@ const styles = StyleSheet.create({
   blockTop: { marginTop: SPACING.sm },
   smallWarningText: { fontSize: FONT_SIZE.small, fontWeight: '400' },
   guideItem: { marginTop: 7 },
-  linkButton: { paddingVertical: 5 },
+  linkButton: { minHeight: 48, justifyContent: 'center' },
   smallTop: { fontSize: FONT_SIZE.small, marginTop: 5 },
   hintText: { fontSize: FONT_SIZE.small, marginTop: 6 },
   actionLabelSmall: { marginLeft: 6, fontSize: FONT_SIZE.small },
@@ -394,6 +395,7 @@ const styles = StyleSheet.create({
   dialogScrim: { flex: 1, justifyContent: 'center', padding: SPACING.xl, backgroundColor: SCRIM },
   dialogCard: { padding: 20, borderRadius: 14, gap: SPACING.md },
   dialogTitle: { fontWeight: '400', fontSize: FONT_SIZE.title },
-  textInput: { borderWidth: 1, borderRadius: 9, padding: SPACING.md },
-  dialogActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 20 },
+  textInput: { borderWidth: 1, borderRadius: 9, minHeight: 48, padding: SPACING.md },
+  dialogActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12 },
+  dialogAction: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
 });

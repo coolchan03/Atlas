@@ -15,20 +15,21 @@ export function ModelRoutingSection() {
   return <View style={[s.box, { borderColor: colors.border }]} testID="model-routing-settings">
     <View style={s.row}>
       <Text style={[s.heading, s.flex, { color: colors.text }]}>Smart local text routing</Text>
-      <Switch value={prefs.enabled} onValueChange={enabled => prefs.setRouting({ enabled })} testID="model-routing-enabled"/>
+      <Switch value={prefs.enabled} onValueChange={enabled => prefs.setRouting({ enabled })} testID="model-routing-enabled"
+        trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={prefs.enabled ? colors.primary : colors.textMuted} />
     </View>
     <Text style={[s.note, { color: colors.textSecondary }]}>Optional. Atlantis matches simple questions and complex requests to the installed models you choose. It keeps your current model for ambiguous requests, remote chats and media conversations. Model loading still uses the normal memory safeguards.</Text>
-    <TouchableOpacity accessibilityRole="button" onPress={() => setEditing(editing === 'quickModelId' ? null : 'quickModelId')} testID="route-quick-picker">
+    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: editing === 'quickModelId' }} onPress={() => setEditing(editing === 'quickModelId' ? null : 'quickModelId')} style={s.pickRow} testID="route-quick-picker">
       <Text style={{ color: colors.primary }}>Quick questions: {label(prefs.quickModelId)}</Text>
     </TouchableOpacity>
-    <TouchableOpacity accessibilityRole="button" onPress={() => setEditing(editing === 'deepModelId' ? null : 'deepModelId')} testID="route-deep-picker">
+    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: editing === 'deepModelId' }} onPress={() => setEditing(editing === 'deepModelId' ? null : 'deepModelId')} style={s.pickRow} testID="route-deep-picker">
       <Text style={{ color: colors.primary }}>Complex tasks: {label(prefs.deepModelId)}</Text>
     </TouchableOpacity>
     {editing && <View style={s.choices}>
-      <TouchableOpacity accessibilityRole="button" onPress={() => { prefs.setRouting({ [editing]: null }); setEditing(null); }}>
+      <TouchableOpacity accessibilityRole="button" style={s.pickRow} testID="route-keep-current" onPress={() => { prefs.setRouting({ [editing]: null }); setEditing(null); }}>
         <Text style={{ color: colors.text }}>Keep current model</Text>
       </TouchableOpacity>
-      {models.map(m => <TouchableOpacity key={m.id} accessibilityRole="button" testID={`route-model-${m.id}`} onPress={() => { prefs.setRouting({ [editing]: m.id }); setEditing(null); }}>
+      {models.map(m => <TouchableOpacity key={m.id} accessibilityRole="button" accessibilityState={{ selected: (editing === 'quickModelId' ? prefs.quickModelId : prefs.deepModelId) === m.id }} style={s.pickRow} testID={`route-model-${m.id}`} onPress={() => { prefs.setRouting({ [editing]: m.id }); setEditing(null); }}>
         <Text style={{ color: colors.text }}>{m.name}</Text>
       </TouchableOpacity>)}
       {!models.length && <EmptyState icon="cpu" title="No downloaded text models" body="Download a text model on the Models screen to route tasks to it." />}
@@ -41,5 +42,6 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   heading: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
   note: { fontSize: FONT_SIZE.compact, lineHeight: 18 },
-  choices: { gap: 12, paddingVertical: 8 },
+  choices: { gap: 4, paddingVertical: 4 },
+  pickRow: { minHeight: 48, justifyContent: 'center' as const },
 });

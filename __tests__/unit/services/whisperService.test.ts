@@ -604,6 +604,24 @@ describe('WhisperService', () => {
       expect(whisperService.isCurrentlyTranscribing()).toBe(false);
     });
 
+    it('cancels an in-flight startup when stopTranscription is called', async () => {
+      const context = { id: 'ctx', release: jest.fn(), transcribeRealtime: jest.fn(), transcribe: jest.fn() };
+      mockedInitWhisper.mockResolvedValueOnce(context as any);
+      await whisperService.loadModel('/path/model.bin');
+      let grant!: (value: boolean) => void;
+      const permissionSpy = jest.spyOn(whisperService, 'requestPermissions').mockImplementationOnce(() => new Promise<boolean>(resolve => { grant = resolve; }));
+      const start = whisperService.startRealtimeTranscription(jest.fn());
+      const failure = failureOf(start);
+      await whisperService.stopTranscription();
+      grant(true);
+      const error: any = await failure;
+      expect(error.message).toContain('Microphone startup cancelled');
+      expect(error).toMatchObject({ name: 'NativeTaskError', code: 'cancelled', resource: 'microphone' });
+      expect(context.transcribeRealtime).not.toHaveBeenCalled();
+      expect(whisperService.isCurrentlyTranscribing()).toBe(false);
+      permissionSpy.mockRestore();
+    });
+
     it('throws when permission denied', async () => {
       const mockContext = {
         id: 'ctx',

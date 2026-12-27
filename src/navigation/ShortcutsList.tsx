@@ -4,16 +4,17 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useShortcutsListOpen } from './commandPaletteOpen';
 import { SCREEN_SHORTCUTS, SHORTCUT_LABELS, SHORTCUTS, describeCombo } from './keyboardShortcuts';
-import { isScreenShown } from '../platform/featureSupport';
+import { useNavigationAvailability, menuScreenReady } from './navigateGuarded';
 
-const shown = (screen: string) => screen === 'Anywhere' || screen === 'Chat' || isScreenShown(screen);
+const shown = (screen: string) => screen === 'Anywhere' || menuScreenReady(screen);
 
 /** Every keyboard shortcut in one list, opened with Ctrl+/. Closes on Esc, a tap outside, or Close. */
 export const ShortcutsList: React.FC = () => {
   const { colors } = useTheme();
+  useNavigationAvailability();
   const open = useShortcutsListOpen((s) => s.open);
   const close = () => useShortcutsListOpen.getState().setOpen(false);
-  const global = Object.entries(SHORTCUTS).filter(([, action]) => action !== 'openDatabase' || isScreenShown('Database'));
+  const global = Object.entries(SHORTCUTS).filter(([, action]) => action !== 'openDatabase' || menuScreenReady('Database'));
   const screens = SCREEN_SHORTCUTS.filter((s) => shown(s.screen));
   const Row = ({ combo, label }: { combo: string; label: string }) => (
     <View style={styles.row} testID={`shortcut-${combo}`}>

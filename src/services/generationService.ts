@@ -22,6 +22,7 @@ import { assertWithinMonthlyCap, recordRemoteUsage } from './remoteUsage';
 import { yieldToChat } from './llmJobQueue';
 import { logIgnored } from '../utils/logIgnored';
 import { setBlankChatPinProvider } from '../stores/blankChats';
+import { clearGenerationCheckpoint } from './generationCheckpoint';
 import {
   buildGenerationMetaImpl,
   buildToolLoopHandlersImpl,
@@ -29,6 +30,7 @@ import {
   generateResponseImpl,
   generateRemoteResponseImpl,
   generateRemoteWithToolsImpl,
+  recordLocalModelFailure,
   type GenerationWithToolsRequest,
 } from './generationServiceHelpers';
 
@@ -275,6 +277,7 @@ class GenerationService {
     } catch (error) {
       if (this.abortRequested) return;
       logger.error('[GenerationService] Tool generation error:', diagnosticChatError(conversationId, error));
+      await recordLocalModelFailure(conversationId, error);
       // Even on error, keep any partial the user already saw — keepShownPartialOrClear flushes the token
       // buffer to the store first (do NOT discard it here), then finalizes.
       this.keepShownPartialOrClear();
@@ -464,6 +467,8 @@ class GenerationService {
   }
 
   private resetState(): void {
+    const finishedConversationId = this.state.conversationId;
+    if (finishedConversationId) void clearGenerationCheckpoint(finishedConversationId);
     const hasQueuedItems = this.state.queuedMessages.length > 0;
     if (this.flushTimer) {
       clearTimeout(this.flushTimer);

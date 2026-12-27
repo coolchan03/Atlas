@@ -41,9 +41,10 @@ export const ReplyEta: React.FC<{ remote?: boolean }> = ({ remote }) => {
   const streamingFor = useChatStore((s) => s.streamingForConversationId);
   const outChars = useChatStore((s) => s.streamingMessage.length + s.streamingReasoningContent.length);
   const modelId = useAppStore((s) => s.activeModelId);
+  const showDetails = !!useAppStore((s) => s.settings.showGenerationDetails);
   const known = useSpeedStats((s) => !!(modelId && s.byModel[modelId]?.decode));
-  // Once a step has run, the live progress lines say what is happening, and this timer would only repeat "Reading".
-  const stepsRan = useLiveProgress((s) => { const r = convId ? s.runs[convId] : undefined; return !!r && !r.endedAt && r.steps.length > 0; });
+  // While a live run panel is showing for this chat, its Shelly status is the one active-work indicator; this line would repeat it.
+  const liveRunActive = useLiveProgress((s) => { const r = convId ? s.runs[convId] : undefined; return !!r && !r.endedAt; });
   const [, tick] = useState(0);
   const run = useRef<{ start: number; est: ReplyEstimate | null; firstAt: number } | null>(null);
 
@@ -56,10 +57,18 @@ export const ReplyEta: React.FC<{ remote?: boolean }> = ({ remote }) => {
     return () => clearInterval(t);
   }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (remote || stepsRan || !busy || !run.current || (streamingFor && streamingFor !== convId)) return null;
+  if (remote || liveRunActive || !busy || !run.current || (streamingFor && streamingFor !== convId)) return null;
   const r = run.current;
   const elapsed = (Date.now() - r.start) / 1000;
   if (outChars > 0 && !r.firstAt) r.firstAt = Date.now();
+
+  if (!showDetails) {
+    return (
+      <View style={uiStyles.row} testID="reply-eta">
+        <Text style={[{ color: colors.textMuted }, uiStyles.etaText]}>{outChars > 0 ? 'Writing…' : 'Working…'}</Text>
+      </View>
+    );
+  }
 
   let text: string;
   if (!r.est) {
@@ -74,7 +83,7 @@ export const ReplyEta: React.FC<{ remote?: boolean }> = ({ remote }) => {
   }
 
   return (
-    <View style={uiStyles.row}>
+    <View style={uiStyles.row} testID="reply-eta">
       <Icon name="clock" size={11} color={colors.textMuted} />
       <Text style={[{ color: colors.textMuted }, uiStyles.etaText]}>{text} · {Math.round(elapsed)} s so far</Text>
     </View>

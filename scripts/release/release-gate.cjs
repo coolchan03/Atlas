@@ -20,6 +20,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { CHECK_NAMES, CHECK_STATUS, buildReleaseManifest, validateReleaseManifest, formatReleaseNotes } = require('../lib/release-manifest.cjs');
+const { inspectArtifact, resolveBuildStamp, evidenceStaleness, formatStampLine } = require('./build-stamp.cjs');
+const { readSigningFile } = require('../lib/provenance-manifest.cjs');
 
 const ROOT = path.join(__dirname, '..', '..');
 const EXAMPLE = 'scripts/release/release-evidence.example.json';
@@ -36,16 +38,22 @@ function parseArgs(argv) {
   const args = {
     platform: '', channel: 'developer', evidence: '', manifestOut: '', notesOut: '', checks: '', build: '',
     commit: '', branch: '', version: '', workflow: '', runUrl: '', validateOnly: '',
+    artifact: '', signing: '', unsigned: false, requireStamp: false, requireSignature: false, requireVerified: false,
   };
   const map = {
     '--platform': 'platform', '--channel': 'channel', '--evidence': 'evidence', '--manifest-out': 'manifestOut',
     '--notes-out': 'notesOut', '--checks': 'checks', '--build': 'build', '--commit': 'commit', '--branch': 'branch',
     '--version': 'version', '--workflow': 'workflow', '--run-url': 'runUrl', '--validate-only': 'validateOnly',
+    '--artifact': 'artifact', '--signing': 'signing',
   };
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i];
     const eq = key.indexOf('=');
     const name = eq > 0 ? key.slice(0, eq) : key;
+    if (name === '--unsigned') { args.unsigned = true; continue; }
+    if (name === '--require-stamp') { args.requireStamp = true; continue; }
+    if (name === '--require-signature') { args.requireSignature = true; continue; }
+    if (name === '--require-verified') { args.requireVerified = true; continue; }
     const field = map[name];
     if (!field) continue;
     const value = eq > 0 ? key.slice(eq + 1) : (argv[++i] || '');
@@ -80,6 +88,7 @@ function readEvidence(file) {
 }
 
 const firstValue = (values) => values.find((value) => value !== '' && value !== undefined && value !== null) || '';
+const textValue = (value) => (typeof value === 'string' ? value.trim() : '');
 
 function inputFor(args, evidence) {
   const platform = args.platform || 'unknown';
@@ -107,19 +116,73 @@ function platformDeviceError(manifest) {
   return incomplete ? `Stable ${manifest.platform} device tests need a scenario and at least one log or screenshot reference.` : '';
 }
 
+function readGateSigning(args) {
+  if (!args.signing) return { signing: null, error: '' };
+  try { return { signing: readSigningFile(path.resolve(args.signing)), error: '' }; } catch (error) {
+    return { signing: null, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function attachGateArtifact(input) {
+  const { manifest, args, signing } = input;
+  try {
+    const artifact = inspectArtifact(args.artifact);
+    const stamp = resolveBuildStamp({
+      source: 'build-script', version: manifest.version, build: manifest.build, channel: manifest.channel,
+      commit: manifest.commit, branch: manifest.branch, builtAt: manifest.builtAt, platform: manifest.platform,
+      artifact: { name: artifact.name, bytes: artifact.bytes, sha256: artifact.sha256 },
+      signing: signing || undefined, unsigned: args.unsigned && !signing, checks: manifest.checks,
+    });
+    manifest.artifact = stamp.artifact;
+    manifest.sourceStamp = stamp;
+    return { stamp, errors: [] };
+  } catch (error) {
+    return { stamp: null, errors: [`Could not stamp artifact: ${error instanceof Error ? error.message : String(error)}`] };
+  }
+}
+
+/** Attaches the exact artifact hash and source stamp to the manifest; returns fail-closed errors. */
+function attachGateStamp(manifest, args) {
+  const errors = [];
+  const wanted = !!args.requireStamp || !!args.requireSignature || !!args.requireVerified || !!args.artifact || !!args.signing;
+  if (args.requireStamp && !args.artifact) errors.push('--require-stamp needs --artifact <file> with a real built artifact.');
+  if (!wanted) return errors;
+  const { signing, error: signingError } = readGateSigning(args);
+  if (signingError) errors.push(signingError);
+  if (args.unsigned && args.signing) errors.push('--unsigned cannot be combined with --signing.');
+  const attached = args.artifact ? attachGateArtifact({ manifest, args, signing }) : { stamp: null, errors: [] };
+  errors.push(...attached.errors);
+  const stamp = attached.stamp || null;
+  if (args.requireSignature && (!stamp || stamp.signature.status !== 'verified')) {
+    errors.push('--require-signature needs a valid --signing <file> with real signing provenance.');
+  }
+  if (args.requireVerified && (!stamp || stamp.provenance !== 'verified')) {
+    errors.push('--require-verified needs an artifact stamp with commit, artifact hash, passing checks and signature state.');
+  }
+  return errors;
+}
+
 /** Builds the manifest from CI identity, evidence and CLI checks; returns errors/warnings from validation. */
 function generate(args) {
-  const platform = args.platform || 'unknown';
-  const evidencePath = args.evidence || `docs/release-evidence/${platform}.json`;
+  const safeArgs = args || {};
+  const platform = safeArgs.platform || 'unknown';
+  const evidencePath = safeArgs.evidence || `docs/release-evidence/${platform}.json`;
   const { evidence, error } = readEvidence(evidencePath);
-  const manifest = buildReleaseManifest(inputFor(args, evidence));
+  const manifest = buildReleaseManifest(inputFor(safeArgs, evidence));
   const validation = validateReleaseManifest(manifest);
   const errors = [...validation.errors];
   const warnings = [...validation.warnings];
-  if (error) (args.channel === 'stable' ? errors : warnings).push(error);
+  if (error) (safeArgs.channel === 'stable' ? errors : warnings).push(error);
+  errors.push(...evidenceStaleness(evidence, { version: manifest.version, commit: manifest.commit }).errors);
+  if (safeArgs.requireStamp || safeArgs.artifact || safeArgs.requireVerified || safeArgs.requireSignature) {
+    const bound = !!(textValue(evidence.version) || textValue(evidence.commit) || (evidence.provenance && typeof evidence.provenance === 'object') || (evidence.sourceStamp && typeof evidence.sourceStamp === 'object'));
+    if (!bound) errors.push('Release evidence has no version, commit, provenance or source-stamp binding; it cannot prove it belongs to this build.');
+  }
+  errors.push(...attachGateStamp(manifest, safeArgs));
   const deviceError = platformDeviceError(manifest);
   if (deviceError) errors.push(deviceError);
-  return { manifest, validation: { ok: errors.length === 0, errors, warnings }, notes: formatReleaseNotes(manifest) };
+  const stampLine = manifest.sourceStamp ? `\n\n${formatStampLine(manifest.sourceStamp)}` : '';
+  return { manifest, validation: { ok: errors.length === 0, errors, warnings }, notes: `${formatReleaseNotes(manifest)}${stampLine}` };
 }
 
 function writeFile(file, text) {
@@ -152,7 +215,9 @@ function report(result, quiet) {
   for (const error of result.validation.errors) console.error(`ERROR: ${error}`);
   if (!quiet) {
     const status = result.validation.ok ? 'passed' : 'blocked';
-    console.log(`Release gate ${status}: ${result.manifest ? `${result.manifest.platform || 'unknown'} ${result.manifest.channel} ${result.manifest.version} (${result.manifest.commit.slice(0, 12)})` : 'no manifest'}.`);
+    const m = result.manifest;
+    const label = m ? `${m.platform || 'unknown'} ${m.channel} ${m.version} (${m.commit.slice(0, 12)})` : 'no manifest';
+    console.log(`Release gate ${status}: ${label}.`);
   }
 }
 

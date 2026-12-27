@@ -28,7 +28,7 @@ describe('home tool tiles', () => {
     fireEvent.press(screen.getByTestId('home-code-workspace'));
     expect(mockNavigate).toHaveBeenLastCalledWith('CodeWorkspace');
     fireEvent.press(screen.getByTestId('home-documents-workspace'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('DocumentsWorkspace');
+    expect(mockNavigate).toHaveBeenLastCalledWith('DocumentsData');
     fireEvent.press(screen.getByTestId('home-learning-path'));
     expect(mockNavigate).toHaveBeenLastCalledWith('LearningPath');
   });

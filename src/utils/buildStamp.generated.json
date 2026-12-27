@@ -1,0 +1,26 @@
+{
+  "schema": "atlas.build-stamp.v1",
+  "source": "unknown",
+  "version": null,
+  "build": null,
+  "channel": null,
+  "commit": null,
+  "branch": null,
+  "builtAt": null,
+  "platform": "unknown",
+  "artifact": null,
+  "signature": {
+    "status": "unknown",
+    "detail": "Signing state was not recorded."
+  },
+  "checks": {
+    "typecheck": "not-run",
+    "lint": "not-run",
+    "unitTests": "not-run",
+    "integrationTests": "not-run",
+    "deviceTests": "not-run"
+  },
+  "gateStatus": "not-run",
+  "provenance": "unknown",
+  "warnings": []
+}

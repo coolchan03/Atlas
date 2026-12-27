@@ -30,6 +30,8 @@ export interface ModelFailure {
   /** When set (and `overridable`), the card shows a "Load Anyway" button that runs
    *  this — re-attempts the load forcing past the budget ({ override: true }). */
   onLoadAnyway?: () => void;
+  /** Optional secondary action for recovery cases (for example change model or context before retrying). */
+  onReconfigure?: () => void;
 }
 
 interface ModelFailureState {

@@ -42,7 +42,7 @@ import { startCodingChat } from '../../chats/startCodingChat';
 import { AppTopHeader } from '../../components/AppTopHeader';
 import { HomeGuidedWorkflows } from './HomeGuidedWorkflows';
 import { WorkIndicator } from '../../workcenter/WorkIndicator';
-import { HomeAgentsSection, HomeCustomizePanel, HomeProjectsSection, HomeTasksSection, HomeToolsSection } from './HomeSections';
+import { HomeAgentsSection, HomeCustomizePanel, HomeProjectsSection, HomeReviewNotice, HomeTasksSection, HomeToolsSection } from './HomeSections';
 import { arrangeHomeSections, useHomeLayout, type HomeSectionId } from './homeSections';
 import { useShellNav } from '../../design/useShellNav';
 import { tabTopEdges } from '../../phone/tabTopEdges';
@@ -263,7 +263,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       />
       <View testID="home-screen" style={styles.scrollView}>
         <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
-          {customizing && <HomeCustomizePanel onDone={() => setCustomizing(false)} />}
+          {customizing ? <HomeCustomizePanel onDone={() => setCustomizing(false)} /> : <HomeReviewNotice onReview={() => setCustomizing(true)} />}
 
           <FirstRunChecklist onStepPress={handleFirstRunStep} />
 

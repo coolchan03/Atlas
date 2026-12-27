@@ -74,6 +74,23 @@ describe('skill capability labels separate instructions from executable needs', 
   it('uses the default runtime: no shell programs on a device without the Windows host, app tools from the registry', () => {
     const runtime = defaultSkillRuntime();
     expect(runtime.availablePrograms).toEqual([]);
+    // A Windows shell does not prove node, git, curl, python or any other program is installed (F14).
+    (globalThis as any).atlasHost = { shell: { run: () => undefined } };
+    expect(defaultSkillRuntime().availablePrograms).toEqual([]);
+    const blocked = analyzeSkillCapability(
+      { name: 'needs-git', description: 'Use git to inspect a repository.', body: 'Run git status.', needs: ['git'], userInvocable: true },
+      { availableTools: [], availablePrograms: defaultSkillRuntime().availablePrograms },
+    );
+    expect(blocked.status).toBe('needs-setup');
+    expect(blocked.missingText).toBe('program git');
+    // Only programs the host explicitly verified count as available.
+    (globalThis as any).atlasHost = { shell: { run: () => undefined }, availablePrograms: ['git'] };
+    expect(defaultSkillRuntime().availablePrograms).toEqual(['git']);
+    expect(analyzeSkillCapability(
+      { name: 'needs-git', description: 'Use git to inspect a repository.', body: 'Run git status.', needs: ['git'], userInvocable: true },
+      defaultSkillRuntime(),
+    ).status).toBe('ready');
+    delete (globalThis as any).atlasHost;
     expect(Array.isArray(runtime.availableTools)).toBe(true);
     expect(runtime.hasMcp).toBe(false);
     const curl = analyzeSkillCapability(programSkill);

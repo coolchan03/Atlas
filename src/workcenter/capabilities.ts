@@ -3,8 +3,8 @@
  * without internet, which accounts are connected, which platform tools are unavailable here and what the
  * enabled tools may read, change, run or send. Tools this build cannot use are never listed as available.
  */
-import { BROWSER_TOOL_IDS, PHONE_CALENDAR_TOOL_IDS } from '../assistant/agentModeCopy';
-import type { BuildTarget } from '../platform/featureSupport';
+import { unavailableOperations, type BuildTarget } from '../platform/featureSupport';
+import { unavailableToolIds } from '../platform/toolAvailability';
 import { classifyTool } from '../services/tools/toolPolicy';
 
 /** Tools that need the Windows desktop host. */
@@ -27,18 +27,18 @@ export interface SessionCapabilities {
   offlineReady: string[];
   connected: Array<{ name: string; connected: boolean; label: string }>;
   platformOnly: string[];
+  /** Platform operations that are not available on this build at all. */
+  unavailableOperations: string[];
+  /** Operations that work after the person downloads a model, grants a permission or connects hardware. */
+  needsSetup: Array<{ operation: string; reason: string; action: string }>;
   permissions: { read: string[]; modify: string[]; execute: string[]; send: string[] };
   limitations: string[];
   summary: string;
 }
 
-/** Tool names this build cannot use. Pure. */
+/** Tool names this build cannot use, from the same capability registry that filters the tool list. Pure. */
 export function unavailableToolsFor(target: BuildTarget): string[] {
-  const out: string[] = [];
-  if (target === 'web') out.push(...BROWSER_TOOL_IDS, ...DESKTOP_TOOL_IDS);
-  if (target === 'android') out.push(...DESKTOP_TOOL_IDS);
-  if (target === 'windows') out.push(...PHONE_CALENDAR_TOOL_IDS);
-  return [...new Set(out)];
+  return unavailableToolIds(target);
 }
 
 /** Plain sentences about platform limits on this build. Pure. */
@@ -97,6 +97,9 @@ function capabilitySummary(input: CapabilityInput, model: SessionCapabilities['m
 export function buildCapabilities(input: CapabilityInput): SessionCapabilities {
   const model = modelState(input.loadedModel);
   const unavailable = unavailableToolsFor(input.target);
+  const operations = unavailableOperations(input.target);
+  const needsSetup = operations.filter((entry) => entry.status === 'needs-setup').map((entry) => ({ operation: entry.operation, reason: entry.reason, action: entry.action }));
+  const unavailableOperationsList = operations.filter((entry) => entry.status === 'unavailable').map((entry) => entry.operation);
   const available = new Set((input.toolIds ?? []).filter((tool) => !unavailable.includes(tool)));
   const connected = (input.remoteServers ?? []).map((server) => ({
     name: server.name,
@@ -117,6 +120,8 @@ export function buildCapabilities(input: CapabilityInput): SessionCapabilities {
     offlineReady: offlineFeatures(input),
     connected,
     platformOnly: unavailable,
+    unavailableOperations: unavailableOperationsList,
+    needsSetup,
     permissions: permissionsFor(input.toolIds, available),
     limitations,
     summary: capabilitySummary(input, model, input.target),

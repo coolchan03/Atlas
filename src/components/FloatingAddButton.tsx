@@ -32,5 +32,5 @@ export const FloatingAddButton: React.FC<Props> = ({ onPress, label, testID, ico
 };
 
 const styles = StyleSheet.create({
-  button: { position: 'absolute', right: 20, bottom: 20, width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', zIndex: 5 },
+  button: { position: 'absolute', right: 20, bottom: 20, width: 56, height: 56, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, borderRadius: 28, alignItems: 'center', justifyContent: 'center', zIndex: 5 },
 });

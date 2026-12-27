@@ -16,6 +16,7 @@ import { useFocusTrigger } from '../hooks/useFocusTrigger';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useAppStore } from '../stores';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { appVersionLabel } from '../utils/appVersion';
@@ -210,7 +211,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   scrollView: { flex: 1 },
   content: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: SPACING.xxl },
   search: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: 48, marginBottom: SPACING.md },
-  advancedToggle: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, minHeight: 36 },
+  advancedToggle: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, minHeight: 48 },
   advancedToggleText: { ...TYPOGRAPHY.meta },
   navSection: {
     backgroundColor: colors.surface,
@@ -224,6 +225,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     padding: SPACING.md,
+    minHeight: SIZES.touchTarget,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -237,7 +239,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 2 },
   devButton: {
     flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const,
-    gap: SPACING.sm, paddingVertical: SPACING.md, marginTop: SPACING.lg,
+    gap: SPACING.sm, paddingVertical: SPACING.md, marginTop: SPACING.lg, minHeight: 48,
     borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed' as const, borderRadius: 6,
   },
   devButtonGroup: { gap: 12 },

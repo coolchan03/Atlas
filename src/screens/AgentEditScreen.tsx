@@ -16,6 +16,7 @@ import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { isPal, useAgentStore } from '../stores/agentStore';
 import { useAppStore } from '../stores/appStore';
 import { SliderSetting } from '../components/SliderSetting';
@@ -28,6 +29,8 @@ import { canonicalizeToolIds } from '../services/tools/chatTools';
 import { AgentSkillsSection, AgentToolsSection } from '../agents/AgentEditorPickers';
 import { AgentModelFallbackNotice, AgentRoleHelp, DeleteAgentSection, SpecialistToggle } from '../agents/AgentEditorExtras';
 import { AgentPortraitEditor, type AgentPortraitValues } from '../agents/AgentPortraitEditor';
+import { AgentTemplatePicker } from '../agents/AgentTemplatePicker';
+import { templateForm, type AgentTemplate } from '../agents/agentTemplates';
 
 const PAL_PROFILE_FIELDS: Array<{ key: 'age' | 'occupation' | 'origin' | 'appearance'; label: string; placeholder: string }> = [
   { key: 'age', label: 'Age or generation', placeholder: 'e.g. 26, mid-30s' },
@@ -69,6 +72,14 @@ function PalSection({ kind, profile, onChange, styles, colors }: { kind: string;
   return <PalProfileFields profile={profile} onChange={onChange} styles={styles} colors={colors} />;
 }
 
+/** One themed switch, matching the switches in Tools and Project settings. */
+function SettingSwitch({ value, onValueChange, colors, testID }: { value: boolean; onValueChange: (v: boolean) => void; colors: any; testID?: string }) {
+  return (
+    <Switch value={value} onValueChange={onValueChange} testID={testID}
+      trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={value ? colors.primary : colors.textMuted} />
+  );
+}
+
 function PalProfileFields({ profile, onChange, styles, colors }: { profile: Record<string, string>; onChange: (p: any) => void; styles: any; colors: any }) {
   return (
     <>
@@ -89,6 +100,27 @@ const fmtK = (v: number) => (v >= 1024 ? `${(v / 1024).toFixed(v % 1024 ? 1 : 0)
 import { RootStackParamList } from '../navigation/types';
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'AgentEdit'>;
 type RouteProps = RouteProp<RootStackParamList, 'AgentEdit'>;
+
+interface TemplateSetters {
+  setKind: (kind: 'agent' | 'pal') => void;
+  setFormData: (data: { name: string; description: string; systemPrompt: string }) => void;
+  setAdv: (updater: (previous: any) => any) => void;
+}
+
+/** Fills the New agent form from a template. Kept out of the screen component so its branch count stays low. */
+function applyTemplateToForm(template: AgentTemplate, setters: TemplateSetters): void {
+  setters.setKind('agent');
+  setters.setFormData(templateForm(template, []).formData);
+  setters.setAdv((p) => {
+    const filled = templateForm(template, p.tools);
+    const temp = typeof template.temperature === 'number' ? { custom: true, temperature: template.temperature } : {};
+    return { ...p, skills: filled.skills, toolsCustom: filled.toolsCustom, tools: canonicalizeToolIds(filled.tools), ...temp };
+  });
+}
+
+const NewAgentTemplates: React.FC<{ existing: boolean; kind: string; onPick: (template: AgentTemplate) => void }> = ({ existing, kind, onPick }) => (
+  !existing && kind === 'agent' ? <AgentTemplatePicker onPick={onPick} /> : null
+);
 
 export const AgentEditScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
@@ -213,13 +245,13 @@ export const AgentEditScreen: React.FC = () => {
       >
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerButton}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Cancel">
             <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>
             {`${existingProject ? 'Edit' : 'New'} ${kind === 'pal' ? 'pal' : 'agent'}`}
           </Text>
-          <TouchableOpacity onPress={handleSave} style={styles.headerButton}>
+          <TouchableOpacity onPress={handleSave} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Save agent">
             <Text style={styles.saveText}>Save</Text>
           </TouchableOpacity>
         </View>
@@ -231,7 +263,7 @@ export const AgentEditScreen: React.FC = () => {
         >
           <Text style={styles.label}>Type</Text>
           <View style={styles.kindRow}>
-            {([['agent', 'Agent', 'Gets work done: own instructions, tools and skills'], ['pal', 'Pal', 'A character to talk or role-play with only']] as const).map(([k, name, hint]) => (
+            {([['agent', 'Agent', 'Own instructions, thinking skills and outside tools'], ['pal', 'Pal', 'A character to talk or role-play with only']] as const).map(([k, name, hint]) => (
               <TouchableOpacity key={k} testID={`agent-kind-${k}`} accessibilityRole="button" accessibilityState={{ selected: kind === k }} onPress={() => setKind(k)} style={[styles.kindCard, kind === k && styles.kindCardOn]}>
                 <Text style={styles.kindName}>{name}</Text>
                 <Text style={styles.kindHint}>{hint}</Text>
@@ -239,6 +271,7 @@ export const AgentEditScreen: React.FC = () => {
             ))}
           </View>
           <AgentRoleHelp />
+          <NewAgentTemplates existing={!!existingProject} kind={kind} onPick={(template) => applyTemplateToForm(template, { setKind, setFormData, setAdv })} />
           <SpecialistToggle value={adv.hidden} onChange={(hidden) => setAdv((p) => ({ ...p, hidden }))} visible={kind === 'agent'} />
 
           {/* Name */}
@@ -310,7 +343,7 @@ export const AgentEditScreen: React.FC = () => {
               <Text style={styles.label}>Custom model settings</Text>
               <Text style={styles.hint}>Off = use the global settings from Settings → Model settings.</Text>
             </View>
-            <Switch value={adv.custom} onValueChange={(v) => setAdv({ ...adv, custom: v })} />
+            <SettingSwitch value={adv.custom} onValueChange={(v) => setAdv({ ...adv, custom: v })} colors={colors} />
           </View>
           {adv.custom && (
             <View>
@@ -338,14 +371,14 @@ export const AgentEditScreen: React.FC = () => {
               <Text style={styles.label}>Other agents can ask this one</Text>
               <Text style={styles.hint}>The assistant can put a question to this agent and pass on the answer. You are asked each time, and this agent sees only that question.</Text>
             </View>
-            <Switch value={adv.consultable} onValueChange={(v) => setAdv({ ...adv, consultable: v })} testID="agent-consultable" />
+            <SettingSwitch value={adv.consultable} onValueChange={(v) => setAdv({ ...adv, consultable: v })} colors={colors} testID="agent-consultable" />
           </View>
           <View style={styles.switchRow}>
             <View style={styles.switchText}>
               <Text style={styles.label}>Custom tools</Text>
-              <Text style={styles.hint}>Off = use the tools switched on in the chat's tools menu.</Text>
+              <Text style={styles.hint}>Tools add abilities the model does not have by itself, such as web search or a calculator. Off = use the tools switched on in the chat's tools menu.</Text>
             </View>
-            <Switch value={adv.toolsCustom} onValueChange={(v) => setAdv({ ...adv, toolsCustom: v })} />
+            <SettingSwitch value={adv.toolsCustom} onValueChange={(v) => setAdv({ ...adv, toolsCustom: v })} colors={colors} />
           </View>
           {adv.toolsCustom && <AgentToolsSection tools={adv.tools} onChange={(tools) => setAdv((p) => ({ ...p, tools }))} />}
           <AgentSkillsSection skills={adv.skills} onChange={(skills) => setAdv((p) => ({ ...p, skills }))} visible={kind === 'agent'} />
@@ -362,7 +395,7 @@ export const AgentEditScreen: React.FC = () => {
 
 const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   kindRow: { flexDirection: 'row' as const, gap: SPACING.sm },
-  kindCard: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: SPACING.md },
+  kindCard: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: SPACING.md, minHeight: SIZES.touchTarget },
   kindCardOn: { borderColor: colors.primary, backgroundColor: colors.surface },
   kindName: { ...TYPOGRAPHY.body, color: colors.text, fontWeight: '400' as const },
   kindHint: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: 2 },
@@ -386,7 +419,11 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     zIndex: 1,
   },
   headerButton: {
-    padding: SPACING.xs,
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: SPACING.xs,
   },
   cancelText: {
     ...TYPOGRAPHY.body,

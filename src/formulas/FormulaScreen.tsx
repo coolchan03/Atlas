@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -15,8 +16,11 @@ const shown = (v: unknown) => (v === null ? '(empty)' : typeof v === 'number' ? 
 export const FormulaScreen: React.FC = () => {
   const { colors } = useTheme();
   const wide = useWideLayout(760);
+  const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const handoffSample = typeof route?.params?.sample === 'string' ? route.params.sample : '';
   const [request, setRequest] = React.useState('');
-  const [sample, setSample] = React.useState('');
+  const [sample, setSample] = React.useState(handoffSample);
   const [result, setResult] = React.useState<FormulaResult | FormulaFailure | null>(null);
   const [mine, setMine] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -39,6 +43,7 @@ export const FormulaScreen: React.FC = () => {
         <TextInput value={request} onChangeText={setRequest} testID="formula-request" placeholder="What should it work out? For example: total of the amounts that are paid" placeholderTextColor={colors.textMuted}
           style={[styles.line, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
         <Button title={busy ? 'Writing…' : 'Write the formula'} onPress={() => { void write(); }} disabled={busy || !request.trim() || !grid.length} testID="formula-write" />
+        <Button title="Open Statistics with this table" variant="outline" size="small" onPress={() => navigation.navigate('Statistics', { dataText: sample })} disabled={!sample.trim()} testID="formula-open-statistics-button" />
         {!!note && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="formula-note">{note}</Text>}
         {!!result && (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: result.ok ? colors.primary : colors.error }]}>

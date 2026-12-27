@@ -2,7 +2,7 @@
  * The Tools library's list, built from what the app already has: widgets and utilities from the widget host, the tools
  * agents use in chats, installed skills and agents. Pure, so the screen and its tests share one answer. The four kinds
  * stay apart on screen because they work differently: a widget or utility you use yourself, an agent tool runs inside a
- * chat, a skill is a set of steps an agent follows, and an agent is someone to talk to.
+ * chat, a skill is thinking and writing guidance for the model, and an agent is someone to talk to.
  */
 import type { ToolCategory } from '../widgets/host/types';
 

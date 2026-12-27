@@ -23,8 +23,13 @@ export function AutomaticBackupSection() {
     <Text style={[styles.heading,{color:colors.text}]}>Automatic encrypted backups</Text>
     <Text style={{color:colors.textSecondary}}>Choose a writable folder on this phone, SD card or a cloud provider that supports Android folder access. Backups can also run while Atlantis is closed where Android permits. If the app is PIN-protected, the password is unavailable, or the provider cannot be reached, the next unlocked visit catches up. Only password-encrypted files leave Atlantis.</Text>
     <Text style={{color:colors.text}}>Status: {state.enabled ? `Every ${state.intervalDays} day(s)` : 'Off'}</Text>
-    {!!state.lastSuccess && <Text style={{color:colors.textSecondary}}>Last success: {new Date(state.lastSuccess).toLocaleString()}{'\n'}{state.lastName}</Text>}
-    {!!state.lastError && <Text style={{color:colors.error}}>{state.lastError}</Text>}
+    {!!state.lastSuccess && <Text testID="automatic-backup-last" style={{color:colors.textSecondary}}>Last successful backup: {new Date(state.lastSuccess).toLocaleString()}{'\n'}{state.lastName}</Text>}
+    <Text testID="automatic-backup-restore-test" style={{color:colors.textSecondary}}>
+      {state.lastVerifiedRestore > 0
+        ? `Last verified restore test: ${new Date(state.lastVerifiedRestore).toLocaleString()}`
+        : 'No verified restore test yet. Check a backup from Backup to test how it restores.'}
+    </Text>
+    {!!state.lastError && <Text testID="automatic-backup-error" accessibilityRole="alert" style={{color:colors.error}}>{state.lastError}</Text>}
     <View style={styles.chips}>
       {([1,3,7,30] as BackupInterval[]).map(d=><Button key={d} size="small" variant="outline" disabled={busy} title={`${days===d?'Selected: ':''}${d} days`} onPress={()=>setDays(d)}/>)}
     </View>

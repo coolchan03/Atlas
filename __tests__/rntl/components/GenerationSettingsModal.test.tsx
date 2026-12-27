@@ -213,7 +213,7 @@ describe('GenerationSettingsModal', () => {
     expect(queryByText(/Gallery/)).toBeNull();
   });
 
-  it('shows performance stats when lastTokensPerSecond > 0', () => {
+  it('hides performance stats by default and shows them when AI usage details are on', () => {
     const { llmService } = require('../../../src/services');
     const statsData = {
       lastTokensPerSecond: 12.5,
@@ -222,6 +222,12 @@ describe('GenerationSettingsModal', () => {
     };
     (llmService.getPerformanceStats as jest.Mock).mockReturnValue(statsData);
 
+    const hidden = render(<GenerationSettingsModal {...defaultProps} />);
+    expect(hidden.queryByText('Last Generation:')).toBeNull();
+    expect(hidden.queryByText('150 tokens')).toBeNull();
+    hidden.unmount();
+
+    mockStoreValues = { ...mockStoreValues, settings: { ...defaultSettings, showGenerationDetails: true } };
     const { getByText } = render(
       <GenerationSettingsModal {...defaultProps} />,
     );
@@ -689,18 +695,20 @@ describe('GenerationSettingsModal', () => {
   // NEW TESTS: Performance section details
   // ============================================================================
 
-  it('shows generation details toggle in text generation section', () => {
-    const { getByText } = render(
+  it('shows AI usage details toggle in text generation section', () => {
+    const { getByText, getByTestId } = render(
       <GenerationSettingsModal {...defaultProps} />,
     );
 
     fireEvent.press(getByText('TEXT GENERATION'));
 
-    expect(getByText('Show Generation Details')).toBeTruthy();
-    expect(getByText('Display GPU, model, tok/s, and image settings below each message')).toBeTruthy();
+    expect(getByText('Show AI usage details')).toBeTruthy();
+    expect(getByText('Show token counts, speed, reply time, and model details in chat. Off keeps chat clean.')).toBeTruthy();
+    expect(getByTestId('token-reduction-note')).toHaveTextContent(/repeated lines/);
+    expect(getByTestId('token-reduction-note')).toHaveTextContent(/compact table/);
   });
 
-  it('calls updateSettings to enable show generation details', () => {
+  it('calls updateSettings to enable AI usage details', () => {
     const { getByText, getAllByText } = render(
       <GenerationSettingsModal {...defaultProps} />,
     );

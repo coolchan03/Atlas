@@ -56,6 +56,8 @@ export interface ReportFailureContext {
   /** Stable id so repeated reports for the same surface replace, not stack.
    *  Defaults to the modelType (one card per subsystem). */
   id?: string;
+  /** Optional secondary action shown next to Retry (for example open model settings). */
+  onReconfigure?: () => void;
 }
 
 /**
@@ -89,6 +91,7 @@ export function reportModelFailure(
     memoryPressure: reason === 'insufficient-memory',
     overridable,
     onLoadAnyway: overridable ? ctx.onLoadAnyway : undefined,
+    ...(ctx.onReconfigure ? { onReconfigure: ctx.onReconfigure } : {}),
   };
 
   // [FAIL-SM] trace (kept forever): every model failure, its derived reason and

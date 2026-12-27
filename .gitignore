@@ -110,5 +110,8 @@ desktop/resources/sd/
 # the desktop icons live in desktop/build (a folder name the Xcode rules above would otherwise ignore)
 !desktop/build/
 !desktop/build/**
+# Release-gate reports written by CI (never committed; upload as workflow artifacts)
+security-reports/
+
 # A node_modules symlink (git worktrees) is not a directory, so node_modules/ above misses it.
 node_modules

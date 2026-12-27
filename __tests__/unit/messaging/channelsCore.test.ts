@@ -5,7 +5,7 @@ import {
 import { buildChannelConfig, validateChannelSetup } from '../../../src/messaging/channels/runtime';
 import { useChannels } from '../../../src/messaging/channels/store';
 import type { ChannelEntry } from '../../../src/messaging/channels/store';
-import { clearChannelSecret, loadChannelSecret, saveChannelSecret, channelNeedsSecret } from '../../../src/messaging/channels/secrets';
+import { clearChannelSecret, hasChannelSecret, loadChannelSecret, saveChannelSecret, channelNeedsSecret } from '../../../src/messaging/channels/secrets';
 import type { ChannelId, ChannelMessage } from '../../../src/messaging/channels/types';
 
 import * as Keychain from 'react-native-keychain';
@@ -193,12 +193,17 @@ describe('channel settings store', () => {
 });
 
 describe('channel secrets and runtime config', () => {
-  it('keeps tokens in the secure store and removes them when blank', async () => {
+  it('keeps tokens in the secure store, ignores blank saves and removes them only when cleared', async () => {
     expect(channelNeedsSecret('discord')).toBe(true);
     expect(channelNeedsSecret('signal')).toBe(false);
-    await saveChannelSecret('discord', '  secret-token  ');
+    await expect(hasChannelSecret('discord')).resolves.toBe(false);
+    await expect(saveChannelSecret('discord', '  secret-token  ')).resolves.toBe(true);
     await expect(loadChannelSecret('discord')).resolves.toBe('secret-token');
-    await saveChannelSecret('discord', '   ');
+    await expect(hasChannelSecret('discord')).resolves.toBe(true);
+    await expect(saveChannelSecret('discord', '   ')).resolves.toBe(false);
+    await expect(loadChannelSecret('discord')).resolves.toBe('secret-token');
+    await clearChannelSecret('discord');
+    await expect(hasChannelSecret('discord')).resolves.toBe(false);
     await expect(loadChannelSecret('discord')).resolves.toBeNull();
     await saveChannelSecret('slack', 'xoxb-secret-1234567890');
     await clearChannelSecret('slack');

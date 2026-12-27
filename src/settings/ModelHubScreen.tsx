@@ -11,6 +11,9 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { RootStackParamList } from '../navigation/types';
+import { InstalledModelsPanel } from '../components/models/InstalledModelsPanel';
+import { ModelPerformancePanel } from '../components/models/ModelPerformancePanel';
+import { BackupServersPanel } from './BackupServersScreen';
 import { MODEL_HUB_TABS, modelHubTab, type ModelHubAction, type ModelHubTab } from './modelHub';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'ModelHub'>;
@@ -61,6 +64,9 @@ export const ModelHubScreen: React.FC = () => {
           <Text style={styles.title} accessibilityRole="header">{meta.title}</Text>
           <Text style={styles.description}>{meta.description}</Text>
         </View>
+        {meta.id === 'installed' ? <InstalledModelsPanel /> : null}
+        {meta.id === 'performance' ? <ModelPerformancePanel /> : null}
+        {meta.id === 'backup' ? <BackupServersPanel /> : null}
         <View style={styles.list}>
           {meta.actions.map((action, index) => (
             <TouchableOpacity
@@ -85,7 +91,7 @@ export const ModelHubScreen: React.FC = () => {
         {meta.id === 'installed' ? (
           <View style={[styles.tip, { borderColor: colors.border, backgroundColor: colors.surface }]}>
             <Icon name="info" size={16} color={colors.textSecondary} />
-            <Text style={styles.tipText}>A model must be downloaded before it can be loaded. You can also connect a remote server on the Providers tab.</Text>
+            <Text style={styles.tipText}>A model must be downloaded before it can be loaded. Use Files, storage and import below to import a file, move a model to an SD card, or delete model files. Connect a remote server on the Providers tab.</Text>
           </View>
         ) : null}
       </ScrollView>

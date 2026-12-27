@@ -6,6 +6,7 @@
  */
 import { agentActivity, STOPPED_MESSAGE } from '../agentActivity';
 import { ENGINE_PAGE_POLICY_TAG } from './isolation';
+import { markSandboxRuntimeReady } from './runtimeStatus';
 
 export const TYPESCRIPT_VERSION = '5.9.3';
 /** The compiler's library files (lib.es2020.d.ts and the ones it pulls in) come from the same package. */
@@ -158,6 +159,11 @@ class TypeScriptCompiler {
     });
   }
 
+  /** Stops the compile in progress from the screen's Stop button. */
+  stop(): void {
+    this.stopAll();
+  }
+
   private finish(id: string, result: TsCompileResult): void {
     const w = this.waiting.get(id);
     if (!w) return;
@@ -165,6 +171,8 @@ class TypeScriptCompiler {
     this.waiting.delete(id);
     this.current = null;
     this.listener?.(null);
+    // A successful compile proves the downloaded TypeScript compiler loaded on this device.
+    if (result.ok) void markSandboxRuntimeReady('typescript');
     w.resolve(result);
   }
 

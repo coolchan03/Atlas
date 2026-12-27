@@ -15,6 +15,22 @@ export type RootStackParamList = {
   AgentEdit: { agentId?: string; kind?: 'agent' | 'pal' };
   Learning: { agentId?: string } | undefined;
   TeachList: undefined;
+  /** Stage 2 consolidated hubs. Old routes stay so saved links keep working. */
+  LearningMemory: { tab?: string } | undefined;
+  KnowledgeLibrary: { tab?: string } | undefined;
+  FilesFolders: { tab?: string } | undefined;
+  DocumentsData: { tab?: string } | undefined;
+  ConnectionsAutomation: { tab?: string } | undefined;
+  Learn: { tab?: string } | undefined;
+  AndroidAgentMode: undefined;
+  SyncConflict: undefined;
+  UsageDetails: undefined;
+  /** Stage 3 learning and research screens. */
+  VisualNovel: undefined;
+  HypothesisLab: undefined;
+  ModelCompare: undefined;
+  ExamMaterials: undefined;
+  MarketResearchStarter: undefined;
   /** `job`: a job to open at once (a skill run in steps). */
   Workflows: { job?: string; sharedText?: string; sharedFile?: SharedFile } | undefined;
   Sensors: undefined;
@@ -49,6 +65,7 @@ export type RootStackParamList = {
   StormWatch: undefined;
   TimeCapsule: undefined;
   Formula: undefined;
+  Statistics: undefined;
   AskNotes: undefined;
   TeachBack: undefined;
   Roundtable: { topic?: string; formatId?: string; notes?: string; projectId?: string } | undefined;

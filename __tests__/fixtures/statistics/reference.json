@@ -1,0 +1,1432 @@
+{
+  "meta": {
+    "generatedBy": "scripts/statistics-reference.py",
+    "command": "python3 scripts/statistics-reference.py",
+    "generatedAt": "2026-12-25",
+    "python": "3.12.3",
+    "libraries": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "statsmodels": "0.15.0"
+    },
+    "note": "External reference values from numpy/scipy/statsmodels for the Atlantis Statistics Jest comparison. Values use the app's options and split order; no app code is used here."
+  },
+  "cases": {
+    "classical_ols": {
+      "dataset": "clean.csv",
+      "options": {
+        "target": "y",
+        "predictors": [
+          "x1",
+          "x2"
+        ],
+        "includeIntercept": true,
+        "confidence": 0.95,
+        "robust": false,
+        "folds": 5,
+        "holdoutPercent": 10,
+        "holdoutMode": "tail",
+        "seed": 42,
+        "missingPolicy": "complete"
+      },
+      "expected": {
+        "n": 24,
+        "residualStandardError": 2.8114212825164597,
+        "rmse": 2.629843802265295,
+        "mae": 2.069488878144533,
+        "meanObserved": 20.2405,
+        "rows": [
+          {
+            "sourceIndex": 1,
+            "fitted": 24.974611571453227,
+            "residual": 3.2533884285467742,
+            "leverage": 0.11285991096275623,
+            "standardizedResidual": 1.2286095506657293,
+            "cooksDistance": 0.06401091239431822
+          },
+          {
+            "sourceIndex": 2,
+            "fitted": 11.527086999807963,
+            "residual": 0.9969130001920359,
+            "leverage": 0.16606403387519092,
+            "standardizedResidual": 0.3882978438763982,
+            "cooksDistance": 0.010008098751470006
+          },
+          {
+            "sourceIndex": 3,
+            "fitted": 9.547111391182703,
+            "residual": -1.3611113911827033,
+            "leverage": 0.22917249009169763,
+            "standardizedResidual": -0.5514284101568308,
+            "cooksDistance": 0.030134382636032648
+          },
+          {
+            "sourceIndex": 4,
+            "fitted": 12.933731763781571,
+            "residual": -1.0357317637815715,
+            "leverage": 0.10778621443786972,
+            "standardizedResidual": -0.3900200221548879,
+            "cooksDistance": 0.006125574704220519
+          },
+          {
+            "sourceIndex": 5,
+            "fitted": 29.40518898930766,
+            "residual": 0.15281101069233927,
+            "leverage": 0.159123799910036,
+            "standardizedResidual": 0.05927378899138945,
+            "cooksDistance": 0.0002216191095610491
+          },
+          {
+            "sourceIndex": 6,
+            "fitted": 9.677622083496146,
+            "residual": -4.418622083496146,
+            "leverage": 0.18420905044142027,
+            "standardizedResidual": -1.7400891103503313,
+            "cooksDistance": 0.22790497444960064
+          },
+          {
+            "sourceIndex": 7,
+            "fitted": 11.24682850975398,
+            "residual": -1.7148285097539802,
+            "leverage": 0.18765887311397067,
+            "standardizedResidual": -0.6767457648087756,
+            "cooksDistance": 0.03526634902981724
+          },
+          {
+            "sourceIndex": 8,
+            "fitted": 31.141769907090627,
+            "residual": 0.7362300929093735,
+            "leverage": 0.276936788227706,
+            "standardizedResidual": 0.30796368234179616,
+            "cooksDistance": 0.012108271160611049
+          },
+          {
+            "sourceIndex": 9,
+            "fitted": 8.15092847964905,
+            "residual": 6.220071520350951,
+            "leverage": 0.16497559056421018,
+            "standardizedResidual": 2.4211397878880714,
+            "cooksDistance": 0.38604594545411536
+          },
+          {
+            "sourceIndex": 10,
+            "fitted": 25.289912944777768,
+            "residual": -2.3659129447777687,
+            "leverage": 0.13247563352495031,
+            "standardizedResidual": -0.9035079773106585,
+            "cooksDistance": 0.04155248978080555
+          },
+          {
+            "sourceIndex": 11,
+            "fitted": 24.373752982344605,
+            "residual": -2.1317529823446044,
+            "leverage": 0.10827475730821373,
+            "standardizedResidual": -0.8029627911203877,
+            "cooksDistance": 0.026095507363448203
+          },
+          {
+            "sourceIndex": 12,
+            "fitted": 25.913862258026278,
+            "residual": -0.6488622580262771,
+            "leverage": 0.0721390681901762,
+            "standardizedResidual": -0.23959907716314063,
+            "cooksDistance": 0.0014877729788344077
+          },
+          {
+            "sourceIndex": 13,
+            "fitted": 28.208232334889647,
+            "residual": -6.109232334889647,
+            "leverage": 0.10044500518145749,
+            "standardizedResidual": -2.291114816693226,
+            "cooksDistance": 0.19537683918664714
+          },
+          {
+            "sourceIndex": 14,
+            "fitted": 19.048480420485944,
+            "residual": -2.1414804204859443,
+            "leverage": 0.12840631689392493,
+            "standardizedResidual": -0.8158891220210398,
+            "cooksDistance": 0.03268988149203874
+          },
+          {
+            "sourceIndex": 15,
+            "fitted": 28.968359769337265,
+            "residual": 2.194640230662735,
+            "leverage": 0.11070287045647682,
+            "standardizedResidual": 0.8277781579130438,
+            "cooksDistance": 0.0284327366331292
+          },
+          {
+            "sourceIndex": 16,
+            "fitted": 26.635868690706825,
+            "residual": 2.833131309293176,
+            "leverage": 0.10849293754827236,
+            "standardizedResidual": 1.0672800252860937,
+            "cooksDistance": 0.04620746981644502
+          },
+          {
+            "sourceIndex": 17,
+            "fitted": 24.773849807973452,
+            "residual": 0.5461501920265484,
+            "leverage": 0.09991781371230879,
+            "standardizedResidual": 0.2047599803841417,
+            "cooksDistance": 0.0015514209794130892
+          },
+          {
+            "sourceIndex": 18,
+            "fitted": 27.27441177891683,
+            "residual": 0.3235882210831704,
+            "leverage": 0.08209126715531756,
+            "standardizedResidual": 0.12013430092755234,
+            "cooksDistance": 0.0004302394741799502
+          },
+          {
+            "sourceIndex": 19,
+            "fitted": 14.612818975350127,
+            "residual": -0.055818975350126365,
+            "leverage": 0.11619829588604502,
+            "standardizedResidual": -0.021119251137689837,
+            "cooksDistance": 1.9547026366662235e-05
+          },
+          {
+            "sourceIndex": 20,
+            "fitted": 21.42656244002363,
+            "residual": 2.6724375599763697,
+            "leverage": 0.08142232000875153,
+            "standardizedResidual": 0.9917990650565401,
+            "cooksDistance": 0.029063888494860447
+          },
+          {
+            "sourceIndex": 21,
+            "fitted": 19.82827435725809,
+            "residual": 2.2277256427419125,
+            "leverage": 0.06017720632329837,
+            "standardizedResidual": 0.8173588867923097,
+            "cooksDistance": 0.014259042758366505
+          },
+          {
+            "sourceIndex": 22,
+            "fitted": 20.883735759060283,
+            "residual": -0.8297357590602843,
+            "leverage": 0.07012643837859692,
+            "standardizedResidual": -0.306056726723792,
+            "cooksDistance": 0.002354726579028382
+          },
+          {
+            "sourceIndex": 23,
+            "fitted": 15.987220670740946,
+            "residual": 2.6767793292590554,
+            "leverage": 0.06441799577796804,
+            "standardizedResidual": 0.9843413108425275,
+            "cooksDistance": 0.022237989363293926
+          },
+          {
+            "sourceIndex": 24,
+            "fitted": 13.941777114585298,
+            "residual": -2.0207771145852984,
+            "leverage": 0.07592532202938346,
+            "standardizedResidual": -0.7477199218192596,
+            "cooksDistance": 0.015312151663913044
+          }
+        ],
+        "dfResidual": 21,
+        "coefficients": [
+          {
+            "name": "(Intercept)",
+            "estimate": 2.5601113076496955,
+            "stdError": 1.954327021006398,
+            "ciLower": -1.5041342223606127,
+            "ciUpper": 6.624356837660004,
+            "tStatistic": 1.3099707879653342,
+            "pValue": 0.20435529891378115
+          },
+          {
+            "name": "x1",
+            "estimate": 1.9037901046828833,
+            "stdError": 0.17498870882552717,
+            "ciLower": 1.5398811631382965,
+            "ciUpper": 2.26769904622747,
+            "tStatistic": 10.879502554539453,
+            "pValue": 4.3407968047880294e-10
+          },
+          {
+            "name": "x2",
+            "estimate": -0.6036132041229793,
+            "stdError": 0.23441358074718757,
+            "ciLower": -1.0911029320370202,
+            "ciUpper": -0.11612347620893815,
+            "tStatistic": -2.574992465022619,
+            "pValue": 0.017655435667698623
+          }
+        ],
+        "rSquared": 0.8807322648196353,
+        "adjustedRSquared": 0.8693734328976958,
+        "holdout": {
+          "trainN": 22,
+          "testN": 2,
+          "mode": "tail",
+          "rmse": 2.381259232227454,
+          "mae": 2.353176964036926,
+          "rSquared": 0.5011533896192923,
+          "predictions": [
+            {
+              "sourceIndex": 23,
+              "observed": 18.664,
+              "predicted": 15.946194859604693,
+              "residual": 2.717805140395308
+            },
+            {
+              "sourceIndex": 24,
+              "observed": 11.921,
+              "predicted": 13.909548787678544,
+              "residual": -1.9885487876785444
+            }
+          ]
+        },
+        "crossValidation": {
+          "folds": 5,
+          "mode": "tail",
+          "rmse": 2.8976020846888986,
+          "mae": 2.180807050649811,
+          "rSquared": 0.8552093379462601,
+          "predictions": [
+            {
+              "sourceIndex": 1,
+              "observed": 28.228,
+              "predicted": 24.119835026971124,
+              "residual": 4.108164973028877
+            },
+            {
+              "sourceIndex": 2,
+              "observed": 12.524,
+              "predicted": 11.373927117390675,
+              "residual": 1.150072882609324
+            },
+            {
+              "sourceIndex": 3,
+              "observed": 8.186,
+              "predicted": 9.303659884468445,
+              "residual": -1.1176598844684449
+            },
+            {
+              "sourceIndex": 4,
+              "observed": 11.898,
+              "predicted": 12.328913001599801,
+              "residual": -0.4309130015998015
+            },
+            {
+              "sourceIndex": 5,
+              "observed": 29.558,
+              "predicted": 29.1425051211048,
+              "residual": 0.4154948788951991
+            },
+            {
+              "sourceIndex": 6,
+              "observed": 5.259,
+              "predicted": 10.706488702659875,
+              "residual": -5.447488702659875
+            },
+            {
+              "sourceIndex": 7,
+              "observed": 9.532,
+              "predicted": 11.740172314176544,
+              "residual": -2.2081723141765437
+            },
+            {
+              "sourceIndex": 8,
+              "observed": 31.878,
+              "predicted": 31.842191112011182,
+              "residual": 0.03580888798881787
+            },
+            {
+              "sourceIndex": 9,
+              "observed": 14.371,
+              "predicted": 7.27788615618775,
+              "residual": 7.09311384381225
+            },
+            {
+              "sourceIndex": 10,
+              "observed": 22.924,
+              "predicted": 25.030061851705376,
+              "residual": -2.106061851705377
+            },
+            {
+              "sourceIndex": 11,
+              "observed": 22.242,
+              "predicted": 23.56418911440067,
+              "residual": -1.3221891144006683
+            },
+            {
+              "sourceIndex": 12,
+              "observed": 25.265,
+              "predicted": 25.878889072663274,
+              "residual": -0.6138890726632731
+            },
+            {
+              "sourceIndex": 13,
+              "observed": 22.099,
+              "predicted": 28.77770004588435,
+              "residual": -6.6787000458843515
+            },
+            {
+              "sourceIndex": 14,
+              "observed": 16.907,
+              "predicted": 18.848627213247333,
+              "residual": -1.9416272132473331
+            },
+            {
+              "sourceIndex": 15,
+              "observed": 31.163,
+              "predicted": 28.675525909420987,
+              "residual": 2.4874740905790134
+            },
+            {
+              "sourceIndex": 16,
+              "observed": 29.469,
+              "predicted": 26.34011826694852,
+              "residual": 3.1288817330514824
+            },
+            {
+              "sourceIndex": 17,
+              "observed": 25.32,
+              "predicted": 24.579380136937406,
+              "residual": 0.7406198630625944
+            },
+            {
+              "sourceIndex": 18,
+              "observed": 27.598,
+              "predicted": 27.803544617709008,
+              "residual": -0.205544617709009
+            },
+            {
+              "sourceIndex": 19,
+              "observed": 14.557,
+              "predicted": 14.102568807789327,
+              "residual": 0.45443119221067363
+            },
+            {
+              "sourceIndex": 20,
+              "observed": 24.099,
+              "predicted": 21.232547603168705,
+              "residual": 2.8664523968312956
+            },
+            {
+              "sourceIndex": 21,
+              "observed": 22.056,
+              "predicted": 19.50937010160152,
+              "residual": 2.546629898398482
+            },
+            {
+              "sourceIndex": 22,
+              "observed": 20.054,
+              "predicted": 21.167052038637372,
+              "residual": -1.113052038637374
+            },
+            {
+              "sourceIndex": 23,
+              "observed": 18.664,
+              "predicted": 16.022714117366377,
+              "residual": 2.6412858826336247
+            },
+            {
+              "sourceIndex": 24,
+              "observed": 11.921,
+              "predicted": 13.406640835341776,
+              "residual": -1.4856408353417763
+            }
+          ]
+        }
+      }
+    },
+    "hc3_robust": {
+      "dataset": "clean.csv",
+      "options": {
+        "target": "y",
+        "predictors": [
+          "x1",
+          "x2"
+        ],
+        "includeIntercept": true,
+        "confidence": 0.95,
+        "robust": true,
+        "folds": 0,
+        "holdoutPercent": 0,
+        "holdoutMode": "tail",
+        "seed": 42,
+        "missingPolicy": "complete"
+      },
+      "expected": {
+        "n": 24,
+        "residualStandardError": 2.8114212825164597,
+        "rmse": 2.629843802265295,
+        "mae": 2.069488878144533,
+        "meanObserved": 20.2405,
+        "rows": [
+          {
+            "sourceIndex": 1,
+            "fitted": 24.974611571453227,
+            "residual": 3.2533884285467742,
+            "leverage": 0.11285991096275623,
+            "standardizedResidual": 1.2286095506657293,
+            "cooksDistance": 0.06401091239431822
+          },
+          {
+            "sourceIndex": 2,
+            "fitted": 11.527086999807963,
+            "residual": 0.9969130001920359,
+            "leverage": 0.16606403387519092,
+            "standardizedResidual": 0.3882978438763982,
+            "cooksDistance": 0.010008098751470006
+          },
+          {
+            "sourceIndex": 3,
+            "fitted": 9.547111391182703,
+            "residual": -1.3611113911827033,
+            "leverage": 0.22917249009169763,
+            "standardizedResidual": -0.5514284101568308,
+            "cooksDistance": 0.030134382636032648
+          },
+          {
+            "sourceIndex": 4,
+            "fitted": 12.933731763781571,
+            "residual": -1.0357317637815715,
+            "leverage": 0.10778621443786972,
+            "standardizedResidual": -0.3900200221548879,
+            "cooksDistance": 0.006125574704220519
+          },
+          {
+            "sourceIndex": 5,
+            "fitted": 29.40518898930766,
+            "residual": 0.15281101069233927,
+            "leverage": 0.159123799910036,
+            "standardizedResidual": 0.05927378899138945,
+            "cooksDistance": 0.0002216191095610491
+          },
+          {
+            "sourceIndex": 6,
+            "fitted": 9.677622083496146,
+            "residual": -4.418622083496146,
+            "leverage": 0.18420905044142027,
+            "standardizedResidual": -1.7400891103503313,
+            "cooksDistance": 0.22790497444960064
+          },
+          {
+            "sourceIndex": 7,
+            "fitted": 11.24682850975398,
+            "residual": -1.7148285097539802,
+            "leverage": 0.18765887311397067,
+            "standardizedResidual": -0.6767457648087756,
+            "cooksDistance": 0.03526634902981724
+          },
+          {
+            "sourceIndex": 8,
+            "fitted": 31.141769907090627,
+            "residual": 0.7362300929093735,
+            "leverage": 0.276936788227706,
+            "standardizedResidual": 0.30796368234179616,
+            "cooksDistance": 0.012108271160611049
+          },
+          {
+            "sourceIndex": 9,
+            "fitted": 8.15092847964905,
+            "residual": 6.220071520350951,
+            "leverage": 0.16497559056421018,
+            "standardizedResidual": 2.4211397878880714,
+            "cooksDistance": 0.38604594545411536
+          },
+          {
+            "sourceIndex": 10,
+            "fitted": 25.289912944777768,
+            "residual": -2.3659129447777687,
+            "leverage": 0.13247563352495031,
+            "standardizedResidual": -0.9035079773106585,
+            "cooksDistance": 0.04155248978080555
+          },
+          {
+            "sourceIndex": 11,
+            "fitted": 24.373752982344605,
+            "residual": -2.1317529823446044,
+            "leverage": 0.10827475730821373,
+            "standardizedResidual": -0.8029627911203877,
+            "cooksDistance": 0.026095507363448203
+          },
+          {
+            "sourceIndex": 12,
+            "fitted": 25.913862258026278,
+            "residual": -0.6488622580262771,
+            "leverage": 0.0721390681901762,
+            "standardizedResidual": -0.23959907716314063,
+            "cooksDistance": 0.0014877729788344077
+          },
+          {
+            "sourceIndex": 13,
+            "fitted": 28.208232334889647,
+            "residual": -6.109232334889647,
+            "leverage": 0.10044500518145749,
+            "standardizedResidual": -2.291114816693226,
+            "cooksDistance": 0.19537683918664714
+          },
+          {
+            "sourceIndex": 14,
+            "fitted": 19.048480420485944,
+            "residual": -2.1414804204859443,
+            "leverage": 0.12840631689392493,
+            "standardizedResidual": -0.8158891220210398,
+            "cooksDistance": 0.03268988149203874
+          },
+          {
+            "sourceIndex": 15,
+            "fitted": 28.968359769337265,
+            "residual": 2.194640230662735,
+            "leverage": 0.11070287045647682,
+            "standardizedResidual": 0.8277781579130438,
+            "cooksDistance": 0.0284327366331292
+          },
+          {
+            "sourceIndex": 16,
+            "fitted": 26.635868690706825,
+            "residual": 2.833131309293176,
+            "leverage": 0.10849293754827236,
+            "standardizedResidual": 1.0672800252860937,
+            "cooksDistance": 0.04620746981644502
+          },
+          {
+            "sourceIndex": 17,
+            "fitted": 24.773849807973452,
+            "residual": 0.5461501920265484,
+            "leverage": 0.09991781371230879,
+            "standardizedResidual": 0.2047599803841417,
+            "cooksDistance": 0.0015514209794130892
+          },
+          {
+            "sourceIndex": 18,
+            "fitted": 27.27441177891683,
+            "residual": 0.3235882210831704,
+            "leverage": 0.08209126715531756,
+            "standardizedResidual": 0.12013430092755234,
+            "cooksDistance": 0.0004302394741799502
+          },
+          {
+            "sourceIndex": 19,
+            "fitted": 14.612818975350127,
+            "residual": -0.055818975350126365,
+            "leverage": 0.11619829588604502,
+            "standardizedResidual": -0.021119251137689837,
+            "cooksDistance": 1.9547026366662235e-05
+          },
+          {
+            "sourceIndex": 20,
+            "fitted": 21.42656244002363,
+            "residual": 2.6724375599763697,
+            "leverage": 0.08142232000875153,
+            "standardizedResidual": 0.9917990650565401,
+            "cooksDistance": 0.029063888494860447
+          },
+          {
+            "sourceIndex": 21,
+            "fitted": 19.82827435725809,
+            "residual": 2.2277256427419125,
+            "leverage": 0.06017720632329837,
+            "standardizedResidual": 0.8173588867923097,
+            "cooksDistance": 0.014259042758366505
+          },
+          {
+            "sourceIndex": 22,
+            "fitted": 20.883735759060283,
+            "residual": -0.8297357590602843,
+            "leverage": 0.07012643837859692,
+            "standardizedResidual": -0.306056726723792,
+            "cooksDistance": 0.002354726579028382
+          },
+          {
+            "sourceIndex": 23,
+            "fitted": 15.987220670740946,
+            "residual": 2.6767793292590554,
+            "leverage": 0.06441799577796804,
+            "standardizedResidual": 0.9843413108425275,
+            "cooksDistance": 0.022237989363293926
+          },
+          {
+            "sourceIndex": 24,
+            "fitted": 13.941777114585298,
+            "residual": -2.0207771145852984,
+            "leverage": 0.07592532202938346,
+            "standardizedResidual": -0.7477199218192596,
+            "cooksDistance": 0.015312151663913044
+          }
+        ],
+        "dfResidual": 21,
+        "coefficients": [
+          {
+            "name": "(Intercept)",
+            "estimate": 2.5601113076496955,
+            "stdError": 2.77413481419065,
+            "ciLower": -3.209017859082229,
+            "ciUpper": 8.32924047438162,
+            "tStatistic": 0.9228503584446758,
+            "pValue": 0.3665675163541302
+          },
+          {
+            "name": "x1",
+            "estimate": 1.9037901046828833,
+            "stdError": 0.17810535698672758,
+            "ciLower": 1.5333997384731188,
+            "ciUpper": 2.274180470892648,
+            "tStatistic": 10.689123207140558,
+            "pValue": 5.956676308802061e-10
+          },
+          {
+            "name": "x2",
+            "estimate": -0.6036132041229793,
+            "stdError": 0.1754108936817075,
+            "ciLower": -0.9684001271395133,
+            "ciUpper": -0.23882628110644527,
+            "tStatistic": -3.441138639988163,
+            "pValue": 0.0024494461634092094
+          }
+        ],
+        "rSquared": 0.8807322648196353,
+        "adjustedRSquared": 0.8693734328976958,
+        "holdout": null,
+        "crossValidation": null
+      }
+    },
+    "no_intercept": {
+      "dataset": "clean.csv",
+      "options": {
+        "target": "y",
+        "predictors": [
+          "x1",
+          "x2"
+        ],
+        "includeIntercept": false,
+        "confidence": 0.9,
+        "robust": false,
+        "folds": 0,
+        "holdoutPercent": 0,
+        "holdoutMode": "tail",
+        "seed": 42,
+        "missingPolicy": "complete"
+      },
+      "expected": {
+        "n": 24,
+        "residualStandardError": 2.8568059521145015,
+        "rmse": 2.735183460154079,
+        "mae": 2.041332030556605,
+        "meanObserved": 20.2405,
+        "rows": [
+          {
+            "sourceIndex": 1,
+            "fitted": 25.641959418653073,
+            "residual": 2.5860405813469285,
+            "leverage": 0.0800254834003454,
+            "standardizedResidual": 0.9437711448654191,
+            "cooksDistance": 0.03873966875727107
+          },
+          {
+            "sourceIndex": 2,
+            "fitted": 10.068614790205332,
+            "residual": 2.4553852097946667,
+            "leverage": 0.009236888217559283,
+            "standardizedResidual": 0.8634833727887938,
+            "cooksDistance": 0.0034756322809525214
+          },
+          {
+            "sourceIndex": 3,
+            "fitted": 7.806825875345005,
+            "residual": 0.37917412465499467,
+            "leverage": 0.005884207795970823,
+            "standardizedResidual": 0.13311882156094793,
+            "cooksDistance": 5.244450144444891e-05
+          },
+          {
+            "sourceIndex": 4,
+            "fitted": 12.498279841048406,
+            "residual": -0.6002798410484065,
+            "leverage": 0.09380627317953401,
+            "standardizedResidual": -0.22073057322218986,
+            "cooksDistance": 0.0025217719948139256
+          },
+          {
+            "sourceIndex": 5,
+            "fitted": 29.378665009649566,
+            "residual": 0.17933499035043354,
+            "leverage": 0.15907193157662017,
+            "standardizedResidual": 0.06845495155362483,
+            "cooksDistance": 0.00044321499513602544
+          },
+          {
+            "sourceIndex": 6,
+            "fitted": 8.130304864749831,
+            "residual": -2.871304864749831,
+            "leverage": 0.00769322885712984,
+            "standardizedResidual": -1.008963805999177,
+            "cooksDistance": 0.003946243468445423
+          },
+          {
+            "sourceIndex": 7,
+            "fitted": 10.985951796043487,
+            "residual": -1.4539517960434871,
+            "leverage": 0.18264127871924274,
+            "standardizedResidual": -0.5629410460315496,
+            "cooksDistance": 0.03540642466891021
+          },
+          {
+            "sourceIndex": 8,
+            "fitted": 30.903133812441837,
+            "residual": 0.9748661875581632,
+            "leverage": 0.2727382589341405,
+            "standardizedResidual": 0.4001463822936002,
+            "cooksDistance": 0.030023624267069993
+          },
+          {
+            "sourceIndex": 9,
+            "fitted": 6.86035535351852,
+            "residual": 7.51064464648148,
+            "leverage": 0.04217791207638637,
+            "standardizedResidual": 2.686297132988549,
+            "cooksDistance": 0.15888332897743143
+          },
+          {
+            "sourceIndex": 10,
+            "fitted": 26.060459025329905,
+            "residual": -3.1364590253299056,
+            "leverage": 0.08870103688636552,
+            "standardizedResidual": -1.1500810251083242,
+            "cooksDistance": 0.0643716588841867
+          },
+          {
+            "sourceIndex": 11,
+            "fitted": 24.993995671123358,
+            "residual": -2.751995671123357,
+            "leverage": 0.07991201436800018,
+            "standardizedResidual": -1.0042742434011165,
+            "cooksDistance": 0.04379831187444141
+          },
+          {
+            "sourceIndex": 12,
+            "fitted": 25.978164985805293,
+            "residual": -0.7131649858052924,
+            "leverage": 0.07183421993440627,
+            "standardizedResidual": -0.25911735039694905,
+            "cooksDistance": 0.002598177514885517
+          },
+          {
+            "sourceIndex": 13,
+            "fitted": 28.787614109763034,
+            "residual": -6.688614109763034,
+            "leverage": 0.07569618038234556,
+            "standardizedResidual": -2.43527508048201,
+            "cooksDistance": 0.24284282240637328
+          },
+          {
+            "sourceIndex": 14,
+            "fitted": 18.06726130394778,
+            "residual": -1.160261303947781,
+            "leverage": 0.05742289639270451,
+            "standardizedResidual": -0.4183277004315346,
+            "cooksDistance": 0.005330543100396973
+          },
+          {
+            "sourceIndex": 15,
+            "fitted": 29.604515052395566,
+            "residual": 1.558484947604434,
+            "leverage": 0.08086614226495109,
+            "standardizedResidual": 0.5690264942109395,
+            "cooksDistance": 0.01424370404254228
+          },
+          {
+            "sourceIndex": 16,
+            "fitted": 26.485330257487107,
+            "residual": 2.9836697425128946,
+            "leverage": 0.10682215586735497,
+            "standardizedResidual": 1.1050986218320895,
+            "cooksDistance": 0.07302902053977381
+          },
+          {
+            "sourceIndex": 17,
+            "fitted": 24.433504004705235,
+            "residual": 0.8864959952947657,
+            "leverage": 0.09137765933973355,
+            "standardizedResidual": 0.32553997861148176,
+            "cooksDistance": 0.005328871944962357
+          },
+          {
+            "sourceIndex": 18,
+            "fitted": 27.60891094772352,
+            "residual": -0.010910947723520081,
+            "leverage": 0.07384200686084579,
+            "standardizedResidual": -0.003968617045208175,
+            "cooksDistance": 6.278657646576879e-07
+          },
+          {
+            "sourceIndex": 19,
+            "fitted": 14.466900193172275,
+            "residual": 0.090099806827725,
+            "leverage": 0.1146284850796353,
+            "standardizedResidual": 0.03351817353930799,
+            "cooksDistance": 7.27273397795826e-05
+          },
+          {
+            "sourceIndex": 20,
+            "fitted": 21.74604257735432,
+            "residual": 2.35295742264568,
+            "leverage": 0.07389721358295437,
+            "standardizedResidual": 0.8558619740548046,
+            "cooksDistance": 0.02922444946240556
+          },
+          {
+            "sourceIndex": 21,
+            "fitted": 19.88615851575656,
+            "residual": 2.1698414842434417,
+            "leverage": 0.05993017935431645,
+            "standardizedResidual": 0.7833704959174187,
+            "cooksDistance": 0.019560947727290372
+          },
+          {
+            "sourceIndex": 22,
+            "fitted": 21.09585183201115,
+            "residual": -1.041851832011151,
+            "leverage": 0.06680923516220084,
+            "standardizedResidual": -0.3775200323870039,
+            "cooksDistance": 0.005101713608300458
+          },
+          {
+            "sourceIndex": 23,
+            "fitted": 15.645984686785146,
+            "residual": 3.018015313214855,
+            "leverage": 0.055833109122107275,
+            "standardizedResidual": 1.0872171977833216,
+            "cooksDistance": 0.03494987904517644
+          },
+          {
+            "sourceIndex": 24,
+            "fitted": 13.33916390328229,
+            "residual": -1.4181639032822915,
+            "leverage": 0.049152002645149726,
+            "standardizedResidual": -0.5090848077860415,
+            "cooksDistance": 0.006698543768979658
+          }
+        ],
+        "dfResidual": 22,
+        "coefficients": [
+          {
+            "name": "x1",
+            "estimate": 1.9799874747778414,
+            "stdError": 0.16770244954235133,
+            "ciLower": 1.6920181569764063,
+            "ciUpper": 2.2679567925792763,
+            "tStatistic": 11.806550710386722,
+            "pValue": 5.428397417606166e-11
+          },
+          {
+            "name": "x2",
+            "estimate": -0.46308388135933787,
+            "stdError": 0.21179071643484076,
+            "ciLower": -0.8267591186313858,
+            "ciUpper": -0.09940864408728989,
+            "tStatistic": -2.1865164307228246,
+            "pValue": 0.03970109963787777
+          }
+        ],
+        "holdout": null,
+        "crossValidation": null
+      }
+    },
+    "mean_imputation_holdout": {
+      "dataset": "missing.csv",
+      "options": {
+        "target": "y",
+        "predictors": [
+          "x1",
+          "x2"
+        ],
+        "includeIntercept": true,
+        "confidence": 0.95,
+        "robust": false,
+        "folds": 5,
+        "holdoutPercent": 20,
+        "holdoutMode": "tail",
+        "seed": 42,
+        "missingPolicy": "mean"
+      },
+      "expected": {
+        "n": 17,
+        "residualStandardError": 6.874745882794542,
+        "rmse": 6.238730231583268,
+        "mae": 5.045592352083013,
+        "meanObserved": 206.04882352941175,
+        "rows": [
+          {
+            "sourceIndex": 1,
+            "fitted": 165.71132409823753,
+            "residual": -3.3113240982375203,
+            "leverage": 0.21578082242316454,
+            "standardizedResidual": -0.5439090823883569,
+            "cooksDistance": 0.027133558401417606
+          },
+          {
+            "sourceIndex": 2,
+            "fitted": 184.78121705525177,
+            "residual": -2.421217055251759,
+            "leverage": 0.10494502372317818,
+            "standardizedResidual": -0.3722650110927649,
+            "cooksDistance": 0.005416207847841346
+          },
+          {
+            "sourceIndex": 3,
+            "fitted": 211.55631994813274,
+            "residual": 15.543680051867256,
+            "leverage": 0.07873127632105992,
+            "standardizedResidual": 2.3556135017741227,
+            "cooksDistance": 0.15806939080710541
+          },
+          {
+            "sourceIndex": 4,
+            "fitted": 187.47798084974363,
+            "residual": -4.267980849743623,
+            "leverage": 0.29214474090740067,
+            "standardizedResidual": -0.7378933237252311,
+            "cooksDistance": 0.07490650201764007
+          },
+          {
+            "sourceIndex": 5,
+            "fitted": 230.93756296042153,
+            "residual": 9.82243703957846,
+            "leverage": 0.11788623263536699,
+            "standardizedResidual": 1.5212489938500766,
+            "cooksDistance": 0.10309030912664771
+          },
+          {
+            "sourceIndex": 6,
+            "fitted": 169.421098528971,
+            "residual": 3.9189014710290166,
+            "leverage": 0.18448028245274767,
+            "standardizedResidual": 0.6312341147561106,
+            "cooksDistance": 0.03004520409559762
+          },
+          {
+            "sourceIndex": 7,
+            "fitted": 226.65529148332922,
+            "residual": -5.425291483329232,
+            "leverage": 0.1318340863333961,
+            "standardizedResidual": -0.8469642154273137,
+            "cooksDistance": 0.036310635660475606
+          },
+          {
+            "sourceIndex": 8,
+            "fitted": 193.82363819304476,
+            "residual": 1.646361806955241,
+            "leverage": 0.15691349172714983,
+            "standardizedResidual": 0.2608149989949846,
+            "cooksDistance": 0.004220190145539846
+          },
+          {
+            "sourceIndex": 9,
+            "fitted": 216.44924869724431,
+            "residual": 1.750751302755674,
+            "leverage": 0.21548932484516548,
+            "standardizedResidual": 0.2875202118740339,
+            "cooksDistance": 0.007569068014286074
+          },
+          {
+            "sourceIndex": 10,
+            "fitted": 258.738425918363,
+            "residual": -9.288425918363032,
+            "leverage": 0.3408470572648521,
+            "standardizedResidual": -1.6641496362638704,
+            "cooksDistance": 0.4773499128737201
+          },
+          {
+            "sourceIndex": 11,
+            "fitted": 196.19855583677867,
+            "residual": -3.1285558367786734,
+            "leverage": 0.08529594891449516,
+            "standardizedResidual": -0.475824674939745,
+            "cooksDistance": 0.007037533367463107
+          },
+          {
+            "sourceIndex": 12,
+            "fitted": 231.19566840637276,
+            "residual": 3.31433159362723,
+            "leverage": 0.11911758872408247,
+            "standardizedResidual": 0.5136654294018036,
+            "cooksDistance": 0.011893163138929515
+          },
+          {
+            "sourceIndex": 13,
+            "fitted": 212.23639948918904,
+            "residual": -7.436399489189029,
+            "leverage": 0.07406833368163607,
+            "standardizedResidual": -1.1241301453900199,
+            "cooksDistance": 0.03369500858098773
+          },
+          {
+            "sourceIndex": 14,
+            "fitted": 220.96892827310836,
+            "residual": 6.891071726891653,
+            "leverage": 0.20492594891752708,
+            "standardizedResidual": 1.124155348192834,
+            "cooksDistance": 0.10857273610066166
+          },
+          {
+            "sourceIndex": 15,
+            "fitted": 182.82551476533152,
+            "residual": -3.5255147653315078,
+            "leverage": 0.18763510162553193,
+            "standardizedResidual": -0.5689712386722411,
+            "cooksDistance": 0.024924262091212207
+          },
+          {
+            "sourceIndex": 17,
+            "fitted": 181.6711086135643,
+            "residual": -0.12110861356427449,
+            "leverage": 0.21439639087400508,
+            "standardizedResidual": -0.019875435242347275,
+            "cooksDistance": 3.593569438944621e-05
+          },
+          {
+            "sourceIndex": 18,
+            "fitted": 232.18171688291804,
+            "residual": -3.96171688291804,
+            "leverage": 0.275508348629241,
+            "standardizedResidual": -0.6770333996684877,
+            "cooksDistance": 0.05810323479595803
+          }
+        ],
+        "dfResidual": 14,
+        "coefficients": [
+          {
+            "name": "(Intercept)",
+            "estimate": 122.29213328614414,
+            "stdError": 7.891209376977462,
+            "ciLower": 105.36717246283072,
+            "ciUpper": 139.21709410945755,
+            "tStatistic": 15.49726124907171,
+            "pValue": 3.30327820373341e-10
+          },
+          {
+            "name": "x1",
+            "estimate": 2.581054459512112,
+            "stdError": 0.17326369699345037,
+            "ciLower": 2.2094407887011354,
+            "ciUpper": 2.9526681303230884,
+            "tStatistic": 14.896683519396909,
+            "pValue": 5.576613962010388e-10
+          },
+          {
+            "name": "x2",
+            "estimate": -8.404114575871079,
+            "stdError": 1.4801490346131496,
+            "ciLower": -11.57871852144375,
+            "ciUpper": -5.229510630298407,
+            "tStatistic": -5.6778840369054935,
+            "pValue": 5.703781707762528e-05
+          }
+        ],
+        "rSquared": 0.9416650556558906,
+        "adjustedRSquared": 0.9333314921781608,
+        "imputed": {
+          "x1": 3,
+          "x2": 2
+        },
+        "holdout": {
+          "trainN": 14,
+          "testN": 3,
+          "mode": "tail",
+          "rmse": 3.3345423347424785,
+          "mae": 2.918509920380236,
+          "rSquared": 0.9781325166622588,
+          "predictions": [
+            {
+              "sourceIndex": 15,
+              "observed": 179.3,
+              "predicted": 183.08912528202362,
+              "residual": -3.7891252820236048
+            },
+            {
+              "sourceIndex": 17,
+              "observed": 181.55,
+              "predicted": 182.20735166809854,
+              "residual": -0.6573516680985279
+            },
+            {
+              "sourceIndex": 18,
+              "observed": 228.22,
+              "predicted": 232.52905281101857,
+              "residual": -4.309052811018574
+            }
+          ]
+        },
+        "crossValidation": {
+          "folds": 5,
+          "mode": "tail",
+          "rmse": 7.131405413712083,
+          "mae": 5.604950679760045,
+          "rSquared": 0.92377689656998,
+          "predictions": [
+            {
+              "sourceIndex": 1,
+              "observed": 162.4,
+              "predicted": 162.60622244957185,
+              "residual": -0.20622244957183966
+            },
+            {
+              "sourceIndex": 2,
+              "observed": 182.36,
+              "predicted": 186.72408365067696,
+              "residual": -4.364083650676946
+            },
+            {
+              "sourceIndex": 3,
+              "observed": 227.1,
+              "predicted": 209.789635813011,
+              "residual": 17.310364186989005
+            },
+            {
+              "sourceIndex": 4,
+              "observed": 183.21,
+              "predicted": 187.09592849998657,
+              "residual": -3.885928499986562
+            },
+            {
+              "sourceIndex": 5,
+              "observed": 240.76,
+              "predicted": 231.20729677844065,
+              "residual": 9.55270322155934
+            },
+            {
+              "sourceIndex": 6,
+              "observed": 173.34,
+              "predicted": 166.34267511244914,
+              "residual": 6.99732488755086
+            },
+            {
+              "sourceIndex": 7,
+              "observed": 221.23,
+              "predicted": 228.69966663387933,
+              "residual": -7.469666633879342
+            },
+            {
+              "sourceIndex": 8,
+              "observed": 195.47,
+              "predicted": 192.88542051931802,
+              "residual": 2.584579480681981
+            },
+            {
+              "sourceIndex": 9,
+              "observed": 218.2,
+              "predicted": 216.3515520202006,
+              "residual": 1.8484479797994027
+            },
+            {
+              "sourceIndex": 10,
+              "observed": 249.45,
+              "predicted": 262.2449320761708,
+              "residual": -12.794932076170824
+            },
+            {
+              "sourceIndex": 11,
+              "observed": 193.07,
+              "predicted": 193.53913304365634,
+              "residual": -0.4691330436563419
+            },
+            {
+              "sourceIndex": 12,
+              "observed": 234.51,
+              "predicted": 233.9216052401695,
+              "residual": 0.5883947598304928
+            },
+            {
+              "sourceIndex": 13,
+              "observed": 204.8,
+              "predicted": 211.66726412496004,
+              "residual": -6.86726412496003
+            },
+            {
+              "sourceIndex": 14,
+              "observed": 227.86,
+              "predicted": 221.07269507287862,
+              "residual": 6.787304927121397
+            },
+            {
+              "sourceIndex": 15,
+              "observed": 179.3,
+              "predicted": 184.59425712362474,
+              "residual": -5.294257123624732
+            },
+            {
+              "sourceIndex": 17,
+              "observed": 181.55,
+              "predicted": 178.9907963784034,
+              "residual": 2.559203621596623
+            },
+            {
+              "sourceIndex": 18,
+              "observed": 228.22,
+              "predicted": 233.92435088826505,
+              "residual": -5.704350888265054
+            }
+          ]
+        }
+      }
+    },
+    "complete_rows": {
+      "dataset": "missing.csv",
+      "options": {
+        "target": "y",
+        "predictors": [
+          "x1",
+          "x2"
+        ],
+        "includeIntercept": true,
+        "confidence": 0.95,
+        "robust": false,
+        "folds": 0,
+        "holdoutPercent": 0,
+        "holdoutMode": "tail",
+        "seed": 42,
+        "missingPolicy": "complete"
+      },
+      "expected": {
+        "n": 12,
+        "residualStandardError": 2.7193361614309843,
+        "rmse": 2.3550141972288934,
+        "mae": 1.7023760079378434,
+        "meanObserved": 198.09416666666664,
+        "rows": [
+          {
+            "sourceIndex": 1,
+            "fitted": 165.91326229073883,
+            "residual": -3.5132622907388225,
+            "leverage": 0.23840278850471835,
+            "standardizedResidual": -1.480420204754635,
+            "cooksDistance": 0.22868345147364544
+          },
+          {
+            "sourceIndex": 2,
+            "fitted": 183.3547963413454,
+            "residual": -0.994796341345392,
+            "leverage": 0.11998711467707282,
+            "standardizedResidual": -0.3899660197658951,
+            "cooksDistance": 0.006911588219089433
+          },
+          {
+            "sourceIndex": 4,
+            "fitted": 182.7336535552783,
+            "residual": 0.47634644472171317,
+            "leverage": 0.36567883424252823,
+            "standardizedResidual": 0.21994061177302116,
+            "cooksDistance": 0.009295659850901038
+          },
+          {
+            "sourceIndex": 6,
+            "fitted": 168.85843428983796,
+            "residual": 4.4815657101620445,
+            "leverage": 0.19902334951102238,
+            "standardizedResidual": 1.841437328401345,
+            "cooksDistance": 0.2808515373893776
+          },
+          {
+            "sourceIndex": 7,
+            "fitted": 220.2610781289389,
+            "residual": 0.9689218710610987,
+            "leverage": 0.21981469721332528,
+            "standardizedResidual": 0.40339171924941486,
+            "cooksDistance": 0.015282403600635642
+          },
+          {
+            "sourceIndex": 9,
+            "fitted": 214.3344734768385,
+            "residual": 3.865526523161492,
+            "leverage": 0.27743367159520294,
+            "standardizedResidual": 1.672271929391606,
+            "cooksDistance": 0.3579101334933595
+          },
+          {
+            "sourceIndex": 10,
+            "fitted": 249.875747501448,
+            "residual": -0.4257475014480008,
+            "leverage": 0.522996090050917,
+            "standardizedResidual": -0.2266878484765526,
+            "cooksDistance": 0.018780698016479934
+          },
+          {
+            "sourceIndex": 11,
+            "fitted": 192.64810450147843,
+            "residual": 0.4218954985215646,
+            "leverage": 0.11109383723020931,
+            "standardizedResidual": 0.16455611862352854,
+            "cooksDistance": 0.001128082510582404
+          },
+          {
+            "sourceIndex": 13,
+            "fitted": 208.80510811062229,
+            "residual": -4.005108110622274,
+            "leverage": 0.10709062203820277,
+            "standardizedResidual": -1.558646589228115,
+            "cooksDistance": 0.0971221100584211
+          },
+          {
+            "sourceIndex": 15,
+            "fitted": 179.49125426476482,
+            "residual": -0.1912542647648081,
+            "leverage": 0.21953989597449886,
+            "standardizedResidual": -0.07961096286360321,
+            "cooksDistance": 0.0005942747048854654
+          },
+          {
+            "sourceIndex": 17,
+            "fitted": 182.04914920026465,
+            "residual": -0.4991492002646396,
+            "leverage": 0.2651053165902987,
+            "standardizedResidual": -0.21411886319606271,
+            "cooksDistance": 0.005512923107667732
+          },
+          {
+            "sourceIndex": 18,
+            "fitted": 228.80493833844227,
+            "residual": -0.5849383384422708,
+            "leverage": 0.35383378237200247,
+            "standardizedResidual": -0.2675931949007904,
+            "cooksDistance": 0.013070250794387568
+          }
+        ],
+        "dfResidual": 9,
+        "coefficients": [
+          {
+            "name": "(Intercept)",
+            "estimate": 120.9914390258064,
+            "stdError": 3.2818017454341817,
+            "ciLower": 113.56748770048881,
+            "ciUpper": 128.415390351124,
+            "tStatistic": 36.867382130604376,
+            "pValue": 3.9388022076119455e-11
+          },
+          {
+            "name": "x1",
+            "estimate": 2.3865768284589612,
+            "stdError": 0.07510797208590592,
+            "ciLower": 2.2166707914215817,
+            "ciUpper": 2.5564828654963407,
+            "tStatistic": 31.775279802911957,
+            "pValue": 1.4869581664685912e-10
+          },
+          {
+            "name": "x2",
+            "estimate": -6.494359561598245,
+            "stdError": 0.6913258418184963,
+            "ciLower": -8.058247266495455,
+            "ciUpper": -4.930471856701034,
+            "tStatistic": -9.394064518860127,
+            "pValue": 6.005287671756592e-06
+          }
+        ],
+        "rSquared": 0.9911704995101315,
+        "adjustedRSquared": 0.9892083882901607,
+        "holdout": null,
+        "crossValidation": null
+      }
+    }
+  }
+}

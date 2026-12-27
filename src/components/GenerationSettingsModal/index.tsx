@@ -122,7 +122,7 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
 }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { updateSettings } = useAppStore();
+  const { settings, updateSettings } = useAppStore();
 
   const [performanceStats, setPerformanceStats] = useState(llmService.getPerformanceStats());
   const [imageSettingsOpen, setImageSettingsOpen] = useState(false);
@@ -150,7 +150,7 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
       snapPoints={['50%', '90%']}
       title="Chat Settings"
     >
-      {performanceStats.lastTokensPerSecond > 0 && (
+      {settings.showGenerationDetails && performanceStats.lastTokensPerSecond > 0 && (
         <View style={styles.statsBar}>
           <Text style={styles.statsLabel}>Last Generation:</Text>
           <Text style={styles.statsValue}>

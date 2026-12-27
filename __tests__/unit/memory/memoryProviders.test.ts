@@ -157,17 +157,21 @@ describe('recallExternal and rememberExternal', () => {
 describe('memory provider settings', () => {
   it('keeps the provider, person id and URL in plain storage and the key in the keychain', () => {
     const st = useMemoryProviderSettings.getState();
-    st.setProvider('mem0');
     st.setUserId('  bob  ');
     st.setCustomUrl(' https://mem.example.test/ ');
-    expect(useMemoryProviderSettings.getState()).toMatchObject({ provider: 'mem0', userId: 'bob', customUrl: 'https://mem.example.test' });
+    // A hosted provider cannot become active before its API key is saved.
+    st.setProvider('mem0');
+    expect(useMemoryProviderSettings.getState().provider).toBe('local');
+    expect(useMemoryProviderSettings.getState()).toMatchObject({ userId: 'bob', customUrl: 'https://mem.example.test' });
+
+    st.setKey('mem0', ' secret ');
+    st.setProvider('mem0');
+    expect(useMemoryProviderSettings.getState().provider).toBe('mem0');
+    expect(useMemoryProviderSettings.getState().keys.mem0).toBe('secret');
     st.setProvider('not-real' as MemoryProviderConfig['provider']);
     expect(useMemoryProviderSettings.getState().provider).toBe('local');
     st.setUserId('   ');
     expect(useMemoryProviderSettings.getState().userId).toBe('atlas-user');
-
-    st.setKey('mem0', ' secret ');
-    expect(useMemoryProviderSettings.getState().keys.mem0).toBe('secret');
     expect(Keychain.setGenericPassword).toHaveBeenCalledWith('mem0', 'secret', {
       service: 'ai.offgridmobile.memory.mem0', accessible: 'WhenUnlocked',
     });

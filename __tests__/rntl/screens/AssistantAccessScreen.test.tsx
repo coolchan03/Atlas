@@ -13,11 +13,11 @@ import { AssistantAccessScreen } from '../../../src/screens/AssistantAccessScree
 
 beforeEach(() => { mockGoBack.mockClear(); jest.restoreAllMocks(); });
 
-describe('Assistant settings screen', () => {
-  it('shows the title, reminders and tips, assistant access and app permissions', () => {
+describe('Shelly settings screen', () => {
+  it('shows the title, reminders and tips, Shelly access and app permissions', () => {
     const screen = render(<AssistantAccessScreen />);
-    expect(screen.getByText('Assistant settings')).toBeTruthy();
-    expect(screen.getByText('Assistant access')).toBeTruthy();
+    expect(screen.getByText('Shelly settings')).toBeTruthy();
+    expect(screen.getByText('Shelly access')).toBeTruthy();
     expect(screen.getByText(/Workspace folder:/)).toBeTruthy();
     expect(screen.getAllByText(/Reminders and tips/i).length).toBeGreaterThan(0);
   });
@@ -39,13 +39,13 @@ describe('Assistant settings screen', () => {
     const buttons = screen.queryAllByText('Settings');
     for (const b of buttons) fireEvent.press(b);
     await new Promise((r) => setImmediate(r));
-    expect(screen.getByText('Assistant settings')).toBeTruthy(); // still rendered
+    expect(screen.getByText('Shelly settings')).toBeTruthy(); // still rendered
   });
 
   it('renders again after being unmounted (no leftover state)', () => {
     const first = render(<AssistantAccessScreen />);
     first.unmount();
     const second = render(<AssistantAccessScreen />);
-    expect(second.getByText('Assistant settings')).toBeTruthy();
+    expect(second.getByText('Shelly settings')).toBeTruthy();
   });
 });

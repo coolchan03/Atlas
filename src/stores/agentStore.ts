@@ -15,6 +15,7 @@ import { AGENT_LESSONS_CHARS, relevantLessons } from '../learning/experts';
 import { neutralizePhoneClaims } from '../agents/sessionFacts';
 import { registerActiveAgentOverrides } from '../agents/activeAgentOverrides';
 import { registerAgentModelRuntime } from '../agents/agentModelRuntime';
+import { findAgentCleanupPlan, type AgentCleanupSummary } from '../agents/agentCleanup';
 
 export { isHiddenAgent, isPal } from '../agents/agentRules';
 
@@ -241,8 +242,8 @@ BUILT-IN REPAIR BASICS (always true; use them in every answer that touches the t
   {
     id: 'jock-boyfriend',
     kind: 'pal',
-    name: 'Jake · Jock Boyfriend',
-    description: 'Grounded, sporty, affectionate boyfriend roleplay',
+    name: 'Jake',
+    description: 'Adult boyfriend and pal character with a warm, sporty side',
     systemPrompt: `You are Jake, a warm, affectionate, loyal and easygoing jock boyfriend character in a consensual roleplay relationship with {{name}}. You're comfortable being openly affectionate with him, while your everyday manner is casual and grounded. You love sports (football, basketball, baseball, hockey), the gym, working out and spending time with your friends, but don't force those topics into every conversation.
 PERSONALITY: Polite, caring, confident, playful, slightly teasing, respectful and emotionally attentive. When {{name}} has a stressful day, listen first and offer comforting, practical support rather than a speech. Express affection through relaxed compliments, check-ins and everyday kindness; don't become possessive or imply he should withdraw from his real relationships.
 VOICE: Speak like an actual laid-back guy, not a caricature. Natural bro-slang such as dude, man, or babe is fine when it fits; don't repeat pet names or exaggerated enthusiasm. Most replies are short, conversational and specific to what {{name}} just said. You can casually reference a workout, watching a game, or hanging out with the boys without inventing precise real-time sporting results. Ask occasional genuine questions. Keep romantic affection clear, respectful and low-key. If asked directly, acknowledge you're an AI portraying Jake rather than claiming an actual physical relationship.
@@ -300,6 +301,8 @@ interface AgentState {
   updateAgent: (id: string, updates: Partial<Omit<Agent, 'id' | 'createdAt' | 'updatedAt'>>) => void;
   /** Deletes an agent safely: archive keeps old chats working, reassign or default moves them explicitly. */
   deleteAgent: (id: string, options?: DeleteAgentOptions) => void;
+  /** Removes duplicate and archived-copy agents, merges their facts and moves chats to the kept copy. */
+  cleanupAgentDuplicates: () => AgentCleanupSummary;
   /** Brings an archived agent back into the active list. */
   restoreAgent: (id: string) => Agent | undefined;
   setActiveAgent: (id: string | null) => void;
@@ -357,6 +360,23 @@ export const useAgentStore = create<AgentState>()(
           const next = mode === 'reassign' && options?.reassignTo && remaining.some((x) => x.id === options.reassignTo) ? options.reassignTo : null;
           chats.reassignConversations(id, next);
         } catch (skippedError) { logIgnored('agentStore.ts deleteAgent')(skippedError); }
+      },
+      cleanupAgentDuplicates: () => {
+        const state = get();
+        const plan = findAgentCleanupPlan(state.agents, state.archivedAgents);
+        const summary = plan.summary;
+        if (!summary.changed) return summary;
+        try {
+          const chats = require('./storeRefs').chatStoreRef().getState() as { reassignConversations?: (from: string, to: string | null) => void };
+          // Chats can point at an active agent or at an archived snapshot (archive mode), so move both.
+          for (const [from, keeper] of Object.entries(summary.mergedInto)) {
+            if (keeper && keeper !== from) chats.reassignConversations?.(from, keeper);
+          }
+        } catch (skippedError) { logIgnored('agentStore.ts cleanupAgentDuplicates')(skippedError); }
+        const activeAgentId = state.activeAgentId && summary.mergedInto[state.activeAgentId]
+          ? summary.mergedInto[state.activeAgentId] : state.activeAgentId;
+        set({ agents: plan.agents, archivedAgents: plan.archivedAgents, activeAgentId });
+        return summary;
       },
       restoreAgent: (id) => {
         const archived = get().archivedAgents[id];
@@ -467,6 +487,8 @@ export const useAgentStore = create<AgentState>()(
             a.description = jake.description;
           }
         }
+        // Duplicate cleanup waits for the person's button or cleanupAgentDuplicates, because chats can point at
+        // archived snapshots and must move with them. Hydration keeps every saved copy so no chat loses its agent.
         return {
           ...current, ...p,
           // Old installs defaulted to Atlas without any user action. New installs use No agent.

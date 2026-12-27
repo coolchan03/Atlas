@@ -11,6 +11,7 @@ jest.mock('react-native-fs', () => ({
   exists: jest.fn(async (p: string) => mockFiles.has(p)),
   readFile: jest.fn(async (p: string) => mockFiles.get(p)),
   writeFile: jest.fn(async (p: string, d: string) => { mockFiles.set(p, d); }),
+  stat: jest.fn(async (p: string) => { if (!mockFiles.has(p)) throw new Error('ENOENT'); return { isFile: () => true }; }),
   unlink: jest.fn(async (p: string) => { mockFiles.delete(p); }),
   mkdir: jest.fn(async () => undefined),
 }));

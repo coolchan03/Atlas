@@ -14,7 +14,7 @@ import { isLearning } from '../learning/engine';
 import { ShellyArt } from '../assistant/ShellyArt';
 
 /** Teach the AI, as a list of subjects like Projects: each is a card that opens its own page. */
-export const LearningListScreen: React.FC = () => {
+export const LearningListScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const experts = useLearningStore((s) => s.experts);
@@ -42,13 +42,13 @@ export const LearningListScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
       <ScreenBackground screenKey="Learning" />
-      <ScreenHeader title="Teach the AI" left={
+      {!embedded && <ScreenHeader title="Teach the AI" left={
         <TouchableOpacity onPress={() => navigation.navigate('LearningReliability')} style={styles.symbol} accessibilityLabel="Learning reliability: evidence, mistakes and review" testID="learning-reliability-dashboard">
           <Icon name="check-square" size={20} color={colors.text} />
         </TouchableOpacity>
-      } />
+      } />}
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           Each subject learns on its own, so one never blurs into another. Open a subject to set its task and sources, run it and read what it learned. A chat uses the lessons of the subject it is about.

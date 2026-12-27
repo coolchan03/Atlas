@@ -7,12 +7,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { Card } from '../components';
 import { StorageItemsSection } from './storage/StorageItemsSection';
 import { CacheCleanupSection } from './storage/CacheCleanupSection';
 import { RecentlyDeletedSection } from './storage/RecentlyDeletedSection';
 import { SyncConflictsSection } from './storage/SyncConflictsSection';
+import { SyncConflictsEntry } from './storage/SyncConflictsEntry';
+import { useSyncConflictCount } from './storage/syncConflictCount';
+import { isSyncConflictsTarget } from './storage/syncConflictsTarget';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { useTheme, useThemedStyles } from '../theme';
 import { SPACING } from '../constants';
@@ -24,11 +27,25 @@ import { createStyles } from './StorageSettingsScreen.styles';
 
 export const StorageSettingsScreen: React.FC = () => {
   const navigation = useNavigation();
+  const route = useRoute<any>();
+  const focusedOnConflicts = isSyncConflictsTarget(route?.params);
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [storageUsed, setStorageUsed] = useState(0);
   const [availableStorage, setAvailableStorage] = useState(0);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
+  const [conflictsOpen, setConflictsOpen] = useState(focusedOnConflicts);
+  const conflictCount = useSyncConflictCount((s) => s.count);
+  const refreshConflictCount = useSyncConflictCount((s) => s.refresh);
+  const showConflicts = focusedOnConflicts || conflictsOpen || conflictCount > 0;
+
+  useEffect(() => {
+    if (focusedOnConflicts) setConflictsOpen(true);
+  }, [focusedOnConflicts]);
+
+  useEffect(() => {
+    void refreshConflictCount();
+  }, [refreshConflictCount]);
 
   const {
     downloadedModels,
@@ -151,9 +168,17 @@ export const StorageSettingsScreen: React.FC = () => {
           </View>
         </Card>
 
+        <Card style={styles.section}>
+          <SyncConflictsEntry
+            testID="storage-sync-conflicts-entry"
+            expanded={showConflicts}
+            onPress={() => setConflictsOpen(true)}
+          />
+        </Card>
+        <SyncConflictsSection alwaysShow={showConflicts} highlight={focusedOnConflicts} />
+
         <CacheCleanupSection onChanged={loadStorageInfo} />
         <RecentlyDeletedSection />
-        <SyncConflictsSection />
         <StorageItemsSection />
 
         {staleDownloads.length > 0 && (

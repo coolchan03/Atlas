@@ -19,7 +19,7 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     zIndex: 1,
     gap: SPACING.md,
   },
-  backButton: { padding: SPACING.xs },
+  backButton: { width: 48, height: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
   title: { ...TYPOGRAPHY.h2, flex: 1, color: colors.text },
   scrollView: { flex: 1 },
   content: {
@@ -59,6 +59,7 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flexDirection: 'row' as const,
     justifyContent: 'space-between' as const,
     alignItems: 'center' as const,
+    minHeight: 48,
     paddingVertical: SPACING.sm,
     marginBottom: SPACING.sm,
   },
@@ -127,7 +128,8 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
-    marginBottom: SPACING.md,
+    minHeight: 48,
+    marginBottom: SPACING.sm,
     paddingVertical: SPACING.sm,
   },
   accordionTitle: {
@@ -158,6 +160,7 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   clearCacheRow: {
     justifyContent: 'center' as const,
+    minHeight: 48,
     paddingVertical: 8,
   },
   clearCacheText: {

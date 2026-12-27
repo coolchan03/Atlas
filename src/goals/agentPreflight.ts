@@ -5,6 +5,8 @@
  * returns one plain blocker with a real remedy.
  */
 
+import { androidHandoffFor, requestsAndroidAppControl, type AgentHandoff } from './agentHandoff';
+
 export type AgentPreflightIntent = 'research' | 'artifact' | 'code' | 'browser' | 'email' | 'general';
 
 export interface AgentPreflightInput {
@@ -33,6 +35,8 @@ export interface AgentPreflight {
   sideEffectRequested: boolean;
   maxRounds: number;
   maxToolCalls: number;
+  /** Structured user handoff offered when this build cannot act inside another app (Android share sheet). */
+  handoff: AgentHandoff | null;
 }
 
 const MAX_GOAL_TEXT = 200;
@@ -51,7 +55,6 @@ const ARTIFACT_WORDS = /\b(report|document|spreadsheet|pdf|slides?|file|artifact
 const SIDE_EFFECT_WORDS = /\b(send|submit|publish|post|share|pay|buy|order|book|delete|remove|upload|apply|transfer|withdraw)\b/i;
 const BACKGROUND_WORDS = /\b(in\s+(?:the\s+)?background|overnight|while\s+i\s+(?:sleep|am\s+away)|keep\s+running\s+after|closed\s+app)\b/i;
 const COSTLY_WORDS = /\b(paid|pay\s+for|costly|expensive|unlimited|no\s+budget|as\s+long\s+as\s+it\s+takes|use\s+(?:the\s+)?cloud|spend\s+(?:money|tokens))\b/i;
-const INSTALLED_APP = /\b(?:open|launch|control|use|tap|click)\b[^.]{0,50}\b(?:another|other|installed)\s+app\b/i;
 
 const clip = (text: string, max: number): string => {
   const clean = text.replace(/\s+/g, ' ').trim();
@@ -94,8 +97,10 @@ function detectIntent(text: string): AgentPreflightIntent {
 function blockerFor(intent: AgentPreflightIntent, input: AgentPreflightInput, text: string): string | null {
   const tools = input.enabledTools;
   const platform = (input.platform ?? '').toLowerCase();
-  if (platform === 'android' && INSTALLED_APP.test(text) && !hasAny(tools, ['screen_click', 'screen_look'])) {
-    return 'Android cannot control other installed apps. Atlantis can work in its own browser or web pages instead. Ask a person to do this step in the other app.';
+  if (platform === 'android' && requestsAndroidAppControl(text)) {
+    // Even a stale screen-tool list cannot unlock Android cross-app control (audit AG-004).
+    const remedy = 'Atlantis does not use AccessibilityService or fake taps. It can prepare the message and open the Android share sheet so you pick an app and press Send. Nothing is sent until you confirm. It can also use its own browser for websites. Ask a person to do steps that need another installed app.';
+    return `Android cannot control other installed apps or tap their screens. ${remedy}`;
   }
   if (intent === 'email' && EMAIL_ACTION.test(text) && !tools.includes('email')) {
     return 'Email actions need a connected mailbox and the email tool. Connect a mailbox first, or use the draft tool for a text you can send yourself.';
@@ -171,11 +176,18 @@ function consentFlags(text: string, approved?: boolean): Pick<AgentPreflight, 'b
   return { backgroundRequested, costlyRequested, requiresConsent, consentNeeded: requiresConsent && approved !== true };
 }
 
+/** Android handoff offered by Agent Mode; other builds have no Android share-sheet handoff. */
+function handoffFor(input: AgentPreflightInput, text: string): AgentHandoff | null {
+  if (!input.agentMode || !text) return null;
+  return androidHandoffFor(text, input.platform);
+}
+
 /** Classifies one Agent Mode request without side effects. Pure. */
 export function preflightAgentRequest(input: AgentPreflightInput): AgentPreflight {
   const text = (input.text ?? '').trim();
   const intent = text ? detectIntent(text) : 'general';
   const capabilityBlocker = text && input.agentMode ? blockerFor(intent, input, text) : null;
+  const handoff = handoffFor(input, text);
   const parts = splitStepText(text);
   const actions = distinctActions(text);
   const explicitSequence = EXPLICIT_SEQUENCE.test(text);
@@ -196,6 +208,7 @@ export function preflightAgentRequest(input: AgentPreflightInput): AgentPrefligh
     sideEffectRequested: SIDE_EFFECT_WORDS.test(text),
     maxRounds: remote ? 12 : 6,
     maxToolCalls: remote ? 30 : 14,
+    handoff,
   };
 }
 

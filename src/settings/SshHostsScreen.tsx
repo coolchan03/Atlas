@@ -8,8 +8,11 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
+import { ActionGateNotice, useActionGate } from '../components/ActionGate';
+import { useScreenGuard } from '../platform/actionReadiness';
 import {
   SSH_NEEDS_WINDOWS, SSH_PASSWORD_NEEDS_UPDATE, shellEnvAvailable, sshRunnerAvailable, sshTest, useSshHosts,
   type SshAuthMode, type SshHost,
@@ -48,6 +51,8 @@ const HostCard: React.FC<{ host: SshHost }> = ({ host }) => {
     }
   };
 
+  const testGate = useActionGate({ screen: 'SshHosts', action: 'test-host', onPress: test, disabled: busy });
+
   const storePassword = async () => {
     if (busy) return;
     if (!password.trim()) { setNote('Type the password first. It is saved in the secure store, not in the host list.'); return; }
@@ -80,23 +85,34 @@ const HostCard: React.FC<{ host: SshHost }> = ({ host }) => {
     }
   };
 
-  const useKeyLogin = () => {
+  const switchToKeyLogin = async () => {
+    if (busy) return;
+    setBusy(true);
     try {
       useSshHosts.getState().updateHost(host.id, { name: host.name, host: host.host, port: host.port, user: host.user, identityFile: '', auth: 'key' });
+      if (saved) {
+        await clearSshPassword(host.id);
+        setSaved(false);
+        setNote('Switched to key login. The saved password was removed.');
+      } else {
+        setNote('Switched to key login.');
+      }
     } catch (error) {
       setNote(errorText(error));
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <View style={[styles.card, { borderColor: colors.border }]} testID={`ssh-host-${host.id}`}>
-      <Text style={styles.title}>{host.name}</Text>
-      <Text style={styles.note}>{host.user}@{host.host}:{host.port} | {passwordMode ? 'Password login' : 'Key login'}</Text>
+    <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`ssh-host-${host.id}`}>
+      <Text style={[styles.title, { color: colors.text }]}>{host.name}</Text>
+      <Text style={[styles.note, { color: colors.textSecondary }]}>{host.user}@{host.host}:{host.port} | {passwordMode ? 'Password login' : 'Key login'}</Text>
       {!passwordMode ? (
-        <Text style={styles.note}>{host.identityFile ? `Key file: ${host.identityFile}` : 'Uses the SSH agent or the default key on the Windows PC.'}</Text>
+        <Text style={[styles.note, { color: colors.textSecondary }]}>{host.identityFile ? `Key file: ${host.identityFile}` : 'Uses the SSH agent or the default key on the Windows PC.'}</Text>
       ) : (
         <>
-          <Text style={styles.note} testID={`ssh-password-state-${host.id}`}>
+          <Text style={[styles.note, { color: colors.textSecondary }]} testID={`ssh-password-state-${host.id}`}>
             {saved === null ? 'Checking the secure store...' : saved ? 'A password is saved in the secure store.' : 'No password is saved for this host yet.'}
           </Text>
           <TextInput value={password} onChangeText={setPassword} placeholder="Password (saved in the secure store)" placeholderTextColor={colors.textMuted}
@@ -104,15 +120,16 @@ const HostCard: React.FC<{ host: SshHost }> = ({ host }) => {
           <View style={styles.buttons}>
             <Button title="Save password" size="small" variant="outline" loading={busy} onPress={() => { void storePassword(); }} testID={`ssh-password-save-${host.id}`} />
             {saved ? <Button title="Remove password" size="small" variant="outline" onPress={() => { void removePassword(); }} testID={`ssh-password-remove-${host.id}`} /> : null}
-            <Button title="Use key login" size="small" variant="outline" onPress={useKeyLogin} testID={`ssh-use-key-${host.id}`} />
+            <Button title="Use key login" size="small" variant="outline" disabled={busy} onPress={() => { void switchToKeyLogin(); }} testID={`ssh-use-key-${host.id}`} />
           </View>
         </>
       )}
       <View style={styles.buttons}>
-        <Button title="Test" size="small" onPress={() => { void test(); }} loading={busy} testID={`ssh-test-${host.id}`} />
+        <Button title="Test" size="small" onPress={testGate.onPress} loading={busy} testID={`ssh-test-${host.id}`} />
         <Button title="Remove host" size="small" variant="outline" onPress={() => { useSshHosts.getState().removeHost(host.id); }} testID={`ssh-remove-${host.id}`} />
       </View>
-      {note ? <Text style={styles.note} testID={`ssh-host-note-${host.id}`}>{note}</Text> : null}
+      <ActionGateNotice message={testGate.notice} testID={`ssh-test-gate-${host.id}`} />
+      {note ? <Text style={[styles.note, { color: colors.textSecondary }]} testID={`ssh-host-note-${host.id}`}>{note}</Text> : null}
     </View>
   );
 };
@@ -164,29 +181,41 @@ export const SshHostsScreen: React.FC = () => {
     }
   };
 
+  const addGate = useActionGate({ screen: 'SshHosts', action: 'add-host', onPress: add });
+  const screenGuard = useScreenGuard('SshHosts');
   const inputStyle = [styles.input, { color: colors.text, borderColor: colors.border }];
+  if (screenGuard.checked && !screenGuard.allowed) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="ssh-hosts-screen">
+        <ScreenHeader title="SSH hosts" />
+        <View style={styles.content}>
+          <ActionGateNotice message={screenGuard.notice || screenGuard.reason} testID="ssh-hosts-blocked" />
+        </View>
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="ssh-hosts-screen">
       <ScreenHeader title="SSH hosts" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.note}>
+        <Text style={[styles.note, { color: colors.textSecondary }]}>
           Save remote computers for the assistant to use with SSH tools: run a command (ssh_exec) or send and fetch files
           with SFTP (ssh_transfer: upload, download, list a folder, make a folder). Every action asks for your approval first.
           Hosts log in with a key file or a password saved in this device&apos;s secure store. Passwords are never kept in the
           host list, shown in chat, or put in the command line.
         </Text>
-        {!onWindows ? <Text style={styles.warn} testID="ssh-needs-windows">{SSH_NEEDS_WINDOWS}</Text> : null}
-        {!envReady ? <Text style={styles.warn} testID="ssh-password-needs-update">{SSH_PASSWORD_NEEDS_UPDATE}</Text> : null}
+        {!onWindows ? <Text style={[styles.warn, { color: colors.error }]} testID="ssh-needs-windows">{SSH_NEEDS_WINDOWS}</Text> : null}
+        {!envReady ? <Text style={[styles.warn, { color: colors.error }]} testID="ssh-password-needs-update">{SSH_PASSWORD_NEEDS_UPDATE}</Text> : null}
 
-        <View style={[styles.card, { borderColor: colors.border }]}>
-          <Text style={styles.title}>Add an SSH host</Text>
+        <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <Text style={[styles.title, { color: colors.text }]}>Add an SSH host</Text>
           <TextInput value={name} onChangeText={setName} placeholder="Name, for example Build server" placeholderTextColor={colors.textMuted} style={inputStyle} testID="ssh-name" />
           <TextInput value={address} onChangeText={setAddress} placeholder="Host name or IP address" placeholderTextColor={colors.textMuted}
             autoCapitalize="none" autoCorrect={false} style={inputStyle} testID="ssh-address" />
           <TextInput value={port} onChangeText={setPort} placeholder="Port (22)" placeholderTextColor={colors.textMuted} keyboardType="number-pad" style={inputStyle} testID="ssh-port" />
           <TextInput value={user} onChangeText={setUser} placeholder="User name" placeholderTextColor={colors.textMuted}
             autoCapitalize="none" autoCorrect={false} style={inputStyle} testID="ssh-user" />
-          <Text style={styles.note}>Login mode</Text>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>Login mode</Text>
           <View style={styles.buttons}>
             <Button title="Key file" size="small" variant="outline" active={auth === 'key'} onPress={() => setAuth('key')} testID="ssh-auth-key" />
             <Button title="Password" size="small" variant="outline" active={auth === 'password'} onPress={() => setAuth('password')} testID="ssh-auth-password" />
@@ -198,15 +227,16 @@ export const SshHostsScreen: React.FC = () => {
             <>
               <TextInput value={password} onChangeText={setPassword} placeholder="Password (saved in the secure store)" placeholderTextColor={colors.textMuted}
                 secureTextEntry autoCapitalize="none" autoCorrect={false} style={inputStyle} testID="ssh-password" />
-              <Text style={styles.note}>{envReady ? 'The password is passed to OpenSSH in a private environment variable and is never in the command line.' : SSH_PASSWORD_NEEDS_UPDATE}</Text>
+              <Text style={[styles.note, { color: colors.textSecondary }]}>{envReady ? 'The password is passed to OpenSSH in a private environment variable and is never in the command line.' : SSH_PASSWORD_NEEDS_UPDATE}</Text>
             </>
           )}
-          <Button title="Add host" onPress={() => { void add(); }} testID="ssh-add" />
-          {note ? <Text style={styles.note} testID="ssh-note">{note}</Text> : null}
+          <Button title="Add host" onPress={addGate.onPress} testID="ssh-add" />
+          <ActionGateNotice message={addGate.notice} testID="ssh-add-gate" />
+          {note ? <Text style={[styles.note, { color: colors.textSecondary }]} testID="ssh-note">{note}</Text> : null}
         </View>
 
-        <Text style={styles.section}>Saved hosts ({hosts.length})</Text>
-        {hosts.length === 0 ? <Text style={styles.note} testID="ssh-empty">No SSH hosts yet.</Text> : null}
+        <Text style={[styles.section, { color: colors.text }]}>Saved hosts ({hosts.length})</Text>
+        {hosts.length === 0 ? <Text style={[styles.note, { color: colors.textSecondary }]} testID="ssh-empty">No SSH hosts yet.</Text> : null}
         {hosts.map((host) => <HostCard key={host.id} host={host} />)}
       </ScrollView>
     </SafeAreaView>
@@ -222,5 +252,5 @@ const styles = StyleSheet.create({
   title: { ...TYPOGRAPHY.body },
   note: { ...TYPOGRAPHY.bodySmall },
   warn: { ...TYPOGRAPHY.bodySmall },
-  input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, padding: SPACING.md, minHeight: 44 },
+  input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, padding: SPACING.md, minHeight: SIZES.touchTarget },
 });

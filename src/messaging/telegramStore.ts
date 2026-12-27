@@ -45,7 +45,11 @@ export const useTelegram = create<TelegramState>()(persist((set) => ({
   pairing: null,
   offset: 0,
   status: '',
-  set: (patch) => set(patch),
+  set: (patch) => set((s) => {
+    const botName = patch.botName !== undefined ? patch.botName : s.botName;
+    // Telegram cannot be switched on until a checked bot token has given the bot a name.
+    return patch.enabled === true && !botName ? { ...patch, enabled: false } : patch;
+  }),
   unpair: () => set({ chatId: null, chatName: null, pairing: null }),
 }), {
   name: 'atlas-telegram',

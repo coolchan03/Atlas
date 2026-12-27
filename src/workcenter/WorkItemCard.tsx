@@ -97,6 +97,14 @@ export const WorkItemCard: React.FC<WorkItemCardProps> = ({ item, busyKey, onAct
       {item.evidence.slice(0, 3).map((line, index) => (
         <Text key={`${item.id}-evidence-${index}`} style={[styles.meta, { color: colors.textSecondary }]}>Evidence: {line}</Text>
       ))}
+      {!!item.toolSteps?.length && (
+        <View style={[styles.proof, { borderColor: colors.border }]} testID={`work-tool-steps-${item.id}`}>
+          <Text style={[styles.meta, { color: colors.text }]}>Tool steps</Text>
+          {item.toolSteps.slice(0, 8).map((line, index) => (
+            <Text key={`${item.id}-tool-${index}`} style={[styles.meta, { color: colors.textSecondary }]} testID={`work-tool-step-${item.id}-${index}`}>{line}</Text>
+          ))}
+        </View>
+      )}
       {!!item.error && <Text style={[styles.meta, { color: colors.error }]}>Error: {item.error}</Text>}
       {item.actions.length > 0 && (
         <View style={styles.row}>

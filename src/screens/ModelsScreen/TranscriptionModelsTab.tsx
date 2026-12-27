@@ -155,7 +155,7 @@ export const TranscriptionModelsTab: React.FC = () => {
       </View>
 
       {whisperError && (
-        <TouchableOpacity onPress={clearError}>
+        <TouchableOpacity onPress={clearError} accessibilityRole="button" accessibilityLabel="Dismiss transcription error" style={styles.errorDismiss}>
           <Text style={styles.error}>{whisperError} (tap to dismiss)</Text>
         </TouchableOpacity>
       )}
@@ -182,4 +182,5 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) =>
       letterSpacing: 0.3, marginBottom: SPACING.sm, marginTop: SPACING.xs,
     },
     error: { ...TYPOGRAPHY.bodySmall, color: colors.error, textAlign: 'center' as const, marginBottom: SPACING.md },
+    errorDismiss: { minHeight: 48, justifyContent: 'center' as const },
   });

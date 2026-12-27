@@ -15,7 +15,7 @@ const st = StyleSheet.create({
 });
 const toLine = (e: { name: string; date: string; topics: string[] }) => `${e.name} | ${e.date} | ${e.topics.join(', ')}`;
 
-export const PlannerScreen: React.FC = () => {
+export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const { exams, done, setExams, toggleDone } = usePlanStore();
@@ -51,11 +51,13 @@ export const PlannerScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[st.flex, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={st.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
-        <Text style={[st.title, { color: colors.text }]}>Study plan</Text>
-      </View>
+    <SafeAreaView style={[st.flex, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
+      {!embedded && (
+        <View style={st.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
+          <Text style={[st.title, { color: colors.text }]}>Study plan</Text>
+        </View>
+      )}
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         <Text style={[st.semi, { color: colors.text }]}>Add an exam</Text>
         {(['name', 'date', 'topics'] as const).map((k) => (

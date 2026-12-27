@@ -7,6 +7,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTasks, isActive } from '../../tasks/taskRegistry';
 import { useToolApprovals } from './toolApprovals';
+import { revokeAllRunAuthorizations } from './runAuthorization';
 import { backgroundQueue } from '../llmJobQueue';
 
 interface KillSwitchState {
@@ -40,6 +41,7 @@ function stopRunningWork(): void {
   inFlight.clear();
   useTasks.getState().tasks.filter(isActive).forEach((task) => useTasks.getState().cancel(task.id));
   useToolApprovals.getState().clearAll();
+  revokeAllRunAuthorizations();
 }
 
 export const useToolKillSwitch = create<KillSwitchState>()(persist((set) => ({

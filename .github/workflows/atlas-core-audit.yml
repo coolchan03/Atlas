@@ -49,6 +49,23 @@ jobs:
         run: npm run depcruise
       - name: Verify generated settings search index
         run: node scripts/build-settings-index.cjs --check
+      - name: Dependency security gate, SBOM and license inventory
+        run: |
+          set -euo pipefail
+          mkdir -p security-reports
+          npm audit --json > security-reports/npm-audit-all.json || true
+          npm audit --json --omit=dev > security-reports/npm-audit-production.json || true
+          node scripts/security/security-gate.cjs --audit security-reports/npm-audit-all.json --prod security-reports/npm-audit-production.json
+          node scripts/security/sbom.cjs --out security-reports/sbom.cdx.json
+          node scripts/security/license-inventory.cjs --out security-reports/license-inventory.txt
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-security-reports
+          path: security-reports
+          retention-days: 30
+          if-no-files-found: ignore
       - name: Run all available core regression tests
         run: |
           set -o pipefail

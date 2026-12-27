@@ -25,10 +25,17 @@ it('shows the live steps while a run goes on, then the summary once it ends', as
   expect(view.getByText('Searched the web for "x": 6 results')).toBeTruthy();
   expect(view.getByText('cart total: expected 3 but got 2')).toBeTruthy();
   expect(view.getByText('1 of 2 files done; now b.ts.')).toBeTruthy();
-  expect(view.getByText(/^Writing b\.ts \(2 of 2\) · \d+ s$/)).toBeTruthy();
+  expect(view.getByText('Writing b.ts (2 of 2)')).toBeTruthy();
+  expect(view.queryByText(/· \d+ s$/)).toBeNull();
   expect(view.getByTestId('live-progress-checklist')).toBeTruthy();
 
-  rtl.act(() => { live.endRun('c1'); });
+  const { useAppStore } = require('../../../src/stores/appStore');
+  rtl.act(() => { useAppStore.getState().updateSettings({ showGenerationDetails: true }); });
+  expect(view.getByText(/^Writing b\.ts \(2 of 2\) · \d+ s$/)).toBeTruthy();
+  rtl.act(() => {
+    useAppStore.getState().updateSettings({ showGenerationDetails: false });
+    live.endRun('c1');
+  });
   expect(view.queryByTestId('live-progress')).toBeNull();
 
   const summary = rtl.render(React.createElement(RunSummaryCard, { runKey: 'c1' }));

@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { Platform } from 'react-native';
+import { notifyAvailabilityChanged } from '../platform/availabilityEvents';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DeviceInfo, DownloadedModel, ModelRecommendation, ONNXImageModel, ImageGenerationMode, AutoDetectMethod, CacheType, InferenceBackend, INFERENCE_BACKENDS, LiteRTBackend, GeneratedImage } from '../types';
 import { moveToAtlantisLook } from '../theme/atlantisUpgrade';
@@ -593,6 +594,17 @@ export const useAppStore = create<AppState>()(
     }
   )
 );
+
+// Model changes refresh mounted action/feature gates without a screen remount.
+const modelAvailabilityKey = (state: ReturnType<typeof useAppStore.getState>): string =>
+  `${state.activeModelId ?? ''}|${state.loadedTextModelId ?? ''}|${state.downloadedModels.map((m) => m?.id ?? '').join(',')}`;
+let lastModelAvailabilityKey = modelAvailabilityKey(useAppStore.getState());
+useAppStore.subscribe((state) => {
+  const next = modelAvailabilityKey(state);
+  if (next === lastModelAvailabilityKey) return;
+  lastModelAvailabilityKey = next;
+  notifyAvailabilityChanged();
+});
 
 /** Pictures for the global Gallery and counts: never those from private or locked chats. */
 export const galleryImages = (images: GeneratedImage[], hidden?: Array<{ id: string }>): GeneratedImage[] => {

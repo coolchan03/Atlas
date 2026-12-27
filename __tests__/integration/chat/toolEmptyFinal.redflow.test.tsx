@@ -31,7 +31,8 @@ describe('Q5 (behavioral) — successful tool + empty final turn', () => {
     // The model emits a calculator tool call, the tool returns data, but the final turn is EMPTY.
     await h.send('what is 2 + 2', { toolCalls: [{ name: 'calculator', arguments: { expression: '2+2' } }], content: '' });
 
-    // The tool ran (its result bubble is shown)...
+    // The tool ran: its result sits in the expandable Work details line.
+    h.rtl.fireEvent.press(await h.rtl.waitFor(() => h.view!.getByTestId('work-details-toggle')));
     await h.rtl.waitFor(() => { expect(h.view!.queryByTestId('tool-result-label-calculator')).not.toBeNull(); });
 
     // ...but the user's reply is BLANK. The active conversation's assistant message content is the empty

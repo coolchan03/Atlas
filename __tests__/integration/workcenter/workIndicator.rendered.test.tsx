@@ -38,7 +38,7 @@ describe('WorkIndicator', () => {
     expect(screen.getByTestId('home-work-indicator-summary')).toHaveTextContent(/Running 2/);
     expect(screen.getByTestId('home-work-indicator-summary')).toHaveTextContent(/Needs approval 1/);
     expect(screen.getByTestId('home-work-indicator-summary')).toHaveTextContent(/Failed 1/);
-    expect(screen.getByTestId('home-work-indicator-summary')).toHaveTextContent(/Results 1/);
+    expect(screen.getByTestId('home-work-indicator-summary')).not.toHaveTextContent(/Results/);
 
     screen.unmount();
     const { useExecutionLedger } = require('../../../src/execution');
@@ -49,6 +49,12 @@ describe('WorkIndicator', () => {
     useToolApprovalRequests.setState({ pending: [] });
     const empty = render(React.createElement(WorkIndicator, { onNavigate: jest.fn(), testID: 'empty-work-indicator' }));
     expect(empty.queryByTestId('empty-work-indicator-bar')).toBeNull();
+
+    const { makeJob } = require('../../../src/execution/ledgerCore');
+    const onlyDone = { ...makeJob({ id: 'history-only', kind: 'longrun', title: 'Old result' }, NOW - 5000), status: 'done', artifact: 'old.md', updatedAt: NOW - 1000 };
+    useExecutionLedger.setState({ jobs: [onlyDone], approvals: {}, ready: true });
+    const history = render(React.createElement(WorkIndicator, { onNavigate: jest.fn(), testID: 'history-work-indicator' }));
+    expect(history.queryByTestId('history-work-indicator-bar')).toBeNull();
   });
 
   it('opens the task drawer and reaches the result and file in two actions', () => {

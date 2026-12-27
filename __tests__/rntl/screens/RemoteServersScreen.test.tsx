@@ -12,6 +12,7 @@
  */
 
 import React from 'react';
+import { Linking, StyleSheet } from 'react-native';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { useRemoteServerStore } from '../../../src/stores/remoteServerStore';
 import { remoteServerManager } from '../../../src/services/remoteServerManager';
@@ -130,6 +131,34 @@ describe('RemoteServersScreen', () => {
   // Empty State
   // ==========================================================================
   describe('empty state', () => {
+    it('shows 48dp add and scan controls', () => {
+      const view = render(<RemoteServersScreen />);
+      expect(StyleSheet.flatten(view.getByTestId('remote-add-button').props.style).minHeight).toBeGreaterThanOrEqual(48);
+      expect(StyleSheet.flatten(view.getByTestId('remote-scan-button').props.style).minHeight).toBeGreaterThanOrEqual(48);
+    });
+
+    it('opens real hosted-provider API key pages and explains that hosted providers need a key', () => {
+      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+      try {
+        const view = render(<RemoteServersScreen />);
+        expect(view.getByText(/Hosted providers need their API key in the server form/)).toBeTruthy();
+        fireEvent.press(view.getByTestId('remote-cloud-key-openai'));
+        expect(openURL).toHaveBeenCalledWith('https://platform.openai.com/api-keys');
+        fireEvent.press(view.getByTestId('remote-cloud-key-openrouter'));
+        expect(openURL).toHaveBeenLastCalledWith('https://openrouter.ai/settings/keys');
+        fireEvent.press(view.getByTestId('remote-cloud-key-groq'));
+        expect(openURL).toHaveBeenLastCalledWith('https://console.groq.com/keys');
+        fireEvent.press(view.getByTestId('remote-cloud-key-anthropic'));
+        expect(openURL).toHaveBeenLastCalledWith('https://platform.claude.com/keys/api-keys');
+        fireEvent.press(view.getByTestId('remote-cloud-key-gemini'));
+        expect(openURL).toHaveBeenLastCalledWith('https://aistudio.google.com/apikey');
+        fireEvent.press(view.getByTestId('remote-cloud-key-mistral'));
+        expect(openURL).toHaveBeenLastCalledWith('https://console.mistral.ai/api-keys');
+      } finally {
+        openURL.mockRestore();
+      }
+    });
+
     it('renders empty state when no servers', () => {
       const { getByText } = render(<RemoteServersScreen />);
       expect(getByText('No Remote Servers')).toBeTruthy();

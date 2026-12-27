@@ -138,7 +138,8 @@ describe('publishing', () => {
   it('still publishes the 64-bit ARM APK on a push to a stable branch, as before', () => {
     const push = named(/Publish release \(a push to a stable branch\)/);
     expect(push.if).toContain("github.event_name == 'push'");
-    expect(push.run).toContain('gh release create atlas-${{ github.run_number }} out/*.apk release-manifest.json release-notes.md --latest');
+    expect(push.run).toContain('gh release create atlas-${{ github.run_number }} out/*.apk release-manifest.json release-notes.md provenance-manifest.json --latest');
+    expect(push.run).toContain('--target ${{ github.sha }}');
   });
 
   it('lets only the 64-bit ARM job save the shared Gradle cache', () => {

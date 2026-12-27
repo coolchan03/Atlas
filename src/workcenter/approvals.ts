@@ -177,6 +177,45 @@ export interface GrantState {
   runGranted?: Record<string, true>;
 }
 
+export interface WorkPermitInput {
+  allowedTools?: string[];
+  alwaysAllowed?: string[];
+  runGranted?: boolean;
+  pendingCount?: number;
+  writableRoots?: string[];
+  killSwitchEngaged?: boolean;
+}
+
+export interface WorkPermitSummary {
+  lines: string[];
+  allowedToolCount: number;
+  pendingCount: number;
+  writableRoots: string[];
+  stopLabel: string;
+  stopped: boolean;
+}
+
+/** Plain-words summary of what Agent mode may do right now, shown in the work permit bar (audit AG-021). Pure. */
+export function describeWorkPermit(input: WorkPermitInput): WorkPermitSummary {
+  const allowed = [...new Set([...(input.allowedTools ?? []), ...(input.alwaysAllowed ?? [])])].sort();
+  const pendingCount = Math.max(0, input.pendingCount ?? 0);
+  const roots = [...(input.writableRoots ?? [])];
+  const stopped = input.killSwitchEngaged === true;
+  const lines: string[] = [];
+  if (stopped) lines.push('Stopped: all tool use is paused until you release the stop.');
+  else if (pendingCount > 0) lines.push(`Waiting for your yes: ${pendingCount} step${pendingCount === 1 ? '' : 's'} will not run until you approve.`);
+  else lines.push('Work permit active: risky steps ask first, and you can stop all work at any time.');
+  if (allowed.length) lines.push(`Already allowed: ${clip(allowed.join(', '), 150)}.`);
+  else lines.push('No saved tool permissions: every risky step asks first.');
+  if (input.runGranted) lines.push('This coding chat may build, edit and run tests without asking again; sends and pushes still ask.');
+  lines.push(roots.length
+    ? `Writable roots for this project: ${clip(roots.join(', '), 160)}. Writes outside them are refused.`
+    : 'Writable roots: not limited here; files stay in the workspace or the chosen work folder. Add roots below to restrict writes.');
+  lines.push('Windows elevated actions: not allowed.');
+  lines.push('Stop aborts running tool calls, the model reply and background tasks, and asks again before any new action.');
+  return { lines, allowedToolCount: allowed.length, pendingCount, writableRoots: roots, stopLabel: stopped ? 'Release stop' : 'Stop all work', stopped };
+}
+
 /** Every saved yes, in plain words, with what it covers and how to take it back. Pure. */
 export function describeSavedGrants(state: GrantState, chatTitles: Record<string, string> = {}): SavedGrant[] {
   const grants: SavedGrant[] = [];

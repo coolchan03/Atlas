@@ -18,6 +18,7 @@ import { useProjectStore } from '../../../src/stores/projectStore';
 import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
 import { useToolAudit } from '../../../src/services/tools/toolAudit';
 import { runGatedTool } from '../../../src/services/tools/toolGate';
+import { startTurn } from '../../../src/services/tools/fetchedText';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
 
 const CHAT = 'plans';
@@ -26,6 +27,7 @@ const done = (name: string): ToolResult => ({ name, content: `${name} done`, dur
 
 beforeEach(() => {
   mockParams = { conversationId: CHAT };
+  startTurn(CHAT);
   useToolApprovals.setState({ allowedByChat: {}, alwaysAllowed: [], runGranted: {} });
   useToolAudit.setState({ entries: [] });
   useProjectStore.setState({ projects: [
@@ -69,6 +71,7 @@ it('shows the coding run switch for a coding chat and takes the permission back 
 
   fireEvent(screen.getByTestId('tool-run-approval'), 'valueChange', false);
   expect(useToolApprovals.getState().runGranted?.[CHAT]).toBeUndefined();
+  startTurn(CHAT);
   const pending = runGatedTool({ ...shell, id: 's2' }, CHAT, run);
   fireEvent.press(await screen.findByTestId('tool-approval-deny'));
   expect((await pending).error).toMatch(/did not allow the "run_shell" tool/);

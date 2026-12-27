@@ -51,7 +51,7 @@ it('tries each option, lists the speeds and applies the fastest', async () => {
   now.mockRestore();
 }, 70000);
 
-it('suggests finding faster settings when replies are slow, opens the test, and can be dismissed', () => {
+it('suggests finding faster settings when replies are slow, opens the test, and can be dismissed', async () => {
   const rtl = requireRTL();
   const React = require('react');
   const { useAppStore } = require('../../../src/stores');
@@ -63,11 +63,15 @@ it('suggests finding faster settings when replies are slow, opens the test, and 
   useSlowHint.setState({ off: {} });
   useSpeedStats.setState({ byModel: { llm: { decode: 2.1, prefill: 0, outLen: 100, samples: 3 } } });
   const hint = rtl.render(React.createElement(SlowReplyHint));
-  expect(hint.getByText(/Replies are slow here \(2\.1 tok\/s\)/)).toBeTruthy();
+  expect(hint.getByTestId('slow-reply-hint')).toHaveTextContent(/Replies are slow here/);
+  expect(hint.queryByText(/tok\/s/)).toBeNull();
+  rtl.act(() => { useAppStore.getState().updateSettings({ showGenerationDetails: true }); });
+  expect(await hint.findByText(/Replies are slow here \(2\.1 tok\/s\)/)).toBeTruthy();
   rtl.fireEvent.press(hint.getByLabelText('Find faster settings for this model'));
   expect(mockNavigate).toHaveBeenCalledWith('ModelTest', { modelId: 'llm' });
   rtl.fireEvent.press(hint.getByTestId('slow-reply-hint-dismiss'));
   expect(hint.queryByTestId('slow-reply-hint')).toBeNull();
+  useAppStore.getState().updateSettings({ showGenerationDetails: false });
 });
 
 it('says why replies are slow when the threads are set too high, and fixes it with one tap', async () => {

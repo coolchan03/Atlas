@@ -39,3 +39,4 @@ export { AppearanceScreen } from './AppearanceScreen';
 export { RemoteServersScreen } from './RemoteServersScreen';
 export { AboutScreen } from './AboutScreen';
 export { ToolsScreen } from './ToolsScreen';
+export { StatisticsScreen } from './StatisticsScreen';

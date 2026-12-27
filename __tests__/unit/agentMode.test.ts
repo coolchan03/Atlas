@@ -15,9 +15,15 @@ describe('agent mode', () => {
     expect(android).not.toContain('screen_look');
     expect(android).not.toContain('run_shell');
     expect(android).not.toContain('open_in_vscode');
-    const windows = agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'windows');
-    expect(windows).toContain('screen_look');
-    expect(windows).toContain('run_shell');
+    const host = globalThis as { atlasHost?: unknown };
+    host.atlasHost = { shell: { run: async () => ({}) }, db: { query: async () => ({}) }, ext: async () => ({}) };
+    try {
+      const windows = agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'windows');
+      expect(windows).toContain('screen_look');
+      expect(windows).toContain('run_shell');
+    } finally {
+      delete host.atlasHost;
+    }
     expect(agentModeSummary('android')).not.toMatch(/computer|desktop|PowerShell/i);
     expect(agentModeSummary('windows')).toContain('computer');
     expect(agentModeToolsFor(AGENT_MODE_TOOL_IDS)).toEqual(android);

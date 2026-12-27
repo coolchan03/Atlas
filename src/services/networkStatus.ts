@@ -7,6 +7,7 @@
 import { AppState } from 'react-native';
 import { getIpAddress } from 'react-native-device-info';
 import { create } from 'zustand';
+import { notifyAvailabilityChanged } from '../platform/availabilityEvents';
 
 export const useNetworkStatus = create<{ offline: boolean }>(() => ({ offline: false }));
 
@@ -73,3 +74,8 @@ export function startNetworkWatch(): () => void {
     if (watchers === 0 && stopWatch) { stopWatch(); stopWatch = null; }
   };
 }
+
+// Offline/online changes refresh mounted action gates that require the network.
+useNetworkStatus.subscribe((state, previous) => {
+  if (state.offline !== previous.offline) notifyAvailabilityChanged();
+});

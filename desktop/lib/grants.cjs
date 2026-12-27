@@ -30,6 +30,7 @@ const ACTIONS = new Set([
   'screen:look', 'screen:click', 'screen:type', 'screen:key', 'screen:scroll', 'screen:drag',
   'screen:launch', 'screen:focus', 'screen:wait', 'screen:frame',
   'file:open', 'mail:send', 'vscode:open', 'voice:start',
+  'connected:save', 'connected:remove', 'ocr:provision',
 ]);
 
 /** A short, single-line, control-character-free copy of a value for a dialog. */
@@ -99,6 +100,15 @@ function describeAction(action, rawParams) {
           'This sends the message from your connected mailbox.',
         ].join('\n\n'),
       };
+    case 'connected:save':
+      return {
+        title: 'Connect a protected project?',
+        detail: `Atlantis will mark "${clean(p.name, 120) || 'this project'}" (${clean(p.kind, 40) || 'project'}) at:\n\n${clean(p.root, 600)}\n\nBroad shell, file and database tools will be blocked from this folder. Only approved read and proposal calls through its local connection are allowed. The accounting app still asks before any change is posted.`,
+      };
+    case 'connected:remove':
+      return { title: 'Remove this protected project connection?', detail: `Atlantis will stop protecting the connected project ${clean(p.id, 80) || '(unknown)'} at ${clean(p.root, 600) || 'its folder'}. Broad tools could reach it again.` };
+    case 'ocr:provision':
+      return { title: 'Download the local OCR package?', detail: `Atlantis will download the local text-recognition package ${clean(p.engine || 'selected package', 80)} to its data folder, check its size and SHA-256, and keep it for offline use. No screen or document data is uploaded.` };
     case 'voice:start':
       return { title: 'Start the voice service?', detail: `Atlantis will start:\n\n${clean(p.command, 400) || '(default voice program)'} ${list(Array.isArray(p.args) ? p.args : [])}\n\nData folder:\n${clean(p.dataDir, 500) || '(the Atlantis voice folder)'}` };
     default:

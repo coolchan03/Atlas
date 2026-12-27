@@ -26,6 +26,20 @@ export interface Step {
   reviews?: string;
 }
 
+export type { RequiredPoint } from './requiredPoints';
+
+/** How long each spoken answer may be. */
+export type AnswerLength = 'brief' | 'standard' | 'detailed';
+
+/** One web result kept for a side, with its own query so the two sides stay independent. */
+export interface RoundtableSource {
+  title: string;
+  url?: string;
+  snippet: string;
+  query: string;
+  retrievedAt: number;
+}
+
 export interface RoundtableFormat {
   id: string;
   label: string;

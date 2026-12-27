@@ -23,6 +23,7 @@ import { backupJsonPieces, utf8Bytes } from './backupJsonStream';
 import { readSealedBackupJson } from './backupFileStream';
 import { livePinScope, publicPinStorage } from '../pins/privacy';
 import {isBackupScope,keyInBackupScope,restoreScope,validateScopedBackup,type BackupScope} from './backupScopes';
+import { pickSavedName } from '../utils/savePicker';
 
 /**
  * Backup = every saved app setting in one JSON file: agents and their lessons, projects,
@@ -32,6 +33,7 @@ import {isBackupScope,keyInBackupScope,restoreScope,validateScopedBackup,type Ba
  */
 const MAGIC = 'OffGridAtlasBackup';
 import { sanitizeBackupValue, stripProtectedDerivatives } from './backupKeys';
+import { markRestoreVerified } from './automaticBackupStore';
 
 export { sanitizeBackupValue };
 function portableStoreValue(key: string, raw: string): string | null {
@@ -166,7 +168,9 @@ export async function exportBackup(password?: string, scope?:BackupScope, destin
       password,crypto:password?portableCrypto():undefined,
       write:(piece,first)=>first?RNFS.writeFile(path,piece,'utf8'):RNFS.appendFile(path,piece,'utf8'),
     });
-    const savedName = destination ? await destination(path, name) : (await saveDocuments({ sourceUris: [`file://${path}`], mimeType: password ? 'application/octet-stream' : 'application/json', fileName: name, copy: true }))[0]?.name;
+    const savedName = destination
+      ? await destination(path, name)
+      : await pickSavedName(saveDocuments({ sourceUris: [`file://${path}`], mimeType: password ? 'application/octet-stream' : 'application/json', fileName: name, copy: true }), name);
     if(!savedName)return null;
     // Only when the person actually saved it. A failure to note it must never fail the backup.
     try { if(!scope)useBackupReminder.getState().markBackedUp(); } catch (skippedError) { /* the reminder just stays on */ logIgnored('backup.ts line 166')(skippedError); }
@@ -252,7 +256,13 @@ export async function checkBackup(password?: string): Promise<string | null> {
   if (!source) return null;
   const { describeBackup, formatBackupReport } = require('./backupSummary');
   const { testRestore, formatRestoreTest } = require('./backupRestoreTest');
-  return [formatBackupReport(describeBackup(source.data)), formatRestoreTest(testRestore(source.data))].join('\n\n');
+  const result = testRestore(source.data);
+  if (result.ok) {
+    // A passed scratch restore test is recorded separately from the last successful backup.
+    try { markRestoreVerified(Date.now()); }
+    catch (skippedError) { /* the restore test result is still shown */ logIgnored('backup.ts line 258')(skippedError); }
+  }
+  return [formatBackupReport(describeBackup(source.data)), formatRestoreTest(result)].join('\n\n');
 }
 
 /** Returns the number of restored entries. The app must be closed and reopened afterwards. */

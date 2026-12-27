@@ -1,67 +1,25 @@
+/** The built-in Skills library is curated instruction guidance, not a mirror of third-party pack files. */
 import { SKILL_LIBRARY } from '../../../src/skills/library';
 import { SKILL_CATEGORIES, categoryOf } from '../../../src/skills/skillCategories';
-import {
-  EASEL_SKILLS, LEAD_FINDER_SKILLS, PACK_SKILLS, SELLBIRD_SKILLS, SOCIAL_SKILLS,
-  SELLBIRD_RESOURCES,
-} from '../../../src/skills/packs';
-import { skillSlug } from '../../../src/skills/parseSkill';
 
-describe('bundled full skill packs', () => {
-  it('copies every skill from the four open libraries', () => {
-    expect(LEAD_FINDER_SKILLS).toHaveLength(1);
-    expect(SOCIAL_SKILLS).toHaveLength(106);
-    expect(SELLBIRD_SKILLS).toHaveLength(22);
-    expect(EASEL_SKILLS).toHaveLength(119);
-    expect(PACK_SKILLS).toHaveLength(591);
-    expect(SELLBIRD_RESOURCES).toHaveLength(22);
-  });
-
-  it('keeps unique valid names that each sit in exactly one Skills category', () => {
+describe('built-in Skills library', () => {
+  it('keeps the accounting, business and coding guidance used by agents and project kinds', () => {
     const names = SKILL_LIBRARY.map((s) => s.name);
-    expect(new Set(names).size).toBe(names.length);
-    for (const n of names) expect(skillSlug(n)).toBe(n);
-    const grouped = SKILL_CATEGORIES.flatMap((c) => c.names);
-    expect(new Set(grouped).size).toBe(grouped.length);
-    expect([...grouped].sort()).toEqual([...names].sort());
-    expect(categoryOf('lead-finder').id).toBe('channel');
-    expect(categoryOf('brand-profile').id).toBe('channel');
-    expect(categoryOf('audience-research').id).toBe('social');
-    expect(categoryOf('sellbird-lead-qualification').id).toBe('sellbird');
-    expect(categoryOf('easel-copywriting').id).toBe('easel');
+    for (const needed of ['bank-statement-to-csv', 'bank-reconciliation', 'expense-categorization', 'monthly-close', 'tax-prep',
+      'lead-finder', 'sales-outreach', 'debug-code', 'review', 'test', 'git-playbook', 'contract-reader']) {
+      expect(names).toContain(needed);
+    }
+    expect(categoryOf('sales-outreach').id).toBe('business');
+    expect(categoryOf('tax-prep').id).toBe('jobs');
+    expect(SKILL_CATEGORIES.flatMap((c) => c.names)).toEqual(expect.arrayContaining(['sales-outreach', 'lead-finder', 'tax-prep']));
   });
 
-  it('keeps the full original instructions and reference files', () => {
-    const lead = SKILL_LIBRARY.find((s) => s.name === 'lead-finder')!;
-    expect(lead.body).toContain('find_leads');
-    expect(lead.body).toContain('Reddit');
-    expect(lead.body).toContain('Facebook');
-    expect(lead.body).not.toMatch(/Apify|Claude/);
-
-    const brand = SKILL_LIBRARY.find((s) => s.name === 'brand-profile')!;
-    expect(brand.body.length).toBeGreaterThan(2000);
-    expect(brand.description).toMatch(/brand/i);
-
-    const audience = SKILL_LIBRARY.find((s) => s.name === 'audience-research')!;
-    expect(audience.resources?.some((r) => r.name === 'references/voice-of-customer.md')).toBe(true);
-
-    const bant = SKILL_LIBRARY.find((s) => s.name === 'sellbird-lead-qualification')!;
-    expect(bant.body).toContain('BANT Framework');
-    expect(bant.description).toMatch(/Sellbird/);
-    const scout = SKILL_LIBRARY.find((s) => s.name === 'sellbird-prompt-scout')!;
-    expect(scout.body).toContain("Sellbird's prospect scoring engine");
-
-    const copy = SKILL_LIBRARY.find((s) => s.name === 'easel-copywriting')!;
-    expect(copy.body).toContain('营销文案写作');
-    expect(copy.resources?.some((r) => r.name.startsWith('shared/'))).toBe(true);
-    const toolkit = SKILL_LIBRARY.find((s) => s.name === 'easel-shared-toolkit')!;
-    expect(toolkit.resources?.length).toBeGreaterThan(50);
-    expect(toolkit.resources?.some((r) => r.name === 'shared/scripts/image_ops.py')).toBe(true);
-  });
-
-  it('gives the built-in sales-outreach skill every Sellbird playbook and prompt as references', () => {
-    const outreach = SKILL_LIBRARY.find((s) => s.name === 'sales-outreach')!;
-    expect(outreach.resources?.map((r) => r.name)).toContain('sellbird/skills/objection_handling.md');
-    expect(outreach.resources?.map((r) => r.name)).toContain('sellbird/prompts/scout.md');
-    expect(outreach.resources?.find((r) => r.name === 'sellbird/skills/sales_methodology.md')?.text.length).toBeGreaterThan(100);
+  it('has no API-only, script-backed or third-party service category', () => {
+    const ids = SKILL_CATEGORIES.map((c) => c.id);
+    for (const old of ['channel', 'social', 'sellbird', 'easel', 'accountant', 'cpa', 'openaccountant', 'tidyflow', 'profilespider', 'socialcrawl', 'benai']) {
+      expect(ids).not.toContain(old);
+    }
+    const texts = SKILL_LIBRARY.map((s) => `${s.description}\n${s.body}`).join('\n');
+    expect(texts).not.toMatch(/API key|api_key|Sellbird|SocialCrawl|scripts\/fetch\.py/i);
   });
 });

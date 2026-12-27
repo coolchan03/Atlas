@@ -93,6 +93,7 @@ export const ModelsScreen: React.FC = () => {
             style={[styles.downloadManagerButton, uiStyles.downloadManagerRow]}
             onPress={() => vm.navigation.navigate('MyModels')}
             testID="my-models"
+            accessibilityRole="button"
             accessibilityLabel="My models: delete, move to SD card, add vision file"
           >
             <Icon name="hard-drive" size={18} color={colors.text} />
@@ -103,6 +104,8 @@ export const ModelsScreen: React.FC = () => {
               style={styles.downloadManagerButton}
               onPress={() => vm.navigation.navigate('DownloadManager')}
               testID="downloads-icon"
+              accessibilityRole="button"
+              accessibilityLabel={vm.downloadBadgeCount > 0 ? `Downloads, ${vm.downloadBadgeCount} active` : 'Downloads'}
             >
               <Icon name="download" size={20} color={colors.text} />
               {vm.downloadBadgeCount > 0 && (
@@ -132,7 +135,8 @@ export const ModelsScreen: React.FC = () => {
               </Text>
             </View>
           ) : (
-            <TouchableOpacity style={styles.importButton} onPress={vm.handleImportLocalModel} testID="import-local-model" disabled={vm.isImporting}>
+            <TouchableOpacity style={styles.importButton} onPress={vm.handleImportLocalModel} testID="import-local-model" disabled={vm.isImporting}
+              accessibilityRole="button" accessibilityState={{ disabled: vm.isImporting }}>
               <Icon name="folder-plus" size={20} color={colors.primary} />
               <Text style={styles.importButtonText}>Import Local File</Text>
             </TouchableOpacity>
@@ -147,6 +151,8 @@ export const ModelsScreen: React.FC = () => {
         >
           <TouchableOpacity
             style={styles.tabItem}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: vm.activeTab === 'text' }}
             onPress={() => {
               vm.setActiveTab('text');
               vm.setFilterState(initialFilterState);
@@ -160,6 +166,8 @@ export const ModelsScreen: React.FC = () => {
           <AttachStep index={4}>
             <TouchableOpacity
               style={styles.tabItem}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: vm.activeTab === 'image' }}
               onPress={() => {
                 vm.setActiveTab('image');
                 vm.setFilterState(initialFilterState);
@@ -174,6 +182,8 @@ export const ModelsScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.tabItem}
             testID="voice-models-tab"
+            accessibilityRole="tab"
+            accessibilityState={{ selected: vm.activeTab === 'voice' }}
             onPress={() => {
               vm.setActiveTab('voice');
               vm.setFilterState(initialFilterState);
@@ -187,6 +197,8 @@ export const ModelsScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.tabItem}
             testID="transcription-models-tab"
+            accessibilityRole="tab"
+            accessibilityState={{ selected: vm.activeTab === 'transcription' }}
             onPress={() => {
               vm.setActiveTab('transcription');
               vm.setFilterState(initialFilterState);

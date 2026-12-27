@@ -18,12 +18,13 @@ export interface ChatsTopBarProps {
   onCloseVault: () => void;
   onOpenVaultPrompt: () => void;
   onToggleSearch: () => void;
+  onNewChat: () => void;
   onNewCoding: () => void;
   onNewPrivate: () => void;
   onToggleArchived: () => void;
 }
 
-export const ChatsTopBar: React.FC<ChatsTopBarProps> = ({ phone, showArchived, vaultOpen, hideLocked, searchOpen, onCloseVault, onOpenVaultPrompt, onToggleSearch, onNewCoding, onNewPrivate, onToggleArchived }) => {
+export const ChatsTopBar: React.FC<ChatsTopBarProps> = ({ phone, showArchived, vaultOpen, hideLocked, searchOpen, onCloseVault, onOpenVaultPrompt, onToggleSearch, onNewChat, onNewCoding, onNewPrivate, onToggleArchived }) => {
   const { colors } = useTheme();
   const themed = useThemedStyles(createStyles);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -37,12 +38,18 @@ export const ChatsTopBar: React.FC<ChatsTopBarProps> = ({ phone, showArchived, v
     </TouchableOpacity>
   );
   const searchButton = button({ onPress: onToggleSearch, label: searchOpen ? 'Close chat search' : 'Search chats', icon: searchOpen ? 'x' : 'search' });
+  const newChat = (
+    <TouchableOpacity onPress={onNewChat} accessibilityRole="button" accessibilityLabel="New chat" testID="chats-new-chat-header" style={styles.button}>
+      <Icon name="plus" size={21} color={colors.primary} />
+    </TouchableOpacity>
+  );
   const newCoding = button({ onPress: onNewCoding, label: 'New coding chat', icon: 'code', testID: 'new-coding-chat' });
   const newPrivate = button({ onPress: onNewPrivate, label: 'New private chat (not saved)', icon: 'eye-off', testID: 'new-private-chat' });
   const archive = button({ onPress: onToggleArchived, label: showArchived ? 'Show current chats' : 'Show archived chats', icon: showArchived ? 'inbox' : 'archive' });
   if (phone) {
-    // The phone keeps two actions and one sheet, so the header stays one calm row next to the emergency shortcut.
+    // The phone keeps New chat and Search beside one sheet, so the header stays one calm row next to the emergency shortcut.
     const moreActions: PhoneAction[] = [
+      { id: 'new-coding', label: 'New coding chat', icon: 'code', hint: 'Start a chat with the coding tools', onPress: onNewCoding },
       { id: 'new-private', label: 'New private chat', icon: 'eye-off', hint: 'Not saved. It is gone when you close it', onPress: onNewPrivate },
       { id: 'archive', label: showArchived ? 'Show current chats' : 'Archived chats', icon: showArchived ? 'inbox' : 'archive', hint: showArchived ? 'Back to current chats' : 'Chats you put away', onPress: onToggleArchived },
     ];
@@ -52,7 +59,7 @@ export const ChatsTopBar: React.FC<ChatsTopBarProps> = ({ phone, showArchived, v
           title={title}
           testID="chats-top-header"
           onTitleLongPress={onLongPress}
-          actions={<>{searchButton}{newCoding}{button({ onPress: () => setMoreOpen(true), label: 'More chat actions', icon: 'more-horizontal', testID: 'chats-more-actions' })}</>}
+          actions={<>{newChat}{searchButton}{button({ onPress: () => setMoreOpen(true), label: 'More chat actions', icon: 'more-horizontal', testID: 'chats-more-actions' })}</>}
         />
         <AppSheet visible={moreOpen} onClose={() => setMoreOpen(false)} enableDynamicSizing title="Chats">
           <PhoneActionList actions={moreActions} onDone={() => setMoreOpen(false)} />
@@ -65,6 +72,7 @@ export const ChatsTopBar: React.FC<ChatsTopBarProps> = ({ phone, showArchived, v
       <TouchableOpacity onLongPress={onLongPress} delayLongPress={600} activeOpacity={1} accessibilityHint="Long press to open or close locked chats">
         <Text style={themed.title}>{title}</Text>
       </TouchableOpacity>
+      {newChat}
       {searchButton}
       {newCoding}
       {newPrivate}

@@ -12,6 +12,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Keychain from 'react-native-keychain';
 import type { ToolDefinition } from './types';
+import { notifyAvailabilityChanged } from '../../platform/availabilityEvents';
 
 export const DEFAULT_XAI_BASE_URL = 'https://api.x.ai/v1';
 export const DEFAULT_X_SEARCH_MODEL = 'grok-4.5';
@@ -395,3 +396,12 @@ export const X_SEARCH_TOOL_SPECS: ToolDefinition[] = [
     },
   },
 ];
+
+// xAI API key changes refresh mounted gates that depend on X search.
+let xSearchKeyReady = useXSearchSettings.getState().apiKey.trim().length > 0;
+useXSearchSettings.subscribe((state) => {
+  const next = state.apiKey.trim().length > 0;
+  if (next === xSearchKeyReady) return;
+  xSearchKeyReady = next;
+  notifyAvailabilityChanged();
+});

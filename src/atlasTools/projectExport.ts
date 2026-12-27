@@ -13,6 +13,7 @@ import { collectProjectFiles, restoreProjectFiles, validateProjectFiles, type Pr
 import { pickBackupText, portableCrypto } from './backup';
 import { mergeConversations, mergeProjects } from '../services/nearbySync/merge';
 import { parseRecord } from '../utils/parseRecord';
+import { pickSavedName } from '../utils/savePicker';
 
 const MAGIC = 'OffGridAtlasProject';
 const LIMIT_MB = 35;
@@ -47,8 +48,7 @@ export async function exportProject(projectId: string, password: string): Promis
   const path = `${RNFS.CachesDirectoryPath}/${name}`;
   await RNFS.writeFile(path, await portableCrypto().encryptPortableBackup(json, password), 'utf8');
   try {
-    const [res] = await saveDocuments({ sourceUris: [`file://${path}`], mimeType: 'application/octet-stream', fileName: name, copy: true });
-    return res?.name ?? name;
+    return await pickSavedName(saveDocuments({ sourceUris: [`file://${path}`], mimeType: 'application/octet-stream', fileName: name, copy: true }), name);
   } finally { RNFS.unlink(path).catch(() => undefined); }
 }
 

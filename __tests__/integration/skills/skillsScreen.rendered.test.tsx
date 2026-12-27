@@ -127,6 +127,31 @@ it('imports a skill pack: several chosen SKILL.md files are previewed together a
   mockPicked = null;
 });
 
+it('blocks an API-key skill until the key is supplied, shows a get-key link, and keeps it off after adding', async () => {
+  installNativeBoundary({ fs: true });
+  const { render, fireEvent, waitFor } = requireRTL();
+  const React = require('react');
+  const { Linking } = require('react-native');
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  const { SkillsScreen } = require('../../../src/skills/SkillsScreen');
+  const { useSkills } = require('../../../src/skills/skillsStore');
+  useSkills.setState({ skills: [] });
+  const screen = render(React.createElement(SkillsScreen));
+  fireEvent.press(screen.getByTestId('skill-add-own'));
+  fireEvent.changeText(screen.getByTestId('skill-paste'), '---\nname: keyed-writer\ndescription: Rewrite a message with the help of an API key.\nrequires-secrets: OPENAI_API_KEY\n---\nRewrite the message in plain words.');
+  fireEvent.press(screen.getByTestId('skill-preview-button'));
+  await waitFor(() => expect(screen.getByText('Add /keyed-writer?')).toBeTruthy());
+  expect(screen.getByTestId('skill-preview-status').props.children.join('')).toMatch(/Needs API key/);
+  const link = screen.getByTestId('skill-key-link-keyed-writer');
+  fireEvent.press(link);
+  expect(openURL).toHaveBeenCalledWith('https://platform.openai.com/api-keys');
+  fireEvent.press(screen.getByTestId('skill-add'));
+  expect(useSkills.getState().skills[0]).toMatchObject({ name: 'keyed-writer', enabled: false, requiresSecrets: ['OPENAI_API_KEY'] });
+  useSkills.getState().setEnabled('keyed-writer', true);
+  expect(useSkills.getState().skills[0].enabled).toBe(false);
+  openURL.mockRestore();
+});
+
 it('groups the skills by what they are for, and only opens a group when asked', () => {
   installNativeBoundary({ fs: true });
   const { render, fireEvent } = requireRTL();
@@ -135,7 +160,7 @@ it('groups the skills by what they are for, and only opens a group when asked', 
   const { useSkills } = require('../../../src/skills/skillsStore');
   useSkills.setState({ skills: [] });
   const screen = render(React.createElement(SkillsScreen));
-  for (const title of ['Explain and teach', 'Make something', 'Rewrite and fix writing', 'Change how it is written', 'Think and decide', 'Plan your life']) {
+  for (const title of ['Explain and teach', 'Make something', 'Rewrite and fix writing', 'Change how it is written', 'Think and decide', 'Plan and fix']) {
     expect(screen.getByText(title)).toBeTruthy();
   }
   expect(screen.queryByTestId('library-skill-study-quiz')).toBeNull();

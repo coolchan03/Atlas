@@ -12,6 +12,7 @@ function setup() {
   const { useProjectStore } = require('../../../src/stores/projectStore');
   const { executeToolCall } = require('../../../src/services/tools/handlers');
   const { chatSkillNames } = require('../../../src/skills/agentSkills');
+  require('../../../src/stores/appStore').useAppStore.setState({ activeModelId: 'test-model' });
   useSkills.setState({ skills: [] });
   const coding = useProjectStore.getState().createProject({ name: 'App', description: '', systemPrompt: '', kind: 'coding' });
   const general = useProjectStore.getState().createProject({ name: 'Notes', description: '', systemPrompt: '' });

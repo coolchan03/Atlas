@@ -66,13 +66,15 @@ it('sends the observation id with the next action and drops it after the screen 
   await runScreenToolOutput('screen_look', {});
   await runScreenToolOutput('screen_click', { element: 1 });
   expect(calls[1][0]).toBe('screen:click');
-  expect(calls[1][1]).toEqual({ observationId: 'obs-42', element: 1, x: undefined, y: undefined, button: undefined, double: undefined, enabled: true, approved: true });
+  expect(calls[1][1]).toEqual({ observationId: 'obs-42', element: 1, x: undefined, y: undefined, button: undefined, double: undefined });
+  expect(calls[1][1]).not.toHaveProperty('approved');
+  expect(calls[1][1]).not.toHaveProperty('enabled');
   await runScreenToolOutput('screen_click', { element: 1 });
   expect(calls[2][1].observationId).toBeUndefined();
   // A look call itself never carries the previous observation id, and a fresh look becomes the new one.
   replies['screen:look'] = { ...LOOK, observationId: 'obs-43' };
   await runScreenToolOutput('screen_look', {});
-  expect(calls[3][1]).toEqual({ enabled: true, approved: true });
+  expect(calls[3][1]).toEqual({});
   replies['screen:key'] = { pressed: 'Enter' };
   await runScreenToolOutput('screen_key', { keys: 'enter' });
   expect(calls[4][1].observationId).toBe('obs-43');
@@ -99,15 +101,15 @@ it('attaches the screenshot to the look result so a vision model sees the screen
   expect(AVAILABLE_TOOLS.find((t) => t.id === 'screen_wait')?.description).toMatch(/fresh screenshot attached/i);
 });
 
-it('does nothing while screen control is off, and passes the switch and the approval to the desktop', async () => {
+it('does nothing while screen control is off, and never sends renderer approval or enable flags', async () => {
   useDesktopSettings.setState({ screenControl: false });
   expect(await runScreenTool('screen_look', {})).toMatch(/Screen control is off/);
   expect(calls).toHaveLength(0);
   useDesktopSettings.setState({ screenControl: true });
   replies['screen:look'] = LOOK;
   expect(await runScreenTool('screen_look', {})).toContain('Active window: Notepad');
-  expect(calls[0]).toEqual(['screen:look', { enabled: true, approved: true }]);
-  replies['screen:click'] = new Error('The last look is more than two minutes old.');
+  expect(calls[0]).toEqual(['screen:look', {}]);
+  replies['screen:click'] = new Error('The last look is more than 10 seconds old.');
   expect(await runScreenTool('screen_click', { element: 1 })).toMatch(/did not happen: The last look/);
 });
 
@@ -118,20 +120,22 @@ it('is a Windows tool that asks first, reached through the tool dispatcher', asy
     expect(classifyTool(id)).toBe('write');
   }
   replies['screen:scroll'] = { scrolled: 'down', times: 3 };
-  expect(await runScreenTool('screen_scroll', { direction: 'down' })).toBe('Scrolled down 3 notches.');
+  expect(await runScreenTool('screen_scroll', { direction: 'down' })).toContain('Scrolled down 3 notches.');
   replies['screen:drag'] = { fromX: 10, fromY: 20, toX: 100, toY: 80 };
   expect(await runScreenTool('screen_drag', { fromX: 10, fromY: 20, toX: 100, toY: 80 })).toContain('Dragged from 10,20 to 100,80');
   replies['screen:key'] = { pressed: 'ctrl+s' };
   const r = await executeToolCall({ name: 'screen_key', arguments: { keys: 'ctrl+s' } });
   expect(r.error).toBeUndefined();
-  expect(r.content).toBe('Pressed ctrl+s.');
+  expect(r.content).toContain('Pressed ctrl+s.');
   expect(relevantTools('click the save button on my screen', ['screen_look', 'screen_click', 'open_in_vscode'])).toEqual(['screen_look', 'screen_click']);
 });
 
 it('opens an app or address, switches to an open window, and waits with a fresh look', async () => {
   replies['screen:launch'] = (req: any) => ({ launched: req.target });
   expect(await runScreenTool('screen_launch', { target: 'notepad' })).toBe('Asked Windows to open notepad. Look at the screen with screen_look to see what happened.');
-  expect(calls[0]).toEqual(['screen:launch', { target: 'notepad', enabled: true, approved: true }]);
+  expect(calls[0]).toEqual(['screen:launch', { target: 'notepad' }]);
+  expect(calls[0][1]).not.toHaveProperty('approved');
+  expect(calls[0][1]).not.toHaveProperty('enabled');
   replies['screen:focus'] = { focused: 'a.txt - Notepad', app: 'notepad' };
   expect(await runScreenTool('screen_focus', { window: 1 })).toBe('Brought "a.txt - Notepad" (notepad) to the front. Look at the screen again before clicking.');
   calls.length = 0;

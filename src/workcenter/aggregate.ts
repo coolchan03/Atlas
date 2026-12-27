@@ -4,7 +4,7 @@
  * checkpoint, completion proof and available controls for every task.
  */
 import type { CompletionInput } from './completion';
-import type { DurableJob } from '../execution/types';
+import type { DurableJob, JobStep } from '../execution/types';
 import type { RoleRunState } from '../roles/roleRunner';
 import type { Task } from '../tasks/taskRegistry';
 import type { Team } from '../teams/types';
@@ -51,7 +51,21 @@ function jobActions(status: WorkStatus): WorkAction[] {
   return [];
 }
 
+const STEP_STATUS: Record<string, string> = {
+  queued: 'waiting', running: 'running', pending_reconciliation: 'needs review', done: 'done', failed: 'failed', skipped: 'skipped',
+};
+
+/** One plain line for a ledger tool step: tool name, how it ended and a short result or error. */
+export function toolStepLine(step: JobStep): string {
+  const label = step.tool || step.title;
+  const verified = step.status === 'done' && step.receipt?.verification === 'verified' ? ', verified' : '';
+  const state = `${STEP_STATUS[step.status] ?? step.status}${verified}`;
+  const detail = clip(step.receipt?.summary || step.output || step.error || '', 80);
+  return detail ? `${label}: ${state} - ${detail}` : `${label}: ${state}`;
+}
+
 function jobItem(job: DurableJob, now: number): WorkItem {
+  const toolSteps = job.steps.map(toolStepLine);
   return {
     id: `job-${job.id}`,
     source: 'execution',
@@ -69,6 +83,7 @@ function jobItem(job: DurableJob, now: number): WorkItem {
     actions: jobActions(job.status),
     artifact: job.artifact ?? (typeof job.meta?.artifact === 'string' ? job.meta.artifact : undefined),
     evidence: job.evidence ?? [],
+    ...(toolSteps.length ? { toolSteps } : {}),
     error: job.error,
   };
 }

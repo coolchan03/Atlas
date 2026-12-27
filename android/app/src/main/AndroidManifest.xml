@@ -248,10 +248,15 @@
           tools:node="merge" />
 
       <!-- Local AI inference has no dedicated Android FGS type. specialUse keeps the
-           process/CPU alive only while a user-started on-device model is actively working. -->
+           process/CPU alive only while a user-started on-device model is actively working.
+           This service covers the inference lifetime only (audit AG-010): durable job state is in
+           AtlasWorkJobs SharedPreferences plus the app's encrypted long-run store, and the service
+           never restarts or resumes work after process death, swiping away, reboot or force stop.
+           Stop pauses the saved job; resume happens only in the app from saved checkpoints. -->
       <service
           android:name=".atlasdevice.AtlasAiWorkService"
           android:exported="false"
+          android:stopWithTask="true"
           android:foregroundServiceType="specialUse">
           <property
               android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"

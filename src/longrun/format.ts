@@ -1,4 +1,5 @@
 import type { LongJob, UnitResult } from './types';
+import { budgetSummaryLine } from './contextBudget';
 
 const finished = (job: LongJob) => job.units.filter((u) => job.results[u.id]).length;
 const failed = (job: LongJob) => job.units.filter((u) => job.results[u.id]?.error).length;
@@ -41,7 +42,8 @@ export function progressText(job: LongJob): string {
   const live = job.activity ? `\nCurrent step: ${job.activity}` : '';
   const left = job.status === 'running' || job.status === 'paused'
     ? `\nRemaining: ${n - done} documents; ${longRunProgress(job).closingRemaining} closing checks.` : '';
-  return `${head}${failures}${saved}${live}${left}\nTask: ${job.instruction.slice(0, 200)}`;
+  const context = budgetSummaryLine(job);
+  return `${head}${failures}${saved}${live}${left}${context ? `\n${context}` : ''}\nTask: ${job.instruction.slice(0, 200)}`;
 }
 
 /** What the person should check in one summary: figures not in the document, quotes taken out, other documents it names. Pure. */

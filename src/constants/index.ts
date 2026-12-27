@@ -112,7 +112,7 @@ export const ONBOARDING_SLIDES = [
   {
     id: 'shelly',
     keyword: 'SHELLY',
-    title: 'Hello, I\'m Shelly.\nYour Assistant.',
+    title: 'Hello, I\'m Shelly.\nReady to help.',
     description:
       'Shelly is your assistant inside Atlantis. Shelly answers questions, writes, codes, plans, studies and uses tools on this device. The app is Atlantis. The assistant is Shelly.',
   },

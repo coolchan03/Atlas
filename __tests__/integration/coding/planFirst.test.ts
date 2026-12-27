@@ -8,6 +8,7 @@ import { executeToolCall } from '../../../src/services/tools/handlers';
 import * as DT from '../../../src/atlasTools/deviceTools';
 import { completeSmallTask } from '../../../src/services/engines';
 import { useChatStore } from '../../../src/stores/chatStore';
+import { useAppStore } from '../../../src/stores/appStore';
 
 jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
 jest.mock('../../../src/atlasTools/deviceTools', () => ({ readFile: jest.fn(), writeFile: jest.fn() }));
@@ -19,6 +20,7 @@ const files = (n: number) => JSON.stringify({ files: [{ path: `src/step${n}.ts`,
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useAppStore.setState({ activeModelId: 'test-model' });
   (useChatStore.getState as jest.Mock).mockReturnValue({ addMessage });
   (DT.readFile as jest.Mock).mockResolvedValue('File not found: CODING_RULES.md');
   (DT.writeFile as jest.Mock).mockResolvedValue('ok');

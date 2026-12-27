@@ -27,8 +27,9 @@ afterEach(() => { global.fetch = originalFetch; });
 
 describe('memory providers with the real settings store', () => {
   it('saves a Mem0 key in the keychain, restores it, recalls and remembers through the real store', async () => {
-    useMemoryProviderSettings.getState().setProvider('mem0');
     useMemoryProviderSettings.getState().setKey('mem0', 'live-key');
+    useMemoryProviderSettings.getState().setProvider('mem0');
+    expect(useMemoryProviderSettings.getState().provider).toBe('mem0');
     expect(Keychain.setGenericPassword).toHaveBeenCalledWith('mem0', 'live-key', expect.objectContaining({ service: 'ai.offgridmobile.memory.mem0' }));
 
     // A fresh app start: plain state has no key, and the keychain gives it back.
@@ -56,10 +57,10 @@ describe('memory providers with the real settings store', () => {
 
   it('sends to a custom server and falls back to device memory without errors', async () => {
     const st = useMemoryProviderSettings.getState();
-    st.setProvider('custom');
     st.setUserId('biz');
     st.setCustomUrl('https://memory.example.test/remember');
     st.setKey('custom', 'custom-token');
+    st.setProvider('custom');
     const mock = fetchMock({ results: [{ text: 'VAT number is GB123' }] });
     setFetch(mock);
     const found = await recallExternal('VAT', 2);

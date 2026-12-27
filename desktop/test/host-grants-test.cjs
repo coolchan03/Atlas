@@ -57,8 +57,17 @@ const trustedFoldersLib = require('../lib/trustedFolders.cjs');
   );
   assert.strictEqual(asks.length, 1);
 
-  // Denied issue makes no grant.
+  // A grant issued for one sender/action cannot be replayed by another sender, after expiry, or twice.
+  answer = true;
+  const replayParams = { element: 1, observationId: 'obs-1' };
+  const replayGrant = await store.issue({ action: 'screen:click', params: replayParams, senderId: 7 });
+  await assert.rejects(store.authorize({ action: 'screen:click', params: replayParams, senderId: 8, grantId: replayGrant.id }), (e) => e.code === 'APPROVAL_INVALID');
+  await assert.rejects(store.authorize({ action: 'screen:type', params: replayParams, senderId: 7, grantId: replayGrant.id }), (e) => e.code === 'APPROVAL_INVALID');
+  await store.authorize({ action: 'screen:click', params: replayParams, senderId: 7, grantId: replayGrant.id });
+  await assert.rejects(store.authorize({ action: 'screen:click', params: replayParams, senderId: 7, grantId: replayGrant.id }), (e) => e.code === 'APPROVAL_INVALID');
   answer = false;
+
+  // Denied issue makes no grant.
   await assert.rejects(store.issue({ action: 'shell:run', params: { command: 'echo x' }, senderId: 7 }), (e) => e.code === 'APPROVAL_DENIED');
   assert.strictEqual(store.pendingCount(), 0);
 
@@ -103,7 +112,12 @@ const trustedFoldersLib = require('../lib/trustedFolders.cjs');
     },
   };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-extras-'));
+  let hostScreenEnabled = true;
+  const revoked = [];
+  const granted = [];
+  fakeGrants.revokeAll = () => { revoked.push(true); };
   extras.register({
+    settings: { getScreenControl: () => hostScreenEnabled, setScreenControl: (value) => { hostScreenEnabled = value; } },
     ipcMain,
     electron: {
       screen: { getPrimaryDisplay: () => ({ id: 1, size: { width: 100, height: 100 }, scaleFactor: 1 }) },
@@ -123,19 +137,38 @@ const trustedFoldersLib = require('../lib/trustedFolders.cjs');
   assert.match(r.__err.message, /Only the Atlantis window/);
   assert.strictEqual(calls.length, 0, 'untrusted sender never reaches the approval step');
 
-  r = await handlers['ext:screen:look'](trusted, { enabled: false, approved: true });
+  // Forged approved/enabled fields from the renderer are refused before any grant or dialog.
+  r = await handlers['ext:screen:look'](trusted, { enabled: true, approved: true });
+  assert.strictEqual(r.__err.code, 'SCREEN_TRUST_FIELDS_FORBIDDEN');
+  assert.strictEqual(calls.length, 0, 'forged screen flags never reach the approval step');
+  r = await handlers['ext:screen:click'](trusted, { approved: true, element: 1 });
+  assert.strictEqual(r.__err.code, 'SCREEN_TRUST_FIELDS_FORBIDDEN');
+
+  // Trusted host setting off refuses without a prompt, even with a valid sender.
+  hostScreenEnabled = false;
+  r = await handlers['ext:screen:look'](trusted, {});
   assert.match(r.__err.message, /Screen control is off/);
   assert.strictEqual(calls.length, 0, 'screen control off is refused without a dialog');
+  r = await handlers['ext:screen:control:set']({ trusted: false, sender: { id: 9 } }, { enabled: true });
+  assert.match(r.__err.message, /Only the Atlantis window/);
+  assert.strictEqual(hostScreenEnabled, false, 'untrusted sender cannot turn screen control on');
+  r = await handlers['ext:screen:control:set'](trusted, { enabled: true });
+  assert.strictEqual(r.enabled, true);
+  r = await handlers['ext:screen:control:status'](trusted, {});
+  assert.strictEqual(r.enabled, true);
+  hostScreenEnabled = true;
 
-  // Renderer approved=false is ignored once the host grant passes; the host sets approved itself.
-  r = await handlers['ext:screen:look'](trusted, { enabled: true, approved: false });
+  // A request without renderer trust fields goes through the host grant; the screen layer gets a private host mark.
+  r = await handlers['ext:screen:look'](trusted, {});
   assert.strictEqual(calls.length, 1);
   assert.strictEqual(calls[0].action, 'screen:look');
   assert.strictEqual(calls[0].senderId, 4);
+  assert.equal('approved' in calls[0].params, false);
+  assert.equal('enabled' in calls[0].params, false);
   assert.match(r.__err.message, /only works in the Windows app/);
 
   allow = false;
-  r = await handlers['ext:screen:look'](trusted, { enabled: true, approved: true });
+  r = await handlers['ext:screen:look'](trusted, {});
   assert.match(r.__err.message, /did not allow/);
   assert.strictEqual(r.__err.code, 'APPROVAL_DENIED');
   r = await handlers['ext:file:open'](trusted, { path: '/atlas/notes.txt', approved: true });
@@ -159,6 +192,19 @@ const trustedFoldersLib = require('../lib/trustedFolders.cjs');
   r = await handlers['ext:screen:frame'](trusted, { previewOnly: true });
   assert.strictEqual(calls.length, 1, 'session still active even if later grants would be denied');
   allow = true;
+
+  // Disabling screen control mid-run clears pending grants and refuses the next action.
+  allow = true;
+  hostScreenEnabled = true;
+  const beforeDisable = calls.length;
+  r = await handlers['ext:screen:control:set'](trusted, { enabled: false });
+  assert.strictEqual(r.enabled, false);
+  assert.ok(revoked.length >= 1, 'disabling screen control revokes pending grants');
+  r = await handlers['ext:screen:look'](trusted, {});
+  assert.match(r.__err.message, /Screen control is off/);
+  assert.strictEqual(calls.length, beforeDisable, 'a disabled screen switch never prompts for approval');
+  await handlers['ext:screen:control:set'](trusted, { enabled: true });
+  hostScreenEnabled = true;
 
   allow = true;
   calls.length = 0;
@@ -248,7 +294,10 @@ const trustedFoldersLib = require('../lib/trustedFolders.cjs');
   assert.match(main, /e\.sender === win\.webContents/);
   assert.match(main, /e\.senderFrame === e\.sender\.mainFrame/);
   assert.match(extrasSrc, /grants\.authorize\(\{ action, params: req/);
-  assert.match(extrasSrc, /if \(screenAction\) req = \{ \.\.\.req, approved: true \}/);
+  assert.match(extrasSrc, /req = screenLib\.hostRequest\(req\)/);
+  assert.match(extrasSrc, /SCREEN_TRUST_FIELDS_FORBIDDEN/);
+  assert.match(extrasSrc, /screen:control:set/);
+  assert.doesNotMatch(extrasSrc, /approved: true \}/);
   assert.match(preload, /grants: \{ request: \(req\) => inv\('grant:request', req\) \}/);
   console.log('host-grants-test ok');
 })().catch((e) => { console.error(e); process.exit(1); });

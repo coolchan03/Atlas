@@ -26,6 +26,7 @@ import { applyLocalRoute, chooseJobRoute } from '../services/modelRouting';
 import { useModelRouting } from '../stores/modelRoutingStore';
 import { beginLongRunLedger, syncLongRunLedger } from './executionSync';
 import { formatPassage, indexLongDocument, removeDocumentIndexes, retrieveDocumentPassages } from './largeDocument';
+import { mirrorLongRunToAndroid, notifyLongRunProgress } from '../platform/androidWorkJob';
 
 /** Legacy display constant. Reads no longer cut a document at this length (audit A07). */
 export const MAX_DOC_CHARS = 280000;
@@ -88,7 +89,7 @@ function syncChat(job: LongJob): LongJob {
   return next;
 }
 
-const put = (job: LongJob) => useLongRuns.getState().put(job);
+const put = (job: LongJob) => { useLongRuns.getState().put(job); mirrorLongRunToAndroid(job); };
 
 async function drive(id: string): Promise<void> {
   const flags = driving.get(id);
@@ -105,6 +106,7 @@ async function drive(id: string): Promise<void> {
     if (latest.activity === label) return;
     latest = syncChat({ ...latest, activity: label, activityLog: [...(latest.activityLog ?? []), label].slice(-40) });
     put(latest);
+    notifyLongRunProgress(latest);
   };
   const deps: RunDeps = {
     activity: updateActivity,
@@ -369,6 +371,16 @@ export function movePendingLongRunUnit(id: string, unitId: string, direction: -1
 
 /** Stops after the document being read; everything done so far is kept. */
 export function pauseLongRun(id: string): void { const f = driving.get(id); if (f) f.stop = true; }
+
+/** Work center control bridge for a long run: pause, resume, stop or retry the real run, not only its ledger copy. */
+export function runLongRunControl(id: string, kind: 'pause' | 'resume' | 'stop' | 'retry'): void {
+  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  if (!job) return;
+  if (kind === 'pause') { pauseLongRun(id); return; }
+  if (kind === 'stop') { cancelLongRun(id); return; }
+  if (kind === 'retry') { if (job.status === 'done') retryFailedLongRun(id); else resumeLongRun(id); return; }
+  resumeLongRun(id);
+}
 
 /** Stops for good. A run that is not being driven (paused earlier) is cancelled at once. */
 export function cancelLongRun(id: string): void {

@@ -1,5 +1,7 @@
 /** Deterministic Agent Mode preflight and managed plan rules (candidate audit L04). */
+import { Share } from 'react-native';
 import { agentConsentMessage, managedPlanNote, preflightAgentRequest, preflightGoalArgs } from '../../../src/goals/agentPreflight';
+import { openAndroidShareHandoff, prepareShareHandoff, requestsAndroidAppControl, withHandoffContent } from '../../../src/goals/agentHandoff';
 
 const base = {
   agentMode: true,
@@ -104,5 +106,81 @@ describe('Agent Mode preflight', () => {
     const browser = preflightAgentRequest({ ...base, platform: 'android', text: 'Open example.com and click Learn more.' });
     expect(browser.blocker).toBeNull();
     expect(browser.intent).toBe('browser');
+  });
+
+  it('keeps Android installed-app control blocked even when stale screen tools are offered', () => {
+    const preflight = preflightAgentRequest({
+      ...base,
+      platform: 'android',
+      enabledTools: ['screen_look', 'screen_click', 'web_search', 'goal'],
+      text: 'Open another installed app and tap the settings button.',
+    });
+    expect(preflight.blocker).toContain('Android cannot control other installed apps');
+    expect(preflight.blocker).toMatch(/AccessibilityService|fake taps/);
+    expect(preflight.shouldManage).toBe(false);
+    expect(preflight.plan).toEqual([]);
+    expect(preflight.handoff).not.toBeNull();
+    expect(preflight.handoff).toMatchObject({
+      kind: 'android-share-sheet',
+      requiresUserConfirmation: true,
+      opensAutomatically: false,
+    });
+  });
+
+  it('explains the Android limit and offers a share intent when asked to send chat in another app', () => {
+    const preflight = preflightAgentRequest({ ...base, platform: 'android', text: 'Send this chat message to WhatsApp. "See you at 4"' });
+    expect(preflight.blocker).toContain('Android cannot control other installed apps');
+    expect(preflight.blocker).toMatch(/share sheet/);
+    expect(preflight.blocker).toMatch(/Nothing is sent until you confirm/);
+    expect(preflight.shouldManage).toBe(false);
+    expect(preflight.handoff).toMatchObject({
+      kind: 'android-share-sheet',
+      label: 'Share in WhatsApp',
+      targetApp: 'WhatsApp',
+      text: 'See you at 4',
+      ready: true,
+      requiresUserConfirmation: true,
+      opensAutomatically: false,
+    });
+    expect(preflight.handoff?.note).toMatch(/Nothing is sent until you confirm/);
+    const elsewhere = preflightAgentRequest({ ...base, platform: 'android', text: 'Send chat in another app' });
+    expect(elsewhere.handoff).toMatchObject({ kind: 'android-share-sheet', ready: false, opensAutomatically: false });
+    expect(elsewhere.handoff?.note).toMatch(/Nothing is sent until you confirm/);
+  });
+
+  it('does not offer or block on a generic same-app share request or another platform', () => {
+    expect(requestsAndroidAppControl('Share this report with my team')).toBe(false);
+    expect(requestsAndroidAppControl('Open example.com and click Learn more')).toBe(false);
+    expect(requestsAndroidAppControl('Send an email to my client')).toBe(false);
+    expect(requestsAndroidAppControl('Send a message on Signal')).toBe(true);
+    const windows = preflightAgentRequest({ ...base, platform: 'windows', text: 'Send a message on Signal' });
+    expect(windows.handoff).toBeNull();
+    expect(windows.blocker).toBeNull();
+  });
+
+  it('opens the share sheet only on demand and never claims a message was sent', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction } as never);
+    try {
+      const empty = prepareShareHandoff({ targetApp: 'Signal' });
+      expect(empty.ready).toBe(false);
+      const none = await openAndroidShareHandoff(empty);
+      expect(none.status).toBe('needs-content');
+      expect(share).not.toHaveBeenCalled();
+
+      const prepared = withHandoffContent(empty, 'Hello from Atlantis');
+      expect(prepared.ready).toBe(true);
+      const opened = await openAndroidShareHandoff(prepared);
+      expect(share).toHaveBeenCalledWith({ title: 'Share to Signal', message: 'Hello from Atlantis' });
+      expect(opened.status).toBe('opened');
+      expect(opened.message).toMatch(/Nothing is sent until you confirm/);
+      expect(opened.message).not.toMatch(/\bsent successfully\b/i);
+
+      share.mockResolvedValueOnce({ action: Share.dismissedAction } as never);
+      const dismissed = await openAndroidShareHandoff(prepared);
+      expect(dismissed.status).toBe('dismissed');
+      expect(dismissed.message).toMatch(/Nothing was sent/);
+    } finally {
+      share.mockRestore();
+    }
   });
 });

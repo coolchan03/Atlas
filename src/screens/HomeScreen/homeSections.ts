@@ -28,21 +28,46 @@ export const HOME_SECTIONS: HomeSectionDef[] = [
 ];
 
 const ALL = HOME_SECTIONS.map((s) => s.id);
+const isSection = (id: unknown): id is HomeSectionId => typeof id === 'string' && (ALL as string[]).includes(id);
 
-export interface HomeLayout { order?: HomeSectionId[]; hidden?: HomeSectionId[]; toolsOpen?: boolean }
+/** Saved layout schema. Version 2 reorders visible sections only and stops after hidden ones. */
+export const HOME_LAYOUT_VERSION = 2;
 
-/** The sections to draw, in order: the person's order first, sections added later in their default place. */
-export function arrangeHomeSections(layout: HomeLayout = {}): HomeSectionId[] {
-  const known = (layout.order ?? []).filter((id, i, a) => ALL.includes(id) && a.indexOf(id) === i);
+export interface HomeLayout {
+  order?: HomeSectionId[];
+  hidden?: HomeSectionId[];
+  toolsOpen?: boolean;
+  /** True after an older saved layout is migrated, until the person reviews or dismisses it. */
+  reviewNotice?: boolean;
+}
+
+/** All known sections in a deterministic order. New sections appear after their default predecessor. */
+function canonicalOrder(saved?: readonly HomeSectionId[]): HomeSectionId[] {
+  const known = (saved ?? []).filter((id, i, a) => isSection(id) && a.indexOf(id) === i);
   const order = [...known];
   ALL.forEach((id, i) => {
     if (order.includes(id)) return;
-    // A section the saved order does not know goes after its default predecessor, so new sections appear where they belong.
     const before = ALL.slice(0, i).reverse().find((p) => order.includes(p));
     order.splice(before ? order.indexOf(before) + 1 : 0, 0, id);
   });
+  return order;
+}
+
+/** The full order, including hidden sections. Used by the Customize panel for the hidden tray. */
+export function arrangeAllHomeSections(layout: HomeLayout = {}): HomeSectionId[] {
+  return canonicalOrder(layout.order);
+}
+
+/** The sections to draw, in order: only visible sections, with later additions in their default place. */
+export function arrangeHomeSections(layout: HomeLayout = {}): HomeSectionId[] {
   const hidden = new Set(layout.hidden ?? []);
-  return order.filter((id) => !hidden.has(id));
+  return canonicalOrder(layout.order).filter((id) => !hidden.has(id));
+}
+
+/** Hidden sections, in the same deterministic order, for the separate hidden tray. */
+export function hiddenHomeSections(layout: HomeLayout = {}): HomeSectionId[] {
+  const hidden = new Set(layout.hidden ?? []);
+  return canonicalOrder(layout.order).filter((id) => hidden.has(id));
 }
 
 export function setHomeSectionShown(layout: HomeLayout, id: HomeSectionId, shown: boolean): HomeLayout {
@@ -51,22 +76,79 @@ export function setHomeSectionShown(layout: HomeLayout, id: HomeSectionId, shown
   return { ...layout, hidden: ALL.filter((x) => hidden.has(x)) };
 }
 
-/** Moves a section one place up (-1) or down (+1) among all sections, shown or not. */
+/** Moves a section one place up (-1) or down (+1) among VISIBLE sections. Hidden neighbours are skipped. */
 export function moveHomeSection(layout: HomeLayout, id: HomeSectionId, dir: -1 | 1): HomeLayout {
-  const order = arrangeHomeSections({ order: layout.order });
-  const i = order.indexOf(id);
-  const j = i + dir;
-  if (i < 0 || j < 0 || j >= order.length) return layout;
-  [order[i], order[j]] = [order[j], order[i]];
-  return { ...layout, order };
+  const hidden = new Set(layout.hidden ?? []);
+  const full = canonicalOrder(layout.order);
+  const visible = full.filter((section) => !hidden.has(section));
+  const at = visible.indexOf(id);
+  const neighbor = visible[at + dir];
+  if (at < 0 || !neighbor) return layout;
+  const from = full.indexOf(id);
+  const to = full.indexOf(neighbor);
+  [full[from], full[to]] = [full[to], full[from]];
+  return { ...layout, order: full, reviewNotice: false };
 }
 
-interface LayoutState { layout: HomeLayout; setLayout: (next: HomeLayout) => void; reset: () => void }
+/** Moves a visible section to the first or last visible place. Hidden sections keep their tray order. */
+export function moveHomeSectionTo(layout: HomeLayout, id: HomeSectionId, edge: 'top' | 'bottom'): HomeLayout {
+  const hidden = new Set(layout.hidden ?? []);
+  const full = canonicalOrder(layout.order);
+  const visible = full.filter((section) => !hidden.has(section));
+  if (!visible.includes(id)) return layout;
+  if ((edge === 'top' && visible[0] === id) || (edge === 'bottom' && visible[visible.length - 1] === id)) return layout;
+  const rest = full.filter((section) => section !== id);
+  const remainingVisible = rest.filter((section) => !hidden.has(section));
+  const target = edge === 'top' ? remainingVisible[0] : remainingVisible[remainingVisible.length - 1];
+  const targetIndex = rest.indexOf(target);
+  rest.splice(edge === 'top' ? targetIndex : targetIndex + 1, 0, id);
+  return { ...layout, order: rest, reviewNotice: false };
+}
+
+export function dismissHomeReviewNotice(layout: HomeLayout): HomeLayout {
+  return layout.reviewNotice ? { ...layout, reviewNotice: false } : layout;
+}
+
+/** Upgrades a saved layout. A customised older layout gets a one-time review notice. */
+export function migrateHomeLayout(persisted: unknown, version = 1): HomeLayout {
+  const raw = (persisted && typeof persisted === 'object' ? persisted : {}) as HomeLayout;
+  const savedOrder = Array.isArray(raw.order) ? canonicalOrder(raw.order.filter(isSection)) : undefined;
+  const savedHidden = Array.isArray(raw.hidden) ? ALL.filter((id) => raw.hidden!.includes(id)) : undefined;
+  const layout: HomeLayout = {};
+  if (savedOrder) layout.order = savedOrder;
+  if (savedHidden) layout.hidden = savedHidden;
+  if (typeof raw.toolsOpen === 'boolean') layout.toolsOpen = raw.toolsOpen;
+  const customised = !!(raw.order?.length || raw.hidden?.length);
+  if (version < HOME_LAYOUT_VERSION && customised) layout.reviewNotice = true;
+  return layout;
+}
+
+interface LayoutState {
+  layout: HomeLayout;
+  previous: HomeLayout | null;
+  setLayout: (next: HomeLayout) => void;
+  reset: () => void;
+  undo: () => void;
+  dismissReviewNotice: () => void;
+}
+
 export const useHomeLayout = create<LayoutState>()(persist((set) => ({
   layout: {},
-  setLayout: (layout) => set({ layout }),
-  reset: () => set({ layout: {} }),
-}), { name: 'atlantis-home-layout', version: 1, storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ layout: s.layout }) }));
+  previous: null,
+  setLayout: (next) => set((s) => ({ layout: next, previous: s.layout })),
+  reset: () => set((s) => ({ layout: {}, previous: s.layout })),
+  undo: () => set((s) => (s.previous ? { layout: s.previous, previous: null } : s)),
+  dismissReviewNotice: () => set((s) => ({ layout: dismissHomeReviewNotice(s.layout) })),
+}), {
+  name: 'atlantis-home-layout',
+  version: HOME_LAYOUT_VERSION,
+  storage: createJSONStorage(() => AsyncStorage),
+  partialize: (s) => ({ layout: s.layout }),
+  migrate: (persisted, version) => {
+    const raw = (persisted && typeof persisted === 'object' ? persisted : {}) as { layout?: unknown };
+    return { layout: migrateHomeLayout(raw.layout, version) };
+  },
+}));
 
 interface Dated { id: string; updatedAt: string }
 

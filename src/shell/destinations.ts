@@ -1,11 +1,12 @@
 /**
  * Where each Atlantis destination goes, in one place, so the phone bar, the More page, the tablet rail and the desktop
- * sidebar open the same screens. Routes are existing screens; nothing here owns data.
+ * sidebar open the same screens. Routes are existing screens; nothing here owns data. Every press passes the live
+ * readiness guard (audit A01) so a blocked or undeclared route shows its missing setup instead of opening.
  */
-import { navigationRef } from '../utils/navigationRef';
+import { openScreenGuarded } from '../navigation/navigateGuarded';
 
 export const go = (screen: string, params?: object): void => {
-  if (navigationRef.isReady()) (navigationRef as any).navigate(screen, params);
+  void openScreenGuarded(screen, params);
 };
 export const goTab = (tab: string): void => go('Main', { screen: tab });
 

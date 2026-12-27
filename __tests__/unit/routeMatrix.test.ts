@@ -3,7 +3,7 @@ import { join } from 'path';
 
 describe('route acceptance matrix', () => {
   const root = join(__dirname, '..', '..');
-  const routes = [...new Set([...readFileSync(join(root, 'src/navigation/AppNavigator.tsx'), 'utf8').matchAll(/RootStack\.Screen name="([A-Za-z0-9]+)"/g)].map((m) => m[1]))];
+  const routes = [...new Set([...readFileSync(join(root, 'src/navigation/AppNavigator.tsx'), 'utf8').matchAll(/<RootStack\.Screen\b([\s\S]*?)\/>/g)].flatMap((m) => { const n = m[1].match(/\bname="([A-Za-z0-9]+)"/); return n ? [n[1]] : []; }))];
   const doc = readFileSync(join(root, 'docs/ATLAS_ROUTE_MATRIX.md'), 'utf8');
   it('has a row for every route, so a new screen cannot be forgotten (run node scripts/route-matrix.cjs)', () => {
     const missing = routes.filter((r) => !doc.includes(`| ${r} |`));

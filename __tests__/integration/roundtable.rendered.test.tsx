@@ -2,6 +2,7 @@
 import { installNativeBoundary, requireRTL } from '../harness/nativeBoundary';
 
 let mockHold: Promise<void> | null = null;
+let mockSeenPrompts: string[] = [];
 jest.mock('../../src/roundtable/localModel', () => ({
   defaultRoundtableModel: () => 'test-model',
   createLocalRoundtable: () => ({
@@ -16,9 +17,13 @@ jest.mock('../../src/services/llm', () => ({
     getPerformanceStats: () => ({ lastTokensPerSecond: 0, lastTimeToFirstToken: 0, lastTokenCount: 0 }),
     generateResponse: async (msgs: { content: string }[]) => {
       const system = msgs[0].content; const user = msgs[1].content;
+      mockSeenPrompts.push(`${system}\n${user}`);
       if (mockHold) await mockHold;
       if (/You are Judge/.test(system)) return 'Verdict: Pro. The cost argument was better supported.';
-      if (/You are Pro/.test(system)) return 'Pro: Cars crowd out people, and the data shows it.';
+      if (/You are Pro/.test(system)) {
+        const match = /REQUIRED POINTS FOR YOUR SIDE[^\n]*\n\d+\. "([^"]+)"/.exec(user);
+        return match ? `Pro: ${match[1]}` : 'Pro: Cars crowd out people, and the data shows it.';
+      }
       if (/You are Con/.test(system)) return 'Con: Shops lose customers who drive in.';
       if (/You are Referee/.test(system)) return 'PLACE: cellar. CARRYING: lamp.';
       if (/You are a careful writer/.test(system)) return 'The boiler has been broken since Monday. Please fix it this week.';
@@ -94,6 +99,41 @@ it('leaving while a turn is being written does not bring the old session back wh
   await rtl.act(async () => { release(); mockHold = null; await new Promise((r) => setTimeout(r, 100)); });
   expect(view.queryByTestId('roundtable-run')).toBeNull(); // still on the setup screen
   expect(view.getByTestId('roundtable-setup')).toBeTruthy();
+}, 30000);
+
+it('lets the person type the round count and require specific points, and shows whether each side said them', async () => {
+  mockSeenPrompts = [];
+  const { rtl, view } = mount();
+  rtl.fireEvent.press(view.getByTestId('roundtable-format-debate'));
+  rtl.fireEvent.changeText(view.getByTestId('roundtable-rounds-input'), '5');
+  expect(view.getByTestId('roundtable-rounds').props.children).toBe(5);
+  rtl.fireEvent.changeText(view.getByTestId('roundtable-rounds-input'), '1');
+  expect(view.getByTestId('roundtable-rounds').props.children).toBe(1);
+
+  const burritoPoint = 'It has a bread-like substance surrounding meat, so it is a sandwich.';
+  rtl.fireEvent.changeText(view.getByTestId('roundtable-required-text'), burritoPoint);
+  rtl.fireEvent.press(view.getByTestId('roundtable-required-add'));
+  expect(view.getByTestId('roundtable-required-item-0')).toBeTruthy();
+  rtl.fireEvent.press(view.getByTestId('roundtable-required-side-con'));
+  rtl.fireEvent.changeText(view.getByTestId('roundtable-required-text'), 'A tortilla is not bread.');
+  rtl.fireEvent.press(view.getByTestId('roundtable-required-add'));
+  expect(view.getByTestId('roundtable-required-item-1')).toBeTruthy();
+
+  rtl.fireEvent.changeText(view.getByTestId('roundtable-topic'), 'Is a burrito a sandwich?');
+  rtl.fireEvent.press(view.getByTestId('roundtable-start'));
+  await rtl.waitFor(() => expect(view.getByText(/Verdict: Pro/)).toBeTruthy(), { timeout: 8000 });
+  expect(view.getByTestId('roundtable-required-status-0').props.children).toContain(`Said: Pro must say "${burritoPoint}"`);
+  expect(view.getByTestId('roundtable-required-status-1').props.children).toContain('Not said: Con must say "A tortilla is not bread."');
+  expect(view.getAllByText(/bread-like substance surrounding meat, so it is a sandwich/).length).toBeGreaterThan(0);
+  expect(view.getByTestId('roundtable-required-missed-1').props.children).toContain('A tortilla is not bread.');
+  // The engine asked Pro again when a reply missed the point, and told the judge the authoritative check.
+  expect(mockSeenPrompts.some((text) => text.includes('CORRECTION FROM THE LAST CHECK'))).toBe(true);
+  expect(mockSeenPrompts.some((text) => /You are Judge/.test(text) && text.includes('REQUIRED-POINT CHECK') && text.includes('Pro: SAID') && text.includes('Con: NOT SAID'))).toBe(true);
+  const { useRoundtables } = require('../../src/roundtable/store');
+  const saved = useRoundtables.getState().sessions[0];
+  expect(saved.requiredPoints).toHaveLength(2);
+  expect(saved.requiredPoints?.[0]).toMatchObject({ side: 'pro', text: burritoPoint });
+  view.unmount();
 }, 30000);
 
 it('a writer and an editor pass a draft back and forth, up to three rounds, and the editor checks the final draft', async () => {

@@ -18,10 +18,10 @@ import { codingModeSummary } from '../../coding/codingModeCopy';
 export const TOOLS = [
   { screen: 'OfflineFeed', icon: 'rss', title: 'Offline feed', meta: 'Channels, posts and comment threads in the style of a forum site, all written on the phone. Tap Random feed to start', id: 'home-offline-feed' },
   { screen: 'Jobs', icon: 'briefcase', title: 'Job applications', meta: 'Paste a posting: company brief, tailored resume, cover letter, mock interview and follow-ups', id: 'home-jobs' },
-  { screen: 'FolderHelper', icon: 'folder', title: 'Folder helper', meta: 'Ask about the files in a folder, or tidy it into folders (nothing is deleted)', id: 'home-folders' },
+  { screen: 'FilesFolders', icon: 'folder', title: 'Files & folders', meta: 'Files helper and folder helper in one hub; tidy a folder without deleting anything', id: 'home-folders' },
   { screen: 'QuickAnswer', icon: 'zap', title: 'Quick answer', meta: 'Searches the web first and answers in a few sentences with sources', id: 'home-quick' },
   { screen: 'LookUp', icon: 'crop', title: 'Look up a picture', meta: 'Circle part of a screenshot or photo to ask about it, or select and copy its text', id: 'home-lookup' },
-  { screen: 'DocumentsWorkspace', icon: 'file-text', title: 'Documents', meta: 'Document editor, PDF forms, slide decks and the database browser in one place', id: 'home-documents-workspace' },
+  { screen: 'DocumentsData', icon: 'file-text', title: 'Documents & data', meta: 'Documents, PDF forms, slide decks, CSV editor and previews in one place', id: 'home-documents-workspace' },
   { screen: 'CodeWorkspace', icon: 'code', title: 'Code workspace', meta: 'Code editor, code sandbox, coding rules and GitHub steps in one place', id: 'home-code-workspace' },
   { screen: 'WidgetStudio', icon: 'layout', title: 'Widgets', meta: 'Make a widget or design a home-screen widget', id: 'home-widgets' },
   { screen: 'Watchers', icon: 'eye', title: 'Watchers', meta: 'Everything Atlantis watches: pages, repos, channels and company results', id: 'home-watchers' },
@@ -47,17 +47,18 @@ type ToolTile = { screen?: string; action?: 'coding-chat' | 'agent-chat' | 'resu
 
 /** Opens a tile: a screen, or a new coding chat that is opened straight away. */
 function openTile(t: ToolTile, navigation: any): void {
+  const target = navigation.getParent?.() ?? navigation;
   if (t.action === 'coding-chat' || t.action === 'agent-chat') {
     const id = t.action === 'coding-chat' ? startCodingChat() : startAgentChat();
-    if (id) navigation.getParent()?.navigate('Chat', { conversationId: id });
-    else navigation.getParent()?.navigate('ModelsTab', { initialTab: 'text' });
+    if (id) target?.navigate?.('Chat', { conversationId: id });
+    else target?.navigate?.('ModelsTab', { initialTab: 'text' });
     return;
   }
   if (t.action === 'resume-coding' && t.project) {
     openResumedCoding(t.project.id, t.project.name).catch(() => undefined);
     return;
   }
-  if (t.screen) navigation.getParent()?.navigate(t.screen);
+  if (t.screen) target?.navigate?.(t.screen);
 }
 
 export const HomeToolTiles: React.FC = () => {
@@ -77,6 +78,8 @@ export const HomeToolTiles: React.FC = () => {
           style={styles.galleryCard}
           onPress={() => openTile(t, navigation)}
           hapticType="selection"
+          accessibilityRole="button"
+          accessibilityLabel={`${t.title}. ${t.meta}`}
           testID={t.id}
         >
           <Icon name={t.icon} size={18} color={colors.primary} />

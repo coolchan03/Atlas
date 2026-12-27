@@ -23,7 +23,15 @@ describe('work overview for the persistent indicator', () => {
     const counts = workOverviewCounts(items, 1);
     expect(counts).toEqual({ total: 6, running: 2, waitingApproval: 1, failed: 1, blocked: 1, done: 1 });
     expect(hasWorkOverview(counts)).toBe(true);
-    expect(workOverviewSummary(counts)).toBe('Running 2 · Needs approval 1 · Failed 1 · Blocked 1 · Results 1');
+    expect(workOverviewSummary(counts)).toBe('Running 2 · Needs approval 1 · Failed 1 · Blocked 1');
+  });
+
+  it('hides when only finished results remain, and keeps them in the Work center', () => {
+    const items = aggregateWorkItems({ jobs: [job('d', 'done', 'Report.md')], tasks: [], now: NOW });
+    const counts = workOverviewCounts(items, 0);
+    expect(counts.done).toBe(1);
+    expect(hasWorkOverview(counts)).toBe(false);
+    expect(workOverviewSummary(counts)).toBe('No work yet');
   });
 
   it('shows an approval prompt even when the ledger has no task rows yet', () => {

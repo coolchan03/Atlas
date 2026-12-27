@@ -3,7 +3,8 @@ import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, To
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useCommandPaletteOpen } from './commandPaletteOpen';
-import { PALETTE_ITEMS, runPaletteItem, shortcutLabel } from './shortcutActions';
+import { PALETTE_ITEMS, paletteEntryReady, runPaletteItem, shortcutLabel } from './shortcutActions';
+import { useNavigationAvailability } from './navigateGuarded';
 import {
   KIND_LABELS, PALETTE_SCOPES, filterByScope, itemEntries, rankPaletteItems, stepSelection,
   type PaletteItem, type PaletteScope,
@@ -28,6 +29,7 @@ export const CommandPalette: React.FC = () => {
   const { colors } = useTheme();
   const open = useCommandPaletteOpen((s) => s.open);
   const setOpen = useCommandPaletteOpen((s) => s.setOpen);
+  const navRevision = useNavigationAvailability();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const [scope, setScope] = useState<PaletteScope>('all');
@@ -43,18 +45,19 @@ export const CommandPalette: React.FC = () => {
   const rows = useMemo(() => {
     if (!open) return [];
     const showExtras = query.trim().length > 0 || scope !== 'all';
+    const paletteItems = PALETTE_ITEMS.filter((item) => paletteEntryReady(item.id, navRevision));
     // Chats and the rest are found only by typing (or by picking their scope), so the opening list stays the commands.
     const items = showExtras
-      ? [...PALETTE_ITEMS, ...itemEntries({
+      ? [...paletteItems, ...itemEntries({
           chats: visibleConversations(conversations, hideLocked, vaultOpen), projects, artifacts, agents,
           skills: skills.map((s) => ({ name: s.name })),
           tools: AVAILABLE_TOOLS.filter((t) => !t.hidden && toolOfferedHere(t)).map((t) => ({ id: t.id, displayName: t.displayName })),
           models: downloadedModels.map((m) => ({ id: m.id, name: m.name || m.id })),
           settings: settingsEntries,
         })]
-      : PALETTE_ITEMS;
+      : paletteItems;
     return rankPaletteItems(filterByScope(items, scope), query, 30);
-  }, [open, query, scope, conversations, hideLocked, vaultOpen, projects, artifacts, agents, skills, downloadedModels, settingsEntries]);
+  }, [open, query, scope, navRevision, conversations, hideLocked, vaultOpen, projects, artifacts, agents, skills, downloadedModels, settingsEntries]);
 
   const close = () => {
     setQuery('');

@@ -144,7 +144,7 @@ export const AgentCard: React.FC<AgentCardProps> = ({
       <CardHeader agent={agent} active={active} compact={compact} onSetActive={onSetActive} onToggleFavorite={onToggleFavorite} />
 
       <Pressable testID={`agent-caps-${agent.id}`} onPress={() => setOpen((v) => !v)} accessibilityRole="button"
-        accessibilityLabel={open ? 'Hide capabilities' : 'Show capabilities'} accessibilityState={{ expanded: open }} style={styles.capsRow}>
+        accessibilityLabel={open ? `Hide ${agent.name} capabilities` : `Show ${agent.name} capabilities`} accessibilityState={{ expanded: open }} style={styles.capsRow}>
         <Icon name="tool" size={SIZES.icon.sm} color={colors.textMuted} />
         <Text style={[styles.caps, { color: colors.textMuted }]} numberOfLines={1}>{capabilitySummary(view)}</Text>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={SIZES.icon.sm} color={colors.textMuted} />
@@ -153,7 +153,7 @@ export const AgentCard: React.FC<AgentCardProps> = ({
         <View style={styles.capsBody}>
           {view.shown.length ? <Groups groups={view.shown} testID={`agent-caps-shown-${agent.id}`} /> : null}
           {view.more.length ? (
-            <Pressable testID={`agent-caps-more-${agent.id}`} onPress={() => setShowMore((v) => !v)} accessibilityRole="button" style={styles.moreToggle}>
+            <Pressable testID={`agent-caps-more-${agent.id}`} onPress={() => setShowMore((v) => !v)} accessibilityRole="button" accessibilityLabel={showMore ? 'Hide what else it could use' : 'Show what else it could use'} accessibilityState={{ expanded: showMore }} style={styles.moreToggle}>
               <Text style={[styles.caps, { color: colors.primary }]}>{showMore ? 'Hide what else it could use' : 'More it could use'}</Text>
             </Pressable>
           ) : null}
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
   headText: { flex: 1, gap: 2, minWidth: 0 },
   nameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SPACING.xs },
   name: { ...TYPOGRAPHY.body, fontWeight: '400', flexShrink: 1 },
-  badgeHit: { justifyContent: 'center', minHeight: 28 },
+  badgeHit: { justifyContent: 'center', minHeight: SIZES.touchTarget, minWidth: SIZES.touchTarget, alignItems: 'center' },
   badgeText: { ...TYPOGRAPHY.labelSmall, borderWidth: 1, borderRadius: 10, paddingHorizontal: SPACING.sm, paddingVertical: 1 },
   category: { ...TYPOGRAPHY.meta },
   desc: { ...TYPOGRAPHY.bodySmall },
@@ -186,6 +186,6 @@ const styles = StyleSheet.create({
   group: { ...TYPOGRAPHY.bodySmall },
   moreToggle: { minHeight: SIZES.touchTarget, justifyContent: 'center' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.xs },
-  action: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, borderWidth: 1, paddingHorizontal: SPACING.sm, minHeight: SIZES.touchTarget },
+  action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.xs, borderWidth: 1, paddingHorizontal: SPACING.sm, minHeight: SIZES.touchTarget, minWidth: SIZES.touchTarget },
   actionText: { ...TYPOGRAPHY.label },
 });

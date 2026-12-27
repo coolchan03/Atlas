@@ -1,0 +1,11 @@
+export { HypothesisLabScreen } from './HypothesisLabScreen';
+export { useHypothesisStore, initialHypothesisData, HYPOTHESIS_STORAGE_KEY, MAX_SAVED_RUNS } from './store';
+export type { SavedRun, HypothesisState } from './store';
+export { defaultEvalConfig, lockProtocol, missingProtocolFields, protocolComplete, protocolChanged } from './protocol';
+export { parseDataset, parseCsvText, parseNumberCell, parseDateCell, datasetSummary } from './dataset';
+export { evaluateHypothesis, prepareSeries, reproduceEvaluation, evaluationToJson, ENGINE_VERSION, APP_VERSION } from './evaluate';
+export { PROTOCOL_TEMPLATES, templateFor, blankDraft, KIND_LABELS, BASELINE_LABELS } from './templates';
+export { tradingMetrics, regressionMetrics, classificationMetrics, fitRegression, fitLogistic } from './math';
+export { paperSummary, planPaperRun, recordPaperRunResult, setPaperScheduleMode, freezeExperiment, predictFrozen, appendPredictions, appendScores, localDateKey, DEFAULT_PAPER_SCHEDULE, describePaperOnly } from './paperLedger';
+export { parsePaperCsv, observationsFromDataset, truthsFromDataset } from './paperCsv';
+export type { Protocol, ProtocolDraft, ParsedDataset, EvalConfig, EvaluationResult, ResearchManifest } from './types';

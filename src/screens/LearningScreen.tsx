@@ -1,6 +1,7 @@
 import { WebStatusCard } from '../learning/WebStatusCard';
 import { SourceRulesFields } from '../components/SourceRulesBox';
 import { LearningDigestCard } from './LearningDigestCard';
+import { RoleThinkingPanel } from '../learning/RoleThinkingPanel';
 import React, { useEffect, useMemo, useState } from 'react';
 import { shareItem } from '../utils/shareItem';
 import { StyleSheet, Alert, Switch, View, Text, TextInput, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
@@ -61,7 +62,7 @@ function Stepper({ label, value, onChange, colors, styles }: any) {
 }
 
 /** Learning mode for one agent: learner -> judge -> manager loop, all on the phone. */
-export const LearningScreen: React.FC = () => {
+export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { colors } = useTheme();
@@ -459,6 +460,7 @@ export const LearningScreen: React.FC = () => {
           </View>
         </View>
       ))}
+      <RoleThinkingPanel cfg={cfg} disabled={running} onChange={(patch) => setConfig(agentId, patch)} />
 
           <TouchableOpacity disabled={running} onPress={() => auditNow(agentId)} style={styles.smallBtn}>
           <Text style={styles.smallBtnText}>Manager audit now</Text>
@@ -557,19 +559,21 @@ export const LearningScreen: React.FC = () => {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={embedded ? [] : ['top']}>
       <ScreenBackground screenKey="Learning" />
-      <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.back}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
-        <TouchableOpacity onPress={() => navigation.navigate('LearningReliability')} style={styles.back}
-          accessibilityLabel="Learning reliability: evidence, mistakes and review" testID="learning-reliability-dashboard">
-          <Icon name="check-square" size={20} color={colors.text} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => navigation.navigate('Knowledge')} style={styles.back} accessibilityLabel="Knowledge: documents, experts, library, import and export" testID="open-knowledge">
-          <Icon name="book-open" size={20} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Teach the AI</Text>
-      </View>
+      {!embedded && (
+        <View style={styles.header}>
+          <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.back}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('LearningReliability')} style={styles.back}
+            accessibilityLabel="Learning reliability: evidence, mistakes and review" testID="learning-reliability-dashboard">
+            <Icon name="check-square" size={20} color={colors.text} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('Knowledge')} style={styles.back} accessibilityLabel="Knowledge: documents, experts, library, import and export" testID="open-knowledge">
+            <Icon name="book-open" size={20} color={colors.text} />
+          </TouchableOpacity>
+          <Text style={styles.title}>Teach the AI</Text>
+        </View>
+      )}
       {wide ? (
         <View style={styles.wideRow}>
           <ScrollView style={styles.wideLeft} contentContainerStyle={styles.pad}>{settings}</ScrollView>

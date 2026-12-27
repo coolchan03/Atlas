@@ -51,7 +51,7 @@ const uiStyles = StyleSheet.create({
 const gb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
 
 /** Settings > Offline library: add Kiwix .zim files, search them, read articles. */
-export const OfflineLibraryScreen: React.FC = () => {
+export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const inWideFrame = useInWideFrame();
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
@@ -93,8 +93,8 @@ export const OfflineLibraryScreen: React.FC = () => {
 
   const card = { backgroundColor: colors.surface, borderRadius: 10, padding: 14, marginBottom: 12 };
   return (
-    <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
-      {(!inWideFrame || article) && (
+    <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
+      {!embedded && (!inWideFrame || article) && (
         <View style={[uiStyles.headerRow, { borderBottomColor: colors.border }]}>
           <TouchableOpacity accessibilityLabel="Go back" onPress={() => (article ? setArticle(null) : navigation.goBack())} style={uiStyles.backButton}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
           <Text style={[{ color: colors.text }, uiStyles.headerTitle]} numberOfLines={1}>{article ? article.title : 'Offline library'}</Text>

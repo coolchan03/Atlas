@@ -16,6 +16,7 @@ import { withIdleTimeout } from '../utils/withTimeout';
 import { fileClaimNote } from './fileClaim';
 import type { ToolCall, ToolResult } from './tools/types';
 import { normalizeToolResult, toolErrorResult, toolResultModelContent } from './tools/toolResult';
+import { classifyToolOutcome, completionClaimNote, createFailureRetryGuard, type FailureRetryGuard, type ToolOutcomeKind } from './tools/toolFailure';
 import { modelInputImageUris, modelInputAudioUris } from './modelMedia';
 import { getToolExtensions } from './tools/extensions';
 import { Platform } from 'react-native';
@@ -31,6 +32,7 @@ import { parseGemmaNativeToolCalls, parseToolCallsFromText } from './toolCallPar
 import { LIBRARY_TOOL_IDS } from './researchLibrary/tools';
 import { buildDateContext, buildExactTimeNote, nowParts } from './toolLoopTime';
 import { runGatedTool } from './tools/toolGate';
+import { noteGenerationToolStep } from './generationCheckpoint';
 import { runHooks, blockedToolMessage } from '../extensions/hookRunner';
 import { asChatTool } from './backgroundWork';
 import { preApproveToolCalls } from './tools/toolBatchApproval';
@@ -38,6 +40,8 @@ import * as live from './progress/liveProgress';
 import { describeToolCall, describeToolResult } from './progress/toolLines';
 import { formatStreamActivity } from './progress/streamActivity';
 import { startTurn } from './tools/fetchedText';
+import { beginRunAuthorization } from './tools/runAuthorization';
+import { writableRootsFor } from './tools/writableRoots';
 import { trackToolAbort } from './tools/killSwitch';
 import { waitWhilePaused } from '../workcenter/replyControl';
 import { goalBackoffRemaining, goalBudgetReason, goalContinueMessage, MAX_GOAL_ROUNDS } from '../goals/goal';
@@ -48,6 +52,7 @@ import { activateChatJob, activeJobIdFor, beginChatExecution, checkpointGoalRoun
 import { currentBackgroundNote } from '../execution/background';
 import { hydrateOutputStash } from './tools/outputStash';
 import { budgetForTier, type ModelTier } from './tools/modelToolBudget';
+import { recordModelTaskOutcome } from './modelPerformance';
 export { parseToolCallsFromText };
 const MAX_TOOL_ITERATIONS = 3;
 const MAX_TOTAL_TOOL_CALLS = 5;
@@ -202,8 +207,11 @@ export interface ToolReceiptEntry { name: string; status: 'ok' | 'error' | 'empt
 const RECEIPT_MAX = 20;
 const RECEIPT_SUMMARY_CHARS = 160;
 let turnReceipt: ToolReceiptEntry[] = [];
+let turnOutcomes: ToolOutcomeKind[] = [];
 /** Clears the receipt for a new turn. */
-export const resetToolReceipt = (): void => { turnReceipt = []; };
+export const resetToolReceipt = (): void => { turnReceipt = []; turnOutcomes = []; };
+/** Outcome classes of this turn's tools, kept apart from the compact receipt so old receipt shapes stay stable. */
+export const toolOutcomesThisTurn = (): ToolOutcomeKind[] => turnOutcomes;
 /** The tool calls of the current turn, in the order they ran. */
 export const toolReceiptThisTurn = (): ToolReceiptEntry[] => turnReceipt;
 
@@ -222,16 +230,31 @@ export function receiptForResult(name: string, result: Pick<ToolResult, 'status'
 }
 
 /** Adds one tool result to this turn's receipt, in order, up to the cap. */
-export function recordToolReceipt(name: string, result: Pick<ToolResult, 'status' | 'error' | 'content'>): void {
+export function recordToolReceipt(name: string, result: Pick<ToolResult, 'status' | 'error' | 'content' | 'outcome' | 'verified'>): void {
+  turnOutcomes = [...turnOutcomes.slice(-49), classifyToolOutcome(name, result)];
   if (turnReceipt.length >= RECEIPT_MAX) return;
   turnReceipt = [...turnReceipt, receiptForResult(name, result)];
+}
+
+const screenLeaseUsed = new Set<string>();
+const screenTaskId = (chatId: string): string => `chat:${chatId}`;
+
+async function endScreenLease(chatId: string, cancelled: boolean): Promise<void> {
+  if (!screenLeaseUsed.delete(chatId)) return;
+  try {
+    const screen = require('../windowsHost/screenTools') as typeof import('../windowsHost/screenTools');
+    const context = { taskId: screenTaskId(chatId) };
+    if (cancelled) await screen.cancelScreenLease(context);
+    else await screen.releaseScreenLease(context);
+  } catch { /* desktop screen bridge is absent off Windows */ }
 }
 
 async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefined, chatId: string): Promise<ToolResult> {
   const exts = getToolExtensions();
   const ext = exts.find(e => e.canHandle(tc.name));
   const start = Date.now();
-  tc.context = { ...tc.context, conversationId: chatId }; // so a tool can tell which chat it runs in (the plan-first rule uses it)
+  if (tc.name.startsWith('screen_')) screenLeaseUsed.add(chatId);
+  tc.context = { ...tc.context, conversationId: chatId, taskId: screenTaskId(chatId) }; // so a tool can tell which chat and task it runs in
   // Authorization at the execution boundary: a built-in tool the model asks for that is not enabled for this chat is refused,
   // even if the model invented the call (the tool list sent to the model is only a hint, not the permission).
   const compactModel = (tc.context as { modelTier?: ModelTier } | undefined)?.modelTier === 'tiny'
@@ -259,8 +282,11 @@ async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefi
   const untrack = trackToolAbort(controller);
   try {
     tc.signal = controller.signal;
+    if (tc.signal.aborted) await endScreenLease(chatId, true);
     // Pause holds the reply between tool steps; Stop aborts the signal and ends the wait (audit E06).
     await waitWhilePaused(chatId, tc.signal);
+    // Saved before the tool runs: a native crash or process kill leaves the unfinished tool step on record.
+    await noteGenerationToolStep({ chatId, tool: tc.name });
     const limit = toolTimeoutFor(tc.name);
     // A long coding or shell call keeps going while its live steps and files keep changing; it stops when it stops moving.
     // The chat reply is paused and waits for this tool, so a tool that needs the model itself runs its call beside the waiting reply.
@@ -276,6 +302,7 @@ async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefi
     return toolErrorResult(tc, err, start);
   } finally {
     untrack();
+    if (controller.signal.aborted) await endScreenLease(chatId, true);
   }
 }
 
@@ -291,7 +318,11 @@ async function executeToolCallSafely(tc: ToolCall, enabledToolIds: string[] | un
 const shownText = (response: string | undefined, streamed: string | undefined): string => response || streamed || '';
 
 /** The reason a round must stop before its tools run, or '' when it may go on. */
-interface RunBrakes { loopGuard: ReturnType<typeof createLoopGuard>; costBrake: ReturnType<typeof createCostBrake> }
+interface RunBrakes {
+  loopGuard: ReturnType<typeof createLoopGuard>;
+  costBrake: ReturnType<typeof createCostBrake>;
+  retryGuard: FailureRetryGuard;
+}
 function checkRound(brakes: RunBrakes, calls: import('./tools/types').ToolCall[], modelText: string): string {
   const { loopGuard, costBrake } = brakes;
   const verdict = loopGuard.check(calls.map(tc => ({ name: tc.name, arguments: tc.arguments })));
@@ -305,7 +336,7 @@ async function runRound(ctx: ToolLoopContext, round: { calls: import('./tools/ty
   const refused = checkRound(round.brakes, round.calls, round.modelText);
   if (refused) return refused;
   const before = round.messages.length;
-  await executeToolCalls(ctx, round.calls, round.messages);
+  await executeToolCalls(ctx, { calls: round.calls, loopMessages: round.messages, brakes: round.brakes });
   // Tool results are what the next model call reads, so they count against the run too.
   const spend = round.brakes.costBrake.record(round.messages.slice(before).map(m => String(m.content ?? '')).join('\n'));
   return spend.ok ? '' : spend.reason;
@@ -320,11 +351,12 @@ function stopRun(ctx: ToolLoopContext, reason: string): { interrupted: false } {
   return { interrupted: false };
 }
 
-async function executeToolCalls(ctx: ToolLoopContext, toolCalls: import('./tools/types').ToolCall[], loopMessages: Message[]): Promise<void> {
+async function executeToolCalls(ctx: ToolLoopContext, round: { calls: import('./tools/types').ToolCall[]; loopMessages: Message[]; brakes: RunBrakes }): Promise<void> {
+  const { calls: toolCalls, loopMessages, brakes } = round;
   const chatStore = useChatStore.getState();
   const userMessage = getLastUserQuery(loopMessages);
   for (const tc of toolCalls) {
-    tc.context = { ...tc.context, ...(ctx.projectId ? { projectId: ctx.projectId } : {}), conversationId: ctx.conversationId, userMessage, modelTier: ctx.modelTier } as typeof tc.context;
+    tc.context = { ...tc.context, ...(ctx.projectId ? { projectId: ctx.projectId } : {}), conversationId: ctx.conversationId, taskId: screenTaskId(ctx.conversationId), userMessage, modelTier: ctx.modelTier } as typeof tc.context;
   }
   // Several tool calls in one reply get one approval prompt, and a call the person's own message asked for runs without one.
   const batchController = new AbortController();
@@ -341,7 +373,17 @@ async function executeToolCalls(ctx: ToolLoopContext, toolCalls: import('./tools
     }
     ctx.callbacks?.onToolCallStart?.(tc.name, tc.arguments);
     const stepId = live.startStep(ctx.conversationId, describeToolCall(tc.name, tc.arguments));
-    const result = await executeToolCallSafely(tc, ctx.enabledToolIds, ctx.conversationId);
+    // Cap retries of the same failing call (audit AG-012): a third identical attempt is refused before the tool runs.
+    const retryStop = brakes.retryGuard.check(tc);
+    let result: ToolResult;
+    if (retryStop) {
+      result = toolErrorResult(tc, new Error(retryStop), Date.now());
+      result.outcome = 'failed';
+      recordToolReceipt(tc.name, result);
+    } else {
+      result = await executeToolCallSafely(tc, ctx.enabledToolIds, ctx.conversationId);
+      brakes.retryGuard.record(tc, classifyToolOutcome(tc.name, result));
+    }
     live.endStep(ctx.conversationId, stepId, describeToolResult(tc.name, tc.arguments, result));
     ctx.callbacks?.onToolCallComplete?.(tc.name, result);
     const toolResultMsg: Message = {
@@ -740,10 +782,28 @@ function buildStreamHandler(ctx: ToolLoopContext, state: ToolLoopState): ((data:
   };
 }
 
+let taskOutcomeSequence = 0;
+
+/** Records one real task outcome for AG-023; only turns with tool results count, verified results only as success. */
+function recordTurnTaskOutcome(ctx: ToolLoopContext, outcomes: string[]): void {
+  try {
+    if (!outcomes.length) return;
+    const modelId = useAppStore.getState()?.activeModelId;
+    recordModelTaskOutcome({
+      taskId: `chat:${ctx.conversationId ?? 'local'}:${Date.now().toString(36)}:${taskOutcomeSequence += 1}`,
+      ok: outcomes.every((outcome) => outcome === 'verified'),
+      ...(modelId ? { modelId } : {}),
+    });
+  } catch { /* measuring never brakes a reply */ }
+}
+
 function emitFinalResponse(ctx: ToolLoopContext, state: ToolLoopState, reply: { text: string; messages: Message[] }): void {
   const displayResponse = reply.text;
   // The model may claim it saved a file it never wrote; say so in the reply itself.
-  const note = fileClaimNote(displayResponse, reply.messages);
+  const finalOutcomes = toolOutcomesThisTurn();
+  recordTurnTaskOutcome(ctx, finalOutcomes);
+  const outcomeNote = completionClaimNote(displayResponse, finalOutcomes.map((outcome) => ({ outcome })));
+  const note = fileClaimNote(displayResponse, reply.messages) + outcomeNote;
   if (!state.streamedContent) {
     if (!state.thinkingDoneFired) {
       ctx.onThinkingDone();
@@ -1007,6 +1067,7 @@ export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome
     failed = true;
     throw error;
   } finally {
+    await endScreenLease(ctx.conversationId, outcome.interrupted || ctx.isAborted());
     if (!flowJobId) await finishConversationExecution({ ctx, ...(jobId ? { fallbackJobId: jobId } : {}), outcome, failed });
     live.endRun(ctx.conversationId, { left: openPlanSteps(ctx.conversationId), ...(outcome.interrupted || ctx.isAborted() ? { stopped: 'You stopped it.' } : {}) });
   }
@@ -1063,8 +1124,18 @@ async function finishAtToolCap(input: ToolCapInput): Promise<ToolLoopOutcome> {
   return { interrupted: false };
 }
 
-async function runToolLoopSteps(ctx: ToolLoopContext, preflight: AgentPreflight | null = null): Promise<ToolLoopOutcome> {
+function startToolLoopTurn(ctx: ToolLoopContext): void {
   startTurn(ctx.conversationId);
+  // One structured record for this turn: the person's own message sets the allowed classes and roots (S1-02).
+  beginRunAuthorization({
+    chatId: ctx.conversationId,
+    userMessage: getLastUserQuery(ctx.messages),
+    roots: ctx.projectId ? writableRootsFor(ctx.projectId) : [],
+  });
+}
+
+async function runToolLoopSteps(ctx: ToolLoopContext, preflight: AgentPreflight | null = null): Promise<ToolLoopOutcome> {
+  startToolLoopTurn(ctx);
   resetToolReceipt();
   const chatStore = useChatStore.getState();
   const builtInSchemas = getToolsAsOpenAISchema(ctx.enabledToolIds);
@@ -1079,7 +1150,7 @@ async function runToolLoopSteps(ctx: ToolLoopContext, preflight: AgentPreflight 
   let { maxIterations, maxToolCalls } = loopLimits(ctx);
   let goalRoomAdded = false;
   const loopMessages = withManagedPlan([...ctx.messages], preflight);
-  const brakes: RunBrakes = { loopGuard: createLoopGuard(), costBrake: createCostBrake() };
+  const brakes: RunBrakes = { loopGuard: createLoopGuard(), costBrake: createCostBrake(), retryGuard: createFailureRetryGuard() };
   let totalToolCalls = 0;
   const state: ToolLoopState = { firstTokenFired: false, thinkingDoneFired: false, streamedContent: '', reasoningContent: '' };
   for (let iteration = 0; iteration < maxIterations; iteration++) {

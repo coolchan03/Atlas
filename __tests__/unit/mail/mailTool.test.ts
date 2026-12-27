@@ -110,7 +110,13 @@ describe('email tool wiring and approvals', () => {
   it('is offered in the Windows app only, and the Windows copy names email', () => {
     expect(AGENT_MODE_TOOL_IDS).toContain('email');
     expect(AGENT_MODE_WEB_TOOL_IDS).not.toContain('email');
-    expect(agentModeToolsFor(['email', 'web_search'], 'windows')).toEqual(['email', 'web_search']);
+    const host = globalThis as { atlasHost?: unknown };
+    host.atlasHost = { ext: async () => ({}), shell: { run: jest.fn() } };
+    try {
+      expect(agentModeToolsFor(['email', 'web_search'], 'windows')).toEqual(['email', 'web_search']);
+    } finally {
+      delete host.atlasHost;
+    }
     expect(agentModeToolsFor(['email', 'web_search'], 'android')).toEqual(['web_search']);
     expect(agentModeSummary('windows')).toMatch(/email/i);
     const picked = relevantTools('check my inbox and reply to Sam', ['email', 'calculator', 'web_search']);

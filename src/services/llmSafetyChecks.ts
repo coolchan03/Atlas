@@ -3,6 +3,7 @@ import { LlamaContext } from 'llama.rn';
 import RNFS from 'react-native-fs';
 import logger from '../utils/logger';
 import { OverridableMemoryError } from '../utils/modelLoadErrors';
+import { ModelInferenceError, classifyModelError, recordModelHealth } from './modelHealth';
 
 /**
  * GGUF magic number — first 4 bytes of every valid GGUF file.
@@ -198,11 +199,21 @@ export async function resolveSafeContext(args: {
  * Catches ggml_abort and OOM-style errors and returns a structured error
  * instead of letting the app crash unrecoverably.
  */
+export interface CompletionContext {
+  label: string;
+  modelFile?: string;
+  modelId?: string;
+  backend?: string;
+  contextLength?: number;
+  gpuLayers?: number;
+}
+
 export async function safeCompletion<T>(
   context: LlamaContext,
   completionFn: () => Promise<T>,
-  label: string = 'completion',
+  label: string | CompletionContext = 'completion',
 ): Promise<T> {
+  const meta: CompletionContext = typeof label === 'string' ? { label } : label;
   try {
     return await completionFn();
   } catch (error: any) {
@@ -212,15 +223,22 @@ export async function safeCompletion<T>(
       msg.includes('alloc') || msg.includes('out of memory') ||
       msg.includes('failed to allocate') || msg.includes('OOM');
     if (isNativeCrash) {
-      logger.error(`[LLM] Native crash during ${label}: ${msg}`);
+      logger.error(`[LLM] Native crash during ${meta.label}: ${msg}`);
+      // Record the typed failure before trying to recover, so a crash is always in the health record.
+      const code = classifyModelError(error);
+      await recordModelHealth({
+        stage: 'inference', errorCode: code === 'out_of_memory' ? 'out_of_memory' : 'native_crash', error,
+        modelFile: meta.modelFile, modelId: meta.modelId, backend: meta.backend,
+        contextLength: meta.contextLength, gpuLayers: meta.gpuLayers,
+      });
       // Try to recover the context by clearing KV cache
       try {
         await (context as any).clearCache(true);
-        logger.log(`[LLM] KV cache cleared after native error in ${label}`);
+        logger.log(`[LLM] KV cache cleared after native error in ${meta.label}`);
       } catch (clearError) {
         logger.warn(`[LLM] Failed to clear KV cache after crash: ${clearError}`);
       }
-      throw new Error(`Model inference failed (native error). The model's KV cache has been cleared. Please try again, or use a smaller model/context size. (${msg})`);
+      throw new ModelInferenceError(`Model inference failed (native error). The model's KV cache has been cleared. Please try again, or use a smaller model/context size. (${msg})`, code);
     }
     throw error;
   }

@@ -95,13 +95,121 @@ class AtlasDeviceModule(private val ctx: ReactApplicationContext) : ReactContext
         try {
             val intent = Intent(ctx, AtlasAiWorkService::class.java).apply {
                 action = AtlasAiWorkService.ACTION_START
-                if (enabled && !label.isNullOrBlank()) putExtra(AtlasAiWorkService.EXTRA_LABEL, label)
+                if (enabled) {
+                    val saved = AtlasWorkJobs.find(ctx, null)
+                    val shownLabel = label?.takeIf { it.isNotBlank() } ?: saved?.title
+                    if (!shownLabel.isNullOrBlank()) putExtra(AtlasAiWorkService.EXTRA_LABEL, shownLabel)
+                    if (saved != null) {
+                        putExtra(AtlasAiWorkService.EXTRA_JOB_ID, saved.jobId)
+                        putExtra(AtlasAiWorkService.EXTRA_PROGRESS, saved.progress)
+                        putExtra(AtlasAiWorkService.EXTRA_STEP, saved.step)
+                        putExtra(AtlasAiWorkService.EXTRA_TOTAL_STEPS, saved.totalSteps)
+                    }
+                }
             }
             if (enabled) androidx.core.content.ContextCompat.startForegroundService(ctx, intent)
             else ctx.stopService(intent)
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("AI_WORK_SERVICE", e.message ?: "Could not change background AI service state", e)
+        }
+    }
+
+    /**
+     * Durable Android work-job state (audit AG-010). Kept outside the inference foreground service; the
+     * JavaScript long-run store owns checkpoints. These calls only store and read the snapshot.
+     */
+    @ReactMethod
+    fun saveWorkJob(json: String, promise: Promise) {
+        promise.resolve(AtlasWorkJobs.saveJson(ctx, json))
+    }
+
+    @ReactMethod
+    fun readWorkJob(jobId: String?, promise: Promise) {
+        promise.resolve(AtlasWorkJobs.toJson(ctx, jobId))
+    }
+
+    /** Updates saved progress and, only while inference is active, refreshes the notice. */
+    @ReactMethod
+    fun updateAiWorkProgress(jobId: String?, progress: String, step: Int, totalSteps: Int, promise: Promise) {
+        try {
+            val saved = AtlasWorkJobs.find(ctx, jobId)
+            val targetId = jobId?.takeIf { it.isNotBlank() } ?: saved?.jobId
+            if (targetId == null) { promise.resolve(false); return }
+            val updated = AtlasWorkJobs.updateProgress(ctx, targetId, progress, step, totalSteps)
+            if (updated && AtlasAiWorkService.active) {
+                val job = AtlasWorkJobs.find(ctx, targetId)
+                val intent = Intent(ctx, AtlasAiWorkService::class.java).apply {
+                    action = AtlasAiWorkService.ACTION_UPDATE
+                    putExtra(AtlasAiWorkService.EXTRA_JOB_ID, targetId)
+                    if (job != null) {
+                        putExtra(AtlasAiWorkService.EXTRA_LABEL, job.title)
+                        putExtra(AtlasAiWorkService.EXTRA_PROGRESS, job.progress)
+                        putExtra(AtlasAiWorkService.EXTRA_STEP, job.step)
+                        putExtra(AtlasAiWorkService.EXTRA_TOTAL_STEPS, job.totalSteps)
+                    }
+                }
+                try { ctx.startService(intent) } catch (_: Exception) { /* saved state is still truthful */ }
+            }
+            promise.resolve(updated)
+        } catch (e: Exception) {
+            promise.resolve(false)
+        }
+    }
+
+    /** Reads one runtime permission without claiming a hardware probe succeeded. Unknown names resolve null. */
+    @ReactMethod
+    fun permissionState(permission: String, promise: Promise) {
+        val allowed = setOf(
+            android.Manifest.permission.RECORD_AUDIO,
+            android.Manifest.permission.CAMERA,
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION,
+            android.Manifest.permission.READ_CALENDAR,
+            android.Manifest.permission.WRITE_CALENDAR,
+            android.Manifest.permission.POST_NOTIFICATIONS,
+        )
+        if (permission !in allowed) { promise.resolve(null); return }
+        try {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(ctx, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            promise.resolve(granted)
+        } catch (_: Exception) {
+            promise.resolve(null)
+        }
+    }
+
+    @ReactMethod
+    fun notificationsEnabled(promise: Promise) {
+        promise.resolve(androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled())
+    }
+
+    /**
+     * Read-only Android Agent Mode environment probe (S2-02): connection, Battery Saver, Doze, screen and notification
+     * state. Values this build cannot read are left out so JavaScript says "not available" instead of guessing.
+     */
+    @ReactMethod
+    fun agentEnvironment(promise: Promise) {
+        try {
+            val json = org.json.JSONObject()
+            try {
+                val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+                val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+                if (caps != null) json.put("online", caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET))
+            } catch (_: Exception) { /* unknown stays absent */ }
+            try {
+                val pm = ctx.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                if (pm != null) {
+                    json.put("batterySaver", pm.isPowerSaveMode)
+                    json.put("deviceIdle", pm.isDeviceIdleMode)
+                    json.put("screenOn", pm.isInteractive)
+                }
+            } catch (_: Exception) { /* unknown stays absent */ }
+            try {
+                json.put("notifications", androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled())
+            } catch (_: Exception) { /* unknown stays absent */ }
+            promise.resolve(json.toString())
+        } catch (e: Exception) {
+            promise.reject("AGENT_ENV", e.message ?: "Could not read the Android environment", e)
         }
     }
 

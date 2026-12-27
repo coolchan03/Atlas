@@ -195,13 +195,13 @@ export const ProjectEditScreen: React.FC = () => {
       >
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerButton}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Cancel">
             <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>
             {existingProject ? 'Edit Project' : 'New Project'}
           </Text>
-          <TouchableOpacity onPress={handleSave} style={styles.headerButton}>
+          <TouchableOpacity onPress={handleSave} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Save project">
             <Text style={styles.saveText}>Save</Text>
           </TouchableOpacity>
         </View>
@@ -324,14 +324,16 @@ export const ProjectEditScreen: React.FC = () => {
           <Text style={styles.hint}>Allow Atlantis to suggest learning games, quizzes or podcasts based on this project's material. On by default; turn it off for writing-only projects. Offline arcade games are in Emergency mode.</Text>
           <View style={uiStyles.settingRow}>
             <Text style={[styles.label, uiStyles.settingLabel]}>Allow project-based learning activities</Text>
-            <Switch value={formData.allowLearningActivities} onValueChange={value => setFormData(current => ({ ...current, allowLearningActivities: value }))} />
+            <Switch value={formData.allowLearningActivities} onValueChange={value => setFormData(current => ({ ...current, allowLearningActivities: value }))}
+              trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={formData.allowLearningActivities ? colors.primary : colors.textMuted} />
           </View>
 
           <Text style={styles.label}>Project knowledge sharing</Text>
           <Text style={styles.hint}>Let projects nested anywhere below this one search its documents. This setting controls access to this project's documents.</Text>
           <View style={uiStyles.settingRow}>
             <Text style={[styles.label, uiStyles.settingLabel]}>Share documents with nested projects</Text>
-            <Switch testID="project-share-documents-with-children" value={formData.shareDocumentsWithChildren} onValueChange={value => setFormData(current => ({ ...current, shareDocumentsWithChildren: value }))} />
+            <Switch testID="project-share-documents-with-children" value={formData.shareDocumentsWithChildren} onValueChange={value => setFormData(current => ({ ...current, shareDocumentsWithChildren: value }))}
+              trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={formData.shareDocumentsWithChildren ? colors.primary : colors.textMuted} />
           </View>
 
           {!!parentId && <>
@@ -339,7 +341,8 @@ export const ProjectEditScreen: React.FC = () => {
             <Text style={styles.hint}>Allow folder-level writing actions to use this project's files and chats. This does not change who can open this project.</Text>
             <View style={uiStyles.settingRow}>
               <Text style={[styles.label, uiStyles.settingLabel]}>Share project content with parent folder</Text>
-              <Switch testID="project-share-content-with-parent" value={formData.shareContentWithParent} onValueChange={value => setFormData(current => ({ ...current, shareContentWithParent: value }))} />
+              <Switch testID="project-share-content-with-parent" value={formData.shareContentWithParent} onValueChange={value => setFormData(current => ({ ...current, shareContentWithParent: value }))}
+                trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={formData.shareContentWithParent ? colors.primary : colors.textMuted} />
             </View>
           </>}
 
@@ -415,6 +418,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   headerTitle: {
     ...TYPOGRAPHY.h2,
     fontWeight: '400' as const,
+    color: colors.text,
   },
   saveText: {
     ...TYPOGRAPHY.body,

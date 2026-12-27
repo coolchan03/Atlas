@@ -15,6 +15,8 @@ import { useShellPolicy } from '../../services/tools/shellPolicy';
 import { chatSkillNames, chatSkills } from '../../skills/agentSkills';
 import { relevantTools, toolsUsedInChat, webResearchDirective } from '../../services/tools/relevantTools';
 import { compactModelNote, limitToolsForModel, modelTierFor, type ModelTier } from '../../services/tools/modelToolBudget';
+import type { ModelMetadataInput } from '../../services/models/modelProfile';
+import { activeModelBudgetProfile } from '../../services/models/activeModelBudget';
 import { calledSlashTool, slashToolNote } from '../../services/tools/slashCommands';
 import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
@@ -60,6 +62,9 @@ import { ensureDefaultClassifier } from '../../services/classifierProvisioning';
 import { abortPreload } from '../../services/modelPreloader';
 import { modelResidencyManager } from '../../services/modelResidency';
 import { reportModelFailure } from '../../services/modelFailureHandler';
+import { recordModelHealth } from '../../services/modelHealth';
+import { recordCompatibilityOutcome } from '../../services/modelCompatibility';
+import { activeModelHealthInfo } from '../../services/generationServiceHelpers';
 import { embeddingService } from '../../services/rag/embedding';
 import { useChatStore, useProjectStore, useRemoteServerStore, useAppStore } from '../../stores';
 import { callHook, HOOKS } from '../../bootstrap/hookRegistry';
@@ -527,8 +532,21 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   const project = projectId ? useProjectStore.getState().getProject(projectId) : null;
   const { activeServerId, activeRemoteTextModelId } = useRemoteServerStore.getState();
   const remoteModelActive = !!(activeServerId && activeRemoteTextModelId);
-  // W04: tiny (<1B) and small (1-2B) local models get a compact tool budget; remote models are never capped.
-  const modelTier = modelTierFor(deps.activeModel, remoteModelActive || !!deps.activeModelInfo?.isRemote);
+  // NBUG-08 / F12 / F13: use the active model (local or remote) and its own evidence before any name or file-size guess.
+  // The saved override is keyed by model id, so changing the model or tier applies to Chat, Agent Mode and Code at once.
+  const suppliedMetadata = (deps.activeModel as { metadata?: ModelMetadataInput } | null | undefined)?.metadata;
+  const engineMetadata = suppliedMetadata ?? (!remoteModelActive && !deps.activeModelInfo?.isRemote ? llmService.getModelMetadata?.() : undefined);
+  const activeBudget = activeModelBudgetProfile({
+    ...(deps.activeModel ? { activeModel: deps.activeModel } : {}),
+    ...(deps.activeModelInfo ? { activeModelInfo: deps.activeModelInfo } : {}),
+    remoteModelActive,
+    ...(engineMetadata ? { localMetadata: engineMetadata } : {}),
+  });
+  const remoteForBudget = activeBudget.remote;
+  const budgetModel = activeBudget.model;
+  // W04 / F13: tiny (<1B) and small (1-2B) models get a compact tool budget on local and remote backends.
+  // Remote models with metadata, a measured profile, a name or an override are capped; only unknown remote models stay full.
+  const modelTier = modelTierFor(budgetModel, remoteForBudget);
   const fullAgentMode = !!conversation?.agentMode && modelTier === 'standard';
   // Native tool-calling of the ACTIVE LOCAL engine (llama Jinja support / LiteRT loaded), resolved
   // by the engine registry — no engine === 'litert' branch here (OCP: add a backend in engines.ts).
@@ -586,7 +604,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   for (const id of routed) if (!enabledTools.includes(id)) enabledTools.push(id);
   noteRouted(conversation?.id ?? '', routed);
   // W04: tiny gets 0 tools in ordinary chat (one safe explicit tool at most); small keeps at most 3 relevant tools.
-  const limited = limitToolsForModel({ tools: enabledTools, model: deps.activeModel, remote: remoteModelActive || !!deps.activeModelInfo?.isRemote, explicitToolId: directTool?.id });
+  const limited = limitToolsForModel({ tools: enabledTools, model: budgetModel, remote: remoteForBudget, explicitToolId: directTool?.id });
   enabledTools = limited.tools;
   const allowedDirect = directTool && enabledTools.includes(directTool.id) ? directTool : undefined;
 
@@ -877,6 +895,12 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   // NEXT turn's prepare — a concurrent retry raced it and this stopped turn read "not aborted",
   // painting the wrong 'No response / incompatible backend' card (device 2026-07-14 00:23).
   if (!turnStopped && !generationService.wasAborted() && lastMsg?.role === 'user') {
+    const info = activeModelHealthInfo();
+    void recordModelHealth({
+      stage: 'inference', errorCode: 'empty_output', message: 'The model produced no output.',
+      modelFile: info.model, modelId: info.modelId, backend: info.backend, contextLength: info.contextLength,
+    });
+    void recordCompatibilityOutcome({ modelFile: info.model, modelId: info.modelId, backend: info.backend, result: 'no-output', reasonCode: 'empty_output' });
     reportModelFailure('text', 'The model produced no output', {
       conversationId: targetConversationId,
       title: 'No response',

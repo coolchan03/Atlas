@@ -3,7 +3,7 @@ import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { scrim } from '../design/hues';
 
 export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
-  archiveToggle: { padding: 8 },
+  archiveToggle: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
   pinBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: scrim(0.55) },
   renameBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: scrim(0.5) },
   modalSheet: { backgroundColor: colors.surface, padding: 20, borderRadius: 14, gap: 14 },
@@ -134,6 +134,7 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     borderColor: colors.primary,
     paddingHorizontal: SPACING.xl - SPACING.xs,
     paddingVertical: SPACING.md,
+    minHeight: 48,
     borderRadius: 8,
     gap: SPACING.sm,
   },
@@ -145,7 +146,7 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     backgroundColor: colors.errorBackground,
     justifyContent: 'center' as const,
     alignItems: 'center' as const,
-    width: 44,
+    width: 48,
     borderRadius: 10,
     marginBottom: SPACING.md,
     marginLeft: SPACING.sm,

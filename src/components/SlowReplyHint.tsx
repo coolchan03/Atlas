@@ -23,6 +23,7 @@ export const SlowReplyHint: React.FC = () => {
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
   const modelId = useAppStore((s) => s.downloadedModels.find((m) => m.id === s.activeModelId && m.engine === 'llama')?.id ?? null);
+  const showUsage = !!useAppStore((s) => s.settings.showGenerationDetails);
   const speed = useSpeedStats((s) => (modelId ? s.byModel[modelId] : undefined));
   const tuned = useTuned((s) => !!(modelId && s.at[modelId]));
   const dismissed = useSlowHint((s) => !!(modelId && s.off[modelId]));
@@ -36,8 +37,8 @@ export const SlowReplyHint: React.FC = () => {
   void memory; // read so the hint follows a change to the model's own result
   const [cause, setCause] = useState<SlowCause | null>(null);
   const slow = !busy && !!modelId && shouldSuggestTuning({ modelId, speed, tuned, dismissed });
-  // First time on this model: offer the speed test once, in a calmer voice than the slow-reply warning.
-  const firstTest = !busy && !!modelId && shouldOfferFirstTest({ modelId, speed, tuned, dismissed });
+  // The speed test tip (which times CPU, GPU and NPU) belongs to the advanced AI usage details. Normal chat shows no benchmark prompt.
+  const firstTest = showUsage && !busy && !!modelId && shouldOfferFirstTest({ modelId, speed, tuned, dismissed });
   const show = slow;
 
   useEffect(() => {
@@ -71,7 +72,7 @@ export const SlowReplyHint: React.FC = () => {
   return (
     <View style={styles.row} testID="slow-reply-hint">
       <Icon name="zap" size={11} color={colors.textMuted} />
-      <Text style={[styles.text, { color: colors.textMuted }]}>Replies are slow here ({speed!.decode.toFixed(1)} tok/s){cause ? `: ${cause.text}.` : '.'}</Text>
+      <Text style={[styles.text, { color: colors.textMuted }]}>Replies are slow here{showUsage ? ` (${speed!.decode.toFixed(1)} tok/s)` : ''}{cause ? `: ${cause.text}.` : '.'}</Text>
       {!!fix && (
         <TouchableOpacity onPress={() => { useAppStore.getState().updateSettings(fix.patch); setCause(null); }} accessibilityLabel={fix.label} testID="slow-reply-hint-fix">
           <Text style={[styles.text, { color: colors.primary }]}>{fix.label}</Text>

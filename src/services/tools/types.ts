@@ -49,7 +49,7 @@ export interface ToolCall {
   name: string;
   arguments: Record<string, any>;
   /** userMessage is the person's own message for this turn, used only to auto-allow a tool they clearly asked for. */
-  context?: { projectId?: string; conversationId?: string; userMessage?: string };
+  context?: { projectId?: string; conversationId?: string; userMessage?: string; taskId?: string };
   /** Aborted when the call times out or the turn is cancelled. Tools that do I/O stop on it, and nothing is written after it aborts. */
   signal?: AbortSignal;
   /** Set by the one-prompt batch for several tool calls in one reply: run this call once, or refuse it. */
@@ -60,6 +60,18 @@ export interface ToolCall {
  *  get an unambiguous signal — a failure or empty result is never mistaken for a
  *  successful one. */
 type ToolResultStatus = 'ok' | 'empty' | 'error';
+
+/** Outcome class from audit AG-012, kept separate from the tool's error category. */
+export type ToolOutcomeKind =
+  | 'tool_disabled'
+  | 'permission_denied'
+  | 'timed_out'
+  | 'not_found'
+  | 'failed'
+  | 'incomplete'
+  | 'verified'
+  | 'unverified'
+  | 'needs_user';
 
 /** Coarse failure cause, so the model/UI can tell "retry might help" (timeout/network)
  *  from "the call was wrong" (validation/not-found) from an internal bug. */
@@ -82,5 +94,9 @@ export interface ToolResult {
   errorCategory?: ToolErrorCategory;
   /** Derived/normalized by the loop (normalizeToolResult): ok | empty | error. */
   status?: ToolResultStatus;
+  /** Set when an independent check confirmed the change (for example a readback). */
+  verified?: boolean;
+  /** Outcome class set by the result contract or the tool loop. */
+  outcome?: ToolOutcomeKind;
   durationMs: number;
 }

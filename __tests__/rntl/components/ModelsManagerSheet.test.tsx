@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 jest.mock('../../../src/components/AppSheet', () => {
   const { View } = require('react-native');
@@ -13,8 +14,8 @@ jest.mock('../../../src/components/AppSheet', () => {
 jest.mock('../../../src/components/AnimatedPressable', () => {
   const { TouchableOpacity } = require('react-native');
   return {
-    AnimatedPressable: ({ children, onPress, testID, disabled }: any) => (
-      <TouchableOpacity testID={testID} onPress={onPress} disabled={disabled}>{children}</TouchableOpacity>
+    AnimatedPressable: ({ children, onPress, testID, disabled, style }: any) => (
+      <TouchableOpacity testID={testID} onPress={onPress} disabled={disabled} style={style}>{children}</TouchableOpacity>
     ),
   };
 });
@@ -34,9 +35,12 @@ const baseProps = {
 };
 
 describe('ModelsManagerSheet', () => {
-  it('renders a row per model type', () => {
+  it('renders a row per model type inside a scroll view', () => {
     const { getByTestId } = render(<ModelsManagerSheet {...baseProps} />);
+    expect(getByTestId('models-manager-scroll')).toBeTruthy();
     ['text', 'image', 'voice', 'speech'].forEach((t) => expect(getByTestId(`models-row-${t}`)).toBeTruthy());
+    const rowStyle = StyleSheet.flatten(getByTestId('models-row-text').props.style);
+    expect(rowStyle.minHeight).toBeGreaterThanOrEqual(48);
   });
 
   it('opens the picker for a tapped row', () => {

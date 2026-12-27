@@ -13,12 +13,21 @@ import { safeEndpointForLog } from './httpClientUtils';
 
 const KEYCHAIN_SERVICE = 'ai.offgridmobile.servers';
 
+/** Which remote servers are known to have a stored key, so skill gates can read readiness without waiting. */
+const serverKeyPresence = new Map<string, boolean>();
+
+/** True when the last keychain read or write confirmed a saved API key for this server. Unknown counts as false. */
+export function serverHasStoredApiKey(serverId: string): boolean {
+  return serverKeyPresence.get(serverId) === true;
+}
+
 // ---------------------------------------------------------------------------
 // Keychain helpers
 // ---------------------------------------------------------------------------
 
 export async function storeApiKeyImpl(serverId: string, apiKey: string): Promise<void> {
   try {
+    serverKeyPresence.set(serverId, apiKey.trim().length > 0);
     await Keychain.setGenericPassword(
       `server_${serverId}`,
       apiKey,
@@ -39,14 +48,17 @@ export async function getApiKeyImpl(serverId: string): Promise<string | null> {
     const credentials = await Keychain.getGenericPassword({
       service: `${KEYCHAIN_SERVICE}.${serverId}`,
     });
+    serverKeyPresence.set(serverId, !!(credentials && credentials.password));
     return credentials ? credentials.password : null;
   } catch (error) {
+    serverKeyPresence.set(serverId, false);
     logger.error('[RemoteServerManager] Failed to get API key:', error);
     return null;
   }
 }
 
 export async function removeApiKeyImpl(serverId: string): Promise<void> {
+  serverKeyPresence.set(serverId, false);
   try {
     await Keychain.resetGenericPassword({ service: `${KEYCHAIN_SERVICE}.${serverId}` });
     logger.log('[RemoteServerManager] API key removed for server:', serverId);

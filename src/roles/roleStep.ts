@@ -10,6 +10,7 @@ import type { Message } from '../types';
 import { classifyTool } from '../services/tools/toolPolicy';
 import { sharedOutcomeFromResult, sharedPermission } from '../services/shared';
 import { runRegisteredToolLoop } from '../services/toolLoopRegistry';
+import { releasePerCallApproval, requirePerCallApproval } from '../services/tools/runAuthorization';
 import { activateChatJob, clearActiveJobFor } from '../execution/chatExecution';
 import { getActiveRoleJobId } from './roleJobContext';
 import type { ToolResult } from '../services/tools/types';
@@ -111,6 +112,8 @@ export function makeStepExecutor(deps: StepExecutorDeps = {}): StepExecutor {
     const action = isActionRole(profile);
     const chat = useChatStore.getState();
     const conversationId = chat.createConversation('role', 'Role step', undefined, true);
+    // An action step must ask the person for every changing tool, even when the task text says "save" (S1-02).
+    if (action) requirePerCallApproval(conversationId);
     // Tool calls in this step are recorded in the role's shared ledger job (audit A01).
     const ledgerJobId = getActiveRoleJobId();
     if (ledgerJobId) activateChatJob(conversationId, ledgerJobId);
@@ -153,6 +156,7 @@ export function makeStepExecutor(deps: StepExecutorDeps = {}): StepExecutor {
         onFinalResponse: (content: string) => { seen.answer = content.trim(); },
       });
     } finally {
+      releasePerCallApproval(conversationId);
       if (ledgerJobId) clearActiveJobFor(conversationId);
       chat.deleteConversation(conversationId);
     }

@@ -4,7 +4,7 @@ import { createImageModelsStyles } from './imageStyles';
 
 const createBaseStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   flex1: { flex: 1 },
-  backButton: { padding: 4, marginRight: 8 },
+  backButton: { width: 48, height: 48, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 4 },
   searchContainerNoPadding: { paddingHorizontal: 0 },
   container: { flex: 1, backgroundColor: colors.background },
   header: {
@@ -20,7 +20,7 @@ const createBaseStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     zIndex: 1,
   },
   title: { ...TYPOGRAPHY.h2, color: colors.text, flex: 1 },
-  downloadManagerButton: { padding: 8, position: 'relative' as const },
+  downloadManagerButton: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const, padding: 8, position: 'relative' as const },
   downloadBadge: {
     position: 'absolute' as const,
     top: 2,
@@ -42,7 +42,7 @@ const createBaseStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     borderBottomColor: colors.border,
     marginBottom: 12,
   },
-  tabItem: { paddingVertical: 10, alignItems: 'center' as const },
+  tabItem: { minHeight: 48, paddingVertical: 8, alignItems: 'center' as const, justifyContent: 'center' as const },
   tabText: { ...TYPOGRAPHY.body, color: colors.textMuted },
   tabTextActive: { color: colors.text, fontWeight: '400' as const },
   tabIndicator: {
@@ -63,6 +63,7 @@ const createBaseStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   searchInput: {
     ...TYPOGRAPHY.body,
     flex: 1,
+    minHeight: 48,
     backgroundColor: colors.surface,
     borderRadius: 12,
     paddingHorizontal: 16,
@@ -73,6 +74,7 @@ const createBaseStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
+    minHeight: 48,
     gap: 10,
     marginHorizontal: 16,
     marginTop: 12,
@@ -139,6 +141,8 @@ const createFilterStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   filterPill: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    minHeight: 48,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
     borderRadius: 20,
@@ -160,13 +164,15 @@ const createFilterStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     paddingHorizontal: 4,
   },
   filterCountText: { ...TYPOGRAPHY.labelSmall, color: colors.background, fontWeight: '400' as const },
-  clearFiltersButton: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
+  clearFiltersButton: { minHeight: 48, justifyContent: 'center' as const, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
   clearFiltersText: { ...TYPOGRAPHY.bodySmall, color: colors.error },
   filterExpandedContent: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
   filterChipWrap: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 },
   filterChip: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    minHeight: 48,
     gap: 4,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
@@ -178,7 +184,7 @@ const createFilterStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   filterChipActive: { backgroundColor: `${colors.primary}25`, borderColor: colors.primary },
   filterChipText: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
   filterChipTextActive: { color: colors.primary },
-  filterToggle: { padding: 12, borderRadius: 12, backgroundColor: colors.surface },
+  filterToggle: { width: 48, height: 48, alignItems: 'center' as const, justifyContent: 'center' as const, borderRadius: 12, backgroundColor: colors.surface },
   filterToggleActive: { backgroundColor: `${colors.primary}15` },
   filterDot: {
     position: 'absolute' as const,

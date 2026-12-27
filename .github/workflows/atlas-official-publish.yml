@@ -42,7 +42,7 @@ jobs:
             echo "::error::APK build came from an unexpected commit"
             exit 1
           fi
-          for check in "Reconciled feature contract gate" "TypeScript gate" "Source lint gate" "Core regression gate" "Require permanent release-signing keystore" "Build release APK" "Verify release native runtime" "Run actions/upload-artifact@v4"; do
+          for check in "Reconciled feature contract gate" "TypeScript gate" "Source lint gate" "Core regression gate" "Require permanent release-signing keystore" "Build release APK" "Verify release native runtime" "Generate and verify build provenance manifest" "Upload APK provenance manifest" "Run actions/upload-artifact@v4"; do
             result="$(gh run view "$SIGNED_BUILD_RUN" -R "$GITHUB_REPOSITORY" --json jobs --jq ".jobs[].steps[] | select(.name == \"$check\") | .conclusion")"
             if [ "$result" != "success" ]; then
               echo "::error::Required APK gate failed or is missing: $check"
@@ -76,6 +76,14 @@ jobs:
           fi
           unzip -t "${apks[0]}" >/dev/null
           sha256sum "${apks[0]}"
+      - name: Download and verify APK provenance manifest
+        run: |
+          set -euo pipefail
+          mkdir -p provenance
+          gh run download "$SIGNED_BUILD_RUN" -R "$GITHUB_REPOSITORY" --name atlas-provenance-android --dir provenance
+          test -f provenance/provenance-manifest.json
+          node scripts/release/provenance-manifest.cjs --verify provenance/provenance-manifest.json \
+            --artifacts-dir official-apk --expect-commit "$RELEASE_COMMIT"
       - name: Publish Atlas official release, not prerelease
         run: |
           set -euo pipefail
@@ -85,6 +93,7 @@ jobs:
           done
           test -f release-manifest.json
           test -f release-notes.md
-          gh release upload "$RELEASE_TAG" official-apk/*.apk release-manifest.json release-notes.md -R "$GITHUB_REPOSITORY" --clobber
+          test -f provenance/provenance-manifest.json
+          gh release upload "$RELEASE_TAG" official-apk/*.apk release-manifest.json release-notes.md provenance/provenance-manifest.json -R "$GITHUB_REPOSITORY" --clobber
           gh release edit "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --notes-file release-notes.md --draft=false --latest
           gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json name,url,isDraft,isPrerelease,assets

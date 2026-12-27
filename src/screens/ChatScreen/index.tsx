@@ -3,8 +3,6 @@ import { isBranchableText } from '../../services/chatBranchPolicy';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOfflineSendQueue } from '../../services/chat/offlineSendQueue';
 import { useChatStore } from '../../stores';
-import { useAgentStore } from '../../stores/agentStore';
-import { currentTarget } from '../../platform/featureSupport';
 import { logIgnored } from '../../utils/logIgnored';
 import { useWideLayout } from '../../hooks/useWideLayout';
 import { isProtectedProjectUnlocked } from '../../stores/protectedProjectStorage';
@@ -33,8 +31,11 @@ import { isMessageLook, lookBackground } from '../../theme/messageLooks';
 import { createStyles } from './styles';
 import { useChatScreen } from './useChatScreen';
 import { LongRunActivity } from '../../longrun/LongRunActivity';
+import { LongRunEntryCard } from '../../longrun/LongRunEntryCard';
 import { useLongRuns } from '../../longrun/store';
 import { MessageRenderer } from './MessageRenderer';
+import { WorkDetailsGroup } from './WorkDetailsGroup';
+import { isWorkGroupItem } from './workDetails';
 import { shellyVariantFor } from '../../assistant/ShellyArt';
 import { useChatBranchActions } from './useChatBranchActions';
 import { BranchComparisonSheet } from './BranchComparisonSheet';
@@ -64,6 +65,8 @@ import { confirmRewind } from './rewindMessage';
 import { SIZES } from '../../design/tokens';
 import { SPACING } from '../../constants';
 import { WorkIndicator } from '../../workcenter/WorkIndicator';
+import { WorkPermitBar } from '../../workcenter/ApprovalsPanel';
+import { useVisualNovelStore } from '../../visualNovel/store';
 
 function countConversationImages(conv: Conversation | undefined): number {
   return (conv?.messages || []).reduce((n: number, m: Message) =>
@@ -76,6 +79,8 @@ export const ChatScreen: React.FC = () => {
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const chat = useChatScreen();
+  const visualNovelChat = useVisualNovelStore((s) => s.chatPresentation);
+  const setVisualNovelChat = useVisualNovelStore((s) => s.setChatPresentation);
   // Leaving an empty chat deletes it: an empty chat is never left behind in the chat list.
   useFocusEffect(useCallback(() => () => {
     const store = useChatStore.getState();
@@ -93,19 +98,6 @@ export const ChatScreen: React.FC = () => {
   const [matchIndex, setMatchIndex] = useState(0);
   const route = useRoute();
   const findFromRoute = (route.params as { find?: string } | undefined)?.find;
-  // One-tap fresh chat while reading an open conversation. Hidden on Windows, where the tab bar already has New.
-  const showNewChatFab = !!chat.activeConversationId && currentTarget() !== 'windows';
-  const startNewChat = useCallback(() => {
-    useAgentStore.getState().setActiveAgent(null);
-    useChatStore.getState().setActiveConversation(null);
-    if (route.key?.startsWith('pane-')) {
-      const { useWorkspace } = require('../../tablet/workspaceStore') as typeof import('../../tablet/workspaceStore');
-      useWorkspace.getState().setChat({});
-      return;
-    }
-    const nav = chat.navigation as unknown as { navigate?: (name: string, params?: object) => void };
-    nav.navigate?.('Chat', {});
-  }, [chat.navigation, route.key]);
   // A different chat starts at the newest message, with no old find bar or scroll button; a find request still opens the bar.
   const findChatIdRef = useRef(chat.activeConversationId);
   useEffect(() => {
@@ -194,7 +186,8 @@ export const ChatScreen: React.FC = () => {
     ? formatRemoteRuntimeStatus(chat.activeModelName)
     : formatTextRuntimeStatus(localRuntimeInfo);
   const activeSpeed = useSpeedStats((s) => chat.activeModelInfo?.modelId ? s.byModel[chat.activeModelInfo.modelId]?.decode : undefined);
-  const textRuntimeDetail = activeSpeed && activeSpeed > 0
+  // Speed numbers belong to the advanced AI usage details; normal chat shows only the model state.
+  const textRuntimeDetail = chat.settings.showGenerationDetails && activeSpeed && activeSpeed > 0
     ? `${textRuntime.detail} · typical ${activeSpeed.toFixed(1)} tok/s (${speedHealthLabel(activeSpeed)})`
     : textRuntime.detail;
 
@@ -321,7 +314,8 @@ export const ChatScreen: React.FC = () => {
   React.useEffect(() => {
     const event = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const sub = Keyboard.addListener(event, () => {
-      flatListRef.current?.scrollToEnd({ animated: true });
+      // Keep the newest message in view on keyboard open, but never pull down someone reading older messages.
+      if (isNearBottomRef.current) flatListRef.current?.scrollToEnd({ animated: true });
     });
     return () => sub.remove();
   }, []);
@@ -380,13 +374,15 @@ export const ChatScreen: React.FC = () => {
     chat.setShowScrollToBottom(!isNearBottomRef.current);
   };
 
+  const isCodingChat = chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder';
+  const showLongRunEntry = !!chat.activeConversation && (!!chat.activeConversation.agentMode || isCodingChat);
   const shellyVariant = shellyVariantFor({
-    isCoding: chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder',
+    isCoding: isCodingChat,
     research: chat.researchMode,
     agentId: chat.activeConversation?.agentId,
   });
 
-  const renderItem = ({ item, index }: { item: any; index: number }) => (
+  const renderMessage = (item: any, index: number) => (
     <MessageRenderer
       conversationId={chat.activeConversation?.id}
       shellyVariant={shellyVariant}
@@ -414,6 +410,19 @@ export const ChatScreen: React.FC = () => {
     />
   );
 
+  const renderItem = ({ item, index }: { item: any; index: number }) => {
+    if (isWorkGroupItem(item)) {
+      return (
+        <WorkDetailsGroup item={item} defaultExpanded={!!chat.settings.showGenerationDetails}>
+          {item.messages.map((message, childIndex) => (
+            <React.Fragment key={message.id}>{renderMessage(message, childIndex)}</React.Fragment>
+          ))}
+        </WorkDetailsGroup>
+      );
+    }
+    return renderMessage(item, index);
+  };
+
   const imageCount = countConversationImages(chat.activeConversation);
 
   // Bottom safe-area is applied on the input footer (ChatMessageArea), not here
@@ -439,6 +448,9 @@ export const ChatScreen: React.FC = () => {
           modelRuntimeState={textRuntime.state}
           onToggleAgentMode={chat.activeConversation ? () => { const conv = chat.activeConversation; if (conv) useChatStore.getState().setConversationAgentMode(conv.id, !conv.agentMode); } : undefined}
           onOpenLongTasks={chat.activeConversation ? () => setLongTasksOpen(true) : undefined}
+          visualNovelChat={visualNovelChat}
+          onToggleVisualNovelChat={chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder'
+            ? undefined : () => setVisualNovelChat(!visualNovelChat)}
         />
         <WorkIndicator
           testID="chat-work-indicator"
@@ -448,7 +460,14 @@ export const ChatScreen: React.FC = () => {
         <OfflineNote mode="status" />
         <OfflineBanner />
         {longRun && <LongRunActivity job={longRun} compact />}
-        {chat.activeConversation?.agentMode && <AgentComputerCard />}
+        {showLongRunEntry && (
+          <LongRunEntryCard
+            mode={chat.activeConversation?.agentMode ? 'agent' : 'code'}
+            starter={lastUserMessageText(chat.activeConversation)}
+          />
+        )}
+        {chat.activeConversation?.agentMode && <AgentComputerCard text={lastUserMessageText(chat.activeConversation)} />}
+        {chat.activeConversation?.agentMode && <View style={{ marginHorizontal: SPACING.lg }}><WorkPermitBar /></View>}
         {chat.activeConversation?.agentMode && <LongTasksPanel compact starter={lastUserMessageText(chat.activeConversation)} />}
         </View>
         <ModelsManagerSheet
@@ -496,8 +515,6 @@ export const ChatScreen: React.FC = () => {
           handleScroll={handleScroll}
           renderItem={renderItem}
           chatSpotlight={chatSpotlight}
-          showNewChatFab={showNewChatFab}
-          onNewChat={startNewChat}
         />
         </View>
         </TabletDocumentPane>

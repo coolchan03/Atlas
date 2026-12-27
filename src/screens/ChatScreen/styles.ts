@@ -1,5 +1,6 @@
 import type { ThemeColors, ThemeShadows } from '../../theme';
 import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../../constants';
+import { SIZES } from '../../design/tokens';
 import { createImageStyles } from './stylesImage';
 
 const createLayoutStyles = (colors: ThemeColors) => ({
@@ -24,7 +25,7 @@ const createHeaderStyles = (colors: ThemeColors) => ({
     justifyContent: 'space-between' as const,
     gap: SPACING.md,
   },
-  backButton: { width: 40, height: 40, alignItems: 'center' as const, justifyContent: 'center' as const },
+  backButton: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerLeft: { flex: 1, minWidth: 0 },
   headerTitle: { ...TYPOGRAPHY.h2, color: colors.text, includeFontPadding: false as const },
   headerSubtitleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, overflow: 'hidden' as const },
@@ -35,7 +36,7 @@ const createHeaderStyles = (colors: ThemeColors) => ({
   modelSelector: { flexDirection: 'row' as const, alignItems: 'center' as const, flexShrink: 1, overflow: 'hidden' as const },
   remoteIcon: { marginRight: 4 },
   modelSelectorArrow: { ...TYPOGRAPHY.meta, color: colors.textMuted, marginLeft: SPACING.xs },
-  modeToggleWrap: { width: 40, height: 40, alignItems: 'center' as const, justifyContent: 'center' as const },
+  modeToggleWrap: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   headerImageBadge: {
     width: 18,
     height: 18,
@@ -51,11 +52,11 @@ const createHeaderStyles = (colors: ThemeColors) => ({
     justifyContent: 'center' as const,
     flexShrink: 0,
     gap: 6,
-    minHeight: 40,
+    minHeight: SIZES.touchTarget,
   },
   iconButton: {
-    width: 40,
-    height: 40,
+    width: SIZES.touchTarget,
+    height: SIZES.touchTarget,
     borderRadius: 10,
     backgroundColor: colors.surface,
     alignItems: 'center' as const,
@@ -74,9 +75,9 @@ const createScrollStyles = (colors: ThemeColors) => ({
     zIndex: 10,
   },
   scrollToBottomButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: SIZES.touchTarget,
+    height: SIZES.touchTarget,
+    borderRadius: SIZES.touchTarget / 2,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -104,6 +105,7 @@ const createEmptyChatStyles = (colors: ThemeColors) => ({
   projectHint: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    minHeight: SIZES.touchTarget,
     backgroundColor: colors.surface,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
@@ -123,7 +125,7 @@ const createEmptyChatStyles = (colors: ThemeColors) => ({
   projectHintText: { ...TYPOGRAPHY.h3, color: colors.primary, fontWeight: '400' as const },
   privacyText: { ...TYPOGRAPHY.h3, color: colors.textMuted, textAlign: 'center' as const, maxWidth: 300 },
   tryAskRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'center' as const, gap: SPACING.sm, marginTop: SPACING.lg },
-  tryAskChip: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, backgroundColor: colors.surface },
+  tryAskChip: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget, justifyContent: 'center' as const, backgroundColor: colors.surface },
   tryAskText: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
 });
 
@@ -149,12 +151,14 @@ const createStateScreenStyles = (colors: ThemeColors) => ({
   noModelText: { ...TYPOGRAPHY.body, color: colors.textSecondary, textAlign: 'center' as const },
   selectModelButton: {
     marginTop: SPACING.xl,
+    minHeight: SIZES.touchTarget,
     backgroundColor: 'transparent',
     borderWidth: 1,
     borderColor: colors.primary,
     paddingHorizontal: SPACING.xl,
     paddingVertical: SPACING.md,
     borderRadius: 8,
+    justifyContent: 'center' as const,
   },
   selectModelButtonText: { ...TYPOGRAPHY.body, color: colors.primary },
 });
@@ -163,6 +167,7 @@ const createIndicatorStyles = (colors: ThemeColors) => ({
   classifyingBar: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    minHeight: SIZES.touchTarget,
     gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -174,6 +179,7 @@ const createIndicatorStyles = (colors: ThemeColors) => ({
   pendingSettingsBar: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    minHeight: SIZES.touchTarget,
     gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -218,9 +224,9 @@ const createIndicatorStyles = (colors: ThemeColors) => ({
   imageProgressSteps: { ...TYPOGRAPHY.bodySmall, fontWeight: '400' as const, color: colors.primary, marginRight: SPACING.sm },
   imagePreview: { width: 100, height: 100, borderRadius: 8, marginRight: 12, backgroundColor: colors.surfaceLight },
   imageStopButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: SIZES.touchTarget,
+    height: SIZES.touchTarget,
+    borderRadius: SIZES.touchTarget / 2,
     backgroundColor: `${colors.error}20`,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,

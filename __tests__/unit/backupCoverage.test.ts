@@ -3,6 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import { RESTORABLE_STORE_KEYS, NOT_BACKED_UP } from '../../src/atlasTools/backupKeys';
 import { persistedStoreKeys } from '../../src/atlasTools/storeRegistry';
+import { keyInBackupScope } from '../../src/atlasTools/backupScopes';
+import { describeBackup } from '../../src/atlasTools/backupSummary';
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -25,4 +27,18 @@ it('every backed-up store can be loaded into the running app after a restore', (
   const registry = new Set(persistedStoreKeys());
   const own = new Set(['local-llm-chat-storage', 'local-llm-project-storage']);
   expect([...RESTORABLE_STORE_KEYS].filter((k) => !registry.has(k) && !own.has(k))).toEqual([]);
+});
+
+it('never backs up or restores machine-specific writable roots', () => {
+  const roots = JSON.stringify({ state: { rootsByScope: { default: ['C:/Users/Sam/Projects'] } }, version: 0 });
+  expect(RESTORABLE_STORE_KEYS.has('atlas-writable-roots')).toBe(false);
+  expect(NOT_BACKED_UP['atlas-writable-roots']).toMatch(/writable|paths/i);
+  expect(keyInBackupScope('atlas-writable-roots')).toBe(false);
+  for (const scope of ['preferences', 'prompts', 'personal'] as const) {
+    expect(keyInBackupScope('atlas-writable-roots', scope)).toBe(false);
+  }
+  const report = describeBackup({ version: 2, items: { 'atlas-writable-roots': roots } });
+  expect(report.skipped).toContain('atlas-writable-roots');
+  expect(report.restorable).toBe(0);
+  expect(report.problems).toContain('Nothing in this file can be restored.');
 });

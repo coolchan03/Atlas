@@ -36,4 +36,11 @@ describe('AboutScreen — Atlantis identity', () => {
     fireEvent.press(getByText('Open Source'));
     expect(openURL).toHaveBeenCalledWith('https://github.com/coolchan03/Atlas');
   });
+
+  it('says plainly when the build is an unstamped development placeholder', () => {
+    const { getByTestId, getByText } = render(<AboutScreen />);
+    expect(getByTestId('about-build-stamp')).toBeTruthy();
+    expect(getByText(/This is a development or placeholder build/)).toBeTruthy();
+    expect(getByText(/Source commit: not recorded in this build/)).toBeTruthy();
+  });
 });

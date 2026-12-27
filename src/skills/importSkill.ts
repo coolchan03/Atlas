@@ -5,6 +5,7 @@ import { pick, types } from '@react-native-documents/picker';
 import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
 import { limitResources, parseSkill, SkillFormatError, type ParsedSkill, type SkillResource } from './parseSkill';
 import { analyzeSkillCapability, defaultSkillRuntime, type SkillCapability, type SkillRuntime } from './skillCapabilities';
+import { skillActivationCheck } from './skillGate';
 
 /** A skill is instructions: anything bigger than this is not one. */
 const MAX_BYTES = 200 * 1024;
@@ -73,15 +74,18 @@ export interface SkillImportReadiness {
  */
 export function skillImportReadiness(skill: ParsedSkill, runtime: SkillRuntime = defaultSkillRuntime()): SkillImportReadiness {
   const capability = analyzeSkillCapability(skill, runtime);
+  const gate = skillActivationCheck(skill, runtime);
+  const blocked = capability.blocked || !gate.allowed;
   const notes = [
     'Imported SKILL.md text is instructions only. Atlantis does not install or run scripts, programs or MCP servers named in it.',
     capability.explanation,
   ];
-  if (capability.blocked) notes.push('This skill is blocked until the missing dependency is available.');
+  if (!gate.allowed) notes.push(gate.reason);
+  if (blocked) notes.push('This skill stays off until its missing requirement is available.');
   return {
     skill: skill.name,
     label: capability.label,
-    blocked: capability.blocked,
+    blocked,
     instructionOnly: capability.instructionOnly,
     capability,
     notes,

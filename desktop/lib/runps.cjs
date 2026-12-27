@@ -14,8 +14,9 @@ function encode(script) {
 }
 
 /** Runs `script` with `input` readable as `$env:ATLAS_ARG | ConvertFrom-Json`. Resolves { code, out, err }. */
-function runPs(script, input = {}, { timeoutMs = 20000, spawnFn = spawn } = {}) {
+function runPs(script, input = {}, { timeoutMs = 20000, spawnFn = spawn, signal } = {}) {
   if (process.platform !== 'win32' && spawnFn === spawn) return Promise.resolve({ code: -1, out: '', err: 'This only works in the Windows app.' });
+  if (signal && signal.aborted) return Promise.resolve({ code: -1, out: '', err: 'The action was cancelled.' });
   return new Promise((resolve) => {
     const env = { ...process.env, ATLAS_ARG: JSON.stringify(input ?? {}) };
     const child = spawnFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encode(script)], { env, windowsHide: true });
@@ -27,9 +28,19 @@ function runPs(script, input = {}, { timeoutMs = 20000, spawnFn = spawn } = {}) 
     };
     child.stdout.on('data', add('out'));
     child.stderr.on('data', add('err'));
+    const finish = (value) => {
+      clearTimeout(timer);
+      if (signal) { try { signal.removeEventListener('abort', onAbort); } catch { /* already gone */ } }
+      resolve(value);
+    };
+    const onAbort = () => {
+      try { child.kill(); } catch { /* gone */ }
+      finish({ code: -1, out, err: err || 'The action was cancelled.' });
+    };
     const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, timeoutMs);
-    child.on('error', (e) => { clearTimeout(timer); resolve({ code: -1, out, err: String(e && e.message || e) }); });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code: code ?? -1, out, err }); });
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    child.on('error', (e) => finish({ code: -1, out, err: String(e && e.message || e) }));
+    child.on('close', (code) => finish({ code: code ?? -1, out, err }));
   });
 }
 

@@ -1,0 +1,19 @@
+CC0 test clips for offline song recognition
+===========================================
+
+These WAV excerpts are test fixtures. They are excerpts from CC0 1.0 Universal recordings downloaded
+from nullrights.com on 2026-12-25. Each download response carried the header `x-license: CC0-1.0`,
+and each track page states "Dedicated to the public domain under CC0 1.0 Universal".
+
+- music-box-6-18s-4s.wav: 4 seconds at 18s from "Music Box 6" by HoliznaCC0 (album "Simple Music Box").
+  Source: https://nullrights.com/track/8z9036oece
+- bad-guys-hq-25s-4s.wav: 4 seconds at 25s from "Bad Guys HQ" by Komiku.
+  Source: https://nullrights.com/track/tl0fnbphmc
+- unknown-river-spirit-2s-4s.wav: 4 seconds at 2s from "River Spirit" by HoliznaCC0. This track is
+  not in the bundled catalog; the test uses it as an unrelated song that must not match.
+  Source: https://nullrights.com/track/t0focyli53
+
+License: CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Attribution is not required. No endorsement by the artists is implied.

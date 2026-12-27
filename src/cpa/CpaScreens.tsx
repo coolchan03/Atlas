@@ -48,15 +48,15 @@ function useExamStatus(code: ExamCode) {
 }
 
 /** The four exams, set up with one tap, each with its own documents, questions and checklist. */
-export const CpaPrepScreen: React.FC = () => {
+export const CpaPrepScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
   const exams = useCpa((s) => s.exams);
   const ready = CORE_CPA_CODES.every((c) => exams[c]);
   useEffect(() => { stampExamScope(); gatherCpaProjects(); }, []); // older questions get their exam code (additive, nothing moves)
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
-      <ScreenHeader title="Professional exam prep" />
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
+      {!embedded && <ScreenHeader title="Professional exam prep" />}
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>Your FAR, AUD and REG textbooks, question banks and practice never mix: every exam keeps its own questions and scores, with no project needed. Each has a checklist of topics that shows whether you actually understand them, from how you answer questions, not just from ticking a box.</Text>
         {!ready && <Button title="Set up FAR, AUD and REG" onPress={() => { setupAllCpaExams(); }} testID="cpa-setup" />}

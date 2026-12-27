@@ -20,8 +20,9 @@ import { openLibraryItem, useToolsLibrary } from './useToolsLibrary';
 import { useHiddenTools } from './hiddenTools';
 
 const KIND_NOTES: Partial<Record<LibraryFilter, string>> = {
-  background: 'Tools the model can use inside a chat. Tap one to start a chat with that tool added for the chat only.',
-  skill: 'Step-by-step instructions an agent follows when a chat needs them. Tap one to manage skills.',
+  'mini-app': 'Mini apps and utilities you open and use yourself. Tap one to open it.',
+  background: 'Tools the model can use in a chat, such as web search or a calculator. Tap one to start a chat with that tool added for this chat only.',
+  skill: 'Skills change how the model thinks and writes. They add no new abilities. Tap one to manage skills.',
   agent: 'Someone to talk to, each with its own tools. Tap one to open the agent directory.',
 };
 
@@ -58,7 +59,7 @@ export const ToolsLibraryScreen: React.FC<{ phoneTab?: boolean }> = ({ phoneTab 
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={phoneTab ? [] : ['top']}>
-      {!phoneTab && <ScreenHeader title="Tools" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />}
+      {!phoneTab && <ScreenHeader title="Tools library" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="tools-library">
         <TextInput testID="tools-search" value={query} onChangeText={setQuery} placeholder="Search tools, apps, skills and agents"
           placeholderTextColor={colors.textMuted} accessibilityLabel="Search tools"
@@ -89,7 +90,7 @@ export const ToolsLibraryScreen: React.FC<{ phoneTab?: boolean }> = ({ phoneTab 
             ) : null}
             {hiddenItems.length ? (
               <Fold title={`Hidden tools (${hiddenItems.length})`} testID="tools-hidden">
-                <Text style={[styles.note, { color: colors.textSecondary }]}>Tools you hid. Tap the eye to show one in the list again.</Text>
+                <Text style={[styles.note, { color: colors.textSecondary }]}>Tools hidden from the main list. Game sheets and dice stay here unless you show them; the Game Master can still use them in chat. Tap the eye to show a tool again.</Text>
                 <View style={styles.group} testID="tools-hidden-list">
                   <View style={styles.grid}>{hiddenItems.map((item) => row(item, true))}</View>
                 </View>

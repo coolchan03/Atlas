@@ -11,23 +11,44 @@ import * as Keychain from 'react-native-keychain';
  */
 export type SearchProvider = 'meta' | 'local' | 'brave' | 'duckduckgo' | 'searxng' | 'exa' | 'parallel' | 'tavily';
 
-export const PROVIDERS: { id: SearchProvider; name: string; needs: 'none' | 'url' | 'key'; note: string }[] = [
+export interface SearchProviderInfo {
+  id: SearchProvider;
+  name: string;
+  needs: 'none' | 'url' | 'key';
+  note: string;
+  /** Page where the person can make the API key. Only keyed providers have one. */
+  keyUrl?: string;
+  keyLabel?: string;
+}
+
+export const PROVIDERS: SearchProviderInfo[] = [
   { id: 'meta', name: 'Built-in metasearch', needs: 'none', note: 'Like SearXNG, but inside the app: asks Bing, Google News, DuckDuckGo, Brave, Mojeek and Wikipedia at the same time and merges the results. No server, no key.' },
   { id: 'local', name: 'Local SearXNG', needs: 'none', note: 'SearXNG running on this PC (Windows app). Set it up once below; Atlantis starts it when you search and uses the built-in metasearch when it is off.' },
   { id: 'searxng', name: 'SearXNG server', needs: 'url', note: 'Your own or a public SearXNG server. JSON output must be enabled on the server (search.formats: json).' },
   { id: 'duckduckgo', name: 'DuckDuckGo', needs: 'none', note: 'Free, no key.' },
   { id: 'brave', name: 'Brave (web page)', needs: 'none', note: 'Free, no key. The original built-in search.' },
-  { id: 'exa', name: 'Exa (AI search)', needs: 'key', note: 'API key from dashboard.exa.ai. Returns page text, good for AI answers.' },
-  { id: 'parallel', name: 'Parallel (AI search)', needs: 'key', note: 'API key from platform.parallel.ai. Returns relevant excerpts.' },
-  { id: 'tavily', name: 'Tavily (AI search)', needs: 'key', note: 'API key from app.tavily.com.' },
+  { id: 'exa', name: 'Exa (AI search)', needs: 'key', note: 'Returns page text, good for AI answers.', keyUrl: 'https://dashboard.exa.ai', keyLabel: 'Get Exa API key' },
+  { id: 'parallel', name: 'Parallel (AI search)', needs: 'key', note: 'Returns relevant excerpts.', keyUrl: 'https://platform.parallel.ai', keyLabel: 'Get Parallel API key' },
+  { id: 'tavily', name: 'Tavily (AI search)', needs: 'key', note: 'Returns page content from the Tavily search API.', keyUrl: 'https://app.tavily.com', keyLabel: 'Get Tavily API key' },
 ];
+
+/** True when the provider can only run with an API key. */
+export function searchProviderNeedsKey(provider: SearchProvider): boolean {
+  return PROVIDERS.some((item) => item.id === provider && item.needs === 'key');
+}
+
+/** True when the provider is free or its key is saved. */
+export function searchProviderReady(provider: SearchProvider, keys: Partial<Record<SearchProvider, string>> = useSearchSettings.getState().keys): boolean {
+  return !searchProviderNeedsKey(provider) || !!keys[provider]?.trim();
+}
 
 interface SearchSettings {
   provider: SearchProvider;
   searxngUrl: string;
   keys: Partial<Record<SearchProvider, string>>;
   results: number;
-  setProvider: (p: SearchProvider) => void;
+  /** Chooses a provider. Returns false when a keyed provider has no key yet. */
+  setProvider: (p: SearchProvider) => boolean;
   setSearxngUrl: (u: string) => void;
   setKey: (p: SearchProvider, k: string) => void;
   loadSecureKeys: () => Promise<void>;
@@ -41,11 +62,20 @@ export const useSearchSettings = create<SearchSettings>()(
       searxngUrl: '',
       keys: {},
       results: 5,
-      setProvider: (provider) => set({ provider }),
+      setProvider: (provider) => {
+        if (!PROVIDERS.some((item) => item.id === provider)) return false;
+        if (!searchProviderReady(provider)) return false;
+        set({ provider });
+        return true;
+      },
       setSearxngUrl: (searxngUrl) => set({ searxngUrl: searxngUrl.trim().replace(/\/+$/, '') }),
       setKey: (p, k) => {
         const value = k.trim();
-        set((s) => ({ keys: { ...s.keys, [p]: value } }));
+        set((s) => ({
+          keys: { ...s.keys, [p]: value },
+          // Clearing the key of the chosen provider turns it off and returns to the free built-in search.
+          provider: s.provider === p && !value ? 'meta' : s.provider,
+        }));
         const service = `ai.offgridmobile.search.${p}`;
         const operation = value
           ? Keychain.setGenericPassword(p, value, { service, accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED })
@@ -66,7 +96,9 @@ export const useSearchSettings = create<SearchSettings>()(
             }
           } catch (_error) { /* Avoid losing existing credentials if Keychain is unavailable. */ logIgnored('webSearchProviders.ts line 65')(_error); }
         }
-        useSearchSettings.setState({ keys: { ...current, ...restored } });
+        const keys = { ...current, ...restored };
+        const selected = useSearchSettings.getState().provider;
+        useSearchSettings.setState({ keys, ...(searchProviderReady(selected, keys) ? {} : { provider: 'meta' as SearchProvider }) });
       },
       setResults: (results) => set({ results }),
     }),
@@ -279,17 +311,24 @@ const RUNNERS: Partial<Record<SearchProvider, (q: string, n: number) => Promise<
  * then to the built-in Brave page search (`braveFallback`).
  */
 export async function searchWeb(q: string, braveFallback: (q: string) => Promise<WebResult[]>): Promise<{ results: WebResult[]; provider: string; notes: string[] }> {
-  const { provider, results: n } = useSearchSettings.getState();
+  const { provider, results: n, keys } = useSearchSettings.getState();
+  const notes: string[] = [];
+  // A keyed provider cannot run without its key. Never call it; use the free built-in search and say why.
+  const keyMissing = searchProviderNeedsKey(provider) && !searchProviderReady(provider, keys);
+  const chosen: SearchProvider = keyMissing ? 'meta' : provider;
+  if (keyMissing) {
+    const item = PROVIDERS.find((entry) => entry.id === provider);
+    notes.push(`${item?.name ?? provider}: no ${item?.keyLabel?.replace(/^Get /, '').replace(/ API key$/, '') || 'API'} key saved, so Atlantis used Built-in metasearch instead.`);
+  }
   // Privacy: a provider you chose on purpose (your own SearXNG, or a keyed AI search) never silently
   // hands the query to someone else. The free public engines back each other up.
   const order: SearchProvider[] = (
-    provider === 'meta' ? ['meta']
-      : provider === 'local' ? ['local', 'meta'] // both stay on engines the person already chose: SearXNG's own, then the same kind inside the app
-      : provider === 'duckduckgo' ? ['duckduckgo', 'brave', 'meta']
-        : provider === 'brave' ? ['brave', 'duckduckgo', 'meta']
-          : [provider]
+    chosen === 'meta' ? ['meta']
+      : chosen === 'local' ? ['local', 'meta'] // both stay on engines the person already chose: SearXNG's own, then the same kind inside the app
+      : chosen === 'duckduckgo' ? ['duckduckgo', 'brave', 'meta']
+        : chosen === 'brave' ? ['brave', 'duckduckgo', 'meta']
+          : [chosen]
   ) as SearchProvider[];
-  const notes: string[] = [];
   for (const p of order) {
     try {
       const res = p === 'brave' ? await braveFallback(q) : p === 'meta' ? await meta(q, n, braveFallback) : await RUNNERS[p]!(q, n);
@@ -299,5 +338,5 @@ export async function searchWeb(q: string, braveFallback: (q: string) => Promise
       notes.push(`${p}: ${String(e?.message || e).slice(0, 80)}`);
     }
   }
-  return { results: [], provider: provider, notes };
+  return { results: [], provider: chosen, notes };
 }

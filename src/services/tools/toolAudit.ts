@@ -49,10 +49,12 @@ export interface ToolAuditEntry {
   verification?: ToolAuditVerification;
   /** One line that explains the verification value. */
   verificationNote?: string;
+  /** Task id of the active per-run authorization that covered this call, when one did. */
+  taskId?: string;
 }
 
 export type ToolAuditDetails = Pick<ToolAuditEntry,
-  'proposedAction' | 'approval' | 'executed' | 'outputSummary' | 'changedResources' | 'verification' | 'verificationNote'>;
+  'proposedAction' | 'approval' | 'executed' | 'outputSummary' | 'changedResources' | 'verification' | 'verificationNote' | 'taskId'>;
 
 export interface ToolAuditDetailInput {
   tool: string;
@@ -62,6 +64,7 @@ export interface ToolAuditDetailInput {
   error?: string;
   approval: ToolAuditApproval;
   executed: boolean;
+  taskId?: string;
   /** Optional explicit values; when absent they are derived from the call. */
   changedResources?: string[];
   verification?: ToolAuditVerification;
@@ -143,7 +146,7 @@ export function changedResourcesFor(args: Record<string, unknown> | undefined): 
   return out;
 }
 
-const READ_ONLY_TOOL = /^(read_|list_|search_|get_|find_|check_|inspect_|describe_|calculator$|random_number$|roll_dice$|web_search$|x_search$|screen_look$|screen_wait$|ssh_hosts$|checkpoint_diff$|ask_specialist$)/;
+const READ_ONLY_TOOL = /^(read_|list_|search_|get_|find_|check_|inspect_|describe_|calculator$|random_number$|roll_dice$|web_search$|x_search$|agent_reach$|screen_look$|screen_wait$|ssh_hosts$|checkpoint_diff$|ask_specialist$)/;
 
 /** True for tools that only read or calculate, so there is no change to verify. */
 export function isReadOnlyTool(tool: string): boolean {
@@ -172,6 +175,7 @@ export function auditDetails(input: ToolAuditDetailInput): ToolAuditDetails {
     changedResources: resources,
     verification: input.verification ?? check.verification,
     verificationNote: input.verificationNote ?? check.note,
+    ...(input.taskId ? { taskId: input.taskId } : {}),
   };
 }
 

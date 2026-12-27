@@ -23,6 +23,7 @@ import { PhoneActionSheet, type PhoneAction } from '../../phone/PhoneActionSheet
 import { useAgentStore } from '../../stores/agentStore';
 import { currentTarget } from '../../platform/featureSupport';
 import { ShellyArt, shellyVariantFor, type ShellyVariant } from '../../assistant/ShellyArt';
+import { useCharacterDirector } from '../../characters';
 import { agentModeBannerNote, agentModeShort } from '../../assistant/agentModeCopy';
 import { codingModeBannerNote } from '../../coding/codingModeCopy';
 import { projectType } from '../../projects/projectTypes';
@@ -178,8 +179,21 @@ const ModelRuntimeIcon: React.FC<{ state?: string; isRemote?: boolean; styles: S
 const WideHeaderActions: React.FC<{
   styles: StylesType; colors: ColorsType; activeConversation: any; onOpenChatOptions?: () => void; onOpenSearch?: () => void;
   setShowSettingsPanel: (v: boolean) => void; researchMode?: boolean; onToggleAgentMode?: () => void; onOpenLongTasks?: () => void;
-}> = ({ styles, colors, activeConversation, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, onToggleAgentMode, onOpenLongTasks }) => (
+  visualNovelChat?: boolean; onToggleVisualNovelChat?: () => void;
+}> = ({ styles, colors, activeConversation, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, onToggleAgentMode, onOpenLongTasks, visualNovelChat, onToggleVisualNovelChat }) => (
   <>
+        {onToggleVisualNovelChat && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={visualNovelChat ? 'Visual novel chat, on' : 'Visual novel chat, off'}
+            accessibilityState={{ selected: !!visualNovelChat }}
+            testID="chat-visual-novel-toggle"
+            style={[styles.iconButton, visualNovelChat && styles.iconButtonActive]}
+            onPress={onToggleVisualNovelChat}
+          >
+            <Icon name="book-open" size={19} color={visualNovelChat ? colors.primary : colors.textSecondary} />
+          </TouchableOpacity>
+        )}
         {onOpenLongTasks && (
           <TouchableOpacity accessibilityLabel="Long tasks" testID="chat-long-tasks" style={styles.iconButton} onPress={onOpenLongTasks}>
             <Icon name="briefcase" size={18} color={colors.textSecondary} />
@@ -235,17 +249,23 @@ export const ChatHeader: React.FC<{
   onToggleAgentMode?: () => void;
   /** Opens the Long tasks sheet (always available, in every mode). */
   onOpenLongTasks?: () => void;
-}> = ({ styles, colors, activeConversation, navigation, onOpenModels, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, isRemote, modelRuntimeLabel, modelRuntimeState, onToggleAgentMode, onOpenLongTasks }) => {
+  /** Shows ordinary chat with a visual-novel stage and guide portrait. */
+  visualNovelChat?: boolean;
+  onToggleVisualNovelChat?: () => void;
+}> = ({ styles, colors, activeConversation, navigation, onOpenModels, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, isRemote, modelRuntimeLabel, modelRuntimeState, onToggleAgentMode, onOpenLongTasks, visualNovelChat, onToggleVisualNovelChat }) => {
   // A phone keeps one control on the right: the actions go in a bottom sheet, and the agent answering is named with the model.
   const phone = usePhone();
   const agentName = useAgentStore((st) => st.getAgent(activeConversation?.agentId ?? st.activeAgentId)?.name);
   const coderChat = activeConversation?.kind === 'coding' || activeConversation?.agentId === 'coder';
   const shellyVariant = shellyVariantFor({ isCoding: coderChat, research: researchMode, agentId: activeConversation?.agentId });
+  // Shelly reacts to real work: reading, writing, coding, waiting, completed or failed (S2-04).
+  const character = useCharacterDirector(activeConversation?.id);
   const showOptions = !!(activeConversation && !activeConversation.isPrivate && onOpenChatOptions);
   const phoneActions: PhoneAction[] = [
     ...(onOpenSearch ? [{ id: 'search', label: 'Find in this chat', icon: 'search', onPress: onOpenSearch }] : []),
     ...(showOptions ? [{ id: 'options', label: 'Chat options and privacy', icon: activeConversation.pinVerifier ? 'lock' : 'shield', hint: 'Rename, move, lock, share or delete', onPress: onOpenChatOptions! }] : []),
     ...(onOpenLongTasks ? [{ id: 'long-tasks', label: 'Long tasks', icon: 'briefcase', hint: 'Write a book, run a long job, or open overnight plans', onPress: onOpenLongTasks }] : []),
+    ...(onToggleVisualNovelChat ? [{ id: 'visual-novel', label: 'Visual novel chat', icon: 'book-open', active: !!visualNovelChat, hint: visualNovelChat ? 'On: chat shows a guide portrait and dialogue box' : 'Show chat with a guide portrait and dialogue box', onPress: onToggleVisualNovelChat }] : []),
     ...(activeConversation && onToggleAgentMode ? [{ id: 'agent-mode', label: 'Agent mode', icon: 'cpu', active: !!activeConversation.agentMode, hint: activeConversation.agentMode ? `On: Shelly uses ${agentModeShort()} and long jobs` : `Let Shelly use ${agentModeShort()} from start to finish`, onPress: onToggleAgentMode }] : []),
     { id: 'settings', label: 'Chat settings', icon: 'settings', active: researchMode, hint: researchMode ? 'Deep Research is on' : 'Agent, project, tools and answer style', onPress: () => setShowSettingsPanel(true) },
   ];
@@ -259,14 +279,14 @@ export const ChatHeader: React.FC<{
       )}
       <View style={styles.headerLeft}>
         <View style={styles.headerSubtitleRow}>
-          <ShellyArt size={28} variant={shellyVariant} testID="shelly-header-art" />
+          <ShellyArt size={28} variant={shellyVariant} state={character.state} testID="shelly-header-art" />
           <ChatKindIcon conversation={activeConversation} styles={styles} colors={colors} />
           <Text style={styles.headerTitle} numberOfLines={1}>
             {activeConversation?.isPrivate ? 'Incognito chat' : activeConversation?.title || 'New Chat'}
           </Text>
         </View>
         <View style={styles.headerSubtitleRow}>
-          <TouchableOpacity style={styles.modelSelector} onPress={onOpenModels} testID="model-selector">
+          <TouchableOpacity style={styles.modelSelector} onPress={onOpenModels} testID="model-selector" accessibilityRole="button" accessibilityLabel="Choose model" hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
             <ModelRuntimeIcon state={modelRuntimeState} isRemote={isRemote} styles={styles} colors={colors} />
             <Text style={styles.headerSubtitle} numberOfLines={1} testID="model-loaded-indicator">
               {phone && agentName ? `${agentName} · ${modelRuntimeLabel || 'Models'}` : modelRuntimeLabel || 'Models'}
@@ -287,7 +307,8 @@ export const ChatHeader: React.FC<{
         ) : (
           <WideHeaderActions styles={styles} colors={colors} activeConversation={activeConversation} onOpenChatOptions={onOpenChatOptions}
             onOpenSearch={onOpenSearch} setShowSettingsPanel={setShowSettingsPanel} researchMode={researchMode}
-            onToggleAgentMode={onToggleAgentMode} onOpenLongTasks={onOpenLongTasks} />
+            onToggleAgentMode={onToggleAgentMode} onOpenLongTasks={onOpenLongTasks}
+            visualNovelChat={visualNovelChat} onToggleVisualNovelChat={onToggleVisualNovelChat} />
         )}
       </View>
     </View>

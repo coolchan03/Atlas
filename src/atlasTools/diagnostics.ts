@@ -24,6 +24,12 @@ export interface DiagnosticsInput {
   perf?: string[];
   /** How the launch before this one ended, and the last lines it wrote. Survives a crash, unlike the call trace. */
   previous?: { health: string; ended: string; tail: string[]; exit?: string; lastMemory?: string };
+  /** Typed model health failures recorded on this device (no chat text or file paths). */
+  modelHealth?: string[];
+  /** Bounded local-generation failure records with model metadata and a redacted native-log tail. */
+  generationFailures?: string[];
+  /** What each model file did on this device only (never a universal recommendation). */
+  modelCompatibility?: string[];
 }
 
 const num = (n: number, d = 1) => (Number.isFinite(n) ? n.toFixed(d) : '?');
@@ -50,6 +56,9 @@ export function formatDiagnostics(d: DiagnosticsInput): string {
   if (d.model) lines.push(d.gpuChecks?.length ? `First-reply checks for this model:\n${d.gpuChecks.map((c) => '  '.concat(String(c))).join('\n')}` : 'First-reply checks for this model: none yet.');
   lines.push(`Last call: ${d.lastCall ?? 'none yet'}`);
   if (d.callTrace?.length) lines.push(`Call trace (newest 12):\n${d.callTrace.slice(-12).join('\n')}`);
+  if (d.modelHealth?.length) lines.push(...d.modelHealth);
+  if (d.generationFailures?.length) lines.push(...d.generationFailures);
+  if (d.modelCompatibility?.length) lines.push(...d.modelCompatibility);
   if (d.previous) {
     lines.push(`Load health: ${d.previous.health}`);
     lines.push(`The launch before this one ended: ${d.previous.ended}`);
@@ -82,12 +91,13 @@ async function previousLaunch(): Promise<NonNullable<DiagnosticsInput['previous'
 /** The benchmark lines: the context the model really loaded with, the last reply's timings and memory readings. Numbers only. */
 async function gatherPerf(llm: any, s: { contextMode?: string; contextLength?: number }): Promise<string[]> {
   const { perfLines, perfSnapshot, readMemory } = require('./perfSnapshot');
+  const { formatModelPerformanceLines, summarizeModelPerformance } = require('../services/modelPerformance') as typeof import('../services/modelPerformance');
   const loaded = llm.isModelLoaded?.() ? llm.getPerformanceSettings?.() : null;
   const shape = llm.getLoadShape?.() ?? null;
   const stats = llm.getPerformanceStats?.();
   const host = (globalThis as { atlasHost?: { llama?: { memory?: () => Promise<Array<{ rssMB?: number | null; peakMB?: number | null }>> } } }).atlasHost;
   const servers = host?.llama?.memory ? await host.llama.memory().catch(() => []) : [];
-  return perfLines({
+  const lines = perfLines({
     snapshot: perfSnapshot(),
     now: await readMemory(),
     loaded: loaded ? { contextLength: loaded.contextLength, setting: s.contextMode === 'auto' ? 'automatic' : String(s.contextLength), trainedContext: shape?.trainedContext, kvBytesPerToken: shape?.kvBytesPerToken, cacheType: shape?.cacheType } : null,
@@ -95,6 +105,7 @@ async function gatherPerf(llm: any, s: { contextMode?: string; contextLength?: n
     decodeTps: stats?.lastDecodeTokensPerSecond,
     servers,
   });
+  return [...lines, ...formatModelPerformanceLines(summarizeModelPerformance())];
 }
 
 /** Reads everything from the running app; any piece that cannot be read is left out rather than failing the copy. */
@@ -145,6 +156,12 @@ export async function gatherDiagnostics(): Promise<string> {
     previous: await safe(previousLaunch, undefined),
     perf: await safe(() => gatherPerf(llmService, s), []),
     gpuChecks: active ? await safe(() => require('../services/outputHealth').describeVerdicts(String(active.fileName || String(active.filePath || '').split('/').pop() || '')) as Promise<string[]>, []) : [],
+    modelHealth: await safe(() => require('../services/modelHealth').describeModelHealth() as Promise<string[]>, []),
+    generationFailures: await safe(() => require('../services/llmFailureDiagnostics').describeGenerationFailures() as Promise<string[]>, []),
+    modelCompatibility: await safe(() => require('../services/modelCompatibility').describeModelCompatibility() as Promise<string[]>, []),
   });
-  return redactForSharing(text, await knownSecretValues());
+  const { getBuildStamp, formatBuildStampLines } = require('../utils/buildStamp') as typeof import('../utils/buildStamp');
+  const provenance = formatBuildStampLines(getBuildStamp());
+  const withProvenance = `${text}\n\nBuild provenance\n${provenance.join('\n')}`;
+  return redactForSharing(withProvenance, await knownSecretValues());
 }

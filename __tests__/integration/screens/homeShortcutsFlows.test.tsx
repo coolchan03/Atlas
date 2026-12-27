@@ -28,6 +28,13 @@ async function setup(o: { profile?: 'full' | 'empty' | 'busy'; broken?: boolean;
 }
 
 describe('the Home widgets card', () => {
+  it('lets a non-chat widget such as Daily briefing be edited', async () => {
+    const { view, rtl } = await setup();
+    rtl.fireEvent.press(view.getByTestId('edit-shortcut-s9'));
+    expect(view.getByTestId('home-shortcut-editor')).toBeTruthy();
+    expect(view.getByPlaceholderText('Widget name').props.value).toBe('Widget daily-brief');
+  });
+
   it.each([
     ['every kind of widget', {}],
     ['a busy phone with a model loaded', { profile: 'busy' }],

@@ -6,6 +6,9 @@ import { logIgnored } from '../utils/logIgnored';
  */
 const STORES: Record<string, () => any> = {
   'atlas-review-cards': () => require('../learning/reviewCardsStore').useReviewCards,
+  'atlas-visual-novel-v1': () => require('../visualNovel/store').useVisualNovelStore,
+  'atlas-hypothesis-lab-v1': () => require('../hypothesis/store').useHypothesisStore,
+  'atlas-exam-materials-saved-v1': () => require('../learning/examMaterials/savedSources').useSavedExamSources,
   'atlas-vacation-pauses': () => require('../schedule/vacationStore').useVacationPauses,
   'atlas-teams-storage': () => require('../teams/store').useTeamStore,
   'atlas-draft-history': () => require('../writing/draftHistoryStore').useDraftHistory,
@@ -86,6 +89,8 @@ const STORES: Record<string, () => any> = {
   'atlas-official-docs': () => require('../standards/officialDocs').useOfficialDocs,
   'atlas-goals': () => require('../goals/goalStore').useGoalStore,
   'atlas-hidden-tools': () => require('../toolsLibrary/hiddenTools').useHiddenTools,
+  'atlas-skill-programs': () => require('../skills/programChecks').useProgramChecks,
+  'atlas-acceptance-receipts': () => require('../acceptance/store').useAcceptanceStore,
 };
 
 /** Loads the given stores from storage again (unknown keys and missing stores are skipped). */

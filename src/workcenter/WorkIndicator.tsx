@@ -185,7 +185,7 @@ export const WorkIndicator: React.FC<WorkIndicatorProps> = ({ onNavigate, style,
 };
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: 40, marginBottom: SPACING.sm },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: 48, marginBottom: SPACING.sm },
   barText: { ...TYPOGRAPHY.bodySmall, flex: 1 },
   scroll: { flexShrink: 1 },
   drawer: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.lg, gap: SPACING.sm },
@@ -194,6 +194,6 @@ const styles = StyleSheet.create({
   meta: { ...TYPOGRAPHY.meta },
   note: { ...TYPOGRAPHY.bodySmall },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
-  action: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: 36, justifyContent: 'center' },
-  openWork: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: 40 },
+  action: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: 48, justifyContent: 'center' },
+  openWork: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: 48 },
 });

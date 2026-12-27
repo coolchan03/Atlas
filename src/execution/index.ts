@@ -8,11 +8,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ExecutionLedger } from './ledgerCore';
 import type {
   ApprovalRecord, ApprovalStatus, DurableJob, JobBudget, JobKind, JobStatus, LedgerState,
-  LedgerStorage, ReconciliationItem, StepActionContext, StepOnceResult, StepRunInput,
+  LedgerStorage, ReconciliationItem, StepActionContext, StepActionOutput, StepOnceResult, StepRunInput,
 } from './types';
 
 export * from './types';
-export { clipText, describeJobProgress, hasPendingReconciliation, LEDGER_STORAGE_KEY, MAX_JOB_STEPS, budgetExceeded, committedReceipt, hashInput, intentIrreversible, isIrreversibleTool, isSideEffectTool, pendingReconciliationSteps } from './ledgerCore';
+export {
+  actorForOwner, canonicalKeyFor, clipText, describeJobProgress, hasPendingReconciliation, LEDGER_STORAGE_KEY, MAX_JOB_STEPS, REAUTH_NOTE,
+  budgetExceeded, committedReceipt, hashInput, intentIrreversible, intentNeedsReview, isIrreversibleOperation, isIrreversibleTool, isMutatingOperation,
+  isSideEffectTool, operationClassFor, pendingReconciliationSteps, reauthBlockerFor, cloneLedgerState, storageErrorMessage,
+  LedgerStorageError, LedgerUnavailableError, StepOutcomeUncertainError,
+} from './ledgerCore';
+export { verifyToolOutcome, verifyToolOutcomeIn, classifyToolFailure, registerToolOutcomeVerifier, rollbackHintFor } from './outcomeVerification';
+export type { ToolFailureClass, OutcomeStatus, OutcomeCheck, OutcomeCheckSource, ToolOutcomeResult } from './outcomeVerification';
 
 interface LedgerView {
   jobs: DurableJob[];
@@ -65,7 +72,7 @@ export function saveJobCheckpoint(id: string, checkpoint: Record<string, string 
   return withRefresh(executionLedger.saveCheckpoint(id, checkpoint, stepId));
 }
 export function recordStepIntent(jobId: string, step: StepRunInput): Promise<void> { return withRefresh(executionLedger.recordStepIntent(jobId, step)); }
-export function runJobStepOnce<T>(jobId: string, step: StepRunInput, action: (context: StepActionContext) => Promise<{ value: T; summary?: string; output?: string; outputRef?: string; ok?: boolean }>): Promise<StepOnceResult<T>> {
+export function runJobStepOnce<T>(jobId: string, step: StepRunInput, action: (context: StepActionContext) => Promise<StepActionOutput<T>>): Promise<StepOnceResult<T>> {
   return withRefresh(executionLedger.runStepOnce(jobId, step, action));
 }
 export function listPendingReconciliations(jobId?: string): Promise<ReconciliationItem[]> {
@@ -73,6 +80,10 @@ export function listPendingReconciliations(jobId?: string): Promise<Reconciliati
 }
 export function reconcileJobStep(jobId: string, stepId: string, input: { committed: boolean; summary?: string }): Promise<DurableJob | undefined> {
   return withRefresh(executionLedger.reconcileStep(jobId, stepId, input));
+}
+/** Records a fresh approval so a reconciled irreversible step can run again after a restart. */
+export function authorizeJobStepReplay(jobId: string, stepId: string, input?: { grantId?: string; approvalRequestId?: string; confirmedByUser?: boolean; note?: string }): Promise<DurableJob | undefined> {
+  return withRefresh(executionLedger.authorizeStepReplay(jobId, stepId, input));
 }
 export function requestJobApproval(input: Parameters<ExecutionLedger['requestApproval']>[0]): Promise<void> {
   return withRefresh(executionLedger.requestApproval(input));

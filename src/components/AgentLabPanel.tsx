@@ -13,6 +13,7 @@ import {
   reviewAgentMemories, editAgentMemory, deleteAgentMemory, dedupeAgentMemories, exportMemoriesForSync, type MemoryPatch,
 } from '../agents/agentMemory';
 import type { ToolCall } from '../services/tools/types';
+import { WorkPermitBar } from '../workcenter/ApprovalsPanel';
 import { FONT_SIZE, SPACING } from '../constants';
 
 function artifactForTool(tool: string, args: Record<string, unknown>): LabArtifact | undefined {
@@ -140,6 +141,7 @@ export function AgentLabPanel({ agentId }: { agentId: string }) {
   const applyMemoryPatch = (patch: MemoryPatch | null) => { if (patch) useAgentStore.getState().updateAgent(agentId, patch); };
   return <View style={styles.panel} testID="agent-testing-lab">
     <Text style={[styles.title, { color: colors.text }]}>Agent testing lab</Text>
+    <WorkPermitBar />
     <Text style={{ color: colors.textSecondary }}>Local baseline: test the saved agent instructions using the local study engine (which may use the configured background model). No project retrieval or automatic memories. The grade checks expected facts, not all possible errors.</Text>
     <TextInput multiline value={question} maxLength={2000} onChangeText={setQuestion} placeholder="Repeatable question" placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="lab-question" />
     <TextInput multiline value={expected} maxLength={2000} onChangeText={setExpected} placeholder="Expected facts, one per line" placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="lab-facts" />

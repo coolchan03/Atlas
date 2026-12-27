@@ -44,8 +44,8 @@ export const CAREER_FORMATS: RoundtableFormat[] = [
   },
   {
     id: 'resume-roast', label: 'Resume roast', blurb: 'A hiring manager, a recruiter skimming for six seconds, a rival applicant, the CEO and an applicant tracking check tear into your resume, then an editor rewrites it until they pass it.',
-    topicHint: 'The job you want, e.g. Junior data analyst. Paste your resume, and the job posting if you have one, in the notes.',
-    rules: `This is a resume critique for the person. Be blunt and specific about the resume in the notes, never about the person. ${FACTS_ONLY} ${PLAIN}`,
+    topicHint: 'The job you want, e.g. Junior data analyst. Fill in the Resume roast intake below or paste your resume and posting in the notes.',
+    rules: `This is a resume critique for the person. Be blunt and specific about the resume, cover letter, posting and notes, never about the person. Use only the provided resume, optional cover letter, posting, profile when the person allowed it, and dated labor-market evidence. ${FACTS_ONLY} Base strengths and gaps on evidence in the resume. Separate facts from opinions, and check every suggested change against the facts before giving it. Never invent a credential. Any labor-market claim needs a source and date; never claim holiday hiring is zero. ${PLAIN}`,
     defaultRounds: 2, maxRounds: 4,
     roles: () => [
       { id: 'skim', name: 'Recruiter', persona: 'You give each resume six seconds. You say what you noticed first, what you missed, and whether it goes on the yes pile.' },
@@ -53,16 +53,18 @@ export const CAREER_FORMATS: RoundtableFormat[] = [
       { id: 'rival', name: 'Rival applicant', persona: 'You are applying for the same job. You say where your resume would beat this one.' },
       { id: 'ceo', name: 'CEO', persona: 'You read the top third only. You say whether the person sounds like someone who moves the business.' },
       { id: 'ats', name: 'ATS check', persona: 'You are an applicant tracking system. You flag missing keywords from the posting, odd headings, tables, columns and anything a parser would drop.' },
+      { id: 'judge', name: 'Fact-check judge', persona: 'You check claims against the resume, cover letter, posting and dated evidence only. You separate facts from opinions, flag unsupported claims or suggestions that would invent a credential, and summarize the arguments and reasoning.' },
       { id: 'editor', name: 'Editor', persona: 'You rewrite the resume to fix what the panel said, using only facts already in it. Where a fix needs a number or fact you do not have, you leave a [bracketed question] for the person.' },
     ],
     plan: (rounds) => [
       say('skim', 'Six-second verdict: what you saw first, what you missed, yes pile or no.', { sentences: 4 }),
       say('ats', 'List what a parser would miss or drop, and the posting keywords that are absent.', { sentences: 5 }),
-      say('hm', 'Name the three weakest lines and why.', { sentences: 5 }),
-      say('rival', 'Say where your resume would beat this one.', { sentences: 3 }),
+      say('hm', 'Name the three weakest lines and why, using only facts in the resume and posting.', { sentences: 5 }),
+      say('rival', 'Say where your resume would beat this one, using only what is in the documents.', { sentences: 3 }),
       say('ceo', 'One verdict on the top third.', { sentences: 2 }),
+      say('judge', 'Fact-check the panel against the resume, cover letter, posting and dated labor-market evidence only. Summarize the arguments and reasoning. Separate facts from opinions. List any unsupported claim, any suggestion that would invent a credential, and any labor-market statement without a dated source. Never invent facts or say holiday hiring is zero.', { sentences: 8 }),
       ...times(rounds, () => [
-        say('editor', 'Rewrite the whole resume with the fixes. Keep every employer and date exactly as written.', { sentences: 30 }),
+        say('editor', 'Rewrite the whole resume with the fact-checked fixes. Keep every employer and date exactly as written.', { sentences: 30 }),
         say('hm', 'Check the rewrite. Begin with "APPROVED" if it is ready to send. Otherwise list what is still wrong.', { reviews: 'editor', endsIf: '^\\s*APPROVED', sentences: 5 }),
       ]),
       say('editor', 'Give the final resume only, then list any [bracketed questions] the person still has to answer.', { closing: true, sentences: 30 }),

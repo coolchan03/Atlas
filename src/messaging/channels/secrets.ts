@@ -7,16 +7,20 @@ export const channelSecretService = (channel: ChannelId): string => `ai.offgridm
 /** True for channels that need a token. Signal uses a local bridge address instead. */
 export const channelNeedsSecret = (channel: ChannelId): boolean => channel !== 'signal';
 
-export async function saveChannelSecret(channel: ChannelId, value: string): Promise<void> {
+/**
+ * Saves a new, nonempty token. A blank value does nothing: removing a saved token must use clearChannelSecret
+ * so a form saved without a token can never erase an existing credential. Returns true only when a token was written.
+ */
+export async function saveChannelSecret(channel: ChannelId, value: string): Promise<boolean> {
   const trimmed = value.trim();
-  const service = channelSecretService(channel);
-  if (!trimmed) {
-    await Keychain.resetGenericPassword({ service });
-    return;
-  }
-  await Keychain.setGenericPassword(channel, trimmed, { service, accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED });
+  if (!trimmed) return false;
+  await Keychain.setGenericPassword(channel, trimmed, {
+    service: channelSecretService(channel), accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED,
+  });
+  return true;
 }
 
+/** Reads the token for the channel runtime. Never put the returned value in UI text, logs or error messages. */
 export async function loadChannelSecret(channel: ChannelId): Promise<string | null> {
   try {
     const credentials = await Keychain.getGenericPassword({ service: channelSecretService(channel) });
@@ -26,6 +30,13 @@ export async function loadChannelSecret(channel: ChannelId): Promise<string | nu
   }
 }
 
+/** Says whether a nonempty token is already stored, without revealing it. */
+export async function hasChannelSecret(channel: ChannelId): Promise<boolean> {
+  const secret = await loadChannelSecret(channel);
+  return typeof secret === 'string' && secret.trim().length > 0;
+}
+
+/** Explicitly removes the stored token (the screen asks for confirmation first). */
 export async function clearChannelSecret(channel: ChannelId): Promise<void> {
   try {
     await Keychain.resetGenericPassword({ service: channelSecretService(channel) });

@@ -1,9 +1,11 @@
 import { sha256 } from 'js-sha256';
 import type { Conversation, Project } from '../../types';
+import type { SyncConflictOrigin } from '../../types/syncConflict';
 import type { Agent } from '../../stores/agentStore';
 import type { ProjectBackupFile } from '../../atlasTools/projectBackupFiles';
 import type { Tombstones } from './tombstones';
 import type { AgentMemorySyncMap } from './memorySync';
+import { validateResolutions, type ResolutionLedger } from './conflictResolutions';
 
 /** Copy-on-conflict synchronization. Remote data is never allowed to erase a local edit. */
 export interface SyncSnapshot {
@@ -28,6 +30,8 @@ export interface SyncSnapshot {
   docs?: string[];
   /** API keys (remote AI servers, web search), from the keychain (secrets.ts). */
   secrets?: Record<string, { key: string; changedAt: number }>;
+  /** Settled conflict choices (item id to time), so a paired phone accepts the chosen version without a new fork. */
+  resolved?: ResolutionLedger;
   // Transport encrypts the whole message between paired devices; no model weights or lock PINs.
 }
 
@@ -70,14 +74,32 @@ function messagesArePrefix(a: Conversation, b: Conversation): boolean {
   if (a.messages.length > b.messages.length) return false;
   return a.messages.every((msg, index) => stable(msg) === stable(b.messages[index]));
 }
-function preserveConflict<T extends RecordItem>(items: T[], candidate: T, suffix: string): boolean {
+/** Labels for the two devices, so a kept conflict copy says which phone it came from. */
+export interface ConflictOriginOption { localDevice?: string; remoteDevice?: string; at?: number }
+
+function conflictOriginField(side: 'local' | 'remote', origin?: ConflictOriginOption): { syncConflictOrigin?: SyncConflictOrigin } {
+  if (!origin) return {};
+  const device = side === 'local' ? origin.localDevice : origin.remoteDevice;
+  const otherDevice = side === 'local' ? origin.remoteDevice : origin.localDevice;
+  if (!device && !otherDevice) return {};
+  return { syncConflictOrigin: { side, ...(device ? { device } : {}), ...(otherDevice ? { otherDevice } : {}), recordedAt: origin.at ?? Date.now() } };
+}
+interface PreserveInput<T> { candidate: T; suffix: string; side: 'local' | 'remote'; origin?: ConflictOriginOption }
+function preserveConflict<T extends RecordItem>(items: T[], input: PreserveInput<T>): boolean {
+  const { candidate, suffix, side, origin } = input;
   const id = conflictId(candidate.id, candidate);
   if (items.some(item => item.id === id)) return false;
-  const fork = { ...candidate, id, ...('title' in candidate
+  const fork = { ...candidate, id, ...conflictOriginField(side, origin), ...('title' in candidate
     ? { title: `${String((candidate as { title: string }).title)  } (sync conflict)` }
     : 'name' in candidate ? { name: String((candidate as { name: string }).name) + suffix } : {}) };
   items.push(fork as T);
   return true;
+}
+/** Extra merge settings: who may see an open item (locked chats stay untouched), and the device labels for conflict copies. */
+export interface MergeOptions { isOpen?: (id: string) => boolean; origin?: ConflictOriginOption }
+type MergeOptionInput = ((id: string) => boolean) | MergeOptions | undefined;
+function readMergeOptions(input: MergeOptionInput): MergeOptions {
+  return typeof input === 'function' ? { isOpen: input } : (input ?? {});
 }
 /**
  * The same chat made twice on two phones (different ids, same title): when one has only the other's messages plus more,
@@ -104,7 +126,8 @@ function sameApartFromTimes(a: object, b: object): boolean {
   const strip = ({ updatedAt: _u, createdAt: _c, ...rest }: any) => stable(rest);
   return strip(a) === strip(b);
 }
-export function mergeConversations(local: Conversation[], remote: Conversation[], isOpen: (id: string) => boolean = () => true): MergeResult<Conversation> {
+export function mergeConversations(local: Conversation[], remote: Conversation[], options?: MergeOptionInput): MergeResult<Conversation> {
+  const { isOpen = () => true, origin } = readMergeOptions(options);
   const output = [...local];
   let added = 0, updated = 0, conflicts = 0;
   for (const incoming of remote) {
@@ -132,7 +155,7 @@ export function mergeConversations(local: Conversation[], remote: Conversation[]
     }
     if (messagesArePrefix(incoming, current) && current.messages.length > incoming.messages.length) {
       if (validTime(incoming.updatedAt) > validTime(current.updatedAt)) {
-        if (preserveConflict(output, current, ' (sync conflict)')) conflicts++;
+        if (preserveConflict(output, { candidate: current, suffix: ' (sync conflict)', side: 'local', origin })) conflicts++;
         output[index] = incoming;
         updated++;
       }
@@ -141,16 +164,17 @@ export function mergeConversations(local: Conversation[], remote: Conversation[]
     const remoteWins = validTime(incoming.updatedAt) > validTime(current.updatedAt) ||
       (validTime(incoming.updatedAt) === validTime(current.updatedAt) && stable(incoming) > stable(current));
     if (remoteWins) {
-      if (preserveConflict(output, current, ' (sync conflict)')) conflicts++;
+      if (preserveConflict(output, { candidate: current, suffix: ' (sync conflict)', side: 'local', origin })) conflicts++;
       output[index] = incoming;
       updated++;
-    } else if (preserveConflict(output, incoming, ' (sync conflict)')) conflicts++;
+    } else if (preserveConflict(output, { candidate: incoming, suffix: ' (sync conflict)', side: 'remote', origin })) conflicts++;
   }
   return { items: output, added, updated, conflicts };
 }
 function mergeNamed<T extends RecordItem & { name: string; pinVerifier?: string; protectedBlob?: string }>(
-  local: T[], remote: T[], isOpen: (id: string) => boolean = () => true,
+  local: T[], remote: T[], options?: MergeOptionInput,
 ): MergeResult<T> {
+  const { isOpen = () => true, origin } = readMergeOptions(options);
   const output = [...local];
   let added = 0, updated = 0, conflicts = 0;
   for (const incoming of remote) {
@@ -167,14 +191,14 @@ function mergeNamed<T extends RecordItem & { name: string; pinVerifier?: string;
     const remoteWins = validTime(incoming.updatedAt) > validTime(existing.updatedAt) ||
       (validTime(incoming.updatedAt) === validTime(existing.updatedAt) && stable(incoming) > stable(existing));
     if (remoteWins) {
-      if (preserveConflict(output, existing, ' (sync conflict)')) conflicts++;
+      if (preserveConflict(output, { candidate: existing, suffix: ' (sync conflict)', side: 'local', origin })) conflicts++;
       output[index] = incoming; updated++;
-    } else if (preserveConflict(output, incoming, ' (sync conflict)')) conflicts++;
+    } else if (preserveConflict(output, { candidate: incoming, suffix: ' (sync conflict)', side: 'remote', origin })) conflicts++;
   }
   return { items: output, added, updated, conflicts };
 }
-export const mergeProjects = (local: Project[], remote: Project[], isOpen?: (id: string) => boolean): MergeResult<Project> =>
-  mergeNamed(local, remote, isOpen);
+export const mergeProjects = (local: Project[], remote: Project[], options?: MergeOptionInput): MergeResult<Project> =>
+  mergeNamed(local, remote, options);
 /** Agent records sync their settings only: memory travels through `agentMemory`, and a local agent keeps its own memory. */
 function keepLocalAgentMemory(local: Agent[], incoming: Agent): Agent {
   const mine = local.find((agent) => agent.id === incoming.id);
@@ -185,8 +209,8 @@ function keepLocalAgentMemory(local: Agent[], incoming: Agent): Agent {
     ...(mine?.memoryRecords !== undefined ? { memoryRecords: mine.memoryRecords } : {}),
   };
 }
-export const mergeAgents = (local: Agent[], remote: Agent[]): MergeResult<Agent> =>
-  mergeNamed(local, remote.map((agent) => keepLocalAgentMemory(local, agent)));
+export const mergeAgents = (local: Agent[], remote: Agent[], origin?: ConflictOriginOption): MergeResult<Agent> =>
+  mergeNamed(local, remote.map((agent) => keepLocalAgentMemory(local, agent)), origin ? { origin } : undefined);
 
 export function validateSnapshot(value: unknown): SyncSnapshot {
   const obj = value as Partial<SyncSnapshot> | null;
@@ -196,6 +220,7 @@ export function validateSnapshot(value: unknown): SyncSnapshot {
       obj.projects.length > 1000 || obj.conversations.length > 20000 || obj.agents.length > 1000) {
     throw new Error('Unsupported or damaged Atlantis sync payload.');
   }
+  if (obj.resolved !== undefined) return { ...obj, resolved: validateResolutions(obj.resolved) } as SyncSnapshot;
   return obj as SyncSnapshot;
 }
 

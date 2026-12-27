@@ -9,7 +9,8 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY, SIZES, radius } from '../design/tokens';
 import { go } from '../shell/destinations';
-import { isScreenShown } from '../platform/featureSupport';
+import { currentTarget, type BuildTarget } from '../platform/featureSupport';
+import { navigationReadiness } from '../platform/actionReadiness';
 import { databaseBrowserAvailable } from '../database/dbClient';
 import { registerWidget, getWidget } from '../widgets/host/registry';
 import { useWidgetInstances } from '../widgets/host/instances';
@@ -20,26 +21,29 @@ export interface AppUtility { route: string; title: string; description: string;
 
 export const APP_UTILITIES: AppUtility[] = [
   // System utilities
-  { route: 'ModelManager', title: 'Model manager', description: 'Installed models, loading, memory use, storage and troubleshooting', icon: 'cpu', category: 'system' },
+  { route: 'ModelManager', title: 'Models', description: 'Model manager: load, unload, test, set the tool budget, import models and free space in the Models hub', icon: 'cpu', category: 'system' },
   { route: 'MemoryCenter', title: 'Memory and knowledge', description: 'What the assistant remembers, where it came from, and project knowledge', icon: 'database', category: 'system' },
   { route: 'WorkCenter', title: 'Work center', description: 'All running, waiting, blocked, failed and finished work in one place, with approvals, outputs and device capability details', icon: 'activity', category: 'system' },
   { route: 'TaskCenter', title: 'Task Center', description: 'Running, queued, finished and failed tasks, with their approvals and errors', icon: 'check-square', category: 'system' },
   { route: 'SelfCheck', title: 'Diagnostics', description: 'Check that models, storage and tools work on this device', icon: 'activity', category: 'system' },
-  { route: 'Skills', title: 'Skills', description: 'Step-by-step instructions agents follow, and switch them on or off', icon: 'list', category: 'system' },
+  { route: 'Skills', title: 'Skills', description: 'Thinking and writing guidance for chats and agents, and switches to turn each skill on or off', icon: 'list', category: 'system' },
   { route: 'Approvals', title: 'Approvals', description: 'Actions waiting for your yes', icon: 'check-circle', category: 'system' },
   { route: 'AgentActivity', title: 'Agent activity', description: 'What your agents did and are doing', icon: 'activity', category: 'system' },
+  { route: 'AndroidAgentMode', title: 'Android Agent Mode', description: 'Agent jobs in the Android app with progress, checkpoints, Stop and Resume, and honest limits', icon: 'smartphone', category: 'system' },
+  { route: 'SyncConflict', title: 'Sync conflict resolution', description: 'Compare two versions side by side and choose which to keep or merge', icon: 'git-merge', category: 'system' },
+  { route: 'ModelCompare', title: 'Compare models', description: 'Run the same fixed prompts on two local models and compare speed, memory and errors', icon: 'columns', category: 'system' },
+  { route: 'ConnectionsAutomation', title: 'Connections & automation', description: 'MCP servers, APIs and hooks in one place, grouped by what they need', icon: 'plug', category: 'system' },
   { route: 'DownloadManager', title: 'Downloads', description: 'Model and file downloads in progress', icon: 'download', category: 'system' },
   { route: 'Telegram', title: 'Telegram', description: 'Reach Atlantis from your phone and approve actions there', icon: 'send', category: 'system' },
   { route: 'Channels', title: 'Chat channels', description: 'Answer from Discord, Slack, WhatsApp and Signal with plain text', icon: 'message-square', category: 'system' },
   { route: 'Hooks', title: 'Hooks', description: 'Shell commands that run before or after tool calls and when chats start or end', icon: 'anchor', category: 'system' },
   { route: 'MemoryProvider', title: 'Memory provider', description: 'Where remembered facts are saved: on this device, Mem0, Supermemory or a custom server', icon: 'cloud', category: 'system' },
-  { route: 'BackupServers', title: 'Backup servers', description: 'Backup remote AI servers and API key pools for provider fallback', icon: 'repeat', category: 'system' },
+  { route: 'ModelHub', title: 'Failover servers and API keys', description: 'In Models: backup remote AI servers and API key pools for provider fallback (not chat or file backups)', icon: 'repeat', category: 'system' },
   { route: 'SandboxBackend', title: 'Code sandbox', description: 'Choose where run_code runs JavaScript and Python: on this device, Docker or SSH', icon: 'box', category: 'system' },
   { route: 'SshHosts', title: 'SSH hosts', description: 'Saved remote computers for SSH commands and SFTP file transfer', icon: 'terminal', category: 'system' },
   { route: 'LocalApi', title: 'Local API', description: 'Let other programs on this Windows PC use the active model', icon: 'terminal', category: 'system' },
   { route: 'CallSetup', title: 'Voice call settings', description: 'Hands-free calls, camera and speech settings', icon: 'phone', category: 'system' },
-  { route: 'TeachList', title: 'Teach the AI', description: 'Subjects you are teaching the assistant', icon: 'user-check', category: 'system' },
-  { route: 'Learning', title: 'AI learning history', description: 'What the assistant learned and the evidence for it', icon: 'trending-up', category: 'system' },
+  { route: 'LearningMemory', title: 'Learning & memory', description: 'AI learning history and Teach the AI in one hub', icon: 'book-open', category: 'learning' },
   { route: 'LearningReliability', title: 'Learning reliability', description: 'Mistakes, reviews and how accurate learned facts are', icon: 'shield', category: 'system' },
   { route: 'Watchers', title: 'Watchers', description: 'Pages, repos, channels and results Atlantis checks for you', icon: 'eye', category: 'system' },
   // Productivity and documents
@@ -58,14 +62,16 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'FieldGuides', title: 'Stitching and knitting', description: 'Step-by-step craft guides', icon: 'scissors', category: 'productivity' },
   // Coding and development
   { route: 'CodeWorkspace', title: 'Code workspace', description: 'Code editor, code sandbox, coding rules and the GitHub how-to steps in one place', icon: 'code', category: 'coding' },
-  { route: 'WidgetStudio', title: 'Widgets', description: 'Make a widget or design a home-screen widget', icon: 'layout', category: 'coding' },
+  { route: 'WidgetStudio', title: 'Widgets', description: 'Make an in-app widget; design home-screen widgets on Android', icon: 'layout', category: 'coding' },
   { route: 'GitHub', title: 'GitHub', description: 'Connect a token, choose the repos Atlantis may use, and see the how-to steps', icon: 'github', category: 'coding' },
   // Finance and calculations
+  { route: 'Statistics', title: 'Statistics', description: 'Fit a regression, check residuals and export results', icon: 'trending-up', category: 'finance' },
   { route: 'Formula', title: 'Formula helper', description: 'Try a spreadsheet formula on your rows', icon: 'percent', category: 'finance' },
   { route: 'FieldCalc', title: 'Field calculator', description: 'Distances, water, fuel and unit conversions offline', icon: 'hash', category: 'finance' },
   { route: 'Currency', title: 'Currency', description: 'Convert money with saved rates, offline', icon: 'dollar-sign', category: 'finance' },
   // Research and information
   { route: 'QuickAnswer', title: 'Quick answer', description: 'A short answer from the web, with sources', icon: 'zap', category: 'research' },
+  { route: 'HypothesisLab', title: 'Hypothesis Lab', description: 'Write a hypothesis first, import data, run a walk-forward baseline and keep a paper-only ledger', icon: 'trending-up', category: 'research' },
   { route: 'AskDocument', title: 'Ask a document', description: 'Questions about one long file, answered from its passages', icon: 'file-text', category: 'research' },
   { route: 'AskNotes', title: 'Ask my notes', description: 'Questions about your journal, chats, recordings and trips', icon: 'search', category: 'research' },
   { route: 'LongRun', title: 'Long run', description: 'Many documents, one job, worked through while you are away', icon: 'layers', category: 'research' },
@@ -83,6 +89,9 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'Topics', title: 'Learn a topic', description: 'Lessons, quizzes and exam practice on any subject', icon: 'book', category: 'learning' },
   { route: 'TeachBack', title: 'Teach it back', description: 'Explain a topic and hear what you missed', icon: 'refresh-cw', category: 'learning' },
   { route: 'Planner', title: 'Study planner', description: 'A day-by-day plan up to an exam date', icon: 'calendar', category: 'learning' },
+  { route: 'Learn', title: 'Learn', description: 'Study planner, exam prep, tutor, practice and languages in one hub', icon: 'book', category: 'learning' },
+  { route: 'VisualNovel', title: 'Story lessons', description: 'Short branching stories with a guide that ask real questions and schedule review', icon: 'book-open', category: 'learning' },
+  { route: 'ExamMaterials', title: 'Exam materials', description: 'Openly licensed study sources, your own documents and links to the exam tools', icon: 'file-text', category: 'learning' },
   { route: 'CpaPrep', title: 'CPA exam preparation', description: 'Practice for each part of the CPA exam', icon: 'award', category: 'learning' },
   { route: 'Rubric', title: 'Rubric and marking', description: 'Mark an essay or assignment against a rubric', icon: 'check-circle', category: 'learning' },
   { route: 'WordBook', title: 'Word book', description: 'Words you saved while learning a language', icon: 'bookmark', category: 'learning' },
@@ -97,18 +106,17 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'MetalDetector', title: 'Metal detector', description: 'Find metal with the phone\'s magnetic sensor', icon: 'disc', category: 'outdoors' },
   { route: 'Sensors', title: 'Sensors', description: 'GPS, pressure, light and motion readings', icon: 'cpu', category: 'outdoors' },
   { route: 'SurvivalManual', title: 'Survival manual', description: 'First aid, water, shelter and fire, offline', icon: 'book', category: 'outdoors' },
-  { route: 'DocumentsWorkspace', title: 'Documents', description: 'Document editor, PDF forms, slide decks and the database browser in one place', icon: 'file-text', category: 'productivity' },
+  { route: 'DocumentsData', title: 'Documents & data', description: 'Documents, document editor, CSV editor, slide decks, versions, PDF forms and the database browser', icon: 'file-text', category: 'productivity' },
   // Files and data
-  { route: 'Knowledge', title: 'Knowledge base', description: 'Documents and notes to ask about and practice from', icon: 'archive', category: 'files' },
-  { route: 'FolderHelper', title: 'Folder helper', description: 'Ask about the files in a folder, or tidy it (nothing is deleted)', icon: 'folder', category: 'files' },
-  { route: 'OfflineLibrary', title: 'Offline library', description: 'Downloaded books and encyclopedias, searchable offline', icon: 'book-open', category: 'files' },
+  { route: 'KnowledgeLibrary', title: 'Knowledge & library', description: 'Knowledge base and offline library in one hub', icon: 'book-open', category: 'files' },
+  { route: 'FilesFolders', title: 'Files & folders', description: 'Files helper and folder helper in one hub', icon: 'folder', category: 'files' },
   // Media and games
   { route: 'ReadAloud', title: 'Read aloud', description: 'Listen to a document or any text', icon: 'volume-2', category: 'media' },
-  { route: 'VoiceLab', title: 'Voice lab', description: 'Make and test voices for reading aloud', icon: 'mic', category: 'media' },
+  { route: 'VoiceLab', title: 'Voice lab', description: 'Make and test voices for reading aloud; Windows uses the desktop Voicebox server', icon: 'mic', category: 'media' },
   { route: 'ScoreEditor', title: 'Music score editor', description: 'Write and edit sheet music', icon: 'edit', category: 'media' },
   { route: 'DailyBrief', title: 'Daily briefing', description: 'A short news podcast on the topics you pick', icon: 'sunrise', category: 'media' },
   { route: 'OfflineFeed', title: 'Offline feed', description: 'Posts and channels made on this device', icon: 'rss', category: 'media' },
-  { route: 'GameSheets', title: 'Game sheets and dice', description: 'Tabletop character sheets and dice rolls', icon: 'box', category: 'media' },
+  { route: 'GameSheets', title: 'Game sheets and dice', description: 'Tabletop character sheets and dice rolls. Hidden from the main list by default; the Game Master uses sheets in chat, and you can show this tool under Hidden tools', icon: 'box', category: 'media' },
   { route: 'MusicStudio', title: 'Music Studio', description: 'Pick a style and a small band plays an original tune', icon: 'music', category: 'media' },
   { route: 'PhotoStudio', title: 'Photo studio', description: 'A narrator for any photo, a time machine, and sketch to picture', icon: 'camera', category: 'media' },
   { route: 'Gallery', title: 'Image gallery', description: 'Pictures you made', icon: 'image', category: 'media' },
@@ -117,11 +125,11 @@ export const APP_UTILITIES: AppUtility[] = [
 
 export const appUtilityId = (route: string): string => `app:${route}`;
 
-/** Why a utility can't open here, if it can't. */
-export function utilityUnavailable(u: AppUtility): string | undefined {
+/** Why a utility can't open here, if it can't. `needs-setup` utilities stay listed; their screen explains what is missing. */
+export function utilityUnavailable(u: AppUtility, target: BuildTarget = currentTarget()): string | undefined {
   if (u.windowsOnly && !databaseBrowserAvailable()) return 'Needs the Windows app';
-  if (!isScreenShown(u.route)) return 'Not part of this version of the app';
-  return undefined;
+  const nav = navigationReadiness(u.route, target);
+  return nav.allowed ? undefined : nav.reason;
 }
 
 /** The inline card a pinned utility shows: what it does, and a button that opens it. */

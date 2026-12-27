@@ -3,7 +3,7 @@
  * The only fakes are the model service and the device boundary, as in memberTurnPipeline.test.ts.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { LEDGER_STORAGE_KEY, executionLedger, getDurableJob } from '../../../src/execution';
+import { LEDGER_STORAGE_KEY, executionLedger, getDurableJob, listDurableJobs } from '../../../src/execution';
 import { runTeamInProject } from '../../../src/teams/runner';
 import { useTeamStore } from '../../../src/teams/store';
 import type { Team } from '../../../src/teams/types';
@@ -69,4 +69,17 @@ it('writes a team run, its tool call and its final result to the shared ledger',
   expect(job?.status).toBe('done');
   expect(job?.steps.some((s) => s.tool === 'calculator')).toBe(true);
   expect(job?.checkpoint?.stepsDone).toBeGreaterThan(0);
+});
+
+it('does not start a team run or call the model when the durable ledger cannot save the job', async () => {
+  const setItem = AsyncStorage.setItem as jest.Mock;
+  const original = setItem.getMockImplementation();
+  setItem.mockRejectedValue(new Error('QuotaExceededError'));
+  try {
+    await expect(runTeamInProject('team-a01', 'Add 2+2.')).rejects.toThrow(/not started because the durable ledger is unavailable/);
+    expect(llmService.generateResponseWithTools).not.toHaveBeenCalled();
+    expect(await listDurableJobs({ kind: 'team' })).toEqual([]);
+  } finally {
+    if (original) setItem.mockImplementation(original);
+  }
 });

@@ -16,10 +16,14 @@ import { atlasAgent, directorySections, AGENT_FILTERS, filterDirectoryAgents, ty
 import { ATLAS_AGENT_ID } from '../agents/atlasWorkspace';
 import { DestinationList } from './DestinationList';
 import { go, goTab, openEmergency } from './destinations';
-import { isScreenShown } from '../platform/featureSupport';
+import { menuScreenReady, useNavigationAvailability } from '../navigation/navigateGuarded';
 import { useShellNav } from '../design/useShellNav';
 import { tabTopEdges } from '../phone/tabTopEdges';
 import { startAgentChat } from '../chats/startAgentChat';
+import { activeTextModelIdForChat } from '../chats/activeTextModel';
+import { useChatStore } from '../stores/chatStore';
+import { AppTopHeader } from '../components/AppTopHeader';
+import { AgentCleanupCard } from './AgentCleanupCard';
 
 const ATLAS_FALLBACK = { id: ATLAS_AGENT_ID, name: 'Atlas' };
 type AgentView = 'portrait' | 'compact';
@@ -99,6 +103,7 @@ const ViewToggle: React.FC<{ view: AgentView; onPick: (view: AgentView) => void 
 
 export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: React.ReactElement }> = ({ embedded = false, headerAccessory }) => {
   const { colors, shape } = useTheme();
+  useNavigationAvailability();
   const shell = useShellNav();
   const { width } = useWindowDimensions();
   const agents = useAgentStore((s) => s.agents);
@@ -111,12 +116,22 @@ export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: Reac
   const sections = directorySections(agents, query, filter);
   const atlas = atlasAgent(agents);
   const cols = view === 'compact' ? 1 : columns(width);
+  const phoneEmbedded = embedded && shell.kind === 'phone';
 
-  const chatWith = (id: string) => { setActiveAgent(id); goTab('ChatsTab'); };
+  // A chat with this agent: create the chat now, attach the agent to it and open it. Going to the chat list lost the choice.
+  const chatWith = (id: string) => {
+    setActiveAgent(id);
+    const model = activeTextModelIdForChat();
+    if (!model) { goTab('ChatsTab'); return; }
+    const chats = useChatStore.getState();
+    const chatId = chats.createConversation(model, undefined, undefined);
+    chats.setConversationAgent(chatId, id);
+    go('Chat', { conversationId: chatId });
+  };
   const giveTask = (id: string) => {
     setActiveAgent(id);
-    const newChatId = startAgentChat();
-    if (newChatId) go('Chat', { conversationId: newChatId });
+    const chatId = startAgentChat(undefined, undefined, id);
+    if (chatId) go('Chat', { conversationId: chatId });
     else goTab('ChatsTab');
   };
   const toggleActive = (id: string) => setActiveAgent(activeAgentId === id ? null : id);
@@ -125,11 +140,12 @@ export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: Reac
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : tabTopEdges(shell.kind)}>
+      {phoneEmbedded && <AppTopHeader title="Agents" actions={headerAccessory} testID="agents-top-header" />}
       <ScrollView contentContainerStyle={styles.content} testID="agents-screen" keyboardShouldPersistTaps="handled">
-        <View style={styles.titleRow}>
-          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Agents</Text>
+        <View style={[styles.titleRow, phoneEmbedded && styles.titleRowEmbedded]}>
+          {!phoneEmbedded && <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Agents</Text>}
           <View style={styles.headActions}>
-            {headerAccessory}
+            {!phoneEmbedded && headerAccessory}
             <Pressable testID="agent-new" onPress={() => go('AgentEdit', {})} accessibilityRole="button" accessibilityLabel="New agent" style={styles.newBtn}>
               <Icon name="plus" size={SIZES.icon.md} color={colors.primary} />
               <Text style={[styles.btnText, { color: colors.primary }]}>New agent</Text>
@@ -137,11 +153,12 @@ export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: Reac
           </View>
         </View>
 
-        {isScreenShown('Emergency') && <DestinationList items={[
+        {menuScreenReady('Emergency') && <DestinationList items={[
           { id: 'emergency', title: 'Emergency', description: 'First aid and what to do now, offline', icon: 'alert-triangle', onPress: openEmergency, urgent: true },
         ]} />}
 
-        {isScreenShown('AtlasHub') && <AtlasCard agent={atlas} active={activeAgentId === ATLAS_AGENT_ID} onAsk={() => chatWith(ATLAS_AGENT_ID)} />}
+        {menuScreenReady('AtlasHub') && <AtlasCard agent={atlas} active={activeAgentId === ATLAS_AGENT_ID} onAsk={() => chatWith(ATLAS_AGENT_ID)} />}
+        <AgentCleanupCard />
 
         <TextInput testID="agent-search" value={query} onChangeText={setQuery} placeholder="Find an agent" placeholderTextColor={colors.textMuted}
           accessibilityLabel="Find an agent" style={[styles.search, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('md', shape.radius) }]} />
@@ -185,6 +202,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: SPACING.lg, paddingBottom: SPACING.xxl, width: '100%', maxWidth: 1400, alignSelf: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.lg },
+  titleRowEmbedded: { justifyContent: 'flex-end' },
   title: { ...TYPOGRAPHY.h1 },
   headActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   newBtn: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.sm },
