@@ -69,7 +69,7 @@ describe('query_database tool', () => {
 
   it('is not offered outside the Windows app', () => {
     expect(toolOfferedHere(DATABASE_TOOL_SPECS[0])).toBe(false);
-    g.atlasHost = { shell: { run: async () => ({}) } };
+    g.atlasHost = { shell: { run: async () => ({}) }, db: { query: async () => ({ ok: true, columns: [], rows: [], truncated: false }) } };
     expect(toolOfferedHere(DATABASE_TOOL_SPECS[0])).toBe(true);
   });
 });
