@@ -216,8 +216,9 @@ async function main() {
 
     // The host validates the exact node.exe path the task will run, and refuses missing or relative paths.
     calls.length = 0;
+    const missingNode = path.join(root, 'missing-node', 'node.exe');
     const missingHost = hostLib.create({
-      userData: path.join(root, 'missing-node'), platform: 'win32', nodePath: path.join(root, 'missing-node', 'node.exe'),
+      userData: path.join(root, 'missing-node'), platform: 'win32', nodePath: missingNode,
       now: () => clock, runTask,
     });
     await missingHost.saveConfig({ experiment, schedule: { enabled: true, timezone: localZone, runAtLocal: '09:00' } });
@@ -225,6 +226,12 @@ async function main() {
     assert.match(missingHost.status().runtime.reason, /Node\.js was not found/);
     assert.match(missingHost.status().warnings.join(' '), /Node\.js was not found/);
     await assert.rejects(missingHost.registerTask(), (e) => e.code === 'PAPER_NODE_MISSING');
+    // Installing Node at the configured path recovers the host status without a restart.
+    fs.mkdirSync(path.dirname(missingNode), { recursive: true });
+    fs.writeFileSync(missingNode, '');
+    assert.equal(missingHost.status().runtime.nodeAvailable, true);
+    assert.equal(missingHost.status().runtime.reason, '');
+    assert.doesNotMatch(missingHost.status().warnings.join(' '), /Node\.js was not found/);
     const relativeHost = hostLib.create({
       userData: path.join(root, 'relative-node'), platform: 'win32', nodePath: 'node.exe', now: () => clock, runTask,
     });

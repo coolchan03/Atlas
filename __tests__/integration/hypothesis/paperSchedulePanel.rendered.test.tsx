@@ -46,6 +46,7 @@ function makeHost(options: HostOptions = {}) {
     if (options.failOn === name) throw new Error(options.failMessage || 'Host refused the change.');
     switch (name) {
       case 'paper:status': return status;
+      case 'screen:control:status': return { enabled: false };
       case 'paper:config:get': return config;
       case 'paper:config:save':
         config = {
@@ -81,7 +82,14 @@ function makeHost(options: HostOptions = {}) {
     }
   });
   (globalThis as { atlasHost?: unknown }).atlasHost = { ext };
-  return { ext, calls };
+  const setNodeAvailable = (available: boolean) => {
+    status = {
+      ...status,
+      runtime: { nodePath: '/fake/node.exe', nodeAvailable: available, reason: available ? '' : 'Node.js was not found at /fake/node.exe.' },
+      warnings: available ? ['Small sample.'] : ['Small sample.', 'Node.js was not found at /fake/node.exe.'],
+    };
+  };
+  return { ext, calls, setNodeAvailable };
 }
 
 beforeEach(() => {
@@ -169,6 +177,17 @@ it('blocks Task Scheduler registration through the action gate when the host rep
   expect(view.getByTestId('paper-host-register').props.accessibilityState.disabled).toBe(true);
   rtl.fireEvent.press(view.getByTestId('paper-host-register'));
   expect(host.calls.some((call) => call.name === 'paper:task:register')).toBe(false);
+  // After Node is installed, Refresh re-probes the gate and enables registration without a remount.
+  rtl.fireEvent.press(view.getByTestId('paper-host-enable'));
+  await rtl.waitFor(() => expect(String(view.getByTestId('paper-host-notice').props.children)).toMatch(/schedule enabled/));
+  await rtl.waitFor(() => expect(view.getByTestId('paper-host-refresh').props.accessibilityState.disabled).not.toBe(true));
+  host.setNodeAvailable(true);
+  rtl.fireEvent.press(view.getByTestId('paper-host-refresh'));
+  for (let i = 0; i < 60 && view.queryByTestId('paper-host-register-gate'); i += 1) {
+    await rtl.act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+  }
+  expect(view.queryByTestId('paper-host-register-gate')).toBeNull();
+  expect(view.getByTestId('paper-host-register').props.accessibilityState.disabled).not.toBe(true);
   view.unmount();
 });
 

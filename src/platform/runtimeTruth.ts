@@ -277,10 +277,36 @@ async function androidPermissionFacts(
   return out;
 }
 
+async function windowsPermissionFacts(
+  base: Partial<Record<OperationId, RuntimeCapabilityFacts>>,
+): Promise<Partial<Record<OperationId, RuntimeCapabilityFacts>>> {
+  const ext = hostProbe()?.ext;
+  if (typeof ext !== 'function') return base;
+  try {
+    const status = await (ext as (name: string, request?: Record<string, unknown>) => Promise<{ enabled?: unknown }>)('screen:control:status', {});
+    if (typeof status?.enabled !== 'boolean') return base;
+    return {
+      ...base,
+      'screen-control': {
+        ...(base['screen-control'] ?? {}), installed: true,
+        permissionGranted: status.enabled, probeAttempted: true, probeSucceeded: true,
+      },
+    };
+  } catch {
+    return {
+      ...base,
+      'screen-control': {
+        ...(base['screen-control'] ?? {}), permissionGranted: false, probeAttempted: true, probeSucceeded: false,
+      },
+    };
+  }
+}
+
 /** Live runtime facts for a build, including permission probes and recorded last-success times. */
 export async function readRuntimeFacts(target: BuildTarget): Promise<Partial<Record<OperationId, RuntimeCapabilityFacts>>> {
   let facts = runtimeFactsFor(target);
   if (target === 'android') facts = await androidPermissionFacts(facts);
+  if (target === 'windows') facts = await windowsPermissionFacts(facts);
   const history = await loadCapabilityHistory(target);
   const out = { ...facts };
   for (const operation of Object.keys(history) as OperationId[]) {
@@ -326,6 +352,123 @@ export async function loadCapabilityHistory(target: BuildTarget = currentTarget(
   } catch {
     return {};
   }
+}
+
+/** Model readiness shared by action gates and tool dispatch: local model, loaded engine or an active remote model. */
+export function readModelReady(): boolean {
+  try {
+    const app = require('../stores/appStore') as typeof import('../stores/appStore');
+    const local = app.useAppStore.getState();
+    if (local.activeModelId || local.loadedTextModelId || local.downloadedModels.length > 0) return true;
+    const llm = require('../services/llm') as { llmService?: { isModelLoaded?: () => boolean } };
+    if (llm.llmService?.isModelLoaded?.() === true) return true;
+    const lite = require('../services/litert') as { liteRTService?: { isModelLoaded?: () => boolean } };
+    if (lite.liteRTService?.isModelLoaded?.() === true) return true;
+    const remote = require('../stores/remoteServerStore') as typeof import('../stores/remoteServerStore');
+    const state = remote.useRemoteServerStore.getState();
+    const list = state.activeServerId ? (state.discoveredModels[state.activeServerId] ?? []) : [];
+    return !!(state.activeServerId && state.activeRemoteTextModelId
+      && (list.length === 0 || list.some((model) => model.id === state.activeRemoteTextModelId)));
+  } catch {
+    return false;
+  }
+}
+
+/** Real local AsyncStorage write/read/remove probe. Never throws. */
+export async function probeLocalStorage(): Promise<boolean> {
+  const key = `atlas.tool.storage-probe.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}`;
+  const value = `probe-${Date.now().toString(36)}`;
+  try {
+    const mod = require('@react-native-async-storage/async-storage') as { default?: any } & any;
+    const store = mod.default ?? mod;
+    await store.setItem(key, value);
+    const read = await store.getItem(key);
+    await store.removeItem(key);
+    return read === value;
+  } catch {
+    return false;
+  }
+}
+
+/** Real workspace write/stat/remove probe. Never throws. */
+export async function probeWorkspaceStorage(): Promise<boolean> {
+  try {
+    const device = require('../atlasTools/deviceTools') as { workspaceDir?: () => Promise<string> };
+    const rnfs = require('react-native-fs') as {
+      ExternalDirectoryPath?: string;
+      DocumentDirectoryPath?: string;
+      mkdir?: (path: string) => Promise<void>;
+      writeFile?: (path: string, contents: string, encoding?: string) => Promise<void>;
+      stat?: (path: string) => Promise<{ isFile?: () => boolean }>;
+      unlink?: (path: string) => Promise<void>;
+    };
+    if (typeof rnfs.writeFile !== 'function') return false;
+    let dir = '';
+    try {
+      dir = typeof device.workspaceDir === 'function' ? await device.workspaceDir() : '';
+    } catch {
+      return false;
+    }
+    if (!dir) {
+      const root = rnfs.ExternalDirectoryPath || rnfs.DocumentDirectoryPath || '';
+      if (!root) return false;
+      dir = `${root}/Workspace`;
+    }
+    if (typeof rnfs.mkdir === 'function') await rnfs.mkdir(dir).catch(() => undefined);
+    const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const file = `${dir}/.atlas-workspace-probe-${token}`;
+    await rnfs.writeFile(file, token, 'utf8');
+    let ok = false;
+    if (typeof rnfs.stat === 'function') {
+      const info = await rnfs.stat(file);
+      ok = typeof info?.isFile === 'function' ? info.isFile() === true : !!info;
+    }
+    if (typeof rnfs.unlink === 'function') await rnfs.unlink(file).catch(() => undefined);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Binary/tool runtime facts shared by action readiness and other callers. Never throws. */
+export async function readBinaryFacts(target: BuildTarget): Promise<Record<string, boolean>> {
+  const out: Record<string, boolean> = {};
+  try {
+    const sandbox = require('../services/sandbox/runtimeStatus') as typeof import('../services/sandbox/runtimeStatus');
+    const status = await sandbox.getSandboxRuntimeStatus();
+    out.python = status.python;
+    out.typescript = status.typescript;
+  } catch {
+    out.python = false;
+    out.typescript = false;
+  }
+  const host = (globalThis as {
+    atlasHost?: {
+      ext?: (name: string, request?: Record<string, unknown>) => Promise<any>;
+      voice?: { status?: () => Promise<{ installed?: boolean }> };
+    };
+  }).atlasHost;
+  if (target === 'windows') {
+    try {
+      const status = await host?.voice?.status?.();
+      out.voicebox = !!status?.installed;
+    } catch { out.voicebox = false; }
+    const ext = host?.ext;
+    let paper: any = null;
+    try { paper = typeof ext === 'function' ? await ext('paper:status', {}) : null; } catch { paper = null; }
+    if (typeof paper?.runtime?.nodeAvailable === 'boolean') out.node = paper.runtime.nodeAvailable;
+    else {
+      try {
+        const check = typeof ext === 'function' ? await ext('program:check', { name: 'node' }) : null;
+        out.node = check?.available === true;
+      } catch { out.node = false; }
+    }
+  }
+  if (target === 'android') {
+    const tts = (NativeModules as { AtlasTts?: { voiceLab?: unknown } }).AtlasTts;
+    out['android-voice-lab'] = typeof tts?.voiceLab === 'function';
+  }
+  return out;
 }
 
 export function readinessLabel(status: RuntimeReadiness): string {

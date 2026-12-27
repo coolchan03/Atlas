@@ -58,7 +58,7 @@ describe('project tool preset in toolsForConversation', () => {
     expect(toolsForConversation(conv('old-biz') as never)).toEqual(base);
     const g = globalThis as { atlasHost?: unknown };
     const previousHost = g.atlasHost;
-    g.atlasHost = { platform: 'win32' };
+    g.atlasHost = { platform: 'win32', ext: async () => ({}), shell: { run: async () => ({}) }, db: { query: async () => ({}) } };
     try {
       expect(toolsForConversation(conv('act-biz') as never)).toContain('open_in_vscode');
     } finally {

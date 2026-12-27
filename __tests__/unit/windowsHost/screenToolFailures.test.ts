@@ -16,7 +16,10 @@ beforeEach(() => {
   useToolAudit.setState({ entries: [] });
   useToolApprovals.setState({ allowedByChat: {} });
   host.atlasHost = {
-    ext: async () => { throw new Error('The last look is more than 10 seconds old. Look at the screen again first.'); },
+    ext: async (name: string) => {
+      if (name === 'screen:control:status') return { enabled: useDesktopSettings.getState().screenControl };
+      throw new Error('The last look is more than 10 seconds old. Look at the screen again first.');
+    },
   };
 });
 afterAll(() => { delete host.atlasHost; });

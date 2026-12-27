@@ -5,6 +5,8 @@ import {
 import { navigationReadiness, probeActionReadiness } from '../../../src/platform/actionReadiness';
 import { actionRequirementFor, SCREEN_ACTIONS } from '../../../src/platform/actionManifest';
 import { screenRequirement } from '../../../src/platform/screenManifest';
+import { readBinaryFacts, readRuntimeFacts } from '../../../src/platform/runtimeTruth';
+import { liveToolRuntimeState } from '../../../src/platform/toolRuntimeState';
 
 const android: DependencyContext = { target: 'android' };
 const windows: DependencyContext = { target: 'windows' };
@@ -96,6 +98,32 @@ describe('recursive action dependencies (A01)', () => {
       host.atlasHost = { ext: ext(true) };
       const ready = await probeActionReadiness('HypothesisLab', 'start-paper-test', 'windows');
       expect(ready.ready).toBe(true);
+    } finally {
+      delete host.atlasHost;
+    }
+  });
+
+  it('reports real local and workspace storage facts for tool dispatch', async () => {
+    const state = await liveToolRuntimeState('android');
+    expect(state.storage).toEqual({ local: true, workspace: true });
+  });
+
+  it('falls back to program:check when paper:status fails and reads the Windows screen-control permission', async () => {
+    const host = globalThis as { atlasHost?: unknown };
+    try {
+      host.atlasHost = {
+        ext: jest.fn(async (name: string) => {
+          if (name === 'paper:status') throw new Error('paper host unavailable');
+          if (name === 'program:check') return { available: true };
+          if (name === 'screen:control:status') return { enabled: false };
+          return {};
+        }),
+      };
+      expect((await readBinaryFacts('windows')).node).toBe(true);
+      const facts = await readRuntimeFacts('windows');
+      expect(facts['screen-control']?.permissionGranted).toBe(false);
+      host.atlasHost = { ext: jest.fn(async (name: string) => (name === 'screen:control:status' ? { enabled: true } : {})) };
+      expect((await readRuntimeFacts('windows'))['screen-control']?.permissionGranted).toBe(true);
     } finally {
       delete host.atlasHost;
     }

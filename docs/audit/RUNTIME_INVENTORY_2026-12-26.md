@@ -3,7 +3,7 @@
 This is a static source snapshot for audit sections D–G. It is not acceptance evidence and does not prove that any screen, action, tool or skill works.
 
 - Generated: 2026-12-27T00:03Z (UTC) snapshot
-- Base commit observed: `5ad72c652c6001bfae374b768b89868079db26cb` with the follow-up audit-fix working tree
+- Base commit observed: `5ad72c652c6001bfae374b768b89868079db26cb` with follow-up audit-fix commits on `fix/audit-nbug-updates` (snapshot generated before the last follow-up; `--check` on the final tree still passes)
 - Tool: `node scripts/audit/runtime-inventory.cjs [--json] [--out file] [--csv file] [--check]`
 - Full row ledger: `docs/release-evidence/acceptance-ledger-2026-12-26.csv` (32 columns; every platform and contract cell is `UNVERIFIED` or `NONE`).
 

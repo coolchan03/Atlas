@@ -1,5 +1,6 @@
 /** The GitHub token, kept in the OS Keychain like the other API keys. It is never written to settings or logs. */
 import * as Keychain from 'react-native-keychain';
+import { notifyAvailabilityChanged } from '../../platform/availabilityEvents';
 
 const SERVICE = 'ai.offgridmobile.github';
 
@@ -12,6 +13,7 @@ function publishReady(ready: boolean): void {
   if (cachedReady === ready) return;
   cachedReady = ready;
   listeners.forEach((listener) => listener());
+  notifyAvailabilityChanged();
 }
 
 /** Subscribe to token readiness changes (for the Tools screen and runtime tool filter). */

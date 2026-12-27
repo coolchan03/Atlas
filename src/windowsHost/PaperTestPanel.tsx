@@ -12,6 +12,7 @@ import { currentTarget } from '../platform/featureSupport';
 import { createHypothesisStyles } from '../hypothesis/ui/theme';
 import { ActionButton, LabeledInput, Notice } from '../hypothesis/ui/controls';
 import { ActionGateNotice, useActionGate } from '../components/ActionGate';
+import { notifyAvailabilityChanged } from '../platform/availabilityEvents';
 import {
   paperTestHost, paperTestHostAvailable,
   type PaperTestConfigView, type PaperTestRunResult, type PaperTestStatusView,
@@ -299,6 +300,7 @@ export const PaperTestPanel: React.FC<PaperTestPanelProps> = ({ frozenExperiment
     setStatus(nextStatus);
     setConfig(nextConfig);
     setDraft((previous) => ({ ...previous, ...draftFrom(nextConfig, nextStatus) }));
+    notifyAvailabilityChanged();
   };
 
   const runAct = async (kind: string, work: () => Promise<string | null>): Promise<void> => {

@@ -5,7 +5,7 @@
  * refuses an action before it runs with the exact missing setup.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import {
   currentTarget, featureAvailability, useFeatureAvailability, type BuildTarget, type FeatureAvailability,
 } from './featureSupport';
@@ -13,7 +13,10 @@ import {
   declaredActionIds, resolveAction, type ActionAvailability, type DependencyContext,
   type DependencyResolution, type HostName, type PermissionName,
 } from './dependencyGraph';
-import { readRuntimeFacts, runtimeFactsFor, type RuntimeCapabilityFacts } from './runtimeTruth';
+import {
+  readBinaryFacts, readModelReady, readRuntimeFacts, runtimeFactsFor, probeLocalStorage,
+  type RuntimeCapabilityFacts,
+} from './runtimeTruth';
 import type { OperationId } from './capabilities';
 import { subscribeAvailability, availabilityRevision, notifyAvailabilityChanged } from './availabilityEvents';
 export type { ActionAvailability } from './dependencyGraph';
@@ -32,22 +35,6 @@ interface AtlasBridge {
 
 const bridge = (): AtlasBridge | undefined => (globalThis as { atlasHost?: AtlasBridge }).atlasHost;
 
-async function readModels(): Promise<{ text: boolean }> {
-  try {
-    const app = require('../stores/appStore') as typeof import('../stores/appStore');
-    const localId = app.useAppStore.getState().activeModelId || app.useAppStore.getState().loadedTextModelId;
-    if (localId) return { text: true };
-    const remote = require('../stores/remoteServerStore') as typeof import('../stores/remoteServerStore');
-    const state = remote.useRemoteServerStore.getState();
-    const list = state.activeServerId ? (state.discoveredModels[state.activeServerId] ?? []) : [];
-    const remoteReady = !!(state.activeServerId && state.activeRemoteTextModelId
-      && (list.length === 0 || list.some((model) => model.id === state.activeRemoteTextModelId)));
-    return { text: remoteReady };
-  } catch {
-    return { text: false };
-  }
-}
-
 async function readApiKeys(): Promise<{ xai: boolean; github: boolean }> {
   let xai = false;
   let github = false;
@@ -65,54 +52,6 @@ async function readApiKeys(): Promise<{ xai: boolean; github: boolean }> {
     if (!github) github = !!(await gh.loadGitHubToken());
   } catch { /* keep the fail-closed false */ }
   return { xai, github };
-}
-
-async function readBinaries(target: BuildTarget): Promise<Record<string, boolean>> {
-  const out: Record<string, boolean> = {};
-  try {
-    const sandbox = require('../services/sandbox/runtimeStatus') as typeof import('../services/sandbox/runtimeStatus');
-    const status = await sandbox.getSandboxRuntimeStatus();
-    out.python = status.python;
-    out.typescript = status.typescript;
-  } catch {
-    out.python = false;
-    out.typescript = false;
-  }
-  if (target === 'windows') {
-    try {
-      const status = await bridge()?.voice?.status?.();
-      out.voicebox = !!status?.installed;
-    } catch { out.voicebox = false; }
-    try {
-      const ext = bridge()?.ext;
-      const paper = typeof ext === 'function' ? await ext('paper:status', {}) : null;
-      if (typeof paper?.runtime?.nodeAvailable === 'boolean') out.node = paper.runtime.nodeAvailable;
-      else {
-        const check = typeof ext === 'function' ? await ext('program:check', { name: 'node' }) : null;
-        out.node = check?.available === true;
-      }
-    } catch { out.node = false; }
-  }
-  if (target === 'android') {
-    const tts = (NativeModules as { AtlasTts?: { voiceLab?: unknown } }).AtlasTts;
-    out['android-voice-lab'] = typeof tts?.voiceLab === 'function';
-  }
-  return out;
-}
-
-async function readStorage(): Promise<{ local: boolean }> {
-  const key = `atlas.capability.storage-probe.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}`;
-  const value = `probe-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  try {
-    const mod = require('@react-native-async-storage/async-storage') as { default?: any } & any;
-    const store = mod.default ?? mod;
-    await store.setItem(key, value);
-    const read = await store.getItem(key);
-    await store.removeItem(key);
-    return { local: read === value };
-  } catch {
-    return { local: false };
-  }
 }
 
 async function readNetwork(): Promise<boolean> {
@@ -154,21 +93,13 @@ export async function buildProbeContext(target: BuildTarget = currentTarget()): 
   };
   factFor('camera'); factFor('microphone'); factFor('location'); factFor('device-calendar'); factFor('screen-control');
   const runtimeFacts: NonNullable<DependencyContext['runtimeFacts']> = { ...facts };
-  if (target === 'windows' && typeof bridge()?.ext === 'function') {
-    try {
-      const status = await bridge()!.ext!('screen:control:status', {});
-      const enabled = status?.enabled === true;
-      permissions['screen-control'] = enabled;
-      runtimeFacts['screen-control'] = { ...(runtimeFacts['screen-control'] ?? {}), installed: true, permissionGranted: enabled, probeAttempted: true, probeSucceeded: true };
-    } catch { permissions['screen-control'] = false; }
-  }
   const hosts: Partial<Record<HostName, boolean>> = { 'task-scheduler': await readSchedulerBridge(target) };
-  const [models, apiKeys, binaries, storage, network] = await Promise.all([
-    readModels(), readApiKeys(), readBinaries(target), readStorage(), readNetwork(),
+  const [apiKeys, binaries, local, network] = await Promise.all([
+    readApiKeys(), readBinaryFacts(target), probeLocalStorage(), readNetwork(),
   ]);
   return {
-    target, strictRuntime: true, runtimeFacts, permissions, hosts, models, apiKeys, binaries,
-    storage: { local: storage.local }, network,
+    target, strictRuntime: true, runtimeFacts, permissions, hosts, models: { text: readModelReady() }, apiKeys, binaries,
+    storage: { local }, network,
   };
 }
 
@@ -248,6 +179,12 @@ export function useActionProbe(screen: string, action: string, target: BuildTarg
       .catch(() => { if (alive) setState((prev) => ({ ...prev, checked: true })); });
     return () => { alive = false; };
   }, [screen, action, target, revision]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') notifyAvailabilityChanged();
+    });
+    return () => sub.remove();
+  }, []);
   return state;
 }
 

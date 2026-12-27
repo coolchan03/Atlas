@@ -147,7 +147,7 @@ function App() {
     void refreshLastFix();
     void refreshNearbyPOI();
     void require('./src/knowledge/controller').recoverKnowledge().catch(() => undefined);
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') { void refreshLastFix(); void refreshNearbyPOI(); } });
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') { void refreshLastFix(); void refreshNearbyPOI(); require('./src/platform/availabilityEvents').notifyAvailabilityChanged(); } });
     return () => sub.remove();
   }, []);
   useDownloadListeners();

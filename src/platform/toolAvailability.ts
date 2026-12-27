@@ -76,6 +76,9 @@ function runtimeBlockedReason(toolId: string, manifest: ToolRequirement, runtime
   }
   for (const permission of manifest.permissions ?? []) {
     if (runtime.permissions?.[permission] === false) {
+      if (permission === 'screen-control') {
+        return `This build cannot run the ${toolId} tool. Screen control is off. Turn on Screen control in the chat and approve the host grant.`;
+      }
       return `This build cannot run the ${toolId} tool. The ${permission} permission is not granted. Allow it in Settings or when the system asks.`;
     }
   }

@@ -103,14 +103,17 @@ const SCREENS: Partial<Record<AppLinkTarget, string>> = {
   'visual-novel': 'VisualNovel', learn: 'LearningMemory',
 };
 
+function targetDestination(target: AppLinkTarget): { screen: string; params?: Record<string, unknown> } | null {
+  if (target === 'settings') return { screen: 'Main', params: { screen: 'SettingsTab' } };
+  if (target === 'backup-servers') return { screen: 'ModelHub', params: { tab: 'backup' } };
+  const screen = SCREENS[target];
+  return screen ? { screen } : null;
+}
+
 /** Destination for old and alias app links, so restored shortcuts keep working with the current hub layout. */
 export function legacyAppLinkDestination(url: string | null | undefined): { screen: string; params?: Record<string, unknown> } | null {
   const link = parseAppLink(url);
-  if (!link) return null;
-  if (link.target === 'settings') return { screen: 'Main', params: { screen: 'SettingsTab' } };
-  if (link.target === 'backup-servers') return { screen: 'ModelHub', params: { tab: 'backup' } };
-  const screen = SCREENS[link.target];
-  return screen ? { screen } : null;
+  return link ? targetDestination(link.target) : null;
 }
 
 /** Opens the screen a shortcut asked for, once the navigation is ready and the app is not locked behind a PIN. */
@@ -120,10 +123,9 @@ export function flushAppLink(): void {
   if (auth.isEnabled && auth.isLocked) return;
   const { target, text } = waiting;
   waiting = null;
-  const screen = SCREENS[target];
-  if (target === 'settings') void openScreenGuarded('Main', { screen: 'SettingsTab' });
-  else if (target === 'backup-servers') void navigateGuarded('ModelHub', { tab: 'backup' });
-  else if (screen) void navigateGuarded(screen);
+  const destination = targetDestination(target);
+  if (target === 'settings' && destination) void openScreenGuarded(destination.screen, destination.params);
+  else if (destination) void (destination.params ? navigateGuarded(destination.screen, destination.params) : navigateGuarded(destination.screen));
   else if (target === 'call') void navigateGuarded('Call', {});
   else if (target === 'news') playLatestNews();
   else if (target === 'run' && text) offerTaskRun(text);

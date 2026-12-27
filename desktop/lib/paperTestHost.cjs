@@ -194,11 +194,8 @@ function createPaperTestHost(options = {}) {
   const runTask = typeof options.runTask === 'function' ? options.runTask : defaultRunTask;
   const now = typeof options.now === 'function' ? options.now : () => new Date();
   const rawNodePath = typeof options.nodePath === 'string' ? options.nodePath : 'node.exe';
-  let resolvedNode = null;
-  const nodeRuntime = () => {
-    if (!resolvedNode) resolvedNode = resolveNodeExecutable(rawNodePath, { platform });
-    return resolvedNode;
-  };
+  // Resolve fresh on each status/registration so installing Node or fixing ATLAS_PAPER_NODE_PATH recovers without a restart.
+  const nodeRuntime = () => resolveNodeExecutable(rawNodePath, { platform, existsSync: options.existsSync });
   const scriptPath = options.scriptPath || path.join(__dirname, 'paperTest.cjs');
   const dir = path.join(userData, 'paper-test');
   const files = {
