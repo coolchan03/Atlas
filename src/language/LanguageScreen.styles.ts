@@ -54,5 +54,17 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   progressText: { ...TYPOGRAPHY.meta, color: colors.textMuted },
   extraOn: { ...TYPOGRAPHY.label, color: colors.primary },
   extraOff: { ...TYPOGRAPHY.label, color: colors.textMuted },
+  materialsBox: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, gap: SPACING.xs },
+  materialsTitle: { ...TYPOGRAPHY.h3, color: colors.text },
+  materialsActions: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.sm, paddingTop: SPACING.xs },
+  materialsForm: { gap: SPACING.xs, paddingTop: SPACING.xs },
+  materialsInput: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, padding: SPACING.sm, minHeight: 48 },
+  materialsNotes: { minHeight: 96, textAlignVertical: 'top' as const },
+  materialsRow: {
+    flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm,
+    borderWidth: 1, borderRadius: 10, padding: SPACING.sm, marginTop: SPACING.xs,
+  },
+  materialsRowText: { flex: 1, gap: 2 },
+  materialsRowTitle: { ...TYPOGRAPHY.body, color: colors.text },
   note: { ...TYPOGRAPHY.meta, color: colors.textMuted, textAlign: 'center' as const, paddingHorizontal: SPACING.xl, marginTop: SPACING.md },
 });

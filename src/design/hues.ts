@@ -4,6 +4,7 @@
  * names, never a hex value, so every colour in the app is defined in src/theme or here. scripts/tokens/no-raw-colors.cjs
  * keeps it that way.
  */
+/** Fixed white text on fixed dark hues. For text on a theme primary fill, use `colors.onPrimary` from useTheme(). */
 export const ON_COLOR = '#FFFFFF';
 
 /** Fixed hues by family and weight (Tailwind-style weights so a designer can read them). */

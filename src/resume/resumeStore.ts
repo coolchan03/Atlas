@@ -43,7 +43,11 @@ export const useResumeFiles = create<ResumeState>()(persist((set, get) => ({
     set({ files: [next, ...get().files].slice(0, MAX_RESUME_FILES) });
     return id;
   },
-  remove: (id) => set((s) => ({ files: s.files.filter((f) => f.id !== id) })),
+  remove: (id) => set((s) => {
+    const files = s.files.filter((f) => f.id !== id);
+    const inUseId = s.inUseId === id ? (files[0]?.id ?? null) : s.inUseId;
+    return { files, inUseId };
+  }),
   setSharedPath: (id, path) => set((s) => ({ files: s.files.map((f) => (f.id === id ? { ...f, sharedPath: path } : f)) })),
   setChanges: (id, changes) => set((s) => ({ files: s.files.map((f) => (f.id === id ? { ...f, changes } : f)) })),
 }), {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useWideLayout } from '../hooks/useWideLayout';
 import {
   View,
@@ -31,12 +31,11 @@ import { AgentModelFallbackNotice, AgentRoleHelp, DeleteAgentSection, Specialist
 import { AgentPortraitEditor, type AgentPortraitValues } from '../agents/AgentPortraitEditor';
 import { AgentTemplatePicker } from '../agents/AgentTemplatePicker';
 import { templateForm, type AgentTemplate } from '../agents/agentTemplates';
+import { confirmDiscard, useUnsaved } from '../shell/unsavedChanges';
 
 const PAL_PROFILE_FIELDS: Array<{ key: 'age' | 'occupation' | 'origin' | 'appearance'; label: string; placeholder: string }> = [
-  { key: 'age', label: 'Age or generation', placeholder: 'e.g. 26, mid-30s' },
-  { key: 'occupation', label: 'Occupation', placeholder: 'e.g. sports coach, chef' },
-  { key: 'origin', label: 'Where they are from', placeholder: 'e.g. Texas, London, online friend' },
-  { key: 'appearance', label: 'Appearance / other notes', placeholder: 'e.g. tall, dark hair, athletic' },
+  { key: 'age', label: 'Age or generation', placeholder: 'e.g. 26, mid-30s' }, { key: 'occupation', label: 'Occupation', placeholder: 'e.g. sports coach, chef' },
+  { key: 'origin', label: 'Where they are from', placeholder: 'e.g. Texas, London, online friend' }, { key: 'appearance', label: 'Appearance / other notes', placeholder: 'e.g. tall, dark hair, athletic' },
 ];
 
 function buildAdvFields(adv: { consultable: boolean; custom: boolean; temperature: number; topP: number; maxTokens: number; repeatPenalty: number; contextLength: number; toolsCustom: boolean; tools: string[]; modelId: string; voiceProfileId: string; projectId: string; skills: string[]; hidden: boolean }) {
@@ -74,10 +73,7 @@ function PalSection({ kind, profile, onChange, styles, colors }: { kind: string;
 
 /** One themed switch, matching the switches in Tools and Project settings. */
 function SettingSwitch({ value, onValueChange, colors, testID }: { value: boolean; onValueChange: (v: boolean) => void; colors: any; testID?: string }) {
-  return (
-    <Switch value={value} onValueChange={onValueChange} testID={testID}
-      trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={value ? colors.primary : colors.textMuted} />
-  );
+  return <Switch value={value} onValueChange={onValueChange} testID={testID} trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={value ? colors.primary : colors.textMuted} />;
 }
 
 function PalProfileFields({ profile, onChange, styles, colors }: { profile: Record<string, string>; onChange: (p: any) => void; styles: any; colors: any }) {
@@ -88,8 +84,7 @@ function PalProfileFields({ profile, onChange, styles, colors }: { profile: Reco
       {PAL_PROFILE_FIELDS.map(({ key, label, placeholder }) => (
         <View key={key}>
           <Text style={styles.hint}>{label}</Text>
-          <TextInput style={styles.input} value={profile[key] ?? ''} onChangeText={(v) => onChange((p: any) => ({ ...p, [key]: v }))}
-            placeholder={placeholder} placeholderTextColor={colors.textMuted} />
+          <TextInput style={styles.input} value={profile[key] ?? ''} onChangeText={(v) => onChange((p: any) => ({ ...p, [key]: v }))} placeholder={placeholder} placeholderTextColor={colors.textMuted} accessibilityLabel={label} />
         </View>
       ))}
     </>
@@ -100,6 +95,40 @@ const fmtK = (v: number) => (v >= 1024 ? `${(v / 1024).toFixed(v % 1024 ? 1 : 0)
 import { RootStackParamList } from '../navigation/types';
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'AgentEdit'>;
 type RouteProps = RouteProp<RootStackParamList, 'AgentEdit'>;
+
+type AgentFormData = { name: string; description: string; systemPrompt: string };
+type PalProfileValues = { age: string; occupation: string; origin: string; appearance: string };
+interface AgentDraftState { kind: 'agent' | 'pal'; formData: AgentFormData; palProfile: PalProfileValues; portrait: AgentPortraitValues; adv: ReturnType<typeof defaultAgentAdv> }
+
+function defaultAgentAdv(g: any) {
+  return {
+    consultable: true, custom: false, temperature: g?.temperature ?? 0.7, topP: g?.topP ?? 0.95, maxTokens: g?.maxTokens ?? 512,
+    repeatPenalty: g?.repeatPenalty ?? 1.1, contextLength: g?.contextLength ?? 2048, toolsCustom: false, modelId: '', voiceProfileId: '', projectId: '',
+    tools: canonicalizeToolIds((g?.enabledTools as string[]) ?? ['search_knowledge_base']), skills: [] as string[], hidden: false,
+  };
+}
+
+/** The state the form opens with, and the baseline for the unsaved-changes check. */
+function agentInitialState(existingProject: any, requestedKind: 'agent' | 'pal' | undefined, g: any): AgentDraftState {
+  const base = defaultAgentAdv(g);
+  if (!existingProject) return { kind: requestedKind ?? 'agent', formData: { name: '', description: '', systemPrompt: '' }, palProfile: { age: '', occupation: '', origin: '', appearance: '' }, portrait: {}, adv: base };
+  const a: any = existingProject;
+  const custom = ['temperature', 'topP', 'maxTokens', 'repeatPenalty', 'contextLength'].some((k) => typeof a[k] === 'number');
+  return {
+    kind: isPal(existingProject) ? 'pal' : 'agent',
+    formData: { name: a.name ?? '', description: a.description ?? '', systemPrompt: a.systemPrompt ?? '' },
+    palProfile: loadPalProfile(a.palProfile),
+    portrait: { portraitId: a.portraitId, portraitUri: a.portraitUri, portraitStyle: a.portraitStyle, favorite: a.favorite },
+    adv: { ...base, consultable: a.consultable !== false, custom, temperature: a.temperature ?? base.temperature, topP: a.topP ?? base.topP,
+      maxTokens: a.maxTokens ?? base.maxTokens, repeatPenalty: a.repeatPenalty ?? base.repeatPenalty, contextLength: a.contextLength ?? base.contextLength,
+      toolsCustom: Array.isArray(a.enabledTools), modelId: a.modelId ?? '', voiceProfileId: a.voiceProfileId ?? '', projectId: a.projectId ?? '',
+      tools: Array.isArray(a.enabledTools) ? canonicalizeToolIds(a.enabledTools) : base.tools, skills: Array.isArray(a.skills) ? [...a.skills] : [], hidden: a.hidden === true },
+  };
+}
+const agentDraftSnapshot = (state: AgentDraftState) => JSON.stringify(state);
+const draftLabel = (name: string, fallback: string) => name.trim() || fallback;
+const editorKey = (prefix: string, id?: string) => `${prefix}:${id ?? 'new'}`;
+const agentKindFallback = (kind: string) => (kind === 'pal' ? 'New pal' : 'New agent');
 
 interface TemplateSetters {
   setKind: (kind: 'agent' | 'pal') => void;
@@ -133,71 +162,55 @@ export const AgentEditScreen: React.FC = () => {
 
   const { getAgent, createAgent, updateAgent, setActiveAgent } = useAgentStore();
   const existingProject = agentId ? getAgent(agentId) : null;
-  const [kind, setKind] = useState<'agent' | 'pal'>(existingProject ? (isPal(existingProject) ? 'pal' : 'agent') : (route.params?.kind ?? 'agent'));
-
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    systemPrompt: '',
-  });
-  const [palProfile, setPalProfile] = useState({ age: '', occupation: '', origin: '', appearance: '' });
-  const [portrait, setPortrait] = useState<AgentPortraitValues>({});
-
   const g = useAppStore.getState().settings as any;
-  const [adv, setAdv] = useState({
-    consultable: true,
-    custom: false,
-    temperature: g?.temperature ?? 0.7,
-    topP: g?.topP ?? 0.95,
-    maxTokens: g?.maxTokens ?? 512,
-    repeatPenalty: g?.repeatPenalty ?? 1.1,
-    contextLength: g?.contextLength ?? 2048,
-    toolsCustom: false,
-    modelId: '',
-    voiceProfileId: '',
-    projectId: '',
-    tools: canonicalizeToolIds((g?.enabledTools as string[]) ?? ['search_knowledge_base']),
-    skills: [] as string[],
-    hidden: false,
-  });
+  const [initial] = useState(() => agentInitialState(existingProject, route.params?.kind, g));
+  const [kind, setKind] = useState<'agent' | 'pal'>(initial.kind);
+  const [formData, setFormData] = useState<AgentFormData>(initial.formData);
+  const [palProfile, setPalProfile] = useState<PalProfileValues>(initial.palProfile);
+  const [portrait, setPortrait] = useState<AgentPortraitValues>(initial.portrait);
+  const [adv, setAdv] = useState(initial.adv);
+  const baselineRef = useRef(agentDraftSnapshot(initial));
+  const allowLeaveRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const loadedAgentIdRef = useRef(agentId);
 
   useEffect(() => {
-    if (existingProject) {
-      const a: any = existingProject;
-      const custom = ['temperature', 'topP', 'maxTokens', 'repeatPenalty', 'contextLength'].some((k) => typeof a[k] === 'number');
-      setAdv((p) => ({
-        ...p,
-        custom,
-        temperature: a.temperature ?? p.temperature,
-        topP: a.topP ?? p.topP,
-        maxTokens: a.maxTokens ?? p.maxTokens,
-        repeatPenalty: a.repeatPenalty ?? p.repeatPenalty,
-        contextLength: a.contextLength ?? p.contextLength,
-        toolsCustom: Array.isArray(a.enabledTools),
-        consultable: a.consultable !== false,
-        modelId: a.modelId ?? '',
-        voiceProfileId: a.voiceProfileId ?? '',
-        projectId: a.projectId ?? '',
-        tools: Array.isArray(a.enabledTools) ? canonicalizeToolIds(a.enabledTools) : p.tools,
-        skills: Array.isArray(a.skills) ? [...a.skills] : [],
-        hidden: a.hidden === true,
-      }));
-    }
+    if (loadedAgentIdRef.current === agentId) return;
+    loadedAgentIdRef.current = agentId;
+    const loaded = agentInitialState(existingProject, route.params?.kind, useAppStore.getState().settings as any);
+    setKind(loaded.kind); setFormData(loaded.formData); setPalProfile(loaded.palProfile); setPortrait(loaded.portrait); setAdv(loaded.adv);
+    baselineRef.current = agentDraftSnapshot(loaded);
+    allowLeaveRef.current = false;
   }, [agentId]); // eslint-disable-line react-hooks/exhaustive-deps -- load once per agent, keep unsaved edits
 
   const advFields = () => buildAdvFields(adv);
+  const unsavedId = editorKey('agent-edit', agentId);
+  const unsavedLabel = draftLabel(formData.name, agentKindFallback(kind));
+  const dirty = agentDraftSnapshot({ kind, formData, palProfile, portrait, adv }) !== baselineRef.current;
+  dirtyRef.current = dirty;
 
   useEffect(() => {
-    if (existingProject) {
-      setFormData({
-        name: existingProject.name,
-        description: existingProject.description,
-        systemPrompt: existingProject.systemPrompt,
-      });
-      setPalProfile(loadPalProfile(existingProject.palProfile));
-      setPortrait({ portraitId: existingProject.portraitId, portraitUri: existingProject.portraitUri, portraitStyle: existingProject.portraitStyle, favorite: existingProject.favorite });
-    }
-  }, [agentId]); // eslint-disable-line react-hooks/exhaustive-deps -- load once per agent, keep unsaved edits
+    if (dirty) useUnsaved.getState().markUnsaved(unsavedId, unsavedLabel); else useUnsaved.getState().clearUnsaved(unsavedId);
+  }, [dirty, unsavedId, unsavedLabel]);
+  useEffect(() => () => useUnsaved.getState().clearUnsaved(unsavedId), [unsavedId]);
+
+  const leaveNow = () => { allowLeaveRef.current = true; useUnsaved.getState().clearUnsaved(unsavedId); navigation.goBack(); };
+  const leaveWithConfirm = () => {
+    if (!dirtyRef.current) { leaveNow(); return; }
+    confirmDiscard({ filter: (id) => id === unsavedId, action: 'Close', proceed: leaveNow });
+  };
+  useEffect(() => {
+    const addListener = (navigation as any).addListener;
+    if (typeof addListener !== 'function') return undefined;
+    const unsubscribe = addListener.call(navigation, 'beforeRemove', (event: any) => {
+      if (!dirtyRef.current || allowLeaveRef.current) return;
+      event.preventDefault();
+      confirmDiscard({ filter: (id) => id === unsavedId, action: 'Leave', proceed: () => {
+        allowLeaveRef.current = true; useUnsaved.getState().clearUnsaved(unsavedId); navigation.dispatch(event.data.action);
+      } });
+    });
+    return typeof unsubscribe === 'function' ? unsubscribe : undefined;
+  }, [navigation, unsavedId]);
 
   const handleSave = () => {
     if (!formData.name.trim()) {
@@ -234,7 +247,7 @@ export const AgentEditScreen: React.FC = () => {
       setActiveAgent(created.id);
     }
 
-    navigation.goBack();
+    leaveNow();
   };
 
   return (
@@ -245,7 +258,7 @@ export const AgentEditScreen: React.FC = () => {
       >
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Cancel">
+          <TouchableOpacity onPress={leaveWithConfirm} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Cancel">
             <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>
@@ -282,6 +295,7 @@ export const AgentEditScreen: React.FC = () => {
             onChangeText={(text) => setFormData({ ...formData, name: text })}
             placeholder="e.g., Atlantis Medic, Survival Guide, Tutor"
             placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Agent name"
           />
 
           {/* Description */}
@@ -292,6 +306,7 @@ export const AgentEditScreen: React.FC = () => {
             onChangeText={(text) => setFormData({ ...formData, description: text })}
             placeholder="What this agent is for"
             placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Agent description"
           />
 
           {/* Pal profile fields */}
@@ -313,6 +328,7 @@ export const AgentEditScreen: React.FC = () => {
             onChangeText={(text) => setFormData({ ...formData, systemPrompt: text })}
             placeholder="Enter the instructions or context for the AI…"
             placeholderTextColor={colors.textMuted}
+            accessibilityLabel="System prompt"
             multiline
             textAlignVertical="top"
           />
@@ -323,8 +339,8 @@ export const AgentEditScreen: React.FC = () => {
 
           {/* Preferred model */}
           <Text style={styles.label}>Model</Text>
-          <Text style={styles.hint}>Picking this agent switches to this model (loading takes a few seconds). "Current model" = don't switch.</Text>
-          <ModelChips value={adv.modelId} onChange={(id) => setAdv((p) => ({ ...p, modelId: id }))} colors={colors} />
+          <Text style={styles.hint}>Picking this agent switches to this model (loading takes a few seconds). Choose a downloaded model or a model on a connected remote server. "Current model" = don't switch.</Text>
+          <ModelChips value={adv.modelId} onChange={(id) => setAdv((p) => ({ ...p, modelId: id }))} colors={colors} includeRemote />
           <AgentModelFallbackNotice agentId={agentId} />
 
           {/* Project folder whose documents this agent uses */}
@@ -383,7 +399,7 @@ export const AgentEditScreen: React.FC = () => {
           {adv.toolsCustom && <AgentToolsSection tools={adv.tools} onChange={(tools) => setAdv((p) => ({ ...p, tools }))} />}
           <AgentSkillsSection skills={adv.skills} onChange={(skills) => setAdv((p) => ({ ...p, skills }))} visible={kind === 'agent'} />
 
-          {existingProject && <><AgentWorkbench agentId={existingProject.id} onRestore={() => navigation.goBack()} /><DeleteAgentSection agent={existingProject} onDeleted={() => navigation.goBack()} /></>}
+          {existingProject && <><AgentWorkbench agentId={existingProject.id} onRestore={leaveNow} /><DeleteAgentSection agent={existingProject} onDeleted={leaveNow} /></>}
 
           <View style={styles.bottomPadding} />
         </ScrollView>

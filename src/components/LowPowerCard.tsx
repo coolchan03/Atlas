@@ -5,10 +5,7 @@ import { useLowPower, checkBatteryNow, batteryModel } from '../atlasTools/lowPow
 import { useThermal } from '../atlasTools/thermalState';
 import { useAppStore } from '../stores/appStore';
 import { ModelChips } from './ModelChips';
-import { ON_COLOR } from '../design/hues';
 import { FONT_SIZE } from '../constants';
-
-const COLOR_FFF = ON_COLOR;
 
 
 /** Settings card for low-battery mode. */
@@ -41,23 +38,25 @@ export function LowPowerCard() {
             {'  Always on in off-grid mode.'}
           </Text>
         </View>
-        <Switch value={s.enabled} onValueChange={(v) => { s.set({ enabled: v }); setTimeout(() => checkBatteryNow(), 100); }} />
+        <Switch value={s.enabled} onValueChange={(v) => { s.set({ enabled: v }); setTimeout(() => checkBatteryNow(), 100); }} accessibilityLabel="Low-battery mode" />
       </View>
       {s.enabled && (
         <>
           <Text style={[st.label, { color: colors.textSecondary }]}>Turn on at</Text>
           <View style={st.row}>
             {[10, 15, 20, 30, 40].map((n) => (
-              <TouchableOpacity key={n} onPress={() => s.set({ threshold: n })} style={[st.pill, { backgroundColor: s.threshold === n ? colors.primary : colors.background }]}>
-                <Text style={{ color: s.threshold === n ? COLOR_FFF : colors.text }}>{n}%</Text>
+              <TouchableOpacity key={n} onPress={() => s.set({ threshold: n })} accessibilityRole="button" accessibilityLabel={`Turn on at ${n}%`}
+                accessibilityState={{ selected: s.threshold === n }} style={[st.pill, { backgroundColor: s.threshold === n ? colors.primary : colors.background }]}>
+                <Text style={{ color: s.threshold === n ? colors.onPrimary : colors.text }}>{n}%</Text>
               </TouchableOpacity>
             ))}
           </View>
           <Text style={[st.label, { color: colors.textSecondary }]}>Answer length limit</Text>
           <View style={st.row}>
             {[128, 256, 512].map((n) => (
-              <TouchableOpacity key={n} onPress={() => s.set({ maxTokens: n })} style={[st.pill, { backgroundColor: s.maxTokens === n ? colors.primary : colors.background }]}>
-                <Text style={{ color: s.maxTokens === n ? COLOR_FFF : colors.text }}>{n} tokens</Text>
+              <TouchableOpacity key={n} onPress={() => s.set({ maxTokens: n })} accessibilityRole="button" accessibilityLabel={`Answer length limit ${n} tokens`}
+                accessibilityState={{ selected: s.maxTokens === n }} style={[st.pill, { backgroundColor: s.maxTokens === n ? colors.primary : colors.background }]}>
+                <Text style={{ color: s.maxTokens === n ? colors.onPrimary : colors.text }}>{n} tokens</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -82,5 +81,5 @@ const st = StyleSheet.create({
   h: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
   p: { fontSize: FONT_SIZE.compact, lineHeight: 18, marginTop: 4 },
   label: { fontSize: FONT_SIZE.small, marginTop: 12, marginBottom: 6, textTransform: 'uppercase' },
-  pill: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16 },
+  pill: { paddingHorizontal: 12, paddingVertical: 7, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 16 },
 });

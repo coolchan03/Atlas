@@ -4,8 +4,10 @@ import { installNativeBoundary, requireRTL } from '../harness/nativeBoundary';
 let mockHold: Promise<void> | null = null;
 let mockSeenPrompts: string[] = [];
 jest.mock('../../src/roundtable/localModel', () => ({
-  defaultRoundtableModel: () => 'test-model',
-  createLocalRoundtable: () => ({
+  roundtableModelInfo: () => ({ mode: 'local', name: 'Test model', id: 'test-model' }),
+  roundtableModelNote: () => 'Test model note.',
+  createRoundtable: () => ({
+    mode: 'local',
     ask: (system: string, user: string) => require('../../src/services/llm').llmService.generateResponse([{content:system},{content:user}]),
     useModel: async () => undefined, modelUsed: () => 'test-model', restore: async () => undefined,
   }),

@@ -9,6 +9,7 @@ import { nearbySync } from '../../services/nearbySync';
 import { pendingFirstRunSteps, type FirstRunFacts, type FirstRunStepId } from '../../services/firstRun/firstRunSteps';
 import { useTheme } from '../../theme';
 import { TYPOGRAPHY, SPACING, FONTS } from '../../constants';
+import { SIZES } from '../../design/tokens';
 
 /** The app's own state, read as the four first-run facts. A paired phone is asked of the sync service once on mount. */
 export function useFirstRunFacts(): FirstRunFacts {
@@ -53,11 +54,11 @@ export const FirstRunChecklist: React.FC<FirstRunChecklistProps> = ({ onStepPres
       <Text style={[styles.heading, { color: colors.textMuted }]}>First steps</Text>
       {steps.map((step) => (
         <View key={step.id} testID={`first-run-${step.id}`} style={styles.row}>
-          <TouchableOpacity style={styles.body} onPress={() => onStepPress(step.id)} accessibilityRole="button">
+          <TouchableOpacity style={styles.body} onPress={() => onStepPress(step.id)} accessibilityRole="button" accessibilityLabel={`${step.title}. ${step.subtitle}`}>
             <Text style={[styles.title, { color: colors.text }]}>{step.title}</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>{step.subtitle}</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => skipStep(step.id)} accessibilityRole="button" accessibilityLabel={`Skip ${step.title}`}>
+          <TouchableOpacity onPress={() => skipStep(step.id)} accessibilityRole="button" accessibilityLabel={`Skip ${step.title}`} style={styles.skipButton} hitSlop={8}>
             <Text style={[styles.skip, { color: colors.textMuted }]}>Skip</Text>
           </TouchableOpacity>
         </View>
@@ -86,6 +87,15 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
+    minHeight: SIZES.touchTarget,
+    justifyContent: 'center' as const,
+  },
+  skipButton: {
+    minWidth: SIZES.touchTarget,
+    minHeight: SIZES.touchTarget,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: SPACING.xs,
   },
   title: {
     ...TYPOGRAPHY.bodySmall,

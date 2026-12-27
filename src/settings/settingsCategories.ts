@@ -182,10 +182,54 @@ export const SETTINGS_PLACES: SettingsItem[] = [
 
 const pageKey = (item: SettingsItem): string => `${item.screen}|${JSON.stringify(item.params ?? {})}`;
 
+/**
+ * Appearance settings live in folds that the screen opens from a `section` route param. Settings on other screens
+ * do not accept a section yet, so they open at the top of the page as before.
+ */
+const APPEARANCE_SETTING_SECTIONS: Record<string, string> = {
+  'corner roundness': 'shape',
+  'background picture': 'shape',
+  'import a theme': 'shape',
+  'distance and speed': 'units',
+  'temperature': 'units',
+  'layout style': 'workspace',
+  'spacing': 'workspace',
+  'light or dark': 'colors',
+  'background': 'colors',
+  'accent color': 'colors',
+  'font': 'colors',
+  'text size': 'colors',
+  'shadows and glow': 'colors',
+  'motion': 'colors',
+  'chat layout': 'chat',
+  'show labels under the icons': 'bar',
+  'vibration on taps': 'feel',
+  'straight to the point': 'ai',
+  'how much it says': 'ai',
+  'tone': 'ai',
+  'explanations': 'ai',
+  'emoji': 'ai',
+  'follow-up questions': 'ai',
+  'where i am': 'ai',
+};
+
+export interface SettingsSearchHit { label: string; route: string; page: string; params?: Record<string, unknown> }
+
+/** Route params that open the section holding one setting, when that screen accepts them. */
+export function settingsTargetParams(route: string, label: string): Record<string, string> | undefined {
+  if (route !== 'Appearance') return undefined;
+  const section = APPEARANCE_SETTING_SECTIONS[label.trim().toLowerCase()];
+  return section ? { section } : undefined;
+}
+
 /** Search over the primary categories, search-only places and the generated index of single settings. */
-export function searchSettings(query: string, index: ReadonlyArray<{ label: string; route: string }>, routeTitle: (route: string) => string | undefined) {
+export function searchSettings(
+  query: string,
+  index: ReadonlyArray<{ label: string; route: string; params?: Record<string, unknown> }>,
+  routeTitle: (route: string) => string | undefined,
+) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return { pages: [] as SettingsItem[], settings: [] as Array<{ label: string; route: string; page: string }> };
+  if (!words.length) return { pages: [] as SettingsItem[], settings: [] as SettingsSearchHit[] };
   const hit = (text: string) => words.every((w) => text.toLowerCase().includes(w));
   const primaryPages = SETTINGS_CATEGORIES.flatMap((c) => c.items.map((i) => ({ ...i, category: c.label })));
   const shortcutPages = SETTINGS_SHORTCUTS.map((i) => ({ ...i, category: 'Task shortcuts' }));
@@ -195,8 +239,11 @@ export function searchSettings(query: string, index: ReadonlyArray<{ label: stri
     .filter((i) => hit(`${i.title} ${i.desc} ${i.category} ${i.screen} ${i.keywords ?? ''}`))
     .filter((i) => { const key = pageKey(i); if (seenPages.has(key)) return false; seenPages.add(key); return true; });
   const seen = new Set<string>();
-  const settings = index.filter((s) => hit(s.label)).filter((s) => { const k = `${s.label}|${s.route}`; if (seen.has(k)) return false; seen.add(k); return true; })
-    .slice(0, 20).map((s) => ({ ...s, page: routeTitle(s.route) ?? s.route }));
+  const settings: SettingsSearchHit[] = index.filter((s) => hit(s.label)).filter((s) => { const k = `${s.label}|${s.route}`; if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, 20).map((s) => {
+      const params = s.params ?? settingsTargetParams(s.route, s.label);
+      return { label: s.label, route: s.route, page: routeTitle(s.route) ?? s.route, ...(params ? { params } : {}) };
+    });
   return { pages, settings };
 }
 

@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { backupDue, lastBackupText, useBackupReminder } from '../atlasTools/backupReminder';
 import { useNudges } from '../atlasTools/nudges';
 import { FONT_SIZE } from '../constants';
+import { SIZES } from '../design/tokens';
 
 /** On Home when it has been a while since the last backup: go to the backup buttons in Settings, or ask again in a week. */
 export const BackupReminderCard: React.FC<{ onOpenSettings: () => void }> = ({ onOpenSettings }) => {
@@ -20,8 +21,8 @@ export const BackupReminderCard: React.FC<{ onOpenSettings: () => void }> = ({ o
         <Text style={[styles.title, { color: colors.text }]}>Back up your chats and settings</Text>
         <Text style={[styles.meta, { color: colors.textMuted }]}>{lastBackupText(last)}. A backup keeps them safe if you lose or reset this phone.</Text>
         <View style={styles.row}>
-          <TouchableOpacity onPress={onOpenSettings} testID="backup-reminder-open" accessibilityLabel="Open backup settings"><Text style={{ color: colors.primary }}>Back up</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => useBackupReminder.getState().snooze(7)} testID="backup-reminder-later" accessibilityLabel="Remind me in a week"><Text style={{ color: colors.textMuted }}>In a week</Text></TouchableOpacity>
+          <TouchableOpacity onPress={onOpenSettings} testID="backup-reminder-open" accessibilityRole="button" accessibilityLabel="Open backup settings" style={styles.action}><Text style={{ color: colors.primary }}>Back up</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => useBackupReminder.getState().snooze(7)} testID="backup-reminder-later" accessibilityRole="button" accessibilityLabel="Remind me in a week" style={styles.action}><Text style={{ color: colors.textMuted }}>In a week</Text></TouchableOpacity>
         </View>
       </View>
     </View>
@@ -33,5 +34,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 4 },
   title: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
   meta: { fontSize: FONT_SIZE.small },
-  row: { flexDirection: 'row', gap: 20, marginTop: 6 },
+  row: { flexDirection: 'row', gap: 12, marginTop: 2, alignItems: 'center' },
+  action: { minHeight: SIZES.touchTarget, minWidth: 44, justifyContent: 'center', paddingHorizontal: 4 },
 });

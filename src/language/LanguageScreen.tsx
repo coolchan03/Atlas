@@ -29,6 +29,7 @@ import { isoDateAfter, seasonFor } from './tripPlanner';
 import { useTripStore } from './tripStore';
 import { TripBoardView } from './TripBoardView';
 import { useActiveTrip } from './useActiveTrip';
+import { TutorMaterials } from './TutorMaterials';
 
 /**
  * Learn a language: four levels (Basic, Intermediate, Advanced, Fluent), each a board game.
@@ -120,6 +121,7 @@ export const LanguageScreen: React.FC = () => {
             <Text style={styles.extraOn}>Past chats</Text>
           </TouchableOpacity>
         </View>
+        <TutorMaterials />
         <ForceLoadModel testID="language-force-load" />
         <WordOfTheDay />
         <WeekProgress onWordBook={() => navigation.navigate('WordBook')} />

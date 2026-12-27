@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import { useCommandPaletteOpen } from './commandPaletteOpen';
 import { PALETTE_ITEMS, paletteEntryReady, runPaletteItem, shortcutLabel } from './shortcutActions';
 import { useNavigationAvailability } from './navigateGuarded';
@@ -145,9 +146,9 @@ const styles = StyleSheet.create({
   panel: { width: '90%', maxWidth: 520, maxHeight: '70%', borderWidth: 1, padding: SPACING.md },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.sm },
   scopes: { gap: SPACING.xs, paddingBottom: SPACING.sm },
-  scope: { borderWidth: 1, borderRadius: 999, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, minHeight: 30, justifyContent: 'center' },
+  scope: { borderWidth: 1, borderRadius: 999, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   scopeText: { ...TYPOGRAPHY.meta },
-  item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: SPACING.sm, paddingHorizontal: SPACING.xs },
+  item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: SPACING.sm, paddingHorizontal: SPACING.xs, minHeight: SIZES.touchTarget },
   itemText: { ...TYPOGRAPHY.body, flexShrink: 1, marginRight: SPACING.sm },
   meta: { ...TYPOGRAPHY.meta },
   empty: { ...TYPOGRAPHY.meta, padding: SPACING.md },

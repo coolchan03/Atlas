@@ -28,6 +28,7 @@ export function buildScenePrompt(lesson: VisualNovelLesson, character: VisualNov
     `SUMMARY: ${lesson.summary}`,
     `SOURCE TITLE: ${lesson.source.title}`,
     `SOURCE NOTE: ${lesson.source.note}`,
+    ...(lesson.source.excerpt ? [`SOURCE EXCERPT: ${lesson.source.excerpt}`] : []),
     'QUESTION NOTES:',
     ...points,
     `GUIDE: ${character.name}. Start with the guide speaking or narrating.`,

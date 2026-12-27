@@ -25,9 +25,7 @@ type Props = {
   activeImageModelId: string | null;
   memoryInfo: ResourceUsage | null;
   remoteTextModels: RemoteModel[];
-  remoteImageModels: RemoteModel[];
   activeRemoteTextModelId: string | null;
-  activeRemoteImageModelId: string | null;
   onClose: () => void;
   onSelectTextModel: (model: DownloadedModel) => void;
   onUnloadTextModel: () => void;
@@ -35,8 +33,6 @@ type Props = {
   onUnloadImageModel: () => void;
   onSelectRemoteTextModel: (model: RemoteModel) => void;
   onUnloadRemoteTextModel: () => void;
-  onSelectRemoteImageModel: (model: RemoteModel) => void;
-  onUnloadRemoteImageModel: () => void;
   onBrowseModels: (tab: 'text' | 'image') => void;
   onAddServer?: () => void;
 };
@@ -95,9 +91,7 @@ export const ModelPickerSheet: React.FC<Props> = ({
   activeImageModelId,
   memoryInfo,
   remoteTextModels,
-  remoteImageModels: _remoteImageModels,
   activeRemoteTextModelId,
-  activeRemoteImageModelId: _activeRemoteImageModelId,
   onClose,
   onSelectTextModel,
   onUnloadTextModel,
@@ -105,8 +99,6 @@ export const ModelPickerSheet: React.FC<Props> = ({
   onUnloadImageModel,
   onSelectRemoteTextModel,
   onUnloadRemoteTextModel,
-  onSelectRemoteImageModel: _onSelectRemoteImageModel,
-  onUnloadRemoteImageModel: _onUnloadRemoteImageModel,
   onBrowseModels,
   onAddServer,
 }) => {

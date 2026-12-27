@@ -29,6 +29,8 @@ import { FONT_SIZE } from '../constants';
 import { SIZES } from '../design/tokens';
 
 /** `onDeleted` runs after a chat is deleted (an open chat uses it to leave the screen). */
+const PIN_INPUT_LABELS = { set: 'New chat PIN', remove: 'Current chat PIN' } as const;
+
 export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => void }): { open: (c: Conversation) => void; confirmDelete: (c: Conversation) => void; element: React.ReactElement } {
   const { colors } = useTheme();
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
@@ -149,8 +151,8 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
           <View style={box}>
             <Text style={[styles.title, { color: colors.text }]}>{pinAction === 'remove' ? 'Remove chat PIN' : 'Set a chat PIN'}</Text>
             <Text style={{ color: colors.textSecondary }}>{pinAction === 'remove' ? 'Enter the current PIN to permanently remove encryption. The conversation will be saved normally afterward.' : 'Encrypt only this conversation with its own Android Keystore key. You can use the same PIN on other protected chats.'}</Text>
-            <TextInput value={newPin} onChangeText={v => setNewPin(v.replace(/\D/g, '').slice(0, 12))} placeholder="4-12 digits" placeholderTextColor={colors.textMuted} secureTextEntry keyboardType="number-pad" style={input} testID="chat-pin-input" />
-            {pinAction === 'set' && <TextInput value={newPin2} onChangeText={v => setNewPin2(v.replace(/\D/g, '').slice(0, 12))} placeholder="Type the PIN again" placeholderTextColor={colors.textMuted} secureTextEntry keyboardType="number-pad" style={input} testID="chat-pin-confirm" />}
+            <TextInput value={newPin} onChangeText={v => setNewPin(v.replace(/\D/g, '').slice(0, 12))} placeholder="4-12 digits" placeholderTextColor={colors.textMuted} secureTextEntry keyboardType="number-pad" style={input} testID="chat-pin-input" accessibilityLabel={PIN_INPUT_LABELS[pinAction]} />
+            {pinAction === 'set' && <TextInput value={newPin2} onChangeText={v => setNewPin2(v.replace(/\D/g, '').slice(0, 12))} placeholder="Type the PIN again" placeholderTextColor={colors.textMuted} secureTextEntry keyboardType="number-pad" style={input} testID="chat-pin-confirm" accessibilityLabel="Confirm chat PIN" />}
             {pinAction === 'set' && <Text style={[styles.note, { color: colors.textMuted }]}>If you forget this PIN the chat cannot be recovered.</Text>}
             <View style={styles.buttons}>
               <TouchableOpacity onPress={closePin} style={staticStyles.dialogButton} accessibilityRole="button" accessibilityLabel="Cancel"><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
@@ -163,7 +165,7 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
         <View style={backdrop}>
           <View style={box}>
             <Text style={[styles.title, { color: colors.text }]}>Rename chat</Text>
-            <TextInput value={renameTitle} onChangeText={setRenameTitle} maxLength={100} autoFocus selectTextOnFocus style={input} testID="chat-rename-input" />
+            <TextInput value={renameTitle} onChangeText={setRenameTitle} maxLength={100} autoFocus selectTextOnFocus style={input} testID="chat-rename-input" accessibilityLabel="Chat name" />
             <View style={styles.buttons}>
               <TouchableOpacity onPress={() => setRenameTarget(null)} style={staticStyles.dialogButton} accessibilityRole="button" accessibilityLabel="Cancel"><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => { if (renameTarget) useChatStore.getState().renameConversation(renameTarget.id, renameTitle); setRenameTarget(null); }} style={staticStyles.dialogButton} accessibilityRole="button" accessibilityLabel="Save"><Text style={{ color: colors.primary }}>Save</Text></TouchableOpacity>

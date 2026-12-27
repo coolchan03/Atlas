@@ -9,8 +9,8 @@ import { classifyTool } from '../services/tools/toolPolicy';
 
 /** Tools that need the Windows desktop host. */
 export const DESKTOP_TOOL_IDS: string[] = [
-  'screen_look', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_wait', 'screen_drag',
-  'run_shell', 'open_in_vscode',
+  'screen_look', 'screen_launch', 'screen_focus', 'screen_window', 'screen_click', 'screen_type', 'screen_key',
+  'screen_scroll', 'screen_wait', 'screen_drag', 'screen_clipboard', 'run_shell', 'open_in_vscode',
 ];
 
 export interface CapabilityInput {

@@ -24,6 +24,7 @@ import { builtInWords, dueCountFor, examWordsFor, knownItemsFor, levelWordsFor, 
 import { conjugationFor, verbOf } from './verbs';
 import { installSlowVoice } from './slowVoice';
 import { LANGUAGE_PROJECT_ID, isGeneratedTutorPrompt, languageProjectDescription, tutorPrompt } from './tutor';
+import { tutorMaterialsContext, useTutorMaterials } from './tutorMaterials';
 
 /** The personal unit made from words saved in stories and podcasts. */
 export const MY_WORDS = 'mine';
@@ -88,8 +89,9 @@ function syncProject(): void {
   const project = useProjectStore.getState().getProject(LANGUAGE_PROJECT_ID);
   if (!project || project.pinVerifier) return;
   const autoDescription = PHRASE_LANGUAGES.some((l) => project.description === languageProjectDescription(l.name));
+  const materialTitles = useTutorMaterials.getState().materials.map((material) => material.title);
   useProjectStore.getState().updateProject(LANGUAGE_PROJECT_ID, {
-    ...(isGeneratedTutorPrompt(project.systemPrompt) ? { systemPrompt: tutorPrompt(langName(code), level) } : {}),
+    ...(isGeneratedTutorPrompt(project.systemPrompt) ? { systemPrompt: tutorPrompt(langName(code), level, materialTitles) } : {}),
     ...(autoDescription ? { description: languageProjectDescription(langName(code)) } : {}),
   });
 }
@@ -129,6 +131,11 @@ export const languageService = {
   /** Picks the level to work at (1 = A1 Beginner .. 6 = C2 Proficient); stories, podcasts and chats follow it. */
   setLevel(level: LevelId): void {
     useLanguage.setState({ level });
+    syncProject();
+  },
+
+  /** Updates the Learn a language project prompt after study materials are added or removed. */
+  refreshTutorProject(): void {
     syncProject();
   },
 
@@ -204,9 +211,11 @@ export const languageService = {
   async askTutor(question: string, context: string): Promise<string> {
     const { language: code, level } = useLanguage.getState();
     const llm = await model();
+    const materials = tutorMaterialsContext(useTutorMaterials.getState().materials);
+    const user = [context, materials, `My question: ${question}`].filter(Boolean).join('\n\n');
     const raw: string = await llm.generateResponse([
       { id: 's', role: 'system', content: `You are a friendly ${langName(code)} tutor helping during a lesson. ${methodFor(levelGuide(level), langName(code))} Explain in simple English in three sentences or fewer, with one short example. Do not just give away an answer the learner has not tried yet: give a hint first.`, timestamp: 0 },
-      { id: 'u', role: 'user', content: `${context}\n\nMy question: ${question}`, timestamp: 0 },
+      { id: 'u', role: 'user', content: user, timestamp: 0 },
     ], { disableThinking: true });
     return raw.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
   },

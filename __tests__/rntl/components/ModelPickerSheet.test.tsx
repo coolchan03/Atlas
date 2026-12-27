@@ -175,9 +175,7 @@ const defaultProps = {
   activeImageModelId: null as string | null,
   memoryInfo: null as typeof tightMemoryInfo | null,
   remoteTextModels: [] as RemoteModel[],
-  remoteImageModels: [] as RemoteModel[],
   activeRemoteTextModelId: null as string | null,
-  activeRemoteImageModelId: null as string | null,
   onClose: jest.fn(),
   onSelectTextModel: jest.fn(),
   onUnloadTextModel: jest.fn(),
@@ -185,8 +183,6 @@ const defaultProps = {
   onUnloadImageModel: jest.fn(),
   onSelectRemoteTextModel: jest.fn(),
   onUnloadRemoteTextModel: jest.fn(),
-  onSelectRemoteImageModel: jest.fn(),
-  onUnloadRemoteImageModel: jest.fn(),
   onBrowseModels: jest.fn(),
 };
 
@@ -555,31 +551,11 @@ describe('ModelPickerSheet', () => {
       expect(onBrowseModels).toHaveBeenCalledTimes(1);
     });
 
-    it('image tab empty state based only on downloadedImageModels being empty', () => {
-      // Even when remoteImageModels are provided, image tab shows empty state
-      // if there are no downloadedImageModels
-      const remoteImg = makeRemoteModel({ id: 'clip-remote', name: 'clip-vision' });
-      const { getByText } = render(
-        <ModelPickerSheet
-          {...defaultProps}
-          pickerType="image"
-          remoteImageModels={[remoteImg]}
-          downloadedImageModels={[]}
-        />
+    it('image tab has no remote image section because remote image generation is not supported', () => {
+      const { getByText, queryByTestId } = render(
+        <ModelPickerSheet {...defaultProps} pickerType="image" downloadedImageModels={[]} />
       );
       expect(getByText('No image models available')).toBeTruthy();
-    });
-
-    it('image tab does not show remote image models section', () => {
-      const remoteImg = makeRemoteModel({ id: 'clip-remote', name: 'clip-vision' });
-      const { queryByTestId } = render(
-        <ModelPickerSheet
-          {...defaultProps}
-          pickerType="image"
-          remoteImageModels={[remoteImg]}
-          downloadedImageModels={[]}
-        />
-      );
       expect(queryByTestId('remote-model-item')).toBeNull();
     });
   });

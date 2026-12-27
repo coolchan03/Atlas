@@ -189,4 +189,26 @@ describe('AnimatedPressable', () => {
     expect(getByTestId('my-button')).toBeTruthy();
     expect(getByLabelText('Submit form')).toBeTruthy();
   });
+
+  it('forwards accessibilityRole, state, value and hint', () => {
+    const onPress = jest.fn();
+    const { getByTestId } = render(
+      <AnimatedPressable
+        testID="my-choice"
+        onPress={onPress}
+        accessibilityRole="radio"
+        accessibilityLabel="Deep voice"
+        accessibilityState={{ selected: true, disabled: false }}
+        accessibilityValue={{ min: 0, max: 2, now: 1, text: '1 of 2' }}
+        accessibilityHint="Selects this voice"
+      >
+        <Text>Deep voice</Text>
+      </AnimatedPressable>,
+    );
+    const choice = getByTestId('my-choice');
+    expect(choice.props.accessibilityRole).toBe('radio');
+    expect(choice.props.accessibilityState).toEqual({ selected: true, disabled: false });
+    expect(choice.props.accessibilityValue).toEqual({ min: 0, max: 2, now: 1, text: '1 of 2' });
+    expect(choice.props.accessibilityHint).toBe('Selects this voice');
+  });
 });

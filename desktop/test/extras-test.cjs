@@ -11,14 +11,16 @@ const vscode = require('../lib/vscode.cjs');
 const { lastJson, encode } = require('../lib/runps.cjs');
 
 (async () => {
-  // Keys: text is literal, combos are a short known list, closing a window is not sent.
+  // Keys: text is literal, combos are a short known list; Win shortcuts and media keys use virtual keys.
   assert.strictEqual(screen.literalKeys('a+b (c) {x} ^%~[y]'), 'a{+}b {(}c{)} {{}x{}} {^}{%}{~}{[}y{]}');
   assert.strictEqual(screen.literalKeys('line1\nline2'), 'line1{ENTER}line2');
   assert.strictEqual(screen.comboKeys('ctrl+s'), '^s');
   assert.strictEqual(screen.comboKeys('Enter'), '{ENTER}');
   assert.strictEqual(screen.comboKeys('ctrl+shift+t'), '^+t');
-  assert.strictEqual(screen.comboKeys('alt+f4'), null);
+  assert.strictEqual(screen.comboKeys('alt+f4'), '%{F4}');
   assert.strictEqual(screen.comboKeys('win+r'), null);
+  assert.deepStrictEqual(screen.keyPlan('win+r'), { kind: 'vk', vks: [0x5B, 0x52] });
+  assert.deepStrictEqual(screen.keyPlan('volumeup'), { kind: 'vk', vks: [0xAF] });
   assert.strictEqual(screen.comboKeys('ctrl+'), null);
 
   // Click targets: need a fresh look, an element from it or a point on its screen.

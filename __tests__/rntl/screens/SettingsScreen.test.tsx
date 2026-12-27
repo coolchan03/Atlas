@@ -240,6 +240,13 @@ describe('SettingsScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('WorkCenter');
   });
 
+  it('opens the matching Appearance section when a single setting result is chosen', () => {
+    const { getByTestId, getByLabelText } = render(<SettingsScreen />);
+    fireEvent.changeText(getByTestId('settings-search'), 'light or dark');
+    fireEvent.press(getByLabelText('Light or dark'));
+    expect(mockNavigate).toHaveBeenCalledWith('Appearance', { section: 'colors' });
+  });
+
   it('finds task-based model shortcuts and opens the right Models hub tab', () => {
     const { getByTestId, getByText } = render(<SettingsScreen />);
     fireEvent.changeText(getByTestId('settings-search'), 'use Ollama');

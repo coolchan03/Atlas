@@ -115,7 +115,7 @@ function ProjectFolderRow({ row, open, selecting, picked, showingArchived, style
         {row.pinned && <Icon name="star" size={15} color={colors.primary} />}
       </TouchableOpacity>
       {!row.locked && !showingArchived && !selecting && (
-        <TouchableOpacity onPress={onArchive} accessibilityLabel={`Archive ${row.name}`} testID={`project-chat-folder-archive-${row.projectId}`} style={staticStyles.h4} hitSlop={8}>
+        <TouchableOpacity onPress={onArchive} accessibilityRole="button" accessibilityLabel={`Archive ${row.name}`} testID={`project-chat-folder-archive-${row.projectId}`} style={staticStyles.h4} hitSlop={8}>
           <Icon name="archive" size={17} color={colors.textMuted} />
         </TouchableOpacity>
       )}
@@ -324,6 +324,9 @@ export const ChatsListScreen: React.FC = () => {
 
   const renderChat = ({ item, index, nested = false }: { item: Conversation; index: number; nested?: boolean }) => {
     const project = item.projectId ? getProject(item.projectId) : null;
+    const title = item.pinVerifier ? 'Locked conversation' : item.title;
+    const selected = selecting && picked.has(item.id);
+    const label = [title, item.isPrivate ? 'incognito' : '', project ? ['project', project.name].join(' ') : '', selected ? 'selected' : ''].filter(Boolean).join(', ');
 
     return (
       <Swipeable enabled={!selecting} overshootRight={false} renderRightActions={() => <ChatSwipeActions chat={item} index={index} onDelete={chatOptions.confirmDelete} onMore={chatOptions.open} />}>
@@ -333,13 +336,23 @@ export const ChatsListScreen: React.FC = () => {
           style={[styles.chatItem, nested && { marginLeft: SPACING.lg }]}
           onPress={() => handleChatPress(item)}
           onLongPress={() => { if (!selecting) startSelecting(item.id); }}
+          accessibilityRole="button"
+          accessibilityLabel={label}
           testID={`conversation-item-${index}`}
         >
           <ChatRowContent item={item} nested={nested} project={project} styles={styles} colors={colors} />
           {!!item.isPinned && <Icon name="star" size={15} color={colors.primary} />}
           {selecting
             ? <Icon name={picked.has(item.id) ? 'check-circle' : 'circle'} size={20} color={picked.has(item.id) ? colors.primary : colors.textMuted} testID={`conversation-check-${index}`} />
-            : <Icon name="chevron-right" size={20} color={colors.textMuted} />}
+            : (
+              <View style={staticStyles.rowActions}>
+                <TouchableOpacity testID={`conversation-more-${index}`} accessibilityRole="button" accessibilityLabel={`More options for ${title}`} style={staticStyles.h4} hitSlop={8}
+                  onPress={(event) => { event?.stopPropagation?.(); chatOptions.open(item); }}>
+                  <Icon name="more-vertical" size={20} color={colors.textMuted} />
+                </TouchableOpacity>
+                <Icon name="chevron-right" size={20} color={colors.textMuted} />
+              </View>
+            )}
         </AnimatedListItem>
       </Swipeable>
     );
@@ -385,7 +398,7 @@ export const ChatsListScreen: React.FC = () => {
       {searchOpen && (
         <View style={[staticStyles.h5, { marginHorizontal: SPACING.lg, borderColor: colors.border, backgroundColor: colors.surface }]}>
           <TextInput autoFocus value={searchText} onChangeText={setSearchText}
-            testID="search-chats-input" placeholder="Search chats and projects"
+            testID="search-chats-input" placeholder="Search chats and projects" accessibilityLabel="Search chats and projects"
             placeholderTextColor={colors.textMuted} style={[staticStyles.h6, { color: colors.text }]} />
           <ChatSearchFilters filters={chatFilterState.chatFilters} onChange={chatFilterState.setChatFilters} projects={chatFilterState.choices.projects} agents={chatFilterState.choices.agents} />
         </View>
@@ -419,11 +432,11 @@ export const ChatsListScreen: React.FC = () => {
         <View style={staticStyles.h7}>
           <View style={[staticStyles.h8, { backgroundColor: colors.surface }]}>
             <Text style={[staticStyles.h9, { color: colors.text }]}>Enter PIN</Text>
-            <TextInput value={vaultPin} onChangeText={v => setVaultPin(v.replace(/\D/g, '').slice(0, 12))} placeholder="4–12 digits" placeholderTextColor={colors.textMuted} secureTextEntry keyboardType="number-pad" autoFocus style={[staticStyles.h10, { color: colors.text, borderColor: colors.border }]} />
+            <TextInput value={vaultPin} onChangeText={v => setVaultPin(v.replace(/\D/g, '').slice(0, 12))} placeholder="4–12 digits" placeholderTextColor={colors.textMuted} secureTextEntry keyboardType="number-pad" autoFocus style={[staticStyles.h10, { color: colors.text, borderColor: colors.border }]} accessibilityLabel="Vault PIN" />
             {!!vaultError && <Text style={{ color: colors.error }}>{vaultError}</Text>}
             <View style={staticStyles.h11}>
-              <TouchableOpacity testID="vault-cancel" onPress={() => setVaultPrompt(false)} style={staticStyles.h13}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity testID="vault-open" disabled={vaultPin.length < 4} onPress={openVault} style={staticStyles.h13}><Text style={[staticStyles.h12, { color: colors.primary }]}>Open</Text></TouchableOpacity>
+              <TouchableOpacity testID="vault-cancel" accessibilityRole="button" accessibilityLabel="Cancel" onPress={() => setVaultPrompt(false)} style={staticStyles.h13}><Text style={{ color: colors.text }}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity testID="vault-open" accessibilityRole="button" accessibilityLabel="Open vault" accessibilityState={{ disabled: vaultPin.length < 4 }} disabled={vaultPin.length < 4} onPress={openVault} style={staticStyles.h13}><Text style={[staticStyles.h12, { color: colors.primary }]}>Open</Text></TouchableOpacity>
             </View>
           </View>
         </View>
@@ -470,6 +483,7 @@ const staticStyles = StyleSheet.create({
   h1: { flex: 1 },
   titleRow: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs },
   titleText: { flexShrink: 1 },
+  rowActions: { flexDirection: 'row' as const, alignItems: 'center' as const },
   h4: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const },
   h5: { marginTop: 10, marginBottom: 8, borderWidth: 1, borderRadius: 9 },
   h6: { paddingHorizontal: 13, paddingVertical: 10, minHeight: 48 },

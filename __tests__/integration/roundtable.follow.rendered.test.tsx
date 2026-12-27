@@ -4,8 +4,10 @@ import { installNativeBoundary, requireRTL } from '../harness/nativeBoundary';
 let mockHold: Promise<void> | null = null;
 let mockCalls = 0;
 jest.mock('../../src/roundtable/localModel', () => ({
-  defaultRoundtableModel: () => 'test-model',
-  createLocalRoundtable: () => ({
+  roundtableModelInfo: () => ({ mode: 'local', name: 'Test model', id: 'test-model' }),
+  roundtableModelNote: () => 'Test model note.',
+  createRoundtable: () => ({
+    mode: 'local',
     ask: async (_system: string, user: string) => {
       mockCalls += 1;
       if (mockHold && mockCalls >= 2) await mockHold;

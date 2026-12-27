@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 import type { ChatDateRange, ChatFilters } from './chatFilters';
 
 interface Option { id: string; name: string }
@@ -40,7 +41,7 @@ export const ChatSearchFilters: React.FC<Props> = ({ filters, onChange, projects
 };
 
 const styles = StyleSheet.create({
-  row: { gap: SPACING.sm, paddingVertical: SPACING.xs },
-  chip: { borderWidth: 1, borderRadius: 14, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs + 2 },
+  row: { gap: SPACING.sm, paddingVertical: SPACING.xs, alignItems: 'center' as const },
+  chip: { borderWidth: 1, borderRadius: 14, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs + 2, minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
   chipText: { ...TYPOGRAPHY.meta },
 });

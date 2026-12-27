@@ -1,4 +1,4 @@
-import { SETTINGS_CATEGORIES, SETTINGS_PLACES, searchSettings, settingsPageTitle } from '../../../src/settings/settingsCategories';
+import { SETTINGS_CATEGORIES, SETTINGS_PLACES, searchSettings, settingsPageTitle, settingsTargetParams } from '../../../src/settings/settingsCategories';
 
 describe('settings categories', () => {
   it('uses the Settings ownership categories in order', () => {
@@ -96,5 +96,26 @@ describe('settings categories', () => {
     expect(settingsPageTitle('SelfCheck')).toBeTruthy();
     expect(settingsPageTitle('AgentsTab')).toBeTruthy();
     expect(settingsPageTitle('NoSuchRoute')).toBeUndefined();
+  });
+
+  it('passes the Appearance section for single-setting results so the matching fold opens', () => {
+    const index = [
+      { label: 'Light or dark', route: 'Appearance' },
+      { label: 'Text size', route: 'Appearance' },
+      { label: 'Temperature', route: 'Appearance' },
+      { label: 'Unknown setting', route: 'Appearance' },
+      { label: 'Temperature', route: 'AgentEdit' },
+    ];
+    expect(settingsTargetParams('Appearance', 'Light or dark')).toEqual({ section: 'colors' });
+    expect(settingsTargetParams('Appearance', 'Temperature')).toEqual({ section: 'units' });
+    expect(settingsTargetParams('AgentEdit', 'Temperature')).toBeUndefined();
+    const hits = searchSettings('light or dark', index, settingsPageTitle).settings;
+    expect(hits).toEqual([expect.objectContaining({ label: 'Light or dark', route: 'Appearance', params: { section: 'colors' } })]);
+    expect(searchSettings('unknown setting', index, settingsPageTitle).settings[0]).not.toHaveProperty('params');
+    const temp = searchSettings('temperature', index, settingsPageTitle).settings;
+    expect(temp).toEqual(expect.arrayContaining([
+      expect.objectContaining({ route: 'Appearance', params: { section: 'units' } }),
+      expect.not.objectContaining({ params: expect.anything() }),
+    ]));
   });
 });

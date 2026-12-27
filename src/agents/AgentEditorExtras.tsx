@@ -3,6 +3,7 @@ import { Alert, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 import { AGENT_ROLE_COPY } from './agentDirectory';
 import { useAgentModelFallbacks } from './agentModel';
 import { isPal, useAgentStore, type Agent } from '../stores/agentStore';
@@ -111,7 +112,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   switchRow: { flexDirection: 'row' as const, alignItems: 'center' as const, marginTop: SPACING.md },
   switchText: { flex: 1, paddingRight: SPACING.md },
   pillRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.sm, marginBottom: SPACING.sm },
-  pill: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
+  pill: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6, minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
   pillOn: { borderColor: colors.primary, backgroundColor: colors.surface },
   pillText: { ...TYPOGRAPHY.bodySmall, color: colors.text },
   pillTextOn: { color: colors.primary },

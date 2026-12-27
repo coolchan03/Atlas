@@ -35,6 +35,27 @@ export function parseResumeRoastDraft(raw: unknown): ResumeRoastIntake | null {
   };
 }
 
+type DraftTextKey = 'resumeId' | 'coverLetterJobId' | 'posting' | 'employerUrl' | 'roleLevel' | 'location' | 'industry' | 'pay';
+const DRAFT_TEXT_KEYS: DraftTextKey[] = ['resumeId', 'coverLetterJobId', 'posting', 'employerUrl', 'roleLevel', 'location', 'industry', 'pay'];
+
+/** Applies a seed (such as one from a saved job) over a saved draft. Seeded blank fields replace old values. */
+export function mergeResumeRoastSeed(saved: ResumeRoastIntake | null, seed?: Partial<ResumeRoastIntake> | null): ResumeRoastIntake {
+  const next: ResumeRoastIntake = saved
+    ? { ...saved, laborMarket: [...saved.laborMarket] }
+    : emptyResumeRoastIntake();
+  if (!seed || typeof seed !== 'object') return next;
+  for (const key of DRAFT_TEXT_KEYS) {
+    const value = seed[key];
+    if (typeof value === 'string') next[key] = value;
+  }
+  if (typeof seed.useProfile === 'boolean') next.useProfile = seed.useProfile;
+  if (Array.isArray(seed.laborMarket)) {
+    const parsed = parseResumeRoastDraft({ laborMarket: seed.laborMarket });
+    if (parsed) next.laborMarket = parsed.laborMarket;
+  }
+  return next;
+}
+
 export async function loadResumeRoastDraft(): Promise<ResumeRoastIntake | null> {
   try {
     const raw = await AsyncStorage.getItem(RESUME_ROAST_DRAFT_KEY);

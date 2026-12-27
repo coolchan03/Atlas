@@ -6,6 +6,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../theme';
 import type { LayoutMode } from '../../theme/appearance';
 import { useAppStore } from '../../stores/appStore';
+import { useRemoteServerStore } from '../../stores/remoteServerStore';
 import { LoadModelSheet } from '../../components/LoadModelSheet';
 import { arrangeTiles, defaultHiddenTiles, moveTile, moveTileTo, toggleFavoriteTile, toggleTile } from './homeTiles';
 import { useTileDrag } from './useTileDrag';
@@ -110,6 +111,11 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
   const widgets = useHomeShortcuts((st) => st.shortcuts);
   const { launch: launchWidget, launchingId } = useShortcutLauncher(navigation);
   const launchStatus = useCallLaunch((st) => st.status);
+  const activeRemoteTextModelId = useRemoteServerStore((st) => {
+    if (!st.activeServerId || !st.activeRemoteTextModelId) return null;
+    const known = (st.discoveredModels[st.activeServerId] || []).some((m) => m.id === st.activeRemoteTextModelId);
+    return known ? st.activeRemoteTextModelId : null;
+  });
   const showStudy = useNudges((st) => st.homeStudy);
   const setNudge = useNudges((st) => st.setNudge);
   // Widgets the person made are tiles too: they can be moved among the built-in ones (they are changed and removed under "My home widgets").
@@ -225,8 +231,10 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
         {editing && <Text style={[staticStyles.h12, { color: colors.textMuted }]}>Hold a tile and slide it over another to move it, or use the arrows. The star puts a tool on Home; the eye hides or shows it.</Text>}
         {/* Adding, editing and removing widgets is part of customizing; the widgets themselves are the tiles above. */}
         {editing && <HomeShortcutsCard navigation={navigation} />}
-        {(colorful || focus) && <Text style={[staticStyles.h13, { color: colors.textMuted }]}>
-          Your models and conversations stay on your device.
+        {(colorful || focus) && <Text style={[staticStyles.h13, { color: colors.textMuted }]} testID="home-privacy-note">
+          {activeRemoteTextModelId
+            ? 'A remote model is active. Messages you send with it go to its server.'
+            : 'Your chats stay on this device unless you use a remote model or an online tool.'}
         </Text>}
       </ScrollView>
       <LoadModelSheet visible={loadOpen} onClose={() => setLoadOpen(false)}

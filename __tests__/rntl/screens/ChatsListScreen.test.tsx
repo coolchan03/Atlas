@@ -342,6 +342,18 @@ describe('ChatsListScreen', () => {
     });
   });
 
+  describe('chat options access', () => {
+    it('opens chat options from a visible More button without swiping', () => {
+      const conv = createConversation({ title: 'Reachable chat' });
+      useChatStore.setState({ conversations: [conv] });
+      const view = render(<ChatsListScreen />);
+      expect(view.getByLabelText('More options for Reachable chat')).toBeTruthy();
+      fireEvent.press(view.getByTestId('conversation-more-0'));
+      expect(view.getByText('Chat options')).toBeTruthy();
+      expect(view.getByTestId('chat-option-rename')).toBeTruthy();
+    });
+  });
+
   // ==========================================================================
   // Navigation
   // ==========================================================================

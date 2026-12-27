@@ -1,7 +1,8 @@
 /**
  * Chips above the composer when the person types "/": tap one to fill in the name of a skill or a tool. Shows nothing otherwise.
  * Skills and tools use the same slash command. A small icon shows which one it is: "zap" for a skill, "tool" for a tool.
- * Offers every skill the chat can use (installed, and its agent's and project kind's), the same list the skill tools load from.
+ * Offers every skill the chat can use (installed, plus its agent's and project kind's curated or bundled pack skills),
+ * the same list the skill tools load from.
  */
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';

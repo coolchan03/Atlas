@@ -31,7 +31,7 @@ export function VoiceProfileChips({ value, onChange, colors }: {
             onPress={() => onChange(p.id)}
             style={[uiStyles.chip, { backgroundColor: on ? colors.primary : colors.surface }, uiStyles.chipLabel]}
           >
-            <Text numberOfLines={1} style={[chipText, { color: on ? WHITE : colors.text }]}>{p.name}</Text>
+            <Text numberOfLines={1} style={[chipText, { color: on ? (colors.onPrimary ?? WHITE) : colors.text }]}>{p.name}</Text>
           </TouchableOpacity>
         );
       })}

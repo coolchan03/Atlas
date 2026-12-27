@@ -287,8 +287,12 @@ export const DEFAULT_LESSON_ID = LESSONS[0].id;
 export const characterById = (id: CharacterId | null | undefined): VisualNovelCharacter =>
   CHARACTERS.find((character) => character.id === id) ?? CHARACTERS[0];
 
-export const lessonById = (id: string | null | undefined): VisualNovelLesson =>
-  LESSONS.find((lesson) => lesson.id === id) ?? LESSONS[0];
+/** Built-in lessons plus any lessons built from the person's own imported materials. */
+export const allLessons = (customLessons: VisualNovelLesson[] = []): VisualNovelLesson[] => [...LESSONS, ...customLessons];
+
+/** Looks up a built-in or imported lesson. Unknown ids fall back to the first built-in lesson. */
+export const lessonById = (id: string | null | undefined, customLessons: VisualNovelLesson[] = []): VisualNovelLesson =>
+  customLessons.find((lesson) => lesson.id === id) ?? LESSONS.find((lesson) => lesson.id === id) ?? LESSONS[0];
 
 export const sceneById = (id: SceneId): SceneDef => SCENES.find((scene) => scene.id === id) ?? SCENES[0];
 
@@ -300,6 +304,13 @@ export const SUBJECTS: Array<{ id: string; label: string }> = LESSONS.reduce<Arr
   if (!list.some((subject) => subject.id === lesson.subjectId)) list.push({ id: lesson.subjectId, label: lesson.subject });
   return list;
 }, []);
+
+/** Subjects with one extra "My materials" subject when the person has imported any material. */
+export const subjectsWith = (customLessons: VisualNovelLesson[] = []): Array<{ id: string; label: string }> => {
+  if (!customLessons.length) return SUBJECTS;
+  const first = customLessons[0];
+  return SUBJECTS.some((subject) => subject.id === first.subjectId) ? SUBJECTS : [...SUBJECTS, { id: first.subjectId, label: first.subject }];
+};
 export const DIFFICULTY_INFO: Record<Difficulty, { label: string; detail: string }> = {
   easy: { label: 'Easy', detail: 'Hints show before you answer. Working mastery weight: 1.' },
   standard: { label: 'Standard', detail: 'No hint first. Working mastery weight: 1.5.' },

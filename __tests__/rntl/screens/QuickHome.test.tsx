@@ -110,3 +110,23 @@ it('a widget the person makes is a tile in the list like Music Studio, with the 
   expect(parentNavigate).toHaveBeenCalledWith('DailyBrief', undefined);
   useHomeShortcuts.setState({ shortcuts: [] });
 });
+
+it('says messages go to the server when a remote model is active', () => {
+  const { useRemoteServerStore } = require('../../../src/stores/remoteServerStore');
+  const original = useRemoteServerStore.getState();
+  useRemoteServerStore.setState({
+    servers: [], serverHealth: {}, discoveredModels: { srv: [{ id: 'remote-1', name: 'Remote model' }] },
+    activeServerId: 'srv', activeRemoteTextModelId: 'remote-1', activeRemoteImageModelId: null,
+  });
+  try {
+    const view = render(<QuickHomeScreen navigation={{ navigate: jest.fn(), getParent: () => ({ navigate: jest.fn() }) }} mode="colorful" />);
+    const note = view.getByTestId('home-privacy-note');
+    expect(note).toHaveTextContent(/remote model is active/i);
+    expect(note).toHaveTextContent(/go to its server/i);
+  } finally {
+    useRemoteServerStore.setState({
+      servers: original.servers, serverHealth: original.serverHealth, discoveredModels: original.discoveredModels,
+      activeServerId: original.activeServerId, activeRemoteTextModelId: original.activeRemoteTextModelId, activeRemoteImageModelId: original.activeRemoteImageModelId,
+    });
+  }
+});

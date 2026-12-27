@@ -59,6 +59,33 @@ it('explains why a chat widget with a missing model does not start', async () =>
   expect(mockNavigate).not.toHaveBeenCalled();
 });
 
+it('opens chat and call widgets when a remote text model is active and no local model is loaded', async () => {
+  const { rtl, view, ids, alert } = setup([
+    { title: 'Remote chat', action: 'chat' },
+    { title: 'Remote call', action: 'call' },
+  ], true);
+  const { useRemoteServerStore } = require('../../../src/stores/remoteServerStore');
+  const { useAppStore } = require('../../../src/stores/appStore');
+  const { useChatStore } = require('../../../src/stores/chatStore');
+  useAppStore.setState({ activeModelId: null, downloadedModels: [] });
+  useRemoteServerStore.setState({
+    servers: [{ id: 'srv', name: 'Home PC' }], activeServerId: 'srv',
+    discoveredModels: { srv: [{ id: 'remote-1', name: 'Remote model' }] },
+    activeRemoteTextModelId: 'remote-1', activeRemoteImageModelId: null,
+  });
+
+  rtl.fireEvent.press(view.getByTestId(`launch-shortcut-${ids[0]}`));
+  await rtl.waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('Chat', { conversationId: expect.any(String) }));
+  expect(alert).not.toHaveBeenCalledWith('Select a model', expect.any(String));
+  const chat = useChatStore.getState().conversations.find((c: { title: string }) => c.title === 'Remote chat');
+  expect(chat).toMatchObject({ modelId: 'remote-1' });
+
+  mockNavigate.mockClear();
+  rtl.fireEvent.press(view.getByTestId(`launch-shortcut-${ids[1]}`));
+  await rtl.waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('Chat', { conversationId: expect.any(String) }));
+  expect(alert).not.toHaveBeenCalledWith('Select a model', expect.any(String));
+});
+
 it('the Call tile lets you call a chosen agent, with a chosen model and project folder, and save it as a Home button', async () => {
   installNativeBoundary({ fs: true });
   const rtl = requireRTL();

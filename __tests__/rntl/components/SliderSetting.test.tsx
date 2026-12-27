@@ -122,4 +122,23 @@ describe('SliderSetting', () => {
     fireEvent(getByTestId('temp-slider'), 'slidingComplete', 0.72);
     expect(onChange).toHaveBeenCalledWith(0.7);
   });
+
+  // ─── Accessibility ──────────────────────────────────────────────────────────
+
+  it('labels the slider, value button and edit input for screen readers', () => {
+    const { getByTestId } = render(<SliderSetting {...baseProps} />);
+    const slider = getByTestId('temp-slider');
+    expect(slider.props.accessibilityLabel).toBe('Temperature');
+    expect(slider.props.accessibilityValue).toEqual({ min: 0, max: 2, now: 0.7, text: '0.70' });
+
+    const valueButton = getByTestId('temp-value-button');
+    expect(valueButton.props.accessibilityRole).toBe('button');
+    expect(valueButton.props.accessibilityLabel).toBe('Temperature: 0.70. Edit value.');
+    expect(valueButton.props.accessibilityHint).toBe('Tap to type an exact number.');
+
+    fireEvent.press(valueButton);
+    const input = getByTestId('temp-input');
+    expect(input.props.accessibilityLabel).toBe('Temperature value');
+    expect(input.props.accessibilityHint).toBe('Type an exact number, then press Done.');
+  });
 });

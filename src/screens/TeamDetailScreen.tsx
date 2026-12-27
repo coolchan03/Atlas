@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Switch, TextInput, TouchableOpacity } from 'react-native';
+import { Alert, View, Text, ScrollView, Switch, TextInput, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -12,6 +12,7 @@ import { useTeamStore } from '../teams/store';
 import type { Team, TeamCheck, TeamMember } from '../teams/types';
 import { TeamRunPanel } from './TeamRunPanel';
 import { MissingItemScreen } from '../components/MissingItemScreen';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 const splitList = (text: string): string[] => text.split(',').map((s) => s.trim()).filter(Boolean);
 
@@ -77,12 +78,15 @@ export const TeamDetailScreen: React.FC = () => {
   };
 
   const remove = () => {
-    deleteTeam(team.id);
-    navigation.goBack();
+    Alert.alert('Delete this team?', `${team.name} and its saved run will be removed. This cannot be undone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => { deleteTeam(team.id); navigation.goBack(); } },
+    ]);
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="team-detail-screen">
+      <ScreenHeader title={team.name || 'Team'} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.label}>Name</Text>
         <TextInput testID="team-name" style={styles.input} value={team.name} onChangeText={(name) => update({ name })} placeholderTextColor={colors.textMuted} />

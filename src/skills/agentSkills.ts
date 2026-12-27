@@ -7,7 +7,7 @@
 import { useAgentStore } from '../stores/agentStore';
 import { effectiveAgentIdForChatLive } from '../agents/effectiveAgentLive';
 import { projectType } from '../projects/projectTypes';
-import { SKILL_LIBRARY } from './library';
+import { findCatalogSkill } from './catalog';
 import { useSkills, type Skill } from './skillsStore';
 import { skillActivationCheck } from './skillGate';
 
@@ -36,13 +36,18 @@ export function projectSkillNames(chat: SkillChat): string[] {
 export const chatSkillNames = (chat: SkillChat): string[] =>
   [...new Set([...agentSkillNames(effectiveAgentIdForChatLive(chat ?? null)), ...projectSkillNames(chat)])];
 
-/** The installed skills, plus the library skills the given specialties name that are not installed yet (those are always on when their gate allows it). */
+/** The installed skills, plus the catalog skills (curated or bundled pack) the given specialties name that are not installed yet (always on when their gate allows it). */
 function withSpecialties(names: string[]): Skill[] {
   const installed = useSkills.getState().skills;
-  const own = names
-    .filter((name) => !installed.some((s) => s.name === name))
-    .flatMap((name) => SKILL_LIBRARY.filter((l) => l.name === name))
-    .map((l): Skill => ({ ...l, enabled: skillActivationCheck(l).allowed, addedAt: 0 }));
+  const installedNames = new Set(installed.map((s) => s.name));
+  const seen = new Set<string>();
+  const own: Skill[] = [];
+  for (const name of names) {
+    if (installedNames.has(name) || seen.has(name)) continue;
+    seen.add(name);
+    const skill = findCatalogSkill(name);
+    if (skill) own.push({ ...skill, enabled: skillActivationCheck(skill).allowed, addedAt: 0 });
+  }
   return [...installed, ...own];
 }
 

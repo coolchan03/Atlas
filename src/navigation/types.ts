@@ -58,7 +58,7 @@ export type RootStackParamList = {
   AccountingImport: { companyId: string; accountId: string };
   SurvivalManual: { chapterId?: string } | undefined;
   Phrases: undefined;
-  Teams: undefined;
+  Teams: { agentId?: string } | undefined;
   TeamDetail: { teamId: string };
   Translator: { picture?: SharedFile } | undefined;
   Radio: undefined;

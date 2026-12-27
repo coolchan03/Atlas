@@ -17,7 +17,7 @@ jest.mock('../../../src/components/AnimatedEntry', () => ({
 }));
 
 jest.mock('../../../src/components/AnimatedPressable', () => ({
-  AnimatedPressable: ({ children, onPress, onLongPress, disabled, testID, style }: any) => {
+  AnimatedPressable: ({ children, onPress, onLongPress, disabled, testID, style, accessibilityLabel, accessibilityRole, accessibilityState, accessibilityValue, accessibilityHint }: any) => {
     const { TouchableOpacity } = require('react-native');
     return (
       <TouchableOpacity
@@ -26,6 +26,11 @@ jest.mock('../../../src/components/AnimatedPressable', () => ({
         disabled={disabled}
         testID={testID}
         style={style}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityRole={accessibilityRole}
+        accessibilityState={accessibilityState}
+        accessibilityValue={accessibilityValue}
+        accessibilityHint={accessibilityHint}
       >
         {children}
       </TouchableOpacity>
@@ -101,5 +106,42 @@ describe('AnimatedListItem', () => {
       <AnimatedListItem index={0}><Text>No Handlers</Text></AnimatedListItem>
     );
     expect(getByText('No Handlers')).toBeTruthy();
+  });
+
+  it('defaults role to button when onPress is present and forwards state and value', () => {
+    const { getByTestId } = render(
+      <AnimatedListItem
+        index={0}
+        onPress={jest.fn()}
+        testID="row"
+        accessibilityLabel="Deep voice"
+        accessibilityState={{ selected: true }}
+        accessibilityValue={{ min: 0, max: 2, now: 1, text: '1 of 2' }}
+        accessibilityHint="Selects this voice"
+      >
+        <Text>Row</Text>
+      </AnimatedListItem>,
+    );
+    const row = getByTestId('row');
+    expect(row.props.accessibilityRole).toBe('button');
+    expect(row.props.accessibilityLabel).toBe('Deep voice');
+    expect(row.props.accessibilityState).toEqual({ selected: true });
+    expect(row.props.accessibilityValue).toEqual({ min: 0, max: 2, now: 1, text: '1 of 2' });
+    expect(row.props.accessibilityHint).toBe('Selects this voice');
+  });
+
+  it('keeps an explicit role and leaves a non-pressable row without a role', () => {
+    const explicit = render(
+      <AnimatedListItem index={0} onPress={jest.fn()} accessibilityRole="checkbox" testID="check">
+        <Text>Check</Text>
+      </AnimatedListItem>,
+    );
+    expect(explicit.getByTestId('check').props.accessibilityRole).toBe('checkbox');
+    explicit.unmount();
+
+    const plain = render(
+      <AnimatedListItem index={0} testID="plain"><Text>Plain</Text></AnimatedListItem>,
+    );
+    expect(plain.getByTestId('plain').props.accessibilityRole).toBeUndefined();
   });
 });

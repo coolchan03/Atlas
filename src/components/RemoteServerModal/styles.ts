@@ -74,7 +74,7 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       backgroundColor: colors.surfaceLight,
     },
     testButtonText: {
-      color: colors.background,
+      color: colors.onPrimary,
       fontSize: FONT_SIZE.bodyLarge,
       fontWeight: '400' as const,
     },
@@ -95,7 +95,7 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       backgroundColor: colors.surfaceLight,
     },
     saveButtonText: {
-      color: colors.background,
+      color: colors.onPrimary,
       fontSize: FONT_SIZE.bodyLarge,
       fontWeight: '400' as const,
     },

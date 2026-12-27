@@ -40,6 +40,8 @@ function makeCtl({ freshFor = () => null, enabled = () => true } = {}) {
     launch: (req) => raw.launch(attach(req)),
     focus: (req) => raw.focus(attach(req)),
     wait: (req) => raw.wait(attach(req)),
+    window: (req) => raw.window(attach(req)),
+    clipboard: (req) => raw.clipboard(attach(req)),
   };
   return { ctl, actions, state };
 }
@@ -146,6 +148,139 @@ function makeCtl({ freshFor = () => null, enabled = () => true } = {}) {
   const observed = makeCtl();
   await observed.ctl.look(screen.hostRequest({}));
   await assert.rejects(observed.ctl.click(screen.hostRequest({ element: 1, observationId: 'obs-other' })), /changed since that look/);
+
+  // Middle click is allowed and the host passes the middle button to the click script.
+  const middleLook = { ...baseLook(), at: 1000 };
+  assert.strictEqual(screen.clickTarget(middleLook, { x: 10, y: 10, button: 'middle' }, 1001).button, 'middle');
+  const middle = makeCtl();
+  await middle.ctl.look(screen.hostRequest({}));
+  const middleClick = await middle.ctl.click(screen.hostRequest({ element: 1, button: 'middle' }));
+  assert.strictEqual(middleClick.button, 'middle');
+  assert.strictEqual(middle.actions[0].button, 'middle');
+
+  // Launch accepts checked arguments and a working folder, and quotes arguments with spaces.
+  assert.strictEqual(screen.quoteWindowsArg('plain'), 'plain');
+  assert.strictEqual(screen.quoteWindowsArg('a b'), '"a b"');
+  assert.strictEqual(screen.quoteWindowsArg('C:\\x y\\'), '"C:\\x y\\\\"');
+  assert.deepStrictEqual(screen.launchRequest({ target: 'notepad', args: 'C:\\My Notes.txt', workingFolder: ' C:\\Work ' }), {
+    target: 'notepad', args: ['C:\\My Notes.txt'], argumentList: '"C:\\My Notes.txt"', workingFolder: 'C:\\Work',
+  });
+  assert.throws(() => screen.launchArgs({ args: ['a\nb'] }), /characters/);
+  assert.throws(() => screen.launchArgs({ args: Array(21).fill('x') }), /20 arguments/);
+  assert.throws(() => screen.launchArgs({ args: [12] }), /text/);
+  assert.throws(() => screen.launchRequest({ target: 'notepad', workingFolder: '-bad' }), /folder path/);
+  const argLaunch = makeCtl();
+  const launchedWithArgs = await argLaunch.ctl.launch({ target: 'notepad', args: ['C:\\My Notes.txt'], workingFolder: 'C:\\Work' });
+  assert.strictEqual(launchedWithArgs.launched, 'notepad');
+  assert.strictEqual(launchedWithArgs.argCount, 1);
+  assert.strictEqual(argLaunch.actions[0].argumentList, '"C:\\My Notes.txt"');
+  assert.strictEqual(argLaunch.actions[0].workingFolder, 'C:\\Work');
+  assert.strictEqual(argLaunch.actions[0].target, 'notepad');
+
+  // Keys: Win shortcuts and media/volume keys use virtual keys; alt+f4 and ctrl+shift+esc use SendKeys; bad keys refuse.
+  assert.deepStrictEqual(screen.keyPlan('win+r'), { kind: 'vk', vks: [0x5B, 0x52] });
+  assert.deepStrictEqual(screen.keyPlan('win'), { kind: 'vk', vks: [0x5B] });
+  assert.deepStrictEqual(screen.keyPlan('win+shift+s'), { kind: 'vk', vks: [0x5B, 0x10, 0x53] });
+  assert.deepStrictEqual(screen.keyPlan('volumeup'), { kind: 'vk', vks: [0xAF] });
+  assert.deepStrictEqual(screen.keyPlan('volumemute'), { kind: 'vk', vks: [0xAD] });
+  assert.strictEqual(screen.keyPlan('alt+f4').keys, '%{F4}');
+  assert.strictEqual(screen.keyPlan('ctrl+shift+esc').keys, '^+{ESC}');
+  assert.strictEqual(screen.keyPlan('ctrl+period').keys, '^.');
+  assert.strictEqual(screen.keyPlan('ctrl+plus').keys, '^{+}');
+  assert.strictEqual(screen.keyPlan('bogus'), null);
+  assert.strictEqual(screen.keyPlan('ctrl+'), null);
+  const winKey = makeCtl();
+  await winKey.ctl.look(screen.hostRequest({}));
+  await winKey.ctl.key({ combo: 'win+r' });
+  assert.deepStrictEqual(winKey.actions[0].vks, [0x5B, 0x52]);
+  await winKey.ctl.look(screen.hostRequest({}));
+  await winKey.ctl.key({ combo: 'volumeup' });
+  assert.deepStrictEqual(winKey.actions[1].vks, [0xAF]);
+  await winKey.ctl.look(screen.hostRequest({}));
+  await assert.rejects(winKey.ctl.key({ combo: 'bogus' }), /not a key Atlas presses/);
+  assert.strictEqual(winKey.actions.length, 2);
+
+  // Window actions need a fresh look, check bounds, verify a chosen window is still open, and consume the look.
+  const win = makeCtl();
+  await win.ctl.look(screen.hostRequest({}));
+  const minimized = await win.ctl.window({ action: 'minimize' });
+  assert.strictEqual(minimized.action, 'minimize');
+  assert.strictEqual(minimized.window, 'Invoice - Ledger');
+  assert.strictEqual(minimized.observationRequired, true);
+  assert.strictEqual(win.actions[0].action, 'minimize');
+  assert.strictEqual(win.actions[0].hwnd, 42);
+  assert.strictEqual(win.actions[0].foregroundHwnd, 42);
+  await assert.rejects(win.ctl.window({ action: 'minimize' }), /Look at the screen first/);
+  const movedWin = makeCtl();
+  await movedWin.ctl.look(screen.hostRequest({}));
+  const move = await movedWin.ctl.window({ action: 'move', x: 120, y: 90 });
+  assert.strictEqual(move.x, 120); assert.strictEqual(move.y, 90);
+  assert.strictEqual(movedWin.actions[0].x, 120); assert.strictEqual(movedWin.actions[0].y, 90);
+  const badWin = makeCtl();
+  await badWin.ctl.look(screen.hostRequest({}));
+  await assert.rejects(badWin.ctl.window({ action: 'move', x: 5000, y: 0 }), /off the screen/);
+  await assert.rejects(badWin.ctl.window({ action: 'resize', width: 50, height: 50 }), /window size/);
+  await assert.rejects(badWin.ctl.window({ action: 'resize', width: 9000, height: 600 }), /window size/);
+  await assert.rejects(badWin.ctl.window({ action: 'set-bounds', x: 1000, y: 0, width: 1500, height: 500 }), /does not fit/);
+  await assert.rejects(badWin.ctl.window({ action: 'fly' }), /Say minimize/);
+  assert.strictEqual(badWin.actions.length, 0);
+  const resizeWindow = makeCtl();
+  await resizeWindow.ctl.look(screen.hostRequest({}));
+  const resized = await resizeWindow.ctl.window({ action: 'resize', window: 1, width: 800, height: 600 });
+  assert.strictEqual(resized.width, 800); assert.strictEqual(resized.hwnd, 42);
+  assert.strictEqual(resizeWindow.actions[0].width, 800); assert.strictEqual(resizeWindow.actions[0].height, 600);
+  const closedTarget = makeCtl({ freshFor: () => ({ ...baseLook(), windows: [{ app: 'other', title: 'Other', hwnd: 99 }] }) });
+  await closedTarget.ctl.look(screen.hostRequest({}));
+  await assert.rejects(closedTarget.ctl.window({ action: 'minimize', window: 1 }), /no longer open/);
+  assert.strictEqual(closedTarget.actions.length, 0);
+
+  // Clipboard get/set: fresh look, protected window refusal, limits, safe receipt fields.
+  function makeClipboardCtl({ clipboard = 'hello', first = baseLook(), disabled = false } = {}) {
+    const actions = []; let reads = 0;
+    const run = async (script, input) => {
+      if (script.includes('UIAutomation')) return { code: 0, out: JSON.stringify(reads++ === 0 ? first : first) };
+      actions.push(input || {});
+      if (script.includes('Get-Clipboard')) return { code: 0, out: JSON.stringify({ text: clipboard, truncated: false }) };
+      return { code: 0, out: '{"ok":true}' };
+    };
+    const raw = screen.create({ run, isEnabled: () => !disabled });
+    let obs;
+    const attach = (req) => screen.hostRequest({ ...(req || {}), observationId: obs });
+    return {
+      actions,
+      look: async () => { const seen = await raw.look(screen.hostRequest({})); obs = seen.observationId; return seen; },
+      get: () => raw.clipboard(attach({ action: 'get' })),
+      set: (text) => raw.clipboard(attach({ action: 'set', text })),
+    };
+  }
+  const clip = makeClipboardCtl({ clipboard: 'copied text' });
+  await clip.look();
+  const got = await clip.get();
+  assert.strictEqual(got.action, 'get'); assert.strictEqual(got.text, 'copied text'); assert.strictEqual(got.length, 11);
+  assert.strictEqual(got.truncated, false); assert.strictEqual(got.observationRequired, true);
+  await assert.rejects(clip.get(), /Look at the screen first/);
+  await clip.look();
+  const set = await clip.set('hello\nworld');
+  assert.strictEqual(set.action, 'set'); assert.strictEqual(set.length, 11);
+  assert.strictEqual(clip.actions[1].text, 'hello\nworld');
+  await assert.rejects(clip.set('again'), /Look at the screen first/);
+  await clip.look();
+  await assert.rejects(clip.set('x'.repeat(screen.MAX_CLIPBOARD + 1)), /20000/);
+  await assert.rejects(clip.set('a\x00b'), /characters/);
+  assert.strictEqual(clip.actions.length, 2);
+  const protectedClip = makeClipboardCtl({ first: { ...baseLook(), window: 'User Account Control', process: 'consent', hwnd: 7 } });
+  await protectedClip.look();
+  await assert.rejects(protectedClip.get(), /protected by Windows/);
+  await assert.rejects(protectedClip.set('x'), /protected by Windows/);
+  assert.strictEqual(protectedClip.actions.length, 0);
+  const receipts = require('../lib/screenReceipts.cjs');
+  const sanitized = receipts.sanitizeResult({ action: 'get', text: 'secret clipboard text', length: 20 });
+  assert.strictEqual(sanitized.text, undefined);
+  assert.strictEqual(sanitized.length, 20);
+  const reqSan = receipts.sanitizeRequest('screen:clipboard', { action: 'set', text: 'secret clipboard text', workingFolder: 'C:\\Users\\Alice\\x' });
+  assert.deepStrictEqual(reqSan.text, { chars: 21 });
+  assert.strictEqual(JSON.stringify(reqSan).includes('Alice'), false);
+  assert.strictEqual(JSON.stringify(reqSan).includes('secret clipboard'), false);
 
   console.log('screen-safety-test ok');
 })().catch((error) => { console.error(error); process.exit(1); });

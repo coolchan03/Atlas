@@ -7,18 +7,16 @@ import { useProjectStore } from '../stores/projectStore';
 import { isProtectedProjectUnlocked, unlockProject } from '../stores/protectedProjectStorage';
 import { formatWait, pinWaitRemaining, recordPinFailure, recordPinSuccess } from '../services/pinThrottle';
 import { ErrorState } from './ErrorState';
-import { ON_COLOR } from '../design/hues';
 import { FONT_SIZE, SPACING } from '../constants';
 
-const COLOR_FFF = ON_COLOR;
 const uiStyles = StyleSheet.create({
   gate: { flex: 1, justifyContent: 'center', padding: 28, gap: 14 },
   title: { fontSize: FONT_SIZE.displayLg, fontWeight: '400' },
-  input: { borderWidth: 1, borderRadius: 9, padding: SPACING.md },
-  backButton: { padding: 10 },
+  input: { borderWidth: 1, borderRadius: 9, padding: SPACING.md, minHeight: 44 },
+  backButton: { padding: 10, minHeight: 44, justifyContent: 'center' },
   backText: { textAlign: 'center' },
-  unlockButton: { padding: 14, borderRadius: 9 },
-  unlockButtonText: { color: COLOR_FFF, textAlign: 'center', fontWeight: '400' },
+  unlockButton: { padding: 14, minHeight: 44, justifyContent: 'center', borderRadius: 9 },
+  unlockButtonText: { textAlign: 'center', fontWeight: '400' },
 });
 
 
@@ -54,12 +52,13 @@ export function ProjectPinGate({ projectId }: { projectId: string }) {
       <Text style={[{ color: colors.text }, uiStyles.title]}>Protected project</Text>
       <Text style={{ color: colors.textSecondary }}>Enter this project's PIN. You can use the same PIN for multiple individually protected projects and chats.</Text>
       <TextInput secureTextEntry keyboardType="number-pad" value={pin} onChangeText={v => setPin(v.replace(/\D/g,'').slice(0,12))}
-        placeholder="4–12 digit PIN" placeholderTextColor={colors.textMuted}
+        placeholder="4–12 digit PIN" placeholderTextColor={colors.textMuted} accessibilityLabel="Project PIN"
         style={[{ color: colors.text, borderColor: colors.border }, uiStyles.input]} />
       {!!error && <ErrorState message={String(error)} />}
-      <TouchableOpacity onPress={() => navigation.goBack()} style={uiStyles.backButton}><Text style={[{ color: colors.text }, uiStyles.backText]}>Back to projects</Text></TouchableOpacity>
-      <TouchableOpacity disabled={busy || pin.length < 4} onPress={submit} style={[uiStyles.unlockButton, { backgroundColor: colors.primary }]}>
-        <Text style={uiStyles.unlockButtonText}>{busy ? 'Unlocking…' : 'Unlock project'}</Text>
+      <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back to projects" style={uiStyles.backButton}><Text style={[{ color: colors.text }, uiStyles.backText]}>Back to projects</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy || pin.length < 4} onPress={submit} accessibilityRole="button" accessibilityLabel={busy ? 'Unlocking project' : 'Unlock project'}
+        accessibilityState={{ disabled: busy || pin.length < 4 }} style={[uiStyles.unlockButton, { backgroundColor: colors.primary }]}>
+        <Text style={[uiStyles.unlockButtonText, { color: colors.onPrimary }]}>{busy ? 'Unlocking…' : 'Unlock project'}</Text>
       </TouchableOpacity>
     </KeyboardSafeView>
   </Modal>;

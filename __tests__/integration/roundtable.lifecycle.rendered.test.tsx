@@ -7,11 +7,13 @@ let capturedOptions: { roleThinking?: Record<string, string> } | undefined;
 
 jest.mock('../../src/services/tools/webSearchProviders', () => ({ searchWeb: jest.fn() }));
 jest.mock('../../src/roundtable/localModel', () => ({
-  defaultRoundtableModel: () => 'test-model',
-  createLocalRoundtable: (_id: string, _shouldStop: () => boolean, options: { roleThinking?: Record<string, string> }) => {
+  roundtableModelInfo: () => ({ mode: 'local', name: 'Test model', id: 'test-model' }),
+  roundtableModelNote: () => 'Test model note.',
+  createRoundtable: (_shouldStop: () => boolean, options: { roleThinking?: Record<string, string> }) => {
     capturedOptions = options;
     let thinking: 'off' | 'applied' | 'unsupported' = 'off';
     return {
+      mode: 'local',
       ask: async (system: string, user: string, askOpts?: { roleId?: string }) => {
         prompts.push(`${system}\n${user}`);
         const wantsThinking = !!askOpts?.roleId && options?.roleThinking?.[askOpts.roleId] === 'high';

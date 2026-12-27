@@ -13,6 +13,7 @@ import {
   SHADOWS_LIGHT,
   SHADOWS_DARK,
   createElevation,
+  bestOnPrimary,
 } from './palettes';
 import type { ThemeShadows } from './palettes';
 import { applyAppearanceColors, applyTypography, shapeOf, type Appearance, type SkinShape } from './appearance';
@@ -56,7 +57,9 @@ export function getTheme(mode: 'light' | 'dark', appearance?: Appearance): Theme
   // Whatever the appearance changed is checked: a colour that is not a usable hex colour never reaches a screen.
   const themed = sanitizeChanged(applyAppearanceColors(base, isDark, appearance), base);
   const bg = appearance?.backgroundImage;
-  const colors = bg ? { ...themed, background: 'transparent' } : themed;
+  // A bright accent needs dark ink and a dark accent needs white ink, whatever theme or accent is active.
+  const onPrimary = bestOnPrimary(themed.primary);
+  const colors = bg ? { ...themed, onPrimary, background: 'transparent' } : { ...themed, onPrimary };
   const effects = appearance?.effects !== false;
   const shadows = !effects ? FLAT_SHADOWS : isDark ? SHADOWS_DARK : SHADOWS_LIGHT;
   const elevation = createElevation(colors, isDark);

@@ -30,6 +30,12 @@ export function createStyles(_colors: ThemeColors, _shadows: ThemeShadows) {
       width: 24,
       height: 24,
     },
+    closeButton: {
+      minWidth: 44,
+      minHeight: 44,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
     actionBar: {
       flexDirection: 'row' as const,
       flexWrap: 'wrap' as const,
@@ -41,6 +47,7 @@ export function createStyles(_colors: ThemeColors, _shadows: ThemeShadows) {
     },
     actionButton: {
       minWidth: 88,
+      minHeight: 44,
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,

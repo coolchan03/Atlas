@@ -9,7 +9,8 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { agentHelpBody, browserHelpBody } from '../assistant/agentModeCopy';
 import { codingHelpBody } from '../coding/codingModeCopy';
-import { currentTarget } from '../platform/featureSupport';
+import { currentTarget, isScreenShown } from '../platform/featureSupport';
+import { pressGuarded, useNavigationAvailability } from '../navigation/navigateGuarded';
 import { RuntimeCapabilityPanel } from '../capabilities/RuntimeCapabilityPanel';
 import { formatBuildStampLines, getBuildStamp } from '../utils/buildStamp';
 
@@ -43,6 +44,7 @@ export const HelpScreen: React.FC = () => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const wide = useWideLayout();
+  useNavigationAvailability();
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="help-screen">
@@ -69,21 +71,25 @@ export const HelpScreen: React.FC = () => {
         {SECTIONS.map((base) => ({
           ...base,
           body: base.id === 'agent' ? agentHelpBody() : base.id === 'browser' ? browserHelpBody() : base.id === 'coding' ? codingHelpBody() : base.id === 'start' ? startHelpBody() : base.body,
-        })).map((section) => (
-          <View key={section.id} style={[styles.card, wide.isWide && styles.cardHalf]} testID={`help-${section.id}`}>
-            <View style={styles.titleRow}>
-              <Icon name={section.icon} size={17} color={colors.primary} />
-              <Text style={[styles.title, { color: colors.text }]}>{section.title}</Text>
+        })).map((section) => {
+          const target = section.screen;
+          const canOpen = !!target && isScreenShown(target);
+          return (
+            <View key={section.id} style={[styles.card, wide.isWide && styles.cardHalf]} testID={`help-${section.id}`}>
+              <View style={styles.titleRow}>
+                <Icon name={section.icon} size={17} color={colors.primary} />
+                <Text style={[styles.title, { color: colors.text }]}>{section.title}</Text>
+              </View>
+              <Text style={[styles.body, { color: colors.textSecondary }]}>{section.body}</Text>
+              {target && canOpen && (
+                <TouchableOpacity style={styles.linkRow} onPress={() => { void pressGuarded(target, () => navigation.navigate(target)); }} testID={`help-open-${section.id}`} accessibilityRole="button" accessibilityLabel={`Open ${section.title}`}>
+                  <Text style={[styles.linkText, { color: colors.primary }]}>Open {section.title}</Text>
+                  <Icon name="chevron-right" size={16} color={colors.primary} />
+                </TouchableOpacity>
+              )}
             </View>
-            <Text style={[styles.body, { color: colors.textSecondary }]}>{section.body}</Text>
-            {section.screen && (
-              <TouchableOpacity style={styles.linkRow} onPress={() => navigation.navigate(section.screen)} testID={`help-open-${section.id}`} accessibilityRole="button" accessibilityLabel={`Open ${section.title}`}>
-                <Text style={[styles.linkText, { color: colors.primary }]}>Open {section.title}</Text>
-                <Icon name="chevron-right" size={16} color={colors.primary} />
-              </TouchableOpacity>
-            )}
-          </View>
-        ))}
+          );
+        })}
       </ScrollView>
     </SafeAreaView>
   );
