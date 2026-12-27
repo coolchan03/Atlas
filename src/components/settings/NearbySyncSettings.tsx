@@ -185,7 +185,6 @@ const styles = StyleSheet.create({
   description: { fontSize: FONT_SIZE.small, marginTop: 3 },
   note: { fontSize: FONT_SIZE.small },
   button: { padding: 12, borderRadius: 8, alignItems: 'center' },
-  // eslint-disable-next-line react-native/no-color-literals
   buttonText: { color: ON_COLOR, fontWeight: '400' },
   input: { borderWidth: 1, borderRadius: 8, padding: 10 },
   qrWrapper: { alignItems: 'center', gap: 8, padding: 10 },

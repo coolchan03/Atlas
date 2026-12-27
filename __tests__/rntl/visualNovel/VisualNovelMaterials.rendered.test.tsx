@@ -62,7 +62,7 @@ describe('VisualNovelScreen your own materials', () => {
     expect(getDocs().processDocumentFromPath).toHaveBeenCalledWith('/docs/biology-notes.pdf', 'Biology Notes.pdf');
     expect(useVisualNovelStore.getState().lessonId).toBe(material.lessonId);
     expect(view.getByTestId('vn-material-notice').props.children).toContain('Biology Notes');
-    expect(view.getByTestId('vn-material-row-' + material.id)).toBeTruthy();
+    expect(view.getByTestId(`vn-material-row-${material.id}`)).toBeTruthy();
     expect(view.getByTestId('vn-source-excerpt').props.children).toContain('Photosynthesis');
     expect(view.getByTestId('vn-subject-imported').props.accessibilityState.selected).toBe(true);
     expect(view.getByTestId(`vn-lesson-${material.lessonId}`).props.accessibilityState.selected).toBe(true);
