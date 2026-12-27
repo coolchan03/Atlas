@@ -21,7 +21,7 @@ describe('legacy app link destinations', () => {
 
   it('keeps existing shortcut links and still refuses unknown or dangerous links', () => {
     expect(legacyAppLinkDestination('atlas://app/chat')).toBeNull();
-    expect(legacyAppLinkDestination('atlas://app/widgets')).toEqual({ screen: 'WidgetDesigner' });
+    expect(legacyAppLinkDestination('atlas://app/widgets')).toEqual({ screen: 'WidgetStudio' });
     expect(legacyAppLinkDestination('atlas://app/delete-everything')).toBeNull();
     expect(legacyAppLinkDestination('atlas://sync?id=abc')).toBeNull();
     expect(parseAppLink('atlas://app/skills?ignored=1')).toEqual({ target: 'skills' });

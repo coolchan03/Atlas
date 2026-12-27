@@ -270,6 +270,13 @@ function createPaperTestHost(options = {}) {
     const config = requireConfig();
     const schedule = readSchedule();
     if (!schedule.enabled || schedule.paused) throw hostError('PAPER_SCHEDULE_OFF', 'Turn on the daily schedule before registering the Windows task.');
+    const localZone = localTimezone();
+    if (schedule.timezone !== localZone) {
+      throw hostError('PAPER_INVALID_SCHEDULE', `Windows Task Scheduler uses this PC's time zone (${localZone}). Change the saved time zone to ${localZone} before registering.`);
+    }
+    if (path.isAbsolute(nodePath) && !fs.existsSync(nodePath)) {
+      throw hostError('PAPER_NODE_MISSING', `Node.js was not found at ${nodePath}. Install Node.js or set ATLAS_PAPER_NODE_PATH to node.exe.`);
+    }
     const taskName = taskNameFor(config);
     const args = paper.buildScheduledTaskArgs({
       taskName, nodePath, scriptPath, configPath: files.config, runAt: schedule.runAtLocal,

@@ -83,6 +83,11 @@ async function readBinaries(target: BuildTarget): Promise<Record<string, boolean
       const status = await bridge()?.voice?.status?.();
       out.voicebox = !!status?.installed;
     } catch { out.voicebox = false; }
+    try {
+      const ext = bridge()?.ext;
+      const check = typeof ext === 'function' ? await ext('program:check', { name: 'node' }) : null;
+      out.node = check?.available === true;
+    } catch { out.node = false; }
   }
   if (target === 'android') {
     const tts = (NativeModules as { AtlasTts?: { voiceLab?: unknown } }).AtlasTts;
@@ -92,8 +97,8 @@ async function readBinaries(target: BuildTarget): Promise<Record<string, boolean
 }
 
 async function readStorage(): Promise<{ local: boolean }> {
-  const key = 'atlas.capability.storage-probe.v1';
-  const value = `probe-${Date.now()}`;
+  const key = `atlas.capability.storage-probe.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}`;
+  const value = `probe-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   try {
     const mod = require('@react-native-async-storage/async-storage') as { default?: any } & any;
     const store = mod.default ?? mod;
@@ -129,7 +134,7 @@ async function readSchedulerBridge(target: BuildTarget): Promise<boolean> {
     try { await host.paperTest.status(); return true; } catch { /* try the ext bridge next */ }
   }
   if (typeof host?.ext === 'function') {
-    try { await host.ext('paperTest:status', {}); return true; } catch { return false; }
+    try { await host.ext('paper:status', {}); return true; } catch { return false; }
   }
   return false;
 }

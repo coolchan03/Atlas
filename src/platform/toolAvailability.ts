@@ -6,13 +6,14 @@
  */
 import { capabilityFor, type BuildTarget, type OperationId } from './capabilities';
 import {
-  TOOL_MANIFEST, declaredToolIds, toolManifest, type ToolApiKey, type ToolHost, type ToolRequirement,
+  TOOL_MANIFEST, declaredToolIds, toolManifest, type ToolApiKey, type ToolHost, type ToolPermission, type ToolRequirement,
+  type ToolStorage,
 } from './toolManifest';
 
 /** Kept as the single manifest table so the release provenance matrix and all callers read the same metadata. */
 export const TOOL_REQUIREMENTS: Record<string, ToolRequirement> = TOOL_MANIFEST;
 
-export type { ToolApiKey, ToolHost, ToolRequirement } from './toolManifest';
+export type { ToolApiKey, ToolHost, ToolPermission, ToolRequirement, ToolStorage } from './toolManifest';
 export { declaredToolIds, isToolDeclared, toolManifest } from './toolManifest';
 
 export interface ToolRuntimeState {
@@ -22,6 +23,11 @@ export interface ToolRuntimeState {
   hosts?: Partial<Record<ToolHost, boolean>>;
   /** Enforce the runtime adapter's host bridge requirement at execution time. */
   checkHost?: boolean;
+  /** Optional live facts. Undefined means not checked; false blocks the tool with a plain reason. */
+  network?: boolean;
+  model?: boolean;
+  permissions?: Partial<Record<ToolPermission, boolean>>;
+  storage?: Partial<Record<ToolStorage, boolean>>;
 }
 
 const KEY_HINTS: Record<ToolApiKey, { label: string; setup: string }> = {
@@ -57,6 +63,26 @@ function apiKeyBlockedReason(toolId: string, manifest: ToolRequirement, runtime:
     if (runtime.apiKeys?.[key] === true) continue;
     const hint = KEY_HINTS[key];
     return `This build cannot run the ${toolId} tool. The ${hint.label} is missing. ${hint.setup}`;
+  }
+  return undefined;
+}
+
+function runtimeBlockedReason(toolId: string, manifest: ToolRequirement, runtime: ToolRuntimeState): string | undefined {
+  if (manifest.requiresNetwork && runtime.network === false) {
+    return `This build cannot run the ${toolId} tool. The device is offline and this tool needs the internet.`;
+  }
+  if (manifest.requiresModel && runtime.model === false) {
+    return `This build cannot run the ${toolId} tool. Load a model or connect a remote provider first.`;
+  }
+  for (const permission of manifest.permissions ?? []) {
+    if (runtime.permissions?.[permission] === false) {
+      return `This build cannot run the ${toolId} tool. The ${permission} permission is not granted. Allow it in Settings or when the system asks.`;
+    }
+  }
+  for (const storage of manifest.storage ?? []) {
+    if (runtime.storage?.[storage] === false) {
+      return `This build cannot run the ${toolId} tool. The ${storage} storage is not available.`;
+    }
   }
   return undefined;
 }
@@ -107,12 +133,19 @@ export function toolUnavailableReason(
       return `This build cannot run the ${toolId} tool. ${cap.reason}${next}`;
     }
   }
-  return hostBlockedReason(toolId, manifest, runtime) ?? apiKeyBlockedReason(toolId, manifest, runtime);
+  return runtimeBlockedReason(toolId, manifest, runtime)
+    ?? hostBlockedReason(toolId, manifest, runtime)
+    ?? apiKeyBlockedReason(toolId, manifest, runtime);
 }
 
 /** True only when the tool is declared and every platform, API-key and host requirement is ready. Fail closed. */
 export function toolReady(toolId: string, target: BuildTarget, runtime: ToolRuntimeState = {}): boolean {
   return toolUnavailableReason(toolId, target, runtime) === undefined;
+}
+
+/** Platform and host ready, ignoring API keys so keyed tools stay visible for setup. Used by every offered-tool list. */
+export function toolHostReady(toolId: string, target: BuildTarget): boolean {
+  return toolUnavailableReason(toolId, target, { apiKeys: { xai: true, github: true }, checkHost: true }) === undefined;
 }
 
 /**

@@ -49,7 +49,7 @@ export interface ToolCall {
   name: string;
   arguments: Record<string, any>;
   /** userMessage is the person's own message for this turn, used only to auto-allow a tool they clearly asked for. */
-  context?: { projectId?: string; conversationId?: string; userMessage?: string };
+  context?: { projectId?: string; conversationId?: string; userMessage?: string; taskId?: string };
   /** Aborted when the call times out or the turn is cancelled. Tools that do I/O stop on it, and nothing is written after it aborts. */
   signal?: AbortSignal;
   /** Set by the one-prompt batch for several tool calls in one reply: run this call once, or refuse it. */

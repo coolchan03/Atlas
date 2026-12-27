@@ -94,7 +94,7 @@ export const SCREEN_ACTIONS: Record<string, Record<string, ActionRequirement>> =
     'import-data': { dependencies: ['op:documents-picker'], note: 'CSV files are read through the document picker on this build.' },
     'run-baseline': { dependencies: ['storage:local'], note: 'The baseline runs in code and saves its report locally.' },
     'run-test': { dependencies: ['storage:local'], note: 'The test runs in code and saves its report locally.' },
-    'start-paper-test': { dependencies: ['host:task-scheduler', 'storage:local'], note: 'Daily paper tests use Windows Task Scheduler.' },
+    'start-paper-test': { dependencies: ['host:task-scheduler', 'binary:node', 'storage:local'], note: 'Daily paper tests use Windows Task Scheduler and node.exe.' },
     'stop-paper-test': { dependencies: ['host:task-scheduler'] },
   },
   Learn: {

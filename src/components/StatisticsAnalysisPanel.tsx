@@ -76,6 +76,18 @@ function pickAllowed(pick: string | null, allowed: string[], fallback: string): 
   return pick && allowed.includes(pick) ? pick : fallback;
 }
 
+function groupValues(table: DataTable | null, column: string): string[] {
+  if (!table) return [];
+  const index = table.columns.indexOf(column);
+  if (index < 0) return [];
+  const values: string[] = [];
+  for (const row of table.rows) {
+    const value = String(row[index] ?? '').trim();
+    if (value && !values.includes(value)) values.push(value);
+  }
+  return values;
+}
+
 function resolveColumns(input: {
   table: DataTable | null; numeric: string[]; defaultGroup: string;
   picks: { group: string | null; value: string | null; x: string | null; y: string | null };
@@ -92,12 +104,15 @@ function resolveColumns(input: {
 
 function buildAnalysisConfig(input: {
   kind: AnalysisKind; confidence: number; variance: VarianceChoice; method: CorrelationMethod;
-  groupColumn: string; valueColumn: string; xColumn: string; yColumn: string;
+  groupColumn: string; valueColumn: string; xColumn: string; yColumn: string; firstGroup: string; secondGroup: string;
 }): TableAnalysisConfig {
-  const { kind, confidence, variance, method, groupColumn, valueColumn, xColumn, yColumn } = input;
+  const { kind, confidence, variance, method, groupColumn, valueColumn, xColumn, yColumn, firstGroup, secondGroup } = input;
   const config: TableAnalysisConfig = { kind, confidence: confidence / 100, variance, method };
   if (kind === 'two-sample' || kind === 'anova') {
     config.groupColumn = groupColumn; config.valueColumn = valueColumn;
+  }
+  if (kind === 'two-sample') {
+    config.firstGroup = firstGroup; config.secondGroup = secondGroup;
   }
   if (kind === 'paired' || kind === 'correlation') {
     config.xColumn = xColumn; config.yColumn = yColumn;
@@ -111,6 +126,8 @@ function useAnalysisForm(table: DataTable | null, initialKind: AnalysisKind) {
   const defaultGroup = useMemo(() => suggestedGroupColumn(table, numeric), [table, numeric]);
   const [kind, setKind] = useState<AnalysisKind>(initialKind);
   const [groupPick, setGroupPick] = useState<string | null>(null);
+  const [firstGroupPick, setFirstGroupPick] = useState<string | null>(null);
+  const [secondGroupPick, setSecondGroupPick] = useState<string | null>(null);
   const [valuePick, setValuePick] = useState<string | null>(null);
   const [xPick, setXPick] = useState<string | null>(null);
   const [yPick, setYPick] = useState<string | null>(null);
@@ -121,12 +138,18 @@ function useAnalysisForm(table: DataTable | null, initialKind: AnalysisKind) {
   const [error, setError] = useState('');
 
   const columns = resolveColumns({ table, numeric, defaultGroup, picks: { group: groupPick, value: valuePick, x: xPick, y: yPick } });
+  const groups = useMemo(() => groupValues(table, columns.groupColumn), [table, columns.groupColumn]);
+  const firstGroup = pickAllowed(firstGroupPick, groups, groups[0] ?? '');
+  const secondChoices = groups.filter((group) => group !== firstGroup);
+  const secondGroup = pickAllowed(secondGroupPick, secondChoices, secondChoices[0] ?? '');
   const presentation = useMemo(() => (result ? buildAnalysisPresentation(result) : null), [result]);
 
   const clear = () => { setResult(null); setError(''); };
   const choose = (action: () => void) => { clear(); action(); };
   const chooseKind = (next: AnalysisKind) => choose(() => setKind(next));
-  const chooseGroup = (name: string) => choose(() => setGroupPick(name));
+  const chooseGroup = (name: string) => choose(() => { setGroupPick(name); setFirstGroupPick(null); setSecondGroupPick(null); });
+  const chooseFirstGroup = (name: string) => choose(() => setFirstGroupPick(name));
+  const chooseSecondGroup = (name: string) => choose(() => setSecondGroupPick(name));
   const chooseValue = (name: string) => choose(() => setValuePick(name));
   const chooseX = (name: string) => choose(() => setXPick(name));
   const chooseY = (name: string) => choose(() => setYPick(name));
@@ -137,7 +160,7 @@ function useAnalysisForm(table: DataTable | null, initialKind: AnalysisKind) {
   const run = () => {
     if (!table) return;
     clear();
-    const config = buildAnalysisConfig({ kind, confidence, variance, method, ...columns });
+    const config = buildAnalysisConfig({ kind, confidence, variance, method, ...columns, firstGroup, secondGroup });
     const outcome: AnalysisOutcome = analyzeTable(table, config);
     if (!outcome.ok) { setError(outcome.error); return; }
     setResult(outcome.result);
@@ -146,9 +169,10 @@ function useAnalysisForm(table: DataTable | null, initialKind: AnalysisKind) {
   const needsGroup = kind === 'two-sample' || kind === 'anova';
   const needsPair = kind === 'paired' || kind === 'correlation';
   return {
-    numeric, kind, ...columns, variance, method, confidence, presentation, error, needsGroup, needsPair,
+    numeric, kind, ...columns, groups, firstGroup, secondGroup, variance, method, confidence, presentation, error, needsGroup, needsPair,
     missingColumns: needsPair && (!columns.xColumn || !columns.yColumn),
-    chooseKind, chooseGroup, chooseValue, chooseX, chooseY, chooseVariance, chooseMethod, chooseConfidence, run,
+    chooseKind, chooseGroup, chooseFirstGroup, chooseSecondGroup, chooseValue, chooseX, chooseY, chooseVariance,
+    chooseMethod, chooseConfidence, run,
   };
 }
 
@@ -164,9 +188,9 @@ export const StatisticsAnalysisPanel: React.FC<Props> = ({ table, testIDPrefix =
   const prefix = testIDPrefix;
   const form = useAnalysisForm(table, initialKind);
   const {
-    numeric, kind, groupColumn, valueColumn, xColumn, yColumn, variance, method, confidence, presentation, error,
-    needsGroup, needsPair, missingColumns, chooseKind, chooseGroup, chooseValue, chooseX, chooseY, chooseVariance,
-    chooseMethod, chooseConfidence, run,
+    numeric, kind, groupColumn, valueColumn, xColumn, yColumn, groups, firstGroup, secondGroup, variance, method,
+    confidence, presentation, error, needsGroup, needsPair, missingColumns, chooseKind, chooseGroup, chooseFirstGroup,
+    chooseSecondGroup, chooseValue, chooseX, chooseY, chooseVariance, chooseMethod, chooseConfidence, run,
   } = form;
 
   if (!table || !table.rows.length || !table.columns.length) {
@@ -199,6 +223,22 @@ export const StatisticsAnalysisPanel: React.FC<Props> = ({ table, testIDPrefix =
                   testID={`${prefix}-analysis-group-${column}`} />
               ))}
             </ChipRow>
+            {kind === 'two-sample' && groups.length > 2 && (
+              <>
+                <ChipRow label="FIRST GROUP TO COMPARE">
+                  {groups.map((group) => (
+                    <Chip key={group} label={group} selected={firstGroup === group} onPress={() => chooseFirstGroup(group)}
+                      testID={`${prefix}-analysis-first-group-${group}`} />
+                  ))}
+                </ChipRow>
+                <ChipRow label="SECOND GROUP TO COMPARE">
+                  {groups.filter((group) => group !== firstGroup).map((group) => (
+                    <Chip key={group} label={group} selected={secondGroup === group} onPress={() => chooseSecondGroup(group)}
+                      testID={`${prefix}-analysis-second-group-${group}`} />
+                  ))}
+                </ChipRow>
+              </>
+            )}
             <ChipRow label="VALUE COLUMN">
               {numeric.map((column) => (
                 <Chip key={column} label={column} selected={valueColumn === column} onPress={() => chooseValue(column)}

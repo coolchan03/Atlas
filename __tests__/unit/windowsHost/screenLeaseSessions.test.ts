@@ -83,6 +83,12 @@ it('cancels and releases only the caller task lease, clearing its observation fi
   expect(calls[6]).toEqual(['screen:lease:status', {}]);
 });
 
+it('passes the tool task id through runExtraTool instead of using the legacy lease', async () => {
+  const { runExtraTool } = require('../../../src/services/tools/extraTools');
+  await runExtraTool('screen_look', {}, { taskId: 'task-z', conversationId: 'chat-1' });
+  expect(calls[0]).toEqual(['screen:look', { leaseId: 'task-z' }]);
+});
+
 it('describes the lease in the look text when the host returns one', () => {
   const text = describeLook({ ...look('obs-a'), leaseId: 'task-a' } as any);
   expect(text).toContain('Observation id: obs-a.');

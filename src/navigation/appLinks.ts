@@ -1,6 +1,7 @@
 import { Alert, Linking } from 'react-native';
 import { navigationRef } from '../utils/navigationRef';
 import { useAppStore, useAuthStore, useChatStore } from '../stores';
+import { navigateGuarded, openScreenGuarded } from './navigateGuarded';
 
 /** Where an atlas://app/<where> link goes (the launcher shortcuts and the canvas widget use these). */
 export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'news' | 'schedule' | 'feed' | 'widgets' | 'canvas' | 'assist' | 'lookup' | 'ask' | 'run'
@@ -61,27 +62,29 @@ let waiting: AppLink | null = null;
 function openNewChat(starter?: string): void {
   const s = useAppStore.getState();
   const modelId = s.activeModelId || s.downloadedModels[0]?.id;
-  if (!modelId) { navigationRef.navigate('Main', { screen: 'ModelsTab' }); return; }
+  if (!modelId) { void openScreenGuarded('Main', { screen: 'ModelsTab' }); return; }
   const conversationId = useChatStore.getState().createConversation(modelId);
-  navigationRef.navigate('Chat', starter ? { conversationId, starter } : { conversationId });
+  void navigateGuarded('Chat', starter ? { conversationId, starter } : { conversationId });
 }
 
 /** Opens the Schedule page and offers to run the saved task with that name (any case). */
 function offerTaskRun(name: string): void {
-  navigationRef.navigate('Schedule');
-  const { useSchedule } = require('../schedule/store');
-  const tasks = useSchedule.getState().tasks as Array<{ id: string; name: string }>;
-  const task = tasks.find((t) => t.name.trim().toLowerCase() === name.toLowerCase());
-  if (!task) { Alert.alert('No such task', `There is no saved task named "${name}".`); return; }
-  Alert.alert('Run this task now?', task.name, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Run', onPress: () => {
-      const { runTask } = require('../schedule/runner');
-      (runTask(task.id) as Promise<string | null>)
-        .then((error) => { if (error) Alert.alert('Could not run it', error); })
-        .catch((e: unknown) => Alert.alert('Could not run it', String(e)));
-    } },
-  ]);
+  void navigateGuarded('Schedule').then((opened) => {
+    if (!opened) return;
+    const { useSchedule } = require('../schedule/store');
+    const tasks = useSchedule.getState().tasks as Array<{ id: string; name: string }>;
+    const task = tasks.find((t) => t.name.trim().toLowerCase() === name.toLowerCase());
+    if (!task) { Alert.alert('No such task', `There is no saved task named "${name}".`); return; }
+    Alert.alert('Run this task now?', task.name, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Run', onPress: () => {
+        const { runTask } = require('../schedule/runner');
+        (runTask(task.id) as Promise<string | null>)
+          .then((error) => { if (error) Alert.alert('Could not run it', error); })
+          .catch((e: unknown) => Alert.alert('Could not run it', String(e)));
+      } },
+    ]);
+  });
 }
 
 /** Plays the newest news briefing out loud, or opens the briefing page when there is none yet. */
@@ -89,12 +92,12 @@ function playLatestNews(): void {
   const { briefings, BRIEF_PROJECT } = require('../atlasTools/dailyBrief');
   const list = (briefings() as Array<{ createdAt: number; podcast?: unknown[] }>).filter((r) => r.podcast?.length);
   const latest = list.reduce<{ createdAt: number } | null>((best, r) => (!best || r.createdAt > best.createdAt ? r : best), null);
-  if (!latest) { navigationRef.navigate('DailyBrief'); return; }
-  navigationRef.navigate('Study', { projectId: BRIEF_PROJECT, openAt: latest.createdAt, autoPlay: true });
+  if (!latest) { void navigateGuarded('DailyBrief'); return; }
+  void navigateGuarded('Study', { projectId: BRIEF_PROJECT, openAt: latest.createdAt, autoPlay: true });
 }
 
 const SCREENS: Partial<Record<AppLinkTarget, string>> = {
-  record: 'Recorder', brief: 'DailyBrief', schedule: 'Schedule', feed: 'OfflineFeed', widgets: 'WidgetDesigner', canvas: 'CanvasWidget',
+  record: 'Recorder', brief: 'DailyBrief', schedule: 'Schedule', feed: 'OfflineFeed', widgets: 'WidgetStudio', canvas: 'CanvasWidget',
   skills: 'Skills', models: 'ModelHub', backup: 'Backup', connections: 'ConnectionsAutomation', tools: 'Tools',
   workflows: 'Workflows', statistics: 'Statistics', hypothesis: 'HypothesisLab', roundtable: 'Roundtable',
   'visual-novel': 'VisualNovel', learn: 'LearningMemory',
@@ -118,13 +121,13 @@ export function flushAppLink(): void {
   const { target, text } = waiting;
   waiting = null;
   const screen = SCREENS[target];
-  if (target === 'settings') navigationRef.navigate('Main', { screen: 'SettingsTab' } as never);
-  else if (target === 'backup-servers') navigationRef.navigate('ModelHub', { tab: 'backup' } as never);
-  else if (screen) navigationRef.navigate(screen as never);
-  else if (target === 'call') navigationRef.navigate('Call', {});
+  if (target === 'settings') void openScreenGuarded('Main', { screen: 'SettingsTab' });
+  else if (target === 'backup-servers') void navigateGuarded('ModelHub', { tab: 'backup' });
+  else if (screen) void navigateGuarded(screen);
+  else if (target === 'call') void navigateGuarded('Call', {});
   else if (target === 'news') playLatestNews();
   else if (target === 'run' && text) offerTaskRun(text);
-  else if (target === 'lookup') navigationRef.navigate('LookUp', text ? { text } : undefined);
+  else if (target === 'lookup') void navigateGuarded('LookUp', text ? { text } : undefined);
   else openNewChat(target === 'ask' ? text : undefined);
 }
 

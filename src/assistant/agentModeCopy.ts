@@ -1,7 +1,7 @@
 /** Platform-aware words and tools for Agent mode: websites on phones, web search and files on the web build, the whole computer on Windows. */
 import { currentTarget, type BuildTarget } from '../platform/featureSupport';
 import { capabilityStatus } from '../platform/capabilities';
-import { toolAvailableOnTarget } from '../platform/toolAvailability';
+import { toolHostReady } from '../platform/toolAvailability';
 
 /** Browser tools that need a WebView the agent can drive: the Android and Windows apps have one, the plain web build does not. */
 export const BROWSER_TOOL_IDS: string[] = ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_autofill'];
@@ -68,7 +68,7 @@ export function agentModeToolsFor(all: string[], target: BuildTarget = currentTa
     const skipBrowser = target === 'web';
     chosen = all.filter((id) => (AGENT_MODE_WEB_TOOL_IDS.includes(id) || (target === 'android' && PHONE_CALENDAR_TOOL_IDS.includes(id))) && !(skipBrowser && BROWSER_TOOL_IDS.includes(id)));
   }
-  return chosen.filter((id) => toolAvailableOnTarget(id, target));
+  return chosen.filter((id) => toolHostReady(id, target));
 }
 
 /** One-line summary for the Home card and tiles. */

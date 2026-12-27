@@ -6,7 +6,7 @@
 import type { ToolDefinition } from './types';
 import { folderForCommand } from '../../coding/workFolder';
 import { currentTarget, type BuildTarget } from '../../platform/featureSupport';
-import { toolAvailableOnTarget } from '../../platform/toolAvailability';
+import { toolHostReady } from '../../platform/toolAvailability';
 import { decideShell, isElevatedShellCommand, useShellPolicy } from './shellPolicy';
 
 type ShellReply = { code?: number; output?: string; truncated?: boolean; stopped?: boolean; timedOut?: boolean; __err?: { message: string } };
@@ -24,8 +24,8 @@ export const shellAvailable = (): boolean => typeof host()?.shell?.run === 'func
 
 /** True when this build offers the tool: the capability registry says its operations are available, a Windows-only tool needs the desktop shell host, a browser tool is hidden on the plain web build (no WebView the agent can drive), and a phone calendar tool is hidden where there is no phone calendar. */
 export const toolOfferedHere = (tool: ToolDefinition, target: BuildTarget = currentTarget()): boolean => {
-  if (tool.windowsOnly && !shellAvailable()) return false;
-  if (!toolAvailableOnTarget(tool.id, target)) return false;
+  // Use the same platform and host check as dispatch. Keys are checked only when a tool runs, so keyed tools stay visible.
+  if (!toolHostReady(tool.id, target)) return false;
   if (tool.needsWebView && target === 'web') return false;
   return !(tool.deviceCalendar && target !== 'android');
 };

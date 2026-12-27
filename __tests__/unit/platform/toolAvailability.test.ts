@@ -24,7 +24,7 @@ function withTarget<T>(target: BuildTarget, run: () => T): T {
   const prev = Object.getOwnPropertyDescriptor(Platform, 'OS');
   delete g.atlasHost;
   delete g.document;
-  if (target === 'windows') g.atlasHost = { shell: { run: async () => ({}) } };
+  if (target === 'windows') g.atlasHost = { shell: { run: async () => ({}) }, db: { query: async () => ({}) }, ext: async () => ({}) };
   if (target === 'web') Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
   try { return run(); } finally {
     if (host === undefined) delete g.atlasHost; else g.atlasHost = host;
@@ -72,6 +72,12 @@ describe('tool capability registry', () => {
     expect(toolUnavailableReason('browse_open', 'web')).toMatch(/no in-app browser/);
     expect(toolUnavailableReason('calendar_events', 'windows')).toMatch(/Windows has no phone calendar/);
     expect(TOOL_REQUIREMENTS.browse_open.operations).toEqual(['browser-webview']);
+    // Optional live facts block with a plain reason when supplied, and stay unchecked when omitted.
+    expect(toolUnavailableReason('web_search', 'android', { network: false })).toMatch(/device is offline/);
+    expect(toolUnavailableReason('run_shell', 'windows', { checkHost: true, hosts: { 'desktop-shell': false } })).toMatch(/host bridge is not connected/);
+    expect(toolUnavailableReason('calendar_events', 'android', { permissions: { 'device-calendar': false } })).toMatch(/device-calendar permission/);
+    expect(toolUnavailableReason('write_file', 'android', { storage: { workspace: false } })).toMatch(/workspace storage/);
+    expect(toolUnavailableReason('web_search', 'android')).toBeUndefined();
   });
 
   it('hides unavailable tools from the schema, the chat tool list and the settings-facing checks', () => {

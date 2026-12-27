@@ -108,6 +108,22 @@ it('renders identical two-sample results and talks to the same interactive chart
   expect(view.getByTestId('stats-analysis-two-sample-interval')).toBeTruthy();
 });
 
+it('lets a two-sample test choose which two of three or more groups to compare', () => {
+  const parsed = parseDataText('arm,score\nA,1\nA,2\nB,3\nB,4\nC,5\nC,6');
+  const table = parsed.table!;
+  const expected = resultOf(analyzeTable(table, { kind: 'two-sample', groupColumn: 'arm', valueColumn: 'score', firstGroup: 'C', secondGroup: 'A' }));
+  const rtl = requireRTL();
+  const React = require('react');
+  const { StatisticsAnalysisPanel } = require('../../../src/components/StatisticsAnalysisPanel');
+  const view = rtl.render(React.createElement(StatisticsAnalysisPanel, { table, testIDPrefix: 'stats', initialKind: 'two-sample' }));
+  expect(view.getByTestId('stats-analysis-first-group-A').props.accessibilityState).toMatchObject({ selected: true });
+  expect(view.getByTestId('stats-analysis-second-group-B').props.accessibilityState).toMatchObject({ selected: true });
+  rtl.fireEvent.press(view.getByTestId('stats-analysis-first-group-C'));
+  rtl.fireEvent.press(view.getByTestId('stats-analysis-second-group-A'));
+  rtl.fireEvent.press(view.getByTestId('stats-analysis-run'));
+  expectReportMatches(view, 'stats', expected);
+});
+
 it('runs the same engine from the Hypothesis Analysis tab and opens the dataset in Statistics', () => {
   const dataset = parseCsv();
   const result = resultOf(analyzeTable(datasetToTable(dataset), TWO_SAMPLE));

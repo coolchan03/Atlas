@@ -111,7 +111,7 @@ export const PaperTab: React.FC = () => {
         <Text style={styles.small}>{`Frozen at ${formatStamp(experiment.frozenAt)} | training rows only | training MAE ${formatNum(experiment.trainingMae)} | training RMSE ${formatNum(experiment.trainingRmse)}`}</Text>
         <Text style={styles.small}>{`Naive baseline prediction ${formatNum(experiment.naiveBaseline)} | model ${experiment.frozen.kind}`}</Text>
       </View>
-      <View style={styles.card} testID="hypothesis-paper-schedule">
+      {!canSchedule && <View style={styles.card} testID="hypothesis-paper-schedule">
         <Text style={styles.sectionTitle}>Once-per-day schedule (opt in)</Text>
         <Text style={styles.small}>Daily scheduled runs are built for Windows. On Android and web this screen shows history and runs manual evaluations; nothing runs in the background.</Text>
         <View style={styles.row}>
@@ -142,7 +142,7 @@ export const PaperTab: React.FC = () => {
           {schedule.lastError ? ` Last error: ${schedule.lastError}` : ''}
         </Text>
         <Text style={styles.muted}>Missed days catch up once at the next active time, not once per missed day. Offline runs back off and retry. Overlapping runs are skipped. Pause or stop takes effect at the next run.</Text>
-      </View>
+      </View>}
       <PaperTestPanel frozenExperiment={experiment as unknown as Record<string, unknown>} />
       <LabeledInput label="Manual paper run day" hint="YYYY-MM-DD. Rows dated after this day, or released after it, are refused." value={runDate} onChangeText={setRunDate} testID="hypothesis-paper-run-date" />
       <LabeledInput label="New observations CSV" hint={`Needs columns: ${observationHeader}. Availability column is optional.`} value={observationsText} onChangeText={setObservationsText} multiline testID="hypothesis-paper-observations" />

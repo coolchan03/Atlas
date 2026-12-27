@@ -236,11 +236,25 @@ export function recordToolReceipt(name: string, result: Pick<ToolResult, 'status
   turnReceipt = [...turnReceipt, receiptForResult(name, result)];
 }
 
+const screenLeaseUsed = new Set<string>();
+const screenTaskId = (chatId: string): string => `chat:${chatId}`;
+
+async function endScreenLease(chatId: string, cancelled: boolean): Promise<void> {
+  if (!screenLeaseUsed.delete(chatId)) return;
+  try {
+    const screen = require('../windowsHost/screenTools') as typeof import('../windowsHost/screenTools');
+    const context = { taskId: screenTaskId(chatId) };
+    if (cancelled) await screen.cancelScreenLease(context);
+    else await screen.releaseScreenLease(context);
+  } catch { /* desktop screen bridge is absent off Windows */ }
+}
+
 async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefined, chatId: string): Promise<ToolResult> {
   const exts = getToolExtensions();
   const ext = exts.find(e => e.canHandle(tc.name));
   const start = Date.now();
-  tc.context = { ...tc.context, conversationId: chatId }; // so a tool can tell which chat it runs in (the plan-first rule uses it)
+  if (tc.name.startsWith('screen_')) screenLeaseUsed.add(chatId);
+  tc.context = { ...tc.context, conversationId: chatId, taskId: screenTaskId(chatId) }; // so a tool can tell which chat and task it runs in
   // Authorization at the execution boundary: a built-in tool the model asks for that is not enabled for this chat is refused,
   // even if the model invented the call (the tool list sent to the model is only a hint, not the permission).
   const compactModel = (tc.context as { modelTier?: ModelTier } | undefined)?.modelTier === 'tiny'
@@ -268,6 +282,7 @@ async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefi
   const untrack = trackToolAbort(controller);
   try {
     tc.signal = controller.signal;
+    if (tc.signal.aborted) await endScreenLease(chatId, true);
     // Pause holds the reply between tool steps; Stop aborts the signal and ends the wait (audit E06).
     await waitWhilePaused(chatId, tc.signal);
     // Saved before the tool runs: a native crash or process kill leaves the unfinished tool step on record.
@@ -287,6 +302,7 @@ async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefi
     return toolErrorResult(tc, err, start);
   } finally {
     untrack();
+    if (controller.signal.aborted) await endScreenLease(chatId, true);
   }
 }
 
@@ -340,7 +356,7 @@ async function executeToolCalls(ctx: ToolLoopContext, round: { calls: import('./
   const chatStore = useChatStore.getState();
   const userMessage = getLastUserQuery(loopMessages);
   for (const tc of toolCalls) {
-    tc.context = { ...tc.context, ...(ctx.projectId ? { projectId: ctx.projectId } : {}), conversationId: ctx.conversationId, userMessage, modelTier: ctx.modelTier } as typeof tc.context;
+    tc.context = { ...tc.context, ...(ctx.projectId ? { projectId: ctx.projectId } : {}), conversationId: ctx.conversationId, taskId: screenTaskId(ctx.conversationId), userMessage, modelTier: ctx.modelTier } as typeof tc.context;
   }
   // Several tool calls in one reply get one approval prompt, and a call the person's own message asked for runs without one.
   const batchController = new AbortController();
@@ -1051,6 +1067,7 @@ export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome
     failed = true;
     throw error;
   } finally {
+    await endScreenLease(ctx.conversationId, outcome.interrupted || ctx.isAborted());
     if (!flowJobId) await finishConversationExecution({ ctx, ...(jobId ? { fallbackJobId: jobId } : {}), outcome, failed });
     live.endRun(ctx.conversationId, { left: openPlanSteps(ctx.conversationId), ...(outcome.interrupted || ctx.isAborted() ? { stopped: 'You stopped it.' } : {}) });
   }

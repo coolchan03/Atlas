@@ -108,8 +108,10 @@ function liveSkills(supplied?: InventoryOptions['skills']): Array<{ name: string
 }
 
 function availabilityByTarget(toolId: string): Record<BuildTarget, boolean> {
-  const operations = toolManifest(toolId)?.operations ?? [];
-  const check = (target: BuildTarget) => operations.every((operation) => {
+  const manifest = toolManifest(toolId);
+  if (!manifest) return { android: false, web: false, windows: false };
+  const operations = manifest.operations;
+  const check = (target: BuildTarget) => operations.length > 0 && operations.every((operation) => {
     // Lazy require avoids a module cycle with featureSupport in pure audit loaders.
     const capabilities = require('./capabilities') as typeof import('./capabilities');
     return capabilities.capabilityFor(operation, target).status === 'available';

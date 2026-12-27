@@ -20,6 +20,8 @@ import { OWN_CATEGORY, SKILL_CATEGORIES, categoryOf, type SkillCategory } from '
 import { EmptyState } from '../components/EmptyState';
 import { SkillsArchiveSection } from './SkillsArchiveSection';
 import { useAcceptanceStore } from '../acceptance/store';
+import { runSkillReadiness } from '../acceptance/probes';
+import { currentTarget } from '../platform/featureSupport';
 import { checkSkillProgramsWithConsent, type ProgramCheckOutcome } from './skillSetup';
 import { canCheckProgramsOnHost, probeProgramWithHost, useProgramChecks } from './programChecks';
 
@@ -102,8 +104,11 @@ function SkillControl({ skill, installed, colors, allowed }: { skill: ParsedSkil
 function SkillDetails({ skill, installed, colors, health, open, onRemove, onProgramsUpdated }: { skill: ParsedSkill; installed?: InstalledSkill; colors: Colors; health: SkillHealth; open: boolean; onRemove: () => void; onProgramsUpdated: () => void }) {
   const [openResource, setOpenResource] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [checkingReadiness, setCheckingReadiness] = useState(false);
+  const [readinessText, setReadinessText] = useState('');
   const [programOutcome, setProgramOutcome] = useState<ProgramCheckOutcome | null>(null);
   const recordPrograms = useProgramChecks((state) => state.record);
+  const recordReceipt = useAcceptanceStore((state) => state.record);
   if (!open) return null;
   const canCheckPrograms = canCheckProgramsOnHost() && health.setup.missingPrograms.length > 0;
   const checkPrograms = async () => {
@@ -125,6 +130,16 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
       `Atlantis will ask Windows where these programs are: ${health.setup.missingPrograms.join(', ')}. It does not install or run anything.`,
       [{ text: 'Cancel', style: 'cancel' }, { text: 'Check', onPress: () => { void checkPrograms(); } }],
     );
+  };
+  const checkReadiness = async () => {
+    setCheckingReadiness(true);
+    try {
+      const receipt = await runSkillReadiness({ skill, runtime: { platform: currentTarget() } });
+      recordReceipt(receipt);
+      setReadinessText(`Readiness receipt: ${receipt.status}. ${receipt.postcondition.detail}`);
+    } finally {
+      setCheckingReadiness(false);
+    }
   };
   const toolPlan = planSkillTools(skill);
   const permissions = skillPermissionManifest(skill);
@@ -163,6 +178,11 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
           <Text style={[styles.linkText, { color: colors.primary }]}>{checking ? 'Checking programs…' : 'Check programs with consent'}</Text>
         </TouchableOpacity>
       ) : null}
+      <TouchableOpacity style={styles.tapRow} onPress={() => { void checkReadiness(); }} disabled={checkingReadiness} accessibilityRole="button"
+        accessibilityState={{ disabled: checkingReadiness }} testID={`skill-readiness-check-${skill.name}`}>
+        <Text style={[styles.linkText, { color: colors.primary }]}>{checkingReadiness ? 'Checking readiness…' : 'Check readiness'}</Text>
+      </TouchableOpacity>
+      {!!readinessText && <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`skill-readiness-result-${skill.name}`}>{readinessText}</Text>}
       {programOutcome ? (
         <View testID={`skill-program-result-${skill.name}`} accessibilityRole="alert">
           <Text style={[styles.meta, { color: programOutcome.allowed ? colors.textSecondary : colors.error }]}>{programOutcome.reason}</Text>

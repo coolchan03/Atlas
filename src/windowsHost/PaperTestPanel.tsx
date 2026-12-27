@@ -330,7 +330,7 @@ const ScheduleControls: React.FC<ControlsProps> = (props) => {
         <ActionButton label={labels.run} onPress={onRunNow} disabled={!!busy || blocked.run} testID="paper-host-run-now" />
       </View>
       <Text style={styles.muted}>
-        Registering asks for one native approval. The task runs node.exe with fixed arguments and no shell. Run now asks for approval too and works even when the daily schedule is paused.
+        Registering asks for one native approval. The task runs node.exe with fixed arguments and no shell. Task Scheduler uses this PC's time zone, so register requires the saved time zone to match it. Run now asks for approval too and works even when the daily schedule is paused.
       </Text>
       {!!runResult && <Text style={styles.small} testID="paper-host-run-result">{runResultText(runResult)}</Text>}
       {!!config && (

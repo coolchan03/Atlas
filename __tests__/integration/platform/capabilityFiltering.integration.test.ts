@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 import {
   BUILD_TARGETS, featureAvailability, isScreenShown, shownOnly, type BuildTarget,
 } from '../../../src/platform/featureSupport';
-import { toolAvailableOnTarget, unavailableToolIds } from '../../../src/platform/toolAvailability';
+import { toolAvailableOnTarget, toolUnavailableReason, unavailableToolIds } from '../../../src/platform/toolAvailability';
 import { listDestinations, listSettings } from '../../../src/search/searchIndex';
 import { SETTINGS_CATEGORIES, SETTINGS_PLACES, SETTINGS_SHORTCUTS } from '../../../src/settings/settingsCategories';
 import { APP_UTILITIES, utilityUnavailable } from '../../../src/toolsLibrary/appUtilities';
@@ -62,8 +62,9 @@ describe('capability filtering across the app', () => {
     await withTarget(target, async () => {
       const offered = schemaNames(TOOL_IDS);
       for (const id of TOOL_IDS) {
-        const expected = toolAvailableOnTarget(id, target);
-        if (target !== 'windows' || id !== 'run_shell') expect(offered.includes(id)).toBe(expected);
+        const expected = toolAvailableOnTarget(id, target)
+          && toolUnavailableReason(id, target, { apiKeys: { xai: true, github: true }, checkHost: true }) === undefined;
+        expect(offered.includes(id)).toBe(expected);
         if (!expected) {
           const refused = await executeToolCall({ id: `refuse-${id}`, name: id, arguments: {} });
           expect(refused.content).toBe('');
@@ -94,7 +95,7 @@ describe('capability filtering across the app', () => {
       expect(isScreenShown('WidgetStudio')).toBe(true);
     });
     await withTarget('windows', () => {
-      expect(schemaNames(TOOL_IDS)).toEqual(['browse_open', 'calculator', 'email', 'query_database', 'run_shell', 'web_search']);
+      expect(schemaNames(TOOL_IDS)).toEqual(['browse_open', 'calculator', 'run_shell', 'web_search']);
       expect(isScreenShown('Database')).toBe(true);
       expect(isScreenShown('VoiceLab')).toBe(true);
       expect(featureAvailability('VoiceLab').status).toBe('needs-setup');

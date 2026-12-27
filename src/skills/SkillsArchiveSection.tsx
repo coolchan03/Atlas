@@ -8,9 +8,12 @@ import { useSkills } from './skillsStore';
 type Colors = ReturnType<typeof useTheme>['colors'];
 
 export const SkillsArchiveSection: React.FC<{ colors: Colors }> = ({ colors }) => {
-  const { skills, archived, retention, lastArchiveNotice, restore, deleteArchived, clearArchive, setRetention, exportData, dismissArchiveNotice } = useSkills();
+  const { skills, archived, retention, lastArchiveNotice, restore, deleteArchived, clearArchive, setRetention, exportData, importData, dismissArchiveNotice } = useSkills();
   const [limitText, setLimitText] = useState(String(retention.maxActive));
   const [showArchive, setShowArchive] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [importNotice, setImportNotice] = useState('');
 
   const applyLimit = () => {
     const value = Number(limitText.trim());
@@ -23,6 +26,16 @@ export const SkillsArchiveSection: React.FC<{ colors: Colors }> = ({ colors }) =
   };
   const exportAll = () => {
     void Share.share({ title: 'Atlantis skills export', message: exportData() }).catch(() => undefined);
+  };
+  const applyImport = () => {
+    const result = importData(importText);
+    if (!result.ok) {
+      setImportNotice(`Import failed: ${result.error || 'The text is not a valid skills export.'}`);
+      return;
+    }
+    setImportNotice(`Imported ${result.imported} skill${result.imported === 1 ? '' : 's'}${result.skipped ? `, skipped ${result.skipped}` : ''}.`);
+    setImportText('');
+    setShowImport(false);
   };
   const confirmClear = () => Alert.alert('Delete all archived skills?', 'This deletes only the Archive. Installed skills stay.', [
     { text: 'Cancel', style: 'cancel' },
@@ -68,6 +81,10 @@ export const SkillsArchiveSection: React.FC<{ colors: Colors }> = ({ colors }) =
         <TouchableOpacity style={styles.button} onPress={exportAll} accessibilityRole="button" testID="skills-export">
           <Text style={[styles.linkText, { color: colors.primary }]}>Export all skills</Text>
         </TouchableOpacity>
+        <TouchableOpacity style={styles.button} onPress={() => setShowImport((open) => !open)} accessibilityRole="button"
+          accessibilityState={{ expanded: showImport }} testID="skills-import-toggle">
+          <Text style={[styles.linkText, { color: colors.primary }]}>{showImport ? 'Cancel import' : 'Import skills'}</Text>
+        </TouchableOpacity>
         {archived.length > 0 && (
           <TouchableOpacity style={styles.button} onPress={confirmClear} accessibilityRole="button" testID="skills-archive-clear">
             <Text style={[styles.linkText, { color: colors.error }]}>Clear archive</Text>
@@ -79,6 +96,20 @@ export const SkillsArchiveSection: React.FC<{ colors: Colors }> = ({ colors }) =
           </TouchableOpacity>
         )}
       </View>
+      {showImport && (
+        <View style={styles.importBox} testID="skills-import-box">
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>Paste the JSON from "Export all skills". Existing skills with the same name are replaced; nothing is deleted.
+          </Text>
+          <TextInput value={importText} onChangeText={setImportText} multiline autoCapitalize="none"
+            placeholder="Paste skills export JSON here" placeholderTextColor={colors.textMuted}
+            style={[styles.importInput, { color: colors.text, borderColor: colors.border }]} testID="skills-import-input" />
+          <TouchableOpacity style={styles.button} onPress={applyImport} disabled={!importText.trim()} accessibilityRole="button"
+            accessibilityState={{ disabled: !importText.trim() }} testID="skills-import-apply">
+            <Text style={[styles.linkText, { color: colors.primary }]}>Import skills from JSON</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      {!!importNotice && <Text style={[styles.meta, { color: colors.textSecondary }]} testID="skills-import-notice">{importNotice}</Text>}
       {showArchive && archived.slice().reverse().map((item) => (
         <View key={item.name} style={[styles.archivedRow, { borderTopColor: colors.border }]} testID={`skill-archived-${item.name}`}>
           <View style={styles.grow}>
@@ -107,6 +138,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SPACING.sm },
   notice: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: SPACING.md, minHeight: 48, minWidth: 80, fontSize: FONT_SIZE.compact },
+  importBox: { gap: SPACING.xs, paddingTop: SPACING.xs },
+  importInput: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, minHeight: 96, textAlignVertical: 'top', fontSize: FONT_SIZE.compact },
   button: { minHeight: 48, justifyContent: 'center', paddingHorizontal: SPACING.xs },
   tapRow: { minHeight: 48, justifyContent: 'center', paddingHorizontal: SPACING.sm },
   linkText: { ...TYPOGRAPHY.bodySmall, fontWeight: '400' },

@@ -244,6 +244,15 @@ const SIGNALS: Record<string, DependencyNode> = {
       return SETUP('The desktop Voicebox server has not been checked yet.', 'Open Voice lab and check or set up the desktop voice server.');
     },
   },
+  'binary:node': {
+    id: 'binary:node', kind: 'binary', label: 'Node.js runtime for scheduled paper tests',
+    evaluate: (context) => {
+      if (context.target !== 'windows') return BLOCKED('Scheduled paper tests run only in Atlantis for Windows.', 'Use the manual paper run on this build.');
+      if (context.binaries?.node === true) return READY('Node.js was found on this PC.');
+      if (context.binaries?.node === false) return SETUP('Node.js was not found for the Windows scheduled task.', 'Install Node.js for Windows or set ATLAS_PAPER_NODE_PATH to node.exe, then check again.');
+      return SETUP('Node.js has not been checked yet for the scheduled paper task.', 'Check setup again in the Windows app.');
+    },
+  },
   'binary:android-voice-lab': {
     id: 'binary:android-voice-lab', kind: 'binary', label: 'Android cloning voice',
     evaluate: (context) => {

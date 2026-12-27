@@ -142,7 +142,7 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
 
 export const EXTRA_TOOL_IDS = new Set(EXTRA_TOOL_SPECS.map((s) => s.id));
 
-type Ctx = { projectId?: string; conversationId?: string };
+type Ctx = { projectId?: string; conversationId?: string; taskId?: string };
 type Runner = (args: Record<string, unknown>, context?: Ctx) => string | Promise<string>;
 const canvas: Runner = (args) => (require('../../widgets/canvas/canvasTool') as typeof import('../../widgets/canvas/canvasTool')).runCanvasTool(args);
 
@@ -181,7 +181,10 @@ const RUNNERS: Record<string, Runner> = {
 
 /** Runs one of the tools above. */
 export async function runExtraTool(name: string, args: Record<string, unknown>, context?: Ctx): Promise<string | ToolOutput> {
-  if (SCREEN_TOOL_IDS.has(name)) return (require('../../windowsHost/screenTools') as typeof import('../../windowsHost/screenTools')).runScreenToolOutput(name, args);
+  if (SCREEN_TOOL_IDS.has(name)) {
+    return (require('../../windowsHost/screenTools') as typeof import('../../windowsHost/screenTools'))
+      .runScreenToolOutput(name, args, { taskId: context?.taskId, sessionId: context?.conversationId });
+  }
   const run = RUNNERS[name];
   if (!run) throw new Error(`Unknown tool: ${name}`);
   return run(args, context);

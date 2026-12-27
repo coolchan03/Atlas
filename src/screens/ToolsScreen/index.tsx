@@ -2,6 +2,7 @@ import React from 'react';
 import { useInWideFrame } from '../../components/WideFrameContext';
 import { useWideLayout } from '../../hooks/useWideLayout';
 import { WebSearchSettings } from '../../components/WebSearchSettings';
+import { ReadinessChecksCard } from '../../components/ReadinessChecksCard';
 import { Linking, View, Text, Switch, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -336,7 +337,12 @@ export const ToolsScreen: React.FC = () => {
         </View>
         )}
 
-        {!safeMode && !conv && <WebSearchSettings />}
+        {!safeMode && !conv && (
+          <>
+            <WebSearchSettings />
+            <ReadinessChecksCard />
+          </>
+        )}
 
 
         {conv && isCodingChatId(conv.id) && <RunApprovalSwitch chatId={conv.id} />}

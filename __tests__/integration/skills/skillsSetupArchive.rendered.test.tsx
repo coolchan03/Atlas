@@ -39,3 +39,35 @@ it('shows skill class and script link, and restores an archived skill from the A
   expect(useSkills.getState().skills.map((s: { name: string }) => s.name).sort()).toEqual(['old-skill', 'script-skill']);
   expect(useSkills.getState().archived).toEqual([]);
 });
+
+it('imports an exported skills JSON through the UI and records a skill readiness receipt', async () => {
+  installNativeBoundary({ fs: true });
+  const { render, fireEvent, waitFor } = requireRTL();
+  const React = require('react');
+  const { SkillsScreen } = require('../../../src/skills/SkillsScreen');
+  const { useSkills } = require('../../../src/skills/skillsStore');
+  const { useAcceptanceStore } = require('../../../src/acceptance/store');
+  useSkills.setState({
+    skills: [{
+      name: 'roundtrip-skill', description: 'A text recipe.', body: 'Write the steps clearly.', userInvocable: true, needs: [],
+      license: 'MIT', enabled: true, addedAt: 1,
+    }],
+    archived: [], retention: { maxActive: 20, autoArchive: true }, lastArchiveNotice: null,
+  });
+  const exported = useSkills.getState().exportData();
+  useSkills.setState({ skills: [], archived: [], retention: { maxActive: 20, autoArchive: true }, lastArchiveNotice: null });
+  useAcceptanceStore.setState({ receipts: [] });
+
+  const screen = render(React.createElement(SkillsScreen));
+  fireEvent.press(screen.getByTestId('skills-import-toggle'));
+  fireEvent.changeText(screen.getByTestId('skills-import-input'), exported);
+  fireEvent.press(screen.getByTestId('skills-import-apply'));
+  expect(useSkills.getState().skills.map((s: { name: string }) => s.name)).toEqual(['roundtrip-skill']);
+  expect(String(screen.getByTestId('skills-import-notice').props.children)).toMatch(/Imported 1 skill/);
+
+  fireEvent.press(screen.getByTestId('skill-category-own'));
+  fireEvent.press(screen.getByText(/^\/roundtrip-skill$/));
+  fireEvent.press(screen.getByTestId('skill-readiness-check-roundtrip-skill'));
+  await waitFor(() => expect(String(screen.getByTestId('skill-readiness-result-roundtrip-skill').props.children)).toMatch(/Readiness receipt: not-applicable/));
+  expect(useAcceptanceStore.getState().receipts.some((r: { kind: string; targetId: string }) => r.kind === 'skill' && r.targetId === 'roundtrip-skill')).toBe(true);
+});

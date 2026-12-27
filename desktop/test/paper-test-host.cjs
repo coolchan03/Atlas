@@ -137,7 +137,13 @@ async function main() {
     assert.equal(resumed.schedule.paused, false);
     assert.equal(calls.length, 0);
 
+    // Task Scheduler only runs in this PC's time zone, so a different saved time zone is refused at register time.
+    await assert.rejects(host.registerTask(), (e) => e.code === 'PAPER_INVALID_SCHEDULE' && /time zone/.test(e.message));
+    assert.equal(calls.length, 0);
+
     // A new local run time also stays local until the granted register action refreshes the task.
+    const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    await host.setSchedule({ timezone: localZone });
     const retimed = await host.setSchedule({ runAtLocal: '10:30' });
     assert.equal(retimed.schedule.runAtLocal, '10:30');
     assert.equal(calls.length, 0);
@@ -147,7 +153,7 @@ async function main() {
     assert.equal(calls.length, 1);
     assert.deepEqual(calls[0].args.slice(0, 8), ['/Create', '/TN', taskName, '/SC', 'DAILY', '/ST', '10:30', '/TR']);
     assert.equal(host.status().task.inSync, true);
-    assert.equal(JSON.parse(fs.readFileSync(files.task, 'utf8')).timezone, 'America/New_York');
+    assert.equal(JSON.parse(fs.readFileSync(files.task, 'utf8')).timezone, localZone);
     assert.equal(JSON.parse(fs.readFileSync(files.task, 'utf8')).runAt, '10:30');
 
     // Stop keeps the OS task but disables every scheduled run through the persisted schedule file.
