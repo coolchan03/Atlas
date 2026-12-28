@@ -24,7 +24,7 @@ async function openPacks() {
 it('browses the packs, adds a ready pack skill, switches it off and lists it with its pack source', async () => {
   const { screen, fireEvent, useSkills } = await openPacks();
   expect(screen.getByText(/589 skills in 14 packs/)).toBeTruthy();
-  expect(screen.getByText(/584 are available to browse/)).toBeTruthy();
+  expect(screen.getByText(/589 are available to browse/)).toBeTruthy();
   expect(screen.getByTestId('skill-pack-filter-all')).toBeTruthy();
 
   fireEvent.press(screen.getByTestId('skill-pack-filter-openaccountant'));

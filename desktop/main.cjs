@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, Notification, powerSaveBlocker, nativeTheme, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, Notification, powerSaveBlocker, nativeTheme, Tray, nativeImage, globalShortcut } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -15,6 +15,7 @@ const voicebox = require('./lib/voicebox.cjs');
 const apiServerLib = require('./lib/apiServer.cjs');
 const crypto = require('node:crypto');
 let nearby = null; // created once the secrets store is ready
+let quickAsk = null; // compact Windows Quick Ask window and optional global shortcut
 let apiServer = null; // local OpenAI-compatible API, started on request from Settings
 const pendingApiRequests = new Map();
 const API_REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
@@ -32,6 +33,7 @@ const { appVersionLabel } = require('./lib/versionLabel.cjs'); // version shown 
 const browserVisual = require('./lib/browserVisual.cjs'); // browser screenshot validation for OCR
 const { createApplicationMenu } = require('./lib/applicationMenu.cjs');
 const { allowDroppedFile } = require('./lib/droppedFile.cjs');
+const quickAskLib = require('./lib/quickAsk.cjs');
 const { registerGracefulShutdown } = require('./lib/gracefulShutdown.cjs');
 const { protectIpc } = require('./lib/ipcGuard.cjs');
 const trustedFoldersLib = require('./lib/trustedFolders.cjs');
@@ -529,6 +531,28 @@ function registerIpc() {
     }
   });
   ipcMain.handle('app:progress', (_e, fraction) => win?.setProgressBar(fraction >= 0 && fraction <= 1 ? fraction : -1));
+  const isQuickAskSender = (e) => {
+    try {
+      const qw = quickAsk && quickAsk.getWindow();
+      return !!e && !!qw && !qw.isDestroyed() && e.sender === qw.webContents && !!e.senderFrame && e.senderFrame === e.sender.mainFrame;
+    } catch { return false; }
+  };
+  ipcMain.handle('quickAsk:configure', (e, settings) => {
+    if (!isTrustedSender(e)) throw new Error('Only the Atlantis window can change Quick Ask.');
+    return quickAsk.configure(settings);
+  });
+  ipcMain.handle('quickAsk:open', (e) => {
+    if (!isTrustedSender(e)) return false;
+    return quickAsk.show();
+  });
+  ipcMain.handle('quickAsk:close', (e) => {
+    if (!isTrustedSender(e) && !isQuickAskSender(e)) return false;
+    return quickAsk.hide();
+  });
+  ipcMain.handle('quickAsk:openInWorkspace', (e, text) => {
+    if (!isQuickAskSender(e)) return false;
+    return quickAsk.openInWorkspace(text);
+  });
   ipcMain.handle('win:minimize', () => win?.minimize());
   ipcMain.handle('win:maximize', () => (win?.isMaximized() ? win.unmaximize() : win?.maximize()));
   ipcMain.handle('win:close', () => win?.close());
@@ -641,6 +665,20 @@ app.whenReady().then(async () => {
   llama.init(llamaDir(), (id, pct) => win?.webContents.send('llama:progress', id, pct));
   sd.init(sdDir(), { real: diskfs.real, virtual: diskfs.virtualFor, onProgress: (e) => win?.webContents.send('image:progress', e) });
   proto.registerHandlers(webDir());
+  quickAsk = quickAskLib.create({
+    app, BrowserWindow, globalShortcut,
+    preload: path.join(__dirname, 'preload.cjs'),
+    url: 'app://atlas/quick-ask.html',
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    onOpenInWorkspace: (text) => {
+      showWindow();
+      if (!win || win.isDestroyed()) return;
+      if (win.isMinimized()) win.restore();
+      win.show(); win.focus();
+      win.webContents.send('app:quick-ask-open', text);
+    },
+  });
+  quickAsk.init();
   setupSession();
   registerIpc();
   extras.register({ ipcMain, electron: require('electron'), diskfs, userData: data, send: (ch, ev) => win?.webContents.send(ch, ev), secrets, grants, isTrustedSender });
@@ -663,7 +701,7 @@ registerGracefulShutdown(app, async () => {
     llama.shutdown(), Promise.resolve().then(() => sd.stopAll()),
     Promise.resolve().then(() => nearby?.stop()), Promise.resolve().then(() => apiServer?.stop()), ...shellStops,
   ]);
-  voicebox.stop(); extras.stopAll();
+  voicebox.stop(); extras.stopAll(); quickAsk?.dispose();
   for (const result of results) {
     if (result.status === 'rejected') console.error('[Atlantis] Shutdown task failed:', result.reason);
   }

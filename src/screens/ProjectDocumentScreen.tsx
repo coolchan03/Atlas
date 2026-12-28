@@ -230,7 +230,7 @@ function FullscreenDocumentEditor({ name, text, onChangeText, preview, onToggleP
     <KeyboardAvoidingView style={styles.fullscreenRoot} behavior={keyboardBehavior}>
       <View style={[styles.fullscreenBar, { paddingTop: insets.top + SPACING.sm, paddingRight: Math.max(insets.right, SPACING.lg) }]}>
         <Text style={styles.fullscreenTitle} numberOfLines={1}>{name || 'Shared document'}</Text>
-        <Button title={preview ? 'Edit text' : 'Preview'} size="small" variant="ghost" onPress={onTogglePreview} testID="project-doc-preview" />
+        <Button title={preview ? 'Edit text' : 'Preview'} size="small" variant="ghost" onPress={onTogglePreview} testID="project-doc-preview-fullscreen" />
         <TouchableOpacity onPress={onExit} style={styles.fullscreenExit} accessibilityRole="button" accessibilityLabel="Exit full screen" testID="project-doc-exit-fullscreen">
           <Icon name="minimize-2" size={20} color={colors.text} />
         </TouchableOpacity>
@@ -241,7 +241,7 @@ function FullscreenDocumentEditor({ name, text, onChangeText, preview, onToggleP
         </View>
       ) : (
         <TextInput value={text} onChangeText={onChangeText} multiline placeholder="Write what every chat in this project should know."
-          placeholderTextColor={colors.textMuted} style={[styles.fullscreenInput, { marginBottom: Math.max(insets.bottom, SPACING.lg) }]} testID="project-doc-text" />
+          placeholderTextColor={colors.textMuted} style={[styles.fullscreenInput, { marginBottom: Math.max(insets.bottom, SPACING.lg) }]} testID="project-doc-text-fullscreen" />
       )}
     </KeyboardAvoidingView>
   );

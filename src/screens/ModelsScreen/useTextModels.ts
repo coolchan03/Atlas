@@ -17,6 +17,8 @@ import { initialFilterState, SIZE_OPTIONS, VISION_PIPELINE_TAG, CODE_FALLBACK_QU
 import { getModelType } from './utils';
 import logger from '../../utils/logger';
 import { getUserFacingDownloadMessage } from '../../utils/downloadErrors';
+import { makeModelKey } from '../../utils/modelKey';
+import { canStartTransfer } from '../../models/browserImportValidation';
 
 const PARAM_COUNT_REGEX = /\b(\d+[.]\d+|\d+)\s?[Bb]\b/;
 
@@ -221,6 +223,14 @@ export function useTextModels(setAlertState: (s: AlertState) => void) {
   const isRepairingVisionModel = (modelDownloadId: string) => !!repairingVisionIds[modelDownloadId];
 
   const handleDownload = async (model: ModelInfo, file: ModelFile) => {
+    // One logical transfer per file: a running row is left alone, and a failed row must be
+    // retried (or removed) instead of starting a second transfer beside it.
+    const existing = useDownloadStore.getState().downloads[makeModelKey(model.id, file.name)];
+    const guard = canStartTransfer(existing?.status, 'start');
+    if (!guard.ok) {
+      if (existing?.status === 'failed') setAlertState(showAlert('Download already failed', guard.message));
+      return;
+    }
     // Shared with the onboarding ModelDownloadScreen via startModelDownload — one
     // mechanism + one duplicate guard. This screen owns only its completion/error UI.
     await startModelDownload(model.id, file, {

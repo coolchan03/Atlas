@@ -22,18 +22,19 @@ export const STEP_SYSTEM = 'You follow one instruction using only the informatio
 const OLDER_RESULT_CHARS = 160;
 const MAX_OLDER_RESULTS = 4;
 
-export interface StepInput { instruction: string; text: string; /** Answers and numbers the helper holds ("Tone: Formal", "Total: 57.5"). */ known: string; results: string[]; budget: number; /** Pieces of a skill's reference files this step is about (already within a quarter of the budget). */ references?: string[] }
+export interface StepInput { instruction: string; text: string; /** Answers and numbers the helper holds ("Tone: Formal", "Total: 57.5"). */ known: string; results: string[]; budget: number; /** Pieces of a skill's reference files this step is about (already within a quarter of the budget). */ references?: string[]; /** Real app tool output for this step (opened file contents and so on). */ toolContext?: string }
 
-/** The prompt for one step, never longer than `budget` characters. Pure. */
-export function stepPrompt({ instruction, text, known, results, budget, references = [] }: StepInput): string {
-  const head = `Instruction: ${instruction.slice(0, 600)}`;
+/** The prompt for one step, never longer than `budget` characters for the text part. The instruction is never cut. Pure. */
+export function stepPrompt({ instruction, text, known, results, budget, references = [], toolContext = '' }: StepInput): string {
+  const head = `Instruction: ${instruction}`;
   const latest = results.length ? results[results.length - 1] : '';
   const older = results.slice(0, -1).slice(-MAX_OLDER_RESULTS).map((r, i, all) => `Step ${results.length - all.length + i} (short): ${r.replace(/\s+/g, ' ').slice(0, OLDER_RESULT_CHARS)}`).join('\n');
   const latestBlock = latest ? `\nResult of the step before:\n${latest.slice(0, Math.round(budget * 0.4))}\n` : '';
   const olderBlock = older ? `\nEarlier steps:\n${older}\n` : '';
   const knownBlock = known ? `\nChoices:\n${known.slice(0, Math.round(budget * 0.12))}\n` : '';
   const referenceBlock = references.length ? `\nFrom the reference files:\n${references.join('\n\n').slice(0, Math.round(budget * 0.25))}\n` : '';
-  const fixed = head.length + latestBlock.length + olderBlock.length + knownBlock.length + referenceBlock.length + 12;
+  const toolBlock = toolContext ? `\nTool results (real app tool output):\n${toolContext.slice(0, Math.round(budget * 0.25))}\n` : '';
+  const fixed = head.length + latestBlock.length + olderBlock.length + knownBlock.length + referenceBlock.length + toolBlock.length + 12;
   const room = Math.max(300, budget - fixed);
-  return `${head}\n\nText:\n${fitPrompt(text, room)}\n${knownBlock}${referenceBlock}${olderBlock}${latestBlock}`;
+  return `${head}\n\nText:\n${fitPrompt(text, room)}\n${knownBlock}${referenceBlock}${toolBlock}${olderBlock}${latestBlock}`;
 }

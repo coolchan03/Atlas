@@ -23,6 +23,7 @@ import { reportModelFailure } from './modelFailureHandler';
 import { reasonFromLoadError } from './modelFailureReasons';
 import { isOverridableMemoryError } from './modelLoadErrors';
 import { applyImageStyle } from './imageStyles';
+import { consumeAppliedImagePrompt } from '../prompts/appliedImagePrompts';
 import {
   isInFlight,
   ImageGenerationState,
@@ -300,6 +301,11 @@ class ImageGenerationService {
     const { settings } = useAppStore.getState();
     if (!settings.enhanceImagePrompts) {
       logger.log('[ImageGen] Enhancement disabled, using original prompt');
+      return params.prompt;
+    }
+    // The person already approved this exact wording in Improve prompt: do not enhance it a second time.
+    if (consumeAppliedImagePrompt(params.prompt)) {
+      logger.log('[ImageGen] Prompt approved in Improve prompt, skipping automatic enhancement');
       return params.prompt;
     }
     if (!(await this._ensureEnhancementTextModel(params, steps, requestEpoch))) return params.prompt;

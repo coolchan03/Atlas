@@ -4,12 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { Card } from '../../components';
-import { CustomAlert, hideAlert } from '../../components/CustomAlert';
+import { CustomAlert, hideAlert, showAlert } from '../../components/CustomAlert';
 import { useTheme, useThemedStyles } from '../../theme';
 import { createStyles } from './styles';
 import { ActiveDownloadCard, CompletedDownloadCard, formatBytes, type DownloadItem } from './items';
 import { useDownloadManager } from './useDownloadManager';
 import { isQueuedStatus, isDownloadingStatus, isFailedStatus, type DownloadStatus } from '../../stores/downloadStore';
+import { PendingBrowserImports } from '../../components/models/PendingBrowserImports';
 
 type FilterType = 'all' | 'text' | 'vision' | 'image' | 'voice';
 
@@ -98,6 +99,7 @@ export const DownloadManagerScreen: React.FC = () => {
         ListHeaderComponent={renderHeader}
         renderItem={() => (
           <View style={styles.content}>
+            <PendingBrowserImports onImported={(message) => setAlertState(showAlert('Imported', message))} />
             {/* Active Downloads - only show when there are active items */}
             {filteredActive.length > 0 && (
               <View style={styles.section}>

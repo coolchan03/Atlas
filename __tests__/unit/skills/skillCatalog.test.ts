@@ -13,14 +13,16 @@ describe('shared skill catalog (curated + bundled packs)', () => {
     expect(bundledPackById('bookkeeping')?.title).toBe('Bookkeeping');
   });
 
-  it('loads the packs once, keeps the curated skill on conflicts and indexes every other pack skill', () => {
+  it('loads the packs once, keeps curated names and keeps every pack skill reachable', () => {
     const summary = bundledPackSummary();
-    expect(summary).toEqual({ packs: 14, total: 589, available: 584, hidden: 5 });
+    expect(summary).toEqual({ packs: 14, total: 589, available: 589, hidden: 0 });
     expect(isPackCatalogLoaded()).toBe(true);
 
-    // Curated names win over pack skills with the same name.
+    // Curated names win an unqualified lookup; the pack versions stay reachable through qualified ids.
     expect(findCatalogSkill('lead-finder')?.source).toBe('Atlantis built-in skill library');
     expect(findCatalogSkill('bank-reconciliation')?.source).toBe('Atlantis built-in skill library');
+    expect(findCatalogSkill('bookkeeping/bank-reconciliation')).toMatchObject({ name: 'bookkeeping/bank-reconciliation' });
+    expect(catalogEntry('bookkeeping/bank-reconciliation')?.pack?.title).toBe('Bookkeeping');
 
     const packSkill = findCatalogSkill('break-even-calc');
     expect(packSkill).toBeDefined();
@@ -30,16 +32,17 @@ describe('shared skill catalog (curated + bundled packs)', () => {
     expect(packTitleForLoadedSkill('break-even-calc')).toBe('OpenAccountant');
 
     const all = catalogSkills();
-    expect(all).toHaveLength(58 + 584);
+    expect(all).toHaveLength(58 + 589);
     expect(new Set(all.map((s) => s.name)).size).toBe(all.length);
 
     const groups = bundledPackGroups();
     expect(groups).toHaveLength(14);
-    expect(groups.flatMap((g) => g.skills)).toHaveLength(584);
+    expect(groups.flatMap((g) => g.skills)).toHaveLength(589);
     const bookkeeping = groups.find((g) => g.id === 'bookkeeping');
-    expect(bookkeeping).toMatchObject({ hidden: 4, total: 14 });
-    expect(bookkeeping?.skills).toHaveLength(10);
+    expect(bookkeeping).toMatchObject({ hidden: 0, total: 14 });
+    expect(bookkeeping?.skills).toHaveLength(14);
     expect(bookkeeping?.skills.map((s) => s.name)).not.toContain('bank-reconciliation');
+    expect(bookkeeping?.skills.map((s) => s.name)).toContain('bookkeeping/bank-reconciliation');
   });
 
   it('identifies installed pack skills without loading the pack text, and keeps byte-identical curated names curated', () => {

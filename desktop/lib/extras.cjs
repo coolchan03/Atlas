@@ -397,7 +397,19 @@ function register({ ipcMain, electron, diskfs, userData, send, secrets, grants, 
       return { ok: true, account: clean, hasPassword: true };
     },
     'mail:clear': () => { secretStore.remove(MAIL_CONFIG_KEY); secretStore.remove(MAIL_PASS_KEY); return { ok: true }; },
-    'mail:test': async () => { const { config, password } = mailAuth(); return mailLib.imapCheck({ config, password }); },
+    'mail:test': async (req) => {
+      // Test the settings the person typed first; the saved account is only used when no proposed settings are sent.
+      let config, password;
+      if (req && typeof req === 'object' && Object.prototype.hasOwnProperty.call(req, 'address')) {
+        config = mailLib.validateConfig(req);
+        const typed = typeof req.password === 'string' ? req.password.trim() : '';
+        password = typed || secretStore.get(MAIL_PASS_KEY);
+        if (!password) throw new Error('Add your mail app password under Coding rules, then Email account.');
+      } else {
+        ({ config, password } = mailAuth());
+      }
+      return mailLib.imapCheck({ config, password });
+    },
     'mail:list': async (req) => { const { config, password } = mailAuth(); return mailLib.imapList({ config, password, query: req.query || '', limit: req.limit, unreadOnly: !!req.unreadOnly }); },
     'mail:read': async (req) => { const { config, password } = mailAuth(); return mailLib.imapRead({ config, password, uid: req.uid }); },
     'mail:send': async (req) => { const { config, password } = mailAuth(); return mailLib.smtpSend({ config, password, to: req.to, cc: req.cc, subject: req.subject, body: req.body, inReplyTo: req.inReplyTo, references: req.references }); },

@@ -121,6 +121,27 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   queueClearButton: {
     padding: 4,
   },
+  undoRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    paddingHorizontal: SPACING.sm,
+  },
+  undoText: {
+    flex: 1,
+    ...TYPOGRAPHY.meta,
+    color: colors.textSecondary,
+  },
+  undoButton: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: SPACING.sm,
+  },
+  undoButtonText: {
+    ...TYPOGRAPHY.label,
+    color: colors.primary,
+  },
   // Main input row (pill + circular button)
   mainRow: {
     flexDirection: 'row' as const,
@@ -291,4 +312,15 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     ...TYPOGRAPHY.meta,
     color: colors.textSecondary,
   },
+  sendUndoBar: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: colors.surface,
+  },
+  sendUndoText: { flex: 1, color: colors.textSecondary, fontSize: FONT_SIZE.small },
+  sendUndoActionText: { color: colors.primary, fontWeight: '400' as const },
 });

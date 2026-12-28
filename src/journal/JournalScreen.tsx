@@ -8,8 +8,9 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { promptFor } from './prompts';
-import { dayKey, MOODS, streak, useJournal } from './store';
+import { dayKey, MOODS, streak, useJournal, type JournalEntry } from './store';
 import { summarizeWeek } from './summary';
+import { draftDiffers, loadJournalDrafts, saveJournalDrafts, shiftDay, type JournalDraft } from './journalDrafts';
 
 /** A private page for each day: a question to start from, how the day felt, and a short look back at the week by the phone's own AI. */
 export const JournalScreen: React.FC = () => {
@@ -17,15 +18,92 @@ export const JournalScreen: React.FC = () => {
   const wide = useWideLayout(760);
   const { entries, save, remove } = useJournal();
   const today = dayKey();
+  const initialPage = entries.find((e) => e.day === today);
   const [day, setDay] = React.useState(today);
   const page = entries.find((e) => e.day === day);
-  const [text, setText] = React.useState(page?.text ?? '');
-  const [mood, setMood] = React.useState<number | null>(page?.mood ?? null);
+  const [text, setText] = React.useState(initialPage?.text ?? '');
+  const [mood, setMood] = React.useState<number | null>(initialPage?.mood ?? null);
   const [more, setMore] = React.useState(0);
   const [summary, setSummary] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [note, setNote] = React.useState('');
-  const open = (d: string) => { const e = entries.find((x) => x.day === d); setDay(d); setText(e?.text ?? ''); setMood(e?.mood ?? null); setMore(0); setNote(''); };
+  const [drafts, setDrafts] = React.useState<Record<string, JournalDraft>>({});
+  const draftsRef = React.useRef(drafts);
+  draftsRef.current = drafts;
+  const [undo, setUndo] = React.useState<JournalEntry | null>(null);
+
+  const persistDrafts = (next: Record<string, JournalDraft>) => {
+    draftsRef.current = next;
+    setDrafts(next);
+    void saveJournalDrafts(next).catch(() => undefined);
+  };
+
+  React.useEffect(() => {
+    let alive = true;
+    loadJournalDrafts().then((saved) => {
+      if (!alive) return;
+      // Keep any draft made while storage was still loading; storage must not overwrite fresh writing.
+      const merged = { ...saved, ...draftsRef.current };
+      draftsRef.current = merged;
+      setDrafts(merged);
+      const current = useJournal.getState().entries.find((e) => e.day === today);
+      const draft = merged[today];
+      if (!draft || !draftDiffers(draft, current)) return;
+      // Recover a saved draft only into fields the person has not already changed since opening the screen.
+      setText((cur) => (cur === (current?.text ?? '') ? draft.text : cur));
+      setMood((cur) => (cur === (current?.mood ?? null) ? draft.mood : cur));
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [today]);
+
+  /** Keeps the current page's unsaved words for its day and returns the updated draft map. */
+  const stashDraft = (): Record<string, JournalDraft> => {
+    const entry = useJournal.getState().entries.find((e) => e.day === day);
+    const next = { ...draftsRef.current };
+    if (text !== (entry?.text ?? '') || mood !== (entry?.mood ?? null)) next[day] = { text, mood };
+    else delete next[day];
+    persistDrafts(next);
+    return next;
+  };
+
+  const open = (d: string) => {
+    const next = stashDraft();
+    const e = useJournal.getState().entries.find((x) => x.day === d);
+    const draft = next[d];
+    const useDraft = draftDiffers(draft, e);
+    setDay(d);
+    setText(useDraft && draft ? draft.text : (e?.text ?? ''));
+    setMood(useDraft && draft ? draft.mood : (e?.mood ?? null));
+    setMore(0); setNote('');
+  };
+
+  const savePage = () => {
+    save(day, text, mood);
+    const next = { ...draftsRef.current };
+    delete next[day];
+    persistDrafts(next);
+    setUndo(null);
+    setNote('Saved.');
+  };
+
+  const deletePage = () => {
+    if (!page) return;
+    const removed: JournalEntry = { ...page };
+    remove(day);
+    const next = { ...draftsRef.current };
+    delete next[day];
+    persistDrafts(next);
+    setText(''); setMood(null); setUndo(removed); setNote('Deleted.');
+  };
+
+  const undoDelete = () => {
+    if (!undo) return;
+    save(undo.day, undo.text, undo.mood);
+    if (undo.day === day) { setText(undo.text); setMood(undo.mood); }
+    setUndo(null);
+    setNote('Restored.');
+  };
+
   const run = streak(entries, today);
   const review = async () => {
     setBusy(true); setNote('');
@@ -38,6 +116,10 @@ export const JournalScreen: React.FC = () => {
       <ScreenHeader title="Journal" />
       <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }} testID="journal-day">{day === today ? `TODAY, ${day}` : day}{run > 1 ? `  ·  ${run} DAYS IN A ROW` : ''}</Text>
+        <View style={styles.row}>
+          <Button title="Previous day" variant="outline" onPress={() => open(shiftDay(day, -1))} testID="journal-prev" />
+          <Button title="Next day" variant="outline" onPress={() => open(shiftDay(day, 1))} disabled={day >= today} testID="journal-next" />
+        </View>
         <TouchableOpacity onPress={() => setMore(more + 1)} accessibilityRole="button" accessibilityLabel="Another question" testID="journal-prompt">
           <Text style={{ color: colors.primary, ...TYPOGRAPHY.body }}>{promptFor(day, more)}</Text>
         </TouchableOpacity>
@@ -53,8 +135,9 @@ export const JournalScreen: React.FC = () => {
           ))}
         </View>
         <View style={styles.row}>
-          <Button title="Save" onPress={() => { save(day, text, mood); setNote('Saved.'); }} disabled={!text.trim() && mood === null} testID="journal-save" />
-          {!!page && <Button title="Delete" variant="outline" onPress={() => { remove(day); setText(''); setMood(null); setNote(''); }} testID="journal-delete" />}
+          <Button title="Save" onPress={savePage} disabled={!text.trim() && mood === null} testID="journal-save" />
+          {!!page && <Button title="Delete" variant="outline" onPress={deletePage} testID="journal-delete" />}
+          {!!undo && <Button title="Undo" variant="outline" onPress={undoDelete} testID="journal-undo" />}
           {day !== today && <Button title="Back to today" variant="outline" onPress={() => open(today)} testID="journal-today" />}
         </View>
         {!!note && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="journal-note">{note}</Text>}
@@ -63,7 +146,7 @@ export const JournalScreen: React.FC = () => {
         {!!summary && <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}><Text style={{ color: colors.text, ...TYPOGRAPHY.body }} testID="journal-summary">{summary}</Text></View>}
 
         {entries.length > 0 && <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>EARLIER PAGES</Text>}
-        {entries.filter((e) => e.day !== day).slice(0, 30).map((e) => (
+        {entries.filter((e) => e.day !== day).map((e) => (
           <TouchableOpacity key={e.day} onPress={() => open(e.day)} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityRole="button" testID={`journal-page-${e.day}`}>
             <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>{e.day}{e.mood ? `  ·  ${MOODS.find((m) => m.value === e.mood)?.label.toUpperCase()}` : ''}</Text>
             {!!e.text && <Text numberOfLines={2} style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }}>{e.text}</Text>}

@@ -1568,18 +1568,37 @@ describe('chat layout', () => {
     const { getByTestId, getByText } = render(<ChatMessage message={createAssistantMessage('A plain answer')} />);
     const bubble = getByText('A plain answer');
     expect(bubble).toBeTruthy();
-    expect(flat(getByTestId('assistant-message')).marginVertical).toBe(4); // tighter than the 8 of the Bubbles look
-    expect(flat(getByTestId('assistant-message').children[0] as any).backgroundColor).toBe('transparent');
+    // The first child is the group header (sender + time once); the bubble follows it.
+    expect(getByTestId('message-sender')).toHaveTextContent('Shelly');
+    expect(getByTestId('message-time')).toBeTruthy();
+    expect(flat(getByTestId('assistant-message')).marginVertical).toBe(3);
+    expect(flat(getByTestId('assistant-message').children[1] as any).backgroundColor).toBe('transparent');
     const user = render(<ChatMessage message={createUserMessage('My question')} />);
     expect(user.getByText('My question')).toBeTruthy();
-    expect(flat(user.getByTestId('user-message').children[0] as any).borderRadius).toBe(18);
+    expect(user.getByTestId('message-sender')).toHaveTextContent('You');
+    expect(flat(user.getByTestId('user-message').children[1] as any).borderRadius).toBe(16);
   });
 
   it('keeps every message in a box when Bubbles is chosen', () => {
     setLayout('bubbles');
     const { getByTestId } = render(<ChatMessage message={createAssistantMessage('A boxed answer')} />);
-    expect(flat(getByTestId('assistant-message').children[0] as any).backgroundColor).not.toBe('transparent');
-    expect(flat(getByTestId('assistant-message')).marginVertical).toBe(8);
+    expect(flat(getByTestId('assistant-message').children[1] as any).backgroundColor).not.toBe('transparent');
+    expect(flat(getByTestId('assistant-message')).marginVertical).toBe(3);
+  });
+
+  it('hides the group header and the time on a continued message in the same group', () => {
+    const view = render(<ChatMessage message={createAssistantMessage('Follow-up')} groupStart={false} groupEnd={false} />);
+    expect(view.queryByTestId('message-sender')).toBeNull();
+    expect(view.queryByTestId('message-time')).toBeNull();
+    expect(view.queryByTestId('shelly-reply-art')).toBeNull();
+    expect(view.getByText('Follow-up')).toBeTruthy();
+  });
+
+  it('gives each message ONE actions overflow menu button with an accessible label', () => {
+    const message = createAssistantMessage('Has actions');
+    const view = render(<ChatMessage message={message} showActions={true} />);
+    expect(view.getByTestId(`message-actions-${message.id}`)).toBeTruthy();
+    expect(view.getAllByLabelText('Message actions')).toHaveLength(1);
   });
 });
 

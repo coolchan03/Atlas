@@ -1,6 +1,7 @@
 /**
  * The full-screen text editor: the whole screen is the writing area, with the keyboard kept clear of it. Used to write a long message
  * and to edit one. Cancel, the back button and closing the screen all leave the text as it was.
+ * Improve prompt is always here for a non-empty draft; it previews changes and never sends.
  */
 import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -11,6 +12,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { currentCompose, finishCompose } from '../services/compose/composeRequest';
 import { RewriteButton } from '../components/RewriteButton';
+import { navigationRef } from '../utils/navigationRef';
 
 export const ComposeScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -25,6 +27,15 @@ export const ComposeScreen: React.FC = () => {
     else finishCompose({ text: text.trim(), resend });
     navigation.goBack();
   };
+  // Keep the typed text when opening Models to set up a text model, then leave the editor.
+  const openModels = () => {
+    if (currentCompose() === request) finishCompose({ text: text.trim(), resend: false });
+    navigation.goBack();
+    setTimeout(() => {
+      if (navigationRef.isReady?.()) navigationRef.navigate('ModelsTab', { initialTab: 'text' });
+      else (navigation as any).navigate?.('ModelsTab', { initialTab: 'text' });
+    }, 0);
+  };
   const empty = !text.trim();
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
@@ -35,7 +46,7 @@ export const ComposeScreen: React.FC = () => {
         </TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{request?.title ?? 'Compose'}</Text>
         <View style={styles.actions}>
-          {!empty && <RewriteButton text={text} onResult={setText} colors={colors} />}
+          {!empty && <RewriteButton text={text} onResult={setText} colors={colors} onOpenModels={openModels} />}
           {!!request?.offerSaveOnly && (
             <TouchableOpacity onPress={() => close(false)} disabled={empty} accessibilityRole="button" accessibilityLabel="Save without sending again" testID="compose-save-only" style={styles.action}>
               <Text style={[styles.actionText, { color: empty ? colors.textMuted : colors.primary }]}>Save only</Text>
@@ -52,7 +63,7 @@ export const ComposeScreen: React.FC = () => {
           autoFocus
           multiline
           textAlignVertical="top"
-          placeholder="Write your message"
+          placeholder="Message…"
           placeholderTextColor={colors.textMuted}
           testID="compose-input"
           style={[styles.input, { color: colors.text }]}

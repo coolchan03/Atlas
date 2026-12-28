@@ -8,6 +8,8 @@ import { installNativeBoundary, requireRTL } from '../harness/nativeBoundary';
 beforeEach(() => {
   installNativeBoundary({ fs: true });
   (globalThis as any).requestAnimationFrame = (cb: () => void) => setTimeout(cb, 0);
+  const { useHomeStarters } = require('../../src/screens/HomeScreen/homeStarterPrefs');
+  useHomeStarters.setState({ favorites: [], recents: [] });
 });
 
 describe('Home guided workflows host', () => {
@@ -26,7 +28,7 @@ describe('Home guided workflows host', () => {
     expect(view.getByTestId('home-guided-workflows')).toBeTruthy();
     expect(view.getByText('Guided workflows')).toBeTruthy();
     expect(view.getByTestId('home-guided-workflows-missing-research')).toBeTruthy();
-    expect(view.getAllByText('- Download and select a model').length).toBeGreaterThan(0);
+    expect(view.getAllByText('Needs: Download and select a model').length).toBeGreaterThan(0);
     expect(view.getByTestId('home-guided-workflows-start-research').props.accessibilityState).toMatchObject({ disabled: true });
     rtl.fireEvent.press(view.getByTestId('home-guided-workflows-start-research'));
     expect(navigation.navigate).not.toHaveBeenCalled();
@@ -102,6 +104,12 @@ describe('Home guided workflows host', () => {
     expect(view.getByTestId('home-guided-workflows-section')).toBeTruthy();
     expect(view.getByTestId('home-guided-workflows')).toBeTruthy();
     expect(view.getByTestId('home-assistant-card')).toBeTruthy();
+    // Home has no floating plus: creating a chat stays inside the assistant card.
+    expect(view.queryByTestId('global-new-chat-fab')).toBeNull();
+    expect(view.queryByTestId('new-chat-fab')).toBeNull();
+    for (const id of ['research', 'coding', 'documents', 'agent-team', 'bank-statement']) {
+      expect(view.getByTestId(`home-guided-workflows-${id}`)).toBeTruthy();
+    }
     view.unmount();
   });
 });

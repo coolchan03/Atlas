@@ -1,0 +1,72 @@
+name: PDF font embedding check
+
+# Exports a real sample through the production PDF writer, then verifies it with an independent
+# parser (pypdf + poppler) in a clean runner: embedded descendant font streams, Unicode text,
+# page order, final paragraph, margins/line positions and rendering without source fonts.
+on:
+  push:
+    paths:
+      - 'src/services/pdf/**'
+      - 'src/book/**'
+      - '__tests__/integration/pdf/**'
+      - 'scripts/pdf/**'
+      - 'android/app/src/main/assets/fonts/**'
+      - 'web/public/fonts/**'
+      - '.github/workflows/atlas-pdf-embedding.yml'
+  pull_request:
+    paths:
+      - 'src/services/pdf/**'
+      - 'src/book/**'
+      - '__tests__/integration/pdf/**'
+      - 'scripts/pdf/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pdf-embedding:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install independent PDF parser and renderer
+        run: |
+          python3 -m pip install --quiet pypdf pillow
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils
+      - name: Export real PDF samples through production code
+        env:
+          ATLAS_PDF_ARTIFACT_DIR: ${{ github.workspace }}/artifacts/pdf
+        run: npx jest __tests__/integration/pdf/pdfEmbedding.test.ts --runInBand
+      - name: Independently parse, compare and render PDFs
+        env:
+          ATLAS_PDF_ARTIFACT_DIR: ${{ github.workspace }}/artifacts/pdf
+        run: python3 scripts/pdf/verify_pdf_embedding.py
+      - name: Collect evidence even when a check failed
+        if: always()
+        run: |
+          mkdir -p artifacts/evidence
+          {
+            echo "revision=$(git rev-parse HEAD)"
+            echo "run_id=${{ github.run_id }}"
+            echo "run_attempt=${{ github.run_attempt }}"
+            echo "runner=${{ runner.os }}-${{ runner.arch }}"
+            echo "node=$(node --version)"
+            echo "python=$(python3 --version)"
+            echo "outcome=${{ job.status }}"
+          } > artifacts/evidence/environment.txt
+          (cd artifacts/pdf 2>/dev/null && sha256sum sample.pdf manifest.json render/*.png > ../evidence/artifact-hashes.txt 2>/dev/null) || true
+          cp artifacts/pdf/independent-check.json artifacts/evidence/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdf-embedding-evidence-${{ github.run_attempt }}
+          path: artifacts/
+          if-no-files-found: warn

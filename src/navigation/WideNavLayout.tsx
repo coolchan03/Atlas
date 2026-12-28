@@ -16,6 +16,7 @@ import { WorkspaceTabs } from '../windowsHost/WorkspaceTabs';
 import { ExpandedItem } from '../windowsHost/ExpandedItem';
 import { LayoutsSheet } from '../windowsHost/LayoutsSheet';
 import { SIDEBAR_DEFAULT, SPLIT_DEFAULT, useDesktopLayout } from '../windowsHost/desktopLayout';
+import { dividerWidthAfterDoubleClick } from '../windowsHost/desktopConveniences';
 import { setWorkspacePresenter } from '../widgets/host';
 import { DesktopSplitPane } from './DesktopSplitPane';
 import { showTab } from '../windowsHost/workspaceActions';
@@ -133,7 +134,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
   const beside = geometry.besideVisible ? geometry.beside : 0;
   const inspectorPane = inspector ? (
     <>
-      <PaneDivider width={inspector} invert onResize={setInspectorWidth} onReset={() => setInspectorWidth(INSPECTOR_DEFAULT)}
+      <PaneDivider width={inspector} invert onResize={setInspectorWidth} onReset={() => setInspectorWidth(dividerWidthAfterDoubleClick(INSPECTOR_DEFAULT))}
         accessibilityLabel="Drag to resize the inspector" testID="inspector-divider" />
       <DesktopInspector width={inspector} />
     </>
@@ -145,7 +146,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
         <WideFrameContext.Provider value><View style={styles.fill}>{children}</View></WideFrameContext.Provider>
         {beside ? (
           <>
-            <PaneDivider width={beside} invert onResize={setSplitWidth} onReset={() => setSplitWidth(SPLIT_DEFAULT)}
+            <PaneDivider width={beside} invert onResize={setSplitWidth} onReset={() => setSplitWidth(dividerWidthAfterDoubleClick(SPLIT_DEFAULT))}
               accessibilityLabel="Drag to resize the pane beside" testID="split-divider" />
             <DesktopSplitPane width={beside} />
           </>
@@ -157,7 +158,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
     <View style={styles.row} testID="desktop-shell">
       <DesktopNav />
       {geometry.sidebarVisible ? (
-        <PaneDivider width={sidebarWidth} onResize={setSidebarWidth} onReset={() => setSidebarWidth(SIDEBAR_DEFAULT)}
+        <PaneDivider width={sidebarWidth} onResize={setSidebarWidth} onReset={() => setSidebarWidth(dividerWidthAfterDoubleClick(SIDEBAR_DEFAULT))}
           accessibilityLabel="Drag to resize the sidebar" testID="sidebar-divider" />
       ) : null}
       {inspectorPane && geometry.inspectorDock === 'left' ? <View style={styles.row} testID="inspector-slot-left">{inspectorPane}</View> : null}

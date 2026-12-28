@@ -33,7 +33,7 @@ export const LAYOUT_MODES: Array<{ id: LayoutMode; name: string; hint: string }>
 
 /** Shape of the interface: how round the corners are, how heavy the borders, and whether boxes cast a shadow. */
 export interface SkinShape { radius: number; minBorder: number; shadow: 'none' | 'soft' | 'glow'; /** Extra rounded: buttons, chips and inputs are pills and square icon controls are circles; cards and panels keep large, content-safe corners. */ pill?: boolean }
-export type SkinId = 'atlantis' | 'classic' | 'aero' | 'retro' | 'terminal' | 'mac' | 'xp' | 'ios' | 'material' | 'neon';
+export type SkinId = 'atlantis' | 'classic' | 'aero' | 'retro' | 'terminal' | 'mac' | 'xp' | 'ios' | 'material' | 'neon' | 'fluent' | 'oled' | 'paper' | 'professional';
 export interface Skin { id: SkinId; name: string; hint: string; look: Partial<Appearance>; shape: SkinShape }
 const SKIN_DEFAULT_SHAPE: SkinShape = { radius: 1, minBorder: 0, shadow: 'none' };
 
@@ -47,6 +47,10 @@ export interface CharacterIdentityAppearance {
   mascotVisible?: boolean;
   /** Animate state changes in character art. Reduced-motion settings still win. */
   characterMotion?: boolean;
+  /** How much Shelly mascot art to show: full, minimal (small art only) or hidden. */
+  mascotMode?: 'full' | 'minimal' | 'hidden';
+  /** Decorative marks and art. Explicit setting wins; otherwise effects setting is respected. */
+  decorationEnabled?: boolean;
 }
 
 export interface Appearance extends CharacterIdentityAppearance {
@@ -93,6 +97,10 @@ export const SKINS: Skin[] = [
   { id: 'ios', name: 'iOS', hint: 'Light grey and white cards, big corners, iOS blue, bubble chats', look: { palette: 'ios', accent: 'iosblue', font: 'sans', chatLayout: 'bubbles' }, shape: { radius: 1.5, minBorder: 0, shadow: 'none' } },
   { id: 'material', name: 'Material You', hint: 'Soft tonal surfaces and very round corners, like recent Android', look: { palette: 'material', accent: 'violet', font: 'sans', chatLayout: 'clean' }, shape: { radius: 2, minBorder: 0, shadow: 'none' } },
   { id: 'neon', name: 'Neon night', hint: 'Dark purple with hot pink glow', look: { palette: 'neon', accent: 'hotpink', font: 'condensed', chatLayout: 'bubbles' }, shape: { radius: 0.6, minBorder: 1, shadow: 'glow' } },
+  { id: 'fluent', name: 'Modern Windows', hint: 'Calm blue layers, compact panels and lightly rounded boxes, like Windows 11', look: { palette: 'aero', accent: 'blue', font: 'sans', chatLayout: 'clean', density: 'compact' }, shape: { radius: 0.8, minBorder: 1, shadow: 'soft' } },
+  { id: 'oled', name: 'OLED black', hint: 'True black backgrounds, thin lines and quiet grey controls', look: { palette: 'black', accent: 'slate', font: 'sans', chatLayout: 'clean' }, shape: { radius: 0.2, minBorder: 1, shadow: 'none' } },
+  { id: 'paper', name: 'Paper', hint: 'Warm paper pages, serif reading text and thin borders', look: { palette: 'paper', accent: 'amber', font: 'serif', chatLayout: 'clean', density: 'spacious' }, shape: { radius: 0.4, minBorder: 1, shadow: 'none' } },
+  { id: 'professional', name: 'Professional', hint: 'Dense neutral panels, compact rows and clear subtle selection', look: { palette: 'graphite', accent: 'slate', font: 'sans', chatLayout: 'clean', density: 'compact' }, shape: { radius: 0.5, minBorder: 1, shadow: 'none' } },
 ];
 export const shapeOf = (skin?: SkinId): SkinShape => SKINS.find((k) => k.id === skin)?.shape ?? SKIN_DEFAULT_SHAPE;
 

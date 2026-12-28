@@ -2,7 +2,7 @@ import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-params -- The confirmation helper takes its parts as separate arguments. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { useInWideFrame } from '../components/WideFrameContext';
-import { ActivityIndicator, Alert, Clipboard, Linking, Modal, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Clipboard, Modal, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SpeedRankingCard } from '../components/models/SpeedRanking';
 import { BackgroundModelCard } from '../components/models/BackgroundModel';
@@ -23,11 +23,15 @@ import { quickImportModel } from './ModelsScreen/quickImport';
 import { pickAndAttachImageSupport, modifyImageSupport, isPickerCancel, ImageSupport } from './ModelsScreen/imageSupportActions';
 import { imageJsonConfigHint, ATLAS_NATIVE_IMAGE_CONFIG_SAMPLE } from '../utils/imageSupportFormat';
 import { getMissingImageSupportGuides, imageFamilyDisplay } from '../utils/nativeImageCompatibility';
-import { listVolumes, sdCard, useStoragePrefs, chooseSd, fmtBytes, Volume } from '../atlasTools/storage';
+import { listVolumes, sdCard, removableSdSelection, useStoragePrefs, chooseSd, fmtBytes, Volume } from '../atlasTools/storage';
 import type { DownloadedModel, ONNXImageModel } from '../types';
 import { useSpeedStats } from '../atlasTools/speed';
 import { scrim } from '../design/hues';
 import { FONT_SIZE, SPACING } from '../constants';
+import { ModelSourcePanel } from '../components/models/ModelSourcePanel';
+import { dependencySource } from '../models/browserDownload';
+import type { PickedFile } from '../models/useBrowserImport';
+import { deleteTextModel } from './myModelsDeletion';
 
 /** Everything downloaded, in one place: delete, move to the SD card, add a vision file, import. */
 export const MyModelsScreen: React.FC = () => {
@@ -67,13 +71,7 @@ export const MyModelsScreen: React.FC = () => {
 
   const delText = (m: DownloadedModel) => confirm('Delete model?', `${m.name} (${fmtBytes((m.fileSize || 0) + ((m as any).mmProjFileSize || 0))}) will be removed from this device.`, 'Delete', async () => {
     try {
-      if (m.id === activeId) {
-        const { activeModelService } = require('../services/activeModelService');
-        await activeModelService.unloadTextModel().catch(() => undefined);
-      }
-      await modelManager.deleteModel(m.id);
-      useAppStore.getState().removeDownloadedModel(m.id);
-      modelDownloadService.remove(uniformDownloadId('text', m.id)).catch(() => undefined); // clear any download record
+      await deleteTextModel(m.id);
     } catch (e: any) {
       setAlertState(showAlert('Could not delete', String(e?.message || e)));
     }
@@ -90,7 +88,8 @@ export const MyModelsScreen: React.FC = () => {
       try { const { activeModelService } = require('../services/activeModelService'); await activeModelService.unloadTextModel(true); } catch (skippedError) { /* not loaded */ logIgnored('MyModelsScreen.tsx line 84')(skippedError); }
     }
     const target = toSd ? await sdCard() : undefined;
-    if (toSd && !target) { setAlertState(showAlert('No SD card', 'Insert an SD card (set up as portable storage) and try again.')); return; }
+    const selection = toSd ? removableSdSelection() : null;
+    if (toSd && (!target || !selection?.selected || selection.needsReselect)) { setAlertState(showAlert('No SD card', selection?.lastError || 'Insert an SD card (set up as portable storage) and try again.')); return; }
     const need = (m.fileSize || 0) + ((m as any).mmProjFileSize || 0);
     if (toSd && target && target.free < need * 1.05) { setAlertState(showAlert('Not enough space', `The SD card has ${fmtBytes(target.free)} free; this model needs ${fmtBytes(need)}.`)); return; }
     setBusy({ id: m.id, label: toSd ? 'Moving to SD card' : 'Moving to phone', fraction: 0 });
@@ -207,7 +206,7 @@ export const MyModelsScreen: React.FC = () => {
                     <Text style={[styles.actionLabel, { color: colors.text }]}>{onSd ? 'Move to phone' : 'Move to SD card'}</Text>
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity style={btn(colors.error)} disabled={!!busy} onPress={() => delText(m)}><Icon name="trash-2" size={14} color={colors.error} /><Text style={[styles.actionLabel, { color: colors.error }]}>Delete</Text></TouchableOpacity>
+                <TouchableOpacity style={btn(colors.error)} disabled={!!busy} onPress={() => delText(m)} accessibilityRole="button" accessibilityLabel={`Delete ${m.name}`} testID={`model-delete-${m.id}`}><Icon name="trash-2" size={14} color={colors.error} /><Text style={[styles.actionLabel, { color: colors.error }]}>Delete</Text></TouchableOpacity>
               </View>
               {m.engine === 'llama' && (
                 <ModelAttachments model={m} loaded={m.id === activeId} busy={!!busy}
@@ -242,24 +241,45 @@ export const MyModelsScreen: React.FC = () => {
                 <Text style={[styles.smallWarningText, { color: colors.error }]}>
                   Missing components. Download and attach these to {m.name}:
                 </Text>
-                {getMissingImageSupportGuides(m).map(guide => (
-                  <View key={guide.kind} style={styles.guideItem}>
-                    <Text style={[styles.smallText, { color: colors.text }]}>
-                      {guide.label}{guide.fileName ? ` ? ${  guide.fileName}` : ''}
-                    </Text>
-                    {guide.downloadUrl && (
-                      <TouchableOpacity
-                        accessibilityRole="link"
-                        onPress={() => Linking.openURL(guide.downloadUrl!).catch((err: unknown) =>
-                          setAlertState(showAlert('Could not open download', String(err))))}
-                        style={styles.linkButton}>
-                        <Text style={[styles.smallText, { color: colors.primary }]}>
-                          Open official file on Hugging Face
+                {getMissingImageSupportGuides(m).map(guide => {
+                  const source = dependencySource({
+                    label: guide.label,
+                    fileName: guide.fileName,
+                    downloadUrl: guide.downloadUrl,
+                    role: guide.kind === 'vae' ? 'decoder' : 'encoder',
+                  });
+                  if (!source) {
+                    return (
+                      <View key={guide.kind} style={styles.guideItem}>
+                        <Text style={[styles.smallText, { color: colors.text }]}>
+                          {guide.label}{guide.fileName ? ` · ${guide.fileName}` : ''}
                         </Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                ))}
+                        <Text style={[styles.smallText, { color: colors.textMuted }]}>
+                          No public source link is known. Get the file from the publisher page.
+                        </Text>
+                      </View>
+                    );
+                  }
+                  return (
+                    <View key={guide.kind} style={styles.guideItem}>
+                      <Text style={[styles.smallText, { color: colors.text }]}>{guide.label}</Text>
+                      <ModelSourcePanel
+                        source={source}
+                        testID={`missing-support-${guide.kind}`}
+                        compact
+                        attach={async (file: PickedFile) => {
+                          const attached = await pickAndAttachImageSupport(
+                            m,
+                            (label, fraction) => setBusy({ id: m.id, label, fraction }),
+                            { uri: file.uri, name: file.name },
+                          );
+                          if (!attached) throw new Error('The support file was not attached.');
+                          return `${attached.name} checked and attached to ${m.name}.`;
+                        }}
+                      />
+                    </View>
+                  );
+                })}
                 <Text style={[styles.smallTop, { color: colors.textMuted }]}>
                   After downloading, tap Attach LoRA / support file below. These are not chat models or style LoRAs.
                 </Text>
@@ -385,7 +405,6 @@ const styles = StyleSheet.create({
   blockTop: { marginTop: SPACING.sm },
   smallWarningText: { fontSize: FONT_SIZE.small, fontWeight: '400' },
   guideItem: { marginTop: 7 },
-  linkButton: { minHeight: 48, justifyContent: 'center' },
   smallTop: { fontSize: FONT_SIZE.small, marginTop: 5 },
   hintText: { fontSize: FONT_SIZE.small, marginTop: 6 },
   actionLabelSmall: { marginLeft: 6, fontSize: FONT_SIZE.small },

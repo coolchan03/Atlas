@@ -3,6 +3,7 @@ import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpaci
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { keepPress } from '../utils/pressGuard';
 import { searchLanguages, type TranslatorLanguage } from './languages';
 
 interface Props {
@@ -24,7 +25,7 @@ export function LanguagePicker({ visible, title, allowDetect, selected, onPick, 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onClose} testID="language-picker-backdrop">
-      <Pressable style={[styles.panel, { backgroundColor: colors.background, borderColor: colors.border }]} onPress={() => undefined}>
+      <Pressable style={[styles.panel, { backgroundColor: colors.background, borderColor: colors.border }]} onPress={keepPress}>
         <View style={[styles.header, { borderBottomColor: colors.border }]}>
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
           <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="language-picker-close"><Icon name="x" size={22} color={colors.text} /></TouchableOpacity>

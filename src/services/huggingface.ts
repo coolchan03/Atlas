@@ -96,6 +96,7 @@ class HuggingFaceService {
       lastModified: result.lastModified,
       files,
       credibility,
+      gated: result.gated,
     };
   };
 

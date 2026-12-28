@@ -17,100 +17,27 @@ import { sectionColor } from '../theme/appearance';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { triggerHaptic } from '../services/haptics';
 import { useAppStore } from '../stores';
-import { GlobalNewChatFab, useMainTabFab } from './GlobalNewChatFab';
+import { initialMainTab } from './initialTab';
 import { createSpotlightSteps } from '../components/onboarding/spotlightConfig';
-import {
-  OnboardingScreen,
-  ModelDownloadScreen,
-  HomeScreen,
-  ModelsScreen,
-  SettingsScreen,
-  ChatsListScreen,
-  ProjectDetailScreen,
-  ProjectEditScreen,
-  AgentEditScreen,
-  LearningScreen,
-  EmergencyScreen,
-  OfflineLibraryScreen,
-  SurvivalManualScreen,
-  PhrasesScreen,
-  StudyScreen,
-  PracticeScreen,
-  PlannerScreen,
-  RubricScreen,
-  CompassScreen,
-  MapsScreen,
-  AtlasHubScreen,
-  MyModelsScreen,
-  ModelTestScreen,
-  DailyBriefScreen,
-  ProjectChatsScreen,
-  DownloadManagerScreen,
-  ModelSettingsScreen,
-  DeviceInfoScreen,
-  StorageSettingsScreen,
-  SecuritySettingsScreen,
-  AppearanceScreen,
-  GalleryScreen,
-  RemoteServersScreen,
-  AboutScreen,
-  ToolsScreen,
-} from '../screens';
-import { KnowledgeScreen } from '../knowledge/KnowledgeScreen';
-import { BackupScreen } from '../screens/BackupScreen';
-import { ModelHubScreen } from '../settings/ModelHubScreen';
-import { AssistantAccessScreen } from '../screens/AssistantAccessScreen';
-import { BackgroundSettingsScreen } from '../screens/BackgroundSettingsScreen';
-import { TranslatorScreen } from '../translator/TranslatorScreen';
-import { RadioScreen } from '../radio/RadioScreen';
-import { StormWatchScreen } from '../storm/StormWatchScreen';
-import { TimeCapsuleScreen } from '../capsule/TimeCapsuleScreen';
-import { FormulaScreen } from '../formulas/FormulaScreen'; import { StatisticsScreen } from '../screens/StatisticsScreen';
-import { AskNotesScreen } from '../notes/AskNotesScreen';
-import { TeachBackScreen } from '../teachback/TeachBackScreen';
-import { RoundtableScreen } from '../roundtable/RoundtableScreen';
-import { PhotoStudioScreen } from '../photo/PhotoStudioScreen';
-import { OfflineFeedScreen } from '../offlineFeed/OfflineFeedScreen'; import { WidgetDesignerScreen } from '../widgets/WidgetDesignerScreen';
-import { PeopleScreen } from '../crm/PeopleScreen';
-import { CodingRulesScreen } from '../coding/CodingRulesScreen';
-import { LearningPathScreen } from '../study/LearningPathScreen';
-import { ResumeToolsScreen } from '../resume/ResumeToolsScreen';
+import { OnboardingScreen } from '../screens/OnboardingScreen';
+import { ModelDownloadScreen } from '../screens/ModelDownloadScreen';
+import { HomeScreen } from '../screens/HomeScreen';
+import { ModelsScreen } from '../screens/ModelsScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
+import { ChatsListScreen } from '../screens/ChatsListScreen';
+import { DailyBriefScreen } from '../screens/DailyBriefScreen';
+
 import { WideNavLayout, HIDDEN_BAR } from './WideNavLayout';
 import { currentTarget } from '../platform/featureSupport';
+import { createRouteTracer } from './routeTrace';
 import { DesktopHomeScreen } from '../windowsHost/DesktopHomeScreen';
-import { AccountingImportScreen } from '../accounting/AccountingImportScreen';
-import { TrailScreen } from '../trail/TrailScreen';
-import { CurrencyScreen } from '../currency/CurrencyScreen';
-import { JournalScreen } from '../journal/JournalScreen';
-import { TripScreen } from '../trip/TripScreen';
-import { DocumentQAScreen } from '../docqa/DocumentQAScreen';
-import { LongRunScreen } from '../longrun/LongRunScreen';
-import { BriefingPaperScreen } from '../screens/BriefingPaperScreen';
 import {
   RootStackParamList,
   MainTabParamList,
 } from './types';
 import { WorkspaceScreen } from '../screens/WorkspaceScreen';
 import { QuickHomeScreen } from '../screens/HomeScreen/QuickHome';
-import { PresentationScreen } from '../screens/PresentationScreen';
-import { MusicStudioScreen } from '../screens/MusicStudioScreen';
-import { ScoreEditorScreen } from '../screens/ScoreEditorScreen';
 import { ComposeScreen } from '../screens/ComposeScreen';
-import { ReadAloudScreen } from '../screens/ReadAloudScreen';
-import { VoiceLabScreen } from '../screens/VoiceLabScreen';
-import { QualityChecklistScreen } from '../screens/QualityChecklistScreen';
-import { SelfCheckScreen } from '../screens/SelfCheckScreen';
-import { DrugReferenceScreen } from '../screens/DrugReferenceScreen';
-import { BrowserScreen } from '../screens/BrowserScreen';
-import { AgentActivityScreen } from '../screens/AgentActivityScreen';
-import { LearningReliabilityScreen } from '../screens/LearningReliabilityScreen';
-import { LearningListScreen } from '../screens/LearningListScreen';
-import { WorkflowsScreen } from '../workflows/WorkflowsScreen';
-import { TeamsScreen } from '../screens/TeamsScreen';
-import { TeamDetailScreen } from '../screens/TeamDetailScreen';
-import { SensorsScreen } from '../sensors/SensorsScreen';
-import { CallSetupScreen } from '../screens/CallSetupScreen';
-import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
 import { useRegisteredScreens } from './screenRegistry'; import { tabScreenId } from '../windowsHost/tabScreens'; // Windows: one screen per tab
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
 import { guardTabPress, useNavigationAvailability } from './navigateGuarded';
@@ -120,35 +47,14 @@ import { BESIDE, TabletChatRoute } from '../tablet/besideRoutes'; // on tablets 
 import { useMotionReduced } from '../design/motion';
 import { MoreScreen, AgentsScreen } from '../shell'; import { phoneTopBarOptions } from '../phone/phoneTopBar'; import { ToolsTabScreen } from '../phone/ToolsTabScreen';
 import { openAppLink } from './appLinks';
-import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
-import { RecordingDetailScreen } from '../atlasRecorder/RecordingDetailScreen';
-import { LanguageScreen } from '../language/LanguageScreen';
-import { VacationBasicsScreen } from '../language/VacationBasicsScreen';
-import { LessonScreen } from '../language/LessonScreen';
-import { ListeningScreen } from '../language/ListeningScreen';
-import { CallScreen } from '../language/CallScreen';
-import { CrosswordScreen } from '../language/CrosswordScreen';
-import { SearchScreen } from '../search/SearchScreen';
-import { SkillsScreen } from '../skills/SkillsScreen';
-import { OutreachScreen } from '../outreach/OutreachScreen';
-import { ScheduledTasksRoute } from '../tasks/TaskCenterScreen';
-import { GitHubScreen } from '../screens/GitHubScreen';
-import { ApprovalsScreen } from '../screens/ApprovalsScreen';
-import { ToolAuditScreen } from '../screens/ToolAuditScreen';
-import { AboutYouScreen } from '../screens/AboutYouScreen';
-import { PinsScreen } from '../pins/PinsScreen';
-import { TopicsScreen, TopicBoardScreen, TopicSquareScreen } from '../topics/TopicScreens';
-import { VacationGameScreen } from '../vacation/VacationGameScreen';
-import { ShareScreen } from '../share/ShareScreen';
-import { WordSearchScreen } from '../language/WordSearchScreen';
-import { WordBookScreen } from '../language/WordBookScreen';
-import { NoiseMeterScreen } from '../screens/NoiseMeterScreen';
-import { MetalDetectorScreen } from '../screens/MetalDetectorScreen';
-import { PedometerScreen } from '../screens/PedometerScreen';
-import { FieldGuidesScreen } from '../screens/FieldGuidesScreen';
 import { FONT_SIZE } from '../constants';
 
+import {
+  AboutScreen, AboutYouScreen, AccountingImportScreen, AgentActivityScreen, AgentEditScreen, AppearanceScreen, ApprovalsScreen, AskNotesScreen, AssistantAccessScreen, AtlasHubScreen, BackgroundSettingsScreen, BackupScreen, BriefingPaperScreen, BrowserScreen, CallScreen, CallSetupScreen, CodingRulesScreen, CompassScreen, CpaExamScreen, CpaPrepScreen, CrosswordScreen, CurrencyScreen, DeviceInfoScreen, DocumentQAScreen, DownloadManagerScreen, DrugReferenceScreen, EmergencyScreen, FieldGuidesScreen, FormulaScreen, GalleryScreen, GitHubScreen, JournalScreen, KnowledgeScreen, LanguageScreen, LearningListScreen, LearningPathScreen, LearningReliabilityScreen, LearningScreen, LessonScreen, ListeningScreen, LongRunScreen, MapsScreen, MetalDetectorScreen, ModelHubScreen, ModelSettingsScreen, ModelTestScreen, MusicStudioScreen, MyModelsScreen, NoiseMeterScreen, OfflineFeedScreen, OfflineLibraryScreen, OutreachScreen, PedometerScreen, PeopleScreen, PhotoStudioScreen, PhrasesScreen, PinsScreen, PlannerScreen, PracticeScreen, PresentationScreen, ProjectChatsScreen, ProjectDetailScreen, ProjectEditScreen, QualityChecklistScreen, RadioScreen, ReadAloudScreen, RecorderScreen, RecordingDetailScreen, RemoteServersScreen, ResumeToolsScreen, RoundtableScreen, RubricScreen, ScheduledTasksRoute, ScoreEditorScreen, SearchScreen, SecuritySettingsScreen, SelfCheckScreen, SensorsScreen, ShareScreen, SkillsScreen, StatisticsScreen, StorageSettingsScreen, StormWatchScreen, StudyScreen, SurvivalManualScreen, TeachBackScreen, TeamDetailScreen, TeamsScreen, TimeCapsuleScreen, ToolAuditScreen, ToolsScreen, TopicBoardScreen, TopicSquareScreen, TopicsScreen, TrailScreen, TranslatorScreen, TripScreen, VacationBasicsScreen, VacationGameScreen, VoiceLabScreen, WidgetDesignerScreen, WordBookScreen, WordSearchScreen, WorkflowsScreen,
+} from './lazyScreens';
+
 const RootStack = createNativeStackNavigator<RootStackParamList>();
+const routeTracer = createRouteTracer();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 // Animated tab icon with scale spring on focus. Icons come from the bottom-bar registry.
 const TAB_ICON_MAP: Record<string, string> = Object.fromEntries(NAV_ITEMS.map((i) => [i.route, i.icon]));
@@ -256,14 +162,14 @@ const MainTabs: React.FC = () => {
       paddingTop: density === 'compact' ? 4 : density === 'spacious' ? 13 : 10,
       ...shadows.medium,
     };
-  const fab = useMainTabFab(visible, (id) => !!TAB_PAGES[id as NavItemId], desktopNav);
+  // Start on the first shown tab that is a real page (a shortcut has no page of its own).
+  const initialTab = initialMainTab(visible, (id) => !!TAB_PAGES[id as NavItemId]);
   return (
     <View style={mainTabsStyles.container}>
       <Tab.Navigator
-        // Start on the first shown tab that is a real page (a shortcut has no page of its own).
-        initialRouteName={fab.initialTab as keyof MainTabParamList}
+        initialRouteName={initialTab as keyof MainTabParamList}
         backBehavior="history"
-        screenListeners={({ route, navigation }) => ({ focus: () => fab.onTabFocus(route.name), tabPress: (event) => guardTabPress(route.name, () => (navigation as { navigate: (name: any) => void }).navigate(route.name), event) })}
+        screenListeners={({ route, navigation }) => ({ tabPress: (event) => guardTabPress(route.name, () => (navigation as { navigate: (name: any) => void }).navigate(route.name), event) })}
         screenOptions={({ route }) => ({
           headerShown: false,
           animation: still ? 'none' : 'fade',
@@ -318,7 +224,6 @@ const MainTabs: React.FC = () => {
           );
         })}
       </Tab.Navigator>
-      <GlobalNewChatFab show={fab.show} bottom={navigationRail ? Math.max(insets.bottom, 16) + 12 : tabBarHeight + 16} />
     </View >
   );
 };
@@ -360,6 +265,12 @@ export const AppNavigator: React.FC = () => {
       <WideNavLayout enabled={hasCompletedOnboarding}>
       <RootStack.Navigator
         initialRouteName={initialRoute}
+        screenListeners={({ route }) => ({
+          focus: () => {
+            const from = routeTracer.current;
+            if (from !== route.name) routeTracer.record(from, from ? 'navigate' : 'start', route.name);
+          },
+        })}
         screenLayout={screenErrorLayout}
         screenOptions={() => ({
           headerShown: false,

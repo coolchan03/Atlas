@@ -20,6 +20,8 @@ import { ModelsScreenViewModel } from './useModelsScreen';
 import { ImageFilterBar } from './ImageFilterBar';
 import { BackendFilter, ImageFilterDimension } from './types';
 import { formatBytes, getImageModelCompatibility, hfModelToDescriptor } from './utils';
+import { ModelSourcePanel } from '../../components/models/ModelSourcePanel';
+import { imageModelSource } from '../../models/browserDownload';
 
 type Props = Pick<ModelsScreenViewModel,
   | 'imageSearchQuery' | 'setImageSearchQuery'
@@ -99,6 +101,9 @@ export const ImageModelCardItem: React.FC<ImageModelCardProps> = ({
         onDownload={isActive ? undefined : () => handleDownloadImageModel(hfModelToDescriptor(model))}
         onCancel={isActive ? () => handleCancelImageDownload(model.id) : undefined}
       />
+      <View style={styles.sourcePanels}>
+        <ModelSourcePanel source={imageModelSource(model as any)} testID={`image-model-source-${index}`} compact />
+      </View>
     </View>
   );
 };

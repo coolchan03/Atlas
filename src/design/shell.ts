@@ -67,6 +67,8 @@ export interface ShellPlan {
   tabletop: boolean;
   /** The inspector is shown as the last pane. */
   inspector: boolean;
+  /** Desktop narrow window: secondary header actions move into an overflow menu. */
+  overflowMenus: boolean;
   /** Primary destinations in order, for the active navigation. */
   destinations: DestinationId[];
   /** Touch targets: 48dp on touch screens, 32dp with a mouse. */
@@ -80,6 +82,10 @@ const EASY_WIDE: DestinationId[] = ['home', 'chats', 'projects', 'settings'];
 
 /** Below this width a desktop window collapses its sidebar to icons. */
 export const DESKTOP_SIDEBAR_EXPANDED_MIN = 900;
+/** The desktop inspector hides first when the window is narrower than this. */
+export const DESKTOP_INSPECTOR_MIN_WIDTH = BREAKPOINTS.large;
+/** Below this width a desktop window keeps basic actions and moves the rest into an overflow menu. */
+export const DESKTOP_OVERFLOW_MENU_BELOW = DESKTOP_SIDEBAR_EXPANDED_MIN;
 
 export function destinationsFor(nav: ShellNav, easyMode = false): DestinationId[] {
   if (nav === 'bottom') return easyMode ? EASY_PHONE : PHONE_DESTINATIONS;
@@ -109,7 +115,7 @@ function planDesktop(input: ShellInput, { width, height }: Omit<Frame, 'navWidth
   const navCollapsed = !!input.sidebarCollapsed || width < DESKTOP_SIDEBAR_EXPANDED_MIN;
   const navWidth = navCollapsed ? SIZES.rail : clampSidebar(input.sidebarWidth);
   const area = Math.max(0, width - navWidth);
-  const wantsInspector = !!input.inspectorOpen && area - SIZES.inspector.default >= SIZES.minPane;
+  const wantsInspector = !!input.inspectorOpen && width >= DESKTOP_INSPECTOR_MIN_WIDTH && area - SIZES.inspector.default >= SIZES.minPane;
   const inspectorWidth = wantsInspector ? SIZES.inspector.default : 0;
   const main = area - inspectorWidth;
   const top = SIZES.menuBar;
@@ -119,6 +125,7 @@ function planDesktop(input: ShellInput, { width, height }: Omit<Frame, 'navWidth
   return {
     kind: 'desktop', widthClass, nav: 'sidebar', navWidth, navCollapsed, topBar: false, menuBar: true,
     panes, hingeGap: 0, tabletop: false, inspector: wantsInspector,
+    overflowMenus: width < DESKTOP_OVERFLOW_MENU_BELOW,
     destinations: destinationsFor('sidebar', input.easyMode), targetSize: SIZES.pointerTarget,
   };
 }
@@ -170,6 +177,7 @@ export function planShell(input: ShellInput): ShellPlan {
     hingeGap: fold ? (tabletop ? fold.bounds.height : fold.bounds.width) : 0,
     tabletop,
     inspector: !fold && panes.length === 3,
+    overflowMenus: false,
   };
 }
 

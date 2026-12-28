@@ -1,17 +1,23 @@
+/* eslint-disable max-lines, max-lines-per-function -- composer keeps draft, undo, voice, attachments and overlays together. */
 import { composerKeyHandler } from './composerKeys';
 import React, { useState, useRef, useEffect } from 'react';
 import { useChatDrafts, recoverDraft, NEW_CHAT_DRAFT } from '../../chats/draftStore';
+import { composerDraftId } from '../../chats/draftStamp';
+import { createSendUndoController, normalizeSendUndoWindow } from '../../chats/sendUndo';
 import { clearHeldPaste } from '../../chats/longPasteStore';
 import { useQuoteDraft } from '../../utils/quoteDraft';
 import { insertSavedPrompt } from '../../prompts/policy';
-import { RewriteButton } from '../RewriteButton';
+import { useImprovePrompt } from './useImprovePrompt';
+import { ImproveComposer, InlineImproveButton } from './ImproveComposer';
+import { ComposerActionButton } from './ComposerActionButton';
+import { composerInputHeight, MIN_COMPOSER_INPUT_HEIGHT } from './inputSizing';
+import { buildNoVisionAlert } from './noVisionAlert';
 import { requestCompose } from '../../services/compose/composeRequest';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActionSheetIOS, Alert } from 'react-native';
 import { SkillSuggestions } from './SkillSuggestions';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
 import { ImageModeState, MediaAttachment } from '../../types';
-import { VoiceRecordButton } from '../VoiceRecordButton';
 import { RecordingHint } from './RecordingHint';
 import { ComposerIconsRow } from './ComposerIconsRow';
 import { AttachStep } from 'react-native-spotlight-tour';
@@ -30,7 +36,6 @@ import { useKeyboardAwarePopover } from './useKeyboardAwarePopover';
 import { useAppStore } from '../../stores';
 import { useUiModeStore } from '../../stores';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
-import { VISION_RELOAD_NOTE } from '../../services/visionComeback';
 import { useDesktopFileDrop } from './useDesktopFileDrop';
 
 interface ChatInputProps {
@@ -50,6 +55,8 @@ interface ChatInputProps {
   onImageModeChange?: (mode: ImageModeState) => void;
   onOpenSettings?: () => void;
   queueCount?: number;
+  /** Optional delay (0–5000 ms) before a send leaves the composer. 0 sends at once. */
+  sendUndoWindowMs?: number;
   queuedTexts?: string[];
   onClearQueue?: () => void;
   onToolsPress?: () => void;
@@ -85,56 +92,6 @@ const IMAGE_MODE_CYCLE: ImageModeState[] = ['auto', 'force', 'disabled'];
 // (collapsing) row — it's rendered persistently above the input instead.
 const computePillIconsWidth = (): number => PILL_ICON_SIZE * 2;
 
-/**
- * Alert shown when the user attaches an image to a model without vision support.
- * Remote (server) models have no local vision-projector file to repair, so the
- * Download Manager / eye-icon advice is omitted for them — it can't be acted on.
- */
-const buildNoVisionAlert = (opts: {
-  isRemote: boolean;
-  /** The active model IS a vision model but its projector (mmproj) isn't installed — repairable. */
-  needsRepair?: boolean;
-  onRepairVision?: () => void;
-  /** The vision file was set aside and can come back: the model is unloaded and loaded again with it. */
-  onComeBack?: () => void;
-  dismiss: () => void;
-}): AlertState => {
-  if (opts.onComeBack && !opts.isRemote) {
-    const comeBack = opts.onComeBack;
-    return showAlert(
-      'Vision Is Off',
-      `${VISION_RELOAD_NOTE}\n\nAfter that you can pick the picture.`,
-      [{ text: 'Cancel', onPress: opts.dismiss }, { text: 'Load with vision', onPress: () => { opts.dismiss(); comeBack(); } }],
-    );
-  }
-  if (opts.isRemote) {
-    return showAlert(
-      'Vision Not Supported',
-      'This remote model does not support image input.\n\nSelect a vision-capable model on the server, or switch to a local vision model to send images.',
-      [{ text: 'OK', onPress: opts.dismiss }],
-    );
-  }
-  // Distinguish the two states the system can tell apart: a vision model MISSING its projector (repairable)
-  // vs a model that simply has no vision. Only offer repair when it can actually be repaired.
-  if (opts.needsRepair) {
-    return showAlert(
-      'Vision File Missing',
-      'This model supports vision, but its vision file has not been installed.\n\nOpen Download Manager and tap the wrench next to the model to download it.',
-      [
-        { text: 'Cancel', onPress: opts.dismiss },
-        ...(opts.onRepairVision
-          ? [{ text: 'Go to Download Manager', onPress: () => { opts.dismiss(); opts.onRepairVision!(); } }]
-          : [{ text: 'OK' }]),
-      ],
-    );
-  }
-  return showAlert(
-    'Vision Not Supported',
-    'This model does not support image input.\n\nSwitch to a vision-capable model to send images.',
-    [{ text: 'OK', onPress: opts.dismiss }],
-  );
-};
-
 // ─── Main Component ─────────────────────────────────────────────────────────
 
 /** Long-press on the send button: switch between waiting in the queue and stopping the reply to send now. */
@@ -154,7 +111,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   onStop,
   disabled,
   isGenerating,
-  placeholder = 'Message',
+  placeholder = 'Message…',
   supportsVision = false,
   visionNeedsRepair = false,
   onBringBackVision,
@@ -163,7 +120,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   imageModelLoaded = false,
   onImageModeChange,
   onOpenSettings: _onOpenSettings,
-  queueCount = 0, queuedTexts = [], onClearQueue,
+  queueCount = 0, sendUndoWindowMs = 0, queuedTexts = [], onClearQueue,
   onToolsPress,
   enabledToolCount = 0,
   supportsToolCalling = false,
@@ -181,8 +138,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const previousPrivate = useRef(privateChat);
   const previousDraftKey = useRef(draftKey);
   const longPaste = useLongPaste(() => setAlertState(showAlert('Too long', 'That is more than a million characters in one message. Put it in a file instead.', [{ text: 'OK', onPress: () => setAlertState(hideAlert()) }])), privateChat ? undefined : draftKey);
-  const onType = (text: string) => setMessage(longPaste.take(text) ? '' : text);
-  useEffect(() => { if (starterText) setMessage(starterText); }, [starterText, starterNonce]);
+  const improveTypingRef = useRef<(text: string) => void>(() => undefined);
+  const onType = (text: string) => {
+    const next = longPaste.take(text) ? '' : text;
+    improveTypingRef.current(next);
+    setMessage(next);
+  };
+  useEffect(() => { if (starterText) { setMessage(starterText); improveTypingRef.current(starterText); } }, [starterText, starterNonce]);
   useEffect(() => {
     if (privateChat) {
       if (!previousPrivate.current) {
@@ -208,6 +170,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     if (scoped) setMessage(m => m ? `${m}\n\n${scoped}` : scoped);
   }, [quote, quoteOwner, conversationId]);
   const [imageMode, setImageMode] = useState<ImageModeState>('auto');
+  const appState: any = useAppStore();
+  const appSettings = appState?.settings ?? {};
+  const updateAppSettings = appState?.updateSettings;
+  const improve = useImprovePrompt({ message, setMessage, conversationId, draftId: composerDraftId(privateChat, draftKey), imageMode, disabled, settings: appSettings, updateSettings: updateAppSettings });
+  improveTypingRef.current = improve.handleTyping;
+  const [inputMinHeight, setInputMinHeight] = useState(MIN_COMPOSER_INPUT_HEIGHT);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
   const quickSettings = useKeyboardAwarePopover();
   const [promptsOpen, setPromptsOpen] = useState(false);
@@ -219,7 +187,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const attachmentsRef = useRef<MediaAttachment[]>([]);
   const hasText = message.length > 0;
 
-  const { attachments, documentStates, retryAttachment, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, handleDroppedDocuments, addAudioAttachment, addImage } = useAttachments(setAlertState, privateChat);
+  const { attachments, documentStates, retryAttachment, removeAttachment, clearAttachments, restoreAttachments, handlePickImage, handlePickDocument, handleDroppedDocuments, addAudioAttachment, addImage } = useAttachments(setAlertState, privateChat);
   useDesktopFileDrop(dropTargetRef, {
     onFiles: handleDroppedDocuments,
     onError: (error) => setAlertState(showAlert('Could not add files', (error as Error)?.message || 'Try dropping the files again.', [{ text: 'OK' }])),
@@ -230,10 +198,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const interfaceMode = useUiModeStore((s) => s.interfaceMode);
   const isAudioMode = interfaceMode === 'audio';
 
-  // All voice-note send/attach decisions live in buildVoiceNoteHandlers (the
-  // owning logic), not in this View. The View only supplies dependencies and
-  // dispatches; a standalone Chat-mode note and Audio Mode both auto-send through
-  // the one shared path so buildOAIMessages handles text/vision/audio models.
+  // All voice-note send/attach decisions live in buildVoiceNoteHandlers; this view only supplies dependencies.
   const voiceHandlers = buildVoiceNoteHandlers({
     getComposerText: () => message,
     getPendingAttachments: () => attachmentsRef.current,
@@ -256,7 +221,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     onAutoSend: voiceHandlers.onAutoSend,
   });
 
-  const { settings: appSettings, updateSettings: updateAppSettings } = useAppStore();
   const thinkingEnabled = appSettings.thinkingEnabled;
 
   const handleThinkingToggle = () => {
@@ -266,15 +230,57 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   const canSend = (message.trim().length > 0 || longPaste.held.length > 0 || attachments.length > 0) && !disabled && !attachments.some(a => a.type === 'document' && documentStates[a.id] !== 'ready');
 
+  type PreparedSend = { rawText: string; text: string; attachments?: MediaAttachment[]; imageMode: ImageModeState };
+  const [pendingSend, setPendingSend] = useState<PreparedSend | null>(null);
+  const onSendRef = useRef(onSend);
+  onSendRef.current = onSend;
+  const sendUndoRef = useRef<ReturnType<typeof createSendUndoController<PreparedSend>> | null>(null);
+  if (!sendUndoRef.current) {
+    sendUndoRef.current = createSendUndoController<PreparedSend>((payload) => {
+      setPendingSend(null);
+      onSendRef.current(payload.text, payload.attachments, payload.imageMode);
+    });
+  }
+  // Leaving the composer must not drop a waiting send; flush it instead of cancelling it.
+  useEffect(() => () => { sendUndoRef.current?.flush(); }, []);
+
+  const handleUndoSend = () => {
+    const payload = sendUndoRef.current?.undo();
+    setPendingSend(null);
+    if (!payload) return;
+    triggerHaptic('impactLight');
+    setMessage(payload.rawText);
+    if (!privateChat) useChatDrafts.getState().setDraft(draftKey, payload.rawText);
+    restoreAttachments(payload.attachments ?? []);
+    if (payload.imageMode !== imageMode) {
+      setImageMode(payload.imageMode);
+      onImageModeChange?.(payload.imageMode);
+    }
+    inputRef.current?.focus();
+  };
+
   const handleSend = () => {
     logger.log(`[COMPOSER-SM] handleSend canSend=${canSend} disabled=${disabled} hasText=${message.trim().length > 0} attachments=${attachments.length} imageMode=${imageMode}`);
     if (!canSend) return;
     triggerHaptic('impactMedium');
-    onSend(longPaste.compose(message), attachments.length > 0 ? attachments : undefined, imageMode);
+    const prepared: PreparedSend = {
+      rawText: message,
+      text: longPaste.compose(message),
+      attachments: attachments.length > 0 ? attachments : undefined,
+      imageMode,
+    };
+    if (normalizeSendUndoWindow(sendUndoWindowMs) > 0) {
+      setPendingSend(prepared);
+      sendUndoRef.current?.schedule(prepared, sendUndoWindowMs);
+    } else {
+      onSend(prepared.text, prepared.attachments, prepared.imageMode);
+    }
     // Clear the saved draft now. Sending the first message of a new chat replaces this composer with the new chat's own
     // composer before the save effect below can run, so without this the sent text would come back in the next new chat.
     useChatDrafts.getState().setDraft(draftKey, '');
     setMessage('');
+    improve.afterSend();
+    setInputMinHeight(MIN_COMPOSER_INPUT_HEIGHT);
     longPaste.clear();
     clearAttachments();
     inputRef.current?.focus();
@@ -390,41 +396,27 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     );
   }
 
-  // Inline Chat↔Audio toggle (empty slot → null).
   const pillIconsExpandedWidth = computePillIconsWidth();
   // Opens the full-screen editor with what is typed so far; Done writes it back, Cancel keeps it as it was.
   const expandComposer = async () => {
     const result = await requestCompose({ title: 'Write message', initial: message });
     if (result) setMessage(result.text);
   };
-  const actionButton = canSend ? (
-    <TouchableOpacity accessibilityLabel="Send"
-      accessibilityHint="Long press to switch between queueing and interrupting a reply that is still being written"
-      testID="send-button"
-      style={styles.circleButton}
-      onPress={handleSend}
-      onLongPress={() => toggleSendMode(appSettings.sendWhileBusy ?? 'queue', updateAppSettings)}
-    >
-      <Icon name="send" size={18} color={colors.background} />
-    </TouchableOpacity>
-  ) : isGenerating && onStop ? (
-    <TouchableOpacity accessibilityLabel="Stop"
-      testID="stop-button"
-      style={[styles.circleButton, styles.circleButtonStop]}
-      onPress={handleStop}
-    >
-      <Icon name="square" size={18} color={colors.background} />
-    </TouchableOpacity>
-  ) : (
-    <VoiceRecordButton
+  const actionButton = (
+    <ComposerActionButton
+      colors={colors}
+      canSend={canSend}
+      isGenerating={isGenerating}
+      disabled={disabled}
+      onSend={handleSend}
+      onStop={onStop ? handleStop : undefined}
+      onLongPressSend={() => toggleSendMode(appSettings.sendWhileBusy ?? 'queue', updateAppSettings)}
       isRecording={isRecording}
-      isAvailable={voiceAvailable}
+      voiceAvailable={voiceAvailable}
       isModelLoading={isModelLoading}
       isTranscribing={isTranscribing}
-      asSendButton
       partialResult={partialResult}
       error={error}
-      disabled={disabled}
       onStartRecording={startRecording}
       onStopRecording={stopRecording}
       onCancelRecording={cancelRecording}
@@ -434,7 +426,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   return (
     <View ref={dropTargetRef} style={styles.container}>
       {isDroppingFiles && <View pointerEvents="none" style={styles.dropHint}><Text style={styles.dropHintText}>Drop files to attach</Text></View>}
-      <LongPasteChip chars={longPaste.held.length} onRemove={longPaste.clear} />
+      {pendingSend && (
+        <View testID="send-undo-bar" accessibilityLiveRegion="polite" style={styles.sendUndoBar}>
+          <Text style={styles.sendUndoText}>Message waits {Math.max(1, Math.round(normalizeSendUndoWindow(sendUndoWindowMs) / 1000))} seconds before sending.</Text>
+          <TouchableOpacity testID="send-undo-button" accessibilityRole="button" accessibilityLabel="Undo send" onPress={handleUndoSend}>
+            <Text style={styles.sendUndoActionText}>Undo</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      <LongPasteChip chars={longPaste.held.length} onRemove={longPaste.clear} warning={longPaste.saveError} onRetry={() => { void longPaste.retrySave(); }} />
       <AttachmentPreview attachments={attachments} documentStates={documentStates} onRetry={retryAttachment} onRemove={removeAttachment} onImagePress={onImagePress} />
       <QueueRow
         queueCount={queueCount}
@@ -442,6 +442,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         onClearQueue={onClearQueue}
       />
       <SkillSuggestions message={message} onPick={setMessage} conversationId={conversationId} />
+      <ImproveComposer
+        improve={improve}
+        message={message}
+        conversationId={conversationId}
+        imageMode={imageMode === 'force'}
+        imageModelActive={!!appState?.activeImageModelId}
+        imageModelId={appState?.activeImageModelId ?? null}
+      />
       <View style={styles.mainRow}>
         <View style={styles.pill}>
           {isRecording ? (
@@ -452,9 +460,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               <TextInput
                 ref={inputRef}
                 testID="chat-input"
-                style={styles.pillInput}
+                style={[styles.pillInput, { minHeight: inputMinHeight }]}
                 value={message}
                 onChangeText={onType}
+                onContentSizeChange={(event) => setInputMinHeight(composerInputHeight(event.nativeEvent?.contentSize?.height ?? 0))}
                 placeholder={placeholder}
                 placeholderTextColor={colors.textMuted}
                 multiline
@@ -464,7 +473,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 returnKeyType="default"
                 onKeyPress={composerKeyHandler(() => canSend && handleSend())}
               />
-              {hasText && !disabled && <RewriteButton text={message} onResult={setMessage} colors={colors} />}
+              {/* Inside the pill, so showing or hiding this never moves the Send button. */}
+              {improve.showInline && <InlineImproveButton onPress={() => improve.openImprove()} />}
               {!disabled && (
                 <TouchableOpacity testID="composer-expand" accessibilityRole="button" accessibilityLabel="Open full-screen editor" onPress={expandComposer} style={styles.pillIconButton}>
                   <Icon name="maximize-2" size={18} color={colors.primary} />
@@ -487,7 +497,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         ) : actionButton}
       </View>
 
-      <ComposerOverlays attachPicker={attachPicker} quickSettings={quickSettings} supportsVision={supportsVision} imageMode={imageMode} imageModelLoaded={imageModelLoaded} supportsThinking={supportsThinking} supportsToolCalling={supportsToolCalling} enabledToolCount={enabledToolCount} promptsOpen={promptsOpen} alertState={alertState} onPhoto={handleVisionPress} onDocument={handlePickDocument} onImageModeToggle={handleImageModeToggle} onToolsPress={onToolsPress} onOpenPrompts={() => setPromptsOpen(true)} onClosePrompts={() => setPromptsOpen(false)} onInsertPrompt={(text) => setMessage((current) => insertSavedPrompt(current, text))} setAlertState={setAlertState} />
+      <ComposerOverlays attachPicker={attachPicker} quickSettings={quickSettings} supportsVision={supportsVision} imageMode={imageMode} imageModelLoaded={imageModelLoaded} supportsThinking={supportsThinking} supportsToolCalling={supportsToolCalling} enabledToolCount={enabledToolCount} promptsOpen={promptsOpen} alertState={alertState} canImprovePrompt={hasText && !disabled} onImprovePrompt={() => improve.openImprove()} onPhoto={handleVisionPress} onDocument={handlePickDocument} onImageModeToggle={handleImageModeToggle} onToolsPress={onToolsPress} onOpenPrompts={() => setPromptsOpen(true)} onClosePrompts={() => setPromptsOpen(false)} onInsertPrompt={(text) => setMessage((current) => insertSavedPrompt(current, text))} setAlertState={setAlertState} />
     </View>
   );
 };

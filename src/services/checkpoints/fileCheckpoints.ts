@@ -23,6 +23,8 @@ export interface FileCheckpoint {
   existed: boolean;
   /** Size of the saved text, in characters. */
   chars: number;
+  /** Hash of the text Atlantis wrote after this checkpoint, when known. Detects later external edits. */
+  expectedAfterHash?: string;
   conversationId?: string;
   projectId?: string;
 }
@@ -113,6 +115,18 @@ export async function saveFileCheckpoint(path: string, opts: SaveCheckpointOptio
 }
 
 /** Saved checkpoints, newest first, filtered by file, chat or project when given. */
+/** Records the text Atlantis wrote after a checkpoint, so a later restore can detect an outside edit. */
+export function markFileCheckpointApplied(id: string, writtenText: string): void {
+  const hash = checkpointContentHash(writtenText);
+  useFileCheckpoints.setState((state) => {
+    const path = state.entries.find((entry) => entry.id === id)?.path;
+    return {
+      entries: state.entries.map((entry) =>
+        entry.id === id || (path && entry.path === path) ? { ...entry, expectedAfterHash: hash } : entry),
+    };
+  });
+}
+
 export function listFileCheckpoints(filter: CheckpointFilter = {}): FileCheckpoint[] {
   return useFileCheckpoints.getState().entries.filter((e) =>
     (!filter.path || e.path === filter.path) &&
@@ -134,16 +148,35 @@ export async function checkpointText(id: string): Promise<string | null> {
   return RNFS.readFile(backupPath(id), 'utf8');
 }
 
+/** Small stable text hash used to notice an external edit before a restore. */
+export function checkpointContentHash(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `fnv1a-${hash.toString(16).padStart(8, '0')}-${text.length}`;
+}
+
 /**
  * Puts a file back to a saved checkpoint. The state before the restore is kept as a new checkpoint,
  * so the restore itself can be taken back. A checkpoint made before the file existed removes the file.
  * When a file exists now and a safety copy cannot be saved (the file is larger than the cap, cannot be
  * read, or belongs to a private, locked or deleted chat), the restore stops and the file is not touched.
+ * Pass `expectedCurrentHash` from the caller that made the last approved edit: if the file changed
+ * outside Atlantis since then, the restore stops and leaves the file untouched.
  */
-export async function restoreFileCheckpoint(id: string): Promise<string> {
+export async function restoreFileCheckpoint(id: string, options: { expectedCurrentHash?: string } = {}): Promise<string> {
   const entry = findCheckpoint(id);
   const text = await checkpointText(id);
   const currentExists = await RNFS.exists(entry.path);
+  const expectedHash = options.expectedCurrentHash ?? entry.expectedAfterHash;
+  if (expectedHash) {
+    const current = currentExists ? await RNFS.readFile(entry.path, 'utf8') : null;
+    if (current === null || checkpointContentHash(current) !== expectedHash) {
+      throw new Error(`Nothing was changed. ${entry.path} was edited outside Atlantis after the approved change. Review the diff before restoring.`);
+    }
+  }
   if (currentExists) {
     const safety = await saveFileCheckpoint(entry.path, {
       note: 'Before restore',

@@ -32,8 +32,13 @@ const packFilterTitle = (title: string, count?: number): string => (count === un
 
 const summaryText = (summary: BundledPackSummary): string => {
   const base = `${summary.total} skills in ${summary.packs} packs. ${summary.available} are available to browse`;
-  return summary.hidden ? `${base}; ${summary.hidden} share a name with a built-in skill, so the built-in skill is used.` : `${base}.`;
+  if (summary.hidden) return `${base}; ${summary.hidden} are not listed.`;
+  return `${base}. A pack skill that shares a name with a built-in skill uses its pack ID, such as bookkeeping/bank-reconciliation.`;
 };
+
+/** Skills in one pack that need their pack-qualified id because a built-in skill has the same plain name. */
+const sharedNameSkill = (group: BundledPackGroup | undefined): ParsedSkill | undefined =>
+  group?.skills.find((skill) => skill.name.includes('/'));
 
 const packSourceLine = (pack?: string, source?: string): string => {
   const parts: string[] = [];
@@ -182,9 +187,9 @@ export function BundledPacksSection({ skills, colors, retentionLimit, onAdd, onA
                 <Button title={`Add all ${selectedGroup.skills.length} skills from ${selectedGroup.title}`} variant="outline"
                   onPress={() => confirmAddAll(selectedGroup)} testID={`skill-pack-add-all-${selectedGroup.id}`} />
               ) : null}
-              {packId !== 'all' && selectedGroup && selectedGroup.hidden > 0 ? (
-                <Text style={[styles.meta, { color: colors.textMuted }]} testID="skill-pack-hidden-note">
-                  {`${selectedGroup.hidden} pack skill${selectedGroup.hidden === 1 ? '' : 's'} share a name with a built-in skill, so the built-in skill is used.`}
+              {packId !== 'all' && sharedNameSkill(selectedGroup) ? (
+                <Text style={[styles.meta, { color: colors.textMuted }]} testID="skill-pack-qualified-note">
+                  {`This pack's /${sharedNameSkill(selectedGroup)!.name.split('/')[1]} skill shares a name with a built-in skill, so it is listed as /${sharedNameSkill(selectedGroup)!.name}.`}
                 </Text>
               ) : null}
               <Text style={[styles.meta, { color: colors.textMuted }]} testID="skill-pack-count">

@@ -6,6 +6,7 @@
  * Otherwise it offers what can open beside, and next to a chat it also shows that chat's project documents and artifacts.
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { keepPress } from '../utils/pressGuard';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { NavigationContext, NavigationRouteContext, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
@@ -249,7 +250,7 @@ export const OpenBesideButton: React.FC = () => {
       </TouchableOpacity>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={[styles.scrim, { backgroundColor: colors.overlay }]} onPress={() => setOpen(false)} accessibilityLabel="Close" accessibilityRole="button">
-          <Pressable style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => undefined}>
+          <Pressable style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={keepPress}>
             <BesideChoices host={host} onPicked={() => setOpen(false)} />
           </Pressable>
         </Pressable>

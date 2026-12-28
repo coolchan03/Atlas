@@ -29,16 +29,22 @@ export interface WorkflowPrerequisite {
 
 export interface GuidedWorkflow {
   id: GuidedWorkflowId;
+  /** Short title for the starter row. */
   title: string;
+  /** One short line under the title. */
+  preview: string;
   goal: string;
+  /** The expanded detail shown before work starts: what it uses and what it needs. */
   detail: string;
+  /** Feather icon name for the row. */
+  icon: string;
   /** Tool ids the workflow uses. */
   tools: string[];
   steps: string[];
   /** A ready-to-send first message; the person can edit it. */
   starter: string;
   prerequisites: WorkflowPrerequisite[];
-  /** Permission scopes the workflow can ask for, for the label on the start card. */
+  /** Permission scopes the workflow can ask for, shown before execution. */
   scopes: PermissionScope[];
 }
 
@@ -51,12 +57,16 @@ const needsTwoAgents: WorkflowPrerequisite = {
   ok: (state) => (state.agents ?? 0) >= 2,
 };
 
+export const GUIDED_WORKFLOW_IDS: GuidedWorkflowId[] = ['research', 'coding', 'documents', 'agent-team', 'bank-statement'];
+
 export const GUIDED_WORKFLOWS: GuidedWorkflow[] = [
   {
     id: 'research',
-    title: 'Research a question with sources',
+    title: 'Research',
+    preview: 'Answer with sources',
     goal: 'Get an answer that names where each fact came from.',
-    detail: 'Searches the web, reads the pages and compares them. Quick research is clearly marked as bounded; deep research reads more sources and lists them.',
+    detail: 'Searches the web and reads the pages. Browsing must be on. Each main point cites the source it came from.',
+    icon: 'search',
     tools: ['web_search', 'read_url', 'deep_research'],
     steps: ['Start this chat; web search, read link and deep research are added for this chat.', 'Ask one clear question.', 'Open the cited pages to check key claims.'],
     starter: 'Research this question and cite your sources for each main point: ',
@@ -65,9 +75,11 @@ export const GUIDED_WORKFLOWS: GuidedWorkflow[] = [
   },
   {
     id: 'coding',
-    title: 'Make a small code change and test it',
+    title: 'Code change',
+    preview: 'Edit and run tests',
     goal: 'Change a project file and see the checks pass or fail with the real output.',
-    detail: 'Uses the Coder tools: plan, search, edit, run checks. Each command that runs on your computer asks first.',
+    detail: 'Uses the Coder tools to plan, search and edit files in the project folder, then runs the project test command. Commands ask before they run.',
+    icon: 'code',
     tools: ['coding_task', 'run_code', 'run_checks'],
     steps: ['Start this chat; the Coder tools are added for this chat, or use the Coder agent.', 'Describe one small change and the expected result.', 'Read the changed files and the test output.'],
     starter: 'Make this small change and run the checks: ',
@@ -76,9 +88,11 @@ export const GUIDED_WORKFLOWS: GuidedWorkflow[] = [
   },
   {
     id: 'documents',
-    title: 'Work on a project document',
+    title: 'Document',
+    preview: 'Create or revise a file',
     goal: 'Read, edit or create a document in a project and keep earlier versions.',
-    detail: 'Uses the project knowledge base and the document tools. The document stays in the project so later chats can find it.',
+    detail: 'Uses project documents and the knowledge base. You pick the document; earlier versions stay in the project.',
+    icon: 'file-text',
     tools: ['manage_document'],
     steps: ['Open a project and add or pick a document.', 'Ask for the change in plain words.', 'Check the preview or diff before you keep it.'],
     starter: 'Edit this project document and show me what changed: ',
@@ -87,9 +101,11 @@ export const GUIDED_WORKFLOWS: GuidedWorkflow[] = [
   },
   {
     id: 'agent-team',
-    title: 'Run a small agent team',
+    title: 'Agent team',
+    preview: 'Draft and review together',
     goal: 'Split one task between an author and a reviewer, or parallel workers, and get one checked result.',
-    detail: 'Members get their own prompts, tools and limits. Each step is saved, so an interrupted run can resume without repeating finished actions.',
+    detail: 'Splits one task between an author and a reviewer, or parallel workers. Each member has its own prompt, tools, model and limits. Needs two agents.',
+    icon: 'users',
     tools: [],
     steps: ['Open Agents and pick a team preset.', 'Write one task with a clear finish line.', 'Review the final deliverable and the open findings.'],
     starter: 'Plan and produce this, then review it before you finish: ',
@@ -98,9 +114,11 @@ export const GUIDED_WORKFLOWS: GuidedWorkflow[] = [
   },
   {
     id: 'bank-statement',
-    title: 'Turn a bank statement into a table',
+    title: 'Bank statement',
+    preview: 'Check the totals in a table',
     goal: 'Convert statement text into rows and check the totals against the source.',
-    detail: 'The conversion helper reads statement text, not bank PDF pictures. A PDF that is a scan needs OCR first; statements balance only when the source totals match.',
+    detail: 'Reads statement text, not bank PDF pictures. A PDF that is a scan needs OCR first; statements balance only when the source totals match.',
+    icon: 'grid',
     tools: ['statement_to_csv', 'manage_document'],
     steps: ['Paste the statement text or attach a text-readable file.', 'Ask for the table and the closing balance check.', 'Review flagged or unmatched rows before using them.'],
     starter: 'Convert this bank statement to rows and check the totals: ',
@@ -108,6 +126,11 @@ export const GUIDED_WORKFLOWS: GuidedWorkflow[] = [
     scopes: ['read', 'modify', 'finance'],
   },
 ];
+
+/** True for a saved starter id that still exists. */
+export function isGuidedWorkflowId(value: unknown): value is GuidedWorkflowId {
+  return typeof value === 'string' && (GUIDED_WORKFLOW_IDS as string[]).includes(value);
+}
 
 /** The prerequisite labels that are not met right now. Empty means the workflow can start. */
 export function missingPrerequisites(workflow: GuidedWorkflow, state: GuidedWorkflowState): string[] {
@@ -132,3 +155,43 @@ export function workflowChatParams(workflow: GuidedWorkflow): { starter: string;
 }
 
 export const workflowById = (id: GuidedWorkflowId): GuidedWorkflow => GUIDED_WORKFLOWS.find((w) => w.id === id)!;
+
+/** Templates whose title, preview, detail or goal contains the search words. An empty search shows all. */
+export function filterGuidedWorkflows(query: string, workflows: readonly GuidedWorkflow[] = GUIDED_WORKFLOWS): GuidedWorkflow[] {
+  const words = query.trim().toLowerCase();
+  if (!words) return [...workflows];
+  return workflows.filter((workflow) =>
+    [workflow.title, workflow.preview, workflow.detail, workflow.goal].some((text) => text.toLowerCase().includes(words)));
+}
+
+export interface StarterSection {
+  id: 'recent' | 'favorites' | 'all' | 'results';
+  title: string;
+  items: GuidedWorkflow[];
+}
+
+/**
+ * The sections shown in "See all": recent starters first, then favorites, then every template. A search shows one
+ * results list instead. Saved ids that no longer exist are skipped, so stale preferences never break the list.
+ */
+export function buildStarterSections(
+  favorites: readonly GuidedWorkflowId[],
+  recents: readonly GuidedWorkflowId[],
+  query = '',
+): StarterSection[] {
+  if (query.trim()) return [{ id: 'results', title: 'Results', items: filterGuidedWorkflows(query) }];
+  const sections: StarterSection[] = [];
+  const seenRecent = new Set<GuidedWorkflowId>();
+  const recentItems: GuidedWorkflow[] = [];
+  for (const id of recents) {
+    const workflow = GUIDED_WORKFLOWS.find((item) => item.id === id);
+    if (!workflow || seenRecent.has(id)) continue;
+    seenRecent.add(id);
+    recentItems.push(workflow);
+  }
+  if (recentItems.length > 0) sections.push({ id: 'recent', title: 'Recent', items: recentItems });
+  const favoriteItems = GUIDED_WORKFLOWS.filter((workflow) => favorites.includes(workflow.id));
+  if (favoriteItems.length > 0) sections.push({ id: 'favorites', title: 'Favorites', items: favoriteItems });
+  sections.push({ id: 'all', title: 'All templates', items: [...GUIDED_WORKFLOWS] });
+  return sections;
+}

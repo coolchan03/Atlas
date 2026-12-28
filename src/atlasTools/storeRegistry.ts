@@ -17,6 +17,7 @@ const STORES: Record<string, () => any> = {
   'atlas-contacts': () => require('../crm/contactStore').useContacts,
   'atlas-jobs': () => require('../jobs/jobStore').useJobs,
   'atlas-job-preferences': () => require('../jobs/jobPreferences').useJobPreferences,
+  'atlas-job-assistant': () => require('../jobs/assistant/assistantStore').useJobAssistant,
   'atlas-work-plans': () => require('../plans/workPlan').usePlanStore,
   'atlas-practice': () => require('../practice/practiceStore').usePractice,
   'atlas-outreach': () => require('../outreach/outreachStore').useOutreach,
@@ -91,6 +92,9 @@ const STORES: Record<string, () => any> = {
   'atlas-hidden-tools': () => require('../toolsLibrary/hiddenTools').useHiddenTools,
   'atlas-skill-programs': () => require('../skills/programChecks').useProgramChecks,
   'atlas-acceptance-receipts': () => require('../acceptance/store').useAcceptanceStore,
+  'atlas-book-turns': () => require('../book/bookTurns').useBookTurns,
+  'atlas-book-checklist-reports': () => require('../book/writingChecklist').useChecklistReports,
+  'atlas-message-bookmarks': () => require('../chatTools/bookmarkStore').useMessageBookmarks,
 };
 
 /** Loads the given stores from storage again (unknown keys and missing stores are skipped). */

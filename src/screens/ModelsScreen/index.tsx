@@ -8,7 +8,7 @@ import { useFocusEffect, useNavigation, useRoute, RouteProp } from '@react-navig
 import { MainTabParamList } from '../../navigation/types';
 import Icon from 'react-native-vector-icons/Feather';
 import { AttachStep } from 'react-native-spotlight-tour';
-import { CustomAlert, hideAlert } from '../../components/CustomAlert';
+import { CustomAlert, hideAlert, showAlert } from '../../components/CustomAlert';
 import { RECOMMENDED_MODELS, SPACING } from '../../constants';
 import { useTheme, useThemedStyles } from '../../theme';
 import { useModelsScreen } from './useModelsScreen';
@@ -21,6 +21,7 @@ import { TranscriptionModelsTab } from './TranscriptionModelsTab';
 import { useSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { useShellNav } from '../../design/useShellNav';
 import { tabTopEdges } from '../../phone/tabTopEdges';
+import { PendingBrowserImports } from '../../components/models/PendingBrowserImports';
 const uiStyles = StyleSheet.create({
   downloadManagerRow: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', marginRight: SPACING.sm },
   myModelsTitle: { marginLeft: 6, fontWeight: '400' },
@@ -82,6 +83,7 @@ export const ModelsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={tabTopEdges(shell.kind)} testID="models-screen">
       <OfflineNote what="downloading models" />
+      <PendingBrowserImports onImported={(message) => vm.setAlertState(showAlert('Imported', message))} />
       {/* Collapse header/import/tabs when showing model detail - detail has its own header.
            Use height:0 + overflow:hidden instead of unmounting so AttachStep components
            stay registered with the SpotlightTourProvider (prevents broken spotlight overlays). */}

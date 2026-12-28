@@ -89,6 +89,19 @@ jobs:
           path: android/app/build/reports/tests/
           if-no-files-found: ignore
           retention-days: 3
+      - name: Collect evidence even on failure
+        if: always()
+        env:
+          EVIDENCE_OUTCOME: ${{ job.status }}
+          EVIDENCE_TEST_COMMAND: android gradle unit tests
+        run: node scripts/ci/collect-evidence.cjs --dir ci-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-evidence-${{ github.run_attempt }}
+          path: ci-evidence
+          retention-days: 14
+          if-no-files-found: warn
 
   # Run by hand (tick "clean_artifacts"): deletes saved build files (old APK copies) older than a day.
   # Published APKs stay on their release pages; only the Actions copies go.

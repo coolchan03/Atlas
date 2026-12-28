@@ -143,3 +143,5 @@ describe('mail settings handlers in the Windows extras', () => {
     await expect(call('mail:save', { address: 'me@example.com', imapHost: 'imap.gmail.com', smtpHost: 'smtp.gmail.com' })).rejects.toThrow(/app password/);
   });
 });
+
+export {};

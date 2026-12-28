@@ -16,6 +16,7 @@ import { Alert } from 'react-native';
 import { useAppStore } from '../../../src/stores/appStore';
 import { useChatStore } from '../../../src/stores/chatStore';
 import { useProjectStore } from '../../../src/stores/projectStore';
+import { useAgentStore } from '../../../src/stores/agentStore';
 import { useChatPrefs } from '../../../src/atlasTools/chatPrefs';
 import { resetStores } from '../../utils/testHelpers';
 import {
@@ -53,10 +54,12 @@ jest.mock('../../../src/components/AnimatedEntry', () => ({
 }));
 
 jest.mock('../../../src/components/AnimatedListItem', () => ({
-  AnimatedListItem: ({ children, onPress, style, testID }: any) => {
+  AnimatedListItem: ({ children, onPress, style, testID, accessibilityLabel, accessibilityRole, accessibilityState, accessibilityHint, disabled }: any) => {
     const { TouchableOpacity } = require('react-native');
     return (
-      <TouchableOpacity style={style} onPress={onPress} testID={testID}>
+      <TouchableOpacity style={style} onPress={onPress} testID={testID} disabled={disabled}
+        accessibilityLabel={accessibilityLabel} accessibilityRole={accessibilityRole ?? 'button'}
+        accessibilityState={accessibilityState} accessibilityHint={accessibilityHint}>
         {children}
       </TouchableOpacity>
     );
@@ -164,17 +167,27 @@ describe('ChatsListScreen', () => {
       expect(getByText('Chats')).toBeTruthy();
     });
 
-    it('renders the floating New chat button and a header New chat action', () => {
-      const { getByTestId, getAllByLabelText, queryByText } = render(<ChatsListScreen />);
+    it('renders one floating New chat button on a populated list plus the header action', () => {
+      useChatStore.setState({ conversations: [createConversation({ title: 'First chat' })] });
+      const { getByTestId, queryByTestId, getAllByLabelText, queryByText } = render(<ChatsListScreen />);
       const fab = getByTestId('new-chat-fab');
       const flat = require('react-native').StyleSheet.flatten(fab.props.style);
-      expect(fab).toBeTruthy();
       expect(flat.position).toBe('relative');
       expect(flat.width).toBe(56);
       expect(flat.height).toBe(56);
+      expect(queryByTestId('empty-new-chat')).toBeNull();
       expect(getByTestId('chats-new-chat-header')).toBeTruthy();
+      // One body action (the FAB) and one header action, both named "New chat".
       expect(getAllByLabelText('New chat').length).toBe(2);
       expect(queryByText('New')).toBeNull();
+    });
+
+    it('shows one inline New chat action on an empty list and no floating button', () => {
+      const { getByTestId, queryByTestId, getAllByLabelText } = render(<ChatsListScreen />);
+      expect(getByTestId('empty-new-chat')).toBeTruthy();
+      expect(queryByTestId('new-chat-fab')).toBeNull();
+      expect(getByTestId('chats-new-chat-header')).toBeTruthy();
+      expect(getAllByLabelText('New chat').length).toBe(2);
     });
 
     it('keeps the header New chat action in empty, populated and search states, and opens the model picker without models', () => {
@@ -198,12 +211,13 @@ describe('ChatsListScreen', () => {
       expect(view.getByTestId('new-chat-fab')).toBeTruthy();
       fireEvent(view.getByTestId('conversation-item-0'), 'longPress');
       expect(view.queryByTestId('new-chat-fab')).toBeNull();
+      expect(view.queryByTestId('empty-new-chat')).toBeNull();
     });
 
     it('enables New when downloadable models exist but none are loaded', () => {
       useAppStore.setState({ downloadedModels: [createDownloadedModel()], activeModelId: null, downloadedImageModels: [], activeImageModelId: null });
       const { getByText, getByTestId } = render(<ChatsListScreen />);
-      fireEvent.press(getByTestId('new-chat-fab'));
+      fireEvent.press(getByTestId('empty-new-chat'));
       expect(getByText('Select Model')).toBeTruthy();
     });
   });
@@ -241,7 +255,7 @@ describe('ChatsListScreen', () => {
     it('shows New button flow when only image models are available', () => {
       useAppStore.setState({ downloadedModels: [], activeModelId: null, downloadedImageModels: [createONNXImageModel()], activeImageModelId: null });
       const { getByText, getByTestId } = render(<ChatsListScreen />);
-      fireEvent.press(getByTestId('new-chat-fab'));
+      fireEvent.press(getByTestId('empty-new-chat'));
       expect(getByText('Select Model')).toBeTruthy();
     });
 
@@ -255,9 +269,12 @@ describe('ChatsListScreen', () => {
       expect(getByText('New Chat')).toBeTruthy();
     });
 
-    it('does not show "New Chat" empty-state button when no models', () => {
-      const { queryByText } = render(<ChatsListScreen />);
-      expect(queryByText('New Chat')).toBeNull();
+    it('keeps the inline New Chat button without models and opens the model picker', () => {
+      const { getByText, getByTestId, queryByTestId } = render(<ChatsListScreen />);
+      expect(getByText('New Chat')).toBeTruthy();
+      expect(queryByTestId('new-chat-fab')).toBeNull();
+      fireEvent.press(getByTestId('empty-new-chat'));
+      expect(getByText('Select Model')).toBeTruthy();
     });
   });
 
@@ -406,7 +423,7 @@ describe('ChatsListScreen', () => {
       jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
       const { getByTestId } = render(<ChatsListScreen />);
       const alertSpy = jest.spyOn(require('react-native').Alert, 'alert');
-      fireEvent.press(getByTestId('new-chat-fab'));
+      fireEvent.press(getByTestId('empty-new-chat'));
 
       expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
       expect(alertSpy).not.toHaveBeenCalled(); // No Regular/Private startup dialog.
@@ -415,9 +432,19 @@ describe('ChatsListScreen', () => {
 
     it('does not navigate when New is pressed and no models downloaded', () => {
       const { getByTestId } = render(<ChatsListScreen />);
-      fireEvent.press(getByTestId('new-chat-fab'));
+      fireEvent.press(getByTestId('empty-new-chat'));
 
       expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('starts a fresh chat from the empty action and clears the active agent', () => {
+      const model = createDownloadedModel();
+      useAppStore.setState({ downloadedModels: [model], activeModelId: model.id });
+      useAgentStore.setState({ activeAgentId: 'phone-assistant' });
+      const { getByTestId } = render(<ChatsListScreen />);
+      fireEvent.press(getByTestId('empty-new-chat'));
+      expect(useAgentStore.getState().activeAgentId).toBeNull();
+      expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
     });
   });
 
@@ -550,6 +577,62 @@ describe('ChatsListScreen', () => {
       expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
       fireEvent.press(getByLabelText('New private chat (not saved)'));
       expect(mockNavigate).toHaveBeenCalledWith('Chat', { privateChat: true });
+    });
+  });
+
+  describe('empty search, empty archive and desktop shell', () => {
+    afterEach(() => { delete (globalThis as any).atlasHost; });
+
+    it('shows Clear search when a filter empties the list and restores every chat on press', () => {
+      const model = createDownloadedModel();
+      useAppStore.setState({ downloadedModels: [model], activeModelId: model.id });
+      useChatStore.setState({ conversations: [createConversation({ title: 'Plain question' })] });
+      const view = render(<ChatsListScreen />);
+      fireEvent.press(view.getByLabelText('Search chats'));
+      fireEvent.press(view.getByTestId('chat-filter-documents'));
+      expect(view.getByText('No matching chats')).toBeTruthy();
+      expect(view.queryByTestId('new-chat-fab')).toBeNull();
+      expect(view.queryByTestId('empty-new-chat')).toBeNull();
+      fireEvent.press(view.getByTestId('clear-chat-search'));
+      expect(view.getByText('Plain question')).toBeTruthy();
+      expect(view.getByTestId('new-chat-fab')).toBeTruthy();
+    });
+
+    it('clears a typed search that matches nothing and keeps the search box ready', async () => {
+      useChatStore.setState({ conversations: [createConversation({ title: 'Plain question' })] });
+      const view = render(<ChatsListScreen />);
+      fireEvent.press(view.getByLabelText('Search chats'));
+      const input = view.getByTestId('search-chats-input');
+      expect(input.props.autoFocus).toBe(true);
+      fireEvent.changeText(input, 'zzzz-no-match');
+      expect(await view.findByTestId('clear-chat-search')).toBeTruthy();
+      expect(view.getByText('No matching chats')).toBeTruthy();
+      fireEvent.press(view.getByTestId('clear-chat-search'));
+      expect(view.getByTestId('search-chats-input').props.value).toBe('');
+      expect(view.getByText('Plain question')).toBeTruthy();
+      expect(view.queryByTestId('clear-chat-search')).toBeNull();
+    });
+
+    it('shows Return to chats on an empty archive and returns to current chats on press', () => {
+      useChatStore.setState({ conversations: [createConversation({ title: 'Plain question' })] });
+      const view = render(<ChatsListScreen />);
+      fireEvent.press(view.getByLabelText('Show archived chats'));
+      expect(view.getByText('No archived chats')).toBeTruthy();
+      expect(view.queryByTestId('new-chat-fab')).toBeNull();
+      expect(view.queryByTestId('empty-new-chat')).toBeNull();
+      fireEvent.press(view.getByTestId('return-to-chats'));
+      expect(view.getByText('Plain question')).toBeTruthy();
+      expect(view.getByLabelText('Show archived chats')).toBeTruthy();
+    });
+
+    it('hides the floating New chat button and keeps the header action on the desktop shell', () => {
+      (globalThis as any).atlasHost = {};
+      useChatStore.setState({ conversations: [createConversation({ title: 'Desktop chat' })] });
+      const view = render(<ChatsListScreen />);
+      expect(view.getByTestId('chats-new-chat-header')).toBeTruthy();
+      expect(view.queryByTestId('new-chat-fab')).toBeNull();
+      expect(view.queryByTestId('empty-new-chat')).toBeNull();
+      expect(view.getByText('Desktop chat')).toBeTruthy();
     });
   });
 

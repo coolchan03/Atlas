@@ -82,4 +82,29 @@ describe('desktop shell window layout wiring (H02)', () => {
     fireEvent.press(sheet.getByTestId('layout-dock-right'));
     expect(useDesktopLayout.getState().inspectorDock).toBe('right');
   });
+
+  it('resets the workspace layout but keeps open tabs and saved layouts', () => {
+    asWindows();
+    useDesktopLayout.setState({
+      sidebarWidth: 400, inspectorWidth: 500, inspectorDock: 'left', splitWidth: 800,
+      split: { kind: 'widget', id: 'w1' }, assistantFor: 'widget:w1',
+      tabs: [{ kind: 'chat', id: 'c1' }], activeTabKey: 'chat:c1', layouts: [],
+    });
+    useShellPrefs.setState({ sidebarCollapsed: true, inspectorOpen: true });
+    useLayoutsSheetOpen.setState({ open: true });
+    const sheet = render(<LayoutsSheet />);
+    fireEvent.press(sheet.getByTestId('layout-reset'));
+    const state = useDesktopLayout.getState();
+    expect(state.sidebarWidth).toBe(240);
+    expect(state.inspectorWidth).toBe(300);
+    expect(state.inspectorDock).toBe('right');
+    expect(state.splitWidth).toBe(520);
+    expect(state.split).toBeNull();
+    expect(state.assistantFor).toBeNull();
+    expect(state.tabs).toEqual([{ kind: 'chat', id: 'c1' }]);
+    expect(state.activeTabKey).toBe('chat:c1');
+    expect(useShellPrefs.getState().sidebarCollapsed).toBe(false);
+    expect(useShellPrefs.getState().inspectorOpen).toBe(false);
+    expect(useLayoutsSheetOpen.getState().open).toBe(false);
+  });
 });

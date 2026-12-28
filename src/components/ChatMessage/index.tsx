@@ -11,6 +11,8 @@ import { Alert, View, Text, TouchableOpacity, Clipboard, StyleSheet } from 'reac
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useTheme, useThemedStyles } from '../../theme';
 import { useUiModeStore, useAccordionExpanded, useAppStore, useChatStore } from '../../stores';
+import { useAgentStore } from '../../stores/agentStore';
+import { senderLabelFor } from '../../chats/messageGroups';
 import { callHook, HOOKS } from '../../bootstrap/hookRegistry';
 import Icon from 'react-native-vector-icons/Feather';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../CustomAlert';
@@ -43,6 +45,8 @@ import { RoleStatusCard } from '../../roles/RoleStatusCard';
 import { ROLE_TOOL_IDS } from '../../roles/roleTools';
 import { SPACING } from '../../constants';
 import { ShellyArt, type ShellyVariant } from '../../assistant/ShellyArt';
+import { copyInFormat } from '../../chatTools/conversationUtilities';
+import { useMessageBookmarks } from '../../chatTools/bookmarkStore';
 
 /** The "Ask a stronger model" action shows only when a computer or cloud model is set up. */
 const hasRemoteServer = (): boolean => { try { return require('../../stores').useRemoteServerStore.getState().servers.length > 0; } catch { return false; } };
@@ -222,20 +226,31 @@ type MetaRowProps = {
   metaExtra?: React.ReactNode;
 };
 
-const MessageMetaRow: React.FC<MetaRowProps> = ({ message, styles, isStreaming, showActions, showGenerationDetails, onMenuOpen, metaExtra }) => (
-  <View style={styles.metaRow}>
-    <Text style={styles.timestamp}>{formatTime(message.timestamp)}</Text>
-    {showGenerationDetails && message.generationTimeMs != null && message.role === 'assistant' && (
-      <Text style={styles.generationTime}>{formatDuration(message.generationTimeMs)}</Text>
-    )}
-    {metaExtra}
-    {showActions && !isStreaming && (
-      <TouchableOpacity style={styles.actionHint} onPress={onMenuOpen}>
-        <Text style={styles.actionHintText}>•••</Text>
-      </TouchableOpacity>
-    )}
-  </View>
-);
+/** Row under one message: generation time when details are on, the speak control, and ONE overflow menu button. The sender and time live in the group header, once per group. */
+const MessageMetaRow: React.FC<MetaRowProps> = ({ message, styles, isStreaming, showActions, showGenerationDetails, onMenuOpen, metaExtra }) => {
+  const generationTime = showGenerationDetails && message.generationTimeMs != null && message.role === 'assistant';
+  if (!generationTime && !metaExtra && !(showActions && !isStreaming)) return null;
+  return (
+    <View style={styles.metaRow}>
+      {generationTime && (
+        <Text style={styles.generationTime}>{formatDuration(message.generationTimeMs!)}</Text>
+      )}
+      {metaExtra}
+      {showActions && !isStreaming && (
+        <TouchableOpacity
+          style={styles.actionHint}
+          onPress={onMenuOpen}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Message actions"
+          testID={`message-actions-${message.id}`}
+        >
+          <Text style={styles.actionHintText}>•••</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+};
 
 const ToolCallWithThinking: React.FC<{
   message: Message; showThinking: boolean; onToggle: () => void; styles: any; colors: any;
@@ -301,6 +316,16 @@ interface MessageBubbleProps {
   /** The message's time, shown inside the bubble in a messaging-app look. */
   time?: string;
   timeStyle?: object;
+  /** First message of a same-sender group: the sender and time render once here. */
+  groupStart: boolean;
+  /** Last message of a same-sender group. */
+  groupEnd: boolean;
+  /** Sender shown in the group header (You or the assistant's name). */
+  senderLabel: string;
+  /** Show the group header above the bubble (default chat layouts). */
+  showGroupHeader: boolean;
+  /** Hide the time while the reply is still arriving. */
+  showGroupTime: boolean;
 }
 
 /** The bubble's styles: Clean = plain-text replies and a rounded bubble for your own message; Bubbles = every message boxed. */
@@ -316,18 +341,30 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   message, styles, colors, isUser, isStreaming, hasAttachments, bubbleStyle,
   parsedContent, showThinking, showActions, showGenerationDetails, metaExtra,
   onImagePress, onToggleThinking, onLongPress, onMenuOpen, clean, label, lessonsUsed, sources, time, timeStyle,
+  groupStart, groupEnd, senderLabel, showGroupHeader, showGroupTime,
 }) => (
   <TouchableOpacity
     testID={isUser ? 'user-message' : 'assistant-message'}
     style={[
       styles.container,
       clean ? styles.cleanContainer : undefined,
+      groupStart ? styles.groupStart : undefined,
+      groupEnd ? styles.groupEnd : undefined,
       isUser ? styles.userContainer : styles.assistantContainer,
     ]}
     activeOpacity={0.8}
     onLongPress={onLongPress}
     delayLongPress={300}
   >
+    {showGroupHeader && (
+      <View style={styles.groupHeader} testID={`message-group-header-${message.id}`}>
+        <Text style={styles.groupSender} testID="message-sender">{senderLabel}</Text>
+        {showGroupTime && <>
+          <Text style={styles.groupDot}>·</Text>
+          <Text style={styles.groupTime} testID="message-time">{formatTime(message.timestamp)}</Text>
+        </>}
+      </View>
+    )}
     <View style={bubbleStyle}>
       {!!label && <Text style={styles.lookLabel}>{label}</Text>}
       {hasAttachments && (
@@ -386,11 +423,11 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   </TouchableOpacity>
 );
 
-/** A small Shelly pose beside an assistant reply; the reply itself already says who is speaking. */
-const ReplyAvatar: React.FC<{ variant: ShellyVariant; children: React.ReactNode }> = ({ variant, children }) => (
+/** A small Shelly pose beside the first reply of a group; the reply itself already says who is speaking. */
+const ReplyAvatar: React.FC<{ variant: ShellyVariant; showArt?: boolean; children: React.ReactNode }> = ({ variant, showArt = true, children }) => (
   <View style={replyStyles.row}>
     <View style={replyStyles.avatar}>
-      <ShellyArt size={22} variant={variant} testID="shelly-reply-art" decorative />
+      {showArt ? <ShellyArt size={22} variant={variant} testID="shelly-reply-art" decorative /> : null}
     </View>
     <View style={replyStyles.body}>{children}</View>
   </View>
@@ -409,6 +446,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   onImagePress,
   onCopy,
   onRetry,
+  onContinue,
+  onRetryAnotherModel,
   onRewind,
   onEdit,
   onCheckAnswer,
@@ -426,6 +465,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   animateEntry = false,
   metaExtra,
   shellyVariant = 'mascot',
+  groupStart = true,
+  groupEnd = true,
 }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -455,6 +496,9 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
 
   const isUser = message.role === 'user';
   const hasAttachments = Boolean(message.attachments?.length);
+  const agentId = useChatStore((s) => (conversationId ? s.conversations.find((c) => c.id === conversationId)?.agentId ?? null : null));
+  const assistantName = useAgentStore((s) => (agentId ? s.getAgent(agentId)?.name : undefined));
+  const senderLabel = senderLabelFor(message.role, assistantName);
   // Tablet/unfolded column: shorter user bubbles, more room for long answers and code.
   const { isWide } = useWideLayout();
   const layout = useAppStore((s) => s.settings.appearance?.chatLayout ?? 'clean');
@@ -470,9 +514,23 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     setShowActionMenu(false);
     setAlertState(showAlert('Copied', 'Message copied to clipboard'));
   };
+  const handleCopyFormat = (format: 'plain' | 'html') => {
+    Clipboard.setString(copyInFormat(displayContent, format));
+    triggerHaptic('selection');
+    setShowActionMenu(false);
+    setAlertState(showAlert('Copied', format === 'plain' ? 'Message copied as plain text' : 'Message copied as HTML'));
+  };
 
   const handleRetry = () => {
     onRetry?.(message);
+    setShowActionMenu(false);
+  };
+  const handleContinue = () => {
+    onContinue?.(message);
+    setShowActionMenu(false);
+  };
+  const handleRetryAnotherModel = () => {
+    onRetryAnotherModel?.(message);
     setShowActionMenu(false);
   };
 
@@ -481,6 +539,13 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     onDelete?.(message);
   };
   const pinned = usePins((st) => st.pins.some((p) => p.id === message.id));
+  const bookmarkConversationId = conversationId ?? useChatStore.getState().activeConversationId ?? '';
+  const bookmarked = useMessageBookmarks((st) => st.bookmarks.some((b) => b.conversationId === bookmarkConversationId && b.messageId === message.id));
+  const handleBookmark = () => {
+    const added = useMessageBookmarks.getState().toggle({ conversationId: bookmarkConversationId, messageId: message.id, label: displayContent.slice(0, 80), at: Date.now() });
+    setShowActionMenu(false);
+    setAlertState(showAlert(added ? 'Bookmarked' : 'Bookmark removed', added ? 'Find it in the bookmarks list.' : 'The bookmark was removed.'));
+  };
   const handlePin = () => {
     setShowActionMenu(false);
     if (pinned) { usePins.getState().remove(message.id); return; }
@@ -598,11 +663,16 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   const bubble = (
     <MessageBubble
       clean={clean}
-      label={look?.label ? `${look.label} · ${messageTime(message.timestamp)}` : undefined}
+      label={look?.label && groupStart ? `${look.label} · ${messageTime(message.timestamp)}` : undefined}
       lessonsUsed={!isUser && showLessons ? message.generationMeta?.lessonsUsed : undefined}
       sources={cited ? sources : undefined}
-      time={look && !look.label ? messageTime(message.timestamp) : undefined}
+      time={look && !look.label && groupStart ? messageTime(message.timestamp) : undefined}
       timeStyle={timeStyle}
+      groupStart={groupStart}
+      groupEnd={groupEnd}
+      senderLabel={senderLabel}
+      showGroupHeader={!look && groupStart}
+      showGroupTime={!isStreaming && !message.isThinking}
       message={message}
       styles={lookStyles}
       colors={colors}
@@ -621,7 +691,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
       onMenuOpen={() => setShowActionMenu(true)}
     />
   );
-  const messageBody = isUser ? bubble : <ReplyAvatar variant={shellyVariant}>{bubble}</ReplyAvatar>;
+  const messageBody = isUser ? bubble : <ReplyAvatar variant={shellyVariant} showArt={groupStart}>{bubble}</ReplyAvatar>;
 
   return (
     <>
@@ -635,6 +705,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         isUser={isUser}
         canEdit={!!onEdit}
         canRetry={!!onRetry}
+        canContinue={!!onContinue && !isStreaming && !isUser && !!displayContent.trim()}
         canRewind={!!onRewind}
         canFeedback={!isUser && !isStreaming && !message.isSystemInfo}
         canDelete={!!onDelete && !isStreaming}
@@ -649,6 +720,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         onCopy={handleCopy}
         onEdit={handleEdit}
         onRetry={handleRetry}
+        onContinue={handleContinue}
+        onRetryAnotherModel={!isUser && !isStreaming && onRetryAnotherModel ? handleRetryAnotherModel : undefined}
         onRewind={() => { setShowActionMenu(false); onRewind?.(message); }}
         onFeedback={(kind) => {
           setShowActionMenu(false);
@@ -657,7 +730,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         }}
         onDelete={handleDelete}
         onSaveToProject={handleSaveToProject}
-        extras={{ pinned, onPin: handlePin, onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined, onArtifact: !isUser && !isStreaming && message.role === 'assistant' ? handleArtifact : undefined, onStronger: !isUser && !isStreaming && hasRemoteServer() ? handleStronger : undefined }}
+        extras={{ pinned, onPin: handlePin, bookmarked, onBookmark: handleBookmark, onCopyPlain: () => handleCopyFormat('plain'), onCopyHtml: () => handleCopyFormat('html'), onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined, onArtifact: !isUser && !isStreaming && message.role === 'assistant' ? handleArtifact : undefined, onStronger: !isUser && !isStreaming && hasRemoteServer() ? handleStronger : undefined }}
         onGenerateImage={handleGenerateImage}
         onSpeak={handleSpeak}
         onSelectText={handleSelectText}

@@ -31,6 +31,11 @@ ipcRenderer.on('app:menu-action', (_e, action) => {
     for (const cb of listeners.get('app:menu-action') || []) cb(action);
   }
 });
+ipcRenderer.on('app:quick-ask-open', (_e, text) => {
+  if (typeof text === 'string') {
+    for (const cb of listeners.get('app:quick-ask-open') || []) cb(text);
+  }
+});
 // A request from the local API server (another program on this PC). The page answers it by id.
 ipcRenderer.on('api:request', (_e, message) => {
   if (!message) return;
@@ -117,6 +122,13 @@ contextBridge.exposeInMainWorld('atlasHost', {
   ext: (name, req) => inv(`ext:${name}`, req), onExtEvent: (cb) => on('ext:event', cb),
   // Native approval grants (lib/grants.cjs). The main process shows its own Windows dialog; the page cannot mint a grant.
   grants: { request: (req) => inv('grant:request', req) },
+  quickAsk: {
+    configure: (settings) => inv('quickAsk:configure', settings),
+    open: () => inv('quickAsk:open'),
+    close: () => inv('quickAsk:close'),
+    openInWorkspace: (text) => inv('quickAsk:openInWorkspace', text),
+    onOpenInWorkspace: (cb) => on('app:quick-ask-open', cb),
+  },
   update: { check: () => inv('update:check'), install: () => inv('update:install'), onProgress: (cb) => on('app:update-progress', cb) },
   api: {
     status: () => inv('api:status'), start: () => inv('api:start'), stop: () => inv('api:stop'),

@@ -1,0 +1,56 @@
+# Phase 1 failure-path tests and measurement plan (2026-12-27)
+
+Section 1.3 asks for failure paths to be exercised and for performance measurements on the same fixture and hardware. This file maps every failure-path row to tests, states what was actually run, and records the measurement method. Numbers are not invented: no performance measurement was taken in this environment.
+
+## Test status key
+
+- **Jest pass** — the test ran and passed in this VM (Node 24.22.1, Linux, Jest with React Native Testing Library and the project's native-boundary fakes).
+- **Device pending** — needs a physical Android phone, Windows PC or real browser; listed in `docs/PHASE1_REMAINING_GAPS_TO_PHASE2_2026-12-27.md`.
+
+## Failure-path matrix
+
+| Required behavior | New tests in `__tests__/integration/phase1/` | Existing tests relied on | Status |
+|---|---|---|---|
+| Double-tap Send, retry after timeout, reopen a running job: one logical request; reconcile uncertain external effects before retrying | `interruption.rendered.test.tsx` — double-tap Send sends one logical request | `integration/happy/resend.happy.test.tsx` (double tap Retry answers once; resend while reading stops old reply and answers once); `unit/services/generationCheckpoint.test.ts` (checkpoint saved before inference/tool step, external-action tools marked, recovery reported once, no auto-retry); `integration/chat/deletedChatDropsQueuedSends.test.ts` | Jest pass; device reopen pending |
+| Cancel during streaming, tool use, speech or export: stop dependent work, release resources, ignore late callbacks, retain drafts | `cancellationAndExport.test.ts` — late successful encode callback after cancel is rejected | `integration/generation/stopKeepsPartial.rendered.redflow.test.tsx`, `stopKeepsPartialLiteRT...`, `stopDuringThinkingKeepsReasoning...`, `stopMidTurnThenSend...`, `stopNotLabeledTruncated...`, `errorClearsSpinner...`; `rntl/screens/KillSwitch.test.tsx` (abort running tool, refuse next call, clear per-chat yes); `unit/services/videoExport.test.ts` (cancel during voice step; late encode callback); `unit/services/recordingController.test.ts` (second tap stops); `rntl/components/ChatInput.draftRecovery.test.tsx` | Jest pass; device audio focus/export cancel pending |
+| Switch model or project mid-generation: bind result to its run, model and project; never insert into another chat | `interruption.rendered.test.tsx` — reply stays in the originating chat after another chat is opened mid-stream | `integration/foregroundRouting.test.ts` (switches model only after load, cancels on stop/failed load, manual model selection during load cancels; configured model switch cancelled); `integration/chat/chatProgressAcrossSwitch.test.ts` (run stays on chat A with no copy for chat B); `generationSession.test.ts`/`generationToolLoop` session tests | Jest pass; real engine switching on device pending |
+| Load oversized or incompatible model, then switch engines repeatedly: explain the requirement, release failed allocations, keep a usable picker | `modelRecovery.rendered.test.tsx` — failed load clears residency and keeps selection, next load succeeds, repeated unload/load keeps picker usable; missing image-model files named with re-download remedy and no Load Anyway | `integration/models/loadFailurePreservesSelection.rendered.redflow.test.tsx`; `unit/services/modelFailureHandler.test.ts`; `unit/screens/modelReadiness.test.ts`; `unit/services/modelResidency.test.ts`; `unit/services/activeModelService.loaders.test.ts`; `hardening/batch4-phase-state-machine.test.ts` | Jest pass; real OOM/oversized model on device pending |
+| Close during save, update over an older installation, run out of space: transactional saves/temp files, validated replacement, keep last good version, migration rollback | `__tests__/unit/services/modelManager/scan.branches.test.ts` (new: copy failure keeps the existing model file; import copies to `.importing` then moves) | `unit/services/checkpoints/fileCheckpoints.test.ts` (restore keeps file when safety copy cannot be saved; state before restore kept; project id kept); `integration/workspace/fileCheckpoints.integration.test.ts`; `integration/projects/projectSnapshots.test.ts` (snapshot rollback); `integration/upgrade/olderBuildData.test.ts` (older install data); `unit/services/documentService.test.ts` (disk-full persistent copy failure); `unit/services/modelManager/scan.branches.test.ts` | Jest pass; killing the process mid-write pending |
+| Disconnect removable storage, revoke permissions, lose network: preserve the job, name the missing dependency, resume from the last verified step | `attachmentFailures.test.ts` (missing/corrupt/locked/oversized classes) | `unit/models/browserImportValidation.test.ts` (free space, incomplete shard names, HTML page, wrong format); `unit/models/browserImportPipeline.test.ts` (drive removed and permission denied keep the waiting row; short free space stops before import; incomplete shard named); `unit/models/pendingBrowserImports.test.ts`; `unit/services/tools/toolFailure.test.ts`; `integration/generation/remoteFailureClearsLoading.test.ts`; `unit/services/generationToolLoop.failures.test.ts`; `unit/services/modelFailureHandler.test.ts` | Jest pass; real USB removal, permission revoke and network loss pending |
+| Lock a project, change companies, enter incognito: isolate retrieval, tools, caches, history, logs and memory; verify with unique test phrases | `isolation.test.ts` — two companies keep separate planning records, caches and vault keys with unique tickers; `resilience.rendered.test.tsx` — unrelated draft with a unique phrase survives a screen crash | `unit/accounting/workspace.test.ts` (company/account rules isolated; wrong-company account refused; stale/foreign book rejected); `unit/services/lockedChatBackup.test.ts` (locked/incognito chats excluded from backups); `integration/notes/personalNoteScope.integration.test.ts` (unique phrases never indexed for project/incognito/PIN chats); `unit/stores/privateChatPersistence.test.ts`; `unit/services/encryptedChatStorage.test.ts`; `unit/services/generationSession.test.ts` (incognito id absent from diagnostic logs); `rntl/components/ChatInput.draftRecovery.test.tsx` (incognito drafts never saved/restored) | Jest pass; real PIN/keystore and cross-company device run pending |
+| Rotate, fold, resize or open the keyboard: preserve draft, scroll anchor, selection and focus; keep active control visible | `resilience.rendered.test.tsx` — typed draft survives composer unmount/remount, only in its own chat | `rntl/components/ChatInput.draftRecovery.test.tsx` (per-chat recovery, one-day expiry, incognito, new-chat draft); `unit/features/draftRecovery.test.ts`; `integration/chat/chatDraftsAndProgress.test.tsx`; ChatScreen/AG-01 layout tests; existing dimension/tablet tests (`integration/boardTablet.rendered.test.tsx`, `integration/documents/projectDocumentFullscreen.rendered.test.tsx`) | Jest pass; real rotation/fold/keyboard-inset visuals pending |
+| Load corrupt, scanned, encrypted or oversized attachments: distinguish unreadable, partial and complete extraction; offer recovery before analysis | `attachmentFailures.test.ts` — oversized text refused before extraction; damaged PDF message kept; password-protected PDF gets a plain recovery message; scanned PDF marked `(on-device OCR)`; long text marked partial while short text is complete; blank scanned PDF refused before a copy is kept | `unit/services/documentService.test.ts` (oversized, truncation, OCR, sparse scanned page, persistent copy failures, text encodings); `integration/share/shareScreen.rendered.test.tsx` (scanned PDF message); `unit/services/pdfExtractor.test.ts` (corrupt PDF); `integration/stoppedScan.test.ts` (stop between scanned pages adds nothing) | Jest pass; real encrypted/corrupt/scanned files with native PDFium/PDFKit pending |
+| Crash in one screen or background task: isolate failure, offer safe retry, preserve unrelated work | `resilience.rendered.test.tsx` — screen fallback, Go back, Try Again recovers, repeated failure stays on fallback, unrelated draft with unique phrase kept | `rntl/components/screenErrorBoundary.rendered.test.tsx`; `rntl/components/ErrorBoundary.test.tsx`; `unit/services/loadGuard.test.ts` and `loadGuardBuild.test.ts` (native crash/quarantine per configuration and build; unrelated model unaffected); `unit/services/activeModelService.loaders.test.ts` | Jest pass; real OS process kill/background-task crash pending |
+
+New Phase 1 test files (6 suites, 14 tests): `interruption.rendered.test.tsx` (2), `cancellationAndExport.test.ts` (1), `attachmentFailures.test.ts` (5), `isolation.test.ts` (1), `resilience.rendered.test.tsx` (3), `modelRecovery.rendered.test.tsx` (2). Related unit files were extended: `foregroundRouting.test.ts` (+1), `modelReadiness.test.ts` (+1), `videoExport.test.ts` (+1), `documentService.test.ts` (+1).
+
+## What "report only what you see" means here
+
+Boundary mocks stand in for native leaves (picker, PDF extractor, video/TTS modules, llama engine). Passing tests prove the repository logic at those seams. They do not prove native PDFium/PDFKit, MediaCodec, the Android picker, real browser behavior, or any layout on a real screen. Those remain device-pending.
+
+## Measurement plan and budgets
+
+Required measurements (from section 1.3):
+
+1. Cold start (launch to usable Home/Chats).
+2. Time to first token on a fixed prompt with a fixed model.
+3. Peak memory during load and generation.
+4. Memory after repeated unloads (leak check).
+5. Long-list scrolling (for example a 500-message chat and the 4,843-row ledger is not a UI test; the chat list is the target).
+6. Cancellation latency (Stop pressed to idle and resources released).
+7. Long-task recovery (crash/restart to recovered job).
+
+Method to use on real hardware:
+
+- Fix the fixture: same model file and quantization, same device/OS build, same seeded chat, same prompt, same background apps, battery above 30%, airplane mode stated.
+- Run each measurement 5 times after one warm-up; record median and worst value, with a timestamp, commit and build number in the matching ledger row (`before_state`, `after_state`, `logs`, `screenshots`, `verified_outcome`).
+- Use platform tools (Android Studio profiler / `adb shell dumpsys meminfo` / frame timing; Windows Task Manager or equivalent; browser performance profile for web).
+- Cold start and TTFT: timestamps from logs or traces.
+- Memory: peak and post-unload values from the same profiler session.
+- Scrolling: frame-time/jank counters over a scripted fling through the long chat.
+- Cancellation latency: time from Stop action to idle state and no further tokens.
+- Long-task recovery: time from relaunch to recovered job state and last verified step.
+- Set each budget from the measured baseline plus the agreed margin; until then every budget is **not set**. No budget number is written here because no baseline exists in this environment.
+- Investigate regressions before merging. Do not compare numbers from different fixtures, OS versions or hardware.
+
+**Current status: not measured.** No Android device, Windows PC, release build or real browser is available in this VM. All seven items are assigned to Phase 2 in `docs/PHASE1_REMAINING_GAPS_TO_PHASE2_2026-12-27.md` (GAP-06, GAP-07).

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { decideDraftRecovery } from './draftRecovery';
+import { setBlankChatExtraPinProvider } from '../stores/blankChats';
 
 /**
  * The text typed but not sent, per chat, so it survives the app being killed. A new chat that has not been saved yet
@@ -41,6 +42,9 @@ export const useChatDrafts = create<ChatDraftState>()(
     },
   ),
 );
+
+// A blank chat with an unsent draft stays until that text is sent or deleted. It must not vanish when another chat opens.
+setBlankChatExtraPinProvider(() => Object.keys(useChatDrafts.getState().drafts));
 
 /**
  * The text to put back in a chat's composer on open: the saved draft when it is fresh, or '' when there is none, it is blank, or it

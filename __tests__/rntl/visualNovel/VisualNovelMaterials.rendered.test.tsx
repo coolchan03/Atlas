@@ -15,7 +15,7 @@ jest.mock('@react-native-documents/picker', () => ({
 }));
 
 jest.mock('../../../src/services/documentService', () => ({
-  documentService: { processDocumentFromPath: jest.fn() },
+  documentService: { textFromPicked: jest.fn() },
 }));
 
 const TEXT = [
@@ -26,12 +26,11 @@ const TEXT = [
 ].join(' ');
 
 const getPicker = () => require('@react-native-documents/picker') as { pick: jest.Mock; keepLocalCopy: jest.Mock };
-const getDocs = () => require('../../../src/services/documentService').documentService as { processDocumentFromPath: jest.Mock };
+const getDocs = () => require('../../../src/services/documentService').documentService as { textFromPicked: jest.Mock };
 
 const fileSetup = (text = TEXT) => {
   getPicker().pick.mockResolvedValueOnce([{ uri: 'content://docs/biology', name: 'Biology Notes.pdf', size: 1200 }]);
-  getPicker().keepLocalCopy.mockResolvedValueOnce([{ status: 'success', localUri: '/docs/biology-notes.pdf' }]);
-  getDocs().processDocumentFromPath.mockResolvedValueOnce({ textContent: text, uri: '/docs/biology-notes.pdf', fileName: 'Biology Notes.pdf' });
+  getDocs().textFromPicked.mockResolvedValueOnce(text);
 };
 
 beforeEach(async () => {
@@ -39,7 +38,7 @@ beforeEach(async () => {
   useVisualNovelStore.setState(initialVisualNovelData());
   getPicker().pick.mockReset();
   getPicker().keepLocalCopy.mockReset();
-  getDocs().processDocumentFromPath.mockReset();
+  getDocs().textFromPicked.mockReset();
 });
 
 afterEach(async () => {
@@ -59,7 +58,8 @@ describe('VisualNovelScreen your own materials', () => {
     const material = useVisualNovelStore.getState().materials[0];
     expect(material).toMatchObject({ title: 'Biology Notes', sourceName: 'Biology Notes.pdf', license: 'imported' });
     expect(getPicker().pick).toHaveBeenCalledWith(expect.objectContaining({ mode: 'import', allowMultiSelection: false }));
-    expect(getDocs().processDocumentFromPath).toHaveBeenCalledWith('/docs/biology-notes.pdf', 'Biology Notes.pdf');
+    expect(getPicker().keepLocalCopy).not.toHaveBeenCalled();
+    expect(getDocs().textFromPicked).toHaveBeenCalledWith('content://docs/biology', 'Biology Notes.pdf', expect.any(Number));
     expect(useVisualNovelStore.getState().lessonId).toBe(material.lessonId);
     expect(view.getByTestId('vn-material-notice').props.children).toContain('Biology Notes');
     expect(view.getByTestId(`vn-material-row-${material.id}`)).toBeTruthy();
@@ -116,8 +116,7 @@ describe('VisualNovelScreen your own materials', () => {
     expect(useVisualNovelStore.getState().materials).toHaveLength(0);
 
     getPicker().pick.mockResolvedValueOnce([{ uri: 'content://docs/bad', name: 'Bad.pdf', size: 10 }]);
-    getPicker().keepLocalCopy.mockResolvedValueOnce([{ status: 'success', localUri: '/docs/bad.pdf' }]);
-    getDocs().processDocumentFromPath.mockRejectedValueOnce(new Error('No readable text was found in "Bad.pdf". If it is a scan or a picture, try a clearer copy.'));
+    getDocs().textFromPicked.mockRejectedValueOnce(new Error('No readable text was found in "Bad.pdf". If it is a scan or a picture, try a clearer copy.'));
     fireEvent.press(view.getByTestId('vn-material-attach'));
     await waitFor(() => expect(view.getByTestId('vn-material-error').props.children).toContain('No readable words'));
     expect(useVisualNovelStore.getState().materials).toHaveLength(0);

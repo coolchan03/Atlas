@@ -6,7 +6,7 @@ import { useChatStore } from '../../stores';
 import { logIgnored } from '../../utils/logIgnored';
 import { useWideLayout } from '../../hooks/useWideLayout';
 import { isProtectedProjectUnlocked } from '../../stores/protectedProjectStorage';
-import { FlatList, Keyboard, InteractionManager, Platform, StyleSheet, View } from 'react-native';
+import { FlatList, Keyboard, InteractionManager, Platform, ScrollView, StyleSheet, View } from 'react-native';
 // Edge-to-edge-aware KeyboardAvoidingView. RN's own version leaves a residual
 // padding band on Android under edge-to-edge (adjustResize is a no-op there);
 // this one reconciles the keyboard frame against the navigation-bar inset.
@@ -16,6 +16,9 @@ import { useVoiceSummary } from '../../atlasVoice/voiceSummary';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { generationService } from '../../services/generationService';
+import { currentCompose } from '../../services/compose/composeRequest';
+import { useChatDrafts } from '../../chats/draftStore';
+import { shouldDeleteEmptyChatOnLeave } from './blankChatPolicy';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { useSpotlightTour } from 'react-native-spotlight-tour';
@@ -30,9 +33,6 @@ import { useTheme, useThemedStyles } from '../../theme';
 import { isMessageLook, lookBackground } from '../../theme/messageLooks';
 import { createStyles } from './styles';
 import { useChatScreen } from './useChatScreen';
-import { LongRunActivity } from '../../longrun/LongRunActivity';
-import { LongRunEntryCard } from '../../longrun/LongRunEntryCard';
-import { useLongRuns } from '../../longrun/store';
 import { MessageRenderer } from './MessageRenderer';
 import { WorkDetailsGroup } from './WorkDetailsGroup';
 import { isWorkGroupItem } from './workDetails';
@@ -44,9 +44,8 @@ import { OfflineNote } from '../../components/OfflineNote';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { ChatModalSection } from './ChatModalSection';
 import { AppSheet } from '../../components/AppSheet';
-import { LongTasksPanel, lastUserMessageText } from '../../assistant/LongTasksPanel';
-import { AgentComputerCard } from '../../assistant/AgentComputerCard';
 import { ChatPinGate } from '../../components/ChatPinGate';
+import { LongTasksPanel, lastUserMessageText } from '../../assistant/LongTasksPanel';
 import { ChatMessageArea } from './ChatMessageArea';
 import { ChatSearchBar } from './ChatSearchBar';
 import { useFindFromRoute } from './useFindFromRoute';
@@ -65,8 +64,8 @@ import { confirmRewind } from './rewindMessage';
 import { SIZES } from '../../design/tokens';
 import { SPACING } from '../../constants';
 import { WorkIndicator } from '../../workcenter/WorkIndicator';
-import { WorkPermitBar } from '../../workcenter/ApprovalsPanel';
 import { useVisualNovelStore } from '../../visualNovel/store';
+import { canContinueAssistantMessage, continuationInstruction } from '../../chats/interruptedResponse';
 
 function countConversationImages(conv: Conversation | undefined): number {
   return (conv?.messages || []).reduce((n: number, m: Message) =>
@@ -75,20 +74,47 @@ function countConversationImages(conv: Conversation | undefined): number {
 export const ChatScreen: React.FC = () => {
   const flatListRef = React.useRef<FlatList>(null);
   const isNearBottomRef = React.useRef(true);
+  const [unreadCount, setUnreadCount] = React.useState(0);
+  const [retryAfterModelPick, setRetryAfterModelPick] = React.useState<Message | null>(null);
+  const selectModelForRetry = async (model: any) => {
+    const target = retryAfterModelPick;
+    setRetryAfterModelPick(null);
+    await chat.handleModelSelect(model);
+    if (target) chat.handleRetryMessage(target);
+  };
   const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const chat = useChatScreen();
+  const messageCount = chat.displayMessages.length;
+  const previousMessageCountRef = React.useRef(messageCount);
+  React.useEffect(() => {
+    const previous = previousMessageCountRef.current;
+    previousMessageCountRef.current = messageCount;
+    if (messageCount > previous && !isNearBottomRef.current) {
+      const added = chat.displayMessages.slice(previous).filter((m) => m.role === 'assistant').length;
+      if (added > 0) setUnreadCount((count) => count + added);
+    }
+  }, [messageCount, chat.displayMessages]);
+  React.useEffect(() => { setUnreadCount(0); }, [chat.activeConversationId]);
   const visualNovelChat = useVisualNovelStore((s) => s.chatPresentation);
   const setVisualNovelChat = useVisualNovelStore((s) => s.setChatPresentation);
-  // Leaving an empty chat deletes it: an empty chat is never left behind in the chat list.
+  // Leaving an empty chat deletes it, except while the full-screen editor is open above it or the chat holds unsent text.
   useFocusEffect(useCallback(() => () => {
     const store = useChatStore.getState();
     const conv = store.conversations.find((c) => c.id === store.activeConversationId);
+    if (!conv) return;
     // A chat with a queued first message is not empty: it is waiting to send.
-    const waiting = !!conv && (generationService.getState().queuedMessages.some((m) => m.conversationId === conv.id)
-      || useOfflineSendQueue.getState().items.some((i) => i.conversationId === conv.id));
-    if (conv && conv.messages.length === 0 && store.streamingForConversationId !== conv.id && !waiting) store.deleteConversation(conv.id);
+    const waiting = generationService.getState().queuedMessages.some((m) => m.conversationId === conv.id)
+      || useOfflineSendQueue.getState().items.some((i) => i.conversationId === conv.id);
+    const hasDraft = !!useChatDrafts.getState().drafts[conv.id];
+    if (shouldDeleteEmptyChatOnLeave({
+      hasMessages: conv.messages.length > 0,
+      streaming: store.streamingForConversationId === conv.id,
+      waiting,
+      hasDraft,
+      composeOpen: !!currentCompose(),
+    })) store.deleteConversation(conv.id);
   }, []));
   // Find in this chat: the matches are positions in the list as shown; the list jumps to the current one.
   const [searchOpen, setSearchOpen] = useState(false);
@@ -144,7 +170,6 @@ export const ChatScreen: React.FC = () => {
   }, [chat.hasActiveModel, chat.isStreaming, chat.activeConversationId, queuedHere, queueTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const branchBusy = chat.isStreaming || chat.isThinking || chat.isGeneratingForThisConversation || chat.isClassifying || chat.isGeneratingImage || !!chat.researchStatus;
   const branches = useChatBranchActions({ chatId: chat.activeConversationId, busy: branchBusy, openChat: id => rootNavigation.navigate('Chat', { conversationId: id }) });
-  const longRun = useLongRuns((s) => s.jobs.find((j) => j.conversationId === chat.activeConversationId && (j.status === 'running' || j.status === 'paused' || !!j.activity)));
   // Deleting the open chat from its header menu leaves the screen instead of showing a deleted chat.
   const chatOptions = useChatOptions({ onDeleted: () => { if (rootNavigation.canGoBack()) rootNavigation.goBack(); } });
   const { goTo, current } = useSpotlightTour();
@@ -354,7 +379,7 @@ export const ChatScreen: React.FC = () => {
           hasAvailableModels={chat.hasAvailableModels}
           showModelSelector={chat.showModelSelector}
           setShowModelSelector={chat.setShowModelSelector}
-          onSelectModel={chat.handleModelSelect}
+          onSelectModel={retryAfterModelPick ? selectModelForRetry : chat.handleModelSelect}
           onUnloadModel={chat.handleUnloadModel}
           isModelLoading={chat.isModelLoading}
         />
@@ -372,20 +397,27 @@ export const ChatScreen: React.FC = () => {
     const distFromBottom = contentSize.height - layoutMeasurement.height - contentOffset.y;
     isNearBottomRef.current = distFromBottom < 100;
     chat.setShowScrollToBottom(!isNearBottomRef.current);
+    if (isNearBottomRef.current) setUnreadCount(0);
   };
 
   const isCodingChat = chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder';
-  const showLongRunEntry = !!chat.activeConversation && (!!chat.activeConversation.agentMode || isCodingChat);
   const shellyVariant = shellyVariantFor({
     isCoding: isCodingChat,
     research: chat.researchMode,
     agentId: chat.activeConversation?.agentId,
   });
 
-  const renderMessage = (item: any, index: number) => (
+  const handleContinueAnswer = (message: Message) => {
+    if (!canContinueAssistantMessage(message, chat.isStreaming)) return;
+    chat.handleSend(continuationInstruction(), undefined, undefined);
+  };
+
+  const renderMessage = (item: any, index: number, group = { start: true, end: true }) => (
     <MessageRenderer
       conversationId={chat.activeConversation?.id}
       shellyVariant={shellyVariant}
+      groupStart={group.start}
+      groupEnd={group.end}
       item={item} index={index}
       displayMessagesLength={chat.displayMessages.length}
       animateLastN={chat.animateLastN}
@@ -395,6 +427,8 @@ export const ChatScreen: React.FC = () => {
       showGenerationDetails={chat.settings.showGenerationDetails}
       onCopy={chat.handleCopyMessage}
       onRetry={chat.handleRetryMessage}
+      onContinue={handleContinueAnswer}
+      onRetryAnotherModel={(m) => { setRetryAfterModelPick(m); chat.setShowModelSelector(true); }}
       onRewind={confirmRewind}
       onEdit={chat.handleEditMessage}
       onDelete={chat.handleDeleteMessage}
@@ -410,7 +444,7 @@ export const ChatScreen: React.FC = () => {
     />
   );
 
-  const renderItem = ({ item, index }: { item: any; index: number }) => {
+  const renderItem = ({ item, index, groupStart, groupEnd }: { item: any; index: number; groupStart?: boolean; groupEnd?: boolean }) => {
     if (isWorkGroupItem(item)) {
       return (
         <WorkDetailsGroup item={item} defaultExpanded={!!chat.settings.showGenerationDetails}>
@@ -420,7 +454,7 @@ export const ChatScreen: React.FC = () => {
         </WorkDetailsGroup>
       );
     }
-    return renderMessage(item, index);
+    return renderMessage(item, index, { start: groupStart ?? true, end: groupEnd ?? true });
   };
 
   const imageCount = countConversationImages(chat.activeConversation);
@@ -431,44 +465,64 @@ export const ChatScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.container, lookBackgroundStyle]} edges={['top']}>
       <KeyboardAvoidingView testID="chat-screen" style={styles.keyboardView} behavior={Platform.OS === 'android' ? 'height' : 'padding'} keyboardVerticalOffset={0}>
-        <View style={wide.column}>
-        <ChatHeader
-          styles={styles} colors={colors}
-          activeConversation={chat.activeConversation}
-          activeProject={chat.activeProject}
-          navigation={chat.navigation}
-          onOpenModels={() => setModelsManagerOpen(true)}
-          onOpenChatOptions={() => chat.activeConversation && chatOptions.open(chat.activeConversation)}
-          onOpenSearch={chat.activeConversation ? () => setSearchOpen(true) : undefined}
-          setShowSettingsPanel={chat.setShowSettingsPanel}
-          researchMode={chat.researchMode}
-          setShowProjectSelector={chat.setShowProjectSelector}
-          isRemote={chat.activeModelInfo?.isRemote}
-          modelRuntimeLabel={textRuntime.compact}
-          modelRuntimeState={textRuntime.state}
-          onToggleAgentMode={chat.activeConversation ? () => { const conv = chat.activeConversation; if (conv) useChatStore.getState().setConversationAgentMode(conv.id, !conv.agentMode); } : undefined}
-          onOpenLongTasks={chat.activeConversation ? () => setLongTasksOpen(true) : undefined}
-          visualNovelChat={visualNovelChat}
-          onToggleVisualNovelChat={chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder'
-            ? undefined : () => setVisualNovelChat(!visualNovelChat)}
-        />
-        <WorkIndicator
-          testID="chat-work-indicator"
-          style={{ marginHorizontal: SPACING.lg }}
-          onNavigate={(screen, params) => (rootNavigation.navigate as (name: string, args?: Record<string, unknown>) => void)(screen, params)}
-        />
-        <OfflineNote mode="status" />
-        <OfflineBanner />
-        {longRun && <LongRunActivity job={longRun} compact />}
-        {showLongRunEntry && (
-          <LongRunEntryCard
-            mode={chat.activeConversation?.agentMode ? 'agent' : 'code'}
-            starter={lastUserMessageText(chat.activeConversation)}
-          />
-        )}
-        {chat.activeConversation?.agentMode && <AgentComputerCard text={lastUserMessageText(chat.activeConversation)} />}
-        {chat.activeConversation?.agentMode && <View style={{ marginHorizontal: SPACING.lg }}><WorkPermitBar /></View>}
-        {chat.activeConversation?.agentMode && <LongTasksPanel compact starter={lastUserMessageText(chat.activeConversation)} />}
+        {/* Bounded column: compact header, ONE flexible message list and a docked composer. */}
+        <View style={styles.chatColumn}>
+          <View style={[wide.column, styles.headerBlock]} testID="chat-header-block">
+            <ChatHeader
+              styles={styles} colors={colors}
+              activeConversation={chat.activeConversation}
+              activeProject={chat.activeProject}
+              navigation={chat.navigation}
+              onOpenModels={() => setModelsManagerOpen(true)}
+              onOpenChatOptions={() => chat.activeConversation && chatOptions.open(chat.activeConversation)}
+              onOpenSearch={chat.activeConversation ? () => setSearchOpen(true) : undefined}
+              setShowSettingsPanel={chat.setShowSettingsPanel}
+              researchMode={chat.researchMode}
+              setShowProjectSelector={chat.setShowProjectSelector}
+              isRemote={chat.activeModelInfo?.isRemote}
+              modelRuntimeLabel={textRuntime.compact}
+              modelRuntimeState={textRuntime.state}
+              onToggleAgentMode={chat.activeConversation ? () => { const conv = chat.activeConversation; if (conv) useChatStore.getState().setConversationAgentMode(conv.id, !conv.agentMode); } : undefined}
+              onOpenLongTasks={chat.activeConversation ? () => setLongTasksOpen(true) : undefined}
+              visualNovelChat={visualNovelChat}
+              onToggleVisualNovelChat={chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder'
+                ? undefined : () => setVisualNovelChat(!visualNovelChat)}
+            />
+            <WorkIndicator
+              testID="chat-work-indicator"
+              style={{ marginHorizontal: SPACING.lg }}
+              onNavigate={(screen, params) => (rootNavigation.navigate as (name: string, args?: Record<string, unknown>) => void)(screen, params)}
+            />
+            <OfflineNote mode="status" />
+            <OfflineBanner />
+          </View>
+          <TabletDocumentPane projectId={chat.activeConversation?.isPrivate || chat.activeConversation?.pinVerifier ? undefined : chat.activeProject?.id}>
+            <View style={[flexOne.fill, wide.column, flexOne.column]}>
+              {searchOpen && (
+                <ChatSearchBar
+                  query={searchQuery}
+                  onChangeQuery={setSearchQuery}
+                  position={matches.length ? currentMatch + 1 : 0}
+                  count={matches.length}
+                  onPrevious={() => setMatchIndex((i) => stepMatch(i, matches.length, -1))}
+                  onNext={() => setMatchIndex((i) => stepMatch(i, matches.length, 1))}
+                  onClose={() => { setSearchOpen(false); setSearchQuery(''); }}
+                />
+              )}
+              <ChatMessageArea
+                flatListRef={flatListRef}
+                isNearBottomRef={isNearBottomRef}
+                chat={chat}
+                styles={styles}
+                colors={colors}
+                handleScroll={handleScroll}
+                renderItem={renderItem}
+                chatSpotlight={chatSpotlight}
+                unreadCount={unreadCount}
+                onJumpToLatest={() => { setUnreadCount(0); flatListRef.current?.scrollToEnd({ animated: true }); }}
+              />
+            </View>
+          </TabletDocumentPane>
         </View>
         <ModelsManagerSheet
           visible={modelsManagerOpen}
@@ -491,33 +545,10 @@ export const ChatScreen: React.FC = () => {
         <WhisperPickerSheet visible={whisperOpen} onClose={() => setWhisperOpen(false)} />
         <VoiceModelsSheet visible={voiceOpen} onClose={() => setVoiceOpen(false)} />
         <AppSheet visible={longTasksOpen} onClose={() => setLongTasksOpen(false)} title="Long tasks" enableDynamicSizing>
-          <LongTasksPanel compact starter={lastUserMessageText(chat.activeConversation)} onNavigate={() => setLongTasksOpen(false)} />
+          <ScrollView style={longTasksSheet.scroll} contentContainerStyle={longTasksSheet.content} keyboardShouldPersistTaps="handled" testID="long-tasks-sheet-scroll">
+            <LongTasksPanel starter={lastUserMessageText(chat.activeConversation)} onNavigate={() => setLongTasksOpen(false)} />
+          </ScrollView>
         </AppSheet>
-        <TabletDocumentPane projectId={chat.activeConversation?.isPrivate || chat.activeConversation?.pinVerifier ? undefined : chat.activeProject?.id}>
-        <View style={[flexOne.fill, wide.column]}>
-        {searchOpen && (
-          <ChatSearchBar
-            query={searchQuery}
-            onChangeQuery={setSearchQuery}
-            position={matches.length ? currentMatch + 1 : 0}
-            count={matches.length}
-            onPrevious={() => setMatchIndex((i) => stepMatch(i, matches.length, -1))}
-            onNext={() => setMatchIndex((i) => stepMatch(i, matches.length, 1))}
-            onClose={() => { setSearchOpen(false); setSearchQuery(''); }}
-          />
-        )}
-        <ChatMessageArea
-          flatListRef={flatListRef}
-          isNearBottomRef={isNearBottomRef}
-          chat={chat}
-          styles={styles}
-          colors={colors}
-          handleScroll={handleScroll}
-          renderItem={renderItem}
-          chatSpotlight={chatSpotlight}
-        />
-        </View>
-        </TabletDocumentPane>
         <ChatModalSection
           styles={styles} colors={colors}
           onOpenModels={() => { chat.setShowSettingsPanel(false); setTimeout(() => setModelsManagerOpen(true), 250); }}
@@ -542,7 +573,7 @@ export const ChatScreen: React.FC = () => {
           settings={chat.settings}
           projects={chat.projects}
           handleSelectProject={chat.handleSelectProject}
-          handleModelSelect={chat.handleModelSelect}
+          handleModelSelect={retryAfterModelPick ? selectModelForRetry : chat.handleModelSelect}
           handleUnloadModel={chat.handleUnloadModel}
           handleDeleteConversation={chat.handleDeleteConversation}
           isModelLoading={chat.isModelLoading}
@@ -564,4 +595,5 @@ export const ChatScreen: React.FC = () => {
   );
 };
 
-const flexOne = StyleSheet.create({ fill: { flex: 1 } });
+const flexOne = StyleSheet.create({ fill: { flex: 1, minHeight: 0 }, column: { flexDirection: 'column' } });
+const longTasksSheet = StyleSheet.create({ scroll: { flexShrink: 1 }, content: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.lg } });

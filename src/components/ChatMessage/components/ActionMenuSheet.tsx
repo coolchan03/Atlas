@@ -22,6 +22,9 @@ interface ActionMenuSheetProps {
   onCopy: () => void;
   onEdit: () => void;
   onRetry: () => void;
+  canContinue?: boolean;
+  onContinue?: () => void;
+  onRetryAnotherModel?: () => void;
   canRewind?: boolean;
   onRewind?: () => void;
   canFeedback?: boolean;
@@ -33,7 +36,7 @@ interface ActionMenuSheetProps {
   /** When provided, shows a "Select text" item (chat mode) for partial copy. */
   onSelectText?: () => void;
   /** Pin this message to the Pinned page, and make slides from it. */
-  extras?: { pinned: boolean; onPin: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void; onArtifact?: () => void; onStronger?: () => void };
+  extras?: { pinned: boolean; onPin: () => void; bookmarked?: boolean; onBookmark?: () => void; onCopyPlain?: () => void; onCopyHtml?: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void; onArtifact?: () => void; onStronger?: () => void };
 }
 
 export function ActionMenuSheet({
@@ -50,6 +53,9 @@ export function ActionMenuSheet({
   onCopy,
   onEdit,
   onRetry,
+  canContinue,
+  onContinue,
+  onRetryAnotherModel,
   canRewind,
   onRewind,
   canFeedback,
@@ -87,6 +93,18 @@ export function ActionMenuSheet({
           <Icon name="copy" size={18} color={colors.textSecondary} />
           <Text style={styles.actionSheetText}>Copy</Text>
         </AnimatedPressable>
+        {extras?.onCopyPlain && (
+          <AnimatedPressable testID="action-copy-plain" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onCopyPlain}>
+            <Icon name="file-text" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>Copy as plain text</Text>
+          </AnimatedPressable>
+        )}
+        {extras?.onCopyHtml && (
+          <AnimatedPressable testID="action-copy-html" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onCopyHtml}>
+            <Icon name="code" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>Copy as HTML</Text>
+          </AnimatedPressable>
+        )}
 
         {onSelectText && (
           <AnimatedPressable
@@ -151,6 +169,30 @@ export function ActionMenuSheet({
           </AnimatedPressable>
         )}
 
+        {!isUser && canContinue && onContinue && (
+          <AnimatedPressable
+            testID="action-continue"
+            hapticType="selection"
+            style={styles.actionSheetItem}
+            onPress={onContinue}
+          >
+            <Icon name="play" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>Continue answer</Text>
+          </AnimatedPressable>
+        )}
+
+        {!isUser && onRetryAnotherModel && (
+          <AnimatedPressable
+            testID="action-retry-other-model"
+            hapticType="selection"
+            style={styles.actionSheetItem}
+            onPress={onRetryAnotherModel}
+          >
+            <Icon name="cpu" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>Retry with another model</Text>
+          </AnimatedPressable>
+        )}
+
         {canGenerateImage && (
           <AnimatedPressable
             testID="action-generate-image"
@@ -167,6 +209,12 @@ export function ActionMenuSheet({
           <AnimatedPressable testID="action-pin" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onPin}>
             <Icon name="bookmark" size={18} color={colors.textSecondary} />
             <Text style={styles.actionSheetText}>{extras.pinned ? 'Unpin' : 'Pin'}</Text>
+          </AnimatedPressable>
+        )}
+        {extras?.onBookmark && (
+          <AnimatedPressable testID="action-bookmark" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onBookmark}>
+            <Icon name="tag" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>{extras.bookmarked ? 'Remove bookmark' : 'Bookmark message'}</Text>
           </AnimatedPressable>
         )}
         {extras?.onCheck && !isUser && (

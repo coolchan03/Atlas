@@ -54,7 +54,8 @@ describe('iOS text retry (rendered, red-flow)', () => {
     useDownloadStore.getState().add(failedTextEntry({ downloadId: '' }));
 
     const view = render(React.createElement(DownloadManagerScreen, {}));
-    await waitFor(() => { expect(view.queryByText(/model\.gguf/)).not.toBeNull(); });
+    // The card title and the new source panel both name the file, so assert at least one visible match.
+    await waitFor(() => { expect(view.queryAllByText(/model\.gguf/).length).toBeGreaterThan(0); });
 
     // Pre-condition: nothing is downloading at the native boundary yet (so a false green can't hide).
     expect(boundary.download!.active().length).toBe(0);

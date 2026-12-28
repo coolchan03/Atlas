@@ -75,7 +75,7 @@ export function TabletDocumentPane({ projectId, children }: { projectId?: string
     const offer = !!projectId && !protectedProject && canBeside && !(inPanes.context.visible && !hasBeside);
     return <View style={styles.wrapper}>
       {offer && <View style={styles.controls}>
-        <TouchableOpacity style={[styles.control, { borderColor: colors.border }]} testID="tablet-document-toggle" accessibilityRole="button"
+        <TouchableOpacity style={[styles.control, { borderColor: colors.border }]} testID="tablet-document-toggle-panes" accessibilityRole="button"
           onPress={() => (besideDocs ? closeBeside(host) : useWorkspace.getState().setBeside(host, { screen: 'ProjectDocuments', params: { projectId }, title: 'Project documents' }))}>
           <Text style={{ color: colors.primary }}>{besideDocs ? 'Hide document reader' : 'Show document reader'}</Text>
         </TouchableOpacity>

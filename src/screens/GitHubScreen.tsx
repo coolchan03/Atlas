@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NavigationRouteContext } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -14,6 +14,7 @@ import { useLiveAlerts, checkLiveAlertsOnce } from '../digest/liveAlerts';
 import { EmptyState } from '../components/EmptyState';
 import { Fold } from '../components/Fold';
 import { HowToSection } from '../howto/HowToSection';
+import { ExternalLinkFeedback, useExternalLink } from '../components/ExternalLinkFeedback';
 
 const RULES = 'Atlantis uses only the repos listed here. It changes files only on branches it makes, named atlas/, and never on the default branch. It merges only pull requests it opened. Every change asks you first.';
 
@@ -41,6 +42,7 @@ export const GitHubScreen: React.FC = () => {
   const [tokenInput, setTokenInput] = useState('');
   const [repoInput, setRepoInput] = useState('');
   const [note, setNote] = useState('');
+  const tokenLink = useExternalLink();
   const liveOn = useLiveAlerts((st) => st.enabled);
 
   useEffect(() => {
@@ -99,7 +101,7 @@ export const GitHubScreen: React.FC = () => {
           {connected ? (login ? `Connected as ${login}.` : 'A token is saved on this phone.') : 'No token yet. Create a fine-grained token on GitHub with access to the repos you list, then paste it here.'}
         </Text>
         <TouchableOpacity
-          onPress={() => { void Linking.openURL(GITHUB_TOKEN_URL).catch(() => undefined); }}
+          onPress={() => { void tokenLink.open(GITHUB_TOKEN_URL); }}
           style={styles.linkRow}
           accessibilityRole="link"
           accessibilityLabel="Create a GitHub token"
@@ -108,6 +110,7 @@ export const GitHubScreen: React.FC = () => {
           <Icon name="external-link" size={16} color={colors.primary} />
           <Text style={[styles.action, { color: colors.primary }]}>Create a GitHub token</Text>
         </TouchableOpacity>
+        <ExternalLinkFeedback link={tokenLink} url={GITHUB_TOKEN_URL} testID="github-get-token" />
         <TextInput
           value={tokenInput}
           onChangeText={setTokenInput}

@@ -158,7 +158,13 @@ export async function installedMaps(): Promise<LocalMap[]> {
 }
 
 export async function deleteMap(path: string): Promise<void> {
-  await RNFS.unlink(path).catch(() => undefined);
+  let failure: unknown = null;
+  try { await RNFS.unlink(path); } catch (e) { failure = e; }
+  const stillThere = await RNFS.exists(path).catch(() => failure !== null);
+  if (stillThere) {
+    // Keep the map selected and listed until the file is really gone, so the person can retry.
+    throw new Error(failure instanceof Error ? failure.message : failure ? String(failure) : 'the file is still on this phone');
+  }
   if (useMaps.getState().current === path) {
     const rest = await installedMaps();
     useMaps.getState().setCurrent(rest[0]?.path ?? null);

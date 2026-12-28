@@ -241,7 +241,14 @@ export function useAttachments(setAlertState: (state: AlertState) => void, priva
     retrySources.current.clear();
   };
 
-  return { attachments, documentStates, retryAttachment, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, handleDroppedDocuments, addAudioAttachment, addImage };
+  /** Puts back the attachments of a send that was taken back inside the undo window. */
+  const restoreAttachments = (list: MediaAttachment[]) => {
+    setAttachments(list);
+    setDocumentStates(Object.fromEntries(list.filter(a => a.type === 'document').map(a => [a.id, 'ready' as const])));
+    retrySources.current.clear();
+  };
+
+  return { attachments, documentStates, retryAttachment, removeAttachment, clearAttachments, restoreAttachments, handlePickImage, handlePickDocument, handleDroppedDocuments, addAudioAttachment, addImage };
 }
 
 // ─── AttachmentPreview component ─────────────────────────────────────────────

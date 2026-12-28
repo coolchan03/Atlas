@@ -12,8 +12,6 @@ import { relevantReferences } from '../skills/selectSkills';
 import type { SkillResource } from '../skills/parseSkill';
 import { currentStepBudget, STEP_SYSTEM, stepPrompt } from './stepPrompt';
 
-const MAX_RESULT_CHARS = 6000;
-
 /** Thrown when the person pressed Stop while a job was being done in steps. */
 export class StepsCancelledError extends Error { constructor() { super('Stopped'); this.name = 'StepsCancelledError'; } }
 let cancelled = false;
@@ -59,7 +57,7 @@ export async function workInSteps(job: string, text: string, skill?: { summary: 
       const reply = (await askShaped(STEP_SYSTEM, prompt, { label, maxTokens: STEP_TOKENS })).trim();
       if (!reply) throw new Error(`The AI gave no answer for the step "${steps[i]}".`);
       check();
-      results.push(reply.slice(0, MAX_RESULT_CHARS));
+      results.push(reply);
       progress.mark(i + offset, 'done');
     }
     const done = steps.map((s, i) => `${i + 1}. ${s}`).join('\n');

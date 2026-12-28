@@ -150,7 +150,7 @@ export const HomeReviewNotice: React.FC<{ onReview: () => void }> = ({ onReview 
       <Text style={[styles.itemSub, { color: colors.textSecondary }]}>Check the section order and what is shown. You can change it in Customize.</Text>
       <View style={styles.linkRow}>
         <Pressable testID="home-review-open" onPress={onReview} accessibilityRole="button" style={styles.linkBtn}><Text style={[styles.link, { color: colors.primary }]}>Review sections</Text></Pressable>
-        <Pressable testID="home-review-dismiss" onPress={dismiss} accessibilityRole="button" style={styles.linkBtn}><Text style={[styles.link, { color: colors.textSecondary }]}>Dismiss</Text></Pressable>
+        <Pressable testID="home-review-dismiss-banner" onPress={dismiss} accessibilityRole="button" style={styles.linkBtn}><Text style={[styles.link, { color: colors.textSecondary }]}>Dismiss</Text></Pressable>
       </View>
     </Card>
   );

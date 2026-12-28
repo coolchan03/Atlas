@@ -1,6 +1,6 @@
 {
   "name": "offgrid-mobile",
-  "version": "0.0.607",
+  "version": "0.0.608",
   "private": true,
   "scripts": {
     "android": "react-native run-android --mode=debug --appId ai.offgridmobile.dev",
@@ -28,6 +28,7 @@
   "dependencies": {
     "@dr.pogodin/react-native-fs": "^2.38.1",
     "@op-engineering/op-sqlite": "^15.2.5",
+    "@pdf-lib/fontkit": "^1.1.1",
     "@pdf-lib/standard-fonts": "^1.0.0",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-community/slider": "^5.1.2",

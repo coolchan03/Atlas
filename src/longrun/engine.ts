@@ -186,6 +186,11 @@ async function digestSource(input: { job: LongJob; unit: LongUnit; source: strin
   return merged.length <= fit ? merged : fitPrompt(merged, fit);
 }
 
+function steeringNote(job: LongJob): string {
+  const notes = job.appliedSteering ?? [];
+  return notes.length ? `\n\nNew steering instructions from the person (follow these now):\n- ${notes.join('\n- ')}` : '';
+}
+
 async function summariseUnit(job: LongJob, at: { unit: LongUnit; index: number }, deps: RunDeps): Promise<UnitResult> {
   const { unit, index } = at;
   deps.activity?.(`Opening ${unit.name}`);
@@ -201,7 +206,7 @@ async function summariseUnit(job: LongJob, at: { unit: LongUnit; index: number }
   try { await deps.onSource?.(unit, source); } catch { /* the searchable index is optional; it never stops the run */ }
   const where = `${index + 1} of ${job.units.length}`;
   const material = await digestSource({ job, unit, source, deps });
-  const user = `Instruction: ${job.instruction.slice(0, 600)}\n\nDocument: ${unit.name}\n\n${material.length < source.length ? 'Notes taken from the whole document:\n' : 'Text:\n'}${fitPrompt(material, Math.round(deps.budget * 0.8))}\n\nWrite the result now.`;
+  const user = `Instruction: ${job.instruction.slice(0, 600)}${steeringNote(job)}\n\nDocument: ${unit.name}\n\n${material.length < source.length ? 'Notes taken from the whole document:\n' : 'Text:\n'}${fitPrompt(material, Math.round(deps.budget * 0.8))}\n\nWrite the result now.`;
   let last = 'The AI gave no answer.';
   for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
     if (deps.shouldStop()) throw new Error('stopped');
@@ -224,7 +229,7 @@ async function summariseUnit(job: LongJob, at: { unit: LongUnit; index: number }
       deps.onReceipt?.(longRunStepReceipt({ tool: 'model_summary', unitId: unit.id, ok: false, error: last, startedAt: askStarted, finishedAt: Date.now() }));
     }
   }
-  return { error: last.slice(0, 200) };
+  return { error: `${last.slice(0, 160)} (tried ${ATTEMPTS} times)` };
 }
 
 /** One closing pass over every finished summary, or undefined when there is nothing to put together or the AI could not. */
@@ -240,7 +245,7 @@ async function finalPass(job: LongJob, deps: RunDeps, pass: typeof PASSES[number
   }
   const passStarted = Date.now();
   try {
-    const reply = (await deps.ask(PASS_SYSTEM, `Instruction: ${job.instruction.slice(0, 400)}\n\nSummaries:\n${fitPrompt(material, Math.round(deps.budget * 0.8))}\n\n${pass.task}`, pass.label)).trim();
+    const reply = (await deps.ask(PASS_SYSTEM, `Instruction: ${job.instruction.slice(0, 400)}${steeringNote(job)}\n\nSummaries:\n${fitPrompt(material, Math.round(deps.budget * 0.8))}\n\n${pass.task}`, pass.label)).trim();
     const ok = reply.length >= MIN_SUMMARY;
     deps.onReceipt?.(longRunStepReceipt({ tool: 'model_closing_pass', unitId: pass.key, ok, output: reply, ...(ok ? {} : { error: 'The AI reply was too short.' }), startedAt: passStarted, finishedAt: Date.now() }));
     if (!ok) return undefined;
@@ -271,9 +276,17 @@ export async function runLongJob(start: LongJob, deps: RunDeps): Promise<LongJob
   const runDeps: RunDeps = { ...deps, ask: makeBudgetedAsk(state), onReceipt: emit };
   mark(control, 'started', startMilestone(start));
   deps.save({ ...job, context: state.context });
+  const applyPendingSteering = () => {
+    const added = deps.takeSteering?.() ?? [];
+    if (!added.length) return;
+    job = { ...job, appliedSteering: [...(job.appliedSteering ?? []), ...added].slice(-20) };
+    mark(control, 'steering', 'Applied new steering instructions');
+    deps.save({ ...job, context: state.context });
+  };
   for (let i = 0; i < job.units.length; i += 1) {
     const unit = job.units[i];
     if (job.results[unit.id]) continue;
+    applyPendingSteering();
     if (runDeps.shouldStop()) return stopPaused(control, job);
     const started = Date.now();
     const attempt = await attemptUnit(job, { unit, index: i }, { runDeps, stopped: deps.shouldStop });
@@ -290,9 +303,11 @@ export async function runLongJob(start: LongJob, deps: RunDeps): Promise<LongJob
     }
     deps.save({ ...job, context: state.context });
   }
+  applyPendingSteering();
   if (runDeps.shouldStop()) return stopPaused(control, job);
   for (const pass of PASSES) {
     if (job[pass.key] !== undefined || job.closingPasses?.includes(pass.key)) continue;
+    applyPendingSteering();
     if (runDeps.shouldStop()) return stopPaused(control, job);
     runDeps.activity?.(pass.label);
     let result: string | undefined;

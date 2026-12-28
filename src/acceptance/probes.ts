@@ -193,3 +193,169 @@ export async function runSkillReadiness(input: SkillProbeInput): Promise<Readine
   };
   return runProbe(probe);
 }
+
+export type SkillCheckToolExecutor = (input: { toolId: string; args: Record<string, unknown>; signal?: AbortSignal }) => Promise<TypedActionResult>;
+export type SkillCheckProgramExecutor = (input: { program: string; command: string; signal?: AbortSignal }) => Promise<TypedActionResult>;
+export type SkillCheckMcpExecutor = (input: { server: string; tool?: string; signal?: AbortSignal }) => Promise<TypedActionResult>;
+
+export interface SkillCheckInput {
+  skill: ParsedSkill;
+  runtime?: SkillRuntime;
+  /** Runs a harmless app tool fixture. Defaults to the real app tool executor. */
+  executeTool?: SkillCheckToolExecutor;
+  /** Runs a harmless program version command. Defaults to the Windows shell bridge. */
+  executeProgram?: SkillCheckProgramExecutor;
+  /** Lists tools on a connected MCP server. Defaults to the saved MCP connection. */
+  executeMcp?: SkillCheckMcpExecutor;
+}
+
+/** Real app tool fixture: runs the registered harmless tool call through the normal tool gate. */
+const realSkillToolFixture: SkillCheckToolExecutor = async ({ toolId, args, signal }) => {
+  const { executeToolCall } = require('../services/tools/handlers') as typeof import('../services/tools/handlers');
+  const { runGatedTool } = require('../services/tools/toolGate') as typeof import('../services/tools/toolGate');
+  const call: import('../services/tools/types').ToolCall = { id: `acceptance-${toolId}`, name: toolId, arguments: args, ...(signal ? { signal } : {}) };
+  const result = await runGatedTool(call, undefined, () => executeToolCall(call));
+  if (result.error) return { ok: false, type: 'string', error: result.error };
+  return { ok: true, type: typeof result.content === 'string' ? 'string' : 'unknown', value: result.content };
+};
+
+/** Real program fixture: asks the Windows shell bridge for the program version, under the normal shell policy. */
+const realSkillProgramFixture: SkillCheckProgramExecutor = async ({ command }) => {
+  const { runShellCommand } = require('../services/tools/shellTool') as typeof import('../services/tools/shellTool');
+  return { ok: true, type: 'string', value: await runShellCommand(command) };
+};
+
+/** Real MCP fixture: lists the tools of a saved server (read only, no tool call with side effects). */
+const realSkillMcpFixture: SkillCheckMcpExecutor = async ({ server, signal }) => {
+  const { useMcpStore, connectionFor } = require('../stores/mcpStore') as typeof import('../stores/mcpStore');
+  const { listServerTools } = require('../mcp/client') as typeof import('../mcp/client');
+  const saved = useMcpStore.getState().servers.find((item) => item.name.toLowerCase() === server.toLowerCase() || item.id === server);
+  if (!saved) return { ok: false, type: 'mcp-tool-list', error: `MCP server ${server} is not saved.` };
+  try {
+    const tools = await listServerTools(connectionFor(saved), signal);
+    return { ok: true, type: 'mcp-tool-list', value: tools.map((item) => item.name) };
+  } catch (error) {
+    return { ok: false, type: 'mcp-tool-list', error: error instanceof Error ? error.message : String(error) };
+  }
+};
+
+/** Independent check for a harmless program version command: exit code 0 and a version number. */
+const PROGRAM_VERSION_CHECK: PostconditionCheck = {
+  id: 'program-version',
+  description: 'The program must exit with code 0 and print a version number.',
+  verify: (result) => {
+    if (result.type !== 'string' || typeof result.value !== 'string') {
+      return { passed: false, detail: `Expected a string result, got ${result.type}.` };
+    }
+    const exit = /Exit code (-?\d+)/.exec(result.value);
+    const version = /\b\d+\.\d+(?:\.\d+)?\b/.test(result.value.replace(/Exit code -?\d+\.?/, ''));
+    if (exit && Number(exit[1]) === 0 && version) {
+      return { passed: true, detail: 'Independent check read exit code 0 and a version number from the output.' };
+    }
+    if (!exit) return { passed: false, detail: 'The output did not report an exit code 0. The command may be blocked by the Windows shell policy or unavailable here.' };
+    return { passed: false, detail: Number(exit[1]) === 0 ? 'The program printed no version number.' : `The program exited with code ${exit[1]}.` };
+  },
+};
+
+/** Independent check for a read-only MCP tool listing. */
+const mcpToolListCheck = (server: string, required: string[]): PostconditionCheck => ({
+  id: `mcp-tool-list-${server}`,
+  description: `MCP server ${server} must list its tools${required.length ? ` including ${required.join(', ')}` : ''}.`,
+  verify: (result) => {
+    if (result.type !== 'mcp-tool-list' || !Array.isArray(result.value)) {
+      return { passed: false, detail: `Expected a tool list from ${server}, got ${result.type}.` };
+    }
+    const names = result.value.filter((name): name is string => typeof name === 'string');
+    const missing = required.filter((name) => !names.includes(name));
+    if (missing.length) return { passed: false, detail: `MCP server ${server} did not list required tool(s): ${missing.join(', ')}.` };
+    const including = required.length ? ` including ${required.join(', ')}` : '';
+    return { passed: true, detail: `Independent check found ${names.length} tool(s) on ${server}${including}.` };
+  },
+});
+
+/** Only a plain program name is turned into a version command, so a skill cannot inject a shell command. */
+function programVersionCommand(program: string): string | null {
+  const name = program.trim().toLowerCase().replace(/\.exe$/, '');
+  return /^[a-z0-9][a-z0-9._-]{0,40}$/.test(name) ? `${name} --version` : null;
+}
+
+interface SkillCheckFixture {
+  action: string;
+  expectedType: string;
+  args: Record<string, unknown>;
+  postcondition: PostconditionCheck;
+  run: (signal?: AbortSignal) => Promise<TypedActionResult>;
+}
+
+/** Chooses a harmless fixture that matches what the skill can do. Null when no safe fixture exists. */
+function buildSkillCheckFixture(input: SkillCheckInput, capability: ReturnType<typeof evaluateSkillHealth>['capability']): SkillCheckFixture | null {
+  if (capability.tools.length) {
+    const toolId = capability.tools.find((id) => ACCEPTANCE_TOOL_PROBES[id]);
+    if (toolId) {
+      const spec = ACCEPTANCE_TOOL_PROBES[toolId];
+      const execute = input.executeTool ?? realSkillToolFixture;
+      return {
+        action: `${spec.action} (skill tool ${toolId})`, expectedType: spec.expectedType, args: { toolId, ...spec.args }, postcondition: spec.postcondition,
+        run: (signal) => execute({ toolId, args: { ...spec.args }, signal }),
+      };
+    }
+  }
+  if (capability.programs.length) {
+    const program = capability.programs[0];
+    const command = programVersionCommand(program);
+    if (command) {
+      const execute = input.executeProgram ?? realSkillProgramFixture;
+      return {
+        action: `Run ${command}`, expectedType: 'string', args: { program, command }, postcondition: PROGRAM_VERSION_CHECK,
+        run: (signal) => execute({ program, command, signal }),
+      };
+    }
+  }
+  if (capability.mcpServers.length || input.skill.mcpRequirements?.length) {
+    const requirements = input.skill.mcpRequirements ?? [];
+    const server = requirements[0]?.server ?? capability.mcpServers.find((name) => name !== 'MCP server') ?? '';
+    const required = requirements
+      .filter((item) => item.server.toLowerCase() === server.toLowerCase() && !!item.tool)
+      .map((item) => item.tool as string);
+    if (server && server !== 'MCP server') {
+      const execute = input.executeMcp ?? realSkillMcpFixture;
+      return {
+        action: `List tools on MCP server ${server}`, expectedType: 'mcp-tool-list', args: { server, requiredTools: required },
+        postcondition: mcpToolListCheck(server, required), run: (signal) => execute({ server, tool: required[0], signal }),
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Checks a ready skill with a harmless fixture chosen by capability: a registered app tool probe, a program
+ * version command, or a read-only MCP tool list. A blocked skill fails closed with the exact reason; a broken
+ * fixture fails its typed result or independent postcondition and never passes.
+ */
+export async function runSkillReadinessCheck(input: SkillCheckInput): Promise<ReadinessReceipt> {
+  const { skill, runtime = {} } = input;
+  const health = evaluateSkillHealth(skill, runtime);
+  if (health.recipeOnly) {
+    return notApplicableReceipt({ kind: 'skill', targetId: skill.name, action: 'harmless representative action', reason: 'Text recipe only; no executable action exists.' });
+  }
+  if (health.status !== 'ready') {
+    const why = health.missingText ? `Missing: ${health.missingText}. ${health.summary}` : health.summary;
+    return blockedReceipt({ kind: 'skill', targetId: skill.name, action: 'harmless representative action', reason: why || `Skill status is ${health.status}.` });
+  }
+  const fixture = buildSkillCheckFixture(input, health.capability);
+  if (!fixture) {
+    const capability = health.capability;
+    const why = capability.tools.length
+      ? `No harmless representative action is registered for tool ${capability.tools[0]}; readiness is not claimed.`
+      : capability.mcpServers.length || skill.mcpRequirements?.length
+        ? 'No MCP server is named for a harmless tool-list check; readiness is not claimed.'
+        : 'No harmless representative action is registered for this skill capability; readiness is not claimed.';
+    return blockedReceipt({ kind: 'skill', targetId: skill.name, action: 'harmless representative action', reason: why });
+  }
+  const probe: ProbeDefinition = {
+    id: `skill:${skill.name}:${fixture.postcondition.id}`, kind: 'skill', targetId: skill.name, action: fixture.action,
+    harmless: true, expectedType: fixture.expectedType, args: fixture.args, postcondition: fixture.postcondition, run: fixture.run,
+  };
+  return runProbe(probe);
+}

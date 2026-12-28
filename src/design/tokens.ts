@@ -64,7 +64,7 @@ export const SIZES = {
   rail: 80,
   sidebar: { min: 180, default: 240, max: 480 },
   /** Inspector / third pane on the right. */
-  inspector: { min: 280, default: 340, max: 560 },
+  inspector: { min: 280, default: 300, max: 560 },
   /** Desktop menu bar and tab strip. */
   menuBar: 30,
   tabStrip: 36,

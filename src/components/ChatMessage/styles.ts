@@ -4,9 +4,16 @@ import { scrim } from '../../design/hues';
 
 const createBubbleStyles = (colors: ThemeColors) => ({
   container: {
-    marginVertical: 8,
-    paddingHorizontal: 16,
+    marginVertical: 3,
+    paddingHorizontal: 12,
   },
+  // 6–10dp between groups: 3 + 7 at the start of a group, 3 + 3 inside one.
+  groupStart: { marginTop: 7 },
+  groupEnd: { marginBottom: 3 },
+  groupHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, marginBottom: 2, paddingHorizontal: 2 },
+  groupSender: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
+  groupDot: { ...TYPOGRAPHY.meta, color: colors.textMuted },
+  groupTime: { ...TYPOGRAPHY.metaSmall, color: colors.textMuted },
   userContainer: {
     alignItems: 'flex-end' as const,
   },
@@ -64,9 +71,9 @@ const createBubbleStyles = (colors: ThemeColors) => ({
   },
   bubble: {
     maxWidth: '85%' as const,
-    borderRadius: 8,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   bubbleWithAttachments: {
     paddingHorizontal: 8,
@@ -85,7 +92,7 @@ const createBubbleStyles = (colors: ThemeColors) => ({
     color: colors.primary,
   },
   cleanContainer: {
-    marginVertical: 4,
+    marginVertical: 3,
     paddingHorizontal: 12,
   },
   cleanAssistantBubble: {
@@ -98,14 +105,14 @@ const createBubbleStyles = (colors: ThemeColors) => ({
   },
   cleanUserBubble: {
     maxWidth: '85%' as const,
-    borderRadius: 18,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
+  // No minimum width: a short reply hugs its text.
   assistantBubble: {
     backgroundColor: colors.surface,
     borderBottomLeftRadius: 4,
-    minWidth: '85%' as const,
   },
   attachmentsContainer: {
     // Stack attachments vertically (voice note on top, image below) instead of side-by-side —
@@ -288,9 +295,10 @@ const createThinkingStyles = (colors: ThemeColors) => ({
   metaRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    marginTop: 4,
-    marginHorizontal: 8,
+    marginTop: 2,
+    marginHorizontal: 0,
     gap: 8,
+    minHeight: 32,
   },
   timestamp: {
     ...TYPOGRAPHY.meta,
@@ -302,7 +310,11 @@ const createThinkingStyles = (colors: ThemeColors) => ({
     color: colors.primary,
   },
   actionHint: {
-    padding: 4,
+    minWidth: 40,
+    minHeight: 40,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: 4,
   },
   actionHintText: {
     ...TYPOGRAPHY.bodySmall,

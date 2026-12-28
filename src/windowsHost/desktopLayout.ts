@@ -68,6 +68,8 @@ interface DesktopLayout {
   popClosedTab: () => WorkspaceTab | null;
   saveLayout: (name: string) => void;
   applyLayout: (name: string) => boolean;
+  /** Puts pane sizes, the split pane and the inspector back to defaults. Open tabs and saved layouts stay. */
+  resetWorkspaceLayout: () => void;
   deleteLayout: (name: string) => void;
   setRestoreSession: (on: boolean) => void;
   setChatFirst: (on: boolean) => void;
@@ -186,6 +188,19 @@ export const useDesktopLayout = create<DesktopLayout>()(persist((set, get) => ({
     useShellPrefs.getState().setSidebarCollapsed(layout.sidebarCollapsed);
     useShellPrefs.getState().setInspectorOpen(layout.inspectorOpen);
     return true;
+  },
+  resetWorkspaceLayout: () => {
+    set({
+      sidebarWidth: SIDEBAR_DEFAULT,
+      inspectorWidth: INSPECTOR_DEFAULT,
+      inspectorDock: 'right',
+      splitWidth: SPLIT_DEFAULT,
+      split: null,
+      assistantFor: null,
+    });
+    const prefs = useShellPrefs.getState();
+    prefs.setSidebarCollapsed(false);
+    prefs.setInspectorOpen(false);
   },
   deleteLayout: (name) => set((s) => ({ layouts: withoutSavedWindowLayout(s.layouts, name) })),
   setRestoreSession: (on) => set({ restoreSession: on }),

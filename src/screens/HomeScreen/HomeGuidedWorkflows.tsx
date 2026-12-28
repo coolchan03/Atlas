@@ -1,14 +1,13 @@
 /**
- * Home host for the guided example workflows (audit H29). The prerequisite state comes from the real stores:
+ * Home host for the guided starter list (HOME-03, audit H29). The prerequisite state comes from the real stores:
  * the available text model, the projects and the available agents. A switched-off tool does not block a workflow:
- * Start opens a new chat with the starter text and that workflow's tools added for the chat only. Nothing is sent by
- * itself. "Set it up" opens the screen that fixes the first missing model, project or agent.
+ * Start opens a new chat with the starter text in the message box and that workflow's tools added for the chat only.
+ * Nothing is sent by itself. "Set up" opens the screen that fixes the first missing model, project or agent.
  */
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme';
-import { SPACING, TYPOGRAPHY } from '../../constants';
-import { radius } from '../../design/tokens';
+import { SIZES, SPACING, TYPOGRAPHY } from '../../design/tokens';
 import { GuidedWorkflowsCard } from '../../components/GuidedWorkflowsCard';
 import {
   workflowChatParams, workflowReadiness, type GuidedWorkflow, type GuidedWorkflowState,
@@ -20,6 +19,8 @@ import { useAgentStore, isHiddenAgent, isPal } from '../../stores/agentStore';
 import { useRemoteServerStore } from '../../stores/remoteServerStore';
 import { toolsForConversation } from '../../services/tools/chatTools';
 import type { Agent } from '../../stores/agentStore';
+import { useHomeStarters } from './homeStarterPrefs';
+import { HomeStartersSeeAll } from './HomeStartersSeeAll';
 
 export interface GuidedWorkflowNav {
   navigate: (screen: string, params?: object) => void;
@@ -63,7 +64,7 @@ export function guidedWorkflowFixDestination(workflow: GuidedWorkflow, state: Gu
 }
 
 export const HomeGuidedWorkflows: React.FC<{ navigation: GuidedWorkflowNav }> = ({ navigation }) => {
-  const { colors, shape } = useTheme();
+  const { colors } = useTheme();
   const settings = useAppStore((s) => s.settings);
   const downloadedModels = useAppStore((s) => s.downloadedModels);
   const activeModelId = useAppStore((s) => s.activeModelId);
@@ -74,6 +75,13 @@ export const HomeGuidedWorkflows: React.FC<{ navigation: GuidedWorkflowNav }> = 
   const activeRemoteTextModelId = useRemoteServerStore((s) => s.activeRemoteTextModelId);
   const projects = useProjectStore((s) => s.projects);
   const agents = useAgentStore((s) => s.agents);
+  const favorites = useHomeStarters((s) => s.favorites);
+  const recents = useHomeStarters((s) => s.recents);
+  const toggleFavorite = useHomeStarters((s) => s.toggleFavorite);
+  const recordRecent = useHomeStarters((s) => s.recordRecent);
+  const [seeAllOpen, setSeeAllOpen] = useState(false);
+  // A start or fix from the See all sheet runs after the sheet has fully closed (iOS cannot navigate under a modal).
+  const pendingAfterSheetRef = useRef<(() => void) | null>(null);
 
   const activeConversation = conversations.find((conversation) => conversation.id === activeConversationId) ?? null;
   const remoteModelCount = servers.reduce((count, server) => count + (discoveredModels[server.id]?.length ?? 0), 0);
@@ -87,37 +95,76 @@ export const HomeGuidedWorkflows: React.FC<{ navigation: GuidedWorkflowNav }> = 
     agents,
   });
 
+  const runOrQueue = (action: () => void) => {
+    if (seeAllOpen) {
+      pendingAfterSheetRef.current = action;
+      setSeeAllOpen(false);
+    } else {
+      action();
+    }
+  };
+
   const start = (workflow: GuidedWorkflow) => {
     if (!workflowReadiness(workflow, state).ready) return;
-    navigation.navigate('Chat', workflowChatParams(workflow));
+    recordRecent(workflow.id);
+    runOrQueue(() => navigation.navigate('Chat', workflowChatParams(workflow)));
   };
 
   const fix = (workflow: GuidedWorkflow) => {
     const destination = guidedWorkflowFixDestination(workflow, state);
-    if (destination === 'ModelsTab') navigation.navigate('ModelsTab', { initialTab: 'text' });
-    else if (destination === 'ProjectsTab') navigation.navigate('ProjectsTab');
-    else if (destination === 'AgentsTab') navigation.navigate('AgentsTab');
+    if (destination === 'ModelsTab') runOrQueue(() => navigation.navigate('ModelsTab', { initialTab: 'text' }));
+    else if (destination === 'ProjectsTab') runOrQueue(() => navigation.navigate('ProjectsTab'));
+    else if (destination === 'AgentsTab') runOrQueue(() => navigation.navigate('AgentsTab'));
+  };
+
+  const onSheetClosed = () => {
+    const action = pendingAfterSheetRef.current;
+    pendingAfterSheetRef.current = null;
+    action?.();
   };
 
   return (
-    <View
-      testID="home-guided-workflows-section"
-      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('lg', shape.radius) }]}
-    >
-      <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>Guided workflows</Text>
-      <Text style={[styles.hint, { color: colors.textSecondary }]}>
-        Tested starting points. Pick one to open a new chat with the first message filled in. You can edit it before you send.
-      </Text>
-      <View style={styles.list}>
-        <GuidedWorkflowsCard state={state} onStart={start} onFixPrerequisites={fix} testID="home-guided-workflows" />
+    <View testID="home-guided-workflows-section" style={styles.section}>
+      <View style={styles.head}>
+        <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>Guided workflows</Text>
+        <Pressable
+          testID="home-starters-see-all"
+          accessibilityRole="button"
+          accessibilityLabel="See all starters: search, favorites and recent"
+          onPress={() => setSeeAllOpen(true)}
+          style={({ pressed }: any) => [styles.seeAllButton, pressed && { backgroundColor: colors.surfaceHover }]}
+        >
+          <Text style={[styles.seeAllText, { color: colors.primary }]}>See all</Text>
+        </Pressable>
       </View>
+      <GuidedWorkflowsCard
+        state={state}
+        onStart={start}
+        onFixPrerequisites={fix}
+        testID="home-guided-workflows"
+      />
+      <HomeStartersSeeAll
+        visible={seeAllOpen}
+        onClose={() => setSeeAllOpen(false)}
+        onClosed={onSheetClosed}
+        state={state}
+        favorites={favorites}
+        recents={recents}
+        onToggleFavorite={(workflow) => toggleFavorite(workflow.id)}
+        onStart={start}
+        onFixPrerequisites={fix}
+      />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  card: { borderWidth: StyleSheet.hairlineWidth, marginBottom: SPACING.md, padding: SPACING.md },
-  heading: { ...TYPOGRAPHY.label, textTransform: 'uppercase' },
-  hint: { ...TYPOGRAPHY.bodySmall, marginTop: SPACING.xs },
-  list: { marginTop: SPACING.md },
+  section: { marginBottom: SPACING.lg },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.sm },
+  heading: { ...TYPOGRAPHY.h2, flex: 1 },
+  seeAllButton: {
+    minHeight: SIZES.touchTarget, minWidth: 48, paddingHorizontal: SPACING.sm,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  seeAllText: { ...TYPOGRAPHY.bodySmall },
 });

@@ -41,9 +41,22 @@ export function startResumeRoast(input: StartResumeRoastInput): void {
     coverLetter,
     profile,
   });
+  let session: Session;
+  try {
+    session = newSession(input.format, {
+      topic, rounds: input.rounds, notes, pictures: input.pictures, roleModels: input.roleModels,
+      answerLength: input.answerLength, roleThinking: input.roleThinking, research: input.research,
+    });
+  } catch (error) {
+    Alert.alert('Could not start the Resume roast', String((error as Error)?.message || error));
+    return;
+  }
+  try {
+    input.onStart(session);
+  } catch (error) {
+    Alert.alert('Could not start the Resume roast', String((error as Error)?.message || error));
+    return;
+  }
+  // The handoff is complete: only now drop the draft so a failed start never loses the person's work.
   input.clearDraft();
-  input.onStart(newSession(input.format, {
-    topic, rounds: input.rounds, notes, pictures: input.pictures, roleModels: input.roleModels,
-    answerLength: input.answerLength, roleThinking: input.roleThinking, research: input.research,
-  }));
 }

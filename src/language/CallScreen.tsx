@@ -183,7 +183,7 @@ export const CallScreen: React.FC = () => {
     <View style={styles.top}>
       <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
       <Text style={[styles.prompt, styles.sayText]}>Practice call in {langName}</Text>
-      <TouchableOpacity onPress={() => languageService.setCaptions(!captions)} testID="call-captions" accessibilityLabel={captions ? 'Captions on' : 'Captions off'}>
+      <TouchableOpacity onPress={() => languageService.setCaptions(!captions)} testID="call-captions-header" accessibilityLabel={captions ? 'Captions on' : 'Captions off'}>
         <Icon name={captions ? 'type' : 'eye-off'} size={18} color={captions ? colors.primary : colors.textMuted} />
       </TouchableOpacity>
     </View>

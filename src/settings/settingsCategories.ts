@@ -140,7 +140,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     items: [
       { icon: 'trending-up', title: 'Market Research starter', desc: 'Read about the Market Research starter project, hide it, or restore it later', screen: 'MarketResearchStarter', keywords: 'market research starter project template hypothesis lab statistics paper only hide restore' },
       { icon: 'eye', title: 'Show AI usage details', desc: 'Show or hide token counts, speed, reply time, backend and test details in chat', screen: 'UsageDetails', keywords: 'showGenerationDetails show generation details tokens tok/s speed reply time backend gpu npu probes context diagnostics performance normal chat clean' },
-      { icon: 'check-circle', title: 'Self-check', desc: 'Test what works on this device, and see backup, sync, storage and model fit', screen: 'SelfCheck' },
+      { icon: 'check-circle', title: 'Diagnostics & self-check', desc: 'Test what works, check engines, tools, storage and database integrity, copy redacted details', screen: 'SelfCheck', keywords: 'diagnostics integrity memory export checks recent failures copy details self check' },
       { icon: 'clipboard', title: 'Tool activity', desc: 'Which tools agents ran, when, and what they returned', screen: 'ToolAudit' },
     ],
   },

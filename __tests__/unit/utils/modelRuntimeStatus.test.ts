@@ -1,14 +1,21 @@
 import { formatRemoteRuntimeStatus, formatTextRuntimeStatus } from '../../../src/services/modelRuntimeStatus';
 
 describe('formatTextRuntimeStatus', () => {
-  it('distinguishes selected from actually loaded', () => {
+  it('names the selected model and says plainly that it loads on send', () => {
     const out = formatTextRuntimeStatus({
       state: 'selected',
       modelId: 'm1',
       modelName: 'Qwen 3 4B',
     });
-    expect(out.compact).toBe('Selected · not loaded');
-    expect(out.detail).toContain('not resident in RAM');
+    expect(out.compact).toBe('Qwen 3 4B · Loads on send');
+    expect(out.compact).not.toMatch(/Selected · not loaded/);
+    expect(out.detail).toContain('not in RAM yet');
+    expect(out.detail).toContain('loads automatically when you send');
+  });
+
+  it('falls back to "Model · Loads on send" when the selected model has no name', () => {
+    const out = formatTextRuntimeStatus({ state: 'selected', modelId: 'm1' });
+    expect(out.compact).toBe('Model · Loads on send');
   });
 
   it('shows loading as not ready yet', () => {

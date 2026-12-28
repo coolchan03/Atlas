@@ -25,6 +25,9 @@ describe('Windows app scripts', () => {
     expect(run('screen-hardening-test.cjs')).toContain('screen-hardening-test ok');
     expect(run('screen-geometry-provenance-test.cjs')).toContain('screen-geometry-provenance-test ok');
   });
+  it('keeps saved Windows window bounds inside the current displays', () => {
+    expect(run('window-bounds-test.cjs')).toContain('window-bounds-test ok');
+  });
   it('allows the browser guest webview and validates screenshot data URLs for OCR', () => {
     expect(run('browser-webview-test.cjs')).toContain('browser-webview-test ok');
     expect(run('browser-visual-test.cjs')).toContain('browser-visual-test ok');

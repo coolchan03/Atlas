@@ -1,6 +1,6 @@
 import { logIgnored } from '../utils/logIgnored';
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components';
@@ -9,10 +9,12 @@ import { parseSteps, useCustomHelpers, type CustomHelper } from './customHelpers
 import { EXAMPLE_HELPERS } from './exampleHelpers';
 import { planJob } from './planner';
 import { Select } from '../components/Select';
+import { findRequiredTools } from './skillStepTools';
 
 const CALC_EXAMPLE = 'calc: Total | {Price} * {Qty}';
 const EXAMPLE = 'field: Tone | Friendly, Formal\nfield: Names to include\nask: Keep it short? | Yes, No\nai: Write the reply in that tone, using the names.\nai: Check the reply for anything missing and fix it.';
 
+/* eslint-disable complexity -- The helper editor keeps the step preview, plan, draft option, save and run controls together. */
 /** Write your own multi-step helper: a name and one step per line. The AI can also draft the steps from a plain description. */
 export const HelperEditor: React.FC<{ helper: CustomHelper | null; onClose: () => void; /** Called with the helper's job id after "Save and run". */ onRun?: (jobId: string) => void }> = ({ helper, onClose, onRun }) => {
   const { colors } = useTheme();
@@ -22,7 +24,11 @@ export const HelperEditor: React.FC<{ helper: CustomHelper | null; onClose: () =
   const [steps, setSteps] = useState(helper?.steps ?? '');
   const [idea, setIdea] = useState('');
   const [busy, setBusy] = useState(false);
+  const [keepDrafts, setKeepDrafts] = useState(helper?.keepDrafts === true);
   const parsed = parseSteps(steps);
+  const helperTools = helper?.tools ?? [];
+  const previewTextOnly = helper?.textOnly === true
+    || (parsed.steps.some((s) => s.kind === 'ai') && parsed.steps.filter((s) => s.kind === 'ai').every((s) => findRequiredTools(s.text, helperTools).length === 0));
   const problems = steps.trim() ? parsed.errors : [];
   const input = ({ value, set, placeholder, testID, tall = false }: { value: string; set: (v: string) => void; placeholder: string; testID: string; tall?: boolean }) => (
     <TextInput style={[styles.input, tall && styles.tall, { color: colors.text, borderColor: colors.border }]} value={value} onChangeText={set} placeholder={placeholder}
@@ -36,7 +42,11 @@ export const HelperEditor: React.FC<{ helper: CustomHelper | null; onClose: () =
   // Saving an edit makes the helper the person's own: it no longer says "made by the AI" and no longer counts toward the AI's limit.
   const save = (thenRun = false) => {
     const id = helper?.id ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    useCustomHelpers.getState().save({ id, title: title.trim(), summary: summary.trim(), help: help.trim(), steps: steps.trim() });
+    const preserved = helper ? {
+      madeByAi: helper.madeByAi, resources: helper.resources, tools: helper.tools, textOnly: helper.textOnly,
+      sourceRanges: helper.sourceRanges, sourceLength: helper.sourceLength, examplesSkipped: helper.examplesSkipped, skillName: helper.skillName,
+    } : {};
+    useCustomHelpers.getState().save({ ...preserved, id, title: title.trim(), summary: summary.trim(), help: help.trim(), steps: steps.trim(), keepDrafts });
     if (thenRun && onRun) onRun(`custom-${id}`); else onClose();
   };
   return (
@@ -50,8 +60,21 @@ export const HelperEditor: React.FC<{ helper: CustomHelper | null; onClose: () =
       {input({ value: steps, set: setSteps, placeholder: EXAMPLE, testID: 'helper-steps', tall: true })}
       {problems.map((p, i) => <Text key={`${i}-${p}`} style={{ color: colors.error }}>{p}</Text>)}
       <Text style={[styles.note, { color: colors.textSecondary }]}>Tool workshop: text: Label | count, dedupe, sort, trim, json-check or numbers. Compare two earlier fields with text: Changes | compare | Before | After. Branch with when: Mode | Detailed | ai: Explain the details.</Text>
-      {parsed.steps.map((s, i) => <Text key={i} style={[styles.note, { color: colors.text }]}>{i + 1}. {s.kind.toUpperCase()}{s.condition ? ` if ${parsed.fields.find(f => f.id === s.condition?.field)?.label} = ${s.condition.equals}` : ''}: {s.text}</Text>)}
+      {parsed.steps.length > 0 && <Text style={[styles.note, { color: colors.textSecondary }]} testID="helper-preview-title">Step preview ({parsed.steps.length})</Text>}
+      {parsed.steps.map((s, i) => {
+        const stepTools = s.kind === 'ai' ? findRequiredTools(s.text, helperTools) : [];
+        const label = s.kind === 'ai' ? (stepTools.length ? ` [tools: ${stepTools.join(', ')}]` : ' [text-only]') : '';
+        return <Text key={i} style={[styles.note, { color: colors.text }]} testID={`helper-preview-step-${i}`}>{i + 1}. {s.kind.toUpperCase()}{s.condition ? ` if ${parsed.fields.find(f => f.id === s.condition?.field)?.label} = ${s.condition.equals}` : ''}{label}: {s.text}</Text>;
+      })}
+      {parsed.ambiguous && <Text style={[styles.note, { color: colors.textSecondary }]} testID="helper-preview-ambiguous">This helper has {parsed.steps.length} steps or a long instruction. Every instruction is kept, and the run stops in bounded batches of 12 so you can review each batch.</Text>}
+      {previewTextOnly ? <Text style={[styles.note, { color: colors.textSecondary }]} testID="helper-text-only">Text-only instructions: the model follows them as guidance; no app tool or script is run.</Text> : null}
+      {!!helperTools.length && <Text style={[styles.note, { color: colors.textSecondary }]} testID="helper-tools">Uses app tools through the real tool executor: {helperTools.join(', ')}.</Text>}
+      {!!helper?.sourceRanges?.length && <Text style={[styles.note, { color: colors.textSecondary }]} testID="helper-source-ranges">Source ranges kept: {helper.sourceRanges.length} of {helper.sourceLength ?? '?'} characters.</Text>}
       {parsed.steps.length > 0 && <Text style={[styles.note, { color: colors.textSecondary }]}>Then review and approve the result before saving.</Text>}
+      <View style={styles.row}>
+        <Text style={[styles.note, styles.grow, { color: colors.text }]}>Keep every intermediate draft in the saved note (off: only the approved final output is saved)</Text>
+        <Switch value={keepDrafts} onValueChange={setKeepDrafts} testID="helper-keep-drafts" accessibilityLabel="Keep intermediate drafts" />
+      </View>
       <Text style={[styles.note, { color: colors.textSecondary }]}>A big job works best in small steps. Say what you want done, and the AI plans two to six short steps for you to read and change. Each step is done on its own, so a small AI is not overloaded.</Text>
       {input({ value: idea, set: setIdea, placeholder: 'For example: turn my rough notes into a polite email', testID: 'helper-idea' })}
       <View style={styles.row}>
@@ -69,4 +92,5 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
   tall: { minHeight: SPACING.xxl * 5 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  grow: { flex: 1 },
 });

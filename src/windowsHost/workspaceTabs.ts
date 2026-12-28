@@ -77,6 +77,20 @@ export function rememberClosed(closed: WorkspaceTab[], tab: WorkspaceTab): Works
   return [tab, ...closed.filter((t) => tabKey(t) !== tabKey(tab))].slice(0, MAX_CLOSED);
 }
 
+/**
+ * Whether a closed tab can be shown again. Private or locked chats and chats deleted since they were closed are skipped, so
+ * Reopen never brings back protected content or opens a missing chat.
+ */
+export function canReopenTab(
+  tab: Pick<WorkspaceTab, 'kind' | 'id'>,
+  chats: ReadonlyArray<{ id: string; isPrivate?: boolean; pinVerifier?: string; protectedBlob?: string }>,
+): boolean {
+  if (tab.kind !== 'chat') return true;
+  if (tab.id === NEW_CHAT) return true;
+  const chat = chats.find((c) => c.id === tab.id);
+  return !!chat && !chat.isPrivate && !chat.pinVerifier && !chat.protectedBlob;
+}
+
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 
 /**

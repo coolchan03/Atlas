@@ -41,10 +41,11 @@ describe('coding chats are unmistakable', () => {
 });
 
 describe('agent mode is visible in the chat', () => {
-  it('shows an agent mode band, and pressing it opens chat settings', () => {
+  it('shows a compact agent mode band with its scope, and pressing it opens chat settings', () => {
     const onOpen = jest.fn();
     const { getByTestId, getByText } = render(<ChatHeader {...base} setShowSettingsPanel={onOpen} activeConversation={{ title: 'Do it', agentMode: true }} />);
-    expect(getByText('Agent mode')).toBeTruthy();
+    expect(getByTestId('agent-mode-banner')).toBeTruthy();
+    expect(getByText(/^Agent mode · /)).toBeTruthy();
     fireEvent.press(getByTestId('agent-mode-banner'));
     expect(onOpen).toHaveBeenCalledWith(true);
   });

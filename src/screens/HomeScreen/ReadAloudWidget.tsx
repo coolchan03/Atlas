@@ -34,7 +34,7 @@ export function ReadAloudWidget({ openReader }: { openReader: () => void }) {
           </TouchableOpacity>
         )}
         {paused && (
-          <TouchableOpacity testID="widget-read-toggle" onPress={readAloud.play} accessibilityLabel="Resume reading">
+          <TouchableOpacity testID="widget-read-resume" onPress={readAloud.play} accessibilityLabel="Resume reading">
             <Icon name="play-circle" size={29} color={colors.primary} />
           </TouchableOpacity>
         )}

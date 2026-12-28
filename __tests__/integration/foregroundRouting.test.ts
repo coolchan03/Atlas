@@ -53,3 +53,10 @@ it('does not switch after cancellation, remote selection, or a failed load',asyn
   mockChat.messages=[{attachments:[{type:'image'}]}];
   expect(maybeRouteForegroundText(deps,call)).toBeUndefined();
 });
+it('cancels the configured model switch when the person selects another model while it loads',async()=>{
+  mockLoad.mockImplementationOnce(async()=>{ mockState.activeModelId='manual'; });
+  expect(await maybeRouteForegroundText(deps,call)).toEqual({cancelled:true});
+  expect(mockSelect).not.toHaveBeenCalled();
+  expect(mockState.activeModelId).toBe('manual');
+  expect(isTextRoutingBusy()).toBe(false);
+});

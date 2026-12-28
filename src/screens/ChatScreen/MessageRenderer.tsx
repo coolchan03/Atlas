@@ -19,6 +19,8 @@ type MessageRendererProps = {
   showGenerationDetails: boolean;
   onCopy: (content: string) => void;
   onRetry: (message: Message) => void;
+  onContinue?: (message: Message) => void;
+  onRetryAnotherModel?: (message: Message) => void;
   onRewind?: (message: Message) => void;
   onEdit: (message: Message, newContent: string, opts?: { resend?: boolean }) => void;
   onDelete?: (message: Message) => void;
@@ -30,6 +32,10 @@ type MessageRendererProps = {
   onGenerateImage: (prompt: string) => void;
   onImagePress: (uri: string) => void;
   shellyVariant?: ShellyVariant;
+  /** First message of a same-sender group (sender and time show once). */
+  groupStart?: boolean;
+  /** Last message of a same-sender group. */
+  groupEnd?: boolean;
 };
 
 const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
@@ -44,6 +50,8 @@ const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
     showGenerationDetails,
     onCopy,
     onRetry,
+    onContinue,
+    onRetryAnotherModel,
     onRewind,
     onEdit,
     onDelete,
@@ -58,8 +66,10 @@ const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
 
   const interfaceMode = useUiModeStore((s) => s.interfaceMode);
   const msg = item as Message;
-  const animateEntry = animateLastN > 0 && index >= displayMessagesLength - animateLastN;
   const isStreamingThis = item.id === 'streaming';
+  // Never wrap the live reply in the entry animation: it appears as soon as the first token arrives
+  // and must stay mounted in place while more tokens stream in.
+  const animateEntry = !isStreamingThis && animateLastN > 0 && index >= displayMessagesLength - animateLastN;
 
   // Audio mode: the voice feature owns the whole message presentation
   // (user/assistant bubbles, thinking, streaming). It is skipped when no
@@ -99,6 +109,8 @@ const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
       isStreaming={isStreamingThis}
       onCopy={onCopy}
       onRetry={onRetry}
+      onContinue={onContinue}
+      onRetryAnotherModel={onRetryAnotherModel}
       onRewind={onRewind}
       onEdit={onEdit}
       onDelete={onDelete}
@@ -114,6 +126,8 @@ const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
       animateEntry={animateEntry}
       metaExtra={ttsMeta}
       shellyVariant={props.shellyVariant}
+      groupStart={props.groupStart ?? true}
+      groupEnd={props.groupEnd ?? true}
     />
   );
 };
@@ -143,6 +157,8 @@ export function messageRendererPropsEqual(prev: MessageRendererProps, next: Mess
     && prev.isGeneratingImage === next.isGeneratingImage
     && prev.showGenerationDetails === next.showGenerationDetails
     && prev.shellyVariant === next.shellyVariant
+    && prev.groupStart === next.groupStart
+    && prev.groupEnd === next.groupEnd
     && !!prev.onBranch === !!next.onBranch
     && !!prev.onCompareBranch === !!next.onCompareBranch
     && !!prev.onSaveToProject === !!next.onSaveToProject;

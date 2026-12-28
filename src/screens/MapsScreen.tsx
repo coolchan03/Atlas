@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { pick, types } from '@react-native-documents/picker';
+import RNFS from 'react-native-fs';
 import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
 import { importMapZip, MAP_SOURCES } from '../atlasMaps/importMap';
 import { useTheme } from '../theme';
@@ -375,7 +376,21 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
   const [err, setErr] = useState<string | null>(null);
 
   const [listTry, setListTry] = useState(0);
+  const [removeError, setRemoveError] = useState<{ path: string; name: string; message: string } | null>(null);
+  const [removingPath, setRemovingPath] = useState<string | null>(null);
   const refresh = () => installedMaps().then(setLocal).catch(() => setLocal([]));
+  const removeInstalled = async (target: { path: string; name: string }) => {
+    if (removingPath) return;
+    setRemovingPath(target.path); setRemoveError(null);
+    try {
+      await deleteMap(target.path);
+      if (await RNFS.exists(target.path)) throw new Error('the map file is still on this phone; it may be in use or on read-only storage');
+      await refresh();
+    } catch (e: any) {
+      // Keep the map in the list so the person can retry. The error stays visible until it works.
+      setRemoveError({ path: target.path, name: target.name, message: `Could not delete ${target.name}: ${String(e?.message || e)}. The map is kept so you can retry.` });
+    } finally { setRemovingPath(null); }
+  };
   useEffect(() => { if (visible) { void refresh(); setPath(null); } }, [visible]);
   useEffect(() => {
     if (path === null) return;
@@ -439,11 +454,19 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
                   <Text style={[{ color: colors.text }, uiStyles.infoCardTitle]}>{m.name}</Text>
                   <Text style={[{ color: colors.textMuted }, uiStyles.listRowMeta]}>{mb(m.size)}{current === m.path ? ' · in use' : ' · tap to use'}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => Alert.alert('Delete map?', m.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteMap(m.path).then(refresh).catch(() => undefined); } }])} style={uiStyles.padSmall}>
+                <TouchableOpacity accessibilityLabel={`Delete ${m.name}`} accessibilityRole="button" disabled={removingPath === m.path} onPress={() => Alert.alert('Delete map?', m.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { void removeInstalled(m); } }])} style={uiStyles.padSmall} testID={`map-delete-${m.name}`}>
                   <Icon name="trash-2" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
             ))}
+            {removeError && (
+              <View style={[{ backgroundColor: colors.surface }, uiStyles.infoCard]} testID="maps-delete-error" accessibilityRole="alert">
+                <Text style={uiStyles.errorText}>{removeError.message}</Text>
+                <TouchableOpacity onPress={() => { void removeInstalled({ path: removeError.path, name: removeError.name }); }} disabled={removingPath !== null} accessibilityRole="button" testID="maps-delete-retry">
+                  <Text style={{ color: accent }}>{removingPath ? 'Removing…' : 'Retry'}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
             {external.map((m) => (
               <View key={m.uri} style={[uiStyles.rowCenter, { backgroundColor: colors.surface }, uiStyles.infoCard, { borderWidth: current === m.uri ? BORDERWIDTH_2 : BORDERWIDTH_0, borderColor: accent }]}>
                 <TouchableOpacity style={uiStyles.flexOne} onPress={() => { setCurrent(m.uri); onClose(); }}>

@@ -62,7 +62,12 @@ export const LiveProgressPanel: React.FC<{
   runKey: string | null | undefined; planChatId?: string | null; testID?: string;
   /** Show the "Reading your message" line before any step runs. Off where another line already times the reply. */
   phaseAlone?: boolean;
-}> = ({ runKey, planChatId, testID = 'live-progress', phaseAlone = true }) => {
+  /** Hide the status badge when the compact status strip above the composer already names the stage. */
+  hideStatus?: boolean;
+  /** False when a parent surface is the single live region for this status. */
+  announce?: boolean;
+  // eslint-disable-next-line complexity -- one panel renders the status, steps, checklist and plan together.
+}> = ({ runKey, planChatId, testID = 'live-progress', phaseAlone = true, hideStatus = false, announce = true }) => {
   const { colors } = useTheme();
   const showTiming = !!useAppStore((s) => s.settings.showGenerationDetails);
   const run = useLiveProgress((s) => (runKey ? s.runs[runKey] : undefined));
@@ -85,8 +90,12 @@ export const LiveProgressPanel: React.FC<{
   const phaseStuck = phaseStuckHint(run, now);
   const current = runStatus(run, running[0]);
   return (
-    <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={testID} accessibilityLiveRegion="polite">
-      <AgentStatusBadge compact status={current.status} detail={current.detail} testID={`${testID}-status`} />
+    <View
+      style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      testID={testID}
+      accessibilityLiveRegion={announce ? 'polite' : 'none'}
+    >
+      {!hideStatus && <AgentStatusBadge compact status={current.status} detail={current.detail} testID={`${testID}-status`} />}
       {hidden > 0 && (
         <TouchableOpacity onPress={() => setOpen(true)} accessibilityRole="button" testID={`${testID}-more`}>
           <Text style={[styles.why, { color: colors.primary }]}>{hidden} earlier {hidden === 1 ? 'step' : 'steps'}; show all</Text>

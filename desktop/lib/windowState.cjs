@@ -2,15 +2,21 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { screen } = require('electron');
+const { clampBoundsToDisplays } = require('./windowBounds.cjs');
 
 module.exports = function windowState(dir, defaults = { width: 1280, height: 860 }) {
   const file = path.join(dir, 'window-state.json');
   let state = { ...defaults };
   try { state = { ...state, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { /* first run */ }
-  // A saved position on a monitor that is gone would open off screen.
-  if (state.x != null && state.y != null) {
-    const ok = screen.getAllDisplays().some((d) => state.x >= d.bounds.x - 50 && state.y >= d.bounds.y - 50 && state.x < d.bounds.x + d.bounds.width && state.y < d.bounds.y + d.bounds.height);
-    if (!ok) { delete state.x; delete state.y; }
+  // A saved position on a monitor that is gone would open off screen; fit the saved bounds to the current displays.
+  if (state.x != null || state.y != null || state.width != null || state.height != null) {
+    try {
+      const displays = screen.getAllDisplays().map((d) => ({ workArea: d.workArea || d.bounds }));
+      const fitted = clampBoundsToDisplays(state, displays);
+      state = { ...state, ...fitted };
+    } catch {
+      delete state.x; delete state.y;
+    }
   }
   const save = (win) => {
     try {

@@ -32,7 +32,7 @@ export interface ModelInfo {
   credibility?: ModelCredibility;
   modelType?: 'text' | 'vision' | 'code';
   paramCount?: number;
-  minRamGB?: number;
+  minRamGB?: number; gated?: boolean | string; // Hugging Face gated flag: the file needs a publisher sign-in.
 }
 
 export interface ModelFile {

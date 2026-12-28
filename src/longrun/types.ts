@@ -58,7 +58,7 @@ export interface LongContextCheckpoint {
   citations: LongArtifactCitation[];
 }
 
-export type LongMilestoneKind = 'started' | 'unit-done' | 'unit-failed' | 'pass-done' | 'paused' | 'done' | 'budget';
+export type LongMilestoneKind = 'started' | 'unit-done' | 'unit-failed' | 'pass-done' | 'paused' | 'done' | 'budget' | 'steering';
 export interface LongMilestone {
   at: number;
   kind: LongMilestoneKind;
@@ -103,6 +103,10 @@ export interface LongJob {
   /** Pause between model calls if the configured battery threshold or heat guard is reached. */
   pauseOnPowerPressure?: boolean;
   instruction: string;
+  /** New instructions waiting for the next safe checkpoint between documents or closing passes. */
+  steering?: string[];
+  /** Steering instructions already applied to prompts, newest last, bounded. */
+  appliedSteering?: string[];
   /** A saved plan that has never started. It has no chat or model requirement yet. */
   savedDraft?: boolean;
   updatedAt?: number;
@@ -150,6 +154,8 @@ export interface RunDeps {
   onSource?: (unit: LongUnit, source: string) => void | Promise<void>;
   /** True when the person paused or cancelled: the run stops before the next model call. */
   shouldStop: () => boolean;
+  /** Takes queued steering instructions at a safe checkpoint. */
+  takeSteering?: () => string[];
   /** Receives a structured receipt for each document read, model attempt and closing pass. */
   onReceipt?: (receipt: LongToolReceipt) => void;
   /** Characters one prompt may use (from the model's memory). */

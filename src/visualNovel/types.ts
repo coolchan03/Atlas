@@ -61,15 +61,24 @@ export interface LessonSource {
   excerpt?: string;
 }
 
+/** A stable character range inside an imported material's text. End is exclusive. */
+export interface MaterialSectionRange {
+  start: number;
+  end: number;
+}
+
 /** A file or pasted notes the person added for story lessons. Kept on this device only. */
 export interface ImportedMaterial {
   id: string;
   title: string;
   sourceName: string;
+  /** Complete cleaned text, kept so later sections can be used for more questions. */
   text: string;
   license: 'imported' | 'user';
   createdAt: number;
   lessonId: string;
+  /** Sections already turned into questions. Missing on old saved materials (first section is used). */
+  covered?: MaterialSectionRange[];
 }
 
 export interface VisualNovelLesson {

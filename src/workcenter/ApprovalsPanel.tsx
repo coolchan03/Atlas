@@ -10,6 +10,7 @@ import { useToolKillSwitch } from '../services/tools/killSwitch';
 import { useWritableRoots, scopeForProject } from '../services/tools/writableRoots';
 import { restoreFileCheckpoint, useFileCheckpoints } from '../services/checkpoints/fileCheckpoints';
 import { describeSavedGrants, describeWorkPermit, explainPendingApproval, type SavedGrant } from './approvals';
+import { currentTarget } from '../platform/featureSupport';
 
 const EMPTY_ROOTS: string[] = [];
 const EMPTY_RUN_GRANTS: Record<string, true> = {};
@@ -139,6 +140,7 @@ export const WorkPermitBar: React.FC = () => {
     pendingCount: pending.length,
     writableRoots: roots,
     killSwitchEngaged: engaged,
+    platform: currentTarget(),
   });
   return (
     <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="work-permit-panel">

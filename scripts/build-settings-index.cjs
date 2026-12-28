@@ -54,10 +54,15 @@ function importsOf(file, text) {
 function definer(file, name, depth = 0) {
   if (depth > 5) return file;
   const text = read(file);
+  const lazy = text.match(new RegExp(`export\\s+const\\s+${name}\\s*=\\s*lazyScreen\\([\\s\\S]{0,300}?require\\(['"]([^'"]+)['"]\\)`));
+  if (lazy) {
+    const target = resolve(file, lazy[1]);
+    if (target) return definer(target, name, depth + 1);
+  }
   if (new RegExp(`export\\s+(?:const|function|class|default)\\s+${name}\\b`).test(text)) return file;
   for (const m of text.matchAll(/export\s+\{([^}]*)\}\s+from\s+['"]([^'"]+)['"]/g)) {
     const names = m[1].split(',').map((n) => n.trim().split(/\s+as\s+/));
-    const hit = names.find((n) => (n[1] ?? n[0]) === name);
+    const hit = names.find((n) => (n[1] || n[0]) === name);
     const target = hit && resolve(file, m[2]);
     if (target) return definer(target, hit[0], depth + 1);
   }
@@ -90,7 +95,7 @@ function screens() {
   const navImports = importsOf(nav, navText).names;
   for (const m of navText.matchAll(/<RootStack\.Screen\s+name="(\w+)"((?:(?!<RootStack)[\s\S]){0,300}?)component=\{(\w+)(?:\.(\w+))?/g)) {
     const f = navImports.get(m[3]);
-    if (f) out.set(m[1], unwrapped(definer(f, m[3]), m[4] ?? m[3]));
+    if (f) out.set(m[1], unwrapped(definer(f, m[3]), m[4] || m[3]));
   }
   const tabs = navText.match(/const TAB_PAGES[^=]*=\s*\{([\s\S]*?)\};/);
   if (tabs) for (const m of tabs[1].matchAll(/(\w+):\s*(\w+)/g)) {
@@ -122,7 +127,7 @@ function labelsIn(text) {
     const before = lines.slice(Math.max(0, i - 8), i).join('\n');
     const texts = [...before.matchAll(/<Text\b[^>]*>([^<{}]+)<\/Text>/g)].map((t) => clean(t[1])).filter(usable);
     // The label is the first plain text in the row; a hint under it comes after.
-    const label = texts.find((t, k) => k === 0 || !/[.,]$/.test(t)) ?? texts[0];
+    const label = texts.find((t, k) => k === 0 || !/[.,]$/.test(t)) || texts[0];
     if (label) labels.push(label);
   });
   // Rows built by hand: a label next to a control (choices, chips, a picker), on a screen that has controls.
@@ -137,7 +142,7 @@ function build() {
   const graph = new Map(files.map((f) => [f, importsOf(f, read(f)).files]));
   const routes = screens();
   const screenFiles = new Map();
-  for (const [route, f] of routes) screenFiles.set(f, [...(screenFiles.get(f) ?? []), route]);
+  for (const [route, f] of routes) screenFiles.set(f, [...(screenFiles.get(f) || []), route]);
   const entries = new Map();
   for (const [file, owners] of screenFiles) {
     // Follow imports from the screen, but stop at other screens: their settings belong to them.
@@ -151,7 +156,7 @@ function build() {
           if (!entries.has(key)) entries.set(key, { label, route });
         }
       }
-      for (const next of graph.get(f) ?? []) {
+      for (const next of graph.get(f) || []) {
         if (seen.has(next) || (screenFiles.has(next) && next !== file)) continue;
         seen.add(next);
         queue.push(next);
@@ -160,7 +165,7 @@ function build() {
   }
   // A tab page and its full-screen twin (Daily brief) share their settings; keep the full screen.
   const byLabel = new Map();
-  for (const e of entries.values()) byLabel.set(e.label.toLowerCase(), [...(byLabel.get(e.label.toLowerCase()) ?? []), e.route]);
+  for (const e of entries.values()) byLabel.set(e.label.toLowerCase(), [...(byLabel.get(e.label.toLowerCase()) || []), e.route]);
   for (const [key, e] of entries) if (/Tab$/.test(e.route) && byLabel.get(e.label.toLowerCase()).some((r) => !/Tab$/.test(r))) entries.delete(key);
   const list = [...entries.values()].sort((a, b) => a.route.localeCompare(b.route) || a.label.localeCompare(b.label));
   return `/**

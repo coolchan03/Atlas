@@ -526,7 +526,23 @@ function lastTurnDocText(conversation: any): string {
     .trim();
 }
 
-function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { text: string; approved?: Skill }): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean; modelTier: ModelTier } {
+/** Attachments carried on the last user message: the current turn on both send and resend. */
+function lastTurnAttachments(conversation: any): MediaAttachment[] {
+  const msgs: any[] = conversation?.messages ?? [];
+  const last = [...msgs].reverse().find((m) => m?.role === 'user');
+  return Array.isArray(last?.attachments) ? (last.attachments as MediaAttachment[]) : [];
+}
+
+/** Concise attachment context for skill ranking: type, file name and a short excerpt of the attached document. */
+function attachmentSkillContext(attachments: MediaAttachment[]): string[] {
+  return attachments.slice(0, 12).map((a) => {
+    const name = a.fileName || a.id;
+    const excerpt = a.type === 'document' ? String(a.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 600) : '';
+    return `${a.type} ${name}${excerpt ? `: ${excerpt}` : ''}`.trim();
+  });
+}
+
+function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { text: string; approved?: Skill; attachments?: MediaAttachment[] }): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean; modelTier: ModelTier } {
   const messageText = turn.text;
   const projectId = conversation?.isPrivate ? undefined : conversation?.projectId;
   const project = projectId ? useProjectStore.getState().getProject(projectId) : null;
@@ -586,6 +602,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   // A tool the person calls with a slash command is added for this turn, even if it is not switched on in Settings.
   // A skill with the same name wins. Safe mode, the project's tool preset, the coding gate, the kill switch and private-chat limits still apply.
   const skills = chatSkills(conversation);
+  const turnAttachments = turn.attachments?.length ? turn.attachments : lastTurnAttachments(conversation);
   const called = calledSlashTool(messageText, undefined, skills);
   const safeMode = useAppStore.getState().settings.safeMode;
   const sessionOnly = isSessionOnlyChat(conversation?.id);
@@ -618,7 +635,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
     + (fullAgentMode ? agentModeNote(conversation) : '')
     + compactModelNote(modelTier)
     + (modelTier === 'tiny' ? '' : learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate, context: lastTurnDocText(conversation) }))
-    + (modelTier === 'tiny' ? '' : skillsNote(messageText, skills, { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved }))
+    + (modelTier === 'tiny' ? '' : skillsNote(messageText, skills, { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved, attachments: attachmentSkillContext(turnAttachments) }))
     + (enabledTools.includes('improve_skill')
       ? '\n\nIf this reply uses an enabled skill and you learned a concrete lesson that would make that skill work better next time, call improve_skill with that skill and the lessons before you finish, so the person can approve the change.'
       : '')
@@ -1132,7 +1149,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const messages = (conversation?.messages || []).filter((m: Message) => !m.isSystemInfo);
   const messagesUpToUser = messages.slice(0, messages.findIndex((m: Message) => m.id === userMessage.id) + 1)
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport, modelTier } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
+  const { enabledTools, rawPrompt: promptBase, localToolSupport, modelTier } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)), attachments: userMessage.attachments });
   const sessionOnly = !!conversation?.isPrivate;
   const contextBlock = await loadContextFiles({ conversationId: targetConversationId }).then((r) => r.text).catch(() => '');
   const memoryBlock = await externalMemoryPrompt(messageText).catch(() => '');

@@ -14,6 +14,7 @@ import {
   MAX_REQUIRED_RETRIES, cleanRequiredPoints, pendingRequiredPoints, pointSaid, requiredPointCorrection,
   requiredPointsCheckText, requiredPointsPrompt, type RequiredPoint,
 } from './requiredPoints';
+import { fitResumeRoastNotes, RESUME_ROAST_NOTES_LIMIT } from './resumeRoast';
 
 export interface Turn {
   role: string; name: string; text: string; /** Actual local model used for this completed turn. */ modelId?: string; hidden?: boolean;   /** A picture drawn for this turn (file path). */ image?: string;
@@ -137,10 +138,10 @@ export function cleanReply(raw: string, name: string, opts: { others?: string[];
 }
 
 /** Notes are cut to fit the model context, except where the format is built from long source text. */
-const NOTES_LIMITS: Record<string, number> = { 'resume-roast': 12000, class: 7000, 'peer-review': 7000 };
+const NOTES_LIMITS: Record<string, number> = { 'resume-roast': RESUME_ROAST_NOTES_LIMIT, class: 7000, 'peer-review': 7000 };
 export const notesLimitFor = (formatId: string): number => NOTES_LIMITS[formatId] ?? 3000;
 
-interface TurnInput {
+export interface TurnInput {
   role: Role;
   step: Step;
   format: RoundtableFormat;
@@ -166,15 +167,19 @@ interface TurnInput {
 }
 
 /** The prompts for one role's turn. Exported so the other places where one agent speaks for another use the same shape. */
-function turnPrompt(i: TurnInput): { system: string; user: string } {
+export function turnPrompt(i: TurnInput): { system: string; user: string } {
   const length = normalizeAnswerLength(i.answerLength);
   const scale = i.step.kind === 'hidden' ? 1 : ANSWER_SCALE[length];
   const sentences = Math.max(1, Math.round((i.step.sentences ?? 4) * scale));
   const lengthNote = i.step.kind !== 'hidden' && length !== 'standard' ? ` Answer length: ${ANSWER_LABELS[length]}.` : '';
   const system = `${i.role.persona}\n${i.format.rules}\nYou are ${i.role.name}. Speak only as ${i.role.name}, in at most ${sentences} sentences.${lengthNote}`;
+  const notesLimit = notesLimitFor(i.format.id);
+  // Resume Roast notes are section-marked: fit them by section ID so the reserved rules, the coverage record and the
+  // tail of each source always survive. Other formats keep the plain prefix cut.
+  const notesText = i.notes ? (i.format.id === 'resume-roast' ? fitResumeRoastNotes(i.notes, notesLimit) : i.notes.slice(0, notesLimit)) : '';
   const parts = [
     `Topic: ${i.topic}`,
-    i.notes ? `Notes (facts may come from these):\n${i.notes.slice(0, notesLimitFor(i.format.id))}` : '',
+    notesText ? `Notes (facts may come from these):\n${notesText}` : '',
     i.research ?? '',
     i.state ? `STATE:\n${i.state}` : '',
     i.summary ? `Earlier in this session: ${i.summary}` : '',

@@ -30,6 +30,7 @@ import { LITERT_FILE_META, LITERT_RECOMMENDED_MODEL, LITERT_PARENT_RECOMMENDED }
 import { modelManager } from '../../services';
 import { modelDownloadService } from '../../services/modelDownloadService';
 import { uniformDownloadId } from '../../services/modelDownloadService/uniformId';
+import { FileSourcePanels } from './FileSourcePanels';
 
 function hasNonSortFilters(fs: FilterState): boolean {
   return fs.orgs.length > 0 || fs.type !== 'all' || fs.source !== 'all' || fs.size !== 'all' || fs.quant !== 'all';
@@ -190,23 +191,26 @@ const ModelDetailView: React.FC<DetailProps> = ({
       }
       : undefined;
     const inner = (
-      <ModelCard
-        model={{ id: selectedModel.id, name: displayName, author: selectedModel.author, credibility: selectedModel.credibility }}
-        file={item} downloadedModel={s.downloadedModel} isDownloaded={s.downloaded}
-        isDownloading={!!s.progress && !s.hasFailed && !isQueuedStatus(s.progress.status)}
-        isQueued={isQueuedStatus(s.progress?.status ?? 'completed')}
-        downloadProgress={s.progress?.progress}
-        downloadBytes={s.progress && !s.hasFailed ? { downloaded: s.progress.bytesDownloaded, total: s.progress.totalBytes } : undefined}
-        isRepairingVision={s.repairingVision}
-        isCompatible={!fileExceedsBudget(item.size, ramGB)} testID={`file-card-${index}`}
-        onDownload={onDownload}
-        onDelete={s.downloaded ? () => handleDeleteModel(`${selectedModel.id}/${item.name}`) : undefined}
-        onRepairVision={s.needsVisionRepair && !s.progress && !s.repairingVision ? () => handleRepairMmProj(selectedModel, item) : undefined}
-        onCancel={s.canCancel ? () => handleCancelDownload(s.downloadKey) : undefined}
-        recommended={recommended}
-        supportsAcceleration={isAccelerableQuant(item.quantization) || !!liteRTMeta}
-        failedState={failedState}
-      />
+      <>
+        <ModelCard
+          model={{ id: selectedModel.id, name: displayName, author: selectedModel.author, credibility: selectedModel.credibility }}
+          file={item} downloadedModel={s.downloadedModel} isDownloaded={s.downloaded}
+          isDownloading={!!s.progress && !s.hasFailed && !isQueuedStatus(s.progress.status)}
+          isQueued={isQueuedStatus(s.progress?.status ?? 'completed')}
+          downloadProgress={s.progress?.progress}
+          downloadBytes={s.progress && !s.hasFailed ? { downloaded: s.progress.bytesDownloaded, total: s.progress.totalBytes } : undefined}
+          isRepairingVision={s.repairingVision}
+          isCompatible={!fileExceedsBudget(item.size, ramGB)} testID={`file-card-${index}`}
+          onDownload={onDownload}
+          onDelete={s.downloaded ? () => handleDeleteModel(`${selectedModel.id}/${item.name}`) : undefined}
+          onRepairVision={s.needsVisionRepair && !s.progress && !s.repairingVision ? () => handleRepairMmProj(selectedModel, item) : undefined}
+          onCancel={s.canCancel ? () => handleCancelDownload(s.downloadKey) : undefined}
+          recommended={recommended}
+          supportsAcceleration={isAccelerableQuant(item.quantization) || !!liteRTMeta}
+          failedState={failedState}
+        />
+        <FileSourcePanels model={selectedModel} file={item} downloadedModel={s.downloadedModel} index={index} style={styles.sourcePanels} />
+      </>
     );
     return index === 0 ? <AttachStep index={9} fill>{inner}</AttachStep> : inner;
   };

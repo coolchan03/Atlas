@@ -8,11 +8,13 @@
  */
 
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { useAppStore } from '../../../src/stores/appStore';
+import { useChatStore } from '../../../src/stores/chatStore';
+import { useAgentStore } from '../../../src/stores/agentStore';
 import { resetStores, setupWithActiveModel } from '../../utils/testHelpers';
-import { createDeviceInfo } from '../../utils/factories';
+import { createDeviceInfo, createConversation } from '../../utils/factories';
 
 // Mock requestAnimationFrame
 (globalThis as any).requestAnimationFrame = (cb: () => void) => {
@@ -153,13 +155,13 @@ jest.mock('react-native-gesture-handler/Swipeable', () => {
   ));
 });
 
-// The window size the shell plans for: wide (a rail) unless a test picks a phone.
-const mockShellSize = { width: 750 };
+// The window size the shell plans for: wide (a rail) unless a test picks a phone, and desktop when a test picks Windows.
+const mockShellSize = { width: 750, target: 'android' as 'android' | 'windows' };
 jest.mock('../../../src/design/useShell', () => ({
-  useShell: () => jest.requireActual('../../../src/design/shell').planShell({ width: mockShellSize.width, height: 844, target: 'android' }),
+  useShell: () => jest.requireActual('../../../src/design/shell').planShell({ width: mockShellSize.width, height: 844, target: mockShellSize.target }),
 }));
 jest.mock('../../../src/design/useShellNav', () => ({
-  useShellNav: () => jest.requireActual('../../../src/design/shell').planShell({ width: mockShellSize.width, height: 844, target: 'android' }),
+  useShellNav: () => jest.requireActual('../../../src/design/shell').planShell({ width: mockShellSize.width, height: 844, target: mockShellSize.target }),
 }));
 
 // Import after mocks
@@ -178,6 +180,7 @@ describe('AppNavigator', () => {
     resetStores();
     jest.clearAllMocks();
     mockShellSize.width = 750;
+    mockShellSize.target = 'android';
     // Reset insets to default
     mockInsets.top = 0;
     mockInsets.right = 0;
@@ -246,18 +249,108 @@ describe('AppNavigator', () => {
     });
   });
 
-  describe('floating New chat button', () => {
-    it('stays anchored on phone pages except Chats, and starts a new chat', async () => {
+  describe('New chat placement', () => {
+    it('has no global New chat button on phone pages outside Chats', async () => {
       mockShellSize.width = 390;
       const view = renderAppNavigator();
+      for (const tab of ['projects-tab', 'tools-tab']) {
+        fireEvent.press(view.getByTestId(tab));
+        await waitFor(() => expect(view.queryByTestId('global-new-chat-fab')).toBeNull());
+        expect(view.queryByTestId('new-chat-fab')).toBeNull();
+        expect(view.queryByTestId('empty-new-chat')).toBeNull();
+        expect(view.queryByLabelText('New chat')).toBeNull();
+      }
+      // The removed overlay used to clear the open chat and agent from every other tab; tab presses must leave them alone.
+      const conv = createConversation({ title: 'Open work' });
+      useChatStore.setState({ conversations: [conv], activeConversationId: conv.id });
+      useAgentStore.setState({ activeAgentId: 'phone-assistant' });
       fireEvent.press(view.getByTestId('projects-tab'));
-      await waitFor(() => expect(view.getByTestId('global-new-chat-fab')).toBeTruthy());
+      fireEvent.press(view.getByTestId('tools-tab'));
+      expect(useChatStore.getState().activeConversationId).toBe(conv.id);
+      expect(useAgentStore.getState().activeAgentId).toBe('phone-assistant');
+    });
+
+    it('has no floating New chat overlay on Home or Settings either', () => {
+      const view = renderAppNavigator();
+      for (const tab of ['home-tab', 'settings-tab']) {
+        fireEvent.press(view.getByTestId(tab));
+        expect(view.queryByTestId('global-new-chat-fab')).toBeNull();
+        expect(view.queryByTestId('new-chat-fab')).toBeNull();
+        expect(view.queryByTestId('empty-new-chat')).toBeNull();
+      }
+    });
+
+    it('keeps one body-level New chat action on Chats: inline when empty, floating when populated', async () => {
+      mockShellSize.width = 390;
+      const view = renderAppNavigator();
       fireEvent.press(view.getByTestId('chats-tab'));
-      await waitFor(() => expect(view.queryByTestId('global-new-chat-fab')).toBeNull());
+      await waitFor(() => expect(view.getByTestId('empty-new-chat')).toBeTruthy());
+      expect(view.queryByTestId('new-chat-fab')).toBeNull();
+      expect(view.queryByTestId('global-new-chat-fab')).toBeNull();
+      expect(view.getByTestId('chats-new-chat-header')).toBeTruthy();
+      view.unmount();
+
+      useChatStore.setState({ conversations: [createConversation({ title: 'Saved chat' })] });
+      const populated = renderAppNavigator();
+      fireEvent.press(populated.getByTestId('chats-tab'));
+      await waitFor(() => expect(populated.getByTestId('new-chat-fab')).toBeTruthy());
+      expect(populated.queryByTestId('empty-new-chat')).toBeNull();
+      expect(populated.queryByTestId('global-new-chat-fab')).toBeNull();
+      expect(populated.getByTestId('chats-new-chat-header')).toBeTruthy();
+    });
+
+    it('keeps the active chat and agent while switching tabs', async () => {
+      const conv = createConversation({ title: 'Open work' });
+      useChatStore.setState({ conversations: [conv], activeConversationId: conv.id });
+      useAgentStore.setState({ activeAgentId: 'phone-assistant' });
+      const view = renderAppNavigator();
+      expect(view.getByTestId('home-screen')).toBeTruthy();
       fireEvent.press(view.getByTestId('projects-tab'));
-      await waitFor(() => expect(view.getByTestId('global-new-chat-fab')).toBeTruthy());
-      fireEvent.press(view.getByTestId('global-new-chat-fab'));
-      expect(mockNavigate).toHaveBeenCalledWith('Chat', {});
+      await waitFor(() => expect(view.queryByTestId('home-screen')).toBeNull());
+      fireEvent.press(view.getByTestId('chats-tab'));
+      await waitFor(() => expect(view.getByTestId('new-chat-fab')).toBeTruthy());
+      fireEvent.press(view.getByTestId('home-tab'));
+      await waitFor(() => expect(view.getByTestId('home-screen')).toBeTruthy());
+      expect(useChatStore.getState().activeConversationId).toBe(conv.id);
+      expect(useAgentStore.getState().activeAgentId).toBe('phone-assistant');
+    });
+
+    it('starts on the first visible page tab when the bar is rearranged', async () => {
+      useAppStore.setState({ settings: { ...useAppStore.getState().settings, navBar: { order: ['chats', 'settings'], hidden: ['home', 'workspace', 'language'] } } });
+      const view = renderAppNavigator();
+      expect(await view.findByTestId('chats-new-chat-header')).toBeTruthy();
+      expect(view.queryByTestId('home-screen')).toBeNull();
+    });
+
+    it('hides the floating New chat button in the Windows desktop shell', async () => {
+      mockShellSize.width = 1280;
+      mockShellSize.target = 'windows';
+      useChatStore.setState({ conversations: [createConversation({ title: 'Saved chat' })] });
+      useAppStore.setState({ settings: { ...useAppStore.getState().settings, navBar: { order: ['chats', 'settings'], hidden: ['home', 'workspace', 'language'] } } });
+      const view = renderAppNavigator();
+      expect(await view.findByTestId('chats-new-chat-header')).toBeTruthy();
+      expect(view.queryByTestId('new-chat-fab')).toBeNull();
+      expect(view.queryByTestId('global-new-chat-fab')).toBeNull();
+    });
+
+    it('returns from an overlay to the same tab without clearing the open chat or agent', async () => {
+      const conv = createConversation({ title: 'Open work' });
+      useChatStore.setState({ conversations: [conv], activeConversationId: conv.id });
+      useAgentStore.setState({ activeAgentId: 'phone-assistant' });
+      const navRef = createNavigationContainerRef<any>();
+      const view = render(
+        <NavigationContainer ref={navRef}>
+          <AppNavigator />
+        </NavigationContainer>
+      );
+      expect(view.getByTestId('home-screen')).toBeTruthy();
+      fireEvent(view.getByTestId('home-tab'), 'longPress');
+      expect(await view.findByTestId('search-input')).toBeTruthy();
+      await act(async () => { navRef.current?.goBack(); });
+      await waitFor(() => expect(view.queryByTestId('search-input')).toBeNull());
+      expect(view.getByTestId('home-screen')).toBeTruthy();
+      expect(useChatStore.getState().activeConversationId).toBe(conv.id);
+      expect(useAgentStore.getState().activeAgentId).toBe('phone-assistant');
     });
   });
 

@@ -16,6 +16,9 @@ import { followUpsDue, isOpen, jobLine, newJob } from './jobs';
 import { useJobs } from './jobStore';
 import { JobDetail } from './JobDetail';
 import { JobPreferencesCard } from './JobPreferencesCard';
+import { JobSearchAssistant } from './JobSearchAssistant';
+import { JobExperienceCard } from './JobExperienceCard';
+import { JobPipelineCard } from './JobPipelineCard';
 import { ResumeFilesCard } from '../resume/ResumeFilesCard';
 import { useResumeFiles } from '../resume/resumeStore';
 
@@ -44,6 +47,8 @@ export const JobsScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" testID="jobs-screen">
         <ResumeFilesCard selectedId={inUseId ?? null} onSelect={(f) => setInUse(f.id)} />
         <JobPreferencesCard />
+        <JobSearchAssistant />
+        <JobExperienceCard />
         <LeadsCard />
         <Text style={styles.hint}>Paste a job posting to start its kit: research the company, tailor your resume, draft a cover letter and practise the interview. Atlantis never applies or sends anything for you.</Text>
         <TextInput value={posting} onChangeText={setPosting} multiline placeholder="Paste the job posting" style={[styles.input, styles.multi]} accessibilityLabel="Job posting" testID="jobs-posting" />
@@ -61,6 +66,7 @@ export const JobsScreen: React.FC = () => {
             {open === j.id ? <JobDetail job={j} /> : null}
           </View>
         ))}
+        <JobPipelineCard />
       </ScrollView>
     </SafeAreaView>
   );

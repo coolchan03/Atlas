@@ -227,6 +227,7 @@ const createTextModelsStyles = (colors: ThemeColors, _shadows: ThemeShadows) => 
     marginBottom: 16,
   },
   recommendedTitle: { ...TYPOGRAPHY.meta, color: colors.textMuted, marginBottom: SPACING.md },
+  sourcePanels: { marginTop: -8, marginBottom: SPACING.md, gap: 6 },
 });
 
 export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({

@@ -76,3 +76,17 @@ jobs:
           if [ -f /tmp/jest-core.log ] && grep -q "A worker process has failed to exit gracefully" /tmp/jest-core.log; then
             echo "::warning::Jest reported a worker that did not exit cleanly. Check for leaked timers or handles before release."
           fi
+      - name: Collect evidence even on failure
+        if: always()
+        env:
+          EVIDENCE_OUTCOME: ${{ job.status }}
+          EVIDENCE_TEST_COMMAND: core audit typecheck lint depcruise security jest
+          EVIDENCE_LOGS: /tmp/jest-core.log
+        run: node scripts/ci/collect-evidence.cjs --dir ci-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-core-evidence-${{ github.run_attempt }}
+          path: ci-evidence
+          retention-days: 30
+          if-no-files-found: warn

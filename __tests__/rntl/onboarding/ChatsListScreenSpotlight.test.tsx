@@ -11,13 +11,25 @@ import React from 'react';
 import { render, act } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { useAppStore } from '../../../src/stores/appStore';
+import { useChatStore } from '../../../src/stores/chatStore';
 import { resetStores } from '../../utils/testHelpers';
-import { createDownloadedModel } from '../../utils/factories';
+import { createConversation, createDownloadedModel } from '../../utils/factories';
 import { mockGoTo, clearSpotlightMocks } from '../../utils/spotlightMocks';
 
-jest.mock('react-native-spotlight-tour', () =>
-  require('../../utils/spotlightMocks').createSpotlightTourMock()
-);
+// AttachStep carries the step indices on a testable View, so the tour anchor can be checked in each list state.
+jest.mock('react-native-spotlight-tour', () => {
+  const base = require('../../utils/spotlightMocks').createSpotlightTourMock();
+  const ReactMock = require('react');
+  const { View } = require('react-native');
+  return {
+    ...base,
+    AttachStep: ({ children, index }: any) => ReactMock.createElement(
+      View,
+      { testID: `spotlight-attach-${Array.isArray(index) ? index.join('-') : index}` },
+      children,
+    ),
+  };
+});
 
 jest.mock('@react-navigation/native', () =>
   require('../../utils/spotlightMocks').createNavigationMock()
@@ -143,15 +155,29 @@ describe('ChatsListScreen Spotlight Integration', () => {
   // The New chat button renders (verifies component mounts correctly)
   // ========================================================================
   describe('New chat button', () => {
-    it('renders when models are downloaded', () => {
+    it('anchors steps 2 and 14 on the inline action when the list is empty', () => {
       act(() => {
         useAppStore.getState().addDownloadedModel(createDownloadedModel());
       });
 
-      const { getAllByLabelText, getByTestId } = renderScreen();
-      expect(getByTestId('new-chat-fab')).toBeTruthy();
-      expect(getAllByLabelText('New chat').length).toBe(2);
+      const { getByTestId, queryByTestId } = renderScreen();
+      expect(getByTestId('empty-new-chat')).toBeTruthy();
+      expect(queryByTestId('new-chat-fab')).toBeNull();
       expect(getByTestId('chats-new-chat-header')).toBeTruthy();
+      expect(getByTestId('spotlight-attach-2-14').findByProps({ testID: 'empty-new-chat' })).toBeTruthy();
+    });
+
+    it('anchors steps 2 and 14 on the floating action when the list has chats', () => {
+      act(() => {
+        useAppStore.getState().addDownloadedModel(createDownloadedModel());
+        useChatStore.setState({ conversations: [createConversation({ title: 'Existing chat' })] });
+      });
+
+      const { getByTestId, queryByTestId } = renderScreen();
+      expect(getByTestId('new-chat-fab')).toBeTruthy();
+      expect(queryByTestId('empty-new-chat')).toBeNull();
+      expect(getByTestId('chats-new-chat-header')).toBeTruthy();
+      expect(getByTestId('spotlight-attach-2-14').findByProps({ testID: 'new-chat-fab' })).toBeTruthy();
     });
   });
 });

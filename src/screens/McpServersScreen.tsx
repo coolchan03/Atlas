@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
@@ -18,6 +18,7 @@ import { loadGitHubToken } from '../services/github/githubToken';
 import { mcpServerCredentialNeed } from '../services/mcp/credentialGate';
 import { ActionGateNotice, useActionGate } from '../components/ActionGate';
 import { useScreenGuard } from '../platform/actionReadiness';
+import { ExternalLinkFeedback, useExternalLink } from '../components/ExternalLinkFeedback';
 
 function statusText(server: McpServer): string {
   if (server.status === 'new') return 'Not checked yet';
@@ -41,6 +42,7 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
   const [tokenOpen, setTokenOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [newToken, setNewToken] = useState('');
+  const keyLink = useExternalLink();
   const off = new Set(server.disabledTools ?? []);
   const toolNames = server.tools.slice(0, 12).map((t) => t.name).join(', ');
   const resourceNames = (server.resources ?? []).slice(0, 8).map((r) => r.name || r.uri).join(', ');
@@ -82,7 +84,7 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
           {need.getKeyUrl ? (
             <TouchableOpacity
               style={styles.keyLink}
-              onPress={() => { Linking.openURL(need.getKeyUrl!).catch(() => undefined); }}
+              onPress={() => { void keyLink.open(need.getKeyUrl); }}
               accessibilityRole="link"
               testID={`mcp-get-key-${server.id}`}
             >
@@ -90,6 +92,7 @@ const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boole
               <Text style={[styles.note, { color: colors.primary }]}>{need.getKeyLabel ?? 'Get an API key'}</Text>
             </TouchableOpacity>
           ) : null}
+          <ExternalLinkFeedback link={keyLink} url={need.getKeyUrl} testID={`mcp-get-key-${server.id}`} />
         </View>
       ) : null}
       {server.credentialRef === 'github-token' && (

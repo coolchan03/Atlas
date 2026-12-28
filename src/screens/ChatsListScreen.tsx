@@ -2,6 +2,7 @@ import { logIgnored } from '../utils/logIgnored';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { matchChats } from '../chats/chatSearch';
+import { hasChatFilters } from '../chats/chatFilters';
 import { useChatListFilters } from '../chats/useChatListFilters';
 import { ChatSearchFilters } from '../chats/ChatSearchFilters';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
@@ -23,7 +24,6 @@ import { ChatsTopBar } from './ChatsTopBar';
 import { FloatingAddButton } from '../components/FloatingAddButton';
 import { ModelSelectorModal } from '../components';
 import { CustomAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
-import { AnimatedEntry } from '../components/AnimatedEntry';
 import { AnimatedListItem } from '../components/AnimatedListItem';
 import { useFocusTrigger } from '../hooks/useFocusTrigger';
 import { useTheme, useThemedStyles } from '../theme';
@@ -31,6 +31,7 @@ import { createStyles } from './ChatsListScreen.styles';
 import { SPACING , FONT_SIZE } from '../constants';
 import { startCodingChat } from '../chats/startCodingChat';
 import { ChatsSplitFrame, PaneRoute, useSplitLayout } from './ChatsSplitPane';
+import { ChatsEmptyState } from './ChatsEmptyState';
 import { closeBeside, useWorkspace } from '../tablet/workspaceStore';
 
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
@@ -127,38 +128,6 @@ function ProjectFolderRow({ row, open, selecting, picked, showingArchived, style
             <Icon name={open ? 'chevron-down' : 'chevron-right'} size={18} color={colors.textMuted} />
           </TouchableOpacity>
         )}
-    </View>
-  );
-}
-
-/** Shown when the list has no rows: a hint for the current view, and a New Chat button on the normal chat list. */
-function ChatsEmptyState({ showArchived, searching, hasModels, focusTrigger, styles, colors, onNewChat }: {
-  showArchived: boolean; searching: boolean; hasModels: boolean; focusTrigger: number; styles: any; colors: any; onNewChat: () => void;
-}) {
-  const title = showArchived && !searching ? 'No archived chats' : 'No Chats Yet';
-  let hint = 'Download a model from the Models tab to start chatting.';
-  if (searching) hint = 'No matching chats or projects.';
-  else if (showArchived) hint = 'Chats you archive appear here.';
-  else if (hasModels) hint = 'Start a new conversation to begin chatting with your local AI.';
-  return (
-    <View style={styles.emptyState}>
-      <AnimatedEntry index={0} staggerMs={60} trigger={focusTrigger}>
-        <View style={styles.emptyIcon}>
-          <Icon name={showArchived ? 'archive' : 'message-circle'} size={32} color={colors.textMuted} />
-        </View>
-      </AnimatedEntry>
-      <AnimatedEntry index={1} staggerMs={60} trigger={focusTrigger}>
-        <Text style={styles.emptyTitle}>{title}</Text>
-      </AnimatedEntry>
-      <AnimatedEntry index={2} staggerMs={60} trigger={focusTrigger}>
-        <Text style={styles.emptyText}>{hint}</Text>
-      </AnimatedEntry>
-      {hasModels && !showArchived && (
-        <AnimatedListItem index={3} staggerMs={60} trigger={focusTrigger} hapticType="impactLight" style={styles.emptyButton} onPress={onNewChat}>
-          <Icon name="plus" size={18} color={colors.primary} />
-          <Text style={styles.emptyButtonText}>New Chat</Text>
-        </AnimatedListItem>
-      )}
     </View>
   );
 }
@@ -367,6 +336,10 @@ export const ChatsListScreen: React.FC = () => {
   const searchExpanded = new Set(expandedProjectIds);
   if (query) for (const chat of matchingConversations) if (chat.projectId && !searchCollapsedIds.includes(chat.projectId)) searchExpanded.add(chat.projectId);
   const chatRows = buildChatListRows(matchingConversations, projects, searchExpanded);
+  // Filters can empty the list while the search words are still blank; that is still a search state, not an empty inbox.
+  const filtersActive = hasChatFilters(chatFilterState.activeFilters);
+  const searchingNow = !!query || filtersActive;
+  const clearSearch = () => { setSearchText(''); setSearchCollapsedIds([]); chatFilterState.reset(); };
   const onFolderPress = (row: Extract<ChatListRow, { kind: 'folder' }>) => {
     if (selecting && !row.locked) { togglePickProject(row.projectId); return; }
     navigation.navigate('ProjectDetail', { projectId: row.projectId });
@@ -404,8 +377,8 @@ export const ChatsListScreen: React.FC = () => {
         </View>
       )}
       {chatRows.length === 0 ? (
-        <ChatsEmptyState showArchived={showArchived} searching={!!query} hasModels={hasModels} focusTrigger={focusTrigger}
-          styles={styles} colors={colors} onNewChat={() => handleNewChat()} />
+        <ChatsEmptyState showArchived={showArchived} searching={searchingNow} hasModels={hasModels} focusTrigger={focusTrigger}
+          styles={styles} colors={colors} onNewChat={() => handleNewChat()} onClearSearch={clearSearch} onReturnToChats={() => setShowArchived(false)} />
       ) : (
         <FlatList
           data={chatRows}
@@ -415,15 +388,19 @@ export const ChatsListScreen: React.FC = () => {
           keyExtractor={(item) => item.id}
           contentContainerStyle={[styles.list, wide.column]}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           removeClippedSubviews={Platform.OS !== 'android'}
           testID="conversation-list"
           ListHeaderComponent={<DuplicateChatsBanner />}
         />
       )}
       <ChatBulkBar visible={selecting} count={count} showingArchived={showArchived} onAction={runBulk} onCancel={stopSelecting} />
-      {/* AttachStep adds a wrapper View. Anchor that wrapper at the FAB size and place, or the absolute FAB
-          sits inside a zero-size wrapper and disappears in installed builds. Hide it while picking chats for a bulk action. */}
-      {!selecting && (
+      {/* One body-level New chat action: inline on an empty ordinary list (above), floating on a populated phone/tablet
+          list, and none while picking chats for a bulk action. Windows keeps New chat in the header/toolbar, so the
+          floating button is hidden on the desktop shell. AttachStep adds a wrapper View: anchor that wrapper at the
+          FAB size and place, or the absolute FAB sits inside a zero-size wrapper and disappears in installed builds. */}
+      {shell.kind !== 'desktop' && chatRows.length > 0 && !selecting && (
         <AttachStep index={[2, 14]} style={staticStyles.fabAnchor}>
           <FloatingAddButton onPress={() => handleNewChat()} label="New chat" testID="new-chat-fab" style={staticStyles.fabInAnchor} />
         </AttachStep>

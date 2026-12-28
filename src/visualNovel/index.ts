@@ -12,11 +12,12 @@ export {
 export { buildScenePrompt, cleanSceneText, generateGroundedScene, MAX_SCENE_CHARS, MAX_SCENE_WORDS } from './aiScene';
 export { VisualNovelChatStage } from './VisualNovelChatStage';
 export type { VisualNovelChatMessage } from './VisualNovelChatStage';
-export type { VisualNovelState, VisualNovelData, VisualNovelActions, MaterialInput, AddMaterialResult } from './store';
+export type { VisualNovelState, VisualNovelData, VisualNovelActions, MaterialInput, AddMaterialResult, ContinueMaterialResult } from './store';
 export {
-  IMPORTED_SUBJECT_ID, IMPORTED_SUBJECT_LABEL, MAX_MATERIAL_CHARS, MIN_MATERIAL_CHARS, MIN_MATERIAL_QUESTIONS, MAX_MATERIAL_QUESTIONS,
+  IMPORTED_SUBJECT_ID, IMPORTED_SUBJECT_LABEL, MAX_MATERIAL_CHARS, MAX_MATERIAL_SOURCE_CHARS, MIN_MATERIAL_CHARS, MIN_MATERIAL_QUESTIONS, MAX_MATERIAL_QUESTIONS,
   MATERIAL_CHOICE_COUNT, cleanMaterialText, materialLessonTitle, validateMaterialText, createLessonFromMaterial,
-  lessonFromImportedMaterial, isImportedMaterial,
+  lessonFromImportedMaterial, isImportedMaterial, splitMaterialSections, coveredRangesOf, initialMaterialCoverage, materialCoverage,
 } from './materials';
+export type { MaterialSection, MaterialCoverageInfo } from './materials';
 export { VisualNovelMaterials } from './VisualNovelMaterials';
 export type * from './types';

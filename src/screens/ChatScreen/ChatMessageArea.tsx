@@ -1,6 +1,6 @@
 import { PersonQuestionCard } from '../../components/PersonQuestionCard';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { View, FlatList, Text, Keyboard, ActivityIndicator, Platform, StyleSheet } from 'react-native';
+import { View, FlatList, ScrollView, Text, TouchableOpacity, Keyboard, Platform, StyleSheet } from 'react-native';
 import { ReadableColumn } from '../../components/ReadableColumn';
 import { useUiModeStore } from '../../stores/uiModeStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,14 +8,22 @@ import { useKeyboardVisible } from '../../hooks/useKeyboardVisible';
 import Icon from 'react-native-vector-icons/Feather';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { AttachStep } from 'react-native-spotlight-tour';
-import { ChatInput, ThinkingIndicator, ModelFailureCard, ImageGenAdviceCard } from '../../components';
+import { ChatInput, ModelFailureCard, ImageGenAdviceCard } from '../../components';
 import { ReplyEta } from '../../components/ReplyEta';
 import { LiveProgressPanel, RunSummaryCard } from '../../components/LiveProgressPanel';
+import { ChatStatusStrip } from './StatusStrip';
+import { AgentChatIntro } from './AgentChatIntro';
+import { ApprovalAlertBar } from './ApprovalAlertBar';
+import { messageGroupFlags } from '../../chats/messageGroups';
+import { lastUserMessageText } from '../../assistant/LongTasksPanel';
+import { LongRunActivity } from '../../longrun/LongRunActivity';
+import { useLongRuns } from '../../longrun/store';
+import { useChatStore } from '../../stores/chatStore';
 import { ChatWidgets } from './ChatWidgets';
 import { SlowReplyHint } from '../../components/SlowReplyHint';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { cancelDeepResearch } from '../../services/deepResearch';
-import { ShellyArt, shellyVariantFor } from '../../assistant/ShellyArt';
+import { shellyVariantFor } from '../../assistant/ShellyArt';
 import { EmptyChat, ImageProgressIndicator } from './ChatScreenComponents';
 import { useChatScreen } from './useChatScreen';
 import { composerPlaceholder } from './types';
@@ -48,8 +56,10 @@ export type ChatMessageAreaProps = {
   styles: ReturnType<typeof createStyles>;
   colors: ReturnType<typeof useTheme>['colors'];
   handleScroll: (event: any) => void;
-  renderItem: (info: { item: any; index: number }) => React.JSX.Element;
+  renderItem: (info: { item: any; index: number; groupStart?: boolean; groupEnd?: boolean }) => React.JSX.Element;
   chatSpotlight: number | null;
+  unreadCount?: number;
+  onJumpToLatest?: () => void;
 };
 
 // The bottom gap below the input controls should visually MATCH the top gap
@@ -105,30 +115,7 @@ const ModelEvictedBar: React.FC<{ visible: boolean; onPress: () => void; styles:
   );
 };
 
-// Small status bar above the input: classifying takes precedence over the
-// background model-load indicator.
-const ModelStatusBar: React.FC<{ loading: boolean; classifying: boolean; modelName?: string; styles: any; colors: any }> = ({
-  loading, classifying, modelName, styles, colors,
-}) => {
-  if (classifying) {
-    return (
-      <View style={styles.classifyingBar}>
-        <ActivityIndicator size="small" color={colors.primary} />
-        <Text style={styles.classifyingText}>Understanding your request...</Text>
-      </View>
-    );
-  }
-  if (loading) {
-    return (
-      <View style={styles.classifyingBar}>
-        <ActivityIndicator size="small" color={colors.primary} />
-        <Text style={styles.classifyingText}>{modelName ? `Loading ${modelName}…` : 'Loading model…'}</Text>
-      </View>
-    );
-  }
-  return null;
-};
-
+/* eslint-disable max-lines -- the chat body keeps the message list, composer and status wiring together for the single flex column. */
 /**
  * The message box's identity and the text it opens with. A starter handed over by another screen (Share, Look up, Ask
  * later, Learning) belongs to the chat it was made for, and only while that chat has no messages, so it never lands in
@@ -234,8 +221,10 @@ const ChatVisualNovelStage: React.FC<{ messages: any[]; isStreaming: boolean; is
   );
 };
 
+// eslint-disable-next-line complexity -- the chat body owns the list, empty state, status and composer wiring in one component.
 export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   flatListRef, isNearBottomRef, chat, styles, colors, handleScroll, renderItem, chatSpotlight,
+  unreadCount = 0, onJumpToLatest,
 }) => {
   // Hide FlatList until initial layout + scroll is complete to prevent visible scroll jump
   const [isListReady, setIsListReady] = useState(false);
@@ -274,6 +263,9 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const handleRepairVision = activeModelRepoId
     ? () => tabNav.navigate('DownloadManager')
     : undefined;
+  const streamingChars = useChatStore((s) => s.streamingMessage.length + s.streamingReasoningContent.length);
+  // Only an active long run belongs in the compact status; a finished job must not leave a stranded status line.
+  const longRun = useLongRuns((s) => s.jobs.find((j) => j.conversationId === chat.activeConversationId && (j.status === 'running' || j.status === 'paused')));
   const scrollToBottomStyle = useMemo(
     () => [styles.scrollToBottomContainer, scrollToBottomPlacement(inputHeight)],
     [styles.scrollToBottomContainer, inputHeight],
@@ -283,6 +275,48 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const isCodingChat = useCodingChat(chat.activeConversationId, chat.activeProject);
   const activeChatId = chat.activeConversationId;
   const listItems = useMemo(() => groupWorkMessages(chat.displayMessages), [chat.displayMessages]);
+  const groupFlags = useMemo(() => messageGroupFlags(listItems), [listItems]);
+  const renderMessageRow = ({ item, index }: { item: any; index: number }) => {
+    const flags = groupFlags[index] ?? { groupStart: true, groupEnd: true };
+    return renderItem({ item, index, groupStart: flags.groupStart, groupEnd: flags.groupEnd });
+  };
+  const agentIntro = (isAgentChat || isCodingChat) ? (
+    <AgentChatIntro
+      mode={isCodingChat ? 'code' : 'agent'}
+      starter={lastUserMessageText(chat.activeConversation)}
+      projectName={chat.activeProject?.name}
+      onChangeProject={() => chat.setShowProjectSelector(true)}
+    />
+  ) : null;
+  const longRunLabel = longRun
+    ? (longRun.activity || (longRun.status === 'paused'
+      ? 'Long run paused'
+      : `Long run · ${longRun.units.filter((unit) => !!longRun.results[unit.id]).length} of ${longRun.units.length} documents`))
+    : null;
+  const statusDetails = (
+    <View style={staticStyles.statusDetailsInner}>
+      {chat.isGeneratingImage && (
+        <ImageProgressIndicator
+          styles={styles} colors={colors}
+          imagePreviewPath={chat.imagePreviewPath}
+          imageGenerationStatus={chat.imageGenerationStatus}
+          imageGenerationProgress={chat.imageGenerationProgress}
+          onStop={chat.handleStop}
+        />
+      )}
+      {!!chat.researchStatus && (
+        <View style={staticStyles.detailsRow} testID="deep-research-status">
+          <Text style={[styles.classifyingText, { color: colors.textSecondary }]}>{chat.researchStatus}</Text>
+          <TouchableOpacity accessibilityRole="button" testID="cancel-deep-research" onPress={() => { cancelDeepResearch(); }} style={staticStyles.detailsAction}>
+            <Text style={[staticStyles.detailsActionText, { color: colors.primary }]}>Cancel research</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      <LiveProgressPanel runKey={activeChatId} phaseAlone={false} hideStatus announce={false} />
+      <ReplyEta remote={!!chat.activeModelInfo?.isRemote} />
+      {longRun && <LongRunActivity job={longRun} compact />}
+    </View>
+  );
   const codingHandler = codingModeHandler(chat.activeConversationId, chat.activeProject?.id);
   // Every coding chat uses the normal tool loop; the direct runner is only the fallback for a model without tool calling.
   const composerSend = composerSendFor({ isCodingChat, hasProject: !!chat.activeProject?.id, toolsReachable: chat.toolsReachable, codingHandler, normal: chat.handleSend });
@@ -301,17 +335,27 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           {(() => {
             const AudioEmpty = getSlot(SLOTS.chatEmptyAudio);
             return AudioEmpty && interfaceMode === 'audio' ? <AudioEmpty /> : (
-          <EmptyChat
-            styles={styles} colors={colors}
-            activeModel={chat.activeModel}
-            activeModelName={chat.activeModelName}
-            activeProject={chat.activeProject}
-            setShowProjectSelector={chat.setShowProjectSelector}
-            isRemote={chat.activeModelInfo.isRemote}
-            isAgent={isAgentChat}
-            onTryAsk={(ask) => setTryAsk({ text: ask, for: chat.activeConversationId, nonce: Date.now() })}
-            variant={shellyVariantFor({ isCoding: isCodingChat, research: chat.researchMode, agentId: chat.activeConversation?.agentId })}
-          />
+          // Empty chat content scrolls inside its own bounded area, so long help and many settings stay reachable with the keyboard open.
+          <ScrollView
+            style={staticStyles.emptyScroll}
+            contentContainerStyle={staticStyles.emptyContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            testID="chat-empty-scroll"
+          >
+            <EmptyChat
+              styles={styles} colors={colors}
+              activeModel={chat.activeModel}
+              activeModelName={chat.activeModelName}
+              activeProject={chat.activeProject}
+              setShowProjectSelector={chat.setShowProjectSelector}
+              isRemote={chat.activeModelInfo.isRemote}
+              isAgent={isAgentChat}
+              agentIntro={agentIntro}
+              onTryAsk={(ask) => setTryAsk({ text: ask, for: chat.activeConversationId, nonce: Date.now() })}
+              variant={shellyVariantFor({ isCoding: isCodingChat, research: chat.researchMode, agentId: chat.activeConversation?.agentId })}
+            />
+          </ScrollView>
             );
           })()}
         </>
@@ -323,10 +367,11 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             ref={flatListRef}
             style={[staticStyles.messageList, !isListReady && hiddenStyle.hidden]}
             data={listItems}
-            renderItem={renderItem}
+            renderItem={renderMessageRow}
             onScrollToIndexFailed={(info) => flatListRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true })}
             keyExtractor={(item) => item.id}
             extraData={interfaceMode}
+            ListHeaderComponent={agentIntro ? <View style={staticStyles.listIntro}>{agentIntro}</View> : null}
             ListFooterComponent={<><ChatWidgets conversationId={activeChatId} /><RunSummaryCard runKey={activeChatId} onContinue={() => { void composerSend('Continue from the next step of the plan.'); }} /></>}
             contentContainerStyle={styles.messageList}
             onScroll={handleScroll}
@@ -358,44 +403,14 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
       )}
       {chat.showScrollToBottom && chat.displayMessages.length > 0 && (
         <Animated.View entering={FadeIn.duration(150)} style={scrollToBottomStyle}>
-          <AnimatedPressable hapticType="impactLight" style={styles.scrollToBottomButton} accessibilityRole="button" accessibilityLabel="Scroll to the newest message" onPress={() => flatListRef.current?.scrollToEnd({ animated: true })}>
+          <AnimatedPressable testID="scroll-to-bottom-button" hapticType="impactLight" style={styles.scrollToBottomButton} accessibilityRole="button" accessibilityLabel="Scroll to the newest message" onPress={() => { onJumpToLatest?.(); flatListRef.current?.scrollToEnd({ animated: true }); }}>
             <Icon name="chevron-down" size={20} color={colors.textSecondary} />
+            {(unreadCount > 0 || isStreaming) && (
+              <Text testID="scroll-to-bottom-unread" style={[staticStyles.unreadText, { color: colors.primary }]}>
+                {unreadCount > 0 ? `${unreadCount} new` : 'New reply'}
+              </Text>
+            )}
           </AnimatedPressable>
-        </Animated.View>
-      )}
-      {chat.isGeneratingImage && (
-        <ImageProgressIndicator
-          styles={styles} colors={colors}
-          imagePreviewPath={chat.imagePreviewPath}
-          imageGenerationStatus={chat.imageGenerationStatus}
-          imageGenerationProgress={chat.imageGenerationProgress}
-          onStop={chat.handleStop}
-        />
-      )}
-      {!!chat.researchStatus && (
-        <View style={styles.classifyingBar} testID="deep-research-status">
-          <ShellyArt size={30} variant="research" testID="shelly-research-art" />
-          <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={styles.classifyingText}>{chat.researchStatus}</Text>
-          <AnimatedPressable testID="cancel-deep-research" onPress={() => {
-            cancelDeepResearch();
-          }} style={staticStyles.h1}>
-            <Text style={[staticStyles.h2, { color: colors.primary }]}>Cancel</Text>
-          </AnimatedPressable>
-        </View>
-      )}
-      <ModelStatusBar
-        // While generating for this chat the loading state is shown inside the
-        // reply bubble ("Loading <model>…"), so don't also show it in this bar.
-        loading={chat.isModelLoading && !chat.isGeneratingForThisConversation}
-        classifying={chat.isClassifying}
-        modelName={chat.loadingModel?.name}
-        styles={styles}
-        colors={colors}
-      />
-      {chat.isCompacting && (
-        <Animated.View entering={FadeIn.duration(200)} style={styles.classifyingBar}>
-          <ThinkingIndicator text="Compacting your conversation..." />
         </Animated.View>
       )}
       {chat.hasPendingSettings && !chat.isCompacting && !chat.activeModelInfo?.isRemote && (
@@ -425,6 +440,25 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         styles={styles}
         colors={colors}
       />
+      {/* Urgent approvals stay docked above the compact status and composer while work waits for a yes. */}
+      <ApprovalAlertBar />
+      {/* One compact status line (CHAT-02): glyph, real stage and Pause/Resume. Details open on request. */}
+      <ChatStatusStrip
+        chatId={activeChatId}
+        compacting={chat.isCompacting}
+        researchStatus={chat.researchStatus}
+        imageGenerating={chat.isGeneratingImage}
+        imageStatus={chat.imageGenerationStatus}
+        modelLoading={chat.isModelLoading}
+        modelName={chat.loadingModel?.name}
+        classifying={chat.isClassifying}
+        thinking={chat.isThinking && (chat.isStreamingForThisConversation || chat.isGeneratingForThisConversation)}
+        streaming={chat.isStreaming && (chat.isStreamingForThisConversation || chat.isGeneratingForThisConversation)}
+        streamingChars={chat.isStreamingForThisConversation ? streamingChars : 0}
+        generating={chat.isGeneratingForThisConversation || chat.isStreamingForThisConversation}
+        longRunActivity={longRunLabel}
+        details={statusDetails}
+      />
       {/* Steps 3/15 share the same AttachStep wrapping ChatInput (multi-index).
          Steps 12/16 are handled inside ChatInput via activeSpotlight prop. */}
       <View
@@ -434,9 +468,6 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         <ToolsStoppedBanner />
         {!codingPanel && <LiveShellCard />}
         <CodingTestBar conversationId={activeChatId} show={isCodingChat} />
-        <LiveProgressPanel runKey={activeChatId} phaseAlone={!!chat.activeModelInfo?.isRemote} />
-        <ComposerReplyControl chatId={activeChatId} generating={isGeneratingHere(chat) || isStreaming} />
-        <ReplyEta remote={!!chat.activeModelInfo?.isRemote} />
         {!chat.activeModelInfo?.isRemote && <SlowReplyHint />}
         <AttachStep index={[3, 15]} fill>
           <ChatInput
@@ -485,7 +516,13 @@ const hiddenStyle = StyleSheet.create({
 
 const staticStyles = StyleSheet.create({
   messageList: { flex: 1, minHeight: 0 },
+  emptyScroll: { flex: 1, minHeight: 0 },
+  emptyContent: { flexGrow: 1 },
+  listIntro: { paddingTop: 4 },
   composer: { flexShrink: 0 },
-  h1: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 10 },
-  h2: { fontSize: FONT_SIZE.small },
+  statusDetailsInner: { gap: 2 },
+  detailsRow: { flexDirection: 'row' as const, alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
+  detailsAction: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center', paddingHorizontal: 8 },
+  detailsActionText: { fontSize: FONT_SIZE.small },
+  unreadText: { fontSize: FONT_SIZE.caption, fontWeight: '400' as const },
 });

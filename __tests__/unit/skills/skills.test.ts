@@ -82,6 +82,9 @@ describe('choosing a skill for a message', () => {
     expect(pickSkill('/poet hello', all)?.name).toBe('poet'); // even when the words do not match
     expect(calledSkill('/poet hello', [{ ...poems, userInvocable: false }])).toBeUndefined();
     expect(calledSkill('/missing hello', all)).toBeUndefined();
+    const debugSkill = skill({ name: 'debug-code', description: 'Debug code.' });
+    expect(calledSkill('/debug_code find the crash', [debugSkill])).toBeUndefined(); // an underscore tool name is not the hyphen skill
+    expect(calledSkill('/debug-code find the crash', [debugSkill])?.name).toBe('debug-code');
   });
 
   it('calls a skill by a short alias or a prefix only one skill starts with', () => {
@@ -144,11 +147,19 @@ describe('files that come with a skill', () => {
 
 describe('a skill read as steps', () => {
   const { skillSteps } = require('../../../src/skills/skillSteps');
-  it('takes the numbered items (an indented line belongs to its item, a closing paragraph does not), else the sections under headings, else nothing', () => {
-    expect(skillSteps('Intro.\n\n1. First thing.\n   more of the first.\n2) Second thing.\n\nA closing note.')).toEqual(['First thing. more of the first.', 'Second thing.']);
-    expect(skillSteps('# Title\n\n## Gather\nCollect the facts.\n\nAnd the dates.\n\n## Write\nWrite it up.')).toEqual(['Gather Collect the facts. And the dates.', 'Write Write it up.']);
+  it('takes the numbered items, keeps the preamble and closing requirements, else the sections under headings, else nothing', () => {
+    expect(skillSteps('Intro.\n\n1. First thing.\n   more of the first.\n2) Second thing.\n\nA closing note.')).toEqual([
+      'First thing. more of the first.\n\nOverall instructions:\nIntro.',
+      'Second thing.\n\nOverall instructions:\nIntro.\n\nFinal requirements:\nA closing note.',
+    ]);
+    expect(skillSteps('# Title\n\n## Gather\nCollect the facts.\n\nAnd the dates.\n\n## Write\nWrite it up.')).toEqual([
+      'Gather Collect the facts. And the dates.\n\nOverall instructions:\n# Title',
+      'Write Write it up.\n\nOverall instructions:\n# Title',
+    ]);
     expect(skillSteps('Be kind and brief.')).toEqual([]);
     expect(skillSteps('1. Only one step.')).toEqual([]);
-    expect(skillSteps(Array.from({ length: 20 }, (_, i) => `${i + 1}. Step ${i + 1}.`).join('\n'))).toHaveLength(12);
+    const many = skillSteps(Array.from({ length: 20 }, (_, i) => `${i + 1}. Step ${i + 1}.`).join('\n'));
+    expect(many).toHaveLength(20);
+    expect(many[19]).toContain('Step 20.');
   });
 });

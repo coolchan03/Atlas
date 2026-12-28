@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { PROVIDERS, useSearchSettings, searchWeb, type SearchProvider, type SearchProviderInfo } from '../services/tools/webSearchProviders';
@@ -9,22 +9,27 @@ import { desktopExtrasAvailable } from '../windowsHost/host';
 import { LocalSearxngPanel } from '../windowsHost/LocalSearxngPanel';
 import { AgentReachCard } from './AgentReachCard';
 import { FONT_SIZE, SPACING } from '../constants';
+import { ExternalLinkFeedback, useExternalLink } from './ExternalLinkFeedback';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
 /** Opens an outside key page in the phone or PC browser. Never logs or copies the key. */
 function KeyLink({ url, label, colors, testID }: { url: string; label: string; colors: Colors; testID: string }) {
+  const link = useExternalLink();
   return (
-    <TouchableOpacity
-      onPress={() => { void Linking.openURL(url).catch(() => undefined); }}
-      style={st.keyLink}
-      accessibilityRole="link"
-      accessibilityLabel={label}
-      testID={testID}
-    >
-      <Icon name="external-link" size={16} color={colors.primary} />
-      <Text style={[st.linkText, { color: colors.primary }]}>{label}</Text>
-    </TouchableOpacity>
+    <View>
+      <TouchableOpacity
+        onPress={() => { void link.open(url); }}
+        style={st.keyLink}
+        accessibilityRole="link"
+        accessibilityLabel={label}
+        testID={testID}
+      >
+        <Icon name="external-link" size={16} color={colors.primary} />
+        <Text style={[st.linkText, { color: colors.primary }]}>{label}</Text>
+      </TouchableOpacity>
+      <ExternalLinkFeedback link={link} url={url} testID={testID} />
+    </View>
   );
 }
 

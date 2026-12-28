@@ -9,6 +9,7 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import type { CharacterIdentityAppearance } from '../theme/appearance';
+import { mascotModeFor } from '../theme/polish';
 
 export type { CharacterArtMode, CharacterIdentityAppearance } from '../theme/appearance';
 
@@ -52,7 +53,7 @@ export const CharacterIdentitySettings: React.FC<Props> = ({ appearance, onChang
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const mode = appearance.characterArtMode ?? 'standard';
-  const mascotVisible = appearance.mascotVisible !== false;
+  const mascotMode = mascotModeFor(appearance);
   const motionOn = appearance.characterMotion !== false;
   return (
     <View testID="appearance-identity">
@@ -69,12 +70,16 @@ export const CharacterIdentitySettings: React.FC<Props> = ({ appearance, onChang
       />
       <Text style={styles.note}>This changes the size and number of illustrations. Status text stays visible in every mode.</Text>
 
-      <Text style={styles.label}>Large mascot illustrations</Text>
+      <Text style={styles.label}>Shelly mascot illustrations</Text>
       <Chips
         testID="identity-mascot-visible"
-        value={mascotVisible ? 'on' : 'off'}
-        onPick={(value) => onChange({ mascotVisible: value === 'on' })}
-        options={[{ id: 'on', name: 'On' }, { id: 'off', name: 'Off', hint: 'Keep small portraits and agent art' }]}
+        value={mascotMode === 'full' ? 'on' : mascotMode === 'minimal' ? 'off' : 'hidden'}
+        onPick={(value) => onChange(value === 'on'
+          ? { mascotMode: 'full', mascotVisible: true }
+          : value === 'off'
+            ? { mascotMode: 'minimal', mascotVisible: false }
+            : { mascotMode: 'hidden', mascotVisible: false, characterArtMode: 'minimal' })}
+        options={[{ id: 'on', name: 'On' }, { id: 'off', name: 'Off', hint: 'Keep small portraits and agent art' }, { id: 'hidden', name: 'Hidden', hint: 'No Shelly art' }]}
       />
 
       <Text style={styles.label}>Animate state changes</Text>

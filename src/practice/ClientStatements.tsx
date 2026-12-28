@@ -57,6 +57,9 @@ export const ClientStatements: React.FC<{ client: Client }> = ({ client }) => {
   const [msg, setMsg] = useState('');
   const [chartText, setChartText] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
+  const [stmtError, setStmtError] = useState<string | null>(null);
+  const [chartError, setChartError] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   // The client's folder is read only when the person opens this part, not every time the client is opened.
   useEffect(() => { if (shown) openBook(client).then(setState).catch((e) => setMsg((e as Error).message)); }, [client, shown]);
 
@@ -74,6 +77,25 @@ export const ClientStatements: React.FC<{ client: Client }> = ({ client }) => {
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(''); }
   };
   const run = async (work: () => Promise<BookState>) => { try { setState(await work()); } catch (e) { setMsg((e as Error).message); throw e; } };
+  const errorLine = (e: unknown): string => (e instanceof Error && e.message ? e.message : String(e));
+  const removeStatement = async (id: string, csvName: string) => {
+    if (removingId) return;
+    setRemovingId(id); setStmtError(null); setMsg('');
+    try { setState(await forgetStatement(client, id)); }
+    catch (e) { setStmtError(`Could not remove ${csvName.replace(/\.csv$/, '')}: ${errorLine(e)}. The statement was kept.`); }
+    finally { setRemovingId(null); }
+  };
+  const saveChart = async () => {
+    if (chartText === null) return;
+    setChartError(null); setMsg('');
+    try {
+      setState(await changeChart(client, parseChart(chartText)));
+      setChartText(null);
+      setMsg('Categories saved.');
+    } catch (e) {
+      setChartError(`Could not save categories: ${errorLine(e)}. Your edits are still here; try again when the folder is writable.`);
+    }
+  };
 
   const views = state?.views ?? [];
   const off = views.filter((v) => v.check.status !== 'ties').length;
@@ -95,11 +117,17 @@ export const ClientStatements: React.FC<{ client: Client }> = ({ client }) => {
         <>
           <Text style={styles.text}>{off ? `${views.length - off} of ${views.length} statements tie out` : `All ${views.length} statements tie out`}</Text>
           {views.map((v) => (
-            <TouchableOpacity key={v.statement.id} onPress={() => openFile(`${state!.folder}/${v.csvName}`).then(setMsg).catch((e) => setMsg((e as Error).message))} onLongPress={() => run(() => forgetStatement(client, v.statement.id)).catch(() => undefined)} accessibilityHint="Tap to open its CSV, hold to remove it" testID={`stmt-${v.statement.id}`}>
-              <Text style={v.check.status === 'ties' ? styles.text : styles.error}>{`${v.csvName.replace(/\.csv$/, '')}: ${v.check.headline}`}</Text>
-              {[...v.check.where, ...v.notes].slice(0, 4).map((w) => <Text key={w} style={styles.meta}>{w}</Text>)}
-            </TouchableOpacity>
+            <View key={v.statement.id} style={styles.statementRow}>
+              <TouchableOpacity onPress={() => openFile(`${state!.folder}/${v.csvName}`).then(setMsg).catch((e) => setMsg((e as Error).message))} onLongPress={() => { void removeStatement(v.statement.id, v.csvName); }} style={styles.statementMain} accessibilityHint="Tap to open its CSV. Use Remove to take it out." testID={`stmt-${v.statement.id}`}>
+                <Text style={v.check.status === 'ties' ? styles.text : styles.error}>{`${v.csvName.replace(/\.csv$/, '')}: ${v.check.headline}`}</Text>
+                {[...v.check.where, ...v.notes].slice(0, 4).map((w) => <Text key={w} style={styles.meta}>{w}</Text>)}
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => { void removeStatement(v.statement.id, v.csvName); }} disabled={removingId === v.statement.id} accessibilityRole="button" accessibilityLabel={`Remove ${v.csvName}`} testID={`stmt-remove-${v.statement.id}`}>
+                <Text style={styles.error}>{removingId === v.statement.id ? 'Removing…' : 'Remove'}</Text>
+              </TouchableOpacity>
+            </View>
           ))}
+          {stmtError ? <Text style={styles.error} testID="stmt-remove-error" accessibilityRole="alert">{stmtError}</Text> : null}
           <Button title="Open all statements CSV" variant="outline" onPress={() => openFile(combinedCsvPath(state!, client)).then(setMsg).catch((e) => setMsg((e as Error).message))} testID="stmt-open-all" />
           <Text style={styles.meta}>{`Saved in ${state!.folder}`}</Text>
         </>
@@ -116,11 +144,12 @@ export const ClientStatements: React.FC<{ client: Client }> = ({ client }) => {
       ) : null}
       {state ? (
         chartText === null
-          ? <TouchableOpacity onPress={() => setChartText(state.book.rules.chart.join('\n'))} accessibilityRole="button" testID="stmt-chart-edit"><Text style={styles.meta}>Edit this client's categories</Text></TouchableOpacity>
+          ? <TouchableOpacity onPress={() => { setChartText(state.book.rules.chart.join('\n')); setChartError(null); }} accessibilityRole="button" testID="stmt-chart-edit"><Text style={styles.meta}>Edit this client's categories</Text></TouchableOpacity>
           : (
             <>
               <TextInput value={chartText} onChangeText={setChartText} multiline style={[styles.input, styles.multi]} accessibilityLabel="Categories, one per line" testID="stmt-chart" />
-              <Button title="Save categories" variant="outline" onPress={() => run(() => changeChart(client, parseChart(chartText))).then(() => setChartText(null)).catch(() => undefined)} testID="stmt-chart-save" />
+              <Button title="Save categories" variant="outline" onPress={() => { void saveChart(); }} testID="stmt-chart-save" />
+              {chartError ? <Text style={styles.error} testID="stmt-chart-error" accessibilityRole="alert">{chartError}</Text> : null}
             </>
           )
       ) : null}
@@ -133,6 +162,8 @@ type Styles = ReturnType<typeof createStyles>;
 
 const createStyles = (colors: ThemeColors) => ({
   group: { gap: SPACING.xs, paddingVertical: SPACING.xs, borderBottomWidth: 1, borderBottomColor: colors.border },
+  statementRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: SPACING.sm },
+  statementMain: { flex: 1 },
   chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs },
   chip: { paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, borderRadius: 14, borderWidth: 1, borderColor: colors.border },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },

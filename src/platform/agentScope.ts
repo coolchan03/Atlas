@@ -5,6 +5,10 @@
  */
 import type { BuildTarget } from './capabilities';
 
+// Re-export the Windows agent run session with the other Agent Mode scope rules.
+export { AgentRunSession } from '../windowsAgent/agentMode';
+export type { AgentCheckpoint, AgentRunState, AgentScope, AgentStepRequest, ObservedWindow } from '../windowsAgent/agentMode';
+
 export interface AgentModeScope {
   target: BuildTarget;
   summary: string;

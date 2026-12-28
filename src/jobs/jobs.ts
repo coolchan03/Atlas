@@ -3,6 +3,8 @@
  * follow-up day, the company notes and the cover letter written for it. Pure, so it is tested without the phone.
  */
 
+import type { ApplicationChannel, OpeningSourceRef, PayInfo, PostingStatus } from './assistant/searchTypes';
+
 export type JobFlowPhase = 'collected' | 'preparing' | 'ready-for-review' | 'approved' | 'submitted';
 export type JobFlowStep = 'resume_tailored' | 'cover_letter_ready' | 'reviewed' | 'approved' | 'submitted';
 
@@ -55,6 +57,18 @@ export interface Job {
   resumeId?: string;
   /** Recorded application steps: tailoring, cover letter, review, approval and recorded submission. */
   application?: JobApplicationFlow;
+  /** Verified opening details from the job assistant (all optional so older saved jobs still load). */
+  requisitionId?: string;
+  applicationUrl?: string;
+  status?: PostingStatus;
+  channel?: ApplicationChannel;
+  location?: string;
+  pay?: PayInfo;
+  payUnknown?: boolean;
+  locationRestrictionUnknown?: boolean;
+  sources?: OpeningSourceRef[];
+  dateChecked?: number;
+  datePosted?: number;
   createdAt: number;
   updatedAt: number;
 }

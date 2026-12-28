@@ -20,6 +20,8 @@ import { uniformDownloadId } from '../../services/modelDownloadService/uniformId
 import { imageBackendLabel } from '../../utils/imageBackend';
 import { setImageDownloadOps } from '../../services/modelDownloadService/providers/imageProvider';
 import { useEffect } from 'react';
+import { buildSourceInfo, entrySource } from '../../models/browserDownload';
+import { canStartTransfer } from '../../models/browserImportValidation';
 
 export interface UseDownloadManagerResult {
   activeItems: DownloadItem[];
@@ -82,6 +84,10 @@ function getActiveItemQuantization(
 /** A start waiting for a concurrency slot (no native downloadId yet) → a "Queued"
  *  active item. status 'pending' renders as "Queued" in the item row. */
 function queuedToActiveItem(q: { modelKey: string; modelId: string; fileName: string; modelType: string; totalBytes: number }): DownloadItem {
+  const repo = q.modelType === 'text' ? q.modelKey.split('/').slice(0, -1).join('/') : '';
+  const source = q.modelType === 'text' && repo && q.fileName
+    ? buildSourceInfo({ modelType: 'text', modelId: repo, fileName: q.fileName, sizeBytes: q.totalBytes })
+    : undefined;
   return {
     type: 'active',
     modelType: q.modelType as DownloadItem['modelType'],
@@ -96,6 +102,7 @@ function queuedToActiveItem(q: { modelKey: string; modelId: string; fileName: st
     bytesDownloaded: 0,
     progress: 0,
     status: 'pending',
+    source,
   };
 }
 
@@ -118,6 +125,7 @@ function entryToActiveItem(entry: DownloadEntry): DownloadItem {
     status: entry.status,
     reason: entry.errorMessage,
     reasonCode: entry.errorCode as import('../../types').BackgroundDownloadReasonCode | undefined,
+    source: entrySource(entry) ?? undefined,
   };
 }
 
@@ -270,6 +278,13 @@ export function useDownloadManager(): UseDownloadManagerResult {
   };
 
   const handleRetryDownload = async (item: DownloadItem) => {
+    // One logical transfer: never retry a running/queued row or double-tap Retry.
+    const entry = item.modelKey ? useDownloadStore.getState().downloads[item.modelKey] : undefined;
+    const guard = canStartTransfer(entry?.status ?? (item.type === 'active' ? item.status : undefined), 'retry');
+    if (!guard.ok) {
+      if (entry?.status !== 'failed') setAlertState(showAlert('Retry', guard.message));
+      return;
+    }
     // Route purely by id — the service looks up the download and refuses a not-found
     // id uniformly, so the UI does not gate on downloadId (which leaked the per-type
     // id scheme: stt re-downloads via whisperService and never has a downloadId).

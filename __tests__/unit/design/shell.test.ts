@@ -117,6 +117,32 @@ describe('planShell: Windows desktop', () => {
     const p = planShell({ width: 1440, height: 900, target: 'windows', folds: [{ state: 'halfOpened', orientation: 'vertical', isSeparating: true, bounds: { left: 700, top: 0, width: 0, height: 900 } }] });
     expect(p.hingeGap).toBe(0);
   });
+  it('1440x900: 240 sidebar, flexible main and an optional 300px inspector', () => {
+    const p = planShell({ width: 1440, height: 900, target: 'windows', inspectorOpen: true });
+    expect(p.navWidth).toBe(240);
+    expect(p.inspector).toBe(true);
+    expect(p.panes[0]).toMatchObject({ x: 240, y: SIZES.menuBar, width: 1440 - 240 - 300, height: 900 - SIZES.menuBar });
+    expect(p.panes[1]).toMatchObject({ x: 1440 - 300, y: SIZES.menuBar, width: 300, height: 900 - SIZES.menuBar });
+    expect(p.overflowMenus).toBe(false);
+  });
+  it('1024x768: hides the inspector first and keeps the expanded sidebar', () => {
+    const p = planShell({ width: 1024, height: 768, target: 'windows', inspectorOpen: true });
+    expect(p.inspector).toBe(false);
+    expect(p.panes).toHaveLength(1);
+    expect(p.navCollapsed).toBe(false);
+    expect(p.navWidth).toBe(240);
+    expect(p.panes[0].width).toBe(1024 - 240);
+    expect(p.overflowMenus).toBe(false);
+  });
+  it('800x600: collapses to the icon rail and offers overflow menus', () => {
+    const p = planShell({ width: 800, height: 600, target: 'windows', inspectorOpen: true });
+    expect(p.navCollapsed).toBe(true);
+    expect(p.navWidth).toBe(SIZES.rail);
+    expect(p.inspector).toBe(false);
+    expect(p.overflowMenus).toBe(true);
+    expect(p.panes[0]).toMatchObject({ x: SIZES.rail, width: 800 - SIZES.rail });
+    expect(p.menuBar).toBe(true);
+  });
 });
 
 describe('destinations, tokens, folds', () => {

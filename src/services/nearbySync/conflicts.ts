@@ -185,6 +185,7 @@ export const STORE_NAMES: Record<string, string> = {
   'atlas-github': 'GitHub repos',
   'atlas-jobs': 'Job applications',
   'atlas-job-preferences': 'Job preferences',
+  'atlas-job-assistant': 'Job assistant',
   'atlas-journal': 'Journal',
   'atlas-journal-import': 'Imported journal',
   'atlas-knowledge-review-policy': 'Review settings',

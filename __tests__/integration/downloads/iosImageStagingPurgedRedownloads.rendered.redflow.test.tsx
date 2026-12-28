@@ -65,7 +65,8 @@ describe('rendered — iOS image staging purged: Retry recovers the failed card'
       expect(btn).not.toBeNull();
       return btn;
     });
-    expect(view.queryByText(/SDXL|coreml_apple/)).not.toBeNull();
+    // The card title and the new source panel both name the model, so assert at least one visible match.
+    expect(view.queryAllByText(/SDXL|coreml_apple/).length).toBeGreaterThan(0);
     expect(boundary.download!.active().length).toBe(0);
 
     // GESTURE: tap Retry, the way the user did on the device.
