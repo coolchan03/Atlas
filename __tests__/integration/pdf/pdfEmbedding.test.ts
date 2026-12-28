@@ -67,8 +67,8 @@ describe('embedded PDF export', () => {
       for (const token of tokens) {
         if (token.t === 'num') numbers.push(token.v);
         if (token.t === 'op' && (token.v === 'Tm' || token.v === 'Td')) {
-          const x = token.v === 'Tm' ? numbers[numbers.length - 2] : numbers[numbers.length - 2];
-          const y = token.v === 'Tm' ? numbers[numbers.length - 1] : numbers[numbers.length - 1];
+          const x = numbers[numbers.length - 2];
+          const y = numbers[numbers.length - 1];
           expect(x).toBeGreaterThanOrEqual(48);
           expect(x).toBeLessThan(width - 48);
           expect(y).toBeGreaterThanOrEqual(48);

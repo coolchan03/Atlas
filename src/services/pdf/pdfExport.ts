@@ -24,6 +24,7 @@ export interface WritePdfOptions {
 }
 
 /** Writes the PDF and returns the file path. `layout` "slides" makes landscape pages, one per heading. */
+// eslint-disable-next-line max-params -- public export signature used by book, slides, tools and tests.
 export async function writePdf(title: string, markdown: string, layout: PdfLayout = 'document', options: WritePdfOptions = {}): Promise<string> {
   if (!markdown.trim()) throw new Error('The PDF needs some content.');
   const blocks = markdownToBlocks(markdown);

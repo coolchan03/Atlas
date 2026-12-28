@@ -151,8 +151,9 @@ function embeddedText(text: string): string {
   return String(text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ').replace(/[ \t]+/g, ' ').trim();
 }
 
-function wrapMeasured(text: string, size: number, maxWidth: number, measure: (s: string) => number): string[] {
+function wrapMeasured(text: string, options: { maxWidth: number; measure: (s: string) => number }): string[] {
   const out: string[] = [];
+  const { maxWidth, measure } = options;
   for (const raw of embeddedText(text).split(/\n+/)) {
     const words = raw.split(/\s+/).filter(Boolean);
     let line = '';
@@ -183,6 +184,7 @@ export interface EmbeddedPdfResult {
  * Builds the same flow layout with real embedded PT Serif faces. Measurement and drawing use the same font
  * objects, so wrap positions match actual glyph widths. Unsupported text fails with the affected snippet.
  */
+// eslint-disable-next-line max-params -- public builder inputs: blocks, title, layout and loaded fonts.
 export async function buildEmbeddedPdfBytes(
   blocks: PdfBlock[], title: string, layout: PdfLayout = 'document', fonts: PdfFontSet,
 ): Promise<EmbeddedPdfResult> {
@@ -220,10 +222,11 @@ export async function buildEmbeddedPdfBytes(
     hasContent = false;
   };
   const ensure = (need: number): void => { if (y - need < size.margin) newPage(); };
-  const drawText = (text: string, fontSize: number, bold: boolean, indent = 0): void => {
+  const drawText = (text: string, style: { fontSize: number; bold: boolean; indent?: number }): void => {
+    const { fontSize, bold, indent = 0 } = style;
     const font = bold ? embedded.bold : embedded.regular;
     const measure = (value: string): number => font.widthOfTextAtSize(value, fontSize);
-    for (const line of wrapMeasured(text, fontSize, width - indent, measure)) {
+    for (const line of wrapMeasured(text, { maxWidth: width - indent, measure })) {
       ensure(fontSize * LINE);
       y -= fontSize * LINE;
       page.drawText(line, { x: size.margin + indent, y, size: fontSize, font, color: rgb(0, 0, 0) });
@@ -238,7 +241,7 @@ export async function buildEmbeddedPdfBytes(
     const boldMeasure = (value: string): number => embedded.bold.widthOfTextAtSize(value, fontSize);
     rows.forEach((row, rowIndex) => {
       const cells = Array.from({ length: cols }, (_, i) => row[i] ?? '');
-      const wrapped = cells.map((cell) => wrapMeasured(cell, fontSize, colWidth - 8, rowIndex === 0 ? boldMeasure : regularMeasure));
+      const wrapped = cells.map((cell) => wrapMeasured(cell, { maxWidth: colWidth - 8, measure: rowIndex === 0 ? boldMeasure : regularMeasure }));
       const rowHeight = Math.max(1, ...wrapped.map((lines) => lines.length)) * fontSize * LINE + 8;
       ensure(rowHeight);
       const top = y;
@@ -262,8 +265,8 @@ export async function buildEmbeddedPdfBytes(
     if (layout === 'slides' && (block.kind === 'title' || block.kind === 'h1' || block.kind === 'h2') && hasContent) newPage();
     const fontSize = SIZE_OF[block.kind];
     const bold = block.kind !== 'para' && block.kind !== 'bullet';
-    if (block.kind === 'bullet') drawText(`- ${block.text}`, fontSize, false, 12);
-    else drawText(block.text, fontSize, bold);
+    if (block.kind === 'bullet') drawText(`- ${block.text}`, { fontSize, bold: false, indent: 12 });
+    else drawText(block.text, { fontSize, bold });
     y -= block.kind === 'para' || block.kind === 'bullet' ? 4 : 8;
   }
   doc.setTitle(embeddedText(title) || 'Atlantis document');

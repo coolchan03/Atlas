@@ -43,11 +43,11 @@ function descriptorEmbedding(doc: PDFDocument, dict: PDFDict): { embedded: boole
   return { embedded: false, fontFileBytes: 0 };
 }
 
-function faceFromDict(doc: PDFDocument, dict: PDFDict, resource: string, descendant: boolean): PdfFontFaceInfo {
+function faceFromDict(doc: PDFDocument, dict: PDFDict, meta: { resource: string; descendant: boolean }): PdfFontFaceInfo {
   const subtype = nameText(dict.lookup(PDFName.of('Subtype')));
-  const baseFont = nameText(dict.lookup(PDFName.of('BaseFont'))) || resource;
+  const baseFont = nameText(dict.lookup(PDFName.of('BaseFont'))) || meta.resource;
   const { embedded, fontFileBytes } = descriptorEmbedding(doc, dict);
-  return { resource, baseFont, subtype, embedded, fontFileBytes, descendant };
+  return { resource: meta.resource, baseFont, subtype, embedded, fontFileBytes, descendant: meta.descendant };
 }
 
 /** Every font face referenced by any page, with descendant fonts included. */
@@ -70,19 +70,19 @@ export function inspectPdfFonts(doc: PDFDocument): PdfFontFaceInfo[] {
             const child = doc.context.lookup(descendants.get(i));
             if (!(child instanceof PDFDict)) continue;
             found = true;
-            const face = faceFromDict(doc, child, resource, true);
+            const face = faceFromDict(doc, child, { resource, descendant: true });
             const id = `${face.baseFont}|${face.subtype}|${face.fontFileBytes}`;
             if (!seen.has(id)) { seen.add(id); faces.push(face); }
           }
         }
         if (!found) {
-          const face = faceFromDict(doc, font, resource, false);
+          const face = faceFromDict(doc, font, { resource, descendant: false });
           const id = `${face.baseFont}|${face.subtype}|${face.fontFileBytes}`;
           if (!seen.has(id)) { seen.add(id); faces.push(face); }
         }
         continue;
       }
-      const face = faceFromDict(doc, font, resource, false);
+      const face = faceFromDict(doc, font, { resource, descendant: false });
       const id = `${face.baseFont}|${face.subtype}|${face.fontFileBytes}`;
       if (!seen.has(id)) { seen.add(id); faces.push(face); }
     }
