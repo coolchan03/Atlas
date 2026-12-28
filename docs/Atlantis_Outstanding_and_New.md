@@ -1,11 +1,11 @@
 # Atlantis — Outstanding fixes and new refinements (status copy)
 
-Revision: `65cf463c4` on `feat/phase-1-reliability` (2026-12-28). Earlier sections keep their original revision notes; the final hosted-run section records the current revision and results.
+Revision: `3af167c31137a0decf2c6445920773b085a0b93a` on `main` (2026-12-28). Earlier sections keep their original revision notes; the final hosted-run section records the current revision and results.
 Status words: **verified locally** = focused test/check passed here; **implemented, target verification pending** = code and substitutes exist, but the required device/host/CI target was not available in this environment; **open** = not completed.
 
 ## Outstanding scope
 
-No original ID row is closed by this pass. The ID lists below still need checking against the original audit notes: Phase 1 `GAP-01, GAP-02, GAP-03, GAP-07..GAP-18`; Phase 2 `P2-B01..P2-B11`; Phase 3 `P3-B01..P3-B09` (including spelling `P3-BO1`). Hosted builds and automated tests ran at `65cf463c4` (see the final section), but physical-device, real-model and human visual checks remain **implemented, target verification pending** or **open** as stated below.
+No original ID row is closed by this pass. The ID lists below still need checking against the original audit notes: Phase 1 `GAP-01, GAP-02, GAP-03, GAP-07..GAP-18`; Phase 2 `P2-B01..P2-B11`; Phase 3 `P3-B01..P3-B09` (including spelling `P3-BO1`). Hosted builds and automated tests ran at `65cf463c4` for the earlier pass and at `3af167c31` for 0.0.608 (see the final section), but physical-device, real-model and human visual checks remain **implemented, target verification pending** or **open** as stated below.
 
 ## 1. PDF font embedding
 
@@ -217,4 +217,12 @@ A follow-up audit of the changed code found six gaps; all were fixed and tested:
 - `node scripts/visual-evidence.cjs --strict` exits **1**: **0 of 165** routes complete, **0 receipts**, **14 missing route entries** (`AndroidAgentMode, ConnectionsAutomation, DocumentsData, ExamMaterials, FilesFolders, HypothesisLab, KnowledgeLibrary, Learn, LearningMemory, MarketResearchStarter, ModelCompare, SyncConflict, UsageDetails, VisualNovel`). No visual receipts were invented.
 - No physical Android phone/tablet or Windows PC is available in this environment, and no human visual pass ran. Touch, keyboard-only desktop use, 200% text, narrow/wide windows, TalkBack, installed Android/Windows builds, hardware recovery, live search/job providers and desktop host email remain **not verified on target hardware**. Workarounds used were local deterministic tests, rendered component tests, node checks, hosted CI/emulator builds and honest error/notice paths; they are substitutes, not target verification.
 - Local checks for this pass: `tsc --noEmit` pass; eslint on all changed TS/TSX files pass (0 errors); `npm run depcruise` pass (no violations); settings index check pass; version consistency check pass for `0.0.608`; combined changed plus workflow test run **85 suites / 553 tests passed** (`--runInBand --coverage=false`); `docs/security/sbom.cdx.json` regenerated for 0.0.608.
-- Hosted CI, PR merge and web/Windows/Android release results for 0.0.608 are recorded in the release ledger section that follows after those runs complete.
+### Release ledger for 0.0.608 (2026-12-28)
+
+- **PR and merge:** PR #117 (`feat/phase-1-reliability` → `main`) passed its required checks and was merged at commit `3af167c31137a0decf2c6445920773b085a0b93a`.
+- **Local full suite:** on PR head `63e312b3a`, `npx jest --ci --maxWorkers=3 --coverage=false --silent` passed **2,435 suites** and **17,099 tests** (1 skipped, 17,100 total), exit 0. Earlier focused runs also passed `tsc --noEmit`, eslint on changed files, depcruise, settings index, version consistency and the new backup/token/tool-gate checks.
+- **Core Audit on `main`:** Atlas Core Audit run 1446 (id `52373510096`) passed on `3af167c31`.
+- **Web:** Build Atlas web (PWA) run 152 (id `52376443111`) passed with `deploy=true`, `preview=false`; it deployed the stable build to GitHub Pages. `https://coolchan03.github.io/Atlas/` returned HTTP 200 on 2026-12-28.
+- **Windows:** Build Atlantis for Windows run 200 (id `52376443328`) passed with `publish=true`; it created public releases `atlas-windows-0.0.608-200` and `atlas-windows-latest` at commit `3af167c31`, with Setup, Portable, FlashDrive zip, blockmap, `latest.yml`, release manifest, provenance manifest and notes.
+- **Android:** Build Atlantis APK run 662 (id `52374068369`) passed with `publish=true`, `draft=false`, `prerelease=false`, `arm64_only=true`; it created the public release `atlas-662` at commit `3af167c31` with `Atlantis-662.apk`, `Atlas-662.apk` (344,398,912 bytes each), release manifest, provenance manifest and notes. GitHub reports `atlas-662` as the latest release.
+- **Honest limits at release:** no physical Android/Windows device and no human visual pass ran; `node scripts/visual-evidence.cjs --strict` still exits 1 with 0 receipts and 14 missing route entries; live job/search providers and desktop host email remain unverified on target hardware. `docs/release-evidence/web.json` and `docs/release-evidence/windows.json` were not edited.
