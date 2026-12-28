@@ -37,12 +37,13 @@ async function clickVisible(page, selector, timeout = 3000) {
 }
 
 async function dismissOnboarding(page) {
-  for (let i = 0; i < 6; i++) {
-    if (await clickVisible(page, '[data-testid="onboarding-skip"]', 700)) { await page.waitForTimeout(700); continue; }
-    if (await clickVisible(page, '[data-testid="model-download-skip"]', 700)) { await page.waitForTimeout(1000); continue; }
+  for (let i = 0; i < 30; i++) {
+    if (await page.locator('[data-testid="settings-tab"]').count()) return;
+    if (await clickVisible(page, '[data-testid="onboarding-skip"]', 1000)) { await page.waitForTimeout(700); continue; }
+    if (await clickVisible(page, '[data-testid="model-download-skip"]', 1000)) { await page.waitForTimeout(1000); continue; }
     const skipText = page.getByText('Skip for Now', { exact: true }).first();
     if (await skipText.count()) { await skipText.click(); await page.waitForTimeout(1000); continue; }
-    break;
+    await page.waitForTimeout(500);
   }
 }
 
