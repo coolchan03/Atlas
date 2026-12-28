@@ -18,6 +18,10 @@ import { resumeRoastSeedFromJob } from '../roundtable/resumeRoast';
 import { buildIntroDraft } from './outreachDraft';
 import { useJobs } from './jobStore';
 import { researchCompany, writeCoverLetter } from './jobWriting';
+import { JobResearchCard } from './JobResearchCard';
+import { JobBehavioralCard } from './JobBehavioralCard';
+import { JobApplicationCard } from './JobApplicationCard';
+import { JobInterviewCard } from './JobInterviewCard';
 import { browserService, normalizeBrowseUrl } from '../services/browser/browserService';
 
 type Busy = 'research' | 'tailor' | 'letter' | 'open' | null;
@@ -145,6 +149,10 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
       ) : null}
       <Text style={styles.label}>Notes</Text>
       <TextInput value={job.notes} onChangeText={(t) => update(job.id, { notes: t.slice(0, 4000) })} multiline style={[styles.input, styles.multi]} placeholder="Who you spoke to, what they said" accessibilityLabel="Notes" testID="job-notes" />
+      <JobResearchCard job={job} />
+      <JobBehavioralCard job={job} />
+      <JobApplicationCard job={job} />
+      <JobInterviewCard job={job} />
       <TouchableOpacity onPress={confirmRemove} accessibilityRole="button" accessibilityLabel={`Remove ${job.title} at ${job.company}`} testID="job-remove">
         <Text style={styles.meta}>Remove this job</Text>
       </TouchableOpacity>

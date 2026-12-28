@@ -3,8 +3,176 @@ import type { ToolDefinition } from '../services/tools/types';
 import { JOB_STAGES, followUpsDue, isOpen, jobLine, newJob, type Job, type JobStage } from './jobs';
 import { MAX_JOBS, useJobs } from './jobStore';
 import { JOB_FLOW_STEPS, advanceJobFlow, hasSubmissionEvidence, jobFlowSummary, type JobFlowStep } from './jobFlow';
+import { useJobAssistant, latestSubmissionFor, type ApplicationDraft } from './assistant/assistantStore';
+import { getJobAssistantDeps } from './jobAssistantRuntime';
+import { APPLICATION_FORM_FIELDS, planApplicationFields, type ApplicationPlan } from './assistant/applicationPlan';
+import { buildApplicationProfile, buildCandidateProfile } from './assistant/applicationProfile';
+import { buildApplicationRequest, buildDefaultApplicationDraft, planSummary } from './assistant/applicationRequest';
+import { summarizePipeline, pipelineSummaryText } from './assistant/pipelineProjection';
+import { parseSearchRequest, validateSavedSearch } from './assistant/searchFilters';
+import { runSavedSearch } from './assistant/search';
+import { applyDealBreakers, candidatesFromSearchRun, rankOpenings, verifyLeads } from './assistant/leads';
+import { briefMarkdown, researchEmployer } from './assistant/research';
+import { checkSubmissionReadiness, policyLabel } from './assistant/submissionChecks';
+import { buildInterviewPack } from './assistant/interview';
+import { resolveSubmissionPolicy } from './assistant/applicationEvidence';
+import { useResumeFiles } from '../resume/resumeStore';
+import { useAboutMe } from '../stores/aboutMeStore';
+import { useJobPreferences } from './jobPreferences';
+import type { EmployerBrief, SavedSearchFilters } from './assistant/searchTypes';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+function planForTool(job: Job, app: ApplicationDraft, brief: EmployerBrief | undefined): ApplicationPlan {
+  const now = Date.now();
+  const resumeState = useResumeFiles.getState();
+  const chosen = resumeState.files.find((file) => file.id === job.resumeId)
+    ?? resumeState.files.find((file) => file.id === resumeState.inUseId) ?? resumeState.files[0];
+  const about = useAboutMe.getState().about;
+  const profile = buildApplicationProfile({ about, resumeText: chosen?.text ?? '', minimumPay: useJobPreferences.getState().preferences.minimumPay });
+  const experiences = useJobAssistant.getState().experiences;
+  const verifiedFact = brief?.facts.find((fact) => fact.kind !== 'inferred');
+  const example = experiences.find((entry) => entry.result.trim() || entry.situation.trim());
+  const whyCompany = verifiedFact && app.whyGoal?.trim() && example
+    ? { verifiedFact: verifiedFact.text, ...(verifiedFact.sourceUrl ? { sourceUrl: verifiedFact.sourceUrl } : {}), goal: app.whyGoal.trim(), example: example.result.trim() || example.situation.trim() }
+    : undefined;
+  const base = planApplicationFields({
+    form: APPLICATION_FORM_FIELDS, profile,
+    job: { employer: job.company, title: job.title, posting: job.posting, ...(job.requisitionId ? { requisitionId: job.requisitionId } : {}) },
+    ...(brief ? { employerResearch: { facts: brief.facts.map((fact) => ({ claim: fact.text, kind: fact.kind === 'employer-claim' ? 'employer_claim' as const : fact.kind === 'third-party-report' ? 'third_party' as const : 'inferred' as const, ...(fact.sourceUrl ? { url: fact.sourceUrl } : {}) })) } } : {}),
+    ...(whyCompany ? { whyCompany } : {}),
+    behavioralAnswers: app.behavioral?.form ? { behavioral: app.behavioral.form } : {},
+    preserveProgress: app.planProgress, now,
+  });
+  const overrides = app.fieldAnswers ?? {};
+  if (!Object.keys(overrides).length) return base;
+  const fields = base.fields.map((field) => (overrides[field.id] !== undefined ? { ...field, status: 'fill' as const, value: overrides[field.id] } : field));
+  return {
+    ...base, fields, completed: { ...base.completed, ...overrides }, progress: { ...base.progress, ...overrides },
+    blocking: fields.filter((field) => field.status === 'ask' || field.status === 'pause'),
+    paused: fields.some((field) => field.status === 'pause'), readyForReview: fields.every((field) => field.status !== 'ask' && field.status !== 'pause'),
+  };
+}
+
+async function searchJobsForTool(args: Record<string, unknown>): Promise<string> {
+  const state = useJobAssistant.getState();
+  const searchId = str(args.search_id);
+  const request = str(args.request);
+  let filters: SavedSearchFilters | undefined;
+  if (searchId) filters = state.searches.find((item) => item.id === searchId);
+  if (!filters && request) {
+    filters = state.searches.find((item) => item.name.toLowerCase() === request.toLowerCase())
+      ?? parseSearchRequest(request, { now: Date.now() });
+    if (args.save !== false && args.save !== 'false') state.saveSearch(filters);
+  }
+  if (!filters) throw new Error('Missing required parameter: request (a job search request or a saved search name) or search_id.');
+  const invalid = validateSavedSearch(filters);
+  if (invalid.length) throw new Error(invalid.join(' '));
+  const deps = getJobAssistantDeps();
+  const now = deps.now ?? (() => Date.now());
+  const run = await runSavedSearch(filters, { configured: deps.search, sources: state.catalog, now, live: deps.live });
+  useJobAssistant.getState().setRun(run);
+  const candidates = candidatesFromSearchRun(run, state.catalog);
+  const history = state.submissions
+    .filter((record) => record.submittedAt !== undefined || record.confirmationRef !== undefined)
+    .map((record) => ({
+      employer: record.employer, requisitionId: record.requisitionId, applicationUrl: record.snapshot?.applicationUrl,
+      title: useJobs.getState().jobs.find((job) => job.id === record.jobId)?.title ?? '', submittedAt: record.submittedAt ?? record.updatedAt, confirmation: record.confirmationRef,
+      versions: record.versions as unknown as Record<string, unknown>,
+    }));
+  const verified = await verifyLeads(candidates, { checkPosting: deps.checkPosting, submissions: history, catalog: state.catalog, now });
+  const resumeState = useResumeFiles.getState();
+  const chosen = resumeState.files.find((file) => file.id === resumeState.inUseId) ?? resumeState.files[0];
+  const about = useAboutMe.getState().about;
+  const profile = buildCandidateProfile({
+    filters, experiences: state.experiences, resumeText: chosen?.text ?? '', profileText: [about.work, about.notes, about.interests].filter(Boolean).join('\n'),
+  });
+  const ranked = rankOpenings(verified.openings, profile);
+  const { passed, failed } = applyDealBreakers(ranked, filters, now());
+  useJobAssistant.getState().setResult(filters.id, { run, verified, ranked: passed, failed, savedAt: now() });
+  const lines = [
+    `Saved search: ${filters.name} (${filters.id}).`,
+    `Search provider used: ${run.providerUsed.label} (${run.providerUsed.mode}); status ${run.status}; ${run.liveExecution === 'live' ? 'live run' : 'local or unverified run'}; ${run.queries.length} queries at ${new Date(run.ranAt).toISOString()}.`,
+    ...run.notes,
+    ...(run.browserLinks.length ? [`Browser fallback links: ${run.browserLinks.slice(0, 3).map((link) => link.url).join(' ')}`] : []),
+    `Leads: ${passed.length} ready${failed.length ? `, ${failed.length} blocked by hard limits` : ''}, ${verified.merges.length} duplicates merged, ${verified.skipped.length} skipped. A search result is a lead only until the employer page confirms it.`,
+    ...passed.slice(0, 5).map((opening) => `- ${opening.title} at ${opening.employer} [${opening.status}] ${opening.location ?? 'location unknown'}; ${opening.ranking?.matched.length ? `matched: ${opening.ranking.matched.join(', ')}` : 'no matched qualifications'}; gaps: ${opening.ranking?.gaps.join(', ') || 'none listed'}; ${opening.applicationUrl ?? opening.sources[0]?.url ?? 'no link'}`),
+    ...(verified.fuzzy.length ? [`Possible duplicates for review: ${verified.fuzzy.map((item) => item.reason).join(' ')}`] : []),
+  ];
+  return lines.join('\n');
+}
+
+async function researchEmployerForTool(job: Job): Promise<string> {
+  const deps = getJobAssistantDeps();
+  const state = useJobAssistant.getState();
+  const link = job.applicationUrl ?? job.link;
+  const resumeState = useResumeFiles.getState();
+  const chosen = resumeState.files.find((file) => file.id === resumeState.inUseId) ?? resumeState.files[0];
+  const candidateExperiences = state.experiences.map((entry) => [entry.situation, entry.personalActions[0], entry.result].filter(Boolean).join(' ').slice(0, 400)).filter(Boolean).slice(0, 6);
+  const brief = await researchEmployer({
+    employer: job.company, title: job.title, ...(job.location ? { location: job.location } : {}),
+    postingText: job.posting, ...(link ? { postingUrl: link } : {}),
+    responsibilities: job.posting.split(/\r?\n/).map((line) => line.replace(/^[-*•·\d.)]+\s*/, '').trim()).filter((line) => line.length >= 12).slice(0, 6),
+    candidateExperiences, privateTexts: [chosen?.text ?? '', ...state.experiences.map((entry) => entry.situation)].filter((text) => text.trim().length > 12),
+  }, {
+    search: deps.search ? (query: string) => deps.search!.search(query) : async () => { throw new Error('No search provider is configured.'); },
+    fetchPage: deps.fetchPage ?? (async (url: string) => { throw new Error(`The page reader is not ready for ${url}.`); }),
+    now: deps.now, live: deps.live,
+  });
+  useJobAssistant.getState().setBrief(job.id, brief);
+  return briefMarkdown(brief);
+}
+
+function prepareApplicationForTool(job: Job): string {
+  const state = useJobAssistant.getState();
+  const app = state.applications[job.id] ?? {};
+  const brief = state.briefs[job.id];
+  const now = Date.now();
+  const policy = resolveSubmissionPolicy(app.policy);
+  const plan = planForTool(job, app, brief);
+  const draft = app.draft ?? buildDefaultApplicationDraft(plan, job);
+  const request = buildApplicationRequest({
+    job, app, plan, policy, draft, authorization: state.authorizations[job.id],
+    resumes: useResumeFiles.getState().files, defaultResumeId: useResumeFiles.getState().inUseId, now,
+  });
+  const check = checkSubmissionReadiness({ request, history: state.submissions.filter((record) => record.jobId === job.id), now });
+  const latest = latestSubmissionFor(state.submissions, job.id);
+  return [
+    `Application assistant for ${job.title} at ${job.company}. Policy: ${policyLabel(policy)} (default is Prepare).`,
+    planSummary(plan),
+    plan.blocking.length ? `Waiting on you: ${plan.blocking.map((field) => `${field.label}: ${field.question ?? field.reason ?? field.status}`).join(' ')}` : 'No field is waiting on you.',
+    app.approval ? `Exact submission approved at ${new Date(app.approval.approvedAt).toISOString()}.` : 'Not approved yet.',
+    `Next safe action: ${check.action}. ${check.blockers.length ? check.blockers.map((item) => item.message).join(' ') : 'All submission checks pass.'}`,
+    'Atlantis never sends an application without an explicit site adapter and the chosen policy. Record a real confirmation from the site after you send it in the browser.',
+    latest ? `Latest attempt: ${latest.status}${latest.confirmationRef ? `, confirmation ${latest.confirmationRef}` : ''}.` : '',
+  ].filter(Boolean).join('\n');
+}
+
+function interviewPrepForTool(job: Job): string {
+  const state = useJobAssistant.getState();
+  const prep = state.applications[job.id]?.interviewPrep;
+  if (!prep) return `Interview preparation is not open for ${job.title} at ${job.company}. Record a confirmed submission in Jobs, then open interview prep.`;
+  const pack = buildInterviewPack(prep, { postedPay: job.pay?.raw });
+  return [
+    `Interview pack for ${job.title} at ${job.company}. Uses the exact submitted application (${pack.usesSubmission.confirmationRef}, resume ${pack.usesSubmission.resumeVersion}).`,
+    ...pack.notices,
+    pack.companyBriefing,
+    'Likely questions:',
+    ...pack.likelyQuestions.map((item) => `- ${item.question}${item.evidenceAnswer ? ` | submitted answer: ${item.evidenceAnswer}` : ''}`),
+    `Technical practice: ${pack.technicalPractice.map((item) => item.prompt).join(' ')}`,
+    `Questions for the interviewer: ${pack.questionsForInterviewer.join(' ')}`,
+    `Salary notes: ${pack.salaryNotes.note} ${pack.salaryNotes.suggestedQuestion}`,
+    `Thank-you draft (not sent):\n${pack.thankYouDraft}`,
+    pack.sending.note,
+  ].filter(Boolean).join('\n');
+}
+
+function pipelineForTool(): string {
+  const jobs = useJobs.getState().jobs;
+  const state = useJobAssistant.getState();
+  const summary = summarizePipeline({ jobs, submissions: state.submissions, applications: state.applications }, Date.now());
+  return pipelineSummaryText(summary);
+}
 const when = (v: unknown): number | undefined => {
   const m = str(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : undefined;
@@ -76,19 +244,26 @@ export async function runJobTool(args: Record<string, unknown>): Promise<string>
     const job = newJob({ posting, company: str(args.company), title: str(args.title), link: str(args.link) });
     return useJobs.getState().add(job) ? `Saved ${job.title} at ${job.company}. Open Job applications to research the company, tailor the resume and write the cover letter.` : `The list is full (${MAX_JOBS} jobs). Remove some first.`;
   }
+  if (action === 'search_jobs') return searchJobsForTool(args);
+  if (action === 'pipeline_summary') return pipelineForTool();
   const name = str(args.job);
   if (!name) throw new Error('Missing required parameter: job');
   const found = findJob(jobs, name);
   if (!found) return `No single saved job matches "${name}". Use list to see them.`;
+  if (action === 'research_employer') return researchEmployerForTool(found);
+  if (action === 'prepare_application') return prepareApplicationForTool(found);
+  if (action === 'interview_prep') return interviewPrepForTool(found);
   return jobAction(action, args, found);
 }
 
 export const JOB_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'job_applications', name: 'job_applications', displayName: 'Job applications', icon: 'briefcase',
-    description: 'The person\'s job applications. Collecting and tracking is separate from applying: this tool saves postings and tracks stages, and records the application preparation flow. Actions: add (posting text, company, title, link), list (open ones), due (follow-ups due), show (job, includes the application flow), stage (job, stage: saved, interview, offer, rejected, withdrawn; applied is refused unless application_step submitted already recorded a real confirmation identifier), flow (job: show the preparation steps), application_step (job, step: resume_tailored, cover_letter_ready, reviewed, approved or submitted; note or confirmation as needed), follow_up (job, date YYYY-MM-DD), interview (job, date and time), note (job, note). job is the company name or words from the title. Step rules: reviewed needs resume_tailored and cover_letter_ready and a note; approved needs reviewed; submitted needs approved and a real confirmation identifier from the site (not a placeholder), and then marks the job applied. Atlantis never submits job applications by itself. browse_autofill can fill form fields in the app browser after browse_open and a verified login, but it never sends or submits the application; the person reviews and submits in the browser, then records the real confirmation identifier with application_step. Stays on this device.',
+    description: 'The person\'s job applications and job search assistant. Collecting and tracking is separate from applying: this tool saves postings, runs saved job searches, researches an employer, prepares application answers and tracks stages. Actions: add (posting text, company, title, link), list (open ones), due (follow-ups due), show (job, includes the application flow), stage (job, stage: saved, interview, offer, rejected, withdrawn; applied is refused unless application_step submitted already recorded a real confirmation identifier), flow (job: show the preparation steps), application_step (job, step: resume_tailored, cover_letter_ready, reviewed, approved or submitted; note or confirmation as needed), follow_up (job, date YYYY-MM-DD), interview (job, date and time), note (job, note), search_jobs (request or search_id: builds separate queries, runs the configured provider or Google browser links, records the source and time, verifies and ranks leads; a result is a lead only), research_employer (job: employer brief with sources, three priorities and unknowns), prepare_application (job: policy, planned fields, blockers and next safe action; default Prepare sends nothing), interview_prep (job: pack built from the exact submitted application), pipeline_summary (states, reminders, counts and confirmed-only rates). job is the company name or words from the title. Step rules: reviewed needs resume_tailored and cover_letter_ready and a note; approved needs reviewed; submitted needs approved and a real confirmation identifier from the site (not a placeholder), and then marks the job applied. Atlantis never submits job applications by itself. browse_autofill can fill form fields in the app browser after browse_open and a verified login, but it never sends or submits the application; the person reviews and submits in the browser, then records the real confirmation identifier with application_step. Stays on this device.',
     parameters: {
-      action: { type: 'string', description: 'add, list, due, show, flow, application_step, stage, follow_up, interview or note (default list)' },
+      action: { type: 'string', description: 'add, list, due, show, flow, application_step, stage, follow_up, interview, note, search_jobs, research_employer, prepare_application, interview_prep or pipeline_summary (default list)' },
+      request: { type: 'string', description: 'For search_jobs: a plain-language job search request or the name of a saved search' },
+      search_id: { type: 'string', description: 'For search_jobs: the id of a saved search' },
       step: { type: 'string', description: 'For application_step: resume_tailored, cover_letter_ready, reviewed, approved or submitted' },
       confirmation: { type: 'string', description: 'For application_step submitted: the real confirmation identifier or reference from the site (not a placeholder)' },
       job: { type: 'string', description: 'The company or job title' },

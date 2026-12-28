@@ -4465,6 +4465,30 @@ describe('ChatScreen', () => {
       expect(view.queryByTestId('longrun-entry-card')).toBeNull();
     });
 
+    it('keeps the composer reachable with 30 writable folders and large text, and optional panels off the message area', () => {
+      const { PixelRatio } = require('react-native');
+      const { useWritableRoots, scopeForProject } = require('../../../src/services/tools/writableRoots');
+      const fontScale = jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(2);
+      setupAgentChat({ projectId: 'proj-books' });
+      const roots = Array.from({ length: 30 }, (_, index) => `C:/Projects/Books/folder-${index + 1}`);
+      useWritableRoots.setState({ rootsByScope: { [scopeForProject('proj-books')]: roots } });
+      try {
+        const view = renderChatScreen();
+        expect(view.getByTestId('chat-input')).toBeTruthy();
+        expect(view.getByTestId('agent-chat-intro')).toBeTruthy();
+        for (const id of ['work-permit-panel', 'agent-computer-card', 'longrun-entry-card', 'long-tasks-panel']) {
+          expect(view.queryByTestId(id)).toBeNull();
+        }
+        fireEvent.press(view.getByTestId('agent-permissions-row'));
+        expect(view.getByTestId('agent-permissions-scroll').props.keyboardShouldPersistTaps).toBe('handled');
+        expect(view.getByTestId('writable-root-0')).toHaveTextContent('C:/Projects/Books/folder-1');
+        expect(view.getByTestId('writable-root-29')).toHaveTextContent('C:/Projects/Books/folder-30');
+      } finally {
+        fontScale.mockRestore();
+        useWritableRoots.setState({ rootsByScope: {} });
+      }
+    });
+
     it('opens permissions in a scrollable sheet and never lists Windows elevated actions on Android', () => {
       setupAgentChat();
       const view = renderChatScreen();

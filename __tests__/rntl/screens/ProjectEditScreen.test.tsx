@@ -20,7 +20,7 @@
 
 import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { getTheme } from '../../../src/theme/useTheme';
 
 const mockGoBack = jest.fn();
@@ -298,7 +298,7 @@ describe('ProjectEditScreen', () => {
       // Let's do a clean test
     });
 
-    it('creates new project with filled form data', () => {
+    it('creates new project with filled form data', async () => {
       mockRouteParams = {};
       mockGetProject.mockReturnValue(null as any);
       const { TextInput } = require('react-native');
@@ -316,7 +316,8 @@ describe('ProjectEditScreen', () => {
         description: 'A description',
         systemPrompt: 'You are helpful',
       }));
-      expect(mockGoBack).toHaveBeenCalled();
+      // Setup files are written before the screen closes, so a failed write can keep the screen open for Retry setup.
+      await waitFor(() => expect(mockGoBack).toHaveBeenCalled());
     });
 
     it('trims whitespace from form data when saving', () => {

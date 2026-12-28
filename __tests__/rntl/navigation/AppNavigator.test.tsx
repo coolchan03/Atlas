@@ -270,6 +270,16 @@ describe('AppNavigator', () => {
       expect(useAgentStore.getState().activeAgentId).toBe('phone-assistant');
     });
 
+    it('has no floating New chat overlay on Home or Settings either', () => {
+      const view = renderAppNavigator();
+      for (const tab of ['home-tab', 'settings-tab']) {
+        fireEvent.press(view.getByTestId(tab));
+        expect(view.queryByTestId('global-new-chat-fab')).toBeNull();
+        expect(view.queryByTestId('new-chat-fab')).toBeNull();
+        expect(view.queryByTestId('empty-new-chat')).toBeNull();
+      }
+    });
+
     it('keeps one body-level New chat action on Chats: inline when empty, floating when populated', async () => {
       mockShellSize.width = 390;
       const view = renderAppNavigator();

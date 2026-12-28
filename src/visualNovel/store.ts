@@ -12,26 +12,16 @@ import {
 } from './engine';
 import { generateGroundedScene } from './aiScene';
 import {
-  cleanMaterialText, createLessonFromMaterial, isImportedMaterial, lessonFromImportedMaterial, materialLessonTitle, MAX_MATERIAL_CHARS,
+  cleanMaterialText, createLessonFromMaterial, initialMaterialCoverage, materialCoverage, MAX_MATERIAL_SOURCE_CHARS,
 } from './materials';
+import { nextMaterialId, restoreImportedMaterials } from './materialRestore';
 import type {
-  ActionId, AiSceneState, AnswerOutcome, CharacterId, CharacterSubjectProgress, Difficulty, ImportedMaterial, ReviewRecord,
+  ActionId, AiSceneState, AnswerOutcome, CharacterId, CharacterSubjectProgress, Difficulty, ImportedMaterial, MaterialSectionRange, ReviewRecord,
   SessionLength, SessionSummary, VisualNovelLesson, VisualNovelSession,
 } from './types';
 
 export const VISUAL_NOVEL_STORAGE_KEY = 'atlas-visual-novel-v1';
-export const VISUAL_NOVEL_STORE_VERSION = 3;
-
-let materialSequence = 0;
-
-function nextMaterialId(existing: Set<string>): string {
-  let id = '';
-  do {
-    materialSequence += 1;
-    id = `mat-${Date.now().toString(36)}-${materialSequence}`;
-  } while (existing.has(id));
-  return id;
-}
+export const VISUAL_NOVEL_STORE_VERSION = 4;
 
 export interface MaterialInput {
   title?: string;
@@ -42,6 +32,10 @@ export interface MaterialInput {
 
 export type AddMaterialResult =
   | { ok: true; materialId: string; lessonId: string }
+  | { ok: false; error: string };
+
+export type ContinueMaterialResult =
+  | { ok: true; materialId: string; lessonId: string; sectionIndex: number; totalSections: number; questionCount: number; coverageLabel: string }
   | { ok: false; error: string };
 
 let sceneRequest = 0;
@@ -105,8 +99,10 @@ export interface VisualNovelActions {
   clearAiScene: () => void;
   setChatPresentation: (enabled: boolean) => void;
   setChatGuideId: (characterId: CharacterId) => void;
-  /** Builds an offline lesson from text and selects it. Returns a plain error when the text is too short or unclear. */
+  /** Builds an offline lesson from the first section of the text and selects it. Returns a plain error when the text is too short or unclear. */
   addMaterial: (input: MaterialInput) => AddMaterialResult;
+  /** Adds questions from the next uncovered section, keeping earlier questions and ranges. */
+  continueMaterial: (materialId: string) => ContinueMaterialResult;
   /** Removes one imported material and its lesson. A session on that lesson is cleared; built-in lessons stay. */
   removeMaterial: (materialId: string) => void;
 }
@@ -158,37 +154,6 @@ function normalizeAiScene(raw: unknown): AiSceneState {
   };
 }
 
-/** Restores saved imported material and rebuilds each lesson. Drops entries that no longer make a valid lesson. */
-function restoreImportedMaterials(rawMaterials: unknown): { materials: ImportedMaterial[]; customLessons: VisualNovelLesson[] } {
-  const materials: ImportedMaterial[] = [];
-  const customLessons: VisualNovelLesson[] = [];
-  for (const entry of Array.isArray(rawMaterials) ? rawMaterials : []) {
-    if (!isImportedMaterial(entry)) continue;
-    const clean = cleanMaterialText(entry.text);
-    if (!clean) continue;
-    const text = clean.length > MAX_MATERIAL_CHARS ? clean.slice(0, MAX_MATERIAL_CHARS) : clean;
-    const material: ImportedMaterial = {
-      id: entry.id,
-      title: materialLessonTitle({ title: entry.title, sourceName: entry.sourceName, text }),
-      sourceName: cleanMaterialSource(entry),
-      text,
-      license: entry.license,
-      createdAt: finiteNumberOrZero(entry.createdAt),
-      lessonId: entry.lessonId || `material-${entry.id}`,
-    };
-    try {
-      const lesson = lessonFromImportedMaterial(material);
-      const duplicate = materials.some((item) => item.id === material.id) || customLessons.some((item) => item.id === lesson.id);
-      if (duplicate) continue;
-      materials.push({ ...material, title: lesson.title });
-      customLessons.push(lesson);
-    } catch { /* Drop a saved material that can no longer make a lesson. */ }
-  }
-  return { materials, customLessons };
-}
-
-const cleanMaterialSource = (entry: ImportedMaterial): string => (entry.sourceName || (entry.license === 'user' ? 'Pasted notes' : 'Imported file')).slice(0, 100);
-const finiteNumberOrZero = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 const restoreDifficulty = (value: unknown, fallback: Difficulty): Difficulty =>
   value === 'easy' || value === 'standard' || value === 'challenge' ? value : fallback;
 const restoreLength = (value: unknown, fallback: VisualNovelData['length']): VisualNovelData['length'] =>
@@ -413,18 +378,19 @@ export const useVisualNovelStore = create<VisualNovelState>()(
       addMaterial: (input) => {
         const state = get();
         const clean = cleanMaterialText(input.text);
-        const text = clean.length > MAX_MATERIAL_CHARS ? clean.slice(0, MAX_MATERIAL_CHARS) : clean;
+        const text = clean.length > MAX_MATERIAL_SOURCE_CHARS ? clean.slice(0, MAX_MATERIAL_SOURCE_CHARS) : clean;
         const license = input.license === 'imported' ? 'imported' : 'user';
         const id = nextMaterialId(new Set(state.materials.map((material) => material.id)));
         const lessonId = `material-${id}`;
         const sourceName = (input.sourceName ?? '').trim() || (license === 'user' ? 'Pasted notes' : 'Imported file');
         const now = Date.now();
         try {
+          const covered = initialMaterialCoverage(text);
           const lesson = createLessonFromMaterial({
-            id, lessonId, title: input.title, sourceName, text, license, createdAt: now,
+            id, lessonId, title: input.title, sourceName, text, license, createdAt: now, covered,
           });
           const material: ImportedMaterial = {
-            id, title: lesson.title, sourceName: sourceName.slice(0, 100), text, license, createdAt: now, lessonId: lesson.id,
+            id, title: lesson.title, sourceName: sourceName.slice(0, 100), text, license, createdAt: now, lessonId: lesson.id, covered,
           };
           set({
             materials: [...state.materials, material],
@@ -434,6 +400,32 @@ export const useVisualNovelStore = create<VisualNovelState>()(
           return { ok: true, materialId: id, lessonId: lesson.id };
         } catch (error) {
           return { ok: false, error: error instanceof Error ? error.message : 'That material could not be used. Try again.' };
+        }
+      },
+
+      continueMaterial: (materialId) => {
+        const state = get();
+        const material = state.materials.find((item) => item.id === materialId);
+        if (!material) return { ok: false, error: 'That material is no longer available.' };
+        const coverage = materialCoverage(material);
+        if (!coverage.nextRange) return { ok: false, error: 'All sections of this material are already covered.' };
+        const covered: MaterialSectionRange[] = [...coverage.coveredRanges, coverage.nextRange];
+        try {
+          const lesson = createLessonFromMaterial({
+            id: material.id, lessonId: material.lessonId, title: material.title, sourceName: material.sourceName,
+            text: material.text, license: material.license, createdAt: material.createdAt, covered,
+          });
+          const nextCoverage = materialCoverage({ text: material.text, covered });
+          set({
+            materials: state.materials.map((item) => (item.id === materialId ? { ...item, covered, title: lesson.title } : item)),
+            customLessons: state.customLessons.map((item) => (item.id === lesson.id ? lesson : item)),
+          });
+          return {
+            ok: true, materialId, lessonId: lesson.id, sectionIndex: coverage.nextSection ?? 0,
+            totalSections: coverage.totalSections, questionCount: lesson.questions.length, coverageLabel: nextCoverage.label,
+          };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : 'That section could not be added. Try again.' };
         }
       },
 

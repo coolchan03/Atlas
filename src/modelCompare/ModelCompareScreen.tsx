@@ -21,6 +21,7 @@ import { canCompare, chooseModel, toCompareModel, type ModelPair } from './model
 import { formatComparisonReport } from './report';
 import { createRealCompareRunner } from './runner';
 import { loadComparisonReports, saveComparisonReport } from './store';
+import { canStartBenchmark, stopComparison } from './stopControl';
 import type { CompareFixture, CompareModel, CompareRunner, ComparisonReport } from './types';
 
 interface Props {
@@ -66,6 +67,10 @@ export const ModelCompareScreen: React.FC<Props> = ({ embedded = false, runner: 
   const [progress, setProgress] = useState<CompareProgress | null>(null);
   const [status, setStatus] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
+  const [stopPending, setStopPending] = useState(false);
+  const [stopUnverified, setStopUnverified] = useState(false);
+  const [stopError, setStopError] = useState('');
+  const stoppingRef = useRef(false);
   const cancelRef = useRef(false);
   const runningRef = useRef(false);
   const ranRef = useRef(false);
@@ -85,14 +90,14 @@ export const ModelCompareScreen: React.FC<Props> = ({ embedded = false, runner: 
   useEffect(() => () => {
     if (!runningRef.current) return;
     cancelRef.current = true;
-    void runner.stop(currentModel.current).catch(() => undefined);
+    void stopComparison(runner, currentModel.current);
   }, [runner]);
 
   const selectedFixtures = useMemo(() => fixtures.filter((fixture) => selectedIds.includes(fixture.id)), [fixtures, selectedIds]);
   const modelA = models.find((model) => model.id === pair.a);
   const modelB = models.find((model) => model.id === pair.b);
   const hasSelectedFixtures = selectedFixtures.length > 0;
-  const readyToRun = canCompare(pair) && hasSelectedFixtures && !busy;
+  const readyToRun = canCompare(pair) && hasSelectedFixtures && canStartBenchmark({ busy, stopPending, stopUnverified });
 
   const toggleFixture = (id: string): void => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
@@ -114,10 +119,31 @@ export const ModelCompareScreen: React.FC<Props> = ({ embedded = false, runner: 
     setSelectedIds((prev) => prev.filter((item) => item !== id));
   };
 
+  const stopNow = async (): Promise<boolean> => {
+    if (stoppingRef.current) return false;
+    stoppingRef.current = true;
+    setStopPending(true);
+    const target = currentModel.current ?? runningModels.current?.[0] ?? null;
+    const result = await stopComparison(runner, target);
+    stoppingRef.current = false;
+    setStopPending(false);
+    if (result.ok) {
+      setStopError('');
+      setStopUnverified(false);
+      setStatus((previous) => (previous.startsWith('Could not stop') ? 'The model stopped.' : previous));
+      return true;
+    }
+    const message = result.error ?? 'The model did not confirm that it stopped.';
+    setStopError(message);
+    setStopUnverified(true);
+    setStatus(`Could not stop the model: ${message} Press Try stop again before starting another benchmark.`);
+    return false;
+  };
   const cancelRun = (): void => {
     cancelRef.current = true;
+    setStopError('');
     setStatus('Stopping after the current answer...');
-    void runner.stop(currentModel.current).catch(() => undefined);
+    void stopNow();
   };
 
   const run = async (): Promise<void> => {
@@ -200,6 +226,14 @@ export const ModelCompareScreen: React.FC<Props> = ({ embedded = false, runner: 
         )}
 
         {!!status && <Text style={[styles.status, { color: colors.textSecondary }]} testID="compare-status">{status}</Text>}
+        {stopUnverified && (
+          <View style={[styles.card, { borderColor: colors.error, backgroundColor: colors.surface }]} testID="compare-stop-block">
+            <Text style={[styles.status, { color: colors.error }]} testID="compare-stop-error">{stopError || 'The model did not confirm that it stopped.'}</Text>
+            <TouchableOpacity style={[styles.secondaryBtn, styles.selfStart, { borderColor: colors.primary }]} onPress={() => { void stopNow(); }} accessibilityRole="button" accessibilityLabel="Try to stop the model again" testID="compare-stop-retry">
+              <Text style={[styles.secondaryText, { color: colors.primary }]}>{stopPending ? 'Stopping...' : 'Try stop again'}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
         {!!report && (
           <View style={styles.resultsWrap}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Result</Text>
@@ -214,7 +248,7 @@ export const ModelCompareScreen: React.FC<Props> = ({ embedded = false, runner: 
         {saved.length > 0 && (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="compare-saved-list">
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Saved reports on this device</Text>
-            {saved.slice(0, 5).map((item) => (
+            {saved.map((item) => (
               <TouchableOpacity key={item.id} style={[styles.savedRow, { borderColor: colors.border }]} onPress={() => { setReport(item); setCopyStatus(''); }} accessibilityRole="button" accessibilityLabel={`Open saved report for ${item.models[0].model.name} and ${item.models[1].model.name}`} testID={`compare-report-${item.id}`}>
                 <Icon name="file-text" size={18} color={colors.textSecondary} />
                 <View style={styles.savedBody}>

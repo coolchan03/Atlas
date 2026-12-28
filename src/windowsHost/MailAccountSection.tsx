@@ -26,10 +26,15 @@ export const MailAccountSection: React.FC = () => {
 
   useEffect(() => {
     if (!desktopExtrasAvailable()) return;
+    let alive = true;
     callDesktop<{ configured: boolean; account?: MailAccountConfig }>('mail:status').then((s) => {
-      if (!s?.configured || !s.account) return;
+      if (!alive || !s?.configured || !s.account) return;
       setAccount(s.account); setPreset(presetForHost(s.account.imapHost)); setSaved(true);
-    }).catch(() => {});
+    }).catch((e) => {
+      if (!alive) return;
+      setError(`Could not load the saved email account: ${(e as Error)?.message || 'the desktop store did not answer'}.`);
+    });
+    return () => { alive = false; };
   }, []);
 
   if (!desktopExtrasAvailable()) return null;
@@ -42,34 +47,47 @@ export const MailAccountSection: React.FC = () => {
   const info = presetInfo(preset);
   const form = { ...account, imapPort: String(account.imapPort), smtpPort: String(account.smtpPort) };
 
-  const persist = async (forTest: boolean): Promise<boolean> => {
+  const check = (): boolean => {
     const bad = checkAccountFields(form);
     if (bad) { setError(bad); return false; }
     if (!password.trim() && !saved) { setError('Enter your app password. It is stored only on this PC.'); return false; }
-    setError(''); setBusy(forTest ? 'test' : 'save');
-    try {
-      await callDesktop('mail:save', {
-        address: account.address.trim(), name: account.name.trim(), imapHost: account.imapHost.trim(), imapPort: account.imapPort,
-        imapSecure: account.imapSecure, smtpHost: account.smtpHost.trim(), smtpPort: account.smtpPort, smtpSecure: account.smtpSecure,
-        ...(password.trim() ? { password: password.trim() } : {}),
-      });
-      setPassword(''); setSaved(true);
-      if (!forTest) setMessage('Saved on this PC.');
-      return true;
-    } catch (e) {
-      setError((e as Error).message || 'The settings could not be saved.');
-      return false;
-    } finally { if (!forTest) setBusy(null); }
+    return true;
   };
+  const proposed = () => ({
+    address: account.address.trim(), name: account.name.trim(), imapHost: account.imapHost.trim(), imapPort: account.imapPort,
+    imapSecure: account.imapSecure, smtpHost: account.smtpHost.trim(), smtpPort: account.smtpPort, smtpSecure: account.smtpSecure,
+    ...(password.trim() ? { password: password.trim() } : {}),
+  });
 
-  const save = () => { void persist(false); };
-  const test = async () => {
-    if (!await persist(true)) return;
+  const save = async () => {
+    if (busy) return;
+    if (!check()) return;
+    setError(''); setMessage(''); setBusy('save');
     try {
-      const result = await callDesktop<{ messages?: number; unseen?: number }>('mail:test');
-      setMessage(`Connected. INBOX has ${result.messages ?? 0} messages, ${result.unseen ?? 0} unread.`);
-    } catch (e) { setError((e as Error).message || 'The connection test failed.'); }
-    finally { setBusy(null); }
+      await callDesktop('mail:save', proposed());
+      setPassword(''); setSaved(true); setMessage('Saved on this PC.');
+    } catch (e) {
+      setError((e as Error)?.message || 'The settings could not be saved.');
+    } finally { setBusy(null); }
+  };
+  const test = async () => {
+    if (busy) return;
+    if (!check()) return;
+    setError(''); setMessage(''); setBusy('test');
+    try {
+      // Test the settings in the form first. The saved account is replaced only when the connection works.
+      const result = await callDesktop<{ messages?: number; unseen?: number }>('mail:test', proposed());
+      try {
+        await callDesktop('mail:save', proposed());
+      } catch (e) {
+        setError((e as Error)?.message || 'The connection worked, but the settings could not be saved on this PC. Try again.');
+        return;
+      }
+      setPassword(''); setSaved(true);
+      setMessage(`Connected. INBOX has ${result.messages ?? 0} messages, ${result.unseen ?? 0} unread. Saved on this PC.`);
+    } catch (e) {
+      setError((e as Error)?.message || 'The connection test failed. The saved account was not changed.');
+    } finally { setBusy(null); }
   };
   const clear = async () => {
     setBusy('clear');
@@ -132,7 +150,7 @@ export const MailAccountSection: React.FC = () => {
         <Switch value={account.smtpSecure} onValueChange={(smtpSecure) => set({ smtpSecure })} accessibilityLabel="SMTP uses SSL/TLS directly" testID="mail-smtp-secure" />
       </View>
       <View style={styles.buttons}>
-        <Button title={busy === 'save' ? 'Saving' : 'Save'} onPress={save} disabled={busy !== null} testID="mail-save" />
+        <Button title={busy === 'save' ? 'Saving' : 'Save'} onPress={() => { void save(); }} disabled={busy !== null} testID="mail-save" />
         <Button title={busy === 'test' ? 'Testing' : 'Test connection'} variant="outline" onPress={() => { void test(); }} disabled={busy !== null} testID="mail-test" />
         {saved ? <Button title="Remove account" variant="ghost" onPress={() => { void clear(); }} disabled={busy !== null} testID="mail-clear" /> : null}
       </View>

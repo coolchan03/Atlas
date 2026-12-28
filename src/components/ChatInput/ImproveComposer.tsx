@@ -60,6 +60,7 @@ export const ImproveComposer: React.FC<ImproveComposerProps> = ({ improve, messa
         imageMode={imageMode}
         imageModelId={imageModelId ?? null}
         imageModelActive={imageModelActive}
+        stale={improve.stale}
         initialAction={improve.initialAction}
         initialStyle={improve.initialStyle}
         onClose={improve.closeImprove}

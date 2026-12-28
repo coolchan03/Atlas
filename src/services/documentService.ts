@@ -9,9 +9,8 @@ import { Platform } from 'react-native';
 import RNFS from 'react-native-fs';
 import { keepLocalCopy } from '@react-native-documents/picker';
 import { MediaAttachment } from '../types';
-import { pdfExtractor, pdfExtractPages, pdfPageCount, pdfRenderPage } from './pdfExtractor';
-import { readPictureText } from './textReader';
-import { piecesToText } from '../accounting/bankStatements/ocrLayout';
+import { pdfExtractor, pdfPageCount } from './pdfExtractor';
+import { extractPdfPagesWithOcr, pdfTextWithOcr, throwIfCancelled } from './pdfTextOcr';
 import { useAppStore } from '../stores/appStore';
 import { APP_CONFIG } from '../constants';
 import { OFFICE_EXTENSIONS, extractOffice, extractOfficeMarkdown } from './officeExtract';
@@ -21,6 +20,8 @@ import { base64ToBytes, decodeTextBytes } from '../utils/textDecode';
 import { PDF_EXTENSION, TEXT_EXTENSIONS, fileExtension, looksMisdecoded, textPage } from './documentText';
 
 export { fileExtension, readableFileName, looksMisdecoded } from './documentText';
+export { extractPdfPagesWithOcr } from './pdfTextOcr';
+export type { PdfPageBatchOptions, PdfPageBatchResult } from './pdfTextOcr';
 
 // The most of a text file read at once for an attachment (5MB). A bigger text file is still accepted: its start is read and the
 // rest is reached page by page, up to CHUNK_READ_LIMIT.
@@ -34,71 +35,7 @@ const ATTACHMENTS_DIR = `${RNFS.DocumentDirectoryPath}/attachments`;
 
 const TRUNCATION_NOTE = '\n\n... [Content truncated due to length]';
 
-/** Read a scanned PDF page with the device OCR after selectable text extraction comes up empty. */
-async function pdfPageTextWithOcr(path: string, index: number, selectableText: string): Promise<{ text: string; source: 'selectable text' | 'on-device OCR' }> {
-  if (selectableText.replace(/\s/g, '').length >= 60) return { text: selectableText, source: 'selectable text' };
-  let image: string | undefined;
-  try {
-    image = await pdfRenderPage(path, index, 2000);
-    const pieces = await readPictureText(image);
-    const ocrText = piecesToText(pieces ?? []);
-    return ocrText.replace(/\s/g, '').length >= 20
-      ? { text: ocrText, source: 'on-device OCR' }
-      : { text: selectableText, source: 'selectable text' };
-  } catch (error) {
-    logIgnored('documentService PDF OCR')(error);
-    return { text: selectableText, source: 'selectable text' };
-  } finally {
-    if (image) await RNFS.unlink(image.replace(/^file:\/\//, '')).catch(() => undefined);
-  }
-}
-
-/** Keep native PDF extraction as the fast path, but detect sparse pages in mixed text/scan PDFs. */
-async function pdfTextWithOcr(path: string, selectableText: string, maxChars: number): Promise<string> {
-  try {
-    const pages = await pdfPageCount(path);
-    if (!Number.isFinite(pages) || pages <= 0) return selectableText;
-    const scannedPages: string[] = [];
-    let nativeCharacterCount = 0;
-    let hasSparsePage = false;
-    for (let start = 0; start < pages; start += 4) {
-      const batchTexts = await pdfExtractPages(path, start, Math.min(4, pages - start));
-      for (let offset = 0; offset < batchTexts.length; offset += 1) {
-        const text = batchTexts[offset] ?? '';
-        scannedPages.push(text);
-        nativeCharacterCount += text.replace(/\s/g, '').length;
-        if (text.replace(/\s/g, '').length < 60) hasSparsePage = true;
-      }
-      // The initial attachment context is bounded. Later pages remain available through readAttachmentChunk.
-      if (nativeCharacterCount >= maxChars) break;
-    }
-    if (!hasSparsePage) return selectableText;
-
-    const sections: string[] = [];
-    let characterCount = 0;
-    for (let index = 0; index < scannedPages.length; index += 1) {
-      const page = await pdfPageTextWithOcr(path, index, scannedPages[index]);
-      if (!page.text.trim()) continue;
-      const source = page.source === 'on-device OCR' ? ' (on-device OCR)' : '';
-      const section = `### Page ${index + 1}${source}\n${page.text}`;
-      if (characterCount + section.length > maxChars) {
-        const remaining = Math.max(0, maxChars - characterCount);
-        if (remaining) sections.push(section.slice(0, remaining));
-        sections.push('... [Content truncated due to length]');
-        break;
-      }
-      sections.push(section);
-      characterCount += section.length + (sections.length > 1 ? 2 : 0);
-    }
-    if (scannedPages.length < pages && !sections.some((section) => section.includes('[Content truncated'))) {
-      sections.push('... [Additional PDF pages available through document retrieval]');
-    }
-    return sections.length ? sections.join('\n\n') : selectableText;
-  } catch (error) {
-    logIgnored('documentService PDF OCR fallback')(error);
-    return selectableText;
-  }
-}
+const PDF_SECTION_SEPARATOR = '\n\n';
 
 /** True when extracted document text has something besides whitespace and the truncation marker. */
 export function hasReadableText(text: string | undefined): boolean {
@@ -113,10 +50,12 @@ export interface ProcessDocumentOptions {
    * callers, like knowledge-base indexing, need the whole text and keep the 5MB limit.
    */
   largeText?: boolean;
+  /** Stop between pages or before saving when the person cancels the read. */
+  signal?: AbortSignal;
 }
 
 /** Splits the legacy numeric limit from the options object processDocumentFromPath also accepts. */
-function resolveProcessOptions(maxCharsOrOptions: number | ProcessDocumentOptions | undefined): { maxChars: number; persist: boolean; requireText: boolean; largeText: boolean } {
+function resolveProcessOptions(maxCharsOrOptions: number | ProcessDocumentOptions | undefined): { maxChars: number; persist: boolean; requireText: boolean; largeText: boolean; signal: AbortSignal | undefined } {
   const options = typeof maxCharsOrOptions === 'object' ? maxCharsOrOptions : {};
   const defaultChars = Math.floor((useAppStore.getState().settings.contextLength || APP_CONFIG.maxContextLength) * 4 * 0.5);
   return {
@@ -124,6 +63,7 @@ function resolveProcessOptions(maxCharsOrOptions: number | ProcessDocumentOption
     persist: options.persist !== false,
     requireText: options.requireText === true,
     largeText: options.largeText === true,
+    signal: options.signal,
   };
 }
 
@@ -253,19 +193,21 @@ class DocumentService {
     return { text: decodeTextBytes(base64ToBytes(b64), partial).text, partial };
   }
 
-  private async readContent(resolvedPath: string, isPdf: boolean, opts: { maxChars: number; ext: string; forceMarkdown?: boolean; readLimit?: number }): Promise<string> {
-    const { maxChars, ext, forceMarkdown = false } = opts;
+  private async readContent(resolvedPath: string, isPdf: boolean, opts: { maxChars: number; ext: string; forceMarkdown?: boolean; readLimit?: number; signal?: AbortSignal }): Promise<string> {
+    const { maxChars, ext, forceMarkdown = false, signal } = opts;
     logger.log(`[DocumentService] readContent called - isPdf: ${isPdf}, maxChars: ${maxChars}`);
     // The AI reads Markdown (headings, lists, tables) better than flat text, so documents are converted to it (Chat settings).
     const markdown = forceMarkdown || useAppStore.getState().settings.convertToMarkdown !== false;
     if (OFFICE_EXTENSIONS.includes(ext)) return markdown ? extractOfficeMarkdown(resolvedPath, ext, maxChars) : extractOffice(resolvedPath, ext, maxChars);
     try {
+      throwIfCancelled(signal);
       // Never load an arbitrarily large plain-text file into the JS heap just to truncate it.
       const readLimit = Math.min(opts.readLimit ?? MAX_FILE_SIZE, Math.max(4096, maxChars * 4));
       let partial = false;
       let raw: string;
-      if (isPdf) raw = await pdfTextWithOcr(resolvedPath, await pdfExtractor.extractText(resolvedPath, maxChars), maxChars);
+      if (isPdf) raw = await pdfTextWithOcr(resolvedPath, await pdfExtractor.extractText(resolvedPath, maxChars), { maxChars, signal });
       else ({ text: raw, partial } = await this.readTextFile(resolvedPath, Number((await RNFS.stat(resolvedPath)).size), readLimit));
+      throwIfCancelled(signal);
       logger.log(`[DocumentService] Successfully read ${raw.length} characters`);
       const text = markdown ? toMarkdown(raw, ext) : raw;
       if (partial || text.length > maxChars) {
@@ -340,14 +282,10 @@ class DocumentService {
         const pages = await pdfPageCount(path);
         if (start >= pages) return `No more PDF pages are available (document has ${pages} pages).`;
         const count = Math.min(4, pages - start);
-        const text = await pdfExtractPages(path, start, count);
-        const sections: string[] = [];
-        for (let i = 0; i < text.length; i++) {
-          const page = await pdfPageTextWithOcr(path, start + i, text[i] ?? '');
-          const source = page.source === 'on-device OCR' ? ' (on-device OCR)' : '';
-          sections.push(`### Page ${start + i + 1}${source}\n${page.text || '[No selectable text or readable on-device OCR text on this page]'}`);
-        }
-        return `${sections.join('\n\n')}\n\n[Showing pages ${start + 1}-${start + count} of ${pages}. Use offset=${start + count} to continue.]`;
+        const batch = await extractPdfPagesWithOcr(path, start, {
+          maxChars: Math.max(1_000_000, size), maxPages: count, includeEmpty: true,
+        });
+        return `${batch.text}${PDF_SECTION_SEPARATOR}[Showing pages ${start + 1}-${start + count} of ${pages}. Use offset=${start + count} to continue.]`;
       }
       const end = start + size;
       const all = await this.readContent(path, false, { maxChars: end + 1, ext, readLimit: CHUNK_READ_LIMIT });
@@ -399,7 +337,8 @@ class DocumentService {
 
       const stat = await RNFS.stat(resolvedPath);
       logger.log(`[DocumentService] File size: ${stat.size} bytes`);
-      const { maxChars, persist, requireText, largeText } = resolveProcessOptions(maxCharsOrOptions);
+      const { maxChars, persist, requireText, largeText, signal } = resolveProcessOptions(maxCharsOrOptions);
+      throwIfCancelled(signal);
       // PDFs and office files are mostly pictures and zip, and only what is needed is read from them. A text file is read whole,
       // except for a chat attachment, whose start is read now and the rest page by page.
       const limit = isPdf || OFFICE_EXTENSIONS.includes(extension) || largeText ? MAX_DOCUMENT_SIZE : MAX_FILE_SIZE;
@@ -407,9 +346,11 @@ class DocumentService {
         throw new Error(`File is too large. Maximum size is ${limit / (1024 * 1024)}MB`);
       }
 
-      const textContent = await this.readContent(resolvedPath, isPdf, { maxChars, ext: extension });
+      const textContent = await this.readContent(resolvedPath, isPdf, { maxChars, ext: extension, signal });
+      throwIfCancelled(signal);
       // A chat attachment the model cannot read must fail visibly, before any copy is kept, so the chat never shows it as Ready.
       if (requireText) assertReadableText(textContent, name);
+      throwIfCancelled(signal);
       const id = persist ? undefined : localUniqueId('doc');
       const saved = persist ? await this.savePersistentCopy(resolvedPath, name, stat.size) : undefined;
       const attachmentId = id ?? saved!.id;

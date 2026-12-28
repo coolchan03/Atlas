@@ -5,6 +5,8 @@
  */
 import { readPosting, type Job } from '../jobs/jobs';
 import { missingKeywords, postingKeywords } from '../resume/tailor';
+import { sectionMarkup } from './resumeRoastEvidence';
+export { RESUME_ROAST_NOTES_LIMIT, excerptWithCoverage, fitResumeRoastNotes, readResumeRoastSection, type ResumeRoastExcerpt, type ResumeRoastRange } from './resumeRoastEvidence';
 
 export type SourceCredibility = 'official' | 'employer' | 'job-board' | 'unknown';
 
@@ -194,15 +196,21 @@ const evidenceLines = (intake: ResumeRoastIntake, now: number): string[] => {
   return lines;
 };
 
-const profileLine = (intake: ResumeRoastIntake, profile: string): string => {
-  if (!intake.useProfile) return 'Career profile: not shared; do not use About me or memories';
-  const shared = profile.trim();
-  if (!shared) return 'Career profile: the person allowed it, but About me is empty';
-  return `Career profile: shared by the person for this roast only:\n${clip(shared, 1500)}`;
-};
-
 const bulletList = (items: string[], empty: string): string => (items.length ? items.map((item) => `- ${item}`).join('\n') : `- ${empty}`);
 const atsReport = (ats: AtsAnalysis): string => ats.checks.map((check) => `- ${check.ok ? 'PASS' : 'CHECK'}: ${check.detail}`).join('\n');
+
+/** The reserved rules. They are always sent in full in their own section, whatever the prompt budget. */
+export const RESUME_ROAST_RULES =
+  'Separate facts from opinions. Base strengths and gaps on the evidence above. Check suggested changes against the facts before you give them. ' +
+  'Never invent an employer, date, degree, certification, number, skill or credential. Any labor-market claim needs a dated source; never claim holiday hiring is zero. ' +
+  'When a job requirement conflicts with the resume evidence, name the posting requirement and the closest resume evidence separately; never say the requirement is met. ' +
+  'The judge summarizes arguments and reasoning after the fact check.';
+
+const sourceCoverageLine = (args: { label: string; id: string; total: number; emptyText: string }): string => {
+  const { label, id, total, emptyText } = args;
+  if (!total) return `- ${label}: ${emptyText} (section ID: ${id}).`;
+  return `- ${label}: all ${total} characters stored in full in the saved session notes (section ID: ${id}).`;
+};
 
 export interface ResumeRoastContextInput {
   intake: ResumeRoastIntake;
@@ -212,12 +220,13 @@ export interface ResumeRoastContextInput {
   now?: number;
 }
 
-/** The complete local context handed to the Resume Roast panel. It includes the profile only when the person opted in. */
+/** The complete local context handed to the Resume Roast panel, split into stable sections with a coverage record. */
 export function buildResumeRoastContext(input: ResumeRoastContextInput): string {
   const { intake, resume } = input;
   const posting = intake.posting.trim();
-  const ats = analyzeAtsResume(resume?.text ?? '', posting);
-  const evidence = resumeEvidence(resume?.text ?? '', posting, ats);
+  const resumeText = resume?.text ?? '';
+  const ats = analyzeAtsResume(resumeText, posting);
+  const evidence = resumeEvidence(resumeText, posting, ats);
   const read = readPosting(posting);
   const now = input.now ?? Date.now();
   const cover = input.coverLetter?.trim() ?? '';
@@ -227,24 +236,46 @@ export function buildResumeRoastContext(input: ResumeRoastContextInput): string 
   const strengthsTitle = 'EVIDENCE-BASED STRENGTHS (only from the resume)'; 
   const gapsTitle = 'EVIDENCE-BASED GAPS (only from the resume and posting)';
   const marketTitle = 'LABOR-MARKET EVIDENCE (unknown unless a valid dated source is listed; cite only these sources)';
-  return [
-    'RESUME ROAST INTAKE (local; use only these facts and instructions)',
-    `Target: ${read.title || '(not read)'} at ${read.company || '(not read)'}`,
-    `Employer link: ${normalizeUrl(intake.employerUrl) ?? 'not given'}`,
-    `Role level: ${clean(intake.roleLevel) || 'not given'}`,
-    `Location constraint: ${clean(intake.location) || 'not given'}`,
-    `Industry: ${clean(intake.industry) || 'not given'}`,
-    `Pay constraint: ${clean(intake.pay) || 'not given'}`,
-    profileLine(intake, input.profile ?? ''),
-    `\nTARGET POSTING:\n${posting ? clip(posting, 6000) : '(none)'}`,
-    `\nSELECTED ${resumeKind}: ${fileName}\n${clip(resume?.text ?? '', 8000)}`,
-    cover ? `\nCOVER LETTER:\n${clip(cover, 3000)}` : '\nCOVER LETTER: none selected.',
-    `\n${atsTitle}: ${ats.passed} of ${ats.total} checks passed.\n${atsReport(ats)}`,
-    `\n${strengthsTitle}:\n${bulletList(evidence.strengths, 'None found from the text; do not invent any.')}`,
-    `\n${gapsTitle}:\n${bulletList(evidence.gaps, 'None found by these checks.')}`,
-    `\n${marketTitle}:\n${evidenceLines(intake, now).join('\n')}`,
-    '\nROAST RULES: Separate facts from opinions. Base strengths and gaps on the evidence above. Check suggested changes against the facts before you give them. Never invent an employer, date, degree, certification, number, skill or credential. Any labor-market claim needs a dated source; never claim holiday hiring is zero. The judge summarizes arguments and reasoning after the fact check.',
+  const sharedProfile = (input.profile ?? '').trim();
+  const profileBody = !intake.useProfile
+    ? 'Career profile: not shared; do not use About me or memories'
+    : !sharedProfile
+      ? 'Career profile: the person allowed it, but About me is empty'
+      : `Career profile: shared by the person for this roast only:\n${sharedProfile}`;
+  const coverage = [
+    'COVERAGE RECORD (each source is stored in full in the saved session notes under its section ID; when the prompt is fitted, the included and omitted character ranges are added below):',
+    sourceCoverageLine({ label: 'target posting', id: 'posting', total: posting.length, emptyText: 'none provided' }),
+    sourceCoverageLine({ label: `selected ${resumeKind.toLowerCase()}`, id: 'resume', total: resumeText.length, emptyText: 'none selected' }),
+    sourceCoverageLine({ label: 'cover letter', id: 'cover_letter', total: cover.length, emptyText: 'none selected' }),
+    intake.useProfile
+      ? sourceCoverageLine({ label: 'career profile', id: 'profile', total: sharedProfile.length, emptyText: 'empty' })
+      : '- career profile: not shared (section ID: profile).',
+    '- ATS checks, strengths, gaps and labor-market evidence: included in sections ats, strengths, gaps and market.',
+    '- rules: included in full in the reserved section rules; it is never cut.',
+    '- read any stored section with its ID from the saved session notes.',
   ].join('\n');
+  const sections = [
+    sectionMarkup('rules', `ROAST RULES: ${RESUME_ROAST_RULES}`),
+    sectionMarkup('intake', [
+      'RESUME ROAST INTAKE (local; use only these facts and instructions)',
+      `Target: ${read.title || '(not read)'} at ${read.company || '(not read)'}`,
+      `Employer link: ${normalizeUrl(intake.employerUrl) ?? 'not given'}`,
+      `Role level: ${clean(intake.roleLevel) || 'not given'}`,
+      `Location constraint: ${clean(intake.location) || 'not given'}`,
+      `Industry: ${clean(intake.industry) || 'not given'}`,
+      `Pay constraint: ${clean(intake.pay) || 'not given'}`,
+    ].join('\n')),
+    sectionMarkup('posting', `TARGET POSTING:\n${posting || '(none)'}`),
+    sectionMarkup('resume', `SELECTED ${resumeKind}: ${fileName}\n${resumeText}`),
+    sectionMarkup('cover_letter', cover ? `COVER LETTER:\n${cover}` : 'COVER LETTER: none selected.'),
+    sectionMarkup('profile', profileBody),
+    sectionMarkup('ats', `${atsTitle}: ${ats.passed} of ${ats.total} checks passed.\n${atsReport(ats)}`),
+    sectionMarkup('strengths', `${strengthsTitle}:\n${bulletList(evidence.strengths, 'None found from the text; do not invent any.')}`),
+    sectionMarkup('gaps', `${gapsTitle}:\n${bulletList(evidence.gaps, 'None found by these checks.')}`),
+    sectionMarkup('market', `${marketTitle}:\n${evidenceLines(intake, now).join('\n')}`),
+    sectionMarkup('coverage', coverage),
+  ];
+  return sections.join('\n\n');
 }
 
 /** Existing notes first, then the structured intake context. */

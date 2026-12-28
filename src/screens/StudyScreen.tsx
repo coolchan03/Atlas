@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { StyleSheet, ActivityIndicator, Alert, BackHandler, Linking, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, Modal, useWindowDimensions } from 'react-native';
+import { StyleSheet, ActivityIndicator, Alert, BackHandler, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, Modal, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -9,6 +9,7 @@ import { MarkdownText } from '../components/MarkdownText';
 import { useInWideFrame } from '../components/WideFrameContext';
 import { PodcastVoicePicker } from '../components/PodcastVoicePicker';
 import { Fold } from '../components/Fold';
+import { ExternalLinkFeedback, useExternalLink } from '../components/ExternalLinkFeedback';
 import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
 import { useBriefMedia, type BriefMediaState } from '../study/useBriefMedia';
 import { castLine, nativeEpisodeQueue, growingEpisodeQueue, isGrowing, preRenderEpisode, playLine, playJingle, setPodcastSpeed, stopPodcastAudio } from '../atlasVoice/podcastAudio';
@@ -173,6 +174,7 @@ export const StudyScreen: React.FC = () => {
   /** Open one saved item directly (e.g. a daily briefing); back then leaves the screen. */
   const openAt: number | undefined = route.params?.openAt;
   const { colors } = useTheme();
+  const sourceLink = useExternalLink();
   const { width, height: windowHeight } = useWindowDimensions();
   const project = useProjectStore((s) => s.projects.find((p) => p.id === projectId));
   const learningEnabled = project?.allowLearningActivities !== false;
@@ -462,7 +464,7 @@ export const StudyScreen: React.FC = () => {
       if (name) Alert.alert('Saved', name);
     } catch (e: any) { Alert.alert('Could not save the PowerPoint', whatToTry(e)); }
   };
-  const openSource = (s: Source) => setSrc(s);
+  const openSource = (s: Source) => { sourceLink.reset(); setSrc(s); };
   const card = { backgroundColor: colors.surface, borderRadius: 10, padding: 14, marginBottom: 10 };
 
   const header = (title: string, back: () => void) => inWideFrame ? null : (
@@ -480,9 +482,12 @@ export const StudyScreen: React.FC = () => {
           <Text style={[{ color: colors.primary }, uiStyles.textRegular]}>Source [{src?.n}]</Text>
           <Text style={[{ color: colors.textSecondary }, uiStyles.smallSpaced]}>{src?.doc} · part {src?.part}</Text>
           {!!src?.url && (
-            <TouchableOpacity onPress={() => Linking.openURL(src.url!).catch(() => undefined)} style={uiStyles.mbSmall}>
-              <Text style={{ color: colors.primary }}>Open the full article (needs internet)</Text>
-            </TouchableOpacity>
+            <>
+              <TouchableOpacity onPress={() => { void sourceLink.open(src.url); }} style={uiStyles.mbSmall} testID="study-source-link">
+                <Text style={{ color: colors.primary }}>Open the full article (needs internet)</Text>
+              </TouchableOpacity>
+              <ExternalLinkFeedback link={sourceLink} url={src.url} testID="study-source-link" />
+            </>
           )}
           <ScrollView><Text style={[{ color: colors.text }, uiStyles.bodyText]}>{src?.text}</Text></ScrollView>
         </View>

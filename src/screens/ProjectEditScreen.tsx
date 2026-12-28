@@ -34,11 +34,13 @@ import { FolderPicker } from '../components/FolderPicker';
 import { ProjectIconPicker } from '../components/ProjectIconPicker';
 import { protectProject, permanentlyUnprotectProject } from '../stores/protectedProjectStorage';
 import { PROJECT_TYPES, isStarterAgent, isStarterInstructions, projectType, type ProjectKind } from '../projects/projectTypes';
-import { TOOL_PRESETS, toolPresetOf, type ToolPreset } from '../projects/toolPreset';
+import { TOOL_PRESETS, toolPresetOf } from '../projects/toolPreset';
 import { ProjectChatOverrideFields } from '../projects/ProjectChatOverrideFields';
-import { normalizeProjectChatOverrides, type ProjectChatOverrides } from '../projects/projectChatOverrides';
-import { writeProjectSetupFiles } from '../projects/projectSetupWriter';
+import { normalizeProjectChatOverrides } from '../projects/projectChatOverrides';
 import { whatToTry } from '../utils/whatToTry';
+import { projectSaveFields, saveProjectFlow, type ProjectFormData } from './projectSave';
+import { useProjectSetupRetry } from './useProjectSetupRetry';
+import { ProjectSetupRetryNotice } from './ProjectSetupRetryNotice';
 import { confirmDiscard, useUnsaved } from '../shell/unsavedChanges';
 import { scrim } from '../design/hues';
 const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = scrim(0.5);
@@ -62,7 +64,6 @@ const uiStyles = StyleSheet.create({
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'ProjectEdit'>;
 type RouteProps = RouteProp<RootStackParamList, 'ProjectEdit'>;
 
-type ProjectFormData = { name: string; description: string; iconName: string; systemPrompt: string; allowLearningActivities: boolean; shareDocumentsWithChildren: boolean; shareContentWithParent: boolean; defaultAgentId: string; answerLength: 'short' | 'normal'; chatOverrides: ProjectChatOverrides; toolPreset: ToolPreset };
 interface ProjectDraftState { kind: ProjectKind; parentId?: string; formData: ProjectFormData }
 
 /** The state the form opens with, and the baseline for the unsaved-changes check. */
@@ -82,6 +83,8 @@ const projectDraftSnapshot = (state: ProjectDraftState) => JSON.stringify({ kind
 const draftLabel = (name: string, fallback: string) => name.trim() || fallback;
 const editorKey = (prefix: string, id?: string) => `${prefix}:${id ?? 'new'}`;
 const projectFallbackLabel = (existing: any) => (existing ? 'Project' : 'New project');
+const saveButtonLabel = (busy: boolean): string => (busy ? 'Saving…' : 'Save');
+const saveButtonAccessibility = (setup: unknown | null): string => (setup ? 'Retry project setup' : 'Save project');
 
 export const ProjectEditScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
@@ -141,6 +144,7 @@ export const ProjectEditScreen: React.FC = () => {
   useEffect(() => () => useUnsaved.getState().clearUnsaved(unsavedId), [unsavedId]);
 
   const leaveNow = () => { allowLeaveRef.current = true; useUnsaved.getState().clearUnsaved(unsavedId); navigation.goBack(); };
+  const { setupState, setupBusy, finishSetup, createdProjectIdRef } = useProjectSetupRetry(kind, leaveNow);
   const leaveWithConfirm = () => {
     if (!dirtyRef.current) { leaveNow(); return; }
     confirmDiscard({ filter: (id) => id === unsavedId, action: 'Close', proceed: leaveNow });
@@ -171,49 +175,25 @@ export const ProjectEditScreen: React.FC = () => {
     finally { setProtectBusy(false); }
   };
 
+  const markClean = () => {
+    baselineRef.current = projectDraftSnapshot({ kind, parentId, formData });
+    dirtyRef.current = false;
+    useUnsaved.getState().clearUnsaved(unsavedId);
+  };
   const handleSave = () => {
     if (!formData.name.trim()) {
       setAlertState(showAlert('Error', 'Please enter a name for the project'));
       return;
     }
-
-    const chatOverrides = normalizeProjectChatOverrides(formData.chatOverrides);
-    if (existingProject) {
-      updateProject(existingProject.id, {
-        name: formData.name.trim(),
-        description: formData.description.trim(),
-        iconName: formData.iconName || undefined,
-        systemPrompt: formData.systemPrompt.trim(),
-        allowLearningActivities: formData.allowLearningActivities,
-        shareDocumentsWithChildren: formData.shareDocumentsWithChildren,
-        shareContentWithParent: formData.shareContentWithParent,
-        defaultAgentId: formData.defaultAgentId || undefined,
-        answerLength: formData.answerLength,
-        chatOverrides,
-        toolPreset: formData.toolPreset,
-        kind,
-        parentId,
-      });
-    } else {
-      const created = createProject({
-        name: formData.name.trim(),
-        description: formData.description.trim(),
-        ...(formData.iconName ? { iconName: formData.iconName } : {}),
-        systemPrompt: formData.systemPrompt.trim(),
-        allowLearningActivities: formData.allowLearningActivities,
-        shareDocumentsWithChildren: formData.shareDocumentsWithChildren,
-        shareContentWithParent: formData.shareContentWithParent,
-        ...(formData.defaultAgentId ? { defaultAgentId: formData.defaultAgentId } : {}),
-        answerLength: formData.answerLength,
-        ...(chatOverrides ? { chatOverrides } : {}),
-        toolPreset: formData.toolPreset,
-        kind,
-        ...(parentId ? { parentId } : {}),
-      });
-      void writeProjectSetupFiles(created).catch(() => undefined);
-    }
-
-    leaveNow();
+    saveProjectFlow({
+      existingProjectId: existingProject?.id,
+      createdProjectId: createdProjectIdRef.current,
+      setupState,
+      fields: projectSaveFields(formData, kind, parentId),
+      createProject, updateProject, markClean, leaveNow,
+      onCreated: (id) => { createdProjectIdRef.current = id; },
+      retrySetup: (id) => { void finishSetup(id); },
+    });
   };
 
   return (
@@ -230,8 +210,8 @@ export const ProjectEditScreen: React.FC = () => {
           <Text style={styles.headerTitle}>
             {existingProject ? 'Edit Project' : 'New Project'}
           </Text>
-          <TouchableOpacity onPress={handleSave} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Save project">
-            <Text style={styles.saveText}>Save</Text>
+          <TouchableOpacity onPress={handleSave} disabled={setupBusy} style={styles.headerButton} accessibilityRole="button" accessibilityLabel={saveButtonAccessibility(setupState)} accessibilityState={{ disabled: setupBusy }}>
+            <Text style={styles.saveText}>{saveButtonLabel(setupBusy)}</Text>
           </TouchableOpacity>
         </View>
 
@@ -386,6 +366,8 @@ export const ProjectEditScreen: React.FC = () => {
               <Text style={[{ color: colors.text }, uiStyles.optionText]}>{existingProject.pinVerifier ? 'Permanently remove project protection' : 'Encrypt project settings with a PIN'}</Text>
             </TouchableOpacity>
           </View>}
+
+          <ProjectSetupRetryNotice state={setupState} busy={setupBusy} onRetry={handleSave} />
 
           <View style={styles.bottomPadding} />
         </ScrollView>

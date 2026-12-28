@@ -3,7 +3,7 @@ import { useInWideFrame } from '../../components/WideFrameContext';
 import { useWideLayout } from '../../hooks/useWideLayout';
 import { WebSearchSettings } from '../../components/WebSearchSettings';
 import { ReadinessChecksCard } from '../../components/ReadinessChecksCard';
-import { Linking, View, Text, Switch, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, Switch, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -22,22 +22,29 @@ import { classifyTool, needsApproval } from '../../services/tools/toolPolicy';
 import { blockedToolKeyRequirements, isToolKeyReady, toolKeyRequirement, useToolKeyState, type ToolKeyRequirement, type ToolKeyState } from '../../services/tools/toolCredentials';
 import type { ThemeColors, ThemeShadows } from '../../theme';
 import type { ToolDefinition } from '../../services/tools/types';
+import { ExternalLinkFeedback, useExternalLink } from '../../components/ExternalLinkFeedback';
 
 const NO_TOOLS: string[] = [];
 
 /** One plain link that opens the real page where the person gets a missing key. */
-const KeyLink: React.FC<{ requirement: ToolKeyRequirement; colors: ThemeColors; styles: any; testID: string }> = ({ requirement, colors, styles, testID }) => (
-  <TouchableOpacity
-    onPress={() => { void Linking.openURL(requirement.getKeyUrl).catch(() => undefined); }}
-    style={styles.keyLink}
-    accessibilityRole="link"
-    accessibilityLabel={`${requirement.getKeyLabel} for ${requirement.service}`}
-    testID={testID}
-  >
-    <Icon name="external-link" size={14} color={colors.primary} />
-    <Text style={styles.keyLinkText}>{requirement.getKeyLabel}</Text>
-  </TouchableOpacity>
-);
+const KeyLink: React.FC<{ requirement: ToolKeyRequirement; colors: ThemeColors; styles: any; testID: string }> = ({ requirement, colors, styles, testID }) => {
+  const link = useExternalLink();
+  return (
+    <View>
+      <TouchableOpacity
+        onPress={() => { void link.open(requirement.getKeyUrl); }}
+        style={styles.keyLink}
+        accessibilityRole="link"
+        accessibilityLabel={`${requirement.getKeyLabel} for ${requirement.service}`}
+        testID={testID}
+      >
+        <Icon name="external-link" size={14} color={colors.primary} />
+        <Text style={styles.keyLinkText}>{requirement.getKeyLabel}</Text>
+      </TouchableOpacity>
+      <ExternalLinkFeedback link={link} url={requirement.getKeyUrl} testID={testID} />
+    </View>
+  );
+};
 
 /** Plain warning and get-key links for any tools that cannot be turned on yet. */
 const KeyNotes: React.FC<{ requirements: ToolKeyRequirement[]; colors: ThemeColors; styles: any; testID: string }> = ({ requirements, colors, styles, testID }) => (

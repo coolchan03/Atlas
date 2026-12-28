@@ -2,6 +2,7 @@
 import { composerKeyHandler } from './composerKeys';
 import React, { useState, useRef, useEffect } from 'react';
 import { useChatDrafts, recoverDraft, NEW_CHAT_DRAFT } from '../../chats/draftStore';
+import { composerDraftId } from '../../chats/draftStamp';
 import { createSendUndoController, normalizeSendUndoWindow } from '../../chats/sendUndo';
 import { clearHeldPaste } from '../../chats/longPasteStore';
 import { useQuoteDraft } from '../../utils/quoteDraft';
@@ -172,7 +173,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const appState: any = useAppStore();
   const appSettings = appState?.settings ?? {};
   const updateAppSettings = appState?.updateSettings;
-  const improve = useImprovePrompt({ message, setMessage, conversationId, imageMode, disabled, settings: appSettings, updateSettings: updateAppSettings });
+  const improve = useImprovePrompt({ message, setMessage, conversationId, draftId: composerDraftId(privateChat, draftKey), imageMode, disabled, settings: appSettings, updateSettings: updateAppSettings });
   improveTypingRef.current = improve.handleTyping;
   const [inputMinHeight, setInputMinHeight] = useState(MIN_COMPOSER_INPUT_HEIGHT);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
@@ -433,7 +434,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           </TouchableOpacity>
         </View>
       )}
-      <LongPasteChip chars={longPaste.held.length} onRemove={longPaste.clear} />
+      <LongPasteChip chars={longPaste.held.length} onRemove={longPaste.clear} warning={longPaste.saveError} onRetry={() => { void longPaste.retrySave(); }} />
       <AttachmentPreview attachments={attachments} documentStates={documentStates} onRetry={retryAttachment} onRemove={removeAttachment} onImagePress={onImagePress} />
       <QueueRow
         queueCount={queueCount}

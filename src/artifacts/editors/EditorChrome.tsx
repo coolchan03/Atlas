@@ -4,7 +4,7 @@
  * sends the selected text, never the whole file.
  */
 import React, { useState } from 'react';
-import { Alert, Platform, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
@@ -19,6 +19,7 @@ import { isPublicPinSource, livePinScope } from '../../pins/privacy';
 import { askAboutSelectionStarter, isDirty, loadNewest, restoreVersion, saveAsNewest, saveEditor, SaveConflict, type EditorState } from '../editorSession';
 import type { EditorKind } from '../library';
 import { useEditorUnsavedInPane } from './paneUnsaved';
+import { shareCopy } from './shareCopy';
 import type { WidgetViewProps } from '../../widgets/host/types';
 
 export const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', windows: 'Consolas', default: 'monospace' });
@@ -86,7 +87,7 @@ function useFileActions({ state, setState, markSaved }: Pick<ChromeProps, 'state
     if (!rev || (artifact.source && !isPublicPinSource(artifact.source.conversationId, livePinScope()))) { Alert.alert('Cannot share', 'This version or the chat it came from is protected.'); return; }
     Alert.alert('Share a copy?', 'This version leaves Atlantis through the system share sheet.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Share', onPress: () => { Share.share({ title: artifact.title, message: rev.text }).catch(() => undefined); } },
+      { text: 'Share', onPress: () => { void shareCopy(artifact.title, rev.text).then((outcome) => { if (outcome.error) Alert.alert('Could not share', outcome.error); }); } },
     ]);
   };
   const canSave = !busy && dirty && !!state.title.trim() && !!state.text.trim();

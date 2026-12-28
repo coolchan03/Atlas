@@ -6,7 +6,9 @@
  * skills, never loads the pack data. Opening the pack browser, searching the agent picker, or resolving an
  * assigned pack skill loads the packs once and keeps the index for the rest of the session.
  *
- * Names are unique in the catalog. The curated skill wins when a pack skill has the same name.
+ * Curated skills keep their plain names and win an unqualified lookup. A pack skill that shares a name with a
+ * curated skill is still reachable under its pack-qualified id, "<packId>/<name>" (for example
+ * "bookkeeping/bank-reconciliation"). Every pack skill can also be looked up with its qualified id.
  */
 import type { ParsedSkill } from './parseSkill';
 import { SKILL_LIBRARY } from './library';
@@ -44,24 +46,26 @@ export interface CatalogEntry {
   /** Set for skills that come from a bundled pack. */
   pack?: BundledPackInfo;
   curated: boolean;
+  /** Canonical catalog id: the plain name, or "<packId>/<name>" for a pack skill that shares a curated name. */
+  id: string;
 }
 
 export interface BundledPackGroup extends BundledPackInfo {
-  /** Pack skills that are available in the catalog (curated duplicates are left out). */
+  /** Pack skills in catalog order. A skill that shares a curated name is listed as "<packId>/<name>". */
   skills: ParsedSkill[];
-  /** Pack skills hidden because a curated skill has the same name. */
+  /** Pack skills not reachable in the catalog. Every pack skill is reachable, so this is 0. */
   hidden: number;
-  /** Raw number of skills in this pack file, before removing curated duplicates. */
+  /** Raw number of skills in this pack file. */
   total: number;
 }
 
 export interface BundledPackSummary {
   packs: number;
-  /** Raw skills in the pack files, including names that match a curated skill. */
+  /** Raw skills in the pack files. */
   total: number;
-  /** Pack skills available in the catalog. */
+  /** Pack skills reachable in the catalog, including shared names under their qualified pack id. */
   available: number;
-  /** Pack skills left out because a curated skill has the same name. */
+  /** Pack skills not reachable (always 0 for the bundled packs). */
   hidden: number;
 }
 
@@ -99,12 +103,27 @@ type PackModule = {
   INVOICEORGANIZER_SKILLS: ParsedSkill[];
 };
 
-const curatedEntries: CatalogEntry[] = SKILL_LIBRARY.map((skill) => ({ skill, curated: true }));
+/** The qualified catalog id of a pack skill, for example "bookkeeping/bank-reconciliation". Pure. */
+export const packSkillId = (packId: string, name: string): string => `${packId}/${name}`;
+
+/** Reads a qualified pack id ("packId/name", or the alias "packId:name"). Null when it is not a known pack id. */
+export function parsePackSkillId(value: string): { packId: string; name: string } | null {
+  const match = /^([a-z0-9-]+)[/:]([a-z0-9][a-z0-9-]*)$/i.exec(String(value ?? '').trim());
+  if (!match) return null;
+  const packId = match[1].toLowerCase();
+  const name = match[2].toLowerCase();
+  return PACK_BY_ID.has(packId) ? { packId, name } : null;
+}
+
+const curatedEntries: CatalogEntry[] = SKILL_LIBRARY.map((skill) => ({ skill, curated: true, id: skill.name }));
 const curatedByName = new Map(curatedEntries.map((entry) => [entry.skill.name, entry] as const));
 const curatedNames = new Set(curatedByName.keys());
 
+/** Every reachable pack skill, keyed by its canonical catalog id (plain name, or packId/name when shared). */
 let packEntries: CatalogEntry[] | null = null;
-let packByName: Map<string, CatalogEntry> | null = null;
+let packByCanonical: Map<string, CatalogEntry> | null = null;
+/** Every pack skill keyed by "packId/<original name>", so either spelling finds the same chosen pack version. */
+let packByQualified: Map<string, CatalogEntry> | null = null;
 let packGroups: BundledPackGroup[] | null = null;
 let packSummary: BundledPackSummary | null = null;
 let catalogSkillsCache: ParsedSkill[] | null = null;
@@ -133,35 +152,44 @@ function packArrays(mod: PackModule): PackArrays {
   };
 }
 
-/** Loads the bundled pack data once, removes duplicate names (curated wins) and indexes it by name. */
+/**
+ * Loads the bundled pack data once and indexes every pack skill. Curated names stay taken, so a pack skill
+ * with the same name gets its pack-qualified id and stays fully usable beside the curated skill.
+ */
 function ensurePackCatalog(): CatalogEntry[] {
   if (packEntries) return packEntries;
   // Required lazily so curated-only paths never parse the 20 MB pack data.
   const mod = require('./packs') as PackModule;
   const arrays = packArrays(mod);
-  const seen = new Set<string>(curatedNames);
+  const usedIds = new Set<string>(curatedNames);
   const entries: CatalogEntry[] = [];
+  const byCanonical = new Map<string, CatalogEntry>();
+  const byQualified = new Map<string, CatalogEntry>();
   const groups: BundledPackGroup[] = [];
   let rawTotal = 0;
   for (const info of BUNDLED_PACKS) {
     const raw = arrays[info.id as keyof PackArrays] ?? [];
     rawTotal += raw.length;
     const skills: ParsedSkill[] = [];
-    let hidden = 0;
     for (const skill of raw) {
       if (!skill || typeof skill.name !== 'string' || !skill.name.trim()) continue;
-      if (seen.has(skill.name)) {
-        hidden += 1;
-        continue;
-      }
-      seen.add(skill.name);
-      entries.push({ skill, pack: info, curated: false });
-      skills.push(skill);
+      const originalName = skill.name;
+      const canonicalName = usedIds.has(originalName) ? packSkillId(info.id, originalName) : originalName;
+      usedIds.add(canonicalName);
+      // Pack data may omit userInvocable; the skill format means "invocable unless explicitly false".
+      const baseSkill: ParsedSkill = skill.userInvocable === undefined ? { ...skill, userInvocable: true } : skill;
+      const entrySkill = canonicalName === originalName ? baseSkill : { ...baseSkill, name: canonicalName };
+      const entry: CatalogEntry = { skill: entrySkill, pack: info, curated: false, id: canonicalName };
+      byQualified.set(packSkillId(info.id, originalName), entry);
+      byCanonical.set(canonicalName, entry);
+      entries.push(entry);
+      skills.push(entrySkill);
     }
-    groups.push({ ...info, skills, hidden, total: raw.length });
+    groups.push({ ...info, skills, hidden: 0, total: raw.length });
   }
   packEntries = entries;
-  packByName = new Map(entries.map((entry) => [entry.skill.name, entry] as const));
+  packByCanonical = byCanonical;
+  packByQualified = byQualified;
   packGroups = groups;
   packSummary = { packs: BUNDLED_PACKS.length, total: rawTotal, available: entries.length, hidden: rawTotal - entries.length };
   catalogSkillsCache = null;
@@ -173,28 +201,37 @@ export function findCuratedSkill(name: string): ParsedSkill | undefined {
   return curatedByName.get(String(name ?? '').trim())?.skill;
 }
 
-/** Curated skills first, then bundled pack skills; loads the pack index only when the name is not curated. */
+/** Curated skills first for a plain name, then bundle pack skills; a qualified "packId/name" always picks the pack version. */
 export function findCatalogSkill(name: string): ParsedSkill | undefined {
   const key = String(name ?? '').trim();
-  const curated = curatedByName.get(key);
+  if (!key) return undefined;
+  const qualified = parsePackSkillId(key);
+  if (qualified) {
+    ensurePackCatalog();
+    return packByQualified?.get(packSkillId(qualified.packId, qualified.name))?.skill;
+  }
+  const curated = curatedByName.get(key) ?? curatedByName.get(key.toLowerCase());
   if (curated) return curated.skill;
-  return ensurePackCatalogByName(key)?.skill;
-}
-
-function ensurePackCatalogByName(name: string): CatalogEntry | undefined {
   ensurePackCatalog();
-  return packByName?.get(name);
+  return (packByCanonical?.get(key) ?? packByCanonical?.get(key.toLowerCase()))?.skill;
 }
 
-/** The catalog entry (with pack metadata) for a skill name. */
+/** The catalog entry (with pack metadata) for a skill name or a qualified pack id. */
 export function catalogEntry(name: string): CatalogEntry | undefined {
   const key = String(name ?? '').trim();
-  const curated = curatedByName.get(key);
+  if (!key) return undefined;
+  const qualified = parsePackSkillId(key);
+  if (qualified) {
+    ensurePackCatalog();
+    return packByQualified?.get(packSkillId(qualified.packId, qualified.name));
+  }
+  const curated = curatedByName.get(key) ?? curatedByName.get(key.toLowerCase());
   if (curated) return curated;
-  return ensurePackCatalogByName(key);
+  ensurePackCatalog();
+  return packByCanonical?.get(key) ?? packByCanonical?.get(key.toLowerCase());
 }
 
-/** Every catalog entry: 58 curated skills plus the available bundled pack skills. */
+/** Every catalog entry: 58 curated skills plus every bundled pack skill (shared names under their qualified id). */
 export function allCatalogEntries(): CatalogEntry[] {
   return [...curatedEntries, ...ensurePackCatalog()];
 }
@@ -205,13 +242,13 @@ export function catalogSkills(): ParsedSkill[] {
   return catalogSkillsCache;
 }
 
-/** The 14 bundled packs with their available skills. */
+/** The 14 bundled packs with every skill they contain. */
 export function bundledPackGroups(): BundledPackGroup[] {
   ensurePackCatalog();
   return packGroups ?? [];
 }
 
-/** Counts for the bundled pack browser: raw pack skills, available skills and curated duplicates. */
+/** Counts for the bundled pack browser: raw pack skills, reachable skills and any still hidden. */
 export function bundledPackSummary(): BundledPackSummary {
   ensurePackCatalog();
   return packSummary ?? { packs: BUNDLED_PACKS.length, total: 0, available: 0, hidden: 0 };
@@ -219,20 +256,25 @@ export function bundledPackSummary(): BundledPackSummary {
 
 /** Pack title for a skill once the pack index is loaded. Never triggers the 20 MB load itself. */
 export function packTitleForLoadedSkill(name: string): string | undefined {
-  return packByName?.get(name)?.pack?.title;
+  const key = String(name ?? '').trim();
+  return (packByCanonical?.get(key) ?? packByQualified?.get(key.toLowerCase()) ?? packByCanonical?.get(key.toLowerCase()))?.pack?.title;
 }
 
 /** The bundled pack a stored or catalog skill came from, without loading the pack index when the source is known. */
 export function packInfoForSkill(skill: Pick<ParsedSkill, 'name' | 'source'>): BundledPackInfo | undefined {
-  if (!skill || curatedNames.has(skill.name)) return undefined;
-  const cached = packByName?.get(skill.name)?.pack;
+  if (!skill) return undefined;
+  const name = String(skill.name ?? '');
+  if (curatedNames.has(name)) return undefined;
+  const qualified = parsePackSkillId(name);
+  if (qualified) return PACK_BY_ID.get(qualified.packId);
+  const cached = packByCanonical?.get(name)?.pack ?? packByQualified?.get(name.toLowerCase())?.pack;
   if (cached) return cached;
   const source = typeof skill.source === 'string' ? skill.source : '';
   if (!source) return undefined;
   return BUNDLED_PACKS.find((pack) => source === pack.source || source.startsWith(`${pack.source} (`));
 }
 
-/** True when the skill is a bundled pack skill (curated skills with the same name stay curated). */
+/** True when the skill is a bundled pack skill (curated skills with the same plain name stay curated). */
 export function isBundledPackSkill(skill: Pick<ParsedSkill, 'name' | 'source'>): boolean {
   return !!packInfoForSkill(skill);
 }

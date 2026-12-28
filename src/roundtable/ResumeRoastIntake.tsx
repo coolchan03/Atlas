@@ -37,6 +37,24 @@ const Choice: React.FC<{ label: string; selected: boolean; onPress: () => void; 
   </TouchableOpacity>
 );
 
+/** Shows that the chosen resume is only for this roast, with an explicit action to make it the default. */
+const DefaultResumeControl: React.FC<{ selected: { id: string; name: string; kind: 'resume' | 'cv' } | null; inUseId: string | null; onMakeDefault: (id: string) => void; styles: RoastStyles }> = ({ selected, inUseId, onMakeDefault, styles }) => {
+  if (!selected) return null;
+  const isDefault = inUseId === selected.id;
+  return (
+    <>
+      <Text style={styles.hint} testID="resume-roast-resume-note">Choosing a resume here only changes this roast. Your default resume for new applications stays the same unless you make this the default.</Text>
+      <Button
+        title={isDefault ? 'Default resume for new applications' : 'Make this my default resume'}
+        variant="outline"
+        disabled={isDefault}
+        onPress={() => onMakeDefault(selected.id)}
+        testID="resume-roast-make-default"
+      />
+    </>
+  );
+};
+
 /** One line of the ATS checklist with a plain pass or check mark label. */
 const CheckLine: React.FC<{ ok: boolean; detail: string; testID: string; styles: RoastStyles }> = ({ ok, detail, testID, styles }) => (
   <Text testID={testID} style={[styles.check, ok ? styles.pass : styles.fail]}>{`${ok ? 'Pass' : 'Check'}: ${detail}`}</Text>
@@ -94,6 +112,7 @@ export const ResumeRoastIntakePanel: React.FC<Props> = ({ value, onChange, now }
   const navigation = useNavigation<any>();
   const files = useResumeFiles((s) => s.files);
   const setInUse = useResumeFiles((s) => s.setInUse);
+  const inUseId = useResumeFiles((s) => s.inUseId);
   const jobs = useJobs((s) => s.jobs);
   const about = useAboutMe((s) => s.about);
   const [draft, setDraft] = useState<LaborMarketEvidence>(EMPTY_DRAFT);
@@ -134,7 +153,7 @@ export const ResumeRoastIntakePanel: React.FC<Props> = ({ value, onChange, now }
       const name = picked.name ?? doc.fileName ?? 'resume';
       const id = addResumeAndReview({ kind: kindFromName(name), name, uri: doc.uri ?? path, text: doc.textContent });
       const added = useResumeFiles.getState().files.find((f) => f.id === id);
-      if (added) { set({ resumeId: added.id }); setInUse(added.id); }
+      if (added) set({ resumeId: added.id });
     } catch (e) {
       if (!(isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED)) setAttachError('That file could not be added. Pick a PDF, Word or text file and try again.');
     } finally { setAttachBusy(false); }
@@ -154,7 +173,7 @@ export const ResumeRoastIntakePanel: React.FC<Props> = ({ value, onChange, now }
         <View style={styles.chips}>
           {files.map((file) => (
             <Choice key={file.id} label={`${file.kind === 'cv' ? 'CV' : 'Resume'}: ${file.name}`} selected={file.id === value.resumeId}
-              onPress={() => { set({ resumeId: file.id }); setInUse(file.id); }} testID={`resume-roast-resume-${file.id}`} styles={styles} />
+              onPress={() => set({ resumeId: file.id })} testID={`resume-roast-resume-${file.id}`} styles={styles} />
           ))}
         </View>
       ) : (
@@ -163,6 +182,8 @@ export const ResumeRoastIntakePanel: React.FC<Props> = ({ value, onChange, now }
           <Button title="Open Resume tools" variant="outline" onPress={openResumeTools} testID="resume-roast-open-resume-tools" />
         </View>
       )}
+
+      <DefaultResumeControl selected={selected} inUseId={inUseId} onMakeDefault={setInUse} styles={styles} />
 
       {coverJobs.length ? (
         <>

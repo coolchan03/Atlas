@@ -6,7 +6,7 @@ import { Button } from '../components/Button';
 import { AppSheet } from '../components/AppSheet';
 import { elaborateProject, startWritingBook, summarizeProject } from '../writing/projectActions';
 import { bookStats, type BookModel } from '../writing/bookExport';
-import { exportProjectBook, projectBookModel, type BookExportFormat } from '../writing/bookExportActions';
+import { exportProjectBookWithStatus, projectBookModel, type BookExportFormat } from '../writing/bookExportActions';
 import { openResumedCoding } from '../coding/resumeCodingProject';
 import { useProjectStore } from '../stores/projectStore';
 
@@ -70,8 +70,8 @@ export const ProjectActionsSection: React.FC<Props> = ({ projectId }) => {
     if (busy || exporting || previewLoading) return;
     setExporting(format); setResult('');
     try {
-      const saved = await exportProjectBook(projectId, format);
-      if (saved) setResult(`Saved "${saved}" as a book.`);
+      const saved = await exportProjectBookWithStatus(projectId, format);
+      if (saved.fileName) setResult(`Saved "${saved.fileName}" as a book. ${saved.label} ${saved.notice}`);
     } catch (e) {
       setResult(e instanceof Error ? e.message : 'Could not export the book.');
     } finally {

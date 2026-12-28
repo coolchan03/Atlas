@@ -6,11 +6,14 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY, FONT_SIZE } from '../constants';
 import { Button } from '../components/Button';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { PackPreview } from './SkillsPackPreview';
+
+export { PackPreview } from './SkillsPackPreview';
 import { parseSkill, type ParsedSkill } from './parseSkill';
 import type { SkillCapability } from './skillCapabilities';
 import { evaluateSkillHealth, planSkillTools, skillHealthLine, type SkillHealth, type SkillHealthStatus } from './skillHealth';
 import { skillKeyLink, skillActivationCheck, type SkillActivationCheck } from './skillGate';
-import { skillPermissionManifest, type SkillPermissionKind } from './skillValidation';
+import { skillPermissionManifest } from './skillValidation';
 import { useSkills, type Skill as InstalledSkill } from './skillsStore';
 import { pickSkill, pickSkills, skillFromUrl } from './importSkill';
 import { skillJobId, skillSteps } from './skillSteps';
@@ -22,16 +25,12 @@ import { BundledPacksSection, InstalledPackCard, packSourceLine, type SkillRowPr
 import { EmptyState } from '../components/EmptyState';
 import { SkillsArchiveSection } from './SkillsArchiveSection';
 import { useAcceptanceStore } from '../acceptance/store';
-import { runSkillReadiness } from '../acceptance/probes';
+import { runSkillReadinessCheck } from '../acceptance/probes';
 import { currentTarget } from '../platform/featureSupport';
 import { checkSkillProgramsWithConsent, type ProgramCheckOutcome } from './skillSetup';
 import { canCheckProgramsOnHost, probeProgramWithHost, useProgramChecks } from './programChecks';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
-
-const PERMISSION_LABEL: Record<SkillPermissionKind, string> = {
-  'read-instructions': 'read instructions', execute: 'run commands', filesystem: 'use files', network: 'use network', send: 'send messages', payments: 'payments',
-};
 
 function statusColor(status: SkillHealthStatus, colors: Colors): string {
   if (status === 'ready') return colors.success;
@@ -103,6 +102,47 @@ function SkillControl({ skill, installed, colors, allowed, idPrefix = 'skill' }:
   );
 }
 
+/** On/off control shown inside the open details, so a skill can be turned off (or on) while it is being read. */
+function SkillDetailsControl({ skill, installed, colors, idPrefix }: { skill: ParsedSkill; installed: InstalledSkill; colors: Colors; idPrefix: string }) {
+  const setEnabled = useSkills((state) => state.setEnabled);
+  const gate = skillActivationCheck(skill);
+  const value = installed.enabled && gate.allowed;
+  return (
+    <View style={styles.row} testID={`${idPrefix}-details-control-${skill.name}`}>
+      <Text style={[styles.meta, styles.grow, { color: colors.textSecondary }]}>
+        {installed.enabled ? 'This skill is on. Turn it off to stop using it.' : 'This skill is off. Turn it on to use it when it fits.'}
+      </Text>
+      <Switch
+        value={value}
+        disabled={!gate.allowed}
+        onValueChange={(next) => setEnabled(skill.name, next)}
+        trackColor={{ false: colors.border, true: `${colors.primary}80` }}
+        thumbColor={value ? colors.primary : colors.textMuted}
+        accessibilityLabel={`Turn ${skill.name} ${installed.enabled ? 'off' : 'on'}`}
+        testID={`${idPrefix}-details-switch-${skill.name}`}
+      />
+    </View>
+  );
+}
+
+/** The step runner entry for an installed skill; only offered when the skill is on and its requirements are ready. */
+function SkillStepsAction({ skill, installed, steps, colors, idPrefix }: { skill: ParsedSkill; installed: InstalledSkill; steps: number; colors: Colors; idPrefix: string }) {
+  const navigation = useNavigation<any>();
+  const gate = skillActivationCheck(skill);
+  if (installed.enabled && gate.allowed) {
+    return (
+      <TouchableOpacity style={styles.tapRow} onPress={() => navigation.navigate('Workflows', { job: skillJobId(skill.name) })} testID={`${idPrefix}-steps-${skill.name}`} accessibilityRole="button">
+        <Text style={[styles.linkText, { color: colors.primary }]}>Run it in {steps} steps</Text>
+      </TouchableOpacity>
+    );
+  }
+  return (
+    <Text style={[styles.meta, { color: colors.textMuted }]} testID={`${idPrefix}-steps-off-${skill.name}`}>
+      {gate.allowed ? `Turn this skill on to run it in ${steps} steps.` : `This skill needs its requirement before it can run in ${steps} steps.`}
+    </Text>
+  );
+}
+
 function SkillDetails({ skill, installed, colors, health, open, onRemove, onProgramsUpdated, idPrefix = 'skill' }: { skill: ParsedSkill; installed?: InstalledSkill; colors: Colors; health: SkillHealth; open: boolean; onRemove: () => void; onProgramsUpdated: () => void; idPrefix?: string }) {
   const [openResource, setOpenResource] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -136,7 +176,7 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
   const checkReadiness = async () => {
     setCheckingReadiness(true);
     try {
-      const receipt = await runSkillReadiness({ skill, runtime: { platform: currentTarget() } });
+      const receipt = await runSkillReadinessCheck({ skill, runtime: { platform: currentTarget() } });
       recordReceipt(receipt);
       setReadinessText(`Readiness receipt: ${receipt.status}. ${receipt.postcondition.detail}`);
     } finally {
@@ -148,6 +188,7 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
   const capability = health.capability;
   return (
     <View>
+      {installed ? <SkillDetailsControl skill={skill} installed={installed} colors={colors} idPrefix={idPrefix} /> : null}
       {!capability.instructionOnly && <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`${idPrefix}-adapter-detail-${skill.name}`}>{capability.adapters.map((adapter) => adapter.detail).join(' ')}</Text>}
       {!!capability.tools.length && <Text style={[styles.meta, { color: colors.textMuted }]} testID={`${idPrefix}-tool-plan-${skill.name}`}>{toolPlan.note}</Text>}
       <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`${idPrefix}-permissions-${skill.name}`}>Permissions: {permissions.map((permission) => permission.detail).join(' ')}</Text>
@@ -237,7 +278,6 @@ function packAndSource(skill: ParsedSkill, packTitle?: string): { pack?: string;
 
 /** One skill: on/off when added, Add when it is only offered. Tap the name to read it. */
 function SkillRow({ skill, installed, colors, onAdd, onRemove, idPrefix = 'skill', packTitle }: SkillRowProps) {
-  const navigation = useNavigation<any>();
   const [open, setOpen] = useState(false);
   const [, setProgramRevision] = useState(0);
   const steps = installed ? skillSteps(installed.body).length : 0;
@@ -271,11 +311,7 @@ function SkillRow({ skill, installed, colors, onAdd, onRemove, idPrefix = 'skill
       {sourceLine ? (
         <Text style={[styles.meta, { color: colors.textMuted }]} testID={`${idPrefix}-source-${skill.name}`}>{sourceLine}</Text>
       ) : null}
-      {steps > 0 ? (
-        <TouchableOpacity style={styles.tapRow} onPress={() => navigation.navigate('Workflows', { job: skillJobId(skill.name) })} testID={`${idPrefix}-steps-${skill.name}`} accessibilityRole="button">
-          <Text style={[styles.linkText, { color: colors.primary }]}>Run it in {steps} steps</Text>
-        </TouchableOpacity>
-      ) : null}
+      {steps > 0 && installed ? <SkillStepsAction skill={skill} installed={installed} steps={steps} colors={colors} idPrefix={idPrefix} /> : null}
       {!!installed?.resources?.length && <Text style={[styles.meta, { color: colors.textSecondary }]}>{installed.resources.length} reference file{installed.resources.length === 1 ? '' : 's'} kept with it.</Text>}
       <SkillDetails skill={skill} installed={installed} colors={colors} health={health} open={open} onRemove={onRemove} idPrefix={idPrefix}
         onProgramsUpdated={() => setProgramRevision((value) => value + 1)} />
@@ -331,23 +367,6 @@ function PendingPreview({ pending, colors, onAdd, onCancel }: { pending: ParsedS
       <View style={styles.actions}>
         <Button title="Add skill" onPress={onAdd} testID="skill-add" />
         <Button title="Cancel" variant="ghost" onPress={onCancel} testID="skill-cancel" />
-      </View>
-    </View>
-  );
-}
-
-function PackPreview({ pack, colors, onAdd, onCancel }: { pack: ParsedSkill[]; colors: Colors; onAdd: () => void; onCancel: () => void }) {
-  const kinds = Array.from(new Set(pack.flatMap((s) => skillPermissionManifest(s).map((permission) => permission.kind))));
-  return (
-    <View style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="skill-pack-preview">
-      <Text style={[styles.title, { color: colors.text }]}>Add {pack.length} skills?</Text>
-      {pack.slice(0, 12).map((s) => <Text key={s.name} style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>/{s.name} — {s.description}</Text>)}
-      {pack.length > 12 && <Text style={[styles.meta, { color: colors.textMuted }]}>and {pack.length - 12} more.</Text>}
-      <Text style={[styles.meta, { color: colors.textSecondary }]}>Only instructions and reference text files are kept. A skill that needs a program, script or API key stays off until that requirement is ready.</Text>
-      <Text style={[styles.meta, { color: colors.textSecondary }]} testID="skill-pack-permissions">Permissions in this pack: {kinds.map((kind) => PERMISSION_LABEL[kind]).join(', ') || 'read instructions'}.</Text>
-      <View style={styles.actions}>
-        <Button title={`Add all ${pack.length} skills`} onPress={onAdd} testID="skill-pack-add" />
-        <Button title="Cancel" variant="ghost" onPress={onCancel} testID="skill-pack-cancel" />
       </View>
     </View>
   );
@@ -429,7 +448,7 @@ export const SkillsScreen: React.FC = () => {
         <Text style={[styles.meta, { color: colors.textSecondary }]}>Open a group and tap Add. Switch a skill on or off here, or call it with /name in a chat.</Text>
         {!skills.length ? <EmptyState icon="zap" title="No skills added yet" body="Open a group above and add the guidance you want. Built-in skills are plain text and need no key." testID="skills-empty" /> : null}
         {pending ? <PendingPreview pending={pending} colors={colors} onAdd={() => { add(pending); closePreview(); }} onCancel={() => setPending(null)} /> : null}
-        {pendingPack ? <PackPreview pack={pendingPack} colors={colors} onAdd={() => { addMany(pendingPack); closePreview(); }} onCancel={() => setPendingPack(null)} /> : null}
+        {pendingPack ? <PackPreview pack={pendingPack} colors={colors} onAdd={(chosen) => { addMany(chosen); closePreview(); }} onCancel={() => setPendingPack(null)} /> : null}
         {error ? <Text style={[styles.warn, { color: colors.error }]} testID="skill-error">{error}</Text> : null}
         {[...SKILL_CATEGORIES, OWN_CATEGORY].map((category) => {
           const mine = skills.filter((s) => {

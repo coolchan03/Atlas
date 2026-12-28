@@ -31,6 +31,8 @@ export function AddonsSection() {
   const resolved = useAddonDownloads((s) => s.resolved);
   const [installed, setInstalled] = useState<Record<string, boolean>>({});
   const [newer, setNewer] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState<Record<string, string>>({});
+  const [removing, setRemoving] = useState<string | null>(null);
   const refresh = async () => {
     const out: Record<string, boolean> = {};
     for (const a of ADDONS) out[a.id] = !!(await installedAddonPath(a).catch(() => null));
@@ -41,6 +43,21 @@ export function AddonsSection() {
     setNewer(found);
   };
   useEffect(() => { void refresh(); }, [Object.keys(progress).length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const remove = async (a: Addon) => {
+    if (removing) return;
+    setRemoving(a.id);
+    setFailed((f) => { const next = { ...f }; delete next[a.id]; return next; });
+    try {
+      await deleteAddon(a);
+      const left = await installedAddonPath(a);
+      if (left) throw new Error('the file is still on this device');
+      await refresh();
+    } catch (e: any) {
+      // Keep the installed row so the person can retry. Nothing is hidden or reported as removed.
+      setFailed((f) => ({ ...f, [a.id]: `Could not remove ${a.name}: ${String(e?.message || e)}. The add-on is kept so you can retry.` }));
+    } finally { setRemoving(null); }
+  };
 
   const get = async (a: Addon) => {
     try {
@@ -68,6 +85,14 @@ export function AddonsSection() {
             <View style={addonStyles.rowText}>
               <Text style={[{ color: colors.text }, addonStyles.name]}>{a.name}</Text>
               <Text style={[{ color: colors.textSecondary }, addonStyles.detail]}>{a.what} · {resolved[a.id]?.size || a.approx}</Text>
+              {failed[a.id] && (
+                <View testID={`addon-error-${a.id}`} accessibilityRole="alert">
+                  <Text style={[{ color: colors.error }, addonStyles.detail]}>{failed[a.id]}</Text>
+                  <TouchableOpacity onPress={() => { void remove(a); }} disabled={removing === a.id} accessibilityRole="button" testID={`addon-retry-${a.id}`}>
+                    <Text style={[{ color: colors.primary }, addonStyles.detail]}>{removing === a.id ? 'Removing…' : 'Retry removal'}</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
               {busy && (
                 <View style={[addonStyles.bar, { backgroundColor: colors.border }, addonStyles.barTrack]}>
                   <View style={[addonStyles.bar, { width: `${Math.round((p || 0) * 100)}%`, backgroundColor: colors.primary }, addonStyles.barFill]} />
@@ -86,10 +111,10 @@ export function AddonsSection() {
                     <Text style={{ color: colors.primary }}>Update</Text>
                   </TouchableOpacity>
                 )}
-              <TouchableOpacity onPress={() => Alert.alert('Remove add-on?', a.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => { deleteAddon(a).then(refresh).catch(() => undefined); } }])}>
+              <TouchableOpacity disabled={removing === a.id} onPress={() => Alert.alert('Remove add-on?', a.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => { void remove(a); } }])}>
                 <View style={addonStyles.inlineRow}>
                   <Icon name="check" size={14} color={colors.primary} />
-                  <Text style={[{ color: colors.primary }, addonStyles.inlineLabel]}>Installed</Text>
+                  <Text style={[{ color: colors.primary }, addonStyles.inlineLabel]}>{removing === a.id ? 'Removing…' : 'Installed'}</Text>
                 </View>
               </TouchableOpacity>
               </View>

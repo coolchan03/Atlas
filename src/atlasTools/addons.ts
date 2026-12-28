@@ -172,7 +172,12 @@ export function cancelAddon(a: Addon): void {
 export async function deleteAddon(a: Addon): Promise<void> {
   const p = await installedAddonPath(a);
   if (!p) return;
-  await removeLibraryFile(p);
-  await RNFS.unlink(p).catch(() => undefined);
-  useOfflineLibrary.getState().remove(p);
+  let failure: unknown = null;
+  try { await RNFS.unlink(p); } catch (e) { failure = e; }
+  const stillThere = await RNFS.exists(p).catch(() => failure !== null);
+  if (stillThere) {
+    // Keep the library entry until the file is really gone, so the person can retry.
+    throw new Error(failure instanceof Error ? failure.message : failure ? String(failure) : 'the file is still on this device');
+  }
+  try { await removeLibraryFile(p); } finally { useOfflineLibrary.getState().remove(p); }
 }

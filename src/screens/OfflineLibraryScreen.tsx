@@ -5,6 +5,7 @@ import { useInWideFrame } from '../components/WideFrameContext';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { pick, types, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
+import RNFS from 'react-native-fs';
 import { useTheme } from '../theme';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { AddonsSection } from '../components/AddonsSection';
@@ -43,12 +44,15 @@ const uiStyles = StyleSheet.create({
   mlSmall: { marginLeft: SPACING.sm },
   openButton: { borderRadius: 8, paddingHorizontal: 14, justifyContent: 'center' },
   articleListRow: { paddingVertical: 10, borderBottomWidth: 1 },
+  errorCard: { borderWidth: 1 },
   articleRowTitle: { fontSize: FONT_SIZE.bodyLarge },
   articleRowMeta: { fontSize: FONT_SIZE.compact },
 });
 
 
 const gb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
+const isDownloadedFile = (uri: string): boolean => uri.startsWith('/') && uri.includes('/zim/');
+const errorText = (e: unknown): string => String((e as { message?: string })?.message || e);
 
 /** Settings > Offline library: add Kiwix .zim files, search them, read articles. */
 export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
@@ -62,6 +66,56 @@ export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedde
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<LibraryHit[] | null>(null);
   const [article, setArticle] = useState<{ title: string; text: string } | null>(null);
+  const [deleteState, setDeleteState] = useState<{ uri: string; title: string; mode: 'delete' | 'remove-entry'; message: string } | null>(null);
+  const [busyUri, setBusyUri] = useState<string | null>(null);
+
+  const removeEntryOnly = async (uri: string, title: string) => {
+    setBusyUri(uri); setDeleteState(null);
+    try {
+      await removeLibraryFile(uri);
+      setDeleteState((s) => (s?.uri === uri ? null : s));
+    } catch (e: any) {
+      setDeleteState({ uri, title, mode: 'remove-entry', message: `Could not remove ${title} from the library: ${errorText(e)}. The entry is kept so you can retry.` });
+    } finally { setBusyUri(null); }
+  };
+
+  const deleteFileAndEntry = async (uri: string, title: string) => {
+    setBusyUri(uri); setDeleteState(null);
+    try {
+      try { await RNFS.unlink(uri); }
+      catch (e: any) {
+        if (!/ENOENT|no such file/i.test(errorText(e))) {
+          setDeleteState({ uri, title, mode: 'delete', message: `Could not delete the file for ${title}: ${errorText(e)}. The library entry is kept so you can retry.` });
+          return;
+        }
+      }
+      try { await removeLibraryFile(uri); }
+      catch (e: any) {
+        setDeleteState({ uri, title, mode: 'remove-entry', message: `The file for ${title} was deleted, but its library entry could not be removed: ${errorText(e)}.` });
+      }
+    } finally { setBusyUri(null); }
+  };
+
+  const retryDelete = () => {
+    if (!deleteState) return;
+    if (deleteState.mode === 'delete') void deleteFileAndEntry(deleteState.uri, deleteState.title);
+    else void removeEntryOnly(deleteState.uri, deleteState.title);
+  };
+
+  const askRemove = (f: { uri: string; title: string }) => {
+    if (!isDownloadedFile(f.uri)) {
+      Alert.alert('Remove from library?', `${f.title} stays on this device. Only the library entry is removed.`, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Remove from library', onPress: () => { void removeEntryOnly(f.uri, f.title); } },
+      ]);
+      return;
+    }
+    Alert.alert('Remove from library?', f.title, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove from library', onPress: () => { void removeEntryOnly(f.uri, f.title); } },
+      { text: 'Delete the file', style: 'destructive', onPress: () => { void deleteFileAndEntry(f.uri, f.title); } },
+    ]);
+  };
 
   const add = async () => {
     try {
@@ -98,7 +152,7 @@ export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedde
         <View style={[uiStyles.headerRow, { borderBottomColor: colors.border }]}>
           <TouchableOpacity accessibilityLabel="Go back" onPress={() => (article ? setArticle(null) : navigation.goBack())} style={uiStyles.backButton}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
           <Text style={[{ color: colors.text }, uiStyles.headerTitle]} numberOfLines={1}>{article ? article.title : 'Offline library'}</Text>
-          {busy && <ActivityIndicator color={colors.primary} />}
+          {(busy || !!busyUri) && <ActivityIndicator color={colors.primary} />}
         </View>
       )}
       {article ? (
@@ -132,16 +186,18 @@ export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedde
                 </Text>
               </View>
               <Switch value={f.enabled} onValueChange={() => toggle(f.uri)} />
-              <TouchableOpacity onPress={() => {
-                const downloaded = f.uri.startsWith('/') && f.uri.includes('/zim/');
-                if (!downloaded) { void removeLibraryFile(f.uri); return; }
-                Alert.alert('Remove from the library?', f.title, [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Delete the file', style: 'destructive', onPress: async () => { await removeLibraryFile(f.uri); await require('react-native-fs').default.unlink(f.uri).catch(() => undefined); } },
-                ]);
-              }} style={uiStyles.chevron}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
+              <TouchableOpacity onPress={() => askRemove(f)} disabled={busyUri === f.uri} style={uiStyles.chevron} accessibilityRole="button" accessibilityLabel={`Remove ${f.title}`} testID={`offline-remove-${f.title}`}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
             </View>
           ))}
+
+          {deleteState && (
+            <View style={[card, uiStyles.errorCard, { borderColor: colors.error }]} testID="offline-delete-error" accessibilityRole="alert">
+              <Text style={[{ color: colors.error }, uiStyles.small]}>{deleteState.message}</Text>
+              <TouchableOpacity onPress={retryDelete} accessibilityRole="button" testID="offline-delete-retry" style={uiStyles.topGap}>
+                <Text style={[{ color: colors.primary }, uiStyles.small]}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
           {files.length > 0 && (
             <View style={card}>

@@ -31,7 +31,8 @@ function namedBy(word: string, skills: Skill[]): Skill | undefined {
 
 /** The skill named at the start of the message ("/name rest"), if it can be called that way. */
 export function calledSkill(message: string, skills: Skill[]): Skill | undefined {
-  const m = /^\s*\/([a-z0-9-]+)\b/i.exec(message);
+  // A pack skill that shares a curated name can be called by its qualified id, e.g. /bookkeeping/bank-reconciliation.
+  const m = /^\s*\/([a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)?)(?![a-z0-9-]|\/)/i.exec(message);
   return m ? namedBy(m[1].toLowerCase(), skills) : undefined;
 }
 
@@ -149,12 +150,31 @@ export function skillInstructions(skill: Skill, message: string, contextTokens: 
 /** The most skills listed in the prompt, so a large installed pack cannot crowd out the chat. */
 export const SKILL_CATALOG_LIMIT = 40;
 
+/** Extra weight for the skills an agent specialises in, so its own job wins over a loosely matching general skill. */
+const SPECIALIST_BOOST = 4;
+
+export interface SkillCatalogContext {
+  /** The person's task message; skills that share words with it are listed first. */
+  message?: string;
+  /** Attachment names or short excerpts from this turn; skills that fit them are listed first. */
+  attachments?: readonly string[];
+  /** The agent's or project kind's specialty skills; they are listed first. */
+  specialist?: readonly string[];
+}
+
 /** All enabled skills, with short descriptions and capability labels so the model can choose without loading every instruction file. */
-export function skillCatalog(skills: Skill[]): string {
+export function skillCatalog(skills: Skill[], context: SkillCatalogContext = {}): string {
   // Show every enabled skill with an honest label. A blocked one is marked blocked instead of hidden.
   const enabled = skills.filter((s) => s.enabled);
   if (!enabled.length) return '';
-  const lines = enabled.slice(0, SKILL_CATALOG_LIMIT).map((s) => `- /${s.name}: ${s.description.replace(/\s+/g, ' ').slice(0, 48)} (${shortCapabilityLabel(analyzeSkillCapability(s))})`);
+  // Rank the skills that fit this turn before cutting the list, so a relevant skill past position 40 is still offered.
+  const taskText = [context.message ?? '', ...(context.attachments ?? [])].join(' ').trim();
+  const specialist = new Set(context.specialist ?? []);
+  const ranked = enabled.map((skill, index) => ({
+    skill, index,
+    score: (taskText ? relevance(taskText, skill) : 0) + (specialist.has(skill.name) ? SPECIALIST_BOOST * 2 : 0),
+  })).sort((a, b) => b.score - a.score || a.index - b.index);
+  const lines = ranked.slice(0, SKILL_CATALOG_LIMIT).map(({ skill: s }) => `- /${s.name}: ${s.description.replace(/\s+/g, ' ').slice(0, 48)} (${shortCapabilityLabel(analyzeSkillCapability(s))})`);
   const rest = enabled.length - lines.length;
   if (rest > 0) lines.push(`- and ${rest} more enabled skill${rest === 1 ? '' : 's'}`);
   return `\n\nEnabled skills (instructions the user installed; skills are not tools and need no permission. Read the matching skill and follow it automatically when it fits the request. If activate_skill is in your tools, use it to load the full instructions of a listed skill. A skill marked "blocked" needs a program, script, tool or MCP server that is not available: tell the person what is missing instead of claiming it ran):\n${lines.join('\n')}`;
@@ -162,9 +182,6 @@ export function skillCatalog(skills: Skill[]): string {
 
 /** Needs a clear match: a name word, or three description words. */
 const MIN_SCORE = 3;
-
-/** Extra weight for the skills an agent specialises in, so its own job wins over a loosely matching general skill. */
-const SPECIALIST_BOOST = 4;
 
 export function pickSkill(message: string, skills: Skill[], specialist: string[] = []): Skill | undefined {
   const on = skills.filter(activeSkill);
@@ -209,16 +226,16 @@ export function relevantReferences(message: string, resources: Array<{ name: str
 }
 
 /** The note added under the chat's instructions, or '' when no skill applies. */
-/** `limits` is the model's context size, or that and the skills the chosen agent specialises in. */
-export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[]; approved?: Skill }): string {
-  const { contextTokens, specialist = [], approved } = typeof limits === 'number' ? { contextTokens: limits } : limits;
+/** `limits` is the model's context size, or that and the skills the chosen agent specialises in and this turn's attachments. */
+export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[]; approved?: Skill; attachments?: readonly string[] }): string {
+  const { contextTokens, specialist = [], approved, attachments = [] } = typeof limits === 'number' ? { contextTokens: limits } : limits;
   // A skill matched by meaning counts when no keyword picked one. Skills are automatic; they need no tool switch.
   const candidate = pickSkill(message, skills, specialist) ?? approved;
   const skill = candidate && skillActivationCheck(candidate).allowed ? candidate : undefined;
   const selected = skill ? `\n\n${skillInstructions(skill, message, contextTokens)}` : '';
   // The catalog uses only the room the matching skill left, so a long skill never pushes the prompt past the model's memory.
   const roomLeft = Math.max(0, skillBudgetChars(contextTokens) - selected.length);
-  const fullCatalog = skillCatalog(skills);
+  const fullCatalog = skillCatalog(skills, { message, attachments, specialist });
   const catalog = fullCatalog.length <= roomLeft
     ? fullCatalog
     : roomLeft >= 120 ? `${fullCatalog.slice(0, roomLeft).trimEnd()}\n[... more skills were left out to fit the model's memory]` : '';
@@ -227,7 +244,7 @@ export function skillsNote(message: string, skills: Skill[], limits: number | { 
 
 /** The skills that match a "/prefix" the person is typing, for the chips above the composer. Empty unless the message is only "/" plus letters. */
 export function skillSuggestions(message: string, skills: Skill[], limit = 5): Skill[] {
-  const m = /^\/([a-z0-9-]*)$/i.exec(message);
+  const m = /^\/([a-z0-9-]*(?:\/[a-z0-9-]*)?)$/i.exec(message);
   if (!m) return [];
   const prefix = m[1].toLowerCase();
   return skills

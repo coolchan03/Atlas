@@ -34,6 +34,8 @@ export interface ImprovePromptSheetProps {
   imageModelId?: string | null;
   /** True when an image model is selected, so loading a text model may unload it. */
   imageModelActive?: boolean;
+  /** Stale state tracked by the owner (draft id and revision). Falls back to text and conversation checks. */
+  stale?: boolean;
   initialAction?: PromptActionId;
   initialStyle?: ImagePromptStyle;
   onClose: () => void;
@@ -47,7 +49,7 @@ type Stage = 'choose' | 'loading' | 'preview' | 'error';
 export const ImprovePromptSheet: React.FC<ImprovePromptSheetProps> = (props) => {
   const {
     visible, text, baseText, conversationId, imageMode, imageModelId, imageModelActive,
-    initialAction, initialStyle, onClose, onApply, onOpenModels,
+    initialAction, initialStyle, onClose, onApply, onOpenModels, stale: staleOverride,
   } = props;
   const { colors } = useTheme();
   const styles = useImproveStyles();
@@ -137,7 +139,7 @@ export const ImprovePromptSheet: React.FC<ImprovePromptSheetProps> = (props) => 
 
   if (!visible) return null;
 
-  const stale = baseText !== text || openConversation !== (conversationId ?? null);
+  const stale = staleOverride ?? (baseText !== text || openConversation !== (conversationId ?? null));
   const changeMode = (next: ImproveMode) => { updateSettings?.({ improvePromptMode: next }); };
   const selectStyle = (nextStyle: ImagePromptStyle) => {
     setStyle(nextStyle);

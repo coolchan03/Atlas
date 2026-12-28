@@ -7,11 +7,27 @@ import { bookMarkdown, bookText, compileBook, selectBookDocuments, type BookMode
 import { safeFileName, saveExistingFile, saveMarkdown, saveText } from '../study/exportFiles';
 import { docxName, writeDocx } from '../services/docxExport';
 import { pdfName, writePdf } from '../services/pdf/pdfExport';
+import { MANUAL_EXPORT_LABEL } from './bookPipeline';
+import { evaluateEditorialRelease, type EditorialReleaseStatus } from '../book/editorialRelease';
+import { useBookPipeline } from './bookPipelineStore';
 
 export type BookExportFormat = 'pdf' | 'docx' | 'md' | 'txt';
 
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const PDF_MIME = 'application/pdf';
+
+/** Plain statement shown with a manual book export: it is not an editorial review. */
+export const MANUAL_EXPORT_NOTICE = 'This is a manual export of the project documents. It does not complete the critic report, revised manuscript, independent review or validated PDF stages.';
+
+export interface ManualBookExport {
+  fileName: string | null;
+  mode: 'manual-export';
+  editorialReview: 'not-reviewed';
+  label: typeof MANUAL_EXPORT_LABEL;
+  notice: string;
+  /** The stored editorial release state for the project. This manual export is never reviewed. */
+  projectRelease: EditorialReleaseStatus;
+}
 
 /** Read every document in the project (and shared child folders) as an export source. */
 async function gatherDocuments(projectId: string): Promise<ExportDocument[]> {
@@ -50,20 +66,32 @@ async function saveGenerated(temp: string, fileName: string, mime: string): Prom
   }
 }
 
-/** Exports the project as a book. Returns the saved file name, or null when the person closed the picker. */
-export async function exportProjectBook(projectId: string, format: BookExportFormat): Promise<string | null> {
+/** Exports the book and returns an honest record. A manual export never counts as editorial review. */
+export async function exportProjectBookWithStatus(projectId: string, format: BookExportFormat): Promise<ManualBookExport> {
   const model = await projectBookModel(projectId);
   const title = model.title || 'Book';
   const markdown = bookMarkdown(model);
-  if (format === 'md') return saveMarkdown(safeFileName(title, 'md'), markdown);
-  if (format === 'txt') return saveText(safeFileName(title, 'txt'), bookText(model));
-  if (format === 'docx') {
+  let fileName: string | null;
+  if (format === 'md') fileName = await saveMarkdown(safeFileName(title, 'md'), markdown);
+  else if (format === 'txt') fileName = await saveText(safeFileName(title, 'txt'), bookText(model));
+  else if (format === 'docx') {
     const temp = await writeDocx(title, markdown, 'professional');
-    return saveGenerated(temp, docxName(title), DOCX_MIME);
-  }
-  if (format === 'pdf') {
+    fileName = await saveGenerated(temp, docxName(title), DOCX_MIME);
+  } else if (format === 'pdf') {
     const temp = await writePdf(title, markdown);
-    return saveGenerated(temp, pdfName(title), PDF_MIME);
+    fileName = await saveGenerated(temp, pdfName(title), PDF_MIME);
+  } else {
+    throw new Error('Choose PDF, Word, Markdown or Text.');
   }
-  throw new Error('Choose PDF, Word, Markdown or Text.');
+  const storedArtifacts = useBookPipeline.getState().artifacts?.[projectId] ?? {};
+  return {
+    fileName, mode: 'manual-export', editorialReview: 'not-reviewed',
+    label: MANUAL_EXPORT_LABEL, notice: MANUAL_EXPORT_NOTICE,
+    projectRelease: evaluateEditorialRelease(storedArtifacts),
+  };
+}
+
+/** Exports the project as a book. Returns the saved file name, or null when the person closed the picker. */
+export async function exportProjectBook(projectId: string, format: BookExportFormat): Promise<string | null> {
+  return (await exportProjectBookWithStatus(projectId, format)).fileName;
 }

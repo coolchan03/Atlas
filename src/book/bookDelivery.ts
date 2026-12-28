@@ -8,6 +8,12 @@ import type { BookBrief, Manuscript } from './manuscript';
 import { sanitizeBookText, bytesToBase64, base64ToBytes, bytesHash, finalizeTypesetBook, safeBookName, type BookFileSystem, type FinalizeTypesetResult, type PdfValidationIssue } from './bookTypeset';
 import type { PdfFontOverrides } from '../services/pdf/pdfFonts';
 import { docxParts } from '../services/docxExport';
+import type { CriticRunState } from './literaryCritic';
+import type { FinalEditorReport, WriterTurnResult } from './bookTurns';
+import {
+  buildEditorialArtifacts, evaluateEditorialRelease, recordEditorialRelease,
+  type EditorialReleaseStatus,
+} from './editorialRelease';
 
 // ------------------------------------------------------------------ small store-only ZIP writer and reader
 function utf8(text: string): Uint8Array {
@@ -288,6 +294,8 @@ export interface FinalBookExports {
   docx: DeliveryRecord;
   markdown: DeliveryRecord;
   allOk: boolean;
+  /** Editorial evidence status for the real critic, revision, review and finalized PDF chain. */
+  editorial: EditorialReleaseStatus;
 }
 
 /** Typesets, validates, finalizes and reopens all four final formats. Never hides a failed format. */
@@ -298,6 +306,11 @@ export async function exportFinalBookFormats(input: {
   now?: Date;
   requireFontEmbedding?: boolean;
   fonts?: PdfFontOverrides;
+  /** Project to record the validated PDF and editorial evidence under. */
+  projectId?: string;
+  critic?: CriticRunState;
+  writer?: WriterTurnResult;
+  review?: FinalEditorReport;
 }): Promise<FinalBookExports> {
   const { manuscript, fs } = input;
   const brief = input.brief ?? { genre: 'fiction' };
@@ -322,7 +335,14 @@ export async function exportFinalBookFormats(input: {
       return { ok: issues.length === 0, issues, lastChapterFound, finalParagraphFound };
     },
   });
-  return { pdf, epub, docx, markdown: mdRecord, allOk: pdf.ok && epub.ok && docx.ok && mdRecord.ok };
+  const evidence = {
+    critic: input.critic, writer: input.writer, review: input.review,
+    manuscriptVersion: manuscript.versionId, finalize: pdf,
+  };
+  const editorial = input.projectId
+    ? recordEditorialRelease(input.projectId, evidence)
+    : evaluateEditorialRelease(buildEditorialArtifacts(evidence));
+  return { pdf, epub, docx, markdown: mdRecord, allOk: pdf.ok && epub.ok && docx.ok && mdRecord.ok, editorial };
 }
 
 /** Real-device file system backed by react-native-fs. Imported lazily so pure tests do not need native modules. */

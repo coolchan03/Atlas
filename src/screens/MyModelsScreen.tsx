@@ -31,6 +31,7 @@ import { FONT_SIZE, SPACING } from '../constants';
 import { ModelSourcePanel } from '../components/models/ModelSourcePanel';
 import { dependencySource } from '../models/browserDownload';
 import type { PickedFile } from '../models/useBrowserImport';
+import { deleteTextModel } from './myModelsDeletion';
 
 /** Everything downloaded, in one place: delete, move to the SD card, add a vision file, import. */
 export const MyModelsScreen: React.FC = () => {
@@ -70,13 +71,7 @@ export const MyModelsScreen: React.FC = () => {
 
   const delText = (m: DownloadedModel) => confirm('Delete model?', `${m.name} (${fmtBytes((m.fileSize || 0) + ((m as any).mmProjFileSize || 0))}) will be removed from this device.`, 'Delete', async () => {
     try {
-      if (m.id === activeId) {
-        const { activeModelService } = require('../services/activeModelService');
-        await activeModelService.unloadTextModel().catch(() => undefined);
-      }
-      await modelManager.deleteModel(m.id);
-      useAppStore.getState().removeDownloadedModel(m.id);
-      modelDownloadService.remove(uniformDownloadId('text', m.id)).catch(() => undefined); // clear any download record
+      await deleteTextModel(m.id);
     } catch (e: any) {
       setAlertState(showAlert('Could not delete', String(e?.message || e)));
     }
@@ -211,7 +206,7 @@ export const MyModelsScreen: React.FC = () => {
                     <Text style={[styles.actionLabel, { color: colors.text }]}>{onSd ? 'Move to phone' : 'Move to SD card'}</Text>
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity style={btn(colors.error)} disabled={!!busy} onPress={() => delText(m)}><Icon name="trash-2" size={14} color={colors.error} /><Text style={[styles.actionLabel, { color: colors.error }]}>Delete</Text></TouchableOpacity>
+                <TouchableOpacity style={btn(colors.error)} disabled={!!busy} onPress={() => delText(m)} accessibilityRole="button" accessibilityLabel={`Delete ${m.name}`} testID={`model-delete-${m.id}`}><Icon name="trash-2" size={14} color={colors.error} /><Text style={[styles.actionLabel, { color: colors.error }]}>Delete</Text></TouchableOpacity>
               </View>
               {m.engine === 'llama' && (
                 <ModelAttachments model={m} loaded={m.id === activeId} busy={!!busy}

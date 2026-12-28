@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Linking, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Switch, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
@@ -10,6 +10,7 @@ import { MCP_CATALOG_GROUPS, serverForEntry, type McpCatalogEntry } from './cata
 import { credentialDescription, visibleDirectoryGroups } from '../integrations/directory';
 import { mcpServerCredentialNeed, type McpCredentialNeed } from '../services/mcp/credentialGate';
 import { currentTarget } from '../platform/featureSupport';
+import { ExternalLinkFeedback, useExternalLink } from '../components/ExternalLinkFeedback';
 
 interface Props {
   servers: McpServer[];
@@ -29,6 +30,7 @@ export const McpCatalogCard: React.FC<Props> = ({ servers, onNote, onError }) =>
   const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const keyLink = useExternalLink();
   const groups = visibleDirectoryGroups(MCP_CATALOG_GROUPS, currentTarget());
 
   const toggle = async (entry: McpCatalogEntry, on: boolean) => {
@@ -124,7 +126,7 @@ export const McpCatalogCard: React.FC<Props> = ({ servers, onNote, onError }) =>
                           <Text style={[styles.note, { color: colors.error }]}>{need.note}</Text>
                           {need.getKeyUrl && need.getKeyLabel ? (
                             <TouchableOpacity
-                              onPress={() => { void Linking.openURL(need.getKeyUrl!).catch(() => undefined); }}
+                              onPress={() => { void keyLink.open(need.getKeyUrl); }}
                               style={styles.keyLink}
                               accessibilityRole="link"
                               accessibilityLabel={need.getKeyLabel}
@@ -134,6 +136,7 @@ export const McpCatalogCard: React.FC<Props> = ({ servers, onNote, onError }) =>
                               <Text style={[styles.note, { color: colors.primary }]}>{need.getKeyLabel}</Text>
                             </TouchableOpacity>
                           ) : null}
+                          <ExternalLinkFeedback link={keyLink} url={need.getKeyUrl} testID={`mcp-catalog-key-link-${entry.id}`} />
                         </View>
                       )}
                     </View>
