@@ -96,6 +96,7 @@ export async function setupChatScreen(opts: ChatHarnessOptions) {
   const fileSize = opts.modelFileSizeBytes ?? 2 * 1024 * 1024 * 1024;
   const model = createDownloadedModel({ id: 'm', name: opts.modelName ?? 'Test Model', engine: opts.engine, filePath: modelPath, fileName, fileSize, liteRTVision: opts.vision, liteRTAudio: opts.audio });
   await AsyncStorage.setItem('@local_llm/downloaded_models', JSON.stringify([model]));
+  await AsyncStorage.removeItem('@local_llm/downloaded_image_models');
   await hardwareService.refreshMemoryInfo();
 
   // Boundary: dismiss the onboarding spotlight tour. When a whisper model is present the voice-hint
@@ -204,6 +205,10 @@ export async function setupChatScreen(opts: ChatHarnessOptions) {
       } else {
         seedFile('model.mlmodelc'); // coreml: a non-empty dir
       }
+      // Persist the model too. The mount disk scan merges from this record; without it a slow scan can
+      // finish after the store write above and blank the placed model on a busy test worker.
+      const { modelManager } = require('../../src/services/modelManager');
+      await modelManager.addDownloadedImageModel(imgModel);
       await this.settle(50); // let the mount's hydration finish clearing the (empty) disk list
       this.useAppStore.setState({ downloadedImageModels: [imgModel] }); // downloaded (boundary), NOT active
       return imgModel;
