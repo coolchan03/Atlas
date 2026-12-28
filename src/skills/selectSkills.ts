@@ -32,7 +32,7 @@ function namedBy(word: string, skills: Skill[]): Skill | undefined {
 /** The skill named at the start of the message ("/name rest"), if it can be called that way. */
 export function calledSkill(message: string, skills: Skill[]): Skill | undefined {
   // A pack skill that shares a curated name can be called by its qualified id, e.g. /bookkeeping/bank-reconciliation.
-  const m = /^\s*\/([a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)?)(?![a-z0-9-]|\/)/i.exec(message);
+  const m = /^\s*\/([a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)?)(?![a-z0-9_\/-])/i.exec(message);
   return m ? namedBy(m[1].toLowerCase(), skills) : undefined;
 }
 

@@ -82,6 +82,9 @@ describe('choosing a skill for a message', () => {
     expect(pickSkill('/poet hello', all)?.name).toBe('poet'); // even when the words do not match
     expect(calledSkill('/poet hello', [{ ...poems, userInvocable: false }])).toBeUndefined();
     expect(calledSkill('/missing hello', all)).toBeUndefined();
+    const debugSkill = skill({ name: 'debug-code', description: 'Debug code.' });
+    expect(calledSkill('/debug_code find the crash', [debugSkill])).toBeUndefined(); // an underscore tool name is not the hyphen skill
+    expect(calledSkill('/debug-code find the crash', [debugSkill])?.name).toBe('debug-code');
   });
 
   it('calls a skill by a short alias or a prefix only one skill starts with', () => {
