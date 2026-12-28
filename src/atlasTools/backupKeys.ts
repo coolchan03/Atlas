@@ -3,7 +3,7 @@
 // Add other reviewed store keys here as their schemas are audited.
 export const RESTORABLE_STORE_KEYS = new Set([
   // Review cards, vacation pauses, agent team runs and draft versions.
-  'atlas-review-cards', 'atlas-visual-novel-v1', 'atlas-hypothesis-lab-v1', 'atlas-exam-materials-saved-v1', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history', 'atlas-book-pipeline', 'atlas-language-trips', 'atlas-answer-strictness', 'atlas-contacts', 'atlas-jobs', 'atlas-job-preferences', 'atlas-practice', 'atlas-outreach', 'atlas-work-plans', 'atlas-ontology', 'atlas-result-alerts',
+  'atlas-review-cards', 'atlas-visual-novel-v1', 'atlas-hypothesis-lab-v1', 'atlas-exam-materials-saved-v1', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history', 'atlas-book-pipeline', 'atlas-language-trips', 'atlas-answer-strictness', 'atlas-contacts', 'atlas-jobs', 'atlas-job-preferences', 'atlas-job-assistant', 'atlas-practice', 'atlas-outreach', 'atlas-work-plans', 'atlas-ontology', 'atlas-result-alerts',
   'atlas-custom-widget',
   'atlas-canvas-widget', 'atlas-canvas-library', 'atlas-literature-reviews',
   'atlas-game-sheets',

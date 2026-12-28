@@ -17,6 +17,7 @@ const STORES: Record<string, () => any> = {
   'atlas-contacts': () => require('../crm/contactStore').useContacts,
   'atlas-jobs': () => require('../jobs/jobStore').useJobs,
   'atlas-job-preferences': () => require('../jobs/jobPreferences').useJobPreferences,
+  'atlas-job-assistant': () => require('../jobs/assistant/assistantStore').useJobAssistant,
   'atlas-work-plans': () => require('../plans/workPlan').usePlanStore,
   'atlas-practice': () => require('../practice/practiceStore').usePractice,
   'atlas-outreach': () => require('../outreach/outreachStore').useOutreach,

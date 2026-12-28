@@ -26,10 +26,14 @@ import { useSkills } from '../skills/skillsStore';
 import { skillActivationCheck } from '../skills/skillGate';
 import { localUniqueId } from '../utils/uniqueId';
 import { executeToolCall } from '../services/tools';
+import { runGatedTool } from '../services/tools/toolGate';
 import type { SkillToolCall } from './skillStepTools';
 import { composeWorkflowInput, type WorkflowSource } from './sources';
 
-const executeWorkflowTool = (call: SkillToolCall) => executeToolCall({ id: call.id, name: call.name, arguments: call.arguments });
+const executeWorkflowTool = (call: SkillToolCall) => {
+  const toolCall = { id: call.id, name: call.name, arguments: call.arguments };
+  return runGatedTool(toolCall, undefined, () => executeToolCall(toolCall));
+};
 
 type AnyRun = Run<any>;
 const WORKFLOWS: Record<string, Workflow<any>> = { accountant, meeting, bill, repair, cook, explain, writing, howitworks: howItWorks, contract, budget, studyplan: studyPlan, mealweek: mealWeek, decision, 'structured-extraction': structuredExtraction, 'scenario-comparison': scenarioComparison };

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../theme';
+import { FONT_SIZE } from '../../constants';
 import { LONG_PASTE_CHARS, MAX_TOTAL_CHARS } from '../../services/longMessage';
 import { clearHeldPaste, loadHeldPaste, saveHeldPaste } from '../../chats/longPasteStore';
 
@@ -109,6 +110,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingHorizontal: 12, paddingVertical: 6 },
   label: { flex: 1 },
   warningRow: { width: '100%', gap: 4, paddingLeft: 24 },
-  warning: { fontSize: 12 },
-  retry: { fontSize: 12 },
+  warning: { fontSize: FONT_SIZE.small },
+  retry: { fontSize: FONT_SIZE.small },
 });

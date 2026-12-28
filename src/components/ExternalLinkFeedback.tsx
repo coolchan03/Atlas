@@ -5,6 +5,7 @@
 import React, { useCallback, useState } from 'react';
 import { Clipboard, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
+import { FONT_SIZE } from '../constants';
 import { openExternalUrl } from '../services/externalLink';
 
 export interface ExternalLinkController {
@@ -88,8 +89,8 @@ export const ExternalLinkFeedback: React.FC<{ link: ExternalLinkController; url:
 
 const styles = StyleSheet.create({
   wrap: { gap: 4, marginTop: 4 },
-  error: { fontSize: 12, lineHeight: 16 },
+  error: { fontSize: FONT_SIZE.small, lineHeight: 16 },
   copyButton: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center' },
-  copyText: { fontSize: 13 },
-  copied: { fontSize: 12 },
+  copyText: { fontSize: FONT_SIZE.compact },
+  copied: { fontSize: FONT_SIZE.small },
 });
