@@ -22,6 +22,9 @@ import { isOverridableMemoryError } from '../utils/modelLoadErrors';
 import { currentTarget } from '../platform/featureSupport';
 import { isHtpEligibleFileName } from '../utils/acceleration';
 import { cancelTuning, tuneDevice, type TuneOutcome, type TuneProgress } from '../services/deviceTuner';
+import { useLocalProfiles } from '../services/performance/localProfileStore';
+import { profileKey, type LocalProfile } from '../services/performance/localProfile';
+import { getBuildStamp } from '../utils/buildStamp';
 import { EmptyState } from '../components/EmptyState';
 import { HUE, ON_COLOR } from '../design/hues';
 const COLOR_FFF = ON_COLOR;
@@ -106,6 +109,8 @@ const TextModelTestScreen: React.FC = () => {
   const [deepTune, setDeepTune] = useState(false);
   const [tune, setTune] = useState<TuneProgress | null>(null);
   const [tuned, setTuned] = useState<TuneOutcome | null>(null);
+  const [localProfile, setLocalProfile] = useState<LocalProfile | null>(null);
+  const [localProfileKey, setLocalProfileKey] = useState('');
   const [tuneError, setTuneError] = useState<string | null>(null);
   const cancelled = useRef(false);
   const runningRef = useRef(false);
@@ -293,8 +298,23 @@ const TextModelTestScreen: React.FC = () => {
 
   const findBest = async () => {
     if (!model || tuneBusy || running) return;
-    setTuneBusy(true); setTuned(null); setTuneError(null); setTune(null);
-    try { setTuned(await tuneDevice(model.id, setTune, { deep: deepTune })); }
+    setTuneBusy(true); setTuned(null); setLocalProfile(null); setLocalProfileKey(''); setTuneError(null); setTune(null);
+    try {
+      const outcome = await tuneDevice(model.id, setTune, { deep: deepTune });
+      setTuned(outcome);
+      if (outcome.best && !outcome.cancelled) {
+        let deviceId = 'this-device';
+        try { deviceId = (await hardwareService.getDeviceInfo()).deviceModel || deviceId; } catch { /* keep the generic device name */ }
+        const engineVersion = `${model.engine ?? 'llama'}:${getBuildStamp().version ?? 'unknown'}`;
+        const key = profileKey(deviceId, model.id, engineVersion);
+        const trials = outcome.results
+          .filter((r) => !r.error && r.tps > 0)
+          .map((r) => ({ configId: r.option.id, tokensPerSec: r.tps, samples: [r.tps] }));
+        const saved = useLocalProfiles.getState().recordTuning({ deviceId, modelId: model.id, engineVersion, trials, now: Date.now() });
+        setLocalProfile(saved);
+        setLocalProfileKey(saved ? key : '');
+      }
+    }
     catch (e: any) { setTuneError(e?.message || String(e)); }
     finally { setTuneBusy(false); setTune(null); }
   };
@@ -353,6 +373,19 @@ const TextModelTestScreen: React.FC = () => {
                   <Text style={[{ color: colors.text }, uiStyles.resultText]} testID="model-tune-result">
                     {tuned.best ? `Using ${tuned.best.option.label} (${tuned.best.tps.toFixed(1)} tok/s). Change it any time in Settings, Text generation.` : tuned.cancelled ? 'Stopped. Your settings are unchanged.' : 'None of the options worked, so your settings are unchanged.'}
                   </Text>
+                )}
+                {!!localProfile && (
+                  <View style={uiStyles.sectionTop} testID="model-local-profile">
+                    <Text style={[{ color: colors.textSecondary }, uiStyles.optionItem]}>
+                      Saved local profile: {localProfile.configId} · typical {localProfile.median.toFixed(1)} tok/s · slowest {localProfile.worst.toFixed(1)} tok/s{localProfile.overridden ? ' (your choice)' : ''}.
+                    </Text>
+                    {tuned?.results.filter((r) => !r.error && r.tps > 0 && r.option.id !== localProfile.configId).map((r) => (
+                      <TouchableOpacity key={r.option.id} testID={`model-local-profile-prefer-${r.option.id}`} accessibilityRole="button"
+                        onPress={() => { const next = useLocalProfiles.getState().setOverride(localProfileKey, r.option.id); if (next) setLocalProfile(next); }}>
+                        <Text style={{ color: colors.primary }}>Prefer {r.option.label} next time</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
                 )}
               </View>
             )}

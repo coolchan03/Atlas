@@ -14,46 +14,23 @@ const msgs: Message[] = [
 ];
 
 describe('getDisplayMessages', () => {
-  it('shows a "Loading <model>" bubble while the model loads for this reply', () => {
+  it('does not add an empty reply bubble while the model loads for this reply', () => {
+    // The compact status strip above the composer explains the wait. No empty assistant bubble is added.
     const out = getDisplayMessages(msgs, {
       ...base(),
       isModelLoading: true,
       loadingModelName: 'Qwen3.5-0.8B',
       isGeneratingForThisConversation: true,
     });
-    const last = out[out.length - 1] as any;
-    expect(last.id).toBe('thinking');
-    expect(last.isThinking).toBe(true);
-    expect(last.content).toBe('Loading Qwen3.5-0.8B…');
+    expect(out).toBe(msgs);
   });
 
-  it('falls back to "Loading model…" when the name is unknown', () => {
-    const out = getDisplayMessages(msgs, {
-      ...base(),
-      isModelLoading: true,
-      isGeneratingForThisConversation: true,
-    });
-    expect((out[out.length - 1] as any).content).toBe('Loading model…');
-  });
-
-  it('does NOT show the loading bubble when the load is not for this conversation', () => {
-    const out = getDisplayMessages(msgs, {
-      ...base(),
-      isModelLoading: true,
-      loadingModelName: 'X',
-      isGeneratingForThisConversation: false,
-    });
-    expect(out).toHaveLength(msgs.length);
-  });
-
-  it('shows a bare thinking bubble (no loading text) once generating', () => {
+  it('does not add a bare thinking bubble once generation starts without tokens', () => {
     const out = getDisplayMessages(msgs, { ...base(), isThinking: true, isStreamingForThisConversation: true });
-    const last = out[out.length - 1] as any;
-    expect(last.id).toBe('thinking');
-    expect(last.content).toBe('');
+    expect(out).toBe(msgs);
   });
 
-  it('shows the streaming bubble once tokens arrive', () => {
+  it('adds the streaming bubble as soon as tokens arrive (it replaces the waiting status in place)', () => {
     const out = getDisplayMessages(msgs, {
       ...base(),
       streamingMessage: 'hello',
@@ -62,16 +39,27 @@ describe('getDisplayMessages', () => {
     const last = out[out.length - 1] as any;
     expect(last.id).toBe('streaming');
     expect(last.content).toBe('hello');
+    expect(out).toHaveLength(msgs.length + 1);
   });
 
-  it('loading bubble yields to streaming once tokens exist', () => {
+  it('keeps a streaming reasoning block visible even before answer tokens', () => {
     const out = getDisplayMessages(msgs, {
       ...base(),
-      isModelLoading: true,
-      isGeneratingForThisConversation: true,
-      streamingMessage: 'partial',
+      streamingReasoningContent: 'weighing options',
       isStreamingForThisConversation: true,
     });
-    expect((out[out.length - 1] as any).id).toBe('streaming');
+    const last = out[out.length - 1] as any;
+    expect(last.id).toBe('streaming');
+    expect(last.content).toBe('');
+    expect(last.reasoningContent).toBe('weighing options');
+  });
+
+  it('does not show streaming text from another conversation', () => {
+    const out = getDisplayMessages(msgs, {
+      ...base(),
+      streamingMessage: 'other chat',
+      isStreamingForThisConversation: false,
+    });
+    expect(out).toBe(msgs);
   });
 });

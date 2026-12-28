@@ -163,7 +163,7 @@ const LiteRTTextGenerationSection: React.FC = () => {
       ))}
       <ShowGenerationDetailsToggle />
 
-      <AdvancedToggle isExpanded={showAdvanced} onPress={() => setShowAdvanced(!showAdvanced)} testID="modal-text-advanced-toggle" />
+      <AdvancedToggle isExpanded={showAdvanced} onPress={() => setShowAdvanced(!showAdvanced)} testID="modal-text-advanced-toggle-litert" />
 
       {showAdvanced && (
         <>

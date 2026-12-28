@@ -8,6 +8,10 @@ export interface ChatMessageProps {
   onImagePress?: (uri: string) => void;
   onCopy?: (content: string) => void;
   onRetry?: (message: Message) => void;
+  /** Continue a stopped or cut-off assistant answer without discarding the original. */
+  onContinue?: (message: Message) => void;
+  /** Open the model picker, then retry this answer with the newly chosen model. */
+  onRetryAnotherModel?: (message: Message) => void;
   onRewind?: (message: Message) => void;
   onEdit?: (message: Message, newContent: string, opts?: { resend?: boolean }) => void;
   onDelete?: (message: Message) => void;
@@ -29,6 +33,10 @@ export interface ChatMessageProps {
   metaExtra?: React.ReactNode;
   /** Shelly's pose beside an assistant reply, matching the chat mode. */
   shellyVariant?: ShellyVariant;
+  /** First message of a same-sender group: shows the sender name and time once. Default true. */
+  groupStart?: boolean;
+  /** Last message of a same-sender group: adds the gap before the next group. Default true. */
+  groupEnd?: boolean;
 }
 
 // ParsedContent is owned by the util that produces it (utils/messageContent). Re-exported here

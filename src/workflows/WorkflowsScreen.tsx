@@ -9,6 +9,7 @@ import {sharedKind,sharedName} from '../share/sharedFile';
 import {checkedSharedText,MAX_SHARED_WORKFLOW} from '../share/boundedText';
 import { HelperEditor } from './HelperEditor';
 import { useCustomHelpers } from './customHelpers';
+import { convertRunToSkill, recheckSkillPermissions, reusableSkillToHelper } from './reusable';
 import { InputView, JobList, RunView, type Kind } from './WorkflowViews';
 
 /** Multi-step helpers: pick a job, give it text, answer its questions, approve the result. The logic lives in ./service. */
@@ -64,8 +65,33 @@ export const WorkflowsScreen: React.FC = () => {
 
   if (editing !== undefined) return <HelperEditor helper={helpers.find((h) => h.id === editing) ?? null} onClose={() => setEditing(undefined)} onRun={(jobId) => { setEditing(undefined); setText(''); setFields({}); setAnswers({}); setKind(jobId); }} />;
   if (run) {
+    const saveAsHelper = () => {
+      try {
+        if (run.status !== 'done') throw new Error('Finish the helper run before you save it.');
+        const ctx = (run.ctx ?? {}) as any;
+        const draft = convertRunToSkill({
+          workflowId: run.workflowId,
+          title: workflowById(run.workflowId)?.title ?? run.workflowId,
+          status: run.status,
+          input: { text: typeof ctx.source === 'string' ? ctx.source : typeof ctx.text === 'string' ? ctx.text : '', fields: ctx.fields ?? {} },
+          outputs: Array.isArray(ctx.steps) ? ctx.steps : [],
+        });
+        const check = recheckSkillPermissions(draft.permissions, ['read_input', 'model_call']);
+        if (!check.ok) throw new Error(`Missing permission: ${check.missing.join(', ')}`);
+        const helperDraft = reusableSkillToHelper(draft, `custom-run-${run.id}`);
+        if (useCustomHelpers.getState().helpers.some((h) => h.id === helperDraft.id)) {
+          Alert.alert('Helper already saved', 'This run is already in your helpers.');
+          return;
+        }
+        useCustomHelpers.getState().save(helperDraft);
+        Alert.alert('Helper saved', 'You can edit and run it under "Make your own helper" on the helpers list.');
+      } catch (e) {
+        Alert.alert('Could not save helper', String((e as Error)?.message || e));
+      }
+    };
     return (
       <RunView run={run} busy={busy} answers={answers} setAnswers={setAnswers}
+        onSaveHelper={saveAsHelper}
         onContinue={() => work(async () => { const r = await answerRun(run, answers); setAnswers({}); return r; })}
         onApprove={() => work(() => approveRun(run))}
         onExtractionEdit={edit => { void work(() => editExtractionRun(run, edit)); }}

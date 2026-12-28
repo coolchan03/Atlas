@@ -222,4 +222,5 @@ const createImageModelsStylesPart2 = (colors: ThemeColors, _shadows: ThemeShadow
 export const createImageModelsStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   ...createImageModelsStylesPart1(colors, shadows),
   ...createImageModelsStylesPart2(colors, shadows),
+  sourcePanels: { marginTop: -8, marginBottom: 12 },
 });

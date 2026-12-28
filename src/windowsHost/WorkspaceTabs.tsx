@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type PressableStateCallbackType } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
+import { isMiddleClickClose } from './desktopConveniences';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
@@ -64,7 +65,7 @@ function useTabPointer(ref: React.RefObject<View | null>, key: string, index: nu
     if (!node?.addEventListener || !node.removeEventListener) return undefined;
     node.setAttribute?.('draggable', 'true');
     const handlers: Record<string, (e: any) => void> = {
-      auxclick: (e) => { if (e.button === 1) { e.preventDefault(); closeTab(live.current.key); } },
+      auxclick: (e) => { if (isMiddleClickClose(e)) { e.preventDefault(); closeTab(live.current.key); } },
       dragstart: (e) => { e.dataTransfer?.setData(DRAG_TYPE, live.current.key); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; },
       dragover: (e) => { if (Array.from(e.dataTransfer?.types ?? []).includes(DRAG_TYPE)) e.preventDefault(); },
       drop: (e) => {

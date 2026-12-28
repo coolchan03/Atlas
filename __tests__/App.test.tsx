@@ -74,7 +74,7 @@ jest.mock('../src/navigation', () => ({
   AppNavigator: () => null,
 }));
 
-jest.mock('../src/screens', () => ({
+jest.mock('../src/screens/LockScreen', () => ({
   LockScreen: () => null,
 }));
 
@@ -134,22 +134,17 @@ jest.mock('../src/utils/debugLogFile', () => ({
   appendDebugLine: jest.fn(),
 }));
 
-jest.mock('../src/services', () => ({
+jest.mock('../src/services/hardware', () => ({
   hardwareService: {
     getDeviceInfo: jest.fn(() => Promise.resolve({ totalMemory: 8 * 1024 * 1024 * 1024 })),
     getModelRecommendation: jest.fn(() => ({ maxParameters: 7, recommendedQuantization: 'Q4_K_M' })),
   },
-  modelManager: mockModelManager,
-  authService: {
-    hasPassphrase: jest.fn(() => Promise.resolve(false)),
-  },
-  ragService: {
-    ensureReady: jest.fn(() => Promise.resolve()),
-  },
-  remoteServerManager: {
-    initializeProviders: jest.fn(() => Promise.resolve()),
-  },
 }));
+jest.mock('../src/services/modelManager', () => ({ modelManager: mockModelManager }));
+jest.mock('../src/services/authService', () => ({ authService: { hasPassphrase: jest.fn(() => Promise.resolve(false)) } }));
+jest.mock('../src/services/rag', () => ({ ragService: { ensureReady: jest.fn(() => Promise.resolve()) } }));
+jest.mock('../src/services/remoteServerManager', () => ({ remoteServerManager: { initializeProviders: jest.fn(() => Promise.resolve()) } }));
+jest.mock('../src/services/activeModelService', () => ({ activeModelService: { syncWithNativeState: jest.fn() } }));
 
 // NOTE: App is required INSIDE the test, not imported at top level. The jest.mock
 // factories above are hoisted above the `const mock*` definitions; a top-level

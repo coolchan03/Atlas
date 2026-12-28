@@ -43,9 +43,11 @@ export function formatTextRuntimeStatus(info: TextRuntimeInfo): ModelRuntimeDisp
   }
 
   if (info.state === 'selected') {
+    // Name the model and say plainly that it loads on send, instead of a bare "not loaded" state.
+    const name = info.modelName || 'Model';
     return {
-      compact: 'Selected · not loaded',
-      detail: `${info.modelName || 'The selected model'} is selected but is not resident in RAM yet. It loads when needed.`,
+      compact: `${name} · Loads on send`,
+      detail: `${name} is selected. It is not in RAM yet and loads automatically when you send a message.`,
       state: 'selected',
     };
   }

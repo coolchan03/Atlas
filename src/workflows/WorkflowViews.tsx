@@ -122,6 +122,7 @@ interface RunProps {
   run: AnyRun; busy: boolean; answers: Record<string, string>; setAnswers: (fn: (a: Record<string, string>) => Record<string, string>) => void;
   onContinue: () => void; onApprove: () => void; onCancel: () => void; onBack: () => void; onResume: () => void;
   onExtractionEdit?: (edit: ExtractionEdit) => void;
+  onSaveHelper?: () => void;
 }
 
 const Questions: React.FC<RunProps> = ({ run, busy, answers, setAnswers, onContinue }) => {
@@ -148,7 +149,7 @@ const Questions: React.FC<RunProps> = ({ run, busy, answers, setAnswers, onConti
 };
 
 /** The finished job: what it made, and the buttons to keep it. */
-const Done: React.FC<{ run: AnyRun }> = ({ run }) => {
+const Done: React.FC<{ run: AnyRun; onSaveHelper?: () => void }> = ({ run, onSaveHelper }) => {
   const { colors } = useTheme();
   const { csv, note, reminded, reminders } = run.ctx;
   return (
@@ -157,6 +158,7 @@ const Done: React.FC<{ run: AnyRun }> = ({ run }) => {
       {!!note && <Button title="Save the note" testID="workflow-save-note" onPress={() => { saveMarkdown(`${run.workflowId}-note.md`, note).catch(fail('Could not save')); }} />}
       {!!reminded && <Text style={{ color: colors.text }}>The reminder is set. You can see it under Scheduled tasks.</Text>}
       {!!reminders && <Text style={{ color: colors.text }}>{reminders} reminder{reminders === 1 ? '' : 's'} set under Scheduled tasks.</Text>}
+      {!!onSaveHelper && <Button title="Save as reusable helper" variant="outline" testID="workflow-save-helper" onPress={onSaveHelper} />}
     </>
   );
 };
@@ -185,7 +187,7 @@ export const RunView: React.FC<RunProps> = (p) => {
           </View>
         </View>
       )}
-      {run.status === 'done' && <Done run={run} />}
+      {run.status === 'done' && <Done run={run} onSaveHelper={p.onSaveHelper} />}
     </Shell>
   );
 };

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Client transport, capability lists, reconnect and result validation stay in one client. */
 /**
  * A small MCP (Model Context Protocol) client. MCP is the open format other AI apps use to offer tools:
  * a server lists its tools and Atlantis calls them over JSON-RPC. Web (HTTP) servers work on every build; a local
@@ -55,8 +56,8 @@ const MAX_TOOLS = 200;
 const PROTOCOL_VERSION = '2025-06-18';
 let nextId = 0;
 
-/** Per-server Streamable HTTP session id and the protocol version the server agreed to. */
-interface SessionState { id?: string; version?: string }
+/** Per-server Streamable HTTP session id, the protocol version and the capabilities the server agreed to. */
+interface SessionState { id?: string; version?: string; capabilities?: Record<string, unknown> }
 const sessions = new Map<string, SessionState>();
 const renewedTokens = new Map<string, string>();
 
@@ -168,9 +169,10 @@ function readHttpReply(res: Response, payload: Record<string, unknown>, key: str
     const contentType = res.headers?.get?.('content-type') || '';
     const parsed = readReply(text, contentType, Number(payload.id));
     if (parsed?.error) throw new Error(String(parsed.error?.message || 'The server returned an error.'));
-    if (payload.method === 'initialize' && typeof parsed?.result?.protocolVersion === 'string') {
+    if (payload.method === 'initialize') {
       const state = sessions.get(key) ?? {};
-      state.version = parsed.result.protocolVersion;
+      if (typeof parsed?.result?.protocolVersion === 'string') state.version = parsed.result.protocolVersion;
+      if (parsed?.result?.capabilities && typeof parsed.result.capabilities === 'object') state.capabilities = parsed.result.capabilities as Record<string, unknown>;
       sessions.set(key, state);
     }
     return parsed?.result;
@@ -185,15 +187,19 @@ async function sendHttp(connection: McpConnection, payload: Record<string, unkno
   let authRetried = false;
   for (let attempt = 0; attempt < 3; attempt++) {
     const session = sessions.get(key) ?? {};
+    if (signal?.aborted) throw new Error('The call was stopped.');
     const res = await fetchWithTimeout(url, { method: 'POST', headers: headersFor(connection, session, key), body: JSON.stringify(payload) }, signal);
     rememberSession(res, key, session);
     const missingSession = (res.status === 400 || res.status === 404) && !session.id && method !== 'initialize';
     if ((res.status === 404 && session.id || missingSession) && method !== 'initialize' && !sessionRetried) {
       // A Streamable HTTP server has no session for this call (app restart, timeout or server restart):
-      // open a new one and replay once. This makes saved tools work after the app starts again.
+      // open a new one. A write is never sent twice: only read calls are replayed after reconnect.
       sessionRetried = true;
       sessions.delete(key);
       await initializeServer(connection, signal);
+      if (method === 'tools/call') {
+        throw new Error('The server session ended before this action ran. Atlantis reconnected. Check the server result, then try again.');
+      }
       continue;
     }
     if (res.status === 401 && connection.oauth && !authRetried) {
@@ -207,6 +213,7 @@ async function sendHttp(connection: McpConnection, payload: Record<string, unkno
 }
 
 async function send(connection: McpConnection, payload: Record<string, unknown>, signal?: AbortSignal): Promise<any> {
+  if (signal?.aborted) throw new Error('The call was stopped.');
   try {
     const result = connection.stdio ? await sendStdio(connection.stdio, payload) : await sendHttp(connection, payload, signal);
     markHealthOk(connection);
@@ -249,9 +256,21 @@ export async function listServerTools(connection: McpConnection, signal?: AbortS
   return tools;
 }
 
+/** Checks the shape of a tool reply before it is read. Returns a plain problem, or null when it is usable. */
+export function validateToolResult(result: unknown): string | null {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return 'The server sent a tool result with the wrong shape.';
+  const content = (result as { content?: unknown }).content;
+  if (content !== undefined && !Array.isArray(content)) return 'The server sent a tool result that is not a content list.';
+  return null;
+}
+
 /** Runs one tool on a server and returns its text output. An error from the server becomes a thrown error. */
 export async function callServerTool(connection: McpConnection, call: { name: string; arguments: Record<string, unknown>; signal?: AbortSignal }): Promise<string> {
+  if (call.signal?.aborted) throw new Error('The call was stopped.');
   const result = await send(connection, { jsonrpc: '2.0', id: ++nextId, method: 'tools/call', params: { name: call.name, arguments: call.arguments ?? {} } }, call.signal);
+  if (call.signal?.aborted) throw new Error('The call was stopped.');
+  const problem = validateToolResult(result);
+  if (problem) throw new Error(problem);
   const parts: string[] = Array.isArray(result?.content) ? result.content : [];
   const text = parts.map((p: any) => {
     if (p?.type === 'text' && typeof p.text === 'string') return p.text;
@@ -414,12 +433,26 @@ function parseResources(result: any): McpResourceInfo[] {
   return out;
 }
 
-/** The resources (files, notes, records) a server offers. A server without resources is normal, so this returns []. */
+function sessionSupports(connection: McpConnection, capability: string): boolean {
+  if (connection.stdio) return true;
+  const caps = sessions.get(sessionKey(connection))?.capabilities;
+  return !caps || !!caps[capability];
+}
+
+/** The resources (files, notes, records) a server offers, across pages. A server without resources is normal, so this returns []. */
 export async function listServerResources(connection: McpConnection, signal?: AbortSignal): Promise<McpResourceInfo[]> {
+  if (!sessionSupports(connection, 'resources')) return [];
+  const out: McpResourceInfo[] = [];
+  let cursor: string | undefined;
   try {
-    const result = await send(connection, { jsonrpc: '2.0', id: ++nextId, method: 'resources/list', params: {} }, signal);
-    return parseResources(result);
-  } catch { return []; }
+    for (let page = 0; page < 10 && out.length < 100; page++) {
+      const result = await send(connection, { jsonrpc: '2.0', id: ++nextId, method: 'resources/list', params: cursor ? { cursor } : {} }, signal);
+      out.push(...parseResources(result));
+      cursor = typeof result?.nextCursor === 'string' && result.nextCursor ? result.nextCursor : undefined;
+      if (!cursor) break;
+    }
+    return out.slice(0, 100);
+  } catch { return out; }
 }
 
 /** Reads one resource by its address and returns its text. */
@@ -452,12 +485,20 @@ function parsePrompts(result: any): McpPromptInfo[] {
   return out;
 }
 
-/** The ready-made prompts a server offers. A server without prompts is normal, so this returns []. */
+/** The ready-made prompts a server offers, across pages. A server without prompts is normal, so this returns []. */
 export async function listServerPrompts(connection: McpConnection, signal?: AbortSignal): Promise<McpPromptInfo[]> {
+  if (!sessionSupports(connection, 'prompts')) return [];
+  const out: McpPromptInfo[] = [];
+  let cursor: string | undefined;
   try {
-    const result = await send(connection, { jsonrpc: '2.0', id: ++nextId, method: 'prompts/list', params: {} }, signal);
-    return parsePrompts(result);
-  } catch { return []; }
+    for (let page = 0; page < 10 && out.length < 100; page++) {
+      const result = await send(connection, { jsonrpc: '2.0', id: ++nextId, method: 'prompts/list', params: cursor ? { cursor } : {} }, signal);
+      out.push(...parsePrompts(result));
+      cursor = typeof result?.nextCursor === 'string' && result.nextCursor ? result.nextCursor : undefined;
+      if (!cursor) break;
+    }
+    return out.slice(0, 100);
+  } catch { return out; }
 }
 
 /** Runs one of the server's prompts with the given arguments and returns the text it gives back. */

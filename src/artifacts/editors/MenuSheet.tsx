@@ -5,6 +5,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { RADII, SIZES } from '../../design/tokens';
+import { keepPress } from '../../utils/pressGuard';
 
 export interface MenuItem { id: string; label: string; icon: string; danger?: boolean; onPress: () => void }
 
@@ -13,7 +14,7 @@ export function MenuSheet({ visible, title, items, onClose }: { visible: boolean
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={[styles.scrim, { backgroundColor: colors.overlay }]} onPress={onClose} accessibilityLabel="Close menu">
-        <Pressable style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => undefined}>
+        <Pressable style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={keepPress}>
           <Text style={[styles.title, { color: colors.textSecondary }]} numberOfLines={1} accessibilityRole="header">{title}</Text>
           {items.map((item) => (
             <TouchableOpacity key={item.id} testID={`menu-${item.id}`} accessibilityRole="menuitem" accessibilityLabel={item.label}

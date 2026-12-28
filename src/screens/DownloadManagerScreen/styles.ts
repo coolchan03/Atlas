@@ -265,4 +265,5 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     alignItems: 'center' as const,
     gap: SPACING.xs,
   },
+  sourceWrap: { marginTop: SPACING.sm },
 });

@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
+import { keepPress } from '../../utils/pressGuard';
 import { RADII, SIZES } from '../../design/tokens';
 import { Button } from '../../components/Button';
 
@@ -34,7 +35,7 @@ export function PromptSheet({ visible, title, label, initial = '', placeholder, 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <Pressable style={[styles.scrim, { backgroundColor: colors.overlay }]} onPress={onCancel} accessibilityLabel="Close">
-        <Pressable style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => undefined}>
+        <Pressable style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={keepPress}>
           <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">{title}</Text>
           <TextInput value={value} onChangeText={(t) => { setValue(t); setError(''); }} autoFocus placeholder={placeholder} placeholderTextColor={colors.textMuted}
             accessibilityLabel={label} testID="prompt-input" onSubmitEditing={submit} returnKeyType="done"

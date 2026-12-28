@@ -313,3 +313,16 @@ jobs:
             gh release delete atlas-windows-latest --yes --cleanup-tag || true
             gh release create atlas-windows-latest --latest=false --target "${{ github.sha }}" --title "Atlantis for Windows (latest)" --notes-file release-notes.md $FILES
           fi
+      - name: Collect evidence even on failure
+        if: always()
+        env:
+          EVIDENCE_OUTCOME: ${{ job.status }}
+          EVIDENCE_TEST_COMMAND: windows package startup self-test
+        run: node scripts/ci/collect-evidence.cjs --dir ci-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-windows-evidence-${{ github.run_attempt }}
+          path: ci-evidence
+          retention-days: 14
+          if-no-files-found: warning

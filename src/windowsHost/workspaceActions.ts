@@ -9,7 +9,8 @@ import { forgetDraft } from '../writing/documentDrafts';
 import { navigationRef } from '../utils/navigationRef';
 import { useWidgetInstances } from '../widgets/host';
 import { useDesktopLayout } from './desktopLayout';
-import { routeForTab, stepTab, tabForRoute, tabKey, type WorkspaceTab } from './workspaceTabs';
+import { useChatStore } from '../stores/chatStore';
+import { canReopenTab, routeForTab, stepTab, tabForRoute, tabKey, type WorkspaceTab } from './workspaceTabs';
 
 export function showTab(tab: WorkspaceTab): void {
   useDesktopLayout.getState().openTab(tab);
@@ -172,8 +173,14 @@ export function cycleTab(step: 1 | -1): void {
 }
 
 export function reopenClosedTab(): void {
-  const tab = useDesktopLayout.getState().popClosedTab();
-  if (tab) showTab(tab);
+  // Skip closed tabs that are private, locked or deleted; the next older valid tab can still reopen.
+  for (let i = 0; i < 10; i += 1) {
+    const tab = useDesktopLayout.getState().popClosedTab();
+    if (!tab) return;
+    if (!canReopenTab(tab, useChatStore.getState().conversations)) continue;
+    showTab(tab);
+    return;
+  }
 }
 
 /** Ctrl+1 to Ctrl+9 in a browser go to a tab; here Ctrl+Alt+1 to 9 do, and 9 is always the last tab. */

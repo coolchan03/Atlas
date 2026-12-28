@@ -168,6 +168,8 @@ interface QuickSettingsPopoverProps {
   enabledToolCount: number;
   onToolsPress?: () => void;
   onSavedPrompts?: () => void;
+  canImprovePrompt?: boolean;
+  onImprovePrompt?: () => void;
 }
 
 function getImageModeBadge(mode: ImageModeState, colors: any) {
@@ -197,7 +199,7 @@ function getToolsStyle(supported: boolean, count: number, colors: any) {
 export const QuickSettingsPopover: React.FC<QuickSettingsPopoverProps> = ({
   visible, onClose, anchorY, anchorX, anchorTop,
   imageMode, onImageModeToggle, imageModelLoaded, supportsThinking,
-  supportsToolCalling, enabledToolCount, onToolsPress, onSavedPrompts,
+  supportsToolCalling, enabledToolCount, onToolsPress, onSavedPrompts, canImprovePrompt, onImprovePrompt,
 }) => {
   const { colors } = useTheme();
   const { settings, updateSettings } = useAppStore();
@@ -262,6 +264,12 @@ export const QuickSettingsPopover: React.FC<QuickSettingsPopoverProps> = ({
         </TouchableOpacity>
 
         {AudioRow && <AudioRow styles={popoverStyles} onClose={onClose} />}
+        {onImprovePrompt && canImprovePrompt && <TouchableOpacity testID="quick-improve-prompt" style={popoverStyles.row} onPress={() => {
+          Keyboard.dismiss(); onClose(); setTimeout(onImprovePrompt, TOOLS_OPEN_DELAY_MS);
+        }}>
+          <Icon name="edit-3" size={16} color={colors.text} />
+          <Text style={[popoverStyles.rowLabel, { color: colors.text }]}>Improve prompt</Text>
+        </TouchableOpacity>}
         {onSavedPrompts && <TouchableOpacity testID="quick-saved-prompts" style={popoverStyles.row} onPress={() => {
           Keyboard.dismiss(); onClose(); setTimeout(onSavedPrompts, TOOLS_OPEN_DELAY_MS);
         }}>

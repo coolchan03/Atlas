@@ -5,7 +5,7 @@
 import { Alert } from 'react-native';
 import { useChatStore } from '../../../src/stores/chatStore';
 import { deleteMessageWithUndo, editAndResendWithUndo } from '../../../src/screens/ChatScreen/chatUndoActions';
-import { clearChatUndo } from '../../../src/services/undo/chatUndo';
+import { clearChatUndo, undoableChatEdit, undoChatEditNow } from '../../../src/services/undo/chatUndo';
 
 const convMessages = (id: string) => useChatStore.getState().conversations.find((c) => c.id === id)!.messages.map((m) => m.content);
 
@@ -35,8 +35,8 @@ describe('chat undo', () => {
     expect(convMessages(convId)).toEqual(['first', 'reply one', 'second', 'reply two']);
   });
 
-  it('Undo after resending an edit restores the old text and the replies it removed', async () => {
-    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  it('Undo after resending an edit restores the old text and replies and drops the new reply, without a modal', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const message = useChatStore.getState().conversations[0].messages[0];
     await editAndResendWithUndo({
       chatId: convId,
@@ -44,12 +44,14 @@ describe('chat undo', () => {
       doEdit: async () => {
         useChatStore.getState().updateMessageContent(convId, message.id, 'first, edited');
         useChatStore.getState().deleteMessagesAfter(convId, message.id);
+        useChatStore.getState().addMessage(convId, { role: 'assistant', content: 'new reply' });
+        return true;
       },
     });
-    expect(convMessages(convId)).toEqual(['first, edited']);
-
-    const lastAlert = (Alert.alert as jest.Mock).mock.calls.at(-1)![2]!;
-    lastAlert.find((b: { text?: string }) => b.text === 'Undo')?.onPress?.();
+    expect(convMessages(convId)).toEqual(['first, edited', 'new reply']);
+    expect(alert).not.toHaveBeenCalled();
+    expect(undoableChatEdit()).toBe(true);
+    expect(undoChatEditNow()).toBe(true);
 
     expect(convMessages(convId)).toEqual(['first', 'reply one', 'second', 'reply two']);
   });

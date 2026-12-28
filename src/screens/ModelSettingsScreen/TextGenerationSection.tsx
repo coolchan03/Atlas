@@ -53,7 +53,7 @@ const LiteRTTextSettings: React.FC = () => {
 
       <ShowGenerationDetailsToggle />
 
-      <AdvancedToggle isExpanded={showAdvanced} onPress={() => setShowAdvanced(!showAdvanced)} testID="text-advanced-toggle" />
+      <AdvancedToggle isExpanded={showAdvanced} onPress={() => setShowAdvanced(!showAdvanced)} testID="litert-text-advanced-toggle" />
       {showAdvanced && <LiteRTTextGenerationAdvanced />}
     </Card>
   );

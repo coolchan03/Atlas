@@ -21,6 +21,7 @@ jest.mock('../../../src/services/litert', () => ({
 import { reasonFromLoadError, modelNotReadyAlert, ensureModelReady } from '../../../src/screens/ChatScreen/modelReadiness';
 import { llmService } from '../../../src/services/llm';
 import { liteRTService } from '../../../src/services/litert';
+import { ImageModelIncompleteError } from '../../../src/utils/modelLoadErrors';
 
 const mockLlm = llmService as unknown as {
   getLoadedModelPath: jest.Mock;
@@ -41,6 +42,15 @@ describe('reasonFromLoadError', () => {
     expect(reasonFromLoadError(new Error('ran out of memory'))).toBe('insufficient-memory');
   });
 
+  it('keeps a typed incomplete image model apart and names its missing files', () => {
+    const error = new ImageModelIncompleteError(['vae_decoder.mnn', 'clip_v2.mnn.weight']);
+    expect(reasonFromLoadError(error)).toBe('incomplete-model');
+    const alert = modelNotReadyAlert('incomplete-model', error.message);
+    expect(alert.title).toBe('Model Files Incomplete');
+    expect(alert.message).toContain('vae_decoder.mnn');
+    expect(alert.message).toContain('re-download');
+  });
+
   it('falls back to load-threw for anything else', () => {
     expect(reasonFromLoadError(new Error('llama init failed'))).toBe('load-threw');
     expect(reasonFromLoadError('weird string')).toBe('load-threw');
@@ -49,7 +59,7 @@ describe('reasonFromLoadError', () => {
 
 describe('modelNotReadyAlert', () => {
   it('gives a distinct title for each reason (no generic dead-end)', () => {
-    const titles = (['no-model-selected', 'not-downloaded', 'insufficient-memory', 'load-in-progress', 'load-threw'] as const)
+    const titles = (['no-model-selected', 'not-downloaded', 'incomplete-model', 'insufficient-memory', 'load-in-progress', 'load-threw'] as const)
       .map(r => modelNotReadyAlert(r).title);
     expect(new Set(titles).size).toBe(titles.length);
   });

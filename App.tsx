@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Root app keeps startup guards, provider tree and lazy screen wiring together. */
 /**
  * Off Grid - On-Device AI Chat Application
  * Private AI assistant that runs entirely on your device
@@ -15,7 +16,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { AppNavigator } from './src/navigation';
 import { useTheme } from './src/theme';
-import { hardwareService, modelManager, authService, ragService, remoteServerManager, activeModelService } from './src/services';
+import { hardwareService } from './src/services/hardware';
+import { modelManager } from './src/services/modelManager';
+import { authService } from './src/services/authService';
+import { ragService } from './src/services/rag';
+import { remoteServerManager } from './src/services/remoteServerManager';
+import { activeModelService } from './src/services/activeModelService';
 import logger from './src/utils/logger';
 import { useAppStore, useAuthStore, useRemoteServerStore, useWhisperStore } from './src/stores';
 import { useDebugLogsStore } from './src/stores/debugLogsStore';
@@ -31,7 +37,7 @@ import { startLoadPolicySync } from './src/services/loadPolicySync';
 import { registerCoreDownloadProviders } from './src/services/modelDownloadService/registerProviders';
 import { useDownloadListeners } from './src/hooks/useDownloads';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
-import { LockScreen } from './src/screens';
+import { LockScreen } from './src/screens/LockScreen';
 import { useAppState } from './src/hooks/useAppState';
 import { useDownloadStore } from './src/stores/downloadStore';
 import { ErrorBoundary } from './src/components/ErrorBoundary';

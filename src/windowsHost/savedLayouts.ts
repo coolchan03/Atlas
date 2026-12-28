@@ -8,7 +8,7 @@
  * for existing callers and tests, and now sit on top of the shared module.
  */
 import {
-  SPLIT_DEFAULT, clampInspectorWidth, findSavedWindowLayout, parseSavedWindowLayout,
+  INSPECTOR_DEFAULT, INSPECTOR_MAX, INSPECTOR_MIN, SPLIT_DEFAULT, clampInspectorWidth, findSavedWindowLayout, parseSavedWindowLayout,
   type SavedWindowLayout, type WorkspacePaneRef,
 } from '../workspace/windowLayout';
 import { tabKey, type WorkspaceTab } from './workspaceTabs';
@@ -26,9 +26,7 @@ export interface LayoutSnapshot {
 export interface SavedLayout extends LayoutSnapshot { name: string }
 export const MAX_LAYOUTS = 8;
 export const MAX_LAYOUT_NAME = 40;
-export const INSPECTOR_MIN = 280;
-export const INSPECTOR_DEFAULT = 340;
-export const INSPECTOR_MAX = 560;
+export { INSPECTOR_DEFAULT, INSPECTOR_MAX, INSPECTOR_MIN };
 
 export const clampInspector = clampInspectorWidth;
 

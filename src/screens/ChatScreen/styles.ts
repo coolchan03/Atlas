@@ -5,15 +5,17 @@ import { createImageStyles } from './stylesImage';
 
 const createLayoutStyles = (colors: ThemeColors) => ({
   container: { flex: 1, backgroundColor: colors.background },
-  keyboardView: { flex: 1 },
-  messageList: { paddingVertical: 16 },
+  keyboardView: { flex: 1, minHeight: 0 },
+  chatColumn: { flex: 1, minHeight: 0 },
+  headerBlock: { flexShrink: 0 },
+  messageList: { paddingVertical: 8 },
 });
 
 const createHeaderStyles = (colors: ThemeColors) => ({
   header: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 12,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 6,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     backgroundColor: colors.background,
@@ -87,7 +89,7 @@ const createScrollStyles = (colors: ThemeColors) => ({
 });
 
 const createEmptyChatStyles = (colors: ThemeColors) => ({
-  emptyChat: { flex: 1, justifyContent: 'center' as const, alignItems: 'center' as const, paddingHorizontal: 32 },
+  emptyChat: { flexGrow: 1, justifyContent: 'center' as const, alignItems: 'center' as const, paddingHorizontal: 24, paddingVertical: SPACING.lg },
   emptyChatIconContainer: {
     width: 80,
     height: 80,

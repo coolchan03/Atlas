@@ -184,6 +184,8 @@ export interface WorkPermitInput {
   pendingCount?: number;
   writableRoots?: string[];
   killSwitchEngaged?: boolean;
+  /** The build this permit is shown on. Elevated Windows actions are listed only on Windows. */
+  platform?: string;
 }
 
 export interface WorkPermitSummary {
@@ -211,7 +213,7 @@ export function describeWorkPermit(input: WorkPermitInput): WorkPermitSummary {
   lines.push(roots.length
     ? `Writable roots for this project: ${clip(roots.join(', '), 160)}. Writes outside them are refused.`
     : 'Writable roots: not limited here; files stay in the workspace or the chosen work folder. Add roots below to restrict writes.');
-  lines.push('Windows elevated actions: not allowed.');
+  if (String(input.platform ?? '').toLowerCase() === 'windows') lines.push('Windows elevated actions: not allowed.');
   lines.push('Stop aborts running tool calls, the model reply and background tasks, and asks again before any new action.');
   return { lines, allowedToolCount: allowed.length, pendingCount, writableRoots: roots, stopLabel: stopped ? 'Release stop' : 'Stop all work', stopped };
 }

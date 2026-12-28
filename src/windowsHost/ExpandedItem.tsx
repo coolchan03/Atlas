@@ -5,6 +5,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
+import { keepPress } from '../utils/pressGuard';
 import { presentItem, useWorkspacePresentation } from './workspacePresentation';
 import { PresentedContent } from './PresentedContent';
 
@@ -16,7 +17,7 @@ export const ExpandedItem: React.FC = () => {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
       <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={close} testID="expanded-backdrop">
-        <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => undefined} testID="expanded-item">
+        <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={keepPress} testID="expanded-item">
           <View style={[styles.header, { borderColor: colors.border, minHeight: SIZES.tabStrip }]}>
             <Text numberOfLines={1} style={[styles.title, { color: colors.text }]}>{item.title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Dock beside the chat" hitSlop={6} testID="expanded-dock"

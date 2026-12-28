@@ -86,6 +86,10 @@ type AppSettings = {
   workThroughSteps?: boolean;
   /** What sending does while a reply is still being written: wait in the queue (default) or stop the reply and send now. Set by long-pressing the send button. */
   sendWhileBusy?: 'queue' | 'interrupt';
+  /** When the composer shows its inline Improve prompt shortcut: auto (threshold or image mode), always, or only in the menu and full editor. */
+  improvePromptMode?: 'auto' | 'always' | 'menu';
+  /** Editable Custom image prompt template per image model id; 'default' when no image model is selected. */
+  imagePromptPresets?: Record<string, string>;
   /** Name new chats with the AI after the first answer (on unless this is false). */
   autoNameChats?: boolean;
   /** Atlas: how much to think when thinking is on. */
@@ -304,6 +308,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   thinkingEnabled: false,
   workThroughSteps: false,
   sendWhileBusy: 'queue',
+  improvePromptMode: 'auto',
+  imagePromptPresets: {},
   liteRTBackend: 'gpu',
   liteRTTemperature: 0.7,
   liteRTTopP: 0.9,
@@ -311,7 +317,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 /** Settings shown on other screens, so \"Reset All to Defaults\" in Model Settings does not change them. */
-export const RESET_KEEPS = ['enabledTools', 'safeMode', 'thinkingEnabled', 'workThroughSteps', 'sendWhileBusy', 'autoBackgroundModel'];
+export const RESET_KEEPS = ['enabledTools', 'safeMode', 'thinkingEnabled', 'workThroughSteps', 'sendWhileBusy', 'autoBackgroundModel', 'improvePromptMode', 'imagePromptPresets'];
 
 function migrateEnabledTools(merged: any): void {
   const settings = merged.settings;

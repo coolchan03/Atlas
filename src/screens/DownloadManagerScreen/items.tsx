@@ -10,6 +10,8 @@ import { getDownloadStatusLabel, isRetryable } from '../../utils/downloadErrors'
 import { downloadStatusIcon } from '../../utils/downloadStatusIcon';
 import { formatBytes } from '../../utils/formatBytes';
 import { createStyles } from './styles';
+import { ModelSourcePanel } from '../../components/models/ModelSourcePanel';
+import type { DownloadSourceInfo } from '../../models/browserDownload';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -34,6 +36,8 @@ export type DownloadItem = {
   reason?: string;
   reasonCode?: BackgroundDownloadReasonCode;
   name?: string;
+  /** Public source facts for the browser escape route. Absent when no public source is known. */
+  source?: DownloadSourceInfo;
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -157,6 +161,11 @@ export const ActiveDownloadCard: React.FC<ActiveDownloadCardProps> = ({ item, on
             <Icon name="trash-2" size={14} color={colors.error} />
             <Text style={styles.removeButtonText}>Remove</Text>
           </TouchableOpacity>
+        </View>
+      )}
+      {!!item.source && (
+        <View style={styles.sourceWrap}>
+          <ModelSourcePanel source={item.source} testID="download-source" compact />
         </View>
       )}
     </Card>

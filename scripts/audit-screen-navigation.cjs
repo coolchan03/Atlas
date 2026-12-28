@@ -55,6 +55,12 @@ function resolveExport(file, exported, ctx) {
       }
     }
   }
+  const lazy = source.match(new RegExp(`export\\s+const\\s+${exported}\\s*=\\s*lazyScreen\\([\\s\\S]*?(?:require|import)\\(['"]([^'"]+)['"]\\)[\\s\\S]*?m\\.(\\w+)`));
+  if (lazy) {
+    const target = resolveFile(file, lazy[1], ctx.root);
+    const hit = target ? resolveExport(target, lazy[2], ctx) : null;
+    if (hit) return hit;
+  }
   const local = source.match(new RegExp(`export\\s+(?:const|function|class)\\s+${exported}\\b`));
   if (local) return file;
   for (const m of source.matchAll(/export\s*\{([^}]*)\}\s*;/g)) {

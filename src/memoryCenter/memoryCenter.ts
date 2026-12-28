@@ -6,6 +6,20 @@ export type MemorySource = 'about-you' | 'agent' | 'pin';
 
 export interface MemoryEntry { key: string; text: string; source: MemorySource; from: string; index?: number; agentId?: string; conversationId?: string | null }
 
+/** Why this item is or is not sent to the model. Plain words shown beside the fact. */
+export function memoryUseReason(input: {
+  source: MemorySource;
+  mode?: 'all' | 'relevant' | 'off';
+  rule?: 'always' | 'relevant' | 'paused';
+}): { included: boolean; reason: string } {
+  if (input.source !== 'about-you') return { included: true, reason: 'Used by its own chat scope: agent memories or pinned replies.' };
+  if (input.rule === 'paused') return { included: false, reason: 'Excluded: paused, so it is not sent to the model.' };
+  if (input.mode === 'off') return { included: false, reason: 'Excluded: memory use is turned off.' };
+  if (input.rule === 'always') return { included: true, reason: 'Included in every chat that can use memory, within the budget.' };
+  if (input.rule === 'relevant' || input.mode === 'relevant') return { included: true, reason: 'Included only when the request matches its words.' };
+  return { included: true, reason: 'Included within the memory budget.' };
+}
+
 export function memoryEntries({ memories, agents, pins }: {
   memories: string[];
   agents: Array<{ id: string; name: string; memories?: string[] }>;

@@ -7,10 +7,12 @@ import { TypeScriptCompilerHost } from './TypeScriptCompilerHost';
 import { HeadlessBrowserHost } from './HeadlessBrowserHost';
 import { AgentStatusBanner } from './AgentStatusBanner';
 import { ChannelsHost } from '../messaging/channels/ChannelsHost';
+import { QuickAskHost } from '../quick/QuickAskHost';
 
 /** Screen-independent hosts that run above the navigator: sandboxes, browsers, agent status and tool approval prompts. */
 export const RootHosts: React.FC = () => (
   <>
+    <QuickAskHost />
     <CodeSandboxHost />
     <PythonSandboxHost />
     <TypeScriptCompilerHost />

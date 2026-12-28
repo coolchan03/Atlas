@@ -2,7 +2,8 @@
 import { installNativeBoundary, requireRTL } from '../../harness/nativeBoundary';
 
 describe('work permit and document controls', () => {
-  beforeEach(() => { installNativeBoundary({ fs: true }); });
+  beforeEach(() => { installNativeBoundary({ fs: true }); delete (globalThis as { atlasHost?: unknown }).atlasHost; });
+  afterEach(() => { delete (globalThis as { atlasHost?: unknown }).atlasHost; });
 
   function seed() {
     const { useChatStore } = require('../../../src/stores/chatStore');
@@ -36,7 +37,8 @@ describe('work permit and document controls', () => {
     expect(screen.getByTestId('work-permit-panel')).toHaveTextContent(/Work permit/);
     expect(screen.getByTestId('work-permit-panel')).toHaveTextContent(/Already allowed: run_shell, write_file/);
     expect(screen.getByTestId('work-permit-panel')).toHaveTextContent(/Writable roots for this project: C:\/Projects\/Books/);
-    expect(screen.getByTestId('work-permit-panel')).toHaveTextContent(/Windows elevated actions: not allowed/);
+    // The permit never mentions Windows elevated actions on Android.
+    expect(screen.getByTestId('work-permit-panel')).not.toHaveTextContent(/Windows elevated actions/);
     expect(screen.getByTestId('pending-dryrun-p1')).toHaveTextContent(/Dry-run change preview/);
     expect(screen.getByTestId('pending-dryrun-p1')).toHaveTextContent(/\+ new line/);
     expect(screen.getByTestId('writable-root-0')).toHaveTextContent('C:/Projects/Books');
@@ -47,6 +49,16 @@ describe('work permit and document controls', () => {
     expect(screen.getByTestId('work-permit-release')).toHaveTextContent('Release stop');
     fireEvent.press(screen.getByTestId('work-permit-release'));
     expect(useToolKillSwitch.getState().engaged).toBe(false);
+  });
+
+  it('lists Windows elevated actions only on the Windows build', () => {
+    seed();
+    (globalThis as { atlasHost?: unknown }).atlasHost = {};
+    const { render } = requireRTL();
+    const React = require('react');
+    const { WorkPermitBar } = require('../../../src/workcenter/ApprovalsPanel');
+    const screen = render(React.createElement(WorkPermitBar));
+    expect(screen.getByTestId('work-permit-panel')).toHaveTextContent(/Windows elevated actions: not allowed/);
   });
 
   it('adds and removes project writable roots and runs one-click undo', async () => {

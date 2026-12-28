@@ -71,6 +71,7 @@ export const ShellyArt: React.FC<ShellyArtProps> = ({
     return () => fade.stop();
   }, [motionKey, prefs.motionEnabled, still, opacity]);
 
+  if (prefs.mascotMode === 'hidden') return null;
   return (
     <View
       accessible={!decorative}

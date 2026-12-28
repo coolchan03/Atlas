@@ -13,6 +13,7 @@ import { useCpa } from '../cpa/store';
 import { defaultChecks, runChecks, summarize, type Check, type CheckResult } from '../diagnostics/selfCheck';
 import { HealthPanel } from '../health/HealthScreen';
 import { WeeklySessionCard } from '../therapy/WeeklySessionCard';
+import { DiagnosticsPanel } from '../diagnostics/DiagnosticsPanel';
 import { formatBuildStampLines, getBuildStamp } from '../utils/buildStamp';
 
 const ICON = { pass: 'check-circle', fail: 'x-circle', skip: 'minus-circle' } as const;
@@ -48,6 +49,7 @@ export const SelfCheckScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
         </View>
         <Button title={running ? 'Checking…' : 'Run the checks'} onPress={run} disabled={running} testID="selfcheck-run" />
         <Button title="Open feature tests" variant="outline" onPress={() => navigation.navigate('QualityChecklist')} testID="selfcheck-feature-tests" />
+        <DiagnosticsPanel />
         {running && <ActivityIndicator color={colors.primary} />}
         {done && <Text style={[styles.summary, { color: colors.text }]} testID="selfcheck-summary">{summarize(results)}</Text>}
         {results.map((r) => (

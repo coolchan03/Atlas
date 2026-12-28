@@ -78,7 +78,7 @@ describe('Customize Home panel', () => {
     expect(view.getByTestId('home-review-banner')).toBeTruthy();
     fireEvent.press(view.getByTestId('home-review-open'));
     expect(onReview).toHaveBeenCalledTimes(1);
-    fireEvent.press(view.getByTestId('home-review-dismiss'));
+    fireEvent.press(view.getByTestId('home-review-dismiss-banner'));
     expect(view.queryByTestId('home-review-banner')).toBeNull();
   });
 });

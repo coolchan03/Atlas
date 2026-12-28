@@ -251,10 +251,11 @@ async function endScreenLease(chatId: string, cancelled: boolean): Promise<void>
 
 async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefined, chatId: string): Promise<ToolResult> {
   const exts = getToolExtensions();
-  const ext = exts.find(e => e.canHandle(tc.name));
+  const chatProjectId = tc.context?.projectId ?? useChatStore.getState().conversations.find(c => c.id === chatId)?.projectId;
+  tc.context = { ...tc.context, conversationId: chatId, taskId: screenTaskId(chatId), ...(chatProjectId ? { projectId: chatProjectId } : {}) }; // so a tool can tell which chat and task it runs in
+  const ext = exts.find(e => e.canHandle(tc.name, tc.context));
   const start = Date.now();
   if (tc.name.startsWith('screen_')) screenLeaseUsed.add(chatId);
-  tc.context = { ...tc.context, conversationId: chatId, taskId: screenTaskId(chatId) }; // so a tool can tell which chat and task it runs in
   // Authorization at the execution boundary: a built-in tool the model asks for that is not enabled for this chat is refused,
   // even if the model invented the call (the tool list sent to the model is only a hint, not the permission).
   const compactModel = (tc.context as { modelTier?: ModelTier } | undefined)?.modelTier === 'tiny'
@@ -613,9 +614,9 @@ const TIME_SENSITIVE_TOOL_IDS = ['create_calendar_event', 'read_calendar_events'
 function augmentSystemPromptForTools(
   messages: Message[],
   enabledToolIds: string[] = [],
-  options: { nativeToolCalling?: boolean; chatId?: string } = {},
+  options: { nativeToolCalling?: boolean; chatId?: string; projectId?: string } = {},
 ): Message[] {
-  const { nativeToolCalling = false, chatId } = options;
+  const { nativeToolCalling = false, chatId, projectId } = options;
   const sysIdx = messages.findIndex(m => m.role === 'system');
   if (sysIdx === -1) {
     logger.log(`[ToolLoop] augmentSystemPrompt: NO system message - date NOT injected (enabledToolIds=[${enabledToolIds.join(',')}])`);
@@ -631,7 +632,7 @@ function augmentSystemPromptForTools(
   const blockMcp = isSessionOnlyChat(chatId);
   const extHints = nativeToolCalling
     ? ''
-    : getToolExtensions().filter(e => !(blockMcp && e.id === 'mcp')).map(e => e.getSystemPromptHint()).filter(Boolean).join('');
+    : getToolExtensions().filter(e => !(blockMcp && e.id === 'mcp')).map(e => e.getSystemPromptHint({ conversationId: chatId, projectId })).filter(Boolean).join('');
   // Snapshot the current time ONCE so the system-prompt date and the exact-time note
   // can never disagree across a midnight/second rollover (both read the same snapshot).
   const parts = nowParts();
@@ -688,7 +689,7 @@ async function callLLMWithRetry(
       `willAugment=${tools.length > 0 || extCount > 0} liteRT=${isLiteRTActive()} useRemote=${useRemote} nativeToolCalling=${nativeToolCalling}`,
   );
   const augmentedMessages = (tools.length > 0 || extCount > 0)
-    ? augmentSystemPromptForTools(messages, ctx?.enabledToolIds, { nativeToolCalling, chatId: ctx?.conversationId ?? conversationId })
+    ? augmentSystemPromptForTools(messages, ctx?.enabledToolIds, { nativeToolCalling, chatId: ctx?.conversationId ?? conversationId, projectId: ctx?.projectId })
     : messages;
 
   if (isLiteRTActive() && conversationId) {
@@ -1141,7 +1142,7 @@ async function runToolLoopSteps(ctx: ToolLoopContext, preflight: AgentPreflight 
   const builtInSchemas = getToolsAsOpenAISchema(ctx.enabledToolIds);
   // Private and protected chats never see MCP tools, so their text cannot be sent to an outside tool server.
   const blockMcp = isSessionOnlyChat(ctx.conversationId);
-  const extSchemas = getToolExtensions().filter(e => !(blockMcp && e.id === 'mcp')).flatMap(e => e.getOpenAISchemas?.() ?? []);
+  const extSchemas = getToolExtensions().filter(e => !(blockMcp && e.id === 'mcp')).flatMap(e => e.getOpenAISchemas?.({ conversationId: ctx.conversationId, projectId: ctx.projectId }) ?? []);
 
   const effectiveSchemas = await selectEffectiveSchemas(ctx, builtInSchemas, extSchemas);
   ctx.onToolsRouted?.(effectiveSchemas.map((s: any) => s?.function?.name).filter(Boolean));

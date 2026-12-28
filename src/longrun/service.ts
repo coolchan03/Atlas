@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- long-run service keeps control bridge and driver together. */
 import { logIgnored } from '../utils/logIgnored';
 import { registerLongRunActions } from './serviceRefs';
 /**
@@ -137,9 +138,29 @@ async function drive(id: string): Promise<void> {
     readText: (u) => u.origin === 'file' ? documentService.textFromPicked(u.path, u.name.slice(u.name.lastIndexOf('/') + 1), FULL_DOC_READ_CHARS) : readUnitText(u.path, start.privateRun),
     onSource: async (u, source) => { await indexLongDocument({ jobId: id, unit: { id: u.id, name: u.name }, text: source, privateRun: start.privateRun }); },
     shouldStop,
+    takeSteering: () => {
+      const stored = useLongRuns.getState().jobs.find((j) => j.id === id);
+      const pending = stored?.steering ?? [];
+      if (!pending.length) return [];
+      latest = { ...latest, steering: [] };
+      put(latest);
+      return pending;
+    },
     budget: currentStepBudget(),
     // The engine knows nothing of the chat: `posted` is owned here, so a copy the engine carries is replaced by the real one.
-    save: (job) => { latest = syncChat({ ...job, posted: latest.posted, activity: job.status === 'running' ? latest.activity : undefined, activityLog: latest.activityLog }); put(latest); void syncLongRunLedger(latest); },
+    save: (job) => {
+      const stored = useLongRuns.getState().jobs.find((j) => j.id === id);
+      latest = syncChat({
+        ...job,
+        steering: stored?.steering ?? job.steering ?? [],
+        appliedSteering: [...new Set([...(job.appliedSteering ?? []), ...(latest.appliedSteering ?? [])])].slice(-20),
+        posted: latest.posted,
+        activity: job.status === 'running' ? latest.activity : undefined,
+        activityLog: latest.activityLog,
+      });
+      put(latest);
+      void syncLongRunLedger(latest);
+    },
   };
   try {
     const end = await runLongJob(start, deps);
@@ -367,6 +388,16 @@ export function movePendingLongRunUnit(id: string, unitId: string, direction: -1
   [pending[i], pending[next]] = [pending[next], pending[i]];
   let p = 0;
   put({ ...job, units: job.units.map((u) => job.results[u.id] ? u : pending[p++]) });
+}
+
+/** Queues a steering instruction for the next safe checkpoint between documents or closing passes. */
+export function steerLongRun(id: string, text: string): boolean {
+  const clean = text.trim().slice(0, 600);
+  if (!clean) return false;
+  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  if (!job || (job.status !== 'running' && job.status !== 'paused')) return false;
+  put({ ...job, steering: [...(job.steering ?? []), clean].slice(-10) });
+  return true;
 }
 
 /** Stops after the document being read; everything done so far is kept. */

@@ -51,14 +51,21 @@ async function persist(m: ONNXImageModel, files: ImageSupport[]) {
 export async function pickAndAttachImageSupport(
   model: ONNXImageModel,
   setBusy: (label: string, fraction: number) => void,
+  preset?: { uri: string; name?: string | null },
 ): Promise<ImageSupport | null> {
   if (Platform.OS !== 'android' || model.backend !== 'sdcpp') {
     throw new Error('Attach files to a directly imported SDXL/FLUX/Z-Image/Anima/Chroma model. Precompiled MNN/QNN models cannot load these add-ons.');
   }
   const module = NativeModules.LocalDreamModule;
-  const selection = await pick({ type: [types.allFiles], allowMultiSelection: false });
-  const chosen = selection?.[0];
-  if (!chosen) return null;
+  let chosen: { uri: string; name?: string | null };
+  if (preset) {
+    chosen = preset;
+  } else {
+    const selection = await pick({ type: [types.allFiles], allowMultiSelection: false });
+    const picked = selection?.[0];
+    if (!picked) return null;
+    chosen = picked;
+  }
   const name = (chosen.name || 'support.safetensors').replace(/^.*[/\\]/, '');
 
   if (!/\.(safetensors?|gguf|pth|pt|json)$/i.test(name)) throw new Error('Supported add-on formats: .safetensors, .gguf, .pth, .pt or .json');

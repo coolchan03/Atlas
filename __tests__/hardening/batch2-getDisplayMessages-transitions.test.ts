@@ -1,7 +1,7 @@
 /**
  * Batch 2 hardening — Core Chat / Text Generation
  *
- * Cases 6, 7, 8: the thinking -> streaming -> done display transitions.
+ * Cases 6, 7, 8: the waiting -> streaming -> done display transitions.
  *
  * Drives the REAL getDisplayMessages projection (src/screens/ChatScreen/types.ts) —
  * the single source of truth the chat screen renders from. No mocks: this is a pure
@@ -31,27 +31,24 @@ const baseStreaming: StreamingState = {
 describe('batch2 getDisplayMessages — thinking -> streaming -> done transitions', () => {
   const userMsg = createMessage({ role: 'user', content: 'What is the capital of France?' });
 
-  // Case 6: a "Thinking" bubble is shown before any token arrives.
-  it('case6: appends a thinking bubble (empty content, isThinking) before the first token', () => {
+  // Case 6: no empty assistant bubble is added before the first token; the compact status
+  // strip above the composer shows the wait (CHAT-02).
+  it('case6: appends no empty thinking bubble before the first token', () => {
     const out = getDisplayMessages([userMsg], {
       ...baseStreaming,
       isThinking: true,
       isStreamingForThisConversation: true,
     });
 
-    expect(out).toHaveLength(2);
-    const bubble = out[1] as any;
-    expect(bubble.id).toBe('thinking');
-    expect(bubble.isThinking).toBe(true);
-    expect(bubble.content).toBe(''); // no generated text yet
-    expect(bubble.isStreaming).toBeUndefined();
+    expect(out).toHaveLength(1);
+    expect(out.some(m => (m as any).id === 'thinking')).toBe(false);
     // the real user message is preserved and ordered first
     expect((out[0] as any).id).toBe(userMsg.id);
   });
 
-  // Case 7: the moment the first token arrives, the thinking bubble is replaced by a
-  // streaming bubble carrying the partial content.
-  it('case7: replaces thinking with a streaming bubble the moment content exists', () => {
+  // Case 7: the moment the first token arrives, a streaming bubble carrying the partial
+  // content appears in the list.
+  it('case7: shows a streaming bubble the moment content exists', () => {
     const out = getDisplayMessages([userMsg], {
       ...baseStreaming,
       isThinking: false,
@@ -133,12 +130,13 @@ describe('batch2 getDisplayMessages — thinking -> streaming -> done transition
   });
 
   // The full lifecycle in one sequence — the exact user-visible arc of a single turn.
-  it('cases 6->7->8: full thinking -> streaming -> done sequence for one turn', () => {
-    // 6. thinking
+  it('cases 6->7->8: full waiting -> streaming -> done sequence for one turn', () => {
+    // 6. waiting: status strip only, no synthetic bubble
     const thinking = getDisplayMessages([userMsg], {
       ...baseStreaming, isThinking: true, isStreamingForThisConversation: true,
     });
-    expect((thinking[1] as any).id).toBe('thinking');
+    expect(thinking).toHaveLength(1);
+    expect(thinking.some(m => (m as any).id === 'thinking')).toBe(false);
 
     // 7. first token -> streaming
     const streaming = getDisplayMessages([userMsg], {

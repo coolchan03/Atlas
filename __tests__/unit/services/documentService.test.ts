@@ -703,6 +703,15 @@ describe('DocumentService', () => {
       ).rejects.toThrow('Corrupted PDF');
     });
 
+    it('turns a password-protected PDF into a plain recovery message', async () => {
+      mockedPdfExtractor.extractText.mockRejectedValue(new Error('The PDF is encrypted and needs a password'));
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 2000, isFile: () => true } as any);
+
+      await expect(documentService.processDocumentFromPath('/locked.pdf'))
+        .rejects.toThrow('This PDF is locked. Remove its password or export an unlocked copy, then attach it again.');
+    });
+
     it('handles empty PDF (no text content)', async () => {
       mockedPdfExtractor.extractText.mockResolvedValue('');
       mockedPdfPageCount.mockResolvedValue(0);

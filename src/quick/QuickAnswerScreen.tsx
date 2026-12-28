@@ -15,9 +15,14 @@ import { useAppStore } from '../stores/appStore';
 import { useChatStore } from '../stores/chatStore';
 import { deeperStarter, liveQuickDeps, quickAnswer, citedSources, type QuickResult, type QuickDeps } from './quickAnswer';
 
-export const QuickAnswerScreen: React.FC<{ deps?: QuickDeps }> = ({ deps }) => {
+interface QuickAnswerProps {
+  deps?: QuickDeps;
+  /** Windows Quick Ask window: open the answer in the main chat window instead of navigating here. */
+  openInWorkspace?: (text: string) => void;
+}
+
+const QuickAnswerView: React.FC<QuickAnswerProps & { navigation?: any }> = ({ deps, openInWorkspace, navigation }) => {
   const styles = useThemedStyles(createStyles);
-  const navigation = useNavigation<any>();
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<QuickResult | null>(null);
@@ -29,11 +34,16 @@ export const QuickAnswerScreen: React.FC<{ deps?: QuickDeps }> = ({ deps }) => {
   };
 
   const deeper = () => {
+    if (openInWorkspace) {
+      if (!result) return;
+      openInWorkspace(`${deeperStarter(question)}\n\n${result.answer}`.trim());
+      return;
+    }
     const app = useAppStore.getState();
     const modelId = app.activeModelId ?? app.downloadedModels[0]?.id;
     if (!modelId) { Alert.alert('No model', 'Download or pick a text model first.'); return; }
     const id = useChatStore.getState().createConversation(modelId, question.trim().slice(0, 60));
-    navigation.navigate('Chat', { conversationId: id, starter: deeperStarter(question) });
+    navigation?.navigate('Chat', { conversationId: id, starter: deeperStarter(question) });
   };
 
   const sources = result ? citedSources(result.answer, result.sources) : [];
@@ -61,6 +71,16 @@ export const QuickAnswerScreen: React.FC<{ deps?: QuickDeps }> = ({ deps }) => {
     </SafeAreaView>
   );
 };
+
+const QuickAnswerWithNavigation: React.FC<QuickAnswerProps> = ({ deps }) => {
+  const navigation = useNavigation<any>();
+  return <QuickAnswerView deps={deps} navigation={navigation} />;
+};
+
+/** Quick answer screen, or the compact Quick Ask window when openInWorkspace is supplied. */
+export const QuickAnswerScreen: React.FC<QuickAnswerProps> = (props) => (
+  props.openInWorkspace ? <QuickAnswerView {...props} /> : <QuickAnswerWithNavigation deps={props.deps} />
+);
 
 const createStyles = (colors: ThemeColors) => ({
   fill: { flex: 1, backgroundColor: colors.background },

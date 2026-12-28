@@ -408,23 +408,26 @@ export async function importLocalModel(opts: ImportLocalModelOpts): Promise<Down
   const resolvedMmProjSource = mmProjSourceUri ? resolveUri(mmProjSourceUri) : undefined;
 
   const destPath = `${modelsDir}/${fileName}`;
+  const tempPath = `${destPath}.importing`;
+  const mmProjDestPath = mmProjFileName ? `${modelsDir}/${mmProjFileName}` : '';
+  const mmProjTempPath = mmProjDestPath ? `${mmProjDestPath}.importing` : '';
   // Importing a file is an explicit request, so it REPLACES whatever is already under that name: an earlier copy that is still
   // in the models folder, and/or an entry in the saved list that My Models no longer shows. Refusing ("already in your models
   // list") left people unable to import a model they had removed, and keeping a same-size leftover left a damaged copy in
   // place (the same size does not mean the same bytes). The entry is keyed by file name, so it is replaced, never duplicated.
   const alreadyCopied = resolvedSource === destPath; // picked from the models folder itself: nothing to copy
-  if (!alreadyCopied && await RNFS.exists(destPath)) await RNFS.unlink(destPath);
-  if (mmProjFileName && resolvedMmProjSource !== `${modelsDir}/${mmProjFileName}` && await RNFS.exists(`${modelsDir}/${mmProjFileName}`)) {
-    await RNFS.unlink(`${modelsDir}/${mmProjFileName}`);
-  }
 
   // Copy main model: progress 0→0.5 when mmproj present, 0→1 otherwise
   const mainProgressScale = mmProjFileName ? 0.5 : 1;
   if (!alreadyCopied) {
-    await copyFileWithProgress(resolvedSource, destPath, {
+    // Copy beside the old file first and replace it only after the copy finished: a failed copy
+    // (disk full, drive removed) leaves the existing file untouched.
+    await copyFileWithProgress(resolvedSource, tempPath, {
       knownTotalBytes: sourceSize ?? null,
       onProgress: onProgress ? (fraction: number) => onProgress({ fraction: fraction * mainProgressScale, fileName }) : undefined,
     });
+    if (await RNFS.exists(destPath)) await RNFS.unlink(destPath);
+    await RNFS.moveFile(tempPath, destPath);
   }
 
   // Other shards of a multi-shard GGUF: copied beside the first one, so the whole set loads from the first shard's path.
@@ -461,13 +464,16 @@ export async function importLocalModel(opts: ImportLocalModelOpts): Promise<Down
 
   // Copy mmproj and link it to the model: progress 0.5→1
   if (mmProjFileName && resolvedMmProjSource) {
-    const mmProjDestPath = `${modelsDir}/${mmProjFileName}`;
-    await copyFileWithProgress(resolvedMmProjSource, mmProjDestPath, {
-      knownTotalBytes: mmProjSourceSize ?? null,
-      onProgress: onProgress
-        ? (fraction: number) => onProgress({ fraction: 0.5 + fraction * 0.5, fileName: mmProjFileName })
-        : undefined,
-    });
+    if (resolvedMmProjSource !== mmProjDestPath) {
+      await copyFileWithProgress(resolvedMmProjSource, mmProjTempPath, {
+        knownTotalBytes: mmProjSourceSize ?? null,
+        onProgress: onProgress
+          ? (fraction: number) => onProgress({ fraction: 0.5 + fraction * 0.5, fileName: mmProjFileName })
+          : undefined,
+      });
+      if (await RNFS.exists(mmProjDestPath)) await RNFS.unlink(mmProjDestPath);
+      await RNFS.moveFile(mmProjTempPath, mmProjDestPath);
+    }
     const mmProjStat = await RNFS.stat(mmProjDestPath);
     llamaModel.mmProjPath = mmProjDestPath;
     llamaModel.mmProjFileName = mmProjFileName;

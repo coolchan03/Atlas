@@ -99,10 +99,11 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     color: colors.textMuted,
   },
   emptyState: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center' as const,
     alignItems: 'center' as const,
     paddingHorizontal: SPACING.xxl + SPACING.sm,
+    paddingVertical: SPACING.xl,
   },
   emptyIcon: {
     width: 72,

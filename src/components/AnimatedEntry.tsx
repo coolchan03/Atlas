@@ -7,6 +7,8 @@ import Animated, {
   withDelay,
 } from 'react-native-reanimated';
 import { useMotionReduced } from '../design/motion';
+import { motionDurationFor } from '../theme/polish';
+import { useAppStore } from '../stores/appStore';
 import { type ViewStyle } from 'react-native';
 
 export interface AnimatedEntryProps {
@@ -33,12 +35,14 @@ export function AnimatedEntry({
   trigger,
   children,
 }: AnimatedEntryProps) {
-  const reducedMotion = useMotionReduced();
+  const motionPref = useAppStore((s) => s.settings?.appearance?.motion);
+  const systemReduced = useMotionReduced();
   const opacity = useSharedValue((from as any).opacity ?? 1);
   const translateY = useSharedValue((from as any).translateY ?? 0);
 
   const computedDelay = delay ?? index * staggerMs;
-  const duration = transition?.duration ?? 300;
+  const duration = motionDurationFor(motionPref, systemReduced, transition?.duration ?? 300);
+  const reducedMotion = duration <= 0;
   const latest = useLatest({ reducedMotion, index, maxItems, from, animate, computedDelay, duration });
 
   // Runs on mount and whenever `trigger` changes. The latest values are read through a ref, so a new props object each render does not restart it.

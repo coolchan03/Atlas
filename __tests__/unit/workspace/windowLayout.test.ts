@@ -56,7 +56,7 @@ describe('window geometry (H02)', () => {
     expect(fitSplit.beside).toBe(1100 - 240 - 320);
     expect(fitSplit.main).toBe(320);
 
-    expect(clampInspectorWidth(Number.NaN)).toBe(340);
+    expect(clampInspectorWidth(Number.NaN)).toBe(300);
     expect(clampInspectorWidth(10)).toBe(280);
     expect(clampInspectorWidth(9000)).toBe(560);
     expect(clampSplitWidth(Number.NaN)).toBe(520);

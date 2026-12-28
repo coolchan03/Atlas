@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
+import { keepPress } from '../utils/pressGuard';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useShortcutsListOpen } from './commandPaletteOpen';
 import { SCREEN_SHORTCUTS, SHORTCUT_LABELS, SHORTCUTS, describeCombo } from './keyboardShortcuts';
@@ -25,7 +26,7 @@ export const ShortcutsList: React.FC = () => {
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
       <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={close} testID="shortcuts-backdrop">
-        <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => undefined} testID="shortcuts-list">
+        <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={keepPress} testID="shortcuts-list">
           <Text style={[styles.title, { color: colors.text }]}>Keyboard shortcuts</Text>
           <ScrollView>
             <Text style={[styles.heading, { color: colors.textMuted }]}>Anywhere in the app</Text>

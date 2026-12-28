@@ -2,7 +2,7 @@ import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-params -- The confirmation helper takes its parts as separate arguments. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { useInWideFrame } from '../components/WideFrameContext';
-import { ActivityIndicator, Alert, Clipboard, Linking, Modal, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Clipboard, Modal, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SpeedRankingCard } from '../components/models/SpeedRanking';
 import { BackgroundModelCard } from '../components/models/BackgroundModel';
@@ -28,6 +28,9 @@ import type { DownloadedModel, ONNXImageModel } from '../types';
 import { useSpeedStats } from '../atlasTools/speed';
 import { scrim } from '../design/hues';
 import { FONT_SIZE, SPACING } from '../constants';
+import { ModelSourcePanel } from '../components/models/ModelSourcePanel';
+import { dependencySource } from '../models/browserDownload';
+import type { PickedFile } from '../models/useBrowserImport';
 
 /** Everything downloaded, in one place: delete, move to the SD card, add a vision file, import. */
 export const MyModelsScreen: React.FC = () => {
@@ -242,24 +245,45 @@ export const MyModelsScreen: React.FC = () => {
                 <Text style={[styles.smallWarningText, { color: colors.error }]}>
                   Missing components. Download and attach these to {m.name}:
                 </Text>
-                {getMissingImageSupportGuides(m).map(guide => (
-                  <View key={guide.kind} style={styles.guideItem}>
-                    <Text style={[styles.smallText, { color: colors.text }]}>
-                      {guide.label}{guide.fileName ? ` ? ${  guide.fileName}` : ''}
-                    </Text>
-                    {guide.downloadUrl && (
-                      <TouchableOpacity
-                        accessibilityRole="link"
-                        onPress={() => Linking.openURL(guide.downloadUrl!).catch((err: unknown) =>
-                          setAlertState(showAlert('Could not open download', String(err))))}
-                        style={styles.linkButton}>
-                        <Text style={[styles.smallText, { color: colors.primary }]}>
-                          Open official file on Hugging Face
+                {getMissingImageSupportGuides(m).map(guide => {
+                  const source = dependencySource({
+                    label: guide.label,
+                    fileName: guide.fileName,
+                    downloadUrl: guide.downloadUrl,
+                    role: guide.kind === 'vae' ? 'decoder' : 'encoder',
+                  });
+                  if (!source) {
+                    return (
+                      <View key={guide.kind} style={styles.guideItem}>
+                        <Text style={[styles.smallText, { color: colors.text }]}>
+                          {guide.label}{guide.fileName ? ` · ${guide.fileName}` : ''}
                         </Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                ))}
+                        <Text style={[styles.smallText, { color: colors.textMuted }]}>
+                          No public source link is known. Get the file from the publisher page.
+                        </Text>
+                      </View>
+                    );
+                  }
+                  return (
+                    <View key={guide.kind} style={styles.guideItem}>
+                      <Text style={[styles.smallText, { color: colors.text }]}>{guide.label}</Text>
+                      <ModelSourcePanel
+                        source={source}
+                        testID={`missing-support-${guide.kind}`}
+                        compact
+                        attach={async (file: PickedFile) => {
+                          const attached = await pickAndAttachImageSupport(
+                            m,
+                            (label, fraction) => setBusy({ id: m.id, label, fraction }),
+                            { uri: file.uri, name: file.name },
+                          );
+                          if (!attached) throw new Error('The support file was not attached.');
+                          return `${attached.name} checked and attached to ${m.name}.`;
+                        }}
+                      />
+                    </View>
+                  );
+                })}
                 <Text style={[styles.smallTop, { color: colors.textMuted }]}>
                   After downloading, tap Attach LoRA / support file below. These are not chat models or style LoRAs.
                 </Text>
@@ -385,7 +409,6 @@ const styles = StyleSheet.create({
   blockTop: { marginTop: SPACING.sm },
   smallWarningText: { fontSize: FONT_SIZE.small, fontWeight: '400' },
   guideItem: { marginTop: 7 },
-  linkButton: { minHeight: 48, justifyContent: 'center' },
   smallTop: { fontSize: FONT_SIZE.small, marginTop: 5 },
   hintText: { fontSize: FONT_SIZE.small, marginTop: 6 },
   actionLabelSmall: { marginLeft: 6, fontSize: FONT_SIZE.small },

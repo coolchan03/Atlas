@@ -274,6 +274,10 @@ class DocumentService {
       return text;
     } catch (error: any) {
       logger.error(`[DocumentService] Error reading content:`, error?.message || error);
+      // A locked PDF is not a damaged file: say how to recover instead of showing the native error.
+      if (isPdf && /password|encrypted|locked|decrypt/i.test(String(error?.message || error || ''))) {
+        throw new Error('This PDF is locked. Remove its password or export an unlocked copy, then attach it again.');
+      }
       throw error;
     }
   }

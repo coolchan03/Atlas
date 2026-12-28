@@ -18,7 +18,7 @@ import { useAgentStore } from '../stores/agentStore';
 import { usePins } from '../pins/store';
 import { useAutoMemory } from '../stores/autoMemory';
 import { useProjectStore } from '../stores/projectStore';
-import { ACCESS_RULES, memoryEntries, projectKnowledgeRows, searchMemory, type MemoryEntry } from './memoryCenter';
+import { ACCESS_RULES, memoryEntries, memoryUseReason, projectKnowledgeRows, searchMemory, type MemoryEntry } from './memoryCenter';
 
 const IconAction: React.FC<{ icon: string; label: string; testID: string; onPress: () => void }> = ({ icon, label, testID, onPress }) => {
   const { colors } = useTheme();
@@ -33,6 +33,8 @@ export const MemoryCenterScreen: React.FC = () => {
   const { colors, shape } = useTheme();
   const navigation = useNavigation<any>();
   const memories = useAboutMe((s) => s.memories);
+  const rules = useAboutMe((s) => s.memoryRules);
+  const mode = useAboutMe((s) => s.memoryMode);
   const agents = useAgentStore((s) => s.agents);
   const pins = usePins((s) => s.pins);
   const pending = useAutoMemory((s) => s.pending);
@@ -51,7 +53,8 @@ export const MemoryCenterScreen: React.FC = () => {
   const actions = (e: MemoryEntry) => {
     if (e.source === 'about-you' && e.index !== undefined) {
       const index = e.index;
-      return <><IconAction icon="edit-2" label="Correct" testID={`memory-edit-${e.key}`} onPress={() => setEditing({ index, text: e.text })} /><IconAction icon="trash-2" label="Forget" testID={`memory-forget-${e.key}`} onPress={() => remove(e)} /></>;
+      const paused = rules[e.text] === 'paused';
+      return <><IconAction icon={paused ? 'play' : 'pause'} label={paused ? 'Include again' : 'Exclude'} testID={`memory-pause-${e.key}`} onPress={() => useAboutMe.getState().setMemoryRule(e.text, paused ? undefined : 'paused')} /><IconAction icon="edit-2" label="Correct" testID={`memory-edit-${e.key}`} onPress={() => setEditing({ index, text: e.text })} /><IconAction icon="trash-2" label="Forget" testID={`memory-forget-${e.key}`} onPress={() => remove(e)} /></>;
     }
     if (e.source === 'pin') {
       return <>{e.conversationId ? <IconAction icon="message-square" label="Open the chat" testID={`memory-open-${e.key}`} onPress={() => go('Chat', { conversationId: e.conversationId })} /> : null}<IconAction icon="trash-2" label="Unpin" testID={`memory-forget-${e.key}`} onPress={() => remove(e)} /></>;
@@ -103,6 +106,7 @@ export const MemoryCenterScreen: React.FC = () => {
                 <View style={styles.flex}>
                   <Text style={[styles.body, { color: colors.text }]}>{e.text}</Text>
                   <Text style={[styles.meta, { color: colors.textMuted }]}>{e.from}</Text>
+                  <Text testID={`memory-reason-${e.key}`} style={[styles.meta, { color: colors.textSecondary }]}>{`Source: ${e.source === 'about-you' ? 'Saved memory' : e.source === 'agent' ? 'Agent memory' : 'Pinned reply'} · Scope: ${e.source === 'about-you' ? 'regular & project chats' : e.source === 'agent' ? 'this agent\'s chats' : 'chats with pins'} · ${memoryUseReason({ source: e.source, mode, rule: rules[e.text] }).reason}`}</Text>
                 </View>
                 {actions(e)}
               </View>

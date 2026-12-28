@@ -583,7 +583,7 @@ describe('ModelPickerSheet', () => {
           onSelectImageModel={onSelectImageModel}
         />
       );
-      fireEvent.press(getByTestId('model-item'));
+      fireEvent.press(getByTestId('image-model-item'));
       expect(onSelectImageModel).toHaveBeenCalledWith(imgModel);
     });
 
@@ -628,7 +628,7 @@ describe('ModelPickerSheet', () => {
           onSelectImageModel={onSelectImageModel}
         />
       );
-      expect(getByTestId('model-item').props.accessibilityState?.disabled).toBe(true);
+      expect(getByTestId('image-model-item').props.accessibilityState?.disabled).toBe(true);
     });
   });
 

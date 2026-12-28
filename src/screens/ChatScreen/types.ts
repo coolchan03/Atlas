@@ -24,24 +24,10 @@ export function getDisplayMessages(
   allMessages: Message[],
   streaming: StreamingState,
 ): (Message | ChatMessageItem)[] {
-  const { isThinking, streamingMessage, streamingReasoningContent, isStreamingForThisConversation } = streaming;
-  // Model still loading for the in-progress reply: show it in the bubble so the
-  // wait is explained ("Loading <model>…") instead of bare dots.
-  if (streaming.isModelLoading && streaming.isGeneratingForThisConversation && !streamingMessage) {
-    return [
-      ...allMessages,
-      { id: 'thinking', role: 'assistant' as const, content: streaming.loadingModelName ? `Loading ${streaming.loadingModelName}…` : 'Loading model…', timestamp: Date.now(), isThinking: true },
-    ];
-  }
-  if (isThinking && isStreamingForThisConversation) {
-    if (_lastDisplayBranch !== 'thinking') {
-      _lastDisplayBranch = 'thinking';
-    }
-    return [
-      ...allMessages,
-      { id: 'thinking', role: 'assistant' as const, content: '', timestamp: Date.now(), isThinking: true },
-    ];
-  }
+  const { streamingMessage, streamingReasoningContent, isStreamingForThisConversation } = streaming;
+  // Waiting states (loading the model, thinking, prompt reading) are shown in the compact
+  // status strip above the composer. Never append an empty assistant bubble to the list:
+  // the reply appears in its place when the first token (or reasoning) arrives.
   if ((streamingMessage || streamingReasoningContent) && isStreamingForThisConversation) {
     if (_lastDisplayBranch !== 'streaming') {
       _lastDisplayBranch = 'streaming';

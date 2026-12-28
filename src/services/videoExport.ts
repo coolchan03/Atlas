@@ -61,7 +61,9 @@ export async function exportSlidesVideo(
     if (cancelled) throw new VideoExportCancelled();
     onProgress({ fraction: 0.2, stage: 'audio' });
     try {
-      return await Native.exportSlides(JSON.stringify(specs), title) as SavedVideo;
+      const saved = await Native.exportSlides(JSON.stringify(specs), title) as SavedVideo;
+      if (cancelled) throw new VideoExportCancelled();
+      return saved;
     } catch (e: any) {
       if (cancelled || e?.code === 'CANCELLED') throw new VideoExportCancelled();
       throw e;

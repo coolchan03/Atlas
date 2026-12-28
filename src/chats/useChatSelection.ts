@@ -3,6 +3,7 @@ import { useChatStore } from '../stores/chatStore';
 import { useProjectStore } from '../stores/projectStore';
 import { showAlert, hideAlert, type AlertState } from '../utils/alertState';
 import { applyBulkChatAction, bulkChatIds, type BulkChatAction } from './bulkChats';
+import { offerBulkUndo, snapshotBulkChange } from './undoBulkChats';
 
 /**
  * Select mode for the chats list: which chats and project folders are picked, and the bulk actions on them. Selection
@@ -31,8 +32,11 @@ export function useChatSelection(
     const projects = [...pickedProjects];
     if (!ids.length && !projects.length) return;
     const run = () => {
+      const snapshot = action === 'delete' ? null
+        : snapshotBulkChange(action, ids, useChatStore.getState().conversations);
       applyBulkChatAction({ action, ids }, api);
       if (action === 'delete') for (const projectId of projects) useProjectStore.getState().deleteProject(projectId);
+      else if (snapshot) offerBulkUndo(snapshot);
       stopSelecting();
     };
     if (action === 'delete') {

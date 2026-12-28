@@ -65,7 +65,7 @@ const ImageTabContent: React.FC<ImageTabProps> = ({ downloadedImageModels, activ
         return (
           <ModelRow
             key={model.id}
-            testID="model-item"
+            testID="image-model-item"
             name={model.name}
             size={hardwareService.formatBytes(model.size)}
             quant={model.style || 'Image'}

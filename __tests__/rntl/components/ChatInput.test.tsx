@@ -205,10 +205,22 @@ describe('ChatInput', () => {
       expect(getByTestId('chat-input')).toBeTruthy();
     });
 
-    it('renders text input with default placeholder', () => {
+    it('renders text input with the short default placeholder', () => {
       const { getByPlaceholderText } = render(<ChatInput {...defaultProps} />);
 
-      expect(getByPlaceholderText('Message')).toBeTruthy();
+      expect(getByPlaceholderText('Message…')).toBeTruthy();
+    });
+
+    it('grows from one line and stops at the scrollable maximum', () => {
+      const { getByTestId } = render(<ChatInput {...defaultProps} />);
+      const input = getByTestId('chat-input');
+      const heightOf = () => Object.assign({}, ...[input.props.style].flat(3).filter(Boolean)).minHeight;
+      expect(heightOf()).toBe(36);
+      fireEvent(input, 'contentSizeChange', { nativeEvent: { contentSize: { width: 200, height: 94 } } });
+      expect(heightOf()).toBe(94);
+      fireEvent(input, 'contentSizeChange', { nativeEvent: { contentSize: { width: 200, height: 600 } } });
+      expect(heightOf()).toBe(150);
+      expect(input.props.scrollEnabled).toBe(true);
     });
 
     it('updates input value on text change', () => {
@@ -2012,6 +2024,47 @@ describe('ChatInput', () => {
       act(() => { useQuoteDraft.getState().set('> The rate is 5%.\n\n'); });
       expect(getByTestId('chat-input').props.value).toBe('Why?\n\n> The rate is 5%.\n\n');
       expect(useQuoteDraft.getState().text).toBe('');
+    });
+  });
+  describe('optional send undo window', () => {
+    it('waits before dispatch and restores the draft when Undo is pressed', () => {
+      jest.useFakeTimers();
+      try {
+        const onSend = jest.fn();
+        const { getByTestId, queryByTestId } = render(
+          <ChatInput {...defaultProps} conversationId="chat-undo" sendUndoWindowMs={4000} onSend={onSend} />
+        );
+        fireEvent.changeText(getByTestId('chat-input'), 'Draft to keep');
+        fireEvent.press(getByTestId('send-button'));
+        expect(onSend).not.toHaveBeenCalled();
+        expect(getByTestId('chat-input').props.value).toBe('');
+        expect(getByTestId('send-undo-bar')).toBeTruthy();
+        fireEvent.press(getByTestId('send-undo-button'));
+        expect(getByTestId('chat-input').props.value).toBe('Draft to keep');
+        expect(useChatDrafts.getState().drafts['chat-undo']).toBe('Draft to keep');
+        expect(queryByTestId('send-undo-bar')).toBeNull();
+        act(() => { jest.advanceTimersByTime(5000); });
+        expect(onSend).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('dispatches the waiting message when the undo window ends', () => {
+      jest.useFakeTimers();
+      try {
+        const onSend = jest.fn();
+        const { getByTestId } = render(
+          <ChatInput {...defaultProps} conversationId="chat-wait" sendUndoWindowMs={4000} onSend={onSend} />
+        );
+        fireEvent.changeText(getByTestId('chat-input'), 'Send after four seconds');
+        fireEvent.press(getByTestId('send-button'));
+        act(() => { jest.advanceTimersByTime(4000); });
+        expect(onSend).toHaveBeenCalledWith('Send after four seconds', undefined, 'auto');
+        expect(useChatDrafts.getState().drafts['chat-wait']).toBeUndefined();
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
   describe('a picture handed over by Look up', () => {

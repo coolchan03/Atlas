@@ -5,6 +5,10 @@
  * "slides" layout puts each heading on a new landscape page.
  */
 
+import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import * as fontkit from '@pdf-lib/fontkit';
+import { assertTextSupported, type PdfFontSet } from './pdfFonts';
+
 export type PdfLayout = 'document' | 'slides';
 export type PdfBlock =
   | { kind: 'title' | 'h1' | 'h2' | 'h3' | 'para' | 'bullet'; text: string }
@@ -141,6 +145,133 @@ export function buildPdf(blocks: PdfBlock[], title: string, layout: PdfLayout = 
   }
   out += `trailer\n<< /Size ${count} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return out;
+}
+
+function embeddedText(text: string): string {
+  return String(text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ').replace(/[ \t]+/g, ' ').trim();
+}
+
+function wrapMeasured(text: string, size: number, maxWidth: number, measure: (s: string) => number): string[] {
+  const out: string[] = [];
+  for (const raw of embeddedText(text).split(/\n+/)) {
+    const words = raw.split(/\s+/).filter(Boolean);
+    let line = '';
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && measure(next) > maxWidth) { out.push(line); line = word; } else line = next;
+      while (measure(line) > maxWidth && line.length > 1) {
+        let cut = line.length - 1;
+        while (cut > 1 && measure(line.slice(0, cut)) > maxWidth) cut -= 1;
+        out.push(line.slice(0, cut).trimEnd());
+        line = line.slice(cut).trimStart();
+      }
+    }
+    if (line || words.length === 0) out.push(line);
+  }
+  return out.filter(Boolean);
+}
+
+export interface EmbeddedPdfResult {
+  bytes: Uint8Array;
+  pageCount: number;
+  pageWidth: number;
+  pageHeight: number;
+  usedText: string[];
+}
+
+/**
+ * Builds the same flow layout with real embedded PT Serif faces. Measurement and drawing use the same font
+ * objects, so wrap positions match actual glyph widths. Unsupported text fails with the affected snippet.
+ */
+export async function buildEmbeddedPdfBytes(
+  blocks: PdfBlock[], title: string, layout: PdfLayout = 'document', fonts: PdfFontSet,
+): Promise<EmbeddedPdfResult> {
+  const boldBlocks = blocks.filter((b): b is Extract<PdfBlock, { kind: 'title' | 'h1' | 'h2' | 'h3' | 'para' | 'bullet' }> => b.kind === 'title' || b.kind === 'h1' || b.kind === 'h2' || b.kind === 'h3');
+  const regularBlocks = blocks.filter((b): b is Extract<PdfBlock, { kind: 'title' | 'h1' | 'h2' | 'h3' | 'para' | 'bullet' }> => b.kind === 'para' || b.kind === 'bullet');
+  const tableBlocks = blocks.filter((b): b is Extract<PdfBlock, { kind: 'table' }> => b.kind === 'table');
+  const usedText: string[] = [];
+  const check = (text: string, face: 'regular' | 'bold'): void => {
+    const clean = embeddedText(text);
+    if (!clean) return;
+    assertTextSupported(clean, face === 'bold' ? fonts.bold : fonts.regular, face);
+    usedText.push(clean);
+  };
+  assertTextSupported(embeddedText(title || 'Atlantis document'), fonts.bold, 'bold');
+  boldBlocks.forEach((b) => check(b.text, 'bold'));
+  regularBlocks.forEach((b) => check(b.text, 'regular'));
+  tableBlocks.forEach((b) => b.rows.forEach((row, rowIndex) => row.forEach((cell) => check(cell, rowIndex === 0 ? 'bold' : 'regular'))));
+
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const embedded: Record<'regular' | 'bold', PDFFont> = {
+    regular: await doc.embedFont(fonts.regular, { subset: true }),
+    bold: await doc.embedFont(fonts.bold, { subset: true }),
+  };
+  const size = SIZES[layout];
+  const width = size.width - size.margin * 2;
+  let page: PDFPage = doc.addPage([size.width, size.height]);
+  let y = size.height - size.margin;
+  let hasContent = false;
+  let pageCount = 1;
+  const newPage = (): void => {
+    page = doc.addPage([size.width, size.height]);
+    pageCount += 1;
+    y = size.height - size.margin;
+    hasContent = false;
+  };
+  const ensure = (need: number): void => { if (y - need < size.margin) newPage(); };
+  const drawText = (text: string, fontSize: number, bold: boolean, indent = 0): void => {
+    const font = bold ? embedded.bold : embedded.regular;
+    const measure = (value: string): number => font.widthOfTextAtSize(value, fontSize);
+    for (const line of wrapMeasured(text, fontSize, width - indent, measure)) {
+      ensure(fontSize * LINE);
+      y -= fontSize * LINE;
+      page.drawText(line, { x: size.margin + indent, y, size: fontSize, font, color: rgb(0, 0, 0) });
+      hasContent = true;
+    }
+  };
+  const drawTable = (rows: string[][]): void => {
+    const cols = Math.max(1, ...rows.map((row) => row.length));
+    const colWidth = width / cols;
+    const fontSize = 10;
+    const regularMeasure = (value: string): number => embedded.regular.widthOfTextAtSize(value, fontSize);
+    const boldMeasure = (value: string): number => embedded.bold.widthOfTextAtSize(value, fontSize);
+    rows.forEach((row, rowIndex) => {
+      const cells = Array.from({ length: cols }, (_, i) => row[i] ?? '');
+      const wrapped = cells.map((cell) => wrapMeasured(cell, fontSize, colWidth - 8, rowIndex === 0 ? boldMeasure : regularMeasure));
+      const rowHeight = Math.max(1, ...wrapped.map((lines) => lines.length)) * fontSize * LINE + 8;
+      ensure(rowHeight);
+      const top = y;
+      const font = rowIndex === 0 ? embedded.bold : embedded.regular;
+      cells.forEach((_, i) => {
+        const x = size.margin + i * colWidth;
+        page.drawRectangle({ x, y: top - rowHeight, width: colWidth, height: rowHeight, borderColor: rgb(0, 0, 0), borderWidth: 0.5 });
+        wrapped[i].forEach((line, j) => {
+          const lineY = top - 4 - (j + 1) * fontSize * LINE + fontSize * 0.2;
+          page.drawText(line, { x: x + 4, y: lineY, size: fontSize, font, color: rgb(0, 0, 0) });
+        });
+      });
+      y = top - rowHeight;
+      hasContent = true;
+    });
+    y -= 8;
+  };
+  for (const block of blocks) {
+    if (block.kind === 'page') { if (hasContent) newPage(); continue; }
+    if (block.kind === 'table') { drawTable(block.rows); continue; }
+    if (layout === 'slides' && (block.kind === 'title' || block.kind === 'h1' || block.kind === 'h2') && hasContent) newPage();
+    const fontSize = SIZE_OF[block.kind];
+    const bold = block.kind !== 'para' && block.kind !== 'bullet';
+    if (block.kind === 'bullet') drawText(`- ${block.text}`, fontSize, false, 12);
+    else drawText(block.text, fontSize, bold);
+    y -= block.kind === 'para' || block.kind === 'bullet' ? 4 : 8;
+  }
+  doc.setTitle(embeddedText(title) || 'Atlantis document');
+  doc.setProducer('Atlantis embedded PDF writer');
+  doc.setCreator('Atlantis');
+  doc.setLanguage('en');
+  const bytes = await doc.save();
+  return { bytes, pageCount, pageWidth: size.width, pageHeight: size.height, usedText };
 }
 
 /** Markdown the chat writes into blocks: #, ##, ###, bullets, pipe tables, --- for a page break, and paragraphs between blank lines. */

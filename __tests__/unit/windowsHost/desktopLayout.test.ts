@@ -1,5 +1,5 @@
 import { clampSidebar, migrateDesktopLayout, SIDEBAR_MAX, SIDEBAR_MIN } from '../../../src/windowsHost/desktopLayout';
-import { addTab, MAX_TABS, migrateTabs, moveTab, removeTab, rememberClosed, MAX_CLOSED, routeForTab, stepTab, tabForRoute, tabKey, type WorkspaceTab } from '../../../src/windowsHost/workspaceTabs';
+import { addTab, canReopenTab, MAX_TABS, migrateTabs, moveTab, removeTab, rememberClosed, MAX_CLOSED, routeForTab, stepTab, tabForRoute, tabKey, type WorkspaceTab } from '../../../src/windowsHost/workspaceTabs';
 import { BUILT_IN_LAYOUTS, cleanLayoutName, clampInspector, findLayout, MAX_LAYOUTS, withLayout, withoutLayout } from '../../../src/windowsHost/savedLayouts';
 import { fitInspector } from '../../../src/navigation/WideNavLayout';
 import { menuPosition } from '../../../src/windowsHost/ContextMenu';
@@ -36,6 +36,22 @@ describe('Windows layout rules', () => {
     expect(keys(moveTab(tabs, 'chat:a', 5))).toEqual(['chat:b', 'chat:c', 'chat:a']);
     expect(stepTab(tabs, 'chat:c', 1)?.id).toBe('a');
     expect(stepTab(tabs, 'chat:a', -1)?.id).toBe('c');
+  });
+
+  it('reopens a closed tab only when its chat still exists and is not private or protected', () => {
+    const chats = [
+      { id: 'open', isPrivate: false },
+      { id: 'secret', isPrivate: true },
+      { id: 'pinned', pinVerifier: 'hash' },
+      { id: 'blob', protectedBlob: 'data' },
+    ];
+    expect(canReopenTab(chat('open'), chats)).toBe(true);
+    expect(canReopenTab(chat('secret'), chats)).toBe(false);
+    expect(canReopenTab(chat('pinned'), chats)).toBe(false);
+    expect(canReopenTab(chat('blob'), chats)).toBe(false);
+    expect(canReopenTab(chat('deleted'), chats)).toBe(false);
+    expect(canReopenTab(chat('new'), chats)).toBe(true);
+    expect(canReopenTab({ kind: 'artifact', id: 'a1' }, chats)).toBe(true);
   });
 
   it('turns chats, artifacts and project documents into tabs and back', () => {

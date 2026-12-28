@@ -45,6 +45,20 @@ describe('videoExport', () => {
     expect(nativeCancel).toHaveBeenCalled();
   });
 
+  it('rejects a late successful encode callback after the person cancelled', async () => {
+    let finishEncode: ((value: { uri: string; name: string }) => void) | null = null;
+    exportSlides.mockImplementation(() => new Promise((resolve) => { finishEncode = resolve; }));
+    const svc = require('../../../src/services/videoExport');
+    const pending = svc.exportSlidesVideo('T', slides, jest.fn());
+    for (let attempt = 0; attempt < 100 && !finishEncode; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    expect(typeof finishEncode).toBe('function');
+    svc.cancelVideoExport();
+    finishEncode!({ uri: 'content://media/late', name: 'late.mp4' });
+    await expect(pending).rejects.toBeInstanceOf(svc.VideoExportCancelled);
+  });
+
   it('is unavailable below Android 10', () => {
     Object.defineProperty(Platform, 'Version', { value: 28, configurable: true });
     const svc = require('../../../src/services/videoExport');

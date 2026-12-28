@@ -13,6 +13,8 @@ export interface HFImageModel {
   fileName: string;
   size: number;
   repo: string;
+  gated?: boolean | string;
+  revision?: string;
 }
 
 interface HFTreeEntry {

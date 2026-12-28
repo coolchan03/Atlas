@@ -10,6 +10,10 @@ import { pauseBook, runBook, useBookRuns, type BookRun } from './bookRun';
 import { startBook } from '../writing/projectActions';
 import { ancestorsOf } from '../stores/projectTree';
 import { BOOK_LENGTHS, PUBLISHED_DOC, STAGES, bookLengthSpec, type BookLength } from './stages';
+import { AuthorControlsPanel } from './AuthorControlsPanel';
+import { findingsFromReview, hintsFromStoryBible } from './authorControls';
+
+const textList = (value: unknown): string[] => (Array.isArray(value) ? value.map((v) => String(v ?? '')) : typeof value === 'string' ? [value] : []);
 
 /** The line that says where a book is: its stage and chapter, or that it is finished. */
 export function bookProgress(run: BookRun): string {
@@ -82,22 +86,35 @@ export function BookCard() {
       ) : <EmptyState icon="folder" title="No project yet" body="Make a project first. The book's documents are saved in it." testID="book-no-project" />}
       {!!notice && <Text style={[styles.meta, { color: colors.error }]} testID="book-notice">{notice}</Text>}
       <Button title="Add the book" onPress={create} disabled={!chosen} testID="book-add" />
-      {runs.map((r) => (
-        <View key={r.id} style={styles.run} testID={`book-run-${r.id}`}>
-          <Text style={[styles.runTitle, { color: colors.text }]}>{r.title}: {STATUS_TEXT[r.status]}</Text>
-          <Text style={[styles.meta, { color: colors.textMuted }]} testID={`book-run-length-${r.id}`}>
-            {`${bookLengthSpec(r.length).label}: ${bookLengthSpec(r.length).wordsLabel}, ${bookLengthSpec(r.length).minChapters} to ${bookLengthSpec(r.length).maxChapters} chapters.`}
-          </Text>
-          <Text style={[styles.meta, { color: colors.textMuted }]}>{bookProgress(r)}</Text>
-          {!!r.error && <Text style={[styles.meta, { color: colors.error }]} testID={`book-error-${r.id}`}>{r.error}</Text>}
-          <View style={styles.row}>
-            {r.status === 'running'
-              ? <Button title="Pause" variant="outline" size="small" onPress={() => pauseBook(r.id)} testID={`book-pause-${r.id}`} />
-              : r.status !== 'done' && <Button title={r.status === 'ready' ? 'Start writing' : 'Carry on'} size="small" onPress={() => { void runBook(r.id); }} testID={`book-run-now-${r.id}`} />}
-            <Button title="Remove" variant="outline" size="small" disabled={r.status === 'running'} onPress={() => useBookRuns.getState().remove(r.id)} testID={`book-remove-${r.id}`} />
+      {runs.map((r) => {
+        const run = r as any;
+        const texts = run.texts ?? {};
+        const chapterTitles = Array.isArray(run.chapters) ? run.chapters : [];
+        const revision = textList(texts.revision2);
+        const draft = textList(texts.draft4);
+        const chapters = chapterTitles
+          .map((chapterTitle: string, i: number) => ({ title: String(chapterTitle || `Chapter ${i + 1}`), text: String((revision[i] ?? draft[i] ?? '').trim()) }))
+          .filter((c: { text: string }) => c.text.length > 0);
+        const bible = hintsFromStoryBible(textList(texts.bible).join('\n'));
+        const findings = findingsFromReview([...textList(texts.review2), ...textList(texts.review1)].join('\n'));
+        return (
+          <View key={r.id} style={styles.run} testID={`book-run-${r.id}`}>
+            <Text style={[styles.runTitle, { color: colors.text }]}>{r.title}: {STATUS_TEXT[r.status]}</Text>
+            <Text style={[styles.meta, { color: colors.textMuted }]} testID={`book-run-length-${r.id}`}>
+              {`${bookLengthSpec(r.length).label}: ${bookLengthSpec(r.length).wordsLabel}, ${bookLengthSpec(r.length).minChapters} to ${bookLengthSpec(r.length).maxChapters} chapters.`}
+            </Text>
+            <Text style={[styles.meta, { color: colors.textMuted }]}>{bookProgress(r)}</Text>
+            {!!r.error && <Text style={[styles.meta, { color: colors.error }]} testID={`book-error-${r.id}`}>{r.error}</Text>}
+            {chapters.length > 0 && <AuthorControlsPanel chapters={chapters} bible={bible} findings={findings} />}
+            <View style={styles.row}>
+              {r.status === 'running'
+                ? <Button title="Pause" variant="outline" size="small" onPress={() => pauseBook(r.id)} testID={`book-pause-${r.id}`} />
+                : r.status !== 'done' && <Button title={r.status === 'ready' ? 'Start writing' : 'Carry on'} size="small" onPress={() => { void runBook(r.id); }} testID={`book-run-now-${r.id}`} />}
+              <Button title="Remove" variant="outline" size="small" disabled={r.status === 'running'} onPress={() => useBookRuns.getState().remove(r.id)} testID={`book-remove-${r.id}`} />
+            </View>
           </View>
-        </View>
-      ))}
+        );
+      })}
     </Card>
   );
 }

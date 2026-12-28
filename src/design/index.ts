@@ -2,6 +2,7 @@
 export * from './tokens';
 export * from './system';
 export * from './shell';
+export * from './windowsScreenContract';
 export * from './shellyStates';
 export * from './errorUx';
 export * from './a11y';

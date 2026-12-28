@@ -752,9 +752,8 @@ describe('ChatScreen', () => {
       mockRoute.params = { conversationId: conv.id };
 
       const { getByTestId } = renderChatScreen();
-      // A selected model that has not been loaded yet must be labeled honestly;
-      // selecting a model is not the same thing as having it resident in RAM.
-      expect(getByTestId('model-loaded-indicator').props.children).toBe('Selected · not loaded');
+      // A selected model that is not in RAM yet names the model and says it loads on send.
+      expect(getByTestId('model-loaded-indicator').props.children).toBe('Llama-3.2-3B · Loads on send');
     });
 
     it('shows offline mode on the chat screen while off-grid mode is on', () => {
@@ -989,7 +988,7 @@ describe('ChatScreen', () => {
       expect(getByTestId('message-content-streaming').props.children).toBe('Streaming response text');
     });
 
-    it('appends thinking message when isThinking for current conversation', () => {
+    it('shows the waiting stage in the compact status strip and adds no empty reply bubble', () => {
       const { modelId, conversationId } = setupFullChat();
       useChatStore.setState({
         conversations: [createConversation({
@@ -1003,9 +1002,10 @@ describe('ChatScreen', () => {
       });
       mockRoute.params = { conversationId };
 
-      const { getByTestId } = renderChatScreen();
-      expect(getByTestId('chat-message-thinking')).toBeTruthy();
-      expect(getByTestId('message-content-thinking').props.children).toBe('');
+      const { getByTestId, queryByTestId } = renderChatScreen();
+      expect(queryByTestId('chat-message-thinking')).toBeNull();
+      expect(getByTestId('chat-status-strip')).toBeTruthy();
+      expect(getByTestId('chat-status-text').props.children).toBe('Thinking');
     });
 
     it('does not show streaming message from a different conversation', () => {
@@ -1487,10 +1487,15 @@ describe('ChatScreen', () => {
         return jest.fn();
       });
 
-      const { getByText } = renderChatScreen();
+      const { getByText, getAllByText, getByTestId } = renderChatScreen();
+      // One compact line by default; the real image card opens on request.
+      expect(getByTestId('chat-status-text').props.children).toBe('Making image');
+      expect(getByTestId('chat-status-detail').props.children).toBe('Generating…');
+      expect(getByTestId('chat-status-details-toggle')).toBeTruthy();
+      fireEvent.press(getByTestId('chat-status-details-toggle'));
       expect(getByText('Generating Image')).toBeTruthy();
       expect(getByText('5/20')).toBeTruthy();
-      expect(getByText('Generating…')).toBeTruthy();
+      expect(getAllByText('Generating…').length).toBeGreaterThan(0);
     });
 
     it('shows "Refining Image" when preview is available', () => {
@@ -1510,7 +1515,9 @@ describe('ChatScreen', () => {
         return jest.fn();
       });
 
-      const { getByText } = renderChatScreen();
+      const { getByText, getByTestId } = renderChatScreen();
+      expect(getByTestId('chat-status-text').props.children).toBe('Making image');
+      fireEvent.press(getByTestId('chat-status-details-toggle'));
       expect(getByText('Refining Image')).toBeTruthy();
     });
 
@@ -4416,6 +4423,122 @@ describe('ChatScreen', () => {
       await waitFor(() => {
         expect(queryByText(/Settings changed/i)).toBeTruthy();
       });
+    });
+  });
+
+  // ============================================================================
+  // Phase 1 reliability: AG-01 bounded agent chat and CHAT-02 compact status
+  // ============================================================================
+  describe('agent chat layout and compact status (AG-01, CHAT-02)', () => {
+    const flatStyle = (style: any): Record<string, any> => Array.isArray(style)
+      ? Object.assign({}, ...style.filter(Boolean).map(flatStyle))
+      : (style ?? {});
+
+    function setupAgentChat(extra: Record<string, unknown> = {}) {
+      const { modelId, conversationId } = setupFullChat();
+      const conv = { ...createConversation({ id: conversationId, modelId, title: 'Agent task' }), agentMode: true, ...extra };
+      useChatStore.setState({ conversations: [conv as any], activeConversationId: conversationId });
+      mockRoute.params = { conversationId };
+      return { modelId, conversationId };
+    }
+
+    it('keeps a bounded column: compact header block, flexible message area and the composer', () => {
+      setupAgentChat();
+      const view = renderChatScreen();
+      expect(flatStyle(view.getByTestId('chat-screen').props.style)).toMatchObject({ flex: 1, minHeight: 0 });
+      expect(flatStyle(view.getByTestId('chat-header-block').props.style).flexShrink).toBe(0);
+      expect(view.getByTestId('chat-empty-scroll')).toBeTruthy();
+      expect(view.getByTestId('chat-input')).toBeTruthy();
+    });
+
+    it('puts agent help, permissions and saved runs in compact rows instead of stacked cards', () => {
+      setupAgentChat();
+      const view = renderChatScreen();
+      expect(view.getByTestId('agent-chat-intro')).toBeTruthy();
+      expect(view.getByTestId('agent-project-folder')).toBeTruthy();
+      expect(view.getByTestId('agent-what-can-it-do')).toBeTruthy();
+      expect(view.getByTestId('agent-permissions-row')).toBeTruthy();
+      expect(view.getByTestId('agent-saved-run-row')).toBeTruthy();
+      expect(view.queryByTestId('agent-computer-card')).toBeNull();
+      expect(view.queryByTestId('work-permit-panel')).toBeNull();
+      expect(view.queryByTestId('long-tasks-panel')).toBeNull();
+      expect(view.queryByTestId('longrun-entry-card')).toBeNull();
+    });
+
+    it('opens permissions in a scrollable sheet and never lists Windows elevated actions on Android', () => {
+      setupAgentChat();
+      const view = renderChatScreen();
+      fireEvent.press(view.getByTestId('agent-permissions-row'));
+      expect(view.getByTestId('agent-permissions-scroll')).toBeTruthy();
+      expect(view.getByTestId('work-permit-panel')).not.toHaveTextContent(/Windows elevated actions/);
+      expect(view.getByTestId('work-permit-stop')).toBeTruthy();
+    });
+
+    it('shows the urgent approval bar above the composer when a step waits for approval', () => {
+      setupAgentChat();
+      const { useToolApprovalRequests } = require('../../../src/services/tools/toolApprovalRequests');
+      useToolApprovalRequests.setState({ pending: [{ id: 'p1', tool: 'manage_document', risk: 'write', chatId: 'c', inputSummary: 'save plan.txt', allowAlways: true }] });
+      try {
+        const view = renderChatScreen();
+        expect(view.getByTestId('chat-urgent-approval')).toBeTruthy();
+      } finally {
+        useToolApprovalRequests.setState({ pending: [] });
+      }
+    });
+
+    it('shows Generating with Pause above the composer once tokens arrive, and keeps Stop in the send position', () => {
+      const { modelId, conversationId } = setupFullChat();
+      useChatStore.setState({
+        conversations: [createConversation({
+          id: conversationId, modelId, messages: [createUserMessage('Hi')],
+        })],
+        activeConversationId: conversationId,
+        isStreaming: true,
+        streamingForConversationId: conversationId,
+        streamingMessage: 'Hello there',
+      });
+      mockRoute.params = { conversationId };
+      const view = renderChatScreen();
+      expect(view.getByTestId('chat-status-text').props.children).toBe('Generating');
+      expect(view.getByTestId('reply-pause')).toBeTruthy();
+      expect(view.getByTestId('stop-button')).toBeTruthy();
+      expect(view.queryByTestId('composer-reply-status')).toBeNull();
+    });
+
+    it('shows real live-run stages in the compact strip and opens step details only on request', () => {
+      const { modelId, conversationId } = setupFullChat();
+      const { useLiveProgress } = require('../../../src/services/progress/liveProgress');
+      useLiveProgress.setState({
+        runs: {
+          [conversationId]: {
+            key: conversationId, startedAt: 1, phase: 'Reading your message',
+            steps: [{ id: 's1', text: 'Reading 2 of 5 files', outcome: 'running', startedAt: 1, lastActivityAt: 1 }],
+            files: [], left: [],
+          },
+        },
+      });
+      useChatStore.setState({
+        conversations: [createConversation({ id: conversationId, modelId, messages: [createUserMessage('Read three invoices')] })],
+        activeConversationId: conversationId,
+      });
+      mockRoute.params = { conversationId };
+      try {
+        const view = renderChatScreen();
+        expect(view.getByTestId('chat-status-text').props.children).toBe('Reading 2 of 5 files');
+        expect(view.queryByTestId('live-progress')).toBeNull();
+        fireEvent.press(view.getByTestId('chat-status-details-toggle'));
+        expect(view.getByTestId('live-progress')).toBeTruthy();
+      } finally {
+        useLiveProgress.setState({ runs: {} });
+      }
+    });
+
+    it('shows a resume-saved-run row in a chat that already has messages, inside the scrolling list header', () => {
+      setupAgentChat({ messages: [createUserMessage('Find three invoices'), createAssistantMessage('Done.')] });
+      const view = renderChatScreen();
+      expect(view.getByTestId('agent-chat-intro')).toBeTruthy();
+      expect(view.getByTestId('agent-saved-run-row')).toBeTruthy();
+      expect(view.queryByTestId('chat-empty-scroll')).toBeNull();
     });
   });
 });

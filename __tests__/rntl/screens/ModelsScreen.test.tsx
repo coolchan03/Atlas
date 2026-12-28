@@ -1196,7 +1196,7 @@ describe('ModelsScreen', () => {
         }),
       ]);
 
-      const { getByTestId, getByText } = renderModelsScreen();
+      const { getByTestId, getByText, getAllByText } = renderModelsScreen();
 
       await waitFor(() => expect(getByTestId('search-input')).toBeTruthy());
 
@@ -1209,8 +1209,9 @@ describe('ModelsScreen', () => {
         fireEvent.press(getByTestId('model-card-0'));
       });
 
+      // The file card and the new source panel both name the vision file.
       await waitFor(() => {
-        expect(getByText(/mmproj/)).toBeTruthy();
+        expect(getAllByText(/mmproj/).length).toBeGreaterThan(0);
       });
     });
   });

@@ -4,7 +4,7 @@ import { Alert, NativeModules, PermissionsAndroid } from 'react-native';
 import { askRemotely } from '../messaging/remoteApprovals';
 import RNFS from 'react-native-fs';
 import { rememberBeforeChange } from '../services/undo/undoLog';
-import { saveFileCheckpoint } from '../services/checkpoints/fileCheckpoints';
+import { markFileCheckpointApplied, saveFileCheckpoint } from '../services/checkpoints/fileCheckpoints';
 import { isSessionOnlyChat } from '../services/tools/chatPrivacy';
 import { changesText } from '../coding/lineDiff';
 
@@ -188,12 +188,17 @@ async function readBackWritten(path: string, written: string, appended: boolean)
   } catch { return 'unavailable'; }
 }
 
+function recordAppliedCheckpoint(checkpoint: { id: string } | null, writtenText: string): void {
+  if (checkpoint) markFileCheckpointApplied(checkpoint.id, writtenText);
+}
+
 function readBackNote(state: ReadBackState): string {
   if (state === 'matched') return ' Read back from disk: the saved text matches what was written.';
   if (state === 'mismatch') return ' Warning: the disk readback did not match what was written. Check the file before relying on it.';
   return ' The file could not be read back, so the save is not independently confirmed.';
 }
 
+// eslint-disable-next-line complexity -- file write owns preview, approval, checkpoint, readback and undo note.
 export async function writeFile(path: string, content: string, options: boolean | { append?: boolean; conversationId?: string } = false): Promise<string> {
   const append = typeof options === 'boolean' ? options : !!options.append;
   const conversationId = typeof options === 'boolean' ? undefined : options.conversationId;
@@ -211,11 +216,12 @@ export async function writeFile(path: string, content: string, options: boolean 
   if (!(await sameAsPreview(p, exists, preview.before))) return 'The file changed after the preview. Nothing was written; ask again to review the current file.';
   const change = await rememberBeforeChange(p, append ? 'Added to' : exists ? 'Replaced' : 'Created', conversationId);
   // Keep a version copy before this write, beside the one-step undo, so older versions can be restored later.
-  await saveFileCheckpoint(p, { note: append ? 'Before adding to' : exists ? 'Before replace' : 'Before create', ...(conversationId ? { conversationId } : {}) });
+  const checkpoint = await saveFileCheckpoint(p, { note: append ? 'Before adding to' : exists ? 'Before replace' : 'Before create', ...(conversationId ? { conversationId } : {}) });
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
   const appended = append && exists;
   if (appended) await RNFS.appendFile(p, content, 'utf8');
   else await RNFS.writeFile(p, content, 'utf8');
+  recordAppliedCheckpoint(checkpoint, appended ? `${preview.before ?? ''}${content}` : content);
   const readBack = await readBackWritten(p, content, appended);
   const undoNote = change ? 'The person can undo this in Agent activity.' : conversationId && isSessionOnlyChat(conversationId)
     ? 'This private or protected chat change was not added to persistent undo history.' : 'This change is too big to undo.';
@@ -231,10 +237,11 @@ export async function writeApprovedFile(path: string, content: string, options: 
   const exists = await RNFS.exists(p);
   const append = !!options.append && exists;
   const change = await rememberBeforeChange(p, append ? 'Added to' : exists ? 'Replaced' : 'Created', options.conversationId);
-  await saveFileCheckpoint(p, { note: append ? 'Before adding to' : exists ? 'Before replace' : 'Before create', ...(options.conversationId ? { conversationId: options.conversationId } : {}) });
+  const checkpoint = await saveFileCheckpoint(p, { note: append ? 'Before adding to' : exists ? 'Before replace' : 'Before create', ...(options.conversationId ? { conversationId: options.conversationId } : {}) });
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
   if (append) await RNFS.appendFile(p, content, 'utf8');
   else await RNFS.writeFile(p, content, 'utf8');
+  if (!append) recordAppliedCheckpoint(checkpoint, content);
   const readBack = await readBackWritten(p, content, append);
   return `Saved ${p} (${content.length} characters).${readBackNote(readBack)} ${change ? 'The person can undo this in Agent activity.' : 'This change is too big to undo.'}`;
 }

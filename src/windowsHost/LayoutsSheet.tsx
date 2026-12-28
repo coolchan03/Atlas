@@ -9,6 +9,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
+import { keepPress } from '../utils/pressGuard';
 import { useLayoutsSheetOpen } from '../navigation/commandPaletteOpen';
 import { useDesktopLayout } from './desktopLayout';
 import { BUILT_IN_WINDOW_LAYOUTS } from './savedLayouts';
@@ -54,7 +55,7 @@ export const LayoutsSheet: React.FC = () => {
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
       <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={close}>
-        <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => undefined} testID="layouts-sheet">
+        <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={keepPress} testID="layouts-sheet">
           <Text style={[styles.title, { color: colors.text }]}>Layouts</Text>
           <ScrollView>
             <Text style={[styles.heading, { color: colors.textMuted }]}>Built in</Text>
@@ -62,6 +63,10 @@ export const LayoutsSheet: React.FC = () => {
             {layouts.length ? <Text style={[styles.heading, { color: colors.textMuted }]}>Yours</Text> : null}
             {layouts.map((l) => <LayoutRow key={l.name} label={l.name} own onApply={apply} />)}
           </ScrollView>
+          <TouchableOpacity accessibilityRole="button" onPress={() => { useDesktopLayout.getState().resetWorkspaceLayout(); close(); }}
+            style={styles.reset} testID="layout-reset">
+            <Text style={{ color: colors.primary }}>Reset workspace layout</Text>
+          </TouchableOpacity>
           <Text style={[styles.heading, { color: colors.textMuted }]}>Save the current layout</Text>
           <View style={styles.row}>
             <TextInput value={name} onChangeText={setName} onSubmitEditing={save} maxLength={LAYOUT_NAME_MAX} placeholder="Layout name"
@@ -100,6 +105,7 @@ const styles = StyleSheet.create({
   panel: { width: '90%', maxWidth: 440, maxHeight: '80%', borderWidth: 1, padding: SPACING.md },
   title: { ...TYPOGRAPHY.h3, marginBottom: SPACING.sm },
   heading: { ...TYPOGRAPHY.meta, marginTop: SPACING.md, marginBottom: SPACING.xs },
+  reset: { minHeight: SIZES.pointerTarget, justifyContent: 'center', marginTop: SPACING.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   fill: { flex: 1 },
   pick: { flex: 1, minHeight: SIZES.pointerTarget, justifyContent: 'center' },

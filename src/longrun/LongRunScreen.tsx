@@ -9,7 +9,7 @@ import { Button } from '../components/Button';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { documentService } from '../services/documentService';
 import { useProjectStore } from '../stores/projectStore';
-import { askLongRun, cancelLongRun, editLongRun, exportLongRun, FULL_DOC_READ_CHARS, pauseLongRun, projectDocuments, removeLongRun, resumeLongRun, retryFailedLongRun, saveLongRunDraft, startLongRun, type LongDoc } from './service';
+import { askLongRun, cancelLongRun, editLongRun, exportLongRun, FULL_DOC_READ_CHARS, pauseLongRun, projectDocuments, removeLongRun, resumeLongRun, retryFailedLongRun, saveLongRunDraft, startLongRun, steerLongRun, type LongDoc } from './service';
 import { atlasFolder, listFolder, pickFolder, type FolderListing } from './folder';
 import { useLongRuns } from './store';
 import type { LongJob } from './types';
@@ -217,6 +217,25 @@ function RunResultActions({ job, save }: { job: LongJob; save: () => Promise<voi
               {(job.savedDraft || job.status === 'done' || job.status === 'cancelled') && !job.activity && <Button title="Remove" size="small" variant="ghost" onPress={() => removeLongRun(job.id)} testID="longrun-remove" />}
   </>;
 }
+/** New instructions for a running or paused run, applied at the next safe checkpoint. */
+const SteerBox: React.FC<{ job: LongJob; onError: (m: string) => void }> = ({ job, onError }) => {
+  const { colors } = useTheme();
+  const [text, setText] = React.useState('');
+  const send = () => {
+    if (!steerLongRun(job.id, text)) { onError('This run cannot accept steering right now.'); return; }
+    setText('');
+  };
+  return (
+    <View style={{ gap: SPACING.xs }} testID={`longrun-steer-${job.id}`}>
+      <TextInput value={text} onChangeText={setText} testID="longrun-steer-input" placeholder="Add an instruction for the next checkpoint" placeholderTextColor={colors.textMuted}
+        style={[styles.askInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]} />
+      <Button title="Send instruction" size="small" variant="outline" onPress={send} disabled={!text.trim()} testID="longrun-steer-button" />
+      {!!job.steering?.length && <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="longrun-steer-queued">{`${job.steering.length} instruction${job.steering.length === 1 ? '' : 's'} waiting for the next checkpoint.`}</Text>}
+      {!!job.appliedSteering?.length && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="longrun-steer-applied">{`Applied: ${job.appliedSteering.slice(-1)[0]}`}</Text>}
+    </View>
+  );
+};
+
 function RunControls({ job, busy, editing, onOpen, onEdit, save }: Omit<RunCardProps, 'onError'> & { save: () => Promise<void> }) {
   return (
     <View style={styles.row}>
@@ -246,6 +265,7 @@ function RunCard({ job, busy, editing, onOpen, onEdit, onError }: RunCardProps) 
             <LongRunPlan job={job} />
             {!!job.note && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>{job.note}</Text>}
             <RunControls job={job} busy={busy} editing={editing} onOpen={onOpen} onEdit={onEdit} save={save} />
+            {(job.status === 'running' || job.status === 'paused') && <SteerBox job={job} onError={onError} />}
             {job.status === 'done' && <AskBox job={job} onError={onError} />}
           </View>
   );

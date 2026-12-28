@@ -6,6 +6,8 @@ import { createStyles } from './UndoBar.styles';
 import { subscribeUndo, undoableChat, undoDeleteChat } from './undoDelete';
 import { subscribeUndoMerge, undoableMerge, undoMerge } from './undoMerge';
 import { subscribeProjectUndo, undoableProjectName, undoDeleteProject } from '../projects/undoProjectDelete';
+import { bulkUndoLabel, subscribeBulkUndo, undoableBulk, undoBulkNow } from './undoBulkChats';
+import { subscribeChatEditUndo, undoableChatEdit, undoChatEditNow } from '../services/undo/chatUndo';
 
 /** "Chat deleted. Undo" for a few seconds after a chat is deleted. Mounted once, above every screen. */
 export const UndoBar: React.FC = () => {
@@ -14,7 +16,11 @@ export const UndoBar: React.FC = () => {
   const [chat, setChat] = useState(undoableChat());
   const [merged, setMerged] = useState(undoableMerge());
   const [project, setProject] = useState(undoableProjectName());
+  const [bulk, setBulk] = useState(undoableBulk());
+  const [edited, setEdited] = useState(undoableChatEdit());
+  useEffect(() => subscribeChatEditUndo(() => setEdited(undoableChatEdit())), []);
   useEffect(() => subscribeProjectUndo(() => setProject(undoableProjectName())), []);
+  useEffect(() => subscribeBulkUndo(() => setBulk(undoableBulk())), []);
   useEffect(() => subscribeUndo(() => setChat(undoableChat())), []);
   useEffect(() => subscribeUndoMerge(() => setMerged(undoableMerge())), []);
   if (!chat && project) {
@@ -25,11 +31,27 @@ export const UndoBar: React.FC = () => {
       </View>
     );
   }
+  if (!chat && edited) {
+    return (
+      <View style={[styles.bar, { bottom: insets.bottom + 72 }]} testID="undo-edit-bar">
+        <Text style={styles.text} numberOfLines={1}>Message edited</Text>
+        <TouchableOpacity onPress={() => undoChatEditNow()} testID="undo-edit" accessibilityLabel="Undo message edit"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
+      </View>
+    );
+  }
   if (!chat && merged) {
     return (
       <View style={[styles.bar, { bottom: insets.bottom + 72 }]} testID="undo-merge-bar">
         <Text style={styles.text} numberOfLines={1}>{merged === 1 ? '2 chats merged' : `${merged} chats merged away`}</Text>
         <TouchableOpacity onPress={undoMerge} testID="undo-merge" accessibilityLabel="Undo merge"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
+      </View>
+    );
+  }
+  if (!chat && bulk) {
+    return (
+      <View style={[styles.bar, { bottom: insets.bottom + 72 }]} testID="undo-bulk-bar">
+        <Text style={styles.text} numberOfLines={1}>{bulkUndoLabel(bulk.kind, bulk.count)}</Text>
+        <TouchableOpacity onPress={() => undoBulkNow()} testID="undo-bulk" accessibilityLabel="Undo bulk action"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
       </View>
     );
   }

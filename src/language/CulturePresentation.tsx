@@ -17,7 +17,7 @@ export const CulturePresentation: React.FC<{ notes: CultureNote[]; onDone: () =>
     return (
       <View style={text.section} testID="culture-empty">
         <Text style={text.text}>No culture notes for this trip yet.</Text>
-        <TouchableOpacity onPress={onDone} style={styles.button} testID="culture-finish">
+        <TouchableOpacity onPress={onDone} style={styles.button} testID="culture-finish-empty">
           <Text style={styles.buttonText}>Continue</Text>
         </TouchableOpacity>
       </View>

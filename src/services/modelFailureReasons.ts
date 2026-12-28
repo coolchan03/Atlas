@@ -7,9 +7,12 @@
  * components barrel → ModelCard → native vector-icons into non-UI test envs.)
  */
 
+import { isImageModelIncompleteError } from '../utils/modelLoadErrors';
+
 export type ModelNotReadyReason =
   | 'no-model-selected' // no text model is selected/active for this chat
   | 'not-downloaded' // the selected model is not on disk
+  | 'incomplete-model' // the model is present, but required files are missing
   | 'insufficient-memory' // could not fit the model in the residency budget
   | 'load-in-progress' // a load is already running; do not start a second
   | 'load-threw'; // the native load attempt failed
@@ -17,6 +20,8 @@ export type ModelNotReadyReason =
 /** Map a thrown load error to a typed reason (the one place this heuristic lives). */
 export function reasonFromLoadError(err: unknown): ModelNotReadyReason {
   const msg = err instanceof Error ? err.message : String(err);
+  // A partial image model is not "not downloaded": name the missing files and say to download it again.
+  if (isImageModelIncompleteError(err)) return 'incomplete-model';
   if (/not found|no such file|missing|does not exist/i.test(msg)) return 'not-downloaded';
   if (/memory|insufficient|\boom\b|jetsam|out of/i.test(msg)) return 'insufficient-memory';
   return 'load-threw';
@@ -34,6 +39,13 @@ export function modelNotReadyAlert(
       return {
         title: 'Model Not Downloaded',
         message: "That model isn't on your device yet. Download it from the Models screen.",
+      };
+    case 'incomplete-model':
+      return {
+        title: 'Model Files Incomplete',
+        message: detail?.trim()
+          ? detail
+          : 'The model files are incomplete. Delete the model and download it again.',
       };
     case 'insufficient-memory':
       return {

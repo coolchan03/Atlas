@@ -12,6 +12,7 @@ jest.mock('react-native-fs', () => ({
   read: jest.fn(() => Promise.resolve('')),
   readFile: jest.fn(() => Promise.resolve('')),
   writeFile: jest.fn(() => Promise.resolve()),
+  moveFile: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('react-native-zip-archive', () => ({ unzip: jest.fn(() => Promise.resolve()) }));
 jest.mock('../../../../src/services/modelManager/storage', () => ({
@@ -430,10 +431,24 @@ describe('importLocalModel', () => {
     expect(result.mmProjPath).toBe('/models/mm.gguf');
     expect(result.isVisionModel).toBe(true);
     expect(copyFileWithProgress).toHaveBeenCalledTimes(2);
+    // Copies land in temporary files first; the final names are put in place only after the copy finishes.
+    expect(copyFileWithProgress).toHaveBeenCalledWith('file:///tmp/a b.gguf', '/models/a b.gguf.importing', expect.anything());
+    expect(copyFileWithProgress).toHaveBeenCalledWith('file:///tmp/mm.gguf', '/models/mm.gguf.importing', expect.anything());
+    expect(mockedRNFS.moveFile).toHaveBeenCalledWith('/models/a b.gguf.importing', '/models/a b.gguf');
+    expect(mockedRNFS.moveFile).toHaveBeenCalledWith('/models/mm.gguf.importing', '/models/mm.gguf');
     // main copy scaled to 0.5 because mmproj present
     expect(onProgress).toHaveBeenCalledWith(expect.objectContaining({ fraction: 0.5, fileName: 'a b.gguf' }));
     // mmproj copy scaled to 0.5..1
     expect(onProgress).toHaveBeenCalledWith(expect.objectContaining({ fraction: 1, fileName: 'mm.gguf' }));
+  });
+
+  it('keeps an existing model file intact when the copy fails (disk full or drive removed)', async () => {
+    mockedRNFS.exists.mockResolvedValue(true);
+    (copyFileWithProgress as jest.Mock).mockRejectedValueOnce(new Error('ENOSPC: no space left on device'));
+    await expect(importLocalModel(baseOpts() as any)).rejects.toThrow('ENOSPC');
+    expect(mockedRNFS.unlink).not.toHaveBeenCalledWith('/models/a b.gguf');
+    expect(mockedRNFS.moveFile).not.toHaveBeenCalled();
+    expect(storage.persistDownloadedModel).not.toHaveBeenCalled();
   });
 
   it('imports a litert model (no mmproj branch) and keeps content:// uri unchanged', async () => {
@@ -448,8 +463,9 @@ describe('importLocalModel', () => {
     expect(result.engine).toBe('litert');
     expect(result.liteRTVision).toBe(true);
     expect(copyFileWithProgress).toHaveBeenCalledTimes(1);
-    // content:// passed through unchanged
-    expect(copyFileWithProgress).toHaveBeenCalledWith('content://provider/x.litertlm', '/models/x.litertlm', expect.anything());
+    // content:// passed through unchanged; the copy goes to a temporary name, then moves into place
+    expect(copyFileWithProgress).toHaveBeenCalledWith('content://provider/x.litertlm', '/models/x.litertlm.importing', expect.anything());
+    expect(mockedRNFS.moveFile).toHaveBeenCalledWith('/models/x.litertlm.importing', '/models/x.litertlm');
     expect(storage.persistDownloadedModel).toHaveBeenCalled();
   });
 });

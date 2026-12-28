@@ -20,6 +20,9 @@ import { AI_LENGTHS, AI_LEVELS, AI_TONES, type AiStyle } from '../services/aiSty
 import { useUnits } from '../atlasTools/units';
 import { useMaps } from '../atlasMaps/maps';
 import { whatToTry } from '../utils/whatToTry';
+import { compactDensity, decorationEnabled, resetAppearanceProperty } from '../theme/polish';
+import { QuickAskSettingsCard } from '../quick/QuickAskSettingsCard';
+import { currentTarget } from '../platform/featureSupport';
 const uiStyles = StyleSheet.create({
   themeInput: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 90 },
 });
@@ -97,6 +100,9 @@ export const AppearanceScreen: React.FC = () => {
   const appearance: Appearance = settings.appearance ?? {};
   const ai: AiStyle = settings.aiStyle ?? {};
   const setLook = (patch: Partial<Appearance>) => updateSettings({ appearance: { ...appearance, ...patch } });
+  const resetLook = (prop: 'palette' | 'accent' | 'font' | 'textSize') => setLook(
+    resetAppearanceProperty(appearance, prop, prop === 'palette' ? { palette: DEFAULT_PALETTE } : {}) as Partial<Appearance>,
+  );
   const [themeText, setThemeText] = React.useState('');
   const [themeMsg, setThemeMsg] = React.useState('');
   const importTheme = () => {
@@ -186,11 +192,12 @@ export const AppearanceScreen: React.FC = () => {
 
         {fold('workspace', 'Workspace layout', <>
         <ChatFirstSetting />
+        {currentTarget() === 'windows' && <QuickAskSettingsCard />}
         <Text style={styles.label}>Layout style</Text>
         <Chips testID="layout-mode" value={appearance.layoutMode ?? 'standard'}
           onPick={layoutMode => setLook({ layoutMode })} options={LAYOUT_MODES} />
         <Text style={styles.label}>Spacing</Text>
-        <Chips testID="density" value={appearance.density ?? (appearance.layoutMode === 'compact' ? 'compact' : appearance.layoutMode === 'simple' ? 'spacious' : 'comfortable')}
+        <Chips testID="density" value={appearance.density ?? (compactDensity(appearance) ? 'compact' : appearance.layoutMode === 'simple' ? 'spacious' : 'comfortable')}
           onPick={density => setLook({ density })}
           options={[{ id: 'comfortable', name: 'Comfortable' }, { id: 'compact', name: 'Tight' }, { id: 'spacious', name: 'Spacious' }]} />
         </>)}
@@ -236,10 +243,26 @@ export const AppearanceScreen: React.FC = () => {
         <Text style={styles.label}>Text size</Text>
         <Chips testID="text-size" value={appearance.textSize ?? 'normal'} onPick={textSize => setLook({ textSize })}
           options={TEXT_SIZES.map(t => ({ id: t.id, name: t.name }))} />
+        <View style={styles.chips}>
+          <TouchableOpacity testID="reset-palette" accessibilityRole="button" style={styles.chip} onPress={() => resetLook('palette')}>
+            <Text style={styles.chipText}>Reset background</Text>
+          </TouchableOpacity>
+          <TouchableOpacity testID="reset-accent" accessibilityRole="button" style={styles.chip} onPress={() => resetLook('accent')}>
+            <Text style={styles.chipText}>Reset accent</Text>
+          </TouchableOpacity>
+          <TouchableOpacity testID="reset-font" accessibilityRole="button" style={styles.chip} onPress={() => resetLook('font')}>
+            <Text style={styles.chipText}>Reset font</Text>
+          </TouchableOpacity>
+          <TouchableOpacity testID="reset-text-size" accessibilityRole="button" style={styles.chip} onPress={() => resetLook('textSize')}>
+            <Text style={styles.chipText}>Reset text size</Text>
+          </TouchableOpacity>
+        </View>
 
-        <Text style={styles.label}>Shadows and glow</Text>
+        <Text style={styles.label}>Shadows, glow and decorations</Text>
         <Chips testID="effects" value={appearance.effects !== false} onPick={on => setLook({ effects: on ? undefined : false })}
           options={[{ id: true, name: 'On' }, { id: false, name: 'Off', hint: 'Flat, sharper on slow screens' }]} />
+        <Chips testID="decorations" value={decorationEnabled(appearance)} onPick={on => setLook({ decorationEnabled: on })}
+          options={[{ id: true, name: 'Decorations on' }, { id: false, name: 'Decorations off', hint: 'Hide decorative marks and art' }]} />
         <Text style={styles.label}>Motion</Text>
         <Chips testID="motion" value={appearance.motion ?? 'system'} onPick={motion => setLook({ motion: motion === 'system' ? undefined : motion })}
           options={[{ id: 'system', name: 'Match device' }, { id: 'reduced', name: 'Reduced' }, { id: 'full', name: 'Full' }]} />

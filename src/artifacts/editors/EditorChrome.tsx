@@ -137,7 +137,7 @@ function CompactChrome({ title, dirty, canSave, onSave, children }: { title: str
     <View style={styles.compact}>
       <View style={styles.row}>
         <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{`${title || 'Untitled'}${dirty ? ' · unsaved' : ''}`}</Text>
-        <ToolButton icon="save" label="Save" testID="artifact-save" onPress={onSave} disabled={!canSave} />
+        <ToolButton icon="save" label="Save" testID="artifact-save-compact" onPress={onSave} disabled={!canSave} />
       </View>
       {children}
     </View>

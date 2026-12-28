@@ -13,6 +13,7 @@ interface MessageOverlaysProps {
   isUser: boolean;
   canEdit: boolean;
   canRetry: boolean;
+  canContinue?: boolean;
   canDelete: boolean;
   canSaveToProject: boolean;
   canGenerateImage: boolean;
@@ -25,6 +26,8 @@ interface MessageOverlaysProps {
   onCopy: () => void;
   onEdit: () => void;
   onRetry: () => void;
+  onContinue?: () => void;
+  onRetryAnotherModel?: () => void;
   canRewind?: boolean;
   onRewind?: () => void;
   canFeedback?: boolean;
@@ -35,14 +38,14 @@ interface MessageOverlaysProps {
   onSpeak: () => void;
   onSelectText: () => void;
   onCloseAlert: () => void;
-  extras?: { pinned: boolean; onPin: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void; onArtifact?: () => void; onStronger?: () => void };
+  extras?: { pinned: boolean; onPin: () => void; bookmarked?: boolean; onBookmark?: () => void; onCopyPlain?: () => void; onCopyHtml?: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void; onArtifact?: () => void; onStronger?: () => void };
 }
 
 export const MessageOverlays: React.FC<MessageOverlaysProps> = ({
   styles, showActionMenu, showSelectText, isUser,
-  canEdit, canRetry, canDelete, canSaveToProject, canGenerateImage, canSpeak, showSelectTextAction, displayContent,
+  canEdit, canRetry, canContinue, canDelete, canSaveToProject, canGenerateImage, canSpeak, showSelectTextAction, displayContent,
   alertState, onCloseActionMenu, onCloseSelectText, onCopy, onEdit,
-  onRetry, canRewind, onRewind, canFeedback, onFeedback, onDelete, onSaveToProject, onGenerateImage, onSpeak, onSelectText, onCloseAlert, extras,
+  onRetry, onContinue, onRetryAnotherModel, canRewind, onRewind, canFeedback, onFeedback, onDelete, onSaveToProject, onGenerateImage, onSpeak, onSelectText, onCloseAlert, extras,
 }) => (
   <>
     <ActionMenuSheet
@@ -51,6 +54,7 @@ export const MessageOverlays: React.FC<MessageOverlaysProps> = ({
       isUser={isUser}
       canEdit={canEdit}
       canRetry={canRetry}
+      canContinue={canContinue}
       canDelete={canDelete}
       canSaveToProject={canSaveToProject}
       canGenerateImage={canGenerateImage}
@@ -59,6 +63,8 @@ export const MessageOverlays: React.FC<MessageOverlaysProps> = ({
       onCopy={onCopy}
       onEdit={onEdit}
       onRetry={onRetry}
+      onContinue={onContinue}
+      onRetryAnotherModel={onRetryAnotherModel}
       canRewind={canRewind}
       onRewind={onRewind}
       canFeedback={canFeedback}

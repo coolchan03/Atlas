@@ -34,6 +34,8 @@ export interface McpServer {
   env?: Record<string, string>;
   /** A secure stored credential this server may reference instead of keeping its own token. */
   credentialRef?: IntegrationCredentialRef;
+  /** When set, this server's tools are offered and run only in this project. */
+  projectId?: string;
   /** True only while the person allows this server to use the referenced secure token. */
   githubReuseAllowed?: boolean;
   enabled: boolean;
@@ -72,7 +74,7 @@ interface McpState {
   completeOAuth: (callbackUrl: string) => Promise<string>;
 }
 
-export interface McpServerInput { name: string; url?: string; token?: string; headers?: Record<string, string>; command?: string; args?: string[]; env?: Record<string, string>; credentialRef?: IntegrationCredentialRef }
+export interface McpServerInput { name: string; url?: string; token?: string; headers?: Record<string, string>; command?: string; args?: string[]; env?: Record<string, string>; credentialRef?: IntegrationCredentialRef; projectId?: string }
 
 /** The connection details for a saved server: a program to start, or a web address with its optional token. */
 export function connectionFor(server: McpServer): McpConnection {
@@ -85,7 +87,7 @@ const patch = (servers: McpServer[], id: string, changes: Partial<McpServer>): M
 
 export const useMcpStore = create<McpState>()(persist((set, get) => ({
   servers: [],
-  addServer: async ({ name, url, token, headers, command, args, env, credentialRef }) => {
+  addServer: async ({ name, url, token, headers, command, args, env, credentialRef, projectId }) => {
     const cleanName = name.trim().slice(0, 60) || 'MCP server';
     const local = (command || '').trim();
     if (!local && !(url || '').trim()) throw new Error('Give the server a name and either a web address or a local command.');
@@ -93,9 +95,10 @@ export const useMcpStore = create<McpState>()(persist((set, get) => ({
     const cleanToken = token?.trim() || undefined;
     if (cleanToken) await saveIntegrationToken(id, cleanToken);
     const knownRef = credentialRef ?? (catalogEntryForUrl(url)?.credential === 'github-token' ? 'github-token' : undefined);
+    const scope = (projectId || '').trim() || undefined;
     const candidate: McpServer = local
-      ? { id, name: cleanName, url: '', command: local, args: args ?? [], env, enabled: true, tools: [], resources: [], prompts: [], status: 'new' }
-      : { id, name: cleanName, url: checkServerUrl(url || ''), token: cleanToken, headers, credentialRef: knownRef, githubReuseAllowed: false, enabled: true, tools: [], resources: [], prompts: [], status: 'new' };
+      ? { id, name: cleanName, url: '', command: local, args: args ?? [], env, ...(scope ? { projectId: scope } : {}), enabled: true, tools: [], resources: [], prompts: [], status: 'new' }
+      : { id, name: cleanName, url: checkServerUrl(url || ''), token: cleanToken, headers, credentialRef: knownRef, githubReuseAllowed: false, ...(scope ? { projectId: scope } : {}), enabled: true, tools: [], resources: [], prompts: [], status: 'new' };
     // A server that still needs a sign-in or key is saved switched off and is never contacted yet.
     const need = mcpServerCredentialNeed(candidate);
     const server: McpServer = need.needed ? { ...candidate, enabled: false } : candidate;

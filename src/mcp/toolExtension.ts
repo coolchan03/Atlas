@@ -1,13 +1,16 @@
+/* eslint-disable max-params -- Stable tool names pass the base name, owner, server and used-name map together. */
 /**
  * MCP servers as a tool extension for the chat tool loop. Each enabled server's tools, resources and prompts are offered
  * to the model with a safe name (mcp__server__name); a call goes through the transport, and the app's approval gate asks
- * the person before any MCP call runs (unknown tool names are treated as write actions).
+ * the person before any MCP call runs (unknown tool names are treated as write actions). Duplicate names get a stable
+ * server suffix, and a server limited to one project is offered only there.
  */
-import { registerToolExtension, type ToolExtension } from '../services/tools/extensions';
+import { registerToolExtension, type ToolExtension, type ToolExtensionContext } from '../services/tools/extensions';
 import type { ToolCall, ToolResult } from '../services/tools/types';
 import { isSessionOnlyChat } from '../services/tools/chatPrivacy';
 import { offGridOn } from '../atlasTools/offGridState';
 import { connectionFor, useMcpStore, type McpServer } from '../stores/mcpStore';
+import { callServerToolOnce, McpRecoveryError } from './callLedger';
 import {
   callServerTool, getServerPrompt, mcpModelToolName, modelSchema, readServerResource, validateToolArguments,
   type McpPromptInfo, type McpResourceInfo, type McpToolInfo,
@@ -39,22 +42,54 @@ function schemaOf(entry: ResolvedTool): Record<string, unknown> {
   return { type: 'object', properties: props, ...(required.length ? { required } : {}) };
 }
 
-/** The enabled servers' tools, resources and prompts under model-safe names. The first entry wins on a name clash. */
-export function resolveMcpTools(servers: McpServer[] = useMcpStore.getState().servers): ResolvedTool[] {
+const safeSuffix = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, '').slice(-6) || 'server';
+
+function uniqueModelName(base: string, owner: string, server: McpServer, used: Map<string, string>): string {
+  const existing = used.get(base);
+  if (!existing) { used.set(base, owner); return base; }
+  if (existing === owner) return base;
+  let candidate = `${base.slice(0, 56)}_${safeSuffix(server.id)}`.slice(0, 64).replace(/_+$/, '');
+  let n = 2;
+  while (used.has(candidate) && used.get(candidate) !== owner) {
+    const tag = `${safeSuffix(server.id)}${n}`;
+    candidate = `${base.slice(0, 64 - tag.length - 1)}_${tag}`.replace(/_+$/, '');
+    n += 1;
+  }
+  used.set(candidate, owner);
+  return candidate;
+}
+
+/**
+ * The enabled servers' tools, resources and prompts under model-safe names. A server limited to one project is
+ * left out when another project (or no project) is open. A name clash gets a stable server suffix, so both
+ * identically named tools stay reachable.
+ */
+export function resolveMcpTools(servers: McpServer[] = useMcpStore.getState().servers, projectId?: string | null): ResolvedTool[] {
   const out: ResolvedTool[] = [];
-  const seen = new Set<string>();
-  const add = (entry: ResolvedTool) => { if (!seen.has(entry.modelName)) { seen.add(entry.modelName); out.push(entry); } };
+  const used = new Map<string, string>();
+  const add = (
+    base: string, owner: string, server: McpServer,
+    entry: { kind: 'tool'; tool: McpToolInfo } | { kind: 'resource'; resource: McpResourceInfo } | { kind: 'prompt'; prompt: McpPromptInfo },
+  ) => {
+    const modelName = uniqueModelName(base, owner, server, used);
+    out.push({ ...entry, server, modelName } as ResolvedTool);
+  };
   for (const server of servers) {
     if (!server.enabled) continue;
+    if (server.projectId && server.projectId !== projectId) continue;
     // Off-grid mode: internet tool servers are off; local command servers need no network and stay.
     if (!server.command && offGridOn()) continue;
     const disabled = new Set(server.disabledTools ?? []);
     for (const tool of server.tools) {
       if (disabled.has(tool.name)) continue;
-      add({ modelName: mcpModelToolName(server.name, tool.name), server, kind: 'tool', tool });
+      add(mcpModelToolName(server.name, tool.name), `tool:${server.id}:${tool.name}`, server, { kind: 'tool', tool });
     }
-    for (const resource of server.resources ?? []) add({ modelName: mcpModelToolName(server.name, `resource_${resource.name || resource.uri}`), server, kind: 'resource', resource });
-    for (const prompt of server.prompts ?? []) add({ modelName: mcpModelToolName(server.name, `prompt_${prompt.name}`), server, kind: 'prompt', prompt });
+    for (const resource of server.resources ?? []) {
+      add(mcpModelToolName(server.name, `resource_${resource.name || resource.uri}`), `resource:${server.id}:${resource.uri}`, server, { kind: 'resource', resource });
+    }
+    for (const prompt of server.prompts ?? []) {
+      add(mcpModelToolName(server.name, `prompt_${prompt.name}`), `prompt:${server.id}:${prompt.name}`, server, { kind: 'prompt', prompt });
+    }
   }
   return out;
 }
@@ -69,8 +104,8 @@ export function mcpToolUsesToken(name: string): boolean {
   return !!resolveMcpTools().find((t) => t.modelName === name)?.server.token;
 }
 
-function hintText(): string {
-  const tools = resolveMcpTools();
+function hintText(context?: ToolExtensionContext): string {
+  const tools = resolveMcpTools(undefined, context?.projectId);
   if (!tools.length) return '';
   const list = tools.slice(0, MAX_HINT_TOOLS).map((t) => `- ${t.modelName}: ${descriptionOf(t).slice(0, 160)}`).join('\n');
   const more = tools.length > MAX_HINT_TOOLS ? `\n- and ${tools.length - MAX_HINT_TOOLS} more` : '';
@@ -91,17 +126,31 @@ function parseCalls(text: string): ToolCall[] {
   return calls;
 }
 
-async function runResolved(found: ResolvedTool, args: Record<string, unknown>, signal?: AbortSignal): Promise<string> {
+function callKeyFor(call: ToolCall, toolName: string): string | null {
+  if (!call.id && !call.context?.taskId) return null;
+  return [call.context?.conversationId ?? 'chat', call.context?.taskId ?? '', call.id ?? '', toolName].join(':');
+}
+
+async function runResolved(found: ResolvedTool, args: Record<string, unknown>, call: ToolCall): Promise<string> {
   const connection = connectionFor(found.server);
-  if (found.kind === 'resource') return readServerResource(connection, found.resource.uri, signal);
-  if (found.kind === 'prompt') return getServerPrompt(connection, { name: found.prompt.name, arguments: args, signal });
-  return callServerTool(connection, { name: found.tool.name, arguments: args, signal });
+  if (found.kind === 'resource') return readServerResource(connection, found.resource.uri, call.signal);
+  if (found.kind === 'prompt') return getServerPrompt(connection, { name: found.prompt.name, arguments: args, signal: call.signal });
+  const key = callKeyFor(call, found.tool.name);
+  if (key) return callServerToolOnce(connection, { idempotencyKey: key, name: found.tool.name, arguments: args, signal: call.signal });
+  return callServerTool(connection, { name: found.tool.name, arguments: args, signal: call.signal });
+}
+
+function stillAllowed(server: McpServer): void {
+  const current = useMcpStore.getState().servers.find((item) => item.id === server.id);
+  if (!current || !current.enabled || current.token !== server.token || current.command !== server.command) {
+    throw new McpRecoveryError('Access to this MCP server was revoked while the action was running. Check the server result before you try again.');
+  }
 }
 
 export const mcpToolExtension: ToolExtension = {
   id: 'mcp',
-  getSystemPromptHint: () => hintText(),
-  getOpenAISchemas: () => resolveMcpTools().map((entry) => ({
+  getSystemPromptHint: (context) => hintText(context),
+  getOpenAISchemas: (context) => resolveMcpTools(undefined, context?.projectId).map((entry) => ({
     type: 'function' as const,
     function: {
       name: entry.modelName,
@@ -111,22 +160,23 @@ export const mcpToolExtension: ToolExtension = {
   })),
   parseToolCalls: (text) => parseCalls(text),
   stripFromVisibleText: (text) => text.replace(CALL_TAG, '').trim(),
-  canHandle: (name) => resolveMcpTools().some((t) => t.modelName === name),
+  canHandle: (name, context) => resolveMcpTools(undefined, context?.projectId).some((t) => t.modelName === name),
   execute: async (call: ToolCall): Promise<ToolResult> => {
     const start = Date.now();
     if (isSessionOnlyChat(call.context?.conversationId)) {
       throw new Error('MCP tools send text to outside servers, so they cannot run in private or protected chats.');
     }
-    const found = resolveMcpTools().find((t) => t.modelName === call.name);
+    const found = resolveMcpTools(undefined, call.context?.projectId).find((t) => t.modelName === call.name);
     if (!found && offGridOn()) throw new Error('Off-grid mode is on, so internet MCP servers are off. Turn off-grid mode off in Settings to use them.');
     if (!found) throw new Error('That MCP tool is not connected now. Check the server in Settings, then try again.');
     const args = call.arguments ?? {};
     const problem = validateToolArguments(schemaOf(found), args);
     if (problem) throw new Error(`The "${call.name}" tool was not run: ${problem}. Call it again with arguments that match its parameters.`);
-    const text = await runResolved(found, args, call.signal);
+    const text = await runResolved(found, args, call);
+    stillAllowed(found.server);
     return { name: call.name, content: text, durationMs: Math.max(0, Date.now() - start) };
   },
-  enabledToolCount: () => resolveMcpTools().length,
+  enabledToolCount: (context) => resolveMcpTools(undefined, context?.projectId).length,
 };
 
 /** Adds the MCP extension to the tool loop once (called at app start). */

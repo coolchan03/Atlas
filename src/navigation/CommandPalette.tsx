@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
 import { useTheme } from '../theme';
+import { keepPress } from '../utils/pressGuard';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import { useCommandPaletteOpen } from './commandPaletteOpen';
@@ -87,7 +88,7 @@ export const CommandPalette: React.FC = () => {
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
       <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={close} testID="command-palette-backdrop">
-        <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => undefined}>
+        <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={keepPress}>
           <TextInput
             value={query}
             onChangeText={(q) => { setQuery(q); setSelected(0); }}

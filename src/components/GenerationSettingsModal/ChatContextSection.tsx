@@ -15,8 +15,11 @@ import { MemoryReviewCard } from '../MemoryReviewCard';
 import { ChatPickers } from './ChatPickers';
 import { whatToTry } from '../../utils/whatToTry';
 import { FONT_SIZE } from '../../constants';
+import { contextUsage, editConversationSummary, supportingFileTotals, findDuplicateFiles } from '../../services/context/contextStorage';
+import { searchAttachments } from '../../chatTools/conversationUtilities';
 
 /** Chat settings: this chat's own instructions, and compressing older messages so long chats keep going. */
+// eslint-disable-next-line complexity -- one settings section with several independent controls and usage fields.
 export const ChatContextSection: React.FC = () => {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -26,6 +29,9 @@ export const ChatContextSection: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [converting, setConverting] = useState('');
   const [showSummary, setShowSummary] = useState(false);
+  const [summaryDraft, setSummaryDraft] = useState(conv?.compactionSummary ?? '');
+  const [editingSummary, setEditingSummary] = useState(false);
+  const [fileQuery, setFileQuery] = useState('');
   const autoCompress = useChatPrefs((s) => s.autoCompress);
   const setPrefs = useChatPrefs((s) => s.set);
   const agents = useAgentStore((s) => s.agents);
@@ -46,6 +52,7 @@ export const ChatContextSection: React.FC = () => {
   const deviceCap = ramGB === 4 ? 8192 : getMaxContextForDevice(ramGB * 1024 ** 3); // 4 = "not measured yet"
   const updateSettings = useAppStore((s) => s.updateSettings);
   useEffect(() => { setText(conv?.instructions || ''); }, [convId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSummaryDraft(conv?.compactionSummary ?? ''); setEditingSummary(false); }, [convId, conv?.compactionSummary]);
   // Write to the chat a moment after typing stops (not on every key press).
   useEffect(() => {
     if (!convId || text === (conv?.instructions || '')) return;
@@ -55,6 +62,25 @@ export const ChatContextSection: React.FC = () => {
     return () => clearTimeout(t);
   }, [text, convId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!convId || !conv) return null;
+
+  const attachmentFiles = conv.messages.flatMap((m: any) => (m.attachments ?? []).map((a: any) => ({
+    id: String(a.id ?? a.uri ?? a.fileName ?? 'file'),
+    name: String(a.fileName ?? a.name ?? a.uri?.split('/').pop() ?? 'file'),
+    size: Number(a.fileSize ?? a.size ?? 0),
+    mimeType: String(a.mimeType ?? a.type ?? ''),
+    text: typeof a.textContent === 'string' ? a.textContent : typeof a.content === 'string' ? a.content : '',
+  })));
+  const fileParts = attachmentFiles.filter((f) => f.text.length > 0).map((f) => ({ id: f.id, label: f.name, chars: f.text.length }));
+  const conversationChars = conv.messages.reduce((sum, m) => sum + (m.content?.length ?? 0), 0);
+  const summaryText = conv.compactionSummary ?? '';
+  const memoryParts = summaryText ? [{ id: 'summary', label: 'Compressed summary', chars: summaryText.length }] : [];
+  const usage = contextUsage({
+    contextTokens: ctxValue, attachments: fileParts, memory: memoryParts,
+    conversation: conversationChars ? [{ id: 'messages', label: 'Conversation', chars: conversationChars }] : [],
+  });
+  const fileTotals = supportingFileTotals(attachmentFiles.map((f) => ({ name: f.name, size: f.size })));
+  const duplicates = findDuplicateFiles(attachmentFiles.map((f) => ({ name: f.name, size: f.size, ...(f.text ? { hash: `${f.text.length}:${f.text.slice(0, 64)}` } : {}) })));
+  const visibleFiles = searchAttachments(attachmentFiles, fileQuery);
 
   const save = (v: string) => setText(v);
   const compress = async () => {
@@ -135,6 +161,32 @@ export const ChatContextSection: React.FC = () => {
         {replyMode !== 'manual' && <Text style={styles.small}>Right now: up to {autoReplyTokens(ctxValue).toLocaleString()} tokens per answer.</Text>}
         <Text style={styles.small}>More options (temperature, length, GPU) are under Text generation below.</Text>
       </View>
+      <View style={styles.box} testID="context-usage">
+        <Text style={styles.title}>Memory used</Text>
+        <Text style={styles.hint} testID="context-usage-total">{usage.totals.tokens.toLocaleString()} tokens ({usage.totals.percent}% of {ctxValue.toLocaleString()})</Text>
+        {usage.parts.length === 0 ? <Text style={styles.small}>No conversation text, summary or supporting files yet.</Text> : usage.parts.map((part) => (
+          <Text key={part.id} style={styles.small} testID={`context-part-${part.id}`}>{part.label}: {part.tokens.toLocaleString()} tokens ({part.percent}%)</Text>
+        ))}
+        <Text style={styles.small} testID="context-file-totals">
+          {fileTotals.count} supporting file{fileTotals.count === 1 ? '' : 's'}, {fileTotals.totalBytes.toLocaleString()} bytes{fileTotals.largest ? ` · largest: ${fileTotals.largest}` : ''}
+        </Text>
+        {duplicates.length > 0 && (
+          <Text style={[styles.small, { color: colors.error }]} testID="context-duplicates">
+            Possible duplicates: {duplicates.map((d) => `${d.keep} (also ${d.duplicates.join(', ')})`).join('; ')}
+          </Text>
+        )}
+        {attachmentFiles.length > 0 && (
+          <>
+            <TextInput testID="context-file-search" value={fileQuery} onChangeText={setFileQuery} placeholder="Find in supporting files"
+              placeholderTextColor={colors.textMuted} style={styles.input} accessibilityLabel="Find in supporting files" />
+            {!!fileQuery.trim() && (visibleFiles.length === 0
+              ? <Text style={styles.small} testID="context-file-no-match">No supporting file matches.</Text>
+              : visibleFiles.slice(0, 8).map((file) => (
+                <Text key={file.id} style={styles.small} testID={`context-file-result-${file.id}`}>{file.name}</Text>
+              )))}
+          </>
+        )}
+      </View>
       <View style={styles.box}>
         <Text style={styles.title}>Instructions for this chat</Text>
         <Text style={styles.hint}>
@@ -182,13 +234,26 @@ export const ChatContextSection: React.FC = () => {
           </TouchableOpacity>
           {!!conv.compactionSummary && (
             <>
-              <TouchableOpacity onPress={() => setShowSummary((v) => !v)}><Text style={styles.secondary}>{showSummary ? 'Hide summary' : 'View summary'}</Text></TouchableOpacity>
+              <TouchableOpacity testID="summary-view" onPress={() => setShowSummary((v) => !v)}><Text style={styles.secondary}>{showSummary ? 'Hide summary' : 'View summary'}</Text></TouchableOpacity>
+              <TouchableOpacity testID="summary-edit" onPress={() => { setSummaryDraft(conv.compactionSummary ?? ''); setEditingSummary((v) => !v); }}><Text style={styles.secondary}>{editingSummary ? 'Cancel edit' : 'Edit summary'}</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => contextCompactionService.clearSummary(convId)}><Text style={styles.muted}>Undo</Text></TouchableOpacity>
             </>
           )}
         </View>
-        {showSummary && !!conv.compactionSummary && (
+        {showSummary && !!conv.compactionSummary && !editingSummary && (
           <Text selectable style={styles.summary}>{conv.compactionSummary}</Text>
+        )}
+        {editingSummary && (
+          <View>
+            <TextInput testID="summary-input" value={summaryDraft} onChangeText={setSummaryDraft} multiline placeholder="Write the short summary of older messages"
+              placeholderTextColor={colors.textMuted} style={styles.input} accessibilityLabel="Compressed chat summary" />
+            <TouchableOpacity testID="summary-save" accessibilityRole="button" onPress={() => {
+              useChatStore.getState().updateCompactionState(convId, editConversationSummary(conv.compactionSummary ?? '', summaryDraft), conv.compactionCutoffMessageId);
+              setEditingSummary(false); setShowSummary(true);
+            }} style={styles.compressButton}>
+              <Text style={styles.compressText}>Save summary</Text>
+            </TouchableOpacity>
+          </View>
         )}
       </View>
     </View>

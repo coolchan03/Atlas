@@ -5,7 +5,7 @@ import { Alert } from 'react-native';
 import { useChatStore } from '../src/stores/chatStore';
 import { handleEditMessageFn } from '../src/screens/ChatScreen/useChatMessageHandlers';
 import { editAndResendWithUndo } from '../src/screens/ChatScreen/chatUndoActions';
-import { clearChatUndo } from '../src/services/undo/chatUndo';
+import { clearChatUndo, undoableChatEdit } from '../src/services/undo/chatUndo';
 
 const contents = (id: string) => useChatStore.getState().conversations.find((c) => c.id === id)!.messages.map((m) => m.content);
 
@@ -38,6 +38,7 @@ describe('chatBugHunt: chat edit undo', () => {
 
     expect(genDeps.setAlertState).toHaveBeenCalledWith(expect.objectContaining({ title: 'No Model Selected' }));
     expect(alert).not.toHaveBeenCalled();
+    expect(undoableChatEdit()).toBe(false);
     expect(contents(convId)).toEqual(['first', 'reply']);
   });
 
@@ -46,6 +47,7 @@ describe('chatBugHunt: chat edit undo', () => {
     const message = useChatStore.getState().conversations.find((c) => c.id === convId)!.messages[0];
     await editAndResendWithUndo({ chatId: convId, message, doEdit: async () => false });
     expect(alert).not.toHaveBeenCalled();
+    expect(undoableChatEdit()).toBe(false);
     expect(contents(convId)).toEqual(['first', 'reply']);
   });
 });

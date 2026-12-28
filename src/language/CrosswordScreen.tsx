@@ -58,7 +58,7 @@ export const CrosswordScreen: React.FC = () => {
           {error ? <Text style={styles.body}>{error}</Text>
             : items ? <Text style={styles.body}>Learn a few more words first, then this crossword fills up.</Text>
               : <ActivityIndicator color={colors.primary} />}
-          <Button title="Skip this square" onPress={skip} testID="crossword-skip" />
+          <Button title="Skip this square" onPress={skip} testID="crossword-skip-empty" />
           <Button title="Back" variant="ghost" onPress={() => navigation.goBack()} />
         </View>
       </SafeAreaView>

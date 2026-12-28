@@ -186,7 +186,12 @@ export default defineConfig(({ mode }) => {
       sourcemap: false,
       chunkSizeWarningLimit: 4096,
       commonjsOptions: { transformMixedEsModules: true },
-      rollupOptions: { input: path.join(here, 'index.html') },
+      rollupOptions: {
+        input: {
+          main: path.join(here, 'index.html'),
+          quickAsk: path.join(here, 'quick-ask.html'),
+        },
+      },
     },
   };
 });
