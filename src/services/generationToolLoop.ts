@@ -251,7 +251,7 @@ async function endScreenLease(chatId: string, cancelled: boolean): Promise<void>
 
 async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefined, chatId: string): Promise<ToolResult> {
   const exts = getToolExtensions();
-  const chatProjectId = tc.context?.projectId ?? useChatStore.getState().conversations.find(c => c.id === chatId)?.projectId;
+  const chatProjectId = tc.context?.projectId ?? useChatStore.getState().conversations?.find(c => c.id === chatId)?.projectId;
   tc.context = { ...tc.context, conversationId: chatId, taskId: screenTaskId(chatId), ...(chatProjectId ? { projectId: chatProjectId } : {}) }; // so a tool can tell which chat and task it runs in
   const ext = exts.find(e => e.canHandle(tc.name, tc.context));
   const start = Date.now();

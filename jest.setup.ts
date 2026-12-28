@@ -257,7 +257,11 @@ jest.mock('@react-native-community/slider', () => {
 });
 
 // react-native-fs mock
-jest.mock('react-native-fs', () => ({
+jest.mock('react-native-fs', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const assetRoot = path.join(process.cwd(), 'android', 'app', 'src', 'main', 'assets');
+  return {
   DocumentDirectoryPath: '/mock/documents',
   CachesDirectoryPath: '/mock/caches',
   ExternalDirectoryPath: '/mock/external',
@@ -272,6 +276,7 @@ jest.mock('react-native-fs', () => ({
   unlink: jest.fn(() => Promise.resolve()),
   readDir: jest.fn(() => Promise.resolve([])),
   readFile: jest.fn(() => Promise.resolve('')),
+  readFileAssets: jest.fn((assetPath: string) => Promise.resolve(fs.readFileSync(path.join(assetRoot, assetPath)).toString('base64'))),
   writeFile: jest.fn(() => Promise.resolve()),
   stat: jest.fn(() => Promise.resolve({ size: 1000000, isFile: () => true })),
   read: jest.fn(() => Promise.resolve('GGUF')),
@@ -279,7 +284,8 @@ jest.mock('react-native-fs', () => ({
   copyFileAssets: jest.fn(() => Promise.resolve()),
   moveFile: jest.fn(() => Promise.resolve()),
   hash: jest.fn(() => Promise.resolve('mockhash')),
-}));
+  };
+});
 
 // react-native-device-info mock
 jest.mock('react-native-device-info', () => ({

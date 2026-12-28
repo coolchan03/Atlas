@@ -1071,7 +1071,7 @@ describe('HomeScreen', () => {
       openImagePicker(result);
 
       await act(async () => {
-        fireEvent.press(result.getByTestId('model-item'));
+        fireEvent.press(result.getByTestId('image-model-item'));
       });
 
       await waitFor(() => {

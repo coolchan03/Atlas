@@ -321,6 +321,6 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     borderRadius: 8,
     backgroundColor: colors.surface,
   },
-  sendUndoText: { flex: 1, color: colors.textSecondary, fontSize: 12 },
-  sendUndoActionText: { color: colors.primary, fontWeight: '600' as const },
+  sendUndoText: { flex: 1, color: colors.textSecondary, fontSize: FONT_SIZE.small },
+  sendUndoActionText: { color: colors.primary, fontWeight: '400' as const },
 });

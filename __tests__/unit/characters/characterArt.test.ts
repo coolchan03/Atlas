@@ -135,9 +135,10 @@ describe('character art resolver', () => {
   });
 
   it('reads safe character preferences from appearance', () => {
-    expect(characterPrefsFromAppearance()).toEqual({ mode: 'standard', mascotVisible: true, motionEnabled: true });
+    expect(characterPrefsFromAppearance()).toEqual({ mode: 'standard', mascotVisible: true, mascotMode: 'full', motionEnabled: true });
     expect(characterPrefsFromAppearance({ characterArtMode: 'minimal', mascotVisible: false, characterMotion: false }))
-      .toEqual({ mode: 'minimal', mascotVisible: false, motionEnabled: false });
+      .toEqual({ mode: 'minimal', mascotVisible: false, mascotMode: 'minimal', motionEnabled: false });
+    expect(characterPrefsFromAppearance({ mascotMode: 'hidden' }).mascotVisible).toBe(false);
     expect(characterPrefsFromAppearance({ characterArtMode: 'full' }).mode).toBe('full');
   });
 });

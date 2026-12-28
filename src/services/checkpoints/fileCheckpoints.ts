@@ -117,9 +117,14 @@ export async function saveFileCheckpoint(path: string, opts: SaveCheckpointOptio
 /** Saved checkpoints, newest first, filtered by file, chat or project when given. */
 /** Records the text Atlantis wrote after a checkpoint, so a later restore can detect an outside edit. */
 export function markFileCheckpointApplied(id: string, writtenText: string): void {
-  useFileCheckpoints.setState((state) => ({
-    entries: state.entries.map((entry) => entry.id === id ? { ...entry, expectedAfterHash: checkpointContentHash(writtenText) } : entry),
-  }));
+  const hash = checkpointContentHash(writtenText);
+  useFileCheckpoints.setState((state) => {
+    const path = state.entries.find((entry) => entry.id === id)?.path;
+    return {
+      entries: state.entries.map((entry) =>
+        entry.id === id || (path && entry.path === path) ? { ...entry, expectedAfterHash: hash } : entry),
+    };
+  });
 }
 
 export function listFileCheckpoints(filter: CheckpointFilter = {}): FileCheckpoint[] {

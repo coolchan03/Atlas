@@ -23,7 +23,7 @@ describe('CharacterIdentitySettings', () => {
     fireEvent.press(view.getByTestId('identity-mode-minimal'));
     expect(onChange).toHaveBeenCalledWith({ characterArtMode: 'minimal' });
     fireEvent.press(view.getByTestId('identity-mascot-visible-on'));
-    expect(onChange).toHaveBeenCalledWith({ mascotVisible: true });
+    expect(onChange).toHaveBeenCalledWith({ mascotMode: 'full', mascotVisible: true });
     fireEvent.press(view.getByTestId('identity-motion-on'));
     expect(onChange).toHaveBeenCalledWith({ characterMotion: true });
   });

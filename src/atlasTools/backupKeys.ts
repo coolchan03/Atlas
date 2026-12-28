@@ -37,6 +37,8 @@ export const RESTORABLE_STORE_KEYS = new Set([
   'atlas-leads', 'atlas-mail-drafts',
   // Consent-gated program checks and local acceptance receipts: small records of what this app verified.
   'atlas-skill-programs', 'atlas-acceptance-receipts',
+  // Book writing state, checklist reports and chat message bookmarks belong to the person's projects and chats.
+  'atlas-book-turns', 'atlas-book-checklist-reports', 'atlas-message-bookmarks',
 ]);
 
 /**
@@ -119,6 +121,10 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-retry-queue': 'queued retries can quote private chat text and act on this device, so they are not carried over',
   'atlas-model-compare-reports-v1': 'measured speed and memory of this device\'s models; results describe this device and are kept here for reference',
   'atlas-market-research-starter': 'whether the Market Research starter project was offered or hidden on this device; the starter project itself is backed up with projects',
+  'atlas-local-profiles': 'measured performance profiles and overrides belong to this device, model IDs and engine version',
+  'atlas-skill-runs': 'saved skill runs describe jobs on this device and can quote private step output; finished work stays in the notes and files that are backed up',
+  'atlas-webhook-rules': 'webhook commands and outbound requests belong to this device; restoring them elsewhere would run actions the person did not set up there',
+  'atlas-mcp-call-ledger': 'idempotency records for MCP writes on this device; a restore must not suppress or repeat writes on another device',
 };
 // Never export or restore credentials, vault contents, or authentication state.
 export const EXCLUDED_BACKUP_KEYS = /auth|passphrase|lock|vault|keychain|credential|secret|token|api.?key|atlas-search-settings/i;

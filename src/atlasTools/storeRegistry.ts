@@ -91,6 +91,9 @@ const STORES: Record<string, () => any> = {
   'atlas-hidden-tools': () => require('../toolsLibrary/hiddenTools').useHiddenTools,
   'atlas-skill-programs': () => require('../skills/programChecks').useProgramChecks,
   'atlas-acceptance-receipts': () => require('../acceptance/store').useAcceptanceStore,
+  'atlas-book-turns': () => require('../book/bookTurns').useBookTurns,
+  'atlas-book-checklist-reports': () => require('../book/writingChecklist').useChecklistReports,
+  'atlas-message-bookmarks': () => require('../chatTools/bookmarkStore').useMessageBookmarks,
 };
 
 /** Loads the given stores from storage again (unknown keys and missing stores are skipped). */

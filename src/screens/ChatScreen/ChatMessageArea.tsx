@@ -524,5 +524,5 @@ const staticStyles = StyleSheet.create({
   detailsRow: { flexDirection: 'row' as const, alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
   detailsAction: { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center', paddingHorizontal: 8 },
   detailsActionText: { fontSize: FONT_SIZE.small },
-  unreadText: { fontSize: 11, fontWeight: '600' as const },
+  unreadText: { fontSize: FONT_SIZE.caption, fontWeight: '400' as const },
 });

@@ -32,10 +32,10 @@ it('enters full screen for editing, switches to preview inside full screen, and 
   expect(screen.queryByText('Shared document')).toBeNull();
   expect(screen.queryByTestId('project-doc-name')).toBeNull();
   expect(screen.getByTestId('project-doc-exit-fullscreen')).toBeTruthy();
-  expect(screen.getByTestId('project-doc-text').props.value).toBe('Week 2: short walks.');
+  expect(screen.getByTestId('project-doc-text-fullscreen').props.value).toBe('Week 2: short walks.');
 
-  fireEvent.changeText(screen.getByTestId('project-doc-text'), 'Week 2: longer walks.');
-  fireEvent.press(screen.getByTestId('project-doc-preview'));
+  fireEvent.changeText(screen.getByTestId('project-doc-text-fullscreen'), 'Week 2: longer walks.');
+  fireEvent.press(screen.getByTestId('project-doc-preview-fullscreen'));
   expect(screen.getByTestId('document-preview-format')).toBeTruthy();
   expect(screen.getByText('Week 2: longer walks.')).toBeTruthy();
 

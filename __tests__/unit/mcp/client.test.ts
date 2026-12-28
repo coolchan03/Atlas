@@ -151,16 +151,15 @@ describe('MCP client', () => {
     expect(replay.headers['mcp-session-id']).toBe('new-session');
   });
 
-  it('opens a session and replays when a stateful server refuses a call after an app restart', async () => {
+  it('opens a new session but does not replay a write when a stateful server refuses it after an app restart', async () => {
     fetchMock
       .mockResolvedValueOnce(reply({ jsonrpc: '2.0', error: { code: -32000, message: 'Missing session' } }, 'application/json', 400))
       .mockResolvedValueOnce(reply({ jsonrpc: '2.0', id: 1, result: { serverInfo: { name: 'Modern' } } }))
-      .mockResolvedValueOnce(reply('', 'application/json', 202))
-      .mockResolvedValueOnce(reply({ jsonrpc: '2.0', id: 2, result: { content: [{ type: 'text', text: 'done' }] } }));
+      .mockResolvedValueOnce(reply('', 'application/json', 202));
     const conn = { url: 'https://stateful.example.com/mcp', serverId: 'stateful' };
-    await expect(callServerTool(conn, { name: 'list_notes', arguments: {} })).resolves.toBe('done');
+    await expect(callServerTool(conn, { name: 'list_notes', arguments: {} })).rejects.toThrow(/session ended before this action ran/);
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).method).toBe('initialize');
-    expect(JSON.parse(fetchMock.mock.calls[3][1].body).method).toBe('tools/call');
+    expect(fetchMock.mock.calls.filter((call) => JSON.parse(call[1].body).method === 'tools/call')).toHaveLength(1);
   });
 
   it('renews an OAuth token once when a tool call answers 401', async () => {
