@@ -89,4 +89,4 @@ jobs:
           name: atlas-core-evidence-${{ github.run_attempt }}
           path: ci-evidence
           retention-days: 30
-          if-no-files-found: warning
+          if-no-files-found: warn

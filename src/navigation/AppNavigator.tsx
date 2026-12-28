@@ -29,6 +29,7 @@ import { DailyBriefScreen } from '../screens/DailyBriefScreen';
 
 import { WideNavLayout, HIDDEN_BAR } from './WideNavLayout';
 import { currentTarget } from '../platform/featureSupport';
+import { createRouteTracer } from './routeTrace';
 import { DesktopHomeScreen } from '../windowsHost/DesktopHomeScreen';
 import {
   RootStackParamList,
@@ -53,6 +54,7 @@ import {
 } from './lazyScreens';
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
+const routeTracer = createRouteTracer();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 // Animated tab icon with scale spring on focus. Icons come from the bottom-bar registry.
 const TAB_ICON_MAP: Record<string, string> = Object.fromEntries(NAV_ITEMS.map((i) => [i.route, i.icon]));
@@ -263,6 +265,12 @@ export const AppNavigator: React.FC = () => {
       <WideNavLayout enabled={hasCompletedOnboarding}>
       <RootStack.Navigator
         initialRouteName={initialRoute}
+        screenListeners={({ route }) => ({
+          focus: () => {
+            const from = routeTracer.current;
+            if (from !== route.name) routeTracer.record(from, from ? 'navigate' : 'start', route.name);
+          },
+        })}
         screenLayout={screenErrorLayout}
         screenOptions={() => ({
           headerShown: false,

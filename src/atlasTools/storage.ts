@@ -4,6 +4,7 @@ import { NativeModules } from 'react-native';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { selectRemovable, type RemovableSelection, type StorageAdapter } from '../services/storage/removableTarget';
 
 /**
  * Where big downloads go: the phone, or an SD card. Android gives every app its own folder on
@@ -23,8 +24,25 @@ export const useStoragePrefs = create<StoragePrefs>()(
 const Device: any = NativeModules.AtlasDevice;
 const Tts: any = NativeModules.AtlasTts;
 
+let cachedVolumes: Volume[] = [];
 export async function listVolumes(): Promise<Volume[]> {
-  try { return (await Device?.storageVolumes?.()) || []; } catch { return []; }
+  try { cachedVolumes = (await Device?.storageVolumes?.()) || []; return cachedVolumes; } catch { return []; }
+}
+
+/** Current removable-card identity from the last volume scan, used to stop writes after a card swap. */
+export function removableSdSelection(): RemovableSelection {
+  const adapter: StorageAdapter = {
+    current: () => {
+      const v = cachedVolumes.find((x) => x.removable && x.state === 'mounted');
+      return v ? { volumeId: v.path, mountPath: v.path } : null;
+    },
+    write: async (id, path, data) => { await RNFS.writeFile(`${id.mountPath}/${path}`, data, 'utf8'); },
+    read: async (id, path) => {
+      const full = `${id.mountPath}/${path}`;
+      return (await RNFS.exists(full)) ? RNFS.readFile(full, 'utf8') : null;
+    },
+  };
+  return selectRemovable(adapter);
 }
 
 /** The SD card (if one is inserted and readable). */

@@ -101,7 +101,7 @@ jobs:
           name: android-evidence-${{ github.run_attempt }}
           path: ci-evidence
           retention-days: 14
-          if-no-files-found: warning
+          if-no-files-found: warn
 
   # Run by hand (tick "clean_artifacts"): deletes saved build files (old APK copies) older than a day.
   # Published APKs stay on their release pages; only the Actions copies go.

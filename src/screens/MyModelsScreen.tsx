@@ -23,7 +23,7 @@ import { quickImportModel } from './ModelsScreen/quickImport';
 import { pickAndAttachImageSupport, modifyImageSupport, isPickerCancel, ImageSupport } from './ModelsScreen/imageSupportActions';
 import { imageJsonConfigHint, ATLAS_NATIVE_IMAGE_CONFIG_SAMPLE } from '../utils/imageSupportFormat';
 import { getMissingImageSupportGuides, imageFamilyDisplay } from '../utils/nativeImageCompatibility';
-import { listVolumes, sdCard, useStoragePrefs, chooseSd, fmtBytes, Volume } from '../atlasTools/storage';
+import { listVolumes, sdCard, removableSdSelection, useStoragePrefs, chooseSd, fmtBytes, Volume } from '../atlasTools/storage';
 import type { DownloadedModel, ONNXImageModel } from '../types';
 import { useSpeedStats } from '../atlasTools/speed';
 import { scrim } from '../design/hues';
@@ -93,7 +93,8 @@ export const MyModelsScreen: React.FC = () => {
       try { const { activeModelService } = require('../services/activeModelService'); await activeModelService.unloadTextModel(true); } catch (skippedError) { /* not loaded */ logIgnored('MyModelsScreen.tsx line 84')(skippedError); }
     }
     const target = toSd ? await sdCard() : undefined;
-    if (toSd && !target) { setAlertState(showAlert('No SD card', 'Insert an SD card (set up as portable storage) and try again.')); return; }
+    const selection = toSd ? removableSdSelection() : null;
+    if (toSd && (!target || !selection?.selected || selection.needsReselect)) { setAlertState(showAlert('No SD card', selection?.lastError || 'Insert an SD card (set up as portable storage) and try again.')); return; }
     const need = (m.fileSize || 0) + ((m as any).mmProjFileSize || 0);
     if (toSd && target && target.free < need * 1.05) { setAlertState(showAlert('Not enough space', `The SD card has ${fmtBytes(target.free)} free; this model needs ${fmtBytes(need)}.`)); return; }
     setBusy({ id: m.id, label: toSd ? 'Moving to SD card' : 'Moving to phone', fraction: 0 });

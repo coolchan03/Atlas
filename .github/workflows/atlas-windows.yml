@@ -325,4 +325,4 @@ jobs:
           name: atlas-windows-evidence-${{ github.run_attempt }}
           path: ci-evidence
           retention-days: 14
-          if-no-files-found: warning
+          if-no-files-found: warn
