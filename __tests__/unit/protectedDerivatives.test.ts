@@ -8,6 +8,7 @@ const exStore = JSON.stringify({ state: {
   progress: { a: { attempts: 3 }, b: { attempts: 1 } },
 }, version: 1 });
 const topics = JSON.stringify({ state: { courses: [{ id: 'k1', projectId: 'secret' }, { id: 'k2', projectId: 'open' }, { id: 'k3' }] }, version: 1 });
+const profiles = JSON.stringify({ state: { byProject: { secret: { businessName: 'Hidden Ltd' }, sealed: { businessName: 'Sealed Ltd' }, open: { businessName: 'Open Co' } } }, version: 1 });
 
 describe('protected-project derivatives never travel as readable text', () => {
   beforeEach(() => {
@@ -22,6 +23,11 @@ describe('protected-project derivatives never travel as readable text', () => {
   });
   it('drops courses made inside a protected project', () => {
     expect(JSON.parse(stripProtectedDerivatives('atlas-topics', topics)).state.courses.map((c: any) => c.id)).toEqual(['k2', 'k3']);
+  });
+  it('drops Business Profiles that belong to a protected project', () => {
+    expect(Object.keys(JSON.parse(stripProtectedDerivatives('atlas-business-profiles', profiles)).state.byProject)).toEqual(['open']);
+    useProjectStore.setState({ projects: [{ id: 'open', name: 'Notes' }] } as any);
+    expect(stripProtectedDerivatives('atlas-business-profiles', profiles)).toBe(profiles);
   });
   it('leaves other stores and an install with no protected project untouched', () => {
     expect(stripProtectedDerivatives('atlas-notes', exStore)).toBe(exStore);
