@@ -58,6 +58,12 @@ type HomeScreenProps = {
 const stretchStyle = { alignSelf: 'stretch' as const };
 
 
+/** The chat the assistant card offers to continue: none when the resume list already offers it. */
+function useContinueChatId(chatId: string | undefined, focused: boolean): string | null {
+  const resumeItems = useResumeItems(focused);
+  return chatId && !resumeItems.some((item) => item.open?.params?.conversationId === chatId) ? chatId : null;
+}
+
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const focusTrigger = useFocusTrigger();
   const homeFocused = useIsFocused();
@@ -117,10 +123,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   }, [navigation]);
 
   // ── Collapsed Models control ──────────────────────────────────────────────
-  const resumeItems = useResumeItems(homeFocused !== false);
-  // The resume list already offers this chat, so the assistant card does not offer it a second time.
   const lastChat = recentConversations[0];
-  const continueChatId = lastChat && !resumeItems.some((item) => item.open?.params?.conversationId === lastChat.id) ? lastChat.id : null;
+  const continueChatId = useContinueChatId(lastChat?.id, homeFocused !== false);
   const [modelsManagerOpen, setModelsManagerOpen] = React.useState(false);
   const [customizing, setCustomizing] = React.useState(false);
   const homeLayout = useHomeLayout((s) => s.layout);

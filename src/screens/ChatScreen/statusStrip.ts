@@ -59,6 +59,12 @@ function hiddenWritingStage(input: ChatStageInput): ChatStage | null {
   return null;
 }
 
+function replyStage(input: ChatStageInput): ChatStage | null {
+  if (input.thinking) return { key: 'thinking', label: 'Thinking' };
+  if (!input.generating && !input.streaming) return null;
+  return (input.streamingChars ?? 0) > 0 ? { key: 'generating', label: 'Generating' } : { key: 'preparing', label: 'Preparing reply' };
+}
+
 /** The one stage to show above the composer, or null when nothing is running. */
 export function selectChatStage(input: ChatStageInput): ChatStage | null {
   if (input.paused) {
@@ -93,15 +99,8 @@ export function selectChatStage(input: ChatStageInput): ChatStage | null {
   if (input.classifying) {
     return { key: 'classifying', label: 'Reading your message' };
   }
-  if (input.thinking) {
-    return { key: 'thinking', label: 'Thinking' };
-  }
-  if (input.generating || input.streaming) {
-    if ((input.streamingChars ?? 0) > 0) {
-      return { key: 'generating', label: 'Generating' };
-    }
-    return { key: 'preparing', label: 'Preparing reply' };
-  }
+  const replying = replyStage(input);
+  if (replying) return replying;
   const longRun = clean(input.longRunActivity);
   if (longRun) {
     return { key: 'long-run', label: longRun };

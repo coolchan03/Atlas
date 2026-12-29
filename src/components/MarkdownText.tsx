@@ -7,6 +7,7 @@ import { LivePicture } from './LivePicture';
 import React, { useCallback, useMemo } from 'react';
 import { CodeBlockView } from './codeView/CodeBlockView';
 import { Clipboard, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import Markdown from '@ronradtke/react-native-markdown-display';
 import { useTheme } from '../theme';
 import type { ThemeColors } from '../theme';
@@ -125,26 +126,41 @@ const selectableRules = {
 };
 
 /** Small copy actions under a table or code block. */
-function CopyActions({ actions, testID, extra }: {
-  actions: { label: string; text?: () => string; run?: () => Promise<unknown> }[];
+type CopyAction = { label: string; text?: () => string; run?: () => Promise<unknown> };
+
+/** One copy button. `more` adds an arrow that opens the other formats, so they do not each take a button. */
+function CopyActions({ actions, testID, extra, more }: {
+  actions: CopyAction[];
   testID: string;
   extra?: React.ReactNode;
+  more?: CopyAction[];
 }) {
   const { colors } = useTheme();
   const [done, setDone] = React.useState<string | null>(null);
-  const press = (a: { label: string; text?: () => string; run?: () => Promise<unknown> }) => {
-    if (a.run) { void a.run().then(() => setDone(a.label)).catch(() => undefined); return; }
-    if (a.text) { Clipboard.setString(a.text()); setDone(a.label); }
+  const [open, setOpen] = React.useState(false);
+  const finished = (label: string) => { setDone(label); setOpen(false); };
+  const press = (a: CopyAction) => {
+    if (a.run) { void a.run().then(() => finished(a.label)).catch(() => undefined); return; }
+    if (a.text) { Clipboard.setString(a.text()); finished(a.label); }
   };
+  const button = (a: CopyAction) => (
+    <TouchableOpacity key={a.label} accessibilityRole="button" accessibilityLabel={a.label} testID={`${testID}-${a.label.toLowerCase().replace(/\s+/g, '-')}`}
+      onPress={() => press(a)}>
+      <Text style={[copyStyles.label, { color: done === a.label ? colors.primary : colors.textMuted }]}>{done === a.label ? 'Copied' : a.label}</Text>
+    </TouchableOpacity>
+  );
   return (
-    <View style={copyStyles.row} testID={testID}>
-      {actions.map((a) => (
-        <TouchableOpacity key={a.label} accessibilityRole="button" accessibilityLabel={a.label} testID={`${testID}-${a.label.toLowerCase().replace(/\s+/g, '-')}`}
-          onPress={() => press(a)}>
-          <Text style={[copyStyles.label, { color: done === a.label ? colors.primary : colors.textMuted }]}>{done === a.label ? 'Copied' : a.label}</Text>
-        </TouchableOpacity>
-      ))}
-      {extra}
+    <View testID={testID}>
+      <View style={copyStyles.row}>
+        {actions.map(button)}
+        {!!more && (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Other copy formats" accessibilityState={{ expanded: open }} testID={`${testID}-more`} onPress={() => setOpen(!open)} hitSlop={copyStyles.slop}>
+            <Icon name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textMuted} />
+          </TouchableOpacity>
+        )}
+        {extra}
+      </View>
+      {open && !!more && <View style={copyStyles.row}>{more.map(button)}</View>}
     </View>
   );
 }
@@ -152,6 +168,7 @@ function CopyActions({ actions, testID, extra }: {
 const copyStyles = StyleSheet.create({
   row: { flexDirection: 'row', gap: SPACING.lg, marginBottom: SPACING.sm },
   label: { ...TYPOGRAPHY.meta },
+  slop: { top: 12, bottom: 12, left: 12, right: 12 },
 });
 
 const markdownLayout = StyleSheet.create({
@@ -191,6 +208,7 @@ function TableBlock({ node, styles, children }: { node: any; styles: any; childr
         )}
       <CopyActions testID="copy-table" extra={toggle} actions={[
         { label: 'Copy table', run: () => copyTableToClipboard(tableRows(node), 'tsv') },
+      ]} more={[
         { label: 'Copy as CSV', run: () => copyTableToClipboard(tableRows(node), 'csv') },
         { label: 'Copy as Markdown', text: () => tableToMarkdown(tableRows(node)) },
       ]} />
