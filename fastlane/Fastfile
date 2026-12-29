@@ -66,8 +66,8 @@ def write_tmp_b64(b64, filename)
   track_tmp_secret(path)
 end
 
-# Apple Developer Team ID (from ios/ExportOptions.plist). Override via APPLE_TEAM_ID.
-APPLE_TEAM_ID = ENV["APPLE_TEAM_ID"] || "84V6KCAC49"
+# Apple Developer Team ID. Set APPLE_TEAM_ID in fastlane/.env (gitignored) or CI secrets.
+APPLE_TEAM_ID = ENV["APPLE_TEAM_ID"]
 
 # Resolve App Store Connect auth for TestFlight/App Store uploads. Prefers the raw .p8 +
 # key id + issuer (the ASC_API_KEY_P8 / ASC_KEY_ID / ASC_ISSUER_ID that the repo already
@@ -288,7 +288,7 @@ platform :ios do
       scheme: "OffgridMobile",
       configuration: "Release",
       export_method: "app-store",
-      export_team_id: APPLE_TEAM_ID,
+      export_team_id: APPLE_TEAM_ID || UI.user_error!("Set APPLE_TEAM_ID (see fastlane/.env.example)"),
       export_options: "ios/ExportOptions.plist",
       xcargs: xcargs,
       output_directory: "build",

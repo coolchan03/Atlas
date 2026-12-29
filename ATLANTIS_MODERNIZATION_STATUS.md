@@ -7,7 +7,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Current checkpoint (2026-12-17): `main` holds PRs #53–#56, #58, #59 and #61 (#57 landed through #55). Each merged PR passed full core CI (typecheck, lint, module boundaries, settings index, full Jest); #56 also passed the packaged Windows self-test. Everything still needing real Windows/Android hardware is listed under "Device checks still open" below.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
-- User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
+- The visual redesign is explicitly deferred for discussion.
 
 ## This batch: redact persistent app diagnostics
 

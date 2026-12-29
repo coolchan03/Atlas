@@ -21,6 +21,7 @@
     "postinstall": "patch-package && scripts/apply-llama-patches.sh",
     "depcruise": "depcruise src --config .dependency-cruiser.js --ignore-known .dependency-cruiser-known-violations.json",
     "knip": "knip",
+    "security:pii": "node scripts/security/pii-scan.cjs",
     "security:gate": "node scripts/security/security-gate.cjs --audit docs/security/npm-audit-all.json --prod docs/security/npm-audit-production.json",
     "security:sbom": "node scripts/security/sbom.cjs --out docs/security/sbom.cdx.json",
     "security:licenses": "node scripts/security/license-inventory.cjs --out docs/security/license-inventory.txt"
