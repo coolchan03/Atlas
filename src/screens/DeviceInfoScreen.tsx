@@ -10,6 +10,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { Card } from '../components';
 import { BuildFeaturesCard } from '../components/BuildFeaturesCard';
+import { ElsewhereFeaturesCard } from '../components/ElsewhereFeaturesCard';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
@@ -118,6 +119,9 @@ export const DeviceInfoScreen: React.FC = () => {
         </Card>
         <Card style={styles.section}>
           <BuildFeaturesCard />
+        </Card>
+        <Card style={styles.section}>
+          <ElsewhereFeaturesCard />
         </Card>
       </ScrollView>
     </SafeAreaView>

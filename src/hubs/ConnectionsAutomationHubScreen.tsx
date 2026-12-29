@@ -23,7 +23,7 @@ import { connectionsByCategory } from './connectionCatalog';
 import { buildConnectionsManager, searchConnectionActions, type ConnectionStatus } from './connectionsManager';
 import { useMcpStore } from '../stores/mcpStore';
 import { useHookStore } from '../extensions/hookStore';
-import { currentTarget } from '../platform/featureSupport';
+import { currentTarget, isScreenShown } from '../platform/featureSupport';
 import { duplicateActions, exportConnectorConfig, suggestMissingConnector } from '../integrations/maintenance';
 import { API_TEMPLATES } from '../integrations/apiConnectors';
 
@@ -227,7 +227,8 @@ export const connectionsAutomationTabs = (): HubTab[] => [
   { id: 'overview', label: 'Overview', icon: 'grid', render: () => <ConnectionOverview /> },
   { id: 'mcp', label: 'MCP servers', icon: 'plug', render: () => <McpServersScreen embedded /> },
   { id: 'apis', label: 'APIs', icon: 'key', render: () => <ApiPanel /> },
-  { id: 'hooks', label: 'Hooks', icon: 'anchor', render: () => <HooksScreen embedded /> },
+  // Hooks run commands: the tab exists only where that can happen.
+  ...(isScreenShown('Hooks') ? [{ id: 'hooks', label: 'Hooks', icon: 'anchor', render: () => <HooksScreen embedded /> }] : []),
 ];
 
 export const ConnectionsAutomationHubScreen: React.FC = () => (

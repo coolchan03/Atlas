@@ -68,7 +68,7 @@ describe('AndroidAgentModeScreen', () => {
     jest.restoreAllMocks();
   });
 
-  it('shows the Android scope, phone status, notices, Windows-only limits and no cross-app control', async () => {
+  it('shows the Android scope, phone status, notices, no Windows-only controls and no cross-app control', async () => {
     device.AtlasDevice = {
       notificationsEnabled: jest.fn().mockResolvedValue(false),
       agentEnvironment: jest.fn().mockResolvedValue(nativeEnv({ online: false, batterySaver: true, deviceIdle: false, screenOn: false, notifications: false })),
@@ -83,9 +83,8 @@ describe('AndroidAgentModeScreen', () => {
     expect(view.getByText('Off')).toBeTruthy();
     expect(view.getAllByTestId(/^android-agent-notice-/).length).toBeGreaterThanOrEqual(3);
     expect(view.getByTestId('android-agent-cross-app-limit').props.children).toMatch(/cannot control other installed apps/i);
-    expect(view.getByTestId('android-agent-windows-only').props.children).toBeTruthy();
-    expect(view.getByText('Windows-only controls')).toBeTruthy();
-    expect(view.getByText('Screen control on the Windows desktop')).toBeTruthy();
+    // Windows-only controls are not shown on Android at all; Device Information lists them.
+    expect(view.queryByTestId('android-agent-windows-only')).toBeNull();
     expect(view.getByText('What Android can stop')).toBeTruthy();
     expect(view.getByTestId('android-agent-jobs-empty')).toBeTruthy();
     expect(view.queryByText(/^Control other installed apps$/)).toBeNull();

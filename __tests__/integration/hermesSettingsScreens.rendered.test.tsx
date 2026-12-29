@@ -145,9 +145,9 @@ describe('Sandbox backend screen', () => {
     useSshHosts.setState({ hosts: [] });
     const view = rtl.render(React.createElement(SandboxBackendScreen));
     expect(view.queryByTestId('sandbox-windows-note')).toBeNull();
-    expect(view.getByTestId('sandbox-backend-docker').props.accessibilityState.disabled).toBe(true);
-    rtl.fireEvent.press(view.getByTestId('sandbox-backend-docker'));
-    expect(useSandboxBackends.getState().backend).toBe('local');
+    // Choices this build cannot run are not offered.
+    expect(view.queryByTestId('sandbox-backend-docker')).toBeNull();
+    expect(view.queryByTestId('sandbox-backend-ssh')).toBeNull();
 
     // A backend saved on another build is called out, with a one-tap switch back to the working sandbox.
     useSandboxBackends.setState({ backend: 'docker' });
@@ -223,6 +223,8 @@ describe('Hermes settings are reachable', () => {
     const { SETTINGS_CATEGORIES, searchSettings, settingsPageTitle } = require('../../src/settings/settingsCategories');
     const { listDestinations } = require('../../src/search/searchIndex');
     const { APP_UTILITIES } = require('../../src/toolsLibrary/appUtilities');
+    // Hooks exist only in the Windows app, so the lists are checked as that build.
+    (globalThis as { atlasHost?: unknown }).atlasHost = {};
     const routes = ['Hooks', 'MemoryProvider', 'BackupServers', 'SandboxBackend', 'SshHosts', 'LocalApi'];
     const pages = SETTINGS_CATEGORIES.flatMap((c: { items: Array<{ screen: string }> }) => c.items.map((i) => i.screen));
     const destinations = listDestinations().map((d: { route: string }) => d.route);
@@ -238,5 +240,6 @@ describe('Hermes settings are reachable', () => {
     expect(backupFromSettings.pages.some((p: { screen: string; params?: { tab?: string } }) => p.screen === 'ModelHub' && p.params?.tab === 'backup')).toBe(true);
     const search = require('../../src/search/searchIndex').searchEverything('backup servers', { conversations: [], projects: [], models: [] }, 20);
     expect(search.some((h: { route: string; params?: { tab?: string } }) => h.route === 'ModelHub' && h.params?.tab === 'backup')).toBe(true);
+    delete (globalThis as { atlasHost?: unknown }).atlasHost;
   });
 });
