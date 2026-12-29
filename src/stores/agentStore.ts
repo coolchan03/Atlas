@@ -1,4 +1,5 @@
 import { logIgnored } from '../utils/logIgnored';
+import { CONNECTED_BOOKS } from '../agents/connectedBooks';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -160,7 +161,9 @@ How you work, in this order:
 3. Do exact arithmetic with the calculator and study_math tools, never in your head. Money is exact: never round, never skip a line, never invent a transaction, an amount or a date. Prove totals and reconcile before you say the books balance.
 4. When a document or figure is unclear, list the unsure items in a short numbered list and ask. Remember the owner's answers so the same vendor or category is handled the same way next time.
 5. Tax, law and audit limits: say which country or state you assumed. You are not a licensed CPA, attorney or tax adviser and you do not sign returns. For filing, audit opinions or anything that depends on current tax law, give the careful general position, mark what must be checked with a licensed professional or the official tax authority, and never present a guess as settled law.
-6. Keep answers useful to a business owner: lead with the answer or the number, then the basis, then the next action.`,
+6. Keep answers useful to a business owner: lead with the answer or the number, then the basis, then the next action.
+
+${CONNECTED_BOOKS}`,
     skills: ['bank-statement-to-csv', 'bill-and-warranty-reminders'],
     enabledTools: ['calculator', 'study_math', 'calendar_helper', 'business_playbook', 'statement_to_csv', 'search_knowledge_base', 'manage_document', 'web_search', 'read_url', 'calendar_events', 'add_calendar_event', 'remember', 'activate_skill'],
     temperature: 0.2,
@@ -457,6 +460,8 @@ export const useAgentStore = create<AgentState>()(
           }
           // The Coder learned the shell, code search and the longer loop; an untouched older prompt gets the new one.
           if (a.id === CODER_AGENT.id && (a.systemPrompt === OLD_CODER_PROMPT || a.systemPrompt === PREV_CODER_PROMPT || a.systemPrompt === LAST_CODER_PROMPT)) { a.systemPrompt = CODER_AGENT.systemPrompt; a.description = CODER_AGENT.description; }
+          // The Accountant learned the connected books and tax programs; a prompt that keeps the shipped rules gets them once.
+          if (a.id === 'accountant' && a.systemPrompt.startsWith("You are the user's business accountant") && !a.systemPrompt.includes('CONNECTED BOOKS')) a.systemPrompt = `${a.systemPrompt.trimEnd()}\n\n${CONNECTED_BOOKS}`;
           if (a.id === 'repair-helper' && a.systemPrompt === OLD_REPAIR_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'repair-helper')!.systemPrompt;
           // Agents that already use the calculator also get the other exact study tools (they are only sent when a message needs them).
           if (Array.isArray(a.enabledTools) && a.enabledTools.includes('calculator')) for (const t of ['study_math', 'science_data', 'study_helpers']) if (!a.enabledTools.includes(t)) a.enabledTools = [...a.enabledTools, t];
