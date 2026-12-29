@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { completeSmallTask } from '../services/engines';
+import { stripThinkingRemnants } from './bookTextClean';
 import { logIgnored } from '../utils/logIgnored';
 import { PUBLISHED_DOC, REVIEW_FOR, SOURCE_STAGE, STAGES, bookLengthSpec, normalizeBookLength, parseChapters, stagePrompt, type BookLength, type StageId } from './stages';
 
@@ -90,7 +91,7 @@ async function saveDoc(run: BookRun, name: string, text: string): Promise<void> 
 }
 
 const joinChapters = (run: BookRun, id: StageId): string =>
-  (run.texts[id] ?? []).map((t, i) => `## Chapter ${i + 1}: ${run.chapters[i] ?? ''}\n\n${t.trim()}`).join('\n\n');
+  (run.texts[id] ?? []).map((t, i) => `## Chapter ${i + 1}: ${stripThinkingRemnants(run.chapters[i] ?? '').trim()}\n\n${stripThinkingRemnants(t).trim()}`).join('\n\n');
 
 /** One unit of work: the whole-book stage, or one chapter of a per-chapter stage. Returns the text written. */
 async function writeUnit(run: BookRun): Promise<string> {
@@ -121,7 +122,7 @@ async function writeUnitWithRetry(run: BookRun, opts: RunBookOptions): Promise<s
   let last: Error = new Error('The model wrote nothing.');
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
-      const text = (await writeUnit(run)).trim();
+      const text = stripThinkingRemnants(await writeUnit(run)).trim();
       if (text) return text;
       last = new Error(`The model wrote nothing for ${STAGES[run.stage].title}. Run it again to retry.`);
     } catch (e) {

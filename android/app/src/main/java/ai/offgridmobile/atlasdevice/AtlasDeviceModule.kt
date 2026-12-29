@@ -1,5 +1,7 @@
 package ai.offgridmobile.atlasdevice
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentUris
 import android.content.Intent
 import android.content.IntentFilter
@@ -7,6 +9,8 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.webkit.MimeTypeMap
@@ -805,6 +809,21 @@ class AtlasDeviceModule(private val ctx: ReactApplicationContext) : ReactContext
             ctx.startActivity(i)
             promise.resolve(true)
         } catch (e: Exception) { promise.reject("CAL_EDIT", e.message ?: "Could not open the calendar event for editing", e) }
+    }
+
+    /** Copies an HTML table and its plain text so other apps keep table structure when pasting. */
+    @ReactMethod
+    fun setClipboardHtml(html: String, plain: String, promise: Promise) {
+        Handler(Looper.getMainLooper()).post {
+            try {
+                val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                if (clipboard == null) { promise.reject("CLIPBOARD", "The clipboard is not available"); return@post }
+                clipboard.setPrimaryClip(ClipData.newHtmlText("Atlantis table", plain, html))
+                promise.resolve(true)
+            } catch (e: Exception) {
+                promise.reject("CLIPBOARD", e.message ?: "Could not copy the table", e)
+            }
+        }
     }
 
     /** Opens the calendar app with a repeating event filled in (for example a daily study reminder) - you confirm and save it there. */

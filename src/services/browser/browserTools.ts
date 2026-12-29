@@ -25,6 +25,7 @@ function browserSummary(name: string, args: Record<string, unknown>): string {
   if (name === 'browse_back') return 'went back one page';
   if (name === 'browse_key') return `pressed ${String(args.key ?? '?')}`;
   if (name === 'browse_resume') return 'resumed after the person acted';
+  if (name === 'browse_tabs') return 'managed the browser tabs';
   return 'read the page';
 }
 

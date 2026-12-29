@@ -29,7 +29,7 @@ const STATE_TEXT: Record<StepView['state'], string> = { waiting: 'Waiting', runn
 export function OvernightCard({ actions = overnightActions, onPlayVacation }: { actions?: OvernightActions; onPlayVacation?: (language: string, mode: VacationMode) => void }) {
   const { colors } = useTheme();
   const view = useOvernight();
-  const { status, steps } = view;
+  const { status, steps, error: runError } = view;
   const [items, setItems] = useState<PlanItem[]>([]);
   const [planError, setPlanError] = useState('');
   const packs = useVacation((s) => s.packs);
@@ -56,6 +56,7 @@ export function OvernightCard({ actions = overnightActions, onPlayVacation }: { 
   return (
     <Card title="Overnight plan" subtitle="Keep the app open and the phone on the charger. Steps run in the order below until the list is done or you stop." testID="overnight-card">
       <Text style={[styles.text, { color: colors.textSecondary }]} testID="overnight-status">{statusText(status)}</Text>
+      {!!runError && <Text style={[styles.text, { color: colors.error }]} testID="overnight-run-error" accessibilityLiveRegion="polite">{runError}</Text>}
       <PlanBuilder items={items} onChange={setItems} disabled={running} />
       {!!planError && <Text style={[styles.text, { color: colors.error }]} testID="overnight-plan-error">{planError}</Text>}
       <CompactionProposalCard />

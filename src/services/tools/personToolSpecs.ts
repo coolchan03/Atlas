@@ -31,9 +31,10 @@ export const PERSON_TOOL_SPECS: ToolDefinition[] = [
     name: 'clipboard_copy',
     displayName: 'Copy to clipboard',
     icon: 'copy',
-    description: 'Copy text to the clipboard so the person can paste it into another app. Nothing is sent anywhere.',
+    description: 'Copy text to the clipboard so the person can paste it into another app. Nothing is sent anywhere. For a table, give tab-separated or comma-separated rows and set format to table (HTML table plus TSV, so word processors and spreadsheets keep the cells) or csv.',
     parameters: {
-      text: { type: 'string', description: 'The text to copy', required: true },
+      text: { type: 'string', description: 'The text to copy, or the table rows separated by tabs or commas', required: true },
+      format: { type: 'string', description: 'text (default), table for a rich HTML table plus TSV, or csv for CSV plain text', enum: ['text', 'table', 'csv'] },
     },
   },
   {

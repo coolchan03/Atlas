@@ -92,7 +92,7 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
     setBusy('open'); setNote(null);
     try {
       await browserService.open(normalizeBrowseUrl(job.link), (url) => nav.navigate('Browser', { url }));
-      setNote('Opened the posting in the browser. In a chat, ask Atlantis to fill the application: browse_autofill with this job fills your details and cover letter.');
+      setNote('Opened the posting in the browser. Use Auto-fill in browser below to fill every known field and save all missing questions together.');
     } catch (e) { setNote(e instanceof Error ? e.message : 'The browser could not open that link.'); }
     finally { setBusy(null); }
   };

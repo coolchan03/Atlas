@@ -7,6 +7,8 @@ import { create } from 'zustand';
 import { Clipboard, Share } from 'react-native';
 import * as DT from '../../atlasTools/deviceTools';
 import { parseCsv } from '../rag/convert';
+import { parseClipboardTable } from '../../utils/tableFormat';
+import { copyTableToClipboard } from '../../utils/richClipboard';
 import { localUniqueId } from '../../utils/uniqueId';
 import type { ToolCall } from './types';
 
@@ -55,6 +57,28 @@ export function formatSpreadsheetRows(text: string, maxRows = 50): string {
   return `${rows.length} rows.\n${shown.join('\n')}${note}`;
 }
 
+function readSpreadsheet(a: Record<string, unknown>): Promise<string> {
+  const path = String(a.path ?? '');
+  if (!path) throw new Error('Missing required parameter: path');
+  return DT.readSpreadsheetText(path).then((text) => formatSpreadsheetRows(text, Number(a.max_rows) || 50));
+}
+
+async function copyClipboard(a: Record<string, unknown>): Promise<string> {
+  const text = String(a.text ?? '');
+  if (!text.trim()) throw new Error('Missing required parameter: text');
+  const format = String(a.format ?? 'text').trim().toLowerCase();
+  if (format !== 'table' && format !== 'csv') {
+    Clipboard.setString(text);
+    return 'Copied to the clipboard. Nothing was sent anywhere.';
+  }
+  const rows = parseClipboardTable(text);
+  if (!rows.length) throw new Error('The text has no table rows to copy.');
+  const written = await copyTableToClipboard(rows, format === 'csv' ? 'csv' : 'tsv');
+  return written === 'rich'
+    ? `Copied ${rows.length} table rows as an HTML table and ${format === 'csv' ? 'CSV' : 'TSV'} text. Nothing was sent anywhere.`
+    : `Copied ${rows.length} table rows as ${format === 'csv' ? 'CSV' : 'TSV'} text. Nothing was sent anywhere.`;
+}
+
 export async function runPersonTool(call: ToolCall): Promise<string> {
   const a = call.arguments ?? {};
   switch (call.name) {
@@ -64,17 +88,8 @@ export async function runPersonTool(call: ToolCall): Promise<string> {
       const options = String(a.options ?? '').split(',').map((o) => o.trim()).filter(Boolean).slice(0, 6);
       return askPerson(question, options, call.signal);
     }
-    case 'read_spreadsheet': {
-      const path = String(a.path ?? '');
-      if (!path) throw new Error('Missing required parameter: path');
-      return formatSpreadsheetRows(await DT.readSpreadsheetText(path), Number(a.max_rows) || 50);
-    }
-    case 'clipboard_copy': {
-      const text = String(a.text ?? '');
-      if (!text.trim()) throw new Error('Missing required parameter: text');
-      Clipboard.setString(text);
-      return 'Copied to the clipboard. Nothing was sent anywhere.';
-    }
+    case 'read_spreadsheet': return readSpreadsheet(a);
+    case 'clipboard_copy': return copyClipboard(a);
     case 'share_text': {
       const message = String(a.text ?? '');
       if (!message.trim()) throw new Error('Missing required parameter: text');

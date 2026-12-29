@@ -32,14 +32,19 @@ import { ModelSourcePanel } from '../components/models/ModelSourcePanel';
 import { dependencySource } from '../models/browserDownload';
 import type { PickedFile } from '../models/useBrowserImport';
 import { deleteTextModel } from './myModelsDeletion';
+import { InstalledModelsPanel } from '../components/models/InstalledModelsPanel';
 
-/** Everything downloaded, in one place: delete, move to the SD card, add a vision file, import. */
-export const MyModelsScreen: React.FC = () => {
+/**
+ * Everything downloaded, in one place: load, use, test, delete, rename, move to the SD card, add vision/MTP files,
+ * import, and manage image and speech models. Embedded in the Models screen's Installed tab and also kept as the
+ * legacy MyModels route, so both show the same single management experience.
+ */
+export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const inWideFrame = useInWideFrame();
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
-  const textModels = useAppStore((s) => s.downloadedModels);
   const imageModels = useAppStore((s) => s.downloadedImageModels);
+  const textModelCount = useAppStore((s) => s.downloadedModels.length);
   const nicknames = useAppStore((s) => s.modelNicknames);
   const setModelNickname = useAppStore((s) => s.setModelNickname);
   const [nicknameTarget, setNicknameTarget] = useState<{ id: string; name: string } | null>(null);
@@ -140,15 +145,8 @@ export const MyModelsScreen: React.FC = () => {
 
   const whisperOnDisk = WHISPER_MODELS.filter((w: any) => whisperPresent.includes(w.id));
 
-  return (
-    <SafeAreaView style={[styles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
-      {!inWideFrame && (
-        <View style={styles.headerRow}>
-          <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.backButton}><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
-          <Text style={[styles.titleText, { color: colors.text }]}>My models</Text>
-        </View>
-      )}
-      <ScrollView contentContainerStyle={styles.scrollBody}>
+  const body = (
+      <ScrollView contentContainerStyle={styles.scrollBody} testID={embedded ? 'my-models-embedded-scroll' : 'my-models-scroll'}>
         <SpeedRankingCard style={card} />
         <BackgroundModelCard style={card} />
         {/* Storage */}
@@ -185,37 +183,42 @@ export const MyModelsScreen: React.FC = () => {
           </View>
         )}
 
-        <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>TEXT MODELS ({textModels.length})</Text>
-        {!textModels.length && <Text style={[styles.emptyText, { color: colors.textMuted }]}>None yet. Download one in the Models tab or import a file.</Text>}
-        {textModels.map((m) => {
-          const vision = m.engine === 'llama' && !!(m as any).mmProjPath && !(m as any).mmProjDisabled;
-          const onSd = (m as any).storage === 'sd';
-          const size = (m.fileSize || 0) + ((m as any).mmProjFileSize || 0);
-          return (
-            <View key={m.id} style={card}>
-              <Text style={[styles.modelName, { color: colors.text }]}>{nicknames[m.id] || m.name}</Text>
-              <Text style={[styles.modelMeta, { color: colors.textMuted }]}>
-                {m.fileName} · {fmtBytes(size)} · {onSd ? 'SD card' : 'phone'}{m.engine === 'litert' ? ' · LiteRT' : ''}{m.engine === 'llama' && ((m.draftPath && !m.draftDisabled) || m.embeddedMtp) ? ' · MTP' : ''}{vision ? ' · sees pictures' : ''}{m.id === activeId ? ' · in use' : ''}{speeds[m.id]?.decode ? ` · writes ~${Math.max(1, Math.round(speeds[m.id].decode * 0.75))} words/s` : ''}
-              </Text>
-              <View style={styles.actionRow}>
-                <TouchableOpacity style={btn(colors.primary)} onPress={() => openNickname(m.id, m.name)}><Icon name="edit-2" size={14} color={colors.primary} /><Text style={[styles.actionLabel, { color: colors.primary }]}>Nickname</Text></TouchableOpacity>
-                <TouchableOpacity style={btn(colors.primary)} disabled={!!busy} onPress={() => navigation.navigate('ModelTest', { modelId: m.id })}><Icon name="activity" size={14} color={colors.primary} /><Text style={[styles.actionLabel, { color: colors.primary }]}>Test</Text></TouchableOpacity>
-                {(sd || onSd) && (
-                  <TouchableOpacity style={btn(colors.border)} disabled={!!busy} onPress={() => move(m, !onSd)}>
-                    <Icon name={onSd ? 'smartphone' : 'hard-drive'} size={14} color={colors.text} />
-                    <Text style={[styles.actionLabel, { color: colors.text }]}>{onSd ? 'Move to phone' : 'Move to SD card'}</Text>
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity style={btn(colors.error)} disabled={!!busy} onPress={() => delText(m)} accessibilityRole="button" accessibilityLabel={`Delete ${m.name}`} testID={`model-delete-${m.id}`}><Icon name="trash-2" size={14} color={colors.error} /><Text style={[styles.actionLabel, { color: colors.error }]}>Delete</Text></TouchableOpacity>
-              </View>
-              {m.engine === 'llama' && (
-                <ModelAttachments model={m} loaded={m.id === activeId} busy={!!busy}
-                  onAdd={(kind) => { void (kind === 'vision' ? addVision(m) : addDraft(m)); }}
-                  onError={(message) => setAlertState(showAlert('Could not change that file', message))} />
-              )}
-            </View>
-          );
-        })}
+        <View style={styles.textSection} testID="my-models-text-section">
+          <InstalledModelsPanel
+            heading={`Installed models (${textModelCount})`}
+            subtitle="Load, use, test, rename, move or add files for each model. One list is shared by Models, My models and the Models hub."
+            nicknames={nicknames}
+            onDeleteModel={delText}
+            renderModelExtras={(m) => {
+              const onSd = (m as any).storage === 'sd';
+              const vision = m.engine === 'llama' && !!m.mmProjPath && !m.mmProjDisabled;
+              const size = (m.fileSize || 0) + ((m as any).mmProjFileSize || 0);
+              return (
+                <View style={[card, styles.textExtras]} testID={`text-model-extras-${m.id}`}>
+                  <Text style={[styles.modelMeta, { color: colors.textMuted }]}>
+                    {m.fileName} · {fmtBytes(size)} · {onSd ? 'SD card' : 'phone'}{m.engine === 'litert' ? ' · LiteRT' : ''}{m.engine === 'llama' && ((m.draftPath && !m.draftDisabled) || m.embeddedMtp) ? ' · MTP' : ''}{vision ? ' · sees pictures' : ''}{m.id === activeId ? ' · in use' : ''}{speeds[m.id]?.decode ? ` · writes ~${Math.max(1, Math.round(speeds[m.id].decode * 0.75))} words/s` : ''}
+                  </Text>
+                  <View style={styles.actionRow}>
+                    <TouchableOpacity testID={`model-nickname-${m.id}`} style={btn(colors.primary)} onPress={() => openNickname(m.id, m.name)}>
+                      <Icon name="edit-2" size={14} color={colors.primary} /><Text style={[styles.actionLabel, { color: colors.primary }]}>Nickname</Text>
+                    </TouchableOpacity>
+                    {(sd || onSd) && (
+                      <TouchableOpacity testID={`model-move-${m.id}`} style={btn(colors.border)} disabled={!!busy} onPress={() => move(m, !onSd)}>
+                        <Icon name={onSd ? 'smartphone' : 'hard-drive'} size={14} color={colors.text} />
+                        <Text style={[styles.actionLabel, { color: colors.text }]}>{onSd ? 'Move to phone' : 'Move to SD card'}</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                  {m.engine === 'llama' && (
+                    <ModelAttachments model={m} loaded={m.id === activeId} busy={!!busy}
+                      onAdd={(kind) => { void (kind === 'vision' ? addVision(m) : addDraft(m)); }}
+                      onError={(message) => setAlertState(showAlert('Could not change that file', message))} />
+                  )}
+                </View>
+              );
+            }}
+          />
+        </View>
 
         <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>IMAGE MODELS ({imageModels.length})</Text>
         {imageModels.map((m) => (
@@ -352,6 +355,10 @@ export const MyModelsScreen: React.FC = () => {
         ))}
         <Text style={[styles.mutedNote, { color: colors.textMuted }]}>Natural voices are in Models → Voice. Library packs and encyclopedias are in Settings → Offline Library. Maps are in Atlas → Maps.</Text>
       </ScrollView>
+  );
+
+  const overlays = (
+    <>
       <Modal transparent visible={!!nicknameTarget} animationType="fade"
         onRequestClose={() => setNicknameTarget(null)}>
         <View style={styles.dialogScrim}>
@@ -373,6 +380,28 @@ export const MyModelsScreen: React.FC = () => {
         </View>
       </Modal>
       <CustomAlert {...alertState} onClose={() => setAlertState(hideAlert())} />
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <View style={styles.flexOne} testID="my-models-embedded">
+        {body}
+        {overlays}
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={[styles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
+      {!inWideFrame && (
+        <View style={styles.headerRow}>
+          <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.backButton}><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
+          <Text style={[styles.titleText, { color: colors.text }]}>My models</Text>
+        </View>
+      )}
+      {body}
+      {overlays}
     </SafeAreaView>
   );
 };
@@ -397,8 +426,8 @@ const styles = StyleSheet.create({
   smallText: { fontSize: FONT_SIZE.small },
   progressText: { marginLeft: 10, flex: 1 },
   sectionLabel: { fontWeight: '400', marginTop: SPACING.sm, marginBottom: 6 },
-  emptyText: { marginBottom: 10 },
-  modelName: { fontWeight: '400', fontSize: FONT_SIZE.bodyLarge },
+  textSection: { marginBottom: SPACING.sm },
+  textExtras: { marginBottom: 0, paddingTop: SPACING.xs },
   modelMeta: { fontSize: FONT_SIZE.small, marginTop: 2 },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap' },
   actionLabel: { marginLeft: 6 },

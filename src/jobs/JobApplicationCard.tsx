@@ -6,7 +6,7 @@
  * default, so the app never sends an application by itself.
  */
 import React, { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Alert, Text, TextInput, View } from 'react-native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import { useAboutMe } from '../stores/aboutMeStore';
 import { useResumeFiles } from '../resume/resumeStore';
@@ -16,12 +16,16 @@ import { useJobAssistant, latestSubmissionFor, type ApplicationDraft } from './a
 import { getJobAssistantDeps } from './jobAssistantRuntime';
 import { createAssistantStyles } from './assistantUi';
 import { buildApplicationRequest, approvalForRequest, buildDefaultApplicationDraft } from './assistant/applicationRequest';
-import { buildApplicationProfile } from './assistant/applicationProfile';
+import { JobApplicationPacketSection } from './JobApplicationPacketSection';
+import { planJobApplication, prepareApplicationPacketForJob, saveBatchAnswersForJob } from './assistant/applicationWorkflow';
+import { answerKey, refineApplicationAnswer } from './assistant/applicationAnswers';
+import { autoApplyJobInBrowser } from './applicationAutoApply';
 import {
   AutomaticSection, ConfirmationSection, DraftSection, PlanSection, PolicyPicker, SubmissionHistorySection,
 } from './JobApplicationSections';
 import { resolveSubmissionPolicy, type SubmissionPolicy } from './assistant/applicationEvidence';
-import { APPLICATION_FORM_FIELDS, planApplicationFields, type ApplicationPlan } from './assistant/applicationPlan';
+import type { ApplicationPlan } from './assistant/applicationPlan';
+import type { BatchQuestion } from './assistant/applicationPacket';
 import { checkSubmissionReadiness, isRealConfirmationRef } from './assistant/submissionChecks';
 import { beginSubmission, executeSubmission, reconcileSubmission } from './assistant/submission';
 import type { SubmissionAdapter, SubmissionRecord, SubmissionRequest } from './assistant/submissionTypes';
@@ -34,20 +38,6 @@ import type { Job } from './jobs';
 
 const human = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
 
-function planWithOverrides(plan: ApplicationPlan, overrides: Record<string, string>): ApplicationPlan {
-  if (!Object.keys(overrides).length) return plan;
-  const fields = plan.fields.map((field) => (overrides[field.id] !== undefined
-    ? { ...field, status: 'fill' as const, value: overrides[field.id], notes: ['Typed by the person for this job.'] }
-    : field));
-  const blocking = fields.filter((field) => field.status === 'ask' || field.status === 'pause');
-  return {
-    ...plan, fields, blocking,
-    completed: { ...plan.completed, ...overrides }, progress: { ...plan.progress, ...overrides },
-    paused: fields.some((field) => field.status === 'pause'),
-    readyForReview: blocking.length === 0,
-  };
-}
-
 interface ModelInput {
   job: Job;
   app: ApplicationDraft;
@@ -55,6 +45,7 @@ interface ModelInput {
   authorization?: StandingAuthorization;
   submissions: SubmissionRecord[];
   experiences: ReturnType<typeof useJobAssistant.getState>['experiences'];
+  answerBank: ReturnType<typeof useJobAssistant.getState>['answerBank'];
   useOnceExperience?: ReturnType<typeof useJobAssistant.getState>['useOnceExperience'];
   resumes: ResumeFile[];
   defaultResumeId: string | null;
@@ -74,41 +65,13 @@ interface ApplicationModel {
   goalPlaceholder: string;
 }
 
-function whyCompanyFor(brief: EmployerBrief | undefined, app: ApplicationDraft, experiences: ModelInput['experiences']) {
-  const verifiedFact = brief?.facts.find((fact) => fact.kind !== 'inferred');
-  const example = experiences.find((entry) => entry.result.trim() || entry.situation.trim());
-  if (!verifiedFact || !app.whyGoal?.trim() || !example) return undefined;
-  return {
-    verifiedFact: verifiedFact.text,
-    ...(verifiedFact.sourceUrl ? { sourceUrl: verifiedFact.sourceUrl } : {}),
-    goal: app.whyGoal.trim(),
-    example: example.result.trim() || example.situation.trim(),
-  };
-}
-
 function planForModel(input: ModelInput): ApplicationPlan {
-  const { job, app, brief } = input;
-  const chosen = input.resumes.find((resume) => resume.id === job.resumeId)
-    ?? input.resumes.find((resume) => resume.id === input.defaultResumeId) ?? input.resumes[0];
-  const profile = buildApplicationProfile({ about: input.about, resumeText: chosen?.text ?? '', minimumPay: input.preferences.minimumPay });
-  const experiences = [...input.experiences, ...(input.useOnceExperience ? [input.useOnceExperience] : [])];
-  const whyCompany = whyCompanyFor(brief, app, experiences);
-  const researchFacts = brief?.facts.map((fact) => ({
-    claim: fact.text,
-    kind: fact.kind === 'employer-claim' ? 'employer_claim' as const : fact.kind === 'third-party-report' ? 'third_party' as const : 'inferred' as const,
-    ...(fact.sourceUrl ? { url: fact.sourceUrl } : {}),
-    date: new Date(fact.retrievedAt).toISOString().slice(0, 10),
-  }));
-  const base = planApplicationFields({
-    form: APPLICATION_FORM_FIELDS, profile,
-    job: { employer: job.company, title: job.title, posting: job.posting, ...(job.requisitionId ? { requisitionId: job.requisitionId } : {}) },
-    ...(researchFacts ? { employerResearch: { facts: researchFacts } } : {}),
-    ...(whyCompany ? { whyCompany } : {}),
-    behavioralAnswers: app.behavioral?.form ? { behavioral: app.behavioral.form } : {},
-    ...(job.pay ? { pay: { posted: job.pay.raw ?? `${job.pay.currency ?? '$'}${job.pay.min ?? ''}` } } : {}),
-    preserveProgress: app.planProgress, now: input.now,
+  return planJobApplication({
+    job: input.job, app: input.app, brief: input.brief,
+    experiences: input.experiences, useOnceExperience: input.useOnceExperience,
+    resumes: input.resumes, defaultResumeId: input.defaultResumeId,
+    about: input.about, preferences: input.preferences, bank: input.answerBank, now: input.now,
   });
-  return planWithOverrides(base, app.fieldAnswers ?? {});
 }
 
 function modelFor(input: ModelInput): ApplicationModel {
@@ -125,7 +88,7 @@ function modelFor(input: ModelInput): ApplicationModel {
     policy, plan, request, check,
     latest: latestSubmissionFor(input.submissions, job.id),
     approvalCurrent: !!app.approvedDraft && app.approvedDraft === (app.draft ?? ''),
-    askFields: plan.fields.filter((field) => field.status === 'ask'),
+    askFields: plan.fields.filter((field) => field.status === 'ask' || field.source === 'saved answer' || field.source === 'typed for this job'),
     goalPlaceholder: verifiedFact ? `Connect "${verifiedFact.text.slice(0, 60)}" to your goal and a real example` : 'Run employer research with sources first',
   };
 }
@@ -138,6 +101,8 @@ export const JobApplicationCard: React.FC<{ job: Job }> = ({ job }) => {
   const authorization = useJobAssistant((s) => s.authorizations[job.id]);
   const allSubmissions = useJobAssistant((s) => s.submissions);
   const experiences = useJobAssistant((s) => s.experiences);
+  const answerBank = useJobAssistant((s) => s.answerBank);
+  const packet = useJobAssistant((s) => s.packets[job.id]);
   const useOnceExperience = useJobAssistant((s) => s.useOnceExperience);
   const resumes = useResumeFiles((s) => s.files);
   const defaultResumeId = useResumeFiles((s) => s.inUseId);
@@ -145,11 +110,12 @@ export const JobApplicationCard: React.FC<{ job: Job }> = ({ job }) => {
   const preferences = useJobPreferences((s) => s.preferences);
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
+  const [browserBusy, setBrowserBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const submissions = allSubmissions.filter((record) => record.jobId === job.id);
   const model = modelFor({
-    job: storedJob, app, brief, authorization, submissions, experiences, useOnceExperience, resumes, defaultResumeId, about, preferences, now: Date.now(),
+    job: storedJob, app, brief, authorization, submissions, experiences, answerBank, useOnceExperience, resumes, defaultResumeId, about, preferences, now: Date.now(),
   });
   const adapterAvailable = !!getJobAssistantDeps().submission;
 
@@ -168,6 +134,58 @@ export const JobApplicationCard: React.FC<{ job: Job }> = ({ job }) => {
   const saveProgress = () => {
     updateApp({ planProgress: model.plan.progress, fieldAnswers: app.fieldAnswers });
     setMessage('Progress saved. Completed fields stay when you resume.');
+  };
+  const onFieldAnswer = (id: string, value: string) => {
+    updateApp({ fieldAnswers: { ...(app.fieldAnswers ?? {}), [id]: value } });
+    const field = model.plan.fields.find((item) => item.id === id);
+    if (!field || !value.trim()) return;
+    const question = field.question ?? field.label;
+    const scopedKey = field.kind === 'why_company' ? answerKey(question, { scope: storedJob.company }) : undefined;
+    useJobAssistant.getState().saveAnswer({
+      ...(scopedKey ? { key: scopedKey } : {}),
+      question, label: field.label, fieldId: field.id, kind: field.kind, answer: value,
+      refinedAnswer: refineApplicationAnswer(value, { fieldLimit: field.maxLength, kind: field.kind }),
+      jobId: storedJob.id, jobTitle: storedJob.title, url: storedJob.applicationUrl ?? storedJob.link,
+    });
+    prepareApplicationPacketForJob(storedJob);
+  };
+  const performBrowserApply = async (submitAuthorized: boolean) => {
+    if (browserBusy) return;
+    setBrowserBusy(true); setError(null); setMessage(null);
+    try {
+      const result = await autoApplyJobInBrowser(storedJob, { submitAuthorized });
+      setMessage(result.message);
+      if (result.error) setError(result.error);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Auto-fill did not run.');
+    } finally { setBrowserBusy(false); }
+  };
+  const runBrowserFill = () => performBrowserApply(false);
+  const askBrowserSubmit = () => {
+    if (browserBusy) return;
+    Alert.alert(
+      'Submit this application automatically?',
+      'Atlantis will press the final submit button in the browser. This sends the application to the employer. Press Submit automatically only if you mean to send it now.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Submit automatically', style: 'destructive', onPress: () => { void performBrowserApply(true); } },
+      ],
+    );
+  };
+  const savePageAnswers = (answers: Record<string, string>, questions: BatchQuestion[]) => {
+    setError(null); setMessage(null);
+    const outcome = saveBatchAnswersForJob(storedJob.id, answers, { questions });
+    if (outcome.saved > 0) setMessage(`${outcome.saved} answer${outcome.saved === 1 ? '' : 's'} saved and refined. Atlantis will reuse them and fit them to each form field.`);
+    else setError('Type at least one answer before saving.');
+  };
+  const refineSavedAnswer = (key: string, refined: string) => {
+    useJobAssistant.getState().refineSavedAnswer(key, refined);
+    setError(null);
+    setMessage('Refined answer saved. Future forms use this wording and fit it to each field limit.');
+  };
+  const removeSavedAnswer = (key: string) => {
+    useJobAssistant.getState().removeAnswer(key);
+    setMessage('Saved answer removed from the reusable answer bank.');
   };
   const approve = () => {
     const draft = app.draft ?? '';
@@ -294,7 +312,11 @@ export const JobApplicationCard: React.FC<{ job: Job }> = ({ job }) => {
       <TextInput value={storedJob.requisitionId ?? ''} onChangeText={(value) => useJobs.getState().update(job.id, { requisitionId: value.trim() })} style={styles.input} placeholder="For example REQ-42" autoCapitalize="characters" testID="job-app-requisition" />
       <PolicyPicker policy={model.policy} onChange={(policy) => updateApp({ policy })} />
       <PlanSection plan={model.plan} askFields={model.askFields} fieldAnswers={app.fieldAnswers ?? {}} goal={app.whyGoal ?? ''} goalPlaceholder={model.goalPlaceholder}
-        onFieldAnswer={(id, value) => updateApp({ fieldAnswers: { ...(app.fieldAnswers ?? {}), [id]: value } })} onGoal={(value) => updateApp({ whyGoal: value })} />
+        onFieldAnswer={onFieldAnswer} onGoal={(value) => updateApp({ whyGoal: value })} />
+      <JobApplicationPacketSection job={storedJob} packet={packet} answerBank={answerBank} browserBusy={browserBusy}
+        canAutoSubmit={model.policy === 'authorized_automatic' && !!authorization && authorization.revokedAt === undefined && app.siteRulesAllowAutomatic === true}
+        onBrowserFill={() => { void runBrowserFill(); }} onBrowserSubmit={askBrowserSubmit} onSaveAnswers={savePageAnswers}
+        onRefineAnswer={refineSavedAnswer} onRemoveAnswer={removeSavedAnswer} />
       <DraftSection app={app} policy={model.policy} approvalCurrent={model.approvalCurrent} busy={busy} onDraft={(value) => updateApp({ draft: value })}
         onBuild={buildDraft} onSaveProgress={saveProgress} onApprove={approve} onToggle={toggleFlag} />
       <Text style={styles.body} testID="job-app-check-action">Next safe action: {human(model.check.action.replace(/_/g, ' '))}.</Text>

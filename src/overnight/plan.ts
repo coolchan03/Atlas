@@ -19,6 +19,12 @@ export type PlanItem =
   | { kind: 'miniapp'; name: string; brief: string }
   /** A coding task for the coding agent, run while the person sleeps. Its result is kept as a chat; dependency changes still wait for a yes. */
   | { kind: 'code'; task: string }
+  /** A general AI task: a short name and free-text instructions. The answer is kept as a chat. */
+  | { kind: 'prompt'; name: string; instructions: string }
+  /** Continues an existing chat with a follow-up instruction. The question and answer are added to that chat. */
+  | { kind: 'chat'; conversationId: string; instruction: string }
+  /** Creates a social media posting schedule. Saved to a project document when a project is chosen, otherwise as a chat. */
+  | { kind: 'social'; name: string; brief: string; platforms?: string; weeks?: number; startDate?: string; project?: string }
   /** Suggests which chats to compact. Nothing is compacted until the person approves the list. */
   | { kind: 'compact' };
 
@@ -36,6 +42,9 @@ export function itemKey(item: PlanItem): string {
     case 'vacation': return `vacation:${item.language.toLocaleLowerCase()}`;
     case 'miniapp': return `miniapp:${item.name.toLocaleLowerCase()}`;
     case 'code': return `code:${item.task.trim().toLocaleLowerCase()}`;
+    case 'prompt': return `prompt:${item.name.trim().toLocaleLowerCase()}:${item.instructions.trim().toLocaleLowerCase()}`;
+    case 'chat': return `chat:${item.conversationId}:${item.instruction.trim().toLocaleLowerCase()}`;
+    case 'social': return `social:${item.name.trim().toLocaleLowerCase()}`;
     case 'compact': return 'compact';
   }
 }

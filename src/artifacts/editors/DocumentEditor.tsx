@@ -107,10 +107,10 @@ const styles = StyleSheet.create({
   pane: { flex: 1, minWidth: 0 },
   input: { ...TYPOGRAPHY.body, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADII.sm, padding: SPACING.sm },
   inputCompact: { minHeight: 96, maxHeight: 200 },
-  inputFull: { flex: 1, minHeight: 280 },
-  preview: { borderWidth: StyleSheet.hairlineWidth, borderRadius: RADII.sm, minHeight: 280 },
+  inputFull: { flex: 1, minHeight: 120, minWidth: 0 },
+  preview: { borderWidth: StyleSheet.hairlineWidth, borderRadius: RADII.sm, minHeight: 120 },
   readable: { padding: SPACING.md, maxWidth: SIZES.readableColumn, width: '100%', alignSelf: 'center' },
   plain: { ...TYPOGRAPHY.body },
   empty: { ...TYPOGRAPHY.bodySmall },
-  meta: { ...TYPOGRAPHY.meta },
+  meta: { ...TYPOGRAPHY.meta, flexShrink: 0 },
 });

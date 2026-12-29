@@ -12,7 +12,7 @@ const READ_TOOLS = new Set([
   'activate_skill',
   'search_knowledge_base', 'search_offline_library', 'library_search', 'library_find_reference',
   'library_read', 'library_versions', 'library_related', 'library_status', 'list_files', 'read_file', 'read_attached_document',
-  'calendar_events', 'learned_knowledge', 'list_maps', 'map_places', 'study_math',
+  'calendar_events', 'calendar_helper', 'business_playbook', 'learned_knowledge', 'list_maps', 'map_places', 'study_math',
   'study_helpers', 'role_status', 'needs_person', 'check_continuity', 'morning_digest', 'ask_person', 'read_spreadsheet',
   'read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree', 'pr_checklist', 'check_writing_style', 'review_skill', 'triage_log', 'invoice_total', 'check_docs_drift',
   'check_chapter_budgets', 'export_book', 'lesson_slides', 'check_pass_rates', 'draft_coding_rule', 'step_plan', 'build_gate_plan',
@@ -27,7 +27,7 @@ const EDIT_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 
 const EXECUTE_TOOLS = new Set(['run_code', 'run_checks', 'check_page', 'run_shell', 'debug_code', 'ssh_exec', 'ssh_transfer']);
 
 const NETWORK_TOOLS = new Set([
-  'web_search', 'agent_reach', 'read_url', 'browse_open', 'browse_read', 'browse_scroll', 'browse_back', 'find_image', 'science_data', 'drug_label',
+  'web_search', 'agent_reach', 'read_url', 'browse_open', 'browse_read', 'browse_scroll', 'browse_back', 'browse_tabs', 'find_image', 'science_data', 'drug_label',
   'case_status', 'source_updates', 'standards_check', 'add_source', 'youtube_transcript', 'x_search',
 ]);
 

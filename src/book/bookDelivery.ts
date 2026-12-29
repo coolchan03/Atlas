@@ -7,6 +7,7 @@ import { sha256 } from 'js-sha256';
 import type { BookBrief, Manuscript } from './manuscript';
 import { sanitizeBookText, bytesToBase64, base64ToBytes, bytesHash, finalizeTypesetBook, safeBookName, type BookFileSystem, type FinalizeTypesetResult, type PdfValidationIssue } from './bookTypeset';
 import type { PdfFontOverrides } from '../services/pdf/pdfFonts';
+import { stripThinkingRemnants } from './bookTextClean';
 import { docxParts } from '../services/docxExport';
 import type { CriticRunState } from './literaryCritic';
 import type { FinalEditorReport, WriterTurnResult } from './bookTurns';
@@ -129,11 +130,18 @@ const normalize = (text: string): string => String(text ?? '').replace(/\s+/g, '
 
 // ------------------------------------------------------------------ formats
 export function bookMarkdown(manuscript: Manuscript): string {
-  return `${[`# ${manuscript.title}`, '', ...manuscript.chapters.flatMap((chapter) => [`## ${chapter.title}`, '', chapter.paragraphs.join('\n\n'), ''])].join('\n').trim()}\n`;
+  const title = sanitizeBookText(manuscript.title);
+  const chapters = manuscript.chapters.map((chapter) => {
+    const heading = sanitizeBookText(chapter.title);
+    const paragraphs = chapter.paragraphs.map((p) => stripThinkingRemnants(p).trim()).filter(Boolean).map((p) => sanitizeBookText(p));
+    return [`## ${heading}`, '', paragraphs.join('\n\n'), ''];
+  });
+  return `${[`# ${title}`, '', ...chapters.flat()].join('\n').trim()}\n`;
 }
 
 export function buildEpubEntries(manuscript: Manuscript, brief: BookBrief, now = new Date()): Array<{ path: string; data: string }> {
-  const title = xmlEscape(manuscript.title);
+  const cleanTitle = sanitizeBookText(manuscript.title);
+  const title = xmlEscape(cleanTitle);
   const modified = now.toISOString().replace(/\.\d+Z$/, 'Z');
   const chapterFiles = manuscript.chapters.map((_, i) => `chapter-${i + 1}.xhtml`);
   const chapterBodies = manuscript.chapters.map((chapter, i) => {
@@ -145,15 +153,15 @@ export function buildEpubEntries(manuscript: Manuscript, brief: BookBrief, now =
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<!DOCTYPE html>',
       `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en" xml:lang="en">`,
-      `<head><title>${xmlEscape(chapter.title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head>`,
-      `<body><section epub:type="chapter" id="chapter-${i + 1}"><h1>${xmlEscape(chapter.title)}</h1>\n${paragraphs}\n</section></body></html>`,
+      `<head><title>${xmlEscape(sanitizeBookText(chapter.title))}</title><link rel="stylesheet" type="text/css" href="style.css"/></head>`,
+      `<body><section epub:type="chapter" id="chapter-${i + 1}"><h1>${xmlEscape(sanitizeBookText(chapter.title))}</h1>\n${paragraphs}\n</section></body></html>`,
     ].join('\n');
   });
   const nav = [
     '<?xml version="1.0" encoding="UTF-8"?>', '<!DOCTYPE html>',
     '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en" xml:lang="en">',
     `<head><title>Contents</title></head><body><nav epub:type="toc" id="toc"><h1>Contents</h1><ol>`,
-    ...manuscript.chapters.map((chapter, i) => `<li><a href="${chapterFiles[i]}">${xmlEscape(chapter.title)}</a></li>`),
+    ...manuscript.chapters.map((chapter, i) => `<li><a href="${chapterFiles[i]}">${xmlEscape(sanitizeBookText(chapter.title))}</a></li>`),
     '</ol></nav></body></html>',
   ].join('\n');
   const manifest = [
@@ -227,8 +235,8 @@ export function validateDocx(bytes: Uint8Array, manuscript: Manuscript): FormatV
   const xml = byPath.get('word/document.xml')?.text ?? '';
   const text = stripXml(xml);
   const lastIndex = manuscript.chapters.length - 1;
-  const lastChapterFound = text.includes(normalize(manuscript.chapters[lastIndex].title));
-  const lastPara = normalize(manuscript.chapters[lastIndex].paragraphs[manuscript.chapters[lastIndex].paragraphs.length - 1] ?? '');
+  const lastChapterFound = text.includes(normalize(sanitizeBookText(manuscript.chapters[lastIndex].title)));
+  const lastPara = normalize(sanitizeBookText(manuscript.chapters[lastIndex].paragraphs[manuscript.chapters[lastIndex].paragraphs.length - 1] ?? ''));
   const finalParagraphFound = !!lastPara && text.includes(lastPara);
   if (!lastChapterFound) issues.push('The final chapter heading is missing from the DOCX.');
   if (!finalParagraphFound) issues.push('The final paragraph is missing from the DOCX.');
@@ -327,8 +335,8 @@ export async function exportFinalBookFormats(input: {
       const text = utf8Decode(bytes);
       const issues: string[] = [];
       const lastIndex = manuscript.chapters.length - 1;
-      const lastPara = normalize(manuscript.chapters[lastIndex].paragraphs[manuscript.chapters[lastIndex].paragraphs.length - 1] ?? '');
-      const lastChapterFound = text.includes(manuscript.chapters[lastIndex].title);
+      const lastPara = normalize(sanitizeBookText(manuscript.chapters[lastIndex].paragraphs[manuscript.chapters[lastIndex].paragraphs.length - 1] ?? ''));
+      const lastChapterFound = text.includes(sanitizeBookText(manuscript.chapters[lastIndex].title));
       const finalParagraphFound = !!lastPara && normalize(text).includes(lastPara);
       if (!lastChapterFound) issues.push('The final chapter heading is missing.');
       if (!finalParagraphFound) issues.push('The final paragraph is missing.');

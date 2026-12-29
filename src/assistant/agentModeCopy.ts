@@ -5,7 +5,7 @@ import { toolHostReady } from '../platform/toolAvailability';
 import { cachedToolRuntimeState } from '../platform/toolRuntimeState';
 
 /** Browser tools that need a WebView the agent can drive: the Android and Windows apps have one, the plain web build does not. */
-export const BROWSER_TOOL_IDS: string[] = ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_autofill'];
+export const BROWSER_TOOL_IDS: string[] = ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_tabs', 'browse_autofill'];
 
 /** Calendar tools that need the phone calendar. The web and Windows builds can add an event as a file instead. */
 export const PHONE_CALENDAR_TOOL_IDS: string[] = ['calendar_events', 'edit_calendar_event'];
@@ -17,7 +17,9 @@ export const AGENT_MODE_WEB_TOOL_IDS: string[] = [
   'add_calendar_event', 'draft_message', 'ask_person', 'queue_for_approval',
   'work_in_steps', 'step_plan', 'work_plan', 'goal', 'manage_document', 'list_files', 'read_tool_output', 'search_chats', 'save_link',
   'write_book', 'start_long_run', 'schedule_task', 'start_role', 'role_status', 'answer_role', 'stop_role', 'activate_skill', 'save_skill', 'delegate_task', 'get_current_datetime',
+  'run_code', 'run_checks',
   'find_leads', 'x_search', 'list_checkpoints', 'checkpoint_diff', 'restore_checkpoint', 'export_trajectory', 'improve_skill',
+  'calendar_helper', 'business_playbook',
 ];
 
 /** True on every build that can use only websites and the web in Agent mode. Only the Windows app can work the whole computer. */

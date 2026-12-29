@@ -15,6 +15,7 @@ import { sha256 } from 'js-sha256';
 import type { BookBrief, Manuscript } from './manuscript';
 import { assertTextSupported, loadPdfFontSet, type PdfFontOverrides, type PdfFontSet } from '../services/pdf/pdfFonts';
 import { extractUnicodePageText, inspectPdfFonts } from '../services/pdf/pdfValidation';
+import { stripThinkingRemnants } from './bookTextClean';
 
 export interface BookLayoutOptions {
   pageWidthIn: number;
@@ -58,7 +59,7 @@ export interface BookLayoutData { pages: TypesetPage[]; bookmarks: BookBookmark[
 
 /** Text for the embedded PT Serif faces. Accents, curly punctuation and ligatures are kept as written. */
 export function sanitizeBookText(value: string): string {
-  return String(value ?? '')
+  return stripThinkingRemnants(String(value ?? ''))
     .normalize('NFC').replace(/\r\n?/g, '\n')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ').replace(/\u00a0/g, ' ')
     .replace(/[ \t]+/g, ' ').trim();

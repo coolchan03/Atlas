@@ -17,7 +17,10 @@ export async function runOvernightPlan(
   const steps: OvernightStep[] = planSteps(items);
   if (!steps.length) throw new Error('Nothing is left to do in this plan: its courses are written or its Long runs are gone.');
   await runOvernight(steps, actions);
-  const failed = useOvernight.getState().steps.filter((s) => s.state === 'failed').length;
+  const state = useOvernight.getState();
+  // A model that could not be loaded is one plan-level error, never one failure per step.
+  if (state.error) throw new Error(state.error);
+  const failed = state.steps.filter((s) => s.state === 'failed').length;
   return failed ? { warning: `${failed} step${failed === 1 ? '' : 's'} of the overnight plan failed. See Overnight plan.` } : {};
 }
 

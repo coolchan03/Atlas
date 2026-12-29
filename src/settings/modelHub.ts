@@ -29,9 +29,7 @@ export const MODEL_HUB_TABS: ModelHubTabMeta[] = [
     icon: 'hard-drive',
     title: 'Installed models',
     description: 'Load, unload, test and manage the models stored on this device.',
-    actions: [
-      { id: 'installed-files', title: 'Files, storage and import', description: 'Import model files, choose storage, move models to an SD card, add vision, image and speech files', icon: 'package', destination: { screen: 'MyModels' } },
-    ],
+    actions: [],
   },
   {
     id: 'discover',

@@ -186,6 +186,15 @@ async function runLeadWatch(task: ScheduledTask, options: RunOptions): Promise<T
   return { chatId: await keepAsChat(task, text, options.headless) };
 }
 
+/** Task kinds that need the text model. The model is loaded once before the task starts; overnight plans load it once in their own engine. */
+const MODEL_TASK_KINDS = new Set(['prompt', 'routine', 'watch', 'youtube', 'earnings', 'news', 'briefing']);
+
+async function loadModelForTask(task: ScheduledTask): Promise<void> {
+  if (!MODEL_TASK_KINDS.has(task.kind)) return;
+  const { prepareOvernightModel } = require('../overnight/actions') as typeof import('../overnight/actions');
+  await prepareOvernightModel();
+}
+
 async function doTask(task: ScheduledTask, options:RunOptions): Promise<TaskResult> {
   if(!await permitted(options))throw new Error('Background task deferred.');
   if (task.kind === 'leads') return runLeadWatch(task, options);
@@ -237,7 +246,8 @@ async function executeTask(id:string,{scheduledFor,attemptedAt}:{scheduledFor:nu
   busy = true;
   update(id, { lastTriedAt: attemptedAt });
   try {
-    const { chatId, warning, lastText } = await (options.headless?doTask(task,options):whileAwake(`Running: ${task.name}`, () => doTask(task,options)));
+    const runWithModel = async () => { await loadModelForTask(task); return doTask(task, options); };
+    const { chatId, warning, lastText } = await (options.headless?runWithModel():whileAwake(`Running: ${task.name}`, runWithModel));
     const current = useSchedule.getState().tasks.find(t => t.id === id);
     update(id, {
       lastRunAt: scheduledFor, lastError: warning,

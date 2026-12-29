@@ -2,6 +2,7 @@
  * The combined screens: widgets, code tools and documents, each one screen with tabs that reuses the existing tools.
  */
 import React from 'react';
+import { Clipboard } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { WidgetStudioScreen } from '../../../src/hub/WidgetStudioScreen';
 import { CodeWorkspaceScreen } from '../../../src/hub/CodeWorkspaceScreen';
@@ -66,6 +67,26 @@ it('shows presentations, PDF forms and the document editor in one screen, and no
   fireEvent.press(view.getByTestId('documents-workspace-tab-document'));
   await waitFor(() => expect(view.getByTestId('hub-editor-document')).toBeTruthy());
   expect(view.getByTestId('artifact-text')).toBeTruthy();
+});
+
+it('puts the spreadsheet editor inside the document editor tab and pastes table cells', async () => {
+  const getString = jest.spyOn(Clipboard, 'getString').mockResolvedValue('Item\tQty\nBolt\t4');
+  const view = render(<DocumentsWorkspaceScreen />);
+  fireEvent.press(view.getByTestId('documents-workspace-tab-document'));
+  await waitFor(() => expect(view.getByTestId('hub-editor-document')).toBeTruthy());
+  expect(view.getByTestId('document-editor-tab-document')).toBeTruthy();
+  fireEvent.press(view.getByTestId('document-editor-tab-sheet'));
+  await waitFor(() => expect(view.getByTestId('hub-editor-sheet')).toBeTruthy());
+  await waitFor(() => expect(view.getByTestId('sheet-grid')).toBeTruthy());
+  expect(view.queryByTestId('hub-editor-document')).toBeNull();
+  expect(view.getByTestId('sheet-copy')).toBeTruthy();
+  expect(view.getByTestId('sheet-copy-csv')).toBeTruthy();
+  fireEvent.press(view.getByTestId('sheet-paste'));
+  await waitFor(() => expect(view.getByLabelText('A1, Item')).toBeTruthy());
+  expect(view.getByLabelText('B1, Qty')).toBeTruthy();
+  expect(view.getByLabelText('A2, Bolt')).toBeTruthy();
+  expect(view.getByLabelText('B2, 4')).toBeTruthy();
+  getString.mockRestore();
 });
 
 it('adds the database browser tab on Windows, next to the other documents', async () => {

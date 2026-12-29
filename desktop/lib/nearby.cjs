@@ -14,6 +14,10 @@ const PORT = 47839; // stable, so paired devices reconnect after a restart witho
 const MAX_PACKET = 48 * 1024 * 1024;
 const IO_TIMEOUT = 120000;
 const ID_RE = /^[a-zA-Z0-9_-]{8,128}$/;
+const PROBE_BODY = 'atlas-nearby-probe-v1';
+const PROBE_REPLY = 'atlas-nearby-probe-reply-v1';
+const cleanName = (value) => String(value == null ? '' : value)
+  .replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 
 const b64 = (buf) => Buffer.from(buf).toString('base64url');
 const unb64 = (text) => Buffer.from(text, 'base64url');
@@ -98,6 +102,7 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false,
     if (!id) { id = crypto.randomUUID().replace(/-/g, ''); store.set('nearby.deviceId', id); }
     return id;
   })();
+  let ownName = cleanName(store.get('nearby.deviceName')) || 'Windows PC';
   const peerIds = () => { try { return JSON.parse(store.get('nearby.peers') || '[]'); } catch { return []; } };
   const saveIds = (ids) => store.set('nearby.peers', JSON.stringify([...new Set(ids)]));
   const peerRecord = (id) => {
@@ -106,14 +111,21 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false,
     if (!raw) throw new Error('Device has not been paired');
     return JSON.parse(raw);
   };
-  const peerStore = (id, host, p, secret) => {
-    store.set(`nearby.peer.${id}`, JSON.stringify({ id, host, port: p, secret: b64(secret) }));
+  const peerStore = (id, host, p, secret, sentName) => {
+    let old = null;
+    try { old = peerRecord(id); } catch { old = null; }
+    const name = cleanName(sentName) || cleanName(old && old.name);
+    const alias = cleanName(old && old.alias);
+    store.set(`nearby.peer.${id}`, JSON.stringify({
+      id, host, port: p, secret: b64(secret),
+      ...(name ? { name } : {}), ...(alias ? { alias } : {}),
+    }));
     saveIds([...peerIds(), id]);
   };
   const localOk = (host) => isPrivate(host) || (allowLoopback && (host === '127.0.0.1' || host === 'localhost'));
 
   const envelope = (data, secret) => Buffer.from(JSON.stringify({
-    version: 1, source: ownId, port: server ? server.address().port : 0, issued: Date.now(), nonce: crypto.randomUUID(), payload: b64(seal(secret, data)),
+    version: 1, source: ownId, name: ownName, port: server ? server.address().port : 0, issued: Date.now(), nonce: crypto.randomUUID(), payload: b64(seal(secret, data)),
   }), 'utf8');
   function check(frame) {
     if (frame.version !== 1) throw new Error('Unsupported sync protocol');
@@ -151,21 +163,29 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false,
         secret = pairingSecret;
         body = open(secret, unb64(frame.payload));
       }
+      const peerPort = Number(frame.port);
+      const host = String(socket.remoteAddress || '').replace(/^::ffff:/, '');
+      const peerName = cleanName(frame.name);
+      // A short authenticated probe lets a paired device find this one after its address changes. It never reaches the app.
+      if (body === PROBE_BODY) {
+        if (inviting) throw new Error('Pairing requires confirmation');
+        await writeFrame(socket, envelope(PROBE_REPLY, secret));
+        if (peerPort >= 1 && peerPort <= 65535) peerStore(source, host, peerPort, secret, peerName);
+        return;
+      }
       const requestId = crypto.randomUUID();
       const answer = new Promise((resolve, reject) => {
         const timer = setTimeout(() => { awaiting.delete(requestId); reject(new Error('Atlas did not respond to sync')); }, 105000);
         awaiting.set(requestId, (text) => { clearTimeout(timer); awaiting.delete(requestId); resolve(text); });
       });
-      onMessage({ requestId, peerId: source, payload: body, newPair: inviting });
+      onMessage({ requestId, peerId: source, payload: body, newPair: inviting, ...(peerName ? { peerName } : {}) });
       const response = await answer;
-      await writeFrame(socket, envelope(response, secret));
-      const peerPort = Number(frame.port);
-      const host = String(socket.remoteAddress || '').replace(/^::ffff:/, '');
       if (inviting) {
         if (!(peerPort >= 1 && peerPort <= 65535)) throw new Error('Invalid peer listening port');
-        peerStore(source, host, peerPort, secret);
+        peerStore(source, host, peerPort, secret, peerName);
         pairingSecret = null;
-      } else if (peerPort >= 1 && peerPort <= 65535) peerStore(source, host, peerPort, secret);
+      } else if (peerPort >= 1 && peerPort <= 65535) peerStore(source, host, peerPort, secret, peerName);
+      await writeFrame(socket, envelope(response, secret));
     } catch (error) {
       // A refused or broken request just closes; nothing about it is sent back. The reason (never the content) is logged, so a
       // device run can tell a clock difference or a stale pairing from a network problem.
@@ -181,16 +201,22 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false,
       s.listen(port, '0.0.0.0', () => { server = s; s.off('error', reject); resolve(s.address().port); });
     });
   }
-  async function exchange(host, p, secret, body, expected) {
-    if (!localOk(host) || !(p >= 1 && p <= 65535)) throw new Error('Peer must be on a local network');
+  async function connect(host, p, timeoutMs) {
     const socket = net.connect({ host, port: p });
-    socket.setTimeout(IO_TIMEOUT, () => socket.destroy(new Error('The other device did not answer')));
     try {
       await new Promise((resolve, reject) => {
-        const t = setTimeout(() => reject(new Error('Could not reach the other device. Check that Atlantis is open on it and both are on the same network.')), 8000);
+        const t = setTimeout(() => { socket.destroy(); reject(new Error('Could not reach the other device. Check that Atlantis is open on it and both are on the same network.')); }, timeoutMs);
         socket.once('connect', () => { clearTimeout(t); resolve(); });
         socket.once('error', (e) => { clearTimeout(t); reject(e); });
       });
+      return socket;
+    } catch (error) { socket.destroy(); throw error; }
+  }
+  async function exchange(host, p, secret, body, expected) {
+    if (!localOk(host) || !(p >= 1 && p <= 65535)) throw new Error('Peer must be on a local network');
+    const socket = await connect(host, p, 8000);
+    socket.setTimeout(IO_TIMEOUT, () => socket.destroy(new Error('The other device did not answer')));
+    try {
       await writeFrame(socket, envelope(body, secret));
       const response = await readFrame(socket).catch((error) => {
         if (!/closed the connection/.test(error.message)) throw error;
@@ -199,15 +225,64 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false,
       });
       check(response);
       if (response.source !== expected) throw new Error('Wrong sync device replied');
-      return open(secret, unb64(response.payload));
+      return { text: open(secret, unb64(response.payload)), name: cleanName(response.name) };
     } finally { socket.destroy(); }
+  }
+  /** A tiny authenticated round trip: true only when the paired device at host answers with the shared secret. */
+  async function probe(host, p, secret, expected) {
+    if (!localOk(host) || !(p >= 1 && p <= 65535)) return false;
+    let socket;
+    try {
+      socket = await connect(host, p, 350);
+      socket.setTimeout(500, () => socket.destroy(new Error('Probe timed out')));
+      await writeFrame(socket, envelope(PROBE_BODY, secret));
+      const response = await readFrame(socket);
+      check(response);
+      return response.source === expected && open(secret, unb64(response.payload)) === PROBE_REPLY;
+    } catch { return false; } finally { if (socket) socket.destroy(); }
+  }
+  /** Local addresses to try when a saved peer address stops answering: /24s of this PC plus loopback in tests. */
+  function candidateHosts(staleHost) {
+    const out = [];
+    const add = (ip) => { if (typeof ip === 'string' && ip && !out.includes(ip)) out.push(ip); };
+    const addSubnet = (ip) => {
+      const m = /^(\d+)\.(\d+)\.(\d+)\./.exec(String(ip));
+      if (!m) return;
+      const base = `${m[1]}.${m[2]}.${m[3]}`;
+      for (let n = 1; n <= 254; n += 1) add(`${base}.${n}`);
+    };
+    if (allowLoopback) { add('127.0.0.1'); add('127.0.0.2'); add('127.0.0.3'); add('127.0.0.4'); }
+    if (address) addSubnet(address);
+    for (const list of Object.values(os.networkInterfaces())) {
+      for (const a of list || []) if (a.family === 'IPv4' && !a.internal) addSubnet(a.address);
+    }
+    addSubnet(staleHost);
+    return out.filter((ip) => ip !== staleHost);
+  }
+  async function findPeer(peer, secret) {
+    const candidates = candidateHosts(peer.host);
+    for (let i = 0; i < candidates.length; i += 32) {
+      const batch = candidates.slice(i, i + 32);
+      const hits = await Promise.all(batch.map(async (ip) => (await probe(ip, peer.port, secret, peer.id) ? ip : '')));
+      const found = hits.find(Boolean);
+      if (found) return found;
+    }
+    return '';
+  }
+  async function rediscover(peerId) {
+    const peer = peerRecord(peerId);
+    const secret = unb64(peer.secret);
+    const host = await findPeer(peer, secret);
+    if (!host) return false;
+    peerStore(peerId, host, peer.port, secret, peer.name);
+    return true;
   }
 
   return {
     ownId,
     async start() {
       const p = await ensureServer();
-      return { deviceId: ownId, port: p, address: address || lanAddresses()[0] || '' };
+      return { deviceId: ownId, name: ownName, port: p, address: address || lanAddresses()[0] || '' };
     },
     async stop() {
       await new Promise((resolve) => (server ? server.close(() => resolve()) : resolve()));
@@ -224,7 +299,7 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false,
       const key = crypto.randomBytes(32);
       pairingSecret = key;
       pairingUntil = Date.now() + 10 * 60 * 1000;
-      return `atlas://sync?id=${ownId}&ip=${ips.join('&ip=')}&port=${p}&key=${b64(key)}`;
+      return `atlas://sync?id=${ownId}&ip=${ips.join('&ip=')}&port=${p}&key=${b64(key)}&name=${encodeURIComponent(ownName)}`;
     },
     async pair(uriText, payload) {
       const uri = new URL(uriText);
@@ -234,6 +309,7 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false,
       const p = Number(uri.searchParams.get('port')) || 0;
       const secret = unb64(uri.searchParams.get('key') || '');
       const addresses = uri.searchParams.getAll('ip').filter(Boolean);
+      const invitedName = cleanName(uri.searchParams.get('name'));
       if (id === ownId || !ID_RE.test(id)) throw new Error('Invalid peer ID');
       if (secret.length !== 32) throw new Error('Invalid pairing key');
       if (!addresses.length) throw new Error('Pairing invitation has no local network address');
@@ -246,13 +322,40 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false,
         catch (error) { lastError = error; }
       }
       if (result === undefined) throw (lastError || new Error('Could not reach the other device'));
-      peerStore(id, ip, p, secret);
-      return { peerId: id, payload: result, transport: 'wifi' };
+      peerStore(id, ip, p, secret, invitedName || result.name);
+      return { peerId: id, payload: result.text, transport: 'wifi' };
     },
     async sync(peerId, payload) {
       const peer = peerRecord(peerId);
-      const text = await exchange(peer.host, peer.port, unb64(peer.secret), payload, peerId);
-      return { peerId, payload: text, transport: 'wifi' };
+      const secret = unb64(peer.secret);
+      let host = peer.host;
+      let result;
+      try {
+        result = await exchange(host, peer.port, secret, payload, peerId);
+      } catch (firstError) {
+        // The paired device may have a new local address after reconnecting to Wi-Fi. Find it, save it, and retry once.
+        const found = await findPeer(peer, secret);
+        if (!found) throw firstError;
+        host = found;
+        result = await exchange(host, peer.port, secret, payload, peerId);
+      }
+      peerStore(peerId, host, peer.port, secret, result.name || peer.name);
+      return { peerId, payload: result.text, transport: 'wifi' };
+    },
+    async rediscover(peerId) { return rediscover(peerId); },
+    async setDeviceName(name) {
+      const next = cleanName(name);
+      if (!next) throw new Error('Enter a name for this device.');
+      ownName = next;
+      store.set('nearby.deviceName', next);
+      return true;
+    },
+    async renamePeer(id, alias) {
+      const peer = peerRecord(id);
+      const cleanAlias = cleanName(alias);
+      if (cleanAlias) peer.alias = cleanAlias; else delete peer.alias;
+      store.set(`nearby.peer.${id}`, JSON.stringify(peer));
+      return true;
     },
     async respond(requestId, payload) {
       const answer = awaiting.get(requestId);
@@ -262,7 +365,12 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false,
     },
     async peers() {
       const out = [];
-      for (const id of peerIds()) { try { const r = peerRecord(id); out.push({ id: r.id, address: r.host }); } catch { /* revoked */ } }
+      for (const id of peerIds()) {
+        try {
+          const r = peerRecord(id);
+          out.push({ id: r.id, address: r.host, ...(r.name ? { name: r.name } : {}), ...(r.alias ? { alias: r.alias } : {}) });
+        } catch { /* revoked */ }
+      }
       return out;
     },
     async unpair(id) {

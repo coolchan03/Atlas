@@ -4,6 +4,7 @@
  */
 import type { ParsedSkill } from './parseSkill';
 import { photoStyleGuide } from './photoStyles';
+import { businessGrowthSkills } from './businessGrowth';
 
 const skill = (name: string, description: string, body: string): ParsedSkill => ({
   name, description, body, userInvocable: true, needs: [], license: 'MIT', source: 'Atlantis built-in skill library',
@@ -141,6 +142,7 @@ export const SKILL_LIBRARY: ParsedSkill[] = [
     'Work in this order and say which step you are on: 1) list the accounts and records the person has; 2) check that every bank and card statement has a matching set of entries; 3) list missing receipts, unexplained differences and uncleared transfers as questions for the person; 4) check totals and compare income and spending with the month before; 5) write a short close summary with what is done, what is still open and who must answer each question. Never say the books are closed or correct unless every check has a number beside it. Do not make up amounts or tax rules.'),
   skill('tax-prep', 'Organize tax questions and documents before a filing: list what is missing, sort the records and prepare questions for a qualified tax professional.',
     'Ask for the tax year, country or region, and the kind of filer if missing. Make a checklist of the documents and figures normally needed for that situation, and mark which ones the person has provided. Summarize income, expenses and payments in a table with the exact figures and where each came from. List open questions for a qualified tax professional, including dates, deadlines and anything unclear. Do not give a tax ruling or promise a refund. Say plainly that this is preparation help, not tax advice, and that local rules can change.'),
+  ...businessGrowthSkills(),
   skill('bank-reconciliation', 'Compare a bank statement with a ledger and explain every difference with numbers, without guessing.',
     'Show the opening balance, closing balance, the list of statement lines and the list of ledger entries in two columns or tables. Match items that clearly have the same date, amount and description. List unmatched items in three groups: in the bank only, in the ledger only and different amount. Check the arithmetic: opening balance plus the sum of all statement amounts must equal the closing balance, and the number of entries must match the list. If the totals differ, state the exact difference and name the rows that could explain it. Ask the person about anything you cannot read or confirm. Never say the accounts match until the check adds up.'),
 ];

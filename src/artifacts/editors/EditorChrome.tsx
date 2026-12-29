@@ -117,7 +117,7 @@ function HistoryPanel({ text, latest, mono, dirty, onRestore, onClose }: { text:
   const [comparing, setComparing] = useState(false);
   return (
     <View style={styles.history} testID="editor-history">
-      <View style={[styles.row, styles.wrapRow]}>
+      <View style={[styles.row, styles.wrapRow, styles.noShrink]}>
         <Text style={[styles.meta, styles.flex, { color: colors.textSecondary }]}>An earlier version, read only.</Text>
         <ToolButton text="Compare with latest" label="Compare with latest" testID="artifact-compare" onPress={() => setComparing(true)} />
         <ToolButton text="Restore" label="Restore as the newest version" testID="artifact-restore" disabled={dirty} onPress={onRestore} />
@@ -164,7 +164,7 @@ export function EditorChrome({ state, setState, markSaved, compact, kind, select
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.row}>
+      <View style={[styles.row, styles.noShrink]}>
         <TextInput value={state.title} onChangeText={(t) => setState((s) => ({ ...s, title: t }), { dirty: true })} maxLength={100}
           placeholder="File name" placeholderTextColor={colors.textMuted} accessibilityLabel="File name" testID="artifact-title" editable={!viewing}
           style={[styles.title, { color: colors.text, borderColor: colors.border }]} />
@@ -173,14 +173,14 @@ export function EditorChrome({ state, setState, markSaved, compact, kind, select
       </View>
       {!!f.artifact && <ArtifactSourceLink source={f.artifact.source} />}
       {!!f.artifact && <VersionBar revisions={f.artifact.revisions} current={state.viewing ?? f.latestId} latestId={f.latestId} onPick={(id) => setState((s) => ({ ...s, viewing: id }))} />}
-      <View style={[styles.row, styles.wrapRow]}>
+      <View style={[styles.row, styles.wrapRow, styles.noShrink]}>
         {tools}
         {!!f.artifact && <ToolButton icon="download" label="Export a copy in its own format" text="Export" testID="editor-export" disabled={f.busy || f.dirty} onPress={() => { void f.doExport(false); }} />}
         {!!f.artifact && textFile && <ToolButton icon="file-text" label="Export as Word" text="Word" testID="editor-export-word" disabled={f.busy || f.dirty} onPress={() => { void f.doExport(true); }} />}
         {!!f.artifact && <ToolButton icon="share-2" label="Share a copy" testID="artifact-share" disabled={f.busy || f.dirty} onPress={f.share} />}
         <ToolButton icon="message-circle" label="Ask about the selection" text="Ask" testID="editor-ask" disabled={!selection.trim()} onPress={ask} />
       </View>
-      {f.dirty && !!f.artifact && <Text style={[styles.meta, { color: colors.textMuted }]}>Save before exporting or sharing.</Text>}
+      {f.dirty && !!f.artifact && <Text style={[styles.meta, styles.noShrink, { color: colors.textMuted }]}>Save before exporting or sharing.</Text>}
       {viewing
         ? <HistoryPanel text={viewing.text} latest={f.artifact?.revisions.at(-1)?.text ?? ''} mono={kind !== 'document'} dirty={f.dirty} onRestore={f.restore} onClose={() => setState((s) => ({ ...s, viewing: undefined }))} />
         : children}
@@ -191,8 +191,9 @@ export function EditorChrome({ state, setState, markSaved, compact, kind, select
 const styles = StyleSheet.create({
   wrap: { gap: SPACING.sm, flex: 1, minHeight: 0 },
   compact: { gap: SPACING.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-  wrapRow: { flexWrap: 'wrap' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, flexShrink: 0 },
+  wrapRow: { flexWrap: 'wrap', flexShrink: 0 },
+  noShrink: { flexShrink: 0 },
   flex: { flex: 1 },
   name: { ...TYPOGRAPHY.label, flex: 1 },
   title: { ...TYPOGRAPHY.h3, flex: 1, minWidth: 120, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADII.sm, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs },
@@ -202,7 +203,7 @@ const styles = StyleSheet.create({
   tool: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: SPACING.sm, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADII.sm, minWidth: SIZES.pointerTarget, justifyContent: 'center' },
   toolText: { ...TYPOGRAPHY.bodySmall },
   history: { gap: SPACING.sm, flex: 1, minHeight: 0 },
-  readOnly: { borderWidth: StyleSheet.hairlineWidth, borderRadius: RADII.sm, padding: SPACING.sm, maxHeight: 520 },
+  readOnly: { flex: 1, minHeight: 120, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADII.sm, padding: SPACING.sm },
   readText: { ...TYPOGRAPHY.body },
   mono: { fontFamily: MONO },
 });

@@ -8,7 +8,7 @@
  * the selected cells.
  */
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Clipboard, FlatList, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { RADII } from '../../design/tokens';
@@ -16,8 +16,9 @@ import { EditorChrome, MONO, ToolButton } from './EditorChrome';
 import { useEditorSelection, type EditorState } from '../editorSession';
 import {
   cellName, columnName, computeSheet, deleteColumn, deleteRow, displayValue, insertColumn, insertRow, parseSheet,
-  rangeName, rangeOf, rangeText, setCell, toCsv, SHEET_MAX_COLS, SHEET_MAX_ROWS, type CellRange, type ParsedSheet, type Rows,
+  pasteTable, rangeName, rangeOf, rangeRows, rangeText, setCell, toCsv, SHEET_MAX_COLS, SHEET_MAX_ROWS, type CellRange, type ParsedSheet, type Rows,
 } from '../sheet';
+import { copyTableToClipboard, readClipboardTable } from '../../utils/richClipboard';
 import { gridKeyAction, step, type GridKey } from '../sheetKeys';
 import type { WidgetViewProps } from '../../widgets/host/types';
 
@@ -178,10 +179,38 @@ export function SpreadsheetEditor(props: WidgetViewProps<EditorState>) {
     for (let row = range.top; row <= Math.min(range.bottom, out.length - 1); row += 1) for (let col = range.left; col <= range.right; col += 1) out = setCell(out, { row, col }, '');
     return out;
   });
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const copySelection = (plain: 'tsv' | 'csv' = 'tsv') => copyTableToClipboard(rangeRows(rowsRef.current, range), plain);
+  const pasteFromClipboard = async () => {
+    if (readOnly) return;
+    let pasted: Rows;
+    try { pasted = await readClipboardTable(); } catch { return; }
+    if (!pasted.length) return;
+    const at = { row: anchor.row, col: anchor.col };
+    const current = rowsRef.current;
+    const next = pasteTable(current, at, pasted);
+    if (next === current) return;
+    const text = toCsv(next);
+    const pastedWidth = Math.max(1, ...pasted.map((r) => r.length));
+    rowsRef.current = next;
+    adopt({ text, rows: next });
+    setState((s) => ({ ...s, text }), { dirty: true });
+    setEditing(null);
+    setExtending(false);
+    setAnchor(at);
+    setFocus({ row: Math.min(at.row + pasted.length - 1, SHEET_MAX_ROWS - 1), col: Math.min(at.col + pastedWidth - 1, SHEET_MAX_COLS - 1) });
+  };
   const size = { rows: height, cols: width };
+  // eslint-disable-next-line complexity -- keyboard handling groups clipboard, navigation and edit keys in one handler
   const onKey = (k: GridKey): boolean => {
     if (keyOwner !== owner || asText) return false;
     if (!editing && (TextInput.State?.currentlyFocusedInput?.() ?? null)) return false;
+    if (!editing && (k.ctrl || k.meta) && !k.alt) {
+      const key = k.key.toLowerCase();
+      if (key === 'c') { void copySelection(k.shift ? 'csv' : 'tsv'); return true; }
+      if (key === 'v') { void pasteFromClipboard(); return true; }
+    }
     const a = gridKeyAction(k, !!editing);
     if (!a) return false;
     switch (a.type) {
@@ -207,7 +236,8 @@ export function SpreadsheetEditor(props: WidgetViewProps<EditorState>) {
         rowAbove: () => edit((r) => insertRow(r, range.top)), rowBelow: () => edit((r) => insertRow(r, range.bottom + 1)),
         colLeft: () => edit((r) => insertColumn(r, range.left)), colRight: () => edit((r) => insertColumn(r, range.right + 1)),
         deleteRow: () => edit((r) => deleteRow(r, anchor.row)), deleteCol: () => edit((r) => deleteColumn(r, anchor.col)),
-        clear: clearRange, extend: () => setExtending((v) => !v), copy: () => Clipboard.setString(rangeText(rows, range)),
+        clear: clearRange, extend: () => setExtending((v) => !v), copy: () => { void copySelection('tsv'); },
+        copyCsv: () => { void copySelection('csv'); }, paste: () => { void pasteFromClipboard(); },
         text: () => { setEditing(null); setAsText((v) => !v); },
       }} />
   );
@@ -241,9 +271,9 @@ export function SpreadsheetEditor(props: WidgetViewProps<EditorState>) {
           style={[styles.formula, { color: colors.text, borderColor: colors.border, fontFamily: MONO }]} />
       </View>
       {!!error && <Text style={[styles.meta, { color: colors.error }]} testID="sheet-error" accessibilityLiveRegion="polite">{error}</Text>}
-      <View {...keyProps} accessibilityLabel="Cells" testID="sheet-grid">
-        <ScrollView horizontal keyboardShouldPersistTaps="handled" style={compact ? styles.gridCompact : styles.grid}>
-          <View>
+      <View {...keyProps} style={compact ? undefined : styles.gridWrap} accessibilityLabel="Cells" testID="sheet-grid">
+        <ScrollView horizontal keyboardShouldPersistTaps="handled" style={compact ? styles.gridCompact : styles.grid} contentContainerStyle={compact ? undefined : styles.gridContent}>
+          <View style={compact ? undefined : styles.gridPane}>
             <View style={[styles.gridRow, { height: rowH }]}>
               <View style={[styles.head, styles.rowHead, cellBorder, { backgroundColor: colors.surfaceLight }]} />
               {Array.from({ length: width }, (_, col) => (
@@ -294,7 +324,7 @@ function rowProps({ row, range, anchor, editing, rows, display }: {
 
 interface ToolHandlers {
   rowAbove: () => void; rowBelow: () => void; colLeft: () => void; colRight: () => void; deleteRow: () => void; deleteCol: () => void;
-  clear: () => void; extend: () => void; copy: () => void; text: () => void;
+  clear: () => void; extend: () => void; copy: () => void; copyCsv: () => void; paste: () => void; text: () => void;
 }
 function SheetTools({ readOnly, asText, extending, canDeleteRow, canDeleteCol, on }: {
   readOnly: boolean; asText: boolean; extending: boolean; canDeleteRow: boolean; canDeleteCol: boolean; on: ToolHandlers;
@@ -313,7 +343,9 @@ function SheetTools({ readOnly, asText, extending, canDeleteRow, canDeleteCol, o
         </>
       )}
       {!asText && <ToolButton icon="maximize" text="Select range" label="Select a range: tap the far corner next" testID="sheet-extend" active={extending} onPress={on.extend} />}
-      {!asText && <ToolButton icon="copy" label="Copy the selected cells" testID="sheet-copy" onPress={on.copy} />}
+      {!asText && <ToolButton icon="copy" text="Copy" label="Copy the selected cells as a table (HTML and TSV)" testID="sheet-copy" onPress={on.copy} />}
+      {!asText && <ToolButton icon="file-text" text="CSV" label="Copy the selected cells as CSV" testID="sheet-copy-csv" onPress={on.copyCsv} />}
+      {!asText && <ToolButton icon="clipboard" text="Paste" label="Paste a table from the clipboard" testID="sheet-paste" disabled={readOnly} onPress={on.paste} />}
       <ToolButton icon="file-text" text={asText ? 'Grid' : 'Text'} label={asText ? 'Show the grid' : 'Edit the file as text'} testID="sheet-as-text" active={asText} onPress={on.text} />
     </>
   );
@@ -339,12 +371,15 @@ function StatusLine({ range, stats, extending }: { range: CellRange; stats: { ce
 }
 
 const styles = StyleSheet.create({
-  formulaBar: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  formulaBar: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexShrink: 0 },
   cellRef: { ...TYPOGRAPHY.bodySmall, minWidth: 64 },
   formula: { ...TYPOGRAPHY.bodySmall, flex: 1, borderWidth: 1, borderRadius: RADII.sm, paddingHorizontal: SPACING.sm, paddingVertical: 4 },
-  grid: { flexGrow: 0 },
+  gridWrap: { flex: 1, minHeight: 0 },
+  grid: { flex: 1, minHeight: 0 },
+  gridContent: { flexGrow: 1 },
+  gridPane: { flex: 1, minHeight: 0 },
   gridCompact: { flexGrow: 0 },
-  rows: { maxHeight: 560 },
+  rows: { flex: 1, minHeight: 0 },
   gridRow: { flexDirection: 'row' },
   head: { justifyContent: 'center', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth },
   rowHead: { width: 44 },
@@ -354,6 +389,6 @@ const styles = StyleSheet.create({
   cellText: { ...TYPOGRAPHY.bodySmall },
   number: { textAlign: 'right' },
   anchor: { borderWidth: 2 },
-  meta: { ...TYPOGRAPHY.meta },
-  textMode: { ...TYPOGRAPHY.bodySmall, flex: 1, minHeight: 280, borderWidth: 1, borderRadius: RADII.sm, padding: SPACING.sm },
+  meta: { ...TYPOGRAPHY.meta, flexShrink: 0 },
+  textMode: { ...TYPOGRAPHY.bodySmall, flex: 1, minHeight: 120, borderWidth: 1, borderRadius: RADII.sm, padding: SPACING.sm },
 });

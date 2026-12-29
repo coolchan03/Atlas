@@ -12,6 +12,8 @@ import { ancestorsOf } from '../stores/projectTree';
 import { BOOK_LENGTHS, PUBLISHED_DOC, STAGES, bookLengthSpec, type BookLength } from './stages';
 import { AuthorControlsPanel } from './AuthorControlsPanel';
 import { findingsFromReview, hintsFromStoryBible } from './authorControls';
+import { exportBookFile, type BookFileFormat } from './bookFormatExport';
+import { reviewExistingBook } from './existingBookReview';
 
 const textList = (value: unknown): string[] => (Array.isArray(value) ? value.map((v) => String(v ?? '')) : typeof value === 'string' ? [value] : []);
 
@@ -41,6 +43,35 @@ export function BookCard() {
   const [projectId, setProjectId] = useState('');
   const chosen = projectId || projects[0]?.id || '';
   const [notice, setNotice] = useState('');
+  const [action, setAction] = useState('');
+  const [actionNotice, setActionNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const busy = !!action;
+  const chosenName = chosen ? projectPath(projects, chosen) : 'no project';
+  const exportExisting = async (format: BookFileFormat, runId?: string, targetProjectId = chosen) => {
+    if (!targetProjectId || busy) return;
+    const key = `${runId ?? targetProjectId}:${format}`;
+    setAction(key); setActionNotice(null);
+    try {
+      const result = await exportBookFile({ projectId: targetProjectId, runId, format });
+      setActionNotice({ text: result.message, error: !result.ok });
+    } catch (e) {
+      setActionNotice({ text: e instanceof Error ? e.message : 'Could not export the book.', error: true });
+    } finally { setAction(''); }
+  };
+  const reviewBook = async (runId?: string, targetProjectId = chosen) => {
+    if (!targetProjectId || busy) return;
+    const key = `review:${runId ?? targetProjectId}`;
+    setAction(key); setActionNotice({ text: 'Reviewing the book: reading it with the critic, then the writer and final editor.' });
+    try {
+      const result = await reviewExistingBook({
+        projectId: targetProjectId, runId,
+        onProgress: (_stage, detail) => setActionNotice({ text: detail }),
+      });
+      setActionNotice({ text: result.message, error: !result.ok });
+    } catch (e) {
+      setActionNotice({ text: e instanceof Error ? e.message : 'Could not review the book.', error: true });
+    } finally { setAction(''); }
+  };
   const create = async () => {
     if (!chosen) return;
     setNotice('');
@@ -97,6 +128,7 @@ export function BookCard() {
           .filter((c: { text: string }) => c.text.length > 0);
         const bible = hintsFromStoryBible(textList(texts.bible).join('\n'));
         const findings = findingsFromReview([...textList(texts.review2), ...textList(texts.review1)].join('\n'));
+        const runReady = r.status !== 'ready' && r.status !== 'running';
         return (
           <View key={r.id} style={styles.run} testID={`book-run-${r.id}`}>
             <Text style={[styles.runTitle, { color: colors.text }]}>{r.title}: {STATUS_TEXT[r.status]}</Text>
@@ -112,9 +144,42 @@ export function BookCard() {
                 : r.status !== 'done' && <Button title={r.status === 'ready' ? 'Start writing' : 'Carry on'} size="small" onPress={() => { void runBook(r.id); }} testID={`book-run-now-${r.id}`} />}
               <Button title="Remove" variant="outline" size="small" disabled={r.status === 'running'} onPress={() => useBookRuns.getState().remove(r.id)} testID={`book-remove-${r.id}`} />
             </View>
+            <View style={styles.row} testID={`book-formats-${r.id}`}>
+              <Button title={action === `${r.id}:pdf` ? 'Making PDF' : 'PDF'} variant="outline" size="small" disabled={busy || !runReady}
+                onPress={() => { void exportExisting('pdf', r.id, r.projectId); }} testID={`book-export-pdf-${r.id}`} />
+              <Button title={action === `${r.id}:epub` ? 'Making EPUB' : 'EPUB'} variant="outline" size="small" disabled={busy || !runReady}
+                onPress={() => { void exportExisting('epub', r.id, r.projectId); }} testID={`book-export-epub-${r.id}`} />
+              <Button title={action === `review:${r.id}` ? 'Reviewing' : 'Review writing'} variant="outline" size="small" disabled={busy || !runReady}
+                onPress={() => { void reviewBook(r.id, r.projectId); }} testID={`book-review-${r.id}`} />
+            </View>
+            {!runReady && <Text style={[styles.meta, { color: colors.textMuted }]} testID={`book-export-hint-${r.id}`}>PDF, EPUB and review become available when the run has written text and is not still writing.</Text>}
           </View>
         );
       })}
+      {!!chosen && (
+        <View style={styles.run} testID="book-existing">
+          <Text style={[styles.runTitle, { color: colors.text }]}>Old and existing books</Text>
+          <Text style={[styles.meta, { color: colors.textMuted }]}>
+            {`Export the book already in ${chosenName} as a proper PDF or EPUB, or review its writing with the critic, writer and final editor. Your existing files are not changed.`}
+          </Text>
+          <View style={styles.row}>
+            <Button title={action === `${chosen}:pdf` ? 'Making PDF' : 'Export PDF'} variant="outline" size="small" disabled={busy}
+              onPress={() => { void exportExisting('pdf'); }} testID="book-existing-export-pdf" />
+            <Button title={action === `${chosen}:epub` ? 'Making EPUB' : 'Export EPUB'} variant="outline" size="small" disabled={busy}
+              onPress={() => { void exportExisting('epub'); }} testID="book-existing-export-epub" />
+            <Button title={action === `review:${chosen}` ? 'Reviewing' : 'Review writing'} variant="outline" size="small" disabled={busy}
+              onPress={() => { void reviewBook(); }} testID="book-existing-review" />
+          </View>
+          <Text style={[styles.meta, { color: colors.textMuted }]} testID="book-existing-hint">
+            An approved review is saved as "Book - Reviewed.md" and the report as "Book - Review report.md". A review with open items saves a "Book - Revised draft.md" instead and never replaces the reviewed copy.
+          </Text>
+        </View>
+      )}
+      {!!actionNotice && (
+        <Text style={[styles.meta, { color: actionNotice.error ? colors.error : colors.textSecondary }]} testID="book-action-notice">
+          {actionNotice.text}
+        </Text>
+      )}
     </Card>
   );
 }

@@ -25,8 +25,10 @@ assert.deepEqual(nearby.rankAddresses(['169.254.3.4', '172.24.80.1', '192.168.56
   a = nearby.create({ store: memory(), port: 0, address: '127.0.0.1', allowLoopback: true, onMessage: (m) => { log.push(['A', m]); void a.respond(m.requestId, `A answers: ${m.payload}`); } });
   b = nearby.create({ store: memory(), port: 0, address: '127.0.0.1', allowLoopback: true, onMessage: (m) => { log.push(['B', m]); void b.respond(m.requestId, `B answers: ${m.payload}`); } });
 
+  await a.setDeviceName("Sam's PC");
+  await b.setDeviceName('Pixel 9');
   const invite = await a.invitation();
-  assert.match(invite, /^atlas:\/\/sync\?id=[a-f0-9]{32}&ip=127\.0\.0\.1&port=\d+&key=[A-Za-z0-9_-]{43}$/);
+  assert.match(invite, /^atlas:\/\/sync\?id=[a-f0-9]{32}&ip=127\.0\.0\.1&port=\d+&key=[A-Za-z0-9_-]{43}&name=Sam's%20PC$/);
 
   // a stranger with the wrong key is refused and nothing is delivered
   const wrong = invite.replace(/key=.*/, `key=${Buffer.alloc(32, 9).toString('base64url')}`);
@@ -41,6 +43,20 @@ assert.deepEqual(nearby.rankAddresses(['169.254.3.4', '172.24.80.1', '192.168.56
   assert.equal(log[0][1].peerId, b.ownId);
   assert.deepEqual((await b.peers()).map((p) => p.id), [a.ownId]);
   assert.deepEqual((await a.peers()).map((p) => p.id), [b.ownId]);
+  assert.equal((await b.peers())[0].name, "Sam's PC");
+  assert.equal((await a.peers())[0].name, 'Pixel 9');
+
+  // A chosen name survives later names sent by the other device, and the sent name stays available.
+  await a.renamePeer(b.ownId, 'My phone');
+  assert.equal((await a.peers())[0].alias, 'My phone');
+  assert.equal((await a.peers())[0].name, 'Pixel 9');
+  await b.setDeviceName('Pixel 9 Pro');
+  await b.sync(a.ownId, 'name refresh');
+  assert.equal((await a.peers())[0].alias, 'My phone', 'a chosen name is kept');
+  assert.equal((await a.peers())[0].name, 'Pixel 9 Pro', 'the name the device sends is refreshed');
+  await a.renamePeer(b.ownId, '');
+  assert.equal((await a.peers())[0].alias, undefined, 'an empty rename falls back to the sent name');
+  assert.equal((await a.peers())[0].name, 'Pixel 9 Pro');
 
   const multiAddressInvite = (await a.invitation()).replace('ip=127.0.0.1', 'ip=127.0.0.2&ip=127.0.0.1');
   const multiAddressJoiner = nearby.create({ store: memory(), port: 0, address: '127.0.0.1', allowLoopback: true, onMessage: () => {} });
@@ -118,6 +134,27 @@ assert.deepEqual(nearby.rankAddresses(['169.254.3.4', '172.24.80.1', '192.168.56
   assert.equal((await e.sync(f.ownId, 'after re-pairing')).payload, 'F answers: after re-pairing');
   assert.equal((await f.sync(e.ownId, 'and back')).payload, 'E answers: and back');
   await e.stop(); await f.stop();
+
+  // A paired device gets a new local address after reconnecting to Wi-Fi. The saved address fails, fresh discovery finds
+  // the device on the same listening port, saves the new address, and syncs without pairing again.
+  const movedStore = new Map();
+  const movedStoreApi = { get: (k) => movedStore.get(k) ?? null, set: (k, v) => void movedStore.set(k, v) };
+  let movedPeer;
+  const settled = nearby.create({
+    store: memory(), port: 0, address: '127.0.0.1', allowLoopback: true, log: () => {},
+    onMessage: (m) => { void settled.respond(m.requestId, `Settled answers: ${m.payload}`); },
+  });
+  movedPeer = nearby.create({
+    store: movedStoreApi, port: 0, address: '127.0.0.1', allowLoopback: true, log: () => {}, onMessage: () => {},
+  });
+  await movedPeer.pair(await settled.invitation(), 'before the move');
+  const storedKey = `nearby.peer.${settled.ownId}`;
+  const savedRecord = JSON.parse(movedStore.get(storedKey));
+  movedStore.set(storedKey, JSON.stringify({ ...savedRecord, host: '127.0.0.2' }));
+  assert.equal((await movedPeer.sync(settled.ownId, 'after the move')).payload, 'Settled answers: after the move');
+  assert.equal((await movedPeer.peers()).find((p) => p.id === settled.ownId).address, '127.0.0.1', 'the new address is saved');
+  assert.equal(await movedPeer.rediscover(settled.ownId), true);
+  await settled.stop(); await movedPeer.stop();
 
   await a.unpair(b.ownId);
   await a.unpair(multiAddressJoiner.ownId);

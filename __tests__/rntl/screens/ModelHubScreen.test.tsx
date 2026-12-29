@@ -22,10 +22,10 @@ jest.mock('../../../src/theme', () => {
   return { useTheme: () => ({ colors, shape: { radius: 12 } }), useThemedStyles: (make: (c: typeof colors) => unknown) => make(colors) };
 });
 
-jest.mock('../../../src/components/models/InstalledModelsPanel', () => {
+jest.mock('../../../src/screens/MyModelsScreen', () => {
   const ReactLib = require('react');
   const { View } = require('react-native');
-  return { InstalledModelsPanel: () => ReactLib.createElement(View, { testID: 'installed-models-panel' }) };
+  return { MyModelsScreen: ({ embedded }: { embedded?: boolean }) => ReactLib.createElement(View, { testID: embedded ? 'installed-models-panel' : 'standalone-my-models' }) };
 });
 
 import { ModelHubScreen } from '../../../src/settings/ModelHubScreen';
@@ -37,19 +37,21 @@ describe('ModelHubScreen', () => {
     mockParams = undefined;
   });
 
-  it('shows the five hub tabs, manages installed models in place and opens the files sub-view', () => {
-    const { getByTestId, getByText } = render(<ModelHubScreen />);
+  it('shows the five hub tabs and embeds the single installed and files experience in place', () => {
+    const { getByTestId, getByText, queryByTestId } = render(<ModelHubScreen />);
     for (const id of MODEL_HUB_TAB_IDS) expect(getByTestId(`model-hub-tab-${id}`)).toBeTruthy();
     expect(getByTestId('model-hub-panel-installed')).toBeTruthy();
     expect(getByTestId('installed-models-panel')).toBeTruthy();
-    fireEvent.press(getByText('Files, storage and import'));
-    expect(mockNavigate).toHaveBeenCalledWith('MyModels');
+    expect(queryByTestId('standalone-my-models')).toBeNull();
+    expect(queryByTestId('model-hub-action-installed-files')).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalledWith('MyModels');
     expect(getByText('Failover & API keys')).toBeTruthy();
   });
 
   it('opens discover tabs, providers, backup and advanced performance screens', () => {
     const { getByTestId, getByText } = render(<ModelHubScreen />);
     fireEvent.press(getByTestId('model-hub-tab-discover'));
+    expect(getByTestId('model-hub-panel-discover')).toBeTruthy();
     fireEvent.press(getByText('Text models'));
     expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'ModelsTab', params: { initialTab: 'text' } });
     fireEvent.press(getByTestId('model-hub-tab-providers'));

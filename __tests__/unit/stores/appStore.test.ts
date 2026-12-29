@@ -1269,9 +1269,9 @@ describe('appStore', () => {
   describe('migratePersistedState via persist merge', () => {
     const getMergeFn = () => (useAppStore as any).persist?.getOptions?.().merge as (p: any, c: any) => any;
 
-    it('has web search and reading links on by default, and no other tool', () => {
+    it('has web search, reading links and the read-only calendar and business helpers on by default', () => {
       const { DEFAULT_SETTINGS } = require('../../../src/stores/appStore');
-      expect(DEFAULT_SETTINGS.enabledTools).toEqual(['web_search', 'read_url']);
+      expect(DEFAULT_SETTINGS.enabledTools).toEqual(['web_search', 'read_url', 'calendar_helper', 'business_playbook']);
     });
 
     it('restores web search and reading links once for installs that had them turned off, and keeps other choices', () => {
@@ -1281,20 +1281,21 @@ describe('appStore', () => {
         { settings: { enabledTools: ['calculator'], toolsOffByDefault: true } },
         useAppStore.getState(),
       );
-      expect(result.settings.enabledTools).toEqual(['calculator', 'web_search', 'read_url']);
+      expect(result.settings.enabledTools).toEqual(['calculator', 'web_search', 'read_url', 'calendar_helper', 'business_playbook']);
       expect(result.settings.webToolsRestored).toBe(true);
+      expect(result.settings.businessToolsAdded).toBe(true);
       // An install from before that migration: only the non-web old defaults are turned off.
       const older = merge(
         { settings: { enabledTools: ['calculator', 'web_search', 'work_in_steps', 'search_knowledge_base'] } },
         useAppStore.getState(),
       );
-      expect(older.settings.enabledTools).toEqual(['calculator', 'web_search', 'read_url']);
+      expect(older.settings.enabledTools).toEqual(['calculator', 'web_search', 'read_url', 'calendar_helper', 'business_playbook']);
     });
 
     it('keeps a later choice to turn web search off once it was restored', () => {
       const merge = getMergeFn();
       const result = merge(
-        { settings: { enabledTools: ['calculator'], toolsOffByDefault: true, webToolsRestored: true } },
+        { settings: { enabledTools: ['calculator'], toolsOffByDefault: true, webToolsRestored: true, businessToolsAdded: true } },
         useAppStore.getState(),
       );
       expect(result.settings.enabledTools).toEqual(['calculator']);

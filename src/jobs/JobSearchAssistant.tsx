@@ -12,6 +12,7 @@ import { useAboutMe } from '../stores/aboutMeStore';
 import { useJobAssistant, type SearchResultRecord } from './assistant/assistantStore';
 import { getJobAssistantDeps } from './jobAssistantRuntime';
 import { buildCandidateProfile } from './assistant/applicationProfile';
+import { prepareApplicationPacketForJob } from './assistant/applicationWorkflow';
 import { createAssistantStyles } from './assistantUi';
 import {
   ALEX_SAVED_SEARCH_REQUEST, describeSavedSearch, editSavedSearch, makeAlexSavedSearch, parseSearchRequest,
@@ -372,9 +373,11 @@ export const JobSearchAssistant: React.FC = () => {
   };
   const saveLead = (opening: VerifiedOpening) => {
     if (savedIds.has(opening.id)) { setMessage('This job is already saved.'); return; }
-    if (!useJobs.getState().add(jobFromOpening(opening))) { setError('The job list is full. Remove some jobs first.'); return; }
+    const job = jobFromOpening(opening);
+    if (!useJobs.getState().add(job)) { setError('The job list is full. Remove some jobs first.'); return; }
+    const packet = prepareApplicationPacketForJob(job);
     setError(null);
-    setMessage(`Saved ${opening.title} at ${opening.employer}. Open it under My jobs to research, prepare and track it.`);
+    setMessage(`Saved ${opening.title} at ${opening.employer}. ${packet.questions.length ? `${packet.questions.length} application question${packet.questions.length === 1 ? '' : 's'} saved together with the link.` : 'The posting link and application packet are saved.'} Open it under My jobs to fill and track it.`);
   };
 
   return (

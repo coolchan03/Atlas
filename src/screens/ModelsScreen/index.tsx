@@ -15,6 +15,7 @@ import { useModelsScreen } from './useModelsScreen';
 import { createStyles } from './styles';
 import { initialFilterState } from './constants';
 import { TextModelsTab } from './TextModelsTab';
+import { MyModelsScreen } from '../MyModelsScreen';
 import { ImageModelsTab } from './ImageModelsTab';
 import { MissingFeatureForTab } from '../../components/MissingFeatureNote';
 import { TranscriptionModelsTab } from './TranscriptionModelsTab';
@@ -49,7 +50,7 @@ export const ModelsScreen: React.FC = () => {
   useFocusEffect(
     useCallback(() => {
       const { initialTab, repairModelId, initialSearchQuery } = route.params ?? {};
-      if (initialTab) vm.setActiveTab(initialTab);
+      if (initialTab) vm.setActiveTab(initialTab as Parameters<typeof vm.setActiveTab>[0]);
       // Deep-link from the chat "get an accelerated model" banner: land on the Text
       // tab with the HF search prefilled (the debounced search in useTextModels fires
       // on the query change). Guarded so it seeds once per navigation.
@@ -93,10 +94,11 @@ export const ModelsScreen: React.FC = () => {
           {!inWideFrame && <Text style={styles.title}>Models</Text>}
           <TouchableOpacity
             style={[styles.downloadManagerButton, uiStyles.downloadManagerRow]}
-            onPress={() => vm.navigation.navigate('MyModels')}
+            onPress={() => vm.setActiveTab('installed')}
             testID="my-models"
             accessibilityRole="button"
-            accessibilityLabel="My models: delete, move to SD card, add vision file"
+            accessibilityState={{ selected: vm.activeTab === 'installed' }}
+            accessibilityLabel="My models: installed models, load, delete, move to SD card, add vision file"
           >
             <Icon name="hard-drive" size={18} color={colors.text} />
             <Text style={[{ color: colors.text }, uiStyles.myModelsTitle]}>My models</Text>
@@ -119,8 +121,8 @@ export const ModelsScreen: React.FC = () => {
           </AttachStep>
         </View>
 
-        {/* Import Local File */}
-        <View>
+        {/* Import Local File (the Installed tab has its own import and file tools). */}
+        {vm.activeTab !== 'installed' && (<View>
           {vm.isImporting && vm.importProgress ? (
             <View style={styles.importProgressCard}>
               <View style={styles.importProgressHeader}>
@@ -143,14 +145,25 @@ export const ModelsScreen: React.FC = () => {
               <Text style={styles.importButtonText}>Import Local File</Text>
             </TouchableOpacity>
           )}
-        </View>
+        </View>)}
 
-        {/* Tab Bar (horizontally scrollable - four tabs don't fit on a phone) */}
+        {/* Tab Bar (horizontally scrollable - five tabs don't fit on a phone) */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.tabBar}
         >
+          <TouchableOpacity
+            testID="installed-models-tab"
+            style={styles.tabItem}
+            accessibilityRole="tab"
+            accessibilityLabel="Installed models and my models"
+            accessibilityState={{ selected: vm.activeTab === 'installed' }}
+            onPress={() => vm.setActiveTab('installed')}
+          >
+            <Text style={[styles.tabText, vm.activeTab === 'installed' && styles.tabTextActive]}>Installed</Text>
+            {vm.activeTab === 'installed' && <View style={styles.tabIndicator} />}
+          </TouchableOpacity>
           <TouchableOpacity
             style={styles.tabItem}
             accessibilityRole="tab"
@@ -305,6 +318,9 @@ export const ModelsScreen: React.FC = () => {
 
       {/* Transcription Models Tab (speech-to-text, core). */}
       {vm.activeTab === 'transcription' && <TranscriptionModelsTab />}
+
+      {/* Installed models: the single full management experience shared with the legacy My models route. */}
+      {vm.activeTab === 'installed' && <MyModelsScreen embedded />}
 
       <CustomAlert {...vm.alertState} onClose={() => vm.setAlertState(hideAlert())} />
     </SafeAreaView>

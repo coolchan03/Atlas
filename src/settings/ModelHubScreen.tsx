@@ -11,7 +11,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { RootStackParamList } from '../navigation/types';
-import { InstalledModelsPanel } from '../components/models/InstalledModelsPanel';
+import { MyModelsScreen } from '../screens/MyModelsScreen';
 import { ModelPerformancePanel } from '../components/models/ModelPerformancePanel';
 import { BackupServersPanel } from './BackupServersScreen';
 import { MODEL_HUB_TABS, modelHubTab, type ModelHubAction, type ModelHubTab } from './modelHub';
@@ -39,7 +39,7 @@ export const ModelHubScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']} testID="model-hub">
       <ScreenHeader title="Models" onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.top}>
         <Text style={styles.intro}>Choose a model on this device or on a remote server. Download or load it once, then pick it in any chat.</Text>
         <View style={styles.tabs} accessibilityRole="tablist" testID="model-hub-tabs">
           {MODEL_HUB_TABS.map((tab) => {
@@ -60,47 +60,53 @@ export const ModelHubScreen: React.FC = () => {
             );
           })}
         </View>
-        <View style={styles.head} testID={`model-hub-panel-${meta.id}`}>
-          <Text style={styles.title} accessibilityRole="header">{meta.title}</Text>
-          <Text style={styles.description}>{meta.description}</Text>
+      </View>
+      {meta.id === 'installed' ? (
+        // One installed experience shared with the Models screen's Installed tab and the legacy My models route.
+        <View style={styles.fill} testID="model-hub-panel-installed">
+          <MyModelsScreen embedded />
         </View>
-        {meta.id === 'installed' ? <InstalledModelsPanel /> : null}
-        {meta.id === 'performance' ? <ModelPerformancePanel /> : null}
-        {meta.id === 'backup' ? <BackupServersPanel /> : null}
-        <View style={styles.list}>
-          {meta.actions.map((action, index) => (
-            <TouchableOpacity
-              key={action.id}
-              testID={`model-hub-action-${action.id}`}
-              accessibilityRole="button"
-              accessibilityLabel={`${action.title}. ${action.description}`}
-              onPress={() => open(action.destination)}
-              style={[styles.row, index === meta.actions.length - 1 && styles.rowLast]}
-            >
-              <View style={styles.rowIcon}>
-                <Icon name={action.icon} size={16} color={colors.textSecondary} />
-              </View>
-              <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>{action.title}</Text>
-                <Text style={styles.rowDesc}>{action.description}</Text>
-              </View>
-              <Icon name="chevron-right" size={16} color={colors.textMuted} />
-            </TouchableOpacity>
-          ))}
-        </View>
-        {meta.id === 'installed' ? (
-          <View style={[styles.tip, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-            <Icon name="info" size={16} color={colors.textSecondary} />
-            <Text style={styles.tipText}>A model must be downloaded before it can be loaded. Use Files, storage and import below to import a file, move a model to an SD card, or delete model files. Connect a remote server on the Providers tab.</Text>
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.head} testID={`model-hub-panel-${meta.id}`}>
+            <Text style={styles.title} accessibilityRole="header">{meta.title}</Text>
+            <Text style={styles.description}>{meta.description}</Text>
           </View>
-        ) : null}
-      </ScrollView>
+          {meta.id === 'performance' ? <ModelPerformancePanel /> : null}
+          {meta.id === 'backup' ? <BackupServersPanel /> : null}
+          {meta.actions.length > 0 ? (
+            <View style={styles.list}>
+              {meta.actions.map((action, index) => (
+                <TouchableOpacity
+                  key={action.id}
+                  testID={`model-hub-action-${action.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${action.title}. ${action.description}`}
+                  onPress={() => open(action.destination)}
+                  style={[styles.row, index === meta.actions.length - 1 && styles.rowLast]}
+                >
+                  <View style={styles.rowIcon}>
+                    <Icon name={action.icon} size={16} color={colors.textSecondary} />
+                  </View>
+                  <View style={styles.rowText}>
+                    <Text style={styles.rowTitle}>{action.title}</Text>
+                    <Text style={styles.rowDesc}>{action.description}</Text>
+                  </View>
+                  <Icon name="chevron-right" size={16} color={colors.textMuted} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 };
 
 const createStyles = (colors: ThemeColors) => ({
   container: { flex: 1, backgroundColor: colors.background },
+  fill: { flex: 1, minHeight: 0 },
+  top: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, gap: SPACING.md },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
   intro: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
   tabs: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs },
@@ -116,6 +122,4 @@ const createStyles = (colors: ThemeColors) => ({
   rowText: { flex: 1 },
   rowTitle: { ...TYPOGRAPHY.body, fontWeight: '400' as const, color: colors.text },
   rowDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 2 },
-  tip: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: SPACING.sm, borderWidth: 1, borderRadius: 8, padding: SPACING.md },
-  tipText: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, flex: 1 },
 });

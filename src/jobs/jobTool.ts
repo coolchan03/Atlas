@@ -5,9 +5,13 @@ import { MAX_JOBS, useJobs } from './jobStore';
 import { JOB_FLOW_STEPS, advanceJobFlow, hasSubmissionEvidence, jobFlowSummary, type JobFlowStep } from './jobFlow';
 import { useJobAssistant, latestSubmissionFor, type ApplicationDraft } from './assistant/assistantStore';
 import { getJobAssistantDeps } from './jobAssistantRuntime';
-import { APPLICATION_FORM_FIELDS, planApplicationFields, type ApplicationPlan } from './assistant/applicationPlan';
-import { buildApplicationProfile, buildCandidateProfile } from './assistant/applicationProfile';
+import type { ApplicationPlan } from './assistant/applicationPlan';
+import { buildCandidateProfile } from './assistant/applicationProfile';
 import { buildApplicationRequest, buildDefaultApplicationDraft, planSummary } from './assistant/applicationRequest';
+import { planJobApplication, prepareApplicationPacketForJob, saveBatchAnswersForJob } from './assistant/applicationWorkflow';
+import { autoApplyJobInBrowser, autoApplyReport } from './applicationAutoApply';
+import type { BatchQuestion } from './assistant/applicationPacket';
+import { normalizeQuestion } from './assistant/applicationAnswers';
 import { summarizePipeline, pipelineSummaryText } from './assistant/pipelineProjection';
 import { parseSearchRequest, validateSavedSearch } from './assistant/searchFilters';
 import { runSavedSearch } from './assistant/search';
@@ -25,33 +29,15 @@ const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 function planForTool(job: Job, app: ApplicationDraft, brief: EmployerBrief | undefined): ApplicationPlan {
   const now = Date.now();
+  const state = useJobAssistant.getState();
   const resumeState = useResumeFiles.getState();
-  const chosen = resumeState.files.find((file) => file.id === job.resumeId)
-    ?? resumeState.files.find((file) => file.id === resumeState.inUseId) ?? resumeState.files[0];
-  const about = useAboutMe.getState().about;
-  const profile = buildApplicationProfile({ about, resumeText: chosen?.text ?? '', minimumPay: useJobPreferences.getState().preferences.minimumPay });
-  const experiences = useJobAssistant.getState().experiences;
-  const verifiedFact = brief?.facts.find((fact) => fact.kind !== 'inferred');
-  const example = experiences.find((entry) => entry.result.trim() || entry.situation.trim());
-  const whyCompany = verifiedFact && app.whyGoal?.trim() && example
-    ? { verifiedFact: verifiedFact.text, ...(verifiedFact.sourceUrl ? { sourceUrl: verifiedFact.sourceUrl } : {}), goal: app.whyGoal.trim(), example: example.result.trim() || example.situation.trim() }
-    : undefined;
-  const base = planApplicationFields({
-    form: APPLICATION_FORM_FIELDS, profile,
-    job: { employer: job.company, title: job.title, posting: job.posting, ...(job.requisitionId ? { requisitionId: job.requisitionId } : {}) },
-    ...(brief ? { employerResearch: { facts: brief.facts.map((fact) => ({ claim: fact.text, kind: fact.kind === 'employer-claim' ? 'employer_claim' as const : fact.kind === 'third-party-report' ? 'third_party' as const : 'inferred' as const, ...(fact.sourceUrl ? { url: fact.sourceUrl } : {}) })) } } : {}),
-    ...(whyCompany ? { whyCompany } : {}),
-    behavioralAnswers: app.behavioral?.form ? { behavioral: app.behavioral.form } : {},
-    preserveProgress: app.planProgress, now,
+  return planJobApplication({
+    job, app, brief,
+    experiences: state.experiences, useOnceExperience: state.useOnceExperience,
+    resumes: resumeState.files, defaultResumeId: resumeState.inUseId,
+    about: useAboutMe.getState().about, preferences: useJobPreferences.getState().preferences,
+    bank: state.answerBank, now,
   });
-  const overrides = app.fieldAnswers ?? {};
-  if (!Object.keys(overrides).length) return base;
-  const fields = base.fields.map((field) => (overrides[field.id] !== undefined ? { ...field, status: 'fill' as const, value: overrides[field.id] } : field));
-  return {
-    ...base, fields, completed: { ...base.completed, ...overrides }, progress: { ...base.progress, ...overrides },
-    blocking: fields.filter((field) => field.status === 'ask' || field.status === 'pause'),
-    paused: fields.some((field) => field.status === 'pause'), readyForReview: fields.every((field) => field.status !== 'ask' && field.status !== 'pause'),
-  };
 }
 
 async function searchJobsForTool(args: Record<string, unknown>): Promise<string> {
@@ -137,15 +123,88 @@ function prepareApplicationForTool(job: Job): string {
   });
   const check = checkSubmissionReadiness({ request, history: state.submissions.filter((record) => record.jobId === job.id), now });
   const latest = latestSubmissionFor(state.submissions, job.id);
+  const packet = prepareApplicationPacketForJob(job, { now });
+  const questionLines = packet.questions.map((question) => `${question.key} | ${question.label} | ${question.question}`);
   return [
     `Application assistant for ${job.title} at ${job.company}. Policy: ${policyLabel(policy)} (default is Prepare).`,
     planSummary(plan),
     plan.blocking.length ? `Waiting on you: ${plan.blocking.map((field) => `${field.label}: ${field.question ?? field.reason ?? field.status}`).join(' ')}` : 'No field is waiting on you.',
     app.approval ? `Exact submission approved at ${new Date(app.approval.approvedAt).toISOString()}.` : 'Not approved yet.',
     `Next safe action: ${check.action}. ${check.blockers.length ? check.blockers.map((item) => item.message).join(' ') : 'All submission checks pass.'}`,
-    'Atlantis never sends an application without an explicit site adapter and the chosen policy. Record a real confirmation from the site after you send it in the browser.',
+    'Atlantis never sends an application without an explicit site adapter and the chosen policy. Auto-fill opens the saved link and fills known fields; uploads, signatures, disclosures and any submit need the person unless authorized automatic submission passes every check.',
     latest ? `Latest attempt: ${latest.status}${latest.confirmationRef ? `, confirmation ${latest.confirmationRef}` : ''}.` : '',
+    packet.url ? `Posting link saved with the packet: ${packet.url}` : 'No posting link is saved yet.',
+    questionLines.length
+      ? `All questions saved together (answer once in the next message or in Jobs):\n${questionLines.join('\n')}`
+      : 'All form questions are answered. Run auto_apply or Auto-fill in browser to fill the page.',
   ].filter(Boolean).join('\n');
+}
+
+function parseAnswersInput(raw: unknown): Array<{ key?: string; question?: string; label?: string; fieldId?: string; answer: string }> {
+  const parseJson = (text: string): unknown => {
+    try { return JSON.parse(text); } catch { return undefined; }
+  };
+  if (Array.isArray(raw)) {
+    return raw.map((item) => {
+      const row = (item ?? {}) as Record<string, unknown>;
+      return {
+        ...(str(row.key) ? { key: str(row.key) } : {}), ...(str(row.question) ? { question: str(row.question) } : {}),
+        ...(str(row.label) ? { label: str(row.label) } : {}), ...(str(row.fieldId) ? { fieldId: str(row.fieldId) } : {}),
+        answer: str(row.answer),
+      };
+    }).filter((item) => item.answer);
+  }
+  if (typeof raw === 'string') {
+    const parsed = parseJson(raw);
+    if (parsed !== undefined) return parseAnswersInput(parsed);
+    return [];
+  }
+  if (raw && typeof raw === 'object') {
+    return Object.entries(raw as Record<string, unknown>).map(([key, value]) => {
+      if (value && typeof value === 'object') {
+        const row = value as Record<string, unknown>;
+        return { key, answer: str(row.answer ?? row.value), ...(str(row.question) ? { question: str(row.question) } : {}) };
+      }
+      return { key, answer: str(value) };
+    }).filter((item) => item.answer);
+  }
+  return [];
+}
+
+// eslint-disable-next-line complexity -- matches each batch answer by key, field, question or label
+function answerQuestionsForTool(job: Job, args: Record<string, unknown>): string {
+  const packet = prepareApplicationPacketForJob(job);
+  const submitted = parseAnswersInput(args.answers);
+  if (!submitted.length) return 'No answers were given. Send answers as JSON: {"question key": "your answer"} or a list of {key, answer}.';
+  const questions: BatchQuestion[] = packet.questions.length ? packet.questions : [];
+  const answerMap: Record<string, string> = {};
+  const unmatched: string[] = [];
+  for (const item of submitted) {
+    const itemKey = item.key ?? '';
+    const normalizedKey = normalizeQuestion(itemKey);
+    const itemQuestion = normalizeQuestion(item.question ?? itemKey);
+    const itemLabel = normalizeQuestion(item.label ?? itemKey);
+    const match = (itemKey ? questions.find((question) => question.key === itemKey) : undefined)
+      ?? (item.fieldId ? questions.find((question) => question.fieldId === item.fieldId) : undefined)
+      ?? (itemQuestion ? questions.find((question) => normalizeQuestion(question.question) === itemQuestion) : undefined)
+      ?? (itemLabel ? questions.find((question) => normalizeQuestion(question.label) === itemLabel) : undefined)
+      ?? (itemKey ? questions.find((question) => normalizeQuestion(question.key) === normalizedKey) : undefined)
+      ?? (itemKey.length > 2 ? questions.find((question) => question.key.endsWith(itemKey)) : undefined);
+    if (!match) { unmatched.push(item.key ?? item.question ?? item.label ?? 'answer'); continue; }
+    answerMap[match.key] = item.answer;
+  }
+  if (!Object.keys(answerMap).length) {
+    return `No answer matched an open question. Send one of these keys: ${questions.map((question) => question.key).join(', ') || '(none open)'}.`;
+  }
+  const outcome = saveBatchAnswersForJob(job.id, answerMap, { questions });
+  const remaining = outcome.packet?.questions ?? [];
+  const lines = [
+    `Saved ${outcome.saved} answer${outcome.saved === 1 ? '' : 's'} for ${job.title} at ${job.company}. They are reused for future applications and fitted to each field limit.`,
+    unmatched.length ? `Not matched: ${unmatched.join(', ')}.` : '',
+    remaining.length ? `Still open (${remaining.length}):\n${remaining.map((question) => `${question.key} | ${question.label} | ${question.question}`).join('\n')}` : 'No questions are still open. Run auto_apply or Auto-fill in browser to fill the page.',
+    outcome.refinedResume ? 'A refined resume addition from the factual answers is saved in the job packet.' : '',
+  ];
+  return lines.filter(Boolean).join('\n');
 }
 
 function interviewPrepForTool(job: Job): string {
@@ -233,6 +292,7 @@ function jobAction(action: string, args: Record<string, unknown>, job: Job): str
   throw new Error(`Unknown action: ${action}`);
 }
 
+// eslint-disable-next-line complexity -- one entry point dispatches every job action
 export async function runJobTool(args: Record<string, unknown>): Promise<string> {
   const action = str(args.action) || 'list';
   const { jobs } = useJobs.getState();
@@ -242,7 +302,9 @@ export async function runJobTool(args: Record<string, unknown>): Promise<string>
     const posting = str(args.posting);
     if (!posting) throw new Error('Missing required parameter: posting');
     const job = newJob({ posting, company: str(args.company), title: str(args.title), link: str(args.link) });
-    return useJobs.getState().add(job) ? `Saved ${job.title} at ${job.company}. Open Job applications to research the company, tailor the resume and write the cover letter.` : `The list is full (${MAX_JOBS} jobs). Remove some first.`;
+    if (!useJobs.getState().add(job)) return `The list is full (${MAX_JOBS} jobs). Remove some first.`;
+    const packet = prepareApplicationPacketForJob(job);
+    return `Saved ${job.title} at ${job.company}. ${packet.questions.length ? `${packet.questions.length} application question${packet.questions.length === 1 ? '' : 's'} saved together; open Job applications to answer them once.` : 'Open Job applications to research the company, tailor the resume and write the cover letter.'}`;
   }
   if (action === 'search_jobs') return searchJobsForTool(args);
   if (action === 'pipeline_summary') return pipelineForTool();
@@ -252,6 +314,12 @@ export async function runJobTool(args: Record<string, unknown>): Promise<string>
   if (!found) return `No single saved job matches "${name}". Use list to see them.`;
   if (action === 'research_employer') return researchEmployerForTool(found);
   if (action === 'prepare_application') return prepareApplicationForTool(found);
+  if (action === 'save_answers') return answerQuestionsForTool(found, args);
+  if (action === 'auto_apply') {
+    const submitAllowed = !(args.submit === false || args.submit === 'false');
+    const result = await autoApplyJobInBrowser(found, { submitAuthorized: submitAllowed });
+    return autoApplyReport(result);
+  }
   if (action === 'interview_prep') return interviewPrepForTool(found);
   return jobAction(action, args, found);
 }
@@ -259,9 +327,11 @@ export async function runJobTool(args: Record<string, unknown>): Promise<string>
 export const JOB_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'job_applications', name: 'job_applications', displayName: 'Job applications', icon: 'briefcase',
-    description: 'The person\'s job applications and job search assistant. Collecting and tracking is separate from applying: this tool saves postings, runs saved job searches, researches an employer, prepares application answers and tracks stages. Actions: add (posting text, company, title, link), list (open ones), due (follow-ups due), show (job, includes the application flow), stage (job, stage: saved, interview, offer, rejected, withdrawn; applied is refused unless application_step submitted already recorded a real confirmation identifier), flow (job: show the preparation steps), application_step (job, step: resume_tailored, cover_letter_ready, reviewed, approved or submitted; note or confirmation as needed), follow_up (job, date YYYY-MM-DD), interview (job, date and time), note (job, note), search_jobs (request or search_id: builds separate queries, runs the configured provider or Google browser links, records the source and time, verifies and ranks leads; a result is a lead only), research_employer (job: employer brief with sources, three priorities and unknowns), prepare_application (job: policy, planned fields, blockers and next safe action; default Prepare sends nothing), interview_prep (job: pack built from the exact submitted application), pipeline_summary (states, reminders, counts and confirmed-only rates). job is the company name or words from the title. Step rules: reviewed needs resume_tailored and cover_letter_ready and a note; approved needs reviewed; submitted needs approved and a real confirmation identifier from the site (not a placeholder), and then marks the job applied. Atlantis never submits job applications by itself. browse_autofill can fill form fields in the app browser after browse_open and a verified login, but it never sends or submits the application; the person reviews and submits in the browser, then records the real confirmation identifier with application_step. Stays on this device.',
+    description: 'The person\'s job applications and job search assistant. Collecting and tracking is separate from applying: this tool saves postings, runs saved job searches, researches an employer, prepares application answers and tracks stages. Actions: add (posting text, company, title, link), list (open ones), due (follow-ups due), show (job, includes the application flow), stage (job, stage: saved, interview, offer, rejected, withdrawn; applied is refused unless application_step submitted already recorded a real confirmation identifier), flow (job: show the preparation steps), application_step (job, step: resume_tailored, cover_letter_ready, reviewed, approved or submitted; note or confirmation as needed), follow_up (job, date YYYY-MM-DD), interview (job, date and time), note (job, note), search_jobs (request or search_id: builds separate queries, runs the configured provider or Google browser links, records the source and time, verifies and ranks leads; a result is a lead only), research_employer (job: employer brief with sources, three priorities and unknowns), prepare_application (job: policy, planned fields, blockers, all open questions saved together with the link, and next safe action; default Prepare sends nothing), auto_apply (job: opens the saved posting link in the Atlantis browser, fills every known field from the resume, profile, research and reusable saved answers, then saves any missing form or page questions together; submit=false fills only. Presses the final Submit only under explicit authorized_automatic policy with active standing authorization, accepted site rules, a passed readiness check and a real confirmation reference from the page), save_answers (job, answers: JSON object mapping question key to answer or list of {key, answer}; saves the batch once, refines long answers for field limits and reuses them in future applications and resumes), interview_prep (job: pack built from the exact submitted application), pipeline_summary (states, reminders, counts and confirmed-only rates). job is the company name or words from the title. Step rules: reviewed needs resume_tailored and cover_letter_ready and a note; approved needs reviewed; submitted needs approved and a real confirmation identifier from the site (not a placeholder), and then marks the job applied. Atlantis fills all known facts first and asks all missing questions at once. It never invents answers, never fills passwords, uploads, signatures, attestations or sensitive disclosures, and never marks an application submitted without a real site confirmation. Automatic submission happens only with explicit authorized_automatic policy, standing authorization, accepted site rules and a page with a submit control; otherwise the person reviews and submits in the browser and records the confirmation. Stays on this device.',
     parameters: {
-      action: { type: 'string', description: 'add, list, due, show, flow, application_step, stage, follow_up, interview, note, search_jobs, research_employer, prepare_application, interview_prep or pipeline_summary (default list)' },
+      action: { type: 'string', description: 'add, list, due, show, flow, application_step, stage, follow_up, interview, note, search_jobs, research_employer, prepare_application, auto_apply, save_answers, interview_prep or pipeline_summary (default list)' },
+      answers: { type: 'string', description: 'For save_answers: JSON object mapping question key to answer, or a list of {key, answer}' },
+      submit: { type: 'string', description: 'For auto_apply: false to fill the form only and never press submit', enum: ['true', 'false'] },
       request: { type: 'string', description: 'For search_jobs: a plain-language job search request or the name of a saved search' },
       search_id: { type: 'string', description: 'For search_jobs: the id of a saved search' },
       step: { type: 'string', description: 'For application_step: resume_tailored, cover_letter_ready, reviewed, approved or submitted' },

@@ -119,14 +119,27 @@ const SetupView: React.FC<{
       <TextInput value={topic} onChangeText={setTopic} multiline placeholder={format.topicHint} placeholderTextColor={colors.textMuted} style={styles.input} testID="roundtable-topic" />
       <Text style={styles.label}>{format.id === 'game' ? 'TURNS YOU PLAY' : 'ROUNDS'}</Text>
       <View style={styles.stepper}>
-        <TouchableOpacity onPress={() => setRoundsValue(shown - 1)} accessibilityLabel="One fewer" testID="roundtable-rounds-down" style={styles.stepButton}><Icon name="minus" size={16} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => setRoundsValue(shown - 1)} accessibilityLabel="One fewer" accessibilityHint="Decrease the number by one" testID="roundtable-rounds-down"
+          style={[styles.stepButton, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <Icon name="minus" size={16} color={colors.text} />
+          <Text style={[styles.stepButtonText, { color: colors.text }]}>Fewer</Text>
+        </TouchableOpacity>
         <Text style={styles.count} testID="roundtable-rounds">{shown}</Text>
-        <TouchableOpacity onPress={() => setRoundsValue(shown + 1)} accessibilityLabel="One more" testID="roundtable-rounds-up" style={styles.stepButton}><Icon name="plus" size={16} color={colors.text} /></TouchableOpacity>
-        <TextInput value={roundsText} onChangeText={changeRoundsText} onBlur={() => setRoundsText(String(shown))} keyboardType="number-pad" maxLength={2}
-          accessibilityLabel={format.id === 'game' ? 'Type the number of turns you play' : 'Type the number of rounds'} testID="roundtable-rounds-input"
-          style={[styles.roundsInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
+        <TouchableOpacity onPress={() => setRoundsValue(shown + 1)} accessibilityLabel="One more" accessibilityHint="Increase the number by one" testID="roundtable-rounds-up"
+          style={[styles.stepButton, { borderColor: colors.primary, backgroundColor: colors.primary }]}>
+          <Icon name="plus" size={16} color={colors.background} />
+          <Text style={[styles.stepButtonText, { color: colors.background }]}>More</Text>
+        </TouchableOpacity>
+        <View style={styles.typeWrap}>
+          <Text style={styles.typeLabel}>Or type</Text>
+          <TextInput value={roundsText} onChangeText={changeRoundsText} onBlur={() => setRoundsText(String(shown))} keyboardType="number-pad" maxLength={2}
+            accessibilityLabel={format.id === 'game' ? 'Type the number of turns you play' : 'Type the number of rounds'} testID="roundtable-rounds-input"
+            style={[styles.roundsInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
+        </View>
       </View>
-      {isDebate && <Text style={styles.hint} testID="roundtable-rounds-hint">Type any number of rounds from 1 to {format.maxRounds}. Round 1 is the opening, later rounds are rebuttals, then closing statements and the judge’s verdict.</Text>}
+      <Text style={styles.hint} testID="roundtable-rounds-help">
+        {`Use Fewer (${'−'}) or More (+) to change by one, or type a number from 1 to ${format.maxRounds}.${isDebate ? ' Round 1 is the opening, later rounds are rebuttals, then closing statements and the judge’s verdict.' : ''}`}
+      </Text>
       {isDebate && <RequiredPointsEditor points={requiredPoints} sides={format.roles('').filter((r) => !r.human && r.id !== 'judge').slice(0, 2).map((r) => ({ id: r.id, name: r.name }))} onChange={setRequiredPoints} />}
       <RoundtableMaterials formatId={format.id} notes={notes} onChangeNotes={setNotes} topic={topic} onChangeTopic={setTopic} projectId={projectId} />
       <Text style={styles.label}>NOTES (OPTIONAL)</Text>
@@ -456,7 +469,10 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   input: { ...TYPOGRAPHY.body, color: colors.text, backgroundColor: colors.surface, borderRadius: 8, padding: SPACING.sm, minHeight: 56, textAlignVertical: 'top' as const },
   notes: { minHeight: 80 },
   stepper: { flexDirection: 'row' as const, alignItems: 'center' as const, flexWrap: 'wrap' as const, gap: SPACING.sm },
-  stepButton: { width: SIZES.touchTarget, height: SIZES.touchTarget, borderRadius: SIZES.touchTarget / 2, borderWidth: 1, borderColor: colors.border, alignItems: 'center' as const, justifyContent: 'center' as const },
+  stepButton: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 4, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, borderRadius: SIZES.touchTarget / 2, borderWidth: 1 },
+  stepButtonText: { ...TYPOGRAPHY.bodySmall },
+  typeWrap: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs },
+  typeLabel: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
   roundsInput: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, minWidth: 64, minHeight: SIZES.touchTarget, textAlign: 'center' as const, paddingHorizontal: SPACING.sm },
   requiredBox: { gap: SPACING.xs, padding: SPACING.sm, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   unmet: { ...TYPOGRAPHY.meta, color: colors.error },
