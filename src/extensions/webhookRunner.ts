@@ -14,6 +14,7 @@ import {
 } from './webhookStore';
 import { runHookCommand } from './hookRunner';
 import { generateId } from '../utils/generateId';
+import { fetchWithDeadline } from '../utils/fetchWithDeadline';
 
 export interface WebhookActionOutcome { ok: boolean; note?: string }
 export type WebhookActionRunner = (rule: WebhookRule, event: EventEnvelope) => Promise<WebhookActionOutcome>;
@@ -76,10 +77,10 @@ export const runWebhookAction: WebhookActionRunner = async (rule, event) => {
   if (!rule.outboundOptIn) return { ok: false, note: 'Outbound webhooks are off. Turn them on for this rule before it sends data.' };
   if (!/^https?:\/\//i.test(rule.action.url ?? '')) return { ok: false, note: 'The webhook address is not valid.' };
   try {
-    const res = await fetch(rule.action.url!, {
+    const res = await fetchWithDeadline(rule.action.url!, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ event: eventSummary(event), payload: redactEventPayload(event.payload) }),
-    });
+    }, { ms: 15_000 });
     return res.ok ? { ok: true } : { ok: false, note: `The webhook address answered with status ${res.status}.` };
   } catch (error) {
     return { ok: false, note: `The webhook request failed: ${(error as Error).message}` };

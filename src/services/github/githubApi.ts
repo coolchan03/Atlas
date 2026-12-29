@@ -3,6 +3,7 @@
  * returns plain data. Policy (which repos, which branches) is checked by the tools before these are called.
  */
 import { decodeUtf8Base64, encodeRefPath, encodeUtf8Base64 } from './githubEncoding';
+import { fetchWithDeadline } from '../../utils/fetchWithDeadline';
 
 const API = 'https://api.github.com';
 
@@ -31,7 +32,7 @@ interface Request { token: string; method: string; path: string; body?: unknown 
 
 async function call<T>(req: Request): Promise<T> {
   const { token, method, path, body } = req;
-  const res = await fetch(`${API}${path}`, {
+  const res = await fetchWithDeadline(`${API}${path}`, {
     method,
     headers: {
       Accept: 'application/vnd.github+json',

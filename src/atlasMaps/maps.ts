@@ -3,6 +3,7 @@ import { NativeEventEmitter, NativeModules, PermissionsAndroid, Platform } from 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { fetchWithDeadline } from '../utils/fetchWithDeadline';
 
 /**
  * Offline maps: Mapsforge vector map files (one file per country / US state), downloaded
@@ -65,7 +66,7 @@ export async function browseMaps(path = ''): Promise<RemoteEntry[]> {
   let lastErr: unknown = null;
   for (const base of MAP_SERVERS) {
     try {
-      const r = await fetch(base + path);
+      const r = await fetchWithDeadline(base + path, {}, { ms: 20_000 });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const html = await r.text();
       const out: RemoteEntry[] = [];

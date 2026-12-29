@@ -8,6 +8,7 @@ import {
 } from './publicLeads';
 import { searchWeb } from '../services/tools/webSearchProviders';
 import { braveSearch } from '../services/tools/braveSearch';
+import { fetchWithDeadline } from '../utils/fetchWithDeadline';
 
 export type LeadKind = 'clients' | 'jobs';
 
@@ -36,13 +37,13 @@ const jobSites = ['Facebook', 'LinkedIn', 'Indeed', 'Reddit', 'X'];
 export const defaultWebSearcher: WebSearcher = async (query) => (await searchWeb(query, braveSearch)).results;
 
 async function readJson(url: string): Promise<unknown> {
-  const r = await fetch(url, { headers: JSON_HEADERS });
+  const r = await fetchWithDeadline(url, { headers: JSON_HEADERS }, { ms: 15_000 });
   if (!r.ok) throw new Error(String(r.status));
   return r.json();
 }
 
 async function readText(url: string): Promise<string> {
-  const r = await fetch(url);
+  const r = await fetchWithDeadline(url, {}, { ms: 15_000 });
   if (!r.ok) throw new Error(String(r.status));
   return r.text();
 }

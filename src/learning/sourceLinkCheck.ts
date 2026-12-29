@@ -4,6 +4,7 @@
  * is passed in, so tests fake only the network.
  */
 import { decayAction, isWebUrl, sourceVerdict, type SourceAction, type SourceVerdict } from '../services/sourceDecay';
+import { fetchWithDeadline } from '../utils/fetchWithDeadline';
 
 export interface LinkStatus { status: number | null; finalUrl?: string | null }
 export type LinkFetcher = (url: string) => Promise<LinkStatus>;
@@ -13,7 +14,7 @@ export interface LinkResult { url: string; verdict: SourceVerdict; action: Sourc
 /** The status of one page. A request that fails before a status comes back is reported as no status, not as gone. */
 export const httpLinkFetcher: LinkFetcher = async (url) => {
   try {
-    const res = await fetch(url, { method: 'HEAD', redirect: 'follow' });
+    const res = await fetchWithDeadline(url, { method: 'HEAD', redirect: 'follow' }, { ms: 15_000 });
     return { status: res.status, finalUrl: res.url || null };
   } catch {
     return { status: null, finalUrl: null };

@@ -5,6 +5,7 @@
  * Many hosted servers (notes, issues, design and docs apps) use this instead of a fixed token.
  */
 import { sha256 } from 'js-sha256';
+import { fetchWithDeadline } from '../utils/fetchWithDeadline';
 
 export const MCP_OAUTH_REDIRECT = 'atlas://mcp/oauth';
 const MAX_PENDING = 8;
@@ -78,7 +79,7 @@ function parseJson(text: string): any {
 
 async function fetchJson(url: string, init?: RequestInit): Promise<any | null> {
   try {
-    const res = await fetch(url, init);
+    const res = await fetchWithDeadline(url, init);
     if (!res.ok) return null;
     const text = await res.text();
     return text.trim() ? parseJson(text) : null;
@@ -154,7 +155,7 @@ async function registerClient(endpoint: string, redirectUri: string): Promise<{ 
     response_types: ['code'],
     token_endpoint_auth_method: 'none',
   };
-  const res = await fetch(endpoint, {
+  const res = await fetchWithDeadline(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify(body),
@@ -245,7 +246,7 @@ export async function completeMcpOAuth(callbackUrl: string): Promise<{ serverId:
     ['code_verifier', item.verifier],
     ['resource', item.resource],
   ]);
-  const res = await fetch(item.tokenEndpoint, {
+  const res = await fetchWithDeadline(item.tokenEndpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
     body,
@@ -272,7 +273,7 @@ export async function refreshOAuthAccessToken(oauth: McpOAuthInfo): Promise<{ to
     ['client_secret', oauth.clientSecret],
     ['resource', oauth.resource],
   ]);
-  const res = await fetch(oauth.tokenEndpoint, {
+  const res = await fetchWithDeadline(oauth.tokenEndpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
     body,
