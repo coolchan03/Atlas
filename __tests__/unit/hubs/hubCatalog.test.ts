@@ -36,7 +36,7 @@ describe('Connections & Automation catalogue', () => {
     expect(byId.hooks.category).toBe('local');
     expect(byId['failover-keys'].screen).toBe('ModelHub');
     expect(byId['failover-keys'].params).toEqual({ tab: 'backup' });
-    expect(connectionsAutomationTabs().map((t) => t.id)).toEqual(['overview', 'mcp', 'apis', 'hooks']);
+    expect(connectionsAutomationTabs().map((t) => t.id)).toEqual(['overview', 'mcp', 'apis']);
   });
 });
 

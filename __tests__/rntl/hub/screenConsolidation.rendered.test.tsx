@@ -113,8 +113,8 @@ it('Connections & Automation shows honest cost categories and opens existing set
   await waitFor(() => expect(view.getByTestId('connections-apis')).toBeTruthy());
   fireEvent.press(view.getByTestId('dest-api-failover'));
   expect(mockGo).toHaveBeenCalledWith('ModelHub', { tab: 'backup' });
-  fireEvent.press(view.getByTestId('connections-automation-hub-tab-hooks'));
-  await waitFor(() => expect(view.getByTestId('hook-name')).toBeTruthy());
+  // Hooks run commands, so a phone build has no tab for them.
+  expect(view.queryByTestId('connections-automation-hub-tab-hooks')).toBeNull();
 });
 
 it('Learn hub embeds the planner and exam prep and lists tutor and travel tools', async () => {
