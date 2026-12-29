@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
-import { TYPOGRAPHY } from '../constants';
+import { FONT_SIZE, TYPOGRAPHY } from '../constants';
 import { useAppStore, useChatStore, useRemoteServerStore, useProjectStore } from '../stores';
 import { useActiveTextModel } from '../hooks/useActiveTextModel';
 import { projectType } from '../projects/projectTypes';
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { padding: SPACE.x3, paddingBottom: SPACE.x4 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACE.x2 },
-  title: { ...TYPOGRAPHY.h3, fontSize: 20, letterSpacing: -0.4 },
+  title: { ...TYPOGRAPHY.h3, fontSize: FONT_SIZE.heading, letterSpacing: -0.4 },
   iconButton: { width: SIZES.pointerTarget, height: SIZES.pointerTarget, borderWidth: 1, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.x1, marginBottom: SPACE.x2 },
   quick: {
@@ -247,14 +247,14 @@ const styles = StyleSheet.create({
   quickText: { ...TYPOGRAPHY.bodySmall },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.x2, marginBottom: SPACE.x2 },
   metric: { flexGrow: 1, flexBasis: '18%', minWidth: 112, borderWidth: 1, borderRadius: 8, padding: SPACE.x2, gap: DENSE_GAP },
-  metricValue: { ...TYPOGRAPHY.h2, fontSize: 20, letterSpacing: -0.3 },
+  metricValue: { ...TYPOGRAPHY.h2, fontSize: FONT_SIZE.heading, letterSpacing: -0.3 },
   metricLabel: { ...TYPOGRAPHY.meta, letterSpacing: 0.2 },
   grid: { gap: SPACE.x2 },
   gridRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
   cell: { minWidth: 0 },
   panel: { borderWidth: 1, borderRadius: 8, padding: SPACE.x2 },
   panelHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACE.x1, minHeight: SIZES.pointerTarget },
-  panelTitle: { ...TYPOGRAPHY.meta, textTransform: 'uppercase', letterSpacing: 0.4, fontWeight: '600' },
+  panelTitle: { ...TYPOGRAPHY.meta, textTransform: 'uppercase', letterSpacing: 0.4 },
   panelAction: {
     minHeight: SIZES.pointerTarget, justifyContent: 'center', paddingHorizontal: SPACE.x1, borderRadius: 4,
     borderWidth: A11Y.focusRingWidth,

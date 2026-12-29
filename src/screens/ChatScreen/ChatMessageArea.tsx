@@ -458,7 +458,6 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         compacting={chat.isCompacting}
         researchStatus={chat.researchStatus}
         imageGenerating={chat.isGeneratingImage}
-        imageStatus={chat.imageGenerationStatus}
         modelLoading={chat.isModelLoading}
         modelName={chat.loadingModel?.name}
         classifying={chat.isClassifying}

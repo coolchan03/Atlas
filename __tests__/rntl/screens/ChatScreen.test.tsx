@@ -1490,7 +1490,8 @@ describe('ChatScreen', () => {
       const { getByText, getAllByText, getByTestId, queryByTestId } = renderChatScreen();
       // The live image card (preview, progress, Stop) is always visible while an image is being made.
       expect(getByTestId('chat-status-text').props.children).toBe('Making image');
-      expect(getByTestId('chat-status-detail').props.children).toBe('Generating…');
+      // The always-visible image card shows the live image status, so the strip does not repeat it.
+      expect(queryByTestId('chat-status-detail')).toBeNull();
       expect(getByTestId('chat-status-details-toggle')).toBeTruthy();
       expect(queryByTestId('chat-status-details')).toBeNull();
       expect(getByText('Generating Image')).toBeTruthy();
