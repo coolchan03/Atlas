@@ -171,9 +171,11 @@ const { appVersionLabel } = require('../lib/versionLabel.cjs');
 
   // Version label: matches the Windows release title when a build number is present, and stays plain otherwise.
   const version = require('../package.json').version;
-  assert.strictEqual(appVersionLabel(version, 180), `${version} (build 180)`);
-  assert.strictEqual(appVersionLabel(version, undefined), version);
-  assert.strictEqual(appVersionLabel(version, 'x'), version);
+  // A package version of 0.N.0 (needed by the updater) reads as 0.N, the number the rest of the release uses.
+  assert.strictEqual(appVersionLabel('0.610.0', 180), '0.610 (build 180)');
+  assert.strictEqual(appVersionLabel('1.2.3', undefined), '1.2.3');
+  assert.match(appVersionLabel(version, 180), /^\d+\.\d+(\.\d+)? \(build 180\)$/);
+  assert.strictEqual(appVersionLabel(version, 'x'), require('../lib/versionLabel.cjs').readableVersion(version));
   assert.strictEqual(appVersionLabel('0.610.0', 180), '0.610 (build 180)');
   assert.strictEqual(require('../lib/versionLabel.cjs').readableVersion('0.610.0'), '0.610');
   assert.strictEqual(require('../lib/versionLabel.cjs').readableVersion('0.0.605'), '0.0.605');
