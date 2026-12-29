@@ -1,0 +1,49 @@
+# Atlantis 0.610 hardening pass: ledger, build steps and limits
+
+This pass covered personal data, sync, network timeouts and Round Table dispatch. It did not cover every screen. The open list below says what is left.
+
+## Fixed
+
+| Priority | Defect | Fix | Test |
+|---|---|---|---|
+| P1 | The tracked tree held a LAN IP address, local drive and user paths, an Apple team ID and upstream sponsor handles. | Removed or replaced with placeholders. `npm run security:pii` checks the tree. | `__tests__/unit/security/piiScan.test.ts` |
+| P1 | Every sync made a new copy of an existing conflict copy (chats, projects, agents). | The copy's origin mark no longer changes its identity. | `__tests__/integration/sync/syncConvergence.test.ts` |
+| P1 | One deletion dated more than a day ahead, from a fast clock, failed the whole sync. | Future deletion times are clamped to now. | same file |
+| P1 | More than 25,000 deletions of one kind blocked sync. | The newest 25,000 are kept. | same file |
+| P1 | The web app did not record deletions, because tracking started only where nearby sync runs. | Tracking starts on every platform. | `__tests__/integration/sync/exchangeFile.rendered.test.tsx` |
+| P1 | Two devices with no shared network could not merge. | Encrypted exchange files in Settings, Backup: preview, then merge with the same rules as nearby sync. | same file |
+| P2 | GitHub, lead search, webhooks, link checks, maps, MCP sign-in and address lookups could wait with no limit. | Time limits and cancel support. | `__tests__/integration/tools/networkDeadline.test.ts` |
+| P2 | A business Round Table ended in text, with no way to hand the work on. | One button opens a team run: CFO, marketing and HR agents work, the CEO agent reviews. | `__tests__/integration/tools/roundtableDispatch.rendered.test.tsx` |
+| P3 | A desktop test expected the old version numbering. | Test updated. | `desktop/test/ocr-test.cjs` |
+
+## Open
+
+Not done in this pass. None of these has a code change.
+
+- Screen-by-screen audit of every route, action and state transition.
+- Layout and theme redesign for phone, tablet and desktop.
+- Importing skills and workflows from ChatGPT, Claude, Codex and OpenClaw.
+- New Work mode lifecycle features (intake, retention, tax prep tracking, ad planning) beyond what 0.610 already has.
+- Screen or skill consolidation. No modules were merged.
+- Dry-run preview exists for exchange files only.
+- Git history still holds older personal details. Removing them means rewriting history and force-pushing, which needs the owner's decision.
+- The Street Advisory import feature keeps its name. Renaming its file format would stop older bundles from importing.
+- No check on a physical Android device or Windows PC.
+
+## Platform limits
+
+- X, Facebook, Instagram and similar sites block automated reading and limit it in their terms. Signed-in channels use the local Agent-Reach tool in the Windows app. On phone and web, open the page yourself and share or paste the text into a chat.
+- Nearby sync needs both devices on one network and does not run in the web app. Use an exchange file there.
+- Windows screen and input control has no counterpart in the web app.
+
+## Build and release
+
+GitHub Actions is the supported route. A run with `publish` and `deploy` unticked is a trial and releases nothing.
+
+| Target | Workflow | Local build |
+|---|---|---|
+| Web | Build Atlas web (PWA), `atlas-web.yml`. Tick `deploy` to publish from a branch. | `npm ci`, then `cd web && npm ci && npm run typecheck && npm run build` |
+| Windows | Build Atlantis for Windows, `atlas-windows.yml`. Tick `publish` to release. | On Windows: `cd desktop && npm ci && npm run web && npm run llama && npm run dist` |
+| Android | Build Atlantis APK, `atlas-apk.yml`. Tick `publish` to release signed APKs. | Use the workflow. It applies native patches that a plain Gradle build skips. |
+
+Checks before a release: `npm run lint`, `npx tsc --noEmit`, `npx jest`, `npm run depcruise`, `npm run security:pii`, `cd desktop && npm test`.

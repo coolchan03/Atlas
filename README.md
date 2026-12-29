@@ -26,7 +26,16 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 | **Research and learning** <br> Quick answers with sources, private multi-engine search, literature reviews, study guides, quizzes and podcasts made from your own documents. | **Roundtable** <br> Several AI roles talk a question through: a business team, an idea stress test, a code review panel, a resume roast, debates and games. |
 | **Runs while you sleep** <br> Scheduled and overnight tasks, watchers for pages, repos, channels and company filings, and a morning briefing. | **Off the grid** <br> Emergency cards, the Survival Manual, offline maps, encyclopedias and phrases, all with no internet once set up. |
 
-## New in 0.0.269: Atlantis
+## New in 0.610
+
+- **Business profile:** business projects keep services, ideal clients, offers, claims, brand voice and lead rules, and project chats use them.
+- **Social calendars and leads:** calendars export as CSV. Public lead search shows its source and evidence, and outreach is drafted for your review, never sent.
+- **Exchange files:** merge two devices with no network. Save an encrypted file in **Settings > Backup**, open it on the other device, check the preview, then merge.
+- **Role agents:** after a business Roundtable, hand the decision to CFO, marketing and HR agents, with a CEO agent reviewing.
+
+What was fixed, what is still open and how to build each target: [0.610 notes](docs/ATLAS_HARDENING_0.610.md).
+
+## The Atlantis layout
 
 Atlas is now **Atlantis**, with a new look and layout on every device. **Atlas** stays as the built-in emergency agent, with its own workspace that works with no internet. Updates install over the old app and keep your chats, models, settings and folders.
 
@@ -63,7 +72,7 @@ The same app runs on a PC.
 - **Windows app:** download `Atlantis-<version>-Setup.exe` (installer), `Atlantis-<version>-Portable.exe` (no install) or `Atlantis-<version>-FlashDrive.zip` from the [releases page](https://github.com/coolchan03/Atlas/releases). It bundles llama.cpp, so models run at full speed on the CPU or any GPU (Vulkan, optional CUDA). The installed app keeps models, chats and the library in `%APPDATA%\Atlas\data`.
 - **From a flash drive:** unzip `Atlantis-<version>-FlashDrive.zip` onto the drive and run `Atlantis.exe` there. Everything it saves (chats, models, settings, caches, logs) stays in the `AtlasData` folder beside it, Atlas writes nothing to the PC's own folders, and it keeps working when the drive gets a different letter on another PC. Saved API keys are locked to the Windows account that saved them, so enter them again on a new PC. The Portable exe also keeps its data beside itself, but it unpacks to the PC's temp folder each time it starts, so the zip is the better fit for a drive.
 - **Web app (PWA):** open **https://coolchan03.github.io/Atlas/**, press **Install**, and it works offline like an app. Models run in your browser (WebAssembly, WebGPU for voices and speech). See [what works where](docs/WEB_WINDOWS_PARITY.md).
-- **Build it yourself:** `cd web && npm ci && npm run build` for the web app, `cd desktop && npm ci && npm run web && npm run llama && npm run dist` for the Windows app. GitHub Actions builds both (`atlas-web.yml` publishes the site to GitHub Pages, `atlas-windows.yml` builds the installer). One-time setup for the site: Settings > Pages > Source: GitHub Actions (and, until this branch is merged, allow it under Settings > Environments > github-pages).
+- **Build it yourself:** `cd web && npm ci && npm run build` for the web app, `cd desktop && npm ci && npm run web && npm run llama && npm run dist` for the Windows app. GitHub Actions builds both (`atlas-web.yml` publishes the site to GitHub Pages, `atlas-windows.yml` builds the installer). One-time setup for the site: Settings > Pages > Source: GitHub Actions.
 
 ## What it does
 
@@ -137,7 +146,7 @@ Image generation, vision models, models on a computer on your Wi-Fi (Ollama, LM 
 Chats, documents, notes, locations and voice stay on your device. The internet is only used when you download something or use a web tool, and off-grid mode turns web tools off completely.
 
 ## For builders
-- The Android app is built by GitHub Actions (`.github/workflows/atlas-apk.yml`) on every change and published as a release.
+- The Android app is built by GitHub Actions (`.github/workflows/atlas-apk.yml`). Run the workflow with `publish` ticked to release signed APKs.
 - The Atlas library is built by `.github/workflows/atlas-packs.yml` from `atlas/atlas_all.py`: it downloads free public documents, converts them to text (with OCR for scans) and publishes one pack per subject on the `atlas-library` release. The same script can also build the library on a Windows PC.
 - Natural voices are repackaged by `.github/workflows/atlas-voices.yml` onto the `atlas-voices` release.
 
