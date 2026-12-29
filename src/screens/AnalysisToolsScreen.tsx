@@ -10,6 +10,8 @@ import { useWideLayout } from '../hooks/useWideLayout';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import { saveMarkdown } from '../study/exportFiles';
+import { ChartCard } from '../components/ChartCard';
+import { ExplainResults } from '../components/ExplainResults';
 import { METHODS, METHOD_GROUPS, exampleValues, markdown, runMethod, type Method, type Output, type Values } from '../analysis';
 
 const Results: React.FC<{ out: Output }> = ({ out }) => {
@@ -17,6 +19,7 @@ const Results: React.FC<{ out: Output }> = ({ out }) => {
   return (
     <View style={styles.stack} testID="analysis-results">
       <Text style={[styles.headline, { color: colors.text }]} testID="analysis-headline" selectable>{out.headline}</Text>
+      {(out.charts ?? []).map((chart) => <ChartCard key={chart.title} spec={chart} />)}
       {out.tables.map((t) => (
         <View key={t.title} style={[styles.box, { borderColor: colors.border }]}>
           <Text style={[styles.title, { color: colors.text }]}>{t.title}</Text>
@@ -70,7 +73,7 @@ const MethodForm: React.FC<{ method: Method }> = ({ method }) => {
       <Button title="Run" onPress={run} testID="analysis-run" />
       <Button title="Fill in the example" variant="outline" onPress={() => { setValues(exampleValues(method)); setOut(null); setError(''); }} testID="analysis-example" />
       {!!error && <Text style={[styles.note, { color: colors.error }]} testID="analysis-error">{error}</Text>}
-      {out && <><Results out={out} /><Button title="Save the report" variant="outline" onPress={save} testID="analysis-save" /></>}
+      {out && <><Results out={out} /><ExplainResults title={method.title} results={() => markdown(method.title, out, 40)} /><Button title="Save the report" variant="outline" onPress={save} testID="analysis-save" /></>}
     </View>
   );
 };

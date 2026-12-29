@@ -1,4 +1,5 @@
 /** Every analysis method, for the Analysis tools screen and the assistant's analysis tool. */
+import { chartsFor } from './charts';
 import { cashFlows, decisionAnalysis, delphi, sensitivity } from './decisions';
 import { diffInDiff, regression, twoStage } from './econometrics';
 import { timeSeries } from './forecasting';
@@ -27,7 +28,8 @@ export function runMethod(id: string, values: Values): Output {
   if (!method) throw new Error(`There is no method called "${id}". Methods: ${METHODS.map((m) => m.id).join(', ')}.`);
   const missing = method.fields.filter((f) => !f.optional && !(values[f.id] ?? '').trim());
   if (missing.length) throw new Error(`Fill in: ${missing.map((f) => f.label).join(', ')}.`);
-  return method.run(values);
+  const out = method.run(values);
+  return { ...out, charts: chartsFor(id, out, values) };
 }
 
 const cell = (s: string): string => s.replace(/\|/g, '\\|');

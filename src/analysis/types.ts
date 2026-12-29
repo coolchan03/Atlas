@@ -20,6 +20,8 @@ export interface Output {
   tables: Table[];
   /** Assumptions and warnings the person needs before relying on the answer. */
   notes: string[];
+  /** Pictures of the same numbers, added after the method runs. */
+  charts?: import('../study/chart').ChartSpec[];
 }
 
 export type Values = Record<string, string>;

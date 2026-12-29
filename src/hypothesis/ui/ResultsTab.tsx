@@ -3,6 +3,9 @@ import React, { useState } from 'react';
 import { Alert, Clipboard, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
+import { ChartCard } from '../../components/ChartCard';
+import { ExplainResults } from '../../components/ExplainResults';
+import type { ChartSpec } from '../../study/chart';
 import { useHypothesisStore, type SavedRun } from '../store';
 import { evaluationToJson } from '../evaluate';
 import { manifestText } from '../report';
@@ -22,6 +25,15 @@ function splitSummary(split: SplitReport): string {
     return `${split.name}: accuracy ${formatPct(c.accuracy)} | Brier ${formatNum(c.brierScore)} | calibration error ${formatNum(c.calibrationError)}`;
   }
   return `${split.name}: no metrics`;
+}
+
+/** Each split's main score side by side, so a result that only holds in training is visible. */
+function splitChart(splits: SplitReport[]): ChartSpec | null {
+  const scored = splits.map((s) => ({ name: s.name, value: s.regression?.rmse ?? (s.classification ? s.classification.accuracy * 100 : undefined) }))
+    .filter((s): s is { name: SplitReport['name']; value: number } => Number.isFinite(s.value));
+  if (scored.length < 2) return null;
+  const title = splits.some((s) => s.regression) ? 'Typical miss (RMSE) by split, lower is better' : 'Accuracy by split (%), higher is better';
+  return { type: 'bar', title, labels: scored.map((s) => s.name), values: scored.map((s) => s.value), source: 'this saved run' };
 }
 
 const RunChip: React.FC<{ run: SavedRun; active: boolean; onPick: () => void }> = ({ run, active, onPick }) => {
@@ -71,6 +83,7 @@ export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperSt
   const holdout = result.splits.find((s) => s.name === 'holdout');
   const validation = result.splits.find((s) => s.name === 'validation');
   const training = result.splits.find((s) => s.name === 'train');
+  const chart = splitChart(result.splits);
 
   const onReproduce = (): void => {
     setError(''); setNotice('');
@@ -131,6 +144,7 @@ export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperSt
           </View>
         ))}
       </View>
+      {!!chart && <ChartCard spec={chart} />}
       {!!result.trading && (
         <View style={styles.card} testID="hypothesis-trading">
           <Text style={styles.sectionTitle}>Paper backtest only</Text>
@@ -164,6 +178,7 @@ export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperSt
           <Text style={styles.muted}>{manifestText(result.manifest)}</Text>
         </View>
       )}
+      <ExplainResults key={run.id} title={run.name} results={() => [run.reportDraft, ...result.splits.map(splitSummary), ...result.warnings].join('\n')} />
       <LabeledInput
         label="Editable report"
         hint="Your edits stay with this saved run. The manifest and results do not change."
