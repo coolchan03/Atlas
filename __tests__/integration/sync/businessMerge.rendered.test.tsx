@@ -70,3 +70,15 @@ it('merges a business project\'s records in place instead of duplicating the pro
   expect(result.items).toHaveLength(1);
   expect(result.items[0].practiceWorkspace!.clients.map((c) => c.name).sort()).toEqual(['Here', 'There']);
 });
+
+it('keeps an item made here when a second file from the other device still lacks it', async () => {
+  const key = 'atlas-saved-prompts';
+  const store = (ids: string[], note: number) => JSON.stringify({ state: { prompts: ids.map((id) => ({ id, updatedAt: 1 })), note } });
+  const held = async () => JSON.parse((await AsyncStorage.getItem(key))!).state.prompts.map((p: { id: string }) => p.id).sort();
+  await AsyncStorage.setItem(key, store(['made-here'], 0));
+
+  await applyStores({ [key]: { value: store(['theirs'], 1), changedAt: Date.now() + 1000 } });
+  await applyStores({ [key]: { value: store(['theirs'], 2), changedAt: Date.now() + 2000 } });
+
+  expect(await held()).toEqual(['made-here', 'theirs']);
+});

@@ -13,6 +13,11 @@ This pass covered personal data, sync, network timeouts and Round Table dispatch
 | P1 | More than 25,000 deletions of one kind blocked sync. | The newest 25,000 are kept. | same file |
 | P1 | The web app did not record deletions, because tracking started only where nearby sync runs. | Tracking starts on every platform. | `__tests__/integration/sync/exchangeFile.rendered.test.tsx` |
 | P1 | Two devices with no shared network could not merge. | Encrypted exchange files in Settings, Backup: preview, then merge with the same rules as nearby sync. | same file |
+| P1 | Practice clients, leads, prospects, contacts and business profiles were replaced whole by whichever device changed last. | Merged item by item, with deletions recorded in the data. Earlier records can be put back from sync conflicts. | `__tests__/integration/sync/businessMerge.rendered.test.tsx` |
+| P1 | A business project edited on two devices was duplicated as a conflict copy. | Its clients, deadlines and time merge inside the one project. | same file |
+| P1 | A second exchange file from a device that had not imported yours could delete items you had made. | Only items the other device really had count as shared. | same file |
+| P2 | Making an invoice PDF saved over anything typed while it was written. | Only the invoiced time entries are marked, on the current record. | `__tests__/rntl/practiceScreen.rendered.test.tsx` covers the marking |
+| P3 | A fee that was not an amount was dropped without saying so. | An error says the saved fee is unchanged. | none |
 | P2 | GitHub, lead search, webhooks, link checks, maps, MCP sign-in and address lookups could wait with no limit. | Time limits and cancel support. | `__tests__/integration/tools/networkDeadline.test.ts` |
 | P2 | A business Round Table ended in text, with no way to hand the work on. | One button opens a team run: CFO, marketing and HR agents work, the CEO agent reviews. | `__tests__/integration/tools/roundtableDispatch.rendered.test.tsx` |
 | P3 | A desktop test expected the old version numbering. | Test updated. | `desktop/test/ocr-test.cjs` |
