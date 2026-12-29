@@ -21,7 +21,7 @@ function setup() {
   useSkills.setState({ skills: [] });
   useBusinessProfiles.setState({ byProject: {} });
   useProjectStore.setState({ projects: [] });
-  const business = useProjectStore.getState().createProject({ name: 'Street Advisory', description: '', systemPrompt: '', kind: 'business' });
+  const business = useProjectStore.getState().createProject({ name: 'Example Advisory', description: '', systemPrompt: '', kind: 'business' });
   const coding = useProjectStore.getState().createProject({ name: 'App', description: '', systemPrompt: '', kind: 'coding' });
   useChatStore.setState({
     conversations: [
@@ -40,18 +40,18 @@ it('lets a Business project chat save and read its profile through the real tool
     id: 's1', name: 'business_playbook',
     arguments: {
       action: 'save_profile',
-      profile: JSON.stringify({ businessName: 'Street Advisory', services: ['Tax planning'], idealClients: ['Restaurants'], cannotClaim: 'No guaranteed refunds.' }),
+      profile: JSON.stringify({ businessName: 'Example Advisory', services: ['Tax planning'], idealClients: ['Restaurants'], cannotClaim: 'No guaranteed refunds.' }),
       timezone: 'America/Chicago', platforms: 'LinkedIn',
     },
     context: { conversationId: 'biz-chat', projectId: business.id },
   } as any);
   expect(saved.error).toBeUndefined();
   expect(saved.content).toContain('Saved the Business Profile');
-  expect(getBusinessProfile(business.id).businessName).toBe('Street Advisory');
+  expect(getBusinessProfile(business.id).businessName).toBe('Example Advisory');
 
   const read = await executeToolCall({ id: 'r1', name: 'business_playbook', arguments: { action: 'profile' }, context: { projectId: business.id } } as any);
   expect(read.error).toBeUndefined();
-  expect(read.content).toContain('- Business name: Street Advisory');
+  expect(read.content).toContain('- Business name: Example Advisory');
   expect(read.content).toContain('Never fabricate business history');
 
   const csv = await executeToolCall({
@@ -73,14 +73,14 @@ it('adds the saved Business Profile to Business project chats only, never to pri
   const { executeToolCall, resolveAgentPrompt, useChatStore, business, coding } = setup();
   await executeToolCall({
     id: 's2', name: 'business_playbook',
-    arguments: { action: 'save_profile', profile: JSON.stringify({ businessName: 'Street Advisory', brandVoice: 'Plain English', approvalActions: ['Sending outreach'] }) },
+    arguments: { action: 'save_profile', profile: JSON.stringify({ businessName: 'Example Advisory', brandVoice: 'Plain English', approvalActions: ['Sending outreach'] }) },
     context: { projectId: business.id },
   } as any);
 
   useChatStore.setState({ activeConversationId: 'biz-chat' });
   const bizPrompt = resolveAgentPrompt(undefined, 'Base prompt.');
   expect(bizPrompt).toContain('BUSINESS PROFILE (saved source of truth for this Business project):');
-  expect(bizPrompt).toContain('- Business name: Street Advisory');
+  expect(bizPrompt).toContain('- Business name: Example Advisory');
   expect(bizPrompt).toContain('- Actions that require explicit approval: Sending outreach');
 
   useChatStore.setState({ activeConversationId: 'biz-private' });

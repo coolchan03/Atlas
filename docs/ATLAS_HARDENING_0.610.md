@@ -7,6 +7,7 @@ This pass covered personal data, sync, network timeouts and Round Table dispatch
 | Priority | Defect | Fix | Test |
 |---|---|---|---|
 | P1 | The tracked tree held a LAN IP address, local drive and user paths, an Apple team ID and upstream sponsor handles. | Removed or replaced with placeholders. `npm run security:pii` checks the tree. | `__tests__/unit/security/piiScan.test.ts` |
+| P1 | A business name and a person's name were in source, tests, docs and screen text. | Renamed to neutral words; older exports still import. The scanner also reads private words from `.pii-denylist` or the `PII_DENYLIST` secret. | `__tests__/unit/learning/advisoryImport.test.ts`, `__tests__/unit/security/piiScan.test.ts` |
 | P1 | Every sync made a new copy of an existing conflict copy (chats, projects, agents). | The copy's origin mark no longer changes its identity. | `__tests__/integration/sync/syncConvergence.test.ts` |
 | P1 | One deletion dated more than a day ahead, from a fast clock, failed the whole sync. | Future deletion times are clamped to now. | same file |
 | P1 | More than 25,000 deletions of one kind blocked sync. | The newest 25,000 are kept. | same file |
@@ -26,8 +27,7 @@ Not done in this pass. None of these has a code change.
 - New Work mode lifecycle features (intake, retention, tax prep tracking, ad planning) beyond what 0.610 already has.
 - Screen or skill consolidation. No modules were merged.
 - Dry-run preview exists for exchange files only.
-- Git history still holds older personal details. Removing them means rewriting history and force-pushing, which needs the owner's decision.
-- The Street Advisory import feature keeps its name. Renaming its file format would stop older bundles from importing.
+- Git history is left as it is, by the owner's choice. Only current files are cleaned.
 - No check on a physical Android device or Windows PC.
 
 ## Platform limits

@@ -29,7 +29,7 @@ export interface PlaybookBullet {
   harmful: number;
   uses: number;
   status: 'active' | 'retired';
-  /** Where it came from: "judge", "manager", "failure", "imported: Street Advisory", ... */
+  /** Where it came from: "judge", "manager", "failure", "imported: the earlier advisory app", ... */
   source: string;
   /** The model that wrote it, when known. Any model may read it. */
   model: string | null;

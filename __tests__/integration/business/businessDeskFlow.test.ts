@@ -32,11 +32,11 @@ const webSearch = jest.fn(async () => [socialHit]);
 
 beforeEach(() => {
   useProjectStore.setState({
-    projects: [{ id: 'biz-1', name: 'Street Advisory', kind: 'business', instructions: '', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' } as unknown as Project],
+    projects: [{ id: 'biz-1', name: 'Example Advisory', kind: 'business', instructions: '', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' } as unknown as Project],
   });
   useBusinessProfiles.setState({ byProject: {} });
   useBusinessProfiles.getState().saveProfile('biz-1', {
-    ...EMPTY_BUSINESS_PROFILE, businessName: 'Street Advisory', serviceArea: 'Austin', website: 'https://streetadvisory.example',
+    ...EMPTY_BUSINESS_PROFILE, businessName: 'Example Advisory', serviceArea: 'Austin', website: 'https://exampleadvisory.example',
     services: ['monthly bookkeeping for trade businesses'], idealClients: ['small bakeries in Austin'],
     buyingSignals: ['looking for'], exclusions: ['enterprise audit firms'], brandVoice: 'plain and warm',
     cannotClaim: 'We do not promise tax savings', pricingBoundaries: 'fee agreed in writing',
@@ -78,14 +78,14 @@ describe('business_desk and the lead queue are wired as real tools', () => {
     expect(repurpose.content).toContain('Based on our own service description');
     expect(repurpose.content).toContain('Nothing was posted');
 
-    const utm = await call('business_desk', { action: 'utm', url: 'https://streetadvisory.example/offer', source: 'LinkedIn', medium: 'social', campaign: 'Q1 Books' });
+    const utm = await call('business_desk', { action: 'utm', url: 'https://exampleadvisory.example/offer', source: 'LinkedIn', medium: 'social', campaign: 'Q1 Books' });
     expect(utm.error).toBeUndefined();
     expect(utm.content).toContain('utm_source=linkedin');
     expect(utm.content).toContain('utm_campaign=q1-books');
 
     const template = await call('business_desk', { action: 'template', template: 'proposal', client: 'Rosa Cafe' }, 'biz-1');
     expect(template.error).toBeUndefined();
-    expect(template.content).toContain('Street Advisory');
+    expect(template.content).toContain('Example Advisory');
     expect(template.content).toContain('Rosa Cafe');
     expect(template.content).toContain('monthly bookkeeping for trade businesses');
     expect(template.content).toContain('fee agreed in writing');
@@ -131,7 +131,7 @@ describe('business_desk and the lead queue are wired as real tools', () => {
 
     const draft = await call('find_leads', { action: 'draft_outreach', id: lead.id, save_to_outreach: 'true' }, 'biz-1');
     expect(draft.error).toBeUndefined();
-    expect(draft.content).toContain('Street Advisory');
+    expect(draft.content).toContain('Example Advisory');
     expect(draft.content).toContain('Draft only. Atlantis does not send messages');
     const prospects = useOutreach.getState().getProspects('biz-1');
     expect(prospects).toHaveLength(1);

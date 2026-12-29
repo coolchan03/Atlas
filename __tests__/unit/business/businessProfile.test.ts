@@ -15,7 +15,7 @@ describe('Business Profile store and prompt guidance', () => {
   it('saves, updates, sanitizes and clears a project profile', () => {
     useBusinessProfiles.getState().saveProfile('p1', {
       ...EMPTY_BUSINESS_PROFILE,
-      businessName: '  Street Advisory  ',
+      businessName: '  Example Advisory  ',
       services: ['Tax planning', '  ', 'Bookkeeping'],
       idealClients: ['Local restaurants'],
       pricingBoundaries: 'Never quote a fee without a discovery call.',
@@ -29,14 +29,14 @@ describe('Business Profile store and prompt guidance', () => {
       approvalActions: ['Sending any outreach'],
     });
     const saved = getBusinessProfile('p1');
-    expect(saved.businessName).toBe('Street Advisory');
+    expect(saved.businessName).toBe('Example Advisory');
     expect(saved.services).toEqual(['Tax planning', 'Bookkeeping']);
     expect(saved.cannotClaim).toBe('No guaranteed tax savings.');
     expect(getBusinessProfile('other')).toEqual(EMPTY_BUSINESS_PROFILE);
 
     useBusinessProfiles.getState().updateProfile('p1', { tone: 'Warm and direct' });
     expect(getBusinessProfile('p1').tone).toBe('Warm and direct');
-    expect(getBusinessProfile('p1').businessName).toBe('Street Advisory');
+    expect(getBusinessProfile('p1').businessName).toBe('Example Advisory');
 
     useBusinessProfiles.getState().clearProfile('p1');
     expect(getBusinessProfile('p1')).toEqual(EMPTY_BUSINESS_PROFILE);
@@ -52,14 +52,14 @@ describe('Business Profile store and prompt guidance', () => {
 
   it('builds guidance only from saved facts and forbids invented claims', () => {
     const profile = sanitizeBusinessProfile({
-      businessName: 'Street Advisory', serviceArea: 'Austin, Texas', services: ['Tax planning'],
+      businessName: 'Example Advisory', serviceArea: 'Austin, Texas', services: ['Tax planning'],
       idealClients: ['Restaurants under 20 staff'], cannotClaim: 'No guaranteed refunds.',
       brandVoice: 'Plain English', platforms: ['LinkedIn'], goals: ['10 discovery calls'],
       timezone: 'America/Chicago', approvalActions: ['Sending outreach'],
     });
     const text = profileGuidance(profile);
     expect(text).toContain('BUSINESS PROFILE (saved source of truth for this Business project):');
-    expect(text).toContain('- Business name: Street Advisory');
+    expect(text).toContain('- Business name: Example Advisory');
     expect(text).toContain('- Approved services: Tax planning');
     expect(text).toContain('- Claims not allowed (never make these): No guaranteed refunds.');
     expect(text).toContain('- Actions that require explicit approval: Sending outreach');

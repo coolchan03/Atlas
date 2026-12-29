@@ -1,7 +1,7 @@
 /**
- * Real-world outcome feedback on a report, after Street Advisory's feedback ledger: the person says whether the report worked when
+ * Real-world outcome feedback on a report, after the earlier advisory app's feedback ledger: the person says whether the report worked when
  * they used it. That is the strongest signal a lesson can get, so it credits the playbook lessons the report was written with
- * (ExpeL counters) and is kept as an experience record. Like Street's rule that raw feedback never promotes knowledge, it never
+ * (ExpeL counters) and is kept as an experience record. Like the app's rule that raw feedback never promotes knowledge, it never
  * changes whether a fact is verified.
  */
 import { L, memory, playbook, safely } from './engineShared';

@@ -22,21 +22,39 @@ const BINARY = /\.(png|jpe?g|webp|gif|ico|icns|pdf|ttf|otf|woff2?|zip|gz|bin|jar
 // The scanner and its test spell out the patterns they look for.
 const SELF = /(^|\/)(pii-scan\.cjs|piiScan\.test\.ts)$/;
 
-function scanText(file, text) {
+/**
+ * Rules for words that are private to the owner (a business or person's name). They cannot be written here, since this file is
+ * public, so they come from the PII_DENYLIST environment variable or the gitignored .pii-denylist file, one per line or comma.
+ */
+function privateRules(root, env = process.env.PII_DENYLIST) {
+  let file = '';
+  try { file = fs.readFileSync(path.join(root, '.pii-denylist'), 'utf8'); } catch { /* no local list */ }
+  return `${env || ''}\n${file}`.split(/[\n,]/).map((t) => t.trim()).filter((t) => t && !t.startsWith('#')).map((term, i) => ({
+    id: `private-term-${i + 1}`,
+    // "Two Words" also matches TwoWords, two-words and two_words.
+    re: new RegExp(term.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s_-]*'), 'i'),
+    testsToo: true,
+    secret: true,
+  }));
+}
+
+function scanText(file, text, extra = []) {
   const isTest = /(^|\/)(__tests__|test)\//.test(file);
   const found = [];
   const lines = text.split('\n');
   for (let i = 0; i < lines.length; i++) {
-    for (const rule of RULES) {
+    for (const rule of [...RULES, ...extra]) {
       if (isTest && !rule.testsToo) continue;
       const hit = lines[i].match(rule.re);
-      if (hit) found.push({ file, line: i + 1, rule: rule.id, match: hit[0].slice(0, 80) });
+      // A private term is never printed: CI logs are public.
+      if (hit) found.push({ file, line: i + 1, rule: rule.id, match: rule.secret ? '(hidden)' : hit[0].slice(0, 80) });
     }
   }
   return found;
 }
 
 function scanRepo(root) {
+  const extra = privateRules(root);
   const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, maxBuffer: 1 << 26 }).toString().split('\0').filter(Boolean);
   const found = [];
   for (const file of files) {
@@ -45,12 +63,12 @@ function scanRepo(root) {
     let stat;
     try { stat = fs.lstatSync(full); } catch (_missing) { continue; }
     if (!stat.isFile()) continue;
-    found.push(...scanText(file, fs.readFileSync(full, 'utf8')));
+    found.push(...scanText(file, fs.readFileSync(full, 'utf8'), extra));
   }
   return found;
 }
 
-module.exports = { scanText, scanRepo, RULES };
+module.exports = { scanText, scanRepo, privateRules, RULES };
 
 if (require.main === module) {
   const found = scanRepo(path.resolve(__dirname, '../..'));

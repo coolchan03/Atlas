@@ -119,4 +119,5 @@ node_modules
 # Per-developer editor and agent settings (hold local hosts, device addresses, account names)
 .claude/settings.json
 .claude/settings.local.json
+.pii-denylist
 .vscode/settings.json

@@ -115,7 +115,7 @@ describe('a cited passage that says the opposite', () => {
   });
 });
 
-describe('the arithmetic is rechecked in code, as Street Advisory does', () => {
+describe('the arithmetic is rechecked in code, as Example Advisory does', () => {
   const rateSource = [{ n: 1, title: 'Firm data', kind: 'data', passage: 'A lawyer had 40 available hours and billed 11.2.', locator: 'timesheet' }];
 
   it('fails the facts gate on a wrong sum, even when the judge passed it with full marks', () => {

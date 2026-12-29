@@ -137,7 +137,7 @@ function factsGate(input: { alarms: string[]; mark: number | undefined; reasons:
 }
 
 /**
- * Street Advisory's rule that the controller, not the model, owns the arithmetic: every sum a report states ("40 x 0.28 = 12")
+ * the earlier advisory app's rule that the controller, not the model, owns the arithmetic: every sum a report states ("40 x 0.28 = 12")
  * is recomputed in code, and a wrong one fails the facts gate however well the judge scored it.
  */
 export function arithmeticSignals(report: string): string[] {

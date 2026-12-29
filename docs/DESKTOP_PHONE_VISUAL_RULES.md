@@ -1,6 +1,6 @@
 # Desktop and phone visual rules
 
-These rules back the Street Advisory release (§1). Shared tokens live in `src/design/tokens.ts`; the desktop metric helpers live in `src/design/platformMetrics.ts`.
+These rules back the earlier release (§1). Shared tokens live in `src/design/tokens.ts`; the desktop metric helpers live in `src/design/platformMetrics.ts`.
 
 ## Platform shells
 

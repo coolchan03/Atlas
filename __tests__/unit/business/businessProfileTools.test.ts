@@ -16,12 +16,12 @@ describe('business_playbook profile and CSV actions', () => {
   it('saves confirmed profile facts from JSON, a patch or named fields and merges them', () => {
     const saved = runBusinessTool('business_playbook', {
       action: 'save_profile',
-      profile: JSON.stringify({ businessName: 'Street Advisory', services: ['Tax planning', 'Bookkeeping'], cannotClaim: 'No guaranteed refunds.' }),
+      profile: JSON.stringify({ businessName: 'Example Advisory', services: ['Tax planning', 'Bookkeeping'], cannotClaim: 'No guaranteed refunds.' }),
       brand_voice: 'Plain English',
       ideal_clients: 'Restaurants under 20 staff\nCafes',
     }, 'p1');
     expect(saved).toContain('Saved the Business Profile for this project.');
-    expect(saved).toContain('- Business name: Street Advisory');
+    expect(saved).toContain('- Business name: Example Advisory');
     expect(saved).toContain('- Claims not allowed (never make these): No guaranteed refunds.');
     const profile = getBusinessProfile('p1');
     expect(profile.services).toEqual(['Tax planning', 'Bookkeeping']);
@@ -30,7 +30,7 @@ describe('business_playbook profile and CSV actions', () => {
 
     runBusinessTool('business_playbook', { action: 'update_profile', patch: '{"tone":"Warm and direct"}' }, 'p1');
     expect(getBusinessProfile('p1').tone).toBe('Warm and direct');
-    expect(getBusinessProfile('p1').businessName).toBe('Street Advisory');
+    expect(getBusinessProfile('p1').businessName).toBe('Example Advisory');
 
     expect(() => runBusinessTool('business_playbook', { action: 'save_profile', profile: 'not json' }, 'p1')).toThrow(/JSON object/);
     expect(() => runBusinessTool('business_playbook', { action: 'save_profile' }, 'p1')).toThrow(/needs Business Profile fields/);
@@ -40,7 +40,7 @@ describe('business_playbook profile and CSV actions', () => {
   it('returns a valid UTF-8 CSV from calendar_csv with the exact header and profile defaults', () => {
     runBusinessTool('business_playbook', {
       action: 'save_profile',
-      business_name: 'Street Advisory', services: ['Tax planning'], ideal_clients: ['Restaurant owners'],
+      business_name: 'Example Advisory', services: ['Tax planning'], ideal_clients: ['Restaurant owners'],
       platforms: ['LinkedIn'], timezone: 'America/Chicago', goals: ['5 discovery calls'],
       can_claim: 'Flat monthly fee; 12 years of experience.', cannot_claim: 'No guaranteed savings.',
     }, 'p1');

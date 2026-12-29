@@ -41,7 +41,7 @@ const inferred = makeLead({
 beforeEach(() => {
   useLeads.setState({ byProject: { p1: [direct, inferred] }, lastCheckedAt: {}, searchRuns: {} });
   useBusinessProfiles.setState({
-    byProject: { p1: { ...EMPTY_BUSINESS_PROFILE, businessName: 'Street Advisory', services: ['monthly bookkeeping'], idealClients: ['small bakeries'], brandVoice: 'plain and warm' } },
+    byProject: { p1: { ...EMPTY_BUSINESS_PROFILE, businessName: 'Example Advisory', services: ['monthly bookkeeping'], idealClients: ['small bakeries'], brandVoice: 'plain and warm' } },
   });
   mockedSearch.mockReset();
 });
@@ -83,14 +83,14 @@ it('drafts outreach in the saved brand voice, saves it on the lead, and copies i
   fireEvent.press(screen.getByTestId('biz-leads-draft-l1'));
   const draftInput = screen.getByTestId('biz-leads-draft-text-l1');
   expect(draftInput.props.value).toContain('Subject: About your post: Need a bookkeeper for my bakery');
-  expect(draftInput.props.value).toContain('Street Advisory');
+  expect(draftInput.props.value).toContain('Example Advisory');
   expect(draftInput.props.value).toContain('monthly bookkeeping');
   expect(draftInput.props.value).toContain('Behind on monthly bookkeeping.');
-  expect(useLeads.getState().leads('p1').find((l) => l.id === 'l1')?.outreachDraft).toContain('Street Advisory');
+  expect(useLeads.getState().leads('p1').find((l) => l.id === 'l1')?.outreachDraft).toContain('Example Advisory');
   expect(screen.getByTestId('biz-leads-note-l1').props.children).toContain('Atlantis does not send messages');
 
   fireEvent.press(screen.getByTestId('biz-leads-copy-l1'));
-  expect(copy).toHaveBeenCalledWith(expect.stringContaining('Street Advisory'));
+  expect(copy).toHaveBeenCalledWith(expect.stringContaining('Example Advisory'));
   expect(screen.getByTestId('biz-leads-note-l1').props.children).toContain('Nothing is sent automatically');
   copy.mockRestore();
 });

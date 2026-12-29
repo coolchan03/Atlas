@@ -1,5 +1,5 @@
 /**
- * Shared visual-system rules for desktop and phone surfaces (Street Advisory release, section 1).
+ * Shared visual-system rules for desktop and phone surfaces (earlier release, section 1).
  *
  * 8-point rhythm: screen margins, sections, cards, panels and standard controls use multiples of 8
  * (SPACE.x1 = 8, x2 = 16, x3 = 24, x4 = 32, x5 = 40). Intentional exceptions, kept small and local:

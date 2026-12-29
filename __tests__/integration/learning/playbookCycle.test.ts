@@ -109,7 +109,7 @@ it('credits the lessons a report used when the person says it worked in real lif
   expect(JSON.stringify(db.sql('SELECT id, status FROM atlas_claims ORDER BY id').rows)).toBe(statusesBefore);
 });
 
-it('studies a question the manager adds only after the judge approves it, as Street Advisory requires', async () => {
+it('studies a question the manager adds only after the judge approves it, as Example Advisory requires', async () => {
   const questionReviews: string[] = [];
   mockReplies = (system, user) => {
     if (system.startsWith('You are the manager')) return 'STATUS: ON TRACK\nDIRECTION: keep going\nJUDGE NOTE: fine\nDROP: none\nADD: How long should boiled water cool before drinking it safely?\nADD: How long should water be boiled at high altitude to be safe?\nLESSON: none';

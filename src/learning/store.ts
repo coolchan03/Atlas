@@ -90,7 +90,7 @@ export interface LearnReport {
   gates?: { facts: 'pass' | 'fail' | 'unknown'; citations: 'pass' | 'fail' | 'unknown' };
   /** The playbook lessons the report was written with, so a later real-world outcome can credit them. */
   playbookIds?: string[];
-  /** What happened when the person used the report in real life (Street Advisory's outcome feedback). Never changes a fact's status. */
+  /** What happened when the person used the report in real life (the earlier advisory app's outcome feedback). Never changes a fact's status. */
   outcome?: { worked: boolean; note?: string; at: number };
 }
 
