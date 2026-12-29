@@ -22,6 +22,23 @@ This pass covered personal data, sync, network timeouts and Round Table dispatch
 | P2 | A business Round Table ended in text, with no way to hand the work on. | One button opens a team run: CFO, marketing and HR agents work, the CEO agent reviews. | `__tests__/integration/tools/roundtableDispatch.rendered.test.tsx` |
 | P3 | A desktop test expected the old version numbering. | Test updated. | `desktop/test/ocr-test.cjs` |
 
+## Added
+
+| Feature | Where | Test |
+|---|---|---|
+| Repeating deadlines, invoices with paid and unpaid state, and a Today tab of what is due, owed and unbilled | Practice | `__tests__/rntl/practiceToday.rendered.test.tsx` |
+| Features a version cannot run are not shown; Device Information lists them and the versions that have them | Settings | `__tests__/rntl/platform/elsewhereFeatures.rendered.test.tsx` |
+| "Solve a problem" and "Plan my work day" helpers | Multi-step helpers | `__tests__/integration/workflows/businessJobs.rendered.test.tsx` |
+| Connect the Aera books and Taxora tax programs; the Accountant categorises, answers and drafts through them | Windows, MCP tool servers | `__tests__/rntl/platform/accountingApps.rendered.test.tsx` |
+
+## Aera and Taxora limits
+
+- Neither program files or e-files a return. The Accountant prepares drafts, and you file.
+- Aera offers no report tool, so the Accountant totals only what Aera sends it. Run official statements in Aera.
+- Aera and Taxora do not pass data to each other.
+- The connect card has not been run against the real programs on a Windows PC.
+- The Windows host can mark an accounting folder as protected, but no screen sets it and the mark is lost on restart. Coding tools with shell access could open those folders.
+
 ## Open
 
 Not done in this pass. None of these has a code change.
@@ -29,7 +46,7 @@ Not done in this pass. None of these has a code change.
 - Screen-by-screen audit of every route, action and state transition.
 - Layout and theme redesign for phone, tablet and desktop.
 - Importing skills and workflows from ChatGPT, Claude, Codex and OpenClaw.
-- New Work mode lifecycle features (intake, retention, tax prep tracking, ad planning) beyond what 0.610 already has.
+- Client intake, retention and ad planning beyond what 0.610 already has.
 - Screen or skill consolidation. No modules were merged.
 - Dry-run preview exists for exchange files only.
 - Git history is left as it is, by the owner's choice. Only current files are cleaned.

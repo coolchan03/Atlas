@@ -32,6 +32,9 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 - **Social calendars and leads:** calendars export as CSV. Public lead search shows its source and evidence, and outreach is drafted for your review, never sent.
 - **Exchange files:** merge two devices with no network. Save an encrypted file in **Settings > Backup**, open it on the other device, check the preview, then merge.
 - **Role agents:** after a business Roundtable, hand the decision to CFO, marketing and HR agents, with a CEO agent reviewing.
+- **Practice:** repeating deadlines, invoices you mark paid, and a Today tab of what is due, owed and unbilled.
+- **Helpers:** solve a problem, or fit your most important jobs into the hours you have.
+- **Aera and Taxora (Windows):** connect them in MCP tool servers and the Accountant proposes entries and tax figures for your approval. It does not file returns.
 
 What was fixed, what is still open and how to build each target: [0.610 notes](docs/ATLAS_HARDENING_0.610.md).
 
