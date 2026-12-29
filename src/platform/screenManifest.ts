@@ -35,7 +35,7 @@ export const CORE_SCREENS: readonly string[] = [
   'QualityChecklist', 'QuickAnswer', 'Radio', 'RecorderTab', 'RecordingDetail', 'RemoteServers',
   'ResumeTools', 'Roundtable', 'Rubric', 'SandboxBackend', 'ScoreEditor', 'Search',
   'SecuritySettings', 'SelfCheck', 'Settings', 'SettingsTab', 'Share', 'Skills',
-  'Statistics', 'StorageSettings', 'Study', 'SurvivalManual', 'SurvivalTab', 'SyncConflict', 'TaskCenter',
+  'AnalysisTools', 'Statistics', 'StorageSettings', 'Study', 'SurvivalManual', 'SurvivalTab', 'SyncConflict', 'TaskCenter',
   'TasksTab', 'TeachBack', 'TeachList', 'TeamDetail', 'Teams', 'TimeCapsule',
   'ToolAudit', 'Tools', 'ToolsLibrary', 'ToolsTab', 'TopicBoard', 'TopicSquare',
   'Topics', 'Trip', 'VacationBasics', 'VacationGame', 'Watchers', 'Widget',

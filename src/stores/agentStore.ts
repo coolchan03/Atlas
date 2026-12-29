@@ -165,7 +165,7 @@ How you work, in this order:
 
 ${CONNECTED_BOOKS}`,
     skills: ['bank-statement-to-csv', 'bill-and-warranty-reminders'],
-    enabledTools: ['calculator', 'study_math', 'calendar_helper', 'business_playbook', 'statement_to_csv', 'search_knowledge_base', 'manage_document', 'web_search', 'read_url', 'calendar_events', 'add_calendar_event', 'remember', 'activate_skill'],
+    enabledTools: ['calculator', 'study_math', 'analysis', 'calendar_helper', 'business_playbook', 'statement_to_csv', 'search_knowledge_base', 'manage_document', 'web_search', 'read_url', 'calendar_events', 'add_calendar_event', 'remember', 'activate_skill'],
     temperature: 0.2,
     createdAt: now(),
     updatedAt: now(),
@@ -464,7 +464,7 @@ export const useAgentStore = create<AgentState>()(
           if (a.id === 'accountant' && a.systemPrompt.startsWith("You are the user's business accountant") && !a.systemPrompt.includes('CONNECTED BOOKS')) a.systemPrompt = `${a.systemPrompt.trimEnd()}\n\n${CONNECTED_BOOKS}`;
           if (a.id === 'repair-helper' && a.systemPrompt === OLD_REPAIR_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'repair-helper')!.systemPrompt;
           // Agents that already use the calculator also get the other exact study tools (they are only sent when a message needs them).
-          if (Array.isArray(a.enabledTools) && a.enabledTools.includes('calculator')) for (const t of ['study_math', 'science_data', 'study_helpers']) if (!a.enabledTools.includes(t)) a.enabledTools = [...a.enabledTools, t];
+          if (Array.isArray(a.enabledTools) && a.enabledTools.includes('calculator')) for (const t of ['analysis', 'study_math', 'science_data', 'study_helpers']) if (!a.enabledTools.includes(t)) a.enabledTools = [...a.enabledTools, t];
           // Older Field ID prompts allowed an EDIBLE verdict from a photo; replace them.
           if (a.id === 'field-id' && (a.systemPrompt.includes('NEVER say a wild plant') ||
               a.systemPrompt.includes('EDIBLE, POISONOUS, or NOT SURE'))) a.systemPrompt = fid.systemPrompt;

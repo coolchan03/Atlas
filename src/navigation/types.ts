@@ -66,6 +66,7 @@ export type RootStackParamList = {
   TimeCapsule: undefined;
   Formula: undefined;
   Statistics: undefined;
+  AnalysisTools: undefined;
   AskNotes: undefined;
   TeachBack: undefined;
   Roundtable: { topic?: string; formatId?: string; notes?: string; projectId?: string } | undefined;

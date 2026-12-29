@@ -238,6 +238,7 @@ export const StatisticsScreen: React.FC = () => {
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Statistics" />
       <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled" testID="statistics-screen">
+        <Button title="More analysis tools: forecasting, A/B tests, clustering, econometrics" variant="outline" onPress={() => navigation.navigate('AnalysisTools')} testID="statistics-analysis-tools" />
         <Text style={[styles.intro, { color: colors.textSecondary }]}>
           Fit a regression or run group tests, paired tests, correlation and ANOVA on your own data. Calculations, charts and intervals run on this device. An AI may explain the result, but it cannot change or invent these numbers.
         </Text>

@@ -24,6 +24,7 @@ import { BROWSER_CONTROL_TOOL_SPECS } from './browserControlSpecs';
 import { CALENDAR_TOOL_SPECS } from './calendarTools';
 import { BUSINESS_TOOL_SPECS } from './businessTools';
 import { registerToolIdProvider } from './toolIdRegistry';
+import { ANALYSIS_TOOL } from '../../analysis/toolDefinition';
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   ...RESUME_TOOL_SPECS, ...ATTACHMENT_TOOL_SPECS,
   MANAGE_DOCUMENT_TOOL,
@@ -87,6 +88,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       seed: { type: 'string', description: 'Whole number for a reproducible test roll (not random)' },
     },
   },
+  ANALYSIS_TOOL,
   {
     id: 'study_math',
     name: 'study_math',

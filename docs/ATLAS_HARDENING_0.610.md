@@ -29,6 +29,7 @@ This pass covered personal data, sync, network timeouts and Round Table dispatch
 | Repeating deadlines, invoices with paid and unpaid state, and a Today tab of what is due, owed and unbilled | Practice | `__tests__/rntl/practiceToday.rendered.test.tsx` |
 | Features a version cannot run are not shown; Device Information lists them and the versions that have them | Settings | `__tests__/rntl/platform/elsewhereFeatures.rendered.test.tsx` |
 | "Solve a problem" and "Plan my work day" helpers | Multi-step helpers | `__tests__/integration/workflows/businessJobs.rendered.test.tsx` |
+| Analysis tools: sensitivity, decisions, NPV, Delphi, critical path, linear programming, order quantity, queuing, simulation, A/B test, forecasting, clustering, classification, chi-square, regression, difference in differences, two-stage least squares | Analysis tools screen, and the `analysis` assistant tool | `__tests__/unit/analysis/methods.test.ts`, `__tests__/rntl/platform/analysisTools.rendered.test.tsx` |
 | Connect the Aera books and Taxora tax programs; the Accountant categorises, answers and drafts through them | Windows, MCP tool servers | `__tests__/rntl/platform/accountingApps.rendered.test.tsx` |
 
 ## Aera and Taxora limits
@@ -36,7 +37,7 @@ This pass covered personal data, sync, network timeouts and Round Table dispatch
 - Neither program files or e-files a return. The Accountant prepares drafts, and you file.
 - Aera offers no report tool, so the Accountant totals only what Aera sends it. Run official statements in Aera.
 - Aera and Taxora do not pass data to each other.
-- The connect card has not been run against the real programs on a Windows PC.
+- Both programs answered through the Windows host's connector code in a Linux container. It has not been run on a Windows PC or against a real set of books.
 - The Windows host can mark an accounting folder as protected, but no screen sets it and the mark is lost on restart. Coding tools with shell access could open those folders.
 
 ## Open
