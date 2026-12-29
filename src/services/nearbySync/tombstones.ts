@@ -13,6 +13,13 @@ const protectedItem = (record: { pinVerifier?: string; protectedBlob?: string; i
 const isLocked = (record: { pinVerifier?: string; isPrivate?: boolean }) => Boolean(record.pinVerifier) && !record.isPrivate;
 const timestamp = (value: string) => Number.isFinite(Date.parse(value)) ? Date.parse(value) : 0;
 
+const MAX_PER_KIND = 25_000;
+/** Keeps the newest deletions, so a long-used device cannot grow the ledger past what its peer accepts. */
+const newestOnly = (part: Record<string, number>): Record<string, number> => {
+  const rows = Object.entries(part);
+  return rows.length <= MAX_PER_KIND ? part : Object.fromEntries(rows.sort((x, y) => y[1] - x[1]).slice(0, MAX_PER_KIND));
+};
+
 export function validateTombstones(value: unknown): Tombstones {
   if (value === undefined) return emptyTombstones();
   if (!value || typeof value !== 'object') throw new Error('Invalid deleted-items ledger');
@@ -24,12 +31,12 @@ export function validateTombstones(value: unknown): Tombstones {
     if (part === undefined && kind === 'recordings') continue;
     if (!part || typeof part !== 'object' || Array.isArray(part)) throw new Error(`Invalid deletions for ${  kind}`);
     const rows = Object.entries(part);
-    if (rows.length > 25000) throw new Error('Too many deleted items in sync');
     for (const [id, at] of rows) {
-      if (!goodId(id) || typeof at !== 'number' || !Number.isFinite(at) ||
-          at < 1 || at > Date.now() + 86_400_000) throw new Error('Invalid deletion entry');
-      result[kind][id] = at;
+      if (!goodId(id) || typeof at !== 'number' || !Number.isFinite(at) || at < 1) throw new Error('Invalid deletion entry');
+      // A device with a fast clock must not stop sync: a deletion cannot have happened after now.
+      result[kind][id] = Math.min(at, Date.now());
     }
+    result[kind] = newestOnly(result[kind]);
   }
   return result;
 }
@@ -40,6 +47,7 @@ export function combineTombstones(a: Tombstones, b: Tombstones): Tombstones {
     for (const [id, at] of Object.entries(b[kind] ?? {})) {
       result[kind][id] = Math.max(at, result[kind][id] ?? 0);
     }
+    result[kind] = newestOnly(result[kind]);
   }
   return result;
 }

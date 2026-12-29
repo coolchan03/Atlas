@@ -61,7 +61,15 @@ export interface MergeResult<T> { items: T[]; added: number; updated: number; co
 type RecordItem = { id: string; updatedAt: string };
 const validTime = (date: string) => Number.isFinite(Date.parse(date)) ? Date.parse(date) : 0;
 const stable = (data: unknown): string => JSON.stringify(data);
-const conflictId = (id: string, item: unknown) => `${id  }-peer-${  sha256(stable(item)).slice(0, 12)}`;
+/**
+ * A record without the note saying which device a conflict copy came from. Each device writes its own note on the same
+ * copy, so comparing or hashing with it made every sync fork the copy again.
+ */
+const withoutOrigin = (item: unknown): unknown => {
+  const { syncConflictOrigin: _origin, ...rest } = item as Record<string, unknown>;
+  return rest;
+};
+const conflictId = (id: string, item: unknown) => `${id  }-peer-${  sha256(stable(withoutOrigin(item))).slice(0, 12)}`;
 function safeRecord(item: RecordItem): boolean {
   return item !== null && typeof item === 'object' &&
     /^[\w.-]{1,160}$/.test(item.id) && typeof item.updatedAt === 'string';
@@ -123,7 +131,7 @@ function sameApartFromId(a: object, b: object): boolean {
  * folder nobody edited differs between two phones only by those times: that is not an edit, and must not fork a conflict copy.
  */
 function sameApartFromTimes(a: object, b: object): boolean {
-  const strip = ({ updatedAt: _u, createdAt: _c, ...rest }: any) => stable(rest);
+  const strip = ({ updatedAt: _u, createdAt: _c, syncConflictOrigin: _o, ...rest }: any) => stable(rest);
   return strip(a) === strip(b);
 }
 export function mergeConversations(local: Conversation[], remote: Conversation[], options?: MergeOptionInput): MergeResult<Conversation> {
@@ -214,6 +222,9 @@ export const mergeAgents = (local: Agent[], remote: Agent[], origin?: ConflictOr
 
 export function validateSnapshot(value: unknown): SyncSnapshot {
   const obj = value as Partial<SyncSnapshot> | null;
+  if (obj && typeof obj.version === 'number' && obj.version > 1) {
+    throw new Error('The other device runs a newer version of Atlantis. Update this device, then sync again.');
+  }
   if (!obj || obj.version !== 1 || typeof obj.sourceId !== 'string' ||
       !/^[a-zA-Z0-9_-]{8,128}$/.test(obj.sourceId) ||
       !Array.isArray(obj.projects) || !Array.isArray(obj.conversations) || !Array.isArray(obj.agents) ||
@@ -227,6 +238,13 @@ export function validateSnapshot(value: unknown): SyncSnapshot {
 let lastSentAt = 0;
 /** Called as this phone builds a snapshot: remembers when, and returns the time to put in it. */
 export const markSent = (): number => (lastSentAt = Date.now());
+/** Edits are ordered by each device's clock, so a wrong clock picks the wrong "newer" side. Says so when it is far off. */
+export const clockSkewNote = (remoteAt: unknown, now = Date.now()): string | undefined => {
+  if (typeof remoteAt !== 'number' || !Number.isFinite(remoteAt)) return undefined;
+  const minutes = Math.round((remoteAt - now) / 60_000);
+  if (Math.abs(minutes) < 5) return undefined;
+  return `The other device's clock is ${Math.abs(minutes)} minutes ${minutes > 0 ? 'ahead of' : 'behind'} this one. Set both clocks to automatic time so the right edit is treated as newer.`;
+};
 /**
  * The time both phones show for the same sync: the later of this phone's last send and the other phone's. Each phone has
  * seen both times once the exchange is done, so both choose the same one. An older phone that sends none falls back to now.
