@@ -43,7 +43,7 @@ function scanRepo(root) {
     if (BINARY.test(file) || SELF.test(file)) continue;
     const full = path.join(root, file);
     let stat;
-    try { stat = fs.lstatSync(full); } catch { continue; }
+    try { stat = fs.lstatSync(full); } catch (_missing) { continue; }
     if (!stat.isFile()) continue;
     found.push(...scanText(file, fs.readFileSync(full, 'utf8')));
   }

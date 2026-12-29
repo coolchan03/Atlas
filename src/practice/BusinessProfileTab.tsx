@@ -22,7 +22,7 @@ const GROUPS: FieldGroup[] = [
   {
     title: 'Business and services', hint: 'Approved facts only. These appear in project chats and quick starts.',
     fields: [
-      { key: 'businessName', label: 'Business name', placeholder: 'Street Advisory' },
+      { key: 'businessName', label: 'Business name', placeholder: 'Your business name' },
       { key: 'serviceArea', label: 'Service area', placeholder: 'City, region or remote' },
       { key: 'website', label: 'Website', placeholder: 'https://example.com' },
       { key: 'services', label: 'Approved services', placeholder: 'One service per line', list: true, multiline: true },
