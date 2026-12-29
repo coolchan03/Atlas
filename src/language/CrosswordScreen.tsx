@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { NeedsLesson } from './NeedsLesson';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
@@ -18,7 +19,7 @@ import { speakIn } from '../atlasVoice/tts';
  * Crossword square on the board (optional: Skip moves on). The clues are in English and the answers
  * go in the language being learned. Tap a clue, type the answer, Check; Hint fills the first letter.
  */
-export const CrosswordScreen: React.FC = () => {
+const CrosswordBoard: React.FC = () => {
   const navigation = useNavigation<any>();
   const { unitId, key } = useRoute<any>().params as { unitId: string; key?: string };
   const { colors } = useTheme();
@@ -161,3 +162,8 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   typed: { ...TYPOGRAPHY.h3, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: SPACING.md },
   row: { flexDirection: 'row' as const, gap: SPACING.sm },
 });
+
+export function CrosswordScreen(): React.JSX.Element {
+  const params = useRoute<any>().params as { unitId?: string } | undefined;
+  return params?.unitId ? <CrosswordBoard /> : <NeedsLesson title="Crossword" />;
+}
