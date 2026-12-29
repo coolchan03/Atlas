@@ -1,10 +1,10 @@
 /**
  * Whether the device has a network connection. The browser and the Windows app report it directly (navigator.onLine plus
- * the online/offline events). Android and iOS have no connection module in the app, so the watch checks the device's own
- * network address while the app is in front. A local model still works with no internet; the banner only warns that web
+ * the online/offline events). Android reports the active network, whether Wi-Fi or mobile data. Where neither is
+ * available the watch checks the device's Wi-Fi address while the app is in front. A local model still works with no internet; the banner only warns that web
  * tools and remote models need a connection. Pure helpers are exported so the rules are tested without a device.
  */
-import { AppState } from 'react-native';
+import { AppState, NativeModules } from 'react-native';
 import { getIpAddress } from 'react-native-device-info';
 import { create } from 'zustand';
 import { notifyAvailabilityChanged } from '../platform/availabilityEvents';
@@ -23,6 +23,18 @@ export function browserOnLine(): boolean | null {
   return typeof nav?.onLine === 'boolean' ? nav.onLine : null;
 }
 
+/** Android's own answer for the active network (mobile data included), or null when it cannot say. */
+async function androidOnline(): Promise<boolean | null> {
+  const device = (NativeModules as { AtlasDevice?: { agentEnvironment?: () => Promise<string> } }).AtlasDevice;
+  if (!device?.agentEnvironment) return null;
+  try {
+    const online = (JSON.parse(await device.agentEnvironment()) as { online?: unknown }).online;
+    return typeof online === 'boolean' ? online : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Reads the current connection state once and saves it. A failed read keeps the previous state. */
 export async function refreshNetworkStatus(): Promise<void> {
   const web = browserOnLine();
@@ -30,7 +42,13 @@ export async function refreshNetworkStatus(): Promise<void> {
     useNetworkStatus.setState({ offline: !web });
     return;
   }
+  const android = await androidOnline();
+  if (android !== null) {
+    useNetworkStatus.setState({ offline: !android });
+    return;
+  }
   try {
+    // A missing Wi-Fi address also means mobile data, so this is only the last resort.
     useNetworkStatus.setState({ offline: ipLooksOffline(await getIpAddress()) });
   } catch {
     // Keep the last known state when the address cannot be read.

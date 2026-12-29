@@ -20,6 +20,10 @@ export interface ChatStageInput {
   streamingChars?: number;
   /** True when the reply belongs to this conversation. */
   generating?: boolean;
+  /** Tokens the model on this device has produced this turn, including ones the chat does not show. */
+  replyTokens?: number;
+  /** The file being written by a tool call that is still streaming. */
+  writingFile?: string | null;
   /** Live run state for this chat, when the tool loop reports one. */
   liveRunning?: boolean;
   livePhase?: string | null;
@@ -42,6 +46,19 @@ const clean = (value: string | null | undefined): string | undefined => {
   return text || undefined;
 };
 
+/** A plain size for what has been written so far. A token is about three quarters of a word. */
+const wordsSoFar = (tokens: number | undefined): string | undefined =>
+  tokens && tokens > 0 ? `about ${Math.max(1, Math.round(tokens * 0.75))} words so far` : undefined;
+
+/** A file being written, or text that is produced but not shown yet, is real progress and is named as such. */
+function hiddenWritingStage(input: ChatStageInput): ChatStage | null {
+  if (!input.generating || clean(input.liveStepText)) return null;
+  const file = clean(input.writingFile);
+  if (file) return { key: 'writing-file', label: `Writing ${file}`, detail: wordsSoFar(input.replyTokens) };
+  if (!input.streamingChars && input.replyTokens) return { key: 'working', label: 'Working on the reply', detail: wordsSoFar(input.replyTokens) };
+  return null;
+}
+
 /** The one stage to show above the composer, or null when nothing is running. */
 export function selectChatStage(input: ChatStageInput): ChatStage | null {
   if (input.paused) {
@@ -57,6 +74,8 @@ export function selectChatStage(input: ChatStageInput): ChatStage | null {
   if (input.imageGenerating) {
     return { key: 'image', label: 'Making image', detail: clean(input.imageStatus) };
   }
+  const writing = hiddenWritingStage(input);
+  if (writing) return writing;
   if (input.liveRunning) {
     const stepText = clean(input.liveStepText);
     const phase = clean(input.livePhase);

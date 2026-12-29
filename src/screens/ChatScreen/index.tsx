@@ -490,6 +490,7 @@ export const ChatScreen: React.FC = () => {
             />
             <WorkIndicator
               testID="chat-work-indicator"
+              hideChatId={chat.activeConversationId}
               style={{ marginHorizontal: SPACING.lg }}
               onNavigate={(screen, params) => (rootNavigation.navigate as (name: string, args?: Record<string, unknown>) => void)(screen, params)}
             />
