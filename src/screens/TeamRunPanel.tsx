@@ -196,11 +196,11 @@ function FindingsAndTranscript({ run, styles }: { run: TeamRunRecord; styles: Pa
 }
 
 /** Run a team on a task. Shows the deliverable, budget, checkpoints, open findings and transcript. */
-export const TeamRunPanel: React.FC<{ team: Team }> = ({ team }) => {
+export const TeamRunPanel: React.FC<{ team: Team; initialTask?: string }> = ({ team, initialTask }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const run = useTeamStore((s) => s.runs[team.id]);
-  const [task, setTask] = useState('');
+  const [task, setTask] = useState(initialTask ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const activeNow = isTeamRunRunning(team.id);

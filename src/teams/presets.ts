@@ -43,6 +43,20 @@ export const TEAM_PRESETS: TeamPreset[] = [
     roundLimit: 3,
   },
   {
+    id: 'business-round-table',
+    name: 'Business round table',
+    description: 'CEO, CFO, marketing and HR leads turn a decision into prioritized work. Each does their own part, then the CEO checks it together.',
+    mode: 'parallel',
+    members: [
+      { name: 'CFO', teamRole: 'worker', rolePrompt: 'Handle money: price, cost, cash flow and break-even. Show every sum and use only numbers you were given.', tools: [] },
+      { name: 'Marketing', teamRole: 'worker', rolePrompt: 'Handle clients and messaging: who to reach, where, with what offer, and a short draft of the material. Promise nothing the person did not say.', tools: [] },
+      { name: 'HR', teamRole: 'worker', rolePrompt: 'Handle people: who does each step, hours needed, hiring or training. Say which employment rules depend on the location and where to check.', tools: [] },
+      { name: 'CEO', teamRole: 'reviewer', rolePrompt: 'Order the work by priority, resolve conflicts between the parts, and end with a numbered action list: action, owner, due date and what done looks like.', tools: [] },
+    ],
+    checks: [{ kind: 'banned', name: 'Banned words', words: [] }],
+    roundLimit: 1,
+  },
+  {
     id: 'parallel-workstreams',
     name: 'Parallel workstreams',
     description: 'Three workers do separate subtasks at the same time. A reviewer resolves conflicting files and checks the merged result.',
