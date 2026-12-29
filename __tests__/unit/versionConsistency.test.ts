@@ -6,6 +6,23 @@ describe('one version everywhere', () => {
     expect(problems(versions(path.join(__dirname, '..', '..')))).toEqual([]);
   });
 
+  it('accepts the three-part semver desktop package for a two-part release version', () => {
+    expect(problems({
+      pkg: '0.610', lock: '0.610', lockRoot: '0.610', gradle: '0.610',
+      desktopPkg: '0.610.0', desktopLock: '0.610.0', desktopLockRoot: '0.610.0',
+      webPkg: '0.610', webLock: '0.610', webLockRoot: '0.610', iosMarketing: '0.610', hasNotes: true,
+    })).toEqual([]);
+    expect(problems({
+      pkg: '0.610', lock: '0.610', lockRoot: '0.610', gradle: '0.610',
+      desktopPkg: '0.610.1', desktopLock: '0.610.1', desktopLockRoot: '0.610.1',
+      webPkg: '0.610', webLock: '0.610', webLockRoot: '0.610', iosMarketing: '0.610', hasNotes: true,
+    })).toEqual([
+      'desktop/package.json is 0.610.1, package.json is 0.610',
+      'desktop/package-lock.json (top) is 0.610.1, package.json is 0.610',
+      'desktop/package-lock.json (root package) is 0.610.1, package.json is 0.610',
+    ]);
+  });
+
   it('names each disagreement, including stale desktop or web release metadata', () => {
     expect(problems({
       pkg: '0.0.9', lock: '0.0.8', lockRoot: '0.0.9', gradle: undefined,

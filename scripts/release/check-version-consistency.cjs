@@ -21,19 +21,23 @@ function versions(root) {
   };
 }
 
+// Electron's packaging and updater need three-part semver, so the desktop package may write the two-part
+// release version 0.610 as 0.610.0. The app still shows 0.610.
+const desktopMatches = (value, expected) => value === expected || (/^\d+\.\d+$/.test(expected) && value === `${expected}.0`);
+
 /** The problems found (an empty list means the version is consistent). */
 function problems(v) {
   const out = [];
-  for (const [name, value] of [
+  for (const [name, value, desktop] of [
     ['package-lock.json (top)', v.lock], ['package-lock.json (root package)', v.lockRoot],
     ['android/app/build.gradle versionName', v.gradle],
-    ['desktop/package.json', v.desktopPkg], ['desktop/package-lock.json (top)', v.desktopLock],
-    ['desktop/package-lock.json (root package)', v.desktopLockRoot],
+    ['desktop/package.json', v.desktopPkg, true], ['desktop/package-lock.json (top)', v.desktopLock, true],
+    ['desktop/package-lock.json (root package)', v.desktopLockRoot, true],
     ['web/package.json', v.webPkg], ['web/package-lock.json (top)', v.webLock],
     ['web/package-lock.json (root package)', v.webLockRoot],
     ['ios/OffgridMobile.xcodeproj MARKETING_VERSION', v.iosMarketing],
   ]) {
-    if (value !== v.pkg) out.push(`${name} is ${value ?? 'missing'}, package.json is ${v.pkg}`);
+    if (desktop ? !desktopMatches(value, v.pkg) : value !== v.pkg) out.push(`${name} is ${value ?? 'missing'}, package.json is ${v.pkg}`);
   }
   if (!v.hasNotes) out.push(`docs/ATLAS_RELEASE_0.0.105.md has no "- ${v.pkg}:" entry, so the release would show the wrong notes`);
   return out;
