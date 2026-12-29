@@ -9,7 +9,7 @@ import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { BackupReminderCard } from '../../components/BackupReminderCard';
 import { ReviewDueCard } from '../../components/ReviewDueCard';
 import { ContinueCard } from './components/ContinueCard';
-import { ResumeCard } from './components/ResumeCard';
+import { ResumeCard, useResumeItems } from './components/ResumeCard';
 import { useIsFocused } from '@react-navigation/native';
 import { HomeShortcutsCard } from './HomeShortcutsCard';
 import { OnboardingSheet } from '../../components/onboarding/OnboardingSheet';
@@ -117,6 +117,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   }, [navigation]);
 
   // ── Collapsed Models control ──────────────────────────────────────────────
+  const resumeItems = useResumeItems(homeFocused !== false);
+  // The resume list already offers this chat, so the assistant card does not offer it a second time.
+  const lastChat = recentConversations[0];
+  const continueChatId = lastChat && !resumeItems.some((item) => item.open?.params?.conversationId === lastChat.id) ? lastChat.id : null;
   const [modelsManagerOpen, setModelsManagerOpen] = React.useState(false);
   const [customizing, setCustomizing] = React.useState(false);
   const homeLayout = useHomeLayout((s) => s.layout);
@@ -302,8 +306,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             onChat={startNewChat}
             onAgent={openAgentChat}
             onCode={() => openWith(startCodingChat)}
-            onContinue={recentConversations[0] ? () => continueChat(recentConversations[0].id) : undefined}
-            continueLabel={recentConversations[0]?.title}
+            onContinue={continueChatId ? () => continueChat(continueChatId) : undefined}
+            continueLabel={lastChat?.title}
           />
 
           <ResumeCard navigation={navigation as any} focused={homeFocused !== false} />

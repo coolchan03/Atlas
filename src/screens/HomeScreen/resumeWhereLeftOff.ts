@@ -149,6 +149,46 @@ function workResumeItem(item: WorkItem): ResumeItem | null {
   };
 }
 
+/**
+ * A chat's unfinished turns are one thing to the person: the chat. It shows once, opens that chat,
+ * and only names it when the chat may be previewed. A turn whose chat was deleted is left out.
+ */
+function chatWorkItem(item: WorkItem, chat: ResumeConversation, projects: readonly ResumeProject[]): ResumeItem | null {
+  const priority = WORK_PRIORITY[item.status];
+  if (priority === undefined) return null;
+  const name = canPreviewChat(chat, projects) && chat.title?.trim() ? clip(chat.title, 80) : 'Unfinished chat';
+  const reason = item.status === 'paused' && item.interrupted ? 'Stopped when the app closed' : WORK_REASON[item.status] ?? item.statusLabel;
+  return {
+    id: `chat-${chat.id}`,
+    kind: 'chat',
+    icon: WORK_ICON[item.status] ?? 'message-circle',
+    title: name,
+    meta: `Chat · ${reason}`,
+    actionLabel: 'Open',
+    priority,
+    updatedAt: item.updatedAt,
+    ...(item.status === 'failed' || item.status === 'blocked' ? { tone: 'error' as const } : {}),
+    open: { screen: 'Chat', params: { conversationId: chat.id } },
+  };
+}
+
+function workItems(input: ResumeInput): ResumeItem[] {
+  const conversations = input.conversations ?? [];
+  const projects = input.projects ?? [];
+  const newestFirst = [...(input.workItems ?? [])].sort((a, b) => b.updatedAt - a.updatedAt);
+  return newestFirst.map((item) => {
+    if (!item.chatId) return workResumeItem(item);
+    const chat = conversations.find((entry) => entry.id === item.chatId);
+    return chat ? chatWorkItem(item, chat, projects) : null;
+  }).filter((item): item is ResumeItem => item !== null);
+}
+
+/** One row per chat: the first (newest work) wins over an older turn or a saved unfinished reply. */
+function onePerId(items: ResumeItem[]): ResumeItem[] {
+  const seen = new Set<string>();
+  return items.filter((item) => !seen.has(item.id) && !!seen.add(item.id));
+}
+
 function checkpointItem(
   checkpoint: GenerationCheckpoint | null | undefined,
   conversations: readonly ResumeConversation[],
@@ -321,7 +361,7 @@ export function buildResumeItems(input: ResumeInput): ResumeItem[] {
   const projects = input.projects ?? [];
   const checkpoint = checkpointItem(input.checkpoint, conversations, projects);
   const items: ResumeItem[] = [
-    ...(input.workItems ?? []).map(workResumeItem).filter((item): item is ResumeItem => item !== null),
+    ...workItems(input),
     ...overnightItems(input.overnight),
     ...(checkpoint ? [checkpoint] : []),
     ...downloadItems(input.downloads),
@@ -329,5 +369,5 @@ export function buildResumeItems(input: ResumeInput): ResumeItem[] {
     ...packetItems(input.packets),
     ...queuedSendItems(input.queuedSends ?? [], conversations, projects),
   ];
-  return items.sort((a, b) => a.priority - b.priority || b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+  return onePerId(items).sort((a, b) => a.priority - b.priority || b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
 }

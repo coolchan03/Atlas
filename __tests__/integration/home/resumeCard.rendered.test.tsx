@@ -114,6 +114,21 @@ describe('ResumeCard', () => {
     await waitFor(() => expect(runWorkItemAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-failed1' }), 'retry'));
   });
 
+  it('shows one row for a chat with several unfinished turns, and tapping it opens the chat', () => {
+    const { makeJob } = require('../../../src/execution/ledgerCore');
+    const { useExecutionLedger } = require('../../../src/execution');
+    const { useChatStore } = require('../../../src/stores/chatStore');
+    const turn = (id: string, at: number) => ({ ...makeJob({ id, kind: 'chat', title: 'Chat: build a test site', owner: { chatId: 'c1' } }, at), status: 'paused', updatedAt: at });
+    useChatStore.setState({ conversations: [{ id: 'c1', title: 'Build a test site', messages: [] }] });
+    useExecutionLedger.setState({ jobs: [turn('chat:c1:a', NOW - 30), turn('chat:c1:b', NOW - 20)], approvals: {}, ready: true });
+    const { view, navigation } = renderCard();
+    expect(view.getAllByText('Build a test site')).toHaveLength(1);
+    expect(view.getByText('Chat · Paused')).toBeTruthy();
+    const { fireEvent } = requireRTL();
+    fireEvent.press(view.getByTestId('home-resume-open-chat-c1'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Chat', { conversationId: 'c1' });
+  });
+
   it('shows the first three items and expands the rest on Show all', () => {
     for (let i = 1; i <= 4; i += 1) seedPacket({ jobId: `j${i}`, jobTitle: `Role ${i}`, updatedAt: NOW - i });
     const { view } = renderCard();
