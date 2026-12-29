@@ -512,7 +512,7 @@ function registerIpc() {
   ipcMain.handle('image:generate', (_e, req) => sd.generate(req));
   ipcMain.handle('image:cancel', () => sd.cancel());
   // Offline device sync with phones and other PCs on the same network (lib/nearby.cjs speaks the Android app's protocol).
-  for (const name of ['start', 'stop', 'invitation', 'pair', 'sync', 'respond', 'peers', 'unpair']) {
+  for (const name of ['start', 'stop', 'invitation', 'pair', 'sync', 'respond', 'peers', 'unpair', 'setDeviceName', 'renamePeer', 'rediscover']) {
     ipcMain.handle(`nearby:${name}`, async (_e, ...a) => {
       try { return await nearby[name](...a); } catch (e) { return { __err: { message: String(e && e.message || e), code: 'NEARBY' } }; }
     });

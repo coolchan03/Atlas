@@ -7,7 +7,17 @@ import type { LeadVerificationDeps, OpeningCandidate, PostingCheckResult } from 
 import type { FetchedPage } from './assistant/researchTypes';
 import type { SearchProviderAdapter, WebSearchHit } from './assistant/searchTypes';
 import type { SubmissionAdapter } from './assistant/submissionTypes';
+import type { PageSnapshot } from '../services/browser/pageSnapshot';
 import { openExternalUrl, type ExternalLinkResult } from '../services/externalLink';
+
+/** The small part of the in-app browser the auto-fill step needs. Tests can inject a fake page. */
+export interface BrowserApplyAdapter {
+  open(url: string): Promise<PageSnapshot>;
+  read(): Promise<PageSnapshot>;
+  type(input: { id: number; text: string }): Promise<string>;
+  /** Optional: press a button only when the caller's permission check allows it. */
+  click?(id: number, allow: () => boolean): Promise<string>;
+}
 
 export interface JobAssistantDeps {
   /** A search provider. Undefined keeps searches as Google browser links. */
@@ -21,6 +31,8 @@ export interface JobAssistantDeps {
   live?: boolean;
   /** A site adapter. Absent by default: Atlantis never submits an application by itself. */
   submission?: SubmissionAdapter;
+  /** Browser adapter for filling forms in the in-app browser. Absent in tests uses the real browser when available. */
+  browserApply?: BrowserApplyAdapter;
   openExternal?: (url: string) => Promise<ExternalLinkResult>;
 }
 
@@ -84,12 +96,39 @@ function liveFetchPage(): (url: string) => Promise<FetchedPage> {
   };
 }
 
+/** Uses the real in-app browser. The fill step never sends a form unless the caller passes an explicit allow check. */
+export function liveBrowserApplyAdapter(): BrowserApplyAdapter {
+  const service = () => {
+    const { browserService, normalizeBrowseUrl } = require('../services/browser/browserService') as typeof import('../services/browser/browserService');
+    return { browserService, normalizeBrowseUrl };
+  };
+  return {
+    open: async (url: string) => {
+      const { navigationRef } = require('../utils/navigationRef') as typeof import('../utils/navigationRef');
+      const { browserService, normalizeBrowseUrl } = service();
+      return browserService.open(normalizeBrowseUrl(url), (next: string) => {
+        if (!navigationRef.isReady()) throw new Error('Atlantis cannot open the browser right now. Open Atlantis and try again.');
+        navigationRef.navigate('Browser', { url: next });
+      });
+    },
+    read: async () => service().browserService.read(),
+    type: async ({ id, text }) => {
+      const result = await service().browserService.type({ id, text, submit: false }, async () => 'deny');
+      // Handoff, password or failure messages are returned as text; do not count them as a filled field.
+      if (!/^Typed into\b/i.test(result)) throw new Error(result);
+      return result;
+    },
+    click: async (id, allow) => service().browserService.click(id, async () => (allow() ? 'once' : 'deny')),
+  };
+}
+
 function liveDeps(): JobAssistantDeps {
   return {
     search: liveSearchAdapter(),
     checkPosting: liveCheckPosting(),
     fetchPage: liveFetchPage(),
     live: true,
+    browserApply: liveBrowserApplyAdapter(),
     openExternal: openExternalUrl,
   };
 }

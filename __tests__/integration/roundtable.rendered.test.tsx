@@ -138,6 +138,17 @@ it('lets the person type the round count and require specific points, and shows 
   view.unmount();
 }, 30000);
 
+it('shows clearly different Fewer and More buttons and a number field for typing', () => {
+  const { view } = mount();
+  expect(view.getByText('Fewer')).toBeTruthy();
+  expect(view.getByText('More')).toBeTruthy();
+  expect(view.getByText('Or type')).toBeTruthy();
+  expect(view.getByTestId('roundtable-rounds-up').props.accessibilityHint).toMatch(/Increase/);
+  expect(view.getByTestId('roundtable-rounds-down').props.accessibilityHint).toMatch(/Decrease/);
+  expect(view.getByTestId('roundtable-rounds-help').props.children).toMatch(/type a number from 1 to/);
+  view.unmount();
+});
+
 it('a writer and an editor pass a draft back and forth, up to three rounds, and the editor checks the final draft', async () => {
   const { rtl, view } = mount();
   rtl.fireEvent.press(view.getByTestId('roundtable-format-writer-editor'));

@@ -1,4 +1,6 @@
 /** Turning a rendered markdown table (the parser's node tree) into text that pastes well elsewhere. */
+import { tableToCsv as formatCsv, tableToHtml as formatHtml, tableToTsv as formatTsv } from '../utils/tableFormat';
+
 export type TableNode = { type?: string; content?: string; children?: TableNode[] };
 
 const cellText = (node: TableNode): string => {
@@ -21,7 +23,13 @@ export function tableRows(table: TableNode): string[][] {
 }
 
 /** Tab-separated: pastes into a spreadsheet as cells. */
-export const tableToTsv = (rows: string[][]): string => rows.map((r) => r.join('\t')).join('\n');
+export const tableToTsv = (rows: string[][]): string => formatTsv(rows);
+
+/** HTML table, for apps that keep table structure when pasting. */
+export const tableToHtml = (rows: string[][]): string => formatHtml(rows);
+
+/** CSV text, header row first. */
+export const tableToCsv = (rows: string[][]): string => formatCsv(rows);
 
 /** Markdown table text, header row first. */
 export function tableToMarkdown(rows: string[][]): string {

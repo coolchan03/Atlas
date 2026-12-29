@@ -10,7 +10,9 @@ import type { EmployerBrief, SavedSearchFilters, SavedSearchRun } from './search
 import type { JobSource } from './sources';
 import { defaultSourceCatalog } from './sources';
 import type { ExperienceEntry, ExperienceQuestionState } from './experiences';
-import type { ApplicationFormField } from './applicationPlan';
+import type { ApplicationFieldKind, ApplicationFormField } from './applicationPlan';
+import { answerKey, type AnswerBankEntry } from './applicationAnswers';
+import type { ApplicationPacket } from './applicationPacket';
 import type { StandingAuthorization, SubmissionRecord } from './submissionTypes';
 import type { VerifyLeadsResult } from './leads';
 import type { ApplicationDraft, BehavioralDraft } from './applicationDraft';
@@ -30,6 +32,7 @@ const MAX_SEARCHES = 20;
 const MAX_RUNS = 12;
 const MAX_SUBMISSIONS = 200;
 const MAX_BRIEF_HISTORY = 10;
+const MAX_ANSWER_BANK = 500;
 
 /** Merges a new run/result for a search, keeping the store small. */
 function capRecord<T>(record: Record<string, T>, keep: number): Record<string, T> {
@@ -44,6 +47,8 @@ export interface JobAssistantState {
   runs: Record<string, SavedSearchRun>;
   results: Record<string, SearchResultRecord>;
   experiences: ExperienceEntry[];
+  answerBank: AnswerBankEntry[];
+  packets: Record<string, ApplicationPacket>;
   experienceState: ExperienceQuestionState;
   useOnceExperience?: ExperienceEntry;
   briefs: Record<string, EmployerBrief>;
@@ -64,6 +69,16 @@ export interface JobAssistantState {
   clearUseOnce: () => void;
   setBrief: (jobId: string, brief: EmployerBrief) => void;
   setApplication: (jobId: string, patch: Partial<ApplicationDraft>) => void;
+  /** Saves or updates a reusable answer, keyed by its normalized question. */
+  saveAnswer: (input: {
+    key?: string; question: string; label?: string; answer: string; refinedAnswer?: string;
+    fieldId?: string; kind?: ApplicationFieldKind | 'page'; jobId?: string; jobTitle?: string; url?: string; now?: number;
+  }) => void;
+  /** Replaces the refined form of a saved answer without changing the original. */
+  refineSavedAnswer: (key: string, refinedAnswer: string, now?: number) => void;
+  removeAnswer: (key: string) => void;
+  setPacket: (jobId: string, packet: ApplicationPacket) => void;
+  removePacket: (jobId: string) => void;
   addSubmission: (record: SubmissionRecord) => void;
   setAuthorization: (jobId: string, authorization: StandingAuthorization | undefined) => void;
   reset: () => void;
@@ -75,6 +90,8 @@ export const emptyAssistantState = () => ({
   runs: {} as Record<string, SavedSearchRun>,
   results: {} as Record<string, SearchResultRecord>,
   experiences: [] as ExperienceEntry[],
+  answerBank: [] as AnswerBankEntry[],
+  packets: {} as Record<string, ApplicationPacket>,
   experienceState: {} as ExperienceQuestionState,
   useOnceExperience: undefined as ExperienceEntry | undefined,
   briefs: {} as Record<string, EmployerBrief>,
@@ -128,6 +145,44 @@ export const useJobAssistant = create<JobAssistantState>()(persist((set) => ({
   setApplication: (jobId, patch) => set((state) => ({
     applications: { ...state.applications, [jobId]: { ...(state.applications[jobId] ?? {}), ...patch } },
   })),
+  saveAnswer: (input) => set((state) => {
+    const question = input.question.replace(/\s+/g, ' ').trim();
+    if (!question || !input.answer.trim()) return state;
+    const key = input.key || answerKey(question);
+    const existing = state.answerBank.find((entry) => entry.key === key);
+    const now = input.now ?? Date.now();
+    const entry: AnswerBankEntry = {
+      key,
+      question,
+      label: (input.label || question).replace(/\s+/g, ' ').trim(),
+      answer: input.answer.trim().slice(0, 20000),
+      ...(input.refinedAnswer?.trim() ? { refinedAnswer: input.refinedAnswer.trim().slice(0, 20000) } : {}),
+      ...(input.fieldId ? { fieldId: input.fieldId } : existing?.fieldId ? { fieldId: existing.fieldId } : {}),
+      ...(input.kind ? { kind: input.kind } : existing?.kind ? { kind: existing.kind } : {}),
+      ...(input.jobId ? { jobId: input.jobId } : existing?.jobId ? { jobId: existing.jobId } : {}),
+      ...(input.jobTitle ? { jobTitle: input.jobTitle } : existing?.jobTitle ? { jobTitle: existing.jobTitle } : {}),
+      ...(input.url ? { url: input.url } : existing?.url ? { url: existing.url } : {}),
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+      useCount: existing?.useCount ?? 0,
+      ...(existing?.lastUsedAt !== undefined ? { lastUsedAt: existing.lastUsedAt } : {}),
+    };
+    return {
+      answerBank: [...state.answerBank.filter((item) => item.key !== key), entry].slice(-MAX_ANSWER_BANK),
+    };
+  }),
+  refineSavedAnswer: (key, refinedAnswer, now = Date.now()) => set((state) => ({
+    answerBank: state.answerBank.map((entry) => (entry.key === key
+      ? { ...entry, ...(refinedAnswer.trim() ? { refinedAnswer: refinedAnswer.trim().slice(0, 20000) } : { refinedAnswer: undefined }), updatedAt: now }
+      : entry)),
+  })),
+  removeAnswer: (key) => set((state) => ({ answerBank: state.answerBank.filter((entry) => entry.key !== key) })),
+  setPacket: (jobId, packet) => set((state) => ({ packets: { ...state.packets, [jobId]: packet } })),
+  removePacket: (jobId) => set((state) => {
+    const packets = { ...state.packets };
+    delete packets[jobId];
+    return { packets };
+  }),
   addSubmission: (record) => {
     set((state) => {
       const exists = state.submissions.some((item) => item.id === record.id);
@@ -157,6 +212,8 @@ export const useJobAssistant = create<JobAssistantState>()(persist((set) => ({
     runs: state.runs,
     results: state.results,
     experiences: state.experiences,
+    answerBank: state.answerBank,
+    packets: state.packets,
     experienceState: state.experienceState,
     useOnceExperience: state.useOnceExperience,
     briefs: state.briefs,

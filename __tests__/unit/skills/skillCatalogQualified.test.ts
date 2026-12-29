@@ -3,6 +3,7 @@ import {
   catalogEntry, catalogSkills, bundledPackGroups, bundledPackSummary, findCatalogSkill, isBundledPackSkill,
   packInfoForSkill, packSkillId, parsePackSkillId,
 } from '../../../src/skills/catalog';
+import { SKILL_LIBRARY } from '../../../src/skills/library';
 import { calledSkill, pickSkill, skillSuggestions } from '../../../src/skills/selectSkills';
 import type { Skill } from '../../../src/skills/skillsStore';
 
@@ -54,7 +55,7 @@ describe('qualified skill ids keep pack versions reachable', () => {
 
   it('lists all 589 pack skills once and exposes colliding pack versions in their pack group', () => {
     const all = catalogSkills();
-    expect(all).toHaveLength(58 + 589);
+    expect(all).toHaveLength(SKILL_LIBRARY.length + 589);
     expect(new Set(all.map((skill) => skill.name)).size).toBe(all.length);
     for (const item of COLLIDING) expect(all.map((skill) => skill.name)).toContain(packSkillId(item.packId, item.name));
 

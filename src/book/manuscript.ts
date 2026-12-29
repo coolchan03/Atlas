@@ -4,6 +4,7 @@
  * Pure, so chunking and coverage need no device or model.
  */
 import { sha256 } from 'js-sha256';
+import { stripThinkingRemnants } from './bookTextClean';
 
 export interface ManuscriptChapterInput { title: string; text?: string; paragraphs?: string[] }
 export interface ManuscriptChapter { title: string; paragraphs: string[] }
@@ -50,8 +51,8 @@ export interface BookBrief {
 }
 
 const splitParagraphs = (chapter: ManuscriptChapterInput): string[] => {
-  if (chapter.paragraphs?.length) return chapter.paragraphs.map((p) => p.trim()).filter(Boolean);
-  return String(chapter.text ?? '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const raw = chapter.paragraphs?.length ? chapter.paragraphs : String(chapter.text ?? '').split(/\n\s*\n/);
+  return raw.map((p) => stripThinkingRemnants(p).trim()).filter(Boolean);
 };
 
 /** Freezes the text into a version with stable chapter and paragraph ids. The id changes when the text changes. */
@@ -60,7 +61,8 @@ export function freezeManuscript(input: { title: string; chapters: ManuscriptCha
   const chapters: ManuscriptChapter[] = input.chapters.map((chapter, index) => {
     const paragraphs = splitParagraphs(chapter);
     if (!paragraphs.length) throw new Error(`Chapter ${index + 1} has no text.`);
-    return { title: String(chapter.title || `Chapter ${index + 1}`).trim(), paragraphs };
+    const title = stripThinkingRemnants(String(chapter.title || '')).trim() || `Chapter ${index + 1}`;
+    return { title, paragraphs };
   });
   const paragraphs: ManuscriptParagraph[] = [];
   chapters.forEach((chapter, chapterIndex) => {
@@ -71,8 +73,9 @@ export function freezeManuscript(input: { title: string; chapters: ManuscriptCha
       });
     });
   });
-  const digest = sha256(JSON.stringify({ title: input.title, chapters })).slice(0, 16);
-  return { versionId: input.versionLabel ? `${input.versionLabel}-${digest}` : `ms-${digest}`, title: input.title, chapters, paragraphs };
+  const title = stripThinkingRemnants(String(input.title ?? '')).trim() || 'Untitled book';
+  const digest = sha256(JSON.stringify({ title, chapters })).slice(0, 16);
+  return { versionId: input.versionLabel ? `${input.versionLabel}-${digest}` : `ms-${digest}`, title, chapters, paragraphs };
 }
 
 /** Rebuilds a frozen manuscript from updated chapter paragraphs, keeping chapter and paragraph ids stable. */

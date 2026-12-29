@@ -24,6 +24,15 @@ export const BROWSER_CONTROL_TOOL_SPECS: ToolDefinition[] = [
     parameters: {},
   },
   {
+    id: 'browse_tabs', name: 'browse_tabs', displayName: 'List, switch or close browser tabs', icon: 'layers',
+    description: 'List the open browser tabs with their ids, switch to another tab, or close a tab. Use browse_open with newTab=true to open another page in a new tab.',
+    needsWebView: true,
+    parameters: {
+      action: { type: 'string', description: 'list, switch or close (default list)', enum: ['list', 'switch', 'close'] },
+      id: { type: 'string', description: 'The tab id from browse_tabs list, needed for switch and close' },
+    },
+  },
+  {
     id: 'browse_key', name: 'browse_key', displayName: 'Press a key in the browser', icon: 'command',
     description: 'Press a key on the focused field in the browser page, such as Enter, Tab, Escape, arrow keys or Backspace. The person is asked first.',
     needsWebView: true,

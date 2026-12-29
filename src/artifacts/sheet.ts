@@ -222,6 +222,39 @@ export function displayValue(v: Cell): string {
 
 /** The selected range as CSV text with its name, for copying or for an optional AI question (only the selection is sent). */
 export function rangeText(rows: Rows, r: CellRange): string {
-  const part = rows.slice(r.top, r.bottom + 1).map((row) => row.slice(r.left, r.right + 1));
-  return toCsv(part);
+  return toCsv(rangeRows(rows, r));
+}
+
+/** The selected range as rectangular rows (blank cells filled in when the grid has fewer columns). */
+export function rangeRows(rows: Rows, r: CellRange): Rows {
+  const width = r.right - r.left + 1;
+  return rows.slice(r.top, r.bottom + 1).map((row) => {
+    const part = row.slice(r.left, r.right + 1);
+    return part.length < width ? [...part, ...Array(width - part.length).fill('')] : part;
+  });
+}
+
+/** Pastes rectangular rows at one cell, adding rows and columns up to the grid bounds. Unchanged cells keep their values. */
+export function pasteTable(rows: Rows, at: { row: number; col: number }, pasted: Rows): Rows {
+  const maxRows = SHEET_MAX_ROWS;
+  const maxCols = SHEET_MAX_COLS;
+  if (!pasted.length || at.row < 0 || at.col < 0 || at.row >= maxRows || at.col >= maxCols) return rows;
+  const pastedWidth = Math.max(1, ...pasted.map((r) => r.length));
+  const height = Math.min(maxRows, Math.max(rows.length, at.row + pasted.length));
+  const width = Math.min(maxCols, Math.max(rows[0]?.length ?? 1, at.col + pastedWidth));
+  const out: Rows = [];
+  let changed = height !== rows.length || width !== (rows[0]?.length ?? 0);
+  for (let i = 0; i < height; i += 1) {
+    const base = rows[i] ? rows[i].slice(0, width) : [];
+    const next = base.length < width ? [...base, ...Array(width - base.length).fill('')] : base;
+    if (base.length < width) changed = true;
+    out.push(next);
+  }
+  for (let pr = 0; pr < pasted.length && at.row + pr < height; pr += 1) {
+    for (let pc = 0; pc < pastedWidth && at.col + pc < width; pc += 1) {
+      const value = pasted[pr]?.[pc] ?? '';
+      if (out[at.row + pr][at.col + pc] !== value) { out[at.row + pr][at.col + pc] = value; changed = true; }
+    }
+  }
+  return changed ? out : rows;
 }

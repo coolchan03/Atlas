@@ -31,6 +31,8 @@ import { ROLE_TOOL_IDS, runRoleTool } from '../../roles/roleTools';
 import { markPlanned } from '../../coding/bigTaskPlan';
 import { pathForChat } from '../../coding/workFolder';
 import { EXTRA_TOOL_IDS, runExtraTool } from './extraTools';
+import { CALENDAR_TOOL_IDS, runCalendarTool } from './calendarTools';
+import { BUSINESS_TOOL_IDS, runBusinessTool } from './businessTools';
 import { runManageDocument } from '../../documents/manageDocument';
 import { STORY_BIBLE_TOOL_IDS, runStoryBibleTool } from './storyBibleTool';
 import { runDeepResearchTool } from '../deepResearch';
@@ -96,6 +98,8 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   if (call.name === 'write_book' || call.name === 'start_long_run') {
     return (await import('../../assistant/longTaskTools')).runLongTaskTool(call.name, call.arguments ?? {}, call.context);
   }
+  if (CALENDAR_TOOL_IDS.has(call.name)) return runCalendarTool(call.name, call.arguments ?? {});
+  if (BUSINESS_TOOL_IDS.has(call.name)) return runBusinessTool(call.name, call.arguments ?? {});
   if (EXTRA_TOOL_IDS.has(call.name)) return runExtraTool(call.name, call.arguments ?? {}, call.context);
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
   if (call.name.startsWith('browse_')) return (await import('../browser/browserTools')).runBrowserTool(call.name, call.arguments ?? {});

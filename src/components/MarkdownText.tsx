@@ -11,7 +11,8 @@ import Markdown from '@ronradtke/react-native-markdown-display';
 import { useTheme } from '../theme';
 import type { ThemeColors } from '../theme';
 import { TYPOGRAPHY, SPACING, FONTS , FONT_SIZE } from '../constants';
-import { tableRows, tableToMarkdown, tableToTsv } from './markdownTable';
+import { tableRows, tableToMarkdown } from './markdownTable';
+import { copyTableToClipboard } from '../utils/richClipboard';
 import { useTablePrefs } from './tablePrefs';
 
 /**
@@ -124,14 +125,22 @@ const selectableRules = {
 };
 
 /** Small copy actions under a table or code block. */
-function CopyActions({ actions, testID, extra }: { actions: { label: string; text: () => string }[]; testID: string; extra?: React.ReactNode }) {
+function CopyActions({ actions, testID, extra }: {
+  actions: { label: string; text?: () => string; run?: () => Promise<unknown> }[];
+  testID: string;
+  extra?: React.ReactNode;
+}) {
   const { colors } = useTheme();
   const [done, setDone] = React.useState<string | null>(null);
+  const press = (a: { label: string; text?: () => string; run?: () => Promise<unknown> }) => {
+    if (a.run) { void a.run().then(() => setDone(a.label)).catch(() => undefined); return; }
+    if (a.text) { Clipboard.setString(a.text()); setDone(a.label); }
+  };
   return (
     <View style={copyStyles.row} testID={testID}>
       {actions.map((a) => (
         <TouchableOpacity key={a.label} accessibilityRole="button" accessibilityLabel={a.label} testID={`${testID}-${a.label.toLowerCase().replace(/\s+/g, '-')}`}
-          onPress={() => { Clipboard.setString(a.text()); setDone(a.label); }}>
+          onPress={() => press(a)}>
           <Text style={[copyStyles.label, { color: done === a.label ? colors.primary : colors.textMuted }]}>{done === a.label ? 'Copied' : a.label}</Text>
         </TouchableOpacity>
       ))}
@@ -181,7 +190,8 @@ function TableBlock({ node, styles, children }: { node: any; styles: any; childr
           </ScrollView>
         )}
       <CopyActions testID="copy-table" extra={toggle} actions={[
-        { label: 'Copy table', text: () => tableToTsv(tableRows(node)) },
+        { label: 'Copy table', run: () => copyTableToClipboard(tableRows(node), 'tsv') },
+        { label: 'Copy as CSV', run: () => copyTableToClipboard(tableRows(node), 'csv') },
         { label: 'Copy as Markdown', text: () => tableToMarkdown(tableRows(node)) },
       ]} />
       {chart && showChart && <PhoneWidgetFrame title={chart.title || 'Chart'} inlineHeight={280} testID="chart-frame" askText={chartForAsk(chart)}><ChartCard spec={chart} /></PhoneWidgetFrame>}

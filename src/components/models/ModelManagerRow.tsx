@@ -20,6 +20,8 @@ export const MODEL_TIER_CHOICES: ReadonlyArray<readonly [string, ModelTier | nul
 
 export interface ModelManagerRowProps {
   model: DownloadedModel;
+  /** Friendly name shown in place of the file-based model name, when one is set. */
+  displayName?: string;
   state: ModelState;
   /** Saved override for this model, or null when the automatic tier is used. */
   chosenTier: ModelTier | null;
@@ -49,11 +51,12 @@ function tierSourceLabel(chosenTier: ModelTier | null, source: string): string {
 
 /** One installed model: state, files, tool budget, and its actions. Presentational; callers run the work. */
 export const ModelManagerRow: React.FC<ModelManagerRowProps> = ({
-  model, state, chosenTier, busy = false, error = null,
+  model, displayName, state, chosenTier, busy = false, error = null,
   onLoad, onUnload, onUse, onTest, onDelete, onTierChange,
 }) => {
   const { colors, shape } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const name = displayName?.trim() || model.name;
   const resolution = modelTierResolution(model);
   const loaded = state === 'loaded';
   const loading = state === 'loading';
@@ -68,7 +71,7 @@ export const ModelManagerRow: React.FC<ModelManagerRowProps> = ({
     <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface, borderRadius: buttonRadius }]} testID={`model-row-${model.id}`}>
       <View style={styles.titleLine}>
         <Icon name={loaded ? 'check-circle' : 'cpu'} size={SIZES.icon.md} color={loaded ? colors.primary : colors.textSecondary} />
-        <Text style={[styles.label, styles.flex, { color: colors.text }]} numberOfLines={1}>{model.name}</Text>
+        <Text style={[styles.label, styles.flex, { color: colors.text }]} numberOfLines={1}>{name}</Text>
         {loading ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Loading…</Text> : null}
       </View>
       <Text style={[styles.meta, { color: colors.textSecondary }]}>
@@ -83,7 +86,7 @@ export const ModelManagerRow: React.FC<ModelManagerRowProps> = ({
         <Text style={[styles.meta, { color: colors.textMuted }]}>{resolution.warnings[resolution.warnings.length - 1]}</Text>
       )}
       {error ? <Text style={[styles.meta, { color: colors.error }]} testID={`model-error-${model.id}`}>{error}</Text> : null}
-      <View style={styles.tierRow} accessibilityRole="radiogroup" accessibilityLabel={`Tool budget for ${model.name}`}>
+      <View style={styles.tierRow} accessibilityRole="radiogroup" accessibilityLabel={`Tool budget for ${name}`}>
         {MODEL_TIER_CHOICES.map(([label, value]) => {
           const selected = value === null ? chosenTier === null : chosenTier === value;
           return (
@@ -93,7 +96,7 @@ export const ModelManagerRow: React.FC<ModelManagerRowProps> = ({
               accessibilityRole="radio"
               accessibilityState={{ selected, disabled: busy }}
               disabled={busy}
-              accessibilityLabel={`${label} tool budget for ${model.name}`}
+              accessibilityLabel={`${label} tool budget for ${name}`}
               onPress={() => onTierChange(value)}
               style={[styles.tierButton, { borderColor: selected ? colors.primary : colors.border }, selected && { backgroundColor: colors.primary }]}
             >
@@ -105,28 +108,28 @@ export const ModelManagerRow: React.FC<ModelManagerRowProps> = ({
       <View style={styles.actions}>
         {loaded
           ? (
-            <TouchableOpacity testID={`model-unload-${model.id}`} accessibilityRole="button" accessibilityLabel={`Unload ${model.name}`} onPress={onUnload} disabled={busy} style={plain}>
+            <TouchableOpacity testID={`model-unload-${model.id}`} accessibilityRole="button" accessibilityLabel={`Unload ${name}`} onPress={onUnload} disabled={busy} style={plain}>
               <Icon name="square" size={14} color={colors.text} />
               <Text style={[styles.buttonText, { color: colors.text }]}>Unload</Text>
             </TouchableOpacity>
           )
           : (
-            <TouchableOpacity testID={`model-load-${model.id}`} accessibilityRole="button" accessibilityLabel={`Load ${model.name}`} onPress={onLoad} disabled={busy} style={primary}>
+            <TouchableOpacity testID={`model-load-${model.id}`} accessibilityRole="button" accessibilityLabel={`Load ${name}`} onPress={onLoad} disabled={busy} style={primary}>
               <Icon name="play" size={14} color={colors.background} />
               <Text style={[styles.buttonText, { color: colors.background }]}>Load</Text>
             </TouchableOpacity>
           )}
         {state === 'installed' ? (
-          <TouchableOpacity testID={`model-select-${model.id}`} accessibilityRole="button" accessibilityLabel={`Use ${model.name} for new chats`} onPress={onUse} disabled={busy} style={plain}>
+          <TouchableOpacity testID={`model-select-${model.id}`} accessibilityRole="button" accessibilityLabel={`Use ${name} for new chats`} onPress={onUse} disabled={busy} style={plain}>
             <Icon name="check" size={14} color={colors.text} />
             <Text style={[styles.buttonText, { color: colors.text }]}>Use for new chats</Text>
           </TouchableOpacity>
         ) : null}
-        <TouchableOpacity testID={`model-test-${model.id}`} accessibilityRole="button" accessibilityLabel={`Test ${model.name}`} onPress={onTest} disabled={busy} style={plain}>
+        <TouchableOpacity testID={`model-test-${model.id}`} accessibilityRole="button" accessibilityLabel={`Test ${name}`} onPress={onTest} disabled={busy} style={plain}>
           <Icon name="activity" size={14} color={colors.text} />
           <Text style={[styles.buttonText, { color: colors.text }]}>Test</Text>
         </TouchableOpacity>
-        <TouchableOpacity testID={`model-delete-${model.id}`} accessibilityRole="button" accessibilityLabel={`Delete ${model.name}`} onPress={onDelete} disabled={busy} style={danger}>
+        <TouchableOpacity testID={`model-delete-${model.id}`} accessibilityRole="button" accessibilityLabel={`Delete ${name}`} onPress={onDelete} disabled={busy} style={danger}>
           <Icon name="trash-2" size={14} color={colors.error} />
           <Text style={[styles.buttonText, { color: colors.error }]}>Delete</Text>
         </TouchableOpacity>

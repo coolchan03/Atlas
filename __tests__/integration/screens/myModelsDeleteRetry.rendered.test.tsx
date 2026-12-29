@@ -66,22 +66,22 @@ async function setup(options: { unloadFails?: boolean; recordFailsOnce?: boolean
 
 it('does not delete the model when unloading fails, and keeps its row', async () => {
   const { view, rtl, alert, deleteModel, removeRecord, disk } = await setup({ unloadFails: true });
-  await rtl.waitFor(() => expect(view.getByText('Tiny')).toBeTruthy());
+  await rtl.waitFor(() => expect(view.getByTestId(`model-row-${MODEL_ID}`)).toBeTruthy());
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId(`model-delete-${MODEL_ID}`)); });
   await rtl.waitFor(() => expect(view.getByText('Could not delete')).toBeTruthy());
   expect(deleteModel).not.toHaveBeenCalled();
   expect(removeRecord).not.toHaveBeenCalled();
   expect(disk.map((m: { id: string }) => m.id)).toEqual([MODEL_ID]);
-  expect(view.getByText('Tiny')).toBeTruthy();
+  expect(view.getByTestId(`model-row-${MODEL_ID}`)).toBeTruthy();
   alert.mockRestore();
 });
 
 it('reconciles a failed download-record removal so a restart does not bring the deleted model back', async () => {
   const { view, rtl, alert, unload, deleteModel, removeRecord, disk, records } = await setup({ recordFailsOnce: true });
-  await rtl.waitFor(() => expect(view.getByText('Tiny')).toBeTruthy());
+  await rtl.waitFor(() => expect(view.getByTestId(`model-row-${MODEL_ID}`)).toBeTruthy());
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId(`model-delete-${MODEL_ID}`)); });
 
-  await rtl.waitFor(() => expect(view.queryByText('Tiny')).toBeNull());
+  await rtl.waitFor(() => expect(view.queryByTestId(`model-row-${MODEL_ID}`)).toBeNull());
   expect(unload).toHaveBeenCalled();
   expect(deleteModel).toHaveBeenCalledWith(MODEL_ID);
   expect(removeRecord).toHaveBeenCalledTimes(2); // first failed, retry reconciled the record

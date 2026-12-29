@@ -17,6 +17,11 @@ describe('web-only limits are explicit (B02)', () => {
     const android = agentModeToolsFor(AGENT_MODE_TOOL_IDS, 'android');
     expect(android).toContain('browse_open');
     expect(android).toContain('browse_resume');
+    expect(android).toContain('browse_tabs');
+    expect(BROWSER_TOOL_IDS).toContain('browse_tabs');
+    // The code sandbox tools are in the web/Android agent set so the Coder can run and check code on a phone and the web.
+    expect(android).toEqual(expect.arrayContaining(['run_code', 'run_checks']));
+    expect(web).toEqual(expect.arrayContaining(['run_code', 'run_checks']));
   });
 
   it('says what the web build cannot do and names the alternatives', () => {

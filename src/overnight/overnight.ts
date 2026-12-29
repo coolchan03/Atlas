@@ -25,13 +25,16 @@ export type OvernightStep = StepBase & (
   | { kind: 'vacation'; language: string }
   | { kind: 'miniapp'; name: string; brief: string }
   | { kind: 'code'; task: string }
+  | { kind: 'prompt'; name: string; instructions: string }
+  | { kind: 'chat'; conversationId: string; instruction: string }
+  | { kind: 'social'; name: string; brief: string; platforms?: string; weeks?: number; startDate?: string; projectId?: string }
   | { kind: 'compact' });
 
 export type StepState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
 export type RunState = 'idle' | 'running' | 'stopping' | 'done' | 'stopped';
 
 export interface StepView { id: string; label: string; state: StepState; detail: string }
-export interface OvernightView { status: RunState; plan: OvernightStep[]; steps: StepView[] }
+export interface OvernightView { status: RunState; plan: OvernightStep[]; steps: StepView[]; /** Why the whole plan could not start, such as the text model failing to load. */ error?: string }
 
 /** Where an overnight run's live steps are kept, so the card can show what the running step is doing. */
 export const OVERNIGHT_PROGRESS = 'overnight';
@@ -51,6 +54,14 @@ export interface OvernightActions {
   miniapp(step: Extract<OvernightStep, { kind: 'miniapp' }>): Promise<string>;
   /** Runs a coding task with the coding agent and keeps the result as a chat. Resolves with its first line. Optional: older fakes leave it out. */
   code?(step: Extract<OvernightStep, { kind: 'code' }>): Promise<string>;
+  /** Runs a free-text AI task and keeps its answer as a chat. Optional: older fakes leave it out. */
+  prompt?(step: Extract<OvernightStep, { kind: 'prompt' }>): Promise<string>;
+  /** Adds a follow-up instruction and answer to an existing chat. Optional: older fakes leave it out. */
+  chat?(step: Extract<OvernightStep, { kind: 'chat' }>): Promise<string>;
+  /** Builds a social media posting schedule and saves it as a project document or chat. Optional: older fakes leave it out. */
+  social?(step: Extract<OvernightStep, { kind: 'social' }>): Promise<string>;
+  /** Loads the text model once before the first step. Optional: older fakes leave it out. */
+  prepare?(): Promise<void>;
   /** Suggests the chats to compact and keeps them for approval. Returns how many were suggested; compacts nothing. */
   compact(): Promise<number>;
   /** Stops whatever the step is doing. A briefing cannot be cut short, so it finishes before the run ends. */
@@ -63,7 +74,7 @@ export const useOvernight = create<OvernightView>()(persist(() => EMPTY, {
   name: 'atlas-overnight-plan',
   version: 1,
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ status: s.status, plan: s.plan, steps: s.steps }),
+  partialize: (s) => ({ status: s.status, plan: s.plan, steps: s.steps, ...(s.error ? { error: s.error } : {}) }),
   // A run that was still going when the app closed has no driver now: it comes back stopped, and the step that was running is waiting again.
   merge: (saved, current) => {
     const p = saved as Partial<OvernightView> | undefined;
@@ -71,6 +82,7 @@ export const useOvernight = create<OvernightView>()(persist(() => EMPTY, {
     return {
       ...current,
       plan: p?.plan ?? [],
+      ...(p?.error ? { error: p.error } : {}),
       status: wasRunning ? 'stopped' : (p?.status ?? 'idle'),
       steps: (p?.steps ?? []).map((s) => (s.state === 'running' ? { ...s, state: 'waiting' as const, detail: 'The app closed during this step.' } : s)),
     };
@@ -81,7 +93,7 @@ let stopRequested = false;
 let current: OvernightStep | null = null;
 let running = false;
 
-const project = (status: RunState, steps: StepView[]) => useOvernight.setState({ status, steps });
+const project = (status: RunState, steps: StepView[], error?: string) => useOvernight.setState({ status, steps, ...(error !== undefined ? { error } : {}) });
 
 const setStep = (steps: StepView[], id: string, patch: Partial<StepView>): StepView[] =>
   steps.map((s) => (s.id === id ? { ...s, ...patch } : s));
@@ -117,15 +129,37 @@ export function runOvernight(steps: OvernightStep[], actions: OvernightActions):
 /** Runs the steps of the last plan that did not finish (waiting, failed or skipped). Steps that finished stay as they were. */
 export function resumeOvernight(actions: OvernightActions): Promise<void> {
   const { plan, steps: before } = useOvernight.getState();
-  const unfinished = plan.filter((s) => before.find((v) => v.id === s.id)?.state !== 'done');
+  const previous = new Map(before.map((v) => [v.id, v]));
+  const unfinished = plan.filter((s) => previous.get(s.id)?.state !== 'done');
+  if (!unfinished.length) return Promise.resolve();
   const ids = new Set(unfinished.map((s) => s.id));
-  const views = before.map((v) => (ids.has(v.id) ? { ...v, state: 'waiting' as const, detail: '' } : v));
+  // Rebuild the view from the saved plan, so a step saved without a view is run and shown too.
+  const views: StepView[] = plan.map((s) => {
+    const old = previous.get(s.id);
+    if (!old) return { id: s.id, label: s.label, state: 'waiting', detail: '' };
+    return ids.has(s.id) ? { ...old, state: 'waiting' as const, detail: '' } : old;
+  });
   return drive(unfinished, views, actions);
 }
 
 /** Whether the last plan has steps that have not finished (so Resume has something to do). */
 export function hasUnfinishedSteps(view: OvernightView): boolean {
   return view.plan.some((s) => view.steps.find((v) => v.id === s.id)?.state !== 'done');
+}
+
+/** Errors that mean the text model was not ready yet, rather than a bad job. */
+const MODEL_FAILURE = /model.{0,40}(not loaded|not available|not ready|failed to load|could not be loaded|busy|loading)|no model (?:is )?loaded|load(?:ing)? (?:the )?model/i;
+
+/** Loads the model once before the plan. Returns a clear plan-level error, or undefined when ready. */
+async function prepareModel(actions: OvernightActions): Promise<string | undefined> {
+  if (!actions.prepare) return undefined;
+  try {
+    await actions.prepare();
+    return undefined;
+  } catch (e) {
+    const message = describeFailure(e);
+    return /^the text model could not be loaded/i.test(message) ? message : `The text model could not be loaded: ${message}`;
+  }
 }
 
 async function drive(steps: OvernightStep[], initial: StepView[], actions: OvernightActions): Promise<void> {
@@ -135,10 +169,23 @@ async function drive(steps: OvernightStep[], initial: StepView[], actions: Overn
   // The screen stays on for the whole run, so a plan left open all night is not suspended between its steps.
   holdScreenAwake('overnight-plan');
   let views = initial;
-  project('running', views);
+  project('running', views, undefined);
   live.beginRun(OVERNIGHT_PROGRESS, 'Starting the plan');
+  // Load the model once, before any step starts. If that fails, the plan stops with one clear reason and no step is marked failed.
+  const preloadError = await prepareModel(actions);
+  if (preloadError) {
+    views = views.map((v) => (v.state === 'waiting' ? { ...v, state: 'waiting' as const, detail: 'Not started: the text model could not be loaded.' } : v));
+    live.endRun(OVERNIGHT_PROGRESS, { left: views.filter((v) => v.state !== 'done').map((v) => v.label), stopped: preloadError });
+    releaseScreenAwake('overnight-plan');
+    current = null;
+    running = false;
+    project('stopped', views, preloadError);
+    return;
+  }
   try {
-    for (const step of steps) {
+    const failed = new Map<number, string>();
+    for (let index = 0; index < steps.length; index += 1) {
+      const step = steps[index];
       if (stopRequested) {
         views = setStep(views, step.id, { state: 'skipped', detail: 'Not started: the run was stopped.' });
         project('stopping', views);
@@ -155,29 +202,58 @@ async function drive(steps: OvernightStep[], initial: StepView[], actions: Overn
           continue;
         }
       }
-      views = setStep(views, step.id, { state: 'running', detail: '' });
-      project('running', views);
-      const stepId = live.startStep(OVERNIGHT_PROGRESS, step.label);
-      try {
-        const detail = await runStep(step, actions);
-        views = setStep(views, step.id, { state: 'done', detail });
-        live.endStep(OVERNIGHT_PROGRESS, stepId, { ok: true, why: detail.split('\n')[0].slice(0, 160) });
-      } catch (e) {
-        views = setStep(views, step.id, { state: 'failed', detail: describeFailure(e) });
-        live.endStep(OVERNIGHT_PROGRESS, stepId, { ok: false, why: describeFailure(e).split('\n')[0].slice(0, 160) });
-      }
+      const outcome = await runStepView(step, actions, views);
+      views = outcome.views;
+      if (outcome.error) failed.set(index, outcome.error);
       current = null;
       project(stopRequested ? 'stopping' : 'running', views);
     }
+    // If the model went away during the run, load it again and retry every failed step once, not just the first one.
+    const modelFailed = [...failed.values()].some((reason) => MODEL_FAILURE.test(reason));
+    if (failed.size && actions.prepare && !stopRequested && modelFailed) {
+      const retryError = await prepareModel(actions);
+      if (!retryError) {
+        for (const index of failed.keys()) {
+          if (stopRequested) break;
+          const step = steps[index];
+          current = step;
+          const outcome = await runStepView(step, actions, views);
+          views = outcome.views;
+          current = null;
+          project(stopRequested ? 'stopping' : 'running', views);
+        }
+      } else {
+        project('running', views, retryError);
+      }
+    }
   } finally {
     releaseScreenAwake('overnight-plan');
+    const state = useOvernight.getState();
     live.endRun(OVERNIGHT_PROGRESS, {
       left: views.filter((v) => v.state !== 'done').map((v) => v.label),
       ...(stopRequested ? { stopped: 'The run was stopped.' } : {}),
     });
     current = null;
     running = false;
-    project(stopRequested ? 'stopped' : 'done', views);
+    project(stopRequested ? 'stopped' : 'done', views, state.error);
+  }
+}
+
+/** Runs one step and records its result in the views. Returns the error text too, so the caller can retry model failures. */
+async function runStepView(step: OvernightStep, actions: OvernightActions, before: StepView[]): Promise<{ views: StepView[]; error?: string }> {
+  let views = setStep(before, step.id, { state: 'running', detail: '' });
+  project('running', views);
+  const stepId = live.startStep(OVERNIGHT_PROGRESS, step.label);
+  try {
+    const detail = await runStep(step, actions);
+    views = setStep(views, step.id, { state: 'done', detail });
+    live.endStep(OVERNIGHT_PROGRESS, stepId, { ok: true, why: detail.split('\n')[0].slice(0, 160) });
+    return { views };
+  } catch (e) {
+    const error = describeFailure(e);
+    views = setStep(views, step.id, { state: 'failed', detail: error });
+    live.endStep(OVERNIGHT_PROGRESS, stepId, { ok: false, why: error.split('\n')[0].slice(0, 160) });
+    return { views, error };
   }
 }
 
@@ -197,9 +273,18 @@ async function runStep(step: OvernightStep, actions: OvernightActions): Promise<
   }
 }
 
-/** The steps whose action says what it made in words: a coding task and a mini-app. */
-function textStep(step: Extract<OvernightStep, { kind: 'code' | 'miniapp' }>, actions: OvernightActions): Promise<string> {
+type TextStep = Extract<OvernightStep, { kind: 'code' | 'miniapp' | 'prompt' | 'chat' | 'social' }>;
+const TEXT_STEP_KINDS: ReadonlySet<OvernightStep['kind']> = new Set(['code', 'miniapp', 'prompt', 'chat', 'social']);
+function isTextStep(step: OvernightStep): step is TextStep {
+  return TEXT_STEP_KINDS.has(step.kind);
+}
+
+/** The steps whose action says what it made in words: a coding task, a prompt, a chat follow-up, a social schedule and a mini-app. */
+function textStep(step: TextStep, actions: OvernightActions): Promise<string> {
   if (step.kind === 'miniapp') return actions.miniapp(step);
+  if (step.kind === 'prompt') return actions.prompt ? actions.prompt(step) : Promise.reject(new Error('AI prompt steps are not available here.'));
+  if (step.kind === 'chat') return actions.chat ? actions.chat(step) : Promise.reject(new Error('Continue-chat steps are not available here.'));
+  if (step.kind === 'social') return actions.social ? actions.social(step) : Promise.reject(new Error('Social schedule steps are not available here.'));
   if (!actions.code) return Promise.reject(new Error('Coding steps are not available here.'));
   return actions.code(step);
 }
@@ -219,7 +304,7 @@ async function doStep(step: OvernightStep, actions: OvernightActions): Promise<s
     if (ended === 'done') return 'Book finished. The stages are saved as project documents.';
     throw new Error(ended === 'failed' ? 'The book stopped with an error. Open it to see why, then run it again.' : 'The book was paused. Run it again to carry on.');
   }
-  if (step.kind === 'code' || step.kind === 'miniapp') return (await textStep(step, actions)).split('\n')[0];
+  if (isTextStep(step)) return (await textStep(step, actions)).split('\n')[0];
   if (step.kind === 'vacation') {
     const added = await actions.vacation(step);
     return added ? `${added} new word${added === 1 ? '' : 's'} saved.` : 'Already saved.';

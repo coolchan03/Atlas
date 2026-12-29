@@ -38,7 +38,7 @@ export const WidgetScreen: React.FC = () => {
         </TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title ?? 'Tool'}</Text>
       </View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="widget-screen-scroll">
         {instanceId
           ? <WidgetFrame instanceId={instanceId} presentation="standalone" onClosed={back} />
           : params.widgetId && getWidget(params.widgetId) ? null
@@ -53,6 +53,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', minHeight: SIZES.topBar, paddingHorizontal: SPACING.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   back: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   title: { ...TYPOGRAPHY.h3, flex: 1 },
-  content: { padding: SPACING.md, maxWidth: SIZES.readableColumn, width: '100%', alignSelf: 'center' },
+  content: { flexGrow: 1, padding: SPACING.md, maxWidth: SIZES.readableColumn, width: '100%', alignSelf: 'center' },
   note: { ...TYPOGRAPHY.body },
 });

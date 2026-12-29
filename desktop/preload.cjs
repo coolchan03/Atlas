@@ -105,6 +105,8 @@ contextBridge.exposeInMainWorld('atlasHost', {
     start: () => inv('nearby:start'), stop: () => inv('nearby:stop'), invitation: () => inv('nearby:invitation'),
     pair: (uri, payload) => inv('nearby:pair', uri, payload), sync: (id, payload) => inv('nearby:sync', id, payload),
     respond: (requestId, payload) => inv('nearby:respond', requestId, payload), peers: () => inv('nearby:peers'), unpair: (id) => inv('nearby:unpair', id),
+    setDeviceName: (name) => inv('nearby:setDeviceName', name), renamePeer: (id, alias) => inv('nearby:renamePeer', id, alias),
+    rediscover: (id) => inv('nearby:rediscover', id),
     onMessage: (cb) => on('nearby:message', cb),
   },
   system: () => inv('system:info'),

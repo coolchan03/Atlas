@@ -1,19 +1,25 @@
 import { NativeEventEmitter, NativeModules } from 'react-native';
 import { nearbyAvailableFor } from './availability';
 import { currentTarget } from '../../platform/featureSupport';
+import type { SyncPeer } from './peerName';
 
 type NativeReply = { peerId: string; payload: string; transport: 'wifi' | 'bluetooth' };
-type Peer = { id: string; address: string };
-type Incoming = { requestId: string; peerId: string; payload: string; newPair: boolean };
+type Incoming = { requestId: string; peerId: string; payload: string; newPair: boolean; peerName?: string };
 type NativeNearby = {
-  start(): Promise<{ deviceId: string; address: string; port: number }>;
+  start(): Promise<{ deviceId: string; address: string; port: number; name?: string }>;
   stop(): Promise<boolean>;
   invitation(): Promise<string>;
   pair(uri: string, payload: string): Promise<NativeReply>;
   sync(id: string, payload: string): Promise<NativeReply>;
   respond(requestId: string, payload: string): Promise<boolean>;
-  peers(): Promise<Peer[]>;
+  peers(): Promise<SyncPeer[]>;
   unpair(id: string): Promise<boolean>;
+  /** Optional on older native builds: set this device's friendly name. */
+  setDeviceName?(name: string): Promise<boolean>;
+  /** Optional on older native builds: save a chosen name for a trusted peer. */
+  renamePeer?(id: string, alias: string): Promise<boolean>;
+  /** Optional on older native builds: look for a paired device on the local network and refresh its address. */
+  rediscover?(id: string): Promise<boolean>;
   addListener(eventName: string): void;
   removeListeners(count: number): void;
 };

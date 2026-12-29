@@ -55,9 +55,9 @@ export const WidgetFrame: React.FC<Props> = ({ instanceId, presentation, pinPlac
     proceed: () => { if (instance.pinned) store.setState(instanceId, def.initialState(), false); else store.remove(instanceId); onClosed?.(); },
   });
   return (
-    <View testID={`widget-${instance.widgetId}`} style={[styles.frame, inline && { borderColor: colors.border, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADII.md }]}>
+    <View testID={`widget-${instance.widgetId}`} style={[styles.frame, inline ? { borderColor: colors.border, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADII.md } : styles.frameFull]}>
       {!bare && (
-        <View style={styles.head}>
+        <View style={[styles.head, styles.noShrink]}>
           <Icon name={def.icon} size={SIZES.icon.sm} color={colors.textSecondary} />
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{def.title}{instance.dirty ? ' (unsaved)' : ''}</Text>
           {inline && <HeaderButton size={size} testID="widget-collapse" icon={collapsed ? 'chevron-down' : 'chevron-up'} label={collapsed ? 'Show' : 'Fold away'} color={colors.textSecondary} onPress={() => store.setCollapsed(instanceId, !collapsed)} />}
@@ -79,8 +79,10 @@ export const WidgetFrame: React.FC<Props> = ({ instanceId, presentation, pinPlac
 };
 
 const styles = StyleSheet.create({
-  frame: { padding: SPACING.sm, gap: SPACING.sm },
+  frame: { padding: SPACING.sm, gap: SPACING.sm, minWidth: 0 },
+  frameFull: { flex: 1, minHeight: 0 },
   head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: SIZES.pointerTarget },
+  noShrink: { flexShrink: 0 },
   title: { ...TYPOGRAPHY.label, flex: 1 },
   button: { alignItems: 'center', justifyContent: 'center' },
   missing: { ...TYPOGRAPHY.bodySmall, padding: SPACING.sm },

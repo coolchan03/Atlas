@@ -24,6 +24,15 @@ describe('spreadsheet, clipboard and share sheet', () => {
     set.mockRestore();
   });
 
+  it('copies table rows as a table with plain TSV fallback', async () => {
+    const set = jest.spyOn(Clipboard, 'setString').mockImplementation(() => undefined);
+    const out = await runPersonTool({ name: 'clipboard_copy', arguments: { text: 'Item\tQty\nBolt\t4', format: 'table' } });
+    expect(set).toHaveBeenCalledWith('Item\tQty\nBolt\t4');
+    expect(out).toMatch(/Copied 2 table rows/);
+    await expect(runPersonTool({ name: 'clipboard_copy', arguments: { text: '   ', format: 'table' } })).rejects.toThrow(/Missing required parameter/);
+    set.mockRestore();
+  });
+
   it('opens the share sheet for a share request', async () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as any);
     const out = await runPersonTool({ name: 'share_text', arguments: { text: 'Trip list', title: 'Atlas' } });

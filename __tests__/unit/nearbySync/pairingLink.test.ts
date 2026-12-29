@@ -27,6 +27,15 @@ describe('extractPairingLink', () => {
     const windows = `atlas://sync?id=device1234&ip=192.168.1.20&ip=10.0.0.4&port=47839&key=${'a'.repeat(43)}`;
     expect(canonicalPairingLink(android)).toBe(canonicalPairingLink(windows));
   });
+
+  it('keeps the inviting device name while still matching across parameter order', () => {
+    const android = `atlas://sync?id=device1234&port=47839&ip=192.168.1.20&key=${'a'.repeat(43)}&name=Sam%27s%20phone`;
+    const windows = `atlas://sync?id=device1234&ip=192.168.1.20&port=47839&key=${'a'.repeat(43)}&name=Sam%27s%20phone`;
+    expect(canonicalPairingLink(android)).toBe(canonicalPairingLink(windows));
+    const extracted = extractPairingLink(`Pair with me: ${android}`);
+    expect(extracted).toBeTruthy();
+    expect(new URL(extracted as string).searchParams.get('name')).toBe("Sam's phone");
+  });
 });
 
 describe('cross-platform sync availability', () => {

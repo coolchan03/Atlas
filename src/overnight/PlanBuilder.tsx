@@ -8,6 +8,7 @@ import { missingAll } from '../topics/prepare';
 import { useLongRuns } from '../longrun/store';
 import { useBookRuns } from '../book/bookRun';
 import { useProjectStore } from '../stores/projectStore';
+import { useChatStore } from '../stores/chatStore';
 import { PlanTextEditor } from './PlanTextEditor';
 import { startBookFromProject } from '../writing/projectActions';
 import { addItem, itemKey, limitText, moveItem, parseLimit, removeItem, replaceItem, type PlanItem } from './plan';
@@ -19,6 +20,17 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
   const pausedRuns = useLongRuns((s) => s.jobs).filter((j) => j.status === 'paused');
   const books = useBookRuns((s) => s.runs).filter((b) => b.status !== 'done');
   const projects = useProjectStore((s) => s.projects);
+  const conversations = useChatStore((s) => s.conversations);
+  const chats = conversations.filter((c) => !c.isPrivate && !c.isArchived).slice(0, 12);
+  const [promptName, setPromptName] = useState('');
+  const [promptTask, setPromptTask] = useState('');
+  const [chatId, setChatId] = useState('');
+  const [chatInstruction, setChatInstruction] = useState('');
+  const [socialName, setSocialName] = useState('');
+  const [socialBrief, setSocialBrief] = useState('');
+  const [socialPlatforms, setSocialPlatforms] = useState('');
+  const [socialWeeks, setSocialWeeks] = useState('4');
+  const [socialProjectId, setSocialProjectId] = useState('');
   const [language, setLanguage] = useState('');
   const [appName, setAppName] = useState('');
   const [appBrief, setAppBrief] = useState('');
@@ -40,6 +52,27 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
   const addCode = () => {
     if (codeTask.trim()) add({ kind: 'code', task: codeTask.trim() });
     setCodeTask('');
+  };
+  const addPrompt = () => {
+    if (!promptTask.trim()) return;
+    add({ kind: 'prompt', name: promptName.trim() || 'AI task', instructions: promptTask.trim() });
+    setPromptName(''); setPromptTask('');
+  };
+  const addChat = () => {
+    if (!chatId || !chatInstruction.trim()) return;
+    add({ kind: 'chat', conversationId: chatId, instruction: chatInstruction.trim() });
+    setChatId(''); setChatInstruction('');
+  };
+  const addSocial = () => {
+    if (!socialName.trim() || !socialBrief.trim()) return;
+    const weeks = Math.max(1, Math.min(12, Number(socialWeeks.replace(/\D/g, '')) || 4));
+    add({
+      kind: 'social', name: socialName.trim(), brief: socialBrief.trim(),
+      ...(socialPlatforms.trim() ? { platforms: socialPlatforms.trim() } : {}),
+      ...(weeks !== 4 ? { weeks } : {}),
+      ...(socialProjectId ? { project: socialProjectId } : {}),
+    });
+    setSocialName(''); setSocialBrief(''); setSocialPlatforms(''); setSocialWeeks('4');
   };
   const edit = (index: number, next: PlanItem) => onChange(replaceItem(items, index, next));
   // Tapping a project that is already in the plan, or holding it, starts a book from its chats and files and adds that book to the plan.
@@ -104,12 +137,41 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
         <Button title="Add: build this mini-app" variant="outline" onPress={addMiniApp} disabled={!appName.trim() || !appBrief.trim()} testID="overnight-miniapp-add" />
         <TextInput value={codeTask} onChangeText={setCodeTask} multiline placeholder="Coding task, e.g. add tests for the parser and fix what fails" placeholderTextColor={colors.textMuted} testID="overnight-code-task" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
         <Button title="Add: do this coding task" variant="outline" onPress={addCode} disabled={!codeTask.trim()} testID="overnight-code-add" />
+        <Text style={[styles.meta, { color: colors.textMuted, marginTop: SPACING.sm }]}>Any other AI task</Text>
+        <TextInput value={promptName} onChangeText={setPromptName} placeholder="Short name, e.g. Draft weekly newsletter" placeholderTextColor={colors.textMuted} testID="overnight-prompt-name" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        <TextInput value={promptTask} onChangeText={setPromptTask} multiline placeholder="What should the AI do? Add all details and limits." placeholderTextColor={colors.textMuted} testID="overnight-prompt-instructions" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        <Button title="Add: this AI task" variant="outline" onPress={addPrompt} disabled={!promptTask.trim()} testID="overnight-prompt-add" />
+        <Text style={[styles.meta, { color: colors.textMuted, marginTop: SPACING.sm }]}>Continue an existing chat</Text>
+        {chats.length === 0 && <Text style={[styles.meta, { color: colors.textMuted }]} testID="overnight-chat-none">No chats yet. Start a chat first, then pick it here.</Text>}
+        <View style={styles.row}>
+          {chats.map((c) => (
+            <Button key={c.id} title={c.title} size="small" variant={chatId === c.id ? 'primary' : 'outline'} onPress={() => setChatId(c.id)} testID={`overnight-chat-pick-${c.id}`} />
+          ))}
+        </View>
+        <TextInput value={chatInstruction} onChangeText={setChatInstruction} multiline placeholder="Follow-up instruction, e.g. Continue with the next section" placeholderTextColor={colors.textMuted} testID="overnight-chat-instruction" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        <Button title="Add: continue this chat" variant="outline" onPress={addChat} disabled={!chatId || !chatInstruction.trim()} testID="overnight-chat-add" />
+        <Text style={[styles.meta, { color: colors.textMuted, marginTop: SPACING.sm }]}>Social media schedule</Text>
+        <TextInput value={socialName} onChangeText={setSocialName} placeholder="Schedule name, e.g. April Instagram plan" placeholderTextColor={colors.textMuted} testID="overnight-social-name" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        <TextInput value={socialBrief} onChangeText={setSocialBrief} multiline placeholder="Business, audience and goal, e.g. promote my bakery's spring menu" placeholderTextColor={colors.textMuted} testID="overnight-social-brief" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        <TextInput value={socialPlatforms} onChangeText={setSocialPlatforms} placeholder="Platforms (optional), e.g. Instagram, Facebook, LinkedIn" placeholderTextColor={colors.textMuted} testID="overnight-social-platforms" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        <TextInput value={socialWeeks} onChangeText={(t) => setSocialWeeks(t.replace(/\D/g, '').slice(0, 2))} placeholder="Weeks (1 to 12)" placeholderTextColor={colors.textMuted} keyboardType="number-pad" testID="overnight-social-weeks" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        {projects.length > 0 && <>
+          <Text style={[styles.meta, { color: colors.textMuted }]}>Save schedule to (optional):</Text>
+          <View style={styles.row}>
+            <Button title="Chat" size="small" variant={!socialProjectId ? 'primary' : 'outline'} onPress={() => setSocialProjectId('')} testID="overnight-social-project-none" />
+            {projects.slice(0, 8).map((p) => (
+              <Button key={p.id} title={p.name} size="small" variant={socialProjectId === p.id ? 'primary' : 'outline'} onPress={() => setSocialProjectId(p.id)} testID={`overnight-social-project-${p.id}`} />
+            ))}
+          </View>
+        </>}
+        <Button title="Add: social media schedule" variant="outline" onPress={addSocial} disabled={!socialName.trim() || !socialBrief.trim()} testID="overnight-social-add" />
       </>}
     </View>
   );
 }
 
 /** The line that names a step in the plan. */
+// eslint-disable-next-line complexity -- one short description for each plan step kind.
 function describeItem(item: PlanItem): string {
   switch (item.kind) {
     case 'briefing': return `Today's briefing${item.notBefore ? ', not before '.concat(String(item.notBefore)) : ''}`;
@@ -120,6 +182,13 @@ function describeItem(item: PlanItem): string {
     case 'vacation': return `Trip words: ${item.language}`;
     case 'miniapp': return `Mini-app: ${item.name}`;
     case 'code': return `Coding: ${item.task.slice(0, 60)}`;
+    case 'prompt': return `AI task: ${item.name}`;
+    case 'chat': return `Continue chat: ${useChatStore.getState().conversations.find((c) => c.id === item.conversationId)?.title ?? 'a chat'}`;
+    case 'social': {
+      const projectName = item.project ? useProjectStore.getState().projects.find((p) => p.id === item.project)?.name ?? 'project' : '';
+      const projectSuffix = projectName ? ` (project: ${projectName})` : '';
+      return `Social media schedule: ${item.name}${projectSuffix}`;
+    }
     case 'compact': return 'Suggest chats to compact';
   }
 }
@@ -127,7 +196,7 @@ function describeItem(item: PlanItem): string {
 const styles = StyleSheet.create({
   stack: { gap: SPACING.xs },
   item: { gap: SPACING.xs, paddingVertical: SPACING.xs },
-  row: { flexDirection: 'row', gap: SPACING.xs },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
   text: { ...TYPOGRAPHY.bodySmall },
   meta: { ...TYPOGRAPHY.metaSmall },
   input: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, ...TYPOGRAPHY.bodySmall },

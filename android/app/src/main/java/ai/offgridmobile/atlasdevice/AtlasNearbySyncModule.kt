@@ -14,8 +14,10 @@ import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
@@ -40,6 +42,11 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
     private val keyAlias = "atlas_sync_peer_key_v1"
     private val maxPacketBytes = 48 * 1024 * 1024
     private val ioTimeoutMs = 120000
+    private val probeBody = "atlas-nearby-probe-v1"
+    private val probeReply = "atlas-nearby-probe-reply-v1"
+    private fun cleanName(value: String?): String =
+        (value ?: "").map { if (it.code < 32 || it.code == 127) ' ' else it }.joinToString("").replace(Regex("\\s+"), " ").trim().take(60)
+    private fun ownName(): String = cleanName(prefs.getString("device_name", null)).ifBlank { "Android device" }
     @Volatile private var server: ServerSocket? = null
     @Volatile private var pairingSecret: ByteArray? = null
     @Volatile private var pairingUntil: Long = 0
@@ -72,9 +79,14 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
         require(secret.size == 32) { "Invalid pairing key" }
         return SecretKeySpec(secret, "AES")
     }
-    private fun peerStore(peerId: String, host: String, port: Int, secret: ByteArray) {
+    private fun peerStore(peerId: String, host: String, port: Int, secret: ByteArray, sentName: String? = null) {
+        val old = try { peerRecord(peerId) } catch (_: Exception) { null }
+        val name = cleanName(sentName).ifBlank { if (old != null && old.has("name")) cleanName(old.optString("name")) else "" }
+        val alias = if (old != null && old.has("alias")) cleanName(old.optString("alias")) else ""
         val item = JSONObject().put("id", peerId).put("host", host)
             .put("port", port).put("secret", encode(secret))
+        if (name.isNotBlank()) item.put("name", name)
+        if (alias.isNotBlank()) item.put("alias", alias)
         prefs.edit().putString("peer_" + peerId, encrypt(masterKey(), item.toString())).apply()
     }
     private fun peerRecord(peerId: String): JSONObject {
@@ -104,7 +116,7 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
             (parts[0] == 192 && parts[1] == 168) || (parts[0] == 169 && parts[1] == 254)
     }
     private fun makeEnvelope(data: String, secret: ByteArray): ByteArray {
-        val request = JSONObject().put("version", 1).put("source", ownId)
+        val request = JSONObject().put("version", 1).put("source", ownId).put("name", ownName())
             .put("port", server?.localPort ?: 0)
             .put("issued", System.currentTimeMillis())
             .put("nonce", UUID.randomUUID().toString())
@@ -163,6 +175,16 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
                 secret = invite
                 decrypt(peerKey(secret), frame.getString("payload"))
             }
+            val peerPort = frame.optInt("port")
+            val remoteHost = it.inetAddress.hostAddress ?: ""
+            val frameName = cleanName(frame.optString("name"))
+            // A short authenticated probe lets a paired device find this one after its address changes. It never reaches the app.
+            if (body == probeBody) {
+                require(!inviting) { "Pairing requires confirmation" }
+                writeFrame(it, makeEnvelope(probeReply, secret))
+                if (peerPort in 1..65535) peerStore(source, remoteHost, peerPort, secret, frameName)
+                return@use
+            }
             val id = UUID.randomUUID().toString()
             val queue = ArrayBlockingQueue<String>(1)
             awaiting[id] = queue
@@ -171,6 +193,7 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
                 putString("peerId", source)
                 putString("payload", body)
                 putBoolean("newPair", inviting)
+                if (frameName.isNotBlank()) putString("peerName", frameName)
             }
             ctx.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
                 .emit("AtlasNearbyMessage", event)
@@ -179,14 +202,11 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
             } finally { awaiting.remove(id) }
             writeFrame(it, makeEnvelope(response, secret))
             if (inviting) {
-                val peerPort = frame.optInt("port")
                 require(peerPort in 1..65535) { "Invalid peer listening port" }
-                peerStore(source, it.inetAddress.hostAddress ?: "", peerPort, secret)
+                peerStore(source, remoteHost, peerPort, secret, frameName)
                 pairingSecret = null
-            } else {
-                val peerPort = frame.optInt("port")
-                if (peerPort in 1..65535) peerStore(source, it.inetAddress.hostAddress ?: "",
-                    peerPort, secret)
+            } else if (peerPort in 1..65535) {
+                peerStore(source, remoteHost, peerPort, secret, frameName)
             }
         }
     }
@@ -216,6 +236,7 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
             val port = ensureServer()
             val info = Arguments.createMap().apply {
                 putString("deviceId", ownId)
+                putString("name", ownName())
                 putInt("port", port)
                 putString("address", allIpv4().firstOrNull() ?: "")
             }
@@ -242,11 +263,12 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
                 .appendQueryParameter("id", ownId)
                 .appendQueryParameter("port", port.toString())
                 .apply { addresses.forEach { appendQueryParameter("ip", it) } }
-                .appendQueryParameter("key", encode(key)).build().toString()
+                .appendQueryParameter("key", encode(key))
+                .appendQueryParameter("name", ownName()).build().toString()
             promise.resolve(uri)
         } catch (error: Exception) { promise.reject("NEARBY_INVITE", error) }
     }
-    private fun exchange(host: String, port: Int, secret: ByteArray, body: String, expected: String): String {
+    private fun exchange(host: String, port: Int, secret: ByteArray, body: String, expected: String, onName: ((String) -> Unit)? = null): String {
         require(privateAddress(host) && port in 1..65535) { "Peer must be on a local network" }
         Socket().use { socket ->
             socket.connect(java.net.InetSocketAddress(host, port), 8000)
@@ -255,8 +277,61 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
             val response = readFrame(socket)
             checkFrame(response)
             require(response.getString("source") == expected) { "Wrong sync device replied" }
+            onName?.invoke(cleanName(response.optString("name")))
             return decrypt(peerKey(secret), response.getString("payload"))
         }
+    }
+    /** A tiny authenticated round trip: true only when the paired device at host answers with the shared secret. */
+    private fun probe(host: String, port: Int, secret: ByteArray, expected: String): Boolean {
+        if (!privateAddress(host) || port !in 1..65535) return false
+        return try {
+            Socket().use { socket ->
+                socket.connect(java.net.InetSocketAddress(host, port), 350)
+                socket.soTimeout = 600
+                writeFrame(socket, makeEnvelope(probeBody, secret))
+                val response = readFrame(socket)
+                checkFrame(response)
+                response.getString("source") == expected && decrypt(peerKey(secret), response.getString("payload")) == probeReply
+            }
+        } catch (_: Exception) { false }
+    }
+    /** Local /24 addresses to try when a saved peer address stops answering. */
+    private fun candidateHosts(staleHost: String): List<String> {
+        val out = LinkedHashSet<String>()
+        fun addSubnet(ip: String) {
+            val parts = ip.split(".")
+            if (parts.size == 4) for (n in 1..254) out.add(parts[0] + "." + parts[1] + "." + parts[2] + "." + n)
+        }
+        allIpv4().forEach(::addSubnet)
+        addSubnet(staleHost)
+        if (staleHost.startsWith("127.")) { out.add("127.0.0.1"); out.add("127.0.0.2"); out.add("127.0.0.3") }
+        out.remove(staleHost)
+        return out.toList()
+    }
+    private fun findPeer(peer: JSONObject, secret: ByteArray): String {
+        val expected = peer.getString("id")
+        val port = peer.getInt("port")
+        for (batch in candidateHosts(peer.getString("host")).chunked(24)) {
+            val hit = AtomicReference<String?>(null)
+            val latch = CountDownLatch(1)
+            val pool = Executors.newFixedThreadPool(batch.size)
+            try {
+                batch.forEach { host -> pool.execute {
+                    if (probe(host, port, secret, expected) && hit.compareAndSet(null, host)) latch.countDown()
+                } }
+                latch.await(900, TimeUnit.MILLISECONDS)
+                hit.get()?.let { return it }
+            } finally { pool.shutdownNow() }
+        }
+        return ""
+    }
+    private fun rediscover(peerId: String): Boolean {
+        val peer = peerRecord(peerId)
+        val secret = decode(peer.getString("secret"))
+        val found = findPeer(peer, secret)
+        if (found.isEmpty()) return false
+        peerStore(peerId, found, peer.getInt("port"), secret, peer.optString("name"))
+        return true
     }
     @ReactMethod fun pair(uriText: String, payload: String, promise: Promise) {
         workers.execute {
@@ -268,21 +343,23 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
                 require(addresses.isNotEmpty()) { "The invitation has no address for the other device" }
                 val port = uri.getQueryParameter("port")?.toIntOrNull() ?: 0
                 val secret = decode(uri.getQueryParameter("key") ?: "")
+                val invitedName = cleanName(uri.getQueryParameter("name"))
                 require(id != ownId && id.matches(Regex("[a-zA-Z0-9_-]{8,128}")))
                 // The inviting device stores this one's listening port from the request and refuses a pairing without one.
                 ensureServer()
                 var reached = ""
                 var result: String? = null
+                var responseName = ""
                 var lastError: Exception? = null
                 for (ip in addresses) {
                     try {
-                        result = exchange(ip, port, secret, payload, id)
+                        result = exchange(ip, port, secret, payload, id) { responseName = it }
                         reached = ip
                         break
                     } catch (error: Exception) { lastError = error }
                 }
                 val answer = result ?: throw (lastError ?: IllegalStateException("Could not reach the other device"))
-                peerStore(id, reached, port, secret)
+                peerStore(id, reached, port, secret, invitedName.ifBlank { responseName })
                 val value = Arguments.createMap().apply {
                     putString("peerId", id); putString("payload", answer); putString("transport", "wifi")
                 }
@@ -294,14 +371,50 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
         workers.execute {
             try {
                 val peer = peerRecord(peerId)
-                val text = exchange(peer.getString("host"), peer.getInt("port"),
-                    decode(peer.getString("secret")), payload, peerId)
+                val secret = decode(peer.getString("secret"))
+                val port = peer.getInt("port")
+                var host = peer.getString("host")
+                var sentName = peer.optString("name")
+                val onName: (String) -> Unit = { if (it.isNotBlank()) sentName = it }
+                val text = try {
+                    exchange(host, port, secret, payload, peerId, onName)
+                } catch (firstError: Exception) {
+                    // The paired device may have a new local address after reconnecting to Wi-Fi. Find it, save it, and retry once.
+                    val found = findPeer(peer, secret)
+                    if (found.isEmpty()) throw firstError
+                    host = found
+                    exchange(host, port, secret, payload, peerId, onName)
+                }
+                peerStore(peerId, host, port, secret, sentName)
                 val value = Arguments.createMap().apply {
                     putString("peerId", peerId); putString("payload", text); putString("transport", "wifi")
                 }
                 promise.resolve(value)
             } catch (error: Exception) { promise.reject("NEARBY_SYNC", error) }
         }
+    }
+    @ReactMethod fun rediscover(peerId: String, promise: Promise) {
+        workers.execute {
+            try { promise.resolve(rediscover(peerId)) }
+            catch (error: Exception) { promise.reject("NEARBY_REDISCOVER", error) }
+        }
+    }
+    @ReactMethod fun setDeviceName(name: String, promise: Promise) {
+        try {
+            val next = cleanName(name)
+            require(next.isNotBlank()) { "Enter a name for this device." }
+            prefs.edit().putString("device_name", next).apply()
+            promise.resolve(true)
+        } catch (error: Exception) { promise.reject("NEARBY_DEVICE_NAME", error) }
+    }
+    @ReactMethod fun renamePeer(peerId: String, alias: String, promise: Promise) {
+        try {
+            val peer = peerRecord(peerId)
+            val next = cleanName(alias)
+            if (next.isBlank()) peer.remove("alias") else peer.put("alias", next)
+            prefs.edit().putString("peer_" + peerId, encrypt(masterKey(), peer.toString())).apply()
+            promise.resolve(true)
+        } catch (error: Exception) { promise.reject("NEARBY_RENAME", error) }
     }
     @ReactMethod fun respond(requestId: String, payload: String, promise: Promise) {
         val queue = awaiting[requestId]
@@ -317,6 +430,10 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
                     list.pushMap(Arguments.createMap().apply {
                         putString("id", peer.getString("id"))
                         putString("address", peer.getString("host"))
+                        val peerName = cleanName(peer.optString("name"))
+                        val peerAlias = cleanName(peer.optString("alias"))
+                        if (peerName.isNotBlank()) putString("name", peerName)
+                        if (peerAlias.isNotBlank()) putString("alias", peerAlias)
                     })
                 } catch (_: Exception) { /* Ignore corrupted or previously revoked peers. */ }
             }

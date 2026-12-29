@@ -11,6 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { manuscriptFromChapters, manuscriptText, type BookBrief, type Manuscript } from './manuscript';
 import type { CriticFinding, CriticRunState } from './literaryCritic';
 import { evaluateChecklist } from './writingChecklist';
+import { stripThinkingRemnants } from './bookTextClean';
 
 export interface WriterEdit { findingId: string; paragraphId: string; newText: string }
 export interface WriterConflict { findingId: string; reason: string }
@@ -79,7 +80,7 @@ export function applyWriterRevision(input: {
       results.set(edit.findingId, { findingId: edit.findingId, status: 'unaddressed', detail: `The paragraph ${edit.paragraphId} does not exist.`, paragraphId: edit.paragraphId });
       continue;
     }
-    const nextText = String(edit.newText ?? '').trim();
+    const nextText = stripThinkingRemnants(String(edit.newText ?? '')).trim();
     if (!nextText) {
       results.set(edit.findingId, { findingId: edit.findingId, status: 'unaddressed', detail: 'The edit produced empty text, so it was not applied.', paragraphId: edit.paragraphId });
       continue;

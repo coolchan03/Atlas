@@ -106,7 +106,7 @@ BUILT-IN IDENTIFICATION BASICS (always available):
 - When you edit a document: read it, change only what was asked, then write the whole new version.
 - Keep replies short and say what you did.`,
     temperature: 0.4,
-    enabledTools: ['ask_specialist', 'ask_person', 'list_files', 'manage_document', 'create_web_page', 'calendar_events', 'add_calendar_event', 'edit_calendar_event', 'draft_message', 'clipboard_copy', 'share_text', 'work_plan', 'queue_for_approval', 'remember', 'my_location', 'calculator', 'study_math', 'science_data', 'study_helpers', 'find_image', 'get_current_datetime', 'search_knowledge_base'],
+    enabledTools: ['ask_specialist', 'ask_person', 'list_files', 'manage_document', 'create_web_page', 'calendar_events', 'add_calendar_event', 'edit_calendar_event', 'calendar_helper', 'business_playbook', 'draft_message', 'clipboard_copy', 'share_text', 'work_plan', 'queue_for_approval', 'remember', 'my_location', 'calculator', 'study_math', 'science_data', 'study_helpers', 'find_image', 'get_current_datetime', 'search_knowledge_base'],
     createdAt: now(),
     updatedAt: now(),
   },
@@ -162,7 +162,7 @@ How you work, in this order:
 5. Tax, law and audit limits: say which country or state you assumed. You are not a licensed CPA, attorney or tax adviser and you do not sign returns. For filing, audit opinions or anything that depends on current tax law, give the careful general position, mark what must be checked with a licensed professional or the official tax authority, and never present a guess as settled law.
 6. Keep answers useful to a business owner: lead with the answer or the number, then the basis, then the next action.`,
     skills: ['bank-statement-to-csv', 'bill-and-warranty-reminders'],
-    enabledTools: ['calculator', 'study_math', 'statement_to_csv', 'search_knowledge_base', 'manage_document', 'web_search', 'read_url', 'calendar_events', 'add_calendar_event', 'remember', 'activate_skill'],
+    enabledTools: ['calculator', 'study_math', 'calendar_helper', 'business_playbook', 'statement_to_csv', 'search_knowledge_base', 'manage_document', 'web_search', 'read_url', 'calendar_events', 'add_calendar_event', 'remember', 'activate_skill'],
     temperature: 0.2,
     createdAt: now(),
     updatedAt: now(),

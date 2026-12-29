@@ -21,6 +21,8 @@ import { CODING_TOOL_DEF } from '../../coding/codingToolSpec';
 import { GAME_SHEET_TOOL_SPECS } from '../../game/gameSheetTool'; import { STATEMENT_TOOL_SPECS } from '../../accounting/statementTool'; import { PDF_TOOL_SPECS } from '../pdf/pdfTool'; import { toolOfferedHere, SHELL_TOOL_SPECS } from './shellTool'; import { DATABASE_TOOL_SPECS } from '../../database/dbTool'; import { CRM_TOOL_SPECS } from '../../crm/crmTool'; import { DOCUMENT_EDIT_TOOL_SPECS } from '../../documents/documentEdit'; import { OFFICE_CREATE_TOOL_SPECS } from '../../documents/officeCreate'; import { PDF_EDIT_TOOL_SPECS } from '../../pdfEdit/pdfEditTool'; import { GIT_STEPS_TOOL_SPECS } from '../../coding/gitStepsTool'; import { REVERSE_API_TOOL_SPECS } from '../../coding/reverseApiTool'; import { MINI_APP_TOOL_SPECS } from '../../miniapp/miniApp'; import { YOUTUBE_TOOL_SPECS } from '../../youtube/fetchTranscript';
 import { AGENT_REACH_TOOL_SPECS } from '../../agentReach/agentReachSpec';
 import { BROWSER_CONTROL_TOOL_SPECS } from './browserControlSpecs';
+import { CALENDAR_TOOL_SPECS } from './calendarTools';
+import { BUSINESS_TOOL_SPECS } from './businessTools';
 import { registerToolIdProvider } from './toolIdRegistry';
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   ...RESUME_TOOL_SPECS, ...ATTACHMENT_TOOL_SPECS,
@@ -444,7 +446,10 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     id: 'browse_open', name: 'browse_open', displayName: 'Browse websites', icon: 'globe',
     description: "Open a web page in Atlantis's browser so you can read it and act on it: fill in a form, press a button, follow a link. The person sees the page and can log in to a site there themselves; you never see their password. Returns the page text and a numbered list of what you can use. Use it when the person asks you to do something on a website.",
     requiresNetwork: true, needsWebView: true,
-    parameters: { url: { type: 'string', description: 'The web address, e.g. https://example.com/form', required: true } },
+    parameters: {
+      url: { type: 'string', description: 'The web address, e.g. https://example.com/form', required: true },
+      newTab: { type: 'boolean', description: 'true to open the page in a new browser tab instead of the current tab' },
+    },
   },
   {
     id: 'browse_read', name: 'browse_read', displayName: 'Read the browser page', icon: 'file-text',
@@ -469,6 +474,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     },
   },
   ...BROWSER_CONTROL_TOOL_SPECS,
+  ...CALENDAR_TOOL_SPECS, ...BUSINESS_TOOL_SPECS,
   CODING_TOOL_DEF, ...EXTRA_TOOL_SPECS,
 ];
 

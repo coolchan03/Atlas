@@ -9,6 +9,7 @@ import { useThemedStyles } from '../theme/useThemedStyles';
 import { useJobAssistant } from './assistant/assistantStore';
 import { createAssistantStyles } from './assistantUi';
 import { buildBehavioralAnswer, type BehavioralAnswerResult } from './assistant/behavioral';
+import { refineApplicationAnswer } from './assistant/applicationAnswers';
 import { briefToAnswerResearch } from './assistant/applicationProfile';
 import type { Job } from './jobs';
 
@@ -51,7 +52,13 @@ export const JobBehavioralCard: React.FC<{ job: Job }> = ({ job }) => {
         fieldLimit: result.answers.fieldLimit, ...(result.selected[0] ? { experienceId: result.selected[0].experience.id } : {}),
       },
     });
-    setMessage('Saved to this job\'s application draft. It stays editable and nothing is sent.');
+    useJobAssistant.getState().saveAnswer({
+      question: question.trim(), label: 'Behavioral answer', fieldId: 'behavioral', kind: 'behavioral',
+      answer: fullText.trim(),
+      refinedAnswer: refineApplicationAnswer(fullText, { fieldLimit: result.answers.fieldLimit, kind: 'behavioral' }),
+      jobId: job.id, jobTitle: job.title, url: job.applicationUrl ?? job.link,
+    });
+    setMessage('Saved to this job\'s application draft and reusable answer bank. It stays editable and nothing is sent.');
   };
   const saveStory = () => {
     if (!useOnceExperience) return;

@@ -39,7 +39,9 @@ export function canonicalPairingLink(link: string): string {
     const key = uri.searchParams.get('key');
     if (!id || !port || !key || key.length !== KEY_LENGTH) return trimInvitationTail(link);
     const addresses = uri.searchParams.getAll('ip').filter(Boolean);
-    return `atlas://sync?id=${encodeURIComponent(id)}&ip=${addresses.map(encodeURIComponent).join('&ip=')}&port=${encodeURIComponent(port)}&key=${encodeURIComponent(key)}`;
+    const name = uri.searchParams.get('name')?.trim();
+    const nameField = name ? `&name=${encodeURIComponent(name)}` : '';
+    return `atlas://sync?id=${encodeURIComponent(id)}&ip=${addresses.map(encodeURIComponent).join('&ip=')}&port=${encodeURIComponent(port)}&key=${encodeURIComponent(key)}${nameField}`;
   } catch {
     return trimInvitationTail(link);
   }

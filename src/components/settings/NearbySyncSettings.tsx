@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { extractPairingLink, pairingCodeFor } from '../../services/nearbySync/pairingLink';
-import { Alert, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import qrcode from 'qrcode-generator';
-import { nearbyAvailable, nearbySync, qrScanAvailable, scanPairingCode } from '../../services/nearbySync';
-import type { NearbyStatus } from '../../services/nearbySync';
+import { nearbyAvailable, nearbySync, peerLabel, qrScanAvailable, scanPairingCode } from '../../services/nearbySync';
+import type { NearbyStatus, Peer } from '../../services/nearbySync';
 import { useTheme } from '../../theme';
 import { whatToTry } from '../../utils/whatToTry';
 import { EmptyState } from '../EmptyState';
-import { HUE, ON_COLOR } from '../../design/hues';
+import { HUE, ON_COLOR, scrim } from '../../design/hues';
 import { FONT_SIZE } from '../../constants';
 
 /** Scannable pairing invitation. Its short-lived key must never be logged. */
@@ -31,13 +31,127 @@ function AtlasPairingQr({ value }: { value: string }) {
     </Svg>
   );
 }
+const MODAL_SCRIM = scrim(0.45);
+
+type Colors = ReturnType<typeof useTheme>['colors'];
+
+function DeviceNameBox({ colors, value, saved, disabled, onChange, onSave }: {
+  colors: Colors; value: string; saved: string; disabled: boolean; onChange: (value: string) => void; onSave: () => void;
+}) {
+  const canSave = !disabled && !!value.trim() && value.trim() !== saved;
+  return (
+    <View style={styles.nameBox}>
+      <Text style={[styles.subtitle, { color: colors.text }]}>This device's name</Text>
+      <Text style={[styles.note, { color: colors.textSecondary }]}>The other paired device sees this name. Names are shown only to your paired devices.</Text>
+      <View style={styles.nameRow}>
+        <TextInput testID="nearby-device-name-input" value={value} onChangeText={onChange} maxLength={60}
+          placeholder="For example, Sam's phone" placeholderTextColor={colors.textMuted} editable={!disabled}
+          accessibilityLabel="This device's name" style={[styles.nameInput, { borderColor: colors.border, color: colors.text }]} />
+        <Pressable testID="nearby-device-name-save" disabled={!canSave} onPress={onSave}
+          style={[styles.smallButton, { backgroundColor: colors.primary }, !canSave && styles.disabledButton]}>
+          <Text style={[styles.buttonText, { color: colors.onPrimary ?? ON_COLOR }]}>Save name</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function RenameDialog({ peer, draft, disabled, onChange, onClose, onSave }: {
+  peer: Peer | null; draft: string; disabled: boolean; onChange: (value: string) => void; onClose: () => void; onSave: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Modal transparent visible={!!peer} animationType="fade" onRequestClose={onClose}>
+      <View style={styles.modalScrim}>
+        <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.subtitle, { color: colors.text }]}>Rename device</Text>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>Choose a name for {peer ? peerLabel(peer) : 'this device'}. Leave it empty to use the name the device sends.</Text>
+          <TextInput testID="nearby-rename-input" autoFocus value={draft} onChangeText={onChange} maxLength={60}
+            placeholder={peer?.name || 'Device name'} placeholderTextColor={colors.textMuted} accessibilityLabel="Device name"
+            style={[styles.input, { borderColor: colors.border, color: colors.text }]} />
+          <View style={styles.modalActions}>
+            <Pressable testID="nearby-rename-cancel" onPress={onClose}><Text style={{ color: colors.textSecondary }}>Cancel</Text></Pressable>
+            <Pressable testID="nearby-rename-save" disabled={disabled} onPress={onSave}><Text style={{ color: colors.primary }}>Save</Text></Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function PairingCheckPanel({ check, onAnswer }: { check: NonNullable<NearbyStatus['pairingCheck']>; onAnswer: (matches: boolean) => void }) {
+  const { colors } = useTheme();
+  return (
+    <View testID="nearby-pairing-check" style={[styles.qrWrapper, { borderColor: colors.primary }]}>
+      <Text style={[styles.subtitle, { color: colors.text }]}>{check.peerName ? `${check.peerName} wants to pair` : 'Another device wants to pair'}</Text>
+      <Text testID="nearby-pairing-check-code" style={[styles.subtitle, { color: colors.primary }]}>{`Code: ${check.code}`}</Text>
+      <Text style={[styles.note, { color: colors.textSecondary }]}>Confirm only if the other phone shows this same code.</Text>
+      <Pressable testID="nearby-pairing-confirm" style={[styles.button, { backgroundColor: colors.primary }]} onPress={() => onAnswer(true)}>
+        <Text style={[styles.buttonText, { color: colors.onPrimary ?? ON_COLOR }]}>Codes match</Text>
+      </Pressable>
+      <Pressable testID="nearby-pairing-cancel" onPress={() => onAnswer(false)}><Text style={{ color: colors.primary }}>Cancel</Text></Pressable>
+    </View>
+  );
+}
+
+function ScanButton({ disabled, onPress }: { disabled: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable testID="nearby-scan-button" style={[styles.button, { backgroundColor: colors.primary }]} disabled={disabled} onPress={onPress}>
+      <Text style={[styles.buttonText, { color: colors.onPrimary ?? ON_COLOR }]}>Scan the other device's code</Text>
+    </Pressable>
+  );
+}
+
+function InvitationCard({ invitation, onHide }: { invitation: string; onHide: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.qrWrapper}>
+      <Text testID="nearby-pairing-code" accessibilityLabel={`Pairing code ${pairingCodeFor(invitation)}`}>{`Code: ${pairingCodeFor(invitation)}`}</Text>
+      <AtlasPairingQr value={invitation} />
+      <Text style={[styles.note, { color: colors.textSecondary }]}>On the other device, tap Scan the other device's code, or paste the link. Valid for 10 minutes.</Text>
+      <Pressable testID="nearby-share-link" onPress={() => { void Share.share({ message: invitation, title: 'Atlantis pairing link' }).catch(e => Alert.alert('Could not share link', whatToTry(e))); }}>
+        <Text style={{ color: colors.primary }}>Share link to the other device</Text>
+      </Pressable>
+      <Pressable onPress={onHide}><Text style={{ color: colors.primary }}>Hide QR code</Text></Pressable>
+    </View>
+  );
+}
+
+function PeerRow({ peer, colors, working, onRename, onSync, onForget }: {
+  peer: Peer; colors: Colors; working: boolean; onRename: (peer: Peer) => void; onSync: (id: string) => void; onForget: (id: string) => void;
+}) {
+  const label = peerLabel(peer);
+  return (
+    <View style={styles.peerRow}>
+      <View style={styles.peerInfo}>
+        <Text style={{ color: colors.text }} testID={`peer-name-${peer.id}`}>{label}</Text>
+        <Text style={[styles.note, { color: colors.textMuted }]}>{peer.address}</Text>
+      </View>
+      <Pressable testID={`rename-${peer.id}`} disabled={working} onPress={() => onRename(peer)} accessibilityLabel={`Rename ${label}`}>
+        <Text style={{ color: colors.primary }}>Rename</Text>
+      </Pressable>
+      <Pressable testID={`sync-${peer.id}`} disabled={working} onPress={() => onSync(peer.id)}>
+        <Text style={{ color: colors.primary }}>Sync</Text>
+      </Pressable>
+      <Pressable testID={`unpair-${peer.id}`} onPress={() => onForget(peer.id)}>
+        <Text style={{ color: colors.textMuted }}>Unpair</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export function NearbySyncSettings() {
   const { colors } = useTheme();
   const [status, setStatus] = useState<NearbyStatus>(nearbySync.getStatus());
   const [invitation, setInvitation] = useState('');
   const [paste, setPaste] = useState('');
+  const [deviceNameDraft, setDeviceNameDraft] = useState(nearbySync.getStatus().deviceName ?? '');
+  const [renamePeer, setRenamePeer] = useState<Peer | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   const [working, setWorking] = useState(false);
   useEffect(() => nearbySync.subscribe(setStatus), []);
+  useEffect(() => { setDeviceNameDraft(status.deviceName ?? ''); }, [status.deviceName]);
   const onEnable = async (next: boolean) => {
     setWorking(true);
     try {
@@ -79,6 +193,21 @@ export function NearbySyncSettings() {
       if (link) await onPair(link);
     } catch (e) { Alert.alert('Could not scan', String(e instanceof Error ? e.message : e)); }
   };
+  const saveDeviceName = async () => {
+    if (!deviceNameDraft.trim()) { Alert.alert('Device name', 'Enter a name for this device.'); return; }
+    setWorking(true);
+    try { await nearbySync.setDeviceName(deviceNameDraft); }
+    catch (e) { Alert.alert('Could not save the device name', whatToTry(e)); }
+    finally { setWorking(false); }
+  };
+  const openRename = (peer: Peer) => { setRenamePeer(peer); setRenameDraft(peer.alias ?? peer.name ?? ''); };
+  const saveRename = async () => {
+    if (!renamePeer) return;
+    setWorking(true);
+    try { await nearbySync.renamePeer(renamePeer.id, renameDraft); setRenamePeer(null); }
+    catch (e) { Alert.alert('Could not rename the device', whatToTry(e)); }
+    finally { setWorking(false); }
+  };
   const manualSync = async (peer: string) => {
     setWorking(true);
     try { await nearbySync.syncPeer(peer); Alert.alert('Synced', 'Changes were exchanged securely.'); }
@@ -106,6 +235,8 @@ export function NearbySyncSettings() {
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           Both devices must have Atlas open and share Wi-Fi or a hotspot. Locked chats and projects transfer only when available as PIN-sealed data. Temporary private chats and lock PINs never transfer. Credential sharing is optional; downloaded models and voices stay device-specific.
         </Text>
+        <DeviceNameBox colors={colors} value={deviceNameDraft} saved={status.deviceName ?? ''} disabled={working}
+          onChange={setDeviceNameDraft} onSave={() => { void saveDeviceName(); }} />
         <View style={styles.header}>
           <View style={styles.titleGroup}>
             <Text style={[styles.subtitle, { color: colors.text }]}>Share API credentials</Text>
@@ -114,32 +245,12 @@ export function NearbySyncSettings() {
           <Switch testID="nearby-secrets-toggle" disabled={working} value={status.shareSecrets}
             onValueChange={(enabled) => { void nearbySync.setShareSecrets(enabled).catch(e => Alert.alert('Could not change credential sharing', whatToTry(e))); }} />
         </View>
-        {status.pairingCheck && <View testID="nearby-pairing-check" style={[styles.qrWrapper, { borderColor: colors.primary }]}>
-          <Text style={[styles.subtitle, { color: colors.text }]}>Another device wants to pair</Text>
-          <Text testID="nearby-pairing-check-code" style={[styles.subtitle, { color: colors.primary }]}>{`Code: ${status.pairingCheck.code}`}</Text>
-          <Text style={[styles.note, { color: colors.textSecondary }]}>Confirm only if the other phone shows this same code.</Text>
-          <Pressable testID="nearby-pairing-confirm" style={[styles.button, { backgroundColor: colors.primary }]} onPress={() => nearbySync.answerPairing(true)}>
-            <Text style={[styles.buttonText, { color: colors.onPrimary ?? ON_COLOR }]}>Codes match</Text>
-          </Pressable>
-          <Pressable testID="nearby-pairing-cancel" onPress={() => nearbySync.answerPairing(false)}><Text style={{ color: colors.primary }}>Cancel</Text></Pressable>
-        </View>}
+        {status.pairingCheck && <PairingCheckPanel check={status.pairingCheck} onAnswer={(matches) => nearbySync.answerPairing(matches)} />}
         <Pressable testID="nearby-pair-button" style={[styles.button, { backgroundColor: colors.primary }]} disabled={working} onPress={onInvite}>
           <Text style={[styles.buttonText, { color: colors.onPrimary ?? ON_COLOR }]}>Show pairing QR code</Text>
         </Pressable>
-        {invitation ? <View style={styles.qrWrapper}>
-          <Text testID="nearby-pairing-code" accessibilityLabel={`Pairing code ${pairingCodeFor(invitation)}`}>{`Code: ${pairingCodeFor(invitation)}`}</Text>
-          <AtlasPairingQr value={invitation} />
-          <Text style={[styles.note, { color: colors.textSecondary }]}>On the other device, tap Scan the other device's code, or paste the link. Valid for 10 minutes.</Text>
-          <Pressable testID="nearby-share-link" onPress={() => { void Share.share({ message: invitation, title: 'Atlantis pairing link' }).catch(e => Alert.alert('Could not share link', whatToTry(e))); }}>
-            <Text style={{ color: colors.primary }}>Share link to the other device</Text>
-          </Pressable>
-          <Pressable onPress={() => setInvitation('')}><Text style={{ color: colors.primary }}>Hide QR code</Text></Pressable>
-        </View> : null}
-        {qrScanAvailable && (
-          <Pressable testID="nearby-scan-button" style={[styles.button, { backgroundColor: colors.primary }]} disabled={working} onPress={onScan}>
-            <Text style={[styles.buttonText, { color: colors.onPrimary ?? ON_COLOR }]}>Scan the other device's code</Text>
-          </Pressable>
-        )}
+        {invitation ? <InvitationCard invitation={invitation} onHide={() => setInvitation('')} /> : null}
+        {qrScanAvailable && <ScanButton disabled={working} onPress={() => { void onScan(); }} />}
         <TextInput testID="nearby-pair-link" value={paste} onChangeText={setPaste}
           secureTextEntry autoCapitalize="none" autoCorrect={false}
           placeholder="Or paste an Atlantis pairing link" placeholderTextColor={colors.textMuted}
@@ -150,18 +261,8 @@ export function NearbySyncSettings() {
         </Pressable>
         <Text style={[styles.subtitle, { color: colors.text }]}>Trusted devices</Text>
         {status.peers.length === 0 && <EmptyState icon="smartphone" title="No devices paired yet" body="Tap Pair a phone below, then enter the code on the other phone to sync chats and settings." />}
-        {status.peers.map(peer => <View key={peer.id} style={styles.peerRow}>
-          <View style={styles.peerInfo}>
-            <Text style={{ color: colors.text }}>Device {peer.id.slice(0, 8)}</Text>
-            <Text style={[styles.note, { color: colors.textMuted }]}>{peer.address}</Text>
-          </View>
-          <Pressable testID={`sync-${  peer.id}`} disabled={working} onPress={() => manualSync(peer.id)}>
-            <Text style={{ color: colors.primary }}>Sync</Text>
-          </Pressable>
-          <Pressable testID={`unpair-${  peer.id}`} onPress={() => forget(peer.id)}>
-            <Text style={{ color: colors.textMuted }}>Unpair</Text>
-          </Pressable>
-        </View>)}
+        {status.peers.map(peer => <PeerRow key={peer.id} peer={peer} colors={colors} working={working}
+          onRename={openRename} onSync={(id) => { void manualSync(id); }} onForget={forget} />)}
         {status.lastSync && <Text style={[styles.note, { color: colors.textSecondary }]}>Last sync: {new Date(status.lastSync).toLocaleString()}</Text>}
         {status.lastRemoved && <Text testID="sync-removed" style={[styles.note, { color: colors.textSecondary }]}>{status.lastRemoved}</Text>}
         {status.transfer && (
@@ -173,6 +274,8 @@ export function NearbySyncSettings() {
         {status.syncing && <Text style={[styles.note, { color: colors.textSecondary }]}>Synchronizing…</Text>}
         {status.lastError && <Text style={[styles.note, { color: colors.textSecondary }]}>Last issue: {status.lastError}</Text>}
       </>}
+      <RenameDialog peer={renamePeer} draft={renameDraft} disabled={working} onChange={setRenameDraft}
+        onClose={() => setRenamePeer(null)} onSave={() => { void saveRename(); }} />
     </View>
   );
 }
@@ -188,6 +291,14 @@ const styles = StyleSheet.create({
   buttonText: { color: ON_COLOR, fontWeight: '400' },
   input: { borderWidth: 1, borderRadius: 8, padding: 10 },
   qrWrapper: { alignItems: 'center', gap: 8, padding: 10 },
-  peerRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 5 },
-  peerInfo: { flex: 1 },
+  peerRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14, paddingVertical: 5 },
+  peerInfo: { flex: 1, minWidth: 120 },
+  nameBox: { gap: 6 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nameInput: { flex: 1, borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 44 },
+  smallButton: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+  disabledButton: { opacity: 0.5 },
+  modalScrim: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: MODAL_SCRIM },
+  modalCard: { borderWidth: 1, borderRadius: 12, padding: 16, gap: 10, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 20, paddingTop: 4 },
 });

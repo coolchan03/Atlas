@@ -41,7 +41,7 @@ export const PROJECT_KIND_TOOLS: Record<string, string[]> = {
   general: [],
   school: [...STUDY_TOOL_IDS, 'source_updates', 'add_source'],
   work: ['source_updates', 'add_source', 'case_status'],
-  business: ['practice_clients', 'sales_outreach', 'find_leads'],
+  business: ['practice_clients', 'sales_outreach', 'find_leads', 'calendar_helper', 'business_playbook'],
   // Statement conversion is the core of a bookkeeping project; it reads only the chat's own attachments.
   accounting: ['statement_to_csv'],
   // The Coder agent brings its own core tools (coding/codingChat.ts), so the kind adds none.
@@ -64,7 +64,7 @@ export const PROJECT_DEFAULT_TOOL_IDS = ['manage_document', 'list_files', 'remem
 export const AGENT_MODE_TOOL_IDS: string[] = [
   'screen_look', 'screen_launch', 'screen_focus', 'screen_window', 'screen_wait', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag', 'screen_clipboard', 'email',
   'run_shell', 'query_database', 'git_pull_request', 'open_in_vscode', 'clipboard_copy', 'share_text',
-  'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_autofill', 'check_page',
+  'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_tabs', 'browse_autofill', 'check_page',
   'run_code', 'run_checks', 'build_mini_app', 'create_web_page', 'coding_task', 'queue_for_approval',
   'calendar_events', 'add_calendar_event', 'edit_calendar_event', 'draft_message', 'ask_person',
   'manage_document', 'list_files', 'search_code', 'debug_code',
@@ -72,6 +72,7 @@ export const AGENT_MODE_TOOL_IDS: string[] = [
   'open_widget', 'web_search', 'agent_reach', 'read_url', 'deep_research', 'goal', 'get_current_datetime',
   'schedule_task', 'write_book', 'start_long_run', 'search_chats', 'read_tool_output', 'save_link', 'find_leads',
   'list_checkpoints', 'checkpoint_diff', 'restore_checkpoint', 'export_trajectory', 'improve_skill', 'x_search', 'ssh_hosts', 'ssh_exec', 'ssh_transfer',
+  'calendar_helper', 'business_playbook',
 ];
 
 /**
@@ -81,6 +82,7 @@ export const AGENT_MODE_TOOL_IDS: string[] = [
 export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
   { id: 'facts', label: 'Check facts and the web', hint: 'Search the web, Agent Reach and X, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'agent_reach', 'x_search', 'read_url', 'deep_research', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
   { id: 'calendar', label: 'Calendar', hint: 'Read, add and edit your calendar events (add and edit ask first)', tools: ['calendar_events', 'add_calendar_event', 'edit_calendar_event'] },
+  { id: 'business', label: 'Business and marketing', hint: 'Perpetual calendar with global holidays, social-media posting playbooks and content calendars, community searches, and business checklists for bookkeeping, taxes, procurement, finance, management and planning', tools: ['calendar_helper', 'business_playbook'] },
   { id: 'files', label: 'Files', hint: 'List and work with files, spreadsheets and chat attachments; building pages need no approval, editing documents and opening files ask first', tools: ['list_files', 'manage_document', 'build_mini_app', 'youtube_transcript', 'create_web_page', 'statement_to_csv', 'export_trajectory'] },
   { id: 'checkpoints', label: 'File checkpoints', hint: 'See saved copies of files before Atlas changed them, compare a file with a saved copy, and put a file back (restoring asks first)', tools: ['list_checkpoints', 'checkpoint_diff', 'restore_checkpoint'] },
   { id: 'roles', label: 'Roles', hint: 'Start a role that works through a task list under time, step and spending limits, and waits when it needs you', tools: ['start_role', 'role_status', 'answer_role', 'stop_role'] },
@@ -95,7 +97,7 @@ export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools
   { id: 'people', label: 'People to keep in touch with', hint: 'A private list of people: who they are, what was said, what to do next, and who is due for a check-in. Stays on this device', tools: ['people_crm'] },
   { id: 'games', label: 'Games', hint: 'A character sheet for text adventures and tabletop games: hit points, items and allies kept outside the chat', tools: ['game_sheet'] },
   { id: 'memory', label: 'Memory', hint: 'Remember things about you', tools: ['remember'] },
-  { id: 'agent', label: 'Browse, GitHub and drafts', hint: agentGroupHint(), tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_autofill', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
+  { id: 'agent', label: 'Browse, GitHub and drafts', hint: agentGroupHint(), tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_resume', 'browse_key', 'browse_tabs', 'browse_autofill', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
   { id: 'phone', label: typeof globalThis !== 'undefined' && (globalThis as { atlasHost?: unknown }).atlasHost ? 'This PC' : 'Phone', hint: 'Location, places on your offline maps, battery and storage, asking the person a question, copying and sharing text, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'ask_person', 'draft_message', 'schedule_task', 'make_helper', 'clipboard_copy', 'share_text'] },
   ...EXTRA_TOOL_GROUPS,
 ];

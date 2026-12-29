@@ -55,7 +55,7 @@ export const PlanSection: React.FC<PlanSectionProps> = ({ plan, askFields, field
       {askFields.map((field) => (
         <View key={field.id}>
           <Text style={styles.label}>{field.label}</Text>
-          <TextInput value={fieldAnswers[field.id] ?? ''} onChangeText={(value) => onFieldAnswer(field.id, value)} multiline={field.kind === 'behavioral'}
+          <TextInput value={fieldAnswers[field.id] ?? field.value ?? ''} onChangeText={(value) => onFieldAnswer(field.id, value)} multiline={field.kind === 'behavioral'}
             style={field.kind === 'behavioral' ? [styles.input, styles.multi] : styles.input}
             placeholder={field.question ?? field.reason ?? 'Type the confirmed answer'} testID={`job-app-field-${field.id}`} />
         </View>
@@ -147,7 +147,7 @@ export const AutomaticSection: React.FC<AutomaticSectionProps> = (p) => {
       </View>
       <Text style={styles.hint} testID="job-app-auth-status">{status}</Text>
       <Button title="Run authorized automatic submission" size="small" onPress={p.onSend} disabled={p.busy || !p.ready || !p.adapterAvailable} testID="job-app-send-auto" />
-      {p.adapterAvailable ? null : <Text style={styles.hint} testID="job-app-no-adapter">No automatic site adapter is configured in this build. Nothing will be sent automatically.</Text>}
+      {p.adapterAvailable ? null : <Text style={styles.hint} testID="job-app-no-adapter">No automatic site adapter is configured in this build. Nothing will be sent automatically by this button. Use Auto-fill in browser above: it presses Submit only with active standing authorization and every check passed.</Text>}
     </View>
   );
 };

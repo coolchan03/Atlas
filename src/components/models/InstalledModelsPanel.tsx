@@ -31,7 +31,22 @@ function withoutKey<T>(record: Record<string, T>, key: string): Record<string, T
   return next;
 }
 
-export const InstalledModelsPanel: React.FC = () => {
+export interface InstalledModelsPanelProps {
+  /** Replace the default delete flow (for example with My Models' verified deletion). */
+  onDeleteModel?: (model: DownloadedModel) => void;
+  /** Extra per-model controls shown under the shared row (nickname, storage move, attachments). */
+  renderModelExtras?: (model: DownloadedModel) => React.ReactNode;
+  /** Friendly names keyed by model id. */
+  nicknames?: Record<string, string>;
+  /** Heading for the installed list. */
+  heading?: string;
+  /** Optional line under the heading. */
+  subtitle?: string;
+}
+
+export const InstalledModelsPanel: React.FC<InstalledModelsPanelProps> = ({
+  onDeleteModel, renderModelExtras, nicknames, heading, subtitle,
+}) => {
   const { colors, shape } = useTheme();
   const styles = useThemedStyles(createStyles);
   const navigation = useNavigation<any>();
@@ -58,11 +73,14 @@ export const InstalledModelsPanel: React.FC = () => {
     finally { setBusyId(null); refresh(); }
   };
   const changeTier = (id: string, tier: ModelTier | null) => { void run(`${id}-tier`, () => setOverride(id, tier)); };
-  const askDelete = (model: DownloadedModel) => confirmDeleteInstalledTextModel({
-    model, activeId,
-    onDeleted: () => { setRowErrors((prev) => withoutKey(prev, model.id)); refresh(); },
-    onError: (message) => { setRowErrors((prev) => ({ ...prev, [model.id]: message })); setLoadError(message); },
-  });
+  const askDelete = (model: DownloadedModel) => {
+    if (onDeleteModel) { onDeleteModel(model); return; }
+    confirmDeleteInstalledTextModel({
+      model, activeId,
+      onDeleted: () => { setRowErrors((prev) => withoutKey(prev, model.id)); refresh(); },
+      onError: (message) => { setRowErrors((prev) => ({ ...prev, [model.id]: message })); setLoadError(message); },
+    });
+  };
 
   const ctx = { activeId, loadedId, loading: busy };
   const speed = speedLine(activeModelService.getPerformanceStats?.() ?? null);
@@ -95,23 +113,27 @@ export const InstalledModelsPanel: React.FC = () => {
           <Text style={[styles.meta, { color: colors.textSecondary }]}>Try unloading other models, a smaller model, or the test screen below.</Text>
         </View>
       ) : null}
-      <Text style={[styles.heading, { color: colors.textSecondary }]} accessibilityRole="header">Installed text models ({models.length})</Text>
-      {!models.length && <Text style={[styles.meta, { color: colors.textMuted }]} testID="model-none">No models yet. Download one on the Discover tab, or import a file from Files, storage and import.</Text>}
+      <Text style={[styles.heading, { color: colors.textSecondary }]} accessibilityRole="header">{heading ?? `Installed text models (${models.length})`}</Text>
+      {!!subtitle && <Text style={[styles.meta, { color: colors.textMuted }]} testID="installed-models-subtitle">{subtitle}</Text>}
+      {!models.length && <Text style={[styles.meta, { color: colors.textMuted }]} testID="model-none">No models yet. Download one on the Discover tab, or import a file from Installed.</Text>}
       {sortModels(models, ctx).map((m) => (
-        <ModelManagerRow
-          key={m.id}
-          model={m}
-          state={busyId === m.id ? 'loading' : modelState(m.id, ctx)}
-          chosenTier={overrides[m.id] ?? null}
-          busy={busy}
-          error={rowErrors[m.id] ?? null}
-          onLoad={() => { void run(m.id, async () => { activeModelService.selectTextModel(m.id); await activeModelService.loadTextModel(m.id); }); }}
-          onUnload={() => { void run(m.id, () => activeModelService.unloadTextModel(true)); }}
-          onUse={() => { void run(m.id, async () => { activeModelService.selectTextModel(m.id); }); }}
-          onTest={() => navigation.navigate('ModelTest', { modelId: m.id })}
-          onDelete={() => askDelete(m)}
-          onTierChange={(tier) => changeTier(m.id, tier)}
-        />
+        <View key={m.id} style={styles.rowGroup}>
+          <ModelManagerRow
+            model={m}
+            displayName={nicknames?.[m.id]}
+            state={busyId === m.id ? 'loading' : modelState(m.id, ctx)}
+            chosenTier={overrides[m.id] ?? null}
+            busy={busy}
+            error={rowErrors[m.id] ?? null}
+            onLoad={() => { void run(m.id, async () => { activeModelService.selectTextModel(m.id); await activeModelService.loadTextModel(m.id); }); }}
+            onUnload={() => { void run(m.id, () => activeModelService.unloadTextModel(true)); }}
+            onUse={() => { void run(m.id, async () => { activeModelService.selectTextModel(m.id); }); }}
+            onTest={() => navigation.navigate('ModelTest', { modelId: m.id })}
+            onDelete={() => askDelete(m)}
+            onTierChange={(tier) => changeTier(m.id, tier)}
+          />
+          {renderModelExtras?.(m)}
+        </View>
       ))}
       {busy && busyId !== 'all' ? <ActivityIndicator color={colors.primary} accessibilityLabel="Working on the model list" /> : null}
     </View>
@@ -120,6 +142,7 @@ export const InstalledModelsPanel: React.FC = () => {
 
 const createStyles = (colors: ThemeColors) => ({
   panel: { gap: SPACING.sm },
+  rowGroup: { gap: SPACING.xs },
   card: { borderWidth: 1, padding: SPACING.md, gap: SPACING.xs },
   label: { ...TYPOGRAPHY.label, color: colors.text },
   meta: { ...TYPOGRAPHY.meta, color: colors.textSecondary },

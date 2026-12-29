@@ -304,7 +304,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   modelLoadingMode: 'balanced',
   cacheType: 'q4_0' as CacheType,
   showGenerationDetails: false,
-  enabledTools: ['web_search', 'read_url'],
+  enabledTools: ['web_search', 'read_url', 'calendar_helper', 'business_playbook'],
   thinkingEnabled: false,
   workThroughSteps: false,
   sendWhileBusy: 'queue',
@@ -330,10 +330,20 @@ function migrateEnabledTools(merged: any): void {
   }
   // One-time repair for installs that ran the older migration, which turned web search and reading links off.
   const s = merged.settings;
-  if (s.webToolsRestored) return;
-  const tools: string[] = Array.isArray(s.enabledTools) ? s.enabledTools : [];
-  const restored = ['web_search', 'read_url'].filter((t) => !tools.includes(t));
-  merged.settings = { ...s, enabledTools: [...tools, ...restored], webToolsRestored: true };
+  let tools: string[] = Array.isArray(s.enabledTools) ? s.enabledTools : [];
+  let next = s;
+  if (!s.webToolsRestored) {
+    const restored = ['web_search', 'read_url'].filter((t) => !tools.includes(t));
+    tools = [...tools, ...restored];
+    next = { ...next, webToolsRestored: true };
+  }
+  // One-time addition of the read-only calendar and business helpers for installs that saved an older tool list.
+  if (!s.businessToolsAdded) {
+    const restored = ['calendar_helper', 'business_playbook'].filter((t) => !tools.includes(t));
+    tools = [...tools, ...restored];
+    next = { ...next, businessToolsAdded: true };
+  }
+  merged.settings = { ...next, enabledTools: tools };
 }
 
 // The removed MCP context auto-boost pinned context to 32768 (and maxTokens to 8192 /

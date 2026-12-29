@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the sync service keeps its snapshot, merge/apply, pairing and peer recovery flow in one place so event ordering stays clear. */
 import { logIgnored } from '../../utils/logIgnored';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
@@ -24,8 +25,11 @@ import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, r
 import { useRecordings } from '../../atlasRecorder/store';
 import { pairingCodeFor } from './pairingLink';
 import { nearbyAvailable, nearbyEventListener, nearbyTransport } from './transport';
+import { cleanDeviceName, peerLabel, type SyncPeer } from './peerName';
 import { BUSY_REFUSAL, collisionRetryDelay, isBusyRefusal, pollInterval } from './timing';
 export { nearbyAvailable } from './transport';
+export { peerLabel } from './peerName';
+export type { SyncPeer as Peer } from './peerName';
 
 /** How long the inviting phone waits for the person to confirm the code. The native side gives up after about 105 seconds. */
 // The inviting phone's native side waits 105 s for this phone's answer (AtlasNearbySyncModule). The code check and the wait for a
@@ -35,14 +39,17 @@ const PAIRING_WAIT_MS = 45 * 1000; // joining a pairing waits this long for a ru
 const PREF = 'atlas-sync-enabled-v1';
 const SHARE_SECRETS_PREF = 'atlas-sync-share-credentials-v1';
 const DELETED_PREF = 'atlas-sync-deletions-v1';
+const DEVICE_NAME_PREF = 'atlas-sync-device-name-v1';
+const PEER_NAMES_PREF = 'atlas-sync-peer-names-v1';
 /** How long after the last local change the paired phones are synced. */
 const PUSH_DELAY_MS = 5000;
-type Peer = { id: string; address: string };
 export interface NearbyStatus {
   enabled: boolean;
   shareSecrets: boolean;
   deviceId: string;
-  peers: Peer[];
+  /** This device's friendly name, shown on the other paired device. */
+  deviceName: string;
+  peers: SyncPeer[];
   lastSync?: string;
   /** Items the other phone deleted that were moved to Recently deleted on this phone. */
   lastRemoved?: string;
@@ -51,12 +58,14 @@ export interface NearbyStatus {
   /** A big document moving between the phones; `receiving` is the phone getting it, which does not know how many follow. */
   transfer?: { label: string; doc: number; docs: number; percent: number; receiving?: boolean };
   /** Another phone scanned this phone's invitation and is waiting. Both phones show the same code; the person confirms it here. */
-  pairingCheck?: { code: string };
+  pairingCheck?: { code: string; peerName?: string };
 }
-type Incoming = { requestId: string; peerId: string; payload: string; newPair: boolean };
+type Incoming = { requestId: string; peerId: string; payload: string; newPair: boolean; peerName?: string };
 const native = nearbyTransport;
 class NearbySyncService {
   private deviceId = '';
+  private deviceName = '';
+  private peerNames: Record<string, string> = {};
   private enabled = false;
   private shareSecrets = false;
   private active = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
@@ -74,7 +83,7 @@ class NearbySyncService {
   private listeners = new Set<(s: NearbyStatus) => void>();
   private inviteLink: string | null = null;
   private pairingAnswer: ((ok: boolean) => void) | null = null;
-  private status: NearbyStatus = { enabled: false, shareSecrets: false, deviceId: '', peers: [], syncing: false };
+  private status: NearbyStatus = { enabled: false, shareSecrets: false, deviceId: '', deviceName: '', peers: [], syncing: false };
   getStatus() { return this.status; }
   subscribe(fn: (s: NearbyStatus) => void) { this.listeners.add(fn); fn(this.status); return () => { this.listeners.delete(fn); }; }
   private publish(patch: Partial<NearbyStatus>) {
@@ -246,7 +255,12 @@ class NearbySyncService {
     if (files.length) await restoreProjectFiles(files, [...allowed], true);
     // Re-read local state after file IO; users may edit while an offline transfer runs.
     const combined = combineTombstones(this.deleted, incomingDeleted);
-    const mergeOrigin = { localDevice: 'This device', remoteDevice: 'Other device', at: Date.now() };
+    const remotePeer = this.status.peers.find((p) => p.id === expectedPeerId);
+    const mergeOrigin = {
+      localDevice: this.deviceName || 'This device',
+      remoteDevice: remotePeer ? peerLabel(remotePeer) : 'Other device',
+      at: Date.now(),
+    };
     const nextProjects = mergeProjects(
       applyTombstones(dropSuperseded(useProjectStore.getState().projects, incomingResolved.projects), combined.projects),
       applyTombstones(remote.projects, combined.projects), { isOpen: isProtectedProjectUnlocked, origin: mergeOrigin });
@@ -289,7 +303,7 @@ class NearbySyncService {
         try {
           // A running background sync finishes while the person compares the codes, instead of after.
           const idle = this.waitUntilIdle(PAIRING_WAIT_MS);
-          const confirmed = await this.confirmPairing();
+          const confirmed = await this.confirmPairing(message.peerName ? cleanDeviceName(message.peerName) : undefined);
           if (!confirmed) throw new Error('The pairing code was not confirmed on this phone');
           if (!(await idle)) throw new Error('A sync with another phone is still running. Try pairing again in a minute.');
         } finally { this.pairing = false; }
@@ -323,7 +337,8 @@ class NearbySyncService {
       this.publish({ syncing: true });
       await this.apply(message.payload, message.peerId);
       await native().respond(message.requestId, JSON.stringify(await this.snapshot()));
-      await this.refreshPeers();
+      // The native side saves the refreshed peer address and name just after the answer is queued.
+      setTimeout(() => { void this.refreshPeers().catch(() => undefined); }, 250);
     } catch (e) {
       const reason = e instanceof Error ? e.message : String(e);
       this.publish({ lastError: reason });
@@ -346,18 +361,22 @@ class NearbySyncService {
     await this.hydrated();
     const savedDeletions = await AsyncStorage.getItem(DELETED_PREF);
     this.deleted = readTombstones(savedDeletions); this.resolved = await readResolutionLedger();
+    this.deviceName = cleanDeviceName(await AsyncStorage.getItem(DEVICE_NAME_PREF));
+    this.peerNames = this.readPeerNames(await AsyncStorage.getItem(PEER_NAMES_PREF));
     this.watchStores();
     this.enabled = await AsyncStorage.getItem(PREF) === 'true';
     this.shareSecrets = await AsyncStorage.getItem(SHARE_SECRETS_PREF) === 'true';
-    this.publish({ enabled: this.enabled, shareSecrets: this.shareSecrets });
+    this.publish({ enabled: this.enabled, shareSecrets: this.shareSecrets, deviceName: this.deviceName });
     if (this.enabled && this.active) await this.run();
   }
   private async run() {
     if (this.running || !this.active || !this.enabled) return;
     this.running = true; // claimed before the await, so overlapping runs cannot each attach a listener and a poll timer
+    if (this.deviceName) await native().setDeviceName?.(this.deviceName).catch(() => undefined);
     const info = await native().start().catch((error) => { this.running = false; throw error; });
     this.deviceId = info.deviceId;
-    this.publish({ deviceId: info.deviceId }); syncLog(info.deviceId, '', `runtime-start port=${info.port} address=${info.address ? 'yes' : 'none'}`);
+    if (!this.deviceName) this.deviceName = cleanDeviceName(info.name);
+    this.publish({ deviceId: info.deviceId, deviceName: this.deviceName }); syncLog(info.deviceId, '', `runtime-start port=${info.port} address=${info.address ? 'yes' : 'none'}`);
     this.listener = nearbyEventListener((event) => this.incoming(event));
     await this.refreshPeers();
     this.polling = setInterval(() => { this.syncAll().catch(() => undefined); }, pollInterval());
@@ -384,8 +403,41 @@ class NearbySyncService {
     if (enabled && this.active) await this.run();
     if (!enabled) await this.stopRuntime();
   }
-  async refreshPeers(): Promise<Peer[]> {
-    const peers = await native().peers();
+  private readPeerNames(raw: string | null): Record<string, string> {
+    try {
+      const parsed = JSON.parse(raw ?? '{}') as Record<string, unknown>;
+      return Object.fromEntries(Object.entries(parsed).map(([id, name]) => [id, cleanDeviceName(name)]).filter(([, name]) => !!name));
+    } catch { return {}; }
+  }
+
+  /** Saves this device's friendly name and sends it in future invitations and sync messages. */
+  async setDeviceName(value: string): Promise<void> {
+    const name = cleanDeviceName(value);
+    if (!name) throw new Error('Enter a name for this device.');
+    this.deviceName = name;
+    await AsyncStorage.setItem(DEVICE_NAME_PREF, name);
+    if (nearbyAvailable) await native().setDeviceName?.(name).catch(() => undefined);
+    this.publish({ deviceName: name });
+  }
+
+  /** Saves a chosen name for a trusted peer. An empty name falls back to the name the peer sends. */
+  async renamePeer(peerId: string, value: string): Promise<void> {
+    const alias = cleanDeviceName(value);
+    const next = { ...this.peerNames };
+    if (alias) next[peerId] = alias; else delete next[peerId];
+    this.peerNames = next;
+    await AsyncStorage.setItem(PEER_NAMES_PREF, JSON.stringify(next));
+    if (nearbyAvailable) await native().renamePeer?.(peerId, alias).catch(() => undefined);
+    await this.refreshPeers();
+  }
+
+  async refreshPeers(): Promise<SyncPeer[]> {
+    const raw = await native().peers();
+    const peers: SyncPeer[] = raw.map((peer) => ({
+      ...peer,
+      name: cleanDeviceName(peer.name) || undefined,
+      alias: cleanDeviceName(peer.alias) || this.peerNames[peer.id] || undefined,
+    }));
     this.publish({ peers });
     return peers;
   }
@@ -406,11 +458,11 @@ class NearbySyncService {
    * The inviting phone shows the code as soon as another phone asks to pair, and waits for the person to confirm it matches.
    * The code is computed from the invitation this phone made, so it equals the code the scanning phone shows.
    */
-  private confirmPairing(): Promise<boolean> {
+  private confirmPairing(peerName?: string): Promise<boolean> {
     if (!this.inviteLink) return Promise.reject(new Error('This phone is not showing an invitation any more. Make a new link here and scan that one.'));
     const code = pairingCodeFor(this.inviteLink);
     syncLog(this.deviceId, '', `pairing-code-shown ${code}`);
-    this.publish({ pairingCheck: { code } });
+    this.publish({ pairingCheck: { code, ...(peerName ? { peerName } : {}) } });
     return new Promise<boolean>((resolve) => {
       const finish = (matches: boolean) => {
         clearTimeout(timer);
@@ -449,6 +501,25 @@ class NearbySyncService {
     while (this.busy) { if (Date.now() >= end) return false; await new Promise((r) => setTimeout(r, 500)); }
     return true;
   }
+  /** Finds a paired device again after its address changed, through the native side or refreshed peer records. */
+  private async rediscoverPeer(peerId: string): Promise<boolean> {
+    const api = native();
+    if (api.rediscover) {
+      try {
+        if (await api.rediscover(peerId)) {
+          await this.refreshPeers().catch(() => undefined);
+          return true;
+        }
+      } catch { /* fall through to refreshed records */ }
+    }
+    const before = this.status.peers.find((p) => p.id === peerId);
+    try {
+      const peers = await this.refreshPeers();
+      const after = peers.find((p) => p.id === peerId);
+      return !!after && !!before && after.address !== before.address;
+    } catch { return false; }
+  }
+
   async syncPeer(peerId: string) {
     if (!this.enabled || !this.active || this.busy || this.pairing || this.isLocked()) return;
     syncLog(this.deviceId, peerId, 'sync-start');
@@ -456,17 +527,38 @@ class NearbySyncService {
     const started = Date.now();
     try {
       const mine = JSON.stringify(await this.snapshot());
-      const response = await native().sync(peerId, mine);
-      if (response.payload.startsWith('{"error":')) throw new Error(JSON.parse(response.payload).error);
-      await this.apply(response.payload, response.peerId);
-      syncLog(this.deviceId, peerId, `sync-exchanged ms=${Date.now() - started} sent=${mine.length}b got=${response.payload.length}b`);
-      const theirs = JSON.parse(response.payload);
-      await this.sendAudio(response.peerId, theirs);
-      await this.sendVoiceRefs(response.peerId, theirs);
-      await this.sendDocs(response.peerId, theirs);
+      let lastError: unknown;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const response = await native().sync(peerId, mine);
+          if (response.payload.startsWith('{"error":')) throw new Error(JSON.parse(response.payload).error);
+          await this.apply(response.payload, response.peerId);
+          syncLog(this.deviceId, peerId, `sync-exchanged ms=${Date.now() - started} sent=${mine.length}b got=${response.payload.length}b`);
+          const theirs = JSON.parse(response.payload);
+          await this.sendAudio(response.peerId, theirs);
+          await this.sendVoiceRefs(response.peerId, theirs);
+          await this.sendDocs(response.peerId, theirs);
+          // The other device may have just moved to a new address or changed its name.
+          await this.refreshPeers().catch(() => undefined);
+          return;
+        } catch (e) {
+          lastError = e;
+          // An already-paired device that moved to a new Wi-Fi address gets one fresh discovery and retry.
+          if (attempt === 0 && await this.rediscoverPeer(peerId)) {
+            syncLog(this.deviceId, peerId, 'sync-retry-after-rediscovery');
+            continue;
+          }
+          break;
+        }
+      }
+      throw lastError instanceof Error ? lastError : new Error(String(lastError ?? 'Sync failed.'));
     } catch (e) {
-      this.publish({ lastError: String(e) });
-      throw e;
+      const reason = e instanceof Error ? e.message : String(e);
+      const message = /could not reach|timed out|timeout|refused|unreachable|closed the connection|failed to connect|ECONN/i.test(reason)
+        ? `Could not reach the paired device at its saved address. Check that Atlantis is open on it and both devices are on the same Wi-Fi or hotspot. (${reason})`
+        : reason;
+      this.publish({ lastError: message });
+      throw new Error(message);
     } finally { this.busy = false; this.publish({ syncing: false }); }
   }
   async syncAll() {
