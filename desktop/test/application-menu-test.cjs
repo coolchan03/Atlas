@@ -29,6 +29,8 @@ click(submenu('File'), 'New Agent Chat');
 click(submenu('File'), 'Close Tab');
 click(submenu('View'), 'Projects');
 click(submenu('View'), 'Inspector');
+click(submenu('View'), 'Dock Inspector Left');
+click(submenu('View'), 'Dock Inspector Right');
 click(submenu('View').find((i) => i.label === 'Layout').submenu, 'Focus');
 click(submenu('Project'), 'New Project');
 click(submenu('Agent'), 'Atlas Emergency Agent');
@@ -40,7 +42,7 @@ click(submenu('Help'), 'Keyboard Shortcuts');
 click(submenu('Help'), 'Open the data folder');
 click(submenu('Help'), 'Atlantis on GitHub');
 click(submenu('File'), 'Exit');
-assert.deepEqual(actions, ['newChat', 'newCodingChat', 'newAgentChat', 'closeTab', 'goWorkspace', 'toggleInspector', 'layoutFocus', 'newProject', 'openEmergency', 'newAgentChat',
+assert.deepEqual(actions, ['newChat', 'newCodingChat', 'newAgentChat', 'closeTab', 'goWorkspace', 'toggleInspector', 'dockInspectorLeft', 'dockInspectorRight', 'layoutFocus', 'newProject', 'openEmergency', 'newAgentChat',
   'openCommandPalette', 'searchChats', 'openSettings', 'showShortcuts']);
 assert.equal(dataFolderOpened, true);
 assert.equal(githubOpened, true);

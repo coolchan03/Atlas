@@ -12,7 +12,7 @@ export type ChatChange =
 
 /** How many recent chat changes can be taken back. */
 export const MAX_CHAT_UNDO = 10;
-const EDIT_UNDO_MS = 8000;
+const EDIT_UNDO_MS = 15000;
 let changes: ChatChange[] = [];
 let counter = 0;
 let pendingEdit: string[] | null = null;

@@ -1,7 +1,8 @@
 /**
- * One compact status line above the composer (CHAT-02): activity glyph, the real current stage and
- * Pause/Resume on one line. Details open only on request. The stage text is the single live region;
- * Stop stays in the send position of the composer.
+ * One compact status line above the composer (CHAT-02): activity glyph and the real current stage on
+ * one line. Details open only on request. The stage text is the single live region. Stop is the only
+ * control while writing, in the send position of the composer; Resume shows only if the reply was
+ * paused from the Work center.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -10,7 +11,7 @@ import { useTheme } from '../../theme';
 import { SIZES } from '../../design/tokens';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { useLiveProgress } from '../../services/progress/liveProgress';
-import { pauseReply, resumeReply, useReplyControl } from '../../workcenter/replyControl';
+import { resumeReply, useReplyControl } from '../../workcenter/replyControl';
 import { liveStageText, selectChatStage, type ChatStageInput } from './statusStrip';
 
 export interface ChatStatusStripProps extends Omit<ChatStageInput, 'paused' | 'liveRunning' | 'livePhase' | 'liveDetail' | 'liveStepText' | 'liveStepDetail'> {
@@ -48,10 +49,8 @@ export const ChatStatusStrip: React.FC<ChatStatusStripProps> = (props) => {
 
   if (!stage) return null;
 
-  const togglePause = () => {
-    if (!chatId) return;
-    if (paused) resumeReply(chatId);
-    else pauseReply(chatId);
+  const resume = () => {
+    if (chatId) resumeReply(chatId);
   };
 
   return (
@@ -70,16 +69,16 @@ export const ChatStatusStrip: React.FC<ChatStatusStripProps> = (props) => {
         {!!stage.detail && (
           <Text testID="chat-status-detail" numberOfLines={1} style={[styles.detail, { color: colors.textSecondary }]}>{stage.detail}</Text>
         )}
-        {stage.canPause && chatId && (
+        {paused && chatId && (
           <TouchableOpacity
-            onPress={togglePause}
+            onPress={resume}
             accessibilityRole="button"
-            accessibilityLabel={paused ? 'Resume reply' : 'Pause reply'}
-            testID={paused ? 'reply-resume' : 'reply-pause'}
+            accessibilityLabel="Resume reply"
+            testID="reply-resume"
             style={[styles.pauseButton, { borderColor: colors.border, backgroundColor: colors.surface }]}
           >
-            <Icon name={paused ? 'play' : 'pause'} size={13} color={colors.primary} />
-            <Text style={[styles.pauseText, { color: colors.primary }]}>{paused ? 'Resume' : 'Pause'}</Text>
+            <Icon name="play" size={13} color={colors.primary} />
+            <Text style={[styles.pauseText, { color: colors.primary }]}>Resume</Text>
           </TouchableOpacity>
         )}
         {!!details && (

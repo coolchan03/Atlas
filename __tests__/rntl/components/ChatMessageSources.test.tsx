@@ -10,6 +10,7 @@ it('offers Check against my sources on a reply, and runs it with the message', (
   const onCheckSources = jest.fn();
   const view = render(<ChatMessage message={reply} onCheckSources={onCheckSources} />);
   fireEvent(view.getByTestId('assistant-message'), 'longPress');
+  fireEvent.press(view.getByTestId('action-reply-details'));
   fireEvent.press(view.getByTestId('action-check-sources'));
   jest.advanceTimersByTime(400);
   expect(onCheckSources).toHaveBeenCalledWith(reply);
@@ -19,5 +20,6 @@ it('offers Check against my sources on a reply, and runs it with the message', (
 it('does not offer it when the screen does not provide it', () => {
   const view = render(<ChatMessage message={reply} />);
   fireEvent(view.getByTestId('assistant-message'), 'longPress');
+  fireEvent.press(view.getByTestId('action-reply-details'));
   expect(view.queryByTestId('action-check-sources')).toBeNull();
 });

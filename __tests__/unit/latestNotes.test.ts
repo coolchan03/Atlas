@@ -11,9 +11,13 @@ describe('release notes for a GitHub release', () => {
   it('picks the highest version even when entries are out of order', () => {
     expect(latestNotes('- 0.0.130: a\n- 0.0.148: b\n  more\n- 0.0.147: c')).toBe('0.0.148: b\nmore');
   });
+  it('takes the highest entry in the new 0.NNN form and still reads legacy entries', () => {
+    expect(latestNotes('- 0.610: new\n  more\n- 0.0.609: old')).toBe('0.610: new\nmore');
+    expect(latestNotes('- 0.0.609: old\n- 0.610: new')).toBe('0.610: new');
+  });
   it('gives nothing when there are no entries', () => expect(latestNotes('# nothing here')).toBe(''));
   it('reads the real notes file', () => {
     const real = latestNotes(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'docs', 'ATLAS_RELEASE_0.0.105.md'), 'utf8'));
-    expect(real).toMatch(/^0\.0\.\d+:/);
+    expect(real).toMatch(/^0\.(?:0\.)?\d+:/);
   });
 });

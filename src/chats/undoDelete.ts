@@ -11,7 +11,7 @@ import type { Conversation } from '../types';
 import { chatRecoverable, useTrash } from '../trash/trash';
 import { useOfflineSendQueue } from '../services/chat/offlineSendQueue';
 
-const UNDO_MS = 8000;
+const UNDO_MS = 15000; // long enough to read the message and tap Undo
 
 interface Pending { conversation: Conversation; timer: ReturnType<typeof setTimeout> }
 let pending: Pending | null = null;

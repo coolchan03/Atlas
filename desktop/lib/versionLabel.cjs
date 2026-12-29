@@ -1,9 +1,19 @@
 'use strict';
+/**
+ * The readable release version. The Windows package uses 0.610.0 (Electron's updater needs three-part semver)
+ * and the rest of the release uses 0.610, so the app shows 0.610 (build N).
+ */
+function readableVersion(version) {
+  const raw = String(version || '');
+  const m = /^0\.(\d+)\.0$/.exec(raw);
+  return m && Number(m[1]) > 0 ? `0.${m[1]}` : raw;
+}
+
 /** The version text the Windows app shows: package version plus the CI build number, like the Android app. */
 function appVersionLabel(version, build) {
   const n = Number(build);
   const suffix = Number.isFinite(n) && n > 0 ? ` (build ${n})` : '';
-  return `${String(version || '')}${suffix}`;
+  return `${readableVersion(version)}${suffix}`;
 }
 
 /**
@@ -31,4 +41,4 @@ function formatProvenanceLabel(stamp) {
   return `Provenance: unverified; commit ${commit}; artifact ${artifact}; signature ${signatureStatus}; checks ${gate}.`;
 }
 
-module.exports = { appVersionLabel, formatProvenanceLabel };
+module.exports = { appVersionLabel, readableVersion, formatProvenanceLabel };

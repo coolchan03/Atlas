@@ -86,6 +86,7 @@ jest.mock('../../../src/services/engines', () => ({
   ...jest.requireActual('../../../src/services/engines'),
   completeSmallTask: jest.fn(),
   isRemoteTextModelActive: jest.fn(() => false),
+  isAnyTextModelLoaded: jest.fn(() => false),
 }));
 
 jest.mock('../../../src/atlasTools/models', () => ({
@@ -263,6 +264,26 @@ describe('Improve prompt preview and editing', () => {
     view.rerender(<ChatInput onSend={jest.fn()} conversationId="chat-2" />);
     expect(view.getByTestId('improve-stale-note')).toBeTruthy();
     expect(view.getByTestId('improve-apply').props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it('shows the wording as it streams while improving, then opens the preview', async () => {
+    setSettings({ improvePromptMode: 'always' });
+    let stream: ((token: string) => void) | undefined;
+    let resolveTask: (value: string) => void = (_value: string) => undefined;
+    mockComplete.mockImplementation((_messages: any, _busy: any, onToken?: (token: string) => void) => {
+      stream = onToken;
+      return new Promise<string>((resolve) => { resolveTask = resolve; });
+    });
+    const view = render(<ChatInput onSend={jest.fn()} />);
+    type(view, DRAFT);
+    openInline(view);
+    fireEvent.press(view.getByTestId('improve-action-better'));
+    await waitFor(() => expect(view.getByTestId('improve-loading')).toBeTruthy());
+    await act(async () => { stream?.('A clearer request about report.pdf '); });
+    expect(view.getByTestId('improve-stream-preview')).toHaveTextContent('A clearer request about report.pdf');
+    await act(async () => { resolveTask(PROPOSAL); });
+    await waitFor(() => expect(view.getByTestId('improve-preview')).toBeTruthy());
+    expect(view.queryByTestId('improve-loading')).toBeNull();
   });
 
   it('offers Open Models or Keep original when no text model is ready', async () => {

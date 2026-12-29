@@ -77,12 +77,48 @@ describe('calculated holidays', () => {
     expect(easterSunday(2038)).toBe('2038-04-25');
     expect(orthodoxEaster(2025)).toBe('2025-04-20');
     expect(orthodoxEaster(2026)).toBe('2026-04-12');
+    expect(orthodoxEaster(2024)).toBe('2024-05-05');
+    expect(orthodoxEaster(2020)).toBe('2020-04-19');
+    expect(orthodoxEaster(2000)).toBe('2000-04-30');
+    expect(orthodoxEaster(2001)).toBe('2001-04-15');
+    expect(orthodoxEaster(1999)).toBe('1999-04-11');
     expect(administrativeProfessionalsDay(2024)).toBe('2024-04-24');
     expect(administrativeProfessionalsDay(2025)).toBe('2025-04-23');
     expect(administrativeProfessionalsDay(2026)).toBe('2026-04-22');
     expect(administrativeProfessionalsDay(2027)).toBe('2027-04-21');
     expect(administrativeProfessionalsDay(2028)).toBe('2028-04-26');
     expect(weekdayIso(administrativeProfessionalsDay(2028))).toBe(3);
+  });
+
+  it('converts Orthodox Easter with the true Julian-to-Gregorian gap across century boundaries', () => {
+    // Each date is the Julian-computus Easter converted with the gap for that century (11 days in 1700, 12 in 1800,
+    // 13 in 1900, 14 in 2100, 15 in 2200, 16 in 2300 and 2400), not a fixed shift.
+    expect(orthodoxEaster(1583)).toBe('1583-04-10');
+    expect(orthodoxEaster(1700)).toBe('1700-04-11');
+    expect(orthodoxEaster(1799)).toBe('1799-04-28');
+    expect(orthodoxEaster(1800)).toBe('1800-04-20');
+    expect(orthodoxEaster(1899)).toBe('1899-04-30');
+    expect(orthodoxEaster(1900)).toBe('1900-04-22');
+    expect(orthodoxEaster(2099)).toBe('2099-04-12');
+    expect(orthodoxEaster(2100)).toBe('2100-05-02');
+    expect(orthodoxEaster(2199)).toBe('2199-04-21');
+    expect(orthodoxEaster(2200)).toBe('2200-04-06');
+    expect(orthodoxEaster(2299)).toBe('2299-04-23');
+    expect(orthodoxEaster(2300)).toBe('2300-04-15');
+    expect(orthodoxEaster(2399)).toBe('2399-05-02');
+    expect(orthodoxEaster(2400)).toBe('2400-04-16');
+  });
+
+  it('always gives a Sunday in spring for Orthodox Easter from 1583 to 2500', () => {
+    // The Gregorian range shifts with the calendar gap (April 4 to May 8 in the 1900s and 2000s, earlier in
+    // the 1600s and later from 2100 on), so this checks the weekday and a broad spring window.
+    for (let year = 1583; year <= 2500; year += 1) {
+      const iso = orthodoxEaster(year);
+      expect(parseIsoDate(iso)).not.toBeNull();
+      expect(weekdayIso(iso)).toBe(0);
+      expect(iso >= `${year}-04-01`).toBe(true);
+      expect(iso <= `${year}-05-10`).toBe(true);
+    }
   });
 
   it('finds US federal, popular and retail holidays with observed dates', () => {

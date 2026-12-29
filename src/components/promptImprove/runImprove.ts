@@ -1,13 +1,19 @@
 import { ensureTextModel } from '../../atlasTools/models';
 import * as engines from '../../services/engines';
-import { useAppStore } from '../../stores';
 
-/** Loads a text model for a rewrite, unless a remote text model is already handling the work. */
-export async function prepareImproveModel(onStatus: (status: string) => void): Promise<void> {
-  const state: any = useAppStore.getState?.() ?? {};
-  const hasLocal = (state.downloadedModels?.length ?? 0) > 0;
+/** True when a rewrite can run now: a remote text model is active, or any local text model is already loaded. */
+export function hasReadyTextModel(): boolean {
   const remoteActive = typeof engines.isRemoteTextModelActive === 'function' && engines.isRemoteTextModelActive();
-  if (!hasLocal && remoteActive) return;
+  const localLoaded = typeof engines.isAnyTextModelLoaded === 'function' && engines.isAnyTextModelLoaded();
+  return remoteActive || localLoaded;
+}
+
+/**
+ * Loads a text model for a rewrite only when no remote model or loaded local model can do the work.
+ * A downloaded but idle local model must not replace an active remote model or a model that is already loaded.
+ */
+export async function prepareImproveModel(onStatus: (status: string) => void): Promise<void> {
+  if (hasReadyTextModel()) return;
   await ensureTextModel(null, onStatus);
 }
 

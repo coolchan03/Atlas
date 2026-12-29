@@ -19,7 +19,7 @@ type ChatLike = Pick<Conversation, 'id' | 'isArchived' | 'projectId' | 'isPrivat
 
 const isProtected = (chat: ChatLike | undefined): boolean => !!chat && (!!chat.isPrivate || !!chat.pinVerifier || !!chat.protectedBlob);
 
-const UNDO_MS = 8000;
+const UNDO_MS = 15000; // long enough to read the message and tap Undo
 let pending: UndoBulkSnapshot | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();

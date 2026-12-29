@@ -66,13 +66,24 @@ function preserveInstalledUserData(app, portableData, legacyName = 'Atlas') {
 }
 
 const RELEASES = 'https://api.github.com/repos/coolchan03/Atlas/releases?per_page=100';
-const TAGS = /^atlas-windows-(\d+\.\d+\.\d+)-(\d+)$/;
+// Release tags carry the readable version (0.610 or the older 0.0.605) and the CI build number.
+const TAGS = /^atlas-windows-(\d+\.\d+(?:\.\d+)?)-(\d+)$/;
 const ASSET_NAMES = { exe: /^Atlantis-.*-Portable\.exe$/i, zip: /^Atlantis-.*-FlashDrive\.zip$/i };
 
+// Compare versions as major.minor.patch, so the readable 0.610 equals the packaged 0.610.0.
+const versionParts = (v) => {
+  const p = String(v || '').split('.').map(Number);
+  return [p[0] || 0, p[1] || 0, p[2] || 0];
+};
+const sameVersion = (a, b) => {
+  const x = versionParts(a);
+  const y = versionParts(b);
+  return x[0] === y[0] && x[1] === y[1] && x[2] === y[2];
+};
 const newer = (a, b) => {
-  const x = a.split('.').map(Number);
-  const y = b.split('.').map(Number);
-  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  const x = versionParts(a);
+  const y = versionParts(b);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
   return false;
 };
 
@@ -97,9 +108,9 @@ async function latestWindows(current, fetchFn = (u) => fetch(u), currentBuild = 
     const m = TAGS.exec(rel.tag_name || '');
     if (!m) continue;
     const relBuild = Number(m[2]);
-    const sameVersionNewerBuild = ownBuild !== null && m[1] === current && relBuild > ownBuild;
+    const sameVersionNewerBuild = ownBuild !== null && sameVersion(m[1], current) && relBuild > ownBuild;
     if (!newer(m[1], current) && !sameVersionNewerBuild) continue;
-    if (!best || newer(m[1], best.version) || (m[1] === best.version && relBuild > best.build)) {
+    if (!best || newer(m[1], best.version) || (sameVersion(m[1], best.version) && relBuild > best.build)) {
       best = { rel, version: m[1], build: relBuild };
     }
   }
@@ -111,4 +122,4 @@ async function latestWindows(current, fetchFn = (u) => fetch(u), currentBuild = 
   };
 }
 
-module.exports = { portableDir, portableKind, setup, preserveInstalledUserData, latestWindows, assetOf, DATA_DIR, MARKER };
+module.exports = { portableDir, portableKind, setup, preserveInstalledUserData, latestWindows, assetOf, newer, DATA_DIR, MARKER };

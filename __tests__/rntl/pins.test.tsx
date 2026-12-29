@@ -14,6 +14,7 @@ it('the message menu offers Pin and Make slides, and a pinned message shows on t
   usePins.setState({ pins: [] });
   const onPin = jest.fn(); const onSlides = jest.fn();
   const menu = render(<ActionMenuSheet {...sheetProps} extras={{ pinned: false, onPin, onSlides }} />);
+  fireEvent.press(menu.getByTestId('action-more-toggle'));
   fireEvent.press(menu.getByTestId('action-pin'));
   fireEvent.press(menu.getByTestId('action-slides'));
   expect(onPin).toHaveBeenCalled();

@@ -27,6 +27,8 @@ export type ShortcutAction =
   | 'openEmergency'
   | 'toggleSidebar'
   | 'toggleInspector'
+  | 'dockInspectorLeft'
+  | 'dockInspectorRight'
   | 'toggleAssistant'
   | 'closeBeside'
   | 'closeTab'
@@ -104,6 +106,8 @@ export const SHORTCUT_LABELS: Readonly<Record<ShortcutAction, string>> = {
   openEmergency: 'Open the Atlas emergency agent',
   toggleSidebar: 'Fold or unfold the sidebar',
   toggleInspector: 'Show or hide the inspector',
+  dockInspectorLeft: 'Dock the inspector on the left',
+  dockInspectorRight: 'Dock the inspector on the right',
   toggleAssistant: 'Open or close the assistant beside your work',
   closeBeside: 'Close the pane beside',
   closeTab: 'Close the tab',

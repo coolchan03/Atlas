@@ -174,5 +174,8 @@ const { appVersionLabel } = require('../lib/versionLabel.cjs');
   assert.strictEqual(appVersionLabel(version, 180), `${version} (build 180)`);
   assert.strictEqual(appVersionLabel(version, undefined), version);
   assert.strictEqual(appVersionLabel(version, 'x'), version);
+  assert.strictEqual(appVersionLabel('0.610.0', 180), '0.610 (build 180)');
+  assert.strictEqual(require('../lib/versionLabel.cjs').readableVersion('0.610.0'), '0.610');
+  assert.strictEqual(require('../lib/versionLabel.cjs').readableVersion('0.0.605'), '0.0.605');
   console.log('ocr tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });

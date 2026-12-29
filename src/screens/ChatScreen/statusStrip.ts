@@ -35,8 +35,6 @@ export interface ChatStage {
   key: string;
   label: string;
   detail?: string;
-  /** True when Pause/Resume applies to this stage (reply generation only). */
-  canPause: boolean;
 }
 
 const clean = (value: string | null | undefined): string | undefined => {
@@ -47,17 +45,17 @@ const clean = (value: string | null | undefined): string | undefined => {
 /** The one stage to show above the composer, or null when nothing is running. */
 export function selectChatStage(input: ChatStageInput): ChatStage | null {
   if (input.paused) {
-    return { key: 'paused', label: 'Paused', detail: 'Tap Resume to continue the reply.', canPause: true };
+    return { key: 'paused', label: 'Paused', detail: 'Tap Resume to continue the reply.' };
   }
   if (input.compacting) {
-    return { key: 'compacting', label: 'Compacting chat', canPause: false };
+    return { key: 'compacting', label: 'Compacting chat' };
   }
   const research = clean(input.researchStatus);
   if (research) {
-    return { key: 'research', label: research, canPause: false };
+    return { key: 'research', label: research };
   }
   if (input.imageGenerating) {
-    return { key: 'image', label: 'Making image', detail: clean(input.imageStatus), canPause: false };
+    return { key: 'image', label: 'Making image', detail: clean(input.imageStatus) };
   }
   if (input.liveRunning) {
     const stepText = clean(input.liveStepText);
@@ -67,27 +65,27 @@ export function selectChatStage(input: ChatStageInput): ChatStage | null {
     const label = stepText || phase || runDetail;
     if (label) {
       const detail = stepDetail || (runDetail && runDetail !== label ? runDetail : undefined);
-      return { key: 'live', label, detail, canPause: false };
+      return { key: 'live', label, detail };
     }
   }
   if (input.modelLoading) {
-    return { key: 'loading-model', label: 'Loading model', detail: clean(input.modelName), canPause: false };
+    return { key: 'loading-model', label: 'Loading model', detail: clean(input.modelName) };
   }
   if (input.classifying) {
-    return { key: 'classifying', label: 'Reading your message', canPause: false };
+    return { key: 'classifying', label: 'Reading your message' };
   }
   if (input.thinking) {
-    return { key: 'thinking', label: 'Thinking', canPause: true };
+    return { key: 'thinking', label: 'Thinking' };
   }
   if (input.generating || input.streaming) {
     if ((input.streamingChars ?? 0) > 0) {
-      return { key: 'generating', label: 'Generating', canPause: true };
+      return { key: 'generating', label: 'Generating' };
     }
-    return { key: 'preparing', label: 'Preparing reply', canPause: true };
+    return { key: 'preparing', label: 'Preparing reply' };
   }
   const longRun = clean(input.longRunActivity);
   if (longRun) {
-    return { key: 'long-run', label: longRun, canPause: false };
+    return { key: 'long-run', label: longRun };
   }
   return null;
 }

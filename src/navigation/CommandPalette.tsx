@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, type PressableStateCallbackType } from 'react-native';
 import { useTheme } from '../theme';
 import { keepPress } from '../utils/pressGuard';
 import { SPACING, TYPOGRAPHY } from '../constants';
-import { SIZES } from '../design/tokens';
+import { A11Y, SIZES } from '../design/tokens';
+import { useMotionReduced } from '../design/motion';
 import { useCommandPaletteOpen } from './commandPaletteOpen';
 import { PALETTE_ITEMS, paletteEntryReady, runPaletteItem, shortcutLabel } from './shortcutActions';
 import { useNavigationAvailability } from './navigateGuarded';
@@ -27,7 +28,10 @@ import { useChatPrefs, useVaultSession, visibleConversations } from '../atlasToo
  * Scope chips narrow the list to one kind. Filters as you type; the arrow keys move the highlight, Enter runs it, a
  * click runs any row. Actions show their keyboard shortcut.
  */
+type PalettePressState = PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
+
 export const CommandPalette: React.FC = () => {
+  const still = useMotionReduced();
   const { colors } = useTheme();
   const open = useCommandPaletteOpen((s) => s.open);
   const setOpen = useCommandPaletteOpen((s) => s.setOpen);
@@ -86,7 +90,7 @@ export const CommandPalette: React.FC = () => {
   };
 
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+    <Modal visible={open} transparent animationType={still ? 'none' : 'fade'} onRequestClose={close}>
       <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={close} testID="command-palette-backdrop">
         <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={keepPress}>
           <TextInput
@@ -128,11 +132,15 @@ export const CommandPalette: React.FC = () => {
               const keys = shortcutLabel(item.id);
               const on = index === selected;
               return (
-                <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => run(item)}
-                  style={[styles.item, on && { backgroundColor: colors.surfaceHover }]} testID={`palette-item-${item.id}`}>
+                <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => run(item)} focusable
+                  style={({ pressed, hovered, focused }: PalettePressState) => [
+                    styles.item,
+                    { borderColor: focused ? colors.borderFocus : 'transparent' },
+                    (on || pressed || hovered) && { backgroundColor: colors.surfaceHover },
+                  ]} testID={`palette-item-${item.id}`}>
                   <Text style={[styles.itemText, { color: colors.text }]} numberOfLines={1}>{item.label}</Text>
                   <Text style={[styles.meta, { color: colors.textMuted }]}>{keys ?? KIND_LABELS[item.kind]}</Text>
-                </TouchableOpacity>
+                </Pressable>
               );
             }}
           />
@@ -149,7 +157,7 @@ const styles = StyleSheet.create({
   scopes: { gap: SPACING.xs, paddingBottom: SPACING.sm },
   scope: { borderWidth: 1, borderRadius: 999, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, minHeight: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   scopeText: { ...TYPOGRAPHY.meta },
-  item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: SPACING.sm, paddingHorizontal: SPACING.xs, minHeight: SIZES.touchTarget },
+  item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: SPACING.sm, paddingHorizontal: SPACING.sm, minHeight: SIZES.pointerTarget, borderWidth: A11Y.focusRingWidth, borderRadius: 4 },
   itemText: { ...TYPOGRAPHY.body, flexShrink: 1, marginRight: SPACING.sm },
   meta: { ...TYPOGRAPHY.meta },
   empty: { ...TYPOGRAPHY.meta, padding: SPACING.md },

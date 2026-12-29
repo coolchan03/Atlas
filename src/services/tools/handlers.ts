@@ -99,7 +99,7 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
     return (await import('../../assistant/longTaskTools')).runLongTaskTool(call.name, call.arguments ?? {}, call.context);
   }
   if (CALENDAR_TOOL_IDS.has(call.name)) return runCalendarTool(call.name, call.arguments ?? {});
-  if (BUSINESS_TOOL_IDS.has(call.name)) return runBusinessTool(call.name, call.arguments ?? {});
+  if (BUSINESS_TOOL_IDS.has(call.name)) return runBusinessTool(call.name, call.arguments ?? {}, call.context?.projectId);
   if (EXTRA_TOOL_IDS.has(call.name)) return runExtraTool(call.name, call.arguments ?? {}, call.context);
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
   if (call.name.startsWith('browse_')) return (await import('../browser/browserTools')).runBrowserTool(call.name, call.arguments ?? {});

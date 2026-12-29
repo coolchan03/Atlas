@@ -78,7 +78,7 @@ describe('release channels and manifest validation (H26)', () => {
 
   it('requires honest identity fields on every channel', () => {
     const badVersion = validateReleaseManifest(buildReleaseManifest(base({ version: 'v0.0.602' })));
-    expect(badVersion.errors).toContain('The version must look like 0.0.601 or 0.0.601-beta.1.');
+    expect(badVersion.errors).toContain('The version must look like 0.610 or 0.610-beta.1.');
     const badChannel = validateReleaseManifest(buildReleaseManifest(base({ channel: 'nightly' })));
     expect(badChannel.errors.join(' ')).toContain('Unknown channel "nightly"');
     const badCommit = validateReleaseManifest(buildReleaseManifest(base({ commit: 'main' })));

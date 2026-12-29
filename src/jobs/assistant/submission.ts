@@ -58,6 +58,23 @@ export function beginSubmission(input: SubmissionBeginInput): SubmissionBeginRes
   return { record, check };
 }
 
+/** Stops a persisted attempt before anything was pressed, so it is no longer an in-flight lock. */
+export function abortSubmissionBeforeSend(record: SubmissionRecord, message: string, now = Date.now()): SubmissionRecord {
+  if (record.status !== 'submitting') return record;
+  const reason = String(message ?? '').trim() || 'The page did not pass the final review before submitting.';
+  return {
+    ...appendLog(record, `Not sent: ${reason}`, now),
+    status: 'paused', pausedAt: now, blockers: [{ code: 'blocked_before_send', message: redactSubmissionLog(reason) }],
+  };
+}
+
+/** Records an attempt whose press may have reached the site but whose outcome is unknown. Never retried automatically. */
+export function markSubmissionOutcomeUnknown(record: SubmissionRecord, message: string, now = Date.now()): SubmissionRecord {
+  if (record.status !== 'submitting') return record;
+  const note = String(message ?? '').trim() || 'Submission unconfirmed. Inspect the portal before any retry.';
+  return { ...appendLog(record, note, now), status: 'unconfirmed', unconfirmedAt: now };
+}
+
 /** Sends the authorized attempt once. Timeout, unknown outcome or an error becomes "Submission unconfirmed". */
 export async function executeSubmission(input: { record: SubmissionRecord; request?: SubmissionRequest; adapter: SubmissionAdapter; now?: number }): Promise<SubmissionExecution> {
   const now = input.now ?? Date.now();

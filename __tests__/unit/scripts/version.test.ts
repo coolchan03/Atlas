@@ -18,6 +18,7 @@ describe('parseVersion', () => {
   it('parses a semver into parts', () => {
     expect(parseVersion('0.0.103')).toEqual({ major: 0, minor: 0, patch: 103 });
     expect(parseVersion('1.2.3')).toEqual({ major: 1, minor: 2, patch: 3 });
+    expect(parseVersion('0.610')).toEqual({ major: 0, minor: 610, patch: 0 });
   });
   it('trims surrounding whitespace', () => {
     expect(parseVersion('  0.0.103\n')).toEqual({
@@ -38,6 +39,7 @@ describe('nextPatch', () => {
   it('increments only the patch', () => {
     expect(nextPatch('0.0.102')).toBe('0.0.103');
     expect(nextPatch('1.4.9')).toBe('1.4.10');
+    expect(nextPatch('0.610')).toBe('0.611');
   });
   it('propagates a malformed input as an error', () => {
     expect(() => nextPatch('nope')).toThrow(/Invalid version/);
@@ -50,6 +52,7 @@ describe('parseBetaTag', () => {
       version: '0.0.103',
       beta: 1,
     });
+    expect(parseBetaTag('v0.610-beta.2')).toEqual({ version: '0.610', beta: 2 });
     expect(parseBetaTag('v2.5.0-beta.12')).toEqual({
       version: '2.5.0',
       beta: 12,
@@ -86,6 +89,8 @@ describe('betaTag', () => {
   });
   it('round-trips with targetVersionFromBetaTag', () => {
     expect(targetVersionFromBetaTag(betaTag('0.0.103', 3))).toBe('0.0.103');
+    expect(betaTag('0.610', 1)).toBe('v0.610-beta.1');
+    expect(targetVersionFromBetaTag(betaTag('0.610', 3))).toBe('0.610');
   });
   it.each([0, -1, 1.5, 'x'])('rejects invalid beta number %p', n => {
     expect(() => betaTag('0.0.103', n as number)).toThrow(

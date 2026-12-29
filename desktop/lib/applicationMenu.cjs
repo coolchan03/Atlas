@@ -51,6 +51,8 @@ function createApplicationMenu({ sendAction, openDataFolder, openGitHub, quit })
         sep,
         item('Sidebar', 'toggleSidebar', 'CmdOrCtrl+B'),
         item('Inspector', 'toggleInspector', 'CmdOrCtrl+Alt+B'),
+        item('Dock Inspector Left', 'dockInspectorLeft'),
+        item('Dock Inspector Right', 'dockInspectorRight'),
         item('Assistant Beside', 'toggleAssistant', 'CmdOrCtrl+J'),
         item('Close Pane Beside', 'closeBeside'),
         sep,

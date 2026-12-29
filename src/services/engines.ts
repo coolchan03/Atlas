@@ -30,6 +30,9 @@ export async function completeSmallTask(messages: Message[], busyMessage: string
 export const localGpuInfo = () => llmService.getGpuInfo();
 export const isLocalModelLoaded = (): boolean => llmService.isModelLoaded();
 
+/** True while either local text engine has a model resident (llama or LiteRT). */
+export const isAnyTextModelLoaded = (): boolean => llmService.isModelLoaded() || liteRTService.isModelLoaded();
+
 /** What the active text model can do, resolved once so callers never branch on the concrete engine. */
 export interface EngineCapabilities {
   vision: boolean;

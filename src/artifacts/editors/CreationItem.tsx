@@ -10,6 +10,7 @@ import type { GeneratedImage } from '../../types';
 import type { BookRun } from '../../book/bookRun';
 import { editorFor, kindLabel, updatedAt, type EditorKind } from '../library';
 import type { CreationRow } from '../creations';
+import { localFileUri } from '../../utils/resolveDocumentPath';
 
 const KIND_ICON: Record<EditorKind, string> = { document: 'file-text', sheet: 'grid', code: 'code' };
 
@@ -34,7 +35,7 @@ export function CreationItem({ row, selected, unsaved, compact, onOpenArtifact, 
       <View style={[styles.item, { borderColor: colors.border }]}>
         <TouchableOpacity style={styles.itemMain} accessibilityRole="button" accessibilityLabel={`Open image: ${row.title}`}
           onPress={() => onOpenImage(image)} testID={`library-image-${image.id}`}>
-          <Image source={{ uri: `file://${image.imagePath}` }} style={styles.thumb} resizeMode="cover" />
+          <Image source={{ uri: localFileUri(image.imagePath) }} style={styles.thumb} resizeMode="cover" />
           <View style={styles.fill}>
             <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{row.title}</Text>
             <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>

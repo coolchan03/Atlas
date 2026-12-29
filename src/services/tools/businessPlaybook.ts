@@ -6,6 +6,7 @@
  */
 import { addDays, localTodayIso, parseIsoDate, requireIsoDate, weekdayIso, weekdayName, MONTH_NAMES } from '../../calendar/gregorian';
 import { holidaysBetween, type HolidayOccurrence } from '../../calendar/holidays';
+import { timingGuidanceLines, TIMING_BENCHMARK_UPDATED, type TimingOptions } from '../../business/timingGuidance';
 
 export interface PlatformPlaybook {
   id: string;
@@ -135,7 +136,7 @@ export const PLATFORM_PLAYBOOKS: readonly PlatformPlaybook[] = [
   },
 ];
 
-export const MARKETING_DISCLAIMER = 'Posting days and times are general starting points from common industry benchmarks, not guarantees. Your audience, time zone, industry and season change what works. Test for 4-6 weeks with a small schedule and keep what your own analytics show works.';
+export const MARKETING_DISCLAIMER = `Posting days and times are general starting points from common industry benchmarks, not guarantees. Your audience, time zone, industry and season change what works. Each timing line names its source, publication or update date, audience, region and time zone, and says whether it is a benchmark starting point or your own account analytics. Never call a window universally "best". Prefer your own account analytics when provided. Test for 4-6 weeks with a small schedule and keep what your own analytics show works. Benchmark baseline reviewed ${TIMING_BENCHMARK_UPDATED}.`;
 
 function normalize(value: string): string {
   return String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -162,14 +163,15 @@ export function resolvePlatforms(input?: string): PlatformPlaybook[] {
   return found.length ? found : [...PLATFORM_PLAYBOOKS];
 }
 
-export function platformGuide(input?: string): string {
+export function platformGuide(input?: string, timing: TimingOptions = {}): string {
   const platforms = resolvePlatforms(input);
   const lines: string[] = [];
   for (const platform of platforms) {
     lines.push(
       `## ${platform.name}`,
-      `Best days (starting point): ${platform.bestDaysText}`,
-      `Best times (local time): ${platform.postingWindow}`,
+      `Suggested days (benchmark starting point, not universal): ${platform.bestDaysText}`,
+      `Suggested posting windows (benchmark starting point, local time): ${platform.postingWindow}`,
+      ...timingGuidanceLines(platform.name, timing),
       `Cadence: ${platform.cadence}`,
       `Formats: ${platform.formats.join(', ')}.`,
       `Content mix: ${platform.contentMix.join('; ')}.`,
@@ -202,41 +204,63 @@ export interface SocialCalendarInput {
   platform?: string;
   weeks?: number;
   startDate?: string;
+  /** Last day in YYYY-MM-DD form; overrides weeks when given. */
+  endDate?: string;
   postsPerWeek?: number;
+  /** Content pillars, comma or newline separated, or a list. */
+  pillars?: string | string[];
+  /** Campaign objective; used as the goal when goal is not given. */
+  objective?: string;
   niche?: string;
   audience?: string;
   goal?: string;
   region?: string;
+  timezone?: string;
+  /** Owner-provided account analytics. Takes priority over benchmark starting points. */
+  accountAnalytics?: string;
   includeHolidays?: boolean;
 }
 
 /** Builds a week-by-week posting calendar with exact dates, suggested times, post ideas and seasonal hooks. */
 export function buildSocialCalendar(input: SocialCalendarInput = {}): string {
   const platforms = resolvePlatforms(input.platform);
-  const weeks = Math.max(1, Math.min(12, Math.trunc(Number(input.weeks) || 4)));
   const rawStart = input.startDate ? String(input.startDate).trim() : localTodayIso();
   const startText = rawStart.toLowerCase() === 'today' ? localTodayIso() : rawStart;
   const start = parseIsoDate(startText);
   if (!start) throw new Error(`start_date must be a real date in YYYY-MM-DD form, not "${rawStart}".`);
   const startIso = startText;
-  const endIso = addDays(startIso, weeks * 7 - 1);
+  let weeks = Math.max(1, Math.min(12, Math.trunc(Number(input.weeks) || 4)));
+  let endIso = addDays(startIso, weeks * 7 - 1);
+  const rawEnd = String(input.endDate ?? '').trim();
+  if (rawEnd) {
+    if (!parseIsoDate(rawEnd)) throw new Error(`end_date must be a real date in YYYY-MM-DD form, not "${rawEnd}".`);
+    const span = Math.round((Date.UTC(requireIsoDate(rawEnd).year, requireIsoDate(rawEnd).month - 1, requireIsoDate(rawEnd).day) - Date.UTC(start.year, start.month - 1, start.day)) / 86400000);
+    if (span < 0) throw new Error('The end date must be on or after the start date.');
+    if (span > 91) throw new Error('Choose a date range of 12 weeks or less.');
+    weeks = Math.ceil((span + 1) / 7);
+    endIso = rawEnd;
+  }
   const niche = String(input.niche ?? '').trim();
   const audience = String(input.audience ?? '').trim();
-  const goal = String(input.goal ?? '').trim();
+  const goal = String(input.goal ?? input.objective ?? '').trim();
+  const pillars = (Array.isArray(input.pillars) ? input.pillars : String(input.pillars ?? '').split(/[\n,;]+/)).map((item) => item.trim()).filter(Boolean);
   const subject = niche || 'your offer';
+  const timezone = String(input.timezone ?? '').trim() || 'not set (local time)';
+  const timing: TimingOptions = { timezone, region: input.region ?? 'all', audience, analytics: input.accountAnalytics };
   const lines: string[] = [
     `# ${weeks}-week social media content calendar`,
-    `Dates: ${startIso} to ${endIso}. Suggested times are local time.`,
+    `Dates: ${startIso} to ${endIso}. Suggested times use time zone: ${timezone}.`,
     goal ? `Goal: ${goal}.` : 'Goal: choose one measurable outcome (for example 10 booked calls or 50 email sign-ups) and track it weekly.',
     audience ? `Audience: ${audience}.` : 'Audience: write down exactly who you help and the problem they want solved.',
     'Use calendar_helper for exact local holiday dates. Adjust every date and time to your own audience analytics.',
+    'For a downloadable CSV (exact columns for date, time, platform, hook, caption, call to action, visual prompt, hashtags, source, status and results to review), call business_playbook action calendar_csv or use the Social calendar tab.',
     '',
   ];
   const warnings: string[] = [];
   for (const platform of platforms) {
     const perWeek = Math.max(1, Math.min(7, Math.trunc(Number(input.postsPerWeek) || (platform.id === 'google_business' || platform.id === 'email' ? 2 : 3))));
     const days = nearestWeekdayIndexes(platform, perWeek);
-    lines.push(`## ${platform.name}`, `Best days: ${platform.bestDaysText}`, `Best posting windows: ${platform.postingWindow}`, `Suggested frequency: ${perWeek} post${perWeek === 1 ? '' : 's'} per week for this plan (general starting range: ${platform.cadence})`, '');
+    lines.push(`## ${platform.name}`, `Suggested days (benchmark starting point, not universal): ${platform.bestDaysText}`, `Suggested posting windows (benchmark starting point): ${platform.postingWindow}`, ...timingGuidanceLines(platform.name, timing), `Suggested frequency: ${perWeek} post${perWeek === 1 ? '' : 's'} per week for this plan (general starting range: ${platform.cadence})`, '');
     let postIndex = 0;
     for (let weekIndex = 0; weekIndex < weeks; weekIndex += 1) {
       const weekStart = addDays(startIso, weekIndex * 7);
@@ -246,7 +270,7 @@ export function buildSocialCalendar(input: SocialCalendarInput = {}): string {
         const delta = (day - weekdayIso(weekStart) + 7) % 7;
         const date = addDays(weekStart, delta);
         if (date < startIso || date > endIso) continue;
-        const mix = platform.contentMix[postIndex % platform.contentMix.length];
+        const mix = pillars.length ? pillars[postIndex % pillars.length] : platform.contentMix[postIndex % platform.contentMix.length];
         const format = platform.formats[postIndex % platform.formats.length];
         const time = platform.bestTimes[postIndex % platform.bestTimes.length];
         const idea = mix.includes('customer') || mix.includes('result') || mix.includes('story')
@@ -493,8 +517,11 @@ export function businessOverview(): string {
     'Use business_playbook for the topic you need. Use calendar_helper for exact dates, weekdays and holidays (including Administrative Professionals Day/Secretary\'s Day, Black Friday, Cyber Monday, Thanksgiving, Easter and global holidays). Use web_search with the queries from action find_communities to check live subreddits and Facebook groups.',
     '',
     'Available actions:',
-    '- social_media: best posting days, times, cadence, formats and content mix for Instagram, TikTok, Facebook, LinkedIn, X, YouTube, Pinterest, Threads, Reddit, email and Google Business Profile.',
-    '- social_calendar: a ready week-by-week calendar with exact dates, post ideas, CTAs and seasonal holiday hooks.',
+    '- social_media: suggested posting days and windows (benchmark starting points with source, date, audience, region and time zone, or the owner\'s account analytics), cadence, formats and content mix for Instagram, TikTok, Facebook, LinkedIn, X, YouTube, Pinterest, Threads, Reddit, email and Google Business Profile.',
+    '- social_calendar: a readable week-by-week calendar preview with exact dates, platform-specific post ideas, CTAs and seasonal holiday hooks, plus guidance to export the CSV.',
+    '- calendar_csv: the same dated, platform-specific calendar as valid UTF-8 CSV text with the exact header date,day,local_time,timezone,platform,audience_segment,content_pillar,funnel_stage,format,hook,caption,call_to_action,visual_prompt,hashtags,source_or_claim,status,results_to_review. Use the saved Business Profile for defaults.',
+    '- profile: read the saved Business Profile (audience, services, offers, pricing boundaries, claims, brand voice, platforms, goals, lead rules) and the list of facts not saved yet.',
+    '- save_profile: update the saved Business Profile for this project (only facts the owner confirmed; never invent them).',
     '- find_communities: exact web_search queries and direct links for finding subreddits, Facebook groups and LinkedIn groups.',
     '- startup (or start_business): checklist from idea to first customer.',
     '- marketing: positioning, 90-day marketing plan, content pillars and metrics.',
@@ -516,7 +543,7 @@ export function businessOverview(): string {
 export const BUSINESS_GROWTH_REFERENCE = [
   '# Business and social media growth reference',
   '',
-  '## Social posting starting points (local time; test with analytics)',
+  `## Social posting starting points (benchmark starting points, local time; source: Atlantis benchmark baseline reviewed ${TIMING_BENCHMARK_UPDATED}; prefer the owner's account analytics; test with analytics)`,
   ...PLATFORM_PLAYBOOKS.map((platform) => `- **${platform.name}**: ${platform.bestDaysText} ${platform.postingWindow} ${platform.cadence}`),
   '',
   MARKETING_DISCLAIMER,

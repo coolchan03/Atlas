@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
-import { FEEDBACK_LABELS, type FeedbackKind } from '../../../services/replyFeedback';
-
-const KINDS = Object.keys(FEEDBACK_LABELS) as FeedbackKind[];
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../../theme';
 import { AppSheet } from '../../AppSheet';
 import { AnimatedPressable } from '../../AnimatedPressable';
+import type { FeedbackKind } from '../../../services/replyFeedback';
+import type { CheckedCitation } from '../../../study/citations';
+import type { GenerationMeta } from '../../../types';
+import { ReplyDetailsView } from './ReplyDetailsSheet';
 
 interface ActionMenuSheetProps {
   visible: boolean;
@@ -35,8 +36,41 @@ interface ActionMenuSheetProps {
   onSpeak: () => void;
   /** When provided, shows a "Select text" item (chat mode) for partial copy. */
   onSelectText?: () => void;
+  /** Reply facts for the Reply details view. */
+  meta?: Partial<GenerationMeta>;
+  sources?: CheckedCitation[];
+  displayContent?: string;
+  generationTimeMs?: number;
   /** Pin this message to the Pinned page, and make slides from it. */
   extras?: { pinned: boolean; onPin: () => void; bookmarked?: boolean; onBookmark?: () => void; onCopyPlain?: () => void; onCopyHtml?: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void; onArtifact?: () => void; onStronger?: () => void };
+}
+
+interface MoreRow {
+  testID: string;
+  icon: string;
+  label: string;
+  onPress: () => void;
+}
+
+function ActionRow({ testID, icon, label, onPress, styles, color, iconColor, trailing }: {
+  testID: string; icon: string; label: string; onPress: () => void; styles: any;
+  color?: string; iconColor?: string; trailing?: React.ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <AnimatedPressable
+      testID={testID}
+      hapticType="selection"
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={styles.actionSheetItem}
+      onPress={onPress}
+    >
+      <Icon name={icon} size={18} color={iconColor ?? colors.textSecondary} />
+      <Text style={[styles.actionSheetText, color ? { color } : undefined]}>{label}</Text>
+      {trailing ? <View style={styles.actionSheetTrailing}>{trailing}</View> : null}
+    </AnimatedPressable>
+  );
 }
 
 export function ActionMenuSheet({
@@ -65,16 +99,146 @@ export function ActionMenuSheet({
   onGenerateImage,
   onSpeak,
   onSelectText,
+  meta,
+  sources,
+  displayContent,
+  generationTimeMs,
   extras,
 }: ActionMenuSheetProps) {
   const { colors } = useTheme();
+  const [view, setView] = useState<'menu' | 'details'>('menu');
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  // Every opening starts at the compact menu, with More actions closed.
+  useEffect(() => {
+    if (visible) {
+      setView('menu');
+      setMoreOpen(false);
+    }
+  }, [visible]);
+
+  const saveShare: MoreRow[] = [];
+  if (canGenerateImage) saveShare.push({ testID: 'action-generate-image', icon: 'image', label: 'Generate Image', onPress: onGenerateImage });
+  if (!isUser && extras?.onSlides) saveShare.push({ testID: 'action-slides', icon: 'monitor', label: 'Make slides from this', onPress: extras.onSlides });
+  if (!isUser && extras?.onArtifact) saveShare.push({ testID: 'action-artifact', icon: 'file-text', label: 'Save as artifact', onPress: extras.onArtifact });
+  if (!isUser && canSaveToProject && onSaveToProject) saveShare.push({ testID: 'action-save-to-project', icon: 'folder-plus', label: 'Save report to project', onPress: onSaveToProject });
+
+  const chatExplore: MoreRow[] = [];
+  if (!isUser && extras?.onStronger) chatExplore.push({ testID: 'action-stronger', icon: 'trending-up', label: 'Ask a stronger model', onPress: extras.onStronger });
+  if (extras?.onBranch) chatExplore.push({ testID: 'action-branch', icon: 'git-branch', label: 'Branch from here', onPress: extras.onBranch });
+  if (extras?.onCompareBranch) chatExplore.push({ testID: 'action-compare-branch', icon: 'columns', label: 'Compare branch replies', onPress: extras.onCompareBranch });
+  if (extras) chatExplore.push({ testID: 'action-pin', icon: 'bookmark', label: extras.pinned ? 'Unpin' : 'Pin', onPress: extras.onPin });
+  if (extras?.onBookmark) chatExplore.push({ testID: 'action-bookmark', icon: 'tag', label: extras.bookmarked ? 'Remove bookmark' : 'Bookmark message', onPress: extras.onBookmark });
+
+  const hasMore = saveShare.length > 0 || chatExplore.length > 0;
+  const showDetails = view === 'details' && !isUser;
+
+  const copyBlock = (
+    <View style={styles.actionSheetBlock}>
+      <AnimatedPressable testID="action-copy" hapticType="selection" accessibilityRole="button" accessibilityLabel="Copy" style={styles.actionSheetCopyRow} onPress={onCopy}>
+        <Icon name="copy" size={18} color={colors.textSecondary} />
+        <Text style={styles.actionSheetText}>Copy</Text>
+      </AnimatedPressable>
+      {(extras?.onCopyPlain || extras?.onCopyHtml) && (
+        <View style={styles.actionSheetSubRow}>
+          {extras.onCopyPlain && (
+            <AnimatedPressable testID="action-copy-plain" hapticType="selection" accessibilityRole="button" accessibilityLabel="Copy as plain text" style={styles.actionSheetSubItem} onPress={extras.onCopyPlain}>
+              <Text style={styles.actionSheetSubText}>Plain text</Text>
+            </AnimatedPressable>
+          )}
+          {extras.onCopyHtml && (
+            <AnimatedPressable testID="action-copy-html" hapticType="selection" accessibilityRole="button" accessibilityLabel="Copy as HTML" style={styles.actionSheetSubItem} onPress={extras.onCopyHtml}>
+              <Text style={styles.actionSheetSubText}>HTML</Text>
+            </AnimatedPressable>
+          )}
+        </View>
+      )}
+    </View>
+  );
+
+  const menu = (
+    <>
+      {copyBlock}
+      {onSelectText && (
+        <ActionRow testID="action-select-text" icon="type" label="Select text" onPress={onSelectText} styles={styles} />
+      )}
+      {!isUser && canSpeak && (
+        <ActionRow testID="action-speak" icon="volume-2" label="Speak" onPress={onSpeak} styles={styles} />
+      )}
+      {canRetry && (
+        <ActionRow testID="action-retry" icon="refresh-cw" label={isUser ? 'Resend' : 'Regenerate'} onPress={onRetry} styles={styles} />
+      )}
+      {!isUser && canContinue && onContinue && (
+        <ActionRow testID="action-continue" icon="play" label="Continue answer" onPress={onContinue} styles={styles} />
+      )}
+      {!isUser && onRetryAnotherModel && (
+        <ActionRow testID="action-retry-other-model" icon="cpu" label="Retry with another model" onPress={onRetryAnotherModel} styles={styles} />
+      )}
+      {isUser && canEdit && (
+        <ActionRow testID="action-edit" icon="edit-2" label="Edit" onPress={onEdit} styles={styles} />
+      )}
+      {isUser && canRewind && onRewind && (
+        <ActionRow testID="action-rewind" icon="rotate-ccw" label="Rewind to here" onPress={onRewind} styles={styles} />
+      )}
+      {!isUser && (
+        <ActionRow
+          testID="action-reply-details"
+          icon="info"
+          label="Reply details"
+          onPress={() => setView('details')}
+          styles={styles}
+          trailing={<Icon name="chevron-right" size={16} color={colors.textMuted} />}
+        />
+      )}
+      {hasMore && (
+        <AnimatedPressable
+          testID="action-more-toggle"
+          hapticType="selection"
+          accessibilityRole="button"
+          accessibilityLabel={moreOpen ? 'Show fewer actions' : 'More actions'}
+          accessibilityState={{ expanded: moreOpen }}
+          style={styles.actionSheetItem}
+          onPress={() => setMoreOpen((open) => !open)}
+        >
+          <Icon name="more-horizontal" size={18} color={colors.textSecondary} />
+          <Text style={styles.actionSheetText}>{moreOpen ? 'Fewer actions' : 'More actions'}</Text>
+          <View style={styles.actionSheetTrailing}>
+            <Icon name={moreOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+          </View>
+        </AnimatedPressable>
+      )}
+      {moreOpen && hasMore && (
+        <View testID="action-more">
+          {saveShare.length > 0 && (
+            <>
+              <Text style={[styles.actionSheetGroupLabel, { color: colors.textMuted }]}>Save & share</Text>
+              {saveShare.map((row) => (
+                <ActionRow key={row.testID} {...row} styles={styles} />
+              ))}
+            </>
+          )}
+          {chatExplore.length > 0 && (
+            <>
+              <Text style={[styles.actionSheetGroupLabel, { color: colors.textMuted }]}>Chat & explore</Text>
+              {chatExplore.map((row) => (
+                <ActionRow key={row.testID} {...row} styles={styles} />
+              ))}
+            </>
+          )}
+        </View>
+      )}
+      {canDelete && onDelete && (
+        <ActionRow testID="action-delete" icon="trash-2" label="Delete message" onPress={onDelete} styles={styles} color={colors.error} iconColor={colors.error} />
+      )}
+    </>
+  );
 
   return (
     <AppSheet
       visible={visible}
       onClose={onClose}
       enableDynamicSizing
-      title="Actions"
+      title={showDetails ? 'Reply details' : 'Actions'}
     >
       <ScrollView
         testID="action-menu"
@@ -84,221 +248,23 @@ export function ActionMenuSheet({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <AnimatedPressable
-          testID="action-copy"
-          hapticType="selection"
-          style={styles.actionSheetItem}
-          onPress={onCopy}
-        >
-          <Icon name="copy" size={18} color={colors.textSecondary} />
-          <Text style={styles.actionSheetText}>Copy</Text>
-        </AnimatedPressable>
-        {extras?.onCopyPlain && (
-          <AnimatedPressable testID="action-copy-plain" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onCopyPlain}>
-            <Icon name="file-text" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Copy as plain text</Text>
-          </AnimatedPressable>
-        )}
-        {extras?.onCopyHtml && (
-          <AnimatedPressable testID="action-copy-html" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onCopyHtml}>
-            <Icon name="code" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Copy as HTML</Text>
-          </AnimatedPressable>
-        )}
-
-        {onSelectText && (
-          <AnimatedPressable
-            testID="action-select-text"
-            hapticType="selection"
-            style={styles.actionSheetItem}
-            onPress={onSelectText}
-          >
-            <Icon name="type" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Select text</Text>
-          </AnimatedPressable>
-        )}
-
-        {isUser && canRewind && onRewind && (
-          <AnimatedPressable
-            testID="action-rewind"
-            hapticType="selection"
-            style={styles.actionSheetItem}
-            onPress={onRewind}
-          >
-            <Icon name="rotate-ccw" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Rewind to here</Text>
-          </AnimatedPressable>
-        )}
-
-        {!isUser && canFeedback && onFeedback && KINDS.map((kind) => (
-          <AnimatedPressable
-            key={kind}
-            testID={`action-feedback-${kind}`}
-            hapticType="selection"
-            style={styles.actionSheetItem}
-            onPress={() => onFeedback(kind)}
-          >
-            <Icon name="flag" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>{FEEDBACK_LABELS[kind]}</Text>
-          </AnimatedPressable>
-        ))}
-
-        {isUser && canEdit && (
-          <AnimatedPressable
-            testID="action-edit"
-            hapticType="selection"
-            style={styles.actionSheetItem}
-            onPress={onEdit}
-          >
-            <Icon name="edit-2" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Edit</Text>
-          </AnimatedPressable>
-        )}
-
-        {canRetry && (
-          <AnimatedPressable
-            testID="action-retry"
-            hapticType="selection"
-            style={styles.actionSheetItem}
-            onPress={onRetry}
-          >
-            <Icon name="refresh-cw" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>
-              {isUser ? 'Resend' : 'Regenerate'}
-            </Text>
-          </AnimatedPressable>
-        )}
-
-        {!isUser && canContinue && onContinue && (
-          <AnimatedPressable
-            testID="action-continue"
-            hapticType="selection"
-            style={styles.actionSheetItem}
-            onPress={onContinue}
-          >
-            <Icon name="play" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Continue answer</Text>
-          </AnimatedPressable>
-        )}
-
-        {!isUser && onRetryAnotherModel && (
-          <AnimatedPressable
-            testID="action-retry-other-model"
-            hapticType="selection"
-            style={styles.actionSheetItem}
-            onPress={onRetryAnotherModel}
-          >
-            <Icon name="cpu" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Retry with another model</Text>
-          </AnimatedPressable>
-        )}
-
-        {canGenerateImage && (
-          <AnimatedPressable
-            testID="action-generate-image"
-            hapticType="selection"
-            style={styles.actionSheetItem}
-            onPress={onGenerateImage}
-          >
-            <Icon name="image" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Generate Image</Text>
-          </AnimatedPressable>
-        )}
-
-        {extras && (
-          <AnimatedPressable testID="action-pin" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onPin}>
-            <Icon name="bookmark" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>{extras.pinned ? 'Unpin' : 'Pin'}</Text>
-          </AnimatedPressable>
-        )}
-        {extras?.onBookmark && (
-          <AnimatedPressable testID="action-bookmark" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onBookmark}>
-            <Icon name="tag" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>{extras.bookmarked ? 'Remove bookmark' : 'Bookmark message'}</Text>
-          </AnimatedPressable>
-        )}
-        {extras?.onCheck && !isUser && (
-          <AnimatedPressable testID="action-check-answer" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onCheck}>
-            <Icon name="check-circle" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Check this answer</Text>
-          </AnimatedPressable>
-        )}
-        {extras?.onSources && !isUser && (
-          <AnimatedPressable testID="action-check-sources" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onSources}>
-            <Icon name="search" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Check against my sources</Text>
-          </AnimatedPressable>
-        )}
-        {extras?.onAsk && !isUser && (
-          <AnimatedPressable testID="action-ask" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onAsk}>
-            <Icon name="corner-down-right" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Ask about this</Text>
-          </AnimatedPressable>
-        )}
-        {extras?.onBranch && (
-          <AnimatedPressable testID="action-branch" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onBranch}>
-            <Icon name="git-branch" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Branch from here</Text>
-          </AnimatedPressable>
-        )}
-        {extras?.onCompareBranch && (
-          <AnimatedPressable testID="action-compare-branch" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onCompareBranch}>
-            <Icon name="columns" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Compare branch replies</Text>
-          </AnimatedPressable>
-        )}
-        {extras?.onStronger && !isUser && (
-          <AnimatedPressable testID="action-stronger" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onStronger}>
-            <Icon name="trending-up" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Ask a stronger model</Text>
-          </AnimatedPressable>
-        )}
-        {extras?.onWhy && !isUser && (
-          <AnimatedPressable testID="action-why" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onWhy}>
-            <Icon name="help-circle" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Why this reply</Text>
-          </AnimatedPressable>
-        )}
-        {extras?.onSlides && !isUser && (
-          <AnimatedPressable testID="action-slides" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onSlides}>
-            <Icon name="monitor" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Make slides from this</Text>
-          </AnimatedPressable>
-        )}
-
-        {extras?.onArtifact && !isUser && (
-          <AnimatedPressable testID="action-artifact" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onArtifact}>
-            <Icon name="file-text" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Save as artifact</Text>
-          </AnimatedPressable>
-        )}
-        {canSaveToProject && onSaveToProject && !isUser && (
-          <AnimatedPressable testID="action-save-to-project" hapticType="selection"
-            style={styles.actionSheetItem} onPress={onSaveToProject}>
-            <Icon name="folder-plus" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Save report to project</Text>
-          </AnimatedPressable>
-        )}
-
-        {canDelete && onDelete && (
-          <AnimatedPressable testID="action-delete" hapticType="selection"
-            style={styles.actionSheetItem} onPress={onDelete}>
-            <Icon name="trash-2" size={18} color={colors.error} />
-            <Text style={[styles.actionSheetText, { color: colors.error }]}>Delete message</Text>
-          </AnimatedPressable>
-        )}
-
-        {!isUser && canSpeak && (
-          <AnimatedPressable
-            testID="action-speak"
-            hapticType="selection"
-            style={styles.actionSheetItem}
-            onPress={onSpeak}
-          >
-            <Icon name="volume-2" size={18} color={colors.textSecondary} />
-            <Text style={styles.actionSheetText}>Speak</Text>
-          </AnimatedPressable>
-        )}
+        {showDetails ? (
+          <ReplyDetailsView
+            meta={meta}
+            sources={sources ?? []}
+            content={displayContent ?? ''}
+            generationTimeMs={generationTimeMs}
+            canFeedback={!!canFeedback && !!onFeedback}
+            onFeedback={onFeedback}
+            canCheckAnswer={!!extras?.onCheck}
+            onCheckAnswer={extras?.onCheck}
+            canCheckSources={!!extras?.onSources}
+            onCheckSources={extras?.onSources}
+            canAsk={!!extras?.onAsk}
+            onAsk={extras?.onAsk}
+            onBack={() => setView('menu')}
+          />
+        ) : menu}
       </ScrollView>
     </AppSheet>
   );
@@ -331,4 +297,3 @@ export function SelectTextSheet({ visible, onClose, content, styles }: SelectTex
     </AppSheet>
   );
 }
-

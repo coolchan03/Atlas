@@ -28,6 +28,7 @@ import { DEEP_RESEARCH_TOOL_SPECS } from '../deepResearchToolSpec';
 import { GOAL_TOOL_SPECS } from '../../goals/goal';
 import { LONG_TASK_TOOL_SPECS } from '../../assistant/longTaskSpecs';
 import { LEAD_TOOL_SPECS } from '../../leads/leadTool';
+import { BUSINESS_DESK_TOOL_SPECS, runBusinessDeskTool } from './businessDeskTools';
 import { MAIL_TOOL_SPECS } from '../../mail/mailTool';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
@@ -56,6 +57,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...GOAL_TOOL_SPECS,
   ...LONG_TASK_TOOL_SPECS,
   ...LEAD_TOOL_SPECS,
+  ...BUSINESS_DESK_TOOL_SPECS,
   ...MAIL_TOOL_SPECS,
 ];
 
@@ -83,6 +85,7 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'practice', label: 'My practice', hint: 'Your consulting, bookkeeping and tax clients: deadlines, logged time and what is due', tools: ['practice_clients'] },
   { id: 'email', label: 'Email (Windows)', hint: 'Read your inbox, summarize and answer messages, draft replies and send after your yes. Connect your mailbox under Coding rules, Email account', tools: ['email'] },
   { id: 'leads', label: 'Find clients and job leads', hint: 'Search public posts and listings on Reddit, Hacker News, Craigslist and job boards, plus public Facebook and LinkedIn results. Save a lead as a client, prospect or job, and set a daily check. Never logs in or contacts anyone', tools: ['find_leads'] },
+  { id: 'businessdesk', label: 'Business desk', hint: 'Repurpose an approved post, build a campaign link, fill a client template from the Business Profile, review a campaign with your own numbers, and make a monthly snapshot. Nothing is posted or sent', tools: ['business_desk'] },
   { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
   { id: 'deepresearch', label: 'Deep research', hint: 'The AI searches the web many times, reads the best pages and writes an answer with numbered sources. Needs internet', tools: ['deep_research'] },
   { id: 'goal', label: 'Goal mode', hint: 'Set a goal the AI keeps working at until it is reached or truly blocked. It does not stop early; you can press Stop at any time', tools: ['goal'] },
@@ -121,6 +124,7 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   job_applications: /\b(jobs?|applications?|applied|apply|posting|interviews?|recruiter|hiring|offer|resume|cv|cover letter)\b/i,
   practice_clients: /\b(clients?|leads?|practice|bookkeeping|engagement|billable|hours? (for|on)|log(ged)? \d+|deadlines?|due|filing|invoice)\b/i,
   find_leads: /\b(find|search|look(?:ing)? for|get|get me|more|new)\b[^.]{0,40}\b(clients?|customers?|leads?|prospects?|jobs?|hiring|work|gigs?)\b|\b(lead finder|lead generation|find clients|find leads|job leads|client leads)\b|\b(reddit|facebook|craigslist|linkedin|indeed|hacker news)\b[^.]{0,40}\b(clients?|customers?|leads?|jobs?|hiring)\b/i,
+  business_desk: /\b(repurpose|variants?|utm|campaign link|tracking link|proposal|discovery call|onboarding|check[- ]?in template|client template|weekly (pipeline )?review|pipeline review|monthly snapshot|campaign review|after[- ]campaign)\b/i,
   email: /\b(e-?mails?|inbox|mailbox|unread (e-?mails?|messages?|mail)|check (my |the )?(e-?mails?|inbox|mail)|gmail|outlook|yahoo mail|icloud mail|reply to .{0,30}(e-?mail|message)|respond to .{0,20}(e-?mail|message))\b/i,
   sales_outreach: /\b(outreach|cold email|cold emails|prospects?|prospecting|pipeline|sales list|follow[- ]?ups?|lead list|campaigns?|pitch(es|ing)?|opt(ed)?[- ]?out)\b/i,
   watch_youtube_channel: /\b(youtube|channel|new videos?|subscribe|uploads?)\b/i,
@@ -178,6 +182,7 @@ const RUNNERS: Record<string, Runner> = {
   open_in_vscode: (args) => (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args),
   goal: (args, c) => (require('../../goals/goalStore') as typeof import('../../goals/goalStore')).useGoalStore.getState().run(c?.conversationId || 'no-chat', args).text,
   find_leads: (args, c) => (require('../../leads/leadTool') as typeof import('../../leads/leadTool')).runLeadTool(args, c?.projectId),
+  business_desk: (args, c) => runBusinessDeskTool(args, c?.projectId),
   email: (args) => (require('../../mail/mailTool') as typeof import('../../mail/mailTool')).runMailTool(args),
 };
 

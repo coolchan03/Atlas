@@ -6,6 +6,7 @@ import { useThemedStyles } from '../../theme';
 import { GeneratedImage } from '../../types';
 import { createStyles, galleryCell, galleryColumns } from './styles';
 import { ON_COLOR } from '../../design/hues';
+import { localFileUri } from '../../utils/resolveDocumentPath';
 
 interface GalleryGridItemProps {
   item: GeneratedImage;
@@ -37,7 +38,7 @@ export const GalleryGridItem: React.FC<GalleryGridItemProps> = ({
         activeOpacity={0.8}
       >
         <Image
-          source={{ uri: `file://${item.imagePath}` }}
+          source={{ uri: localFileUri(item.imagePath) }}
           style={styles.gridImage}
         />
         {isSelectMode && (

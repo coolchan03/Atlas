@@ -14,7 +14,7 @@ import {
 } from '../../prompts/improvePrompt';
 import { ImproveModeRow } from './ImproveModeRow';
 import { ImprovePreview } from './ImprovePreview';
-import { isModelUnavailableError, prepareImproveModel } from './runImprove';
+import { hasReadyTextModel, isModelUnavailableError, prepareImproveModel } from './runImprove';
 import { useImproveStyles } from './styles';
 
 export interface ImproveApplyMeta {
@@ -63,6 +63,7 @@ export const ImprovePromptSheet: React.FC<ImprovePromptSheetProps> = (props) => 
   const [errorMessage, setErrorMessage] = useState('');
   const [unavailable, setUnavailable] = useState(false);
   const [status, setStatus] = useState('');
+  const [streamText, setStreamText] = useState('');
   const [previewText, setPreviewText] = useState('');
   const [generatedText, setGeneratedText] = useState('');
   const [editing, setEditing] = useState(false);
@@ -80,11 +81,15 @@ export const ImprovePromptSheet: React.FC<ImprovePromptSheetProps> = (props) => 
     setErrorMessage('');
     setUnavailable(false);
     setStatus('Preparing…');
+    setStreamText('');
     try {
       await prepareImproveModel((next) => { if (runIdRef.current === runId) setStatus(next); });
       if (runIdRef.current !== runId) return;
       setStatus('Improving…');
-      const raw = await completeSmallTask(buildImproveMessages(baseText, id), 'The model is busy. Try again in a moment.');
+      const raw = await completeSmallTask(buildImproveMessages(baseText, id), 'The model is busy. Try again in a moment.', (token) => {
+        if (runIdRef.current !== runId || !token) return;
+        setStreamText((previous) => (previous + token).slice(-2000));
+      });
       if (runIdRef.current !== runId) return;
       const next = buildImproveProposal({ source: baseText, raw, actionId: id });
       if (!next.text.trim()) throw new Error('The model returned no text.');
@@ -108,6 +113,7 @@ export const ImprovePromptSheet: React.FC<ImprovePromptSheetProps> = (props) => 
     setErrorMessage('');
     setUnavailable(false);
     setStatus('');
+    setStreamText('');
     setEditing(false);
     setActionId(initialAction ?? 'better');
     setOpenConversation(conversationId ?? null);
@@ -189,12 +195,20 @@ export const ImprovePromptSheet: React.FC<ImprovePromptSheetProps> = (props) => 
     </View>
   );
 
-  const renderLoading = () => (
-    <View style={styles.statusRow} testID="improve-loading">
-      <ActivityIndicator size="small" color={colors.primary} />
-      <Text style={styles.hint}>{status || 'Improving…'}</Text>
-    </View>
-  );
+  const renderLoading = () => {
+    const partial = streamText.trim();
+    return (
+      <View style={styles.statusRow} testID="improve-loading">
+        <ActivityIndicator size="small" color={colors.primary} />
+        <View style={styles.statusBody}>
+          <Text style={styles.hint}>{partial ? 'Writing the new wording…' : (status || 'Improving…')}</Text>
+          {!!partial && (
+            <Text testID="improve-stream-preview" style={styles.previewText} numberOfLines={5}>{partial}</Text>
+          )}
+        </View>
+      </View>
+    );
+  };
 
   const renderError = () => (
     <View style={styles.section} testID="improve-error-panel">
@@ -256,7 +270,7 @@ export const ImprovePromptSheet: React.FC<ImprovePromptSheetProps> = (props) => 
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.scrollView} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" testID="improve-scroll">
-              {!imageMode && imageModelActive && stage !== 'preview' && (
+              {!imageMode && imageModelActive && stage !== 'preview' && !hasReadyTextModel() && (
                 <Text style={styles.note} testID="improve-image-model-note">
                   Improving loads a text model. A loaded image model may unload to make room.
                 </Text>

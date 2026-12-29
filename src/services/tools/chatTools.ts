@@ -41,7 +41,7 @@ export const PROJECT_KIND_TOOLS: Record<string, string[]> = {
   general: [],
   school: [...STUDY_TOOL_IDS, 'source_updates', 'add_source'],
   work: ['source_updates', 'add_source', 'case_status'],
-  business: ['practice_clients', 'sales_outreach', 'find_leads', 'calendar_helper', 'business_playbook'],
+  business: ['practice_clients', 'sales_outreach', 'find_leads', 'calendar_helper', 'business_playbook', 'business_desk'],
   // Statement conversion is the core of a bookkeeping project; it reads only the chat's own attachments.
   accounting: ['statement_to_csv'],
   // The Coder agent brings its own core tools (coding/codingChat.ts), so the kind adds none.
@@ -72,7 +72,7 @@ export const AGENT_MODE_TOOL_IDS: string[] = [
   'open_widget', 'web_search', 'agent_reach', 'read_url', 'deep_research', 'goal', 'get_current_datetime',
   'schedule_task', 'write_book', 'start_long_run', 'search_chats', 'read_tool_output', 'save_link', 'find_leads',
   'list_checkpoints', 'checkpoint_diff', 'restore_checkpoint', 'export_trajectory', 'improve_skill', 'x_search', 'ssh_hosts', 'ssh_exec', 'ssh_transfer',
-  'calendar_helper', 'business_playbook',
+  'calendar_helper', 'business_playbook', 'business_desk',
 ];
 
 /**
@@ -82,7 +82,7 @@ export const AGENT_MODE_TOOL_IDS: string[] = [
 export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
   { id: 'facts', label: 'Check facts and the web', hint: 'Search the web, Agent Reach and X, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'agent_reach', 'x_search', 'read_url', 'deep_research', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
   { id: 'calendar', label: 'Calendar', hint: 'Read, add and edit your calendar events (add and edit ask first)', tools: ['calendar_events', 'add_calendar_event', 'edit_calendar_event'] },
-  { id: 'business', label: 'Business and marketing', hint: 'Perpetual calendar with global holidays, social-media posting playbooks and content calendars, community searches, and business checklists for bookkeeping, taxes, procurement, finance, management and planning', tools: ['calendar_helper', 'business_playbook'] },
+  { id: 'business', label: 'Business and marketing', hint: 'Perpetual calendar with global holidays, social-media posting playbooks and content calendars, community searches, business checklists for bookkeeping, taxes, procurement, finance, management and planning, and the Business desk for repurposing posts, campaign links, client templates, weekly pipeline reviews and monthly snapshots', tools: ['calendar_helper', 'business_playbook', 'business_desk'] },
   { id: 'files', label: 'Files', hint: 'List and work with files, spreadsheets and chat attachments; building pages need no approval, editing documents and opening files ask first', tools: ['list_files', 'manage_document', 'build_mini_app', 'youtube_transcript', 'create_web_page', 'statement_to_csv', 'export_trajectory'] },
   { id: 'checkpoints', label: 'File checkpoints', hint: 'See saved copies of files before Atlas changed them, compare a file with a saved copy, and put a file back (restoring asks first)', tools: ['list_checkpoints', 'checkpoint_diff', 'restore_checkpoint'] },
   { id: 'roles', label: 'Roles', hint: 'Start a role that works through a task list under time, step and spending limits, and waits when it needs you', tools: ['start_role', 'role_status', 'answer_role', 'stop_role'] },

@@ -362,6 +362,46 @@ const createActionStyles = (colors: ThemeColors) => ({
     ...TYPOGRAPHY.body,
     color: colors.text,
   },
+  actionSheetBlock: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  actionSheetCopyRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.sm,
+    gap: SPACING.md,
+  },
+  actionSheetSubRow: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: SPACING.sm,
+    paddingLeft: SPACING.sm,
+    paddingBottom: SPACING.sm,
+  },
+  actionSheetSubItem: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    paddingHorizontal: SPACING.md,
+    minHeight: 32,
+    justifyContent: 'center' as const,
+  },
+  actionSheetSubText: {
+    ...TYPOGRAPHY.meta,
+    color: colors.primary,
+  },
+  actionSheetGroupLabel: {
+    ...TYPOGRAPHY.meta,
+    color: colors.textMuted,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+  },
+  actionSheetTrailing: {
+    marginLeft: 'auto' as const,
+  },
   selectTextContent: {
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.xl,

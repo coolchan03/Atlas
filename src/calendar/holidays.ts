@@ -87,7 +87,34 @@ export function easterSunday(year: number): string {
   return toIso(year, month, day);
 }
 
-/** Orthodox (Julian computus) Easter converted to the Gregorian calendar. */
+/**
+ * Converts a Julian calendar date to the Gregorian calendar with Julian Day Numbers. The gap grows by
+ * three days every 400 years (for example 12 days in 1900, 13 in 2000, 14 in 2100), so a fixed shift
+ * fails at century boundaries and far from the present. Works for any year from 1 to 9999.
+ */
+function julianToGregorian(year: number, month: number, day: number): string {
+  // Julian calendar date to Julian Day Number.
+  const a = Math.floor((14 - month) / 12);
+  const y = year + 4800 - a;
+  const m = month + 12 * a - 3;
+  const jdn = day + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - 32083;
+  // Julian Day Number to Gregorian calendar date.
+  const g = jdn + 32044;
+  const b = Math.floor((4 * g + 3) / 146097);
+  const c = g - Math.floor(146097 * b / 4);
+  const d = Math.floor((4 * c + 3) / 1461);
+  const e = c - Math.floor(1461 * d / 4);
+  const mp = Math.floor((5 * e + 2) / 153);
+  const gDay = e - Math.floor((153 * mp + 2) / 5) + 1;
+  const gMonth = mp + 3 - 12 * Math.floor(mp / 10);
+  const gYear = 100 * b + d - 4800 + Math.floor(mp / 10);
+  return toIso(gYear, gMonth, gDay);
+}
+
+/**
+ * Orthodox (Julian computus) Easter converted to the Gregorian calendar. The Easter date is computed on
+ * the Julian calendar (Meeus Julian computus), then converted with the true year-dependent calendar gap.
+ */
 export function orthodoxEaster(year: number): string {
   const a = year % 4;
   const b = year % 7;
@@ -96,8 +123,7 @@ export function orthodoxEaster(year: number): string {
   const e = (2 * a + 4 * b - d + 34) % 7;
   const month = Math.floor((d + e + 114) / 31);
   const day = ((d + e + 114) % 31) + 1;
-  const shift = year >= 2100 ? 14 : year >= 1900 ? 13 : 12;
-  return addDays(toIso(year, month, day), shift);
+  return julianToGregorian(year, month, day);
 }
 
 /** Wednesday of the last full week of April (US and Canada Administrative Professionals Day / Secretary's Day). */

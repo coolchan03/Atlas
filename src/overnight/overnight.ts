@@ -33,7 +33,7 @@ export type OvernightStep = StepBase & (
 export type StepState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
 export type RunState = 'idle' | 'running' | 'stopping' | 'done' | 'stopped';
 
-export interface StepView { id: string; label: string; state: StepState; detail: string }
+export interface StepView { id: string; label: string; state: StepState; detail: string; /** How many times this step was retried after a temporary model failure. */ retries?: number }
 export interface OvernightView { status: RunState; plan: OvernightStep[]; steps: StepView[]; /** Why the whole plan could not start, such as the text model failing to load. */ error?: string }
 
 /** Where an overnight run's live steps are kept, so the card can show what the running step is doing. */
@@ -137,7 +137,7 @@ export function resumeOvernight(actions: OvernightActions): Promise<void> {
   const views: StepView[] = plan.map((s) => {
     const old = previous.get(s.id);
     if (!old) return { id: s.id, label: s.label, state: 'waiting', detail: '' };
-    return ids.has(s.id) ? { ...old, state: 'waiting' as const, detail: '' } : old;
+    return ids.has(s.id) ? { ...old, state: 'waiting' as const, detail: '', retries: 0 } : old;
   });
   return drive(unfinished, views, actions);
 }
@@ -149,6 +149,30 @@ export function hasUnfinishedSteps(view: OvernightView): boolean {
 
 /** Errors that mean the text model was not ready yet, rather than a bad job. */
 const MODEL_FAILURE = /model.{0,40}(not loaded|not available|not ready|failed to load|could not be loaded|busy|loading)|no model (?:is )?loaded|load(?:ing)? (?:the )?model/i;
+
+/** How many times one step may be retried after a temporary model failure. */
+const MAX_TRANSIENT_RETRIES = 1;
+
+/** Steps that change something the person sees (chats, documents, pages, runs). They must never run twice for one failure. */
+const NON_RETRYABLE_KINDS: ReadonlySet<OvernightStep['kind']> = new Set(['chat', 'social', 'prompt', 'miniapp', 'longrun', 'summaries', 'book', 'code']);
+
+/** True when an error is a temporary model problem that a reload can fix, not a permanent failure of the work itself. */
+export function isTransientModelFailure(error: string): boolean {
+  return MODEL_FAILURE.test(error);
+}
+
+/** Only a temporary model failure on a step that is safe to run again is retried. */
+export function isRetryEligible(step: OvernightStep, error: string): boolean {
+  return isTransientModelFailure(error) && !NON_RETRYABLE_KINDS.has(step.kind);
+}
+
+/** Note added to a failed step so the history shows whether it will be retried and why not. */
+function failureDetail(step: OvernightStep, error: string, state: { retries: number; canRetry: boolean }): string {
+  if (!isTransientModelFailure(error)) return error;
+  if (NON_RETRYABLE_KINDS.has(step.kind)) return `${error} Not retried: this step must not run twice.`;
+  if (state.retries >= MAX_TRANSIENT_RETRIES) return `${error} Failed again after ${state.retries} retr${state.retries === 1 ? 'y' : 'ies'}.`;
+  return state.canRetry ? `${error} Will retry once after reloading the model.` : `${error} Not retried: the model cannot be reloaded here.`;
+}
 
 /** Loads the model once before the plan. Returns a clear plan-level error, or undefined when ready. */
 async function prepareModel(actions: OvernightActions): Promise<string | undefined> {
@@ -183,6 +207,7 @@ async function drive(steps: OvernightStep[], initial: StepView[], actions: Overn
     return;
   }
   try {
+    // Errors of the first pass, by step index. Used to decide which steps may be retried.
     const failed = new Map<number, string>();
     for (let index = 0; index < steps.length; index += 1) {
       const step = steps[index];
@@ -202,30 +227,15 @@ async function drive(steps: OvernightStep[], initial: StepView[], actions: Overn
           continue;
         }
       }
-      const outcome = await runStepView(step, actions, views);
+      const outcome = await runStepView(step, actions, { views, canRetry: !!actions.prepare });
       views = outcome.views;
       if (outcome.error) failed.set(index, outcome.error);
       current = null;
       project(stopRequested ? 'stopping' : 'running', views);
     }
-    // If the model went away during the run, load it again and retry every failed step once, not just the first one.
-    const modelFailed = [...failed.values()].some((reason) => MODEL_FAILURE.test(reason));
-    if (failed.size && actions.prepare && !stopRequested && modelFailed) {
-      const retryError = await prepareModel(actions);
-      if (!retryError) {
-        for (const index of failed.keys()) {
-          if (stopRequested) break;
-          const step = steps[index];
-          current = step;
-          const outcome = await runStepView(step, actions, views);
-          views = outcome.views;
-          current = null;
-          project(stopRequested ? 'stopping' : 'running', views);
-        }
-      } else {
-        project('running', views, retryError);
-      }
-    }
+    const retried = await retryTransientSteps({ steps, failed, views, actions });
+    views = retried.views;
+    if (retried.error) project('running', views, retried.error);
   } finally {
     releaseScreenAwake('overnight-plan');
     const state = useOvernight.getState();
@@ -239,19 +249,61 @@ async function drive(steps: OvernightStep[], initial: StepView[], actions: Overn
   }
 }
 
+/**
+ * Reloads the model and retries ONLY the steps whose failure was a temporary model problem and that are safe to run
+ * again. Permanent failures and steps with side effects stay failed. Returns the updated views and a model error, if any.
+ */
+async function retryTransientSteps(input: { steps: OvernightStep[]; failed: Map<number, string>; views: StepView[]; actions: OvernightActions }): Promise<{ views: StepView[]; error?: string }> {
+  const { steps, failed, actions } = input;
+  let views = input.views;
+  const retryable = [...failed.entries()]
+    .filter(([index, error]) => isRetryEligible(steps[index], error) && (useOvernight.getState().steps.find((v) => v.id === steps[index].id)?.retries ?? 0) < MAX_TRANSIENT_RETRIES)
+    .map(([index]) => index);
+  if (!retryable.length || !actions.prepare || stopRequested) return { views };
+  const retryError = await prepareModel(actions);
+  if (retryError) {
+    // The model could not be reloaded: keep the retryable steps failed and say why they were not retried.
+    for (const index of retryable) {
+      const step = steps[index];
+      const previous = useOvernight.getState().steps.find((v) => v.id === step.id);
+      if (previous?.state === 'failed') {
+        views = setStep(views, step.id, { detail: `${previous.detail.replace(/ Will retry once after reloading the model\.$/, '')} Not retried: the model could not be reloaded.` });
+      }
+    }
+    return { views, error: retryError };
+  }
+  for (const index of retryable) {
+    if (stopRequested) break;
+    const step = steps[index];
+    const attempt = (useOvernight.getState().steps.find((v) => v.id === step.id)?.retries ?? 0) + 1;
+    views = setStep(views, step.id, { state: 'running', detail: `Retrying after a model problem (retry ${attempt}).`, retries: attempt });
+    project('running', views);
+    current = step;
+    const outcome = await runStepView(step, actions, { views, retries: attempt });
+    views = outcome.views;
+    current = null;
+    project(stopRequested ? 'stopping' : 'running', views);
+  }
+  return { views };
+}
+
+interface StepRunState { views: StepView[]; retries?: number; canRetry?: boolean }
+
 /** Runs one step and records its result in the views. Returns the error text too, so the caller can retry model failures. */
-async function runStepView(step: OvernightStep, actions: OvernightActions, before: StepView[]): Promise<{ views: StepView[]; error?: string }> {
-  let views = setStep(before, step.id, { state: 'running', detail: '' });
+async function runStepView(step: OvernightStep, actions: OvernightActions, state: StepRunState): Promise<{ views: StepView[]; error?: string }> {
+  const { retries = 0, canRetry = true } = state;
+  let views = setStep(state.views, step.id, { state: 'running', detail: '', retries });
   project('running', views);
   const stepId = live.startStep(OVERNIGHT_PROGRESS, step.label);
   try {
-    const detail = await runStep(step, actions);
-    views = setStep(views, step.id, { state: 'done', detail });
-    live.endStep(OVERNIGHT_PROGRESS, stepId, { ok: true, why: detail.split('\n')[0].slice(0, 160) });
+    const raw = await runStep(step, actions);
+    const detail = retries > 0 ? `${raw} (Succeeded after ${retries} retr${retries === 1 ? 'y' : 'ies'}.)` : raw;
+    views = setStep(views, step.id, { state: 'done', detail, retries });
+    live.endStep(OVERNIGHT_PROGRESS, stepId, { ok: true, why: raw.split('\n')[0].slice(0, 160) });
     return { views };
   } catch (e) {
     const error = describeFailure(e);
-    views = setStep(views, step.id, { state: 'failed', detail: error });
+    views = setStep(views, step.id, { state: 'failed', detail: failureDetail(step, error, { retries, canRetry }), retries });
     live.endStep(OVERNIGHT_PROGRESS, stepId, { ok: false, why: error.split('\n')[0].slice(0, 160) });
     return { views, error };
   }

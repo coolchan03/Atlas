@@ -6,38 +6,49 @@
 // One source of truth for what "0.0.103" means, so the cut and the promote can
 // never disagree on the version they are shipping.
 
-const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
-const BETA_TAG = /^v(\d+)\.(\d+)\.(\d+)-beta\.(\d+)$/;
+// Versions are MAJOR.MINOR from 0.610 onward (the old MAJOR.MINOR.PATCH form is still accepted).
+const SEMVER = /^(\d+)\.(\d+)(?:\.(\d+))?$/;
+const BETA_TAG = /^v(\d+)\.(\d+)(?:\.(\d+))?-beta\.(\d+)$/;
 
-/** Parse "MAJOR.MINOR.PATCH" → {major,minor,patch}. Throws on anything else. */
-function parseVersion(version) {
-  const m = SEMVER.exec(String(version).trim());
-  if (!m) {
+function versionMatch(version) {
+  const raw = String(version).trim();
+  const m = SEMVER.exec(raw);
+  // Two-part versions are MAJOR.MINOR with a non-zero minor (0.610); 0.0 is not a version.
+  if (!m || (m[3] === undefined && Number(m[2]) === 0)) {
     throw new Error(
-      `Invalid version "${version}" (expected MAJOR.MINOR.PATCH, e.g. 0.0.103)`,
+      `Invalid version "${version}" (expected MAJOR.MINOR, e.g. 0.610, or MAJOR.MINOR.PATCH, e.g. 0.0.103)`,
     );
   }
-  return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]) };
+  return m;
 }
 
-/** The next patch version: "0.0.102" → "0.0.103". */
+/** Parse "MAJOR.MINOR" or "MAJOR.MINOR.PATCH" → {major,minor,patch}. Throws on anything else. */
+function parseVersion(version) {
+  const m = versionMatch(version);
+  return { major: Number(m[1]), minor: Number(m[2]), patch: m[3] === undefined ? 0 : Number(m[3]) };
+}
+
+/** The next version in the same shape: "0.610" → "0.611", "0.0.102" → "0.0.103". */
 function nextPatch(version) {
-  const { major, minor, patch } = parseVersion(version);
-  return `${major}.${minor}.${patch + 1}`;
+  const m = versionMatch(version);
+  const major = Number(m[1]);
+  const minor = Number(m[2]);
+  if (m[3] === undefined) return `${major}.${minor + 1}`;
+  return `${major}.${minor}.${Number(m[3]) + 1}`;
 }
 
-/** Parse a beta tag "v0.0.103-beta.1" → { version: "0.0.103", beta: 1 }. Throws otherwise. */
+/** Parse a beta tag "v0.610-beta.1" or "v0.0.103-beta.1" → { version, beta }. Throws otherwise. */
 function parseBetaTag(tag) {
   const m = BETA_TAG.exec(String(tag).trim());
-  if (!m) {
+  if (!m || (m[3] === undefined && Number(m[2]) === 0)) {
     throw new Error(
-      `Invalid beta tag "${tag}" (expected vMAJOR.MINOR.PATCH-beta.N, e.g. v0.0.103-beta.1)`,
+      `Invalid beta tag "${tag}" (expected vMAJOR.MINOR-beta.N such as v0.610-beta.1, or vMAJOR.MINOR.PATCH-beta.N such as v0.0.103-beta.1)`,
     );
   }
-  return {
-    version: `${Number(m[1])}.${Number(m[2])}.${Number(m[3])}`,
-    beta: Number(m[4]),
-  };
+  const version = m[3] === undefined
+    ? `${Number(m[1])}.${Number(m[2])}`
+    : `${Number(m[1])}.${Number(m[2])}.${Number(m[3])}`;
+  return { version, beta: Number(m[4]) };
 }
 
 /** The production version a beta tag promotes to: "v0.0.103-beta.1" → "0.0.103". */
@@ -45,14 +56,15 @@ function targetVersionFromBetaTag(tag) {
   return parseBetaTag(tag).version;
 }
 
-/** Build a beta tag from a target version + number: ("0.0.103", 1) → "v0.0.103-beta.1". */
+/** Build a beta tag from a target version + number: ("0.610", 1) → "v0.610-beta.1", ("0.0.103", 1) → "v0.0.103-beta.1". */
 function betaTag(targetVersion, n) {
-  const { major, minor, patch } = parseVersion(targetVersion);
+  const m = versionMatch(targetVersion);
   const num = Number(n);
   if (!Number.isInteger(num) || num < 1) {
     throw new Error(`Invalid beta number "${n}" (expected a positive integer)`);
   }
-  return `v${major}.${minor}.${patch}-beta.${num}`;
+  const base = m[3] === undefined ? `${Number(m[1])}.${Number(m[2])}` : `${Number(m[1])}.${Number(m[2])}.${Number(m[3])}`;
+  return `v${base}-beta.${num}`;
 }
 
 // The store build id (Android versionCode / iOS CURRENT_PROJECT_VERSION) that a beta

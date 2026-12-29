@@ -1487,12 +1487,12 @@ describe('ChatScreen', () => {
         return jest.fn();
       });
 
-      const { getByText, getAllByText, getByTestId } = renderChatScreen();
-      // One compact line by default; the real image card opens on request.
+      const { getByText, getAllByText, getByTestId, queryByTestId } = renderChatScreen();
+      // The live image card (preview, progress, Stop) is always visible while an image is being made.
       expect(getByTestId('chat-status-text').props.children).toBe('Making image');
       expect(getByTestId('chat-status-detail').props.children).toBe('Generating…');
       expect(getByTestId('chat-status-details-toggle')).toBeTruthy();
-      fireEvent.press(getByTestId('chat-status-details-toggle'));
+      expect(queryByTestId('chat-status-details')).toBeNull();
       expect(getByText('Generating Image')).toBeTruthy();
       expect(getByText('5/20')).toBeTruthy();
       expect(getAllByText('Generating…').length).toBeGreaterThan(0);
@@ -1517,7 +1517,6 @@ describe('ChatScreen', () => {
 
       const { getByText, getByTestId } = renderChatScreen();
       expect(getByTestId('chat-status-text').props.children).toBe('Making image');
-      fireEvent.press(getByTestId('chat-status-details-toggle'));
       expect(getByText('Refining Image')).toBeTruthy();
     });
 
@@ -4510,7 +4509,7 @@ describe('ChatScreen', () => {
       }
     });
 
-    it('shows Generating with Pause above the composer once tokens arrive, and keeps Stop in the send position', () => {
+    it('shows Generating once tokens arrive, keeps only Stop in the send position, and shows no Pause button', () => {
       const { modelId, conversationId } = setupFullChat();
       useChatStore.setState({
         conversations: [createConversation({
@@ -4524,9 +4523,20 @@ describe('ChatScreen', () => {
       mockRoute.params = { conversationId };
       const view = renderChatScreen();
       expect(view.getByTestId('chat-status-text').props.children).toBe('Generating');
-      expect(view.getByTestId('reply-pause')).toBeTruthy();
+      expect(view.queryByTestId('reply-pause')).toBeNull();
+      expect(view.queryByTestId('reply-resume')).toBeNull();
       expect(view.getByTestId('stop-button')).toBeTruthy();
       expect(view.queryByTestId('composer-reply-status')).toBeNull();
+    });
+
+    it('shows no status in a fresh chat with a selected model and no reply running (never a false "Preparing reply")', () => {
+      const model = createDownloadedModel({ name: 'Qwen 3B' });
+      useAppStore.setState({ downloadedModels: [model], activeModelId: model.id, hasCompletedOnboarding: true });
+      useChatStore.setState({ conversations: [], activeConversationId: null, streamingForConversationId: null, isStreaming: false });
+      mockRoute.params = {};
+      const view = renderChatScreen();
+      expect(view.queryByText('Preparing reply')).toBeNull();
+      expect(view.queryByTestId('chat-status-strip')).toBeNull();
     });
 
     it('shows real live-run stages in the compact strip and opens step details only on request', () => {

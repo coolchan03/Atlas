@@ -43,6 +43,17 @@ function projectNotesFor(project: (ProjectNoteSource & Record<string, unknown>) 
   return { guard, files };
 }
 
+/** The saved Business Profile for a Business project chat (never for private chats); empty for other projects. */
+function businessProfileNote(currentProject: { id?: string; kind?: string } | undefined, chat: { isPrivate?: boolean } | undefined): string {
+  if (!currentProject || currentProject.kind !== 'business' || chat?.isPrivate || !currentProject.id) return '';
+  try {
+    const { getBusinessProfile, profileGuidance } = require('../business/businessProfile') as typeof import('../business/businessProfile');
+    return `\n\n${profileGuidance(getBusinessProfile(currentProject.id))}`;
+  } catch {
+    return '';
+  }
+}
+
 function styleNote(currentProject: { chatOverrides?: { answerStyle?: string } } | undefined): string {
   try {
     const globalStyle = require('../stores/appStore').useAppStore.getState().settings?.aiStyle;
@@ -63,6 +74,7 @@ export function resolveAgentPrompt(projectPrompt: string | undefined, fallback: 
   // Respect per-project creative preferences, including imported/older projects where missing flags default to off.
   const currentProject = currentChat?.projectId ? require('../stores/projectStore').useProjectStore.getState().getProject(currentChat.projectId) : undefined;
   const { guard: projectGuard, files: projectFiles } = projectNotesFor(currentProject);
+  const businessNote = businessProfileNote(currentProject, currentChat);
   const style = styleNote(currentProject);
   const { about, agentMemories } = memoryNotesForPrompt(context, { chat: currentChat, project: currentProject, agent: agent ?? undefined });
   // Models update shared project files far too rarely unless told when to: say it plainly in project chats.
@@ -75,7 +87,7 @@ export function resolveAgentPrompt(projectPrompt: string | undefined, fallback: 
   const deletedNote = !agent && resolved.missingAgentId
     ? '\n\nNOTE: the agent picked for this chat was deleted. If the user expects that persona, tell them briefly and ask them to pick an agent again.'
     : '';
-  const tail = lp + about + style + phoneNote + projectGuard + feedbackRules + projectFiles + plan + sessionNote;
+  const tail = lp + about + style + phoneNote + projectGuard + businessNote + feedbackRules + projectFiles + plan + sessionNote;
   if (!agent || !agent.systemPrompt.trim()) return tone + (projectPrompt?.trim() || fallback) + tail + deletedNote;
   // Pass the turn text so agent lessons that do not fit this message stay out of the prompt.
   const lessonContext = [context.query ?? '', projectPrompt ?? ''].filter((t) => t.trim()).join('\n');

@@ -12,6 +12,7 @@ import { useTheme, useThemedStyles } from '../../theme';
 import { GeneratedImage } from '../../types';
 import { createStyles } from './styles';
 import { formatDate } from './useGalleryActions';
+import { localFileUri } from '../../utils/resolveDocumentPath';
 
 interface FullscreenViewerProps {
   image: GeneratedImage | null;
@@ -50,7 +51,7 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
           <View style={styles.viewerContent}>
             {!showDetails && (
               <Image
-                source={{ uri: `file://${image.imagePath}` }}
+                source={{ uri: localFileUri(image.imagePath) }}
                 style={styles.fullscreenImage}
                 resizeMode="contain"
               />
@@ -64,7 +65,7 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
                   </TouchableOpacity>
                 </View>
                 <Image
-                  source={{ uri: `file://${image.imagePath}` }}
+                  source={{ uri: localFileUri(image.imagePath) }}
                   style={styles.detailsPreview}
                   resizeMode="contain"
                 />

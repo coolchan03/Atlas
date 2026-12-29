@@ -72,7 +72,7 @@ const GROUPS: Array<[string[], ToolDependencyManifest]> = [
     'drug_label', 'youtube_transcript', 'watch_youtube_channel', 'watch_company', 'vercel_status',
     'find_leads', 'save_link', 'morning_digest', 'deep_research'], entry('network', { requiresNetwork: true })],
   [['reverse_engineer'], entry('in-app', { storage: ['workspace'], note: 'Reads local HAR files, tokens, JSON and file headers on every device without network access.' })],
-  [['calendar_helper', 'business_playbook'], entry('in-app', { note: 'Pure local computation and knowledge; works on every build without network or model access.' })],
+  [['calendar_helper', 'business_playbook', 'business_desk'], entry('in-app', { note: 'Pure local computation and knowledge; works on every build without network or model access.' })],
   [['calculator', 'random_number', 'roll_dice', 'get_current_datetime', 'get_device_info', 'make_helper', 'make_music',
     'remember', 'queue_for_approval', 'ask_person', 'clipboard_copy', 'share_text', 'game_sheet', 'coding_tasks',
     'work_plan', 'search_chats', 'read_tool_output', 'search_code', 'how_to'], entry('in-app')],

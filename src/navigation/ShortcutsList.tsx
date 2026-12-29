@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View 
 import { useTheme } from '../theme';
 import { keepPress } from '../utils/pressGuard';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { useMotionReduced } from '../design/motion';
 import { useShortcutsListOpen } from './commandPaletteOpen';
 import { SCREEN_SHORTCUTS, SHORTCUT_LABELS, SHORTCUTS, describeCombo } from './keyboardShortcuts';
 import { useNavigationAvailability, menuScreenReady } from './navigateGuarded';
@@ -12,6 +13,7 @@ const shown = (screen: string) => screen === 'Anywhere' || menuScreenReady(scree
 /** Every keyboard shortcut in one list, opened with Ctrl+/. Closes on Esc, a tap outside, or Close. */
 export const ShortcutsList: React.FC = () => {
   const { colors } = useTheme();
+  const still = useMotionReduced();
   useNavigationAvailability();
   const open = useShortcutsListOpen((s) => s.open);
   const close = () => useShortcutsListOpen.getState().setOpen(false);
@@ -24,7 +26,7 @@ export const ShortcutsList: React.FC = () => {
     </View>
   );
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+    <Modal visible={open} transparent animationType={still ? 'none' : 'fade'} onRequestClose={close}>
       <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={close} testID="shortcuts-backdrop">
         <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={keepPress} testID="shortcuts-list">
           <Text style={[styles.title, { color: colors.text }]}>Keyboard shortcuts</Text>

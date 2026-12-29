@@ -16,6 +16,8 @@ import {
 } from '../../services';
 import { computePendingSettings } from './pendingSettings';
 import { generationSession } from '../../services/generationSession';
+import { isModelReady, isRemoteTextModelActive } from '../../services/engines';
+import { isStreamingForOpenConversation, shouldDrainModelQueue } from './chatConversationState';
 import { useGeneratingConversationId } from '../../hooks/useGenerationSession';
 import { Message, MediaAttachment, Project, DownloadedModel, DebugInfo, RemoteModel } from '../../types';
 import { RootStackParamList } from '../../navigation/types';
@@ -120,7 +122,7 @@ export const useChatScreen = () => {
     downloadedImageModels, setDownloadedImageModels,
     setIsGeneratingImage: setAppIsGeneratingImage,
     setImageGenerationStatus: setAppImageGenerationStatus,
-    removeImagesByConversationId, loadedSettings, textModelEvicted,
+    removeImagesByConversationId, loadedSettings, textModelEvicted, loadedTextModelId,
   } = useAppStore();
 
   // Remote model state - use proper selectors for reactivity
@@ -209,7 +211,8 @@ export const useChatScreen = () => {
   const activeImageModel = downloadedImageModels.find(m => m.id === activeImageModelId);
   const imageModelLoaded = !!activeImageModel;
   const isGeneratingImage = imageGenState.isGenerating && !!activeConversationId && imageGenState.conversationId === activeConversationId;
-  const isStreamingForThisConversation = streamingForConversationId === activeConversationId;
+  // A fresh chat has no conversation id yet (null === null must not read as "this chat is streaming").
+  const isStreamingForThisConversation = isStreamingForOpenConversation(activeConversationId, streamingForConversationId);
 
   const genDeps = {
     activeModelId: activeModelInfo.modelId, activeModel, activeModelInfo, hasActiveModel, hasTextModel, supportsToolCalling, activeConversationId, activeConversation, activeProject,
@@ -240,7 +243,16 @@ export const useChatScreen = () => {
     return () => { unsub1(); unsub2(); };
   }, []);
 
-  const { queueCount, queuedTexts, clearQueueHere } = useChatQueue({ activeConversationId, genDepsRef, startGenerationRef });
+  const { queueCount, queuedTexts, queuedItems, clearQueueHere, removeQueued } = useChatQueue({ activeConversationId, genDepsRef, startGenerationRef });
+
+  // A message that waited while the text model loaded goes out once that model is really ready.
+  // If the load failed it stays in the queue (the person can retry the model or remove it) instead of being lost.
+  useEffect(() => {
+    if (!activeConversationId || queueCount === 0) return;
+    const ready = activeModelInfo.isRemote ? isRemoteTextModelActive() : !!activeModel && isModelReady(activeModel);
+    const queuedForChat = generationService.getState().queuedMessages.some((m) => m.conversationId === activeConversationId);
+    if (shouldDrainModelQueue({ isModelLoading, ready, queuedForChat })) generationService.drainQueue();
+  }, [isModelLoading, activeConversationId, queueCount, loadedTextModelId, activeModelInfo.isRemote, activeModel]);
 
   useEffect(() => {
     const { conversationId } = route.params || {};
@@ -398,7 +410,7 @@ export const useChatScreen = () => {
     supportsToolCalling, supportsThinking,
     debugInfo, alertState, setAlertState,
     showScrollToBottom, setShowScrollToBottom,
-    isClassifying, animateLastN, queueCount, queuedTexts, clearQueueHere, starter: route.params?.starter, starterFor: route.params?.conversationId,
+    isClassifying, animateLastN, queueCount, queuedTexts, queuedItems, clearQueueHere, removeQueued, starter: route.params?.starter, starterFor: route.params?.conversationId,
     viewerImageUri, setViewerImageUri, imageGenState,
     researchMode, setResearchMode, researchDepth, setResearchDepth, researchStatus,
     enabledTools, handleToggleTool, toolsReachable,

@@ -9,6 +9,7 @@ import { galleryImages } from '../../stores/appStore';
 import { imageGenerationService, onnxImageGeneratorService } from '../../services';
 import type { ImageGenerationState } from '../../services';
 import { GeneratedImage } from '../../types';
+import { resolveDocumentPath } from '../../utils/resolveDocumentPath';
 
 export const formatDate = (dateStr: string): string => {
   const ts = Number(dateStr);
@@ -156,8 +157,10 @@ export const useGalleryActions = (conversationId: string | undefined) => {
 
   const handleSaveImage = useCallback(async (image: GeneratedImage) => {
     try {
+      // Re-base the stored path onto the current app container (iOS changes it on reinstall).
+      const sourcePath = resolveDocumentPath(image.imagePath);
       if (Platform.OS === 'ios') {
-        await shareItem({ file: image.imagePath });
+        await shareItem({ file: sourcePath });
         return;
       }
       await PermissionsAndroid.request(
@@ -176,7 +179,7 @@ export const useGalleryActions = (conversationId: string | undefined) => {
       }
       const timestamp = new Date().toISOString().replaceAll(/[:.]/g, '-');
       const fileName = `generated_${timestamp}.png`;
-      await RNFS.copyFile(image.imagePath, `${picturesDir}/${fileName}`);
+      await RNFS.copyFile(sourcePath, `${picturesDir}/${fileName}`);
       setAlertState(showAlert('Image Saved', `Saved to Pictures/OffgridMobile/${fileName}`));
     } catch (error: any) {
       setAlertState(showAlert('Error', `Failed to save image: ${error?.message || 'Unknown error'}`));

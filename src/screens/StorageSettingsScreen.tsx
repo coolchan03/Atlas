@@ -10,7 +10,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Card } from '../components';
 import { StorageItemsSection } from './storage/StorageItemsSection';
-import { CacheCleanupSection } from './storage/CacheCleanupSection';
+import { FreeUpSpaceSection } from './storage/FreeUpSpaceSection';
 import { RecentlyDeletedSection } from './storage/RecentlyDeletedSection';
 import { SyncConflictsSection } from './storage/SyncConflictsSection';
 import { SyncConflictsEntry } from './storage/SyncConflictsEntry';
@@ -35,6 +35,7 @@ export const StorageSettingsScreen: React.FC = () => {
   const [availableStorage, setAvailableStorage] = useState(0);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
   const [conflictsOpen, setConflictsOpen] = useState(focusedOnConflicts);
+  const [storageRefreshToken, setStorageRefreshToken] = useState(0);
   const conflictCount = useSyncConflictCount((s) => s.count);
   const refreshConflictCount = useSyncConflictCount((s) => s.refresh);
   const showConflicts = focusedOnConflicts || conflictsOpen || conflictCount > 0;
@@ -66,12 +67,20 @@ export const StorageSettingsScreen: React.FC = () => {
   const loadStorageInfo = useCallback(async () => {
     const used = await modelManager.getStorageUsed();
     const available = await modelManager.getAvailableStorage();
-    setStorageUsed(used + imageStorageUsed);
+    const usedBytes = used + imageStorageUsed;
+    setStorageUsed(usedBytes);
     setAvailableStorage(available);
+    return { usedBytes, availableBytes: available };
   }, [imageStorageUsed]);
 
   useEffect(() => {
-    loadStorageInfo();
+    void loadStorageInfo();
+  }, [loadStorageInfo]);
+
+  // Free up space removed files: reload the usage figures and the detailed lists below.
+  const handleFreeUpChanged = useCallback(async () => {
+    setStorageRefreshToken((token) => token + 1);
+    return loadStorageInfo();
   }, [loadStorageInfo]);
 
   const handleClearStaleDownload = useCallback(
@@ -136,6 +145,8 @@ export const StorageSettingsScreen: React.FC = () => {
           </View>
         </Card>
 
+        <FreeUpSpaceSection onChanged={handleFreeUpChanged} />
+
         <Card style={styles.section}>
           <Text style={styles.sectionTitle}>Breakdown</Text>
           <View style={styles.infoRow}>
@@ -177,9 +188,8 @@ export const StorageSettingsScreen: React.FC = () => {
         </Card>
         <SyncConflictsSection alwaysShow={showConflicts} highlight={focusedOnConflicts} />
 
-        <CacheCleanupSection onChanged={loadStorageInfo} />
         <RecentlyDeletedSection />
-        <StorageItemsSection />
+        <StorageItemsSection refreshToken={storageRefreshToken} />
 
         {staleDownloads.length > 0 && (
           <Card style={styles.section}>
@@ -214,10 +224,10 @@ export const StorageSettingsScreen: React.FC = () => {
           </Card>
         )}
 
-        <OrphanedFilesSection onStorageChange={loadStorageInfo} />
+        <OrphanedFilesSection onStorageChange={() => { void loadStorageInfo(); }} />
 
         <Text style={styles.hint}>
-          To free up space, you can delete models in Models → My models.
+          To free up space, use Free up space above. You can also delete any item in Models → My models.
         </Text>
       </ScrollView>
 

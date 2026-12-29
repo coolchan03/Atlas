@@ -1,11 +1,12 @@
-// The newest entry of docs/ATLAS_RELEASE_0.0.105.md ("- 0.0.NNN: ..." up to the next entry), as the text of a GitHub release.
+// The newest entry of docs/ATLAS_RELEASE_0.0.105.md ("- 0.NNN: ..." or legacy "- 0.0.NNN: ..." up to the next entry), as the text of a GitHub release.
 const fs = require('node:fs');
 const path = require('node:path');
 
 function latestNotes(markdown) {
   const lines = markdown.split('\n');
-  const isEntry = (l) => /^- 0\.0\.\d+:/.test(l);
-  const num = (l) => Number(/^- 0\.0\.(\d+):/.exec(l)[1]);
+  const ENTRY = /^- 0\.(?:0\.)?(\d+):/;
+  const isEntry = (l) => ENTRY.test(l);
+  const num = (l) => Number(ENTRY.exec(l)[1]);
   let start = -1;
   lines.forEach((l, i) => { if (isEntry(l) && (start < 0 || num(l) > num(lines[start]))) start = i; });
   if (start < 0) return '';

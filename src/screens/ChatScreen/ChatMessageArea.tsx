@@ -12,6 +12,7 @@ import { ChatInput, ModelFailureCard, ImageGenAdviceCard } from '../../component
 import { ReplyEta } from '../../components/ReplyEta';
 import { LiveProgressPanel, RunSummaryCard } from '../../components/LiveProgressPanel';
 import { ChatStatusStrip } from './StatusStrip';
+import { StoppedReplyBar } from './StoppedReplyBar';
 import { AgentChatIntro } from './AgentChatIntro';
 import { ApprovalAlertBar } from './ApprovalAlertBar';
 import { messageGroupFlags } from '../../chats/messageGroups';
@@ -295,15 +296,6 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
     : null;
   const statusDetails = (
     <View style={staticStyles.statusDetailsInner}>
-      {chat.isGeneratingImage && (
-        <ImageProgressIndicator
-          styles={styles} colors={colors}
-          imagePreviewPath={chat.imagePreviewPath}
-          imageGenerationStatus={chat.imageGenerationStatus}
-          imageGenerationProgress={chat.imageGenerationProgress}
-          onStop={chat.handleStop}
-        />
-      )}
       {!!chat.researchStatus && (
         <View style={staticStyles.detailsRow} testID="deep-research-status">
           <Text style={[styles.classifyingText, { color: colors.textSecondary }]}>{chat.researchStatus}</Text>
@@ -442,7 +434,25 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
       />
       {/* Urgent approvals stay docked above the compact status and composer while work waits for a yes. */}
       <ApprovalAlertBar />
-      {/* One compact status line (CHAT-02): glyph, real stage and Pause/Resume. Details open on request. */}
+      {/* The live image card (preview, progress, its own Stop) stays visible for every image run, not behind a toggle. */}
+      {chat.isGeneratingImage && (
+        <ImageProgressIndicator
+          styles={styles} colors={colors}
+          imagePreviewPath={chat.imagePreviewPath}
+          imageGenerationStatus={chat.imageGenerationStatus}
+          imageGenerationProgress={chat.imageGenerationProgress}
+          onStop={chat.handleStop}
+        />
+      )}
+      {/* After Stop ends a reply that left part of an answer, offer Resume from where it stopped. */}
+      <StoppedReplyBar
+        chatId={activeChatId}
+        messages={chat.activeConversation?.messages ?? []}
+        busy={isGeneratingHere(chat)}
+        colors={colors}
+        onResume={(text) => { if (chat.activeConversationId) chat.handleSend(text, undefined, undefined); }}
+      />
+      {/* One compact status line (CHAT-02): glyph and real stage. Details open on request. */}
       <ChatStatusStrip
         chatId={activeChatId}
         compacting={chat.isCompacting}
@@ -487,7 +497,10 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             onOpenSettings={() => chat.setShowSettingsPanel(true)}
             queueCount={chat.queueCount}
             queuedTexts={chat.queuedTexts}
+            queuedItems={chat.queuedItems}
             onClearQueue={chat.clearQueueHere}
+            onRemoveQueued={chat.removeQueued}
+            modelLoading={chat.isModelLoading}
             placeholder={composerPlaceholder(!!chat.activeConversation?.isPrivate, isCodingChat, {
               hasModel: chat.hasActiveModel,
               isModelLoading: chat.isModelLoading,

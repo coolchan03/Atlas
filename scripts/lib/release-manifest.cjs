@@ -28,7 +28,7 @@ const CHECK_NAMES = ['typecheck', 'lint', 'unitTests', 'integrationTests', 'devi
 const CHECK_STATUS = ['pass', 'fail', 'not-run'];
 const DEVICE_PLATFORMS = ['android', 'ios', 'windows', 'web'];
 const DEVICE_RESULTS = ['pass', 'fail', 'not-run'];
-const VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+const VERSION = /^\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?$/;
 const COMMIT = /^[0-9a-f]{7,40}$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
@@ -80,7 +80,7 @@ function buildReleaseManifest(input) {
 
 function checkIdentity(ctx) {
   const m = ctx.m;
-  if (!VERSION.test(m.version || '')) ctx.errors.push('The version must look like 0.0.601 or 0.0.601-beta.1.');
+  if (!VERSION.test(m.version || '')) ctx.errors.push('The version must look like 0.610 or 0.610-beta.1.');
   if (!ctx.rules) ctx.errors.push(`Unknown channel "${m.channel || ''}". Use stable, preview or developer.`);
   if (!COMMIT.test(m.commit || '')) ctx.errors.push('The commit must be a 7 to 40 character hexadecimal commit id.');
   if (!m.branch) ctx.errors.push('The branch name is required.');

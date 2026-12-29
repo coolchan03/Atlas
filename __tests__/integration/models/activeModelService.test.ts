@@ -24,6 +24,7 @@ import {
   getAppState,
 } from '../../utils/testHelpers';
 import { createDownloadedModel, createONNXImageModel, createDeviceInfo } from '../../utils/factories';
+import { IMAGE_MODEL_OVERHEAD_MULTIPLIER, textOverheadMultiplier } from '../../../src/services/activeModelService/types';
 
 // Mock the services
 jest.mock('../../../src/services/llm');
@@ -1211,9 +1212,9 @@ describe('ActiveModelService Integration', () => {
       });
 
       const usage = await activeModelService.getResourceUsage();
-      // Should be sum of both model memories
-      const textOnly = textModel.fileSize * 1.2;
-      const imageOnly = imageModel.size * 1.3;
+      // Should be the same overhead as the loader's memory check (text by backend, image by platform).
+      const textOnly = textModel.fileSize * textOverheadMultiplier(useAppStore.getState().settings.inferenceBackend);
+      const imageOnly = imageModel.size * IMAGE_MODEL_OVERHEAD_MULTIPLIER;
       expect(usage.estimatedModelMemory).toBeCloseTo(textOnly + imageOnly, -5);
     });
   });

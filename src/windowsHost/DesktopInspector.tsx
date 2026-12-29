@@ -5,12 +5,15 @@
  * unlocked. The app works the same with the inspector hidden (View > Inspector, Ctrl+Alt+B).
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type PressableStateCallbackType } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
-import { SPACING, TYPOGRAPHY } from '../constants';
-import { SIZES } from '../design/tokens';
+import { TYPOGRAPHY } from '../constants';
+import { A11Y, SIZES } from '../design/tokens';
 import { useShellPrefs } from '../design/shellPrefs';
+import { useDesktopLayout } from './desktopLayout';
+import { SpringReveal } from './SpringReveal';
+import { DENSE_GAP, SPACE, TABULAR_NUMS } from '../design/platformMetrics';
 import { useChatStore } from '../stores/chatStore';
 import { useProjectStore } from '../stores/projectStore';
 import { isProtectedProjectUnlocked } from '../stores/protectionState';
@@ -28,6 +31,8 @@ import { useCurrentRoute } from './useCurrentRoute';
 const MAX_FILES = 12;
 const MAX_RECENT = 5;
 
+type HoverState = PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
+
 function Section({ title, children, testID }: { title: string; children: React.ReactNode; testID?: string }) {
   const { colors } = useTheme();
   return (
@@ -41,11 +46,15 @@ function Section({ title, children, testID }: { title: string; children: React.R
 function Row({ icon, label, detail, onPress, testID }: { icon: string; label: string; detail?: string; onPress: () => void; testID?: string }) {
   const { colors } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} testID={testID}
-      style={({ pressed }) => [styles.row, { minHeight: SIZES.pointerTarget }, pressed && { backgroundColor: colors.surfaceHover }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} testID={testID} focusable
+      style={({ pressed, hovered, focused }: HoverState) => [
+        styles.row,
+        { minHeight: SIZES.pointerTarget, borderColor: focused ? colors.borderFocus : 'transparent' },
+        (pressed || hovered) && { backgroundColor: colors.surfaceHover },
+      ]}>
       <Icon name={icon} size={SIZES.icon.sm - 2} color={colors.textMuted} />
       <Text numberOfLines={1} style={[styles.text, { color: colors.text }]}>{label}</Text>
-      {detail ? <Text numberOfLines={1} style={[styles.meta, { color: colors.textMuted }]}>{detail}</Text> : null}
+      {detail ? <Text numberOfLines={1} style={[styles.meta, TABULAR_NUMS, { color: colors.textMuted }]}>{detail}</Text> : null}
     </Pressable>
   );
 }
@@ -77,6 +86,9 @@ export const DesktopInspector: React.FC<{ width: number }> = ({ width }) => {
   const docked = useWorkspacePresentation((s) => s.docked);
   const setDocked = useWorkspacePresentation((s) => s.setDocked);
   const setInspectorOpen = useShellPrefs((s) => s.setInspectorOpen);
+  const dock = useDesktopLayout((s) => s.inspectorDock);
+  const setDock = useDesktopLayout((s) => s.setInspectorDock);
+  const otherDock = dock === 'left' ? 'right' : 'left';
 
   const onChat = route?.name === 'Chat';
   const chat = onChat ? conversations.find((c) => c.id === activeConversationId) : undefined;
@@ -92,15 +104,23 @@ export const DesktopInspector: React.FC<{ width: number }> = ({ width }) => {
   const empty = !docked && !project && !running.length && !recent.length;
 
   return (
-    <View style={[styles.panel, { width, backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityLabel="Inspector" testID="desktop-inspector">
+    <View style={[styles.panel, { width, backgroundColor: colors.surface, borderColor: colors.border }, dock === 'left' ? styles.panelLeft : styles.panelRight]} accessibilityLabel="Inspector" testID="desktop-inspector">
       <View style={[styles.header, { borderColor: colors.border, minHeight: SIZES.tabStrip }]}>
         <Text style={[styles.title, { color: colors.text }]}>Inspector</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Hide the inspector" onPress={() => setInspectorOpen(false)} hitSlop={6} testID="desktop-inspector-close">
-          <Icon name="x" size={SIZES.icon.sm} color={colors.textMuted} />
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable accessibilityRole="button" focusable accessibilityLabel={`Dock the inspector on the ${otherDock}`}
+            onPress={() => setDock(otherDock)} hitSlop={6} testID="desktop-inspector-dock"
+            style={({ focused }: HoverState) => [styles.headerButton, { borderColor: focused ? colors.borderFocus : 'transparent' }]}>
+            <Icon name={otherDock === 'left' ? 'sidebar' : 'align-right'} size={SIZES.icon.sm - 2} color={colors.textMuted} />
+          </Pressable>
+          <Pressable accessibilityRole="button" focusable accessibilityLabel="Hide the inspector" onPress={() => setInspectorOpen(false)} hitSlop={6} testID="desktop-inspector-close"
+            style={({ focused }: HoverState) => [styles.headerButton, { borderColor: focused ? colors.borderFocus : 'transparent' }]}>
+            <Icon name="x" size={SIZES.icon.sm} color={colors.textMuted} />
+          </Pressable>
+        </View>
       </View>
       {docked ? (
-        <View style={[styles.docked, { borderColor: colors.border }]} testID="desktop-inspector-docked">
+        <SpringReveal style={[styles.docked, { borderColor: colors.border }]} testID="desktop-inspector-docked">
           <View style={styles.dockedHeader}>
             <Text numberOfLines={1} style={[styles.text, { color: colors.text }]}>{docked.title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Expand" onPress={() => presentItem(docked, 'expanded')} hitSlop={6}>
@@ -111,7 +131,7 @@ export const DesktopInspector: React.FC<{ width: number }> = ({ width }) => {
             </Pressable>
           </View>
           <PresentedContent item={docked} />
-        </View>
+        </SpringReveal>
       ) : null}
       <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
         {project ? (
@@ -151,17 +171,23 @@ export const DesktopInspector: React.FC<{ width: number }> = ({ width }) => {
   );
 };
 
+// 8-point rhythm: panel padding and section gaps use 8/16 (SPACE). Dense rows use a 4 px vertical mark gap (DENSE_GAP)
+// and the 32 px mouse pointer minimum height; this is the documented compact-list exception in docs/DESKTOP_PHONE_VISUAL_RULES.md.
 const styles = StyleSheet.create({
-  panel: { borderLeftWidth: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACING.md, borderBottomWidth: 1 },
-  title: { ...TYPOGRAPHY.body },
+  panel: { flexShrink: 0 },
+  panelLeft: { borderRightWidth: 1 },
+  panelRight: { borderLeftWidth: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.x2, borderBottomWidth: 1 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: DENSE_GAP },
+  headerButton: { minHeight: SIZES.pointerTarget, minWidth: SIZES.pointerTarget, alignItems: 'center', justifyContent: 'center', borderWidth: A11Y.focusRingWidth, borderRadius: 4 },
+  title: { ...TYPOGRAPHY.body, letterSpacing: -0.2 },
   docked: { flex: 1, borderBottomWidth: 1 },
-  dockedHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingTop: SPACING.sm },
+  dockedHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACE.x1, paddingHorizontal: SPACE.x2, paddingTop: SPACE.x1 },
   fill: { flex: 1 },
-  content: { padding: SPACING.sm, gap: SPACING.md },
-  section: { gap: 2 },
-  heading: { ...TYPOGRAPHY.meta, paddingHorizontal: SPACING.sm, paddingBottom: SPACING.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.sm, borderRadius: 4 },
+  content: { padding: SPACE.x1, gap: SPACE.x2 },
+  section: { gap: DENSE_GAP },
+  heading: { ...TYPOGRAPHY.meta, paddingHorizontal: SPACE.x1, paddingBottom: DENSE_GAP, letterSpacing: 0.4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.x1, paddingHorizontal: SPACE.x1, borderRadius: 4, borderWidth: A11Y.focusRingWidth },
   text: { ...TYPOGRAPHY.body, flex: 1 },
-  meta: { ...TYPOGRAPHY.meta, flexShrink: 0, paddingHorizontal: SPACING.sm },
+  meta: { ...TYPOGRAPHY.meta, flexShrink: 0, paddingHorizontal: SPACE.x1 },
 });

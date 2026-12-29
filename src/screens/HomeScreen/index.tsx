@@ -9,6 +9,8 @@ import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { BackupReminderCard } from '../../components/BackupReminderCard';
 import { ReviewDueCard } from '../../components/ReviewDueCard';
 import { ContinueCard } from './components/ContinueCard';
+import { ResumeCard } from './components/ResumeCard';
+import { useIsFocused } from '@react-navigation/native';
 import { HomeShortcutsCard } from './HomeShortcutsCard';
 import { OnboardingSheet } from '../../components/onboarding/OnboardingSheet';
 import { FirstRunChecklist } from '../../components/firstRun/FirstRunChecklist';
@@ -58,6 +60,7 @@ const stretchStyle = { alignSelf: 'stretch' as const };
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const focusTrigger = useFocusTrigger();
+  const homeFocused = useIsFocused();
   const { colors } = useTheme();
   const shell = useShellNav();
   const wide = useWideLayout(1180);
@@ -302,6 +305,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             onContinue={recentConversations[0] ? () => continueChat(recentConversations[0].id) : undefined}
             continueLabel={recentConversations[0]?.title}
           />
+
+          <ResumeCard navigation={navigation as any} focused={homeFocused !== false} />
 
           <WorkIndicator
             testID="home-work-indicator"

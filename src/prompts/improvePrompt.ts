@@ -170,21 +170,66 @@ export function enforceProtectedDetails(source: string, proposed: string): { tex
   return { text: `${trimmed}\n\n${lines.join('\n')}`, missingExact, missingLimits };
 }
 
-/** Splits the model reply into the rewrite and its "Ambiguities:" list. Strips thinking and outer quotes. */
+const LEAD_IN_PATTERNS: RegExp[] = [
+  /^(?:sure|okay|ok|certainly)[,.!]?\s+(?:here(?:'s| is)\s+)?(?:the|your|an?)\s+(?:rewritten|improved|revised|updated|organized|clearer|polished|better)\s+(?:prompt|text|request|version|wording)\s*[:\-–—]\s*/i,
+  /^here(?:'s| is)\s+(?:the|your|an?)\s+(?:rewritten|improved|revised|updated|organized|clearer|polished|better)\s+(?:prompt|text|request|version|wording)\s*[:\-–—]\s*/i,
+  /^(?:rewritten|improved|revised|updated|organized|polished)\s+(?:prompt|text|request|version|wording)\s*[:\-–—]\s*/i,
+];
+
+/** Removes a code fence that wraps the whole reply, so real code inside the reply stays intact. */
+function stripOuterCodeFence(text: string): string {
+  const trimmed = text.trim();
+  const fenced = trimmed.match(/^```[\w-]*[ \t]*\r?\n([\s\S]*?)\r?\n```$/);
+  return fenced && fenced[1].trim() ? fenced[1].trim() : trimmed;
+}
+
+function stripOuterQuotes(text: string): string {
+  const trimmed = text.trim();
+  const quoted = trimmed.match(/^["“]([\s\S]*)["”]$/);
+  return quoted ? quoted[1].trim() : trimmed;
+}
+
+/** Removes common chatty lead-ins ("Here is the rewritten prompt: …") without touching the request itself. */
+function stripLeadIn(text: string): string {
+  let out = text.trim();
+  for (let pass = 0; pass < 3; pass++) {
+    let next = out;
+    for (const pattern of LEAD_IN_PATTERNS) {
+      const match = next.match(pattern);
+      const rest = match ? next.slice(match[0].length).trim() : '';
+      if (match && rest) { next = rest; break; }
+    }
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+function cleanRewrite(text: string): string {
+  let out = text.trim();
+  for (let pass = 0; pass < 2; pass++) {
+    const before = out;
+    out = stripOuterCodeFence(stripOuterQuotes(stripLeadIn(stripOuterCodeFence(out))));
+    if (out === before) break;
+  }
+  return out.trim();
+}
+
+/** Splits the model reply into the rewrite and its "Ambiguities:" list. Strips thinking, outer fences, lead-ins and outer quotes. */
 export function parseImproveOutput(raw: string): { text: string; ambiguities: string[] } {
-  const cleaned = (raw ?? '').replace(/\u003cthink>[\s\S]*?\u003c\/think>/gi, '').replace(/\u003cthink>[\s\S]*$/i, '').trim()
-    .replace(/^["“]([\s\S]*)["”]$/, '$1').trim();
+  const withoutThink = (raw ?? '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<think>[\s\S]*$/i, '').trim();
+  const cleaned = cleanRewrite(stripOuterCodeFence(withoutThink));
   let main = cleaned;
   let ambiguityBlock = '';
-  const match = cleaned.match(/(?:^|\n)\s*(?:ambiguities|open questions|unclear points|questions)\s*:\s*([\s\S]*)$/i);
+  const match = cleaned.match(/(?:^|\n)\s*(?:[-*]\s*)?(?:\*{1,2})?(?:ambiguities|open questions|unclear points|questions)(?:\*{1,2})?\s*:\s*(?:\*{1,2})?\s*([\s\S]*)$/i);
   if (match && match.index !== undefined) {
     main = cleaned.slice(0, match.index);
     ambiguityBlock = match[1];
   }
-  main = main.trim().replace(/^["“]([\s\S]*)["”]$/, '$1').trim();
+  main = cleanRewrite(main);
   const ambiguities = ambiguityBlock
     .split(/\n|;/)
-    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/^\*{1,2}|\*{1,2}$/g, '').trim())
     .filter(Boolean);
   return { text: main, ambiguities };
 }

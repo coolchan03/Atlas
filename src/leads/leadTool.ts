@@ -1,20 +1,27 @@
 /**
  * The chat tool for finding clients and job leads. It searches public posts and listings, saves new leads
  * on the device, turns a lead into a practice client, a sales prospect or a job application, and sets a
- * daily check. It never logs in, never sends and never contacts anyone.
+ * daily check. In Business projects it scores leads against the saved Business Profile, keeps a reviewable
+ * lead queue with next steps, drafts outreach in the saved brand voice, and reviews the pipeline.
+ * It never logs in, never sends and never contacts anyone.
  */
 import type { ToolDefinition } from '../services/tools/types';
-import { useLeads, type LeadSavedAs, type LeadStatus, type StoredLead } from './leadStore';
+import { useLeads, type LeadQueuePatch, type LeadSavedAs, type LeadStatus, type StoredLead } from './leadStore';
 import { leadPageKey } from './publicLeads';
-import { createLeadWatch, defaultLeadQuery, formatLeadLines, runLeadSearch, leadSourceLabel, type LeadKind } from './runLeadSearch';
+import { businessProfileFor, createLeadWatch, defaultLeadQuery, formatLeadLines, runLeadSearch, leadSourceLabel, type LeadKind } from './runLeadSearch';
 import { parseClock } from '../schedule/due';
 import { useProjectStore } from '../stores/projectStore';
 import { isProtectedProjectUnlocked } from '../stores/protectionState';
+import {
+  LEAD_QUEUE_STATUSES, OUTREACH_DRAFT_BOUNDARY, buildPipelineView, draftOutreachInVoice, isIsoDay,
+  queueStatusLabel, weeklyPipelineReview, type BusinessProfile, type LeadQueueStatus, type WeeklyMetrics,
+} from '../business/leadPipeline';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const KINDS: LeadKind[] = ['clients', 'jobs'];
 const SAVES: LeadSavedAs[] = ['client', 'prospect', 'job'];
 const STATUSES: LeadStatus[] = ['new', 'saved', 'dismissed'];
+const QUEUE_STAGES: LeadQueueStatus[] = LEAD_QUEUE_STATUSES.map((s) => s.id);
 
 /** Outreach is never sent by lead discovery: it only saves a prospect and drafts stay for the person to review and send. */
 export const LEAD_OUTREACH_BOUNDARY = 'drafts-only-no-send' as const;
@@ -97,7 +104,13 @@ async function searchAction(args: Record<string, unknown>, projectId?: string): 
     return `No public leads matched "${query}".${failed}\nOnly public pages are read: no login, nothing sent. Try other words or a Craigslist area.`;
   }
   const lines = formatLeadLines(result.fresh.length ? result.fresh : result.found);
-  return `Found ${result.found.length} public leads for "${query}" (${result.fresh.length} new, saved on this device).\n\n${lines}${failed}\n\nAccess scope: public and search-indexed sources only. No login, no private groups, no contact or outreach was sent. Use action save with a lead id to save one as a client, prospect or job, or action watch to check every day.`;
+  const dupes = result.duplicates?.length
+    ? `\n\nSkipped ${result.duplicates.length} lead${result.duplicates.length === 1 ? '' : 's'} already in this project's records: ${result.duplicates.slice(0, 6).map((d) => `${d.name} (${d.kind})`).join(', ')}.`
+    : '';
+  const profileNote = result.profileUsed
+    ? '\n\nThe saved Business Profile supplied the search words and fit evidence. Check the confidence and review flag; a match is not a promise that the poster is buying.'
+    : '';
+  return `Found ${result.found.length} public leads for "${query}" (${result.fresh.length} new, saved on this device).\n\n${lines}${failed}${dupes}${profileNote}\n\nAccess scope: public and search-indexed sources only. No login, no private groups, no contact or outreach was sent. Use action save with a lead id to save one as a client, prospect or job, action next_step to plan a follow-up, action draft_outreach to draft a first message for review, or action watch to check every day.`;
 }
 
 function listAction(projectId?: string): string {
@@ -107,7 +120,10 @@ function listAction(projectId?: string): string {
   const lines = leads.slice(0, 20).map((l, i) => {
     const match = l.qualification ? `; match: ${l.qualification.matchedTerms.join(', ') || 'source result'} (${Math.round(l.qualification.score * 100)}%)` : '';
     const scope = l.accessScope ?? 'public-only';
-    return `${i + 1}. [${l.status}${l.savedAs ? ` as ${l.savedAs}` : ''}] ${l.title}\n   ${l.url} (origin: ${leadSourceLabel(l.source)}${l.place ? `, ${l.place}` : ''}; access: ${scope}; found ${when(l.foundAt)}; query "${l.query.slice(0, 40)}"${match})`;
+    const queue = l.queueStatus || l.nextStep || l.fitConfidence !== undefined
+      ? `\n   Queue: ${queueStatusLabel(l.queueStatus)}${l.reviewState === 'needs-review' ? '; needs human review' : ''}${typeof l.fitConfidence === 'number' ? `; fit ${Math.round(l.fitConfidence * 100)}% (${l.evidenceKind === 'direct' ? 'direct' : 'inferred'})` : ''}${l.nextStep ? `; next step: ${l.nextStep}${l.nextStepDue ? ` due ${l.nextStepDue}` : ''}${l.owner ? ` (${l.owner})` : ''}` : ''}${l.outreachDraft ? '; outreach draft saved (not sent)' : ''}`
+      : '';
+    return `${i + 1}. [${l.status}${l.savedAs ? ` as ${l.savedAs}` : ''}] ${l.title}\n   ${l.url} (origin: ${leadSourceLabel(l.source)}${l.place ? `, ${l.place}` : ''}; access: ${scope}; found ${when(l.foundAt)}; query "${l.query.slice(0, 40)}"${match})${queue}`;
   });
   return `Saved leads (${leads.length}) with their origin, access scope and match:\n${lines.join('\n')}`;
 }
@@ -126,19 +142,103 @@ function statusAction(args: Record<string, unknown>, lead: StoredLead, projectId
   return `Lead "${lead.title}" is now ${status}.`;
 }
 
-/** Runs the find_leads tool for one action. */
-export async function runLeadTool(args: Record<string, unknown>, projectId?: string): Promise<string> {
+function nextStepAction(args: Record<string, unknown>, lead: StoredLead, projectId?: string): string {
+  const patch: LeadQueuePatch = {};
+  const nextStep = str(args.next_step);
+  if (nextStep) patch.nextStep = nextStep.slice(0, 240);
+  const due = str(args.due);
+  if (due) {
+    if (!isIsoDay(due)) throw new Error('due must be a real date in YYYY-MM-DD form.');
+    patch.nextStepDue = due;
+  }
+  const owner = str(args.owner);
+  if (owner) patch.owner = owner.slice(0, 80);
+  const stage = str(args.stage || args.queue_status) as LeadQueueStatus;
+  if (stage) {
+    if (!QUEUE_STAGES.includes(stage)) throw new Error(`stage must be one of ${QUEUE_STAGES.join(', ')}`);
+    patch.queueStatus = stage;
+  }
+  const review = str(args.review);
+  if (review) {
+    if (review !== 'clear' && review !== 'needs-review') throw new Error('review must be clear or needs-review');
+    patch.reviewState = review;
+  }
+  if (str(args.stage || args.queue_status) && ['contacted', 'replied', 'meeting', 'signed'].includes(stage)) {
+    patch.lastContactAt = Date.now();
+  }
+  if (!Object.keys(patch).length) throw new Error('Give a next_step, due date, owner, stage or review to update.');
+  useLeads.getState().updateLead(lead.id, patch, projectId);
+  const updated = { ...lead, ...patch };
+  return `Updated lead "${lead.title}": ${queueStatusLabel(updated.queueStatus)}${updated.nextStep ? `; next step: ${updated.nextStep}${updated.nextStepDue ? ` due ${updated.nextStepDue}` : ''}${updated.owner ? ` (owner ${updated.owner})` : ''}` : ''}. Nothing was sent.`;
+}
+
+function draftOutreachAction(lead: StoredLead, projectId?: string, alsoProspect = false): string {
+  const profile = businessProfileFor(projectId) ?? ({} as BusinessProfile);
+  const draft = draftOutreachInVoice(profile, lead);
+  const full = `Subject: ${draft.subject}\n\n${draft.body}`;
+  useLeads.getState().updateLead(lead.id, { outreachDraft: full }, projectId);
+  let prospectNote = '';
+  if (alsoProspect) {
+    const { useOutreach } = require('../outreach/outreachStore') as typeof import('../outreach/outreachStore');
+    const scope = businessScope(projectId);
+    const result = useOutreach.getState().add({ name: lead.title.slice(0, 80), source: lead.url, notes: `${lead.snippet ?? ''}\nFit: ${lead.fitRationale ?? 'not scored'}. Draft only; nothing sent.` }, scope);
+    if (!result.full) {
+      useOutreach.getState().put({ ...result.prospect, subject: draft.subject, draft: draft.body, stage: result.prospect.stage === 'opt_out' ? 'opt_out' : 'drafted', updatedAt: Date.now() }, scope);
+      useLeads.getState().updateLead(lead.id, { savedAs: 'prospect', status: 'saved' }, projectId);
+      prospectNote = `\n\nSaved as a prospect in Sales outreach (${result.duplicate ? 'existing prospect updated' : 'new prospect'}) for review.`;
+    } else {
+      prospectNote = '\n\nThe prospect list is full, so the draft stays on the lead.';
+    }
+  }
+  return `Draft outreach for "${lead.title}" in the saved brand voice (saved on the lead for review):\n\n${full}${prospectNote}\n\n${OUTREACH_DRAFT_BOUNDARY}${profile.contactRules?.length ? ` Contact rules from the profile: ${profile.contactRules.join('; ')}.` : ''}`;
+}
+
+function pipelineAction(args: Record<string, unknown>, projectId?: string): string {
+  const leads = useLeads.getState().leads(projectId);
+  const practice = require('../practice/practiceStore') as typeof import('../practice/practiceStore');
+  const outreach = require('../outreach/outreachStore') as typeof import('../outreach/outreachStore');
+  const scope = businessScope(projectId);
+  const clients = practice.usePractice.getState().getWorkspace(scope).clients;
+  const prospects = outreach.useOutreach.getState().getProspects(scope);
+  const metrics: WeeklyMetrics = {};
+  for (const key of ['replies', 'meetings', 'signedWork'] as const) {
+    const value = Number(args[key]);
+    if (Number.isFinite(value) && value >= 0) metrics[key] = Math.round(value);
+  }
+  const revenue = Number(args.revenue);
+  if (Number.isFinite(revenue) && revenue >= 0) metrics.revenueCents = Math.round(revenue * 100);
+  const review = weeklyPipelineReview({ leads, clients, prospects, metrics, now: Date.now() });
+  const rows = buildPipelineView({ leads, clients, prospects }).slice(0, 20);
+  const rowLines = rows.map((r) => `- [${r.source}] ${r.name} — ${r.stage}${r.owner ? `; owner ${r.owner}` : ''}${r.nextStep ? `; next: ${r.nextStep}${r.dueDate ? ` by ${r.dueDate}` : ''}` : ''}${r.lastContactAt ? `; last contact ${new Date(r.lastContactAt).toISOString().slice(0, 10)}` : ''}`).join('\n');
+  const followUps = review.followUpsDue.length ? `\n\nFollow-ups due:\n${review.followUpsDue.map((f) => `- ${f.name}: ${f.nextStep} (due ${f.dueDate}${f.owner ? `, ${f.owner}` : ''})`).join('\n')}` : '';
+  const gaps = review.dataGaps.length ? `\n\nData not entered yet:\n${review.dataGaps.map((g) => `- ${g}`).join('\n')}` : '';
+  return `Weekly pipeline review (saved records and entered numbers only; never a forecast):\n${review.summaryLines.map((l) => `- ${l}`).join('\n')}${followUps}${gaps}\n\nPipeline:\n${rowLines || '- No leads, clients or prospects yet.'}\n\nNothing was sent to anyone.`;
+}
+
+const PIPELINE_ACTIONS = new Set(['pipeline', 'weekly_review']);
+
+function assertLeadAccess(projectId?: string): void {
   if (projectId && useProjectStore.getState().getProject(projectId)?.pinVerifier && !isProtectedProjectUnlocked(projectId)) {
     throw new Error('Unlock this project with its PIN to use its leads.');
   }
+}
+
+function listOrClear(action: string, projectId?: string): string | undefined {
+  if (action === 'list' || action === 'queue') return listAction(projectId);
+  if (action !== 'clear') return undefined;
+  useLeads.getState().clearDismissed(projectId);
+  return 'Removed the dismissed leads from the list.';
+}
+
+/** Runs the find_leads tool for one action. */
+export async function runLeadTool(args: Record<string, unknown>, projectId?: string): Promise<string> {
+  assertLeadAccess(projectId);
   const action = str(args.action) || 'search';
   if (action === 'search') return searchAction(args, projectId);
-  if (action === 'list') return listAction(projectId);
   if (action === 'watch') return watchAction(args, projectId);
-  if (action === 'clear') {
-    useLeads.getState().clearDismissed(projectId);
-    return 'Removed the dismissed leads from the list.';
-  }
+  if (PIPELINE_ACTIONS.has(action)) return pipelineAction(args, projectId);
+  const listed = listOrClear(action, projectId);
+  if (listed !== undefined) return listed;
   const id = str(args.id);
   const url = str(args.url);
   if (!id && !url) throw new Error('Missing required parameter: id (or url)');
@@ -146,22 +246,34 @@ export async function runLeadTool(args: Record<string, unknown>, projectId?: str
   if (!lead) return `No saved lead matches "${id || url}". Use action list or search first.`;
   if (action === 'status') return statusAction(args, lead, projectId);
   if (action === 'save') return saveLead({ ...args, kind: str(args.kind) || (lead.url.includes('remotive.com') ? 'jobs' : 'clients') }, lead, projectId);
+  if (action === 'next_step') return nextStepAction(args, lead, projectId);
+  if (action === 'draft_outreach') return draftOutreachAction(lead, projectId, args.save_to_outreach === true || str(args.save_to_outreach) === 'true');
   throw new Error(`Unknown action: ${action}`);
 }
 
 export const LEAD_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'find_leads', name: 'find_leads', displayName: 'Find clients and job leads', icon: 'search',
-    description: 'Find real client leads or job leads from public, search-indexed sources: Reddit public posts, Hacker News, Craigslist (with an area), Remotive job listings and public web search results (including public Facebook and LinkedIn pages that web search has indexed). It reads public pages only: it never logs in, never enters private groups or closed social communities, and never posts, emails, messages or contacts anyone automatically. Outreach is separate: it needs a connected account and a draft the person approves before anything is sent. Actions: search (query = who they want as clients or the job/role words; kind clients or jobs; optional area for Craigslist), list (saved leads), save (id, as client, prospect or job; kind jobs defaults to job, clients defaults to client), status (id, status new, saved or dismissed), watch (query, kind, area, time like 08:00 to check every day and tell the person about new leads), clear (drops dismissed leads). A daily watch saves new leads and shows a chat and a notice. When the query is empty it uses the Business project ideal client or the saved job wishes. Every saved lead keeps its source, found date, public-only access scope, matching words and duplicate check. Never invent leads: only use links the tool returns, and read a public page with read_url before describing details that are not in the result.',
+    description: 'Find real client leads or job leads from public, search-indexed sources: Reddit public posts, Hacker News, Craigslist (with an area), Remotive job listings and public web search results (including public Facebook and LinkedIn pages that web search has indexed). It reads public pages only: it never logs in, never enters private groups or closed social communities, and never posts, emails, messages or contacts anyone automatically. It does not submit forms, join groups, bypass access controls, scrape private spaces or repeatedly contact a prospect without the person\'s explicit direction and the platform\'s rules. Outreach is separate: it needs a connected account and a draft the person approves before anything is sent; draft_outreach here only writes a draft for the person to review and send themselves, and nothing is sent. Actions: search (query = who they want as clients or the job/role words; kind clients or jobs; optional area for Craigslist; in a Business project the saved Business Profile supplies default words and scores fit, and existing project clients, prospects and contacts are skipped as duplicates), list or queue (saved leads with source, evidence, fit rationale, confidence, review flag, queue stage and next step), save (id, as client, prospect or job; kind jobs defaults to job, clients defaults to client), status (id, status new, saved or dismissed), next_step (id, next_step, due YYYY-MM-DD, owner, stage one of new/qualified/nurture/contacted/replied/meeting/signed/not-a-fit, review clear or needs-review), draft_outreach (id; writes a short first message in the saved brand voice on the lead for review; optional save_to_outreach=true also saves it as a drafted prospect; never sends), pipeline (weekly pipeline review with new candidates, qualified leads, follow-ups due, replies, meetings, signed work, conversion and revenue only where data exists; optional replies, meetings, signedWork, revenue numbers the person provides), watch (query, kind, area, time like 08:00 to check every day and tell the person about new leads), clear (drops dismissed leads). A daily watch saves new leads and shows a chat and a notice. When the query is empty it uses the Business Profile or ideal client, or the saved job wishes. Every saved lead keeps its source, found date, public-only access scope, matching words and duplicate check. Never invent leads, evidence, fit, metrics or revenue: only use links and facts the tool returns, and read a public page with read_url before describing details that are not in the result.',
     parameters: {
-      action: { type: 'string', description: 'search, list, save, status, watch or clear (default search)' },
+      action: { type: 'string', description: 'search, list, queue, save, status, next_step, draft_outreach, pipeline, watch or clear (default search)' },
       query: { type: 'string', description: 'Who they want as clients or the job words to search for' },
       kind: { type: 'string', description: 'clients or jobs', enum: ['clients', 'jobs'] },
       area: { type: 'string', description: 'Craigslist area like newyork or leeds (optional)' },
-      id: { type: 'string', description: 'The lead id from search or list, for save or status' },
+      id: { type: 'string', description: 'The lead id from search or list, for save, status, next_step or draft_outreach' },
       url: { type: 'string', description: 'The lead link, when the id is not known' },
       as: { type: 'string', description: 'Where to save the lead: client, prospect or job', enum: ['client', 'prospect', 'job'] },
       status: { type: 'string', description: 'new, saved or dismissed', enum: ['new', 'saved', 'dismissed'] },
+      next_step: { type: 'string', description: 'For next_step: the next thing to do for this lead' },
+      due: { type: 'string', description: 'For next_step: due date in YYYY-MM-DD form' },
+      owner: { type: 'string', description: 'For next_step: who owns this follow-up' },
+      stage: { type: 'string', description: 'For next_step: lead queue stage', enum: ['new', 'qualified', 'nurture', 'contacted', 'replied', 'meeting', 'signed', 'not-a-fit'] },
+      review: { type: 'string', description: 'For next_step: clear or needs-review', enum: ['clear', 'needs-review'] },
+      save_to_outreach: { type: 'string', description: 'For draft_outreach: true also saves the draft on a Sales outreach prospect for review', enum: ['true', 'false'] },
+      replies: { type: 'string', description: 'For pipeline: replies the person counted outside Atlantis this week (optional)' },
+      meetings: { type: 'string', description: 'For pipeline: meetings the person counted outside Atlantis this week (optional)' },
+      signedWork: { type: 'string', description: 'For pipeline: signed work the person counted outside Atlantis this week (optional)' },
+      revenue: { type: 'string', description: 'For pipeline: revenue amount the person entered (optional)' },
       time: { type: 'string', description: 'Time for the daily check, like 08:00 (default 08:00)' },
     },
   },
