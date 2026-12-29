@@ -5,6 +5,8 @@ export interface PracticeWorkspace {
   clients: Client[];
   business: string;
   letterTemplate: string;
+  /** Ids of deleted clients, deadlines and time entries, so merging another device does not bring them back. */
+  removed?: string[];
   setupDone: string[];
   idealClient: string;
 }

@@ -13,6 +13,8 @@ export const prospectsOf = (byProject: Record<string, Prospect[]>, projectId?: s
 
 interface OutreachState {
   byProject: Record<string, Prospect[]>;
+  /** Ids of deleted prospects, so merging another device does not bring them back. */
+  removed?: string[];
   getProspects: (projectId?: string) => Prospect[];
   /** Adds a prospect. Returns the saved record, or an existing duplicate. */
   add: (input: ProspectInput, projectId?: string) => { prospect: Prospect; duplicate: boolean; full: boolean };
@@ -38,15 +40,15 @@ export const useOutreach = create<OutreachState>()(persist((set, get) => ({
   put: (p, projectId) => {
     const key = projectKey(projectId);
     set((s) => ({
-      byProject: { ...s.byProject, [key]: prospectsOf(s.byProject, projectId).map((x) => (x.id === p.id ? p : x)) },
+      byProject: { ...s.byProject, [key]: prospectsOf(s.byProject, projectId).map((x) => (x.id === p.id ? { ...p, updatedAt: Date.now() } : x)) },
     }));
   },
   remove: (id, projectId) => {
     const key = projectKey(projectId);
-    set((s) => ({ byProject: { ...s.byProject, [key]: prospectsOf(s.byProject, projectId).filter((x) => x.id !== id) } }));
+    set((s) => ({ removed: [...(s.removed ?? []), id].slice(-5000), byProject: { ...s.byProject, [key]: prospectsOf(s.byProject, projectId).filter((x) => x.id !== id) } }));
   },
 }), {
   name: 'atlas-outreach',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ byProject: s.byProject }),
+  partialize: (s) => ({ byProject: s.byProject, removed: s.removed }),
 }));

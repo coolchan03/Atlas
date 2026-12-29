@@ -105,7 +105,8 @@ export function invoiceText(c: Client, head: { from: string; ref: string; now?: 
   ].join('\n');
 }
 
-export const markBilled = (c: Client): Client => ({ ...c, hours: c.hours.map((h) => ({ ...h, billed: true })), updatedAt: Date.now() });
+/** Marks the invoiced entries (all of them when no ids are given). */
+export const markBilled = (c: Client, ids?: string[]): Client => ({ ...c, hours: c.hours.map((h) => (!ids || ids.includes(h.id) ? { ...h, billed: true } : h)), updatedAt: Date.now() });
 
 export interface DueItem { client: Client; deadline: Deadline; days: number }
 

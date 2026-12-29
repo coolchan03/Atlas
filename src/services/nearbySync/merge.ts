@@ -5,6 +5,7 @@ import type { Agent } from '../../stores/agentStore';
 import type { ProjectBackupFile } from '../../atlasTools/projectBackupFiles';
 import type { Tombstones } from './tombstones';
 import type { AgentMemorySyncMap } from './memorySync';
+import { mergePractice } from './businessMerge';
 import { validateResolutions, type ResolutionLedger } from './conflictResolutions';
 
 /** Copy-on-conflict synchronization. Remote data is never allowed to erase a local edit. */
@@ -179,14 +180,28 @@ export function mergeConversations(local: Conversation[], remote: Conversation[]
   }
   return { items: output, added, updated, conflicts };
 }
-function mergeNamed<T extends RecordItem & { name: string; pinVerifier?: string; protectedBlob?: string }>(
+/**
+ * A business project's clients, deadlines and time are merged one by one, so work added on both devices stays in one project
+ * and does not fork a conflict copy. True when this device's records changed.
+ */
+function mergePracticeRecords<T extends RecordItem & { practiceWorkspace?: object }>(output: T[], index: number, incoming: T): boolean {
+  const mine = output[index];
+  if (!mine.practiceWorkspace || !incoming.practiceWorkspace) return false;
+  const theirsNewer = validTime(incoming.updatedAt) > validTime(mine.updatedAt);
+  const merged = theirsNewer ? mergePractice(incoming.practiceWorkspace, mine.practiceWorkspace) : mergePractice(mine.practiceWorkspace, incoming.practiceWorkspace);
+  if (stable(merged) === stable(mine.practiceWorkspace)) return false;
+  output[index] = { ...mine, practiceWorkspace: merged };
+  return true;
+}
+function mergeNamed<T extends RecordItem & { name: string; pinVerifier?: string; protectedBlob?: string; practiceWorkspace?: object }>(
   local: T[], remote: T[], options?: MergeOptionInput,
 ): MergeResult<T> {
   const { isOpen = () => true, origin } = readMergeOptions(options);
   const output = [...local];
   let added = 0, updated = 0, conflicts = 0;
-  for (const incoming of remote) {
-    if (!safeRecord(incoming) || !incoming.name) continue;
+  for (const record of remote) {
+    if (!safeRecord(record) || !record.name) continue;
+    const incoming = { ...record };
     const locked = mergeLocked(output, incoming, isOpen);
     if (locked) { added += Number(locked === 'added'); updated += Number(locked === 'updated'); continue; }
     const index = output.findIndex(item => item.id === incoming.id);
@@ -194,8 +209,11 @@ function mergeNamed<T extends RecordItem & { name: string; pinVerifier?: string;
       if (!output.some(item => !isProtected(item) && item.name === incoming.name && sameApartFromId(item, incoming))) { output.push(incoming); added++; }
       continue;
     }
+    if (isProtected(output[index])) continue;
+    if (mergePracticeRecords(output, index, incoming)) updated++;
     const existing = output[index];
-    if (isProtected(existing) || stable(existing) === stable(incoming) || sameApartFromTimes(existing, incoming)) continue;
+    if (existing.practiceWorkspace && incoming.practiceWorkspace) incoming.practiceWorkspace = existing.practiceWorkspace;
+    if (stable(existing) === stable(incoming) || sameApartFromTimes(existing, incoming)) continue;
     const remoteWins = validTime(incoming.updatedAt) > validTime(existing.updatedAt) ||
       (validTime(incoming.updatedAt) === validTime(existing.updatedAt) && stable(incoming) > stable(existing));
     if (remoteWins) {

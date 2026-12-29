@@ -35,8 +35,13 @@ export const usePractice = create<PracticeState>()(persist((set, get) => ({
     updateWorkspace(set, projectId, (current) => ({ ...current, clients: [c, ...current.clients] }));
     return true;
   },
-  put: (c, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, clients: current.clients.map((x) => (x.id === c.id ? c : x)) })),
-  remove: (id, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, clients: current.clients.filter((c) => c.id !== id) })),
+  put: (c, projectId) => updateWorkspace(set, projectId, (current) => {
+    const before = current.clients.find((x) => x.id === c.id);
+    const gone = before ? entryIds(before).filter((id) => !entryIds(c).includes(id)) : [];
+    // Every change is stamped: merging two devices keeps the client edited last.
+    return { ...current, ...alsoRemoved(current, gone), clients: current.clients.map((x) => (x.id === c.id ? { ...c, updatedAt: Date.now() } : x)) };
+  }),
+  remove: (id, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, ...alsoRemoved(current, [id]), clients: current.clients.filter((c) => c.id !== id) })),
   set: (patch, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, ...patch })),
   moveDeviceRecordsTo: (projectId) => {
     if (useProjectStore.getState().getProject(projectId)?.kind !== 'business') throw new Error('Records can only move into a Business project.');
@@ -49,8 +54,11 @@ export const usePractice = create<PracticeState>()(persist((set, get) => ({
   },
 }), {
   name: 'atlas-practice', storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ clients: s.clients, business: s.business, letterTemplate: s.letterTemplate, setupDone: s.setupDone, idealClient: s.idealClient }),
+  partialize: (s) => ({ clients: s.clients, business: s.business, letterTemplate: s.letterTemplate, setupDone: s.setupDone, idealClient: s.idealClient, removed: s.removed }),
 }));
+
+const entryIds = (c: Client): string[] => [...c.deadlines.map((d) => d.id), ...c.hours.map((h) => h.id)];
+const alsoRemoved = (current: PracticeWorkspace, ids: string[]) => (ids.length ? { removed: [...(current.removed ?? []), ...ids].slice(-5000) } : {});
 
 /**
  * The project's records with the device-wide ones added. Clients already in the project are not copied twice, and the list
@@ -69,6 +77,7 @@ export function mergeWorkspaces(device: PracticeWorkspace, project: PracticeWork
       idealClient: project.idealClient || device.idealClient,
       letterTemplate: project.letterTemplate && project.letterTemplate !== DEFAULT_LETTER_TEMPLATE ? project.letterTemplate : device.letterTemplate,
       setupDone: [...new Set([...project.setupDone, ...device.setupDone])],
+      ...(project.removed || device.removed ? { removed: [...new Set([...(project.removed ?? []), ...(device.removed ?? [])])] } : {}),
     },
   };
 }

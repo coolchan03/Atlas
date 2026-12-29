@@ -71,7 +71,9 @@ const Hours: React.FC<{ client: Client; put: (c: Client) => void; styles: Styles
     try {
       const ref = `${dayText(Date.now()).replace(/-/g, '')}-${client.name.replace(/[^a-z0-9]/gi, '').slice(0, 6).toUpperCase()}`;
       const path = await writePdf(`Invoice ${ref} ${client.name}`, invoiceText(client, { from: business, ref }));
-      if (client.billing === 'hourly') put(markBilled(client));
+      // Making the PDF takes a while: mark only the entries on it, on the client as it is now, so later edits stay.
+      const now = usePractice.getState().getWorkspace(projectId).clients.find((c) => c.id === client.id);
+      if (client.billing === 'hourly' && now) put(markBilled(now, open.map((h) => h.id)));
       setMsg(`Invoice saved. ${await openFile(path)}`);
     } catch (e) { setMsg((e as Error).message); }
   };
@@ -143,7 +145,12 @@ export const ClientDetail: React.FC<{ client: Client; projectId?: string }> = ({
   // Saved when the field is left, so a comma being typed is not dropped.
   const saveServices = () => put({ ...client, services: services.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12) });
   const [fee, setFee] = useState(client.feeCents ? money(client.feeCents).replace(/,/g, '') : '');
-  const saveFee = () => { const cents = toCents(fee); if (cents !== null) put({ ...client, feeCents: cents }); };
+  const [feeError, setFeeError] = useState(false);
+  const saveFee = () => {
+    const cents = toCents(fee);
+    setFeeError(cents === null && fee.trim() !== '');
+    if (cents !== null) put({ ...client, feeCents: cents });
+  };
   return (
     <View style={styles.box} testID={`client-detail-${client.id}`}>
       <Chips items={CLIENT_STAGES} on={(id) => client.stage === id} pick={(id) => put({ ...client, stage: id as Client['stage'] })} prefix="client-stage" styles={styles} />
@@ -151,6 +158,7 @@ export const ClientDetail: React.FC<{ client: Client; projectId?: string }> = ({
       <TextInput value={services} onChangeText={setServices} onBlur={saveServices} onSubmitEditing={saveServices} placeholder="Services, separated by commas" style={styles.input} accessibilityLabel="Services" testID="client-services" />
       <Chips items={BILLING} on={(id) => client.billing === id} pick={(id) => put({ ...client, billing: id as Billing })} prefix="client-billing" styles={styles} />
       <TextInput value={fee} onChangeText={setFee} onBlur={saveFee} onSubmitEditing={saveFee} keyboardType="decimal-pad" placeholder={client.billing === 'hourly' ? 'Hourly rate' : 'Fee'} style={styles.input} accessibilityLabel="Fee" testID="client-fee" />
+      {feeError ? <Text style={styles.error} testID="client-fee-error">Write the fee as an amount, such as 85 or 1,200.50. The saved fee is unchanged.</Text> : null}
       <Deadlines client={client} put={put} styles={styles} />
       <Hours client={client} put={put} styles={styles} projectId={projectId} />
       <Paperwork client={client} put={put} styles={styles} projectId={projectId} />
