@@ -15,6 +15,7 @@ import { EmptyState } from '../components/EmptyState';
 import { CLIENT_STAGES, deadlinesSoon, dueWords, newClient } from './clients';
 import { usePractice } from './practiceStore';
 import { ClientDetail } from './ClientDetail';
+import { TodayTab } from './TodayTab';
 import { DeadlinesTab, FindClientsTab, PricingTab, SetupTab } from './PracticeTabs';
 import { BusinessProfileTab } from './BusinessProfileTab';
 import { SocialCalendarTab } from './SocialCalendarTab';
@@ -24,7 +25,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { ProjectPinGate } from '../components/ProjectPinGate';
 
 const TABS = [
-  { id: 'clients', label: 'Clients' }, { id: 'deadlines', label: 'Deadlines' }, { id: 'find', label: 'Find clients' },
+  { id: 'today', label: 'Today' }, { id: 'clients', label: 'Clients' }, { id: 'deadlines', label: 'Deadlines' }, { id: 'find', label: 'Find clients' },
   { id: 'pricing', label: 'Pricing' }, { id: 'setup', label: 'Setup' },
 ] as const;
 /** Tabs that belong to a Business project: saved profile, calendar with CSV export, lead queue and toolkit. */
@@ -34,11 +35,11 @@ const BUSINESS_TABS = [
 ] as const;
 type Tab = typeof TABS[number]['id'] | typeof BUSINESS_TABS[number]['id'];
 
-const ClientsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
+const ClientsTab: React.FC<{ projectId?: string; show: string | null }> = ({ projectId, show }) => {
   const styles = useThemedStyles(createStyles);
   const clients = usePractice((s) => s.getWorkspace(projectId).clients);
   const [name, setName] = useState('');
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(show);
   const [error, setError] = useState<string | null>(null);
   const now = Date.now();
   const next = new Map(deadlinesSoon(clients, now).map((d) => [d.client.id, d] as const).reverse());
@@ -99,6 +100,8 @@ export const PracticeScreen: React.FC = () => {
   const projectId = typeof route.params?.projectId === 'string' ? route.params.projectId : undefined;
   const project = useProjectStore((s) => projectId ? s.projects.find((p) => p.id === projectId) : undefined);
   const [tab, setTab] = useState<Tab>('clients');
+  const [show, setShow] = useState<string | null>(null);
+  const openClient = (id: string) => { setShow(id); setTab('clients'); };
   const isBusiness = project?.kind === 'business' && !!projectId;
   const tabs: ReadonlyArray<{ id: Tab; label: string }> = isBusiness ? [...TABS, ...BUSINESS_TABS] : TABS;
   return (
@@ -113,7 +116,7 @@ export const PracticeScreen: React.FC = () => {
             </TouchableOpacity>
           ))}
         </View>
-        {tab === 'clients' ? <ClientsTab projectId={projectId} /> : tab === 'deadlines' ? <DeadlinesTab projectId={projectId} /> : tab === 'find' ? <FindClientsTab projectId={projectId} /> : tab === 'pricing' ? <PricingTab /> : tab === 'setup' ? <SetupTab projectId={projectId} /> : tab === 'profile' ? <BusinessProfileTab projectId={projectId} /> : tab === 'calendar' ? <SocialCalendarTab projectId={projectId} /> : tab === 'leads' ? <LeadQueueTab projectId={projectId} /> : <BusinessToolkitTab projectId={projectId} />}
+        {tab === 'today' ? <TodayTab projectId={projectId} onOpen={openClient} /> : tab === 'clients' ? <ClientsTab projectId={projectId} show={show} /> : tab === 'deadlines' ? <DeadlinesTab projectId={projectId} /> : tab === 'find' ? <FindClientsTab projectId={projectId} /> : tab === 'pricing' ? <PricingTab /> : tab === 'setup' ? <SetupTab projectId={projectId} /> : tab === 'profile' ? <BusinessProfileTab projectId={projectId} /> : tab === 'calendar' ? <SocialCalendarTab projectId={projectId} /> : tab === 'leads' ? <LeadQueueTab projectId={projectId} /> : <BusinessToolkitTab projectId={projectId} />}
       </ScrollView>
     </SafeAreaView>
   );

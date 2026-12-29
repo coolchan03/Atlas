@@ -36,11 +36,14 @@ function fill(winner: Obj = {}, other: Obj = {}): Obj {
 function joinClient(removed: Set<string>) {
   return (winner: Obj, other: Obj): Obj => {
     const received = new Map<string, Obj>([...list(other.intake), ...list(winner.intake)].map((d) => [d.name, d]));
+    const invoices = mergeItems(winner.invoices, other.invoices, { removed }).sort((a, b) => b.day - a.day);
     return {
       ...fill(winner, other),
       deadlines: mergeItems(winner.deadlines, other.deadlines, { removed }).sort((a, b) => a.due - b.due),
-      // Time billed on either device stays billed, so it is not invoiced twice.
-      hours: mergeItems(winner.hours, other.hours, { removed, join: (w, o) => ({ ...w, billed: !!(w.billed || o.billed) }) }),
+      // Time billed on either device stays billed, so it is not invoiced twice (unless that invoice was removed).
+      hours: mergeItems(winner.hours, other.hours, { removed, join: (w, o) => ({ ...w, billed: !!(w.billed || (o.billed && !removed.has(o.invoiceId))) }) }),
+      // Absent stays absent, so merging the same file again changes nothing.
+      ...(invoices.length ? { invoices } : {}),
       intake: [...received.values()],
     };
   };

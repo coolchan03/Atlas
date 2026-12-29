@@ -57,7 +57,7 @@ export const usePractice = create<PracticeState>()(persist((set, get) => ({
   partialize: (s) => ({ clients: s.clients, business: s.business, letterTemplate: s.letterTemplate, setupDone: s.setupDone, idealClient: s.idealClient, removed: s.removed }),
 }));
 
-const entryIds = (c: Client): string[] => [...c.deadlines.map((d) => d.id), ...c.hours.map((h) => h.id)];
+const entryIds = (c: Client): string[] => [...c.deadlines, ...c.hours, ...(c.invoices ?? [])].map((e) => e.id);
 const alsoRemoved = (current: PracticeWorkspace, ids: string[]) => (ids.length ? { removed: [...(current.removed ?? []), ...ids].slice(-5000) } : {});
 
 /**

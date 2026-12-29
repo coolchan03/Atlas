@@ -1,6 +1,6 @@
 /** The chat tool for the person's practice: add a client or lead, add a deadline, log time, list what is due. */
 import type { ToolDefinition } from '../services/tools/types';
-import { CLIENT_STAGES, addDeadline, deadlinesSoon, dueWords, duration, logTime, newClient, parseDay, unbilled, type Client, type ClientStage } from './clients';
+import { CLIENT_STAGES, REPEATS, addDeadline, deadlinesSoon, dueWords, duration, logTime, newClient, parseDay, unbilled, type Client, type ClientStage } from './clients';
 import { MAX_CLIENTS, usePractice } from './practiceStore';
 import { useProjectStore } from '../stores/projectStore';
 import { isProtectedProjectUnlocked } from '../stores/protectionState';
@@ -21,7 +21,9 @@ function clientAction(action: string, args: Record<string, unknown>, scope: { cl
   if (action === 'deadline') {
     const due = parseDay(str(args.date));
     if (due === null) throw new Error('date must be YYYY-MM-DD');
-    put(addDeadline(c, str(args.what), due), projectId);
+    const repeat = REPEATS.find((r) => r.id === str(args.repeat))?.id;
+    if (str(args.repeat) && !repeat) throw new Error(`repeat must be one of ${REPEATS.map((r) => r.id).join(', ')}`);
+    put(addDeadline(c, str(args.what), { due, repeat: repeat === 'once' ? undefined : repeat }), projectId);
     // Phone reminders never show a PIN-protected project's clients (see remindableClients), so do not promise one there.
     const reminder = projectId && useProjectStore.getState().getProject(projectId)?.pinVerifier
       ? 'This project has a PIN, so it shows in Atlantis but sends no phone reminder.'
@@ -74,12 +76,13 @@ export async function runPracticeTool(args: Record<string, unknown>, projectId?:
 export const PRACTICE_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'practice_clients', name: 'practice_clients', displayName: 'My practice', icon: 'briefcase',
-    description: 'The person\'s own consulting, bookkeeping and tax clients. Actions: due (deadlines in the next two weeks), list, add (client, stage lead/proposal/active/past, what = service), show (client), deadline (client, what, date YYYY-MM-DD), time (client, minutes, what), stage (client, stage). Stays on this device. Filing dates are the ones the person gives; never state a tax deadline as fact without a source.',
+    description: 'The person\'s own consulting, bookkeeping and tax clients. Actions: due (deadlines in the next two weeks), list, add (client, stage lead/proposal/active/past, what = service), show (client), deadline (client, what, date YYYY-MM-DD, repeat once/monthly/quarterly/yearly), time (client, minutes, what), stage (client, stage). Stays on this device. Filing dates are the ones the person gives; never state a tax deadline as fact without a source.',
     parameters: {
       action: { type: 'string', description: 'due, list, add, show, deadline, time or stage (default due)' },
       client: { type: 'string', description: 'The client\'s name' },
       what: { type: 'string', description: 'What is due, the work done, or the service' },
       date: { type: 'string', description: 'YYYY-MM-DD, for deadline' },
+      repeat: { type: 'string', description: 'once, monthly, quarterly or yearly, for deadline' },
       minutes: { type: 'number', description: 'Minutes worked, for time' },
       stage: { type: 'string', description: 'lead, proposal, active or past' },
     },

@@ -11,7 +11,7 @@ import { Button } from '../components/Button';
 import { useAboutMe } from '../stores/aboutMeStore';
 import { writePdf } from '../services/pdf/pdfExport';
 import { openFile } from '../atlasTools/deviceTools';
-import { CLIENT_STAGES, addDeadline, dayText, duration, invoiceDraft, invoiceText, logTime, markBilled, money, parseDay, toCents, unbilled, type Billing, type Client } from './clients';
+import { CLIENT_STAGES, REPEATS, addDeadline, dayText, duration, invoiceDraft, invoiceText, logTime, money, parseDay, recordInvoice, setPaid, toCents, toggleDeadline, unbilled, voidInvoice, type Billing, type Client, type Repeat } from './clients';
 import { INTAKE_TEMPLATES, fillTemplate, intakeText } from './practiceKit';
 import { usePractice } from './practiceStore';
 import { ClientStatements } from './ClientStatements';
@@ -36,22 +36,24 @@ const Chips: React.FC<{ items: Array<{ id: string; label: string }>; on: (id: st
 const Deadlines: React.FC<{ client: Client; put: (c: Client) => void; styles: Styles }> = ({ client, put, styles }) => {
   const [label, setLabel] = useState('');
   const [due, setDue] = useState('');
+  const [repeat, setRepeat] = useState<Repeat | 'once'>('once');
   const [error, setError] = useState<string | null>(null);
   const add = () => {
     const day = parseDay(due);
     if (day === null) { setError('Write the date as YYYY-MM-DD.'); return; }
-    try { put(addDeadline(client, label, day)); setLabel(''); setDue(''); setError(null); } catch (e) { setError((e as Error).message); }
+    try { put(addDeadline(client, label, { due: day, repeat: repeat === 'once' ? undefined : repeat })); setLabel(''); setDue(''); setRepeat('once'); setError(null); } catch (e) { setError((e as Error).message); }
   };
   return (
     <>
       <Text style={styles.label}>Deadlines</Text>
       {client.deadlines.map((d) => (
-        <TouchableOpacity key={d.id} onPress={() => put({ ...client, deadlines: client.deadlines.map((x) => (x.id === d.id ? { ...x, done: !x.done } : x)) })} onLongPress={() => confirmRemove('Remove this deadline?', d.label, () => put({ ...client, deadlines: client.deadlines.filter((x) => x.id !== d.id) }))} accessibilityRole="checkbox" accessibilityState={{ checked: d.done }} accessibilityHint="Tap to mark done, hold to remove" testID={`client-deadline-${d.id}`}>
-          <Text style={d.done ? styles.done : styles.text}>{`${d.done ? 'Done' : dayText(d.due)}  ${d.label}`}</Text>
+        <TouchableOpacity key={d.id} onPress={() => put(toggleDeadline(client, d.id))} onLongPress={() => confirmRemove('Remove this deadline?', d.label, () => put({ ...client, deadlines: client.deadlines.filter((x) => x.id !== d.id) }))} accessibilityRole="checkbox" accessibilityState={{ checked: d.done }} accessibilityHint="Tap to mark done, hold to remove" testID={`client-deadline-${d.id}`}>
+          <Text style={d.done ? styles.done : styles.text}>{`${d.done ? 'Done' : dayText(d.due)}  ${d.label}${d.repeat ? ` (${d.repeat})` : ''}`}</Text>
         </TouchableOpacity>
       ))}
       <TextInput value={label} onChangeText={setLabel} placeholder="What is due, such as Q4 estimated payment" style={styles.input} accessibilityLabel="Deadline" testID="client-deadline-label" />
       <TextInput value={due} onChangeText={setDue} placeholder="Due date, YYYY-MM-DD" style={styles.input} accessibilityLabel="Due date" testID="client-deadline-date" />
+      <Chips items={REPEATS} on={(id) => repeat === id} pick={(id) => setRepeat(id as Repeat | 'once')} prefix="client-repeat" styles={styles} />
       <Button title="Add deadline" variant="outline" onPress={add} disabled={!label.trim() || !due.trim()} testID="client-deadline-add" />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Text style={styles.meta}>Filing and payment dates depend on the client and the year. Check each one with the IRS or your state before you rely on it.</Text>
@@ -71,9 +73,9 @@ const Hours: React.FC<{ client: Client; put: (c: Client) => void; styles: Styles
     try {
       const ref = `${dayText(Date.now()).replace(/-/g, '')}-${client.name.replace(/[^a-z0-9]/gi, '').slice(0, 6).toUpperCase()}`;
       const path = await writePdf(`Invoice ${ref} ${client.name}`, invoiceText(client, { from: business, ref }));
-      // Making the PDF takes a while: mark only the entries on it, on the client as it is now, so later edits stay.
+      // Making the PDF takes a while: record it on the client as it is now, so later edits stay.
       const now = usePractice.getState().getWorkspace(projectId).clients.find((c) => c.id === client.id);
-      if (client.billing === 'hourly' && now) put(markBilled(now, open.map((h) => h.id)));
+      if (now) put(recordInvoice(now, { ref, cents: draft.totalCents, entryIds: client.billing === 'hourly' ? open.map((h) => h.id) : [] }));
       setMsg(`Invoice saved. ${await openFile(path)}`);
     } catch (e) { setMsg((e as Error).message); }
   };
@@ -96,6 +98,11 @@ const Hours: React.FC<{ client: Client; put: (c: Client) => void; styles: Styles
       <Text style={styles.text} testID="client-invoice-total">{`Next invoice: ${money(draft.totalCents)}${client.billing === 'hourly' ? ` for ${duration(open.reduce((s, h) => s + h.minutes, 0))}` : ''}`}</Text>
       <Button title="Make invoice PDF" onPress={invoice} disabled={draft.totalCents <= 0} testID="client-invoice" />
       {msg ? <Text style={styles.meta} testID="client-hours-msg">{msg}</Text> : null}
+      {(client.invoices ?? []).map((i) => (
+        <TouchableOpacity key={i.id} onPress={() => put(setPaid(client, i.id, !i.paid))} onLongPress={() => confirmRemove('Remove this invoice?', `${i.ref} for ${money(i.cents)}. Its time can be invoiced again.`, () => put(voidInvoice(client, i.id)))} accessibilityRole="checkbox" accessibilityState={{ checked: i.paid }} accessibilityHint="Tap to mark paid, hold to remove" testID={`client-invoice-${i.ref}`}>
+          <Text style={i.paid ? styles.done : styles.text}>{`${i.paid ? 'Paid' : 'Unpaid'}  ${dayText(i.day)}  ${money(i.cents)}  ${i.ref}`}</Text>
+        </TouchableOpacity>
+      ))}
     </>
   );
 };
