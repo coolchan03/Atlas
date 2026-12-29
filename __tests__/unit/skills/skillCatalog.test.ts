@@ -2,6 +2,7 @@ import {
   BUNDLED_PACKS, bundledPackById, bundledPackGroups, bundledPackSummary, catalogEntry, catalogSkills, findCatalogSkill,
   isBundledPackSkill, isPackCatalogLoaded, packInfoForSkill, packTitleForLoadedSkill,
 } from '../../../src/skills/catalog';
+import { SKILL_LIBRARY } from '../../../src/skills/library';
 import { skillActivationCheck } from '../../../src/skills/skillGate';
 
 describe('shared skill catalog (curated + bundled packs)', () => {
@@ -32,7 +33,7 @@ describe('shared skill catalog (curated + bundled packs)', () => {
     expect(packTitleForLoadedSkill('break-even-calc')).toBe('OpenAccountant');
 
     const all = catalogSkills();
-    expect(all).toHaveLength(58 + 589);
+    expect(all).toHaveLength(SKILL_LIBRARY.length + 589);
     expect(new Set(all.map((s) => s.name)).size).toBe(all.length);
 
     const groups = bundledPackGroups();

@@ -137,7 +137,7 @@ test('the text form reads and writes prompt, continue-chat and social schedule s
   expect(parsed.items).toEqual([
     { kind: 'prompt', name: 'Draft newsletter', instructions: 'Write a short update about the spring menu.' },
     { kind: 'chat', conversationId: 'chat-1', instruction: 'Continue with the pricing section.' },
-    { kind: 'social', name: 'April plan', brief: 'Promote the bakery spring menu', platforms: 'Instagram, Facebook' },
+    { kind: 'social', name: 'April plan', brief: 'Promote the bakery spring menu', platforms: 'Instagram, Facebook', weeks: 2 },
   ]);
 
   const aliases = parsePlanText(
