@@ -10,6 +10,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { leadsOf, useLeads } from '../leads/leadStore';
 import { dayText, deadlinesSoon, dueWords, duration, lineCents, money, unbilled, unpaid } from './clients';
 import { usePractice } from './practiceStore';
+import { isClosedStage } from '../business/leadPipeline';
 import { useBusinessDrafts } from './draftStore';
 import { changedSince, dueRecords, kindDef } from './register';
 import { useLayoutClass } from '../hooks/useLayoutClass';
@@ -31,7 +32,7 @@ export const TodayTab: React.FC<{ projectId?: string; onOpen: (clientId: string)
   const due = deadlinesSoon(clients, now, 7);
   const owed = unpaid(clients);
   const toBill = clients.map((c) => ({ c, minutes: c.billing === 'hourly' ? unbilled(c).reduce((s, h) => s + h.minutes, 0) : 0 })).filter((x) => x.minutes);
-  const followUps = leads.filter((l) => l.nextStep && l.nextStepDue && l.nextStepDue <= today && l.queueStatus !== 'signed' && l.queueStatus !== 'not-a-fit');
+  const followUps = leads.filter((l) => l.nextStep && l.nextStepDue && l.nextStepDue <= today && !isClosedStage(l.queueStatus));
 
   const soon = dueRecords(records, today);
   const changed = changedSince(records, now - 7 * 86_400_000).slice(0, 8);

@@ -22,12 +22,15 @@ import { SocialCalendarTab } from './SocialCalendarTab';
 import { LeadQueueTab } from './LeadQueueTab';
 import { BusinessToolkitTab } from './BusinessToolkitTab';
 import { RecordsTab } from './RecordsTab';
+import { TeamTab } from './TeamTab';
+import { TemplateLibraryTab } from './TemplateLibraryTab';
+import { AgendaTab } from './AgendaTab';
 import { useProjectStore } from '../stores/projectStore';
 import { ProjectPinGate } from '../components/ProjectPinGate';
 
 const TABS = [
   { id: 'today', label: 'Today' }, { id: 'clients', label: 'Clients' }, { id: 'deadlines', label: 'Deadlines' }, { id: 'find', label: 'Find clients' },
-  { id: 'pricing', label: 'Pricing' }, { id: 'setup', label: 'Setup' },
+  { id: 'pricing', label: 'Pricing' }, { id: 'agenda', label: 'Calendar' }, { id: 'templates', label: 'Templates' }, { id: 'team', label: 'Team chat' }, { id: 'setup', label: 'Setup' },
 ] as const;
 /** Tabs that belong to a Business project: saved profile, calendar with CSV export, lead queue and toolkit. */
 const BUSINESS_TABS = [
@@ -103,6 +106,9 @@ const TabBody: React.FC<{ tab: Tab; projectId?: string; show: string | null; onO
     case 'find': return <FindClientsTab projectId={projectId} />;
     case 'pricing': return <PricingTab />;
     case 'setup': return <SetupTab projectId={projectId} />;
+    case 'agenda': return <AgendaTab projectId={projectId} />;
+    case 'templates': return <TemplateLibraryTab />;
+    case 'team': return <TeamTab projectId={projectId} />;
     case 'records': return <RecordsTab projectId={projectId} />;
     case 'profile': return <BusinessProfileTab projectId={projectId} />;
     case 'calendar': return <SocialCalendarTab projectId={projectId} />;

@@ -26,3 +26,8 @@ it('reads a spreadsheet of questions with quoted commas', () => {
   expect(set.items[0]).toMatchObject({ question: 'Which, of these?', answer: 'three' });
   expect(set.skipped).toHaveLength(1);
 });
+
+it('keeps a term list as terms when a term is a word the quiz reader knows', () => {
+  expect(readSet('key - opens a lock\nanswer - a reply\nhint - a clue').items).toHaveLength(3);
+  expect(readSet('answer: yes\ta reply\nkey\topens a lock').kind).toBe('cards');
+});

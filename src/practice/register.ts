@@ -4,7 +4,7 @@
  */
 import { csvEscapeCell } from '../business/socialCalendarCsv';
 
-export type RecordKind = 'deliverable' | 'meeting' | 'decision' | 'admin' | 'goal' | 'expense' | 'vendor' | 'competitor' | 'idea' | 'risk' | 'experiment' | 'template';
+export type RecordKind = 'deliverable' | 'meeting' | 'decision' | 'admin' | 'goal' | 'expense' | 'vendor' | 'competitor' | 'idea' | 'risk' | 'experiment' | 'template' | 'post';
 export type Every = '' | 'monthly' | 'quarterly' | 'yearly';
 
 /** `internal` fields never appear in the copy made for a client. */
@@ -32,6 +32,8 @@ export const RECORD_KINDS: KindDef[] = [
     fields: [{ key: 'notes', label: 'Notes', multi: true }, { key: 'effort', label: 'Effort and cost' }] },
   { id: 'risk', label: 'Risks', one: 'risk', titleLabel: 'What could go wrong', dueLabel: 'Review on', statuses: ['Open', 'Handled'], closed: ['Handled'],
     fields: [{ key: 'likely', label: 'How likely, and how bad' }, { key: 'plan', label: 'What you will do', multi: true }] },
+  { id: 'post', label: 'Content', one: 'post', titleLabel: 'Post or piece', dueLabel: 'Publish on', statuses: ['Idea', 'Drafted', 'Approved', 'Posted'], closed: ['Posted'],
+    fields: [{ key: 'platform', label: 'Platform' }, { key: 'caption', label: 'Caption or text', multi: true }, { key: 'notes', label: 'Notes', multi: true, internal: true }] },
   { id: 'experiment', label: 'Experiments', one: 'experiment', titleLabel: 'What you are testing', dueLabel: 'Review on', statuses: ['Planned', 'Running', 'Finished'], closed: ['Finished'],
     fields: [{ key: 'baseline', label: 'Baseline' }, { key: 'postedAt', label: 'When it was posted' }, { key: 'format', label: 'Content format' }, { key: 'result', label: 'Result you measured' }, { key: 'source', label: 'Where the numbers came from' }] },
   { id: 'template', label: 'Templates', one: 'template', titleLabel: 'Template name', dueLabel: 'Review by', statuses: ['Draft', 'Approved'], closed: [],

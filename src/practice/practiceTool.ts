@@ -3,7 +3,7 @@ import type { ToolDefinition } from '../services/tools/types';
 import { CLIENT_STAGES, REPEATS, addDeadline, deadlinesSoon, dueWords, duration, logTime, newClient, parseDay, unbilled, type Client, type ClientStage } from './clients';
 import { MAX_CLIENTS, usePractice } from './practiceStore';
 import type { PracticeWorkspace } from './types';
-import { dueRecords, registerSummary } from './register';
+import { dueRecords, registerSummary, saveRecord } from './register';
 import { dayText } from './clients';
 import { useProjectStore } from '../stores/projectStore';
 import { isProtectedProjectUnlocked } from '../stores/protectionState';
@@ -50,6 +50,15 @@ function clientAction(action: string, args: Record<string, unknown>, scope: { cl
   throw new Error(`Unknown action: ${action}`);
 }
 
+/** A dated post or task in the business calendar; the phone calendar is not touched. */
+function planAction(args: Record<string, unknown>, projectId?: string): string {
+  const { records = [] } = usePractice.getState().getWorkspace(projectId);
+  const kind = str(args.kind) === 'post' ? 'post' as const : 'admin' as const;
+  const next = saveRecord(records, { kind, title: str(args.what), due: str(args.date), status: '', fields: {} });
+  usePractice.getState().setRecords(next, projectId);
+  return `Saved "${str(args.what)}" in the business calendar${str(args.date) ? ` for ${str(args.date)}` : ''}. Nothing was added to the phone calendar.`;
+}
+
 /** The read-only lists that need no client name. */
 function listAction(action: string, { clients, records = [] }: PracticeWorkspace): string | undefined {
   if (action === 'records') return registerSummary(records) || 'No open records yet. They are added under Practice, Records.';
@@ -70,6 +79,7 @@ export async function runPracticeTool(args: Record<string, unknown>, projectId?:
     throw new Error('Unlock this project with its PIN to use its client records.');
   }
   const action = str(args.action) || 'due';
+  if (action === 'plan') return planAction(args, projectId);
   const listing = listAction(action, usePractice.getState().getWorkspace(projectId));
   if (listing !== undefined) return listing;
   const { clients } = usePractice.getState().getWorkspace(projectId);
@@ -90,9 +100,10 @@ export async function runPracticeTool(args: Record<string, unknown>, projectId?:
 export const PRACTICE_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'practice_clients', name: 'practice_clients', displayName: 'My practice', icon: 'briefcase',
-    description: 'The person\'s own consulting, bookkeeping and tax clients. Actions: due (deadlines and records due in the next two weeks), records (open client work, meetings, decisions, admin, vendors, experiments and templates), list, add (client, stage lead/proposal/active/past, what = service), show (client), deadline (client, what, date YYYY-MM-DD, repeat once/monthly/quarterly/yearly), time (client, minutes, what), stage (client, stage). Stays on this device. Filing dates are the ones the person gives; never state a tax deadline as fact without a source.',
+    description: 'The person\'s own consulting, bookkeeping and tax clients. Actions: plan (what, date YYYY-MM-DD, kind post or task: keeps content and work plans in the business calendar, never the phone calendar), due (deadlines and records due in the next two weeks), records (open client work, meetings, decisions, admin, vendors, experiments and templates), list, add (client, stage lead/proposal/active/past, what = service), show (client), deadline (client, what, date YYYY-MM-DD, repeat once/monthly/quarterly/yearly), time (client, minutes, what), stage (client, stage). Stays on this device. Filing dates are the ones the person gives; never state a tax deadline as fact without a source.',
     parameters: {
-      action: { type: 'string', description: 'due, records, list, add, show, deadline, time or stage (default due)' },
+      action: { type: 'string', description: 'due, plan, records, list, add, show, deadline, time or stage (default due)' },
+      kind: { type: 'string', description: 'post or task, for plan' },
       client: { type: 'string', description: 'The client\'s name' },
       what: { type: 'string', description: 'What is due, the work done, or the service' },
       date: { type: 'string', description: 'YYYY-MM-DD, for deadline' },

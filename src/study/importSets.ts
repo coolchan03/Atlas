@@ -15,7 +15,7 @@ export interface ImportedSet {
 export const MAX_IMPORT = 2000;
 const NUMBERED = /^\s*(?:q(?:uestion)?\s*)?(\d{1,4})\s*[.):]\s+(.+)$/i;
 const OPTION = /^\s*(\*)?\s*\(?([a-h])\s*[.):]\s*(.+?)\s*(\*)?$/i;
-const ANSWER = /^\s*(?:correct\s+)?(?:answer|ans|key)\s*[:=-]\s*(.+)$/i;
+const ANSWER = /^\s*(?:(?:correct\s+)?(?:answer|ans)\s*[:=-]|key\s*:)\s*(.+)$/i;
 const EXPLAIN = /^\s*(?:explanation|explain|why|rationale)\s*[:=-]\s*(.+)$/i;
 const KEY_HEADING = /^\s*(?:answer\s*key|answers)\s*:?\s*$/i;
 const KEY_ENTRY = /(\d{1,4})\s*[.):=-]\s*([^\s,;]+(?:\s+(?!\d{1,4}\s*[.):=-])[^\s,;]+)*)/g;
@@ -130,8 +130,15 @@ function separatorOf(lines: string[]): string | null {
   return null;
 }
 
-const looksLikeQuiz = (lines: string[]): boolean =>
-  lines.some((l) => ANSWER.test(l) || KEY_HEADING.test(l)) || lines.filter((l) => OPTION.test(l) && /\*/.test(l)).length > 0;
+const looksLikeQuiz = (lines: string[]): boolean => {
+  const used = lines.filter((l) => l.trim());
+  // A term list (a tab on most lines) stays one even if a term is the word "answer".
+  if (used.filter((l) => l.includes('\t')).length / used.length >= 0.8) return false;
+  if (lines.some((l) => KEY_HEADING.test(l))) return true;
+  // A quiz has something that looks like a question: a number, a choice or a question mark.
+  if (!used.some((l) => NUMBERED.test(l) || OPTION.test(l) || /\?\s*$/.test(l))) return false;
+  return lines.some((l) => ANSWER.test(l)) || lines.some((l) => OPTION.test(l) && /\*/.test(l));
+};
 
 export function readSet(source: string): ImportedSet {
   const text = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();

@@ -12,7 +12,7 @@ import { Button } from '../components/Button';
 import { useBusinessProfile } from '../business/businessProfile';
 import type { BusinessProfile } from '../business/businessProfile';
 import {
-  LEAD_QUEUE_STATUSES, draftOutreachInVoice, isIsoDay, queueStatusLabel, weeklyPipelineReview,
+  CONTACT_STAGES, LEAD_QUEUE_STATUSES, draftOutreachInVoice, isIsoDay, queueStatusLabel, weeklyPipelineReview,
   type LeadQueueStatus, type WeeklyMetrics,
 } from '../business/leadPipeline';
 import { useLeads, type LeadQueuePatch, type StoredLead } from '../leads/leadStore';
@@ -26,7 +26,6 @@ import { csvEscapeCell } from '../business/socialCalendarCsv';
 import { useBusinessDrafts } from './draftStore';
 
 const EMPTY_PROSPECTS: Prospect[] = [];
-const TOUCHED_STAGES: LeadQueueStatus[] = ['contacted', 'replied', 'meeting', 'signed'];
 
 const dayText = (at?: number): string => {
   if (!at || !Number.isFinite(at)) return 'date unknown';
@@ -68,7 +67,7 @@ const LeadCard: React.FC<LeadCardProps> = ({ lead, projectId, profile }) => {
 
   const setStage = (stage: LeadQueueStatus) => {
     const patch: LeadQueuePatch = { queueStatus: stage };
-    if (TOUCHED_STAGES.includes(stage)) patch.lastContactAt = Date.now();
+    if (CONTACT_STAGES.includes(stage)) patch.lastContactAt = Date.now();
     if (stage === 'signed') patch.status = 'saved';
     if (stage === 'not-a-fit') patch.status = 'dismissed';
     updateLead(lead.id, patch, projectId);
