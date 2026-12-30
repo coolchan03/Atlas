@@ -52,7 +52,7 @@ export const WidgetDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
         <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-screen-scope">
           {homeWidgets
             ? 'This is how the widget looks. Add it from your home screen: touch and hold, Widgets, Atlantis custom widget.'
-            : 'This is how the widget looks. On this build the widget stays inside the app; home-screen widgets need Android.'}
+            : 'This is how the widget looks.'}
         </Text>
         <View style={[styles.preview, { backgroundColor: asAlpha(design.background.color, design.background.opacity), padding: design.padding }]} testID="widget-preview">
           <Text style={[styles.title, { color: preview?.titleColor ?? ON_COLOR }]}>{preview?.title ?? design.name}</Text>
@@ -104,8 +104,8 @@ export const WidgetDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
         <Button title="Copy to the full widget editor" variant="outline" onPress={copyGate.onPress} testID="widget-to-canvas" />
         <ActionGateNotice message={copyGate.notice} testID="widget-copy-gate" />
         {canvasNote && <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-to-canvas-note">{canvasNote}</Text>}
-        <Button title={homeWidgets ? 'Send to the home-screen widget now' : 'Send to the home-screen widget (needs Android)'} onPress={pushGate.onPress} testID="widget-push" />
-        <ActionGateNotice message={pushGate.notice} testID="widget-push-gate" />
+        {homeWidgets && <Button title="Send to the home-screen widget now" onPress={pushGate.onPress} testID="widget-push" />}
+        {homeWidgets && <ActionGateNotice message={pushGate.notice} testID="widget-push-gate" />}
         {placed === true && <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-pushed">Sent. If the widget is on your home screen it redraws now.</Text>}
         {placed === false && <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-not-pushed">This phone did not take the widget. The preview above is still your design.</Text>}
         <Button title="Start over" variant="outline" onPress={reset} testID="widget-reset" />

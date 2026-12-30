@@ -13,13 +13,12 @@ import { useVoiceProfiles } from '../atlasVoice/profiles';
 import { ErrorState } from '../components/ErrorState';
 import { ActionGateNotice, useActionGate } from '../components/ActionGate';
 import { currentTarget } from '../platform/featureSupport';
-import { useActionProbe, useScreenGuard } from '../platform/actionReadiness';
+import { useScreenGuard } from '../platform/actionReadiness';
 
 /** Hidden screen (tap the version in About seven times): a deeper test of the cloning voice. */
 export const VoiceLabScreen: React.FC = () => {
   const { colors } = useTheme();
   const target = currentTarget();
-  const windows = target === 'windows';
   const [text, setText] = useState(DEFAULT_LAB_TEXT);
   const [steps, setSteps] = useState<number[]>(LAB_STEPS);
   const [busy, setBusy] = useState(false);
@@ -44,9 +43,7 @@ export const VoiceLabScreen: React.FC = () => {
   const runDisabled = busy || !steps.length || !labAvailable();
   const small = [styles.small, { color: colors.textSecondary }];
   const screenGuard = useScreenGuard('VoiceLab', target);
-  const voiceboxProbe = useActionProbe('VoiceLab', 'clone-voice', target);
   const runGate = useActionGate({ screen: 'VoiceLab', action: 'run-voice-lab', onPress: run, disabled: runDisabled });
-  const voiceboxMessage = [voiceboxProbe.availability.reason, voiceboxProbe.availability.setup].filter(Boolean).join(' ');
 
   if (screenGuard.checked && !screenGuard.allowed) {
     return (
@@ -94,16 +91,9 @@ export const VoiceLabScreen: React.FC = () => {
           {busy ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary }}>Run the test</Text>}
         </TouchableOpacity>
         <ActionGateNotice message={runGate.notice} testID="voice-lab-run-gate" />
-        {windows && (
-          <Text style={small} testID="voice-lab-voicebox-note">
-            {voiceboxProbe.checked && !voiceboxProbe.availability.ready
-              ? voiceboxMessage
-              : 'On Windows, voice cloning uses the desktop Voicebox server. Set it up first; this measurement lab runs on Android.'}
-          </Text>
-        )}
         {!labAvailable() && (
           <ErrorState
-            message={windows ? 'Voice lab measurements run on Android. On Windows, voice cloning uses the desktop Voicebox server; set it up first.' : 'The lab needs the Android app with the cloning voice.'}
+            message="The lab needs the cloning voice, which this version of the app does not include."
             testID="voice-lab-unavailable"
           />
         )}

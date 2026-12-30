@@ -1,5 +1,6 @@
 /** QR pairing code scan. Split out of index.ts so the nearby sync service stays within the file-size limit. */
 import { NativeModules, Platform } from 'react-native';
+import { permissionHelp } from '../../platform/permissionHelp';
 
 export const qrScanAvailable = Platform.OS === 'android' && Boolean(NativeModules.AtlasQrScanner);
 
@@ -12,7 +13,7 @@ export async function scanPairingCode(): Promise<string | null> {
   const { PermissionsAndroid } = require('react-native');
   const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
   if (granted === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
-    throw new Error('The camera is turned off for Atlantis. Allow it in Android Settings > Apps > Atlantis > Permissions, then scan again.');
+    throw new Error(`The camera is turned off for Atlantis. ${permissionHelp('camera')} Then scan again.`);
   }
   if (granted !== PermissionsAndroid.RESULTS.GRANTED) throw new Error('Camera permission is needed to scan the code.');
   return NativeModules.AtlasQrScanner.scan('atlas://sync?', 'Point the camera at the QR code on the other device');

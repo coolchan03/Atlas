@@ -38,7 +38,7 @@ it('shows sign-in labels, terms, limits, speed, data note and platforms for dire
   expect(deepwikiFacts).toMatch(/Data sent:/);
   const githubCredential = textOf(screen.getByTestId('mcp-catalog-credential-github'));
   expect(githubCredential).toMatch(/secure storage/);
-  expect(githubCredential).toMatch(/Works on: android, web, windows/);
+  expect(githubCredential).toMatch(/Works on: Android, Web, Windows/);
 });
 
 it('uses the saved GitHub token only after explicit consent and stops as soon as it is turned off', async () => {

@@ -11,7 +11,7 @@ export type AvailabilityStatus = 'available' | 'needs-setup' | 'unavailable';
 export type OperationId =
   | 'camera' | 'microphone' | 'documents-picker' | 'file-save' | 'clipboard'
   | 'location' | 'motion-sensors' | 'compass' | 'magnetometer' | 'barometer' | 'pedometer'
-  | 'device-calendar' | 'speech-to-text' | 'text-to-speech' | 'voice-clone'
+  | 'device-calendar' | 'speech-to-text' | 'text-to-speech' | 'voice-clone' | 'voice-lab'
   | 'browser-webview' | 'screen-control' | 'shell' | 'database' | 'desktop-tools'
   | 'desktop-local-api' | 'telegram-bridge' | 'home-widgets' | 'in-app-widgets' | 'widget-designer'
   | 'android-agent-mode' | 'binary-file-write' | 'nearby-sync' | 'background-tasks' | 'ocr-engine' | 'offline-emergency';
@@ -35,7 +35,7 @@ export const BUILD_TARGETS: readonly BuildTarget[] = ['android', 'web', 'windows
 export const OPERATION_IDS: readonly OperationId[] = [
   'camera', 'microphone', 'documents-picker', 'file-save', 'clipboard',
   'location', 'motion-sensors', 'compass', 'magnetometer', 'barometer', 'pedometer',
-  'device-calendar', 'speech-to-text', 'text-to-speech', 'voice-clone',
+  'device-calendar', 'speech-to-text', 'text-to-speech', 'voice-clone', 'voice-lab',
   'browser-webview', 'screen-control', 'shell', 'database', 'desktop-tools',
   'desktop-local-api', 'telegram-bridge', 'home-widgets', 'in-app-widgets', 'widget-designer',
   'android-agent-mode', 'binary-file-write', 'nearby-sync', 'background-tasks', 'ocr-engine', 'offline-emergency',
@@ -72,7 +72,8 @@ export const CAPABILITY_MATRIX: Record<OperationId, Record<BuildTarget, Capabili
   'device-calendar': perTarget(OK, no('A browser has no phone calendar. add_calendar_event saves an .ics file instead.', 'Open the .ics file in your calendar app.'), no('Windows has no phone calendar. add_calendar_event saves an .ics file instead.', 'Open the .ics file in your calendar app.')),
   'speech-to-text': perTarget(SPEECH, SPEECH, SPEECH),
   'text-to-speech': perTarget(OK, ns('Browser speech voices vary and may need permission.', 'Allow audio and check the browser speech voices.'), ns('Text to speech needs a system voice or a downloaded voice model.', 'Check the Windows speech voices.')),
-  'voice-clone': perTarget(OK, no('Voice cloning needs the Android app or Atlantis for Windows.', 'Use the Android app or Atlantis for Windows to clone a voice.'), ns('Voice cloning on Windows uses the desktop Voicebox server. Set it up first.', 'Open Voice lab and set up the desktop voice server.')),
+  'voice-clone': perTarget(OK, no('Voice cloning needs the Android app or Atlantis for Windows.', 'Use the Android app or Atlantis for Windows to clone a voice.'), ns('Voice cloning on Windows uses the desktop Voicebox server. Set it up first.', 'Open Settings, Voice and set up the desktop voice server.')),
+  'voice-lab': perTarget(OK, no('The voice measurement lab needs the Android app.', ANDROID_APP), no('The voice measurement lab needs the Android app.', ANDROID_APP)),
   'browser-webview': perTarget(OK, no('The plain web build has no in-app browser for agents to drive.', 'Use web search and read page instead.'), OK),
   'screen-control': perTarget(no('Screen control needs the Windows app.', WINDOWS_APP), no('Screen control needs the Windows app.', WINDOWS_APP), OK),
   shell: perTarget(no('PowerShell commands need the Windows app.', WINDOWS_APP), no('PowerShell commands need the Windows app.', WINDOWS_APP), OK),

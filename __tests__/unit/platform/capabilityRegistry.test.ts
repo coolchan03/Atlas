@@ -98,12 +98,10 @@ describe('capability registry', () => {
       ['WidgetStudio', 'full', 'full', 'full'],
       ['CanvasWidget', 'full', 'none', 'none'],
       ['WidgetDesigner', 'none', 'none', 'none'],
-      ['VoiceLab', 'full', 'none', 'partial'],
       ['AndroidAgentMode', 'full', 'none', 'none'],
       ['CodeSandbox', 'full', 'full', 'full'],
       ['HypothesisLab', 'full', 'full', 'full'],
       ['McpServers', 'full', 'full', 'full'],
-      ['SshHosts', 'full', 'full', 'full'],
       ['Telegram', 'none', 'none', 'full'],
       ['Browser', 'full', 'none', 'full'],
       ['Emergency', 'full', 'full', 'none'],
@@ -119,7 +117,9 @@ describe('capability registry', () => {
       ['PdfForms', 'full', 'none', 'none'],
       ['GameSheets', 'full', 'full', 'full'],
       ['Chat', 'full', 'full', 'full'],
-      ['LocalApi', 'full', 'full', 'full'],
+      ['LocalApi', 'none', 'none', 'full'],
+      ['SshHosts', 'none', 'none', 'full'],
+      ['VoiceLab', 'full', 'none', 'none'],
     ];
     for (const [screen, android, web, windows] of levels) {
       expect(supportLevel(screen, 'android')).toBe(android);
@@ -142,10 +142,8 @@ describe('capability registry', () => {
     expect(scheduleWeb.status).toBe('needs-setup');
     expect(scheduleWeb.reason).toMatch(/tab stays open/);
     const windows = featureAvailability('VoiceLab', 'windows');
-    expect(windows.status).toBe('needs-setup');
-    expect(windows.available).toBe(true);
-    expect(windows.reason).toMatch(/Voicebox/);
-    expect(windows.allOperations.map((entry) => entry.operation)).toEqual(['voice-clone']);
+    expect(windows).toMatchObject({ status: 'unavailable', available: false });
+    expect(windows.reason).toMatch(/Android app/);
     const androidAgent = featureAvailability('AndroidAgentMode', 'android');
     expect(androidAgent.status).toBe('available');
     expect(featureAvailability('AndroidAgentMode', 'web').available).toBe(false);

@@ -74,11 +74,7 @@ describe('recursive action dependencies (A01)', () => {
     expect(resolveAction('AndroidAgentMode', 'open', android).ready).toBe(true);
     const voiceWeb = resolveAction('VoiceLab', 'open', web);
     expect(voiceWeb.status).toBe('blocked');
-    const voiceWindows = resolveAction('VoiceLab', 'open', windows);
-    expect(voiceWindows.allowed).toBe(true);
-    expect(voiceWindows.status).toBe('needs-setup');
-    expect(resolveAction('VoiceLab', 'clone-voice', { ...windows, binaries: { voicebox: true } }).ready).toBe(true);
-    expect(resolveAction('VoiceLab', 'clone-voice', windows).reason).toMatch(/Voicebox/);
+    expect(resolveAction('VoiceLab', 'open', windows).status).toBe('blocked');
     expect(resolveAction('VoiceLab', 'run-voice-lab', { ...android, binaries: { 'android-voice-lab': true } }).ready).toBe(true);
   });
 
@@ -166,7 +162,7 @@ describe('action manifest coverage (A01/A02)', () => {
       ['AndroidAgentMode', 'start-job'], ['AndroidAgentMode', 'resume-job'], ['CodeSandbox', 'run-javascript'],
       ['SshHosts', 'test-host'], ['McpServers', 'connect-server'], ['McpServers', 'add-remote-server'],
       ['WidgetStudio', 'open'], ['WidgetStudio', 'save-widget'], ['WidgetStudio', 'publish-home-screen'],
-      ['VoiceLab', 'open'], ['VoiceLab', 'run-voice-lab'], ['VoiceLab', 'clone-voice'],
+      ['VoiceLab', 'open'], ['VoiceLab', 'run-voice-lab'],
       ['HypothesisLab', 'run-test'],
     ]) {
       expect({ screen, action, declared: !!actionRequirementFor(screen, action) })

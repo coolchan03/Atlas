@@ -2,7 +2,7 @@
  * Live gate integration with real runtime probes:
  * - A blocked start/resume shows the missing model and does not run.
  * - Once a model is saved in the app store, the same guarded press runs.
- * - Platform labels for A11 show Voicebox on Windows and in-app widgets outside Android.
+ * - Outside Android, the home-screen placement and the Android voice lab are not offered at all.
  */
 import React from 'react';
 import { Text, TouchableOpacity } from 'react-native';
@@ -63,29 +63,23 @@ describe('A11 platform labels in widget and voice screens', () => {
     else (globalThis as { atlasHost?: unknown }).atlasHost = host;
   });
 
-  it('keeps in-app widgets on Windows and blocks the home-screen push with a clear reason', async () => {
+  it('keeps in-app widgets on Windows and offers no home-screen placement there', () => {
     (globalThis as { atlasHost?: unknown }).atlasHost = { ext: async () => ({}) };
     const { WidgetDesignerScreen } = require('../../../src/widgets/WidgetDesignerScreen');
     const view = render(<WidgetDesignerScreen />);
-    expect(view.getByTestId('widget-screen-scope').props.children).toMatch(/stays inside the app/);
-    expect(view.getByTestId('widget-push')).toBeTruthy();
-    fireEvent.press(view.getByTestId('widget-push'));
-    await waitFor(() => expect(view.getByText(/Home-screen widgets exist only on Android/)).toBeTruthy());
+    expect(view.getByTestId('widget-preview')).toBeTruthy();
+    expect(view.queryByTestId('widget-push')).toBeNull();
     const { CanvasDesignerScreen } = require('../../../src/widgets/canvas/CanvasDesignerScreen');
     const studio = render(<CanvasDesignerScreen embedded />);
-    expect(studio.getByTestId('canvas-in-app-note').props.children).toMatch(/Home-screen placement needs Android/);
+    expect(studio.queryByText(/home screen|needs Android/i)).toBeNull();
     expect(studio.queryByTestId('canvas-placed')).toBeNull();
   });
 
-  it('shows the desktop Voicebox note on Windows and keeps the Android measurement lab off', async () => {
-    (globalThis as { atlasHost?: unknown }).atlasHost = {
-      ext: async () => ({}), voice: { status: async () => ({ installed: false }) },
-    };
+  it('does not offer the Android voice measurement lab on Windows', async () => {
+    (globalThis as { atlasHost?: unknown }).atlasHost = { ext: async () => ({}), voice: { status: async () => ({ installed: false }) } };
     const { VoiceLabScreen } = require('../../../src/screens/VoiceLabScreen');
     const view = render(<VoiceLabScreen />);
-    expect(view.getByTestId('voice-lab-voicebox-note').props.children).toMatch(/Voicebox/);
-    await waitFor(() => expect(view.getByText(/Voice cloning on Windows uses the desktop Voicebox server/)).toBeTruthy());
-    const run = view.getByTestId('voice-lab-run');
-    expect(run.props.accessibilityState?.disabled ?? run.props.disabled).toBe(true);
+    await waitFor(() => expect(view.getByTestId('voice-lab-screen-blocked')).toBeTruthy());
+    expect(view.queryByTestId('voice-lab-run')).toBeNull();
   });
 });

@@ -153,7 +153,7 @@ describe('tool capability registry', () => {
       const browser = APP_UTILITIES.find((utility) => utility.route === 'Browser')!;
       expect(utilityUnavailable(browser)).toMatch(/no in-app browser/);
       const voice = APP_UTILITIES.find((utility) => utility.route === 'VoiceLab')!;
-      expect(utilityUnavailable(voice)).toMatch(/Voice cloning needs the Android app/);
+      expect(utilityUnavailable(voice)).toMatch(/voice measurement lab needs the Android app/);
       const music = APP_UTILITIES.find((utility) => utility.route === 'MusicStudio')!;
       expect(utilityUnavailable(music)).toBeUndefined();
     });

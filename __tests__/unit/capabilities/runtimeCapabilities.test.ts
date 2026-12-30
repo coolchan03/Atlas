@@ -25,7 +25,7 @@ describe('runtime capabilities', () => {
     expect(byId(facts, 'local-model')).toMatchObject({ status: 'available' });
     expect(byId(facts, 'remote-model')).toMatchObject({ status: 'setup-needed' });
     expect(byId(facts, 'browser')).toMatchObject({ status: 'unsupported' });
-    expect(byId(facts, 'android-apps')).toMatchObject({ status: 'unsupported' });
+    expect(byId(facts, 'android-apps')).toBeUndefined(); // only the Android app talks about Android apps
     expect(byId(facts, 'windows-computer')).toMatchObject({ status: 'unsupported' });
     expect(byId(facts, 'mcp')).toMatchObject({ status: 'setup-needed' });
     expect(byId(facts, 'scheduling')).toMatchObject({ status: 'temporarily-unavailable' });
@@ -66,9 +66,9 @@ describe('runtime capabilities', () => {
     expect(byId(missingHost, 'mcp')).toMatchObject({ status: 'temporarily-unavailable' });
   });
 
-  it('keeps Android installed-app control unsupported everywhere', () => {
+  it('says on Android that it cannot control other installed apps, and leaves the row out elsewhere', () => {
     expect(byId({ target: 'android', localModelLoaded: true, remoteModelReady: false }, 'android-apps').status).toBe('unsupported');
     expect(byId({ target: 'android', localModelLoaded: true, remoteModelReady: false }, 'android-apps').detail).toMatch(/cannot control other installed apps/i);
-    expect(byId({ target: 'windows', localModelLoaded: true, remoteModelReady: false }, 'android-apps').status).toBe('unsupported');
+    expect(byId({ target: 'windows', localModelLoaded: true, remoteModelReady: false }, 'android-apps')).toBeUndefined();
   });
 });

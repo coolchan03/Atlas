@@ -14,7 +14,7 @@ import { Button } from '../components/Button';
 import { ActionGateNotice, useActionGate } from '../components/ActionGate';
 import { useScreenGuard } from '../platform/actionReadiness';
 import {
-  SSH_NEEDS_WINDOWS, SSH_PASSWORD_NEEDS_UPDATE, shellEnvAvailable, sshRunnerAvailable, sshTest, useSshHosts,
+  SSH_PASSWORD_NEEDS_UPDATE, shellEnvAvailable, sshTest, useSshHosts,
   type SshAuthMode, type SshHost,
 } from '../remote/sshClient';
 import { clearSshPassword, loadSshPassword, saveSshPassword } from '../remote/sshSecrets';
@@ -146,7 +146,6 @@ export const SshHostsScreen: React.FC = () => {
   const [identityFile, setIdentityFile] = useState('');
   const [password, setPassword] = useState('');
   const [note, setNote] = useState('');
-  const onWindows = sshRunnerAvailable();
   const envReady = shellEnvAvailable();
 
   const add = async () => {
@@ -204,7 +203,6 @@ export const SshHostsScreen: React.FC = () => {
           Hosts log in with a key file or a password saved in this device&apos;s secure store. Passwords are never kept in the
           host list, shown in chat, or put in the command line.
         </Text>
-        {!onWindows ? <Text style={[styles.warn, { color: colors.error }]} testID="ssh-needs-windows">{SSH_NEEDS_WINDOWS}</Text> : null}
         {!envReady ? <Text style={[styles.warn, { color: colors.error }]} testID="ssh-password-needs-update">{SSH_PASSWORD_NEEDS_UPDATE}</Text> : null}
 
         <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>

@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchWithDeadline } from '../utils/fetchWithDeadline';
+import { permissionHelp } from '../platform/permissionHelp';
 
 /**
  * Offline maps: Mapsforge vector map files (one file per country / US state), downloaded
@@ -195,7 +196,7 @@ export async function askLocationPermission(): Promise<boolean> {
 /** Starts GPS; calls onFix with each new position. Returns a stop function. */
 export async function watchPosition(onFix: (f: GpsFix) => void, onError: (msg: string) => void): Promise<() => void> {
   if (!Native?.startLocation) { onError('GPS is not available in this build.'); return () => undefined; }
-  if (!(await askLocationPermission())) { onError('Location permission was not given. Allow it in Android Settings > Apps > Atlas > Permissions.'); return () => undefined; }
+  if (!(await askLocationPermission())) { onError(`Location permission was not given. ${permissionHelp('location')}`); return () => undefined; }
   const em = new NativeEventEmitter(Native);
   const sub = em.addListener('AtlasLocation', (f: GpsFix) => {
     if (!isValidGpsFix(f)) { onError('GPS returned invalid coordinates; waiting for another fix.'); return; }
