@@ -46,9 +46,25 @@ const RUNNERS: Record<EngineLanguage, string> = {
     });
     const SQL = await initSqlJs({ locateFile: (f) => '${npm('sql.js@1.13.0/dist/')}' + f });
     const db = new SQL.Database();
-    // Input with a header line and commas becomes a table called data, so it can be queried straight away.
-    const rows = INPUT.trim().split(/\\r?\\n/).map((line) => line.split(',').map((cell) => cell.trim()));
-    if (rows.length > 1 && rows[0].length > 1) {
+    // Input with a header line and rows becomes a table called data. Quoted cells may hold commas, quotes and line breaks.
+    const readCsv = (text) => {
+      const found = []; let row = [], cell = '', quoted = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (quoted) {
+          if (c !== '"') cell += c;
+          else if (text[i + 1] === '"') { cell += '"'; i++; }
+          else quoted = false;
+        } else if (c === '"' && cell.trim() === '') { quoted = true; cell = ''; }
+        else if (c === ',') { row.push(cell.trim()); cell = ''; }
+        else if (c === '\\n') { row.push(cell.trim()); found.push(row); row = []; cell = ''; }
+        else if (c !== '\\r') cell += c;
+      }
+      row.push(cell.trim()); found.push(row);
+      return found;
+    };
+    const rows = INPUT.trim() ? readCsv(INPUT.trim()) : [];
+    if (rows.length > 1) {
       const quote = (name) => '"' + name.replace(/"/g, '""') + '"';
       db.run('CREATE TABLE data (' + rows[0].map((name) => quote(name) + ' NUMERIC').join(', ') + ')');
       for (const row of rows.slice(1)) db.run('INSERT INTO data VALUES (' + rows[0].map(() => '?').join(', ') + ')', rows[0].map((_, i) => (row[i] === undefined || row[i] === '' ? null : row[i])));
