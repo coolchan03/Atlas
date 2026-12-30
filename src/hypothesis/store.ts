@@ -75,7 +75,8 @@ export type HypothesisState = HypothesisData & HypothesisActions;
 export const MAX_SAVED_RUNS = 12;
 export const HYPOTHESIS_STORAGE_KEY = 'atlas-hypothesis-lab-v1';
 
-function savedRun(protocol: Protocol, config: EvalConfig, dataset: ParsedDataset, result: EvaluationResult, at: string): SavedRun {
+function savedRun(inputs: { protocol: Protocol; config: EvalConfig; dataset: ParsedDataset }, result: EvaluationResult, at: string): SavedRun {
+  const { protocol, config, dataset } = inputs;
   return {
     id: newId('run'), name: protocol.title, createdAt: at, updatedAt: at,
     protocolId: protocol.id, protocolVersion: protocol.version, protocolTitle: protocol.title,
@@ -164,7 +165,7 @@ export const useHypothesisStore = create<HypothesisState>()(
       const config: EvalConfig = { ...(state.config ?? defaultEvalConfig(state.dataset, state.protocol.baseline)), baseline: state.protocol.baseline };
       const result = evaluateHypothesis({ dataset: state.dataset, protocol: state.protocol, config, now });
       if (!result.ok) return { ok: false, error: result.error };
-      const run = savedRun(state.protocol, config, state.dataset, result, now ?? new Date().toISOString());
+      const run = savedRun({ protocol: state.protocol, config, dataset: state.dataset }, result, now ?? new Date().toISOString());
       const runs = [run, ...state.runs].slice(0, MAX_SAVED_RUNS);
       set({ runs, activeRunId: run.id, config });
       return { ok: true, runId: run.id };
@@ -188,7 +189,7 @@ export const useHypothesisStore = create<HypothesisState>()(
       const config = defaultEvalConfig(parsed.dataset, locked.protocol.baseline);
       const result = evaluateHypothesis({ dataset: parsed.dataset, protocol: locked.protocol, config, now });
       if (!result.ok) return { ok: false, error: result.error };
-      const run = savedRun(locked.protocol, config, parsed.dataset, result, now ?? new Date().toISOString());
+      const run = savedRun({ protocol: locked.protocol, config, dataset: parsed.dataset }, result, now ?? new Date().toISOString());
       set((state) => ({ runs: [run, ...state.runs].slice(0, MAX_SAVED_RUNS), activeRunId: run.id }));
       return { ok: true, runId: run.id };
     },

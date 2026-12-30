@@ -74,7 +74,8 @@ const labHasWork = (): boolean => {
 };
 
 /** Loads the columns into the lab and runs the test. With `aside`, the lab's own data and draft are not touched. */
-function testColumns(columns: DataColumn[], place: string, question: string, aside: boolean): { rows: number; error?: string; runId?: string } {
+function testColumns(columns: DataColumn[], about: { place: string; question: string }, aside: boolean): { rows: number; error?: string; runId?: string } {
+  const { place, question } = about;
   const lab = useHypothesisStore.getState();
   if (!aside) {
     const loaded = loadColumns(columns, place);
@@ -118,7 +119,7 @@ export async function runAutoTest(question: string, options: { ask?: AskModel; o
   if (!columns.length) throw new Error(`No public data was found for ${plan.searches.join(' and ')} in ${plan.place}. Try other words, or load your own file.`);
   step('Running the test');
   const aside = !!options.keepLab && labHasWork();
-  const run = testColumns(columns, plan.place, question, aside);
+  const run = testColumns(columns, { place: plan.place, question }, aside);
   const found = `Loaded ${run.rows} dated rows for ${plan.place}: ${columns.map((c) => c.title).join(' and ')}.`;
   const lines = [found, relationLine(columns)];
   if (!run.runId) lines.push(`The test did not run: ${run.error}`);
