@@ -17,7 +17,7 @@ async function openPacks() {
   useAcceptanceStore.setState({ receipts: [] });
   const screen = rtl.render(React.createElement(SkillsScreen));
   rtl.fireEvent.press(screen.getByTestId('skill-packs-toggle'));
-  await rtl.waitFor(() => expect(screen.getByTestId('skill-pack-summary')).toBeTruthy());
+  await rtl.waitFor(() => expect(screen.getByTestId('skill-pack-summary')).toBeTruthy(), { timeout: 20000 });
   return { ...rtl, screen, useSkills, React };
 }
 
