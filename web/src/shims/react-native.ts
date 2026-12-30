@@ -10,6 +10,7 @@ import { AtlasMapView } from '../map/MapView';
 export * from 'react-native-web';
 export { NativeModules, NativeEventEmitter };
 export { Image, ImageBackground } from './Image';
+export { Text, TextInput, setTextImpl } from './text';
 
 const baseSelect = (RNW.Platform as any).select;
 export const Platform = {

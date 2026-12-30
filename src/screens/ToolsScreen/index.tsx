@@ -399,7 +399,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   headerTitle: {
     ...TYPOGRAPHY.h2,
-    fontSize: FONT_SIZE.title,
     color: colors.text,
     flex: 1,
   },

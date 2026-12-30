@@ -10,7 +10,8 @@ import { StyleSheet } from 'react-native';
 import { FONT_CHOICES, TEXT_SIZES, type Appearance } from './appearance';
 
 export interface TextAppearance { key: string; scale: number; heading: string; body: string }
-const NEUTRAL: TextAppearance = { key: 'atlas:normal:standard', scale: 1, heading: 'serif', body: 'sans-serif' };
+// The classic look is how styles are written (serif headings, plain body), so only it leaves them untouched.
+const NEUTRAL: TextAppearance = { key: 'classic:normal:standard', scale: 1, heading: 'serif', body: 'sans-serif' };
 
 let current: TextAppearance = NEUTRAL;
 const listeners = new Set<() => void>();
@@ -34,6 +35,8 @@ export function setTextAppearance(next: TextAppearance): void {
 
 /** Plain system families the app uses by default; only these follow the chosen font. Code (monospace, Menlo) stays. */
 const FOLLOWS_FONT = new Set(['sans-serif', 'serif', ...FONT_CHOICES.filter(f => f.id !== 'mono' && f.id !== 'pixel').flatMap(f => [f.heading, f.body])]);
+/** Families only ever used for titles, so a style holding one stays a title whatever is chosen now. */
+const TITLE_FAMILIES = new Set(['serif', ...FONT_CHOICES.filter(f => f.heading !== f.body).map(f => f.heading)]);
 /** Every family that is real text, so it scales; anything else (an icon font) does not. */
 const TEXT_FAMILIES = new Set(['sans-serif', 'serif', 'monospace', 'Menlo', ...FONT_CHOICES.flatMap(f => [f.heading, f.body])]);
 
@@ -45,7 +48,7 @@ export function adjustTextStyle(style: unknown, a: TextAppearance, nested = fals
   const family = flat.fontFamily;
   // A Text inside another Text inherits the parent's family and size: only change what it sets itself.
   if (family === undefined) { if (!nested) out.fontFamily = a.body; }
-  else if (typeof family === 'string' && FOLLOWS_FONT.has(family)) out.fontFamily = family === 'serif' ? a.heading : a.body;
+  else if (typeof family === 'string' && FOLLOWS_FONT.has(family)) out.fontFamily = family === a.heading || TITLE_FAMILIES.has(family) ? a.heading : a.body;
   // Icon fonts (react-native-vector-icons draws icons as Text with their own family) keep their size.
   const textFamily = family === undefined || (typeof family === 'string' && TEXT_FAMILIES.has(family));
   if (a.scale !== 1 && textFamily) {
@@ -92,7 +95,7 @@ function reactNativeTextModules(): any[] {
  * version Text and TextInput are plain function components (ref arrives as a prop), so the
  * wrapper just renders the original with an adjusted style and re-renders on a change.
  */
-function withTextAppearance<P extends { style?: unknown }>(Original: React.ComponentType<P>): React.ComponentType<P> {
+export function withTextAppearance<P extends { style?: unknown }>(Original: React.ComponentType<P>): React.ComponentType<P> {
   const Wrapped = function TextWithAppearance(props: P) {
     const a = useSyncExternalStore(subscribe, snapshot);
     const nested = !!React.useContext(ancestorContext());
@@ -112,7 +115,7 @@ let ancestor: React.Context<unknown> | null = null;
 function ancestorContext(): React.Context<unknown> {
   if (!ancestor) {
     // eslint-disable-next-line @react-native/no-deep-imports -- patches this exact module instance; the top-level export is a different object
-    try { ancestor = require('react-native/Libraries/Text/TextAncestorContext').default; } catch (skippedError) { /* tests */ logIgnored('globalText.ts line 111')(skippedError); }
+    try { const m = require('react-native/Libraries/Text/TextAncestorContext'); ancestor = m.TextAncestorContext ?? m.default; } catch (skippedError) { /* tests */ logIgnored('globalText.ts line 111')(skippedError); }
     ancestor = ancestor ?? React.createContext<unknown>(false);
   }
   return ancestor as React.Context<unknown>;

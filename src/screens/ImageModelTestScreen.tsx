@@ -19,7 +19,7 @@ import { isOverridableMemoryError } from '../utils/modelLoadErrors';
 import { getMissingImageSupportGuides, isRunnableNativeModel, imageFamilyDisplay } from '../utils/nativeImageCompatibility';
 import { HUE, ON_COLOR } from '../design/hues';
 import { ErrorState } from '../components/ErrorState';
-import { SPACING, FONT_SIZE } from '../constants';
+import { SPACING, FONT_SIZE, TYPOGRAPHY } from '../constants';
 
 const COLOR_FFF = ON_COLOR;
 const COLOR_B78A26 = HUE.brass;
@@ -27,7 +27,7 @@ const uiStyles = StyleSheet.create({
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
   backButton: { padding: 6, minWidth: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
-  headerTitle: { fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: SPACING.sm },
+  headerTitle: { ...TYPOGRAPHY.h2, marginLeft: SPACING.sm },
   content: { padding: SPACING.md, paddingBottom: 56, maxWidth: 850, width: '100%', alignSelf: 'center' },
   modelName: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   testNote: { marginTop: 6 },

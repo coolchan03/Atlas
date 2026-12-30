@@ -10,7 +10,7 @@ import { useInWideFrame } from '../components/WideFrameContext';
 import { PodcastVoicePicker } from '../components/PodcastVoicePicker';
 import { Fold } from '../components/Fold';
 import { ExternalLinkFeedback, useExternalLink } from '../components/ExternalLinkFeedback';
-import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
+import { SPACING, TYPOGRAPHY, FONT_SIZE } from '../constants';
 import { useBriefMedia, type BriefMediaState } from '../study/useBriefMedia';
 import { castLine, nativeEpisodeQueue, growingEpisodeQueue, isGrowing, preRenderEpisode, playLine, playJingle, setPodcastSpeed, stopPodcastAudio } from '../atlasVoice/podcastAudio';
 import * as nativePlayer from '../atlasVoice/nativeAudioPlayer';
@@ -60,7 +60,7 @@ const uiStyles = StyleSheet.create({
   small: { fontSize: FONT_SIZE.small },
   listRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1 },
   mrMedium: { marginRight: SPACING.md },
-  listRowTitle: { fontSize: FONT_SIZE.title, fontWeight: '400', flex: 1 },
+  screenTitle: { ...TYPOGRAPHY.h2, flex: 1 },
   modalScrim: { flex: 1, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_5, justifyContent: 'center', padding: 20 },
   modalCard: { borderRadius: 12, padding: SPACING.lg, maxHeight: '75%' },
   textRegular: { fontWeight: '400' },
@@ -470,7 +470,7 @@ export const StudyScreen: React.FC = () => {
   const header = (title: string, back: () => void) => inWideFrame ? null : (
     <View style={[uiStyles.listRow, { borderBottomColor: colors.border }]}>
       <TouchableOpacity accessibilityLabel="Back" onPress={back} style={uiStyles.mrMedium}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
-      <Text style={[{ color: colors.text }, uiStyles.listRowTitle]} numberOfLines={1}>{title}</Text>
+      <Text style={[{ color: colors.text }, uiStyles.screenTitle]} numberOfLines={1}>{title}</Text>
       {busy && <ActivityIndicator color={colors.primary} />}
     </View>
   );

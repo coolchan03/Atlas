@@ -13,7 +13,7 @@ import { speak, stop } from '../atlasVoice/tts';
 import { useAtlasVoiceStore } from '../atlasVoice/store';
 import { prepareMessageForSpeech } from '../utils/messageContent';
 import { HUE, NIGHT, ON_COLOR } from '../design/hues';
-import { FONT_SIZE, SPACING } from '../constants';
+import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
 
 const BACKGROUNDCOLOR_FFF = HUE.white;
 const COLOR_888 = HUE.gray400;
@@ -27,7 +27,7 @@ const uiStyles = StyleSheet.create({
   flexOne: { flex: 1 },
   headerRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
   headerButton: { padding: 6 },
-  headerTitle: { color: COLOR_FFF, fontSize: FONT_SIZE.heading, fontWeight: '400', flex: 1, marginLeft: SPACING.sm },
+  headerTitle: { ...TYPOGRAPHY.h2, color: COLOR_FFF, flex: 1, marginLeft: SPACING.sm },
   headerAction: { padding: SPACING.sm },
   whiteText: { color: COLOR_FFF },
   headerActionLarge: { color: COLOR_FFF, fontSize: FONT_SIZE.title },
@@ -37,7 +37,7 @@ const uiStyles = StyleSheet.create({
   zoomModal: { flex: 1, backgroundColor: BACKGROUNDCOLOR_FFF, justifyContent: 'center' },
   zoomImage: { width: '100%', height: '85%' },
   zoomCaption: { textAlign: 'center', color: COLOR_333, padding: SPACING.md },
-  listHeaderTitle: { color: COLOR_FFF, fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: SPACING.sm, flex: 1 },
+  listHeaderTitle: { ...TYPOGRAPHY.h2, color: COLOR_FFF, marginLeft: SPACING.sm, flex: 1 },
   listContent: { padding: 14, paddingBottom: 120, width: '100%', maxWidth: 1200, alignSelf: 'center' },
   searchInput: { borderRadius: 10, padding: SPACING.md, fontSize: FONT_SIZE.subtitle, marginBottom: SPACING.md },
   gridRow: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },

@@ -27,7 +27,7 @@ import { listVolumes, sdCard, removableSdSelection, useStoragePrefs, chooseSd, f
 import type { DownloadedModel, ONNXImageModel } from '../types';
 import { useSpeedStats } from '../atlasTools/speed';
 import { scrim } from '../design/hues';
-import { FONT_SIZE, SPACING } from '../constants';
+import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
 import { ModelSourcePanel } from '../components/models/ModelSourcePanel';
 import { dependencySource } from '../models/browserDownload';
 import type { PickedFile } from '../models/useBrowserImport';
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
   flexOne: { flex: 1 },
   headerRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
   backButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  titleText: { fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: 8, flex: 1 },
+  titleText: { ...TYPOGRAPHY.h2, marginLeft: 8, flex: 1 },
   sectionHeading: { fontWeight: '400', fontSize: FONT_SIZE.subtitle },
   storageNote: { marginTop: SPACING.xs },
   sdRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginTop: 10 },

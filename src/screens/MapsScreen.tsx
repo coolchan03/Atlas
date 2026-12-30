@@ -23,7 +23,7 @@ import {
 import { listingBytes, mapState, roomFor, type MapState } from '../atlasMaps/mapUpdates';
 import { ErrorState } from '../components/ErrorState';
 import { HUE, NIGHT, ON_COLOR, scrim } from '../design/hues';
-import { FONT_SIZE, SPACING } from '../constants';
+import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
 
 const BACKGROUNDCOLOR_2A0000 = NIGHT.bar;
 const COLOR_FFF = ON_COLOR;
@@ -37,7 +37,7 @@ const COLOR_DC2626 = HUE.red600;
 const uiStyles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
   padTight: { padding: 6 },
-  headerTitle: { color: COLOR_FFF, fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: SPACING.sm, flex: 1 },
+  headerTitle: { ...TYPOGRAPHY.h2, color: COLOR_FFF, marginLeft: SPACING.sm, flex: 1 },
   headerButton: { flexDirection: 'row', alignItems: 'center', padding: 6 },
   headerActionText: { color: COLOR_FFF, marginLeft: 6, fontWeight: '400' },
   card: { borderRadius: 12, padding: SPACING.md, marginBottom: 10 },

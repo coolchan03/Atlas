@@ -40,6 +40,11 @@ async function start() {
       panel.registerClonedVoicesPanel((c) => registerSlot(SLOTS.settingsClonedVoices, c));
     } catch (e) { console.warn('[start] cloned voices section skipped', e); }
   }
+  // The chosen font and text size: the web build has no React Native modules to patch, so its Text is handed the wrapper.
+  try {
+    const [{ withTextAppearance }, { Text, TextInput }, { setTextImpl }] = await Promise.all([import('../../src/theme/globalText'), import('react-native-web'), import('./shims/text')]);
+    setTextImpl(withTextAppearance(Text as any), withTextAppearance(TextInput as any));
+  } catch (e) { console.warn('[start] font choice unavailable', e); }
   const { default: App } = await import('../../App');
   if (import.meta.env.VITE_ATLAS_WALK === '1') {
     // Screen walk builds only (VITE_ATLAS_WALK=1): lets a browser test open any screen by name. Normal builds leave this out.

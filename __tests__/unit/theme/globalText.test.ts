@@ -2,14 +2,34 @@ import { adjustTextStyle, installTextAppearance, setTextAppearance, textAppearan
 import React from 'react';
 import { create, act } from 'react-test-renderer';
 
-const NEUTRAL = textAppearanceFor(undefined);
+// The classic choice is the look styles are written in, so it changes nothing.
+const NEUTRAL = textAppearanceFor({ font: 'classic' });
 
 describe('global text appearance', () => {
   afterEach(() => act(() => setTextAppearance(NEUTRAL)));
 
-  it('leaves text alone with the default font and size', () => {
+  it('leaves text alone with the classic font and size', () => {
     const style = { fontSize: 16 };
     expect(adjustTextStyle(style, NEUTRAL)).toBe(style);
+  });
+
+  it('keeps a title that already names the heading font in the heading font, on an Android phone', () => {
+    // The bundled faces are named when the module loads, so load it as the phone does.
+    jest.isolateModules(() => {
+      const { Platform } = require('react-native');
+      const os = jest.replaceProperty(Platform, 'OS', 'android');
+      const phone = require('../../../src/theme/globalText');
+      os.restore();
+      const a = phone.textAppearanceFor(undefined);
+      expect(a.heading).toBe('AtlasGrotesk');
+      expect(phone.adjustTextStyle({ fontSize: 16 }, a)).toMatchObject({ fontFamily: a.body });
+      expect(phone.adjustTextStyle({ fontFamily: 'serif' }, a)).toMatchObject({ fontFamily: 'AtlasGrotesk' });
+      // Themed styles rebuild with the chosen heading family written into them.
+      expect(phone.adjustTextStyle({ fontFamily: 'AtlasGrotesk', fontSize: 17 }, a)).toMatchObject({ fontFamily: 'AtlasGrotesk' });
+      // A title built before the choice changed is still a title.
+      const book = phone.textAppearanceFor({ font: 'serif' });
+      expect(phone.adjustTextStyle({ fontFamily: 'AtlasGrotesk' }, book)).toMatchObject({ fontFamily: book.heading });
+    });
   });
 
   it('scales inline sizes and line heights and follows the chosen font', () => {

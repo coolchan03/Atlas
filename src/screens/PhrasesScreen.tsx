@@ -148,7 +148,7 @@ export const PhrasesScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs },
-  headerTitle: { ...TYPOGRAPHY.h1, marginLeft: SPACING.xs },
+  headerTitle: { ...TYPOGRAPHY.h2, marginLeft: SPACING.xs },
   iconBtn: { alignItems: 'center', justifyContent: 'center' },
   content: { padding: SPACING.md, paddingBottom: 96, width: '100%', maxWidth: 920, alignSelf: 'center', gap: SPACING.sm },
   pageTitle: { ...TYPOGRAPHY.h2 },

@@ -16,14 +16,14 @@ import {
 } from '../atlasTools/offlineLibrary';
 import { EmptyState } from '../components/EmptyState';
 import { ON_COLOR } from '../design/hues';
-import { FONT_SIZE, SPACING } from '../constants';
+import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
 
 const COLOR_FFF = ON_COLOR;
 const uiStyles = StyleSheet.create({
   flexOne: { flex: 1 },
   headerRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1 },
   backButton: { marginRight: SPACING.md },
-  headerTitle: { fontSize: FONT_SIZE.title, fontWeight: '400', flex: 1 },
+  headerTitle: { ...TYPOGRAPHY.h2, flex: 1 },
   articleContent: { padding: 18, paddingBottom: 100 },
   articleTitle: { fontSize: FONT_SIZE.subtitle, lineHeight: 24 },
   listContent: { padding: SPACING.lg, paddingBottom: 120 },

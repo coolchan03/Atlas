@@ -42,7 +42,7 @@ import { useOffGrid } from '../atlasTools/offGrid';
 import { UndoRow, useUndo } from '../components/UndoRow';
 import { whatToTry } from '../utils/whatToTry';
 import { EmptyState } from '../components/EmptyState';
-import { FONT_SIZE } from '../constants';
+import { FONT_SIZE, TYPOGRAPHY } from '../constants';
 /** The board's colored band is chosen by a square's kind; each format borrows one so formats read apart at a glance. */
 const BOARD_KIND: Record<SquareFormat, SpaceKind> = {
   lesson: 'lesson', quiz: 'speed', cards: 'story', match: 'wordsearch', order: 'podcast', practice: 'call',
@@ -485,7 +485,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  title: { fontSize: FONT_SIZE.display, fontWeight: '400', flex: 1 },
+  title: { ...TYPOGRAPHY.h2, flex: 1 },
   body: { padding: 16, gap: 12, paddingBottom: 60 },
   meta: { fontSize: FONT_SIZE.compact },
   name: { fontSize: FONT_SIZE.title, fontWeight: '400' },

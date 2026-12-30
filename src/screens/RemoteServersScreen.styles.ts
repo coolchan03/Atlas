@@ -23,8 +23,7 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       marginRight: 8,
     },
     title: {
-      fontSize: FONT_SIZE.heading,
-      fontWeight: '400' as const,
+      ...TYPOGRAPHY.h2,
       color: colors.text,
       flex: 1,
     },
