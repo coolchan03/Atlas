@@ -10,6 +10,7 @@ export function useComposerCommands(message: string, conversationId?: string | n
 
   return {
     note,
+    dismiss: () => setNote(''),
     /** Null for an ordinary message. `send` is what goes to the model; `draft` is what goes back into the box. */
     run(text: string): { send?: string; draft?: string } | null {
       const result = runChatCommand(text, conversationId);

@@ -12,20 +12,11 @@ import { useProjectStore } from '../stores/projectStore';
 import { contextCompactionService } from '../services/contextCompaction';
 import { saveMarkdown, safeFileName } from '../study/exportFiles';
 import { branchChatFromMessage } from '../services/chatBranches';
-import { stripControlTokens } from '../utils/messageContent';
 import type { Conversation } from '../types';
+import { spoken, withChat, type Command, type CommandResult } from './commandKit';
+import { lookupCommands, savedPromptCommands } from './lookupCommands';
 
-export type CommandResult =
-  | { note: string | Promise<string> }
-  | { send: string }
-  | { draft: string };
-
-interface Command { name: string; hint: string; run: (arg: string, chat: Conversation | undefined) => CommandResult }
-
-const spoken = (chat?: Conversation) => (chat?.messages ?? [])
-  .filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.isSystemInfo)
-  .map((m) => ({ role: m.role, text: stripControlTokens(m.content).trim() }))
-  .filter((m) => m.text);
+export type { CommandResult } from './commandKit';
 
 const lastReply = (chat?: Conversation) => spoken(chat).reverse().find((m) => m.role === 'assistant')?.text ?? '';
 
@@ -73,9 +64,6 @@ async function duplicate(chat: Conversation): Promise<string> {
   return 'Made a copy of the text. Find it under Chats.';
 }
 
-const withChat = (chat: Conversation | undefined, act: (c: Conversation) => CommandResult): CommandResult =>
-  (chat ? act(chat) : { note: 'Send a message first.' });
-
 /** Commands that send a ready message. `%` is what was typed after the command. */
 const ASKS: Array<[name: string, hint: string, message: string, needs?: string]> = [
   ['plan', 'Plan before doing', 'Make a short numbered plan for this first. Do not carry it out or change anything until I say so.\n\n%', 'what to plan'],
@@ -89,7 +77,7 @@ const ASKS: Array<[name: string, hint: string, message: string, needs?: string]>
 ];
 
 export const CHAT_COMMANDS: Command[] = [
-  { name: 'help', hint: 'List the commands', run: () => ({ note: CHAT_COMMANDS.map((c) => `/${c.name}: ${c.hint}`).join('\n') }) },
+  { name: 'help', hint: 'List the commands', run: () => ({ note: allCommands().map((c) => `/${c.name}: ${c.hint}`).join('\n') }) },
   { name: 'export', hint: 'Copy the whole chat', run: (_a, chat) => withChat(chat, (c) => copy(chatMarkdown(c), 'Copied the whole chat as Markdown.', 'Nothing to copy yet.')) },
   { name: 'save', hint: 'Save the chat as a file', run: (_a, chat) => withChat(chat, (c) => ({ note: saveMarkdown(safeFileName(c.title, 'md'), chatMarkdown(c)).then((where) => (where ? `Saved to ${where}.` : 'Not saved.')) })) },
   { name: 'saveall', hint: 'Save every open chat as one file', run: () => saveAll() },
@@ -103,21 +91,27 @@ export const CHAT_COMMANDS: Command[] = [
   { name: 'title', hint: 'Rename this chat', run: (arg, chat) => withChat(chat, (c) => { if (!arg) return { note: 'Type the new name after /title.' }; useChatStore.getState().renameConversation(c.id, arg); return { note: `Renamed to "${arg.slice(0, 100)}".` }; }) },
   { name: 'pin', hint: 'Pin or unpin this chat', run: (_a, chat) => withChat(chat, (c) => { useChatStore.getState().setConversationPinned(c.id, !c.isPinned); return { note: c.isPinned ? 'Unpinned.' : 'Pinned.' }; }) },
   { name: 'archive', hint: 'Archive this chat', run: (_a, chat) => withChat(chat, (c) => { useChatStore.getState().setConversationArchived(c.id, !c.isArchived); return { note: c.isArchived ? 'Taken out of the archive.' : 'Archived. Find it under Chats.' }; }) },
+  ...lookupCommands(() => CHAT_COMMANDS.map((c) => c.name)),
   ...ASKS.map(([name, hint, message, needs]): Command => ({
     name, hint, run: (arg) => (needs && !arg ? { note: `Type ${needs} after /${name}.` } : { send: message.replace('%', arg).trim() }),
   })),
 ];
 
+/** Built-in commands, then your own. A saved prompt never replaces a built-in one. */
+function allCommands(): Command[] {
+  return [...CHAT_COMMANDS, ...savedPromptCommands().filter((own) => !CHAT_COMMANDS.some((c) => c.name === own.name))];
+}
+
 /** The commands that fit a "/prefix" being typed. */
 export function commandSuggestions(message: string): Command[] {
-  const m = /^\/([a-z]*)$/i.exec(message);
-  return m ? CHAT_COMMANDS.filter((c) => c.name.startsWith(m[1].toLowerCase())) : [];
+  const m = /^\/([a-z0-9-]*)$/i.exec(message);
+  return m ? allCommands().filter((c) => c.name.startsWith(m[1].toLowerCase())) : [];
 }
 
 /** Runs the command the message is, or returns null when it is an ordinary message. */
 export function runChatCommand(message: string, conversationId?: string | null): CommandResult | null {
-  const m = /^\s*\/([a-z]+)(?:\s+([\s\S]*))?$/i.exec(message);
-  const command = m && CHAT_COMMANDS.find((c) => c.name === m[1].toLowerCase());
+  const m = /^\s*\/([a-z0-9-]+)(?:\s+([\s\S]*))?$/i.exec(message);
+  const command = m && allCommands().find((c) => c.name === m[1].toLowerCase());
   if (!m || !command) return null;
   const chat = useChatStore.getState().conversations.find((c) => c.id === conversationId);
   if (calledSlashTool(message) || calledSkill(message, chatSkills(chat))) return null;

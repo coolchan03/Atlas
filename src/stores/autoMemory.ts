@@ -71,7 +71,7 @@ function considerUserMemory(text: string, context: { therapy: boolean; private: 
 }
 
 /** True when the chat itself, or the project it is filed under, is private or PIN-protected. */
-function isProtectedConversation(conv: Conversation): boolean {
+export function isProtectedConversation(conv: Conversation): boolean {
   if (conv.isPrivate || conv.pinVerifier || conv.protectedBlob) return true;
   if (!conv.projectId) return false;
   try {
