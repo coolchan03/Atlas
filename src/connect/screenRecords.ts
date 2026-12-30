@@ -3,7 +3,7 @@
  * and put them in front of a model. A loaded file is merged by the same code as sync, so nothing on the device is dropped.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { rehydrateStores } from '../atlasTools/storeRegistry';
+import { liveStoreState, rehydrateStores } from '../atlasTools/storeRegistry';
 import { livePinScope, publicPinStorage, recoveryScopeAllowed } from '../pins/privacy';
 import { BUSINESS_STORES, mergePractice } from '../services/nearbySync/businessMerge';
 import { LIST_STORES } from '../services/nearbySync/listMerge';
@@ -68,17 +68,26 @@ type Obj = Record<string, any>;
 
 const openProject = (id: unknown): boolean => typeof id !== 'string' || id === 'device' || recoveryScopeAllowed({ kind: 'course', projectId: id }, livePinScope());
 
+const isObject = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Drops, at any depth, what belongs to a locked project: records naming it and entries filed under it. */
+function unlocked(value: unknown, locked: Set<string>): unknown {
+  const shown = (v: unknown) => !isObject(v) || openProject(v.projectId);
+  if (Array.isArray(value)) return value.filter(shown).map((item) => unlocked(item, locked));
+  if (!isObject(value)) return value;
+  return Object.fromEntries(Object.entries(value).filter(([key, v]) => !locked.has(key) && shown(v)).map(([key, v]) => [key, unlocked(v, locked)]));
+}
+
 /** Only what this screen shows: the named project's slice on a project screen, and nothing from a locked project. */
 function onlyShown(raw: string, projectId: string | undefined): string {
   const root = JSON.parse(raw) as { state?: Obj };
-  const state: Obj = root.state ?? {};
-  for (const [field, value] of Object.entries(state)) {
-    if (field === 'byProject' && value && typeof value === 'object') {
-      const mine = projectId ?? 'device';
-      state[field] = Object.fromEntries(Object.entries(value as Obj).filter(([id]) => id === mine && openProject(id)));
-    } else if (Array.isArray(value)) state[field] = value.filter((item) => openProject((item as Obj | null)?.projectId));
+  const locked = new Set(useProjectStore.getState().projects.filter((p) => !openProject(p.id)).map((p) => p.id));
+  const state = unlocked(root.state ?? {}, locked) as Obj;
+  if (isObject(state.byProject)) {
+    const mine = projectId ?? 'device';
+    state.byProject = Object.fromEntries(Object.entries(state.byProject).filter(([id]) => id === mine));
   }
-  return JSON.stringify(root);
+  return JSON.stringify({ ...root, state });
 }
 
 async function readStore(key: string, projectId: string | undefined): Promise<string | null> {
@@ -112,9 +121,31 @@ export function parseRecordsFile(text: string): RecordsFile {
   return data as RecordsFile;
 }
 
-const isObject = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 const hasId = (v: unknown): boolean => isObject(v) && (typeof v.id === 'string' || typeof v.name === 'string');
 const isEmpty = (v: unknown): boolean => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length) || (isObject(v) && !Object.keys(v).length);
+
+const kind = (v: unknown): string => (Array.isArray(v) ? 'array' : typeof v);
+
+/** A damaged or hand-edited file must not put the wrong shape into a saved store, where it would break the screen for good. */
+function fits(live: Obj | null, incoming: unknown): boolean {
+  return isObject(incoming) && Object.entries(incoming).every(([field, value]) => {
+    if (Array.isArray(value) && value.some((item) => item === null)) return false;
+    const now = live?.[field];
+    if (now === undefined || now === null) return true;
+    if (value === null) return typeof now !== 'object';
+    return kind(now) === kind(value);
+  });
+}
+
+const parsed = (text: string): Obj | null => { try { return JSON.parse(text) as Obj; } catch { return null; } };
+
+/** Checked for every store before any is written, so a bad file changes nothing. */
+function checkShapes(entries: Array<[string, string]>, projectId: string | undefined): void {
+  const sound = entries.every(([key, value]) => (key === PROJECT_DESK
+    ? fits((projectId ? useProjectStore.getState().getProject(projectId)?.practiceWorkspace : null) as Obj | null ?? null, parsed(value))
+    : fits(liveStoreState(key), parsed(value)?.state)));
+  if (!sound) throw new Error('That file is damaged, so nothing was changed. Save it again from the screen it came from.');
+}
 
 /**
  * Adds what only the file has, for stores with no merge of their own: missing records in a list, missing entries in a map.
@@ -207,11 +238,11 @@ async function loadStore(key: string, value: string): Promise<boolean> {
 /** Merges a saved file into this device. Only the stores of the screen it is loaded from are touched. */
 export async function loadRecords(route: string, file: RecordsFile): Promise<number> {
   const allowed = new Set(recordKeys(route));
-  const entries = Object.entries(file.stores).filter(([key]) => allowed.has(key) || (key === PROJECT_DESK && allowed.has('atlas-practice')));
+  const entries = Object.entries(file.stores).filter((e): e is [string, string] => typeof e[1] === 'string' && (allowed.has(e[0]) || (e[0] === PROJECT_DESK && allowed.has('atlas-practice'))));
   if (!entries.length) throw new Error(`This file holds records from another screen (${file.screen}). Open that screen and load it there.`);
+  checkShapes(entries, file.projectId);
   let changed = 0;
   for (const [key, value] of entries) {
-    if (typeof value !== 'string') continue;
     if (key === PROJECT_DESK) changed += file.projectId && loadProjectDesk(value, file.projectId) ? 1 : 0;
     else changed += (await loadStore(key, value)) ? 1 : 0;
   }

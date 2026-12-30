@@ -124,3 +124,22 @@ it('brings checklist ticks back without removing the ones made since', async () 
   const done = useChecklists.getState().lists[0].items.filter((i: { done: boolean }) => i.done).map((i: { id: string }) => i.id);
   expect(done).toEqual([first.id, second.id]);
 });
+
+it('changes nothing when a file is damaged, and reloads every store it can write', async () => {
+  installNativeBoundary({ fs: true });
+  const { useContacts } = require('../../src/crm/contactStore');
+  const { loadRecords, parseRecordsFile, recordKeys } = require('../../src/connect/screenRecords');
+  const { persistedStoreKeys } = require('../../src/atlasTools/storeRegistry');
+  const file = (screen: string, stores: Record<string, string>) => parseRecordsFile(JSON.stringify({ format: 'atlas-records', version: 1, screen, stores }));
+  const field = Object.keys(useContacts.getState()).find((k) => Array.isArray(useContacts.getState()[k]))!;
+
+  await expect(loadRecords('People', file('People', { 'atlas-contacts': JSON.stringify({ state: { [field]: 'not a list' } }) }))).rejects.toThrow('damaged');
+  await expect(loadRecords('People', file('People', { 'atlas-contacts': '{"state":{"' }))).rejects.toThrow();
+  expect(useContacts.getState()[field]).toEqual([]);
+
+  // A store that is written but not reloaded would put its old contents straight back.
+  const source = require('fs').readFileSync(require('path').join(__dirname, '../../src/connect/screenRecords.ts'), 'utf8');
+  const routes = [...source.slice(source.indexOf('const RECORDS'), source.indexOf('export const recordKeys')).matchAll(/\['([^']+)',/g)].map((m) => m[1].split(' ')[0]);
+  expect(routes.length).toBeGreaterThan(30);
+  expect(routes.flatMap((r) => recordKeys(r)).filter((key: string) => !persistedStoreKeys().includes(key))).toEqual([]);
+});
