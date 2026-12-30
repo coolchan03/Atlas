@@ -18,7 +18,7 @@ jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-nav
 it('offers every business role and says what is missing when there is no model', () => {
   render(<TeamTab />);
   for (const role of BUSINESS_ROLES) expect(screen.getByTestId(`team-chat-${role.id}`)).toBeTruthy();
-  expect(BUSINESS_ROLES).toHaveLength(14);
+  expect(BUSINESS_ROLES).toHaveLength(15);
   fireEvent.press(screen.getByTestId('team-chat-cfo'));
   expect(screen.getByTestId('team-note')).toHaveTextContent('Choose or download a model first, under Models.');
 });

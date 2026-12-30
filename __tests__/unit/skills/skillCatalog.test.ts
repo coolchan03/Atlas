@@ -10,13 +10,13 @@ describe('shared skill catalog (curated + bundled packs)', () => {
     expect(isPackCatalogLoaded()).toBe(false);
     expect(findCatalogSkill('lead-finder')?.source).toBe('Atlantis built-in skill library');
     expect(isPackCatalogLoaded()).toBe(false);
-    expect(BUNDLED_PACKS).toHaveLength(14);
+    expect(BUNDLED_PACKS).toHaveLength(15);
     expect(bundledPackById('bookkeeping')?.title).toBe('Bookkeeping');
   });
 
   it('loads the packs once, keeps curated names and keeps every pack skill reachable', () => {
     const summary = bundledPackSummary();
-    expect(summary).toEqual({ packs: 14, total: 589, available: 589, hidden: 0 });
+    expect(summary).toEqual({ packs: 15, total: 590, available: 590, hidden: 0 });
     expect(isPackCatalogLoaded()).toBe(true);
 
     // Curated names win an unqualified lookup; the pack versions stay reachable through qualified ids.
@@ -33,12 +33,12 @@ describe('shared skill catalog (curated + bundled packs)', () => {
     expect(packTitleForLoadedSkill('break-even-calc')).toBe('OpenAccountant');
 
     const all = catalogSkills();
-    expect(all).toHaveLength(SKILL_LIBRARY.length + 589);
+    expect(all).toHaveLength(SKILL_LIBRARY.length + 590);
     expect(new Set(all.map((s) => s.name)).size).toBe(all.length);
 
     const groups = bundledPackGroups();
-    expect(groups).toHaveLength(14);
-    expect(groups.flatMap((g) => g.skills)).toHaveLength(589);
+    expect(groups).toHaveLength(15);
+    expect(groups.flatMap((g) => g.skills)).toHaveLength(590);
     const bookkeeping = groups.find((g) => g.id === 'bookkeeping');
     expect(bookkeeping).toMatchObject({ hidden: 0, total: 14 });
     expect(bookkeeping?.skills).toHaveLength(14);

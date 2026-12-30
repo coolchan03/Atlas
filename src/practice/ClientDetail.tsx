@@ -4,6 +4,7 @@
  */
 import React, { useState } from 'react';
 import { Alert, Clipboard, Linking, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -19,6 +20,8 @@ import { contactParts, mailLink, phoneLink, statusUpdate } from './clientList';
 import { ContactLog, TermsChips, TimerControls } from './TimeTools';
 import { invoiceAge } from './clientWork';
 import { useBusinessDrafts } from './draftStore';
+import { roleChat } from './TeamTab';
+import { BUSINESS_ROLES } from './roles';
 
 const BILLING: Array<{ id: Billing; label: string }> = [{ id: 'hourly', label: 'Hourly' }, { id: 'monthly', label: 'Monthly' }, { id: 'fixed', label: 'Fixed fee' }];
 
@@ -165,6 +168,24 @@ function Reach({ client, styles }: { client: Client; styles: ReturnType<typeof c
   );
 }
 
+/** Opens the consultant's chat about this client, with the deck skill on. Internal notes are not handed over. */
+function ClientDeck({ client, projectId, styles }: { client: Client; projectId?: string; styles: ReturnType<typeof createStyles> }) {
+  const navigation = useNavigation<any>();
+  const [said, setSaid] = useState('');
+  const open = () => {
+    const conversationId = roleChat(BUSINESS_ROLES.find((r) => r.id === 'consultant')!, projectId);
+    if (!conversationId) { setSaid('Choose or download a model first, under Models.'); return; }
+    const services = client.services.length ? ` Services we provide them: ${client.services.join(', ')}.` : '';
+    navigation.navigate('Chat', { conversationId, projectId, starter: `Build a slide deck for my client ${client.name} with the hire-your-mck skill.${services} Ask me what the deck should decide and what figures I have.` });
+  };
+  return (
+    <View>
+      <Button title="Make a client deck" size="small" variant="ghost" onPress={open} testID="client-deck" />
+      {said ? <Text style={styles.meta}>{said}</Text> : null}
+    </View>
+  );
+}
+
 function StatusUpdate({ client, projectId, styles }: { client: Client; projectId?: string; styles: ReturnType<typeof createStyles> }) {
   const [said, setSaid] = useState('');
   const copy = () => {
@@ -201,6 +222,7 @@ export const ClientDetail: React.FC<{ client: Client; projectId?: string }> = ({
       <Reach client={client} styles={styles} />
       <ContactLog client={client} put={put} />
       <StatusUpdate client={client} projectId={projectId} styles={styles} />
+      <ClientDeck client={client} projectId={projectId} styles={styles} />
       <TextInput value={services} onChangeText={setServices} onBlur={saveServices} onSubmitEditing={saveServices} placeholder="Services, separated by commas" style={styles.input} accessibilityLabel="Services" testID="client-services" />
       <Chips items={BILLING} on={(id) => client.billing === id} pick={(id) => put({ ...client, billing: id as Billing })} prefix="client-billing" styles={styles} />
       <TextInput value={fee} onChangeText={setFee} onBlur={saveFee} onSubmitEditing={saveFee} keyboardType="decimal-pad" placeholder={client.billing === 'hourly' ? 'Hourly rate' : 'Fee'} style={styles.input} accessibilityLabel="Fee" testID="client-fee" />

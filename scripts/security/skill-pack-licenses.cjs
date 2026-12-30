@@ -22,5 +22,6 @@ module.exports = {
     { file: 'financeskills.json', title: 'Finance skills', source: 'https://github.com/GAJETOso/financeskills', license: 'MIT', licenseFile: 'LICENSE-financeskills.txt' },
     { file: 'b2boutreach.json', title: 'B2B outreach suite', source: 'https://github.com/microsoft/cat-agent-skills/blob/main/submissions/b2b-outreach-suite/SKILL.md', license: 'MIT', licenseFile: 'LICENSE-b2boutreach.txt' },
     { file: 'invoiceorganizer.json', title: 'Invoice organizer', source: 'https://github.com/CommandCodeAI/agent-skills/blob/main/skills/invoice-organizer/SKILL.md', license: 'MIT', licenseFile: 'LICENSE-invoiceorganizer.txt' },
+    { file: 'hireyourmck.json', title: 'Hire your McK consulting decks', source: 'https://github.com/brianlee0113/hire-your-mck', license: 'MIT', licenseFile: 'LICENSE-hireyourmck.txt' },
   ],
 };

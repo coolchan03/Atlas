@@ -24,7 +24,7 @@ async function openPacks() {
 it('browses the packs, adds a ready pack skill, switches it off and lists it with its pack source', async () => {
   const { screen, fireEvent, useSkills } = await openPacks();
   // Only what this version can run is counted: skills that need scripts or programs are not listed on a phone.
-  expect(screen.getByText(/\d+ skills in 14 packs work on this version/)).toBeTruthy();
+  expect(screen.getByText(/\d+ skills in 15 packs work on this version/)).toBeTruthy();
   expect(screen.queryByText(/589 skills/)).toBeNull();
   expect(screen.getByTestId('skill-pack-filter-all')).toBeTruthy();
 

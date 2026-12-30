@@ -20,7 +20,7 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 
 <p align="center">
 <img src="docs/screenshots/home.png" alt="The home screen in the web app" width="49%" />
-<img src="docs/screenshots/team.png" alt="The business team, fourteen roles to chat with" width="49%" />
+<img src="docs/screenshots/team.png" alt="The business team, roles to chat with" width="49%" />
 <img src="docs/screenshots/templates.png" alt="Fill-in templates for books, social media, sales and planning" width="49%" />
 <img src="docs/screenshots/letter.png" alt="A letter written on stationery" width="24%" />
 </p>
@@ -37,10 +37,10 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 
 | | |
 |---|---|
-| **Running a business** | A business team of 14 roles to chat with, a practice manager (clients, deadlines, time, invoices), a lead queue, goals and expenses, fill-in templates, letters and a calendar that stays inside the app. |
+| **Running a business** | A business team of 15 roles to chat with, client slide decks with editable charts and a source workbook, a practice manager (clients, deadlines, time, invoices), a lead queue, goals and expenses, fill-in templates, letters and a calendar that stays inside the app. |
 | **Studying** | Import a Quizlet export, a CSV or your own exam with its answers, then take it as a quiz, mock exam or flashcards. |
 | **Analysis** | 17 methods worked out on the device, from forecasting and clustering to critical path and econometrics, with charts. |
-| **Skills** | 649 skills built in. 203 come with scripts: 123 run on every version, and 201 in the Windows app. |
+| **Skills** | 650 skills built in. 200 come with scripts: 121 run on every version, and 198 in the Windows app. |
 | **Moving in** | Bring skills, commands, agents and MCP server lists from Claude, Codex, OpenClaw, Cursor or VS Code. |
 
 The full list is in [everything new in 0.610](docs/history/WHATS_NEW_0.610.md), and what was fixed or is still open in the [0.610 notes](docs/ATLAS_HARDENING_0.610.md).

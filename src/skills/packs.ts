@@ -22,6 +22,7 @@ const openaccountantRaw = require('./packs/openaccountant.json') as PackSkill[];
 const financeskillsRaw = require('./packs/financeskills.json') as PackSkill[];
 const b2boutreachRaw = require('./packs/b2boutreach.json') as PackSkill[];
 const invoiceorganizerRaw = require('./packs/invoiceorganizer.json') as PackSkill[];
+const hireyourmckRaw = require('./packs/hireyourmck.json') as PackSkill[];
 
 /** License and source of each bundled pack, matching ATTRIBUTION.md and the license inventory. */
 const PACK_META: Record<string, { license: string; source: string }> = {
@@ -39,6 +40,7 @@ const PACK_META: Record<string, { license: string; source: string }> = {
   financeskills: { license: 'MIT', source: 'GAJETOso/financeskills' },
   b2boutreach: { license: 'MIT', source: 'microsoft/cat-agent-skills' },
   invoiceorganizer: { license: 'MIT', source: 'CommandCodeAI/agent-skills' },
+  hireyourmck: { license: 'MIT', source: 'brianlee0113/hire-your-mck' },
 };
 
 /** Drops the build-only fields and attaches the shared Easel reference files and pack license metadata. */
@@ -72,6 +74,7 @@ export const OPENACCOUNTANT_SKILLS = resolvePack(openaccountantRaw, 'openaccount
 export const FINANCESKILLS = resolvePack(financeskillsRaw, 'financeskills');
 export const B2BOUTREACH_SKILLS = resolvePack(b2boutreachRaw, 'b2boutreach');
 export const INVOICEORGANIZER_SKILLS = resolvePack(invoiceorganizerRaw, 'invoiceorganizer');
+export const HIREYOURMCK_SKILLS = resolvePack(hireyourmckRaw, 'hireyourmck');
 
 /** The accounting and tax packs: the skills the built-in Accountant agent specialises in. */
 export const ACCOUNTANT_PACK_SKILLS: ParsedSkill[] = [

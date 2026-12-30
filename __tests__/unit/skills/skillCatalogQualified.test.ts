@@ -26,7 +26,7 @@ describe('qualified skill ids keep pack versions reachable', () => {
 
   it('keeps every curated lookup and makes each colliding pack version available under its pack id', () => {
     const summary = bundledPackSummary();
-    expect(summary).toEqual({ packs: 14, total: 589, available: 589, hidden: 0 });
+    expect(summary).toEqual({ packs: 15, total: 590, available: 590, hidden: 0 });
     for (const item of COLLIDING) {
       const curated = findCatalogSkill(item.name);
       expect(curated?.source).toBe(item.curatedSource);
@@ -53,14 +53,14 @@ describe('qualified skill ids keep pack versions reachable', () => {
     expect(findCatalogSkill('openaccountant/not-a-skill')).toBeUndefined();
   });
 
-  it('lists all 589 pack skills once and exposes colliding pack versions in their pack group', () => {
+  it('lists all 590 pack skills once and exposes colliding pack versions in their pack group', () => {
     const all = catalogSkills();
-    expect(all).toHaveLength(SKILL_LIBRARY.length + 589);
+    expect(all).toHaveLength(SKILL_LIBRARY.length + 590);
     expect(new Set(all.map((skill) => skill.name)).size).toBe(all.length);
     for (const item of COLLIDING) expect(all.map((skill) => skill.name)).toContain(packSkillId(item.packId, item.name));
 
     const groups = bundledPackGroups();
-    expect(groups.flatMap((group) => group.skills)).toHaveLength(589);
+    expect(groups.flatMap((group) => group.skills)).toHaveLength(590);
     const bookkeeping = groups.find((group) => group.id === 'bookkeeping')!;
     expect(bookkeeping.hidden).toBe(0);
     expect(bookkeeping.skills).toHaveLength(14);
