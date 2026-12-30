@@ -275,6 +275,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
         </TouchableOpacity>
         <ExportDocumentButton name={name} text={text} disabled={loading || !!loadError || editor.saving} styles={styles} colors={colors} />
         <Button title="Save" size="small" onPress={editor.save} loading={editor.saving} disabled={loading || !!loadError || !editor.dirty || !name.trim() || !text.trim() || editor.saving} testID="project-doc-save" />
+        <ConnectButton title="Shared document" />
       </View>}
       {loading ? (
         <View style={styles.centered}><ActivityIndicator color={colors.primary} /></View>

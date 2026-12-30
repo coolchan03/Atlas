@@ -16,7 +16,7 @@ import { useAppStore } from '../../src/stores/appStore';
 const source = (file: string) => readFileSync(join(__dirname, '../../src', file), 'utf8');
 const routes = [
   ...[...source('navigation/AppNavigator.tsx').matchAll(/<(?:RootStack|Tab|[A-Za-z]+Stack)\.Screen\s+name="([A-Za-z]+)"/g)].map((m) => m[1]),
-  ...[...source('extraScreens.ts').matchAll(/registerScreen\(\{\s*name:\s*'([A-Za-z]+)'/g)].map((m) => m[1]),
+  ...[...(source('extraScreens.ts') + source('toolsLibrary/register.ts')).matchAll(/registerScreen\(\{\s*name:\s*'([A-Za-z]+)'/g)].map((m) => m[1]),
 ];
 
 it('connects every screen, with tools and destinations that exist', () => {

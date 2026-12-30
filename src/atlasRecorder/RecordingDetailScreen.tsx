@@ -16,14 +16,17 @@ import { clock, speakerName } from './transcript';
 import { createStyles } from './RecordingDetailScreen.styles';
 import { whatToTry } from '../utils/whatToTry';
 import { ConnectButton } from '../connect/ConnectButton';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 const PEOPLE = [0, 2, 3, 4, 5, 6];
 const fail = (title: string) => (e: any) => Alert.alert(title, whatToTry(e));
 
+const useRecordingId = (): string => (useRoute<any>().params as { id?: string } | undefined)?.id ?? '';
+
 /** One recording's transcript: who said what, speaker names, corrections, and saving it to a project. */
 export const RecordingDetailScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { id } = useRoute<any>().params as { id: string };
+  const id = useRecordingId();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const wide = useWideLayout();
@@ -32,7 +35,12 @@ export const RecordingDetailScreen: React.FC = () => {
   const projects = useProjectStore((s) => s.projects);
   const [people, setPeople] = useState(0);
   const [saveOpen, setSaveOpen] = useState(false);
-  if (!rec) return null;
+  if (!rec) return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScreenHeader title="Transcript" />
+      <Text style={[styles.meta, styles.content]} testID="recording-missing">This recording is not on this device.</Text>
+    </SafeAreaView>
+  );
 
   const busy = live.processingId === id;
   const speakers = [...new Set((rec.utterances ?? []).map((u) => u.speaker))].sort((a, b) => a - b);

@@ -66,3 +66,20 @@ it('keeps a locked or another project out of a saved file', async () => {
   expect(describeRecords(await readRecords('Outreach', 'open'))).toContain('Open prospect');
   expect(describeRecords(await readRecords('Outreach', 'locked'))).toBe('');
 });
+
+it('says what is missing, with a way back, when a screen is opened without what it shows', () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const Navigation = require('@react-navigation/native');
+  jest.spyOn(Navigation, 'useRoute').mockReturnValue({ key: 'k', name: 'x' });
+  const { CpaExamScreen } = require('../../src/cpa/CpaScreens');
+  const { VacationGameScreen } = require('../../src/vacation/VacationGameScreen');
+  const { RecordingDetailScreen } = require('../../src/atlasRecorder/RecordingDetailScreen');
+  for (const [Screen, testID] of [[CpaExamScreen, 'cpa-exam-none'], [VacationGameScreen, 'vacation-empty'], [RecordingDetailScreen, 'recording-missing']]) {
+    const view = rtl.render(React.createElement(Screen));
+    expect(view.getByTestId(testID)).toBeTruthy();
+    expect(view.getByLabelText('Back')).toBeTruthy();
+    view.unmount();
+  }
+});

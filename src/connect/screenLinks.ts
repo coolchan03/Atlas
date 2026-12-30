@@ -22,7 +22,7 @@ export const AREAS: Array<[string[], Area]> = [
   area('Learning LearningPath Lesson TeachBack TeachList Study Practice Planner CpaPrep CpaExam Listening Language Translator Phrases WordBook LearningReliability Topics TopicBoard TopicSquare Crossword WordSearch VacationBasics VacationGame Learn LessonCards ExamMaterials GameSheets Help HowTo',
     ['Help me study this', 'study_helpers study_math manage_document web_search'],
     'Learning:Learn a lesson, Study:Flashcards and quizzes, TeachBack:Teach it back, WordBook:Word book'),
-  area('Knowledge KnowledgeBase AskNotes AskDocument OfflineLibrary OfflineFeed BriefingPaper DailyBrief Search Pins Browser SurvivalManual FieldGuides DrugReference KnowledgeLibrary LearningMemory MemoryProvider Ontology LiteratureReview LookUp QuickAnswer Watchers',
+  area('Knowledge KnowledgeBase AskNotes AskDocument OfflineLibrary OfflineFeed BriefingPaper DailyBrief Search Pins Browser SurvivalManual FieldGuides DrugReference KnowledgeLibrary LearningMemory MemoryProvider Ontology LiteratureReview LookUp QuickAnswer Watchers MemoryCenter',
     ['Help me research this', 'web_search read_url public_data search_knowledge_base library_search'],
     'Search:Search everything, AskNotes:Ask your notes, Statistics:Test it with data, Roundtable:Debate it'),
   area('Statistics AnalysisTools Database FieldCalc Formula Currency CodeSandbox CodePreview CodingRules GitHub HypothesisLab CodeWorkspace SshHosts SandboxBackend',
@@ -41,7 +41,7 @@ export const AREAS: Array<[string[], Area]> = [
   area('Teams TeamDetail Roundtable ProjectDetail ProjectChats ProjectEdit AgentEdit Skills',
     ['Help me decide who should work on this and how', 'ask_specialist manage_document web_search'],
     'Teams:Teams, Roundtable:Round table, TaskCenter:Work in progress, Skills:Skills'),
-  area('AtlasHub ModelHub MyModels ModelTest ModelSettings RemoteServers DeviceInfo StorageSettings Appearance Backup AssistantAccess BackgroundSettings SelfCheck AgentActivity Tools ToolAudit DownloadManager AboutYou ModelCompare UsageDetails McpServers Hooks ConnectionsAutomation Channels Telegram LocalApi BackupServers SyncConflict AndroidAgentMode',
+  area('AtlasHub ModelHub MyModels ModelTest ModelSettings RemoteServers DeviceInfo StorageSettings Appearance Backup AssistantAccess BackgroundSettings SelfCheck AgentActivity Tools ToolAudit DownloadManager AboutYou ModelCompare UsageDetails McpServers Hooks ConnectionsAutomation Channels Telegram LocalApi BackupServers SyncConflict AndroidAgentMode ToolsLibrary ModelManager',
     ['Help me set this up and explain what it does', 'get_device_info get_current_datetime'],
     'Tools:Tools, ModelHub:Get models, DeviceInfo:What this device can run, SelfCheck:Check the app'),
 ];

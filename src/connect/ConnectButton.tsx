@@ -39,7 +39,8 @@ const Sheet: React.FC<{ area: Area; route: string; title: string; navigation: Na
   );
 };
 
-export const ConnectButton: React.FC<{ title?: string }> = ({ title = '' }) => {
+/** `color` is for headers with their own background, where the theme's accent would not show. */
+export const ConnectButton: React.FC<{ title?: string; color?: string }> = ({ title = '', color }) => {
   const navigation = useNearbyNavigation();
   const route = useNearbyRouteName();
   const { colors } = useTheme();
@@ -49,7 +50,7 @@ export const ConnectButton: React.FC<{ title?: string }> = ({ title = '' }) => {
   return (
     <>
       <TouchableOpacity onPress={() => setOpen(true)} testID="screen-connect" accessibilityRole="button" accessibilityLabel="Connect: ask the assistant or carry this elsewhere" style={styles.button}>
-        <Icon name="message-circle" size={20} color={colors.primary} />
+        <Icon name="message-circle" size={20} color={color ?? colors.primary} />
       </TouchableOpacity>
       {open && <Sheet area={area} route={route} title={title} navigation={navigation} onClose={() => setOpen(false)} />}
     </>

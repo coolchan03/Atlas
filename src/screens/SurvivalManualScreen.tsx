@@ -199,7 +199,7 @@ export const SurvivalManualScreen: React.FC = () => {
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setSize((s) => Math.max(13, s - 2))} style={uiStyles.headerAction}><Text style={uiStyles.whiteText}>A-</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSize((s) => Math.min(28, s + 2))} style={uiStyles.headerAction}><Text style={uiStyles.headerActionLarge}>A+</Text></TouchableOpacity>
-          <ConnectButton />
+          <ConnectButton title="Survival Manual" color={ON_COLOR} />
         </View>
         <ScrollView
           ref={scrollRef}
@@ -236,6 +236,7 @@ export const SurvivalManualScreen: React.FC = () => {
         <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={uiStyles.headerButton}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
         <Text style={uiStyles.listHeaderTitle}>Survival Manual</Text>
         <TouchableOpacity onPress={() => setNight(!night)} style={uiStyles.headerAction} accessibilityLabel="Red night mode"><Icon name="moon" size={20} color={ON_COLOR} /></TouchableOpacity>
+        <ConnectButton title="Survival Manual" color={ON_COLOR} />
       </View>
       <ScrollView contentContainerStyle={uiStyles.listContent} keyboardShouldPersistTaps="handled">
         <TextInput

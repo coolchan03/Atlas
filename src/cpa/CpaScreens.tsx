@@ -115,8 +115,16 @@ const TopicRow: React.FC<{ topic: CpaTopic; ticked: boolean; label: string; onTi
 /** One exam: add its documents and question banks, practice, and work down the checklist. */
 export const CpaExamScreen: React.FC = () => {
   const { colors } = useTheme();
+  const code = (useRoute<any>().params as { code?: ExamCode } | undefined)?.code;
+  if (code) return <CpaExam code={code} />;
+  return (
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}><ScreenHeader title="CPA exam" /><Text style={[styles.note, styles.body, { color: colors.textSecondary }]} testID="cpa-exam-none">Choose an exam from CPA exam prep.</Text></SafeAreaView>
+  );
+};
+
+const CpaExam: React.FC<{ code: ExamCode }> = ({ code }) => {
+  const { colors } = useTheme();
   const navigation = useNavigation<any>();
-  const { code } = useRoute<any>().params as { code: ExamCode };
   const info = examInfo(code);
   const status = useExamStatus(code);
   const toggle = useCpa((s) => s.toggleCovered);
