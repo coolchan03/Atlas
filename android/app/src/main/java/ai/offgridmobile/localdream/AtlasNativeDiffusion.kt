@@ -294,6 +294,15 @@ internal class AtlasNativeDiffusion(private val context: Context) {
         // friendly on a phone; expose it in Atlas settings for native checkpoints.
         val threads = (if (params.hasKey("threads")) params.getInt("threads") else 4).coerceIn(1, 8)
         cmd.addAll(listOf("--threads", threads.toString(), "--log-level", "verbose"))
+        // Repaint: start from a picture and change only the white part of the mask.
+        if (params.hasKey("initImage") && !params.isNull("initImage")) {
+            val strength = (if (params.hasKey("strength")) params.getDouble("strength") else 0.75).coerceIn(0.05, 1.0)
+            cmd.addAll(listOf("--init-img", AtlasImageFiles.appPicture(context, params.getString("initImage")!!).absolutePath,
+                "--strength", strength.toString()))
+            if (params.hasKey("maskImage") && !params.isNull("maskImage")) {
+                cmd.addAll(listOf("--mask", AtlasImageFiles.appPicture(context, params.getString("maskImage")!!).absolutePath))
+            }
+        }
         // On Vulkan, auto-fit manages residency: do NOT force
         // --offload-to-cpu, which would disable auto-fit and over-stage weights.
         AtlasNativeImageConfig.addArguments(cmd, runtimeConfig, family)

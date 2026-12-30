@@ -28,6 +28,12 @@ assert.equal(flux[0], '--diffusion-model');
 assert.equal(flux[flux.indexOf('--cfg-scale') + 1], '1');
 assert.ok(!flux.includes('-n'), 'FLUX takes no negative prompt');
 assert.throws(() => sd.buildArgs({ ...base, family: 'flux', variant: 'base', params: {}, gpu: false, runtime: { schedule: 'ays' } }), /ays/);
+// Repaint: the starting picture, how far to move from it, and the mask; a new picture has none of them.
+const repaint = sd.buildArgs({ ...base, family: 'sd15', variant: 'base', params: { strength: 3 }, gpu: false, initImage: '/pic.png', maskImage: '/mask.png' });
+assert.equal(repaint[repaint.indexOf('--init-img') + 1], '/pic.png');
+assert.equal(repaint[repaint.indexOf('--mask') + 1], '/mask.png');
+assert.equal(repaint[repaint.indexOf('--strength') + 1], '1', 'strength is clamped to 1');
+assert.ok(!cpu.includes('--init-img') && !cpu.includes('--mask') && !cpu.includes('--strength'));
 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-sd-'));
@@ -74,6 +80,8 @@ assert.throws(() => sd.buildArgs({ ...base, family: 'flux', variant: 'base', par
   setTimeout(() => sd.cancel(), 500);
   await assert.rejects(running, /cancel/i);
   assert.equal(fs.readdirSync(path.join(dir, 'out')).length, 2, 'a cancelled run leaves no picture');
+  // a repaint whose picture is gone says so instead of making an unrelated picture
+  await assert.rejects(sd.generate({ modelDir: model, outputDir: path.join(dir, 'out'), params: { prompt: 'x', initImage: '/atlas/cache/gone.png' } }), /picture to repaint is missing/);
   // missing components
   fs.writeFileSync(path.join(model, 'atlas-image.json'), JSON.stringify({ family: 'flux', variant: 'base', primary: 'model.safetensors', support: [] }));
   await assert.rejects(sd.generate({ modelDir: model, outputDir: path.join(dir, 'out'), params: { prompt: 'x' } }), /missing required components: vae, clip_l, t5xxl/);

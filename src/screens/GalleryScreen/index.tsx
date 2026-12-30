@@ -212,6 +212,10 @@ export const GalleryScreen: React.FC = () => {
         onDelete={handleDelete}
         starred={!!selectedImage && favorites.includes(selectedImage.id)}
         onStar={(image) => useGalleryPrefs.getState().toggleFavorite(image.id)}
+        onEdit={(image) => {
+          closeViewer();
+          (navigation as unknown as { navigate: (route: string, params: object) => void }).navigate('PhotoEditor', { imagePath: image.imagePath });
+        }}
         onUsePrompt={(image) => {
           closeViewer();
           (navigation as unknown as { navigate: (route: string, params: object) => void }).navigate('Chat', { starter: `Draw ${image.prompt}` });

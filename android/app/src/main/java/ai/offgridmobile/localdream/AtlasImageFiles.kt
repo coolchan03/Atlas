@@ -14,6 +14,14 @@ import java.util.UUID
 /** Streamed, non-converting import for SDXL, SD1.x and FLUX image weights. */
 internal object AtlasImageFiles {
     private val kinds = setOf("lora", "vae", "clip_l", "t5xxl", "llm", "upscaler", "config")
+    /** A picture the app itself wrote, such as one to repaint. Anything outside the app's own folders is refused. */
+    fun appPicture(ctx: Context, path: String): File {
+        val file = File(path.removePrefix("file://")).canonicalFile
+        val own = listOfNotNull(ctx.filesDir, ctx.cacheDir).map { it.canonicalPath + File.separator }
+        if (own.none { file.path.startsWith(it) } || !file.isFile) throw IOException("The picture to repaint is missing. Open it again.")
+        return file
+    }
+
     fun inspect(ctx: Context, uriText: String, fileName: String): JSONObject {
         val lower = fileName.lowercase()
         val result = JSONObject().put("kind", "unknown").put("family", "unknown")

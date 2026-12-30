@@ -119,6 +119,7 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'GameSheets', title: 'Game sheets and dice', description: 'Tabletop character sheets and dice rolls. Hidden from the main list by default; the Game Master uses sheets in chat, and you can show this tool under Hidden tools', icon: 'box', category: 'media' },
   { route: 'MusicStudio', title: 'Music Studio', description: 'Pick a style and a small band plays an original tune', icon: 'music', category: 'media' },
   { route: 'PhotoStudio', title: 'Photo studio', description: 'A narrator for any photo, a time machine, and sketch to picture', icon: 'camera', category: 'media' },
+  { route: 'PhotoEditor', title: 'Photo editor', description: 'Change one part of a picture, remove things, crop and adjust', icon: 'edit-3', category: 'media' },
   { route: 'Gallery', title: 'Image gallery', description: 'Pictures you made', icon: 'image', category: 'media' },
   { route: 'Radio', title: 'AI radio', description: 'Endless songs with poems read over them', icon: 'radio', category: 'media' },
 ];

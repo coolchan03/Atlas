@@ -68,7 +68,7 @@ export const ATLAS_LIBRARY_ROUTE = 'OfflineLibrary';
 
 /** Were on the old Atlas hub, but are general tools: they now live in the Tools launcher (and stay optional Home tiles). */
 export const MOVED_TO_TOOLS = [
-  'AskDocument', 'LongRun', 'Trip', 'Journal', 'TimeCapsule', 'Formula', 'AskNotes', 'PhotoStudio', 'Roundtable', 'Teams',
+  'AskDocument', 'LongRun', 'Trip', 'Journal', 'TimeCapsule', 'Formula', 'AskNotes', 'PhotoStudio', 'PhotoEditor', 'Roundtable', 'Teams',
   'TeachBack', 'Radio',
 ] as const;
 

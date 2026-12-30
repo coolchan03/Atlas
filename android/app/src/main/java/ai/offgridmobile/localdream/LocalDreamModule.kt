@@ -909,7 +909,17 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
         put("show_diffusion_process", true)
         put("use_opencl", if (params.hasKey("useOpenCL")) params.getBoolean("useOpenCL") else true)
         put("show_diffusion_stride", if (params.hasKey("previewInterval")) params.getInt("previewInterval") else 2)
+        // Repaint: the server takes the picture and the mask as encoded files, white meaning "change this".
+        if (params.hasKey("initImage") && !params.isNull("initImage")) {
+            put("image", encodedPicture(params.getString("initImage")!!))
+            if (params.hasKey("maskImage") && !params.isNull("maskImage")) put("mask", encodedPicture(params.getString("maskImage")!!))
+            put("denoise_strength", if (params.hasKey("strength")) params.getDouble("strength") else 0.75)
+        }
     }
+
+    private fun encodedPicture(path: String): String = Base64.encodeToString(
+        AtlasImageFiles.appPicture(reactApplicationContext, path).readBytes(), Base64.NO_WRAP,
+    )
 
     private fun openGenerationConnection(): HttpURLConnection {
         val url = URL("http://127.0.0.1:$SERVER_PORT/generate")

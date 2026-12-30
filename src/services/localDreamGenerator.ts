@@ -21,6 +21,8 @@ type PreviewCallback = (preview: { previewPath: string; step: number; totalSteps
 type NativeImageParams = ImageGenerationParams & {
   previewInterval?: number; skipLoRA?: boolean; skipUpscaler?: boolean;
   threads?: number;
+  /** Repaint: the picture to start from, the mask (white is repainted) and how far to move from the original (0 to 1). */
+  initImage?: string; maskImage?: string; strength?: number;
 };
 export type NativeImageRuntimeStatus = {
   running: boolean;
@@ -202,6 +204,7 @@ class LocalDreamGeneratorService {
       skipLoRA: params.skipLoRA ?? false,
       skipUpscaler: params.skipUpscaler ?? false,
       threads: params.threads ?? this.loadedThreads ?? 4,
+      ...(params.initImage ? { initImage: params.initImage, maskImage: params.maskImage, strength: params.strength ?? 0.75 } : {}),
     };
     logger.log(`[WIRE-IMAGE-PARAMS] ${JSON.stringify({ requested: { steps: params.steps, guidanceScale: params.guidanceScale, width: params.width, height: params.height }, native: { ...np, prompt: undefined } })}`); // [WIRE] settings→native image params
     return np;

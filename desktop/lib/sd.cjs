@@ -204,6 +204,9 @@ function buildArgs(o) {
   if (family === 'chroma') a.push('--model-args', 'chroma_use_dit_mask=false');
   a.push('--preview', 'proj', '--preview-interval', String(clamp(params.previewInterval ?? 2, 1, 10)), '--preview-path', previewPattern);
   if (params.negativePrompt && family !== 'flux') a.push('-n', params.negativePrompt);
+  // Repaint: start from a picture and change only the white part of the mask.
+  if (o.initImage) a.push('--init-img', o.initImage, '--strength', String(clamp(params.strength ?? 0.75, 0.05, 1)));
+  if (o.initImage && o.maskImage) a.push('--mask', o.maskImage);
   return a;
 }
 
@@ -299,10 +302,17 @@ async function generate(req) {
   const seed = Math.trunc(params.seed ?? 42);
   let promptText = prompt;
   for (const l of loras) promptText += `<lora:${l.name}:${l.strength}>`;
+  const picture = (v) => {
+    if (!v) return null;
+    const file = path.resolve(real(v));
+    if (!fs.existsSync(file)) throw new Error('The picture to repaint is missing. Open it again.');
+    return file;
+  };
+  const initImage = picture(params.initImage), maskImage = picture(params.maskImage);
   const args = buildArgs({
     family, variant: manifest.variant || 'base', primary, attachments, loras, loraDir: path.join(supportRoot, 'lora'),
     params: { ...params, steps, seed }, prompt: promptText, output, previewPattern: path.join(previewDir, 'step_%04d.png'),
-    runtime, gpu: wantGpu, device, f16: wantGpu && needsF16Override(primary),
+    runtime, gpu: wantGpu, device, f16: wantGpu && needsF16Override(primary), initImage, maskImage,
   });
 
   const startedAt = Date.now();
