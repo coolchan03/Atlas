@@ -44,6 +44,7 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 | **Moving in** | Bring skills, commands, agents and MCP server lists from Claude, Codex, OpenClaw, Cursor or VS Code. |
 | **Photo editor** | Select part of a picture and only that part changes: adjustments, fill from surroundings, or a repaint with an image model on Android and Windows. |
 | **Connected** | Screens, tools and skills start a chat, and answers can be sent on to reminders, study cards, documents and more. |
+| **Charts** | 17 chart, table and timeline forms in chat. Switch forms, read the numbers, copy them or save them as CSV. |
 
 The full list is in the [release notes](docs/ATLAS_RELEASE_0.0.105.md). Earlier: [everything new in 0.610](docs/history/WHATS_NEW_0.610.md) and the [0.610 notes](docs/ATLAS_HARDENING_0.610.md).
 
