@@ -3,7 +3,7 @@
 One row per routable screen (stack and registered routes). Every cell starts as "not tested". Fill a row in only after the route was checked on a real device: absence of a bug report is never a pass. A row can also be filled automatically only when the visual evidence manifest has a passing receipt for every required platform, viewport and theme.
 Regenerate with `node scripts/route-matrix.cjs`; rows you filled in are kept.
 
-Visual evidence: 0 of 166 routes are complete for commit 57e030de2b04; 0 receipts recorded in `docs/release-evidence/visual-evidence.json`. Validate with `node scripts/visual-evidence.cjs --strict`. Web screenshots are web regression evidence only and never prove installed Android or Windows.
+Visual evidence: 0 of 167 routes are complete for commit 0faac7e93330; 0 receipts recorded in `docs/release-evidence/visual-evidence.json`. Validate with `node scripts/visual-evidence.cjs --strict`. Web screenshots are web regression evidence only and never prove installed Android or Windows.
 
 | route | reachable | controls checked | empty | error | compact portrait | compact landscape | tablet portrait | tablet landscape | TalkBack | light/dark | comments | commit | reviewer |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -108,6 +108,7 @@ Visual evidence: 0 of 166 routes are complete for commit 57e030de2b04; 0 receipt
 | Pedometer | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |
 | People | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |
 | PhoneDocuments | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |
+| PhotoEditor | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |
 | PhotoStudio | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |
 | Phrases | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |
 | Pins | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |

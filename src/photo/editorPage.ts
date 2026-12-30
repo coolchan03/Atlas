@@ -41,7 +41,7 @@ function draw() {
   view.width = Math.max(1, Math.round(work.width * scale)); view.height = Math.max(1, Math.round(work.height * scale));
   vx.drawImage(work, 0, 0, view.width, view.height);
   vx.globalAlpha = 0.45; vx.drawImage(mask, 0, 0, view.width, view.height); vx.globalAlpha = 1;
-  if (drag && drag.box) { vx.strokeStyle = '#34D399'; vx.lineWidth = 2; vx.strokeRect(drag.box.x * scale, drag.box.y * scale, drag.box.w * scale, drag.box.h * scale); }
+  if (drag && drag.box) { vx.strokeStyle = ACCENT; vx.lineWidth = 2; vx.strokeRect(drag.box.x * scale, drag.box.y * scale, drag.box.w * scale, drag.box.h * scale); }
 }
 function report() { post({ type: 'state', selected: !!bounds(), canUndo: past.length > 0, canRedo: future.length > 0, width: work.width, height: work.height }); }
 const snapshot = () => ({ w: work.width, h: work.height, data: ctx(work).getImageData(0, 0, work.width, work.height) });
@@ -124,7 +124,7 @@ function flip() { const c = make(work.width, work.height); const x = ctx(c); x.t
 function text(words) {
   keep();
   const b = bounds(), x = ctx(work), px = Math.max(16, Math.round(work.width / 14));
-  x.font = px + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = Math.max(2, px / 10); x.strokeStyle = '#000'; x.fillStyle = '#fff';
+  x.font = px + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = Math.max(2, px / 10); x.strokeStyle = 'black'; x.fillStyle = 'white';
   const cx = b ? b.x + b.w / 2 : work.width / 2, cy = b ? b.y + b.h / 2 : work.height - px;
   x.strokeText(words, cx, cy, work.width); x.fillText(words, cx, cy, work.width);
   mask = make(work.width, work.height); done();
@@ -139,8 +139,8 @@ function repaint(SIDE) {
   const y = Math.round(Math.min(Math.max(b.y + b.h / 2 - h / 2, 0), work.height - h));
   repaintBox = { x, y, w, h };
   const part = make(SIDE, SIDE); ctx(part).drawImage(work, x, y, w, h, 0, 0, SIDE, SIDE);
-  const m = make(SIDE, SIDE), mx = ctx(m); mx.fillStyle = '#000'; mx.fillRect(0, 0, SIDE, SIDE);
-  const white = make(w, h), wx = ctx(white); wx.drawImage(mask, x, y, w, h, 0, 0, w, h); wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#fff'; wx.fillRect(0, 0, w, h);
+  const m = make(SIDE, SIDE), mx = ctx(m); mx.fillStyle = 'black'; mx.fillRect(0, 0, SIDE, SIDE);
+  const white = make(w, h), wx = ctx(white); wx.drawImage(mask, x, y, w, h, 0, 0, w, h); wx.globalCompositeOperation = 'source-in'; wx.fillStyle = 'white'; wx.fillRect(0, 0, w, h);
   mx.drawImage(white, 0, 0, SIDE, SIDE);
   post({ type: 'repaint', image: part.toDataURL('image/png'), mask: m.toDataURL('image/png') });
 }
@@ -168,7 +168,7 @@ function applyRepaint(dataUrl) {
 
 function at(e) { const r = view.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale }; }
 function stroke(from, to) {
-  const x = ctx(mask); x.strokeStyle = x.fillStyle = '#34D399'; x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = size / scale;
+  const x = ctx(mask); x.strokeStyle = x.fillStyle = ACCENT; x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = size / scale;
   x.globalCompositeOperation = tool === 'erase' ? 'destination-out' : 'source-over';
   x.beginPath(); x.moveTo(from.x, from.y); x.lineTo(to.x + 0.01, to.y); x.stroke(); x.globalCompositeOperation = 'source-over';
 }
@@ -180,7 +180,7 @@ view.addEventListener('pointermove', (e) => {
   drag.last = p; draw();
 });
 view.addEventListener('pointerup', () => {
-  if (drag && drag.box) { const x = ctx(mask); x.fillStyle = '#34D399'; x.fillRect(drag.box.x, drag.box.y, drag.box.w, drag.box.h); }
+  if (drag && drag.box) { const x = ctx(mask); x.fillStyle = ACCENT; x.fillRect(drag.box.x, drag.box.y, drag.box.w, drag.box.h); }
   drag = null; done();
 });
 
@@ -197,9 +197,9 @@ window.photo = {
   },
   tool(name) { tool = name; },
   brush(px) { size = px; },
-  selectAll() { const x = ctx(mask); x.fillStyle = '#34D399'; x.fillRect(0, 0, mask.width, mask.height); done(); },
+  selectAll() { const x = ctx(mask); x.fillStyle = ACCENT; x.fillRect(0, 0, mask.width, mask.height); done(); },
   clear() { mask = make(work.width, work.height); done(); },
-  invert() { const c = make(work.width, work.height), x = ctx(c); x.fillStyle = '#34D399'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-out'; x.drawImage(mask, 0, 0); x.globalCompositeOperation = 'source-over'; mask = c; done(); },
+  invert() { const c = make(work.width, work.height), x = ctx(c); x.fillStyle = ACCENT; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-out'; x.drawImage(mask, 0, 0); x.globalCompositeOperation = 'source-over'; mask = c; done(); },
   adjust, remove, crop, rotate, flip, text, repaint, applyRepaint,
   undo() { if (!past.length) return; future.push(snapshot()); restore(past.pop()); done(); },
   redo() { if (!future.length) return; past.push(snapshot()); restore(future.pop()); done(); },
@@ -209,10 +209,10 @@ window.addEventListener('resize', draw);
 post({ type: 'ready' });
 `;
 
-export function editorPage(background: string): string {
+export function editorPage(background: string, accent: string): string {
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>html,body{margin:0;height:100%;overflow:hidden;background:${background}}body{display:flex;align-items:center;justify-content:center}canvas{touch-action:none}</style>
-</head><body><canvas id="view"></canvas><script>const MAX = ${EDITOR_MAX_SIDE};${SCRIPT}</script></body></html>`;
+</head><body><canvas id="view"></canvas><script>const MAX = ${EDITOR_MAX_SIDE};const ACCENT = ${JSON.stringify(accent)};${SCRIPT}</script></body></html>`;
 }

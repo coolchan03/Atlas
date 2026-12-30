@@ -52,7 +52,7 @@ export const PhotoEditorScreen: React.FC = () => {
   const [message, setMessage] = useState('');
   const [note, setNote] = useState('');
 
-  const html = useMemo(() => editorPage(colors.surface), [colors.surface]);
+  const html = useMemo(() => editorPage(colors.surface, colors.primary), [colors.surface, colors.primary]);
   const run = useCallback((call: string) => { web.current?.injectJavaScript(`window.photo.${call}; true;`); }, []);
 
   useEffect(() => { repaintSupport().then(setSupport).catch(logIgnored('repaintSupport')); }, [activeImageModelId]);
