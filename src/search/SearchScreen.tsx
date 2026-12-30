@@ -94,7 +94,7 @@ export const SearchScreen: React.FC = () => {
         )}
         {kinds.map((k) => (
           <View key={k}>
-            <Text style={[styles.heading, { color: colors.textMuted }]}>{HEADINGS[k]}</Text>
+            <Text style={[styles.heading, { color: colors.textMuted }]} testID={`search-heading-${k}`}>{HEADINGS[k]} ({hits.filter((h) => h.kind === k).length})</Text>
             {hits.filter((h) => h.kind === k).map((h) => (
               <View key={`${h.kind}-${h.id}`} style={styles.resultRow}>
                 <TouchableOpacity style={[styles.row, styles.rowText]} onPress={() => open(h)} testID={`search-hit-${h.kind}-${h.id}`} accessibilityRole="button">

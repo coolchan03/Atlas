@@ -121,3 +121,25 @@ it('runs the code sandbox on Ctrl+Enter and not on a plain Enter', async () => {
   fireEvent(box, 'keyPress', { nativeEvent: { key: 'Enter', ctrlKey: true } });
   expect(await ui.findByText('Running…')).toBeTruthy();
 });
+
+it('says how many results are under each search heading', () => {
+  const { SearchScreen } = require('../../src/search/SearchScreen');
+  const ui = mount(SearchScreen);
+  fireEvent.changeText(ui.getByTestId('search-input'), 'calculator');
+  expect(ui.getAllByTestId(/^search-heading-/)[0]).toHaveTextContent(/\(\d+\)$/);
+});
+
+it('makes a browser ask before closing the tab while a download is running', () => {
+  const handlers: Array<(e: any) => void> = [];
+  const page = (globalThis as any).window;
+  const before = page.addEventListener;
+  page.addEventListener = (name: string, fn: (e: any) => void) => { if (name === 'beforeunload') handlers.push(fn); };
+  const { setBusy } = require('../../web/src/host/busy');
+  page.addEventListener = before;
+  const close = () => { const e = { preventDefault: jest.fn() }; handlers.forEach((h) => h(e)); return e.preventDefault.mock.calls.length; };
+  expect(close()).toBe(0);
+  setBusy('download', true);
+  expect(close()).toBe(1);
+  setBusy('download', false);
+  expect(close()).toBe(0);
+});

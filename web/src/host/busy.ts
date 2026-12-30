@@ -1,5 +1,5 @@
 // Tells the Windows app when work is in flight, so closing the window hides Atlas to the tray instead of stopping a download,
-// and shows download progress on the taskbar button. In a browser this does nothing (the tab keeps its own lifetime).
+// and shows download progress on the taskbar button. A browser has no tray, so there it asks before the tab closes mid-work.
 const sources = new Map<string, boolean>();
 let lastBusy = false;
 
@@ -19,3 +19,9 @@ export function setBusy(source: string, on: boolean) {
 export function setTaskbarProgress(fraction: number | null) {
   void host()?.setProgress?.(fraction == null ? -1 : Math.max(0, Math.min(1, fraction)));
 }
+
+(globalThis as any).window?.addEventListener?.('beforeunload', (e: { preventDefault: () => void; returnValue?: string }) => {
+  if (!sources.size || host()) return;
+  e.preventDefault();
+  e.returnValue = '';
+});

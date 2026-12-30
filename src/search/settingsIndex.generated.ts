@@ -176,7 +176,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Sound and playback", route: "MusicStudio" },
   { label: "Use song recognition", route: "MusicStudio" },
   { label: "Save new downloads to the SD card", route: "MyModels" },
-  { label: "Storage", route: "MyModels" },
+  { label: "Save new library, maps and voice downloads to the SD card", route: "MyModels" },
   { label: "Add numbers from other channels this week (optional)", route: "MyPractice" },
   { label: "Bank statements", route: "MyPractice" },
   { label: "Billable time", route: "MyPractice" },
