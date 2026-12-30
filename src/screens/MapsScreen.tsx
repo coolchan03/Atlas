@@ -498,7 +498,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
             ))}
             <View style={uiStyles.choiceRow}>
               <Text style={[{ color: colors.text }, uiStyles.flexOne]}>Miles and feet (off = km and meters)</Text>
-              <Switch accessibilityLabel="Miles and feet" value={imperial} onValueChange={setImperial} />
+              <Switch accessibilityLabel="Miles and feet (off = km and meters)" value={imperial} onValueChange={setImperial} />
             </View>
             <Text style={[{ color: colors.textMuted }, uiStyles.emptyText]}>Maps are OpenStreetMap data (© OpenStreetMap contributors) from the Mapsforge project, drawn on your phone. Roads, trails, rivers, towns and buildings - no satellite photos.</Text>
           </ScrollView>

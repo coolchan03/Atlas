@@ -229,7 +229,7 @@ export function NearbySyncSettings() {
             Encrypted, optional, no Internet, no password. Syncs chats, agents, projects, files, settings, learning, maps, notes and recordings. Credential sharing is separate and off by default.
           </Text>
         </View>
-        <Switch accessibilityLabel="Nearby sync" testID="nearby-sync-toggle" disabled={working} value={status.enabled} onValueChange={onEnable} />
+        <Switch accessibilityLabel="Offline device sync" testID="nearby-sync-toggle" disabled={working} value={status.enabled} onValueChange={onEnable} />
       </View>
       {status.enabled && <>
         <Text style={[styles.note, { color: colors.textSecondary }]}>

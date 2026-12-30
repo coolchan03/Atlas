@@ -89,7 +89,7 @@ export const SecuritySettingsScreen: React.FC = () => {
               <Text style={styles.settingLabel}>Passphrase Lock</Text>
               <Text style={styles.settingHint}>Require passphrase to open app</Text>
             </View>
-            <Switch accessibilityLabel="Passphrase lock"
+            <Switch accessibilityLabel="Passphrase Lock"
               value={authEnabled}
               onValueChange={handleTogglePassphrase}
               trackColor={{ false: colors.surfaceLight, true: `${colors.primary  }80` }}

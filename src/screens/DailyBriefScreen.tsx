@@ -309,7 +309,7 @@ export const DailyBriefScreen: React.FC = () => {
           {voices >= 2 && (
             <View style={styles.switchRow}>
               <Text style={styles.switchLabel}>An expert for each topic (the anchor hands over to them)</Text>
-              <Switch accessibilityLabel="An expert for each topic" value={prefs.experts} onValueChange={(v) => prefs.set({ experts: v })} testID="brief-experts" />
+              <Switch accessibilityLabel="An expert for each topic (the anchor hands over to them)" value={prefs.experts} onValueChange={(v) => prefs.set({ experts: v })} testID="brief-experts" />
             </View>
           )}
           <View style={styles.switchRow}>
@@ -338,7 +338,7 @@ export const DailyBriefScreen: React.FC = () => {
           </View>
           <View style={styles.switchRow}>
             <Text style={styles.switchLabel}>Fun facts (offline library or online Wikipedia)</Text>
-            <Switch accessibilityLabel="Fun facts" value={prefs.funFacts} onValueChange={(v) => prefs.set({ funFacts: v })} />
+            <Switch accessibilityLabel="Fun facts (offline library or online Wikipedia)" value={prefs.funFacts} onValueChange={(v) => prefs.set({ funFacts: v })} />
           </View>
           {prefs.funFacts && prefs.interests.length > 0 && (
             <TouchableOpacity testID="brief-fact-preview" accessibilityLabel="Preview a fun fact" disabled={previewing} onPress={async () => {

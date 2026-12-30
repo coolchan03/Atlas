@@ -39,7 +39,7 @@ export function OffGridCard() {
       </View>
       <View style={uiStyles.nightRow}>
         <Text style={[uiStyles.nightLabel, { color: on ? COLOR_E89A9A : colors.textSecondary }, uiStyles.nightText]}>Red night screens (protects night vision, saves battery)</Text>
-        <Switch accessibilityLabel="Red night screens" value={night} onValueChange={setNight} />
+        <Switch accessibilityLabel="Red night screens (protects night vision, saves battery)" value={night} onValueChange={setNight} />
       </View>
     </View>
   );

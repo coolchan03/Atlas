@@ -123,7 +123,8 @@ function labelsIn(text) {
   lines.forEach((line, i) => {
     if (!/<Switch\b/.test(line)) return;
     const own = lines.slice(i, i + 12).join(' ').match(/accessibilityLabel=["']([^"']+)["']/);
-    if (own && usable(clean(own[1]))) { labels.push(clean(own[1])); return; }
+    // The switch's own spoken name, and also the heading over the row, so search finds either.
+    if (own && usable(clean(own[1]))) labels.push(clean(own[1]));
     const before = lines.slice(Math.max(0, i - 8), i).join('\n');
     const texts = [...before.matchAll(/<Text\b[^>]*>([^<{}]+)<\/Text>/g)].map((t) => clean(t[1])).filter(usable);
     // The label is the first plain text in the row; a hint under it comes after.

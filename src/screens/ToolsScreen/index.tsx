@@ -338,7 +338,7 @@ export const ToolsScreen: React.FC = () => {
               <Text style={styles.toolName}>Everything above</Text>
               <KeyNotes requirements={blockedGroupKeys} colors={colors} styles={styles} testID="tool-all-key" />
             </View>
-            <Switch accessibilityLabel="Use all the tools above" testID="tool-group-all-switch" value={readyGroupTools.length > 0 && groupIsOn(readyGroupTools, enabledTools)} disabled={readyGroupTools.length === 0} onValueChange={(v) => toggleGroup(allGroupTools, v)}
+            <Switch accessibilityLabel="Everything above" testID="tool-group-all-switch" value={readyGroupTools.length > 0 && groupIsOn(readyGroupTools, enabledTools)} disabled={readyGroupTools.length === 0} onValueChange={(v) => toggleGroup(allGroupTools, v)}
               trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={groupIsOn(readyGroupTools, enabledTools) ? colors.primary : colors.textMuted} />
           </View>
         </View>
