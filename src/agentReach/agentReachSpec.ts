@@ -7,7 +7,7 @@ export const AGENT_REACH_TOOL_SPECS: ToolDefinition[] = [
     id: 'agent_reach',
     name: 'agent_reach',
     displayName: 'Agent Reach',
-    description: 'Search and read public pages with Agent Reach. Channels that work here on every build: web, github, youtube, v2ex, bilibili. Sign-in channels need the Agent-Reach CLI in the Windows app: reddit, xiaohongshu, xueqiu, boss, xiaoyuzhou, linkedin, twitter, facebook, instagram (last three experimental). Use action=search with a query, or action=read with a url to read a page (YouTube returns captions). Cite the link of every result you use. Never log in, post or change anything on these sites.',
+    description: 'Search and read public pages with Agent Reach. Channels that work here on every build: web, github, youtube, v2ex, bilibili. Sign-in channels use the Agent-Reach CLI in the Windows app; on a phone, reddit, linkedin, twitter, facebook and instagram are read in the in-app browser with the person’s own sign-in: reddit, xiaohongshu, xueqiu, boss, xiaoyuzhou, linkedin, twitter, facebook, instagram (last three experimental). Use action=search with a query, or action=read with a url to read a page (YouTube returns captions). Cite the link of every result you use. Never log in, post or change anything on these sites.',
     icon: 'search',
     requiresNetwork: true,
     parameters: {

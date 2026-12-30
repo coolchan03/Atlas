@@ -29,6 +29,8 @@ export interface WorkItem {
   /** The agent or role the work belongs to, in plain words. */
   owner?: string;
   ownerAgentId?: string;
+  /** Set for a chat turn's job: the chat it belongs to, so the item can open that chat. */
+  chatId?: string;
   detail?: string;
   updatedAt: number;
   /** Checkpoint version, step or saved point, in plain words. */

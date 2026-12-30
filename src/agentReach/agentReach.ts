@@ -11,6 +11,7 @@ import { loadGitHubToken } from '../services/github/githubToken';
 import { fetchPublicUrl, forceHttps, isBlockedUrl } from '../services/tools/urlSafety';
 import { readResponseTextCapped } from '../utils/boundedHtml';
 import { callDesktop, desktopExtrasAvailable } from '../windowsHost/host';
+import { currentTarget, operationAvailable } from '../platform/featureSupport';
 import { AGENT_REACH_CHANNELS, channelInfo, type AgentReachChannel, type AgentReachChannelInfo } from './channels';
 
 const MAX_QUERY_CHARS = 500;
@@ -252,8 +253,32 @@ function cliResultText(data: any, label: string, limit: number): string {
   return `No ${label} results.`;
 }
 
+/** Each site's own search page, for reading in the in-app browser with the person's own sign-in. */
+const BROWSER_SEARCH: Partial<Record<AgentReachChannel, (q: string) => string>> = {
+  twitter: (q) => `https://x.com/search?q=${q}`,
+  facebook: (q) => `https://www.facebook.com/search/top?q=${q}`,
+  instagram: (q) => `https://www.instagram.com/explore/search/keyword/?q=${q}`,
+  reddit: (q) => `https://www.reddit.com/search/?q=${q}`,
+  linkedin: (q) => `https://www.linkedin.com/search/results/all/?keywords=${q}`,
+};
+
+/**
+ * Without the Windows CLI, phones can still read these sites in the in-app browser, as the person. Null when there is no
+ * browser to drive (the web app) or the site has no search page listed.
+ */
+function browserRoute(info: AgentReachChannelInfo, req: { action: 'search' | 'read'; query: string; url: string }): string | null {
+  const search = BROWSER_SEARCH[info.id];
+  if (!search || !operationAvailable('browser-webview', currentTarget())) return null;
+  const target = req.action === 'read' ? req.url : search(encodeURIComponent(req.query));
+  return `${info.label} has no open search, so nothing was read yet. Next, call browse_open with url ${target}, then browse_read. `
+    + 'If it shows a sign-in page, ask the person to sign in themselves in the browser, then continue; never type their password. '
+    + 'Read only what they asked about. Tell them the site may limit accounts that are browsed by software.';
+}
+
 async function runCliChannel(info: AgentReachChannelInfo, req: { action: 'search' | 'read'; query: string; url: string; limit: number }): Promise<string> {
   if (!desktopExtrasAvailable()) {
+    const route = browserRoute(info, req);
+    if (route) return route;
     throw new Error(`${info.label} needs the Agent-Reach CLI on a Windows PC. The agent_reach tool works here for web, github, youtube, v2ex and bilibili. Use web_search for ${info.label}, or connect Agent Reach Cloud at https://agent-reach.ai/mcp/ on a phone.`);
   }
   const res = await callDesktop<any>('agentReach:run', { channel: info.id, action: req.action, query: req.query, url: req.url });

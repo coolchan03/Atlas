@@ -133,8 +133,8 @@ describe('Agent Reach GitHub channel', () => {
 
 describe('Agent Reach CLI channels', () => {
   it('explains the Windows requirement off the Windows app', async () => {
-    await expect(runAgentReachTool({ channel: 'reddit', query: 'news' })).rejects.toThrow(/Windows PC/);
-    await expect(runAgentReachTool({ channel: 'reddit', query: 'news' })).rejects.toThrow(/agent-reach\.ai\/mcp\//);
+    await expect(runAgentReachTool({ channel: 'xueqiu', query: 'news' })).rejects.toThrow(/Windows PC/);
+    await expect(runAgentReachTool({ channel: 'xueqiu', query: 'news' })).rejects.toThrow(/agent-reach\.ai\/mcp\//);
   });
 
   it('runs a sign-in channel through the Windows helper and formats its items', async () => {

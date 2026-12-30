@@ -12,7 +12,7 @@ import { Button } from '../components/Button';
 import { useBusinessProfile } from '../business/businessProfile';
 import type { BusinessProfile } from '../business/businessProfile';
 import {
-  LEAD_QUEUE_STATUSES, draftOutreachInVoice, isIsoDay, queueStatusLabel, weeklyPipelineReview,
+  CONTACT_STAGES, LEAD_QUEUE_STATUSES, draftOutreachInVoice, isIsoDay, queueStatusLabel, weeklyPipelineReview,
   type LeadQueueStatus, type WeeklyMetrics,
 } from '../business/leadPipeline';
 import { useLeads, type LeadQueuePatch, type StoredLead } from '../leads/leadStore';
@@ -22,8 +22,10 @@ import { useOutreach } from '../outreach/outreachStore';
 import type { Prospect } from '../outreach/outreach';
 
 const EMPTY_LEADS: StoredLead[] = [];
+import { csvEscapeCell } from '../business/socialCalendarCsv';
+import { useBusinessDrafts } from './draftStore';
+
 const EMPTY_PROSPECTS: Prospect[] = [];
-const TOUCHED_STAGES: LeadQueueStatus[] = ['contacted', 'replied', 'meeting', 'signed'];
 
 const dayText = (at?: number): string => {
   if (!at || !Number.isFinite(at)) return 'date unknown';
@@ -36,6 +38,21 @@ interface LeadCardProps {
   projectId?: string;
   profile: BusinessProfile;
 }
+
+/** Snooze or finish a planned next step. */
+const FollowUp: React.FC<{ lead: StoredLead; projectId?: string; onMoved: (due: string, said: string) => void }> = ({ lead, projectId, onMoved }) => {
+  const styles = useThemedStyles(createStyles);
+  const updateLead = useLeads((s) => s.updateLead);
+  if (!lead.nextStep && !lead.nextStepDue) return null;
+  const snooze = () => { const next = dayText(Date.now() + 7 * 86_400_000); updateLead(lead.id, { nextStepDue: next }, projectId); onMoved(next, `Moved to ${next}.`); };
+  const done = () => { updateLead(lead.id, { nextStep: '', nextStepDue: '' }, projectId); onMoved('', 'Follow-up done.'); };
+  return (
+    <View style={styles.row}>
+      <Button title="Snooze a week" size="small" variant="ghost" onPress={snooze} testID={`biz-leads-snooze-${lead.id}`} />
+      <Button title="Done" size="small" variant="ghost" onPress={done} testID={`biz-leads-done-${lead.id}`} />
+    </View>
+  );
+};
 
 const LeadCard: React.FC<LeadCardProps> = ({ lead, projectId, profile }) => {
   const styles = useThemedStyles(createStyles);
@@ -50,7 +67,7 @@ const LeadCard: React.FC<LeadCardProps> = ({ lead, projectId, profile }) => {
 
   const setStage = (stage: LeadQueueStatus) => {
     const patch: LeadQueuePatch = { queueStatus: stage };
-    if (TOUCHED_STAGES.includes(stage)) patch.lastContactAt = Date.now();
+    if (CONTACT_STAGES.includes(stage)) patch.lastContactAt = Date.now();
     if (stage === 'signed') patch.status = 'saved';
     if (stage === 'not-a-fit') patch.status = 'dismissed';
     updateLead(lead.id, patch, projectId);
@@ -103,6 +120,7 @@ const LeadCard: React.FC<LeadCardProps> = ({ lead, projectId, profile }) => {
         <Text style={styles.name}>{lead.title}</Text>
       </TouchableOpacity>
       <Text style={styles.meta}>{`From ${leadSourceLabel(lead.source)}${lead.place ? ` · ${lead.place}` : ''} · found ${dayText(lead.foundAt)}`}</Text>
+      {Date.now() - lead.foundAt > 30 * 86_400_000 ? <Text style={styles.error}>Found over 30 days ago. Check the post is still open.</Text> : null}
       <Text style={styles.source} selectable testID={`biz-leads-source-${lead.id}`}>{lead.url}</Text>
       <View style={styles.badges}>
         <Text style={styles.badge}>{`${evidence} · ${confidence}`}</Text>
@@ -150,6 +168,7 @@ const LeadCard: React.FC<LeadCardProps> = ({ lead, projectId, profile }) => {
         />
       </View>
       <Button title="Save next step" size="small" variant="outline" onPress={saveNext} testID={`biz-leads-save-next-${lead.id}`} />
+      <FollowUp lead={lead} projectId={projectId} onMoved={(next, said) => { setDue(next); if (!next) setNextStep(''); setNote(said); }} />
       {error ? <Text style={styles.error} testID={`biz-leads-error-${lead.id}`}>{error}</Text> : null}
 
       <Text style={styles.label}>Outreach draft (brand voice, review only)</Text>
@@ -259,12 +278,42 @@ const QueueSearch: React.FC<{ projectId?: string }> = ({ projectId }) => {
   );
 };
 
+/** Stage filter, remembered for next time, and the shown leads as CSV. */
+const QueueFilter: React.FC<{ projectId?: string; leads: StoredLead[] }> = ({ projectId, leads }) => {
+  const styles = useThemedStyles(createStyles);
+  const key = projectId || 'device';
+  const stage = useBusinessDrafts((s) => s.leadStage[key]) ?? 'all';
+  const [copied, setCopied] = useState('');
+  const copy = () => {
+    const rows = leads.filter((l) => stage === 'all' || (l.queueStatus ?? 'new') === stage);
+    const head = ['title', 'source_url', 'found', 'fit', 'stage', 'next_step', 'due', 'owner'];
+    const body = rows.map((l) => [l.title, l.url, dayText(l.foundAt), l.fitConfidence === undefined ? '' : String(Math.round(l.fitConfidence * 100)), queueStatusLabel(l.queueStatus), l.nextStep, l.nextStepDue, l.owner]);
+    Clipboard.setString([head, ...body].map((row) => row.map(csvEscapeCell).join(',')).join('\r\n'));
+    setCopied(`${rows.length} ${rows.length === 1 ? 'lead' : 'leads'} copied as CSV.`);
+  };
+  if (!leads.length) return null;
+  return (
+    <View style={styles.box}>
+      <View style={styles.chips}>
+        {[{ id: 'all', label: 'All' }, ...LEAD_QUEUE_STATUSES].map((s) => (
+          <TouchableOpacity key={s.id} onPress={() => useBusinessDrafts.getState().setLeadStage(key, s.id)} accessibilityRole="button" accessibilityState={{ selected: stage === s.id }} style={[styles.chip, stage === s.id && styles.chipOn]} testID={`biz-leads-filter-${s.id}`}>
+            <Text style={stage === s.id ? styles.chipTextOn : styles.chipText}>{s.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <Button title="Copy these as CSV" size="small" variant="ghost" onPress={copy} testID="biz-leads-csv" />
+      {copied ? <Text style={styles.hint}>{copied}</Text> : null}
+    </View>
+  );
+};
+
 /** The Lead queue tab body. `projectId` scopes leads, clients, prospects and the Business Profile. */
 export const LeadQueueTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const styles = useThemedStyles(createStyles);
   const profile = useBusinessProfile(projectId ?? '');
   const leads = useLeads((s) => s.byProject[projectId || 'device']) ?? EMPTY_LEADS;
   const shown = useMemo(() => leads.filter((l) => l.status !== 'dismissed' || l.queueStatus === 'signed'), [leads]);
+  const stage = useBusinessDrafts((s) => s.leadStage[projectId || 'device']) ?? 'all';
   return (
     <View style={styles.box} testID="biz-leads">
       <Text style={styles.meta}>
@@ -273,12 +322,13 @@ export const LeadQueueTab: React.FC<{ projectId?: string }> = ({ projectId }) =>
       <QueueSearch projectId={projectId} />
       <WeeklyReview projectId={projectId} />
       <Text style={styles.sectionTitle}>{`Lead queue (${shown.length})`}</Text>
+      <QueueFilter projectId={projectId} leads={shown} />
       {shown.length === 0 ? (
         <Text style={styles.meta} testID="biz-leads-empty">
           No leads yet. Run a public search above or in the Find clients tab; candidates appear here with their source, evidence and fit for review.
         </Text>
       ) : null}
-      {shown.map((lead) => <LeadCard key={lead.id} lead={lead} projectId={projectId} profile={profile} />)}
+      {shown.filter((l) => stage === 'all' || (l.queueStatus ?? 'new') === stage).map((lead) => <LeadCard key={lead.id} lead={lead} projectId={projectId} profile={profile} />)}
     </View>
   );
 };

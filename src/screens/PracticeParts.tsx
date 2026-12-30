@@ -68,17 +68,19 @@ export const ExamResultView: React.FC<{ result: ExamResult; onReview: () => void
 );
 
 /** Missed questions as flashcards: tap to see the answer, then "Got it" removes it for now and "Again" puts it at the back. */
-export const Flashcards: React.FC<{ cards: Exercise[]; onGotIt: (id: string) => void; onAgain: (id: string) => void; onStop: () => void; colors: Colors }> = ({ cards, onGotIt, onAgain, onStop, colors }) => {
+export const Flashcards: React.FC<{ cards: Exercise[]; onGotIt: (id: string) => void; onAgain: (id: string) => void; onStop: () => void; colors: Colors; answerFirst?: boolean }> = ({ cards, onGotIt, onAgain, onStop, colors, answerFirst }) => {
   const [flipped, setFlipped] = useState(false);
   const card = cards[0];
   if (!card) return <View><Text testID="cards-empty" style={{ color: colors.textSecondary }}>No cards left. Nice.</Text><Button title="Done" variant="ghost" onPress={onStop} style={st.top10} /></View>;
   const step = (fn: (id: string) => void) => () => { setFlipped(false); fn(card.id); };
+  const question = card.kind === 'testlet' ? card.stem : card.prompt;
+  const [front, back] = answerFirst ? [answerText(card), question] : [question, answerText(card)];
   return (
     <View>
       <Text style={[st.small12, { color: colors.textMuted }]}>{cards.length} card{cards.length === 1 ? '' : 's'} left{card.topic ? ` - ${card.topic}` : ''}</Text>
       <TouchableOpacity testID="card" onPress={() => setFlipped(!flipped)} style={[st.choice, { borderColor: colors.border }]}>
-        <Text style={{ color: colors.text }}>{card.kind === 'testlet' ? card.stem : card.prompt}</Text>
-        {flipped && <Text testID="card-answer" style={[st.top10, { color: good }]}>{answerText(card)}</Text>}
+        <Text style={{ color: colors.text }}>{front}</Text>
+        {flipped && <Text testID="card-answer" style={[st.top10, { color: good }]}>{back}</Text>}
         {flipped && !!card.explain && <Text testID="card-explain" style={[st.top6, { color: colors.textSecondary }]}>{card.explain}</Text>}
         {flipped && !!card.source?.quote && <Text testID="card-source" style={[st.small12, st.top6, { color: colors.textMuted }]}>From {card.source.doc}{card.source.page ? `, p. ${card.source.page}` : ''}: "{card.source.quote}"</Text>}
         {!flipped && <Text style={[st.small12, st.top10, { color: colors.textMuted }]}>Tap to see the answer</Text>}

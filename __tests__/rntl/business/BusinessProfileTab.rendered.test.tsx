@@ -10,7 +10,7 @@ it('edits and saves the Business Profile, including on blur, and keeps list item
   expect(screen.getByTestId('biz-profile').props).toBeTruthy();
   expect(screen.getByText(/No Business Profile saved yet/)).toBeTruthy();
 
-  fireEvent.changeText(screen.getByTestId('biz-profile-businessName'), 'Street Advisory');
+  fireEvent.changeText(screen.getByTestId('biz-profile-businessName'), 'Example Advisory');
   fireEvent.changeText(screen.getByTestId('biz-profile-serviceArea'), 'Austin, Texas');
   fireEvent.changeText(screen.getByTestId('biz-profile-services'), 'Tax planning\nBookkeeping, ');
   fireEvent.changeText(screen.getByTestId('biz-profile-idealClients'), 'Restaurants under 20 staff');
@@ -20,7 +20,7 @@ it('edits and saves the Business Profile, including on blur, and keeps list item
   fireEvent.press(screen.getByTestId('biz-profile-save'));
 
   const saved = getBusinessProfile('p1');
-  expect(saved.businessName).toBe('Street Advisory');
+  expect(saved.businessName).toBe('Example Advisory');
   expect(saved.serviceArea).toBe('Austin, Texas');
   expect(saved.services).toEqual(['Tax planning', 'Bookkeeping']);
   expect(saved.idealClients).toEqual(['Restaurants under 20 staff']);
@@ -35,15 +35,15 @@ it('edits and saves the Business Profile, including on blur, and keeps list item
   fireEvent(screen.getByTestId('biz-profile-tone'), 'blur');
   expect(getBusinessProfile('p1').tone).toBe('Warm and direct');
   expect(screen.getByTestId('biz-profile-status').props.children).toBe('Saved.');
-  expect(screen.getByText(/Saved profile for Street Advisory/)).toBeTruthy();
+  expect(screen.getByText(/Saved profile for Example Advisory/)).toBeTruthy();
 });
 
 it('starts clean when the project changes and explains when no project is open', () => {
   useBusinessProfiles.getState().saveProfile('p1', {
-    ...getBusinessProfile('p1'), businessName: 'Street Advisory', services: ['Tax planning'],
+    ...getBusinessProfile('p1'), businessName: 'Example Advisory', services: ['Tax planning'],
   });
   const screen = render(<BusinessProfileTab projectId="p1" />);
-  expect(screen.getByTestId('biz-profile-businessName').props.value).toBe('Street Advisory');
+  expect(screen.getByTestId('biz-profile-businessName').props.value).toBe('Example Advisory');
   screen.rerender(<BusinessProfileTab projectId="p2" />);
   expect(screen.getByTestId('biz-profile-businessName').props.value).toBe('');
   expect(screen.getByText(/No Business Profile saved yet/)).toBeTruthy();

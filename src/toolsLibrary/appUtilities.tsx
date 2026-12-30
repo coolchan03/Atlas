@@ -65,6 +65,7 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'WidgetStudio', title: 'Widgets', description: 'Make an in-app widget; design home-screen widgets on Android', icon: 'layout', category: 'coding' },
   { route: 'GitHub', title: 'GitHub', description: 'Connect a token, choose the repos Atlantis may use, and see the how-to steps', icon: 'github', category: 'coding' },
   // Finance and calculations
+  { route: 'AnalysisTools', title: 'Analysis tools', description: 'Sensitivity, decisions, scheduling, forecasting, simulation, econometrics and more', icon: 'bar-chart-2', category: 'finance' },
   { route: 'Statistics', title: 'Statistics', description: 'Fit a regression, check residuals and export results', icon: 'trending-up', category: 'finance' },
   { route: 'Formula', title: 'Formula helper', description: 'Try a spreadsheet formula on your rows', icon: 'percent', category: 'finance' },
   { route: 'FieldCalc', title: 'Field calculator', description: 'Distances, water, fuel and unit conversions offline', icon: 'hash', category: 'finance' },

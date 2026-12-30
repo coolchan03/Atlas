@@ -178,6 +178,8 @@ describe('preprocessMarkdown', () => {
     const view = render(<MarkdownText>{'| Day | Plan |\n| --- | --- |\n| Mon | Run |\n| Tue | Rest |\n\n```\nconst x = 42;\n```'}</MarkdownText>);
     fireEvent.press(view.getByTestId('copy-table-copy-table'));
     expect(set).toHaveBeenLastCalledWith('Day\tPlan\nMon\tRun\nTue\tRest');
+    expect(view.queryByTestId('copy-table-copy-as-markdown')).toBeNull();
+    fireEvent.press(view.getByTestId('copy-table-more'));
     fireEvent.press(view.getByTestId('copy-table-copy-as-markdown'));
     expect(set).toHaveBeenLastCalledWith('| Day | Plan |\n| --- | --- |\n| Mon | Run |\n| Tue | Rest |');
     fireEvent.press(view.getByTestId('copy-code-copy-code'));

@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import type { AnalysisPresentation } from '../statistics/presentation';
 import { AnalysisChartView } from './AnalysisChart';
+import { ExplainResults } from './ExplainResults';
 
 interface Props {
   presentation: AnalysisPresentation;
@@ -24,6 +25,14 @@ const ListCard: React.FC<{ title: string; lines: string[]; testID: string; tone?
     </View>
   );
 };
+
+/** The report as text, for the model to explain. */
+const asText = (p: AnalysisPresentation): string => [
+  p.summary, p.decision, p.pValue ? `p value ${p.pValue}` : '', p.interval, p.effect,
+  ...p.metrics.map((m) => `${m.label}: ${m.value}`),
+  ...p.groups.map((g) => `${g.name}: n ${g.n}, mean ${g.mean}, standard deviation ${g.sd}, median ${g.median}`),
+  ...p.interpretation, ...p.assumptions, ...p.warnings,
+].filter(Boolean).join('\n');
 
 /** Render a shared analysis presentation model with charts and plain-language notes. */
 export const AnalysisReport: React.FC<Props> = ({ presentation, testIDPrefix = 'stats' }) => {
@@ -73,6 +82,7 @@ export const AnalysisReport: React.FC<Props> = ({ presentation, testIDPrefix = '
       <ListCard title="Assumptions and checks" lines={presentation.assumptions} testID={`${prefix}-analysis-assumptions`} />
       <ListCard title="Warnings" lines={presentation.warnings} testID={`${prefix}-analysis-warnings`} tone="warning" />
       <ListCard title="What this means" lines={presentation.interpretation} testID={`${prefix}-analysis-interpretation`} />
+      <ExplainResults key={presentation.summary} title={presentation.title} results={() => asText(presentation)} />
     </View>
   );
 };

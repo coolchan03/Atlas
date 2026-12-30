@@ -4,6 +4,10 @@
  * written. Shared by read_url, browsing, link checks and the browser navigation guard.
  */
 
+import { fetchWithDeadline } from '../../utils/fetchWithDeadline';
+
+const DNS_DEADLINE_MS = 5_000;
+
 export type UrlSafetyCode = 'empty' | 'scheme' | 'invalid' | 'private' | 'dns' | 'redirect' | 'too-many-hops';
 
 export interface UrlSafetyResult {
@@ -210,11 +214,11 @@ export function isIpLiteralHost(host: string): boolean {
  * Resolve a host name through DNS-over-HTTPS (Cloudflare, JSON answers) and return the raw A and AAAA answers.
  * The resolver is injectable so tests can run offline.
  */
-export async function resolveHostAddresses(host: string, fetchImpl: typeof fetch = fetch): Promise<string[]> {
+export async function resolveHostAddresses(host: string, fetchImpl: typeof fetch = fetch, signal?: AbortSignal): Promise<string[]> {
   const found: string[] = [];
   for (const type of ['A', 'AAAA']) {
     const endpoint = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`;
-    const response = await fetchImpl(endpoint, { headers: { accept: 'application/dns-json' } });
+    const response = await fetchWithDeadline(endpoint, { headers: { accept: 'application/dns-json' }, signal }, { ms: DNS_DEADLINE_MS, fetchImpl });
     if (!response.ok) continue;
     const data = (await response.json()) as { Answer?: Array<{ type?: number; data?: string }> };
     for (const answer of data.Answer ?? []) {
@@ -226,7 +230,8 @@ export async function resolveHostAddresses(host: string, fetchImpl: typeof fetch
 }
 
 /** Address check plus (when enabled and available) DNS answers for the host. DNS lookup failure does not allow a private address. */
-export async function checkUrlSafety(rawUrl: string, opts: Pick<UrlSafetyOptions, 'fetchImpl' | 'resolveDns'> = {}): Promise<UrlSafetyResult> {
+export async function checkUrlSafety(rawUrl: string, opts: Pick<UrlSafetyOptions, 'fetchImpl' | 'resolveDns'> = {},
+  signal?: AbortSignal): Promise<UrlSafetyResult> {
   const base = validatePublicUrl(rawUrl);
   if (!base.allowed || !base.url) return base;
   const host = hostOf(base.url) ?? '';
@@ -234,13 +239,15 @@ export async function checkUrlSafety(rawUrl: string, opts: Pick<UrlSafetyOptions
   if (isIpLiteralHost(host)) return { ...base, addresses: [host], dnsChecked: false };
   const fetchImpl = opts.fetchImpl ?? fetch;
   try {
-    const addresses = await resolveHostAddresses(host, fetchImpl);
+    const addresses = await resolveHostAddresses(host, fetchImpl, signal);
     const blocked = addresses.find((address) => isBlockedAddress(address));
     if (blocked) {
       return { allowed: false, code: 'dns', reason: `Blocked: ${host} resolves to a private or local address (${blocked}).`, addresses, dnsChecked: true };
     }
     return { ...base, addresses, dnsChecked: true };
-  } catch {
+  } catch (error) {
+    // A caller that gave up must not go on to fetch the page unchecked.
+    if (signal?.aborted) throw error;
     return { ...base, dnsChecked: false };
   }
 }
@@ -276,9 +283,9 @@ async function followBlindRedirect(url: string, init: RequestInit, fetchImpl: ty
   return response;
 }
 
-async function allowHop(url: string, opts: UrlSafetyOptions): Promise<void> {
+async function allowHop(url: string, opts: UrlSafetyOptions, signal?: AbortSignal): Promise<void> {
   if (opts.resolveDns === false) return;
-  const checked = await checkUrlSafety(url, { fetchImpl: opts.fetchImpl });
+  const checked = await checkUrlSafety(url, { fetchImpl: opts.fetchImpl }, signal);
   if (!checked.allowed) throw new Error(checked.reason ?? 'Blocked web address.');
 }
 
@@ -296,13 +303,16 @@ function validatedNextHop(current: string, location: string): string {
  * the request ends. `fetchImpl` is injectable for tests.
  */
 export async function fetchPublicUrl(rawUrl: string, init: RequestInit = {}, opts: UrlSafetyOptions = {}): Promise<FetchResponse> {
-  const fetchImpl = opts.fetchImpl ?? fetch;
+  const rawFetch = opts.fetchImpl ?? fetch;
+  // Callers that bring their own cancel signal keep their own limit; the rest get the default one.
+  const fetchImpl: typeof fetch = init.signal ? rawFetch
+    : (((u: string, i?: RequestInit) => fetchWithDeadline(u, i, { fetchImpl: rawFetch })) as typeof fetch);
   const maxHops = opts.maxHops ?? 5;
   const first = validatePublicUrl(rawUrl);
   if (!first.allowed || !first.url) throw new Error(first.reason ?? 'Blocked web address.');
   let current = first.url;
   for (let hop = 0; hop <= maxHops; hop++) {
-    await allowHop(current, opts);
+    await allowHop(current, opts, init.signal ?? undefined);
     const response = await fetchImpl(current, { ...init, redirect: 'manual' });
     const isRedirect = response.status >= 300 && response.status < 400;
     const location = isRedirect ? redirectLocation(response) : null;

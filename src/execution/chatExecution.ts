@@ -53,6 +53,18 @@ export interface BeginExecutionInput {
 }
 
 /**
+ * A new turn replaces the chat's earlier paused turns: the person carried on by writing again, so those
+ * are not separate unfinished work. Turns waiting for approval or review are left alone.
+ */
+async function retireEarlierTurns(chatId: string): Promise<void> {
+  const paused = await executionLedger.listJobs({ status: 'paused', kind: 'chat' });
+  for (const job of paused) {
+    if (job.owner?.chatId !== chatId || hasPendingReconciliation(job) || job.approval?.state === 'waiting') continue;
+    await executionLedger.updateJob(job.id, { status: 'done', activity: undefined, note: 'Replaced by a later turn in this chat.' });
+  }
+}
+
+/**
  * Starts or continues the ledger job for this chat turn. A recovered/paused job gets `resumedAt`, which
  * turns on side-effect dedupe. Returns the job id, or undefined when the ledger is unavailable.
  */
@@ -62,6 +74,7 @@ export async function beginChatExecution(input: BeginExecutionInput): Promise<st
     const id = input.jobId ?? `chat:${input.chatId}:${Date.now().toString(36)}:${stepSequence += 1}`;
     const existing = await executionLedger.getJob(id);
     if (!existing) {
+      if (input.kind === 'chat' && !input.jobId) await retireEarlierTurns(input.chatId);
       await createDurableJob({
         id, kind: input.kind, title: input.title, budget: input.budget,
         owner: { chatId: input.chatId, ...(input.agentId ? { agentId: input.agentId } : {}), ...(input.projectId ? { projectId: input.projectId } : {}) },

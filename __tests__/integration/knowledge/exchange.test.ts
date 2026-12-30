@@ -87,7 +87,7 @@ describe('export', () => {
     expect(d.schema.validateManifest(JSON.parse(await u.read('manifest.json')))).toEqual([]);
     for (const f of ['manifest.json', 'checksums.json', 'agents.jsonl', 'revisions.jsonl', 'tombstones.jsonl', 'documents/index.json', 'documents/chunks.jsonl']) expect(await u.exists(f)).toBe(true);
     expect(manifest.counts).toMatchObject({ agents: 2, cycles: 2, findings: 3, reviews: 2 });
-    expect(manifest.compatibility).toMatchObject({ interchange: 'atlas-learning-interchange/1.0', streetAdvisory: 'adapter-required' });
+    expect(manifest.compatibility).toMatchObject({ interchange: 'atlas-learning-interchange/1.0', legacyAdvisory: 'adapter-required' });
     expect(manifest.includesOriginals).toBe(false);
     const sums = JSON.parse(await u.read('checksums.json')).files;
     for (const f of manifest.files) {

@@ -117,10 +117,16 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({ navigation, focused = tr
       {shown.map((item) => (
         <View key={item.id} style={styles.row} testID={`home-resume-item-${item.id}`}>
           <Icon name={item.icon} size={SIZES.icon.md} color={item.tone === 'error' ? colors.error : colors.primary} />
-          <View style={styles.info}>
+          <Pressable
+            testID={`home-resume-open-${item.id}`}
+            style={styles.info}
+            onPress={() => { const to = item.open ?? { screen: 'WorkCenter' }; navigation.navigate(to.screen, to.params); }}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${item.title}`}
+          >
             <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} testID={`home-resume-title-${item.id}`}>{item.title}</Text>
             <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={2}>{item.meta}</Text>
-          </View>
+          </Pressable>
           <Pressable
             testID={`home-resume-action-${item.id}`}
             onPress={() => { void press(item); }}

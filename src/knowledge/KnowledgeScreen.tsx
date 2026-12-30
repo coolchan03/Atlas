@@ -225,7 +225,7 @@ export const KnowledgeScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
                 <Button title="Save to Files" size="small" variant="ghost" onPress={() => copyOut(b)} />
               </View>
             ))}
-            <Text style={s.meta}>Exports use the Atlas learning interchange format. To bring Street Advisory's knowledge into Atlas, use Bring in Street Advisory on a subject's Teach AI screen.</Text>
+            <Text style={s.meta}>Exports use the Atlas learning interchange format. To bring the earlier advisory app's knowledge into Atlas, use Bring in an earlier advisory app on a subject's Teach AI screen.</Text>
             {preview && (
               <View style={[s.card, { marginTop: SPACING.sm }]} testID="knowledge-import-preview">
                 {preview.report.valid ? (

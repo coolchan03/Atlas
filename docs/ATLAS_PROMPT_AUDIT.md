@@ -17,7 +17,7 @@ Updated for build 0.0.158. The tax code and other legal sources were left out on
 | 6. Better Manager | Done | Conflicts, then due reviews, then study; measured input; on-task guard; spaced review; checkpoint; bounded question list | |
 | 7. Exams and measurement | Done | Exam in three modes, scored without a model, history, and an improvement claimed only when measured | Processor use is not measured |
 | 8. Training export | Partly, by design | Verified-only dataset with splits, provenance, exam questions removed, and a manifest | Training itself, evaluation of an adapter and deployment |
-| 9. Integration exports | Done | One portable JSONL for all record types, with validation, duplicate handling, import safety and round-trip tests | Not tested against Street Advisory's own format |
+| 9. Integration exports | Done | One portable JSONL for all record types, with validation, duplicate handling, import safety and round-trip tests | Not tested against the earlier advisory app's own format |
 
 ## The 17 numbered requests
 

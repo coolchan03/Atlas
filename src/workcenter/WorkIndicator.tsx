@@ -14,6 +14,8 @@ import { explainPendingApproval } from './approvals';
 import type { WorkActionKind, WorkItem } from './types';
 
 export interface WorkIndicatorProps {
+  /** The chat on screen, whose own turn the chat already reports. */
+  hideChatId?: string | null;
   /** Navigation callback from Home or Chat. It opens the requested screen after the drawer closes. */
   onNavigate?: (screen: string, params?: Record<string, unknown>) => void;
   style?: StyleProp<ViewStyle>;
@@ -93,9 +95,9 @@ const TaskRow: React.FC<TaskRowProps> = ({ item, busyKey, prefix, onAction, onOp
   );
 };
 
-export const WorkIndicator: React.FC<WorkIndicatorProps> = ({ onNavigate, style, testID = 'work-indicator' }) => {
+export const WorkIndicator: React.FC<WorkIndicatorProps> = ({ onNavigate, style, testID = 'work-indicator', hideChatId }) => {
   const { colors } = useTheme();
-  const { items, pending, summary, visible } = useWorkOverview();
+  const { items, pending, summary, visible } = useWorkOverview(hideChatId);
   const [open, setOpen] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);

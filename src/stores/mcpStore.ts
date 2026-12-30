@@ -74,7 +74,7 @@ interface McpState {
   completeOAuth: (callbackUrl: string) => Promise<string>;
 }
 
-export interface McpServerInput { name: string; url?: string; token?: string; headers?: Record<string, string>; command?: string; args?: string[]; env?: Record<string, string>; credentialRef?: IntegrationCredentialRef; projectId?: string }
+export interface McpServerInput { name: string; url?: string; token?: string; headers?: Record<string, string>; command?: string; args?: string[]; env?: Record<string, string>; credentialRef?: IntegrationCredentialRef; projectId?: string; /** Saved switched off and not contacted, for imported lists. */ off?: boolean }
 
 /** The connection details for a saved server: a program to start, or a web address with its optional token. */
 export function connectionFor(server: McpServer): McpConnection {
@@ -87,7 +87,7 @@ const patch = (servers: McpServer[], id: string, changes: Partial<McpServer>): M
 
 export const useMcpStore = create<McpState>()(persist((set, get) => ({
   servers: [],
-  addServer: async ({ name, url, token, headers, command, args, env, credentialRef, projectId }) => {
+  addServer: async ({ name, url, token, headers, command, args, env, credentialRef, projectId, off }) => {
     const cleanName = name.trim().slice(0, 60) || 'MCP server';
     const local = (command || '').trim();
     if (!local && !(url || '').trim()) throw new Error('Give the server a name and either a web address or a local command.');
@@ -101,7 +101,7 @@ export const useMcpStore = create<McpState>()(persist((set, get) => ({
       : { id, name: cleanName, url: checkServerUrl(url || ''), token: cleanToken, headers, credentialRef: knownRef, githubReuseAllowed: false, ...(scope ? { projectId: scope } : {}), enabled: true, tools: [], resources: [], prompts: [], status: 'new' };
     // A server that still needs a sign-in or key is saved switched off and is never contacted yet.
     const need = mcpServerCredentialNeed(candidate);
-    const server: McpServer = need.needed ? { ...candidate, enabled: false } : candidate;
+    const server: McpServer = need.needed || off ? { ...candidate, enabled: false } : candidate;
     set((s) => ({ servers: [...s.servers, server] }));
     if (server.enabled) await get().refreshServer(server.id);
     return server.id;

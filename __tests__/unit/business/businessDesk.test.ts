@@ -11,9 +11,9 @@ import { reviewCampaign } from '../../../src/business/campaignReview';
 
 const profile = (patch: Partial<BusinessProfile> = {}): BusinessProfile => ({
   ...EMPTY_BUSINESS_PROFILE,
-  businessName: 'Street Advisory',
+  businessName: 'Example Advisory',
   serviceArea: 'Austin',
-  website: 'https://streetadvisory.example',
+  website: 'https://exampleadvisory.example',
   services: ['monthly bookkeeping', 'cash-flow check-ins'],
   idealClients: ['small bakeries'],
   canClaim: 'We give plain answers and show our working.',
@@ -68,7 +68,7 @@ describe('content repurposing', () => {
 describe('campaign links and monthly snapshot', () => {
   it('builds a UTM link, keeps existing query text and replaces old UTM fields', () => {
     const result = buildUtmUrl({
-      baseUrl: 'https://streetadvisory.example/offer?ref=flyer&utm_source=old', source: 'Instagram Post', medium: 'Social Media',
+      baseUrl: 'https://exampleadvisory.example/offer?ref=flyer&utm_source=old', source: 'Instagram Post', medium: 'Social Media',
       campaign: 'Spring Check-in', content: 'Carousel A',
     });
     expect(result.url).toContain('ref=flyer');
@@ -113,7 +113,7 @@ describe('client templates', () => {
     for (const template of CLIENT_TEMPLATES) {
       const text = renderClientTemplate({ kind: template.id, clientName: 'Rosa Cafe', date: '2026-12-29', profile: profile() });
       expect(text).toContain('Rosa Cafe');
-      expect(text).toContain('Street Advisory');
+      expect(text).toContain('Example Advisory');
       expect(text).toContain('monthly bookkeeping');
       expect(text).toContain('Do not claim: We do not promise tax savings or audit results');
       expect(text).not.toMatch(/\$\d/);
@@ -121,7 +121,7 @@ describe('client templates', () => {
     const proposal = renderClientTemplate({ kind: 'proposal', clientName: 'Rosa Cafe', profile: profile() });
     expect(proposal).toContain('monthly fee agreed in writing before work starts');
     expect(proposal).toContain('We give plain answers and show our working.');
-    expect(proposal).toContain('Prepared by: Street Advisory (https://streetadvisory.example)');
+    expect(proposal).toContain('Prepared by: Example Advisory (https://exampleadvisory.example)');
     expect(renderClientTemplate({ kind: 'discovery_call', profile: profile() })).toContain('[Client name]');
     expect(renderClientTemplate({ kind: 'onboarding', profile: EMPTY_BUSINESS_PROFILE })).toContain('[Your business name]');
     expect(renderClientTemplate({ kind: 'onboarding', profile: EMPTY_BUSINESS_PROFILE })).toContain('[Agree pricing and payment terms before sending]');

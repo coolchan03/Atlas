@@ -14,8 +14,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { isProtectedProjectUnlocked } from '../stores/protectionState';
 import {
   LEAD_QUEUE_STATUSES, OUTREACH_DRAFT_BOUNDARY, buildPipelineView, draftOutreachInVoice, isIsoDay,
-  queueStatusLabel, weeklyPipelineReview, type BusinessProfile, type LeadQueueStatus, type WeeklyMetrics,
-} from '../business/leadPipeline';
+  queueStatusLabel, weeklyPipelineReview, type BusinessProfile, type LeadQueueStatus, type WeeklyMetrics, CONTACT_STAGES } from '../business/leadPipeline';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const KINDS: LeadKind[] = ['clients', 'jobs'];
@@ -163,7 +162,7 @@ function nextStepAction(args: Record<string, unknown>, lead: StoredLead, project
     if (review !== 'clear' && review !== 'needs-review') throw new Error('review must be clear or needs-review');
     patch.reviewState = review;
   }
-  if (str(args.stage || args.queue_status) && ['contacted', 'replied', 'meeting', 'signed'].includes(stage)) {
+  if (str(args.stage || args.queue_status) && (CONTACT_STAGES as ReadonlyArray<string>).includes(stage)) {
     patch.lastContactAt = Date.now();
   }
   if (!Object.keys(patch).length) throw new Error('Give a next_step, due date, owner, stage or review to update.');
@@ -267,7 +266,7 @@ export const LEAD_TOOL_SPECS: ToolDefinition[] = [
       next_step: { type: 'string', description: 'For next_step: the next thing to do for this lead' },
       due: { type: 'string', description: 'For next_step: due date in YYYY-MM-DD form' },
       owner: { type: 'string', description: 'For next_step: who owns this follow-up' },
-      stage: { type: 'string', description: 'For next_step: lead queue stage', enum: ['new', 'qualified', 'nurture', 'contacted', 'replied', 'meeting', 'signed', 'not-a-fit'] },
+      stage: { type: 'string', description: 'For next_step: lead queue stage', enum: LEAD_QUEUE_STATUSES.map((s) => s.id) },
       review: { type: 'string', description: 'For next_step: clear or needs-review', enum: ['clear', 'needs-review'] },
       save_to_outreach: { type: 'string', description: 'For draft_outreach: true also saves the draft on a Sales outreach prospect for review', enum: ['true', 'false'] },
       replies: { type: 'string', description: 'For pipeline: replies the person counted outside Atlantis this week (optional)' },

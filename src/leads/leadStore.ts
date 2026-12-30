@@ -73,6 +73,8 @@ export interface StoredLead extends Lead {
   nextStepDue?: string;
   lastContactAt?: number;
   outreachDraft?: string;
+  /** When the person last changed it; merging two devices keeps the later change. */
+  updatedAt?: number;
 }
 
 /** One public lead search run, kept so a search can resume without duplicating stored leads or warnings. */
@@ -113,6 +115,8 @@ export function leadSearchRunId(run: { kind: string; query: string; area?: strin
 
 interface LeadState {
   byProject: Record<string, StoredLead[]>;
+  /** Ids of cleared leads, so merging another device does not bring them back. */
+  removed?: string[];
   lastCheckedAt: Record<string, number>;
   searchRuns: Record<string, LeadSearchRun>;
   leads: (projectId?: string) => StoredLead[];
@@ -180,7 +184,7 @@ export const useLeads = create<LeadState>()(persist((set, get) => ({
     set((s) => ({
       byProject: {
         ...s.byProject,
-        [key]: leadsOf(s.byProject, projectId).map((l) => (l.id === id ? { ...l, status } : l)),
+        [key]: leadsOf(s.byProject, projectId).map((l) => (l.id === id ? { ...l, status, updatedAt: Date.now() } : l)),
       },
     }));
   },
@@ -189,7 +193,7 @@ export const useLeads = create<LeadState>()(persist((set, get) => ({
     set((s) => ({
       byProject: {
         ...s.byProject,
-        [key]: leadsOf(s.byProject, projectId).map((l) => (l.id === id ? { ...l, savedAs, status: 'saved' } : l)),
+        [key]: leadsOf(s.byProject, projectId).map((l) => (l.id === id ? { ...l, savedAs, status: 'saved', updatedAt: Date.now() } : l)),
       },
     }));
   },
@@ -198,13 +202,14 @@ export const useLeads = create<LeadState>()(persist((set, get) => ({
     set((s) => ({
       byProject: {
         ...s.byProject,
-        [key]: leadsOf(s.byProject, projectId).map((l) => (l.id === id ? { ...l, ...patch } : l)),
+        [key]: leadsOf(s.byProject, projectId).map((l) => (l.id === id ? { ...l, ...patch, updatedAt: Date.now() } : l)),
       },
     }));
   },
   clearDismissed: (projectId) => {
     const key = leadScope(projectId);
     set((s) => ({
+      removed: [...(s.removed ?? []), ...leadsOf(s.byProject, projectId).filter((l) => l.status === 'dismissed').map((l) => l.id)].slice(-5000),
       byProject: { ...s.byProject, [key]: leadsOf(s.byProject, projectId).filter((l) => l.status !== 'dismissed') },
     }));
   },
@@ -230,7 +235,7 @@ export const useLeads = create<LeadState>()(persist((set, get) => ({
 }), {
   name: 'atlas-leads',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ byProject: s.byProject, lastCheckedAt: s.lastCheckedAt, searchRuns: s.searchRuns ?? EMPTY_RUNS }),
+  partialize: (s) => ({ byProject: s.byProject, lastCheckedAt: s.lastCheckedAt, removed: s.removed, searchRuns: s.searchRuns ?? EMPTY_RUNS }),
 }));
 
 /** Existing project records a lead is checked against: practice clients, outreach prospects and CRM contacts. */

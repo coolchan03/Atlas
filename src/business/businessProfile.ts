@@ -36,6 +36,8 @@ export interface BusinessProfile {
   leadSources: string[];
   contactRules: string[];
   approvalActions: string[];
+  /** When the owner last saved it. */
+  updatedAt?: number;
 }
 
 export const EMPTY_BUSINESS_PROFILE: BusinessProfile = Object.freeze({
@@ -71,8 +73,17 @@ export function sanitizeBusinessProfile(input: Partial<BusinessProfile> | undefi
   const out: BusinessProfile = { ...EMPTY_BUSINESS_PROFILE, services: [], idealClients: [], clientNeeds: [], buyingSignals: [], exclusions: [], disqualifiers: [], offers: [], approvedCopy: [], platforms: [], goals: [], leadSources: [], contactRules: [], approvalActions: [] };
   for (const key of TEXT_KEYS) out[key] = typeof source[key] === 'string' ? String(source[key]).trim().slice(0, 4000) : '';
   for (const key of LIST_KEYS) out[key] = splitProfileList(source[key] as string | readonly string[] | undefined).map((item) => item.slice(0, 500)).slice(0, 100);
+  if (Number.isFinite(source.updatedAt)) out.updatedAt = source.updatedAt;
   return out;
 }
+
+/** True for a zone name the device knows, such as Europe/London. */
+export function isTimeZone(zone: string): boolean {
+  try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return true; } catch { return false; }
+}
+
+/** The facts a person types; `updatedAt` is stamped by the app. */
+export type ProfileFieldKey = Exclude<keyof BusinessProfile, 'updatedAt'>;
 
 interface BusinessProfilesState {
   byProject: Record<string, BusinessProfile>;
@@ -85,12 +96,12 @@ export const useBusinessProfiles = create<BusinessProfilesState>()(persist((set,
   byProject: {},
   saveProfile: (projectId, profile) => {
     if (!projectId) return;
-    set((s) => ({ byProject: { ...s.byProject, [projectId]: sanitizeBusinessProfile(profile) } }));
+    set((s) => ({ byProject: { ...s.byProject, [projectId]: { ...sanitizeBusinessProfile(profile), updatedAt: Date.now() } } }));
   },
   updateProfile: (projectId, patch) => {
     if (!projectId) return;
     const current = get().byProject[projectId] ?? EMPTY_BUSINESS_PROFILE;
-    set((s) => ({ byProject: { ...s.byProject, [projectId]: sanitizeBusinessProfile({ ...current, ...patch }) } }));
+    set((s) => ({ byProject: { ...s.byProject, [projectId]: { ...sanitizeBusinessProfile({ ...current, ...patch }), updatedAt: Date.now() } } }));
   },
   clearProfile: (projectId) => {
     if (!projectId) return;
@@ -119,7 +130,7 @@ export function useBusinessProfile(projectId?: string): BusinessProfile {
   return saved ?? EMPTY_BUSINESS_PROFILE;
 }
 
-const FIELD_LABELS: Array<[keyof BusinessProfile, string]> = [
+const FIELD_LABELS: Array<[ProfileFieldKey, string]> = [
   ['businessName', 'Business name'], ['serviceArea', 'Service area'], ['services', 'Approved services'],
   ['idealClients', 'Ideal client segments'], ['offers', 'Offers'], ['pricingBoundaries', 'Pricing boundaries'],
   ['canClaim', 'Claims allowed'], ['cannotClaim', 'Claims not allowed'], ['brandVoice', 'Brand voice'],

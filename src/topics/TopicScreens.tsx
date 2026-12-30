@@ -171,7 +171,6 @@ export const TopicsScreen: React.FC = () => {
     } catch (e: any) { Alert.alert('Could not open that course', whatToTry(e)); }
   };
   const confirmDelete = (c: Course) => requestCourseDeletion(c,undo,remove);
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <Header title={projectName ? `Courses in ${projectName}` : 'Learn a topic'} onBack={() => navigation.goBack()} />
@@ -195,6 +194,7 @@ export const TopicsScreen: React.FC = () => {
         {!courses.length && !form && <EmptyState icon="book-open" title="No courses yet" body="Add a course below and Atlantis builds the lessons and questions." testID="topics-empty" />}
         {!form && <Button title="New course" onPress={() => setForm(true)} testID="course-new" />}
         {!form && <Button title="Open a course someone sent" variant="outline" onPress={openFile} testID="course-import" />}
+        {!form && <Button title="Import a Quizlet set, quiz or exam" variant="outline" onPress={() => navigation.navigate('Practice', { projectId: given.projectId })} testID="course-import-set" />}
         {form && (
           <View style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="course-form">
             <TextInput value={topic} onChangeText={setTopic} placeholder="What do you want to learn?" placeholderTextColor={colors.textMuted}

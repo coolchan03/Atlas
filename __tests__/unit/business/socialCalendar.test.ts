@@ -57,7 +57,7 @@ describe('structured social calendar', () => {
 
   it('uses saved profile facts as defaults and never puts forbidden claims in the calendar', () => {
     const profile = sanitizeBusinessProfile({
-      businessName: 'Street Advisory', serviceArea: 'Austin, Texas', services: ['Tax planning for restaurants'],
+      businessName: 'Example Advisory', serviceArea: 'Austin, Texas', services: ['Tax planning for restaurants'],
       idealClients: ['Restaurants under 20 staff'], goals: ['Book 5 discovery calls'], timezone: 'America/Chicago',
       platforms: ['LinkedIn'], canClaim: 'Flat monthly fee; 12 years of experience.', cannotClaim: 'No guaranteed tax savings.',
       visualDirection: 'Warm real photos in a kitchen', approvedCopy: ['Books done before the 10th.'],

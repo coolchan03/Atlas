@@ -113,7 +113,7 @@ export function parseSettingPaletteId(itemId: string): { route: string; params?:
 
 export interface PaletteEntrySources {
   chats: Array<{ id: string; title: string; updatedAt: string }>;
-  projects: Array<{ id: string; name: string }>;
+  projects: Array<{ id: string; name: string; kind?: string; pinVerifier?: string }>;
   artifacts: Array<{ id: string; title: string }>;
   agents?: Array<{ id: string; name: string; hidden?: boolean }>;
   skills?: Array<{ name: string }>;
@@ -121,6 +121,9 @@ export interface PaletteEntrySources {
   models?: Array<{ id: string; name?: string }>;
   settings?: Array<{ label: string; route: string; params?: object }>;
 }
+
+/** The parts of a business a person jumps to from anywhere. */
+const BUSINESS_PLACES = [['today', 'Today'], ['records', 'Records'], ['clients', 'Clients'], ['leads', 'Lead queue'], ['calendar', 'Social calendar'], ['profile', 'Business profile']] as const;
 
 /** Chats, projects, artifacts, agents, skills, tools, models and settings as palette entries. Newest chats first, capped. */
 export function itemEntries(
@@ -131,6 +134,9 @@ export function itemEntries(
   return [
     ...recent.map((c) => ({ id: `chat:${c.id}`, label: c.title || 'New chat', kind: 'chat' as const })),
     ...projects.slice(0, limit).map((p) => ({ id: `project:${p.id}`, label: p.name, kind: 'project' as const })),
+    ...projects.filter((p) => p.kind === 'business' && !p.pinVerifier).slice(0, 5).flatMap((p) => BUSINESS_PLACES.map(([tab, label]) => (
+      { id: `business:${p.id}:${tab}`, label: `${p.name}: ${label}`, kind: 'project' as const, keywords: ['business', label.toLowerCase()] }
+    ))),
     ...artifacts.slice(0, limit).map((a) => ({ id: `artifact:${a.id}`, label: a.title, kind: 'artifact' as const })),
     ...agents.filter((a) => !a.hidden && a.name.trim()).slice(0, limit).map((a) => ({ id: `agent:${a.id}`, label: a.name, kind: 'agent' as const, detail: 'Agent' })),
     ...skills.filter((s) => s.name.trim()).slice(0, limit).map((s) => ({ id: `skill:${s.name}`, label: s.name, kind: 'skill' as const, detail: 'Skill' })),

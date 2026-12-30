@@ -22,6 +22,8 @@ import { pickAndAddFiles, summarize } from '../learning/documents';
 import { whatToTry } from '../utils/whatToTry';
 import { useAnswerStrictness } from '../study/answerStrictnessStore';
 import { StrictnessToggle } from '../study/StrictnessToggle';
+import { ImportSetPanel } from '../study/ImportSetPanel';
+import { StudyCardsBar } from '../study/StudyCardsBar';
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
@@ -41,6 +43,8 @@ export const PracticeScreen: React.FC = () => {
   const [result, setResult] = useState<ExamResult | null>(null);
   const [cards, setCards] = useState<Exercise[] | null>(null);
   const [adding, setAdding] = useState(false);
+  const [answerFirst, setAnswerFirst] = useState(false);
+  const [importing, setImporting] = useState(false);
   // An exam's checklist topics, when this project is one, so imported questions are filed under them.
   const cpaExams = useCpa((s) => s.exams);
   const checklistTopics = useMemo(() => Object.values(cpaExams).find((e) => (examCode ? e === cpaExams[examCode as keyof typeof cpaExams] : e?.projectId === projectId))?.topics.map((t) => t.name) ?? [], [cpaExams, projectId, examCode]);
@@ -101,7 +105,7 @@ export const PracticeScreen: React.FC = () => {
   }, [exam, record]);
   const reviewMisses = () => { if (result) { queueUp(result.wrong.map((id) => exercises[id]).filter(Boolean)); setResult(null); } };
   const startSession = (minutes: number) => { const plan = planSession(all, progress, minutes); if (plan.set.length) queueUp(plan.set); setNote(plan.note); };
-  const startCards = () => { const missed = missedExercises(all, progress); if (missed.length) setCards(missed); else setNote('Nothing missed yet, so no flashcards.'); };
+  const startCards = () => { const missed = missedExercises(all, progress); setAnswerFirst(false); if (missed.length) setCards(missed); else setNote('Nothing missed yet, so no flashcards.'); };
   const confirmClear = () => Alert.alert('Clear practice history?', `This deletes the saved practice questions, scores and notes for ${examCode ? String(examCode).concat(' only') : 'this project only'}. Nothing else is touched.`, [
     { text: 'Cancel', style: 'cancel' }, { text: 'Clear', style: 'destructive', onPress: () => { if (examCode) clearExam(examCode); else if (projectId) clearProject(projectId); setNote('Practice history cleared.'); } },
   ]);
@@ -119,7 +123,7 @@ export const PracticeScreen: React.FC = () => {
         {exam && <ExamRunner exam={exam} questions={exam.ids.map((id) => exercises[id]).filter(Boolean)} answers={answers} onAnswer={(id, v) => setAnswers((a) => ({ ...a, [id]: v }))} onFinish={finishExam} onSpent={(id, s) => { timesRef.current[id] = (timesRef.current[id] ?? 0) + s; }} colors={colors} />}
         {result && <ExamResultView result={result} onReview={reviewMisses} onDone={() => setResult(null)} colors={colors} />}
         {cards && (
-          <Flashcards cards={cards} colors={colors} onStop={() => setCards(null)}
+          <Flashcards cards={cards} colors={colors} answerFirst={answerFirst} onStop={() => setCards(null)}
             onGotIt={(id) => setCards((c) => (c ?? []).filter((x) => x.id !== id))}
             onAgain={(id) => setCards((c) => { const me = (c ?? []).find((x) => x.id === id); return me ? [...(c ?? []).filter((x) => x.id !== id), me] : c; })} />
         )}
@@ -127,6 +131,9 @@ export const PracticeScreen: React.FC = () => {
           <View>
             <TouchableOpacity onPress={() => setAdding((v) => !v)} accessibilityRole="button" testID="practice-add"><Text style={{ color: colors.primary }}>{adding ? 'Hide' : 'Add your own questions or files'}</Text></TouchableOpacity>
             <StrictnessToggle />
+            <TouchableOpacity onPress={() => setImporting((v) => !v)} accessibilityRole="button" testID="practice-import-set"><Text style={{ color: colors.primary }}>{importing ? 'Hide the importer' : 'Import a Quizlet set, quiz or exam'}</Text></TouchableOpacity>
+            {importing && <ImportSetPanel scope={{ projectId, examCode }} topics={checklistTopics} />}
+            <StudyCardsBar questions={all} onStudy={(list, reverse) => { setAnswerFirst(reverse); setCards(list); }} />
             {adding && (
               <View>
                 <QuestionImport topics={checklistTopics} onAdded={() => undefined} onConfirm={(items) => { const r = addToPractice(items, { projectId, examCode }, checklistTopics); return `${r.added} questions added${r.repeats ? ', '.concat(String(r.repeats), ' skipped because they were already there') : ''}.`; }} />

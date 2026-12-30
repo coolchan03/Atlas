@@ -13,18 +13,26 @@ export type { BusinessProfile } from './businessProfile';
 
 export type EvidenceKind = 'direct' | 'inferred';
 export type LeadReviewState = 'clear' | 'needs-review';
-export type LeadQueueStatus = 'new' | 'qualified' | 'nurture' | 'contacted' | 'replied' | 'meeting' | 'signed' | 'not-a-fit';
+export type LeadQueueStatus = 'new' | 'researching' | 'qualified' | 'nurture' | 'contacted' | 'replied' | 'meeting' | 'proposal' | 'signed' | 'lost' | 'not-a-fit';
 
 export const LEAD_QUEUE_STATUSES: ReadonlyArray<{ id: LeadQueueStatus; label: string }> = [
   { id: 'new', label: 'New' },
+  { id: 'researching', label: 'Researching' },
   { id: 'qualified', label: 'Qualified' },
   { id: 'nurture', label: 'Keep in touch' },
   { id: 'contacted', label: 'Contacted' },
   { id: 'replied', label: 'Replied' },
   { id: 'meeting', label: 'Meeting' },
-  { id: 'signed', label: 'Signed work' },
+  { id: 'proposal', label: 'Proposal sent' },
+  { id: 'signed', label: 'Won' },
+  { id: 'lost', label: 'Lost' },
   { id: 'not-a-fit', label: 'Not a fit' },
 ];
+
+/** Stages with nothing left to follow up. */
+export const isClosedStage = (status?: LeadQueueStatus): boolean => status === 'signed' || status === 'lost' || status === 'not-a-fit';
+/** Stages that mean the person was in touch, so the last contact date is stamped. */
+export const CONTACT_STAGES: ReadonlyArray<LeadQueueStatus> = ['contacted', 'replied', 'meeting', 'proposal', 'signed', 'lost'];
 
 export const queueStatusLabel = (status?: LeadQueueStatus): string =>
   LEAD_QUEUE_STATUSES.find((s) => s.id === status)?.label ?? 'New';
@@ -376,12 +384,12 @@ export function weeklyPipelineReview(input: {
   const prospects = input.prospects ?? [];
   const metrics = input.metrics ?? {};
   const newCandidates = leads.filter((l) => typeof l.foundAt === 'number' && startOfLocalDay(l.foundAt) >= weekAgo).length;
-  const qualifiedSet = new Set<LeadQueueStatus>(['qualified', 'contacted', 'replied', 'meeting', 'signed']);
+  const qualifiedSet = new Set<LeadQueueStatus>(['qualified', 'contacted', 'replied', 'meeting', 'proposal', 'signed', 'lost']);
   const isQualified = (l: LeadPipelineFields & { status?: string }): boolean =>
     (l.queueStatus ? qualifiedSet.has(l.queueStatus) : l.status === 'saved');
   const qualifiedLeads = leads.filter(isQualified).length;
   const dueRows = leads
-    .filter((l) => l.nextStep?.trim() && isIsoDay(l.nextStepDue ?? '') && (l.nextStepDue as string) <= isoDay(today) && l.queueStatus !== 'signed' && l.queueStatus !== 'not-a-fit')
+    .filter((l) => l.nextStep?.trim() && isIsoDay(l.nextStepDue ?? '') && (l.nextStepDue as string) <= isoDay(today) && !isClosedStage(l.queueStatus))
     .map((l) => ({ id: l.id, name: l.title, nextStep: l.nextStep!.trim(), dueDate: l.nextStepDue!, owner: l.owner ?? '' }))
     .sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0));
   const recordReplies = leads.filter((l) => l.queueStatus === 'replied').length + prospects.filter((p) => p.stage === 'replied').length;

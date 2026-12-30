@@ -18,6 +18,7 @@ import { mergeExercises } from './exerciseMerge';
 import { LIST_STORES, listIds, mergeListStore, type Baseline } from './listMerge';
 import { livePinScope, publicPinStorage } from '../../pins/privacy';
 import { parseRecord } from '../../utils/parseRecord';
+import { BUSINESS_STORES, mergeBusinessStore } from './businessMerge';
 
 const STAMPS = 'atlas-sync-store-stamps-v1';
 /** @public Reached by name through require() (tests, other modules): the export is used. */
@@ -31,7 +32,7 @@ export const EXERCISES = 'atlas-exercises';
 /** Shared profile: merged field by field and fact by fact, so two phones editing different parts keep both (audit E04). */
 export const ABOUT_ME = 'atlas-about-me';
 /** Stores merged item by item every time, so work done on both phones is all kept. */
-const ALWAYS_MERGE = new Set([RECORDINGS, LANGUAGE, EXERCISES, ABOUT_ME, ...LIST_STORES]);
+const ALWAYS_MERGE = new Set([RECORDINGS, LANGUAGE, EXERCISES, ABOUT_ME, ...LIST_STORES, ...BUSINESS_STORES]);
 /** The offline library list holds file paths that exist only on one phone: syncing it breaks the other's list. */
 const NOT_SYNCED = new Set(['atlas-offline-library']);
 const BASELINE = 'atlas-sync-list-baseline-v1';
@@ -136,6 +137,12 @@ export function mergeAboutMe(localRaw: string, remoteRaw: string, remoteNewer = 
   return JSON.stringify({ ...(remoteNewer ? { ...a, ...b } : { ...b, ...a }), state, version: Math.max(a.version ?? 0, b.version ?? 0) });
 }
 
+/** Stores merged item by item; any other store takes the incoming copy. */
+function mergeItemStore(key: string, o: { local: string; remote: string; remoteNewer: boolean; baseline?: Baseline }): string {
+  if (LIST_STORES.has(key)) return mergeListStore(key, o);
+  return BUSINESS_STORES.has(key) ? mergeBusinessStore(key, o) : o.remote;
+}
+
 export function combine(key: string, { local, remote, deletedRecordings = {}, remoteNewer = true, times, baseline }: {
   local: string | null; remote: string; deletedRecordings?: Record<string, number>; remoteNewer?: boolean;
   /** List stores: the ids both phones had at the last sync (listMerge.ts). */
@@ -171,8 +178,7 @@ export function combine(key: string, { local, remote, deletedRecordings = {}, re
   }
   const whole = WHOLE_STORE_MERGE[key];
   if (whole) return local ? whole(local, remote, remoteNewer) : remote;
-  if (LIST_STORES.has(key)) return local ? mergeListStore(key, { local, remote, remoteNewer, baseline }) : remote;
-  return remote;
+  return local ? mergeItemStore(key, { local, remote, remoteNewer, baseline }) : remote;
 }
 
 type Obj = Record<string, any>;
@@ -234,10 +240,17 @@ function fieldTimes(stamps: Stamps, shared: string, now: number): Times {
 async function readBaseline(): Promise<Baseline> {
   try { return JSON.parse((await AsyncStorage.getItem(BASELINE)) ?? '{}'); } catch { return {}; }
 }
-/** Remembers which items both phones have now, so a later merge can tell a deleted item from a new one. */
-async function saveBaseline(key: string, raw: string | null): Promise<void> {
-  if (!LIST_STORES.has(key) || !raw) return;
-  try { await AsyncStorage.setItem(BASELINE, JSON.stringify({ ...(await readBaseline()), ...listIds(key, raw) })); } catch (skippedError) { /* the next sync merges without it */ logIgnored('stores.ts line 176')(skippedError); }
+/**
+ * Remembers which items both phones have, so a later merge can tell a deleted item from a new one: the ids already known, plus
+ * the ids in the other phone's copy. An item only this phone has is not recorded, or their next file would delete it.
+ */
+async function saveBaseline(key: string, theirs: string | null): Promise<void> {
+  if (!LIST_STORES.has(key) || !theirs) return;
+  try {
+    const known = await readBaseline();
+    for (const [list, ids] of Object.entries(listIds(key, theirs))) known[list] = [...new Set([...(known[list] ?? []), ...ids])];
+    await AsyncStorage.setItem(BASELINE, JSON.stringify(known));
+  } catch (skippedError) { /* the next sync merges without it */ logIgnored('stores.ts line 176')(skippedError); }
 }
 
 async function readStamps(): Promise<Stamps> {
@@ -280,6 +293,11 @@ async function keepIfReplaced(key: string, next: string, incoming: string): Prom
   if (before && before !== next) await keepConflictCopy(key, before);
 }
 
+/** Business records are merged, but an item edited on both keeps one version: the earlier records can be put back. */
+async function keepBeforeMerge(key: string, before: string | undefined, next: string): Promise<void> {
+  if (BUSINESS_STORES.has(key) && before && before !== shareable(key, next)) await keepConflictCopy(key, before);
+}
+
 /** Applies one of the other phone's stores here. True when this phone's copy changed. */
 async function applyOne(key: string, entry: StoreEntry, o: { mine?: StoreEntry; stamps: Stamps; deletedRecordings: Record<string, number> }): Promise<boolean> {
   const { mine, stamps } = o;
@@ -299,7 +317,8 @@ async function applyOne(key: string, entry: StoreEntry, o: { mine?: StoreEntry; 
   if (next == null) return false;
   await keepIfReplaced(key, next, value);
   await AsyncStorage.setItem(key, next);
-  await saveBaseline(key, next);
+  await saveBaseline(key, value);
+  await keepBeforeMerge(key, mine?.value, next);
   if (key === RECORDINGS) await removeDeletedAudio(o.deletedRecordings);
   const shared = shareable(key, next);
   if (!shared) return true;

@@ -59,13 +59,14 @@ export type RootStackParamList = {
   SurvivalManual: { chapterId?: string } | undefined;
   Phrases: undefined;
   Teams: { agentId?: string } | undefined;
-  TeamDetail: { teamId: string };
+  TeamDetail: { teamId: string; task?: string };
   Translator: { picture?: SharedFile } | undefined;
   Radio: undefined;
   StormWatch: undefined;
   TimeCapsule: undefined;
   Formula: undefined;
   Statistics: undefined;
+  AnalysisTools: undefined;
   AskNotes: undefined;
   TeachBack: undefined;
   Roundtable: { topic?: string; formatId?: string; notes?: string; projectId?: string } | undefined;

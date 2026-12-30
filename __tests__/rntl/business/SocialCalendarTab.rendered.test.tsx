@@ -20,7 +20,7 @@ beforeEach(() => {
 function seedProfile() {
   useBusinessProfiles.getState().saveProfile('p1', {
     ...EMPTY_BUSINESS_PROFILE,
-    businessName: 'Street Advisory', services: ['Tax planning'], idealClients: ['Restaurant owners'],
+    businessName: 'Example Advisory', services: ['Tax planning'], idealClients: ['Restaurant owners'],
     goals: ['5 discovery calls'], timezone: 'America/Chicago', platforms: ['LinkedIn'],
   });
 }
@@ -87,7 +87,7 @@ it('edits a row, copies, downloads and saves the edited CSV to the project', asy
   expect(saved.text.startsWith(header)).toBe(true);
   expect(saved.text).toContain('"Edited, ""quoted"" caption\nSecond line"');
   await waitFor(() => expect(screen.getByTestId('biz-calendar-message').props.children).toContain('Saved the CSV to this project'));
-  expect(getBusinessProfile('p1').businessName).toBe('Street Advisory');
+  expect(getBusinessProfile('p1').businessName).toBe('Example Advisory');
 });
 
 it('reviews the owner-entered results and reports bad dates plainly', async () => {

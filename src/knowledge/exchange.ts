@@ -10,9 +10,9 @@
  *   documents/index.json, documents/chunks.jsonl (only the chunks the findings cite), documents/originals/<sha256>.pdf (optional)
  *   revisions.jsonl, tombstones.jsonl
  *
- * It is NOT a Street Advisory knowledge bundle (that format is schemaVersion 2 / "street-advisory-knowledge-bundle", with capsule
- * hashes and judge/manager approvals only Street can produce). The manifest says so ("adapter-required"); nothing here invents
- * Street's hashes or approvals.
+ * It is NOT an earlier advisory app knowledge bundle (that format is schemaVersion 2 / "legacy-advisory-knowledge-bundle", with capsule
+ * hashes and judge/manager approvals only the app can produce). The manifest says so ("adapter-required"); nothing here invents
+ * The app's hashes or approvals.
  *
  * Import validates everything before it touches the store (safe paths, sizes, SHA-256 of every file, schema of every record),
  * stages the package, and merges: records are matched by stable ids and content hashes so importing the same package again adds
@@ -153,8 +153,8 @@ export async function createExport(opts: ExportOptions): Promise<ExportResult> {
     counts: { agents: agents.length, cycles: cycleCount, findings: findingCount, reviews: reviewCount, documents: docs.length, chunks: chunkRows.length, revisions: revisions.length, tombstones: tombstones.length },
     files: [...files],
     compatibility: {
-      interchange: INTERCHANGE, streetAdvisory: 'adapter-required',
-      note: 'This is the Atlas learning interchange format, not a Street Advisory knowledge bundle (schemaVersion 2). Street needs an adapter that maps these records into its own validated capsules and sends them through its own judge and manager.',
+      interchange: INTERCHANGE, legacyAdvisory: 'adapter-required',
+      note: 'This is the Atlas learning interchange format, not an earlier advisory app knowledge bundle (schemaVersion 2). The app needs an adapter that maps these records into its own validated capsules and sends them through its own judge and manager.',
     },
   };
   const problems = validateManifest(manifest);

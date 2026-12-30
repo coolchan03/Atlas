@@ -12,9 +12,9 @@ import { newProspect } from '../../../src/outreach/outreach';
 
 const profile = (patch: Partial<BusinessProfile> = {}): BusinessProfile => ({
   ...EMPTY_BUSINESS_PROFILE,
-  businessName: 'Street Advisory',
+  businessName: 'Example Advisory',
   serviceArea: 'Austin',
-  website: 'https://streetadvisory.example',
+  website: 'https://exampleadvisory.example',
   services: ['monthly bookkeeping for trade businesses'],
   idealClients: ['small bakeries and trade businesses in Austin'],
   clientNeeds: ['catch up on overdue bookkeeping'],
@@ -157,7 +157,7 @@ describe('outreach draft and pipeline view', () => {
       evidenceQuote: 'Behind on monthly bookkeeping.',
     });
     expect(draft.subject).toContain('About your post: Need a bookkeeper for my bakery');
-    expect(draft.body).toContain('Street Advisory');
+    expect(draft.body).toContain('Example Advisory');
     expect(draft.body).toContain('monthly bookkeeping for trade businesses');
     expect(draft.body).toContain('small bakeries and trade businesses in Austin');
     expect(draft.body).toContain('Behind on monthly bookkeeping.');

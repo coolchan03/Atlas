@@ -2,6 +2,7 @@
  * Agents destination: a gallery of helper identities (blueprint addendum A04-A05, C01, U03). Atlas keeps its own
  * emergency card. The gallery has search, role filters, favorites, a portrait or compact view, and clear actions.
  */
+import { agentModeOffered } from '../platform/agentScope';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -174,7 +175,7 @@ export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: Reac
                 <View key={a.id} style={[styles.cell, { width: `${100 / cols}%` as any }]}>
                   <AgentCard agent={a} active={a.id === activeAgentId} compact={view === 'compact'}
                     onChat={() => chatWith(a.id)} onSettings={() => editAgent(a.id)} onOpen={() => editAgent(a.id)}
-                    onGiveTask={() => giveTask(a.id)} onSetActive={() => toggleActive(a.id)}
+                    onGiveTask={agentModeOffered() ? () => giveTask(a.id) : undefined} onSetActive={() => toggleActive(a.id)}
                     onUseInTeam={() => go('Teams', { agentId: a.id })} onToggleFavorite={() => toggleFavorite(a)} />
                 </View>
               ))}

@@ -1492,7 +1492,8 @@ describe('ChatScreen', () => {
       expect(getByTestId('chat-status-text').props.children).toBe('Making image');
       // The always-visible image card shows the live image status, so the strip does not repeat it.
       expect(queryByTestId('chat-status-detail')).toBeNull();
-      expect(getByTestId('chat-status-details-toggle')).toBeTruthy();
+      // There is nothing to open here (the image card is already on screen), so no arrow is offered.
+      expect(queryByTestId('chat-status-details-toggle')).toBeNull();
       expect(queryByTestId('chat-status-details')).toBeNull();
       expect(getByText('Generating Image')).toBeTruthy();
       expect(getByText('5/20')).toBeTruthy();

@@ -24,7 +24,7 @@ describe('agent store audit migrations', () => {
       seenDefaults: seen, archivedAgents: { 'old-agent': archived },
       agents: [agent({ id: 'legacy-tools', enabledTools: ['read_file', 'write_file', 'calculator'] })],
     });
-    expect(out.agents.find((a: any) => a.id === 'legacy-tools').enabledTools).toEqual(['manage_document', 'calculator', 'study_math', 'science_data', 'study_helpers']);
+    expect(out.agents.find((a: any) => a.id === 'legacy-tools').enabledTools).toEqual(['manage_document', 'calculator', 'analysis', 'study_math', 'science_data', 'study_helpers']);
     expect(out.archivedAgents['old-agent']).toMatchObject({ id: 'old-agent', name: 'Old Agent', memories: ['Kept fact'] });
     const badArchive = merge({ seenDefaults: seen, agents: [], archivedAgents: 'not-an-object' });
     expect(badArchive.archivedAgents).toEqual({});

@@ -13,6 +13,14 @@ const STALL_LIMIT_MS = 5 * 60 * 1000;
 const FIRST_PROGRESS_LIMIT_MS = 20 * 60 * 1000;
 const CHECK_EVERY_MS = 15 * 1000;
 
+/**
+ * The LiteRT runtime (used for NPU models) reports nothing while it writes a tool call, such as the contents of
+ * a file, so a silent stretch there is allowed to be as long as the first wait. undefined keeps the usual limit.
+ */
+export function toolTurnStallLimit(engine: string | undefined): number | undefined {
+  return engine === 'litert' ? FIRST_PROGRESS_LIMIT_MS : undefined;
+}
+
 export interface StallWatchdogOptions {
   /** A string that changes whenever the reply makes progress. */
   signature: () => string;

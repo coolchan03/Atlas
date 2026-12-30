@@ -176,7 +176,7 @@ export async function writeReport(agent: Agent, cfg: LearnConfig, item: BankItem
 }
 
 /**
- * Questions the manager adds go to the judge before they are studied, as in Street Advisory where a new question needs both the
+ * Questions the manager adds go to the judge before they are studied, as in the earlier advisory app where a new question needs both the
  * manager's and the judge's approval. The same deterministic checks run first. Returns how many were approved.
  */
 export async function judgeAddedQuestions(agent: Agent, cfg: LearnConfig, questions: string[]): Promise<number> {

@@ -41,3 +41,14 @@ it('reads the device address on a phone and keeps the last state when the read f
   await refreshNetworkStatus();
   expect(useNetworkStatus.getState().offline).toBe(false);
 });
+
+it('stays online on mobile data, where there is no Wi-Fi address', async () => {
+  const { NativeModules } = require('react-native');
+  const before = NativeModules.AtlasDevice;
+  NativeModules.AtlasDevice = { agentEnvironment: jest.fn(async () => JSON.stringify({ online: true })) };
+  (getIpAddress as jest.Mock).mockResolvedValue('0.0.0.0');
+  useNetworkStatus.setState({ offline: true });
+  await refreshNetworkStatus();
+  expect(useNetworkStatus.getState().offline).toBe(false);
+  NativeModules.AtlasDevice = before;
+});

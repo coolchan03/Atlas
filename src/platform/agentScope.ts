@@ -3,6 +3,7 @@
  * cannot do and where a person takes over. Android uses first-party tools, permissioned connectors, the share
  * sheet and the file picker; it never controls other installed apps or requests AccessibilityService.
  */
+import { currentTarget } from './featureSupport';
 import type { BuildTarget } from './capabilities';
 
 // Re-export the Windows agent run session with the other Agent Mode scope rules.
@@ -67,6 +68,9 @@ const WEB_SCOPE: Omit<AgentModeScope, 'target'> = {
   accessibilityServiceRequested: false,
   handoff: 'Copy text or links to use in another app yourself',
 };
+
+/** The web build cannot work another app or the computer, so it offers no Agent mode at all. */
+export const agentModeOffered = (target: BuildTarget = currentTarget()): boolean => target !== 'web';
 
 /** The reviewable Agent Mode scope for a build. Pure. */
 export function agentModeScope(target: BuildTarget): AgentModeScope {

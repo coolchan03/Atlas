@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { NeedsLesson } from './NeedsLesson';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
@@ -17,7 +18,7 @@ import { playFeedback } from './sounds';
  * Word search square on the board: find the words from the English list hidden in the grid
  * in the language being learned. Tap a word's first letter, then its last.
  */
-export const WordSearchScreen: React.FC = () => {
+const WordSearchBoard: React.FC = () => {
   const navigation = useNavigation<any>();
   const { unitId, key } = useRoute<any>().params as { unitId: string; key?: string };
   const { colors } = useTheme();
@@ -132,3 +133,8 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   cellFirst: { backgroundColor: `${colors.primary}66` },
   letter: { ...TYPOGRAPHY.body, color: colors.text },
 });
+
+export function WordSearchScreen(): React.JSX.Element {
+  const params = useRoute<any>().params as { unitId?: string } | undefined;
+  return params?.unitId ? <WordSearchBoard /> : <NeedsLesson title="Word search" />;
+}

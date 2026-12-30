@@ -42,23 +42,21 @@ export const SandboxBackendScreen: React.FC = () => {
       <ScreenHeader title="Code sandbox" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>
-          Choose where the assistant runs JavaScript and Python programs with run_code. Test suites and saved suites always stay in the built-in sandbox. Docker and SSH run only JavaScript and Python, and need the Windows desktop app; on other builds the built-in sandbox is the only working choice.
+          Choose where the assistant runs JavaScript and Python programs with run_code. Test suites and saved suites always stay in the built-in sandbox. {onWindows ? ' Docker and SSH run only JavaScript and Python.' : ''}
         </Text>
 
-        {SANDBOX_BACKENDS.map((item) => {
+        {SANDBOX_BACKENDS.filter((item) => onWindows || !needsWindows(item.id as SandboxBackendId)).map((item) => {
           const selected = item.id === backend;
-          const unavailable = needsWindows(item.id as SandboxBackendId) && !onWindows;
           return (
             <TouchableOpacity
               key={item.id}
               onPress={() => choose(item.id as SandboxBackendId)}
-              disabled={unavailable}
-              style={[styles.card, { borderColor: selected ? colors.primary : colors.border, backgroundColor: colors.surface }, unavailable && styles.unavailable]}
+              style={[styles.card, { borderColor: selected ? colors.primary : colors.border, backgroundColor: colors.surface } ]}
               accessibilityRole="button"
-              accessibilityState={{ selected, disabled: unavailable }}
+              accessibilityState={{ selected }}
               testID={`sandbox-backend-${item.id}`}
             >
-              <Text style={[styles.title, { color: colors.text }]}>{item.name}{selected ? ' (in use)' : ''}{unavailable ? ' (Windows only)' : ''}</Text>
+              <Text style={[styles.title, { color: colors.text }]}>{item.name}{selected ? ' (in use)' : ''}</Text>
               <Text style={[styles.note, { color: colors.textSecondary }]}>{item.note}</Text>
             </TouchableOpacity>
           );
@@ -119,7 +117,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: SPACING.lg, paddingBottom: SPACING.xxl * 2, gap: SPACING.sm },
   card: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, gap: SPACING.sm },
-  unavailable: { opacity: 0.55 },
   host: { borderWidth: 1, borderRadius: 8, padding: SPACING.sm, gap: SPACING.xs, minHeight: SIZES.touchTarget },
   title: { ...TYPOGRAPHY.body },
   note: { ...TYPOGRAPHY.bodySmall },

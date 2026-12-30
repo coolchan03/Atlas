@@ -10,6 +10,7 @@ import type { ToolCall } from './tools/types';
 import { recordGenerationStats, buildCompletionParams, buildThinkingCompletionParams, safeCompletion, isTruncatedResult, getStreamingDelta, nextStreamedContent, restoreCutStart } from './llmHelpers';
 import type { StreamToken } from './llmStreamTypes';
 import logger from '../utils/logger';
+import { noteReplyToken, resetReplyProgress } from './progress/replyProgress';
 import { TOOL_CALL_OPENERS, TOOL_CALL_CLOSERS, maxPartialTagSuffix, parseModelOutput } from '../utils/messageContent';
 import { GemmaChannelStreamParser } from '../utils/gemmaChannelStream';
 import { LocalOutputStreamSanitizer, sanitizeLocalReasoning, sanitizeLocalStreamText, type LocalSanitizerOptions } from './llmOutputSanitizer';
@@ -172,6 +173,7 @@ function handleToolStreamData(args: { data: any; state: ToolStreamState; startTi
   if (!data.token) return;
   if (!state.firstReceived) { state.firstReceived = true; state.firstTokenMs = Date.now() - startTime; }
   state.tokenCount++;
+  noteReplyToken(data.token);
   // Consume the SAME structured fields the runtime returns as the plain path does: with
   // reasoning_format=auto llama separates the reasoning into reasoning_content and the clean answer
   // into content. When the runtime hands over raw channel tokens instead, our parser splits them so
@@ -250,6 +252,7 @@ export async function generateWithToolsImpl(
   if (!deps.context) throw new Error('No model loaded');
   if (deps.isGenerating) throw new Error('Generation already in progress');
   deps.setIsGenerating(true);
+  resetReplyProgress();
   const state: ToolStreamState = {
     active: true, firstReceived: false, firstTokenMs: 0, tokenCount: 0,
     fullResponse: '', fullReasoning: '', rawSoFar: '', reasoningSoFar: '', toolCalls: [],

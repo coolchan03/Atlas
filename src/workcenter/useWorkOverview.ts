@@ -10,7 +10,7 @@ import { aggregateWorkItems } from './aggregate';
 import { hasWorkOverview, workOverviewCounts, workOverviewSummary } from './overview';
 
 /** Live work items, counts and pending approval prompts from the same stores the Work center uses. */
-export function useWorkOverview() {
+export function useWorkOverview(hideChatId?: string | null) {
   const jobs = useExecutionLedger((state) => state.jobs);
   const ready = useExecutionLedger((state) => state.ready);
   const teams = useTeamStore((state) => state.teams);
@@ -28,8 +28,10 @@ export function useWorkOverview() {
     [teams],
   );
   const items = useMemo(
-    () => aggregateWorkItems({ jobs, teams, teamRuns, activeTeamIds, roleState, tasks }),
-    [jobs, teams, teamRuns, activeTeamIds, roleState, tasks],
+    () => aggregateWorkItems({ jobs, teams, teamRuns, activeTeamIds, roleState, tasks })
+      // The open chat already shows its own progress, so its work is not repeated above it.
+      .filter((item) => !hideChatId || item.chatId !== hideChatId),
+    [jobs, teams, teamRuns, activeTeamIds, roleState, tasks, hideChatId],
   );
   const counts = useMemo(() => workOverviewCounts(items, pending.length), [items, pending.length]);
   const summary = useMemo(() => workOverviewSummary(counts), [counts]);

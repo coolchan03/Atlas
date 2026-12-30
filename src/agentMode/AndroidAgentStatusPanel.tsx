@@ -57,12 +57,6 @@ export function androidAgentEnvRows(env: AndroidAgentEnvironment): EnvRow[] {
   return rows;
 }
 
-const WINDOWS_ONLY = [
-  'Screen control on the Windows desktop',
-  'Clicking or typing in other Windows apps',
-  'PowerShell commands and desktop apps',
-];
-
 export const AndroidAgentStatusPanel: React.FC<Props> = ({ environment, onRefresh, refreshing }) => {
   const { colors } = useTheme();
   const scope = agentModeScope('android');
@@ -115,17 +109,6 @@ export const AndroidAgentStatusPanel: React.FC<Props> = ({ environment, onRefres
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           For another app, Shelly prepares the text and opens the Android share sheet. You pick the app and tap Send. Nothing is sent until you confirm.
         </Text>
-      </View>
-
-      <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="android-agent-windows-only">
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Windows-only controls</Text>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>These need the Windows app of Atlantis. Android does not show buttons for them.</Text>
-        {WINDOWS_ONLY.map((item) => (
-          <View key={item} style={styles.bulletRow}>
-            <Icon name="monitor" size={16} color={colors.textSecondary} />
-            <Text style={[styles.bullet, { color: colors.text }]}>{item}</Text>
-          </View>
-        ))}
       </View>
 
       <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="android-agent-limits">

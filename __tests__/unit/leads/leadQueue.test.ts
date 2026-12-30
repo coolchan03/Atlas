@@ -27,14 +27,14 @@ const socialHit = { title: 'Bookkeeping wanted for my trade business', snippet: 
 
 function seedProject() {
   const project = {
-    id: 'biz-1', name: 'Street Advisory', kind: 'business', instructions: '', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+    id: 'biz-1', name: 'Example Advisory', kind: 'business', instructions: '', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
   } as unknown as Project;
   useProjectStore.setState({ projects: [project] });
   useBusinessProfiles.setState({ byProject: {} });
   useBusinessProfiles.getState().saveProfile('biz-1', {
-    ...EMPTY_BUSINESS_PROFILE, businessName: 'Street Advisory', serviceArea: 'Austin',
+    ...EMPTY_BUSINESS_PROFILE, businessName: 'Example Advisory', serviceArea: 'Austin',
     services: ['bookkeeping for trade businesses'], idealClients: ['small bakeries in Austin'],
-    buyingSignals: ['looking for', 'wanted'], brandVoice: 'plain and warm', website: 'https://streetadvisory.example',
+    buyingSignals: ['looking for', 'wanted'], brandVoice: 'plain and warm', website: 'https://exampleadvisory.example',
     contactRules: ['No follow-up after an opt-out.'],
   });
 }
@@ -137,10 +137,10 @@ describe('lead queue updates and tools', () => {
     const lead = await seededLead();
     const draft = await runLeadTool({ action: 'draft_outreach', id: lead.id }, 'biz-1');
     expect(draft).toContain('Subject: About your post');
-    expect(draft).toContain('Street Advisory');
+    expect(draft).toContain('Example Advisory');
     expect(draft).toContain('bookkeeping for trade businesses');
     expect(draft).toContain('Draft only. Atlantis does not send messages');
-    expect(useLeads.getState().leads('biz-1').find((l) => l.id === lead.id)?.outreachDraft).toContain('Street Advisory');
+    expect(useLeads.getState().leads('biz-1').find((l) => l.id === lead.id)?.outreachDraft).toContain('Example Advisory');
     expect(useOutreach.getState().getProspects('biz-1')).toHaveLength(0);
 
     const withProspect = await runLeadTool({ action: 'draft_outreach', id: lead.id, save_to_outreach: 'true' }, 'biz-1');
@@ -149,7 +149,7 @@ describe('lead queue updates and tools', () => {
     expect(prospects).toHaveLength(1);
     expect(prospects[0]).toMatchObject({ stage: 'drafted' });
     expect(['approved', 'sent']).not.toContain(prospects[0].stage);
-    expect(prospects[0].draft).toContain('Street Advisory');
+    expect(prospects[0].draft).toContain('Example Advisory');
   });
 
   it('lists the queue with fit and next steps, and builds a weekly pipeline review', async () => {

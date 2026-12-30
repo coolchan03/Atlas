@@ -230,7 +230,7 @@ export const TeamDetailScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        <TeamRunPanel team={team} />
+        <TeamRunPanel team={team} initialTask={route.params?.task} />
 
         <View style={styles.row}>
           <TouchableOpacity testID="team-clone" onPress={copy} style={styles.actionBtn}>

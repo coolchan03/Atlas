@@ -38,6 +38,7 @@ function initialFields(projectId?: string): PlannerFields {
   };
 }
 
+import { keepInCalendar } from './keepInCalendar';
 const Field: React.FC<{
   label: string; testID: string; value: string; onChange: (text: string) => void;
   placeholder?: string; multiline?: boolean; styles: ReturnType<typeof makeStyles>;
@@ -184,6 +185,7 @@ const CalendarPlanner: React.FC<{ projectId?: string }> = ({ projectId }) => {
             <Button title="Copy CSV" variant="outline" onPress={copyCsv} disabled={!rows.length} testID="biz-calendar-copy" />
             <Button title={busy === 'download' ? 'Saving…' : 'Download CSV'} variant="outline" onPress={() => { void downloadCsv(); }} disabled={!rows.length || busy !== null} testID="biz-calendar-download" />
             <Button title={busy === 'save' ? 'Saving…' : 'Save to project'} variant="outline" onPress={() => { void saveToProject(); }} disabled={!rows.length || busy !== null || !projectId} testID="biz-calendar-save" />
+            <Button title="Put in business calendar" variant="outline" onPress={() => setMessage(keepInCalendar(rows, projectId))} disabled={!rows.length} testID="biz-calendar-keep" />
             <Button title="Review results" variant="outline" onPress={() => { setReview(afterCampaignReview(rows)); setMessage(null); }} disabled={!rows.length} testID="biz-calendar-review" />
           </View>
           <Text style={styles.label}>CSV preview (UTF-8, exact header row)</Text>

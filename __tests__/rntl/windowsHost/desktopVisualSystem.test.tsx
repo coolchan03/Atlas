@@ -1,5 +1,5 @@
 /**
- * Street Advisory release, section 1 and 5: responsive UI coverage for the desktop shell and shared visual system.
+ * Example Advisory release, section 1 and 5: responsive UI coverage for the desktop shell and shared visual system.
  * Covers phone, tablet and desktop widths, live resizing, keyboard focus, overflow, large text and reduced motion.
  */
 import React from 'react';

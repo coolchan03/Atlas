@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Client } from './clients';
+import type { BusinessRecord } from './register';
 import { useProjectStore } from '../stores/projectStore';
 import type { PracticeWorkspace } from './types';
 import { DEFAULT_LETTER_TEMPLATE } from './practiceKit';
@@ -16,6 +17,8 @@ interface PracticeState extends PracticeWorkspace {
   add: (c: Client, projectId?: string) => boolean;
   put: (c: Client, projectId?: string) => void;
   remove: (id: string, projectId?: string) => void;
+  /** Saves the business register; records left out are remembered as deleted, so a merge does not bring them back. */
+  setRecords: (records: BusinessRecord[], projectId?: string) => void;
   set: (patch: Partial<Pick<PracticeWorkspace, 'business' | 'letterTemplate' | 'idealClient' | 'setupDone'>>, projectId?: string) => void;
   /** Moves the device-wide records into one project, so a business keeps a single tracker. Returns how many clients moved. */
   moveDeviceRecordsTo: (projectId: string) => number;
@@ -35,8 +38,20 @@ export const usePractice = create<PracticeState>()(persist((set, get) => ({
     updateWorkspace(set, projectId, (current) => ({ ...current, clients: [c, ...current.clients] }));
     return true;
   },
-  put: (c, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, clients: current.clients.map((x) => (x.id === c.id ? c : x)) })),
-  remove: (id, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, clients: current.clients.filter((c) => c.id !== id) })),
+  put: (c, projectId) => updateWorkspace(set, projectId, (current) => {
+    const before = current.clients.find((x) => x.id === c.id);
+    const gone = before ? entryIds(before).filter((id) => !entryIds(c).includes(id)) : [];
+    // Every change is stamped: merging two devices keeps the client edited last.
+    return { ...current, ...alsoRemoved(current, gone), clients: current.clients.map((x) => (x.id === c.id ? { ...c, updatedAt: Date.now() } : x)) };
+  }),
+  remove: (id, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, ...alsoRemoved(current, [id]), clients: current.clients.filter((c) => c.id !== id) })),
+  setRecords: (records, projectId) => updateWorkspace(set, projectId, (current) => {
+    const kept = new Set(records.map((r) => r.id));
+    const gone = (current.records ?? []).filter((r) => !kept.has(r.id)).map((r) => r.id);
+    // A record brought back by Undo is no longer a deletion.
+    const removed = [...(current.removed ?? []).filter((id) => !kept.has(id)), ...gone].slice(-5000);
+    return { ...current, records, ...(removed.length || current.removed ? { removed } : {}) };
+  }),
   set: (patch, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, ...patch })),
   moveDeviceRecordsTo: (projectId) => {
     if (useProjectStore.getState().getProject(projectId)?.kind !== 'business') throw new Error('Records can only move into a Business project.');
@@ -49,8 +64,11 @@ export const usePractice = create<PracticeState>()(persist((set, get) => ({
   },
 }), {
   name: 'atlas-practice', storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ clients: s.clients, business: s.business, letterTemplate: s.letterTemplate, setupDone: s.setupDone, idealClient: s.idealClient }),
+  partialize: (s) => ({ clients: s.clients, records: s.records, business: s.business, letterTemplate: s.letterTemplate, setupDone: s.setupDone, idealClient: s.idealClient, removed: s.removed }),
 }));
+
+const entryIds = (c: Client): string[] => [...c.deadlines, ...c.hours, ...(c.invoices ?? [])].map((e) => e.id);
+const alsoRemoved = (current: PracticeWorkspace, ids: string[]) => (ids.length ? { removed: [...(current.removed ?? []), ...ids].slice(-5000) } : {});
 
 /**
  * The project's records with the device-wide ones added. Clients already in the project are not copied twice, and the list
@@ -65,10 +83,12 @@ export function mergeWorkspaces(device: PracticeWorkspace, project: PracticeWork
     moved,
     workspace: {
       clients: [...project.clients, ...incoming],
+      ...(project.records || device.records ? { records: [...(project.records ?? []), ...(device.records ?? []).filter((r) => !project.records?.some((x) => x.id === r.id))] } : {}),
       business: project.business || device.business,
       idealClient: project.idealClient || device.idealClient,
       letterTemplate: project.letterTemplate && project.letterTemplate !== DEFAULT_LETTER_TEMPLATE ? project.letterTemplate : device.letterTemplate,
       setupDone: [...new Set([...project.setupDone, ...device.setupDone])],
+      ...(project.removed || device.removed ? { removed: [...new Set([...(project.removed ?? []), ...(device.removed ?? [])])] } : {}),
     },
   };
 }

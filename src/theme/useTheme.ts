@@ -61,7 +61,11 @@ export function getTheme(mode: 'light' | 'dark', appearance?: Appearance): Theme
   const onPrimary = bestOnPrimary(themed.primary);
   const colors = bg ? { ...themed, onPrimary, background: 'transparent' } : { ...themed, onPrimary };
   const effects = appearance?.effects !== false;
-  const shadows = !effects ? FLAT_SHADOWS : isDark ? SHADOWS_DARK : SHADOWS_LIGHT;
+  const cast = isDark ? SHADOWS_DARK : SHADOWS_LIGHT;
+  // The default look draws boxes with a hairline rather than a shadow (DESIGN.md). Other skins keep their own depth.
+  const hairline = !appearance?.skin || appearance.skin === 'atlantis';
+  const line = { ...NO_SHADOW, borderWidth: 1, borderColor: colors.border };
+  const shadows = !effects ? FLAT_SHADOWS : hairline ? { ...cast, small: line, medium: line, glow: NO_SHADOW } : cast;
   const elevation = createElevation(colors, isDark);
   const typographyKey = applyTypography(appearance);
   const density = appearance?.density ?? (appearance?.layoutMode === 'compact' ? 'compact' : appearance?.layoutMode === 'simple' ? 'spacious' : 'comfortable');

@@ -16,12 +16,12 @@ import { newClient } from '../../../src/practice/clients';
 import type { Project } from '../../../src/types';
 
 beforeEach(() => {
-  const project = { id: 'p1', name: 'Street Advisory', kind: 'business', instructions: '', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' } as unknown as Project;
+  const project = { id: 'p1', name: 'Example Advisory', kind: 'business', instructions: '', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' } as unknown as Project;
   useProjectStore.setState({ projects: [project] });
   useBusinessProfiles.setState({
     byProject: {
       p1: {
-        ...EMPTY_BUSINESS_PROFILE, businessName: 'Street Advisory', serviceArea: 'Austin', website: 'https://streetadvisory.example',
+        ...EMPTY_BUSINESS_PROFILE, businessName: 'Example Advisory', serviceArea: 'Austin', website: 'https://exampleadvisory.example',
         services: ['monthly bookkeeping'], idealClients: ['small bakeries'], cannotClaim: 'We do not promise tax savings',
         pricingBoundaries: 'monthly fee agreed in writing', brandVoice: 'plain and warm', goals: ['book a short call'],
       },
@@ -64,7 +64,7 @@ it('repurposes an approved post into variants and copies one, keeping the claim 
 it('builds and copies a campaign link, and shows a clear error when a field is missing', () => {
   const copy = jest.spyOn(Clipboard, 'setString').mockImplementation(() => undefined);
   render(<BusinessToolkitTab projectId="p1" />);
-  fireEvent.changeText(screen.getByTestId('biz-toolkit-utm-url'), 'https://streetadvisory.example/offer');
+  fireEvent.changeText(screen.getByTestId('biz-toolkit-utm-url'), 'https://exampleadvisory.example/offer');
   fireEvent.changeText(screen.getByTestId('biz-toolkit-utm-source'), 'Instagram');
   fireEvent.changeText(screen.getByTestId('biz-toolkit-utm-medium'), 'Social');
   fireEvent.changeText(screen.getByTestId('biz-toolkit-utm-campaign'), 'Spring Check-in');
@@ -114,7 +114,7 @@ it('fills a client template from the saved Business Profile and leaves unknowns 
   fireEvent.press(screen.getByTestId('biz-toolkit-template-run'));
   const output = screen.getByTestId('biz-toolkit-template-output').props.value;
   expect(output).toContain('# Onboarding — Rosa Cafe');
-  expect(output).toContain('Street Advisory');
+  expect(output).toContain('Example Advisory');
   expect(output).toContain('monthly bookkeeping');
   expect(output).toContain('Do not claim: We do not promise tax savings');
   expect(output).toContain('[start date]');

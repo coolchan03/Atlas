@@ -100876,19 +100876,19 @@
       "implementation": "implemented"
     },
     {
-      "id": "jsx:src/screens/learningReliability/StreetImport.tsx:27:27:onPress",
-      "file": "src/screens/learningReliability/StreetImport.tsx",
+      "id": "jsx:src/screens/learningReliability/AdvisoryImport.tsx:27:27:onPress",
+      "file": "src/screens/learningReliability/AdvisoryImport.tsx",
       "line": 27,
       "kind": "jsx",
       "prop": "onPress",
-      "handler": "run(pickFolderAndImportStreet)",
-      "label": "street-import-folder",
+      "handler": "run(pickFolderAndImportAdvisory)",
+      "label": "advisory-import-folder",
       "target": "TouchableOpacity",
-      "intent": "street-import-folder",
+      "intent": "advisory-import-folder",
       "tags": [
         "TouchableOpacity"
       ],
-      "testId": "street-import-folder",
+      "testId": "advisory-import-folder",
       "tagLine": 27,
       "route": "shared",
       "routeFile": null,
@@ -100908,19 +100908,19 @@
       "implementation": "implemented"
     },
     {
-      "id": "jsx:src/screens/learningReliability/StreetImport.tsx:30:27:onPress",
-      "file": "src/screens/learningReliability/StreetImport.tsx",
+      "id": "jsx:src/screens/learningReliability/AdvisoryImport.tsx:30:27:onPress",
+      "file": "src/screens/learningReliability/AdvisoryImport.tsx",
       "line": 30,
       "kind": "jsx",
       "prop": "onPress",
-      "handler": "run(pickZipAndImportStreet)",
-      "label": "street-import-pick",
+      "handler": "run(pickZipAndImportAdvisory)",
+      "label": "advisory-import-pick",
       "target": "TouchableOpacity",
-      "intent": "street-import-pick",
+      "intent": "advisory-import-pick",
       "tags": [
         "TouchableOpacity"
       ],
-      "testId": "street-import-pick",
+      "testId": "advisory-import-pick",
       "tagLine": 30,
       "route": "shared",
       "routeFile": null,

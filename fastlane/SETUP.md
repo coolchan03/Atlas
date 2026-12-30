@@ -32,7 +32,7 @@ App Store signing - no new signing setup needed:
 - `KEYCHAIN_PASSWORD`
 - `JIRA_API_TOKEN`, `JIRA_BASE_URL` - for the Jira sync work (separate epic)
 
-Apple Team ID is `84V6KCAC49` (from `ios/ExportOptions.plist`).
+Set your own Apple Team ID as `APPLE_TEAM_ID` in `fastlane/.env`.
 
 > If the existing `IOS_CERTIFICATE_P12` is an **Apple Distribution** cert and the
 > profile is an **App Store** profile, they work for App Store uploads as-is. If they
