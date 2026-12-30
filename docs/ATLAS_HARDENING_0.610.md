@@ -85,3 +85,5 @@ Checks before a release: `npm run lint`, `npx tsc --noEmit`, `npx jest`, `npm ru
 
 A browser sweep opened all 166 screens at 390 and 1440 pixels wide. Screens that need a chosen item still show the error page if opened without one; no menu or search path does that. The sweep does not replace testing on a phone or a Windows PC.
 
+A second pass pressed 1,457 controls across the 166 screens in the web build. It found one crash: opening a Survival Manual topic on web, because the picture size helper was missing. Fixed. It does not cover typing, long presses, file pickers or anything that needs a loaded model.
+

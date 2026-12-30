@@ -37,6 +37,9 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 - **Analysis tools:** 17 methods worked out on the device, from sensitivity analysis and critical path to forecasting, clustering and econometrics, each with a worked example.
 - **Charts and explanations:** analysis, statistics and hypothesis results come with charts, and a loaded model can explain them or write a report.
 - **Clearer chats:** one status line names the file being written, its size and the time taken. Home lists each chat once and opens it.
+- **Bring from another AI app:** **Settings > Backup** takes skills, commands, agents, instruction files and MCP server lists from Claude, Codex, OpenClaw, Cursor or VS Code. Servers arrive switched off, and program files are not run.
+- **Social sites on phones:** X, Facebook, Instagram, Reddit and LinkedIn are read in the in-app browser, with your own sign-in.
+- **Box layout:** Home is a grid on tablets and desktops. The rules are in [DESIGN.md](DESIGN.md).
 - **Aera and Taxora (Windows):** connect them in MCP tool servers and the Accountant proposes entries and tax figures for your approval. It does not file returns.
 
 What was fixed, what is still open and how to build each target: [0.610 notes](docs/ATLAS_HARDENING_0.610.md).
