@@ -33,6 +33,9 @@
   - Every tool in the Tools list and every usable skill has "Use in a chat".
   - "Use this elsewhere" on an answer sends it to reminders, study cards, analysis, documents and more.
   - A picture in a chat opens straight into the photo editor.
+  - On screens that keep your records, the connect button can put them in front of a model, save them to a file, and load that file back. Loading only adds. Locked projects are left out. The file is not locked, so treat it as private.
+  - The code sandbox saves code to a file.
+  - The "Business desk" link now opens the business desk, not the study questions.
 
   ## Photo editor
 
