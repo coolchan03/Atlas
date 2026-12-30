@@ -19,7 +19,7 @@ export function tableToHtml(rows: TableRows): string {
 
 /** One field with RFC 4180 quoting when it holds the delimiter, a quote or a line break. */
 /** A spreadsheet runs a cell that starts like a formula. Signed numbers and amounts are left alone. */
-const asText = (value: string): string =>
+export const asText = (value: string): string =>
   /^[=@\t\r]/.test(value) || (/^[+-]./.test(value) && !/^[+-]\s?[$£€]?[\d.,\s]+%?$/.test(value)) ? `'${value}` : value;
 
 function quoteField(raw: string, delimiter: string): string {
