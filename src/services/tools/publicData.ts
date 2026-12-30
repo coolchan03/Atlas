@@ -3,6 +3,8 @@
  * without a sign-in and allows a browser to call it, so the same list works on Android, Windows and the web.
  * The reply is trimmed to the fields that matter, so a small model is not buried in raw JSON.
  */
+import { countryCode } from './countryCodes';
+
 type Json = any;
 
 export interface PublicDataSource {
@@ -19,16 +21,23 @@ const list = (rows: Json[] | undefined, line: (row: Json) => string, max = 8): s
 const words = (text: unknown, max = 300): string => String(text ?? '').replace(/<[^>]*>/g, '').slice(0, max);
 const day = (seconds: number): string => new Date(seconds).toISOString().slice(0, 10);
 
-/** "US 2027" or "united states inflation": the two-letter country code when there is one, else the United States. */
-const countryCode = (query: string): string => /\b([A-Z]{2})\b/.exec(query)?.[1] ?? 'US';
-
 const INDICATORS: Array<[RegExp, string]> = [
   [/unemploy|jobless/i, 'SL.UEM.TOTL.ZS'], [/gdp|economy|output/i, 'NY.GDP.MKTP.CD'],
   [/population|people/i, 'SP.POP.TOTL'], [/inflation|prices|cpi/i, 'FP.CPI.TOTL.ZG'],
 ];
 
+/** The currencies the exchange service quotes, so an ordinary three-letter word is not read as one. */
+const CURRENCIES = new Set('AUD BGN BRL CAD CHF CNY CZK DKK EUR GBP HKD HUF IDR ILS INR ISK JPY KRW MXN MYR NOK NZD PHP PLN RON SEK SGD THB TRY USD ZAR'.split(' '));
+
+function currencyCodes(query: string): string[] {
+  const inCapitals = (query.match(/\b[A-Z]{3}\b/g) ?? []).filter((code) => CURRENCIES.has(code));
+  if (inCapitals.length >= 2) return inCapitals;
+  // In small letters "try" is a word far more often than it is the Turkish lira.
+  return (query.toUpperCase().match(/\b[A-Z]{3}\b/g) ?? []).filter((code) => CURRENCIES.has(code) && (code !== 'TRY' || inCapitals.includes(code)));
+}
+
 function moneyUrl(query: string): string {
-  const codes = query.toUpperCase().match(/\b[A-Z]{3}\b/g) ?? [];
+  const codes = currencyCodes(query);
   if (codes.length < 2) throw new Error('Give two three-letter currency codes, for example "100 USD EUR".');
   const amount = /\d[\d,]*(\.\d+)?/.exec(query)?.[0].replace(/,/g, '') ?? '1';
   return `https://api.frankfurter.app/latest?amount=${amount}&from=${codes[0]}&to=${codes[1]}`;
