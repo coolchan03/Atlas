@@ -6,7 +6,7 @@ import { useTheme } from '../theme';
 import { SPACING , FONT_SIZE } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SplitView } from '../components/SplitView';
-import { displayTitle, isActive, progressPercent, useTasks, type Task } from './taskRegistry';
+import { displayTitle, isActive, progressPercent, useTasks, type Task, isFinished } from './taskRegistry';
 import { readAiStatus } from './aiStatus';
 import { useAiActivity } from '../services/aiActivity';
 import { LongRunTasks } from './LongRunTasks';
@@ -17,6 +17,7 @@ import { EmptyState } from '../components/EmptyState';
 import { go } from '../shell/destinations';
 import { useApprovalQueue } from '../services/approvals/approvalQueue';
 import { TASK_FILTERS, filterTasks, taskCounts, tasksForProject, type TaskFilter } from './taskFilters';
+import { formatDuration, formatTime } from '../components/ChatMessage/utils';
 
 type Tab = 'running' | 'scheduled';
 
@@ -52,7 +53,7 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
   const [filter, setFilter] = useState<TaskFilter>('all');
   const counts = taskCounts(tasks);
   const shown = filterTasks(tasks, filter);
-  const { cancel, retry, dismiss } = useTasks.getState();
+  const { cancel, retry, dismiss, clearFinished } = useTasks.getState();
   const action = (label: string, onPress: () => void, testID: string) => (
     <TouchableOpacity key={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={[styles.action, { borderColor: colors.border }]}>
       <Text style={{ color: colors.primary }}>{label}</Text>
@@ -93,6 +94,7 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
             ))}
           </View>
         )}
+        {tasks.filter(isFinished).length > 1 && !projectId && action('Clear finished', clearFinished, 'tasks-clear-finished')}
         {tasks.length > 0 && shown.length === 0 && <Text style={{ color: colors.textMuted }} testID="tasks-filter-empty">None here right now.</Text>}
         {tasks.length === 0 && <EmptyState icon="activity" title="Nothing is running" body="Imports, downloads and other long jobs appear here while they work, and stay here if they fail." testID="tasks-empty" />}
         <View style={styles.grid}>
@@ -107,6 +109,7 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
               <Text style={{ color: colors.textSecondary }} testID={`task-status-${t.id}`}>
                 {LABEL[t.status]}{t.stage ? `: ${t.stage}` : ''}{pct !== null ? ` (${pct}%)` : ''}
               </Text>
+              <Text style={{ color: colors.textMuted }} testID={`task-time-${t.id}`}>{t.status === 'done' ? `Took ${formatDuration(t.updatedAt - t.startedAt)}` : `Started ${formatTime(t.startedAt)}`}</Text>
               {!!t.model && <Text style={{ color: colors.textMuted }} testID={`task-model-${t.id}`}>Model: {t.model}</Text>}
               {!!t.error && <Text style={{ color: colors.textSecondary }}>{t.error}</Text>}
               <View style={styles.row}>

@@ -33,3 +33,21 @@ it('copies a converted amount', () => {
   expect(copied.mock.calls[0][0]).toContain('EUR');
   copied.mockRestore();
 });
+
+it('clears finished tasks in one tap and keeps the failed one', () => {
+  const { useTasks } = require('../../src/tasks/taskRegistry');
+  const add = (title: string) => useTasks.getState().start({ type: 'download', title });
+  const first = add('First file');
+  const second = add('Second file');
+  const broken = add('Broken file');
+  useTasks.getState().finish(first);
+  useTasks.getState().finish(second);
+  useTasks.getState().fail(broken, 'No space left');
+  const { TaskCenterScreen } = require('../../src/tasks/TaskCenterScreen');
+  const ui = mount(TaskCenterScreen);
+  expect(ui.getByTestId(`task-time-${first}`)).toHaveTextContent(/^Took /);
+  fireEvent.press(ui.getByTestId('tasks-clear-finished'));
+  expect(ui.queryByTestId(`task-${first}`)).toBeNull();
+  expect(ui.queryByTestId(`task-${second}`)).toBeNull();
+  expect(ui.getByTestId(`task-${broken}`)).toBeTruthy();
+});
