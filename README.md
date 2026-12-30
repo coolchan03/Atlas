@@ -61,6 +61,8 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 - **Check voice input first:** in a voice call, turn on Check first to read and fix what was heard before it is sent.
 - **Client list:** search, filter by stage, sort, paste in many at once, save it as a spreadsheet file, and email or call from a client's page. A lead can be added to clients in one tap.
 - **Money and records:** the year's invoices and expenses on Today, expense totals by month, overdue records marked, reminder emails ready in your mail app, and mileage and tax set-aside calculators.
+- **Spreadsheet paste and status updates:** add many records from pasted rows, finish or move due work from Today with undo, and copy a client status update that leaves internal notes out.
+- **More chat commands:** `/instruct`, `/stats`, `/continue`, `/review`, `/fix`, `/tests`, `/commit`, `/translate`, `/proofread`, `/checklist`, `/table` and `/proscons`.
 - **Helpers:** solve a problem, or fit your most important jobs into the hours you have.
 - **Analysis tools:** 17 methods worked out on the device, from sensitivity analysis and critical path to forecasting, clustering and econometrics, each with a worked example.
 - **Charts and explanations:** analysis, statistics and hypothesis results come with charts, and a loaded model can explain them or write a report.
