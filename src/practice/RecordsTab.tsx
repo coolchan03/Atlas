@@ -8,6 +8,7 @@ import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { usePractice } from './practiceStore';
+import { useLayoutClass } from '../hooks/useLayoutClass';
 import { useBusinessDrafts } from './draftStore';
 import { RECORD_KINDS, clientCopy, completeRecords, emptyDraft, isOpen, isStale, kindDef, recordsCsv, saveRecord, type BusinessRecord, type RecordDraft, type RecordKind } from './register';
 
@@ -43,6 +44,8 @@ const Form: React.FC<{ draft: RecordDraft; styles: Styles; muted: string; onChan
 export const RecordsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  // Room for two panes: the form stays in view while the list is worked through.
+  const wide = useLayoutClass().layoutClass !== 'compact';
   const records = usePractice((s) => s.getWorkspace(projectId).records);
   const [kind, setKind] = useState<RecordKind>('deliverable');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -82,7 +85,11 @@ export const RecordsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
           </TouchableOpacity>
         ))}
       </View>
-      <Form draft={draft} styles={styles} muted={colors.textMuted} onChange={setDraft} onSave={save} onClear={() => setDraft(null)} />
+      <View style={wide ? styles.split : styles.box}>
+      <View style={wide ? styles.pane : undefined}>
+        <Form draft={draft} styles={styles} muted={colors.textMuted} onChange={setDraft} onSave={save} onClear={() => setDraft(null)} />
+      </View>
+      <View style={[styles.box, wide && styles.pane]}>
       {note ? <Text style={styles.meta} testID="record-note">{note}</Text> : null}
       {undo ? <Button title="Undo" size="small" variant="outline" onPress={() => { write(undo); setUndo(null); setNote('Put back.'); }} testID="record-undo" /> : null}
       {selected.size ? (
@@ -111,6 +118,8 @@ export const RecordsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
           </View>
         </View>
       ))}
+      </View>
+      </View>
     </View>
   );
 };
@@ -119,6 +128,8 @@ const createStyles = (colors: ThemeColors) => ({
   box: { gap: SPACING.sm },
   row: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'center' as const, gap: SPACING.xs },
   grow: { flex: 1 },
+  split: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: SPACING.md },
+  pane: { flex: 1 },
   card: { padding: SPACING.md, gap: SPACING.xs, borderWidth: 1, borderColor: colors.border, borderRadius: 8, backgroundColor: colors.surface },
   input: { ...TYPOGRAPHY.body, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.sm },
   multi: { minHeight: 72, textAlignVertical: 'top' as const },

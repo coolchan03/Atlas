@@ -106,7 +106,7 @@ const ITEM_OPENERS: Record<string, (id: string) => void> = {
   model: (modelId) => open('ModelTest', { modelId }),
   skill: () => open('Skills'),
   tool: () => open('Tools'),
-  business: (place) => { const [projectId, tab] = place.split(':'); open('Practice', { projectId, tab }); },
+  business: (place) => { const [projectId, tab] = place.split(':'); open('MyPractice', { projectId, tab }); },
 };
 
 /** Runs the handler for a palette entry, or opens the chat, project, artifact, agent, model or setting it names. */
