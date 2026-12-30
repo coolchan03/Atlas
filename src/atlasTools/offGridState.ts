@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NETWORK_TOOLS as POLICY_NETWORK_TOOLS, SEND_TOOLS } from '../services/tools/toolPolicy';
+import { EXTRA_NETWORK_TOOLS } from '../services/tools/extraPolicy';
 
 /**
  * Off-grid mode: one switch for "no internet, save battery, emergency first".
@@ -30,6 +32,8 @@ export const useOffGrid = create<OffGridState>()(
 
 export const offGridOn = (): boolean => useOffGrid.getState().on;
 
-/** Tools that need the internet; they are not offered to the model while off-grid mode is on. */
-export const NETWORK_TOOLS = ['web_search', 'x_search', 'agent_reach', 'read_url', 'find_image', 'public_data', 'source_updates', 'add_source', 'case_status', 'browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_scroll', 'browse_back', 'browse_key', 'browse_tabs', 'browse_autofill', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'morning_digest', 'github_account_repos', 'github_create_repo', 'github_status', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'standards_check', 'deep_research', 'youtube_transcript', 'save_link', 'vercel_status', 'watch_company', 'watch_youtube_channel', 'find_leads', 'email'];
+/** Internet tools the risk policy files under another class (GitHub, mail, digests). */
+const OTHER_NETWORK_TOOLS = ['browse_autofill', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'morning_digest', 'github_account_repos', 'github_create_repo', 'github_status', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'find_leads', 'email'];
 
+/** Tools that need the internet; they are not offered to the model while off-grid mode is on. */
+export const NETWORK_TOOLS: string[] = [...new Set([...POLICY_NETWORK_TOOLS, ...SEND_TOOLS, ...EXTRA_NETWORK_TOOLS, ...OTHER_NETWORK_TOOLS])];

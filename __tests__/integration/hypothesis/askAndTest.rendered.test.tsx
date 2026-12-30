@@ -12,7 +12,9 @@ jest.mock('@react-navigation/native', () => ({
 import { HypothesisLabScreen } from '../../../src/hypothesis/HypothesisLabScreen';
 import { StatisticsScreen } from '../../../src/screens/StatisticsScreen';
 import { initialHypothesisData, useHypothesisStore } from '../../../src/hypothesis/store';
-import { planFromText } from '../../../src/hypothesis/autoTest';
+import { planFromText, runAutoTest } from '../../../src/hypothesis/autoTest';
+import { executeToolCall } from '../../../src/services/tools/handlers';
+import { useOffGrid } from '../../../src/atlasTools/offGridState';
 
 const chart = (name: string, value: (i: number) => number): string => [
   `Entity,Code,Year,${name}`,
@@ -59,4 +61,22 @@ it('opens Statistics on the regression tab, and every tab offers a next step ins
   expect(screen.getByTestId('hypothesis-paper-go-test')).toBeTruthy();
   fireEvent.press(screen.getByTestId('hypothesis-tab-code'));
   expect(screen.getByTestId('hypothesis-code-run')).toBeTruthy();
+});
+
+const askFromChat = () => executeToolCall({ id: 't1', name: 'test_hypothesis', arguments: { question: 'Does inflation affect unemployment in Canada?' } });
+
+it('a test asked for in a chat keeps the data already in the lab, and sends nothing while off-grid', async () => {
+  useHypothesisStore.getState().importDataset({ text: 'month,sales\n2026-01-01,4\n2026-02-01,6\n', fileName: 'mine.csv' });
+  useOffGrid.setState({ on: true });
+  expect((await askFromChat()).content).toContain('Off-grid mode is on');
+  expect(global.fetch).not.toHaveBeenCalled();
+
+  useOffGrid.setState({ on: false });
+  // The tool runs exactly this (Jest cannot load its module on demand).
+  const result = await runAutoTest('Does inflation affect unemployment in Canada?', { keepLab: true });
+  expect(result.summary).toContain('left as they are');
+  const lab = useHypothesisStore.getState();
+  expect(lab.dataset?.rowCount).toBe(2);
+  expect(lab.protocol).toBeNull();
+  expect(lab.runs).toHaveLength(1);
 });

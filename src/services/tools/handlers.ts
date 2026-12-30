@@ -139,7 +139,7 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   if (call.name === 'analysis') return (await import('../../analysis')).analysisTool(call.arguments ?? {});
   if (call.name === 'test_hypothesis') {
     const { runAutoTest } = await import('../../hypothesis/autoTest');
-    return (await runAutoTest(String(call.arguments?.question ?? ''))).summary;
+    return (await runAutoTest(String(call.arguments?.question ?? ''), { keepLab: true })).summary;
   }
   if (call.name === 'statement_to_csv') return (await import('../../accounting/statementTool')).runStatementTool(call.arguments ?? {}, call.context?.conversationId);
   if (call.name === 'activate_skill') {

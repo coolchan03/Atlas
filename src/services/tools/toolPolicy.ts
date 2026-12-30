@@ -26,12 +26,12 @@ const EDIT_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 
 /** Tools that run code, tests, commands or a page. They can act on the device, so they ask first. */
 const EXECUTE_TOOLS = new Set(['run_code', 'run_checks', 'check_page', 'run_shell', 'debug_code', 'ssh_exec', 'ssh_transfer']);
 
-const NETWORK_TOOLS = new Set([
+export const NETWORK_TOOLS = new Set([
   'web_search', 'agent_reach', 'read_url', 'browse_open', 'browse_read', 'browse_scroll', 'browse_back', 'browse_tabs', 'find_image', 'public_data', 'science_data', 'drug_label',
   'case_status', 'source_updates', 'standards_check', 'add_source', 'youtube_transcript', 'x_search', 'test_hypothesis',
 ]);
 
-const SEND_TOOLS = new Set(['browse_click', 'browse_type', 'browse_key']);
+export const SEND_TOOLS = new Set(['browse_click', 'browse_type', 'browse_key']);
 
 /** GitHub changes ask every time; GitHub reads (list, read, repos, prs, runs, status, download) run free like other lookups. */
 const SEND_PATTERN = /^github_(create|comment|merge|post|close|reopen|review|push|delete|write|upload|publish|open_pr|run_workflow|pull)/;

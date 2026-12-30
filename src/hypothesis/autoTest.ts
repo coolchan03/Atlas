@@ -53,15 +53,39 @@ async function firstColumn(words: string, place: string, used: Set<string>): Pro
   return null;
 }
 
+const NO_SHARED_DATES = 'These data sets share no dates, so they cannot be tested together.';
+
+function joinedImport(columns: DataColumn[], place: string) {
+  const joined = joinColumns(columns);
+  const source = { source: `Our World in Data, ${place}: ${columns.map((c) => c.title).join('; ')}`, asOf: new Date().toISOString().slice(0, 10), revision: '' };
+  return { rows: joined.rows, input: { text: joined.csv, source } };
+}
+
 /** Loads joined columns into the lab and records where they came from. */
 export function loadColumns(columns: DataColumn[], place: string): { ok: boolean; error?: string; rows: number } {
-  const joined = joinColumns(columns);
-  if (!joined.rows) return { ok: false, rows: 0, error: 'These data sets share no dates, so they cannot be tested together.' };
-  const imported = useHypothesisStore.getState().importDataset({
-    text: joined.csv,
-    source: { source: `Our World in Data, ${place}: ${columns.map((c) => c.title).join('; ')}`, asOf: new Date().toISOString().slice(0, 10), revision: '' },
-  });
-  return { ...imported, rows: joined.rows };
+  const { rows, input } = joinedImport(columns, place);
+  if (!rows) return { ok: false, rows: 0, error: NO_SHARED_DATES };
+  return { ...useHypothesisStore.getState().importDataset(input), rows };
+}
+
+const labHasWork = (): boolean => {
+  const { dataset, protocol, draft } = useHypothesisStore.getState();
+  return !!(dataset || protocol || draft.title.trim() || draft.hypothesis.trim());
+};
+
+/** Loads the columns into the lab and runs the test. With `aside`, the lab's own data and draft are not touched. */
+function testColumns(columns: DataColumn[], place: string, question: string, aside: boolean): { rows: number; error?: string; runId?: string } {
+  const lab = useHypothesisStore.getState();
+  if (!aside) {
+    const loaded = loadColumns(columns, place);
+    if (!loaded.ok) throw new Error(loaded.error);
+    const run = lab.runExploratory(question);
+    return { rows: loaded.rows, error: run.error, runId: run.runId };
+  }
+  const { rows, input } = joinedImport(columns, place);
+  if (!rows) throw new Error(NO_SHARED_DATES);
+  const run = lab.runAside(input, question);
+  return { rows, error: run.error, runId: run.runId };
 }
 
 function relationLine(columns: DataColumn[]): string {
@@ -76,7 +100,8 @@ function relationLine(columns: DataColumn[]): string {
   return `Correlation between "${first.title}" and "${last.title}": ${r.toFixed(2)} (${size}). Two series that both trend over time can correlate without one causing the other.`;
 }
 
-export async function runAutoTest(question: string, options: { ask?: AskModel; onStep?: (text: string) => void } = {}): Promise<AutoTestResult> {
+/** `keepLab` is for a test asked for from outside the lab: it must not replace what the person has in there. */
+export async function runAutoTest(question: string, options: { ask?: AskModel; onStep?: (text: string) => void; keepLab?: boolean } = {}): Promise<AutoTestResult> {
   const step = options.onStep ?? (() => undefined);
   if (!question.trim()) throw new Error('Write the question you want tested.');
   step('Choosing what to measure');
@@ -91,17 +116,16 @@ export async function runAutoTest(question: string, options: { ask?: AskModel; o
     columns.push(found.column);
   }
   if (!columns.length) throw new Error(`No public data was found for ${plan.searches.join(' and ')} in ${plan.place}. Try other words, or load your own file.`);
-  step('Joining the data');
-  const loaded = loadColumns(columns, plan.place);
-  if (!loaded.ok) throw new Error(loaded.error);
-  const found = `Loaded ${loaded.rows} dated rows for ${plan.place}: ${columns.map((c) => c.title).join(' and ')}.`;
   step('Running the test');
-  const run = useHypothesisStore.getState().runExploratory(question);
+  const aside = !!options.keepLab && labHasWork();
+  const run = testColumns(columns, plan.place, question, aside);
+  const found = `Loaded ${run.rows} dated rows for ${plan.place}: ${columns.map((c) => c.title).join(' and ')}.`;
   const lines = [found, relationLine(columns)];
-  if (!run.ok) lines.push(`The data is loaded, but the test did not run: ${run.error}`);
+  if (!run.runId) lines.push(`The test did not run: ${run.error}`);
   else {
     const saved = useHypothesisStore.getState().runs.find((r) => r.id === run.runId);
     if (saved) lines.push(saved.result.report);
+    if (aside) lines.push('The data and protocol you already had in the lab were left as they are. This run is saved there under Report.');
   }
   return { summary: lines.filter(Boolean).join('\n\n'), runId: run.runId };
 }

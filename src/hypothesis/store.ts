@@ -57,6 +57,8 @@ export interface HypothesisActions {
   runEvaluation: (now?: string) => { ok: boolean; error?: string; runId?: string };
   /** Writes and locks a protocol from the loaded data, then runs it. With a question, the protocol asks that question. */
   runExploratory: (question?: string, now?: string) => { ok: boolean; error?: string; runId?: string };
+  /** Tests other data and saves the run, leaving the loaded data and the protocol draft as they are. */
+  runAside: (input: { text: string; source: Partial<SourceDraft> }, question: string, now?: string) => { ok: boolean; error?: string; runId?: string };
   setActiveRun: (runId: string | null) => void;
   updateReport: (runId: string, text: string) => void;
   renameRun: (runId: string, name: string) => void;
@@ -72,6 +74,15 @@ export type HypothesisState = HypothesisData & HypothesisActions;
 
 export const MAX_SAVED_RUNS = 12;
 export const HYPOTHESIS_STORAGE_KEY = 'atlas-hypothesis-lab-v1';
+
+function savedRun(protocol: Protocol, config: EvalConfig, dataset: ParsedDataset, result: EvaluationResult, at: string): SavedRun {
+  return {
+    id: newId('run'), name: protocol.title, createdAt: at, updatedAt: at,
+    protocolId: protocol.id, protocolVersion: protocol.version, protocolTitle: protocol.title,
+    protocol: { ...protocol }, config: { ...config, features: [...config.features] }, datasetHash: dataset.hash,
+    source: { ...dataset.source }, result, reportDraft: result.report,
+  };
+}
 
 const emptySource = (): SourceDraft => ({ source: '', license: '', asOf: '', revision: '' });
 
@@ -153,13 +164,7 @@ export const useHypothesisStore = create<HypothesisState>()(
       const config: EvalConfig = { ...(state.config ?? defaultEvalConfig(state.dataset, state.protocol.baseline)), baseline: state.protocol.baseline };
       const result = evaluateHypothesis({ dataset: state.dataset, protocol: state.protocol, config, now });
       if (!result.ok) return { ok: false, error: result.error };
-      const at = now ?? new Date().toISOString();
-      const run: SavedRun = {
-        id: newId('run'), name: state.protocol.title, createdAt: at, updatedAt: at,
-        protocolId: state.protocol.id, protocolVersion: state.protocol.version, protocolTitle: state.protocol.title,
-        protocol: { ...state.protocol }, config: { ...config, features: [...config.features] }, datasetHash: state.dataset.hash,
-        source: { ...state.dataset.source }, result, reportDraft: result.report,
-      };
+      const run = savedRun(state.protocol, config, state.dataset, result, now ?? new Date().toISOString());
       const runs = [run, ...state.runs].slice(0, MAX_SAVED_RUNS);
       set({ runs, activeRunId: run.id, config });
       return { ok: true, runId: run.id };
@@ -173,6 +178,19 @@ export const useHypothesisStore = create<HypothesisState>()(
       if (!locked.ok) return locked;
       set({ protocol: locked.protocol, draft: { ...locked.protocol }, editingProtocol: false, config: null });
       return get().runEvaluation(now);
+    },
+
+    runAside: (input, question, now) => {
+      const parsed = parseDataset({ text: input.text, source: sourceMeta({ ...emptySource(), ...input.source }) });
+      if (!parsed.ok) return { ok: false, error: parsed.error };
+      const locked = lockProtocol({ draft: exploratoryDraft(parsed.dataset, question), now });
+      if (!locked.ok) return locked;
+      const config = defaultEvalConfig(parsed.dataset, locked.protocol.baseline);
+      const result = evaluateHypothesis({ dataset: parsed.dataset, protocol: locked.protocol, config, now });
+      if (!result.ok) return { ok: false, error: result.error };
+      const run = savedRun(locked.protocol, config, parsed.dataset, result, now ?? new Date().toISOString());
+      set((state) => ({ runs: [run, ...state.runs].slice(0, MAX_SAVED_RUNS), activeRunId: run.id }));
+      return { ok: true, runId: run.id };
     },
 
     setActiveRun: (runId) => set({ activeRunId: runId }),

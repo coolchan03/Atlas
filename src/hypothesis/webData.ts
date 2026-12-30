@@ -3,6 +3,7 @@
  * place, code, year (or day) and value, so two charts join by date and one can be tested against the other.
  */
 import { parseCsvText } from './dataset';
+import { offGridOn } from '../atlasTools/offGridState';
 
 const BASE = 'https://ourworldindata.org';
 const MAX_DOWNLOAD_CHARS = 12_000_000;
@@ -14,6 +15,7 @@ export interface DataHit { slug: string; title: string; subtitle: string; source
 export interface DataColumn { name: string; title: string; values: Record<string, number> }
 
 async function getText(url: string): Promise<string> {
+  if (offGridOn()) throw new Error('Off-grid mode is on, so nothing was fetched from the web.');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
