@@ -10,6 +10,8 @@ import { NavigationContext, NavigationRouteContext } from '@react-navigation/nat
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { AREAS, STAND_ALONE, areaFor } from '../../src/connect/screenLinks';
 import { AVAILABLE_TOOLS } from '../../src/services/tools/registry';
+import { ToolsScreen } from '../../src/screens/ToolsScreen';
+import { useAppStore } from '../../src/stores/appStore';
 
 const source = (file: string) => readFileSync(join(__dirname, '../../src', file), 'utf8');
 const routes = [
@@ -40,4 +42,19 @@ it('starts a chat from a screen with its tools on and the question ready', () =>
   fireEvent.press(view.getByTestId('screen-connect'));
   fireEvent.press(view.getByTestId('connect-chat'));
   expect(navigate).toHaveBeenCalledWith('Chat', expect.objectContaining({ starter: 'Help me make something (Music studio): ', scopedTools: ['make_music', 'find_image', 'manage_document'] }));
+});
+
+it('starts a chat from a tool in the Tools list with that tool on', () => {
+  useAppStore.getState().updateSettings({ safeMode: false, enabledTools: [] });
+  const navigate = jest.fn();
+  const view = render(
+    <NavigationContext.Provider value={{ navigate, goBack: jest.fn(), isFocused: () => true, addListener: () => () => {} } as any}>
+      <NavigationRouteContext.Provider value={{ key: 'k', name: 'Tools' } as any}>
+        <ToolsScreen />
+      </NavigationRouteContext.Provider>
+    </NavigationContext.Provider>,
+  );
+  fireEvent.press(view.getByTestId('tools-individual-toggle'));
+  fireEvent.press(view.getByTestId('tool-chat-calculator'));
+  expect(navigate).toHaveBeenCalledWith('Chat', expect.objectContaining({ scopedTools: ['calculator'] }));
 });

@@ -24,6 +24,7 @@ import type { ThemeColors, ThemeShadows } from '../../theme';
 import type { ToolDefinition } from '../../services/tools/types';
 import { ExternalLinkFeedback, useExternalLink } from '../../components/ExternalLinkFeedback';
 import { ConnectButton } from '../../connect/ConnectButton';
+import { ChatLink } from '../../connect/ChatLink';
 
 const NO_TOOLS: string[] = [];
 
@@ -139,6 +140,7 @@ const IndividualToolList: React.FC<{
                 {blocked && <Icon name="lock" size={13} color={colors.textMuted} style={styles.networkIcon} />}
               </View>
               <Text style={styles.toolDescription}>{tool.description}</Text>
+              {!blocked && <ChatLink starter={`Use the ${tool.displayName} tool to `} tools={[tool.id]} testID={`tool-chat-${tool.id}`} label={`Use ${tool.name} in a chat`} />}
               {blocked && requirement && (
                 <View style={styles.keyBox}>
                   <Text style={styles.keyNeeded} testID={`tool-key-needed-${tool.id}`}>Needs {requirement.label}. {requirement.setupHint}</Text>
