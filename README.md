@@ -60,6 +60,9 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 - **More chat commands:** `/find`, `/links`, `/files`, `/tasks`, `/context`, `/memory`, `/tone` and `/rewind`, plus your own: save a message with `/saveprompt name` and type `/name` to use it again. Tab finishes a command on a keyboard.
 - **Mock exams:** flag and jump between questions, see the right answers to what you missed, ask about any of them, and keep your scores to compare.
 - **Screen readers:** switches, text boxes and icon buttons have names that can be read aloud.
+- **Time tracking:** start a timer on a client, or fill in 15, 30 or 60 minutes. Invoices can carry a due date.
+- **Following up:** note when you were last in touch, add dated notes, and see active clients you have not contacted in 30 days.
+- **Money and hours:** unpaid invoices by age, this month's time per client, and a timesheet and invoice list saved as spreadsheet files.
 - **Check voice input first:** in a voice call, turn on Check first to read and fix what was heard before it is sent.
 - **Client list:** search, filter by stage, sort, paste in many at once, save it as a spreadsheet file, and email or call from a client's page. A lead can be added to clients in one tap.
 - **Money and records:** the year's invoices and expenses on Today, expense totals by month, overdue records marked, reminder emails ready in your mail app, and mileage and tax set-aside calculators.
