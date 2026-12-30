@@ -1,7 +1,10 @@
 /** Pick a template, fill its boxes, then copy the result or save it as a file. */
 import React, { useState } from 'react';
 import { Clipboard, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { Button } from '../components/Button';
+import { businessProfileFor } from '../leads/runLeadSearch';
+import { dayText } from './clients';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -12,30 +15,67 @@ import { usePractice } from './practiceStore';
 import { pickTextFile } from '../utils/pickTextFile';
 import { useBusinessDrafts } from './draftStore';
 
-const Filled: React.FC<{ template: FillTemplate; onBack: () => void }> = ({ template, onBack }) => {
+interface FilledProps { template: FillTemplate; projectId?: string; onBack: () => void }
+
+/** What can be filled in without asking: today, this month and the business name. */
+function knownValues(boxes: string[], projectId?: string): Record<string, string> {
+  const business = businessProfileFor(projectId)?.businessName || usePractice.getState().getWorkspace(projectId).business;
+  const now = new Date();
+  const known: Record<string, string> = {
+    Date: dayText(now.getTime()), Month: now.toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+    ...(business ? { 'Your business': business, 'Business name': business } : {}),
+  };
+  return Object.fromEntries(boxes.filter((b) => known[b]).map((b) => [b, known[b]]));
+}
+
+const Filled: React.FC<FilledProps> = ({ template, projectId, onBack }) => {
   const styles = useThemedStyles(createStyles);
+  const navigation = useNavigation<any>();
   // Kept while away, so a half-filled book plan is still there tomorrow.
   const values = useBusinessDrafts((s) => s.boxes[template.id]) ?? {};
+  const starred = useBusinessDrafts((s) => s.starred.includes(template.id));
   const [said, setSaid] = useState('');
+  const boxes = boxesOf(template.body);
   const text = fill(template.body, values);
   const save = () => {
     saveMarkdown(safeFileName(template.title, 'md'), text)
       .then((where) => setSaid(where ? `Saved to ${where}.` : 'Not saved.'))
       .catch((e: Error) => setSaid(`Could not save the file: ${e.message}`));
   };
+  const fillKnown = () => {
+    const known = knownValues(boxes.filter((b) => !values[b]?.trim()), projectId);
+    useBusinessDrafts.getState().setValues(template.id, known);
+    const count = Object.keys(known).length;
+    setSaid(count ? `Filled ${count} ${count === 1 ? 'box' : 'boxes'}.` : 'Nothing to fill from what Atlantis knows.');
+  };
+  const finish = () => navigation.navigate('Chat', {
+    projectId,
+    starter: `Finish this template and keep its layout. Fill a [bracketed] blank only from what I tell you here; otherwise leave it.\n\n${text}\n\nWhat I can tell you: `,
+  });
+  const remove = () => {
+    const records = usePractice.getState().getWorkspace(projectId).records ?? [];
+    usePractice.getState().setRecords(records.filter((r) => r.id !== template.id), projectId);
+    onBack();
+  };
   return (
     <View style={styles.box} testID="template-filled">
-      <Button title="All templates" size="small" variant="ghost" onPress={onBack} testID="template-back" />
+      <View style={styles.row}>
+        <Button title="All templates" size="small" variant="ghost" onPress={onBack} testID="template-back" />
+        <Button title={starred ? 'Remove star' : 'Star'} size="small" variant="ghost" onPress={() => useBusinessDrafts.getState().toggleStar(template.id)} testID="template-star" />
+        {template.group === 'Yours' ? <Button title="Delete my template" size="small" variant="ghost" onPress={remove} testID="template-delete" /> : null}
+      </View>
       <Text style={styles.name}>{template.title}</Text>
-      {boxesOf(template.body).map((box) => (
+      {boxes.map((box) => (
         <TextInput key={box} value={values[box] ?? ''} onChangeText={(v) => useBusinessDrafts.getState().setBox(template.id, box, v)} placeholder={box} placeholderTextColor={styles.meta.color} accessibilityLabel={box} multiline style={styles.input} testID={`template-box-${box}`} />
       ))}
       <View style={styles.row}>
         <Button title="Copy" size="small" onPress={() => { Clipboard.setString(text); setSaid('Copied.'); }} testID="template-copy" />
+        <Button title="Fill what is known" size="small" variant="outline" onPress={fillKnown} testID="template-known" />
+        <Button title="Finish with the model" size="small" variant="outline" onPress={finish} testID="template-finish" />
         <Button title="Save as a file" size="small" variant="outline" onPress={save} testID="template-save" />
         <Button title="Empty the boxes" size="small" variant="ghost" onPress={() => useBusinessDrafts.getState().clearBoxes(template.id)} testID="template-clear" />
       </View>
-      {said ? <Text style={styles.meta}>{said}</Text> : null}
+      {said ? <Text style={styles.meta} testID="template-message">{said}</Text> : null}
       <Text style={styles.preview} selectable testID="template-preview">{text}</Text>
     </View>
   );
@@ -65,9 +105,12 @@ export const TemplateLibraryTab: React.FC<{ projectId?: string }> = ({ projectId
       setSaid(`Added "${title}". Parts written as {{Name}} or [Name] become boxes.`);
     }).catch((e: Error) => setSaid(e.message));
   };
-  if (picked) return <Filled template={picked} onBack={() => setPicked(null)} />;
+  const starred = useBusinessDrafts((s) => s.starred);
+  if (picked) return <Filled template={picked} projectId={projectId} onBack={() => setPicked(null)} />;
   const q = query.trim().toLowerCase();
-  const shown = [...ownTemplates(records), ...FILL_TEMPLATES].filter((t) => !q || `${t.group} ${t.title}`.toLowerCase().includes(q));
+  const all = [...ownTemplates(records), ...FILL_TEMPLATES];
+  const found = all.filter((t) => !q || `${t.group} ${t.title}`.toLowerCase().includes(q));
+  const shown = [...found.filter((t) => starred.includes(t.id)).map((t) => ({ ...t, group: 'Starred' })), ...found.filter((t) => !starred.includes(t.id))];
   return (
     <View style={styles.box} testID="template-library">
       <TextInput value={query} onChangeText={setQuery} placeholder={`Search ${FILL_TEMPLATES.length} templates`} placeholderTextColor={styles.meta.color} accessibilityLabel="Search templates" style={styles.input} testID="template-search" />
@@ -78,7 +121,7 @@ export const TemplateLibraryTab: React.FC<{ projectId?: string }> = ({ projectId
           <Text style={styles.meta}>{group}</Text>
           <View style={styles.row}>
             {shown.filter((t) => t.group === group).map((t) => (
-              <TouchableOpacity key={t.id} onPress={() => setPicked(t)} accessibilityRole="button" style={styles.card} testID={`template-${t.id}`}>
+              <TouchableOpacity key={t.id} onPress={() => setPicked(all.find((x) => x.id === t.id) ?? t)} accessibilityRole="button" style={styles.card} testID={`template-${t.id}`}>
                 <Text style={styles.name}>{t.title}</Text>
               </TouchableOpacity>
             ))}
