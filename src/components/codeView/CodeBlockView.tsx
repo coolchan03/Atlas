@@ -4,6 +4,7 @@ import { useTheme } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { COLLAPSE_OVER, COLLAPSED_LINES, matchingLines, parseCodeInfo, tokenizeLine, type TokenKind } from './codeInfo';
 import { openCodeInEditor, saveCodeToArtifacts, savedCodeFor } from './saveCode';
+import { saveText, safeFileName } from '../../study/exportFiles';
 import { useArtifacts } from '../../artifacts/store';
 import { RevisionComparison } from '../../artifacts/RevisionComparison';
 import { currentTarget } from '../../platform/featureSupport';
@@ -40,6 +41,11 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
     try { saveCodeToArtifacts({ code, title, language }, true); }
     catch (e) { Alert.alert('Cannot save code', (e as Error).message); }
   };
+  const download = () => {
+    const extension = fileName?.split('.').pop() ?? 'txt';
+    saveText(safeFileName((fileName ?? `${language} code`).replace(/\.[^.]+$/, ''), extension), code)
+      .catch((e: Error) => Alert.alert('Cannot save the file', e.message));
+  };
   const edit = () => {
     try { openCodeInEditor({ code, title, language }, saved?.id); }
     catch (e) { Alert.alert('Cannot open the editor', (e as Error).message); }
@@ -61,7 +67,7 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
         </Text>
         <Action label={copied ? 'Copied' : 'Copy code'} id="copy-code-copy-code" color={copied ? colors.primary : colors.textMuted} onPress={() => { Clipboard.setString(code); setCopied(true); }} />
         <CodeHeaderActions phone={phone} title={title} saveable={saveable} saved={!!saved} canCompare={canCompare} finding={finding}
-          onSave={save} onEdit={edit} onPresent={present} onCompare={() => setComparing(true)} onFind={() => { setFinding(!finding); setQuery(''); }}
+          onSave={save} onDownload={download} onEdit={edit} onPresent={present} onCompare={() => setComparing(true)} onFind={() => { setFinding(!finding); setQuery(''); }}
           askText={askPart} askMatches={finding && hits.size > 0} />
       </View>
       {finding && <FindRow query={query} setQuery={setQuery} hits={hits.size} />}
@@ -77,12 +83,13 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
 }
 
 /** Save, Compare and Find: a row of links on a wide window; on a phone one button opens them in a sheet, so the header fits one line at any text size. */
-function CodeHeaderActions(p: { phone: boolean; title: string; saveable: boolean; saved: boolean; canCompare: boolean; finding: boolean; onSave: () => void; onEdit: () => void; onPresent: (mode: PresentationMode) => void; onCompare: () => void; onFind: () => void; askText: string; askMatches?: boolean }) {
+function CodeHeaderActions(p: { phone: boolean; title: string; saveable: boolean; saved: boolean; canCompare: boolean; finding: boolean; onSave: () => void; onDownload: () => void; onEdit: () => void; onPresent: (mode: PresentationMode) => void; onCompare: () => void; onFind: () => void; askText: string; askMatches?: boolean }) {
   const { colors } = useTheme();
   if (p.phone) {
     return (
       <PhoneActionSheet title={p.title} label="Code actions" testID="code-view-more" icon="more-horizontal" actions={[
         ...(p.saveable ? [{ id: 'save', label: p.saved ? 'Save version' : 'Save to artifacts', icon: 'save', onPress: p.onSave }] : []),
+        { id: 'download', label: 'Save as a file', icon: 'download', onPress: p.onDownload },
         ...(p.saveable ? [{ id: 'edit', label: 'Edit in the code editor', icon: 'edit-2', onPress: p.onEdit }] : []),
         ...(p.canCompare ? [{ id: 'compare', label: 'Compare with saved version', icon: 'git-pull-request', onPress: p.onCompare }] : []),
         { id: 'find', label: p.finding ? 'Close find' : 'Find in code', icon: 'search', onPress: p.onFind },
@@ -93,6 +100,7 @@ function CodeHeaderActions(p: { phone: boolean; title: string; saveable: boolean
   return (
     <>
       {p.saveable && <Action label={p.saved ? 'Save version' : 'Save'} id="code-view-save" color={colors.textMuted} onPress={p.onSave} />}
+      <Action label="Download" id="code-view-download" color={colors.textMuted} onPress={p.onDownload} />
       {p.canCompare && <Action label="Compare" id="code-view-compare" color={colors.textMuted} onPress={p.onCompare} />}
       {p.saveable && <Action label="Edit" id="code-view-edit" color={colors.textMuted} onPress={p.onEdit} />}
       <Action label={p.finding ? 'Close find' : 'Find'} id="code-view-find" color={colors.textMuted} onPress={p.onFind} />

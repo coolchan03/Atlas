@@ -15,6 +15,7 @@ import { buildNoVisionAlert } from './noVisionAlert';
 import { requestCompose } from '../../services/compose/composeRequest';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActionSheetIOS, Alert } from 'react-native';
 import { SkillSuggestions } from './SkillSuggestions';
+import { useComposerCommands } from './useComposerCommands';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
 import { ImageModeState, MediaAttachment } from '../../types';
@@ -227,6 +228,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   });
 
   const thinkingEnabled = appSettings.thinkingEnabled;
+  const commands = useComposerCommands(message, conversationId);
 
   const handleThinkingToggle = () => {
     triggerHaptic('impactLight');
@@ -268,9 +270,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     logger.log(`[COMPOSER-SM] handleSend canSend=${canSend} disabled=${disabled} hasText=${message.trim().length > 0} attachments=${attachments.length} imageMode=${imageMode}`);
     if (!canSend) return;
     triggerHaptic('impactMedium');
+    const command = attachments.length || longPaste.held.length ? null : commands.run(message);
+    if (command && command.send === undefined) {
+      setMessage(command.draft ?? '');
+      useChatDrafts.getState().setDraft(draftKey, command.draft ?? '');
+      return;
+    }
     const prepared: PreparedSend = {
       rawText: message,
-      text: longPaste.compose(message),
+      text: command?.send ?? longPaste.compose(message),
       attachments: attachments.length > 0 ? attachments : undefined,
       imageMode,
     };
@@ -457,7 +465,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         onRemoveQueued={onRemoveQueued}
         onEditQueued={handleEditQueued}
       />
-      <SkillSuggestions message={message} onPick={setMessage} conversationId={conversationId} />
+      <SkillSuggestions message={message} onPick={setMessage} conversationId={conversationId} note={commands.note} />
       <ImproveComposer
         improve={improve}
         message={message}
@@ -487,7 +495,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 editable={!disabled}
                 blurOnSubmit={false}
                 returnKeyType="default"
-                onKeyPress={composerKeyHandler(() => canSend && handleSend())}
+                onKeyPress={composerKeyHandler(() => canSend && handleSend(), () => { const last = commands.recall(message); if (last) setMessage(last); })}
               />
               {/* Inside the pill, so showing or hiding this never moves the Send button. */}
               {improve.showInline && <InlineImproveButton onPress={() => improve.openImprove()} />}

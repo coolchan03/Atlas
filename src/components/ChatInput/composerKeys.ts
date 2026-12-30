@@ -27,9 +27,14 @@ export function sendsOnKey(e: ComposerKey, os: string = keyboardTarget()): boole
   return !e.shiftKey && !e.altKey;
 }
 
-/** The composer's key handler: sends on Enter where `sendsOnKey` says so, and stops the new line being typed. */
-export const composerKeyHandler = (send: () => void) => (e: { nativeEvent: unknown; preventDefault?: () => void }): void => {
-  if (!sendsOnKey(e.nativeEvent as ComposerKey)) return;
+/**
+ * The composer's key handler: sends on Enter where `sendsOnKey` says so, and stops the new line being typed. On a keyboard,
+ * Up recalls the last message (the caller decides whether the box is empty enough for that).
+ */
+export const composerKeyHandler = (send: () => void, recall?: () => void) => (e: { nativeEvent: unknown; preventDefault?: () => void }): void => {
+  const key = e.nativeEvent as ComposerKey;
+  if (recall && key.key === 'ArrowUp' && keyboardTarget() !== 'android') recall();
+  if (!sendsOnKey(key)) return;
   // The browser's own key event is what inserts the new line, so it is stopped too; the wrapper's call alone does not stop it.
   e.preventDefault?.();
   (e.nativeEvent as { preventDefault?: () => void }).preventDefault?.();
