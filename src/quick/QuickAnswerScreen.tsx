@@ -14,6 +14,7 @@ import { Button } from '../components/Button';
 import { useAppStore } from '../stores/appStore';
 import { useChatStore } from '../stores/chatStore';
 import { deeperStarter, liveQuickDeps, quickAnswer, citedSources, type QuickResult, type QuickDeps } from './quickAnswer';
+import { CopyButton } from '../components/CopyButton';
 
 interface QuickAnswerProps {
   deps?: QuickDeps;
@@ -64,6 +65,7 @@ const QuickAnswerView: React.FC<QuickAnswerProps & { navigation?: any }> = ({ de
                 <Text style={styles.link} numberOfLines={1}>[{result.sources.indexOf(s) + 1}] {s.title}</Text>
               </TouchableOpacity>
             ))}
+            <CopyButton text={[result.answer, ...sources.map((s) => `[${result.sources.indexOf(s) + 1}] ${s.title} ${s.url}`)].join('\n')} label="Copy answer and sources" testID="quick-copy" />
             <Button title="Go deeper in a chat" variant="secondary" onPress={deeper} testID="quick-deeper" />
           </View>
         ) : null}

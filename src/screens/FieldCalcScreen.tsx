@@ -6,6 +6,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { SOLAR_DERATE, fresnelRadiusM, requiredClearanceM, solarPanelWatts } from '../atlasTools/fieldCalc';
 import { headingDrift } from '../atlasTools/navDrift';
+import { CopyButton } from '../components/CopyButton';
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
@@ -42,6 +43,7 @@ const SolarSection: React.FC<{ colors: Colors }> = ({ colors }) => {
       <Text testID="solar-result" style={{ color: colors.primary, ...TYPOGRAPHY.h2, marginTop: SPACING.md }}>
         {Number.isFinite(watts) ? `${Math.ceil(watts)} W panel` : 'Enter a positive number for each field'}
       </Text>
+      <CopyButton text={Number.isFinite(watts) ? `${Math.ceil(watts)} W panel` : ''} testID="solar-copy" />
       <Text style={[styles.note, { color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }]}>
         {`Formula: panel W = energy per day / (sun hours x ${SOLAR_DERATE}). The ${SOLAR_DERATE} derate covers heat, dust, wiring and charge losses.`}
       </Text>
@@ -67,6 +69,7 @@ const RadioSection: React.FC<{ colors: Colors }> = ({ colors }) => {
       <Text testID="radio-result" style={{ color: colors.primary, ...TYPOGRAPHY.h2, marginTop: SPACING.md }}>
         {Number.isFinite(zone) ? `Clear ${clearance.toFixed(1)} m at the midpoint` : 'Enter a positive length and frequency'}
       </Text>
+      <CopyButton text={Number.isFinite(zone) ? `Clear ${clearance.toFixed(1)} m at the midpoint` : ''} testID="radio-copy" />
       <Text style={[styles.note, { color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }]}>
         {'Formula: first Fresnel radius r = sqrt(lambda x d1 x d2 / (d1 + d2)), with lambda = 0.2998 / GHz m. Keep 60% of r clear.'}
       </Text>
@@ -89,6 +92,7 @@ const DriftSection: React.FC<{ colors: Colors }> = ({ colors }) => {
       <Text testID="drift-result" style={{ color: colors.primary, ...TYPOGRAPHY.h2, marginTop: SPACING.md }}>
         {drift ? `${Math.abs(drift.sideways).toFixed(0)} m off the line` : 'Enter a distance and an error from -180 to 180'}
       </Text>
+      <CopyButton text={drift ? `${Math.abs(drift.sideways).toFixed(0)} m off the line` : ''} testID="drift-copy" />
       <Text style={[styles.note, { color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }]}>
         {'Formula: sideways = distance x sin(heading error). The error is taken as the same over the whole leg.'}
       </Text>

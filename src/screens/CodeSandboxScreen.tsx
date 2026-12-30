@@ -28,6 +28,7 @@ import { codeSelection, useReportSelection } from '../tablet/askAbout';
 import { useUnsavedInPane } from '../tablet/unsavedInPane';
 import { logIgnored } from '../utils/logIgnored';
 import { LanguagePicker, RuntimeNotes, SavedSuites, SnippetList } from './codeSandbox/SandboxPanels';
+import { CopyButton } from '../components/CopyButton';
 
 const STARTER_CODE = 'console.log("hello from the sandbox");';
 const NO_ENGINE: SandboxRuntimeStatus = { javascript: true, python: false, typescript: false };
@@ -230,6 +231,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
         {output !== null && (
           <View style={styles.box} testID="code-sandbox-output">
             <Text style={styles.output} selectable>{output}</Text>
+            <CopyButton text={output} label="Copy output" testID="code-sandbox-copy-output" />
           </View>
         )}
         {error !== null && <ErrorState message={error} testID="code-sandbox-error" />}

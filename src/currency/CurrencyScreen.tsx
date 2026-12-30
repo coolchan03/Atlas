@@ -13,6 +13,7 @@ import { CURRENCIES } from './currencies';
 import { ageInDays, rateBetween, showMoney } from './convert';
 import { updateRates } from './service';
 import { useCurrency } from './store';
+import { CopyButton } from '../components/CopyButton';
 
 const OPTIONS: SelectOption[] = CURRENCIES.map((c) => ({ id: c.code, label: `${c.code}  ${c.name}` }));
 const STALE_DAYS = 7;
@@ -51,6 +52,7 @@ export const CurrencyScreen: React.FC = () => {
             <>
               <Text style={{ color: colors.text, ...TYPOGRAPHY.h1 }} testID="currency-result">{showMoney(value * rate)} {to}</Text>
               <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="currency-rate">1 {from} = {showMoney(rate)} {to}{typedRate ? ' (your rate)' : ''}</Text>
+              <CopyButton text={`${showMoney(value * rate)} ${to}`} testID="currency-copy" />
             </>
           )}
           {value !== null && rate === null && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.body }} testID="currency-no-rate">{Object.keys(rates).length ? `There is no rate for ${from} to ${to}: type your own below.` : 'No rates yet. Update them (needs the internet once) or type your own rate below.'}</Text>}
