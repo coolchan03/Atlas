@@ -35,6 +35,8 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 - **Practice:** repeating deadlines, invoices you mark paid, and a Today tab of what is due, owed and unbilled.
 - **Helpers:** solve a problem, or fit your most important jobs into the hours you have.
 - **Analysis tools:** 17 methods worked out on the device, from sensitivity analysis and critical path to forecasting, clustering and econometrics, each with a worked example.
+- **Charts and explanations:** analysis, statistics and hypothesis results come with charts, and a loaded model can explain them or write a report.
+- **Clearer chats:** one status line names the file being written, its size and the time taken. Home lists each chat once and opens it.
 - **Aera and Taxora (Windows):** connect them in MCP tool servers and the Accountant proposes entries and tax figures for your approval. It does not file returns.
 
 What was fixed, what is still open and how to build each target: [0.610 notes](docs/ATLAS_HARDENING_0.610.md).

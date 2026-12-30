@@ -70,3 +70,18 @@ GitHub Actions is the supported route. A run with `publish` and `deploy` unticke
 | Android | Build Atlantis APK, `atlas-apk.yml`. Tick `publish` to release signed APKs. | Use the workflow. It applies native patches that a plain Gradle build skips. |
 
 Checks before a release: `npm run lint`, `npx tsc --noEmit`, `npx jest`, `npm run depcruise`, `npm run security:pii`, `cd desktop && npm test`.
+
+## Fixed after device testing
+
+| Report | Cause | Fix |
+|---|---|---|
+| A website request stopped part way | Tool call text is hidden, so the stall watchdog saw no progress | Every token counts as progress; the LiteRT runtime gets a longer silent allowance |
+| One chat listed as several agent jobs, rows did not open it | Each turn left its own paused job | A new turn closes the earlier paused one; Home shows one row per chat |
+| "No internet" on mobile data | Only the Wi-Fi address was checked | Android's active network is asked first |
+| Three running signals, one arrow that opened nothing | Work bar repeated the open chat; the arrow was always drawn | The bar skips the open chat; the arrow shows only with details |
+| Agent mode showed four unlabeled icons | The box shrank to its icons inside the centred empty chat | The box fills the width |
+| Three table copy buttons | Each format had its own button | One Copy table button and an arrow for the other formats |
+| Crossword, Word search and the score editor failed to open from search | They assumed a lesson or tune had been chosen | A lesson prompt, and a blank tune |
+
+A browser sweep opened all 166 screens at 390 and 1440 pixels wide. Screens that need a chosen item still show the error page if opened without one; no menu or search path does that. The sweep does not replace testing on a phone or a Windows PC.
+
