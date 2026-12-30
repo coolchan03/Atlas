@@ -2,6 +2,14 @@
 import { requireRTL } from '../../harness/nativeBoundary';
 import { setupChatScreen } from '../../harness/chatHarness';
 
+// The real route hook, so the pane's own route reaches the chat (the shared setup ignores route params).
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), setOptions: jest.fn(), addListener: jest.fn(() => jest.fn()) }),
+  useFocusEffect: jest.fn(),
+  useIsFocused: () => true,
+}));
+
 it('opens a team chat in a project and files the team answer there', async () => {
   const h = await setupChatScreen({ engine: 'llama' });
   const React = require('react');
@@ -25,4 +33,10 @@ it('opens a team chat in a project and files the team answer there', async () =>
   expect(view.getAllByText(/Start with one monthly package\./).length).toBeGreaterThan(0);
   const chat = h.useChatStore.getState().conversations.find((c: any) => c.id === opened.id);
   expect(chat).toMatchObject({ teamId, projectId: 'p1' });
+  view.unmount();
+
+  // Reopened beside the chat list on a wide screen, it is still the team's chat.
+  const { ChatsSplitPane } = require('../../../src/screens/ChatsSplitPane');
+  const beside = render(React.createElement(ChatsSplitPane, { pane: { conversationId: opened.id }, onClose: () => {} }));
+  expect(beside.getByTestId('team-chat-input')).toBeTruthy();
 }, 60000);

@@ -54,7 +54,7 @@ function besideComponent(screen: BesideScreen): React.ComponentType<any> {
     case 'Artifacts': return require('../screens/ArtifactsScreen').ArtifactsScreen;
     case 'DocumentPreview': return require('../screens/DocumentPreviewScreen').DocumentPreviewScreen;
     case 'ProjectDocuments': return ProjectDocuments;
-    case 'Chat': return require('../screens/ChatScreen').ChatScreen;
+    case 'Chat': return require('../screens/ChatRoute').ChatScreen;
     case 'FieldCalc': return require('../screens/FieldCalcScreen').FieldCalcScreen;
     case 'CodeSandbox': return require('../screens/CodeSandboxScreen').CodeSandboxScreen;
     case 'Database': return require('../database/DatabaseScreen').DatabaseScreen;
