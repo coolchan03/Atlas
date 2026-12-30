@@ -163,6 +163,29 @@ export function expenseTotals(list: BusinessRecord[]): { total: number; byCatego
   return { total, byCategory: [...by].sort((a, b) => b[1] - a[1]), unreadable };
 }
 
+export const isOverdue = (r: BusinessRecord, today: string): boolean => isOpen(r) && !!r.due && r.due < today;
+
+export type RecordSort = 'due' | 'name' | 'changed';
+export const RECORD_SORTS: Array<{ id: RecordSort; label: string }> = [{ id: 'due', label: 'By date' }, { id: 'name', label: 'By name' }, { id: 'changed', label: 'Last changed' }];
+/** Open records first, then in the order asked for. */
+export function sortRecords(list: BusinessRecord[], sort: RecordSort): BusinessRecord[] {
+  const by: Record<RecordSort, (a: BusinessRecord, b: BusinessRecord) => number> = {
+    due: (a, b) => (a.due || '9999').localeCompare(b.due || '9999'),
+    name: (a, b) => a.title.localeCompare(b.title),
+    changed: (a, b) => b.updatedAt - a.updatedAt,
+  };
+  return [...list].sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || by[sort](a, b));
+}
+
+export type Period = 'all' | 'month' | 'last' | 'year';
+export const PERIODS: Array<{ id: Period; label: string }> = [{ id: 'all', label: 'All dates' }, { id: 'month', label: 'This month' }, { id: 'last', label: 'Last month' }, { id: 'year', label: 'This year' }];
+/** The records dated in a period. Undated ones only show under All dates. */
+export function inPeriod(list: BusinessRecord[], period: Period, today: string): BusinessRecord[] {
+  if (period === 'all') return list;
+  const prefix = period === 'year' ? today.slice(0, 4) : (period === 'month' ? today : addMonths(today, -1)).slice(0, 7);
+  return list.filter((r) => r.due.startsWith(prefix));
+}
+
 /** One line per open record, for the assistant. */
 export function registerSummary(list: BusinessRecord[]): string {
   return list.filter(isOpen).slice(0, 80).map((r) => `${kindDef(r.kind).label}: ${r.title} (${r.status}${r.due ? `, ${r.due}` : ''})${r.fields.client ? ` for ${r.fields.client}` : ''}`).join('\n');

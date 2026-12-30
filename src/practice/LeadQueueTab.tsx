@@ -18,6 +18,7 @@ import {
 import { useLeads, type LeadQueuePatch, type StoredLead } from '../leads/leadStore';
 import { defaultLeadQuery, leadSourceLabel, runLeadSearch } from '../leads/runLeadSearch';
 import { usePractice } from './practiceStore';
+import { newClient } from './clients';
 import { useOutreach } from '../outreach/outreachStore';
 import type { Prospect } from '../outreach/outreach';
 
@@ -105,6 +106,13 @@ const LeadCard: React.FC<LeadCardProps> = ({ lead, projectId, profile }) => {
     setNote('Draft copied. Review it and send it yourself. Nothing is sent automatically.');
   };
 
+  const addToClients = () => {
+    const name = lead.title.replace(/\s+/g, ' ').trim().slice(0, 80) || lead.url;
+    if (usePractice.getState().getWorkspace(projectId).clients.some((c) => c.name.toLowerCase() === name.toLowerCase())) { setNote('A client with this name is already listed.'); return; }
+    const added = usePractice.getState().add({ ...newClient(name, { contact: lead.url.slice(0, 200), stage: 'lead' }), notes: (lead.fitRationale ?? lead.snippet ?? '').slice(0, 4000) }, projectId);
+    setNote(added ? 'Added to Clients as a lead.' : 'The client list is full.');
+  };
+
   const markReviewed = () => {
     updateLead(lead.id, { reviewState: 'clear' }, projectId);
     setNote('Marked as reviewed by a person.');
@@ -136,6 +144,7 @@ const LeadCard: React.FC<LeadCardProps> = ({ lead, projectId, profile }) => {
         <Button title="Mark reviewed" size="small" variant="outline" onPress={markReviewed} testID={`biz-leads-reviewed-${lead.id}`} />
       ) : null}
 
+      <Button title="Add to clients" size="small" variant="ghost" onPress={addToClients} testID={`biz-leads-to-client-${lead.id}`} />
       <Text style={styles.label}>Queue stage</Text>
       <View style={styles.chips}>
         {LEAD_QUEUE_STATUSES.map((stage) => (

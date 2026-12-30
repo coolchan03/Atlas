@@ -3,7 +3,7 @@
  * engagement letter. Letters, questionnaires and invoices are drafts the person reads and sends; Atlas sends nothing.
  */
 import React, { useState } from 'react';
-import { Alert, Clipboard, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Clipboard, Linking, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -15,6 +15,7 @@ import { CLIENT_STAGES, REPEATS, addDeadline, dayText, duration, invoiceDraft, i
 import { INTAKE_TEMPLATES, fillTemplate, intakeText } from './practiceKit';
 import { usePractice } from './practiceStore';
 import { ClientStatements } from './ClientStatements';
+import { contactParts, mailLink, phoneLink } from './clientList';
 
 const BILLING: Array<{ id: Billing; label: string }> = [{ id: 'hourly', label: 'Hourly' }, { id: 'monthly', label: 'Monthly' }, { id: 'fixed', label: 'Fixed fee' }];
 
@@ -144,6 +145,19 @@ const Paperwork: React.FC<{ client: Client; put: (c: Client) => void; styles: St
   );
 };
 
+/** Opens the person's own mail or phone app for the address or number in the contact box. */
+function Reach({ client, styles }: { client: Client; styles: ReturnType<typeof createStyles> }) {
+  const { email, phone } = contactParts(client.contact);
+  const open = (url: string) => { Linking.openURL(url).catch(() => Alert.alert('Could not open', 'No app on this device takes that kind of link.')); };
+  if (!email && !phone) return null;
+  return (
+    <View style={styles.reach}>
+      {email ? <Button title="Email" size="small" variant="outline" onPress={() => open(mailLink(email, '', `Hi ${client.name},\n\n`))} testID="client-email" /> : null}
+      {phone ? <Button title="Call" size="small" variant="outline" onPress={() => open(phoneLink(phone))} testID="client-call" /> : null}
+    </View>
+  );
+}
+
 export const ClientDetail: React.FC<{ client: Client; projectId?: string }> = ({ client, projectId }) => {
   const styles = useThemedStyles(createStyles);
   const put = (c: Client) => usePractice.getState().put(c, projectId);
@@ -162,6 +176,7 @@ export const ClientDetail: React.FC<{ client: Client; projectId?: string }> = ({
     <View style={styles.box} testID={`client-detail-${client.id}`}>
       <Chips items={CLIENT_STAGES} on={(id) => client.stage === id} pick={(id) => put({ ...client, stage: id as Client['stage'] })} prefix="client-stage" styles={styles} />
       <TextInput value={client.contact} onChangeText={(t) => put({ ...client, contact: t.slice(0, 200) })} placeholder="Email or phone" style={styles.input} accessibilityLabel="Contact" testID="client-contact" />
+      <Reach client={client} styles={styles} />
       <TextInput value={services} onChangeText={setServices} onBlur={saveServices} onSubmitEditing={saveServices} placeholder="Services, separated by commas" style={styles.input} accessibilityLabel="Services" testID="client-services" />
       <Chips items={BILLING} on={(id) => client.billing === id} pick={(id) => put({ ...client, billing: id as Billing })} prefix="client-billing" styles={styles} />
       <TextInput value={fee} onChangeText={setFee} onBlur={saveFee} onSubmitEditing={saveFee} keyboardType="decimal-pad" placeholder={client.billing === 'hourly' ? 'Hourly rate' : 'Fee'} style={styles.input} accessibilityLabel="Fee" testID="client-fee" />
@@ -181,6 +196,7 @@ export const ClientDetail: React.FC<{ client: Client; projectId?: string }> = ({
 
 const createStyles = (colors: ThemeColors) => ({
   box: { gap: SPACING.sm, marginTop: SPACING.sm },
+  reach: { flexDirection: 'row' as const, gap: SPACING.xs },
   chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs },
   chip: { paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, borderRadius: 14, borderWidth: 1, borderColor: colors.border },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },

@@ -46,6 +46,14 @@ export const SOON_DAYS = 14;
 const uid = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 export const startOfDay = (at: number): number => { const d = new Date(at); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
+/** Invoices dated in one year: the total, what has been paid of it, and what is still open. */
+export function yearMoney(clients: Client[], year: number): { invoiced: number; paid: number; open: number; count: number } {
+  const rows = clients.flatMap((c) => c.invoices ?? []).filter((i) => new Date(i.day).getFullYear() === year);
+  const invoiced = rows.reduce((s, i) => s + i.cents, 0);
+  const paid = rows.filter((i) => i.paid).reduce((s, i) => s + i.cents, 0);
+  return { invoiced, paid, open: invoiced - paid, count: rows.length };
+}
+
 /** A money amount typed by the person ("85", "1,200.50") as whole cents, or null when it is not a plain amount. */
 export function toCents(text: string): number | null {
   const t = text.replace(/[$,\s]/g, '');

@@ -15,6 +15,8 @@ import { EmptyState } from '../components/EmptyState';
 import { CLIENT_STAGES, deadlinesSoon, dueWords, newClient } from './clients';
 import { usePractice } from './practiceStore';
 import { ClientDetail } from './ClientDetail';
+import { ClientListTools } from './ClientListTools';
+import { SHOW_ALL, filterClients } from './clientList';
 import { TodayTab } from './TodayTab';
 import { DeadlinesTab, FindClientsTab, PricingTab, SetupTab } from './PracticeTabs';
 import { BusinessProfileTab } from './BusinessProfileTab';
@@ -46,10 +48,12 @@ const ClientsTab: React.FC<{ projectId?: string; show: string | null }> = ({ pro
   const [name, setName] = useState('');
   const [open, setOpen] = useState<string | null>(show);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState(SHOW_ALL);
+  const shown = filterClients(clients, view);
   const now = Date.now();
   const next = new Map(deadlinesSoon(clients, now).map((d) => [d.client.id, d] as const).reverse());
   const add = () => {
-    try { const c = newClient(name); if (!usePractice.getState().add(c, projectId)) throw new Error('The list is full.'); setName(''); setError(null); setOpen(c.id); }
+    try { const c = newClient(name); if (!usePractice.getState().add(c, projectId)) throw new Error('The list is full.'); setName(''); setError(null); setView(SHOW_ALL); setOpen(c.id); }
     catch (e) { setError((e as Error).message); }
   };
   return (
@@ -58,8 +62,10 @@ const ClientsTab: React.FC<{ projectId?: string; show: string | null }> = ({ pro
       <TextInput value={name} onChangeText={setName} placeholder="Client or lead name" style={styles.input} accessibilityLabel="Client name" testID="practice-client-name" />
       <Button title="Add" onPress={add} disabled={!name.trim()} testID="practice-client-add" />
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      <ClientListTools projectId={projectId} clients={clients} view={view} onView={setView} />
+      {clients.length > 0 && shown.length === 0 ? <Text style={styles.meta}>No client matches. Choose All or clear the search.</Text> : null}
       {clients.length === 0 ? <EmptyState icon="briefcase" title="No clients yet" body="Add a lead or a client above. Each one keeps its deadlines, time, intake and letters." testID="practice-empty" /> : null}
-      {clients.map((c) => {
+      {shown.map((c) => {
         const due = next.get(c.id);
         return (
           <View key={c.id} style={styles.card} testID={`practice-client-${c.id}`}>

@@ -10,7 +10,8 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { usePractice } from './practiceStore';
 import { useLayoutClass } from '../hooks/useLayoutClass';
 import { useBusinessDrafts } from './draftStore';
-import { RECORD_KINDS, addMonths, clientCopy, completeRecords, emptyDraft, expenseTotals, findRecords, finishedStatus, isOpen, isStale, kindDef, recordsCsv, saveRecord, type BusinessRecord, type RecordDraft, type RecordKind } from './register';
+import { PERIODS, RECORD_KINDS, RECORD_SORTS, addMonths, clientCopy, completeRecords, emptyDraft, expenseTotals, findRecords, finishedStatus, inPeriod, isOpen, isOverdue, isStale, kindDef, recordsCsv, saveRecord, sortRecords, type BusinessRecord, type Period, type RecordDraft, type RecordKind, type RecordSort } from './register';
+import { saveText } from '../study/exportFiles';
 import { addLaunchPlan, addStarterTemplates } from './starters';
 import { dayText } from './clients';
 
@@ -54,6 +55,16 @@ const Form: React.FC<{ draft: RecordDraft; styles: Styles; muted: string; onChan
 
 const countLabel = (label: string, open: number) => (open ? `${label} (${open})` : label);
 
+const Choices = <T extends string>({ items, on, pick, prefix, styles }: { items: Array<{ id: T; label: string }>; on: T; pick: (id: T) => void; prefix: string; styles: Styles }) => (
+  <View style={styles.row}>
+    {items.map((i) => (
+      <TouchableOpacity key={i.id} onPress={() => pick(i.id)} accessibilityRole="radio" accessibilityState={{ selected: on === i.id }} style={[styles.chip, on === i.id && styles.chipOn]} testID={`${prefix}-${i.id}`}>
+        <Text style={on === i.id ? styles.chipTextOn : styles.chipText}>{i.label}</Text>
+      </TouchableOpacity>
+    ))}
+  </View>
+);
+
 const totalsLine = (records: BusinessRecord[]): string => {
   const { total, byCategory, unreadable } = expenseTotals(records);
   return `Total ${total.toFixed(2)}${byCategory.length ? `: ${byCategory.map(([c, n]) => `${c} ${n.toFixed(2)}`).join(', ')}` : ''}${unreadable ? `. ${unreadable} without a readable amount` : ''}`;
@@ -75,7 +86,17 @@ export const RecordsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const all = records ?? [];
   const [query, setQuery] = useState('');
   const [openOnly, setOpenOnly] = useState(false);
-  const shown = findRecords(all.filter((r) => r.kind === kind), query, openOnly).sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || (a.due || '9999').localeCompare(b.due || '9999'));
+  const [sort, setSort] = useState<RecordSort>('due');
+  const [period, setPeriod] = useState<Period>('all');
+  const today = dayText(Date.now());
+  // The period applies to expenses, where a month's or a year's total is what is wanted.
+  const inScope = kind === 'expense' ? inPeriod(all.filter((r) => r.kind === kind), period, today) : all.filter((r) => r.kind === kind);
+  const shown = sortRecords(findRecords(inScope, query, openOnly), sort);
+  const saveCsv = () => {
+    saveText(`${kind}-${today}.csv`, recordsCsv(kind, inScope))
+      .then((where) => setNote(where ? `Saved to ${where}.` : 'Not saved.'))
+      .catch((e: Error) => setNote(`Could not save the file: ${e.message}`));
+  };
   const write = (next: BusinessRecord[]) => usePractice.getState().setRecords(next, projectId);
 
   const save = () => {
@@ -124,8 +145,15 @@ export const RecordsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
         {kind === 'template' ? <Button title="Add starter templates" size="small" variant="outline" onPress={() => { write(addStarterTemplates(all)); setNote('Starter templates added as drafts. Edit the parts in [brackets].'); }} testID="record-starters" /> : null}
         {kind === 'admin' ? <Button title="Add a start-a-business plan" size="small" variant="outline" onPress={() => { write(addLaunchPlan(all, dayText(Date.now()))); setNote('Ten start-up steps added, one a week. Move the dates to suit you.'); }} testID="record-launch" /> : null}
       </View>
+      <Choices items={RECORD_SORTS} on={sort} pick={setSort} prefix="record-sort" styles={styles} />
+      {kind === 'expense' ? <Choices items={PERIODS} on={period} pick={(p) => { setPeriod(p); setSelected(new Set()); }} prefix="record-period" styles={styles} /> : null}
       {kind === 'expense' && shown.length ? <Text style={styles.name} testID="record-totals">{totalsLine(shown)}</Text> : null}
-      {shown.length ? <Button title="Copy list as CSV" size="small" variant="ghost" onPress={() => copy(recordsCsv(kind, all), 'CSV copied. Paste it into a spreadsheet.')} testID="record-csv" /> : <Text style={styles.meta}>Nothing here yet.</Text>}
+      {shown.length ? (
+        <View style={styles.row}>
+          <Button title="Copy list as CSV" size="small" variant="ghost" onPress={() => copy(recordsCsv(kind, inScope), 'CSV copied. Paste it into a spreadsheet.')} testID="record-csv" />
+          <Button title="Save as a spreadsheet file" size="small" variant="ghost" onPress={saveCsv} testID="record-csv-file" />
+        </View>
+      ) : <Text style={styles.meta}>Nothing here yet.</Text>}
       {shown.map((r) => (
         <View key={r.id} style={styles.card} testID={`record-${r.id}`}>
           <View style={styles.row}>
@@ -134,7 +162,7 @@ export const RecordsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
             </TouchableOpacity>
             <TouchableOpacity style={styles.grow} onPress={() => setDraft({ id: r.id, kind: r.kind, title: r.title, status: r.status, due: r.due, fields: { ...r.fields } })} accessibilityRole="button" accessibilityLabel={`Edit ${r.title}`} testID={`record-edit-${r.id}`}>
               <Text style={styles.name}>{r.title}</Text>
-              <Text style={styles.meta}>{[r.status, r.due, r.fields.client].filter(Boolean).join(', ')}</Text>
+              <Text style={isOverdue(r, today) ? styles.stale : styles.meta}>{[isOverdue(r, today) ? 'Overdue' : '', r.status, r.due, r.fields.client].filter(Boolean).join(', ')}</Text>
               {isStale(r) ? <Text style={styles.stale}>Not updated for over 90 days. Check it is still right.</Text> : null}
             </TouchableOpacity>
           </View>
