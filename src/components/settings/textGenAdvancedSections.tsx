@@ -112,6 +112,7 @@ const WINDOWS_BACKENDS: BackendOption[] = [
 
 export function backendsForTarget(target: 'android' | 'web' | 'windows', platformOS: string): BackendOption[] {
   if (target === 'windows') return WINDOWS_BACKENDS;
+  if (target === 'web') return []; // the browser engine picks the graphics card or processor itself
   return platformOS === 'ios' ? IOS_BACKENDS : ANDROID_BASE_BACKENDS;
 }
 
@@ -131,7 +132,8 @@ export const BackendSelector: React.FC = () => {
   const needs: Partial<Record<InferenceBackend, BuildFeatureId>> = { [INFERENCE_BACKENDS.HTP]: 'npu', [INFERENCE_BACKENDS.OPENCL]: 'openclText' };
   const gone = (id: InferenceBackend): boolean => { const f = needs[id]; return !!f && !buildFeature(f).available; };
   const target = currentTarget();
-  const options = backendsForTarget(target, Platform.OS);
+  // An engine this platform can never run is not offered; Settings lists where it is.
+  const options = backendsForTarget(target, Platform.OS).filter((b) => { const f = needs[b.id]; return !f || !buildFeature(f).elsewhere; });
   const backends: BackendOption[] = options
     .map((b) => (gone(b.id) ? { ...b, label: `${b.label} (missing)`, desc: buildFeature(needs[b.id] as BuildFeatureId).missing } : b));
 
@@ -142,6 +144,7 @@ export const BackendSelector: React.FC = () => {
   const showLayers = current !== INFERENCE_BACKENDS.CPU;
   const layersLabel = current === INFERENCE_BACKENDS.METAL ? 'GPU Layers (Metal)' : target === 'windows' ? 'GPU layers' : 'Accelerator Layer Limit';
 
+  if (!options.length) return null;
   return (
     <SegmentedRow<InferenceBackend>
       label="Inference Backend"

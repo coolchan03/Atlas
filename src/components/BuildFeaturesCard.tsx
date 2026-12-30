@@ -4,26 +4,17 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { buildCapabilities } from '../services/buildCapabilities';
-import { currentTarget } from '../platform/featureSupport';
 
 /** This version of Atlas: the CPU type it was built for, and every feature that depends on native code with whether it is in this build. */
 export function BuildFeaturesCard() {
   const { colors } = useTheme();
   const caps = buildCapabilities();
-  if (currentTarget() === 'windows') {
-    return (
-      <View style={styles.box} testID="build-features">
-        <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>This version of Atlantis</Text>
-        <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="build-abi">Windows desktop build. Local GGUF models run on the CPU or a supported GPU.</Text>
-      </View>
-    );
-  }
   const missing = caps.features.filter((f) => !f.available);
   return (
     <View style={styles.box} testID="build-features">
       <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>This version of Atlantis</Text>
       <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="build-abi">
-        {caps.unknown ? 'Built for this phone.' : `Built for ${caps.abiName} (${caps.abi}).`}
+        {caps.unknown ? 'Built for this device.' : `Built for ${caps.abiName} (${caps.abi}).`}
         {missing.length ? ` ${missing.length} feature${missing.length === 1 ? ' is' : 's are'} not in this version.` : caps.unknown ? '' : ' Every feature is included.'}
       </Text>
       {caps.features.map((f) => (
