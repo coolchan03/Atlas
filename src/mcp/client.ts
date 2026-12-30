@@ -89,10 +89,13 @@ function headersFor(connection: McpConnection, session: SessionState, key: strin
 interface DesktopReply { status: number; headers: Record<string, string>; body: string }
 type DesktopRequest = (url: string, init: { method?: string; headers?: unknown; body?: unknown }) => Promise<DesktopReply>;
 
-/** In the Windows app the desktop process sends the request, so servers that refuse web pages still work. */
+/** What the desktop process will send: secure addresses, and plain http to this computer only. */
+const BRIDGED = /^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?=[:/?#]|$))/i;
+
+/** In the Windows app the desktop process sends the request, so servers that refuse web pages still work. A server on the home network goes the window's own way. */
 async function platformFetch(url: string, init: RequestInit): Promise<Response> {
   const desktop = (globalThis as { atlasHost?: { httpRequest?: DesktopRequest } }).atlasHost?.httpRequest;
-  if (!desktop) return fetch(url, init);
+  if (!desktop || !BRIDGED.test(url)) return fetch(url, init);
   const stopped = new Promise<never>((_resolve, reject) => {
     init.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
   });
