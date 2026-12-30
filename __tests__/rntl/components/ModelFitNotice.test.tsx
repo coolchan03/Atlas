@@ -27,10 +27,7 @@ describe('ModelFitNotice', () => {
 });
 
 it('says nothing for a file whose size is not known', () => {
-  const React = require('react');
-  const { render } = require('@testing-library/react-native');
-  const { ModelFitNotice } = require('../../../src/components/ModelFitNotice');
-  const view = render(React.createElement(ModelFitNotice, { sizeBytes: 0, totalRamMB: 16000 }));
+  const view = render(<ModelFitNotice sizeBytes={0} totalRamMB={16000} />);
   expect(view.queryByTestId('model-fit-ok')).toBeNull();
   expect(view.queryByTestId('model-fit-warning')).toBeNull();
 });
