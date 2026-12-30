@@ -36,6 +36,7 @@
   - On screens that keep your records, the connect button can put them in front of a model, save them to a file, and load that file back. Loading only adds. Locked projects are left out. The file is not locked, so treat it as private.
   - The code sandbox saves code to a file.
   - The "Business desk" link now opens the business desk, not the study questions.
+  - With the app tools on, the model can open a screen by name and, after you say yes, read what you saved on it.
 
   ## Photo editor
 
@@ -56,6 +57,12 @@
   - Study them as flashcards, shuffled or answer first, or as multiple choice made from a term list.
   - Mock exams keep your scores, show the right answers to what you missed, and let you flag, jump and sit them again.
   - Teach it back takes documents, topics and lessons, and listens in four ways.
+
+  ## Charts and tables in chat
+
+  - Seventeen forms: bar, column, stacked, line, area, pie, donut, scatter, radar, histogram, box, heatmap, waterfall, stat cards, progress, timeline and Gantt.
+  - Switch between the forms that fit the data, sort by size, show the numbers as a table, copy them, save them as CSV or ask about them.
+  - Figures found by research and web search are offered as charts, with their source.
 
   ## Books and writing
 
@@ -103,6 +110,7 @@
   ## Layout and music
 
   - Home is a grid on tablets and desktops. The default look uses thin borders. Titles match across screens.
+  - Tablets and desktops show two panes on My practice, Journal, People and Tasks.
   - Music Studio no longer crashes on Android. It has four old-console style sounds made from scratch and links to free SoundFonts.
 
   ## Other fixes
@@ -112,11 +120,26 @@
   - Long file writing is not stopped early. Mobile data no longer reads as offline.
   - Undo in business records no longer removes later items, and bulk actions skip hidden ones.
   - Crossword, word search and the score editor open from search.
+  - The Models screen no longer crashes on Windows.
   - Switches, text boxes and icon buttons have names for screen readers.
+
+  ## Small improvements
+
+  - Copy buttons on the formula helper, currency converter, field calculators, code output, quick answers and the self-check report.
+  - Tasks: clear the finished ones in one tap, and see how long each took.
+  - Word counts on journal pages and long chat drafts.
+  - Tool filters show how many they hold, and My Models shows the space models use.
+  - People: show only who is due, and draft their check-in in a chat.
+  - The last database queries and currency pairs are one tap away.
+  - Ctrl+Enter runs code, translates and writes a formula.
+  - Windows: right-click a text box for cut, copy and paste.
+  - In a browser, closing the tab during a reply or download asks first.
+  - Search headings say how many results there are.
 
   ## Differences between versions
 
   - The web version has no agent mode, and its photo editor has no AI repaint. Settings, Device Information lists what each version cannot do.
+  - Features that need Android or the Windows app are no longer shown or mentioned in versions that lack them.
 
   ## Not tested
 
