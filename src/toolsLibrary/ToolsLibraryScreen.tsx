@@ -70,7 +70,7 @@ export const ToolsLibraryScreen: React.FC<{ phoneTab?: boolean }> = ({ phoneTab 
             return (
               <TouchableOpacity key={k.id} testID={`tools-kind-${k.id}`} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setKind(k.id)}
                 style={[styles.chip, { borderColor: on ? colors.primary : colors.border, borderRadius: radius('pill', shape.radius) }, on && { backgroundColor: colors.surfaceHover }]}>
-                <Text style={[styles.chipText, { color: on ? colors.primary : colors.text }]}>{k.label}</Text>
+                <Text style={[styles.chipText, { color: on ? colors.primary : colors.text }]}>{k.label} {filterCatalog(items, { kind: k.id }).length}</Text>
               </TouchableOpacity>
             );
           })}

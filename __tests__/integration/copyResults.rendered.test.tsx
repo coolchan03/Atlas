@@ -59,3 +59,21 @@ it('counts the words on a journal page as they are typed', () => {
   fireEvent.changeText(ui.getByTestId('journal-text'), 'Called two new clients today');
   expect(ui.getByTestId('journal-words')).toHaveTextContent('5 words');
 });
+
+it('shows how many tools each filter holds', () => {
+  const { ToolsLibraryScreen } = require('../../src/toolsLibrary/ToolsLibraryScreen');
+  const ui = mount(ToolsLibraryScreen);
+  expect(ui.getByTestId('tools-kind-all')).toHaveTextContent(/\d+$/);
+  expect(ui.getByTestId('tools-kind-skill')).toHaveTextContent(/Skills \d+$/);
+});
+
+it('adds up the space the installed models use', async () => {
+  const { useAppStore } = require('../../src/stores');
+  useAppStore.setState({ downloadedModels: [
+    { id: 'a', name: 'A', fileName: 'a.gguf', filePath: '/a.gguf', fileSize: 1024 ** 3, engine: 'llama' },
+    { id: 'b', name: 'B', fileName: 'b.gguf', filePath: '/b.gguf', fileSize: 1024 ** 3, engine: 'llama' },
+  ] });
+  const { MyModelsScreen } = require('../../src/screens/MyModelsScreen');
+  const ui = mount(MyModelsScreen);
+  expect(await ui.findByTestId('my-models-total')).toHaveTextContent(/use 2\.1 GB/);
+});

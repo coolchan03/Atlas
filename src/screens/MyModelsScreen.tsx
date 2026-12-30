@@ -45,7 +45,10 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const imageModels = useAppStore((s) => s.downloadedImageModels);
-  const textModelCount = useAppStore((s) => s.downloadedModels.length);
+  const textModels = useAppStore((s) => s.downloadedModels);
+  const textModelCount = textModels.length;
+  const modelBytes = textModels.reduce((sum, m) => sum + (m.fileSize || 0) + ((m as { mmProjFileSize?: number }).mmProjFileSize || 0), 0)
+    + imageModels.reduce((sum, m) => sum + (m.size || 0), 0);
   const nicknames = useAppStore((s) => s.modelNicknames);
   const setModelNickname = useAppStore((s) => s.setModelNickname);
   const [nicknameTarget, setNicknameTarget] = useState<{ id: string; name: string } | null>(null);
@@ -157,6 +160,7 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             {currentTarget() === 'windows' ? 'This PC' : 'Phone'}: {phone && Number.isFinite(phone.free) && Number.isFinite(phone.total) ? `${fmtBytes(phone.free)} free of ${fmtBytes(phone.total)}` : phone ? 'free space not reported on this device' : '...'}
             {sd ? `\nSD card: ${fmtBytes(sd.free)} free of ${fmtBytes(sd.total)}` : '\nNo SD card found'}
           </Text>
+          {modelBytes > 0 && <Text style={[styles.storageNote, { color: colors.textSecondary }]} testID="my-models-total">Installed models use {fmtBytes(modelBytes)}.</Text>}
           {!!sd && (
             <View style={styles.sdRow}>
               <Text style={[styles.sdLabel, { color: colors.text }]}>Save new library, maps and voice downloads to the SD card</Text>
