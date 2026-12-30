@@ -218,6 +218,9 @@ describe('GalleryScreen', () => {
     };
     _mockSubscribeCallback = null;
     mockGetGeneratedImages.mockResolvedValue([]);
+    // The pictures are on disk and the engine reports each delete, as on a device.
+    mockDeleteGeneratedImage.mockResolvedValue(true);
+    jest.spyOn(require('react-native-fs').default, 'exists').mockResolvedValue(true);
   });
 
   it('renders "Gallery" title', () => {

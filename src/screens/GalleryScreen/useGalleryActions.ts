@@ -10,6 +10,8 @@ import { imageGenerationService, onnxImageGeneratorService } from '../../service
 import type { ImageGenerationState } from '../../services';
 import { GeneratedImage } from '../../types';
 import { resolveDocumentPath } from '../../utils/resolveDocumentPath';
+import { deleteGalleryFile, missingImageIds } from '../../services/galleryStorage';
+import { isChatUnlocked } from '../../stores/encryptedChatStorage';
 
 export const formatDate = (dateStr: string): string => {
   const ts = Number(dateStr);
@@ -45,6 +47,8 @@ export const useGalleryActions = (conversationId: string | undefined) => {
   useEffect(() => {
     const syncFromDisk = async () => {
       try {
+        // Entries whose file has gone (cleared storage, deleted outside the app) are dropped first.
+        for (const id of await missingImageIds(useAppStore.getState().generatedImages)) removeGeneratedImage(id);
         const diskImages = await onnxImageGeneratorService.getGeneratedImages();
         if (diskImages.length > 0) {
           const { generatedImages: storeImages, hiddenImages: hidden, addGeneratedImage } = useAppStore.getState();
@@ -59,7 +63,7 @@ export const useGalleryActions = (conversationId: string | undefined) => {
       } catch (skippedError) { /* Silently fail */ logIgnored('useGalleryActions.ts line 58')(skippedError); }
     };
     syncFromDisk();
-  }, []);
+  }, [removeGeneratedImage]);
 
   const chatImageIds = useMemo(() => {
     if (!conversationId) return null;
@@ -78,15 +82,20 @@ export const useGalleryActions = (conversationId: string | undefined) => {
 
   const displayImages = useMemo(() => {
     if (!conversationId) return galleryImages(generatedImages, hiddenImages);
+    // A PIN-locked chat shows nothing until it has been unlocked, however this screen was reached.
+    if (conversations.find((c) => c.id === conversationId)?.pinVerifier && !isChatUnlocked(conversationId)) return [];
     return generatedImages.filter(
       img => img.conversationId === conversationId || (chatImageIds && chatImageIds.has(img.id))
     );
-  }, [generatedImages, hiddenImages, conversationId, chatImageIds]);
+  }, [generatedImages, hiddenImages, conversationId, chatImageIds, conversations]);
 
   const handleDelete = useCallback((image: GeneratedImage) => {
     const doDelete = async () => {
       setAlertState(hideAlert());
-      await onnxImageGeneratorService.deleteGeneratedImage(image.id);
+      if (!await deleteGalleryFile(image)) {
+        setAlertState(showAlert('Not deleted', 'The image file could not be removed. It is still in the gallery, so you can try again.'));
+        return;
+      }
       removeGeneratedImage(image.id);
       if (selectedImage?.id === image.id) setSelectedImage(null);
     };
@@ -137,19 +146,22 @@ export const useGalleryActions = (conversationId: string | undefined) => {
           onPress: () => {
             const doDeleteSelected = async () => {
               setAlertState(hideAlert());
+              const failed = new Set<string>();
               for (const imageId of selectedIds) {
-                await onnxImageGeneratorService.deleteGeneratedImage(imageId);
-                removeGeneratedImage(imageId);
+                const image = displayImages.find((img) => img.id === imageId) ?? { id: imageId, imagePath: '' };
+                if (await deleteGalleryFile(image)) removeGeneratedImage(imageId); else failed.add(imageId);
               }
-              setSelectedIds(new Set());
-              setIsSelectMode(false);
+              // What could not be deleted stays selected, ready for another try.
+              setSelectedIds(failed);
+              setIsSelectMode(failed.size > 0);
+              if (failed.size) setAlertState(showAlert('Some were not deleted', `Deleted ${selectedIds.size - failed.size} of ${selectedIds.size}. The rest are still selected.`));
             };
             doDeleteSelected();
           },
         },
       ]
     ));
-  }, [selectedIds, removeGeneratedImage]);
+  }, [selectedIds, displayImages, removeGeneratedImage]);
 
   const selectAll = useCallback(() => {
     setSelectedIds(new Set(displayImages.map(img => img.id)));
