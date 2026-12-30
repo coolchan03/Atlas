@@ -100,10 +100,15 @@ export function saveRecord(list: BusinessRecord[], draft: RecordDraft, now = Dat
 export const isOpen = (r: BusinessRecord): boolean => !kindDef(r.kind).closed.includes(r.status);
 
 /** Marks records finished. A repeating admin task also gets its next occurrence. */
+/** Closing these means dropping, cancelling or setting aside, not finishing, so no "done" button sets it. */
+const NOT_FINISHABLE = new Set<RecordKind>(['decision', 'vendor', 'competitor', 'idea']);
+/** The status "done" sets for this kind, or undefined where there is no such thing as done. */
+export const finishedStatus = (kind: RecordKind): string | undefined => (NOT_FINISHABLE.has(kind) ? undefined : kindDef(kind).closed[0]);
+
 export function completeRecords(list: BusinessRecord[], ids: ReadonlySet<string>, now = Date.now()): BusinessRecord[] {
   const next: BusinessRecord[] = [];
   const done = list.map((r) => {
-    const last = kindDef(r.kind).closed[0];
+    const last = finishedStatus(r.kind);
     if (!ids.has(r.id) || !last || !isOpen(r)) return r;
     const months = r.kind === 'admin' ? MONTHS[(r.fields.every ?? '').toLowerCase()] : 0;
     if (months && r.due) next.push({ ...r, id: `${r.id}-n${r.due}`, due: addMonths(r.due, months), createdAt: now, updatedAt: now });

@@ -10,7 +10,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { usePractice } from './practiceStore';
 import { useLayoutClass } from '../hooks/useLayoutClass';
 import { useBusinessDrafts } from './draftStore';
-import { RECORD_KINDS, addMonths, clientCopy, completeRecords, emptyDraft, expenseTotals, findRecords, isOpen, isStale, kindDef, recordsCsv, saveRecord, type BusinessRecord, type RecordDraft, type RecordKind } from './register';
+import { RECORD_KINDS, addMonths, clientCopy, completeRecords, emptyDraft, expenseTotals, findRecords, finishedStatus, isOpen, isStale, kindDef, recordsCsv, saveRecord, type BusinessRecord, type RecordDraft, type RecordKind } from './register';
 import { addLaunchPlan, addStarterTemplates } from './starters';
 import { dayText } from './clients';
 
@@ -114,7 +114,7 @@ export const RecordsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
       {undo ? <Button title="Undo" size="small" variant="outline" onPress={() => { write(undo); setUndo(null); setNote('Put back.'); }} testID="record-undo" /> : null}
       {selected.size ? (
         <View style={styles.row}>
-          <Button title={`Mark ${selected.size} done`} size="small" onPress={finish} testID="record-bulk-done" />
+          {finishedStatus(kind) ? <Button title={`Mark ${selected.size} done`} size="small" onPress={finish} testID="record-bulk-done" /> : null}
           <Button title="Delete selected" size="small" variant="outline" onPress={remove} testID="record-bulk-delete" />
         </View>
       ) : null}
