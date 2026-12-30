@@ -323,8 +323,7 @@ export interface Conversation {
   voiceProfileId?: string;
   /** Atlas: tools chosen for this chat only; unset = the agent's (or app's) default tools. */
   enabledTools?: string[];
-  /** A chat with a team (see teams/teamChat): messages go to every member. */
-  teamId?: string;
+  teamId?: string; // set for a chat with a team (teams/teamChat): messages go to every member
   /** Agent mode: the assistant may work this computer like a person (screen, commands, browser, files, code), step by step. */
   agentMode?: boolean;
   syncConflictOrigin?: import('./syncConflict').SyncConflictOrigin;

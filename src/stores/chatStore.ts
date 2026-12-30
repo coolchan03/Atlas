@@ -256,7 +256,6 @@ export const useChatStore = create<ChatState>()(
         set((state) => ({ conversations: mapConversation(state.conversations, conversationId,
           (conv) => ({ ...conv, isPinned: pinned, updatedAt: nextUpdatedAt(conv.updatedAt) })) }));
       },
-
       setConversationTeam: (conversationId, teamId) => set((state) => ({ conversations: state.conversations.map((c) => (c.id === conversationId ? { ...c, teamId } : c)) })),
       setConversationProject: (conversationId, projectId) => {
         const conv = get().conversations.find((c) => c.id === conversationId);
