@@ -17,6 +17,7 @@ import { copyTableToClipboard } from '../utils/richClipboard';
 import { tableToCsv } from '../utils/tableFormat';
 import { safeFileName, saveText } from '../study/exportFiles';
 import { useTablePrefs } from './tablePrefs';
+import { readableText } from './readableText';
 
 /**
  * Escape asterisks used as multiplication operators (digit*digit) so
@@ -24,7 +25,7 @@ import { useTablePrefs } from './tablePrefs';
  * Lookahead handles chains like 5*5*5*5 in a single pass.
  */
 export function preprocessMarkdown(text: string): string {
-  return fixTables(htmlTablesToMarkdown(text.replaceAll(/(\d)\*(?=\d)/g, String.raw`$1\*`)));
+  return fixTables(htmlTablesToMarkdown(readableText(text).replaceAll(/(\d)\*(?=\d)/g, String.raw`$1\*`)));
 }
 
 /**
