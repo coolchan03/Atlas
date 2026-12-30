@@ -70,7 +70,7 @@ const GROUPS: Array<[string[], ToolDependencyManifest]> = [
     entry('model', { requiresModel: true, storage: ['workspace'] })],
   [['web_search', 'read_url', 'find_image', 'standards_check', 'source_updates', 'case_status', 'add_source',
     'drug_label', 'youtube_transcript', 'watch_youtube_channel', 'watch_company', 'vercel_status',
-    'find_leads', 'save_link', 'morning_digest', 'deep_research'], entry('network', { requiresNetwork: true })],
+    'find_leads', 'save_link', 'morning_digest', 'deep_research', 'test_hypothesis'], entry('network', { requiresNetwork: true })],
   [['reverse_engineer'], entry('in-app', { storage: ['workspace'], note: 'Reads local HAR files, tokens, JSON and file headers on every device without network access.' })],
   [['calendar_helper', 'business_playbook', 'business_desk'], entry('in-app', { note: 'Pure local computation and knowledge; works on every build without network or model access.' })],
   [['analysis', 'calculator', 'random_number', 'roll_dice', 'get_current_datetime', 'get_device_info', 'make_helper', 'make_music',

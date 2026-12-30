@@ -15,7 +15,7 @@ export function manifestText(manifest: ResearchManifest): string {
     `Split shares: train ${manifest.config.trainFraction}, validation ${manifest.config.validationFraction}, rest holdout`,
     `Walk-forward retraining: ${manifest.config.walkForward ? 'on' : 'off'}; moving average window: ${manifest.config.movingAverageWindow}`,
     `Ridge penalty: ${manifest.config.ridgeAlpha}; costs: ${manifest.config.costBps} bps; slippage: ${manifest.config.slippageBps} bps`,
-    `Source: ${manifest.source.source}; license: ${manifest.source.license || 'not recorded'}; as-of: ${manifest.source.asOf || 'not recorded'}; revision: ${manifest.source.revision || 'not recorded'}`,
+    `Source: ${manifest.source.source}; as-of: ${manifest.source.asOf || 'not recorded'}; revision: ${manifest.source.revision || 'not recorded'}`,
     `App ${manifest.appVersion}; engine ${manifest.engineVersion}; platform ${manifest.platform}`,
     `Evaluated at: ${manifest.evaluatedAt}`,
   ];
@@ -73,7 +73,7 @@ export function renderReport(input: { protocol: Protocol; dataset: ParsedDataset
     '',
     '## Data',
     `Rows: ${dataset.rowCount} | usable rows: ${result.manifest?.rowCount ?? 0} | hash: ${dataset.hash.slice(0, 16)}...`,
-    `Source: ${dataset.source.source} | license: ${dataset.source.license || 'not recorded'} | as-of: ${dataset.source.asOf || 'not recorded'} | revision: ${dataset.source.revision || 'not recorded'}`,
+    `Source: ${dataset.source.source} | as-of: ${dataset.source.asOf || 'not recorded'} | revision: ${dataset.source.revision || 'not recorded'}`,
     '',
     '## Method',
     `Baseline: ${BASELINE_LABELS[config.baseline]}`,

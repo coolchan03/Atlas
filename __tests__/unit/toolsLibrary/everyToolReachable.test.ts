@@ -57,7 +57,7 @@ const OPENED_ELSEWHERE: Record<string, string> = {
   WidgetStudio: 'Widgets workspace', CodeWorkspace: 'Code workspace', DocumentsWorkspace: 'Documents & data',
   Learning: 'Learning & memory hub (Learning history tab)', TeachList: 'Learning & memory hub (Teach the AI tab)',
   Knowledge: 'Knowledge & Library hub (Knowledge base tab)', OfflineLibrary: 'Knowledge & Library hub (Offline library tab)',
-  FolderHelper: 'Files & Folders hub (Folder helper tab)',
+  FolderHelper: 'Files & Folders hub (Folder helper tab)', Statistics: 'Statistics and Hypothesis Lab (its Regression tab)',
   Crossword: 'a Learn a language unit (needs the unit)', WordSearch: 'a Learn a language unit (needs the unit)',
 };
 

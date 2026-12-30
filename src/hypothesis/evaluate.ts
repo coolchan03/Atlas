@@ -5,6 +5,7 @@
  * No trades are sent anywhere. A failed hypothesis is reported as a valid result.
  */
 import { Platform } from 'react-native';
+import { currentTarget } from '../platform/featureSupport';
 import { dateMs } from './dataset';
 import { forecastSplit } from './forecast';
 import { classificationMetrics, regressionMetrics, tradingMetrics } from './math';
@@ -210,6 +211,12 @@ function runSplits(series: PreparedSeries, config: EvalConfig, bounds: SplitBoun
   }
 }
 
+/** The version of the app a run was made on. The web and Windows builds report an Android shim, so ask which build this is. */
+function platformLabel(): string {
+  const target = currentTarget();
+  return target === 'android' && Platform.Version !== undefined ? `android ${String(Platform.Version)}` : target;
+}
+
 /** Runs the full evaluation. Pure except for the platform name and clock default in the manifest. */
 export function evaluateHypothesis(input: { dataset: ParsedDataset; protocol: Protocol; config: EvalConfig; now?: string; platform?: string; appVersion?: string }): EvaluationResult {
   const { dataset, protocol, config } = input;
@@ -231,7 +238,7 @@ export function evaluateHypothesis(input: { dataset: ParsedDataset; protocol: Pr
     'Survivorship caution: assets or firms that failed or delisted may be missing from your file.',
     ...outcome.warnings,
   ];
-  const platform = input.platform ?? `${Platform.OS}${Platform.Version !== undefined ? ` ${String(Platform.Version)}` : ''}`;
+  const platform = input.platform ?? platformLabel();
   const manifest: NonNullable<EvaluationResult['manifest']> = {
     protocolId: protocol.id, protocolVersion: protocol.version, baseline, dataHash: dataset.hash, rowCount: series.rows.length,
     config: { ...config, features: [...config.features] }, appVersion: input.appVersion ?? APP_VERSION, engineVersion: ENGINE_VERSION,

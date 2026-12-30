@@ -34,7 +34,8 @@ beforeEach(async () => {
 describe('HypothesisLabScreen', () => {
   it('locks a protocol, imports data, runs a test, edits and reproduces the report, and works the paper ledger', async () => {
     const screen = render(<HypothesisLabScreen />);
-    expect(screen.getByText('Hypothesis Lab')).toBeTruthy();
+    expect(screen.getByText('Statistics and Hypothesis Lab')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('hypothesis-tab-protocol'));
     await waitFor(() => expect(screen.getByTestId('hypothesis-protocol-tab')).toBeTruthy());
 
     // Protocol gate: empty protocol cannot lock; template fills the fields; lock; edit without changes keeps version 1.
@@ -56,7 +57,7 @@ describe('HypothesisLabScreen', () => {
 
     // Data tab: source fields, pasted CSV, import and column summary.
     fireEvent.press(screen.getByTestId('hypothesis-tab-data'));
-    fireEvent.changeText(screen.getByTestId('hypothesis-source-license'), 'CC0');
+    fireEvent.press(screen.getByTestId('hypothesis-source-notes'));
     fireEvent.changeText(screen.getByTestId('hypothesis-source-asOf'), '2026-01-01');
     fireEvent.changeText(screen.getByTestId('hypothesis-csv-text'), tradingCsv());
     fireEvent.press(screen.getByTestId('hypothesis-import-csv'));
@@ -162,7 +163,7 @@ describe('HypothesisLabScreen', () => {
     await AsyncStorage.clear();
     useHypothesisStore.setState(initialHypothesisData());
     const screen = render(<HypothesisLabScreen embedded projectId="p1" />);
-    expect(screen.queryByText('Hypothesis Lab')).toBeNull();
+    expect(screen.queryByText('Statistics and Hypothesis Lab')).toBeNull();
     expect(screen.getByTestId('hypothesis-lab-p1')).toBeTruthy();
     fireEvent.press(screen.getByTestId('hypothesis-tab-data'));
     fireEvent.changeText(screen.getByTestId('hypothesis-csv-text'), 'PK\u0003\u0004binary');
@@ -173,6 +174,6 @@ describe('HypothesisLabScreen', () => {
     fireEvent.press(screen.getByTestId('hypothesis-tab-report'));
     expect(screen.getByText(/No saved runs yet/)).toBeTruthy();
     fireEvent.press(screen.getByTestId('hypothesis-tab-paper'));
-    expect(screen.getByText(/Run a test first, open its report/)).toBeTruthy();
+    expect(screen.getByText(/It needs one finished test run first/)).toBeTruthy();
   });
 });

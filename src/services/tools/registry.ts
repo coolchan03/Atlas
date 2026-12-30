@@ -25,6 +25,7 @@ import { CALENDAR_TOOL_SPECS } from './calendarTools';
 import { BUSINESS_TOOL_SPECS } from './businessTools';
 import { registerToolIdProvider } from './toolIdRegistry';
 import { ANALYSIS_TOOL } from '../../analysis/toolDefinition';
+import { HYPOTHESIS_TOOL } from '../../hypothesis/toolDefinition';
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   ...RESUME_TOOL_SPECS, ...ATTACHMENT_TOOL_SPECS,
   MANAGE_DOCUMENT_TOOL,
@@ -89,6 +90,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     },
   },
   ANALYSIS_TOOL,
+  HYPOTHESIS_TOOL,
   {
     id: 'study_math',
     name: 'study_math',

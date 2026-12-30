@@ -1,4 +1,4 @@
-/** Data tab: import a user-owned CSV (paste or file), record its source and license, and see its shape. */
+/** Data tab: get data from the web, paste it or open a file, and see its shape. */
 import React, { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import RNFS from 'react-native-fs';
@@ -8,16 +8,16 @@ import { useHypothesisStore } from '../store';
 import { datasetSummary, MAX_CSV_CHARS } from '../dataset';
 import { ActionButton, LabeledInput, Notice } from './controls';
 import { createHypothesisStyles } from './theme';
+import { WebDataCard } from './WebDataCard';
 
 const EXAMPLE = 'date,spread,return\n2024-01-02,1.20,0.010\n2024-02-01,1.35,-0.004\n2024-03-01,0.95,0.018';
-const SOURCE_FIELDS: Array<{ key: 'source' | 'license' | 'asOf' | 'revision'; label: string; hint: string }> = [
+const SOURCE_FIELDS: Array<{ key: 'source' | 'asOf' | 'revision'; label: string; hint: string }> = [
   { key: 'source', label: 'Source', hint: 'Where the rows come from, for example a central bank CSV export' },
-  { key: 'license', label: 'License', hint: 'The license or permission that lets you use the rows' },
   { key: 'asOf', label: 'As-of date', hint: 'The snapshot or release date of this file' },
   { key: 'revision', label: 'Revision', hint: 'Release name, vintage or version, if the source has one' },
 ];
 
-export const DataTab: React.FC = () => {
+export const DataTab: React.FC<{ onTested?: () => void }> = ({ onTested }) => {
   const { colors } = useTheme();
   const styles = createHypothesisStyles(colors);
   const dataset = useHypothesisStore((s) => s.dataset);
@@ -27,6 +27,7 @@ export const DataTab: React.FC = () => {
   const [text, setText] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [showNotes, setShowNotes] = useState(false);
 
   const onImport = (): void => {
     setError(''); setNotice('');
@@ -62,20 +63,10 @@ export const DataTab: React.FC = () => {
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="hypothesis-data-tab">
       <Text style={styles.pageTitle}>Your data</Text>
       <Text style={styles.small}>
-        Use data you own or may use. This screen does not download anything. XLSX files are not read here; export the
-        sheet as CSV first. Keep rows oldest first and add a date column plus an availability column when a value is
-        released later.
+        Get it from the web, paste it, or open a CSV file. Keep rows oldest first and add a date column. XLSX files are
+        not read here; export the sheet as CSV first.
       </Text>
-      {SOURCE_FIELDS.map((field) => (
-        <LabeledInput
-          key={field.key}
-          label={field.label}
-          hint={field.hint}
-          value={sourceDraft[field.key]}
-          onChangeText={(value) => setSource({ [field.key]: value })}
-          testID={`hypothesis-source-${field.key}`}
-        />
-      ))}
+      <WebDataCard onTested={onTested ?? (() => undefined)} />
       <View style={styles.card}>
         <Text style={styles.label}>CSV text</Text>
         <Text style={styles.small}>First row is the header. Quoted cells, commas and missing values are supported.</Text>
@@ -96,6 +87,13 @@ export const DataTab: React.FC = () => {
           <ActionButton label="Import CSV file" onPress={() => { void onPickFile(); }} testID="hypothesis-import-file" />
         </View>
       </View>
+      <View style={styles.row}>
+        <ActionButton label={showNotes ? 'Hide source notes' : 'Add source notes (optional)'} onPress={() => setShowNotes(!showNotes)} testID="hypothesis-source-notes" />
+      </View>
+      {showNotes && SOURCE_FIELDS.map((field) => (
+        <LabeledInput key={field.key} label={field.label} hint={field.hint} value={sourceDraft[field.key]}
+          onChangeText={(value) => setSource({ [field.key]: value })} testID={`hypothesis-source-${field.key}`} />
+      ))}
       <Notice text={error} tone="error" testID="hypothesis-data-error" />
       <Notice text={notice} tone="success" testID="hypothesis-data-notice" />
       {dataset && (
@@ -103,7 +101,7 @@ export const DataTab: React.FC = () => {
           <Text style={styles.sectionTitle}>Imported data</Text>
           <Text style={styles.body}>{datasetSummary(dataset)}</Text>
           <Text style={styles.muted} testID="hypothesis-data-hash">SHA-256: {dataset.hash}</Text>
-          <Text style={styles.small}>Source: {dataset.source.source} | license: {dataset.source.license || 'not recorded'} | as-of: {dataset.source.asOf || 'not recorded'} | revision: {dataset.source.revision || 'not recorded'}</Text>
+          <Text style={styles.small}>Source: {dataset.source.source} | as-of: {dataset.source.asOf || 'not recorded'} | revision: {dataset.source.revision || 'not recorded'}</Text>
           {dataset.warnings.map((warning) => <Text key={warning} style={styles.small} testID="hypothesis-data-warning">{`- ${warning}`}</Text>)}
           {dataset.columns.map((column) => (
             <View key={column.name} style={styles.tableRow}>

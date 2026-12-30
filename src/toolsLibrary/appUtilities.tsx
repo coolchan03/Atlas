@@ -66,13 +66,12 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'GitHub', title: 'GitHub', description: 'Connect a token, choose the repos Atlantis may use, and see the how-to steps', icon: 'github', category: 'coding' },
   // Finance and calculations
   { route: 'AnalysisTools', title: 'Analysis tools', description: 'Sensitivity, decisions, scheduling, forecasting, simulation, econometrics and more', icon: 'bar-chart-2', category: 'finance' },
-  { route: 'Statistics', title: 'Statistics', description: 'Fit a regression, check residuals and export results', icon: 'trending-up', category: 'finance' },
   { route: 'Formula', title: 'Formula helper', description: 'Try a spreadsheet formula on your rows', icon: 'percent', category: 'finance' },
   { route: 'FieldCalc', title: 'Field calculator', description: 'Distances, water, fuel and unit conversions offline', icon: 'hash', category: 'finance' },
   { route: 'Currency', title: 'Currency', description: 'Convert money with saved rates, offline', icon: 'dollar-sign', category: 'finance' },
   // Research and information
   { route: 'QuickAnswer', title: 'Quick answer', description: 'A short answer from the web, with sources', icon: 'zap', category: 'research' },
-  { route: 'HypothesisLab', title: 'Hypothesis Lab', description: 'Write a hypothesis first, import data, run a walk-forward baseline and keep a paper-only ledger', icon: 'trending-up', category: 'research' },
+  { route: 'HypothesisLab', title: 'Statistics and Hypothesis Lab', description: 'Get data from the web or a file, then regression, group tests, walk-forward tests and Python', icon: 'trending-up', category: 'research' },
   { route: 'AskDocument', title: 'Ask a document', description: 'Questions about one long file, answered from its passages', icon: 'file-text', category: 'research' },
   { route: 'AskNotes', title: 'Ask my notes', description: 'Questions about your journal, chats, recordings and trips', icon: 'search', category: 'research' },
   { route: 'LongRun', title: 'Long run', description: 'Many documents, one job, worked through while you are away', icon: 'layers', category: 'research' },

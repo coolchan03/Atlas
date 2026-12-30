@@ -4,7 +4,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { blankDraft, templateFor } from './templates';
 import { parseDataset } from './dataset';
-import { defaultEvalConfig, lockProtocol, protocolChanged, protocolComplete } from './protocol';
+import { defaultEvalConfig, exploratoryDraft, lockProtocol, protocolChanged, protocolComplete } from './protocol';
 import { evaluateHypothesis, prepareSeries, reproduceEvaluation, type ReproduceResult } from './evaluate';
 import {
   appendPredictions, appendScores, DEFAULT_PAPER_SCHEDULE, freezeExperiment, setPaperScheduleMode,
@@ -55,6 +55,8 @@ export interface HypothesisActions {
   importDataset: (input: { text: string; fileName?: string; source?: Partial<SourceDraft> }) => { ok: boolean; error?: string };
   setConfig: (next: EvalConfig) => void;
   runEvaluation: (now?: string) => { ok: boolean; error?: string; runId?: string };
+  /** Writes and locks a protocol from the loaded data, then runs it. With a question, the protocol asks that question. */
+  runExploratory: (question?: string, now?: string) => { ok: boolean; error?: string; runId?: string };
   setActiveRun: (runId: string | null) => void;
   updateReport: (runId: string, text: string) => void;
   renameRun: (runId: string, name: string) => void;
@@ -161,6 +163,16 @@ export const useHypothesisStore = create<HypothesisState>()(
       const runs = [run, ...state.runs].slice(0, MAX_SAVED_RUNS);
       set({ runs, activeRunId: run.id, config });
       return { ok: true, runId: run.id };
+    },
+
+    runExploratory: (question, now) => {
+      const state = get();
+      if (!state.dataset) return { ok: false, error: 'Load some data first.' };
+      const draft = exploratoryDraft(state.dataset, question);
+      const locked = lockProtocol({ draft, previous: state.protocol, now });
+      if (!locked.ok) return locked;
+      set({ protocol: locked.protocol, draft: { ...locked.protocol }, editingProtocol: false, config: null });
+      return get().runEvaluation(now);
     },
 
     setActiveRun: (runId) => set({ activeRunId: runId }),

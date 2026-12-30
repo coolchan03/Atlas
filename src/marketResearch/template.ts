@@ -90,7 +90,7 @@ export interface MarketResearchLink {
  */
 export function marketResearchLinks(projectId?: string): MarketResearchLink[] {
   return [
-    { id: 'hypothesis', title: 'Hypothesis Lab', description: 'Write the protocol first, import a CSV, run a baseline and walk-forward test, and save a reproducible report. Paper only.', icon: 'target', screen: 'HypothesisLab', ...(projectId ? { params: { projectId } } : {}) },
+    { id: 'hypothesis', title: 'Statistics and Hypothesis Lab', description: 'Write the protocol first, import a CSV, run a baseline and walk-forward test, and save a reproducible report. Paper only.', icon: 'target', screen: 'HypothesisLab', ...(projectId ? { params: { projectId } } : {}) },
     { id: 'statistics', title: 'Statistics', description: 'Summarise imported data, fit models and export results.', icon: 'bar-chart-2', screen: 'Statistics' },
     { id: 'data', title: 'Data cleaning and CSV editor', description: 'Inspect, clean and fix tables before a test. Import CSV; export XLSX sheets to CSV first.', icon: 'grid', screen: 'DocumentsData', params: { tab: 'sheet' } },
     { id: 'notebook', title: 'Code sandbox', description: 'Run JavaScript on this device, or Python and TypeScript on Windows. Hypothesis Lab itself stays CSV-based everywhere.', icon: 'terminal', screen: 'CodeSandbox' },

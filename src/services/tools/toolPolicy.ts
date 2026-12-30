@@ -28,7 +28,7 @@ const EXECUTE_TOOLS = new Set(['run_code', 'run_checks', 'check_page', 'run_shel
 
 const NETWORK_TOOLS = new Set([
   'web_search', 'agent_reach', 'read_url', 'browse_open', 'browse_read', 'browse_scroll', 'browse_back', 'browse_tabs', 'find_image', 'science_data', 'drug_label',
-  'case_status', 'source_updates', 'standards_check', 'add_source', 'youtube_transcript', 'x_search',
+  'case_status', 'source_updates', 'standards_check', 'add_source', 'youtube_transcript', 'x_search', 'test_hypothesis',
 ]);
 
 const SEND_TOOLS = new Set(['browse_click', 'browse_type', 'browse_key']);

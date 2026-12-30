@@ -133,6 +133,10 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   if (call.name === 'edit_document' || call.name === 'edit_spreadsheet' || call.name === 'edit_presentation') return (await import('../../documents/documentEdit')).runDocumentEditTool(call.arguments ?? {}, call.name);
   if (call.name === 'youtube_transcript') return (await import('../../youtube/fetchTranscript')).runYoutubeTool(call.arguments ?? {});
   if (call.name === 'analysis') return (await import('../../analysis')).analysisTool(call.arguments ?? {});
+  if (call.name === 'test_hypothesis') {
+    const { runAutoTest } = await import('../../hypothesis/autoTest');
+    return (await runAutoTest(String(call.arguments?.question ?? ''))).summary;
+  }
   if (call.name === 'statement_to_csv') return (await import('../../accounting/statementTool')).runStatementTool(call.arguments ?? {}, call.context?.conversationId);
   if (call.name === 'activate_skill') {
     const name = requireString(call, 'skill')?.trim().toLowerCase().replace(/^\//, '');

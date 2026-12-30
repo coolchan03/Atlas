@@ -11,7 +11,7 @@ export const PROTOCOL_FIELDS: FieldSpec[] = [
   { key: 'prediction', label: 'Testable prediction', hint: 'What the data should show if the hypothesis is right' },
   { key: 'population', label: 'Population or asset universe', hint: 'What or who the rows describe' },
   { key: 'timePeriod', label: 'Time period', hint: 'First and last date, and how the data is split' },
-  { key: 'dataSources', label: 'Data sources', hint: 'Where the data comes from, its revision and license' },
+  { key: 'dataSources', label: 'Data sources', hint: 'Where the data comes from' },
   { key: 'successCriteria', label: 'Success criteria', hint: 'What result would count as support, fixed before you look' },
 ];
 
@@ -39,6 +39,28 @@ export function normalizeDraft(draft: ProtocolDraft): ProtocolDraft {
 }
 
 type LockResult = { ok: true; protocol: Protocol } | { ok: false; error: string };
+
+/**
+ * A protocol written from the loaded data, for testing straight away. It says it was written after the data was seen,
+ * because support found that way is a lead to check, not a confirmation.
+ */
+export function exploratoryDraft(dataset: ParsedDataset, question = ''): ProtocolDraft {
+  const target = suggestTarget(dataset);
+  const inputs = numericColumns(dataset).filter((name) => name !== target).join(', ') || 'the other columns';
+  const dateColumn = findDateColumn(dataset);
+  const dates = dateColumn ? dataset.rows.map((row) => String(row[dateColumn] ?? '')).filter(Boolean).sort() : [];
+  return {
+    title: question.trim() || `Exploratory: ${target} from ${inputs}`,
+    kind: 'macro',
+    hypothesis: question.trim() || `${inputs} help predict ${target}.`,
+    prediction: `A linear model on ${inputs} predicts later values of ${target} better than repeating the last value.`,
+    population: dataset.source.source,
+    timePeriod: dates.length ? `${dates[0]} to ${dates[dates.length - 1]}, split by time` : 'All rows, in file order',
+    dataSources: dataset.source.source,
+    baseline: 'linear',
+    successCriteria: 'Holdout error beats the naive forecast. Exploratory: written after the data was loaded, so check any support on new data.',
+  };
+}
 
 /** Locks a complete protocol. A change after a locked version makes a new revision, never an edit in place. */
 export function lockProtocol(input: { draft: ProtocolDraft; previous?: Protocol | null; now?: string; nonce?: string }): LockResult {

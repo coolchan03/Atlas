@@ -11,7 +11,7 @@ import { createHypothesisStyles } from './theme';
 import { StatisticsAnalysisPanel } from '../../components/StatisticsAnalysisPanel';
 
 /** Uses the same analysis engine, charts and presentation model as the Statistics screen. */
-export const AnalysisTab: React.FC<{ onOpenStatistics?: () => void }> = ({ onOpenStatistics }) => {
+export const AnalysisTab: React.FC<{ onOpenStatistics?: () => void; onNeedData?: () => void }> = ({ onOpenStatistics, onNeedData }) => {
   const { colors } = useTheme();
   const styles = createHypothesisStyles(colors);
   const navigation = useNavigation<any>();
@@ -23,7 +23,8 @@ export const AnalysisTab: React.FC<{ onOpenStatistics?: () => void }> = ({ onOpe
     return (
       <ScrollView contentContainerStyle={styles.content} testID="hypothesis-analysis-tab">
         <Text style={styles.pageTitle}>Shared analysis</Text>
-        <Text style={styles.small}>Import a CSV or send a table from Statistics first. Then run descriptive stats, t-tests, correlation or ANOVA here with the same engine and charts.</Text>
+        <Text style={styles.small}>Get data first. Then run descriptive stats, t-tests, correlation or ANOVA on it here.</Text>
+        {!!onNeedData && <View style={styles.row}><ActionButton label="Get data" primary onPress={onNeedData} testID="hypothesis-analysis-get-data" /></View>}
       </ScrollView>
     );
   }
@@ -37,9 +38,9 @@ export const AnalysisTab: React.FC<{ onOpenStatistics?: () => void }> = ({ onOpe
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="hypothesis-analysis-tab">
       <Text style={styles.pageTitle}>Shared analysis</Text>
-      <Text style={styles.small}>This tab uses the same analysis engine, presentation model and interactive charts as Statistics. It works on the imported dataset, with or without a locked protocol.</Text>
+      <Text style={styles.small}>Descriptive statistics, t-tests, correlation and ANOVA on the loaded data, with charts. No protocol is needed.</Text>
       <View style={styles.row}>
-        <ActionButton label="Open this data in Statistics" onPress={onOpen} testID="hypothesis-analysis-open-statistics" />
+        <ActionButton label="Fit a regression on this data" onPress={onOpen} testID="hypothesis-analysis-open-statistics" />
       </View>
       <Notice text={notice} tone="error" testID="hypothesis-analysis-notice" />
       <StatisticsAnalysisPanel table={table} testIDPrefix="hypothesis-analysis" initialKind="correlation" />
