@@ -20,6 +20,7 @@ const STORES: Record<string, () => any> = {
   'atlas-job-assistant': () => require('../jobs/assistant/assistantStore').useJobAssistant,
   'atlas-work-plans': () => require('../plans/workPlan').usePlanStore,
   'atlas-practice': () => require('../practice/practiceStore').usePractice,
+  'atlas-letters': () => require('../letters/keptLetters').useKeptLetters,
   'atlas-outreach': () => require('../outreach/outreachStore').useOutreach,
   'atlas-leads': () => require('../leads/leadStore').useLeads,
   'atlas-business-profiles': () => require('../business/businessProfile').useBusinessProfiles,

@@ -78,6 +78,7 @@ const latest = (a: Obj = {}, b: Obj = {}, when: (v: any) => number): Obj => {
 
 const STATE_MERGES: Record<string, (newer: Obj, older: Obj) => Obj> = {
   'atlas-practice': (a, b) => mergePractice(a, b),
+  'atlas-letters': (a, b) => ({ ...a, letters: mergeItems(a.letters, b.letters, { removed: new Set(removedOf(a, b)) }), removed: removedOf(a, b) }),
   'atlas-leads': (a, b) => ({
     ...a, byProject: byProject(a, b, new Set(removedOf(a, b))), removed: removedOf(a, b),
     lastCheckedAt: latest(a.lastCheckedAt, b.lastCheckedAt, Number),
