@@ -56,6 +56,7 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 - **Project images:** give a project its own logo or picture.
 - **Jump there:** the command palette opens a business's Today, records, leads, calendar or profile.
 - **Gallery fix:** pictures whose files are gone are cleared, a failed delete says so, and locked chats stay out of the chat view.
+- **Finding things:** search, filter, star and save several pictures at once in the gallery, reuse a picture's prompt, search the journal and People, save either to a file, and sort projects by name.
 - **Helpers:** solve a problem, or fit your most important jobs into the hours you have.
 - **Analysis tools:** 17 methods worked out on the device, from sensitivity analysis and critical path to forecasting, clustering and econometrics, each with a worked example.
 - **Charts and explanations:** analysis, statistics and hypothesis results come with charts, and a loaded model can explain them or write a report.
