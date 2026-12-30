@@ -271,8 +271,8 @@ function MakeMusic() {
             </View>
             <View style={styles.switchRow}>
               <Text style={[styles.flex, { color: colors.text }]}>Volume {Math.round(volume * 100)}%</Text>
-              <TouchableOpacity style={styles.option} onPress={() => changeVolume(-0.1)} accessibilityLabel="Lower music volume" testID="music-volume-down"><Icon name="volume-1" size={18} color={colors.text} /></TouchableOpacity>
-              <TouchableOpacity style={styles.option} onPress={() => changeVolume(0.1)} accessibilityLabel="Raise music volume" testID="music-volume-up"><Icon name="volume-2" size={18} color={colors.text} /></TouchableOpacity>
+              <TouchableOpacity style={[styles.option, { borderColor: colors.border }]} onPress={() => changeVolume(-0.1)} accessibilityLabel="Lower music volume" testID="music-volume-down"><Icon name="volume-1" size={18} color={colors.text} /></TouchableOpacity>
+              <TouchableOpacity style={[styles.option, { borderColor: colors.border }]} onPress={() => changeVolume(0.1)} accessibilityLabel="Raise music volume" testID="music-volume-up"><Icon name="volume-2" size={18} color={colors.text} /></TouchableOpacity>
             </View>
             <SoundfontCard />
           </View>
@@ -292,8 +292,8 @@ export function MusicStudioScreen({ startOn }: { startOn?: 'radio' } = {}) {
       <ModeTabs mode={mode} onChange={setMode} />
       <View style={styles.miniApps} testID="music-mini-app-links">
         <Text style={[styles.small, { color: colors.textSecondary }]}>More mini apps:</Text>
-        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Statistics')} testID="music-open-statistics" style={styles.option}><Text style={{ color: colors.primary }}>Statistics</Text></TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Formula')} testID="music-open-formula" style={styles.option}><Text style={{ color: colors.primary }}>Formula helper</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Statistics')} testID="music-open-statistics" style={[styles.option, { borderColor: colors.border }]}><Text style={{ color: colors.primary }}>Statistics</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Formula')} testID="music-open-formula" style={[styles.option, { borderColor: colors.border }]}><Text style={{ color: colors.primary }}>Formula helper</Text></TouchableOpacity>
       </View>
       {mode === 'radio' ? <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled"><RadioPanel /></ScrollView> : <MakeMusic />}
     </SafeAreaView>

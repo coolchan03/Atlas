@@ -40,7 +40,7 @@ export const AgentChatIntro: React.FC<AgentChatIntroProps> = ({ mode, starter = 
   const folderLine = workFolder ? `Folder: ${workFolder}` : `Project: ${projectName || 'Default'}`;
 
   return (
-    <View style={styles.wrap} testID="agent-chat-intro">
+    <View style={[styles.wrap, { borderColor: colors.border }]} testID="agent-chat-intro">
       <TouchableOpacity
         style={styles.projectRow}
         onPress={onChangeProject}

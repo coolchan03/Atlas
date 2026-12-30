@@ -10,6 +10,7 @@ import { lastAnswerOf } from '../schedule/resultAlerts';
 import { Choice, WATCH_HOURS, clockText } from './NewWatchBox';
 import type { WatcherRow } from './watchers';
 
+const NEW_BADGE = 'New';
 type Navigation = { navigate: (name: string, params?: object) => void };
 export interface WatcherCardProps { row: WatcherRow; navigation: Navigation; checking: string | null; onCheck: (row: WatcherRow) => void; onRemove: (row: WatcherRow) => void }
 
@@ -55,7 +56,7 @@ export const WatcherCard: React.FC<WatcherCardProps> = ({ row, navigation, check
           <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{row.name}</Text>
           <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>{`${row.kind}: ${row.target}`}</Text>
         </View>
-        {row.unseen && <Text style={[styles.meta, { color: colors.primary }]} testID={`watcher-new-${row.id}`}>New</Text>}
+        {row.unseen && <Text style={[styles.meta, { color: colors.primary }]} testID={`watcher-new-${row.id}`}>{NEW_BADGE}</Text>}
         <Switch value={row.enabled} onValueChange={(on) => update(row.id, { enabled: on })} accessibilityLabel={`Watch ${row.name}`} />
       </View>
       <Text style={[styles.meta, { color: colors.textMuted }]}>{`${row.when}. ${row.lastChecked}.${row.onlyIf ? ` Only mentions of: ${row.onlyIf}.` : ''}`}</Text>
