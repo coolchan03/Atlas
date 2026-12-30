@@ -1,4 +1,5 @@
 import { nextLevel, levelOf, LEVEL_LABEL } from '../../atlasTools/thinking';
+import { ImageStylePicker } from '../ImageStylePicker';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, TouchableOpacity, Text, StyleSheet, Modal, TouchableWithoutFeedback, Dimensions, Keyboard, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -54,6 +55,11 @@ const popoverStyles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 14,
     gap: 10,
+  },
+  styleRow: {
+    paddingHorizontal: 14,
+    paddingBottom: 8,
+    maxWidth: 300,
   },
   rowLabel: {
     flex: 1,
@@ -202,7 +208,7 @@ export const QuickSettingsPopover: React.FC<QuickSettingsPopoverProps> = ({
   supportsToolCalling, enabledToolCount, onToolsPress, onSavedPrompts, canImprovePrompt, onImprovePrompt,
 }) => {
   const { colors } = useTheme();
-  const { settings, updateSettings } = useAppStore();
+  const { settings, updateSettings, downloadedImageModels } = useAppStore();
 
   if (!visible) return null;
 
@@ -228,6 +234,11 @@ export const QuickSettingsPopover: React.FC<QuickSettingsPopoverProps> = ({
             <Text style={[popoverStyles.badgeText, { color: colors.background }]}>{imgBadge.label}</Text>
           </View>
         </TouchableOpacity>
+
+        {imageMode !== 'disabled' && (imageModelLoaded || !!downloadedImageModels?.length) && (
+          // The look every picture gets, offered only while pictures can be made (Auto or On).
+          <View style={popoverStyles.styleRow}><ImageStylePicker /></View>
+        )}
 
         {supportsThinking && (
           <TouchableOpacity
