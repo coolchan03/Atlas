@@ -19,6 +19,7 @@ jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn()
 import { reviewExistingBook, BOOK_REVIEWED_DOC, BOOK_REVISED_DRAFT_DOC, BOOK_REVIEW_REPORT_DOC, type ReviewStage } from '../../../src/book/existingBookReview';
 import { selectBookDocuments } from '../../../src/writing/bookExport';
 import { useBookTurns, type Writer } from '../../../src/book/bookTurns';
+import { manuscriptFromFiles } from '../../../src/book/bookSource';
 import { useBookPipeline } from '../../../src/writing/bookPipelineStore';
 
 const OLD_BOOK = [
@@ -127,4 +128,12 @@ it('does not start the writer when the critic is blocked, and keeps the critic s
   expect(writer).not.toHaveBeenCalled();
   expect(savedNotes).toEqual([]);
   expect(useBookTurns.getState().projects.story.criticState?.status).toBe('blocked');
+});
+
+it('reviews a book brought in from a file without touching the project\'s own book', async () => {
+  const manuscript = manuscriptFromFiles([{ name: 'Other book.md', text: '# Salt\n\n## One\n\nIvo mended the nets.' }]);
+  const result = await reviewExistingBook({ projectId: 'story', manuscript, reader: async () => [], writer: async () => ({ edits: [], conflicts: [] }) });
+  expect(result.ok).toBe(true);
+  expect(useBookTurns.getState().projects.story).toBeUndefined();
+  expect(useBookPipeline.getState().artifacts.story).toBeUndefined();
 });

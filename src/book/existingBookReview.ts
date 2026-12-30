@@ -193,6 +193,9 @@ function reviewDocNames(manuscript: Manuscript, approved: boolean, imported: boo
   return { revised: `${title} - ${approved ? 'Reviewed' : 'Revised draft'}.md`, report: `${title} - Review report.md` };
 }
 
+/** A book brought in from a file is not the project's own book, so its progress is kept apart. */
+const stateKey = (options: ExistingBookReviewOptions): string => (options.manuscript ? `${options.projectId}::${options.manuscript.title}` : options.projectId);
+
 /** The writer for one review. Forced to the end, a writer that cannot answer changes nothing and the editor reports the findings as still open. */
 function writerFor(options: ExistingBookReviewOptions): Writer {
   const batched = batchedWriter(options.writer ?? writerFromModel(), options.retryPauseMs);
@@ -206,13 +209,13 @@ const mayGoToWriter = (critic: CriticRunState, original: Manuscript, finishAnywa
 
 /** The critic's turn, saved after every part and carried on from a stopped run of the same text. */
 function readWholeBook(options: ExistingBookReviewOptions, original: Manuscript, brief: BookBrief): Promise<CriticRunState> {
-  const { projectId } = options;
+  const key = stateKey(options);
   return runLiteraryCritic(original, {
     brief,
     reader: retryingReader(options.reader ?? criticReaderFromModel(), options.retryPauseMs),
-    resumeState: resumableCritique(useBookTurns.getState().projects[projectId]?.criticState, original.versionId),
+    resumeState: resumableCritique(useBookTurns.getState().projects[key]?.criticState, original.versionId),
     onState: (state) => {
-      useBookTurns.getState().save(projectId, { original, criticState: state });
+      useBookTurns.getState().save(key, { original, criticState: state });
       if (state.chunks.length > 1) options.onProgress?.('critic', `Critic has read ${state.chunksRead.length} of ${state.chunks.length} parts`);
     },
   });
@@ -237,7 +240,7 @@ export async function reviewExistingBook(options: ExistingBookReviewOptions): Pr
   } catch (error) {
     return { ok: false, stage: 'critic', original, message: error instanceof Error ? error.message : 'The critic could not read the book.' };
   }
-  useBookTurns.getState().save(projectId, { original, criticState: critic });
+  useBookTurns.getState().save(stateKey(options), { original, criticState: critic });
   const skipped = unreadParts(critic);
   if (!mayGoToWriter(critic, original, options.finishAnyway)) {
     const blockers = critic.blockers.length ? critic.blockers : ['The critic did not finish reading every paragraph.'];
@@ -254,7 +257,7 @@ export async function reviewExistingBook(options: ExistingBookReviewOptions): Pr
   } catch (error) {
     return { ok: false, stage: 'writer', original, critic, message: error instanceof Error ? error.message : 'The writer could not revise the book.' };
   }
-  useBookTurns.getState().save(projectId, { writerState: writerResult });
+  useBookTurns.getState().save(stateKey(options), { writerState: writerResult });
 
   progress('editor', 'Final Editor is rechecking the revised book');
   let editor: FinalEditorReport;
@@ -265,7 +268,7 @@ export async function reviewExistingBook(options: ExistingBookReviewOptions): Pr
   } catch (error) {
     return { ok: false, stage: 'editor', original, critic, writer: writerResult, message: error instanceof Error ? error.message : 'The final editor could not finish the review.' };
   }
-  useBookTurns.getState().save(projectId, { editorReport: editor });
+  useBookTurns.getState().save(stateKey(options), { editorReport: editor });
 
   progress('saving', 'Saving the revised book and review report');
   const revised = chapterMarkdown(editor.manuscript);
@@ -284,7 +287,7 @@ export async function reviewExistingBook(options: ExistingBookReviewOptions): Pr
       message: `The review finished, but its files could not be saved: ${error instanceof Error ? error.message : String(error)}`,
     };
   }
-  recordEditorialRelease(projectId, {
+  if (!options.manuscript) recordEditorialRelease(projectId, {
     critic, writer: writerResult, review: editor, manuscriptVersion: editor.manuscript.versionId,
   });
   const verdict = approved ? 'approved by the Final Editor' : 'finished with open items for review; the revised book is a draft, not an approved copy';
