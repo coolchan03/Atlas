@@ -15,7 +15,7 @@ export const LEARN_TUTOR_LINKS: LearnDestination[] = [
   { id: 'learn-teach', screen: 'TeachList', icon: 'book-open', title: 'Teach the AI', description: 'Teach a subject and read what it learned' },
   { id: 'learn-teach-back', screen: 'TeachBack', icon: 'refresh-cw', title: 'Teach-back', description: 'Explain a topic back to the AI and get a check of what is right or missing' },
   { id: 'learn-ask-notes', screen: 'AskNotes', icon: 'help-circle', title: 'Ask your notes', description: 'Ask questions and get answers with quotes from your notes' },
-  { id: 'learn-practice', screen: 'Practice', icon: 'clipboard', title: 'Practice questions', description: 'Practice sets, flashcards, drills and mock exams from your questions' },
+  { id: 'learn-practice', screen: 'Practice', icon: 'clipboard', title: 'Practice questions', description: 'Import a Quizlet set or your own exam, then flashcards, drills and mock exams' },
   { id: 'learn-roundtable', screen: 'Roundtable', icon: 'users', title: 'Roundtable', description: 'Debates, mock interviews, resume roast, classes and other role-play practice' },
   { id: 'learn-brief', screen: 'DailyBrief', icon: 'sunrise', title: 'Daily briefing', description: 'A short audio briefing from the topics you pick' },
 ];
