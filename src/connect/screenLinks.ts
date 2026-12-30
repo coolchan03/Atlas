@@ -10,39 +10,39 @@ export interface Area {
   related: Array<[route: string, label: string]>;
 }
 
-const area = (routes: string, ask: string, tools: string, related: string): [string[], Area] => [
+const area = (routes: string, [ask, tools]: [string, string], related: string): [string[], Area] => [
   routes.split(' '),
   { ask, tools: tools.split(' ').filter(Boolean), related: related.split(', ').map((pair) => { const [route, ...label] = pair.split(':'); return [route, label.join(':')]; }) },
 ];
 
 export const AREAS: Array<[string[], Area]> = [
   area('Compose Journal ProjectDocument Artifacts QualityChecklist Rubric ReadAloud VoiceLab DocumentPreview',
-    'Help me with what I am writing', 'manage_document search_knowledge_base',
+    ['Help me with what I am writing', 'manage_document search_knowledge_base'],
     'Compose:Write something, ReadAloud:Read it aloud, Presentations:Turn it into slides, Teams:Have a team review it'),
   area('Learning LearningPath Lesson TeachBack TeachList Study CpaPrep CpaExam Listening Language Translator Phrases WordBook LearningReliability Topics TopicBoard TopicSquare Crossword WordSearch VacationBasics VacationGame',
-    'Help me study this', 'study_helpers study_math manage_document web_search',
+    ['Help me study this', 'study_helpers study_math manage_document web_search'],
     'Learning:Learn a lesson, Study:Flashcards and quizzes, TeachBack:Teach it back, WordBook:Word book'),
   area('Knowledge KnowledgeBase AskNotes AskDocument OfflineLibrary OfflineFeed BriefingPaper DailyBrief Search Pins Browser SurvivalManual FieldGuides DrugReference',
-    'Help me research this', 'web_search read_url search_knowledge_base library_search',
+    ['Help me research this', 'web_search read_url search_knowledge_base library_search'],
     'Search:Search everything, AskNotes:Ask your notes, Statistics:Test it with data, Roundtable:Debate it'),
   area('Statistics AnalysisTools Database FieldCalc Formula Currency CodeSandbox CodePreview CodingRules GitHub',
-    'Help me analyse this', 'analysis test_hypothesis calculator run_code manage_document',
+    ['Help me analyse this', 'analysis test_hypothesis calculator run_code manage_document'],
     'Statistics:Statistics and Hypothesis Lab, AnalysisTools:Analysis tools, CodeSandbox:Run code, Presentations:Present the result'),
   area('Practice Outreach AccountingImport Planner Schedule Workflows LongRun Approvals TaskCenter Presentations ResumeTools People',
-    'Help me with this part of my business', 'manage_document draft_message calendar_events web_search',
+    ['Help me with this part of my business', 'manage_document draft_message calendar_events web_search'],
     'Practice:Business desk, Outreach:Write to someone, Planner:Plan it, Teams:Ask a team'),
   area('PhotoStudio MusicStudio ScoreEditor Gallery WidgetDesigner Radio TimeCapsule Recorder RecordingDetail',
-    'Help me make something', 'make_music find_image manage_document',
+    ['Help me make something', 'make_music find_image manage_document'],
     'PhotoStudio:Edit pictures, MusicStudio:Make music, Gallery:Your pictures, Recorder:Record and transcribe'),
   area('Maps Compass Trail Trip StormWatch Emergency Sensors NoiseMeter MetalDetector Pedometer',
-    'Help me with where I am and what I am doing outside', 'list_maps map_places my_location web_search',
+    ['Help me with where I am and what I am doing outside', 'list_maps map_places my_location web_search'],
     'Maps:Maps, Trip:Plan a trip, StormWatch:Weather watch, Emergency:Emergency help'),
-  area('Call CallSetup', 'Help me prepare for a call', 'draft_message calendar_events', 'People:People, Recorder:Record it'),
+  area('Call CallSetup', ['Help me prepare for a call', 'draft_message calendar_events'], 'People:People, Recorder:Record it'),
   area('Teams TeamDetail Roundtable ProjectDetail ProjectChats ProjectEdit AgentEdit Skills',
-    'Help me decide who should work on this and how', 'ask_specialist manage_document web_search',
+    ['Help me decide who should work on this and how', 'ask_specialist manage_document web_search'],
     'Teams:Teams, Roundtable:Round table, TaskCenter:Work in progress, Skills:Skills'),
   area('AtlasHub ModelHub MyModels ModelTest ModelSettings RemoteServers DeviceInfo StorageSettings Appearance Backup AssistantAccess BackgroundSettings SelfCheck AgentActivity Tools ToolAudit DownloadManager AboutYou',
-    'Help me set this up and explain what it does', 'get_device_info get_current_datetime',
+    ['Help me set this up and explain what it does', 'get_device_info get_current_datetime'],
     'Tools:Tools, ModelHub:Get models, DeviceInfo:What this device can run, SelfCheck:Check the app'),
 ];
 
