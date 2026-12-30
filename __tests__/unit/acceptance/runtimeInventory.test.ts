@@ -116,8 +116,8 @@ describe('runtime inventory script', () => {
     expect(inventory.summary.routes).toBeGreaterThan(100);
     expect(inventory.summary.actions).toBeGreaterThan(1000);
     expect(inventory.summary.tools).toBeGreaterThan(50);
-    expect(inventory.summary.packCount).toBe(14);
-    expect(inventory.summary.packSkills).toBe(589);
+    expect(inventory.summary.packCount).toBe(15);
+    expect(inventory.summary.packSkills).toBe(590);
     expect(inventory.routes.every((r: { q1: string; windows: string; android: string; web: string }) =>
       r.q1 === 'UNVERIFIED' && r.windows === 'UNVERIFIED' && r.android === 'UNVERIFIED' && r.web === 'UNVERIFIED')).toBe(true);
     expect(inventory.actions.every((a: { actualResult: string; evidence: string; q2: string }) =>
@@ -133,7 +133,7 @@ describe('runtime inventory script', () => {
     expect(inventory.widgets.some((w: { id: string; kind: string }) => w.id === 'calculator' && w.kind === 'host-widget')).toBe(true);
     expect(inventory.menus.some((m: { menu: string; label: string }) => m.menu === 'File' && m.label === 'New Chat')).toBe(true);
     expect(inventory.menus.some((m: { menu: string; label: string }) => m.menu === 'Main tab long press' && m.label === 'Search')).toBe(true);
-    expect(inventory.skills.packs.skills.length).toBe(589);
+    expect(inventory.skills.packs.skills.length).toBe(590);
     expect(inventory.summary.ledgerRows).toBeGreaterThan(inventory.summary.actions);
     expect(inventory.summary.verification).toEqual({ untested: inventory.summary.ledgerRows, passed: 0, failed: 0, blocked: 0 });
     expect(inventory.summary.implementation.missing).toBe(inventory.gaps.emptyCallbacks.length);
