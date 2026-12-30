@@ -56,7 +56,7 @@ Each version shows only what it can run. **Settings > Device Information** lists
 | Skill scripts that need only Python | yes | yes | yes |
 | Skill scripts that need the internet, Node or Bash | | yes | |
 | Cloning a voice | yes | with a voice server | |
-| Saving speech as an audio file, home-screen widgets | yes | | |
+| Home-screen widgets | yes | | |
 
 Scripts that run in the app download Python once, so the first run needs a connection. Some Windows scripts need Python, Node or Git Bash on the PC, and the skill says which.
 

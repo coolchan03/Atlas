@@ -4,7 +4,6 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { readAloud, useReadAloud } from '../atlasVoice/readAloud';
 import { MAX_SAVE_CHARS, saveReadingAsAudio } from '../atlasVoice/saveReading';
-import { currentTarget } from '../platform/featureSupport';
 import { ErrorState } from '../components/ErrorState';
 
 const SLEEP_CHOICES = [0, 15, 30, 60];
@@ -43,15 +42,13 @@ export const ReadAloudExtras: React.FC<{ text: string; title: string; canSave: b
         ))}
       </View>
       {minutes > 0 && <Text style={[styles.meta, { color: colors.textSecondary }]}>Reading pauses at the end of the part being read when the time is up, and keeps your place.</Text>}
-      {currentTarget() === 'android' ? (<>
       <TouchableOpacity onPress={save} disabled={!canSave || saving} testID="read-aloud-save" accessibilityRole="button"
         style={[styles.action, { borderColor: colors.primary }, (!canSave || saving) && styles.dim]}>
         {saving ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary }}>Save as audio file</Text>}
       </TouchableOpacity>
-      <Text style={[styles.meta, { color: colors.textSecondary }]}>One file holds about {Math.round(MAX_SAVE_CHARS / 1000)} thousand characters (around 20 minutes), made on this phone in the voice chosen above.</Text>
+      <Text style={[styles.meta, { color: colors.textSecondary }]}>One file holds about {Math.round(MAX_SAVE_CHARS / 1000)} thousand characters (around 20 minutes), made on this device in the voice chosen above.</Text>
       {!!saved && <Text style={[styles.meta, { color: colors.textSecondary }]} testID="read-aloud-saved">{saved}</Text>}
       {!!error && <ErrorState testID="read-aloud-save-error" message={error} retry={{ label: 'Try again', onPress: () => { void save(); }, disabled: saving }} />}
-      </>) : null}
     </View>
   );
 };
