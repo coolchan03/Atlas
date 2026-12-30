@@ -114,7 +114,7 @@ export const PodcastOptionsForm: React.FC<{
             <Text style={styles.switchTitle}>Extra research</Text>
             <Text style={styles.hint}>Also look in your offline library and, when online, the web. Extra sources are marked in the episode.</Text>
           </View>
-          <Switch value={value.research} onValueChange={(v) => set({ research: v })} testID="podcast-research" />
+          <Switch accessibilityLabel="Extra research" value={value.research} onValueChange={(v) => set({ research: v })} testID="podcast-research" />
         </View>
       )}
     </View>

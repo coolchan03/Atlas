@@ -70,7 +70,7 @@ export const VoiceLabScreen: React.FC = () => {
         <Text style={[styles.label, { color: colors.text }]}>Voice (must have a recording)</Text>
         <ReadVoiceChooser />
         <Text style={[styles.label, { color: colors.text }]}>Sentence</Text>
-        <TextInput testID="voice-lab-text" value={text} onChangeText={setText} multiline
+        <TextInput accessibilityLabel="Sentence to read aloud" testID="voice-lab-text" value={text} onChangeText={setText} multiline
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
         <View style={styles.row}>
           {LAB_SAMPLES.map((x) => (

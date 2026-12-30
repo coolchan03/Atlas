@@ -36,7 +36,7 @@ export const ShellModeSection: React.FC = () => {
       <Text style={[styles.meta, { color: colors.textSecondary }]} testID="shell-mode-meta">{current.meta}</Text>
       {mode === 'allowlist' && (
         <>
-          <TextInput value={text} onChangeText={setText} onBlur={saveList} multiline autoCapitalize="none" autoCorrect={false}
+          <TextInput accessibilityLabel="Allowed commands, one per line" value={text} onChangeText={setText} onBlur={saveList} multiline autoCapitalize="none" autoCorrect={false}
             style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="shell-allow-list" />
           <View style={styles.row}>
             <Button title="Save list" size="small" onPress={saveList} testID="shell-allow-save" />

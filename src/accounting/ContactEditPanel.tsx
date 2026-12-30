@@ -37,7 +37,7 @@ export function ContactEditPanel({book,disabled,otherChanges,onSave}:Props){
         <Text style={{color:colors.textSecondary}}>Business ID: {current.code}</Text>
         <TextInput value={name} onChangeText={setName} editable={!locked} style={style} accessibilityLabel="Business name" maxLength={2048}/>
         <TextInput value={notes} onChangeText={setNotes} editable={!locked} style={style} accessibilityLabel="Business notes" multiline maxLength={2048}/>
-        <View style={styles.row}><Text style={{color:colors.text}}>Active</Text><Switch value={active} onValueChange={setActive} disabled={locked}/></View>
+        <View style={styles.row}><Text style={{color:colors.text}}>Active</Text><Switch accessibilityLabel="Contact is active" value={active} onValueChange={setActive} disabled={locked}/></View>
         {!!error && <ErrorState message={String(error)} />}
         <Button title="Review and save contact copy" disabled={locked||!!error||!edit} onPress={()=>{if(edit)onSave(edit);}} testID="gnucash-contact-save"/>
       </>}

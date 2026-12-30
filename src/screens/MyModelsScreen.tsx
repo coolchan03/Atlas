@@ -320,17 +320,17 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                       </TouchableOpacity>
                       {file.kind === 'lora' && (
                         <>
-                          <TouchableOpacity accessibilityLabel="Remove" style={btn(colors.border)} disabled={!!busy}
+                          <TouchableOpacity accessibilityLabel={`Lower the strength of ${file.name}`} style={btn(colors.border)} disabled={!!busy}
                             onPress={() => changeImageSupport(m, file, { strength: Math.max(0, file.strength - 0.15) })}>
                             <Icon name="minus" size={15} color={colors.text} />
                           </TouchableOpacity>
-                          <TouchableOpacity accessibilityLabel="Add" style={btn(colors.border)} disabled={!!busy}
+                          <TouchableOpacity accessibilityLabel={`Raise the strength of ${file.name}`} style={btn(colors.border)} disabled={!!busy}
                             onPress={() => changeImageSupport(m, file, { strength: Math.min(2, file.strength + 0.15) })}>
                             <Icon name="plus" size={15} color={colors.text} />
                           </TouchableOpacity>
                         </>
                       )}
-                      <TouchableOpacity style={btn(colors.error)} disabled={!!busy}
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remove ${file.name}`} style={btn(colors.error)} disabled={!!busy}
                         onPress={() => confirm('Remove support file?', `${file.name  } will be detached and deleted from Atlantis.`, 'Remove',
                           () => { void changeImageSupport(m, file, { delete: true }); })}>
                         <Icon name="trash-2" size={14} color={colors.error} />

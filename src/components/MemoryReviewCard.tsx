@@ -24,16 +24,16 @@ export function MemoryReviewCard() {
       <Text style={[styles.note, { color: colors.textSecondary }]}>Atlantis can notice lasting facts in your messages. Review them below; you can delete saved memories in About You. Private and PIN-locked chat messages are never scanned by this feature. Approved memories go into About You and can be used in other chats; do not save details you wish to keep restricted to therapy.</Text>
       <View style={styles.row}>
         <Text style={[styles.note, styles.flex, { color: colors.text }]}>Suggest memories from chats</Text>
-        <Switch value={enabled} onValueChange={toggle} />
+        <Switch accessibilityLabel="Suggest memories from chats" value={enabled} onValueChange={toggle} />
       </View>
       {enabled && <>
         <View style={styles.row}>
           <Text style={[styles.note, styles.flex, { color: colors.text }]}>Automatically remember simple non-sensitive preferences</Text>
-          <Switch value={autoSavePreferences} onValueChange={(value) => set({ autoSavePreferences: value })} />
+          <Switch accessibilityLabel="Automatically remember simple non-sensitive preferences" value={autoSavePreferences} onValueChange={(value) => set({ autoSavePreferences: value })} />
         </View>
         <View style={styles.row}>
           <Text style={[styles.note, styles.flex, { color: colors.text }]}>Offer therapy memory suggestions (always review before saving)</Text>
-          <Switch value={therapyReview} onValueChange={(value) => set({ therapyReview: value })} />
+          <Switch accessibilityLabel="Offer therapy memory suggestions" value={therapyReview} onValueChange={(value) => set({ therapyReview: value })} />
         </View>
       </>}
       {!!pending.length && <Text style={[styles.title, { color: colors.text }]}>Memory suggestions ({pending.length})</Text>}

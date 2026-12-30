@@ -87,7 +87,7 @@ export const DraftSection: React.FC<DraftSectionProps> = (p) => {
   return (
     <>
       <Text style={styles.label}>Application draft (editable; this is the exact export)</Text>
-      <TextInput value={app.draft ?? ''} onChangeText={p.onDraft} multiline style={[styles.input, styles.multi]} testID="job-app-draft" />
+      <TextInput accessibilityLabel="Application draft" value={app.draft ?? ''} onChangeText={p.onDraft} multiline style={[styles.input, styles.multi]} testID="job-app-draft" />
       <View style={styles.row}>
         <Button title="Build draft from fields" variant="outline" size="small" onPress={p.onBuild} disabled={p.busy} testID="job-app-build-draft" />
         <Button title="Save progress" variant="ghost" size="small" onPress={p.onSaveProgress} disabled={p.busy} testID="job-app-save-progress" />

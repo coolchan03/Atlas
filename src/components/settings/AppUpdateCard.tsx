@@ -94,7 +94,7 @@ export function AppUpdateCard() {
       )}
       <View style={styles.autoRow}>
         <Text style={styles.autoText}>Check when the app opens (contacts GitHub; skipped in off-grid mode)</Text>
-        <Switch value={auto} onValueChange={(v) => updateSettings({ checkUpdates: v } as any)} testID="app-update-auto" />
+        <Switch accessibilityLabel="Check for updates when the app opens" value={auto} onValueChange={(v) => updateSettings({ checkUpdates: v } as any)} testID="app-update-auto" />
       </View>
     </View>
   );

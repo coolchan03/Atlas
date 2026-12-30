@@ -37,7 +37,7 @@ const EnhanceImageToggle: React.FC = () => {
         <Text style={styles.toggleLabel}>Improve Image Prompts</Text>
         <Text style={styles.toggleDesc}>{description}</Text>
       </View>
-      <Switch
+      <Switch accessibilityLabel="Improve image prompts"
         value={enabled}
         disabled={!hasTextModel}
         onValueChange={(value) => updateSettings({ enhanceImagePrompts: value })}
@@ -173,7 +173,7 @@ export const ImageGenerationSection: React.FC = () => {
               : 'Only generate images when you tap the image button'}
           </Text>
         </View>
-        <Switch
+        <Switch accessibilityLabel="Detect image requests automatically"
           value={isAutoMode}
           onValueChange={(value) =>
             updateSettings({ imageGenerationMode: value ? 'auto' : 'manual' })

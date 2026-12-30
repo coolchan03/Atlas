@@ -200,7 +200,7 @@ export const MapsScreen: React.FC = () => {
         <Icon name="crosshair" size={18} color={accent} />
         <Text style={[{ color: colors.text }, uiStyles.cardTitle]}>Your position</Text>
         {!!here && (
-          <TouchableOpacity onPress={() => { Clipboard.setString(`${here.lat.toFixed(6)}, ${here.lon.toFixed(6)}`); Alert.alert('Copied', 'Coordinates copied. Paste them in a text to tell someone where you are.'); }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Copy coordinates" onPress={() => { Clipboard.setString(`${here.lat.toFixed(6)}, ${here.lon.toFixed(6)}`); Alert.alert('Copied', 'Coordinates copied. Paste them in a text to tell someone where you are.'); }}>
             <Icon name="copy" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         )}
@@ -498,7 +498,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
             ))}
             <View style={uiStyles.choiceRow}>
               <Text style={[{ color: colors.text }, uiStyles.flexOne]}>Miles and feet (off = km and meters)</Text>
-              <Switch value={imperial} onValueChange={setImperial} />
+              <Switch accessibilityLabel="Miles and feet" value={imperial} onValueChange={setImperial} />
             </View>
             <Text style={[{ color: colors.textMuted }, uiStyles.emptyText]}>Maps are OpenStreetMap data (© OpenStreetMap contributors) from the Mapsforge project, drawn on your phone. Roads, trails, rivers, towns and buildings - no satellite photos.</Text>
           </ScrollView>

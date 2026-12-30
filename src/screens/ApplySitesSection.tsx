@@ -24,12 +24,12 @@ export const ApplySitesSection: React.FC<{ address: string }> = ({ address }) =>
     <View style={[styles.box, { borderColor: colors.border }]} testID="apply-sites">
       <View style={styles.row}>
         <Text style={[styles.text, { color: colors.text }]}>Do web work in the background, without showing me the page</Text>
-        <Switch value={hideAgent} onValueChange={setHideAgent} testID="hide-agent-switch" />
+        <Switch accessibilityLabel="Do web work in the background" value={hideAgent} onValueChange={setHideAgent} testID="hide-agent-switch" />
       </View>
       {host !== '' && (
         <View style={styles.row}>
           <Text style={[styles.text, { color: colors.text }]}>{`Let Atlantis submit applications on ${host} without asking`}</Text>
-          <Switch value={on} onValueChange={(v) => (v ? allowApply(host) : stopApply(host))} testID="apply-switch" />
+          <Switch accessibilityLabel={`Let Atlantis submit applications on ${host} without asking`} value={on} onValueChange={(v) => (v ? allowApply(host) : stopApply(host))} testID="apply-switch" />
         </View>
       )}
       <Text style={[styles.note, { color: colors.textSecondary }]}>

@@ -48,7 +48,7 @@ export const FormulaScreen: React.FC = () => {
         {!!result && (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: result.ok ? colors.primary : colors.error }]}>
             <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>{result.ok ? 'TRIED ON YOUR ROWS' : 'DID NOT WORK ON YOUR ROWS'}</Text>
-            <TextInput value={mine} onChangeText={setMine} autoCapitalize="none" autoCorrect={false} testID="formula-text" style={{ color: colors.text, ...TYPOGRAPHY.body }} />
+            <TextInput accessibilityLabel="Your own text to try the formula on" value={mine} onChangeText={setMine} autoCapitalize="none" autoCorrect={false} testID="formula-text" style={{ color: colors.text, ...TYPOGRAPHY.body }} />
             {tried && <Text style={{ color: tried.ok ? colors.text : colors.error, ...TYPOGRAPHY.body }} testID="formula-answer">{tried.ok ? `Answer on your rows: ${shown(tried.value)}` : `Cannot work it out: ${tried.error}`}</Text>}
             <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>You can change the formula above; the answer follows. Check it against what you expect before using it.</Text>
           </View>

@@ -267,11 +267,11 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
           <View style={styles.switchRow}>
             <Text style={styles.switchText}>Also research in the offline library (WikiMed, Wikipedia...)</Text>
-            <Switch value={cfg.useLibrary} onValueChange={(v) => setConfig(agentId, { useLibrary: v })} disabled={running} />
+            <Switch accessibilityLabel="Also research in the offline library" value={cfg.useLibrary} onValueChange={(v) => setConfig(agentId, { useLibrary: v })} disabled={running} />
           </View>
           <View style={styles.switchRow}>
             <Text style={styles.switchText}>Also research on the web (when online, not in off-grid mode)</Text>
-            <Switch value={cfg.useWeb} onValueChange={(v) => setConfig(agentId, { useWeb: v })} disabled={running} />
+            <Switch accessibilityLabel="Also research on the web" value={cfg.useWeb} onValueChange={(v) => setConfig(agentId, { useWeb: v })} disabled={running} />
           </View>
           {cfg.useWeb && (
             <TextInput
@@ -420,7 +420,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         <View>
           <View style={styles.switchRow}>
             <Text style={styles.switchText}>Show which lessons a reply used (a small note under the reply)</Text>
-            <Switch value={showLessons} onValueChange={(v) => updateSettings({ showLessonsUsed: v })} testID="show-lessons-used" />
+            <Switch accessibilityLabel="Show which lessons a reply used" value={showLessons} onValueChange={(v) => updateSettings({ showLessonsUsed: v })} testID="show-lessons-used" />
           </View>
       <Text style={styles.label}>Mode</Text>
       <View style={[styles.row, uiStyles.flushTop]}>
@@ -434,7 +434,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       {cfg.mode === 'keep' && (
         <View style={styles.switchRow}>
           <Text style={styles.switchText}>Keep going with new question rounds (constant learning)</Text>
-          <Switch value={cfg.continuous} onValueChange={(v) => setConfig(agentId, { continuous: v })} disabled={running} />
+          <Switch accessibilityLabel="Keep going with new question rounds" value={cfg.continuous} onValueChange={(v) => setConfig(agentId, { continuous: v })} disabled={running} />
         </View>
       )}
       <View style={styles.row}>

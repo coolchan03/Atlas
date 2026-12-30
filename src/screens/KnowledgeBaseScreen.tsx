@@ -264,7 +264,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
         {item.id>0&&<DocRoleLine name={item.name} names={kbDocs.map((d) => d.name)} projectId={projectId} />}
       </View>
       {item.id>0&&<OfficialStandardButton name={item.name} />}
-      <Switch
+      <Switch accessibilityLabel={`Use ${item.name}`}
         value={item.enabled === 1}
         onValueChange={(val) => handleToggleDocument(item.id, val)}
         trackColor={{ false: colors.border, true: colors.primary }}

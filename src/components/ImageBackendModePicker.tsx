@@ -56,7 +56,7 @@ export const ImageBackendModePicker: React.FC<{ backend?: string }> = ({ backend
               If the GPU fails, finish the image on the CPU. This can take a long time.
             </Text>
           </View>
-          <Switch testID="image-cpu-fallback-opt-in" value={settings.imageAllowCpuFallback ?? false}
+          <Switch accessibilityLabel="Finish the image on the CPU if the GPU fails" testID="image-cpu-fallback-opt-in" value={settings.imageAllowCpuFallback ?? false}
             onValueChange={(imageAllowCpuFallback) => updateSettings({ imageAllowCpuFallback })} />
         </View>
       )}

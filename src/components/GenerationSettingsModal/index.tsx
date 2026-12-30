@@ -46,7 +46,7 @@ const CodingRunApprovalRow: React.FC<{ chatId: string }> = ({ chatId }) => {
           The Coder builds, edits files, runs code, tests and commands without asking. Sending, GitHub changes and token MCP servers still ask. Turn this off to take the permission back.
         </Text>
       </View>
-      <Switch
+      <Switch accessibilityLabel="Allow code runs in this chat"
         value={runAllowed}
         onValueChange={(on) => {
           const store = useToolApprovals.getState();
@@ -200,7 +200,7 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
                 {agentModeSummary()}
               </Text>
             </View>
-            <Switch
+            <Switch accessibilityLabel="Agent mode"
               value={!!agentMode}
               onValueChange={onAgentModeChange}
               testID="agent-mode-switch"

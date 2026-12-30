@@ -89,7 +89,7 @@ export const SecuritySettingsScreen: React.FC = () => {
               <Text style={styles.settingLabel}>Passphrase Lock</Text>
               <Text style={styles.settingHint}>Require passphrase to open app</Text>
             </View>
-            <Switch
+            <Switch accessibilityLabel="Passphrase lock"
               value={authEnabled}
               onValueChange={handleTogglePassphrase}
               trackColor={{ false: colors.surfaceLight, true: `${colors.primary  }80` }}
@@ -116,7 +116,7 @@ export const SecuritySettingsScreen: React.FC = () => {
               <Text style={styles.settingLabel}>Hide locked chats</Text>
               <Text style={styles.settingHint}>PIN-locked chats disappear from Chats and Home. To see them, long-press the "Chats" title and enter the PIN. Long-press it again to hide them.</Text>
             </View>
-            <Switch
+            <Switch accessibilityLabel="Hide locked chats"
               value={hideLocked}
               onValueChange={(v) => setChatPrefs({ hideLockedChats: v })}
               trackColor={{ false: colors.surfaceLight, true: `${colors.primary  }80` }}

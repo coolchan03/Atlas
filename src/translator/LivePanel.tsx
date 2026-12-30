@@ -49,7 +49,7 @@ export function LivePanel({ bothWays }: { bothWays: boolean }) {
       )}
       <View style={styles.rowBetween}>
         <Text style={{ color: colors.text, ...TYPOGRAPHY.body }}>Say the translation aloud</Text>
-        <Switch value={speak} onValueChange={(v) => set({ speak: v })} testID="translator-speak-switch" />
+        <Switch accessibilityLabel="Say the translation aloud" value={speak} onValueChange={(v) => set({ speak: v })} testID="translator-speak-switch" />
       </View>
       <Button
         title={state.running ? 'Stop' : bothWays ? 'Start the conversation' : 'Start interpreting'}

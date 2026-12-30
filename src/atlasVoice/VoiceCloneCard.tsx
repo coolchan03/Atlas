@@ -207,7 +207,7 @@ export function VoiceCloneCard() {
         Make a copy of a voice from a short sample. It runs on this phone with no upload. Then use it for an agent, phone calls or reading aloud.
       </Text>
       <View style={styles.row}>
-        <Switch testID="voice-clone-consent" value={consent} onValueChange={setConsent} disabled={sample.recording||busy} />
+        <Switch accessibilityLabel="I have permission to copy this voice" testID="voice-clone-consent" value={consent} onValueChange={setConsent} disabled={sample.recording||busy} />
         <Text style={[styles.note, styles.flex, { color: colors.text }]}>I own this voice or have permission to copy it. Samples stay on your phones; nothing is uploaded.</Text>
       </View>
       {!available && <Text style={[styles.note, { color: colors.textSecondary }]}>{blocker({ available, consent, model, hasSample: false, name, busy, recording: false })}</Text>}

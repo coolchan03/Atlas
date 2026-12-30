@@ -185,7 +185,7 @@ export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedde
                   {f.articles.toLocaleString()} articles · {gb(f.bytes)}{f.language ? ` · ${f.language}` : ''}{f.fulltext ? '' : ' · title search only'}
                 </Text>
               </View>
-              <Switch value={f.enabled} onValueChange={() => toggle(f.uri)} />
+              <Switch accessibilityLabel={`Use ${f.title}`} value={f.enabled} onValueChange={() => toggle(f.uri)} />
               <TouchableOpacity onPress={() => askRemove(f)} disabled={busyUri === f.uri} style={uiStyles.chevron} accessibilityRole="button" accessibilityLabel={`Remove ${f.title}`} testID={`offline-remove-${f.title}`}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
             </View>
           ))}

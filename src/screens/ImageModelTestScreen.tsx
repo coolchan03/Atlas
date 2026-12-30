@@ -340,11 +340,11 @@ export const ImageModelTestScreen: React.FC = () => {
             {model.backend === 'sdcpp' && <>
               <View style={uiStyles.switchRow}>
                 <Text style={[{ color: colors.text }, uiStyles.fill]}>Include style LoRAs</Text>
-                <Switch disabled={running} value={includeLoRA} onValueChange={setIncludeLoRA} />
+                <Switch accessibilityLabel="Include style LoRAs" disabled={running} value={includeLoRA} onValueChange={setIncludeLoRA} />
               </View>
               <View style={uiStyles.switchRowTight}>
                 <Text style={[{ color: colors.text }, uiStyles.fill]}>Include ESRGAN upscaler</Text>
-                <Switch disabled={running} value={includeUpscaler} onValueChange={setIncludeUpscaler} />
+                <Switch accessibilityLabel="Include ESRGAN upscaler" disabled={running} value={includeUpscaler} onValueChange={setIncludeUpscaler} />
               </View>
               <Text style={[{ color: colors.textMuted }, uiStyles.smallText]}>Both off by default. RealESRGAN_x4plus.pth is a 4x upscaler, not a style LoRA.</Text>
               <TouchableOpacity disabled={running || probingGpu} onPress={checkGpu} accessibilityRole="button" accessibilityState={{ disabled: running || probingGpu }}

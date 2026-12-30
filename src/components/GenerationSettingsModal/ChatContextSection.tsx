@@ -202,7 +202,7 @@ export const ChatContextSection: React.FC = () => {
             <Text style={styles.title}>Convert documents to Markdown</Text>
             <Text style={styles.hint}>Web pages, Word, PowerPoint, Excel, EPUB, CSV and PDF text are turned into Markdown (headings, lists, tables) before the AI reads them. The AI follows structure better this way.</Text>
           </View>
-          <Switch value={toMarkdown} onValueChange={(v) => updateSettings({ convertToMarkdown: v })} testID="convert-to-markdown" />
+          <Switch accessibilityLabel="Turn documents into Markdown before reading" value={toMarkdown} onValueChange={(v) => updateSettings({ convertToMarkdown: v })} testID="convert-to-markdown" />
         </View>
         <TouchableOpacity onPress={convertWorkspace} disabled={!!converting} testID="convert-workspace" accessibilityRole="button" style={styles.convertButton}>
           <Text style={styles.link}>{converting || 'Convert the Atlantis workspace folder to Markdown files'}</Text>
@@ -212,21 +212,21 @@ export const ChatContextSection: React.FC = () => {
             <Text style={styles.title}>Do big requests in steps</Text>
             <Text style={styles.hint}>A message that asks for several things, or is long for the model, is planned into small steps and done one at a time before the answer is written. Slower, but small models do not lose parts of it.</Text>
           </View>
-          <Switch value={autoSteps} onValueChange={(v) => updateSettings({ autoSteps: v })} testID="auto-steps" />
+          <Switch accessibilityLabel="Plan long requests into steps" value={autoSteps} onValueChange={(v) => updateSettings({ autoSteps: v })} testID="auto-steps" />
         </View>
         <View style={styles.switchRow}>
           <View style={styles.switchText}>
             <Text style={styles.title}>Read very long messages in parts</Text>
             <Text style={styles.hint}>A message longer than the model's memory is read piece by piece and answered from notes, instead of its start being cut off. Slower.</Text>
           </View>
-          <Switch value={readLong} onValueChange={(v) => updateSettings({ readLongInParts: v })} testID="read-long-in-parts" />
+          <Switch accessibilityLabel="Read very long messages in parts" value={readLong} onValueChange={(v) => updateSettings({ readLongInParts: v })} testID="read-long-in-parts" />
         </View>
         <View style={styles.switchRowLast}>
           <View style={styles.switchText}>
             <Text style={styles.title}>Compress long chats automatically</Text>
             <Text style={styles.hint}>When a chat nears the model's memory limit, older messages are summarized so it can keep going.</Text>
           </View>
-          <Switch value={autoCompress} onValueChange={(v) => setPrefs({ autoCompress: v })} />
+          <Switch accessibilityLabel="Compress long chats automatically" value={autoCompress} onValueChange={(v) => setPrefs({ autoCompress: v })} />
         </View>
         <View style={styles.actions}>
           <TouchableOpacity onPress={compress} disabled={busy} style={styles.compressButton}>

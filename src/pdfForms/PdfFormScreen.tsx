@@ -46,7 +46,7 @@ const FieldRow: React.FC<{ field: FieldInfo; value: FieldValue | undefined; onCh
   if (field.readOnly || field.kind === 'button') return <View>{label}<Text style={[styles.meta, { color: colors.textMuted }]}>{field.value || 'Cannot be filled here'}</Text></View>;
   if (field.kind === 'checkbox') {
     const on = value === undefined ? field.value === 'yes' : value === true;
-    return <View style={styles.switchRow}>{label}<Switch value={on} onValueChange={onChange} testID={`pdf-field-${index}`} /></View>;
+    return <View style={styles.switchRow}>{label}<Switch accessibilityLabel={field.name} value={on} onValueChange={onChange} testID={`pdf-field-${index}`} /></View>;
   }
   if (field.options) {
     const current = value === undefined ? field.value : String(value);
@@ -62,7 +62,7 @@ const FieldRow: React.FC<{ field: FieldInfo; value: FieldValue | undefined; onCh
   return (
     <View>
       {label}
-      <TextInput defaultValue={field.value} multiline={field.multiline} maxLength={field.maxLength} onChangeText={onChange}
+      <TextInput accessibilityLabel={field.name} defaultValue={field.value} multiline={field.multiline} maxLength={field.maxLength} onChangeText={onChange}
         style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID={`pdf-field-${index}`} />
     </View>
   );
@@ -122,7 +122,7 @@ export const PdfFormScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
           <>
             <View style={styles.switchRow}>
               <Text style={[styles.label, { color: colors.text }]}>Make the copy no longer editable</Text>
-              <Switch value={flatten} onValueChange={setFlatten} testID="pdf-flatten" />
+              <Switch accessibilityLabel="Make the copy no longer editable" value={flatten} onValueChange={setFlatten} testID="pdf-flatten" />
             </View>
             <Button title="Save filled copy" onPress={() => { void save(); }} testID="pdf-save" />
           </>

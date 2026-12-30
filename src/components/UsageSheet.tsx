@@ -34,7 +34,7 @@ function SettingField({ label, value, onCommit }: { label: string; value: number
   return (
     <View style={styles.field}>
       <Text style={[styles.meta, { color: colors.textSecondary }]}>{label}</Text>
-      <TextInput
+      <TextInput accessibilityLabel={label}
         testID={`usage-field-${label.toLowerCase().replace(/\s+/g, '-')}`}
         keyboardType="decimal-pad"
         value={text}

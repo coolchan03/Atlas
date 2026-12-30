@@ -58,7 +58,7 @@ export const ResumeToolsScreen: React.FC = () => {
         <ResumeFilesCard selectedId={selected?.id ?? null} onSelect={(f) => { setInUse(f.id); setCopied(null); setTailorError(null); }} />
         <ResumeChangesCard file={selected} />
         <Text style={styles.label}>Job posting (optional)</Text>
-        <TextInput style={[styles.input, styles.multi]} value={posting} onChangeText={setPosting} multiline testID="resume-posting" />
+        <TextInput accessibilityLabel="Job posting" style={[styles.input, styles.multi]} value={posting} onChangeText={setPosting} multiline testID="resume-posting" />
         <Button title={tailoring ? 'Tailoring' : 'Tailor to this posting'} onPress={tailor} disabled={tailoring || !selected || !posting.trim()} testID="resume-tailor" />
         {tailorError ? <ErrorState message={tailorError} retry={{ onPress: tailor, disabled: tailoring }} testID="resume-tailor-error" /> : null}
         <Button title="Use name and title in About me" onPress={useInAbout} disabled={!selected} testID="resume-use-about" />

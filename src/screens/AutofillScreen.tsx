@@ -19,7 +19,7 @@ export const AutofillFields: React.FC = () => {
       {PROFILE_KEYS.map((key: ProfileKey) => (
         <View key={key} style={styles.field}>
           <Text style={[styles.label, { color: colors.textSecondary }]}>{PROFILE_LABELS[key]}</Text>
-          <TextInput
+          <TextInput accessibilityLabel={PROFILE_LABELS[key]}
             value={profile[key]}
             onChangeText={(v) => setField(key, v)}
             autoCorrect={false}

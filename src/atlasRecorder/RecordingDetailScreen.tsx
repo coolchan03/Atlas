@@ -62,7 +62,7 @@ export const RecordingDetailScreen: React.FC = () => {
       </View>
       <ScrollView contentContainerStyle={[styles.content, wide.column]}>
         <Card>
-          <TextInput defaultValue={rec.title} onEndEditing={(e) => recorderService.rename(id, e.nativeEvent.text)}
+          <TextInput accessibilityLabel="Recording title" defaultValue={rec.title} onEndEditing={(e) => recorderService.rename(id, e.nativeEvent.text)}
             style={styles.titleInput} testID="recording-title" />
           <Text style={[styles.meta, styles.actions]}>{new Date(rec.createdAt).toLocaleString()} · {clock(rec.durationSec)}</Text>
           {busy && (

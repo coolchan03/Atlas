@@ -156,7 +156,7 @@ export const PracticeHome: React.FC<HomeProps> = (p) => (
     </Fold>
     {!!p.note && <Text testID="practice-note" style={[st.top10, { color: p.colors.textSecondary }]}>{p.note}</Text>}
     <View style={[st.wrap, st.top14]}>
-      <Switch value={p.goalOn} onValueChange={p.setGoalOn} testID="goal-switch" />
+      <Switch accessibilityLabel="Daily goal and streak" value={p.goalOn} onValueChange={p.setGoalOn} testID="goal-switch" />
       <Text style={[st.gap, { color: p.colors.textSecondary }]}>Daily goal and streak ({p.perDay} questions a day)</Text>
     </View>
     {p.scores.length > 0 && (

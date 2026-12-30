@@ -368,6 +368,8 @@ interface ModelCardActionsProps {
 }
 
 const HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
+/** What each icon button does, said aloud by a screen reader. */
+const ACTION_NAMES: Record<string, string> = { tool: 'Repair vision', 'check-circle': 'Use this model', 'trash-2': 'Delete model', x: 'Cancel download', download: 'Download' };
 
 function ActionButton({ icon, color, haptic, onPress, disabled, testID, styles }: {
   icon: string; color: string; haptic: string; onPress: () => void;
@@ -376,6 +378,8 @@ function ActionButton({ icon, color, haptic, onPress, disabled, testID, styles }
   return (
     <TouchableOpacity
       style={styles.iconButton}
+      accessibilityRole="button"
+      accessibilityLabel={ACTION_NAMES[icon]}
       onPress={() => { triggerHaptic(haptic as any); onPress(); }}
       disabled={disabled}
       hitSlop={HIT_SLOP}

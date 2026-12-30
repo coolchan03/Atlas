@@ -88,7 +88,7 @@ export const RoundtableOptions: React.FC<{
           <Text style={styles.roleName}>Research each side independently</Text>
           <Text style={styles.hint} testID="roundtable-research-hint">{RESEARCH_TOGGLE_HINT}</Text>
         </View>
-        <Switch value={research} onValueChange={onResearch} disabled={disabled} testID="roundtable-research" />
+        <Switch accessibilityLabel="Research each side independently" value={research} onValueChange={onResearch} disabled={disabled} testID="roundtable-research" />
       </View>
     </View>
   );
