@@ -10,6 +10,7 @@ on:
   # (the APK build is started by hand and runs the same checks, but only when someone asks for it).
   push:
     branches:
+      - main
       - atlas-voice
       - 'audit/**'
       - 'claude/**'

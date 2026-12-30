@@ -33,9 +33,11 @@ describe('Q2 (behavioral) — unquoted-key tool call renders no result bubble', 
     // the parser → the tool never runs → no tool-result bubble → RED. (A quoted key DOES render it — the
     // falsification control confirms this same assertion passes when the key is quoted.)
     // The completed tool work is folded under Work details; open it and check the real tool row.
+    // Waited for, not read once: on a slow CI machine the tool loop can finish well after the settle delay.
+    const slow = { timeout: 15000 };
+    await h.rtl.waitFor(() => { expect(h.view!.queryByTestId('work-details-toggle') ?? h.view!.queryByTestId('tool-result-label-calculator')).not.toBeNull(); }, slow);
     const details = h.view!.queryByTestId('work-details-toggle');
     if (details) h.rtl.fireEvent.press(details);
-    // Waited for, not read once: on a slow machine the tool loop can finish a little after the settle delay.
-    await h.rtl.waitFor(() => { expect(h.view!.queryByTestId('tool-result-label-calculator')).not.toBeNull(); });
-  });
+    await h.rtl.waitFor(() => { expect(h.view!.queryByTestId('tool-result-label-calculator')).not.toBeNull(); }, slow);
+  }, 60000);
 });
