@@ -174,6 +174,7 @@ export function stripProtectedDerivatives(key: string, raw: string): string {
     if (key === 'atlas-exercises' && state.exercises && typeof state.exercises === 'object') {
       const drop = Object.keys(state.exercises).filter((id) => { const p = state.exercises[id]?.projectId; return p && locked.has(p); });
       for (const id of drop) { delete state.exercises[id]; if (state.progress) delete state.progress[id]; }
+      if (Array.isArray(state.exams)) state.exams = state.exams.filter((e: any) => !(e?.projectId && locked.has(e.projectId)));
     }
     if (key === 'atlas-business-profiles' && state.byProject && typeof state.byProject === 'object') {
       for (const id of Object.keys(state.byProject)) if (locked.has(id)) delete state.byProject[id];

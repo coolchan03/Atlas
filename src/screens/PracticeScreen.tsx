@@ -23,6 +23,8 @@ import { whatToTry } from '../utils/whatToTry';
 import { useAnswerStrictness } from '../study/answerStrictnessStore';
 import { StrictnessToggle } from '../study/StrictnessToggle';
 import { ImportSetPanel } from '../study/ImportSetPanel';
+import { AfterExam, ExamHistory } from './ExamHistoryParts';
+import { examRecord, historyFor, trendLine } from '../study/examHistory';
 import { StudyCardsBar } from '../study/StudyCardsBar';
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
@@ -32,7 +34,7 @@ export const PracticeScreen: React.FC = () => {
   const { projectId, examCode, topic: startTopic } = (useRoute<any>().params ?? {}) as { projectId?: string; examCode?: string; topic?: string };
   const { colors } = useTheme();
   const project = useProjectStore((s) => s.projects.find((p) => p.id === projectId));
-  const { exercises, progress, daily, goal, addSet, record, saveDraft, freshen, setNote: saveNote, setGoal, clearProject, clearExam } = useExerciseStore();
+  const { exercises, progress, daily, goal, addSet, record, saveDraft, freshen, setNote: saveNote, setGoal, clearProject, clearExam, exams, keepExam, removeExam } = useExerciseStore();
   const [topic, setTopic] = useState('');
   const [busy, setBusy] = useState(false);
   const [queue, setQueue] = useState<Exercise[]>([]);
@@ -41,6 +43,7 @@ export const PracticeScreen: React.FC = () => {
   const [exam, setExam] = useState<Exam | null>(null);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [result, setResult] = useState<ExamResult | null>(null);
+  const [given, setGiven] = useState<Record<string, unknown>>({});
   const [cards, setCards] = useState<Exercise[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [answerFirst, setAnswerFirst] = useState(false);
@@ -58,6 +61,7 @@ export const PracticeScreen: React.FC = () => {
   const inScope = useCallback((e: Exercise) => (examCode ? e.examCode === examCode : !e.projectId || e.projectId === projectId), [examCode, projectId]);
   const all = useMemo(() => Object.values(exercises).filter((e) => inScope(e) && (!level || e.level === level)), [exercises, inScope, level]);
   const current = queue[0];
+  const history = useMemo(() => historyFor(exams, { projectId, examCode }), [exams, examCode, projectId]);
   const today = todayKey();
 
   // A timed exam keeps the screen on, and lets it sleep again afterwards or when leaving.
@@ -91,18 +95,26 @@ export const PracticeScreen: React.FC = () => {
   const similar = () => { const v = current ? variantOf(current) : null; if (!v) return; addSet([v]); setVerdict(undefined); setQueue((q) => [v, ...q.slice(1)]); };
 
   const timesRef = useRef<Record<string, number>>({});
+  const sit = (paper: Exam) => { setAnswers({}); setResult(null); timesRef.current = {}; setExam(paper); };
   const startMock = (count: number) => {
     if (!all.length) { setNote('No questions yet. Make some from your documents, or start some drills first.'); return; }
-    setAnswers({}); setResult(null); timesRef.current = {};
-    setExam(buildMockExam(all, progress, { count: Math.min(count, all.length) }));
+    sit(buildMockExam(all, progress, { count: Math.min(count, all.length) }));
+  };
+  // The same questions again; ones since deleted are left out.
+  const retake = (ids: string[]) => {
+    const still = ids.filter((id) => exercises[id]);
+    if (!still.length) { setNote('Those questions are no longer saved.'); return; }
+    freshen(still);
+    sit({ ids: still, minutes: Math.max(1, Math.ceil(still.length * 1.5)), startedAt: Date.now() });
   };
   const finishExam = useCallback(() => {
     if (!exam) return;
     const bank = useExerciseStore.getState().exercises;
     const graded = { ...gradeExam(exam, bank, answersRef.current), pace: paceOf(exam, bank, timesRef.current) };
     exam.ids.forEach((id) => { if (bank[id]) record(id, !graded.wrong.includes(id)); });
-    setResult(graded); setExam(null);
-  }, [exam, record]);
+    keepExam(examRecord(exam, graded, { projectId, examCode }));
+    setGiven(answersRef.current); setResult(graded); setExam(null);
+  }, [exam, record, keepExam, projectId, examCode]);
   const reviewMisses = () => { if (result) { queueUp(result.wrong.map((id) => exercises[id]).filter(Boolean)); setResult(null); } };
   const startSession = (minutes: number) => { const plan = planSession(all, progress, minutes); if (plan.set.length) queueUp(plan.set); setNote(plan.note); };
   const startCards = () => { const missed = missedExercises(all, progress); setAnswerFirst(false); if (missed.length) setCards(missed); else setNote('Nothing missed yet, so no flashcards.'); };
@@ -121,7 +133,14 @@ export const PracticeScreen: React.FC = () => {
       </View>
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         {exam && <ExamRunner exam={exam} questions={exam.ids.map((id) => exercises[id]).filter(Boolean)} answers={answers} onAnswer={(id, v) => setAnswers((a) => ({ ...a, [id]: v }))} onFinish={finishExam} onSpent={(id, s) => { timesRef.current[id] = (timesRef.current[id] ?? 0) + s; }} colors={colors} />}
-        {result && <ExamResultView result={result} onReview={reviewMisses} onDone={() => setResult(null)} colors={colors} />}
+        {result && (
+          <View>
+            <ExamResultView result={result} onReview={reviewMisses} onDone={() => setResult(null)} colors={colors} />
+            <AfterExam result={result} bank={exercises} given={given} trend={trendLine(history)}
+              onAsk={(starter) => navigation.navigate('Chat', { projectId, starter })} onWeakest={(t) => { setResult(null); start(t); }}
+              onRetake={() => retake(history[0].ids)} colors={colors} />
+          </View>
+        )}
         {cards && (
           <Flashcards cards={cards} colors={colors} answerFirst={answerFirst} onStop={() => setCards(null)}
             onGotIt={(id) => setCards((c) => (c ?? []).filter((x) => x.id !== id))}
@@ -145,10 +164,13 @@ export const PracticeScreen: React.FC = () => {
           </View>
         )}
         {home && (
+          <View>
           <PracticeHome level={level} setLevel={setLevel} topic={topic} setTopic={setTopic} busy={busy} note={note} pickDrill={pickDrill} setPickDrill={setPickDrill}
             goalOn={goal.on} perDay={goal.perDay} setGoalOn={(on) => setGoal({ on })}
             goalLine={goal.on ? `Today: ${done} of ${goal.perDay} questions. Streak: ${days} day${days === 1 ? '' : 's'}.` : null}
             scores={topicScores(all, progress)} onMake={make} onDrills={drills} onStart={start} onMock={startMock} onSession={startSession} onCards={startCards} onClear={confirmClear} colors={colors} />
+          <ExamHistory history={history} onRetake={(r) => retake(r.ids)} onRemove={removeExam} colors={colors} />
+          </View>
         )}
         {current && <RunNote note={note} colors={colors} />}
         {current && (

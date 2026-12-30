@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import logger from '../utils/logger';
 import { localUniqueId } from '../utils/uniqueId';
+import { mergeExamRecords, type ExamRecord } from './examRecords';
 import { normText, termFound, type AnswerStrictness } from './shortAnswer';
 
 interface ExerciseSource { doc: string; page?: number; section?: string; quote: string }
@@ -210,20 +211,26 @@ interface ExerciseState {
   /** Unfinished answers survive leaving the screen. */
   saveDraft: (id: string, draft: unknown) => void;
   clearSet: (topic: string) => void;
+  /** Mock exam results, newest first. */
+  exams?: ExamRecord[];
+  keepExam: (record: ExamRecord) => void;
+  removeExam: (id: string) => void;
 }
 export const useExerciseStore = create<ExerciseState>()(persist((set) => ({
   progress: {}, exercises: {}, daily: {}, goal: { on: false, perDay: 10 },
   freshen: (ids) => set((st) => ({ progress: Object.fromEntries(Object.entries(st.progress).map(([id, p]) => [id, ids.includes(id) ? { ...p, saved: undefined, answered: false } : p])) })),
-  clearAll: () => set({ exercises: {}, progress: {}, daily: {} }),
+  clearAll: () => set({ exercises: {}, progress: {}, daily: {}, exams: [] }),
+  keepExam: (record) => set((st) => ({ exams: mergeExamRecords([record], st.exams) })),
+  removeExam: (id) => set((st) => ({ exams: (st.exams ?? []).filter((e) => e.id !== id) })),
   clearExam: (examCode) => set((st) => {
     const exercises = { ...st.exercises }; const progress = { ...st.progress };
     for (const e of Object.values(st.exercises)) if (e.examCode === examCode) { delete exercises[e.id]; delete progress[e.id]; }
-    return { exercises, progress };
+    return { exercises, progress, exams: (st.exams ?? []).filter((e) => e.examCode !== examCode) };
   }),
   clearProject: (projectId) => set((st) => {
     const exercises = { ...st.exercises }; const progress = { ...st.progress };
     for (const e of Object.values(st.exercises)) if (e.projectId === projectId) { delete exercises[e.id]; delete progress[e.id]; }
-    return { exercises, progress };
+    return { exercises, progress, exams: (st.exams ?? []).filter((e) => e.projectId !== projectId) };
   }),
   setGoal: (g) => set((st) => ({ goal: { ...st.goal, ...g } })),
   setNote: (id, note) => set((st) => ({ progress: { ...st.progress, [id]: { ...(st.progress[id] ?? { box: 0, due: 0, attempts: 0, correct: 0 }), note: note.slice(0, 400) } } })),
