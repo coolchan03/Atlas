@@ -7,6 +7,22 @@
  * own map (src/navigation/keyboardShortcuts.ts) and is not registered here (`registerAccelerator: false`): the page handles
  * the key, so a shortcut never fires twice. A test keeps the two lists in step (__tests__/unit/windowsHost/desktopMenu.test.ts).
  */
+/**
+ * The menu for a right-click in a text box or on selected words. Electron shows nothing there by itself. Places in the page
+ * with their own menu stop the event, so this never opens on top of theirs.
+ */
+function textContextMenu({ isEditable, selectionText, editFlags = {} }) {
+  const sep = { type: 'separator' };
+  if (isEditable) {
+    return [
+      { role: 'undo', enabled: !!editFlags.canUndo }, { role: 'redo', enabled: !!editFlags.canRedo }, sep,
+      { role: 'cut', enabled: !!editFlags.canCut }, { role: 'copy', enabled: !!editFlags.canCopy }, { role: 'paste', enabled: !!editFlags.canPaste }, sep,
+      { role: 'selectAll' },
+    ];
+  }
+  return String(selectionText || '').trim() ? [{ role: 'copy' }] : [];
+}
+
 function createApplicationMenu({ sendAction, openDataFolder, openGitHub, quit }) {
   const item = (label, action, accelerator) => ({
     label, click: () => sendAction(action), ...(accelerator ? { accelerator, registerAccelerator: false } : {}),
@@ -118,4 +134,4 @@ function createApplicationMenu({ sendAction, openDataFolder, openGitHub, quit })
   ];
 }
 
-module.exports = { createApplicationMenu };
+module.exports = { createApplicationMenu, textContextMenu };

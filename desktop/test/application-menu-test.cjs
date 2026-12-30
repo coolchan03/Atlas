@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const { createApplicationMenu } = require('../lib/applicationMenu.cjs');
+const { createApplicationMenu, textContextMenu } = require('../lib/applicationMenu.cjs');
 
 const actions = [];
 let dataFolderOpened = false;
@@ -50,3 +50,11 @@ assert.equal(quitCalled, true);
 // Action ids pass the preload's check (letters only).
 for (const action of actions) assert.match(action, /^[a-zA-Z]+$/);
 console.log('Desktop application menu checks passed.');
+
+// Right-click: a text box gets the editing menu, selected words get Copy, empty space gets nothing.
+const inBox = textContextMenu({ isEditable: true, selectionText: '', editFlags: { canPaste: true } });
+assert.deepEqual(inBox.filter((i) => i.role).map((i) => i.role), ['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll']);
+assert.equal(inBox.find((i) => i.role === 'paste').enabled, true);
+assert.equal(inBox.find((i) => i.role === 'cut').enabled, false);
+assert.deepEqual(textContextMenu({ isEditable: false, selectionText: 'words' }), [{ role: 'copy' }]);
+assert.deepEqual(textContextMenu({ isEditable: false, selectionText: '  ' }), []);

@@ -31,7 +31,7 @@ const appUpdater = require('./lib/appUpdater.cjs');
 const ocr = require('./lib/ocr.cjs'); // text in pictures with the reader built into Windows
 const { appVersionLabel } = require('./lib/versionLabel.cjs'); // version shown in the app, matching the release title
 const browserVisual = require('./lib/browserVisual.cjs'); // browser screenshot validation for OCR
-const { createApplicationMenu } = require('./lib/applicationMenu.cjs');
+const { createApplicationMenu, textContextMenu } = require('./lib/applicationMenu.cjs');
 const { allowDroppedFile } = require('./lib/droppedFile.cjs');
 const quickAskLib = require('./lib/quickAsk.cjs');
 const { registerGracefulShutdown } = require('./lib/gracefulShutdown.cjs');
@@ -213,6 +213,10 @@ function createWindow() {
     if (!/^(about:blank|https?:\/\/)/i.test(src)) event.preventDefault();
   });
   ws.track(win);
+  win.webContents.on('context-menu', (_e, params) => {
+    const items = textContextMenu(params);
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
+  });
   if (ws.state.maximized) win.maximize();
   win.once('ready-to-show', () => win.show());
   win.loadURL('app://atlas/index.html');
