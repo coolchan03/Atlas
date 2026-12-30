@@ -75,7 +75,7 @@ const GROUPS: Array<[string[], ToolDependencyManifest]> = [
   [['calendar_helper', 'business_playbook', 'business_desk'], entry('in-app', { note: 'Pure local computation and knowledge; works on every build without network or model access.' })],
   [['analysis', 'calculator', 'random_number', 'roll_dice', 'get_current_datetime', 'get_device_info', 'make_helper', 'make_music',
     'remember', 'queue_for_approval', 'ask_person', 'clipboard_copy', 'share_text', 'game_sheet', 'coding_tasks',
-    'work_plan', 'search_chats', 'read_tool_output', 'search_code', 'how_to'], entry('in-app')],
+    'work_plan', 'search_chats', 'read_tool_output', 'search_code', 'how_to', 'open_screen', 'read_screen_records'], entry('in-app')],
   [['study_math', 'study_helpers', 'science_data', 'learned_knowledge', 'search_knowledge_base', 'library_search',
     'library_find_reference', 'library_read', 'library_versions', 'library_related', 'library_status',
     'search_offline_library', 'list_maps', 'map_places', 'list_files', 'create_web_page', 'update_project_document',

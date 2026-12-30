@@ -30,8 +30,10 @@ import { LONG_TASK_TOOL_SPECS } from '../../assistant/longTaskSpecs';
 import { LEAD_TOOL_SPECS } from '../../leads/leadTool';
 import { BUSINESS_DESK_TOOL_SPECS, runBusinessDeskTool } from './businessDeskTools';
 import { MAIL_TOOL_SPECS } from '../../mail/mailTool';
+import { APP_TOOL_SPECS } from '../../connect/appToolSpecs';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
+  ...APP_TOOL_SPECS,
   ...SCREEN_TOOL_SPECS,
   ...VSCODE_TOOL_SPECS,
   ...YOUTUBE_WATCH_TOOL_SPECS,
@@ -73,6 +75,7 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'workplan', label: 'Work plan', hint: 'A written goal, steps and notes for a long task, kept outside the chat so nothing is lost', tools: ['work_plan'] },
   { id: 'longtasks', label: 'Long tasks', hint: 'Start a whole book in the background, or a Long run over a project\'s documents. Both work in every mode and show in Long tasks. Agent mode always includes them. Asks first', tools: ['write_book', 'start_long_run'] },
   { id: 'tasklist', label: 'Task list', hint: 'A short list of steps for a coding job, ticked off as the work goes, shown in the chat', tools: ['coding_tasks'] },
+  { id: 'app', label: 'The app itself', hint: 'The AI can open any screen for you and, after you say yes, read what you saved on it', tools: ['open_screen', 'read_screen_records'] },
   { id: 'widgets', label: 'Open tools', hint: 'The AI can open a tool such as the calculator in the chat for you to use with its own controls. It cannot press anything in it', tools: ['open_widget'] },
   { id: 'canvaswidget', label: 'Canvas widget', hint: 'Design the free-form home-screen widget: shapes, text, icons, pictures, rings, gradients and live values. Asks before saving a design', tools: ['canvas_widget_show', 'design_canvas_widget'] },
   { id: 'pdfforms', label: 'PDF forms', hint: 'Read the fields of a PDF form and save a filled copy; the original is kept and signatures are left to you. Asks before saving', tools: ['pdf_form_fields', 'pdf_form_fill'] },
@@ -93,6 +96,8 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
 
 /** When each tool is worth sending with a message (relevantTools.ts). */
 export const EXTRA_TRIGGERS: Record<string, RegExp> = {
+  open_screen: /\b(open|take me to|go to|launch|bring up|show me) (the |my )?[\w ]{2,30}(screen|page|app|studio|tab|settings)\b|\b(open|take me to|launch) (the |my )?\w+/i,
+  read_screen_records: /\b(my|in the) (journal|clients?|leads?|letters?|contacts?|jobs?|trips?|trails?|stud(y|ies)|flash ?cards|goals?|schedule|watchers|teams?|records|saved|pins|checklists?|words|capsules?)\b/i,
   screen_look: /\b(screen|window|desktop|taskbar|tray|click|press|button|type|enter|scroll|drag|slider|minimi[sz]e|maximi[sz]e|restore|resize|close|clipboard|copy|paste|cut|volume|mute|play|pause|media|shortcut|ctrl|alt|win|windows key|keyboard)\b|\b(open|start|launch)\b.{0,40}\b(app|program|notepad|calculator|explorer|edge|chrome|folder|file|website|link)\b|\bwhat('s| is) (open|on)\b/i,
   screen_launch: /\b(open|start|launch) .{0,40}\b(app|program|notepad|calculator|explorer|edge|chrome|folder|file|website|link)\b|\b(notepad|calculator|explorer)\b|\b(working folder|command line arguments?|arguments?|args?)\b/i,
   screen_focus: /\b(switch|focus|go|bring) .{0,30}\b(window|app)\b|\bopen windows?\b/i,
@@ -183,6 +188,8 @@ const RUNNERS: Record<string, Runner> = {
   goal: (args, c) => (require('../../goals/goalStore') as typeof import('../../goals/goalStore')).useGoalStore.getState().run(c?.conversationId || 'no-chat', args).text,
   find_leads: (args, c) => (require('../../leads/leadTool') as typeof import('../../leads/leadTool')).runLeadTool(args, c?.projectId),
   business_desk: (args, c) => runBusinessDeskTool(args, c?.projectId),
+  open_screen: (args) => (require('../../connect/appTools') as typeof import('../../connect/appTools')).openScreen(args),
+  read_screen_records: (args, c) => (require('../../connect/appTools') as typeof import('../../connect/appTools')).readScreenRecords(args, c?.projectId),
   email: (args) => (require('../../mail/mailTool') as typeof import('../../mail/mailTool')).runMailTool(args),
 };
 

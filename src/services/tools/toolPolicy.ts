@@ -45,6 +45,8 @@ const FIXED_RISK: Record<string, ToolRiskClass> = {
   improve_skill: 'edit',
   export_trajectory: 'edit',
   my_location: 'sensitive-read',
+  // Journal, clients and the rest: the person says yes before a model reads what they saved.
+  read_screen_records: 'sensitive-read',
   // Saving a draft in Approvals sends nothing and asks nothing: the person acts on it there.
   queue_for_approval: 'edit',
 };

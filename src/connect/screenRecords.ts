@@ -10,6 +10,7 @@ import { LIST_STORES } from '../services/nearbySync/listMerge';
 import { keepConflictCopy } from '../services/nearbySync/conflictCopies';
 import { combine, shareable } from '../services/nearbySync/stores';
 import { useProjectStore } from '../stores/projectStore';
+import { provideRecords } from './appTools';
 
 /** Screens, then the saved stores whose records they show. */
 const RECORDS: Array<[routes: string, keys: string]> = [
@@ -279,3 +280,10 @@ export function describeRecords(file: RecordsFile, limit = 3000): string {
   const text = out.join('\n');
   return text.length > limit ? `${text.slice(0, limit).trimEnd()}\n[Shortened.]` : text;
 }
+
+// The model reads records through this (the read_screen_records tool). Cut to fit a small model's context.
+provideRecords({
+  routes: () => RECORDS.map(([routes]) => routes.split(' ')[0]),
+  keeps: (route) => recordKeys(route).length > 0,
+  read: async (route, projectId) => describeRecords(await readRecords(route, projectId), 3500),
+});
