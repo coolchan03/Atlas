@@ -48,6 +48,7 @@ export const RESTORABLE_STORE_KEYS = new Set([
  * in RESTORABLE_STORE_KEYS, handled by sync itself (recordings, voices), or listed here, so a new store cannot be forgotten.
  */
 export const NOT_BACKED_UP: Record<string, string> = {
+  'atlas-file-home': 'whether this phone keeps made files inside the app or in Documents/Atlas; the other phone has its own folders and permissions',
   'atlas-business-drafts': 'half-filled business forms, templates and the letter being written, the last lead filter and which Today boxes are hidden on this window size and a running work timer; saved records are backed up with the practice and project stores',
   'atlas-tool-approvals': 'which chats the person allowed to use write, network or send tools; a restore must not grant tool access on another phone, so the person allows it again',
   'atlas-writable-roots': 'full folder paths the person allowed as writable on this device; those paths belong to this phone or computer, so a restore must not grant write access to folders on another device',

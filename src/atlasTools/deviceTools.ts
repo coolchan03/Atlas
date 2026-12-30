@@ -1,5 +1,6 @@
 import { isAppPrivatePath, APP_PRIVATE_PATH_MESSAGE } from './appPrivatePaths';
 import { hasControlCharacter } from '../utils/controlCharacters';
+import { currentPath, filesDir, type FolderAccess } from './fileHome';
 import { Alert, NativeModules, PermissionsAndroid } from 'react-native';
 import { askRemotely } from '../messaging/remoteApprovals';
 import RNFS from 'react-native-fs';
@@ -22,11 +23,13 @@ export async function hasAllFiles(): Promise<boolean> {
 }
 export async function requestAllFiles(): Promise<void> { await Native?.requestAllFilesAccess(); }
 
-/** Workspace: Documents/Atlas when "All files access" is on, otherwise the app's own folder. */
+export async function folderAccessNow(): Promise<FolderAccess> {
+  return { granted: await hasAllFiles(), root: () => Native.storageRoot() };
+}
+
+/** Workspace: where the files Atlantis makes are kept, inside the app or in Documents/Atlas (fileHome.ts). */
 export async function workspaceDir(): Promise<string> {
-  const dir = (await hasAllFiles()) ? `${await Native.storageRoot()}/Documents/Atlas` : `${RNFS.ExternalDirectoryPath}/Workspace`;
-  await RNFS.mkdir(dir);
-  return dir;
+  return filesDir(await folderAccessNow());
 }
 
 export async function resolvePath(p?: string): Promise<string> {
@@ -40,6 +43,8 @@ export async function resolvePath(p?: string): Promise<string> {
   if (!path.startsWith('/')) path = `${ws}/${path}`;
   path = path.replace(/\/+/g, '/');
   if (path.includes('/../') || path.endsWith('/..')) throw new Error('Paths with .. are not allowed.');
+  const access = await folderAccessNow();
+  if (access.granted) path = await currentPath(path, access);
   const root = (await hasAllFiles()) ? await Native.storageRoot() : RNFS.ExternalDirectoryPath;
   const inside = (r: string) => path === r || path.startsWith(`${r}/`);
   // The Windows coding work folder (a drive path in the /C:/ form). Required here, so the file layer stays out of the import cycle.

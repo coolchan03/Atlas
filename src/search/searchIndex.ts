@@ -100,7 +100,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Voice lab', route: 'VoiceLab', icon: 'mic', keywords: 'voice clone sample recording reference speaker neural expressive tts' },
   { title: 'Voice call settings', route: 'CallSetup', icon: 'phone', keywords: 'hands free call video camera microphone speech recognition interruption' },
   { title: 'AI background settings', route: 'BackgroundSettings', icon: 'activity', keywords: 'background model tasks download battery power performance routing' },
-  { title: 'Shelly access', route: 'AssistantAccess', icon: 'shield', keywords: 'permissions files notifications calendar contacts storage shelly assistant' },
+  { title: 'Shelly access', route: 'AssistantAccess', icon: 'shield', keywords: 'permissions files notifications calendar contacts storage folder documents where saved shelly assistant' },
   { title: 'Self check', route: 'SelfCheck', icon: 'check-circle', keywords: 'diagnostics troubleshoot test errors status model download problem' },
   { title: 'Drug reference', route: 'DrugReference', icon: 'heart', keywords: 'medicine medication drug label fda pharmacy prescribing' },
   { title: 'CPA exam preparation', route: 'CpaPrep', icon: 'book-open', keywords: 'accounting cpa exam regulation tax far reg tcp aud practice' },
