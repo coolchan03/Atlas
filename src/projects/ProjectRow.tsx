@@ -7,7 +7,7 @@ import { SPACING } from '../constants';
 import type { ThemeColors } from '../theme';
 import type { Project } from '../types';
 import type { Row } from '../stores/projectTree';
-import { projectIconName } from './projectIcons';
+import { ProjectBadge } from './ProjectBadge';
 import { ProjectSwipeActions } from './ProjectSwipeActions';
 
 interface Props {
@@ -34,8 +34,7 @@ export const ProjectRow: React.FC<Props> = ({
   onPress, onLongPress, onPin, onArchive, onDelete, onToggleFolder,
 }) => {
   const item = row.project;
-  const iconName = projectIconName(item, row.folder);
-  const where = pathText ? `, in ${pathText}` : '';
+    const where = pathText ? `, in ${pathText}` : '';
   return (
     <Swipeable
       renderRightActions={() => <ProjectSwipeActions project={item} onArchive={onArchive} onDelete={onDelete} />}
@@ -53,11 +52,8 @@ export const ProjectRow: React.FC<Props> = ({
         testID={`project-row-${item.id}`}
       >
         <View style={styles.projectIcon}>
-          {iconName ? (
-            <Icon name={iconName} size={15} color={item.pinVerifier ? colors.textMuted : colors.primary} testID={`project-icon-${item.id}`} />
-          ) : (
-            <Text style={styles.projectIconText}>{item.name.charAt(0).toUpperCase()}</Text>
-          )}
+          <ProjectBadge project={item} folder={row.folder} size={15} color={item.pinVerifier ? colors.textMuted : colors.primary}
+            letterStyle={styles.projectIconText} iconTestID={`project-icon-${item.id}`} />
         </View>
         <View style={styles.projectContent}>
           <View style={styles.projectNameRow}>

@@ -4,7 +4,7 @@ import type { ProjectKind } from '../projects/projectTypes';
 import type { ToolPreset } from '../projects/toolPreset';
 
 export type ProjectFormData = {
-  name: string; description: string; iconName: string; systemPrompt: string; allowLearningActivities: boolean;
+  name: string; description: string; iconName: string; iconImage?: string; systemPrompt: string; allowLearningActivities: boolean;
   shareDocumentsWithChildren: boolean; shareContentWithParent: boolean; defaultAgentId: string;
   answerLength: 'short' | 'normal'; chatOverrides: ProjectChatOverrides; toolPreset: ToolPreset;
 };
@@ -15,6 +15,7 @@ export function projectSaveFields(formData: ProjectFormData, kind: ProjectKind, 
     name: formData.name.trim(),
     description: formData.description.trim(),
     iconName: formData.iconName || undefined,
+    iconImage: formData.iconImage || undefined,
     systemPrompt: formData.systemPrompt.trim(),
     allowLearningActivities: formData.allowLearningActivities,
     shareDocumentsWithChildren: formData.shareDocumentsWithChildren,
@@ -30,10 +31,11 @@ export function projectSaveFields(formData: ProjectFormData, kind: ProjectKind, 
 
 /** The input for createProject, leaving out empty optional values. */
 export function newProjectInput(fields: ReturnType<typeof projectSaveFields>) {
-  const { iconName, defaultAgentId, chatOverrides, parentId, ...rest } = fields;
+  const { iconName, iconImage, defaultAgentId, chatOverrides, parentId, ...rest } = fields;
   return {
     ...rest,
     ...(iconName ? { iconName } : {}),
+    ...(iconImage ? { iconImage } : {}),
     ...(defaultAgentId ? { defaultAgentId } : {}),
     ...(chatOverrides ? { chatOverrides } : {}),
     ...(parentId ? { parentId } : {}),

@@ -1,18 +1,28 @@
 /** Pick the icon shown for a project or folder; leaving none keeps the first letter or folder icon. */
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SIZES, SPACING, TYPOGRAPHY } from '../design/tokens';
 import { PROJECT_ICON_OPTIONS } from '../projects/projectIcons';
+import { pickProjectImage } from '../projects/pickProjectImage';
+import { Button } from './Button';
 
 interface Props {
   value?: string;
   onChange: (iconName: string) => void;
+  image?: string;
+  onImageChange?: (image: string) => void;
 }
 
-export const ProjectIconPicker: React.FC<Props> = ({ value, onChange }) => {
+export const ProjectIconPicker: React.FC<Props> = ({ value, onChange, image, onImageChange }) => {
   const { colors } = useTheme();
+  const [error, setError] = useState('');
+  const choose = async () => {
+    const picked = await pickProjectImage().catch(() => ({ error: 'That picture could not be opened.', image: undefined }));
+    setError(picked.error ?? '');
+    if (picked.image) onImageChange?.(picked.image);
+  };
   return (
     <View testID="project-icon-picker">
       <Text style={[styles.label, { color: colors.text }]}>Icon</Text>
@@ -49,6 +59,14 @@ export const ProjectIconPicker: React.FC<Props> = ({ value, onChange }) => {
           );
         })}
       </View>
+      {onImageChange ? (
+        <View style={styles.imageRow}>
+          {image ? <Image source={{ uri: image }} style={[styles.preview, { borderColor: colors.border }]} accessibilityLabel="Project image preview" testID="project-image-preview" /> : null}
+          <Button title={image ? 'Change image' : 'Choose logo or image'} size="small" variant="outline" onPress={() => { void choose(); }} testID="project-image-choose" />
+          {image ? <Button title="Remove image" size="small" variant="ghost" onPress={() => onImageChange('')} testID="project-image-remove" /> : null}
+        </View>
+      ) : null}
+      {error ? <Text style={[styles.hint, { color: colors.error }]} testID="project-image-error">{error}</Text> : null}
     </View>
   );
 };
@@ -62,4 +80,6 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderRadius: 18, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs,
   },
   optionText: { ...TYPOGRAPHY.meta },
+  imageRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.sm },
+  preview: { width: 48, height: 48, borderWidth: 1, borderRadius: 8 },
 });

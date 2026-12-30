@@ -68,12 +68,12 @@ interface ProjectDraftState { kind: ProjectKind; parentId?: string; formData: Pr
 
 /** The state the form opens with, and the baseline for the unsaved-changes check. */
 function projectInitialState(existingProject: any, parentIdParam?: string): ProjectDraftState {
-  const defaults: ProjectFormData = { name: '', description: '', iconName: '', systemPrompt: '', allowLearningActivities: true, shareDocumentsWithChildren: false, shareContentWithParent: false, defaultAgentId: '', answerLength: 'normal', chatOverrides: {}, toolPreset: 'act' };
+  const defaults: ProjectFormData = { name: '', description: '', iconName: '', iconImage: '', systemPrompt: '', allowLearningActivities: true, shareDocumentsWithChildren: false, shareContentWithParent: false, defaultAgentId: '', answerLength: 'normal', chatOverrides: {}, toolPreset: 'act' };
   if (!existingProject) return { kind: 'general', parentId: parentIdParam, formData: defaults };
   return {
     kind: existingProject.kind ?? 'general',
     parentId: existingProject.parentId,
-    formData: { ...defaults, name: existingProject.name ?? '', description: existingProject.description ?? '', iconName: existingProject.iconName ?? '', systemPrompt: existingProject.systemPrompt ?? '',
+    formData: { ...defaults, name: existingProject.name ?? '', description: existingProject.description ?? '', iconName: existingProject.iconName ?? '', iconImage: existingProject.iconImage ?? '', systemPrompt: existingProject.systemPrompt ?? '',
       allowLearningActivities: existingProject.allowLearningActivities !== false, shareDocumentsWithChildren: existingProject.shareDocumentsWithChildren !== false,
       shareContentWithParent: !!existingProject.parentId && existingProject.shareContentWithParent !== false, defaultAgentId: existingProject.defaultAgentId ?? '',
       answerLength: existingProject.answerLength ?? 'normal', chatOverrides: normalizeProjectChatOverrides(existingProject.chatOverrides) ?? {}, toolPreset: toolPresetOf(existingProject.toolPreset) },
@@ -275,7 +275,8 @@ export const ProjectEditScreen: React.FC = () => {
             accessibilityLabel="Project description"
           />
 
-          <ProjectIconPicker value={formData.iconName} onChange={(iconName) => setFormData((f) => ({ ...f, iconName }))} />
+          <ProjectIconPicker value={formData.iconName} onChange={(iconName) => setFormData((f) => ({ ...f, iconName }))}
+            image={formData.iconImage} onImageChange={(iconImage) => setFormData((f) => ({ ...f, iconImage }))} />
 
           {/* System Prompt */}
           <Text style={styles.label}>Project notes (optional)</Text>
