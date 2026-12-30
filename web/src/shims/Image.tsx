@@ -39,7 +39,8 @@ Image.getSize = (uri: string, ok: (w: number, h: number) => void, fail?: (e: unk
 };
 Image.getSizeWithHeaders = (uri: string, _h: unknown, ok: (w: number, h: number) => void, fail?: (e: unknown) => void) => Image.getSize(uri, ok, fail);
 Image.prefetch = (uri: string) => resolveUri(uri).then((u) => (RNWImage as any).prefetch(u));
-Image.resolveAssetSource = (RNWImage as any).resolveAssetSource;
+// react-native-web has no resolveAssetSource; in this build a required picture is already its address.
+Image.resolveAssetSource = (source: any) => (typeof source === 'string' ? { uri: source } : typeof source === 'number' ? undefined : source);
 Image.queryCache = async () => ({});
 
 export const ImageBackground: any = React.forwardRef<any, any>((props, ref) => <RNWImageBackground ref={ref} {...props} source={useResolved(props.source)} />);
