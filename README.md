@@ -43,6 +43,7 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 - **Study imports:** paste or open a Quizlet export, a CSV, or your own quiz or exam with its answers. It becomes practice questions, mock exams and flashcards on the device, with a preview of anything it could not read.
 - **Flashcards:** every question, in order or shuffled, either side first, and copy the set back out.
 - **Run and start a business:** goals, expenses with category totals, competitors, ideas, risks, starter templates, a ten-step start-up plan, break-even, margin, runway, sales tax and loan calculators, payment reminder drafts, a weekly summary and a calendar file of due dates.
+- **Slash commands in chat:** `/export`, `/save`, `/copy`, `/code`, `/quote`, `/status`, `/compact`, `/title`, `/pin`, `/archive`, `/plan`, `/explain`, `/summarize`, `/todos`, `/verify`, `/shorter`, `/longer`, `/simpler` and `/help`. Up recalls your last message on a keyboard, and code blocks download as files.
 - **Business team chat:** CEO, CFO, Marketing, HR, Chief of Staff, COO, Controller, Client Success, Project Manager, Research Analyst, Product Lead, Quality Reviewer, Proposal Lead and Executive Assistant, each with its own chat and ready tasks.
 - **Fill-in templates:** books, social calendars, proposals, statements of work, client messages, plans, checklists and more.
 - **Letters and your own templates:** write a note on stationery or your own picture, place the words, and save it as a picture. Upload a text or Markdown template and its blanks become boxes.
