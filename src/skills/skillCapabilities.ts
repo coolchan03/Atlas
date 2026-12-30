@@ -189,6 +189,18 @@ const PYTHON_NAMES = new Set(['python', 'python3', 'py', 'pip', 'pip3']);
 const programPresent = (name: string, available: string[]): boolean =>
   available.includes(name) || (PYTHON_NAMES.has(name) && available.some((p) => PYTHON_NAMES.has(p)));
 
+/** Where the skill's scripts would run, and the programs that then have to be on the computer. */
+function scriptNeeds(skill: ParsedSkill, scripts: string[], computer: boolean): { scriptHost?: 'app' | 'computer'; programs: string[] } {
+  if (runsInApp(skill, scripts)) {
+    // The app brings its own Python, so a script that runs in it asks for no Python at all.
+    return { scriptHost: 'app', programs: programsIn(skill).filter((p) => !PYTHON_NAMES.has(p)) };
+  }
+  const named = programsIn(skill);
+  if (!computer || !shipsItsScripts(skill, scripts)) return { programs: named };
+  const needsPython = scripts.some((s) => s.endsWith('.py')) && !named.some((p) => PYTHON_NAMES.has(p));
+  return { scriptHost: 'computer', programs: needsPython ? [...named, 'python'] : named };
+}
+
 function programsIn(skill: ParsedSkill): string[] {
   const found = new Set<string>();
   for (const raw of skill.needs ?? []) {
@@ -273,13 +285,8 @@ export function analyzeSkillCapability(skill: ParsedSkill, runtime: SkillRuntime
   const availableTools = rt.availableTools ?? [];
   const availablePrograms = (rt.availablePrograms ?? []).map(baseName);
   const scripts = scriptsIn(skill.body ?? '');
-  const inApp = runsInApp(skill, scripts);
-  const scriptHost = inApp ? 'app' : rt.runsScripts === true && shipsItsScripts(skill, scripts) ? 'computer' : undefined;
+  const { scriptHost, programs } = scriptNeeds(skill, scripts, rt.runsScripts === true);
   const scriptsRun = scriptHost !== undefined;
-  // The app brings its own Python, so a script that runs in it asks for no program at all.
-  const named = programsIn(skill).filter((p) => !(inApp && PYTHON_NAMES.has(p)));
-  const needsPython = scriptHost === 'computer' && scripts.some((s) => s.endsWith('.py'));
-  const programs = needsPython && !named.some((p) => PYTHON_NAMES.has(p)) ? [...named, 'python'] : named;
   const blockedScripts = scriptsRun ? [] : scripts;
   const known = Array.from(new Set([...registryToolIds(), ...availableTools]));
   const tools = referencedTools(skill.body ?? '', known);

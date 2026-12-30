@@ -11,7 +11,7 @@ it('shows skill class and script link, and restores an archived skill from the A
   useSkills.setState({
     skills: [{
       name: 'script-skill', description: 'Run a helper script.', body: 'Run scripts/fetch.py.', userInvocable: true, needs: [],
-      license: 'MIT', enabled: false, addedAt: 1, resources: [{ name: 'scripts/fetch.py', text: 'print("demo only")' }],
+      license: 'MIT', enabled: false, addedAt: 1, resources: [{ name: 'scripts/fetch.py', text: 'import requests\nprint("demo only")' }],
     }],
     archived: [{ name: 'old-skill', description: 'An old helper.', body: 'Old steps.', userInvocable: true, needs: [], license: 'MIT', enabled: false, addedAt: 1, archivedAt: 2, archiveReason: 'manual' }],
     retention: { maxActive: 1, autoArchive: true }, lastArchiveNotice: null,

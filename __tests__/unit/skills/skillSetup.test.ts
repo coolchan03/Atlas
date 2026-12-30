@@ -30,10 +30,17 @@ describe('skill setup classification', () => {
     expect(missingBinary.setup.needsConsentToCheckPrograms).toBe(true);
 
     const script = evaluateSkillHealth(skill({
-      name: 'script-skill', body: 'Run scripts/fetch.py.', resources: [{ name: 'scripts/fetch.py', text: 'print(1)' }],
+      name: 'script-skill', body: 'Run scripts/fetch.py.', resources: [{ name: 'scripts/fetch.py', text: 'import requests' }],
     }), { availablePrograms: ['python'], platform: 'windows', model: large });
     expect(script.executionClass).toBe('needs-script');
     expect(script.setup.scripts[0]).toMatchObject({ path: 'scripts/fetch.py', bundled: true, resourceName: 'scripts/fetch.py', runnable: false });
+
+    // A script that needs nothing but Python runs in the app's own Python, so no program is asked for.
+    const inApp = evaluateSkillHealth(skill({
+      name: 'sum-skill', body: 'Run scripts/sum.py.', needs: ['python3'], resources: [{ name: 'scripts/sum.py', text: 'print(1)' }],
+    }), { availablePrograms: [], model: large });
+    expect(inApp.executionClass).toBe('executable');
+    expect(inApp.setup.scripts[0]).toMatchObject({ runnable: true });
   });
 
   it('marks a referenced script as not bundled when only instructions are present', () => {
