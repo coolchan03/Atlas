@@ -58,6 +58,7 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 - **Gallery fix:** pictures whose files are gone are cleared, a failed delete says so, and locked chats stay out of the chat view.
 - **Finding things:** search, filter, star and save several pictures at once in the gallery, reuse a picture's prompt, search the journal and People, save either to a file, and sort projects by name.
 - **More chat commands:** `/find`, `/links`, `/files`, `/tasks`, `/context`, `/memory`, `/tone` and `/rewind`, plus your own: save a message with `/saveprompt name` and type `/name` to use it again. Tab finishes a command on a keyboard.
+- **Mock exams:** flag and jump between questions, see the right answers to what you missed, ask about any of them, and keep your scores to compare.
 - **Check voice input first:** in a voice call, turn on Check first to read and fix what was heard before it is sent.
 - **Client list:** search, filter by stage, sort, paste in many at once, save it as a spreadsheet file, and email or call from a client's page. A lead can be added to clients in one tap.
 - **Money and records:** the year's invoices and expenses on Today, expense totals by month, overdue records marked, reminder emails ready in your mail app, and mileage and tax set-aside calculators.
