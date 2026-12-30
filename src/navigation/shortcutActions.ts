@@ -97,18 +97,24 @@ export const PALETTE_ITEMS: PaletteItem[] = [
   { id: 'layoutReview', label: 'Review layout', kind: 'action', keywords: ['layout', 'inspector'] },
 ];
 
+/** How each kind of named item opens. A business entry's id is `<projectId>:<tab>`. */
+const ITEM_OPENERS: Record<string, (id: string) => void> = {
+  chat: (id) => showTab({ kind: 'chat', id }),
+  artifact: (id) => showTab({ kind: 'artifact', id }),
+  project: (projectId) => open('ProjectDetail', { projectId }),
+  agent: (agentId) => open('AgentEdit', { agentId }),
+  model: (modelId) => open('ModelTest', { modelId }),
+  skill: () => open('Skills'),
+  tool: () => open('Tools'),
+  business: (place) => { const [projectId, tab] = place.split(':'); open('Practice', { projectId, tab }); },
+};
+
 /** Runs the handler for a palette entry, or opens the chat, project, artifact, agent, model or setting it names. */
 export function runPaletteItem(id: string): void {
   if (!navigationRef.isReady()) return;
   const [kind, ...rest] = id.split(':');
   const itemId = rest.join(':');
-  if (itemId && kind === 'chat') return showTab({ kind: 'chat', id: itemId });
-  if (itemId && kind === 'artifact') return showTab({ kind: 'artifact', id: itemId });
-  if (itemId && kind === 'project') return open('ProjectDetail', { projectId: itemId });
-  if (itemId && kind === 'agent') return open('AgentEdit', { agentId: itemId });
-  if (itemId && kind === 'model') return open('ModelTest', { modelId: itemId });
-  if (itemId && kind === 'skill') return open('Skills');
-  if (itemId && kind === 'tool') return open('Tools');
+  if (itemId && kind in ITEM_OPENERS) return ITEM_OPENERS[kind](itemId);
   if (kind === 'setting' && itemId) {
     const target = parseSettingPaletteId(itemId);
     if (target) open(target.route, target.params);

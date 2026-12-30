@@ -8,6 +8,9 @@ interface State {
   drafts: Record<string, RecordDraft>;
   /** Hidden Today boxes, kept apart for phones and for wider windows. */
   hidden: Record<string, string[]>;
+  /** The lead stage last looked at, per project. */
+  leadStage: Record<string, string>;
+  setLeadStage: (key: string, stage: string) => void;
   setDraft: (key: string, draft: RecordDraft | null) => void;
   toggleBox: (size: string, id: string) => void;
 }
@@ -15,6 +18,8 @@ interface State {
 export const useBusinessDrafts = create<State>()(persist((set) => ({
   drafts: {},
   hidden: {},
+  leadStage: {},
+  setLeadStage: (key, stage) => set((s) => ({ leadStage: { ...s.leadStage, [key]: stage } })),
   setDraft: (key, draft) => set((s) => {
     const drafts = { ...s.drafts };
     if (draft) drafts[key] = draft; else delete drafts[key];
@@ -24,4 +29,4 @@ export const useBusinessDrafts = create<State>()(persist((set) => ({
     const now = s.hidden[size] ?? [];
     return { hidden: { ...s.hidden, [size]: now.includes(id) ? now.filter((x) => x !== id) : [...now, id] } };
   }),
-}), { name: 'atlas-business-drafts', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ drafts: s.drafts, hidden: s.hidden }) }));
+}), { name: 'atlas-business-drafts', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ drafts: s.drafts, hidden: s.hidden, leadStage: s.leadStage }) }));
