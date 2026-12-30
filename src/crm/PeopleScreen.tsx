@@ -8,13 +8,18 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { SplitView } from '../components/SplitView';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
-import { dueReason, newContact } from './contacts';
+import { dueReason, newContact, type Contact } from './contacts';
+import { startChatWith } from '../connect/startChat';
+import { useNavigation } from '@react-navigation/native';
 import { useContacts } from './contactStore';
 import { safeFileName, saveText } from '../study/exportFiles';
 import { tableToCsv } from '../utils/tableFormat';
 import { PersonEditor } from './PersonEditor';
 
 const day = (ms?: number): string => (ms ? new Date(ms).toISOString().slice(0, 10) : 'never');
+
+const checkInAsk = (c: Contact, why: string): string =>
+  `Draft a short, friendly message to ${c.name}${c.role ? ` (${c.role})` : ''}. Why now: ${why}.${c.notes.length ? ` Last note: ${c.notes[c.notes.length - 1]}.` : ''} `;
 
 /** The people to keep in touch with. Due people come first. Everything stays on the device. */
 export const PeopleScreen: React.FC = () => {
@@ -35,10 +40,13 @@ export const PeopleScreen: React.FC = () => {
     } catch (e) { setError(String((e as Error)?.message || e)); }
   };
   const now = Date.now();
+  const navigation = useNavigation<any>();
+  const [onlyDue, setOnlyDue] = useState(false);
+  const due = contacts.filter((c) => dueReason(c, now) !== null).length;
   const [find, setFind] = useState('');
   const [saved, setSaved] = useState('');
   const words = find.toLowerCase().split(/\s+/).filter(Boolean);
-  const ordered = [...contacts].filter((c) => words.every((w) => `${c.name} ${c.role ?? ''} ${c.nextStep ?? ''}`.toLowerCase().includes(w)))
+  const ordered = [...contacts].filter((c) => (!onlyDue || due === 0 || dueReason(c, now) !== null) && words.every((w) => `${c.name} ${c.role ?? ''} ${c.nextStep ?? ''}`.toLowerCase().includes(w)))
     .sort((a, b) => Number(dueReason(b, now) !== null) - Number(dueReason(a, now) !== null));
   const saveCsv = () => {
     const rows = [['Name', 'Role', 'Last contact', 'Next step', 'Check in every (days)'], ...contacts.map((c) => [c.name, c.role ?? '', day(c.lastContact), c.nextStep ?? '', c.everyDays ? String(c.everyDays) : ''])];
@@ -61,6 +69,7 @@ export const PeopleScreen: React.FC = () => {
         {saved ? <Text style={styles.meta} testID="people-saved">{saved}</Text> : null}
       </>}>
         {contacts.length > 0 && ordered.length === 0 ? <Text style={styles.meta}>No one matches that search.</Text> : null}
+        {due > 0 && <Button title={onlyDue ? 'Show everyone' : `Show who is due (${due})`} variant="outline" size="small" onPress={() => setOnlyDue(!onlyDue)} testID="people-due-only" />}
         {contacts.length === 0 && <EmptyState icon="users" title="No one saved yet" body="Add a person above, then log what was said so Atlantis can remind you when it is time to check in." testID="people-empty" />}
         <View style={styles.grid}>
         {ordered.map((c) => {
@@ -70,6 +79,7 @@ export const PeopleScreen: React.FC = () => {
               <Text style={styles.name}>{c.name}{c.role ? ` (${c.role})` : ''}</Text>
               <Text style={styles.meta}>{`Last contact ${day(c.lastContact)}.${c.nextStep ? ` Next: ${c.nextStep}.` : ''}`}</Text>
               {!!why && <Text style={styles.due} testID={`person-due-${c.name}`}>{why}</Text>}
+              {!!why && <Button title="Draft a message in chat" variant="outline" size="small" onPress={() => startChatWith(navigation, { starter: checkInAsk(c, why), tools: [] })} testID={`person-draft-${c.name}`} />}
               <PersonEditor key={`${c.id}-${c.role}-${c.nextStep}-${c.nextDate ?? ''}-${c.everyDays}`} contact={c} />
               <TextInput value={note[c.id] ?? ''} onChangeText={(t) => setNote({ ...note, [c.id]: t })} placeholder="What was said" style={styles.input} accessibilityLabel={`Note for ${c.name}`} testID={`person-note-${c.name}`} />
               <View style={styles.row}>

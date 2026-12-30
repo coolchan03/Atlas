@@ -1,6 +1,8 @@
 /** Results from the tools can be copied in one tap, and the button says it worked. */
 import { installNativeBoundary, requireRTL } from '../harness/nativeBoundary';
 
+// The shared setup swaps useNavigation for a stub; one test here follows a real move to the chat.
+jest.unmock('@react-navigation/native');
 installNativeBoundary({ fs: true });
 const React = require('react');
 const { Clipboard } = require('react-native');
@@ -76,4 +78,25 @@ it('adds up the space the installed models use', async () => {
   const { MyModelsScreen } = require('../../src/screens/MyModelsScreen');
   const ui = mount(MyModelsScreen);
   expect(await ui.findByTestId('my-models-total')).toHaveTextContent(/use 2\.1 GB/);
+});
+
+it('narrows People to who is due and drafts their check-in in a chat', async () => {
+  const { useContacts } = require('../../src/crm/contactStore');
+  const { newContact } = require('../../src/crm/contacts');
+  const longAgo = Date.now() - 40 * 86_400_000;
+  useContacts.getState().add(newContact('Robin', { role: 'client', everyDays: 30 }, longAgo));
+  useContacts.getState().add(newContact('Sam', {}, Date.now()));
+  const { createNativeStackNavigator } = require('@react-navigation/native-stack');
+  const Stack = createNativeStackNavigator();
+  const { PeopleScreen } = require('../../src/crm/PeopleScreen');
+  const { Text } = require('react-native');
+  const Chat = ({ route }: any) => { return React.createElement(Text, { testID: 'chat-start' }, route.params.starter); };
+  const ui = render(React.createElement(NavigationContainer, null, React.createElement(Stack.Navigator, null,
+    React.createElement(Stack.Screen, { name: 'People', component: PeopleScreen }),
+    React.createElement(Stack.Screen, { name: 'Chat', component: Chat }))));
+  fireEvent.press(ui.getByTestId('people-due-only'));
+  expect(ui.getByTestId('person-Robin')).toBeTruthy();
+  expect(ui.queryByTestId('person-Sam')).toBeNull();
+  fireEvent.press(ui.getByTestId('person-draft-Robin'));
+  expect(await ui.findByTestId('chat-start')).toHaveTextContent(/Draft a short, friendly message to Robin \(client\)/);
 });
