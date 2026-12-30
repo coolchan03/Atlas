@@ -29,6 +29,7 @@ import { useUnsavedInPane } from '../tablet/unsavedInPane';
 import { logIgnored } from '../utils/logIgnored';
 import { LanguagePicker, RuntimeNotes, SavedSuites, SnippetList } from './codeSandbox/SandboxPanels';
 import { CopyButton } from '../components/CopyButton';
+import { runKeyHandler } from '../utils/runKey';
 
 const STARTER_CODE = 'console.log("hello from the sandbox");';
 const NO_ENGINE: SandboxRuntimeStatus = { javascript: true, python: false, typescript: false };
@@ -193,6 +194,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
           value={code}
           onChangeText={setCode}
           onSelectionChange={(e) => setRange(e.nativeEvent.selection)}
+          onKeyPress={runKeyHandler(() => { if (!busy && code.trim()) runGate.onPress(); })}
           multiline
           autoCapitalize="none"
           autoCorrect={false}

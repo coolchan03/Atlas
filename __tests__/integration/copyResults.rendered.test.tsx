@@ -111,3 +111,13 @@ it('offers the last currency pair to go back to', () => {
   expect(useCurrency.getState().to).toBe('EUR');
   expect(ui.getByTestId('currency-recent-USD-GBP')).toBeTruthy();
 });
+
+it('runs the code sandbox on Ctrl+Enter and not on a plain Enter', async () => {
+  const { CodeSandboxScreen } = require('../../src/screens/CodeSandboxScreen');
+  const ui = mount(CodeSandboxScreen);
+  const box = ui.getByTestId('code-sandbox-input');
+  fireEvent(box, 'keyPress', { nativeEvent: { key: 'Enter' } });
+  expect(ui.queryByText('Running…')).toBeNull();
+  fireEvent(box, 'keyPress', { nativeEvent: { key: 'Enter', ctrlKey: true } });
+  expect(await ui.findByText('Running…')).toBeTruthy();
+});
