@@ -1,0 +1,132 @@
+/** Client work, meetings, decisions, admin, vendors, experiments and templates, in one place. */
+import React, { useState } from 'react';
+import { Clipboard, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
+import { Button } from '../components/Button';
+import { useTheme } from '../theme';
+import { useThemedStyles } from '../theme/useThemedStyles';
+import type { ThemeColors } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { usePractice } from './practiceStore';
+import { useBusinessDrafts } from './draftStore';
+import { RECORD_KINDS, clientCopy, completeRecords, emptyDraft, isOpen, isStale, kindDef, recordsCsv, saveRecord, type BusinessRecord, type RecordDraft, type RecordKind } from './register';
+
+type Styles = ReturnType<typeof createStyles>;
+
+const Form: React.FC<{ draft: RecordDraft; styles: Styles; muted: string; onChange: (d: RecordDraft) => void; onSave: () => void; onClear: () => void }> = ({ draft, styles, muted, onChange, onSave, onClear }) => {
+  const def = kindDef(draft.kind);
+  const input = (f: { id: string; label: string; value: string; multi?: boolean; set: (v: string) => void }) => (
+    <TextInput key={f.id} value={f.value} onChangeText={f.set} placeholder={f.label} placeholderTextColor={muted} accessibilityLabel={f.label}
+      multiline={f.multi} style={[styles.input, f.multi && styles.multi]} testID={`record-field-${f.id}`} />
+  );
+  return (
+    <View style={styles.card} testID="record-form">
+      <Text style={styles.name}>{draft.id ? `Edit ${def.one}` : `New ${def.one}`}</Text>
+      {input({ id: 'title', label: def.titleLabel, value: draft.title, set: (title) => onChange({ ...draft, title }) })}
+      {input({ id: 'due', label: `${def.dueLabel} (YYYY-MM-DD, optional)`, value: draft.due, set: (due) => onChange({ ...draft, due }) })}
+      <View style={styles.row}>
+        {def.statuses.map((s) => (
+          <TouchableOpacity key={s} onPress={() => onChange({ ...draft, status: s })} accessibilityRole="radio" accessibilityState={{ selected: draft.status === s }} style={[styles.chip, draft.status === s && styles.chipOn]} testID={`record-status-${s}`}>
+            <Text style={draft.status === s ? styles.chipTextOn : styles.chipText}>{s}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {def.fields.map((f) => input({ id: f.key, label: f.label, multi: f.multi, value: draft.fields[f.key] ?? '', set: (v) => onChange({ ...draft, fields: { ...draft.fields, [f.key]: v } }) }))}
+      <View style={styles.row}>
+        <Button title="Save" size="small" onPress={onSave} testID="record-save" />
+        <Button title="Clear" size="small" variant="ghost" onPress={onClear} testID="record-clear" />
+      </View>
+    </View>
+  );
+};
+
+export const RecordsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const records = usePractice((s) => s.getWorkspace(projectId).records);
+  const [kind, setKind] = useState<RecordKind>('deliverable');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [undo, setUndo] = useState<BusinessRecord[] | null>(null);
+  const [note, setNote] = useState('');
+  const key = `${projectId ?? 'device'}:${kind}`;
+  const draft = useBusinessDrafts((s) => s.drafts[key]) ?? emptyDraft(kind);
+  const setDraft = (d: RecordDraft | null) => useBusinessDrafts.getState().setDraft(key, d);
+  const all = records ?? [];
+  const shown = all.filter((r) => r.kind === kind).sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || (a.due || '9999').localeCompare(b.due || '9999'));
+  const write = (next: BusinessRecord[]) => usePractice.getState().setRecords(next, projectId);
+
+  const save = () => {
+    try { write(saveRecord(all, draft)); setDraft(null); setNote('Saved.'); } catch (e) { setNote((e as Error).message); }
+  };
+  const finish = () => {
+    setUndo(all);
+    write(completeRecords(all, selected));
+    setNote(`Marked ${selected.size} done.`);
+    setSelected(new Set());
+  };
+  const remove = () => {
+    setUndo(all);
+    write(all.filter((r) => !selected.has(r.id)));
+    setNote(`Deleted ${selected.size}.`);
+    setSelected(new Set());
+  };
+  const toggle = (id: string) => setSelected((s) => { const next = new Set(s); if (!next.delete(id)) next.add(id); return next; });
+  const copy = (text: string, said: string) => { Clipboard.setString(text); setNote(said); };
+
+  return (
+    <View style={styles.box} testID="records-tab">
+      <View style={styles.row}>
+        {RECORD_KINDS.map((k) => (
+          <TouchableOpacity key={k.id} onPress={() => { setKind(k.id); setSelected(new Set()); setNote(''); }} accessibilityRole="tab" accessibilityState={{ selected: kind === k.id }} style={[styles.chip, kind === k.id && styles.chipOn]} testID={`record-kind-${k.id}`}>
+            <Text style={kind === k.id ? styles.chipTextOn : styles.chipText}>{k.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <Form draft={draft} styles={styles} muted={colors.textMuted} onChange={setDraft} onSave={save} onClear={() => setDraft(null)} />
+      {note ? <Text style={styles.meta} testID="record-note">{note}</Text> : null}
+      {undo ? <Button title="Undo" size="small" variant="outline" onPress={() => { write(undo); setUndo(null); setNote('Put back.'); }} testID="record-undo" /> : null}
+      {selected.size ? (
+        <View style={styles.row}>
+          <Button title={`Mark ${selected.size} done`} size="small" onPress={finish} testID="record-bulk-done" />
+          <Button title="Delete selected" size="small" variant="outline" onPress={remove} testID="record-bulk-delete" />
+        </View>
+      ) : null}
+      {shown.length ? <Button title="Copy list as CSV" size="small" variant="ghost" onPress={() => copy(recordsCsv(kind, all), 'CSV copied. Paste it into a spreadsheet.')} testID="record-csv" /> : <Text style={styles.meta}>Nothing here yet.</Text>}
+      {shown.map((r) => (
+        <View key={r.id} style={styles.card} testID={`record-${r.id}`}>
+          <View style={styles.row}>
+            <TouchableOpacity onPress={() => toggle(r.id)} accessibilityRole="checkbox" accessibilityState={{ checked: selected.has(r.id) }} accessibilityLabel={`Select ${r.title}`} hitSlop={8} testID={`record-select-${r.id}`}>
+              <Icon name={selected.has(r.id) ? 'check-square' : 'square'} size={18} color={colors.primary} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.grow} onPress={() => setDraft({ id: r.id, kind: r.kind, title: r.title, status: r.status, due: r.due, fields: { ...r.fields } })} accessibilityRole="button" accessibilityLabel={`Edit ${r.title}`} testID={`record-edit-${r.id}`}>
+              <Text style={styles.name}>{r.title}</Text>
+              <Text style={styles.meta}>{[r.status, r.due, r.fields.client].filter(Boolean).join(', ')}</Text>
+              {isStale(r) ? <Text style={styles.stale}>Not updated for over 90 days. Check it is still right.</Text> : null}
+            </TouchableOpacity>
+          </View>
+          <View style={styles.row}>
+            {r.kind === 'deliverable' || r.kind === 'meeting' ? <Button title="Copy client version" size="small" variant="ghost" onPress={() => copy(clientCopy(r), 'Client version copied. Internal notes are left out.')} testID={`record-client-copy-${r.id}`} /> : null}
+            {r.kind === 'template' && r.fields.body ? <Button title="Copy text" size="small" variant="ghost" onPress={() => copy(r.fields.body, r.status === 'Approved' ? 'Approved text copied.' : 'Copied. This template is still a draft.')} /> : null}
+            {r.versions?.length ? <Button title={`Restore previous (${r.versions.length})`} size="small" variant="ghost" onPress={() => { const [last] = r.versions!; write(saveRecord(all, { id: r.id, kind: r.kind, title: last.title, status: 'Draft', due: r.due, fields: last.fields })); setNote('Previous text restored as a draft.'); }} testID={`record-restore-${r.id}`} /> : null}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+};
+
+const createStyles = (colors: ThemeColors) => ({
+  box: { gap: SPACING.sm },
+  row: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'center' as const, gap: SPACING.xs },
+  grow: { flex: 1 },
+  card: { padding: SPACING.md, gap: SPACING.xs, borderWidth: 1, borderColor: colors.border, borderRadius: 8, backgroundColor: colors.surface },
+  input: { ...TYPOGRAPHY.body, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.sm },
+  multi: { minHeight: 72, textAlignVertical: 'top' as const },
+  chip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
+  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { ...TYPOGRAPHY.bodySmall, color: colors.text },
+  chipTextOn: { ...TYPOGRAPHY.bodySmall, color: colors.background },
+  name: { ...TYPOGRAPHY.body, color: colors.text },
+  meta: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
+  stale: { ...TYPOGRAPHY.meta, color: colors.error },
+});

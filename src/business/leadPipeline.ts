@@ -13,16 +13,19 @@ export type { BusinessProfile } from './businessProfile';
 
 export type EvidenceKind = 'direct' | 'inferred';
 export type LeadReviewState = 'clear' | 'needs-review';
-export type LeadQueueStatus = 'new' | 'qualified' | 'nurture' | 'contacted' | 'replied' | 'meeting' | 'signed' | 'not-a-fit';
+export type LeadQueueStatus = 'new' | 'researching' | 'qualified' | 'nurture' | 'contacted' | 'replied' | 'meeting' | 'proposal' | 'signed' | 'lost' | 'not-a-fit';
 
 export const LEAD_QUEUE_STATUSES: ReadonlyArray<{ id: LeadQueueStatus; label: string }> = [
   { id: 'new', label: 'New' },
+  { id: 'researching', label: 'Researching' },
   { id: 'qualified', label: 'Qualified' },
   { id: 'nurture', label: 'Keep in touch' },
   { id: 'contacted', label: 'Contacted' },
   { id: 'replied', label: 'Replied' },
   { id: 'meeting', label: 'Meeting' },
-  { id: 'signed', label: 'Signed work' },
+  { id: 'proposal', label: 'Proposal sent' },
+  { id: 'signed', label: 'Won' },
+  { id: 'lost', label: 'Lost' },
   { id: 'not-a-fit', label: 'Not a fit' },
 ];
 

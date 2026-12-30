@@ -57,6 +57,8 @@ export function mergePractice<T extends object>(newer: T, older: T): T {
   return {
     ...fill(a, b),
     clients: mergeItems(a.clients, b.clients, { removed: gone, join: joinClient(gone) }).sort((x, y) => (y.createdAt ?? 0) - (x.createdAt ?? 0)),
+    // Absent stays absent, so merging the same file again changes nothing.
+    ...(a.records || b.records ? { records: mergeItems(a.records, b.records, { removed: gone }) } : {}),
     setupDone: [...new Set([...(a.setupDone ?? []), ...(b.setupDone ?? [])])],
     ...(removed.length ? { removed } : {}),
   } as T;

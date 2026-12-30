@@ -1,0 +1,27 @@
+/** A half-filled business form is kept, so leaving the screen does not lose it. Also which Today boxes are hidden. */
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { RecordDraft } from './register';
+
+interface State {
+  drafts: Record<string, RecordDraft>;
+  /** Hidden Today boxes, kept apart for phones and for wider windows. */
+  hidden: Record<string, string[]>;
+  setDraft: (key: string, draft: RecordDraft | null) => void;
+  toggleBox: (size: string, id: string) => void;
+}
+
+export const useBusinessDrafts = create<State>()(persist((set) => ({
+  drafts: {},
+  hidden: {},
+  setDraft: (key, draft) => set((s) => {
+    const drafts = { ...s.drafts };
+    if (draft) drafts[key] = draft; else delete drafts[key];
+    return { drafts };
+  }),
+  toggleBox: (size, id) => set((s) => {
+    const now = s.hidden[size] ?? [];
+    return { hidden: { ...s.hidden, [size]: now.includes(id) ? now.filter((x) => x !== id) : [...now, id] } };
+  }),
+}), { name: 'atlas-business-drafts', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ drafts: s.drafts, hidden: s.hidden }) }));

@@ -11,10 +11,9 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import {
   EMPTY_BUSINESS_PROFILE, getBusinessProfile, joinProfileList, sanitizeBusinessProfile,
-  splitProfileList, useBusinessProfile, useBusinessProfiles, type BusinessProfile,
-} from '../business/businessProfile';
+  splitProfileList, useBusinessProfile, useBusinessProfiles, type BusinessProfile, isTimeZone, type ProfileFieldKey } from '../business/businessProfile';
 
-type FieldKey = keyof BusinessProfile;
+type FieldKey = ProfileFieldKey;
 interface FieldDef { key: FieldKey; label: string; placeholder: string; list?: boolean; multiline?: boolean }
 interface FieldGroup { title: string; hint: string; fields: FieldDef[] }
 
@@ -162,7 +161,7 @@ const BusinessProfileForm: React.FC<{ projectId?: string }> = ({ projectId }) =>
   return (
     <View style={styles.box} testID="biz-profile">
       <Text style={styles.intro}>
-        {saved.businessName ? `Saved profile for ${saved.businessName}.` : 'No Business Profile saved yet.'} This profile is the source of truth for project chats, quick starts, social calendars and lead searches. Ask only for missing or conflicting facts; never invent history, outcomes, pricing, credentials, statistics, testimonials or claims.
+        {saved.businessName ? `Saved profile for ${saved.businessName}.` : 'No Business Profile saved yet.'} {profileProgress(saved)}{saved.timezone && !isTimeZone(saved.timezone) ? ` The time zone "${saved.timezone}" is not one this device knows. Use a name such as America/New_York.` : ''} This profile is the source of truth for project chats, quick starts, social calendars and lead searches. Ask only for missing or conflicting facts; never invent history, outcomes, pricing, credentials, statistics, testimonials or claims.
       </Text>
       {!projectId ? <Text style={styles.meta} testID="biz-profile-no-project">Open this tab from a Business project to edit its saved Business Profile.</Text> : null}
       {projectId ? (
@@ -185,6 +184,13 @@ const BusinessProfileForm: React.FC<{ projectId?: string }> = ({ projectId }) =>
     </View>
   );
 };
+
+/** How much is filled in, and when it last changed. Partial is fine; nothing is blocked. */
+export function profileProgress(saved: object & { updatedAt?: number }): string {
+  const fields = GROUPS.flatMap((g) => g.fields);
+  const filled = fields.filter((f) => { const v = (saved as Record<string, unknown>)[f.key]; return Array.isArray(v) ? v.length : v; }).length;
+  return `${filled} of ${fields.length} details filled in${saved.updatedAt ? `, last updated ${new Date(saved.updatedAt).toLocaleDateString()}` : ''}.`;
+}
 
 /** The editable Business Profile form; keyed by project so switching projects starts clean. */
 export const BusinessProfileTab: React.FC<{ projectId?: string }> = ({ projectId }) => (

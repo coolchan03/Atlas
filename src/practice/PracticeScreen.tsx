@@ -2,7 +2,7 @@
  * The person's own practice: clients (leads to past), deadlines across clients, the setup checklist, a pricing helper,
  * and finding clients. Everything stays on the device; Atlas drafts and the person sends.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute } from '@react-navigation/native';
@@ -21,6 +21,7 @@ import { BusinessProfileTab } from './BusinessProfileTab';
 import { SocialCalendarTab } from './SocialCalendarTab';
 import { LeadQueueTab } from './LeadQueueTab';
 import { BusinessToolkitTab } from './BusinessToolkitTab';
+import { RecordsTab } from './RecordsTab';
 import { useProjectStore } from '../stores/projectStore';
 import { ProjectPinGate } from '../components/ProjectPinGate';
 
@@ -30,7 +31,7 @@ const TABS = [
 ] as const;
 /** Tabs that belong to a Business project: saved profile, calendar with CSV export, lead queue and toolkit. */
 const BUSINESS_TABS = [
-  { id: 'profile', label: 'Business profile' }, { id: 'calendar', label: 'Social calendar' },
+  { id: 'records', label: 'Records' }, { id: 'profile', label: 'Business profile' }, { id: 'calendar', label: 'Social calendar' },
   { id: 'leads', label: 'Lead queue' }, { id: 'toolkit', label: 'Toolkit' },
 ] as const;
 type Tab = typeof TABS[number]['id'] | typeof BUSINESS_TABS[number]['id'];
@@ -94,12 +95,32 @@ const MoveDeviceRecords: React.FC<{ projectId: string }> = ({ projectId }) => {
   );
 };
 
+const TabBody: React.FC<{ tab: Tab; projectId?: string; show: string | null; onOpen: (id: string) => void }> = ({ tab, projectId, show, onOpen }) => {
+  switch (tab) {
+    case 'today': return <TodayTab projectId={projectId} onOpen={onOpen} />;
+    case 'clients': return <ClientsTab projectId={projectId} show={show} />;
+    case 'deadlines': return <DeadlinesTab projectId={projectId} />;
+    case 'find': return <FindClientsTab projectId={projectId} />;
+    case 'pricing': return <PricingTab />;
+    case 'setup': return <SetupTab projectId={projectId} />;
+    case 'records': return <RecordsTab projectId={projectId} />;
+    case 'profile': return <BusinessProfileTab projectId={projectId} />;
+    case 'calendar': return <SocialCalendarTab projectId={projectId} />;
+    case 'leads': return <LeadQueueTab projectId={projectId} />;
+    default: return <BusinessToolkitTab projectId={projectId} />;
+  }
+};
+
 export const PracticeScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
   const route = useRoute<any>();
   const projectId = typeof route.params?.projectId === 'string' ? route.params.projectId : undefined;
   const project = useProjectStore((s) => projectId ? s.projects.find((p) => p.id === projectId) : undefined);
-  const [tab, setTab] = useState<Tab>('clients');
+  // A business with records opens on what needs doing today; an empty one opens on Clients. A link can ask for any tab.
+  const asked = typeof route.params?.tab === 'string' ? (route.params.tab as Tab) : undefined;
+  const started = !!(project?.kind === 'business' && (project.practiceWorkspace?.clients.length || project.practiceWorkspace?.records?.length));
+  const [tab, setTab] = useState<Tab>(asked ?? (started ? 'today' : 'clients'));
+  useEffect(() => { if (asked) setTab(asked); }, [asked]);
   const [show, setShow] = useState<string | null>(null);
   const openClient = (id: string) => { setShow(id); setTab('clients'); };
   const isBusiness = project?.kind === 'business' && !!projectId;
@@ -116,7 +137,7 @@ export const PracticeScreen: React.FC = () => {
             </TouchableOpacity>
           ))}
         </View>
-        {tab === 'today' ? <TodayTab projectId={projectId} onOpen={openClient} /> : tab === 'clients' ? <ClientsTab projectId={projectId} show={show} /> : tab === 'deadlines' ? <DeadlinesTab projectId={projectId} /> : tab === 'find' ? <FindClientsTab projectId={projectId} /> : tab === 'pricing' ? <PricingTab /> : tab === 'setup' ? <SetupTab projectId={projectId} /> : tab === 'profile' ? <BusinessProfileTab projectId={projectId} /> : tab === 'calendar' ? <SocialCalendarTab projectId={projectId} /> : tab === 'leads' ? <LeadQueueTab projectId={projectId} /> : <BusinessToolkitTab projectId={projectId} />}
+        <TabBody tab={tab} projectId={projectId} show={show} onOpen={openClient} />
       </ScrollView>
     </SafeAreaView>
   );
