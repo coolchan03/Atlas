@@ -5,6 +5,7 @@
 export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Check for updates when the app opens", route: "About" },
   { label: "Allow remembered facts in connected-model prompts", route: "AboutYou" },
+  { label: "Keep prompts small", route: "AboutYou" },
   { label: "Character profile", route: "AgentEdit" },
   { label: "Context length", route: "AgentEdit" },
   { label: "Custom model settings", route: "AgentEdit" },

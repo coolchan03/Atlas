@@ -5,6 +5,7 @@ import type { Agent } from '../agents/agentTypes';
 import type { Conversation, Project } from '../types';
 
 const JOURNAL_PROMPT_CHARS = 1500;
+const COMPACT_MEMORY_CHARS = 800;
 
 export type PromptContext = { conversationId?: string; query?: string; remote?: boolean; contextTokens?: number };
 type Scope = { chat?: Conversation | null; project?: Project | null; agent?: Agent };
@@ -33,7 +34,8 @@ export function memoryNotesForPrompt(context: PromptContext, scope: Scope): { ab
     const me = require('../stores/aboutMeStore') as typeof import('../stores/aboutMeStore');
     const state = me.useAboutMe.getState();
     const mode: MemoryMode = memoryScopeRestricted(context, scope, state.allowRemoteMemories) ? 'off' : state.memoryMode;
-    const budget = memoryCharBudget(context.contextTokens ?? 4096);
+    const full = memoryCharBudget(context.contextTokens ?? 4096);
+    const budget = state.compactMemory ? Math.min(full, COMPACT_MEMORY_CHARS) : full;
     // Only approved, unexpired facts owned by this agent reach the prompt (audit AG14).
     const agentFacts = approvedMemoriesFor(scope.agent);
     const agentBudget = agentFacts.length ? Math.floor(budget / 2) : 0;

@@ -30,6 +30,11 @@ interface State {
   memoryMode: MemoryMode;
   memoryRules: MemoryRules;
   allowRemoteMemories: boolean;
+  /** Short memory and knowledge notes in prompts, so small models answer sooner. */
+  compactMemory: boolean;
+  setCompactMemory: (on: boolean) => void;
+  /** Replaces the whole list, keeping the rules of facts that are still in it. */
+  setMemories: (facts: string[]) => void;
   setMemoryMode: (mode: MemoryMode) => void;
   setMemoryRule: (fact: string, rule?: MemoryRule) => void;
   setAllowRemoteMemories: (allow: boolean) => void;
@@ -45,6 +50,12 @@ export const useAboutMe = create<State>()(persist((set, get) => ({
   memoryMode: 'all',
   memoryRules: {},
   allowRemoteMemories: false,
+  compactMemory: false,
+  setCompactMemory: on => set({ compactMemory: on === true }),
+  setMemories: facts => set(s => {
+    const memories = facts.map(f => f.trim().slice(0, 600)).filter(Boolean).slice(-MAX_MEMORIES);
+    return { memories, memoryRules: pruneMemoryRules(memories, s.memoryRules) };
+  }),
   setMemoryMode: mode => set({ memoryMode: memoryMode(mode) }),
   setAllowRemoteMemories: allow => set({ allowRemoteMemories: allow === true }),
   setMemoryRule: (fact, rule) => set(s => {
@@ -86,12 +97,12 @@ export const useAboutMe = create<State>()(persist((set, get) => ({
 }), {
   name: 'atlas-about-me',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: s => ({ about: s.about, memories: s.memories, memoryMode: s.memoryMode, memoryRules: s.memoryRules, allowRemoteMemories: s.allowRemoteMemories }),
+  partialize: s => ({ about: s.about, memories: s.memories, memoryMode: s.memoryMode, memoryRules: s.memoryRules, allowRemoteMemories: s.allowRemoteMemories, compactMemory: s.compactMemory }),
   merge: (saved, current) => {
     const old = (saved ?? {}) as Partial<State>;
     const memories = Array.isArray(old.memories) ? old.memories.filter((m): m is string => typeof m === 'string' && !!m.trim()).slice(-MAX_MEMORIES) : [];
     return { ...current, about: { ...EMPTY_ABOUT, ...old.about }, memories,
-      memoryMode: memoryMode(old.memoryMode), memoryRules: pruneMemoryRules(memories, old.memoryRules), allowRemoteMemories: old.allowRemoteMemories === true };
+      memoryMode: memoryMode(old.memoryMode), memoryRules: pruneMemoryRules(memories, old.memoryRules), allowRemoteMemories: old.allowRemoteMemories === true, compactMemory: old.compactMemory === true };
   },
 }));
 

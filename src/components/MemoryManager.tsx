@@ -4,6 +4,7 @@ import { useTheme } from '../theme';
 import { useAboutMe } from '../stores/aboutMeStore';
 import type { MemoryMode, MemoryRule } from '../services/memorySelection';
 import { EmptyState } from './EmptyState';
+import { MemoryCompressor } from './MemoryCompressor';
 import { FONT_SIZE } from '../constants';
 
 const MODES: Array<{ id: MemoryMode; name: string }> = [
@@ -59,6 +60,7 @@ export function MemoryManager() {
   const [query, setQuery] = useState('');
   const shown = facts.filter(m => m.toLowerCase().includes(query.trim().toLowerCase()));
   return <View style={styles.container} testID="memory-manager">
+    <MemoryCompressor />
     <Text style={[styles.heading, { color: colors.text }]}>Saved memory use</Text>
     <Text style={[styles.note, { color: colors.textSecondary }]}>Choose which saved facts the model sees. Relevant mode matches words in the request; it does not read other chats. Always facts have priority within the memory budget. Private and locked chats do not receive saved facts.</Text>
     <View style={styles.row}>
