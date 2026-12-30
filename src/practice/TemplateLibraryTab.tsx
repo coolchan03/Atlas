@@ -41,6 +41,8 @@ const Filled: React.FC<{ template: FillTemplate; onBack: () => void }> = ({ temp
   );
 };
 
+const MAX_TEMPLATE = 8000;
+
 /** The person's own templates are kept with the business records, so they are backed up and merged with them. */
 const ownTemplates = (records: BusinessRecord[]): FillTemplate[] => records
   .filter((r) => r.kind === 'template' && r.fields.body)
@@ -56,6 +58,8 @@ export const TemplateLibraryTab: React.FC<{ projectId?: string }> = ({ projectId
     pickTextFile().then((file) => {
       if (!file) return;
       if (/\u0000/.test(file.text)) throw new Error('That is not a text file. Save it as .txt or .md first.');
+      // A saved field holds this much; a longer file would be cut off without saying.
+      if (file.text.length > MAX_TEMPLATE) throw new Error('That template is over 8,000 characters. Split it into parts.');
       const title = file.name.replace(/\.[^.]+$/, '');
       usePractice.getState().setRecords(saveRecord(records, { kind: 'template', title, status: 'Draft', due: '', fields: { body: file.text } }), projectId);
       setSaid(`Added "${title}". Parts written as {{Name}} or [Name] become boxes.`);

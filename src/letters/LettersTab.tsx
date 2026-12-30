@@ -45,10 +45,11 @@ export const LettersTab: React.FC = () => {
       .finally(() => setBusy(false));
   };
   const addPaper = () => {
-    launchImageLibrary({ mediaType: 'photo', includeBase64: true, maxWidth: PAGE.width, maxHeight: PAGE.height, quality: 0.8 }, (result) => {
+    launchImageLibrary({ mediaType: 'photo', includeBase64: true, maxWidth: PAGE.width, maxHeight: PAGE.height, quality: 0.6 }, (result) => {
       const asset = result.assets?.[0];
       if (!asset?.base64) return;
-      if (asset.base64.length > 1_500_000) { setSaid('That picture is too large. Choose a smaller one.'); return; }
+      // Kept with the drafts, and Android cannot read back a very large record.
+      if (asset.base64.length > 600_000) { setSaid('That picture is too large. Choose a smaller one.'); return; }
       put({ picture: `data:${asset.type ?? 'image/jpeg'};base64,${asset.base64}` });
     });
   };
