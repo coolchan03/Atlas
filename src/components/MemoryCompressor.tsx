@@ -39,7 +39,7 @@ export function MemoryCompressor() {
     setProposal(null); setStatus('The shorter list is saved.');
   };
   const undo = () => { if (before) useAboutMe.getState().setMemories(before); setBefore(null); setStatus('Your earlier facts are back.'); };
-  const link = (label: string, testID: string, onPress: () => void, disabled = false) => (
+  const link = ([label, testID]: [string, string], onPress: () => void, disabled = false) => (
     <TouchableOpacity accessibilityRole="button" testID={testID} onPress={onPress} disabled={disabled} style={styles.link}>
       <Text style={[TYPOGRAPHY.body, { color: disabled ? colors.textMuted : colors.primary }]}>{label}</Text>
     </TouchableOpacity>
@@ -51,18 +51,18 @@ export function MemoryCompressor() {
         <Text style={[TYPOGRAPHY.bodySmall, styles.flex, { color: colors.text }]}>Keep prompts small: shorter memory and knowledge notes, so replies start sooner</Text>
         <Switch accessibilityLabel="Keep prompts small" value={compact} onValueChange={(on) => useAboutMe.getState().setCompactMemory(on)} testID="memory-compact" />
       </View>
-      {facts.length > 1 && link(busy ? 'Compressing' : 'Compress saved facts', 'memory-compress', () => { void compress(); }, busy)}
+      {facts.length > 1 && link([busy ? 'Compressing' : 'Compress saved facts', 'memory-compress'], () => { void compress(); }, busy)}
       {!!status && <Text style={[TYPOGRAPHY.meta, { color: colors.textSecondary }]} testID="memory-compress-status">{status}</Text>}
       {proposal && (
         <View testID="memory-proposal">
           {proposal.map((fact) => <Text key={fact} style={[TYPOGRAPHY.bodySmall, { color: colors.text }]}>{fact}</Text>)}
           <View style={styles.row}>
-            {link('Use the shorter list', 'memory-compress-use', use)}
-            {link('Keep mine', 'memory-compress-cancel', () => { setProposal(null); setStatus(''); })}
+            {link(['Use the shorter list', 'memory-compress-use'], use)}
+            {link(['Keep mine', 'memory-compress-cancel'], () => { setProposal(null); setStatus(''); })}
           </View>
         </View>
       )}
-      {before && link('Undo', 'memory-compress-undo', undo)}
+      {before && link(['Undo', 'memory-compress-undo'], undo)}
     </View>
   );
 }
