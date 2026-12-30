@@ -25,7 +25,7 @@
   - Teams have the same roles as the round table, including a business team.
   - Ready teams for jobs: Business office, Marketing campaign, Research report, Pitch deck and Month-end books, with web search, documents and slides.
   - A team is a chat type inside a project.
-  - Give files to a team or a round table. A round table ends with a conclusion you can pass to a team or send elsewhere.
+  - Give files to a team or a round table. A round table ends with a conclusion you can pass to a team or send elsewhere. Each attached file gets a share of what the speakers read, and the screen says when files are cut.
 
   ## Everything connects
 
