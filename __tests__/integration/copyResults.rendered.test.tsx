@@ -51,3 +51,11 @@ it('clears finished tasks in one tap and keeps the failed one', () => {
   expect(ui.queryByTestId(`task-${second}`)).toBeNull();
   expect(ui.getByTestId(`task-${broken}`)).toBeTruthy();
 });
+
+it('counts the words on a journal page as they are typed', () => {
+  const { JournalScreen } = require('../../src/journal/JournalScreen');
+  const ui = mount(JournalScreen);
+  expect(ui.queryByTestId('journal-words')).toBeNull();
+  fireEvent.changeText(ui.getByTestId('journal-text'), 'Called two new clients today');
+  expect(ui.getByTestId('journal-words')).toHaveTextContent('5 words');
+});

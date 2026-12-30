@@ -40,6 +40,7 @@ import { useAppStore } from '../../stores';
 import { useUiModeStore } from '../../stores';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { useDesktopFileDrop } from './useDesktopFileDrop';
+import { DraftWordCount } from './DraftWordCount';
 
 interface ChatInputProps {
   /** Text put in the box when it appears (a project's quick start); the person edits and sends it. */
@@ -487,6 +488,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         imageModelActive={!!appState?.activeImageModelId}
         imageModelId={appState?.activeImageModelId ?? null}
       />
+      <DraftWordCount text={message} />
       <View style={styles.mainRow}>
         <View style={styles.pill}>
           {isRecording ? (

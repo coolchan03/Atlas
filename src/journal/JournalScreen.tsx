@@ -12,6 +12,7 @@ import { safeFileName, saveMarkdown } from '../study/exportFiles';
 import { dayKey, MOODS, streak, useJournal, type JournalEntry } from './store';
 import { summarizeWeek } from './summary';
 import { draftDiffers, loadJournalDrafts, saveJournalDrafts, shiftDay, type JournalDraft } from './journalDrafts';
+import { wordCount } from '../writing/wordBudget';
 
 /** A private page for each day: a question to start from, how the day felt, and a short look back at the week by the phone's own AI. */
 export const JournalScreen: React.FC = () => {
@@ -150,6 +151,7 @@ export const JournalScreen: React.FC = () => {
         </TouchableOpacity>
         <TextInput value={text} onChangeText={setText} multiline testID="journal-text" placeholder="Write here. It stays on this phone." placeholderTextColor={colors.textMuted}
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
+        {!!text.trim() && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.meta }} testID="journal-words">{wordCount(text)} {wordCount(text) === 1 ? 'word' : 'words'}</Text>}
         <View style={styles.moods}>
           {MOODS.map((m) => (
             <TouchableOpacity key={m.value} onPress={() => setMood(mood === m.value ? null : m.value)} accessibilityRole="radio" accessibilityState={{ selected: mood === m.value }} testID={`journal-mood-${m.value}`}
