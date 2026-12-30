@@ -11,7 +11,11 @@ import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { AREAS, STAND_ALONE, areaFor } from '../../src/connect/screenLinks';
 import { AVAILABLE_TOOLS } from '../../src/services/tools/registry';
 
-const routes = [...readFileSync(join(__dirname, '../../src/navigation/AppNavigator.tsx'), 'utf8').matchAll(/<(?:RootStack|Tab|[A-Za-z]+Stack)\.Screen\s+name="([A-Za-z]+)"/g)].map((m) => m[1]);
+const source = (file: string) => readFileSync(join(__dirname, '../../src', file), 'utf8');
+const routes = [
+  ...[...source('navigation/AppNavigator.tsx').matchAll(/<(?:RootStack|Tab|[A-Za-z]+Stack)\.Screen\s+name="([A-Za-z]+)"/g)].map((m) => m[1]),
+  ...[...source('extraScreens.ts').matchAll(/registerScreen\(\{\s*name:\s*'([A-Za-z]+)'/g)].map((m) => m[1]),
+];
 
 it('connects every screen, with tools and destinations that exist', () => {
   expect(routes.length).toBeGreaterThan(80);
