@@ -11,7 +11,7 @@ import { useAtlasVoiceStore } from '../atlasVoice/store';
 import { AtlasGames } from '../components/AtlasGames';
 import { AtlasEmergencyTools } from '../components/AtlasEmergencyTools';
 import { HUE, NIGHT, ON_COLOR, glaze } from '../design/hues';
-import { FONT_SIZE, SPACING } from '../constants';
+import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
 
 const COLOR_FFF = ON_COLOR;
 const BACKGROUNDCOLOR_1E0202 = NIGHT.deep;
@@ -33,7 +33,7 @@ const uiStyles = StyleSheet.create({
   mbSmall: { marginBottom: SPACING.xs },
   headerRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
   padTight: { padding: 6 },
-  headerTitle: { color: COLOR_FFF, fontSize: FONT_SIZE.heading, fontWeight: '400', flex: 1, marginLeft: SPACING.sm },
+  headerTitle: { ...TYPOGRAPHY.h2, color: COLOR_FFF, flex: 1, marginLeft: SPACING.sm },
   padSmall: { padding: SPACING.sm },
   controlText: { color: COLOR_FFF, fontSize: FONT_SIZE.subtitle },
   controlTextLarge: { color: COLOR_FFF, fontSize: FONT_SIZE.heading },
@@ -43,7 +43,7 @@ const uiStyles = StyleSheet.create({
   cardTitle: { fontSize: FONT_SIZE.subtitle, fontWeight: '400', marginLeft: SPACING.sm },
   noteTop: { fontSize: FONT_SIZE.compact, marginTop: SPACING.xl },
   noteTopSmall: { fontSize: FONT_SIZE.compact, marginTop: SPACING.xs },
-  screenTitle: { color: COLOR_FFF, fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: SPACING.sm, flex: 1 },
+  screenTitle: { ...TYPOGRAPHY.h2, color: COLOR_FFF, marginLeft: SPACING.sm, flex: 1 },
   wideContent: { padding: 14, paddingBottom: 120, width: '100%', maxWidth: 1200, alignSelf: 'center' },
   buttonLarge: { padding: 15, borderRadius: 12 },
   sectionHeaderRow: { marginBottom: SPACING.md, flexDirection: 'row', alignItems: 'center' },

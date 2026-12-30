@@ -15,7 +15,7 @@ export function ModelRoutingSection() {
   return <View style={[s.box, { borderColor: colors.border }]} testID="model-routing-settings">
     <View style={s.row}>
       <Text style={[s.heading, s.flex, { color: colors.text }]}>Smart local text routing</Text>
-      <Switch value={prefs.enabled} onValueChange={enabled => prefs.setRouting({ enabled })} testID="model-routing-enabled"
+      <Switch accessibilityLabel="Smart local text routing" value={prefs.enabled} onValueChange={enabled => prefs.setRouting({ enabled })} testID="model-routing-enabled"
         trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={prefs.enabled ? colors.primary : colors.textMuted} />
     </View>
     <Text style={[s.note, { color: colors.textSecondary }]}>Optional. Atlantis matches simple questions and complex requests to the installed models you choose. It keeps your current model for ambiguous requests, remote chats and media conversations. Model loading still uses the normal memory safeguards.</Text>

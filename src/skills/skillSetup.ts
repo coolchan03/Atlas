@@ -15,8 +15,8 @@ export interface SkillScriptInfo {
   bundled: boolean;
   /** Resource name to open when the file was kept as text. */
   resourceName?: string;
-  /** Atlantis never runs skill scripts automatically. */
-  runnable: false;
+  /** True in the Windows app when the skill includes it. It still runs only after approval. */
+  runnable: boolean;
   note: string;
 }
 
@@ -61,8 +61,10 @@ function scriptPlan(skill: ParsedSkill, capability: SkillCapability): SkillScrip
       path,
       bundled: !!resourceName,
       ...(resourceName ? { resourceName } : {}),
-      runnable: false as const,
-      note: resourceName
+      runnable: capability.scriptsRun,
+      note: capability.scriptsRun
+        ? 'Included with the skill. It runs in your work folder after you approve the command.'
+        : resourceName
         ? `Found as a text reference (${resourceName}). Atlantis shows it but does not run it.`
         : 'Referenced in the instructions but not bundled. Atlantis does not install or run it.',
     };
@@ -90,7 +92,7 @@ function programPlan(capability: SkillCapability, runtime: SkillRuntime): SkillP
 export function buildSkillSetup(skill: ParsedSkill, runtime: SkillRuntime, capability: SkillCapability): SkillSetupPlan {
   const scripts = scriptPlan(skill, capability);
   const programs = programPlan(capability, runtime);
-  const missingScripts = scripts.map((item) => item.path);
+  const missingScripts = scripts.filter((item) => !item.runnable).map((item) => item.path);
   const missingPrograms = [...capability.missingPrograms];
   const recipeOnly = capability.instructionOnly && missingScripts.length === 0 && missingPrograms.length === 0;
   let executionClass: SkillExecutionClass;

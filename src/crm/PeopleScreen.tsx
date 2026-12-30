@@ -9,6 +9,8 @@ import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { dueReason, newContact } from './contacts';
 import { useContacts } from './contactStore';
+import { safeFileName, saveText } from '../study/exportFiles';
+import { tableToCsv } from '../utils/tableFormat';
 import { PersonEditor } from './PersonEditor';
 
 const day = (ms?: number): string => (ms ? new Date(ms).toISOString().slice(0, 10) : 'never');
@@ -32,7 +34,17 @@ export const PeopleScreen: React.FC = () => {
     } catch (e) { setError(String((e as Error)?.message || e)); }
   };
   const now = Date.now();
-  const ordered = [...contacts].sort((a, b) => Number(dueReason(b, now) !== null) - Number(dueReason(a, now) !== null));
+  const [find, setFind] = useState('');
+  const [saved, setSaved] = useState('');
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+  const ordered = [...contacts].filter((c) => words.every((w) => `${c.name} ${c.role ?? ''} ${c.nextStep ?? ''}`.toLowerCase().includes(w)))
+    .sort((a, b) => Number(dueReason(b, now) !== null) - Number(dueReason(a, now) !== null));
+  const saveCsv = () => {
+    const rows = [['Name', 'Role', 'Last contact', 'Next step', 'Check in every (days)'], ...contacts.map((c) => [c.name, c.role ?? '', day(c.lastContact), c.nextStep ?? '', c.everyDays ? String(c.everyDays) : ''])];
+    saveText(safeFileName('people', 'csv'), tableToCsv(rows))
+      .then((where) => { setError(where ? '' : 'Not saved.'); setSaved(where ? `Saved to ${where}.` : ''); })
+      .catch((e: Error) => setError(e.message));
+  };
 
   return (
     <SafeAreaView style={styles.fill} edges={['top']}>
@@ -43,7 +55,11 @@ export const PeopleScreen: React.FC = () => {
         <TextInput value={every} onChangeText={setEvery} placeholder="Check in every how many days (optional)" keyboardType="number-pad" style={styles.input} accessibilityLabel="Check in every days" testID="people-every" />
         <Button title="Add person" onPress={save} disabled={!name.trim()} testID="people-add" />
         {!!error && <Text style={styles.error}>{error}</Text>}
-        {ordered.length === 0 && <EmptyState icon="users" title="No one saved yet" body="Add a person above, then log what was said so Atlantis can remind you when it is time to check in." testID="people-empty" />}
+        {contacts.length > 1 ? <TextInput value={find} onChangeText={setFind} placeholder="Search by name, role or next step" style={styles.input} accessibilityLabel="Search people" testID="people-search" /> : null}
+        {contacts.length ? <Button title="Save the list as a spreadsheet file" variant="ghost" onPress={saveCsv} testID="people-export" /> : null}
+        {saved ? <Text style={styles.meta} testID="people-saved">{saved}</Text> : null}
+        {contacts.length > 0 && ordered.length === 0 ? <Text style={styles.meta}>No one matches that search.</Text> : null}
+        {contacts.length === 0 && <EmptyState icon="users" title="No one saved yet" body="Add a person above, then log what was said so Atlantis can remind you when it is time to check in." testID="people-empty" />}
         {ordered.map((c) => {
           const why = dueReason(c, now);
           return (

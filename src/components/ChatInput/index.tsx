@@ -14,7 +14,9 @@ import { composerInputHeight, MIN_COMPOSER_INPUT_HEIGHT } from './inputSizing';
 import { buildNoVisionAlert } from './noVisionAlert';
 import { requestCompose } from '../../services/compose/composeRequest';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActionSheetIOS, Alert } from 'react-native';
-import { SkillSuggestions } from './SkillSuggestions';
+import { SkillSuggestions, completeSlash } from './SkillSuggestions';
+import { useComposerCommands } from './useComposerCommands';
+import { ReplyChips } from './ReplyChips';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
 import { ImageModeState, MediaAttachment } from '../../types';
@@ -31,6 +33,7 @@ import { AttachmentPreview, useAttachments } from './Attachments';
 import { takeForChat } from '../../lookup/lookupBox';
 import { useVoiceInput } from './Voice';
 import { buildVoiceNoteHandlers } from './voiceNoteSend';
+import { useVoiceReview } from './useVoiceReview';
 import { ComposerOverlays } from './ComposerOverlays';
 import { useKeyboardAwarePopover } from './useKeyboardAwarePopover';
 import { useAppStore } from '../../stores';
@@ -203,8 +206,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const interfaceMode = useUiModeStore((s) => s.interfaceMode);
   const isAudioMode = interfaceMode === 'audio';
 
+  const review = useVoiceReview(conversationId, isAudioMode);
   // All voice-note send/attach decisions live in buildVoiceNoteHandlers; this view only supplies dependencies.
   const voiceHandlers = buildVoiceNoteHandlers({
+    holdForReview: review.hold,
     getComposerText: () => message,
     getPendingAttachments: () => attachmentsRef.current,
     isAudioMode,
@@ -227,6 +232,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   });
 
   const thinkingEnabled = appSettings.thinkingEnabled;
+  const commands = useComposerCommands(message, conversationId);
 
   const handleThinkingToggle = () => {
     triggerHaptic('impactLight');
@@ -268,9 +274,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     logger.log(`[COMPOSER-SM] handleSend canSend=${canSend} disabled=${disabled} hasText=${message.trim().length > 0} attachments=${attachments.length} imageMode=${imageMode}`);
     if (!canSend) return;
     triggerHaptic('impactMedium');
+    const command = attachments.length || longPaste.held.length ? null : commands.run(message);
+    if (command && command.send === undefined) {
+      setMessage(command.draft ?? '');
+      useChatDrafts.getState().setDraft(draftKey, command.draft ?? '');
+      return;
+    }
     const prepared: PreparedSend = {
       rawText: message,
-      text: longPaste.compose(message),
+      text: command?.send ?? longPaste.compose(message),
       attachments: attachments.length > 0 ? attachments : undefined,
       imageMode,
     };
@@ -293,6 +305,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       setImageMode('auto');
       onImageModeChange?.('auto');
     }
+  };
+
+  /** A suggested next message goes out as if it had been typed, with the same chance to undo it. */
+  const sendReady = (text: string) => {
+    if (disabled) return;
+    triggerHaptic('impactLight');
+    const prepared: PreparedSend = { rawText: text, text, imageMode };
+    if (normalizeSendUndoWindow(sendUndoWindowMs) > 0) { setPendingSend(prepared); sendUndoRef.current?.schedule(prepared, sendUndoWindowMs); } else onSend(text, undefined, imageMode);
   };
 
   const handleImageModeToggle = () => {
@@ -367,7 +387,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     return (
       <AudioInput
         styles={styles}
-        disabled={disabled}
+        {...review.callProps(disabled, voiceHandlers.sendVoiceNote)}
         onSend={onSend}
         isGenerating={isGenerating}
         imageMode={imageMode}
@@ -457,7 +477,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         onRemoveQueued={onRemoveQueued}
         onEditQueued={handleEditQueued}
       />
-      <SkillSuggestions message={message} onPick={setMessage} conversationId={conversationId} />
+      <SkillSuggestions message={message} onPick={setMessage} conversationId={conversationId} note={commands.note} onDismiss={commands.dismiss} />
+      <ReplyChips conversationId={conversationId} message={message} busy={[isGenerating, disabled, queueCount, pendingSend, attachments.length].some(Boolean)} onPick={sendReady} />
       <ImproveComposer
         improve={improve}
         message={message}
@@ -487,7 +508,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 editable={!disabled}
                 blurOnSubmit={false}
                 returnKeyType="default"
-                onKeyPress={composerKeyHandler(() => canSend && handleSend())}
+                onKeyPress={composerKeyHandler(() => canSend && handleSend(), () => { const last = commands.recall(message); if (last) setMessage(last); }, () => completeSlash(message, conversationId, setMessage))}
               />
               {/* Inside the pill, so showing or hiding this never moves the Send button. */}
               {improve.showInline && <InlineImproveButton onPress={() => improve.openImprove()} />}

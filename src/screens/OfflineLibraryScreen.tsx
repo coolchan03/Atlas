@@ -16,14 +16,14 @@ import {
 } from '../atlasTools/offlineLibrary';
 import { EmptyState } from '../components/EmptyState';
 import { ON_COLOR } from '../design/hues';
-import { FONT_SIZE, SPACING } from '../constants';
+import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
 
 const COLOR_FFF = ON_COLOR;
 const uiStyles = StyleSheet.create({
   flexOne: { flex: 1 },
   headerRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1 },
   backButton: { marginRight: SPACING.md },
-  headerTitle: { fontSize: FONT_SIZE.title, fontWeight: '400', flex: 1 },
+  headerTitle: { ...TYPOGRAPHY.h2, flex: 1 },
   articleContent: { padding: 18, paddingBottom: 100 },
   articleTitle: { fontSize: FONT_SIZE.subtitle, lineHeight: 24 },
   listContent: { padding: SPACING.lg, paddingBottom: 120 },
@@ -185,7 +185,7 @@ export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedde
                   {f.articles.toLocaleString()} articles · {gb(f.bytes)}{f.language ? ` · ${f.language}` : ''}{f.fulltext ? '' : ' · title search only'}
                 </Text>
               </View>
-              <Switch value={f.enabled} onValueChange={() => toggle(f.uri)} />
+              <Switch accessibilityLabel={`Use ${f.title}`} value={f.enabled} onValueChange={() => toggle(f.uri)} />
               <TouchableOpacity onPress={() => askRemove(f)} disabled={busyUri === f.uri} style={uiStyles.chevron} accessibilityRole="button" accessibilityLabel={`Remove ${f.title}`} testID={`offline-remove-${f.title}`}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
             </View>
           ))}

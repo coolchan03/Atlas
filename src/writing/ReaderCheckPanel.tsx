@@ -40,7 +40,7 @@ export function ReaderCheckPanel({ text }: { text: string }) {
   const field = (f: { label: string; value: string; onChange: (v: string) => void; testID: string }) => (
     <View style={styles.field}>
       <Text style={[styles.note, { color: colors.textSecondary }]}>{f.label}</Text>
-      <TextInput
+      <TextInput accessibilityLabel={f.label}
         style={[styles.input, { color: colors.text, borderColor: colors.border }]}
         value={f.value}
         onChangeText={f.onChange}

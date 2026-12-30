@@ -13,7 +13,7 @@ import { SlidePreview } from '../components/SlidePreview';
 import { templateFonts } from '../services/presentationPreview';
 import { exportPresentation, sharePresentation, type ExportedPresentation, type PresentationFormat } from '../services/presentationExport';
 import { whatToTry } from '../utils/whatToTry';
-import { FONT_SIZE } from '../constants';
+import { FONT_SIZE, TYPOGRAPHY } from '../constants';
 
 const DRAFT_KEY = 'atlas-presentation-draft-v1';
 type Layout = PresentationSlide['layout'];
@@ -224,7 +224,7 @@ const staticStyles = StyleSheet.create({
   h5: { flex: 1 },
   h6: { padding: 16, flexDirection: 'row', alignItems: 'center', gap: 13, borderBottomWidth: 1 },
   h7: { flex: 1 },
-  h8: { fontSize: FONT_SIZE.heading, fontWeight: '400' },
+  h8: { ...TYPOGRAPHY.h2 },
   h9: { fontSize: FONT_SIZE.small },
   h10: { width: 124, padding: 10, borderRadius: 11, gap: 7 },
   h11: { padding: 9, justifyContent: 'center' },

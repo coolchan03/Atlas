@@ -100,16 +100,46 @@ export function saveRecord(list: BusinessRecord[], draft: RecordDraft, now = Dat
 export const isOpen = (r: BusinessRecord): boolean => !kindDef(r.kind).closed.includes(r.status);
 
 /** Marks records finished. A repeating admin task also gets its next occurrence. */
+/** Closing these means dropping, cancelling or setting aside, not finishing, so no "done" button sets it. */
+const NOT_FINISHABLE = new Set<RecordKind>(['decision', 'vendor', 'competitor', 'idea']);
+/** The status "done" sets for this kind, or undefined where there is no such thing as done. */
+export const finishedStatus = (kind: RecordKind): string | undefined => (NOT_FINISHABLE.has(kind) ? undefined : kindDef(kind).closed[0]);
+
 export function completeRecords(list: BusinessRecord[], ids: ReadonlySet<string>, now = Date.now()): BusinessRecord[] {
   const next: BusinessRecord[] = [];
   const done = list.map((r) => {
-    const last = kindDef(r.kind).closed[0];
+    const last = finishedStatus(r.kind);
     if (!ids.has(r.id) || !last || !isOpen(r)) return r;
     const months = r.kind === 'admin' ? MONTHS[(r.fields.every ?? '').toLowerCase()] : 0;
     if (months && r.due) next.push({ ...r, id: `${r.id}-n${r.due}`, due: addMonths(r.due, months), createdAt: now, updatedAt: now });
     return { ...r, status: last, updatedAt: now };
   });
   return [...next.filter((n) => !done.some((r) => r.id === n.id)), ...done];
+}
+
+/** The list just before and just after one change. */
+export interface RecordChange { before: BusinessRecord[]; after: BusinessRecord[] }
+
+/** Takes back one change: what it altered or removed comes back, what it made goes, and anything added since stays. */
+export function putBack(current: BusinessRecord[], change: RecordChange, now = Date.now()): BusinessRecord[] {
+  const { before, after } = change;
+  const made = new Map(after.map((r) => [r.id, r]));
+  const had = new Set(before.map((r) => r.id));
+  // Stamped now, so a merge with another device keeps the put-back version.
+  const changed = new Map(before.filter((r) => made.get(r.id) !== r).map((r) => [r.id, { ...r, updatedAt: now }]));
+  const kept = current.filter((r) => had.has(r.id) || !made.has(r.id)).map((r) => changed.get(r.id) ?? r);
+  const here = new Set(current.map((r) => r.id));
+  return [...[...changed.values()].filter((r) => !here.has(r.id)), ...kept];
+}
+
+/** Moves open records a week on: from their date, or from today when the date has passed or there is none. */
+export function postponeRecords(list: BusinessRecord[], ids: ReadonlySet<string>, today: string): BusinessRecord[] {
+  const now = Date.now();
+  return list.map((r) => {
+    if (!ids.has(r.id) || !isOpen(r)) return r;
+    const from = r.due && r.due > today ? r.due : today;
+    return { ...r, due: new Date(Date.parse(`${from}T00:00:00Z`) + 7 * DAY).toISOString().slice(0, 10), updatedAt: now };
+  });
 }
 
 export const dueRecords = (list: BusinessRecord[], today: string, days = 7): BusinessRecord[] => {
@@ -156,6 +186,29 @@ export function expenseTotals(list: BusinessRecord[]): { total: number; byCatego
     total = Math.round((total + n) * 100) / 100;
   }
   return { total, byCategory: [...by].sort((a, b) => b[1] - a[1]), unreadable };
+}
+
+export const isOverdue = (r: BusinessRecord, today: string): boolean => isOpen(r) && !!r.due && r.due < today;
+
+export type RecordSort = 'due' | 'name' | 'changed';
+export const RECORD_SORTS: Array<{ id: RecordSort; label: string }> = [{ id: 'due', label: 'By date' }, { id: 'name', label: 'By name' }, { id: 'changed', label: 'Last changed' }];
+/** Open records first, then in the order asked for. */
+export function sortRecords(list: BusinessRecord[], sort: RecordSort): BusinessRecord[] {
+  const by: Record<RecordSort, (a: BusinessRecord, b: BusinessRecord) => number> = {
+    due: (a, b) => (a.due || '9999').localeCompare(b.due || '9999'),
+    name: (a, b) => a.title.localeCompare(b.title),
+    changed: (a, b) => b.updatedAt - a.updatedAt,
+  };
+  return [...list].sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || by[sort](a, b));
+}
+
+export type Period = 'all' | 'month' | 'last' | 'year';
+export const PERIODS: Array<{ id: Period; label: string }> = [{ id: 'all', label: 'All dates' }, { id: 'month', label: 'This month' }, { id: 'last', label: 'Last month' }, { id: 'year', label: 'This year' }];
+/** The records dated in a period. Undated ones only show under All dates. */
+export function inPeriod(list: BusinessRecord[], period: Period, today: string): BusinessRecord[] {
+  if (period === 'all') return list;
+  const prefix = period === 'year' ? today.slice(0, 4) : (period === 'month' ? today : addMonths(today, -1)).slice(0, 7);
+  return list.filter((r) => r.due.startsWith(prefix));
 }
 
 /** One line per open record, for the assistant. */

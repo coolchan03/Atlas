@@ -77,7 +77,7 @@ export const CanvasAdvanced: React.FC<Props> = ({ selected, version, bump, actio
           {PERMISSIONS.map((p) => (
             <View key={p.id} style={styles.switchRow}>
               <Text style={[styles.text, { color: colors.text }]}>{p.label}</Text>
-              <Switch value={granted.includes(p.id)} onValueChange={(on) => setGranted(p.id, on)} testID={`canvas-allow-${p.id}`} />
+              <Switch accessibilityLabel={p.label} value={granted.includes(p.id)} onValueChange={(on) => setGranted(p.id, on)} testID={`canvas-allow-${p.id}`} />
             </View>
           ))}
           <Text style={muted}>The song playing and your notifications need Android's notification access for Atlantis. The Wi-Fi name also needs location.</Text>
@@ -94,7 +94,7 @@ export const CanvasAdvanced: React.FC<Props> = ({ selected, version, bump, actio
             <Button title="Edit as JSON" variant="outline" onPress={() => setJson(JSON.stringify(design, null, 2))} testID="canvas-json-open" />
           ) : (
             <>
-              <TextInput value={json} onChangeText={setJson} multiline autoCapitalize="none" autoCorrect={false}
+              <TextInput accessibilityLabel="Widget design as JSON" value={json} onChangeText={setJson} multiline autoCapitalize="none" autoCorrect={false}
                 style={[styles.json, { color: colors.text, borderColor: colors.border }]} testID="canvas-json" />
               <View style={styles.row}>
                 <Button title="Save" onPress={applyJson} testID="canvas-json-save" />

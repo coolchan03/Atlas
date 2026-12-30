@@ -27,7 +27,7 @@ import { listVolumes, sdCard, removableSdSelection, useStoragePrefs, chooseSd, f
 import type { DownloadedModel, ONNXImageModel } from '../types';
 import { useSpeedStats } from '../atlasTools/speed';
 import { scrim } from '../design/hues';
-import { FONT_SIZE, SPACING } from '../constants';
+import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
 import { ModelSourcePanel } from '../components/models/ModelSourcePanel';
 import { dependencySource } from '../models/browserDownload';
 import type { PickedFile } from '../models/useBrowserImport';
@@ -320,17 +320,17 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                       </TouchableOpacity>
                       {file.kind === 'lora' && (
                         <>
-                          <TouchableOpacity accessibilityLabel="Remove" style={btn(colors.border)} disabled={!!busy}
+                          <TouchableOpacity accessibilityLabel={`Lower the strength of ${file.name}`} style={btn(colors.border)} disabled={!!busy}
                             onPress={() => changeImageSupport(m, file, { strength: Math.max(0, file.strength - 0.15) })}>
                             <Icon name="minus" size={15} color={colors.text} />
                           </TouchableOpacity>
-                          <TouchableOpacity accessibilityLabel="Add" style={btn(colors.border)} disabled={!!busy}
+                          <TouchableOpacity accessibilityLabel={`Raise the strength of ${file.name}`} style={btn(colors.border)} disabled={!!busy}
                             onPress={() => changeImageSupport(m, file, { strength: Math.min(2, file.strength + 0.15) })}>
                             <Icon name="plus" size={15} color={colors.text} />
                           </TouchableOpacity>
                         </>
                       )}
-                      <TouchableOpacity style={btn(colors.error)} disabled={!!busy}
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remove ${file.name}`} style={btn(colors.error)} disabled={!!busy}
                         onPress={() => confirm('Remove support file?', `${file.name  } will be detached and deleted from Atlantis.`, 'Remove',
                           () => { void changeImageSupport(m, file, { delete: true }); })}>
                         <Icon name="trash-2" size={14} color={colors.error} />
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
   flexOne: { flex: 1 },
   headerRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
   backButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  titleText: { fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: 8, flex: 1 },
+  titleText: { ...TYPOGRAPHY.h2, marginLeft: 8, flex: 1 },
   sectionHeading: { fontWeight: '400', fontSize: FONT_SIZE.subtitle },
   storageNote: { marginTop: SPACING.xs },
   sdRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginTop: 10 },

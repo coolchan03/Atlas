@@ -47,6 +47,18 @@ const archivedToggleLabel = (showArchived: boolean, count: number): string => {
   return count ? `Archived projects (${count})` : 'Archived projects';
 };
 
+/** Pinned first, then by name or by the latest change. */
+const projectOrder = (byName: boolean) => (a: Project, b: Project) =>
+  Number(!!b.isPinned) - Number(!!a.isPinned) || (byName ? a.name.localeCompare(b.name) : b.updatedAt.localeCompare(a.updatedAt));
+
+function SortToggle({ byName, onPress, style, color }: { byName: boolean; onPress: () => void; style: object; color: string }) {
+  return (
+    <TouchableOpacity onPress={onPress} accessibilityRole="button" accessibilityLabel={byName ? 'Sorted by name. Sort by latest' : 'Sorted by latest. Sort by name'} testID="projects-sort" style={style}>
+      <Icon name={byName ? 'type' : 'clock'} size={16} color={color} />
+    </TouchableOpacity>
+  );
+}
+
 export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after New (the phone's More actions). */ headerAccessory?: React.ReactNode }> = ({ embedded = false, headerAccessory }) => {
   const navigation = useNavigation<NavigationProp>();
   const focusTrigger = useFocusTrigger();
@@ -73,11 +85,12 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
   // Search looks inside every folder at any depth, even folders that are closed (audit E05).
   const [query, setQuery] = useState('');
   const searching = query.trim().length > 0;
+  const [byName, setByName] = useState(false);
   const hits = searching ? searchProjects(visibleProjects, query) : [];
   const searchPaths = new Map<string, string>(hits.map((hit): [string, string] => [hit.project.id, hit.path.join(' / ')]));
   const rows: Row<Project>[] = searching
     ? hits.map((hit) => ({ project: hit.project, depth: 0, folder: false, open: false }))
-    : listRows(visibleProjects, openFolders, (a, b) => Number(!!b.isPinned) - Number(!!a.isPinned) || b.updatedAt.localeCompare(a.updatedAt));
+    : listRows(visibleProjects, openFolders, projectOrder(byName));
 
   // Get chat count for a project
   const getChatCount = (projectId: string) => {
@@ -190,6 +203,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
               <Icon name="x" size={16} color={colors.textMuted} />
             </TouchableOpacity>
           )}
+          <SortToggle byName={byName} onPress={() => setByName(!byName)} style={styles.searchClear} color={colors.textMuted} />
         </View>
       )}
 
@@ -207,7 +221,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
               data={rows}
               renderItem={renderProject}
               keyExtractor={(row) => row.project.id}
-              extraData={[openFolders, selectedId, searching, query]}
+              extraData={[openFolders, selectedId, searching, query, byName]}
               contentContainerStyle={styles.list}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"

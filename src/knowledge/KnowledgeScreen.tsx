@@ -181,7 +181,7 @@ export const KnowledgeScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
             <TextInput value={query} onChangeText={setQuery} placeholder="Search what has been learned" placeholderTextColor={colors.textMuted} testID="knowledge-search"
               style={[uiStyles.input, { borderColor: colors.border, color: colors.text, padding: SPACING.sm, marginBottom: SPACING.sm }]} />
             <View style={[uiStyles.rowCenter, { gap: SPACING.sm, marginBottom: SPACING.sm }]}>
-              <Switch value={conflictsOnly} onValueChange={setConflictsOnly} /><Text style={s.meta}>Only findings that conflict</Text>
+              <Switch accessibilityLabel="Only findings that conflict" value={conflictsOnly} onValueChange={setConflictsOnly} /><Text style={s.meta}>Only findings that conflict</Text>
             </View>
             {findings.map((f) => (
               <View key={f.recordId} style={s.card} testID={`finding-${f.recordId}`}>
@@ -204,7 +204,7 @@ export const KnowledgeScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         {tab === 'transfer' && (
           <View>
             <View style={[uiStyles.rowCenter, { gap: SPACING.sm, marginBottom: SPACING.sm }]}>
-              <Switch value={includePdfs} onValueChange={setIncludePdfs} /><Text style={s.meta}>Include the original PDFs (larger, and may contain private material)</Text>
+              <Switch accessibilityLabel="Include the original PDFs" value={includePdfs} onValueChange={setIncludePdfs} /><Text style={s.meta}>Include the original PDFs (larger, and may contain private material)</Text>
             </View>
             <Text style={s.meta}>Nothing leaves this phone until you pick where to save the file.</Text>
             <View style={{ gap: SPACING.sm, marginVertical: SPACING.sm }}>

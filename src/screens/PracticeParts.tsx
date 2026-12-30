@@ -39,14 +39,33 @@ export const ExamRunner: React.FC<{ exam: Exam; questions: Exercise[]; answers: 
     const t = setInterval(() => { const l = secondsLeft(exam, Date.now()); setLeft(l); if (l <= 0) { clearInterval(t); onFinish(); } }, 1000);
     return () => clearInterval(t);
   }, [exam, onFinish]);
+  const [flagged, setFlagged] = useState<Set<string>>(new Set());
+  const [listing, setListing] = useState(false);
   const q = questions[index];
   if (!q) return null;
   const last = index === questions.length - 1;
+  const isBlank = (id: string) => { const v = answers[id]; return v === undefined || v === '' || (Array.isArray(v) && v.length === 0); };
+  const blank = questions.filter((x) => isBlank(x.id)).length;
+  const flag = () => setFlagged((f) => { const next = new Set(f); if (!next.delete(q.id)) next.add(q.id); return next; });
   return (
     <View>
-      <Text testID="exam-clock" style={[st.small12, { color: left < 60 ? colors.error : colors.textMuted }]}>Question {index + 1} of {questions.length} - {clock(left)} left</Text>
+      <Text testID="exam-clock" style={[st.small12, { color: left < 60 ? colors.error : colors.textMuted }]}>Question {index + 1} of {questions.length}, {questions.length - blank} answered - {clock(left)} left</Text>
       <Text testID="exam-prompt" style={[st.prompt, { color: colors.text }]}>{q.kind === 'testlet' ? 'Answer all parts' : q.prompt}</Text>
       <Answer ex={q} value={answers[q.id]} onChange={(v) => onAnswer(q.id, v)} colors={colors} />
+      <View style={st.wrap}>
+        <TouchableOpacity onPress={flag} accessibilityRole="checkbox" accessibilityState={{ checked: flagged.has(q.id) }} testID="exam-flag"><Text style={[st.top10, { color: colors.primary }]}>{flagged.has(q.id) ? 'Flagged to come back to' : 'Flag to come back to'}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setListing((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: listing }} testID="exam-list"><Text style={[st.gap, st.top10, { color: colors.primary }]}>{listing ? 'Hide question list' : 'All questions'}</Text></TouchableOpacity>
+      </View>
+      {listing ? (
+        <View style={st.wrap}>
+          {questions.map((x, i) => (
+            <TouchableOpacity key={x.id} onPress={() => leave(i)} accessibilityRole="button" accessibilityLabel={`Question ${i + 1}, ${isBlank(x.id) ? 'blank' : 'answered'}${flagged.has(x.id) ? ', flagged' : ''}`} style={[st.pill, { borderColor: i === index ? colors.primary : colors.border }]} testID={`exam-jump-${i + 1}`}>
+              <Text style={[st.small13, { color: isBlank(x.id) ? colors.textMuted : colors.text }]}>{`${i + 1}${flagged.has(x.id) ? ' flagged' : ''}`}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
+      {last && (blank > 0 || flagged.size > 0) ? <Text testID="exam-unfinished" style={[st.top10, { color: colors.error }]}>{`${blank} blank, ${flagged.size} flagged. Check the question list before you finish.`}</Text> : null}
       <View style={st.wrap}>
         {index > 0 && <Button title="Back" variant="ghost" onPress={() => leave(index - 1)} testID="exam-back" style={st.top14} />}
         <Button title={last ? 'Finish exam' : 'Next'} onPress={last ? () => { leave(); onFinish(); } : () => leave(index + 1)} testID={last ? 'exam-finish' : 'exam-next'} style={st.top14} />
@@ -137,7 +156,7 @@ export const PracticeHome: React.FC<HomeProps> = (p) => (
     </Fold>
     {!!p.note && <Text testID="practice-note" style={[st.top10, { color: p.colors.textSecondary }]}>{p.note}</Text>}
     <View style={[st.wrap, st.top14]}>
-      <Switch value={p.goalOn} onValueChange={p.setGoalOn} testID="goal-switch" />
+      <Switch accessibilityLabel="Daily goal and streak" value={p.goalOn} onValueChange={p.setGoalOn} testID="goal-switch" />
       <Text style={[st.gap, { color: p.colors.textSecondary }]}>Daily goal and streak ({p.perDay} questions a day)</Text>
     </View>
     {p.scores.length > 0 && (

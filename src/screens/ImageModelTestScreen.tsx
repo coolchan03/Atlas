@@ -19,7 +19,7 @@ import { isOverridableMemoryError } from '../utils/modelLoadErrors';
 import { getMissingImageSupportGuides, isRunnableNativeModel, imageFamilyDisplay } from '../utils/nativeImageCompatibility';
 import { HUE, ON_COLOR } from '../design/hues';
 import { ErrorState } from '../components/ErrorState';
-import { SPACING, FONT_SIZE } from '../constants';
+import { SPACING, FONT_SIZE, TYPOGRAPHY } from '../constants';
 
 const COLOR_FFF = ON_COLOR;
 const COLOR_B78A26 = HUE.brass;
@@ -27,7 +27,7 @@ const uiStyles = StyleSheet.create({
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
   backButton: { padding: 6, minWidth: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
-  headerTitle: { fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: SPACING.sm },
+  headerTitle: { ...TYPOGRAPHY.h2, marginLeft: SPACING.sm },
   content: { padding: SPACING.md, paddingBottom: 56, maxWidth: 850, width: '100%', alignSelf: 'center' },
   modelName: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   testNote: { marginTop: 6 },
@@ -340,11 +340,11 @@ export const ImageModelTestScreen: React.FC = () => {
             {model.backend === 'sdcpp' && <>
               <View style={uiStyles.switchRow}>
                 <Text style={[{ color: colors.text }, uiStyles.fill]}>Include style LoRAs</Text>
-                <Switch disabled={running} value={includeLoRA} onValueChange={setIncludeLoRA} />
+                <Switch accessibilityLabel="Include style LoRAs" disabled={running} value={includeLoRA} onValueChange={setIncludeLoRA} />
               </View>
               <View style={uiStyles.switchRowTight}>
                 <Text style={[{ color: colors.text }, uiStyles.fill]}>Include ESRGAN upscaler</Text>
-                <Switch disabled={running} value={includeUpscaler} onValueChange={setIncludeUpscaler} />
+                <Switch accessibilityLabel="Include ESRGAN upscaler" disabled={running} value={includeUpscaler} onValueChange={setIncludeUpscaler} />
               </View>
               <Text style={[{ color: colors.textMuted }, uiStyles.smallText]}>Both off by default. RealESRGAN_x4plus.pth is a 4x upscaler, not a style LoRA.</Text>
               <TouchableOpacity disabled={running || probingGpu} onPress={checkGpu} accessibilityRole="button" accessibilityState={{ disabled: running || probingGpu }}

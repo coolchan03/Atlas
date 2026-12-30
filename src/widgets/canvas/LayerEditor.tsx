@@ -61,13 +61,13 @@ export const LayerEditor: React.FC<Props> = ({ layer, path, count, selected, act
   const set = (key: string, typed: string): void => { const p = patchFor(layer, key, typed); if (p) onChange(p); };
   return (
     <View style={[styles.box, { borderColor: selected ? colors.primary : colors.border }]} testID={`canvas-layer-${at}`}>
-      <TextInput value={layer.name} onChangeText={(t) => onChange({ name: t })} style={[field, styles.name]} testID={`canvas-layer-name-${at}`} />
+      <TextInput accessibilityLabel="Layer name" value={layer.name} onChangeText={(t) => onChange({ name: t })} style={[field, styles.name]} testID={`canvas-layer-name-${at}`} />
       <Text style={muted}>{layer.kind}{layer.hidden ? ', hidden' : ''}{layer.visible ? ', shows by a rule' : ''}{layer.f ? ', has formulas' : ''}</Text>
       <View style={styles.grid}>
         {NUMBERS.map((n) => (
           <View key={n.key} style={styles.cell}>
             <Text style={muted}>{n.label}</Text>
-            <TextInput defaultValue={String(layer[n.key])} keyboardType="numeric" onChangeText={(t) => set(n.key, t)} style={field} testID={`canvas-layer-${n.key}-${at}`} />
+            <TextInput accessibilityLabel={n.label} defaultValue={String(layer[n.key])} keyboardType="numeric" onChangeText={(t) => set(n.key, t)} style={field} testID={`canvas-layer-${n.key}-${at}`} />
           </View>
         ))}
       </View>
@@ -75,7 +75,7 @@ export const LayerEditor: React.FC<Props> = ({ layer, path, count, selected, act
         <View key={f.key}>
           <Text style={muted}>{f.label}</Text>
           {f.options ? <Choice f={f} onPick={(v) => onChange({ [f.key]: v })} testID={`canvas-layer-${f.key}-${at}`} /> : (
-            <TextInput defaultValue={f.value} multiline={f.multiline} autoCapitalize="none" autoCorrect={false} onChangeText={(t) => set(f.key, t)} style={field} testID={`canvas-layer-${f.key}-${at}`} />
+            <TextInput accessibilityLabel={f.label} defaultValue={f.value} multiline={f.multiline} autoCapitalize="none" autoCorrect={false} onChangeText={(t) => set(f.key, t)} style={field} testID={`canvas-layer-${f.key}-${at}`} />
           )}
         </View>
       ))}
@@ -86,7 +86,7 @@ export const LayerEditor: React.FC<Props> = ({ layer, path, count, selected, act
       {open && (
         <>
           <Text style={muted}>Formulas for any property, one per line, like color: $if(bi(level) {'<'} 20, #EF4444, #34D399)$</Text>
-          <TextInput defaultValue={formulasText(layer.f)} multiline autoCapitalize="none" autoCorrect={false} onChangeText={(t) => onChange({ f: parseFormulas(t) })}
+          <TextInput accessibilityLabel="Formulas, one per line" defaultValue={formulasText(layer.f)} multiline autoCapitalize="none" autoCorrect={false} onChangeText={(t) => onChange({ f: parseFormulas(t) })}
             style={[field, styles.code]} testID={`canvas-layer-f-${at}`} />
           <Text style={muted}>Blend with what is under it</Text>
           <Choice f={{ key: 'blend', label: '', value: layer.blend, options: BLENDS }} onPick={(v) => onChange({ blend: v })} testID={`canvas-layer-blend-${at}`} />

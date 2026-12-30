@@ -193,7 +193,7 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
               <TouchableOpacity accessibilityLabel={`Export ${doc.name}`} testID={`project-doc-export-${doc.id}`} style={styles.kbDocDelete} onPress={() => { void handleExportDocument(doc); }}>
                 <Icon name="download" size={14} color={colors.textSecondary} />
               </TouchableOpacity>
-              <Switch value={doc.enabled === 1} onValueChange={(val) => handleToggleDocument(doc.id, val)}
+              <Switch accessibilityLabel={`Use ${doc.name}`} value={doc.enabled === 1} onValueChange={(val) => handleToggleDocument(doc.id, val)}
                 trackColor={{ false: colors.border, true: colors.primary }} />
               <TouchableOpacity accessibilityLabel="Delete" style={styles.kbDocDelete} onPress={() => handleDeleteDocument(doc)}>
                 <Icon name="trash-2" size={14} color={colors.error} />

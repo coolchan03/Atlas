@@ -3,7 +3,7 @@ import { CONNECTION_ENTRIES, type ConnectionEntry } from '../../../src/hubs/conn
 import type { McpServer } from '../../../src/stores/mcpStore';
 
 const entry = (over: Partial<ConnectionEntry> & { id: string }): ConnectionEntry => ({
-  title: over.id, description: 'Test entry', category: 'free', screen: 'TestScreen', icon: 'plug', costNote: 'No cost', testNote: 'Press test', ...over,
+  title: over.id, description: 'Test entry', category: 'free', screen: 'McpServers', icon: 'plug', costNote: 'No cost', testNote: 'Press test', ...over,
 });
 
 const server = (over: Partial<McpServer> = {}): McpServer => ({
@@ -14,22 +14,22 @@ describe('Connections manager', () => {
   it('puts each catalog item in exactly one of Installed, Available or Needs setup', () => {
     const entries = [
       entry({ id: 'local-ai-servers', screen: 'RemoteServers' }),
-      entry({ id: 'free-weather', screen: 'ApiConnectors', category: 'free' }),
+      entry({ id: 'free-weather', screen: 'RemoteServers', category: 'free' }),
       entry({ id: 'mcp-oauth', screen: 'McpServers', category: 'oauth' }),
       entry({ id: 'local-api', screen: 'LocalApi', category: 'local' }),
-      entry({ id: 'needs-key', screen: 'ApiConnectors', category: 'key-required' }),
+      entry({ id: 'needs-key', screen: 'RemoteServers', category: 'key-required' }),
     ];
     const manager = buildConnectionsManager({ entries, platform: 'android', credentialsReady: { 'needs-key': false } });
     const all = [...manager.sections.installed, ...manager.sections.available, ...manager.sections['needs-setup']];
-    expect(all.length).toBe(entries.length);
-    expect(new Set(all.map((i) => i.id)).size).toBe(entries.length);
+    expect(all.length).toBe(entries.length - 1);
+    expect(new Set(all.map((i) => i.id)).size).toBe(entries.length - 1);
     for (const item of manager.sections['needs-setup']) expect(item.reason.length).toBeGreaterThan(0);
     for (const item of all) {
       expect(item.agents.length).toBeGreaterThan(0);
       expect(typeof item.dataLeavesDevice).toBe('boolean');
       expect(item.screen).toBeTruthy();
     }
-    expect(all.find((i) => i.id === 'local-api')?.dataLeavesDevice).toBe(false);
+    expect(all.find((i) => i.id === 'local-api')).toBeUndefined();
     expect(all.find((i) => i.id === 'free-weather')?.dataLeavesDevice).toBe(true);
     expect(all.find((i) => i.id === 'needs-key')?.status).toBe('needs-setup');
     expect(all.find((i) => i.id === 'mcp-oauth')?.status).toBe('available');
@@ -39,8 +39,10 @@ describe('Connections manager', () => {
     const entries = [entry({ id: 'local-api', screen: 'LocalApi', category: 'local' }), entry({ id: 'hooks', screen: 'Hooks', category: 'local' })];
     const android = buildConnectionsManager({ entries, platform: 'android', hooks: [{ id: 'h1', name: 'Guard', event: 'pre_tool_call', matcher: 'calculator', command: 'exit 0', enabled: true, timeoutMs: 1000, createdAt: 1 }] });
     expect(android.sections.installed.some((i) => i.id === 'local-api')).toBe(false);
-    expect(android.sections['needs-setup'].find((i) => i.id === 'local-api')?.reason).toMatch(/Windows/i);
-    expect(android.sections['needs-setup'].find((i) => i.id === 'hooks')?.reason).toMatch(/Windows app/);
+    // A version that cannot use a connection does not list it at all. Android has the local API screen, but not the server.
+    const listed = [...android.sections.installed, ...android.sections.available, ...android.sections['needs-setup']].map((i) => i.id);
+    expect(listed).not.toContain('local-api');
+    expect(listed).not.toContain('hooks');
     const windows = buildConnectionsManager({ entries, platform: 'windows', hooks: [{ id: 'h1', name: 'Guard', event: 'pre_tool_call', matcher: 'calculator', command: 'exit 0', enabled: true, timeoutMs: 1000, createdAt: 1 }] });
     expect(windows.sections.installed.some((i) => i.id === 'hooks')).toBe(true);
     expect(windows.sections.available.some((i) => i.id === 'local-api')).toBe(true);
@@ -74,7 +76,7 @@ describe('Connections manager', () => {
   });
 
   it('includes template, hook and catalog actions with definitions and filters by search words', () => {
-    const manager = buildConnectionsManager({ entries: [entry({ id: 'free-weather', screen: 'ApiConnectors' })], platform: 'windows' });
+    const manager = buildConnectionsManager({ entries: [entry({ id: 'free-weather', screen: 'RemoteServers' })], platform: 'windows' });
     expect(manager.actions.some((a) => a.source === 'template')).toBe(true);
     expect(manager.actions.some((a) => a.source === 'catalog' && a.id === 'catalog:free-weather')).toBe(true);
     const templateId = manager.actions.find((a) => a.source === 'template')!.id;

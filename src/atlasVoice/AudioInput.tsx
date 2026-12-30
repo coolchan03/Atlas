@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { HeardReview } from './HeardReview';
 import { ActivityIndicator, Modal, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -89,6 +90,8 @@ export function AtlasAudioInput(props: any) {
   const setMode = useUiModeStore((s) => s.setInterfaceMode);
   const earpiece = useAtlasVoiceStore((s) => s.earpiece);
   const setEarpiece = useAtlasVoiceStore((s) => s.setEarpiece);
+  const reviewFirst = useAtlasVoiceStore((s) => s.reviewFirst);
+  const setReviewFirst = useAtlasVoiceStore((s) => s.setReviewFirst);
   const [note, setNote] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   // Paused by the person's silence (not by tapping mute): the call stays quiet until they tap.
@@ -353,10 +356,13 @@ export function AtlasAudioInput(props: any) {
           )}
         </View>
 
+        {!!props.heard && <HeardReview key={props.heard} text={props.heard} onSend={props.onSendHeard} onDiscard={props.onDiscardHeard} />}
+
         <View style={styles.controls}>
           {roundButton({ icon: muted ? 'mic-off' : 'mic', label: muted ? 'Unmute' : 'Mute', active: muted, onPress: toggleMute, testID: 'voice-call-mute' })}
           {roundButton({ icon: earpiece ? 'phone' : 'volume-2', label: earpiece ? 'Earpiece' : 'Speaker', active: !earpiece, onPress: () => setEarpiece(!earpiece), testID: 'voice-call-speaker' })}
           {roundButton({ icon: 'repeat', label: 'Hands-free', active: handsFree, onPress: () => setHandsFree(!handsFree), testID: 'voice-call-handsfree' })}
+          {roundButton({ icon: 'eye', label: 'Check first', active: reviewFirst, onPress: () => setReviewFirst(!reviewFirst), testID: 'voice-call-review' })}
           {videoControl(camera,()=>setCamera(v=>!v),roundButton)}
         </View>
 

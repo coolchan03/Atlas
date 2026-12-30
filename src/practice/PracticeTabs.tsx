@@ -7,21 +7,59 @@ import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { useAboutMe } from '../stores/aboutMeStore';
-import { dayText, deadlinesSoon, dueWords, money, pipeline, toCents } from './clients';
+import { dayText, deadlinesSoon, dueWords, money, pipeline, toCents, toggleDeadline, type Client, type Deadline } from './clients';
+import { postponeDeadline } from './clientWork';
 import { SETUP_CHECKLIST, pricing } from './practiceKit';
 import { usePractice } from './practiceStore';
 import { draftOutreach } from './practiceWriting';
 
+const WINDOWS = [{ days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 60, label: '60 days' }, { days: 3660, label: 'All' }];
+
 export const DeadlinesTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const styles = useThemedStyles(createStyles);
   const clients = usePractice((s) => s.getWorkspace(projectId).clients);
-  const soon = deadlinesSoon(clients, Date.now(), 60);
+  const [days, setDays] = useState(60);
+  const [undo, setUndo] = useState<{ clientId: string; deadlineId: string; due?: number } | null>(null);
+  const [said, setSaid] = useState('');
+  const soon = deadlinesSoon(clients, Date.now(), days);
+  // Always the client as saved now, so two quick presses do not overwrite each other.
+  const change = (clientId: string, apply: (c: Client) => Client) => {
+    const now = usePractice.getState().getWorkspace(projectId).clients.find((c) => c.id === clientId);
+    if (now) usePractice.getState().put(apply(now), projectId);
+  };
+  // Ticking a repeating one adds its next date, so it has no Undo here; it can be unticked on the client.
+  const done = (clientId: string, d: Deadline) => {
+    change(clientId, (c) => toggleDeadline(c, d.id));
+    setUndo(d.repeat ? null : { clientId, deadlineId: d.id });
+    setSaid(d.repeat ? `${d.label} is done. Its next date is listed.` : `${d.label} is done.`);
+  };
+  const later = (clientId: string, d: Deadline) => {
+    change(clientId, (c) => postponeDeadline(c, d.id));
+    setUndo({ clientId, deadlineId: d.id, due: d.due });
+    setSaid(`${d.label} moved a week.`);
+  };
+  const takeBack = () => {
+    if (!undo) return;
+    const { clientId, deadlineId, due } = undo;
+    change(clientId, (c) => (due === undefined ? toggleDeadline(c, deadlineId) : { ...c, deadlines: c.deadlines.map((d) => (d.id === deadlineId ? { ...d, due, updatedAt: Date.now() } : d)).sort((a, b) => a.due - b.due) }));
+    setUndo(null);
+    setSaid('');
+  };
   return (
     <View style={styles.box} testID="practice-deadlines">
-      {soon.length === 0 ? <Text style={styles.meta}>Nothing due in the next 60 days. Add deadlines on each client.</Text> : null}
-      {soon.map(({ client, deadline, days }) => (
-        <Text key={deadline.id} style={days < 0 ? styles.late : styles.text} testID={`practice-due-${deadline.id}`}>{`${dayText(deadline.due)}  ${client.name}: ${deadline.label} (${dueWords(days)})`}</Text>
+      <View style={styles.actions}>
+        {WINDOWS.map((w) => <Button key={w.days} title={w.label} size="small" variant={days === w.days ? 'primary' : 'outline'} onPress={() => setDays(w.days)} testID={`deadlines-window-${w.days}`} />)}
+      </View>
+      {soon.length === 0 ? <Text style={styles.meta}>{days === 3660 ? 'No open deadlines.' : `Nothing due in the next ${days} days.`} Add deadlines on each client.</Text> : null}
+      {soon.map(({ client, deadline, days: left }) => (
+        <View key={deadline.id} style={styles.actions}>
+          <Text style={left < 0 ? styles.late : styles.text} testID={`practice-due-${deadline.id}`}>{`${dayText(deadline.due)}  ${client.name}: ${deadline.label} (${dueWords(left)})`}</Text>
+          <Button title="Done" size="small" variant="ghost" onPress={() => done(client.id, deadline)} testID={`deadlines-done-${deadline.id}`} />
+          {deadline.repeat ? null : <Button title="Next week" size="small" variant="ghost" onPress={() => later(client.id, deadline)} testID={`deadlines-later-${deadline.id}`} />}
+        </View>
       ))}
+      {said ? <Text style={styles.meta} testID="deadlines-said">{said}</Text> : null}
+      {undo ? <Button title="Undo the last change" size="small" variant="outline" onPress={takeBack} testID="deadlines-undo" /> : null}
     </View>
   );
 };
@@ -130,6 +168,7 @@ export const FindClientsTab: React.FC<{ projectId?: string }> = ({ projectId }) 
 
 const createStyles = (colors: ThemeColors) => ({
   box: { gap: SPACING.sm },
+  actions: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'center' as const, gap: SPACING.xs },
   item: { gap: SPACING.xs, paddingVertical: SPACING.xs },
   row: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, gap: SPACING.sm },
   label: { ...TYPOGRAPHY.label, color: colors.textMuted, marginTop: SPACING.sm },

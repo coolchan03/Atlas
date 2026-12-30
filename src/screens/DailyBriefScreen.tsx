@@ -309,12 +309,12 @@ export const DailyBriefScreen: React.FC = () => {
           {voices >= 2 && (
             <View style={styles.switchRow}>
               <Text style={styles.switchLabel}>An expert for each topic (the anchor hands over to them)</Text>
-              <Switch value={prefs.experts} onValueChange={(v) => prefs.set({ experts: v })} testID="brief-experts" />
+              <Switch accessibilityLabel="An expert for each topic (the anchor hands over to them)" value={prefs.experts} onValueChange={(v) => prefs.set({ experts: v })} testID="brief-experts" />
             </View>
           )}
           <View style={styles.switchRow}>
             <Text style={styles.switchLabel}>Short tunes at the start and end of the show</Text>
-            <Switch value={prefs.jingles !== false} onValueChange={(v) => prefs.set({ jingles: v })} testID="brief-jingles" />
+            <Switch accessibilityLabel="Short tunes at the start and end of the show" value={prefs.jingles !== false} onValueChange={(v) => prefs.set({ jingles: v })} testID="brief-jingles" />
           </View>
           {prefs.jingles !== false && (
             <>
@@ -338,7 +338,7 @@ export const DailyBriefScreen: React.FC = () => {
           </View>
           <View style={styles.switchRow}>
             <Text style={styles.switchLabel}>Fun facts (offline library or online Wikipedia)</Text>
-            <Switch value={prefs.funFacts} onValueChange={(v) => prefs.set({ funFacts: v })} />
+            <Switch accessibilityLabel="Fun facts (offline library or online Wikipedia)" value={prefs.funFacts} onValueChange={(v) => prefs.set({ funFacts: v })} />
           </View>
           {prefs.funFacts && prefs.interests.length > 0 && (
             <TouchableOpacity testID="brief-fact-preview" accessibilityLabel="Preview a fun fact" disabled={previewing} onPress={async () => {
@@ -352,7 +352,7 @@ export const DailyBriefScreen: React.FC = () => {
           )}
           <View style={styles.switchRow}>
             <Text style={styles.switchLabel}>Read each full article (more detail, slower)</Text>
-            <Switch value={prefs.deep} onValueChange={(v) => prefs.set({ deep: v })} />
+            <Switch accessibilityLabel="Read each full article" value={prefs.deep} onValueChange={(v) => prefs.set({ deep: v })} />
           </View>
         </Card>
 

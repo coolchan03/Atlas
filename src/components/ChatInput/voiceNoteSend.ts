@@ -63,6 +63,8 @@ export interface VoiceNoteHandlerDeps {
   clearAttachments: () => void;
   appendTranscript: (text: string) => void;
   onHaptic: () => void;
+  /** Set when the person wants to read the words before a voice call sends them. */
+  holdForReview?: (text: string, attachment?: MediaAttachment) => void;
 }
 
 /**
@@ -128,9 +130,11 @@ export function buildVoiceNoteHandlers(deps: VoiceNoteHandlerDeps) {
           try { require('../../atlasVoice/store').useAtlasVoiceStore.getState().markDone(); } catch (skippedError) { /* ignore */ logIgnored('voiceNoteSend.ts line 127')(skippedError); }
           return;
         }
-        sendVoiceNote(text, audio ? buildVoiceAttachment(audio) : undefined);
+        const attachment = audio ? buildVoiceAttachment(audio) : undefined;
+        if (deps.holdForReview) deps.holdForReview(text, attachment);
+        else sendVoiceNote(text, attachment);
       }
     : undefined;
 
-  return { onTranscript, onAudioAttachment, onAutoSend };
+  return { onTranscript, onAudioAttachment, onAutoSend, sendVoiceNote };
 }

@@ -37,6 +37,13 @@ export const TeamTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const styles = useThemedStyles(createStyles);
   const navigation = useNavigation<any>();
   const [note, setNote] = useState('');
+  const agents = useAgentStore((s) => s.agents);
+  const conversations = useChatStore((s) => s.conversations);
+  /** Messages already in this role's chat for this business. */
+  const said = (role: BusinessRole): number => {
+    const agent = agents.find((a) => a.name === roleAgentName(role));
+    return agent ? conversations.find((c) => c.agentId === agent.id && c.projectId === projectId)?.messages.length ?? 0 : 0;
+  };
   const open = (role: BusinessRole, starter?: string) => {
     const conversationId = roleChat(role, projectId);
     if (!conversationId) { setNote('Choose or download a model first, under Models.'); return; }
@@ -53,7 +60,7 @@ export const TeamTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
             <Text style={styles.meta}>{role.does}</Text>
             <View style={styles.row}>
               <TouchableOpacity onPress={() => open(role)} accessibilityRole="button" accessibilityLabel={`Chat with ${role.name}`} style={[styles.chip, styles.chipOn]} testID={`team-chat-${role.id}`}>
-                <Text style={styles.chipTextOn}>Chat</Text>
+                <Text style={styles.chipTextOn}>{said(role) ? `Continue (${said(role)})` : 'Chat'}</Text>
               </TouchableOpacity>
               {role.tasks.map(([label, ask]) => (
                 <TouchableOpacity key={label} onPress={() => open(role, ask)} accessibilityRole="button" style={styles.chip} testID={`team-task-${role.id}-${label}`}>

@@ -32,7 +32,7 @@ function MemoryEntry({ fact }: { fact: string }) {
   ]);
   return <View style={[styles.item, { borderTopColor: colors.border }]}>
     {editing ? <>
-      <TextInput value={draft} onChangeText={setDraft} multiline maxLength={600} style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="memory-edit-input" />
+      <TextInput accessibilityLabel="Edit this memory" value={draft} onChangeText={setDraft} multiline maxLength={600} style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="memory-edit-input" />
       <View style={styles.row}>
         <TouchableOpacity accessibilityRole="button" onPress={save} testID="memory-edit-save"><Text style={{ color: colors.primary }}>Save</Text></TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" onPress={() => setEditing(false)}><Text style={{ color: colors.textMuted }}>Cancel</Text></TouchableOpacity>
@@ -69,7 +69,7 @@ export function MemoryManager() {
     </View>
     <View style={styles.row}>
       <Text style={[styles.flex, styles.note, { color: colors.text }]}>Allow remembered facts in connected-model prompts</Text>
-      <Switch value={remote} onValueChange={allow => useAboutMe.getState().setAllowRemoteMemories(allow)} testID="memory-remote-use" />
+      <Switch accessibilityLabel="Allow remembered facts in connected-model prompts" value={remote} onValueChange={allow => useAboutMe.getState().setAllowRemoteMemories(allow)} testID="memory-remote-use" />
     </View>
     <Text style={[styles.note, { color: colors.textMuted }]}>About You boxes and standing instructions are separate. Connected models can receive those and the current conversation.</Text>
     {!!facts.length && <TextInput value={query} onChangeText={setQuery} placeholder="Find a saved fact" placeholderTextColor={colors.textMuted}

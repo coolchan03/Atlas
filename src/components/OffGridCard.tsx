@@ -35,11 +35,11 @@ export function OffGridCard() {
             Atlas agent on, no internet tools, low-battery mode on. Everything still works offline.
           </Text>
         </View>
-        <Switch value={on} onValueChange={setOffGrid} />
+        <Switch accessibilityLabel="Off-grid mode" value={on} onValueChange={setOffGrid} />
       </View>
       <View style={uiStyles.nightRow}>
         <Text style={[uiStyles.nightLabel, { color: on ? COLOR_E89A9A : colors.textSecondary }, uiStyles.nightText]}>Red night screens (protects night vision, saves battery)</Text>
-        <Switch value={night} onValueChange={setNight} />
+        <Switch accessibilityLabel="Red night screens (protects night vision, saves battery)" value={night} onValueChange={setNight} />
       </View>
     </View>
   );

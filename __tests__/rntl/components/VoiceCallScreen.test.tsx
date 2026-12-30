@@ -83,3 +83,17 @@ describe('call screen helpers', () => {
     expect(callStatus(base).status).toBe('Muted');
   });
 });
+
+it('with Check first on, holds what was heard: it does not listen until you send or discard it', () => {
+  useAtlasVoiceStore.setState({ reviewFirst: false } as any);
+  const p = props({ heard: 'book the for pm slot', disabled: true, onSendHeard: jest.fn(), onDiscardHeard: jest.fn() });
+  const screen = render(<AtlasAudioInput {...p} />);
+  act(() => { jest.advanceTimersByTime(2000); });
+  expect(p.onStartRecording).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByTestId('voice-call-review'));
+  expect(useAtlasVoiceStore.getState().reviewFirst).toBe(true);
+  fireEvent.changeText(screen.getByTestId('voice-heard-text'), 'book the 4 pm slot');
+  fireEvent.press(screen.getByTestId('voice-heard-send'));
+  expect(p.onSendHeard).toHaveBeenCalledWith('book the 4 pm slot');
+  useAtlasVoiceStore.setState({ reviewFirst: false } as any);
+});

@@ -172,7 +172,7 @@ export const ScheduleScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                   <Text style={[styles.name, { color: colors.text }]}>{t.name}</Text>
                   <Text style={[styles.meta, { color: colors.textSecondary }]}>{taskLabel(t)} · {describeTiming(t)}</Text>
                 </View>
-                <Switch value={t.enabled} onValueChange={(on) => update(t.id, { enabled: on })} testID={`task-switch-${t.id}`} />
+                <Switch accessibilityLabel={`Run ${t.name}`} value={t.enabled} onValueChange={(on) => update(t.id, { enabled: on })} testID={`task-switch-${t.id}`} />
               </View>
               <ScheduleConditionStatus task={t} />
               <ScheduleDependencyStatus task={t} tasks={tasks} />

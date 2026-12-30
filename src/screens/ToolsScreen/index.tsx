@@ -69,7 +69,7 @@ const SafeModeRow: React.FC<{ styles: any; colors: ThemeColors; on: boolean; onC
         {on ? 'On: no tools are sent to the model, and the tools are hidden until you turn safe mode off.' : 'Turn off every tool and background task for now.'}
       </Text>
     </View>
-    <Switch testID="safe-mode-switch" value={on} onValueChange={onChange}
+    <Switch accessibilityLabel="Safe mode" testID="safe-mode-switch" value={on} onValueChange={onChange}
       trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={on ? colors.primary : colors.textMuted} />
   </View>
 );
@@ -145,7 +145,7 @@ const IndividualToolList: React.FC<{
                 </View>
               )}
             </View>
-            <Switch
+            <Switch accessibilityLabel={`Use ${tool.name}`}
               testID={`tool-picker-switch-${tool.id}`}
               value={isEnabled}
               disabled={blocked}
@@ -192,7 +192,7 @@ const ChatApprovalSwitch: React.FC<{ chatId: string; tools: { id: string }[]; al
         <Text style={styles.toolName}>Allow sensitive tools in this chat</Text>
         <Text style={styles.toolDescription}>Tools that change things, reach outside the phone, or read sensitive information run only while this is on.</Text>
       </View>
-      <Switch testID="tool-approve-all" value={all} onValueChange={(v) => setAllApprovedForChat(chatId, ids, v)}
+      <Switch accessibilityLabel="Allow sensitive tools in this chat" testID="tool-approve-all" value={all} onValueChange={(v) => setAllApprovedForChat(chatId, ids, v)}
         trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={all ? colors.primary : colors.textMuted} />
     </View>
   );
@@ -209,7 +209,7 @@ const RunApprovalSwitch: React.FC<{ chatId: string }> = ({ chatId }) => {
         <Text style={styles.toolName}>Allow code runs in this chat</Text>
         <Text style={styles.toolDescription}>The Coder writes files, runs code, tests and commands without asking. Sending, GitHub changes and token MCP servers still ask. Turn this off to take the permission back.</Text>
       </View>
-      <Switch testID="tool-run-approval" value={granted} onValueChange={(on) => {
+      <Switch accessibilityLabel="Allow code runs in this chat" testID="tool-run-approval" value={granted} onValueChange={(on) => {
         const store = useToolApprovals.getState();
         if (on) store.grantRun(chatId); else store.revokeRun(chatId);
       }}
@@ -328,7 +328,7 @@ export const ToolsScreen: React.FC = () => {
                   <Text style={styles.toolDescription}>{g.id === 'calendar' && currentTarget() !== 'android' ? 'Add calendar events as a file to import (asks first)' : TOOL_GROUPS.find(group => group.id === g.id)?.hint ?? ''}</Text>
                   <KeyNotes requirements={g.blockedKeys} colors={colors} styles={styles} testID={`tool-group-key-${g.id}`} />
                 </View>
-                <Switch testID={`tool-group-switch-${g.id}`} value={on} disabled={g.readyTools.length === 0} onValueChange={(v) => toggleGroup(g.tools, v)}
+                <Switch accessibilityLabel={`Use the ${g.label} tools`} testID={`tool-group-switch-${g.id}`} value={on} disabled={g.readyTools.length === 0} onValueChange={(v) => toggleGroup(g.tools, v)}
                   trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={on ? colors.primary : colors.textMuted} />
               </View>
             );
@@ -338,7 +338,7 @@ export const ToolsScreen: React.FC = () => {
               <Text style={styles.toolName}>Everything above</Text>
               <KeyNotes requirements={blockedGroupKeys} colors={colors} styles={styles} testID="tool-all-key" />
             </View>
-            <Switch testID="tool-group-all-switch" value={readyGroupTools.length > 0 && groupIsOn(readyGroupTools, enabledTools)} disabled={readyGroupTools.length === 0} onValueChange={(v) => toggleGroup(allGroupTools, v)}
+            <Switch accessibilityLabel="Everything above" testID="tool-group-all-switch" value={readyGroupTools.length > 0 && groupIsOn(readyGroupTools, enabledTools)} disabled={readyGroupTools.length === 0} onValueChange={(v) => toggleGroup(allGroupTools, v)}
               trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={groupIsOn(readyGroupTools, enabledTools) ? colors.primary : colors.textMuted} />
           </View>
         </View>
@@ -399,7 +399,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   headerTitle: {
     ...TYPOGRAPHY.h2,
-    fontSize: FONT_SIZE.title,
     color: colors.text,
     flex: 1,
   },

@@ -47,7 +47,7 @@ export const PickedPart: React.FC<Props> = ({ layer, index, actions, onDone }) =
         <Button title="Done" size="small" variant="outline" onPress={onDone} testID="canvas-part-done" />
       </View>
       {layer.kind === 'text' && (
-        <TextInput key={`t-${index}`} defaultValue={layer.text} onChangeText={(text) => actions.change(at, { text })} multiline autoCorrect={false}
+        <TextInput accessibilityLabel="Text" key={`t-${index}`} defaultValue={layer.text} onChangeText={(text) => actions.change(at, { text })} multiline autoCorrect={false}
           style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="canvas-part-text" />
       )}
       {layer.kind === 'image' && <Button title="Choose picture" size="small" variant="outline" onPress={() => actions.pickImage(at)} testID="canvas-part-picture" />}

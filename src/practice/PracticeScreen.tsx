@@ -15,6 +15,9 @@ import { EmptyState } from '../components/EmptyState';
 import { CLIENT_STAGES, deadlinesSoon, dueWords, newClient } from './clients';
 import { usePractice } from './practiceStore';
 import { ClientDetail } from './ClientDetail';
+import { ClientListTools } from './ClientListTools';
+import { SHOW_ALL, filterClients } from './clientList';
+import { clientMoneyLine, lastContact } from './clientWork';
 import { TodayTab } from './TodayTab';
 import { DeadlinesTab, FindClientsTab, PricingTab, SetupTab } from './PracticeTabs';
 import { BusinessProfileTab } from './BusinessProfileTab';
@@ -46,10 +49,12 @@ const ClientsTab: React.FC<{ projectId?: string; show: string | null }> = ({ pro
   const [name, setName] = useState('');
   const [open, setOpen] = useState<string | null>(show);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState(SHOW_ALL);
+  const shown = filterClients(clients, view);
   const now = Date.now();
   const next = new Map(deadlinesSoon(clients, now).map((d) => [d.client.id, d] as const).reverse());
   const add = () => {
-    try { const c = newClient(name); if (!usePractice.getState().add(c, projectId)) throw new Error('The list is full.'); setName(''); setError(null); setOpen(c.id); }
+    try { const c = newClient(name); if (!usePractice.getState().add(c, projectId)) throw new Error('The list is full.'); setName(''); setError(null); setView(SHOW_ALL); setOpen(c.id); }
     catch (e) { setError((e as Error).message); }
   };
   return (
@@ -58,8 +63,10 @@ const ClientsTab: React.FC<{ projectId?: string; show: string | null }> = ({ pro
       <TextInput value={name} onChangeText={setName} placeholder="Client or lead name" style={styles.input} accessibilityLabel="Client name" testID="practice-client-name" />
       <Button title="Add" onPress={add} disabled={!name.trim()} testID="practice-client-add" />
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      <ClientListTools projectId={projectId} clients={clients} view={view} onView={setView} />
+      {clients.length > 0 && shown.length === 0 ? <Text style={styles.meta}>No client matches. Choose All or clear the search.</Text> : null}
       {clients.length === 0 ? <EmptyState icon="briefcase" title="No clients yet" body="Add a lead or a client above. Each one keeps its deadlines, time, intake and letters." testID="practice-empty" /> : null}
-      {clients.map((c) => {
+      {shown.map((c) => {
         const due = next.get(c.id);
         return (
           <View key={c.id} style={styles.card} testID={`practice-client-${c.id}`}>
@@ -67,6 +74,8 @@ const ClientsTab: React.FC<{ projectId?: string; show: string | null }> = ({ pro
               <Text style={styles.name}>{c.name}</Text>
               <Text style={styles.meta}>{CLIENT_STAGES.find((s) => s.id === c.stage)?.label}{c.services.length ? `, ${c.services.join(', ')}` : ''}</Text>
               {due ? <Text style={due.days < 0 ? styles.late : styles.due}>{`${due.deadline.label} ${dueWords(due.days)}`}</Text> : null}
+              {clientMoneyLine(c) ? <Text style={styles.meta} testID={`practice-money-${c.id}`}>{clientMoneyLine(c)}</Text> : null}
+              {c.stage === 'active' && c.contactedAt ? <Text style={styles.meta}>{lastContact(c, now)}</Text> : null}
             </TouchableOpacity>
             {open === c.id ? <ClientDetail client={c} projectId={projectId} /> : null}
           </View>
@@ -101,7 +110,7 @@ const MoveDeviceRecords: React.FC<{ projectId: string }> = ({ projectId }) => {
 
 const TabBody: React.FC<{ tab: Tab; projectId?: string; show: string | null; onOpen: (id: string) => void }> = ({ tab, projectId, show, onOpen }) => {
   switch (tab) {
-    case 'today': return <TodayTab projectId={projectId} onOpen={onOpen} />;
+    case 'today': return <TodayTab key={projectId ?? 'device'} projectId={projectId} onOpen={onOpen} />;
     case 'clients': return <ClientsTab projectId={projectId} show={show} />;
     case 'deadlines': return <DeadlinesTab projectId={projectId} />;
     case 'find': return <FindClientsTab projectId={projectId} />;
@@ -111,7 +120,7 @@ const TabBody: React.FC<{ tab: Tab; projectId?: string; show: string | null; onO
     case 'templates': return <TemplateLibraryTab projectId={projectId} />;
     case 'letters': return <LettersTab />;
     case 'team': return <TeamTab projectId={projectId} />;
-    case 'records': return <RecordsTab projectId={projectId} />;
+    case 'records': return <RecordsTab key={projectId ?? 'device'} projectId={projectId} />;
     case 'profile': return <BusinessProfileTab projectId={projectId} />;
     case 'calendar': return <SocialCalendarTab projectId={projectId} />;
     case 'leads': return <LeadQueueTab projectId={projectId} />;

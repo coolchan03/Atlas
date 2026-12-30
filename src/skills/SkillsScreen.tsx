@@ -19,6 +19,8 @@ import { pickSkill, pickSkills, skillFromUrl } from './importSkill';
 import { skillJobId, skillSteps } from './skillSteps';
 import { useNavigation } from '@react-navigation/native';
 import { SKILL_LIBRARY } from './library';
+import { runsOnThisBuild, skillsForThisBuild } from './skillsHere';
+import { dependencyWarning } from './dependencyWarning';
 import { OWN_CATEGORY, SKILL_CATEGORIES, categoryOf, type SkillCategory } from './skillCategories';
 import { isBundledPackSkill, packInfoForSkill } from './catalog';
 import { BundledPacksSection, InstalledPackCard, packSourceLine, type SkillRowProps } from './SkillsPacksSection';
@@ -36,16 +38,6 @@ function statusColor(status: SkillHealthStatus, colors: Colors): string {
   if (status === 'ready') return colors.success;
   if (status === 'recipe-only') return colors.textSecondary;
   return colors.error;
-}
-
-/** A plain warning that names the exact missing dependency. Never says a script-backed skill can run. */
-function dependencyWarning(capability: SkillCapability): string {
-  const parts: string[] = [];
-  if (capability.missingPrograms.length) parts.push(`Expects ${capability.missingPrograms.join(', ')}, which Atlantis cannot run in this session.`);
-  if (capability.scripts.length) parts.push(`Needs its own script (${capability.scripts.join(', ')}), which Atlantis does not install or run.`);
-  if (capability.missingTools.length) parts.push(`Needs app tool ${capability.missingTools.join(', ')} in this chat.`);
-  if (capability.missingMcp) parts.push(`Needs an MCP server connection (${capability.mcpServers.join(', ')}).`);
-  return parts.join(' ');
 }
 
 /** Health details that the legacy dependency warning does not already say. */
@@ -198,7 +190,7 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
           <Text style={[styles.meta, { color: item.bundled ? colors.textSecondary : colors.error }]}>Script: {item.path}. {item.note}</Text>
           {item.resourceName ? (
             <TouchableOpacity style={styles.tapRow} onPress={() => setOpenResource((name) => name === item.resourceName ? null : item.resourceName || null)} accessibilityRole="button" testID={`${idPrefix}-script-open-${skill.name}`}>
-              <Text style={[styles.linkText, { color: colors.primary }]}>{openResource === item.resourceName ? 'Hide script text' : 'View script text (not run)'}</Text>
+              <Text style={[styles.linkText, { color: colors.primary }]}>{openResource === item.resourceName ? 'Hide script text' : item.runnable ? 'View script text' : 'View script text (not run)'}</Text>
             </TouchableOpacity>
           ) : null}
           {item.resourceName && openResource === item.resourceName ? (
@@ -322,7 +314,7 @@ function SkillRow({ skill, installed, colors, onAdd, onRemove, idPrefix = 'skill
 /** A group of skills with what it is for, and how many are on. Opens to show the skills. */
 function CategoryCard({ category, skills, colors, onAdd, onRemove }: { category: SkillCategory; skills: InstalledSkill[]; colors: Colors; onAdd: (s: ParsedSkill) => void; onRemove: (name: string) => void }) {
   const [open, setOpen] = useState(false);
-  const offered = SKILL_LIBRARY.filter((l) => category.names.includes(l.name) && !skills.some((s) => s.name === l.name));
+  const offered = skillsForThisBuild(SKILL_LIBRARY).filter((l) => category.names.includes(l.name) && !skills.some((s) => s.name === l.name));
   const on = skills.filter((s) => s.enabled).length;
   return (
     <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
@@ -413,7 +405,9 @@ function AddOwnCard({ colors, adding, pasted, url, onToggle, onPaste, onUrl, onP
  */
 export const SkillsScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { skills, retention, add, addMany, remove } = useSkills();
+  const { skills: stored, retention, add, addMany, remove } = useSkills();
+  // A built-in skill this version cannot run is left out here. The person's own skills are always listed.
+  const skills = stored.filter((s) => !(isBundledPackSkill(s) || SKILL_LIBRARY.some((l) => l.name === s.name)) || runsOnThisBuild(s));
   const [pending, setPending] = useState<ParsedSkill | null>(null);
   const [pendingPack, setPendingPack] = useState<ParsedSkill[] | null>(null);
   const [error, setError] = useState<string | null>(null);

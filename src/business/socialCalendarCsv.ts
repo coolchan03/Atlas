@@ -1,7 +1,10 @@
 /**
  * UTF-8 CSV export for the social media calendar. Header row, stable column order, and RFC 4180
- * quoting for commas, double quotes and multiline captions. Text is kept exactly as written.
+ * quoting for commas, double quotes and multiline captions. Text is kept as written, except that
+ * a cell a spreadsheet would run as a formula gets a leading apostrophe.
  */
+
+import { asText } from '../utils/tableFormat';
 
 export const SOCIAL_CALENDAR_CSV_COLUMNS = [
   'date', 'day', 'local_time', 'timezone', 'platform', 'audience_segment', 'content_pillar',
@@ -14,7 +17,8 @@ export type SocialCalendarRow = Record<SocialCalendarColumn, string>;
 
 /** Escapes one CSV field. Quotes fields with commas, quotes, newlines or edge spaces; doubles quotes. */
 export function csvEscapeCell(value: unknown): string {
-  const text = value === undefined || value === null ? '' : String(value);
+  // Text from the web or a pasted list must not run as a formula when the file is opened in a spreadsheet.
+  const text = asText(value === undefined || value === null ? '' : String(value));
   if (!/[",\r\n]/.test(text) && text === text.trim()) return text;
   return `"${text.replace(/"/g, '""')}"`;
 }

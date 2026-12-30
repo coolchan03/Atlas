@@ -52,7 +52,8 @@ jobs:
     needs: gate
     if: ${{ needs.gate.outputs.build == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Room to build and then wait for the Core Audit of the same commit, which a push to main starts alongside this run.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -108,7 +109,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh run list -R "$GITHUB_REPOSITORY" --workflow atlas-core-audit.yml --commit "$GITHUB_SHA" --json databaseId,status,conclusion --limit 10 > core-audit.json
+          for i in $(seq 1 90); do
+            gh run list -R "$GITHUB_REPOSITORY" --workflow atlas-core-audit.yml --commit "$GITHUB_SHA" --json databaseId,status,conclusion --limit 10 > core-audit.json
+            # Stop waiting once one run passed, or when none is still queued or running.
+            node -e "const r=require('./core-audit.json'); process.exit(r.some(x=>x.conclusion==='success')||!r.some(x=>x.status!=='completed')?0:1)" && break
+            sleep 30
+          done
           status="$(node -e "const r=require('./core-audit.json'); const ok=Array.isArray(r)&&r.some(x=>x.status==='completed'&&x.conclusion==='success'); console.log(ok?'pass':'not-run')")"
           echo "status=$status" >> "$GITHUB_OUTPUT"
       - name: Generate release manifest and gate publishing

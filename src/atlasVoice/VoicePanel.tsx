@@ -150,7 +150,7 @@ export function AtlasVoicePanel() {
           <Text style={[styles.h, { color: colors.text }]}>Read answers aloud in text chats</Text>
           <Text style={[styles.p, { color: colors.textSecondary }]}>Voice mode always reads answers aloud.</Text>
         </View>
-        <Switch value={autoSpeak} onValueChange={setAutoSpeak} />
+        <Switch accessibilityLabel="Read answers aloud in text chats" value={autoSpeak} onValueChange={setAutoSpeak} />
       </View>
       <View style={card}>
         <Text style={[styles.h, { color: colors.text }]}>Talking to the app</Text>

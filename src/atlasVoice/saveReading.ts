@@ -23,7 +23,7 @@ function textForFile(text: string): string {
 const slug = (title: string) => title.replace(/\.[A-Za-z0-9]{1,5}$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'reading';
 
 export async function saveReadingAsAudio(text: string, title: string): Promise<SavedReading> {
-  if (!ttsAvailable()) throw new Error('Saving audio needs the Android voice engine, which is not available in this build.');
+  if (!ttsAvailable()) throw new Error('Saving audio needs a voice engine, which this version does not have.');
   const body = textForFile(text);
   if (!body.trim()) throw new Error('There is no text to save.');
   await prepareReadVoice();

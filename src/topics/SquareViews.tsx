@@ -451,7 +451,7 @@ function TableFillView({ content, onDone }: ViewProps<'tablefill'>) {
               if (c !== null) return <Text key={ci} style={[t.body, styles.cell]}>{c}</Text>;
               const bad = checked && !correct(cell);
               return (
-                <TextInput key={ci} value={typed[cell] ?? ''} onChangeText={(v) => { setTyped({ ...typed, [cell]: v }); setChecked(false); }} autoCapitalize="none" autoCorrect={false}
+                <TextInput accessibilityLabel={`Blank in row ${ri + 1}, ${content.columns[ci]}`} key={ci} value={typed[cell] ?? ''} onChangeText={(v) => { setTyped({ ...typed, [cell]: v }); setChecked(false); }} autoCapitalize="none" autoCorrect={false}
                   style={[styles.cell, styles.blank, { color: t.colors.text, borderColor: bad ? t.colors.error : checked ? HUE.green600 : t.colors.border }]} testID={`tablefill-${ri}-${ci}`} />
               );
             })}

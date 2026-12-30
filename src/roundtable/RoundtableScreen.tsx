@@ -180,7 +180,7 @@ const SetupView: React.FC<{
             <Text style={styles.name}>Draw the pictures</Text>
             <Text style={styles.hint}>Your image model paints a picture for the scenes, examples and stories in this format. Slower, and it needs the memory an image model uses.</Text>
           </View>
-          <Switch value={pictures} onValueChange={setPictures} testID="roundtable-pictures" />
+          <Switch accessibilityLabel="Draw the pictures" value={pictures} onValueChange={setPictures} testID="roundtable-pictures" />
         </View>
       )}
       <Button title="Start" onPress={start} testID="roundtable-start" />

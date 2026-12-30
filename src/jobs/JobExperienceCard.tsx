@@ -118,7 +118,7 @@ export const JobExperienceCard: React.FC = () => {
       {correctingId ? (
         <View style={styles.divider} testID="job-experience-correcting">
           <Text style={styles.label}>Correct this saved story</Text>
-          <TextInput value={answer} onChangeText={setAnswer} multiline style={[styles.input, styles.multi]} testID="job-experience-correct-answer" />
+          <TextInput accessibilityLabel="Correct this saved story" value={answer} onChangeText={setAnswer} multiline style={[styles.input, styles.multi]} testID="job-experience-correct-answer" />
           <View style={styles.row}>
             <Button title="Save correction" size="small" onPress={() => run('correct')} disabled={!answer.trim()} testID="job-experience-correct-save" />
             <Button title="Cancel" variant="ghost" size="small" onPress={reset} testID="job-experience-correct-cancel" />

@@ -7,6 +7,10 @@ import { offGridOn } from '../../atlasTools/offGrid';
 import { checkForUpdate, downloadAndInstall, installedBuild, platformUpdateAvailable, UpdateCancelled, type UpdateInfo } from '../../services/appUpdate';
 import { appVersionLabel } from '../../utils/appVersion';
 import { FONT_SIZE } from '../../constants';
+import { currentTarget } from '../../platform/featureSupport';
+
+// Android checks the releases itself; the Windows and web apps update through their own updater when they have one.
+const canUpdateHere = (): boolean => currentTarget() === 'android' || platformUpdateAvailable();
 
 const mb = (n: number) => `${Math.max(1, Math.round(n / 1e6))} MB`;
 
@@ -61,6 +65,7 @@ export function AppUpdateCard() {
   const size = update?.size ? ` (${mb(update.size)})` : '';
   const label = state === 'checking' ? 'Checking…' : state === 'latest' ? 'You have the latest build.' : state === 'available' && update ? `${update.name} is available${size}.` : state === 'downloading' ? `Downloading ${Math.round(fraction * 100)}%` : state === 'error' ? message : 'Not checked yet.';
   const buildText = build ? `This is build ${build}.` : platformUpdateAvailable() ? `This is version ${appVersionLabel()}.` : 'This build did not come from the release workflow, so it cannot tell if it is out of date.';
+  if (!canUpdateHere()) return null;
   return (
     <View style={styles.card} testID="app-update-card">
       <Text style={styles.title}>App updates</Text>
@@ -94,7 +99,7 @@ export function AppUpdateCard() {
       )}
       <View style={styles.autoRow}>
         <Text style={styles.autoText}>Check when the app opens (contacts GitHub; skipped in off-grid mode)</Text>
-        <Switch value={auto} onValueChange={(v) => updateSettings({ checkUpdates: v } as any)} testID="app-update-auto" />
+        <Switch accessibilityLabel="Check for updates when the app opens" value={auto} onValueChange={(v) => updateSettings({ checkUpdates: v } as any)} testID="app-update-auto" />
       </View>
     </View>
   );

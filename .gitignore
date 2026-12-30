@@ -121,3 +121,6 @@ node_modules
 .claude/settings.local.json
 .pii-denylist
 .vscode/settings.json
+
+# Files written by local test and release runs
+artifacts/

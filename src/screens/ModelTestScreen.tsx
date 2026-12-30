@@ -35,7 +35,7 @@ const uiStyles = StyleSheet.create({
   screen: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
   backButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: 8, flex: 1 },
+  title: { ...TYPOGRAPHY.h2, marginLeft: 8, flex: 1 },
   content: { padding: SPACING.md, paddingBottom: 60, width: '100%', maxWidth: 900, alignSelf: 'center' },
   name: { fontWeight: '400', fontSize: FONT_SIZE.subtitle },
   meta: { fontSize: FONT_SIZE.small, marginTop: 2 },

@@ -25,7 +25,7 @@ const numberOr = (raw: string, fallback: number): number => {
 const Field: React.FC<{ label: string; value: string; onChange: (v: string) => void; colors: Colors; testID: string }> = ({ label, value, onChange, colors, testID }) => (
   <View>
     <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.label, marginTop: SPACING.sm }}>{label}</Text>
-    <TextInput testID={testID} value={value} onChangeText={onChange} keyboardType="decimal-pad"
+    <TextInput accessibilityLabel={label} testID={testID} value={value} onChangeText={onChange} keyboardType="decimal-pad"
       style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]} />
   </View>
 );

@@ -36,11 +36,11 @@ export const LearningPathScreen: React.FC = () => {
         <Text style={styles.label}>Goal</Text>
         <TextInput style={styles.input} value={goal} onChangeText={setGoal} placeholder="What do you want to learn?" testID="path-goal" />
         <Text style={styles.label}>Weeks</Text>
-        <TextInput style={styles.input} value={weeks} onChangeText={setWeeks} keyboardType="number-pad" testID="path-weeks" />
+        <TextInput accessibilityLabel="Weeks" style={styles.input} value={weeks} onChangeText={setWeeks} keyboardType="number-pad" testID="path-weeks" />
         <Text style={styles.label}>Hours per week</Text>
-        <TextInput style={styles.input} value={hours} onChangeText={setHours} keyboardType="decimal-pad" testID="path-hours" />
+        <TextInput accessibilityLabel="Hours per week" style={styles.input} value={hours} onChangeText={setHours} keyboardType="decimal-pad" testID="path-hours" />
         <Text style={styles.label}>Prerequisites, one per line</Text>
-        <TextInput style={[styles.input, styles.multi]} value={prereqs} onChangeText={setPrereqs} multiline testID="path-prereqs" />
+        <TextInput accessibilityLabel="Prerequisites, one per line" style={[styles.input, styles.multi]} value={prereqs} onChangeText={setPrereqs} multiline testID="path-prereqs" />
         <Button title="Build path" onPress={build} testID="path-build" />
         {error ? <Text style={styles.error} testID="path-error">{error}</Text> : null}
         {path ? (

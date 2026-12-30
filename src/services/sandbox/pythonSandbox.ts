@@ -16,7 +16,10 @@ export interface PythonRequest { id: string; html: string }
 
 export type PythonMessage =
   | { kind: 'out'; requestId: string; text: string }
-  | { kind: 'done'; requestId: string; ok: boolean; error?: string };
+  | { kind: 'done'; requestId: string; ok: boolean; error?: string; files?: MadeFile[] };
+
+/** A file a skill script created, returned by its page. */
+export interface MadeFile { name: string; base64: string }
 
 /** Reads one message from the page. Anything that is not from the Python page is ignored. */
 export function parsePythonMessage(raw: string): PythonMessage | null {
@@ -24,7 +27,10 @@ export function parsePythonMessage(raw: string): PythonMessage | null {
   try { data = JSON.parse(raw); } catch { return null; }
   if (!data || data.atlas !== 'python' || typeof data.requestId !== 'string') return null;
   if (data.kind === 'out' && typeof data.text === 'string') return { kind: 'out', requestId: data.requestId, text: data.text };
-  if (data.kind === 'done') return { kind: 'done', requestId: data.requestId, ok: data.ok === true, error: typeof data.error === 'string' ? data.error : undefined };
+  if (data.kind === 'done') {
+    const files = Array.isArray(data.files) ? data.files.filter((f: any) => typeof f?.name === 'string' && typeof f?.base64 === 'string') : [];
+    return { kind: 'done', requestId: data.requestId, ok: data.ok === true, error: typeof data.error === 'string' ? data.error : undefined, ...(files.length ? { files } : {}) };
+  }
   return null;
 }
 
@@ -53,7 +59,12 @@ class PythonSandbox {
     if (code.length > SANDBOX_LIMITS.maxCodeChars) {
       return Promise.reject(new Error(`The code is too long (over ${SANDBOX_LIMITS.maxCodeChars} characters). Split it into smaller programs.`));
     }
-    const next = this.queue.then(() => this.runOne(code, input));
+    return this.runPage((id) => pyodidePage(id, code, input));
+  }
+
+  /** Runs a prepared engine page, one at a time. Used for the playground's programs and for skill scripts. */
+  runPage(build: (id: string) => string): Promise<SandboxResult> {
+    const next = this.queue.then(() => this.runOne(build));
     this.queue = next.catch(() => undefined);
     return next;
   }
@@ -68,10 +79,10 @@ class PythonSandbox {
       w.output = `${w.output + msg.text}\n`.slice(0, PYTHON_OUTPUT_LIMIT);
       return;
     }
-    this.finish(msg.requestId, { ok: msg.ok, output: w.output.trimEnd(), error: msg.error });
+    this.finish(msg.requestId, { ok: msg.ok, output: w.output.trimEnd(), error: msg.error, ...(msg.files ? { files: msg.files } : {}) });
   }
 
-  private runOne(code: string, input: string): Promise<SandboxResult> {
+  private runOne(build: (id: string) => string): Promise<SandboxResult> {
     if (agentActivity.isStopped()) return Promise.reject(new Error(STOPPED_MESSAGE));
     const id = `py${++this.seq}`;
     return new Promise<SandboxResult>((resolve) => {
@@ -79,7 +90,7 @@ class PythonSandbox {
         this.finish(id, { ok: false, output: this.waiting.get(id)?.output ?? '', error: 'The Python run did not finish in time. A loop may never end, or the engine could not download.' });
       }, PYTHON_WAIT_MS);
       this.waiting.set(id, { output: '', resolve, timer });
-      this.current = { id, html: pyodidePage(id, code, input) };
+      this.current = { id, html: build(id) };
       this.listener?.(this.current);
     });
   }

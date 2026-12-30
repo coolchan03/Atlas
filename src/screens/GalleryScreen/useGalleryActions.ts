@@ -12,6 +12,8 @@ import { GeneratedImage } from '../../types';
 import { resolveDocumentPath } from '../../utils/resolveDocumentPath';
 import { deleteGalleryFile, missingImageIds } from '../../services/galleryStorage';
 import { isChatUnlocked } from '../../stores/encryptedChatStorage';
+import { NO_FILTERS, useGalleryPrefs } from '../../gallery/galleryPrefs';
+import { filterImages, imageProjects } from '../../gallery/filterImages';
 
 export const formatDate = (dateStr: string): string => {
   const ts = Number(dateStr);
@@ -24,6 +26,19 @@ export const formatDate = (dateStr: string): string => {
     minute: '2-digit',
   });
 };
+
+/** Copies one picture into the phone's Pictures folder and returns the file name. */
+async function copyToPictures(image: GeneratedImage, suffix = ''): Promise<string> {
+  await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE, {
+    title: 'Storage Permission', message: 'App needs access to save images',
+    buttonNeutral: 'Ask Later', buttonNegative: 'Cancel', buttonPositive: 'OK',
+  });
+  const picturesDir = `${RNFS.ExternalStorageDirectoryPath}/Pictures/OffgridMobile`;
+  if (!(await RNFS.exists(picturesDir))) await RNFS.mkdir(picturesDir);
+  const fileName = `generated_${new Date().toISOString().replaceAll(/[:.]/g, '-')}${suffix}.png`;
+  await RNFS.copyFile(resolveDocumentPath(image.imagePath), `${picturesDir}/${fileName}`);
+  return fileName;
+}
 
 export const useGalleryActions = (conversationId: string | undefined) => {
   const { generatedImages, hiddenImages, removeGeneratedImage } = useAppStore();
@@ -80,7 +95,11 @@ export const useGalleryActions = (conversationId: string | undefined) => {
     return ids;
   }, [conversationId, conversations]);
 
-  const displayImages = useMemo(() => {
+  const { query, project, favoritesOnly, favorites, oldestFirst } = useGalleryPrefs();
+  // Filters last while the gallery is open; a new visit shows everything.
+  useEffect(() => () => useGalleryPrefs.getState().set(NO_FILTERS), []);
+
+  const allImages = useMemo(() => {
     if (!conversationId) return galleryImages(generatedImages, hiddenImages);
     // A PIN-locked chat shows nothing until it has been unlocked, however this screen was reached.
     if (conversations.find((c) => c.id === conversationId)?.pinVerifier && !isChatUnlocked(conversationId)) return [];
@@ -88,6 +107,10 @@ export const useGalleryActions = (conversationId: string | undefined) => {
       img => img.conversationId === conversationId || (chatImageIds && chatImageIds.has(img.id))
     );
   }, [generatedImages, hiddenImages, conversationId, chatImageIds, conversations]);
+
+  const projects = useMemo(() => imageProjects(allImages, conversations), [allImages, conversations]);
+  const displayImages = useMemo(() => filterImages(allImages, conversations, { query, project, favoritesOnly, favorites, oldestFirst }),
+    [allImages, conversations, query, project, favoritesOnly, favorites, oldestFirst]);
 
   const handleDelete = useCallback((image: GeneratedImage) => {
     const doDelete = async () => {
@@ -148,7 +171,7 @@ export const useGalleryActions = (conversationId: string | undefined) => {
               setAlertState(hideAlert());
               const failed = new Set<string>();
               for (const imageId of selectedIds) {
-                const image = displayImages.find((img) => img.id === imageId) ?? { id: imageId, imagePath: '' };
+                const image = allImages.find((img) => img.id === imageId) ?? { id: imageId, imagePath: '' };
                 if (await deleteGalleryFile(image)) removeGeneratedImage(imageId); else failed.add(imageId);
               }
               // What could not be deleted stays selected, ready for another try.
@@ -161,7 +184,7 @@ export const useGalleryActions = (conversationId: string | undefined) => {
         },
       ]
     ));
-  }, [selectedIds, displayImages, removeGeneratedImage]);
+  }, [selectedIds, allImages, removeGeneratedImage]);
 
   const selectAll = useCallback(() => {
     setSelectedIds(new Set(displayImages.map(img => img.id)));
@@ -170,33 +193,23 @@ export const useGalleryActions = (conversationId: string | undefined) => {
   const handleSaveImage = useCallback(async (image: GeneratedImage) => {
     try {
       // Re-base the stored path onto the current app container (iOS changes it on reinstall).
-      const sourcePath = resolveDocumentPath(image.imagePath);
-      if (Platform.OS === 'ios') {
-        await shareItem({ file: sourcePath });
-        return;
-      }
-      await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
-        {
-          title: 'Storage Permission',
-          message: 'App needs access to save images',
-          buttonNeutral: 'Ask Later',
-          buttonNegative: 'Cancel',
-          buttonPositive: 'OK',
-        }
-      );
-      const picturesDir = `${RNFS.ExternalStorageDirectoryPath}/Pictures/OffgridMobile`;
-      if (!(await RNFS.exists(picturesDir))) {
-        await RNFS.mkdir(picturesDir);
-      }
-      const timestamp = new Date().toISOString().replaceAll(/[:.]/g, '-');
-      const fileName = `generated_${timestamp}.png`;
-      await RNFS.copyFile(sourcePath, `${picturesDir}/${fileName}`);
+      if (Platform.OS === 'ios') { await shareItem({ file: resolveDocumentPath(image.imagePath) }); return; }
+      const fileName = await copyToPictures(image);
       setAlertState(showAlert('Image Saved', `Saved to Pictures/OffgridMobile/${fileName}`));
     } catch (error: any) {
       setAlertState(showAlert('Error', `Failed to save image: ${error?.message || 'Unknown error'}`));
     }
   }, []);
+
+  const handleSaveSelected = useCallback(async () => {
+    let saved = 0;
+    let failure = '';
+    for (const [at, image] of allImages.filter((i) => selectedIds.has(i.id)).entries()) {
+      // The index keeps two pictures saved in the same moment from sharing a file name.
+      try { await copyToPictures(image, `_${at + 1}`); saved += 1; } catch (error: any) { failure = error?.message || 'Unknown error'; }
+    }
+    setAlertState(showAlert(failure ? 'Not all saved' : 'Images Saved', `${saved} of ${selectedIds.size} saved to Pictures/OffgridMobile.${failure ? ` ${failure}` : ''}`));
+  }, [allImages, selectedIds]);
 
   const handleCancelGeneration = useCallback(() => {
     imageGenerationService.cancelGeneration().catch(logIgnored('imageGenerationService.cancelGeneration()'));
@@ -224,6 +237,10 @@ export const useGalleryActions = (conversationId: string | undefined) => {
     handleDeleteSelected,
     selectAll,
     handleSaveImage,
+    handleSaveSelected,
+    allCount: allImages.length,
+    projects,
+    favorites,
     handleCancelGeneration,
     closeViewer,
   };

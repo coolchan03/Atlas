@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Modal,
   ScrollView,
+  Clipboard,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
@@ -21,6 +22,9 @@ interface FullscreenViewerProps {
   onToggleDetails: () => void;
   onSave: (image: GeneratedImage) => void;
   onDelete: (image: GeneratedImage) => void;
+  starred: boolean;
+  onStar: (image: GeneratedImage) => void;
+  onUsePrompt: (image: GeneratedImage) => void;
 }
 
 export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
@@ -30,6 +34,9 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
   onToggleDetails,
   onSave,
   onDelete,
+  starred,
+  onStar,
+  onUsePrompt,
 }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -74,6 +81,14 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
                     <Text style={styles.detailLabel}>PROMPT</Text>
                     <Text style={styles.detailValue}>{image.prompt}</Text>
                   </View>
+                  <View style={styles.detailsMetaRow}>
+                    <TouchableOpacity style={styles.detailChip} accessibilityRole="button" accessibilityLabel="Copy the prompt" onPress={() => Clipboard.setString(image.prompt)} testID="gallery-copy-prompt">
+                      <Text style={styles.detailChipText}>Copy prompt</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.detailChip} accessibilityRole="button" accessibilityLabel="Use the prompt in a new chat" onPress={() => onUsePrompt(image)} testID="gallery-use-prompt">
+                      <Text style={styles.detailChipText}>Use in a new chat</Text>
+                    </TouchableOpacity>
+                  </View>
                   {image.negativePrompt ? (
                     <View style={styles.detailRow}>
                       <Text style={styles.detailLabel}>NEGATIVE</Text>
@@ -104,6 +119,10 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
                 <Text style={showDetails ? styles.viewerButtonTextPrimary : styles.viewerButtonText}>
                   Info
                 </Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.viewerButton} onPress={() => onStar(image)} accessibilityRole="button" accessibilityLabel={starred ? 'Remove star' : 'Star this picture'} testID="gallery-star">
+                <Icon name="star" size={22} color={starred ? colors.primary : colors.text} />
+                <Text style={starred ? styles.viewerButtonTextPrimary : styles.viewerButtonText}>{starred ? 'Starred' : 'Star'}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.viewerButton} onPress={() => onSave(image)}>
                 <Icon name="download" size={22} color={colors.text} />

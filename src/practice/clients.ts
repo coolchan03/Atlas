@@ -17,7 +17,7 @@ export const REPEATS: Array<{ id: Repeat | 'once'; label: string }> = [{ id: 'on
 /** `monthDay` is the day first chosen, so a repeat on the 31st returns to it after a short month. */
 export interface Deadline { id: string; label: string; due: number; done: boolean; repeat?: Repeat; monthDay?: number; updatedAt?: number }
 /** An invoice made for the client, kept so it can be followed until it is paid. */
-export interface Invoice { id: string; ref: string; day: number; cents: number; paid: boolean; entryIds: string[]; updatedAt?: number }
+export interface Invoice { id: string; ref: string; day: number; cents: number; paid: boolean; entryIds: string[]; dueDay?: number; updatedAt?: number }
 export interface TimeEntry { id: string; day: number; minutes: number; note: string; billed: boolean; invoiceId?: string }
 export interface IntakeDoc { name: string; received: boolean }
 
@@ -34,6 +34,10 @@ export interface Client {
   hours: TimeEntry[];
   intake: IntakeDoc[];
   invoices?: Invoice[];
+  /** Days a client has to pay an invoice. Unset means invoices carry no due date. */
+  termsDays?: number;
+  /** When the person last marked that they were in touch. */
+  contactedAt?: number;
   notes: string;
   createdAt: number;
   updatedAt: number;
@@ -43,8 +47,19 @@ export const DAY = 24 * 60 * 60 * 1000;
 /** Deadlines show as coming up this many days ahead. */
 export const SOON_DAYS = 14;
 
+/** The date an invoice made at `now` is due: that many days later on the calendar. */
+const dueAfter = (now: number, days: number): number => { const d = new Date(startOfDay(now)); d.setDate(d.getDate() + days); return d.getTime(); };
+
 const uid = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 export const startOfDay = (at: number): number => { const d = new Date(at); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+/** Invoices dated in one year: the total, what has been paid of it, and what is still open. */
+export function yearMoney(clients: Client[], year: number): { invoiced: number; paid: number; open: number; count: number } {
+  const rows = clients.flatMap((c) => c.invoices ?? []).filter((i) => new Date(i.day).getFullYear() === year);
+  const invoiced = rows.reduce((s, i) => s + i.cents, 0);
+  const paid = rows.filter((i) => i.paid).reduce((s, i) => s + i.cents, 0);
+  return { invoiced, paid, open: invoiced - paid, count: rows.length };
+}
 
 /** A money amount typed by the person ("85", "1,200.50") as whole cents, or null when it is not a plain amount. */
 export function toCents(text: string): number | null {
@@ -134,7 +149,8 @@ export function invoiceText(c: Client, head: { from: string; ref: string; now?: 
   const { from, ref, now = Date.now() } = head;
   const draft = invoiceDraft(c);
   return [
-    `# Invoice ${ref}`, '', `From: ${from || '[your business name]'}`, `To: ${c.name}`, `Date: ${dayText(now)}`, '',
+    `# Invoice ${ref}`, '', `From: ${from || '[your business name]'}`, `To: ${c.name}`, `Date: ${dayText(now)}`,
+    ...(c.termsDays === undefined ? [] : [`Due: ${dayText(dueAfter(now, c.termsDays))}`]), '',
     ...draft.lines.map((l) => `- ${l.text}: ${money(l.cents)}`), '', `**Total: ${money(draft.totalCents)}**`,
   ].join('\n');
 }
@@ -144,7 +160,7 @@ export function recordInvoice(c: Client, made: { ref: string; cents: number; ent
   const { ref, cents, entryIds, now = Date.now() } = made;
   const invoices = c.invoices ?? [];
   const same = invoices.filter((i) => i.ref === ref || i.ref.startsWith(`${ref}-`)).length;
-  const invoice: Invoice = { id: uid('invoice'), ref: same ? `${ref}-${same + 1}` : ref, day: startOfDay(now), cents, paid: false, entryIds, updatedAt: now };
+  const invoice: Invoice = { id: uid('invoice'), ref: same ? `${ref}-${same + 1}` : ref, day: startOfDay(now), cents, paid: false, entryIds, ...(c.termsDays === undefined ? {} : { dueDay: dueAfter(now, c.termsDays) }), updatedAt: now };
   const hours = c.hours.map((h) => (entryIds.includes(h.id) ? { ...h, billed: true, invoiceId: invoice.id } : h));
   return { ...c, hours, invoices: [invoice, ...invoices], updatedAt: now };
 }

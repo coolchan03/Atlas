@@ -13,6 +13,10 @@ export const CALCULATORS: Calculator[] = [
     run: (v) => { const burn = v.out - v.in; return burn <= 0 ? `Income covers spending, with ${money(-burn)} left over a month.` : `${(v.cash / burn).toFixed(1)} months at ${money(burn)} a month more going out than coming in.`; } },
   { id: 'salestax', label: 'Sales tax', inputs: [{ key: 'amount', label: 'Amount before tax' }, { key: 'rate', label: 'Tax rate %' }],
     run: (v) => `Tax ${money((v.amount * v.rate) / 100)}, total ${money(v.amount * (1 + v.rate / 100))}. Check the rate and what is taxable where you sell.` },
+  { id: 'mileage', label: 'Mileage', inputs: [{ key: 'miles', label: 'Miles driven for work' }, { key: 'rate', label: 'Your rate per mile' }],
+    run: (v) => `${money(v.miles * v.rate)} for ${v.miles.toLocaleString('en-US')} miles. Use the rate your tax authority or your client allows for the year, and keep a log of each trip.` },
+  { id: 'setaside', label: 'Tax set-aside', inputs: [{ key: 'profit', label: 'Profit so far' }, { key: 'rate', label: 'Share to set aside %' }],
+    run: (v) => `Set aside ${money((v.profit * v.rate) / 100)}, leaving ${money(v.profit * (1 - v.rate / 100))}. This only multiplies your two numbers. Work out the real rate from your return or with a tax preparer.` },
   { id: 'loan', label: 'Loan payment', inputs: [{ key: 'amount', label: 'Amount borrowed' }, { key: 'rate', label: 'Yearly interest %' }, { key: 'months', label: 'Months to repay' }],
     run: (v) => { need(v.months >= 1, 'Give the number of months.'); const r = v.rate / 1200; const pay = r ? (v.amount * r) / (1 - (1 + r) ** -v.months) : v.amount / v.months; return `${money(pay)} a month, ${money(pay * v.months - v.amount)} interest in total.`; } },
 ];

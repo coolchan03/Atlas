@@ -154,7 +154,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface, ...shadows.small,
   },
   backButton: { width: 40, alignItems: 'center' as const },
-  headerTitle: { ...TYPOGRAPHY.h3, color: colors.text },
+  headerTitle: { ...TYPOGRAPHY.h2, color: colors.text },
   scrollView: { flex: 1 },
   content: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
   sectionLabel: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginBottom: SPACING.xs, marginTop: SPACING.md },

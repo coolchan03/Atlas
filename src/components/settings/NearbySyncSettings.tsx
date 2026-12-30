@@ -229,7 +229,7 @@ export function NearbySyncSettings() {
             Encrypted, optional, no Internet, no password. Syncs chats, agents, projects, files, settings, learning, maps, notes and recordings. Credential sharing is separate and off by default.
           </Text>
         </View>
-        <Switch testID="nearby-sync-toggle" disabled={working} value={status.enabled} onValueChange={onEnable} />
+        <Switch accessibilityLabel="Offline device sync" testID="nearby-sync-toggle" disabled={working} value={status.enabled} onValueChange={onEnable} />
       </View>
       {status.enabled && <>
         <Text style={[styles.note, { color: colors.textSecondary }]}>
@@ -242,7 +242,7 @@ export function NearbySyncSettings() {
             <Text style={[styles.subtitle, { color: colors.text }]}>Share API credentials</Text>
             <Text style={[styles.description, { color: colors.textSecondary }]}>Off by default. Enable on both trusted devices to synchronize API keys securely.</Text>
           </View>
-          <Switch testID="nearby-secrets-toggle" disabled={working} value={status.shareSecrets}
+          <Switch accessibilityLabel="Share API credentials" testID="nearby-secrets-toggle" disabled={working} value={status.shareSecrets}
             onValueChange={(enabled) => { void nearbySync.setShareSecrets(enabled).catch(e => Alert.alert('Could not change credential sharing', whatToTry(e))); }} />
         </View>
         {status.pairingCheck && <PairingCheckPanel check={status.pairingCheck} onAnswer={(matches) => nearbySync.answerPairing(matches)} />}

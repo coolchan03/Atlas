@@ -29,6 +29,13 @@ it('every backed-up store can be loaded into the running app after a restore', (
   expect([...RESTORABLE_STORE_KEYS].filter((k) => !registry.has(k) && !own.has(k))).toEqual([]);
 });
 
+it('gives every saved store its own name, so none overwrites another', () => {
+  const names = sources(path.join(__dirname, '../../src')).flatMap((file) =>
+    [...fs.readFileSync(file, 'utf8').matchAll(/\bname: '((?:atlas|local-llm)-[\w-]+)',[^}]{0,120}?createJSONStorage/g)].map((m) => m[1]));
+  expect(names.length).toBeGreaterThan(20);
+  expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+});
+
 it('never backs up or restores machine-specific writable roots', () => {
   const roots = JSON.stringify({ state: { rootsByScope: { default: ['C:/Users/Sam/Projects'] } }, version: 0 });
   expect(RESTORABLE_STORE_KEYS.has('atlas-writable-roots')).toBe(false);

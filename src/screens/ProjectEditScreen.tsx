@@ -337,7 +337,7 @@ export const ProjectEditScreen: React.FC = () => {
           <Text style={styles.hint}>Allow Atlantis to suggest learning games, quizzes or podcasts based on this project's material. On by default; turn it off for writing-only projects. Offline arcade games are in Emergency mode.</Text>
           <View style={uiStyles.settingRow}>
             <Text style={[styles.label, uiStyles.settingLabel]}>Allow project-based learning activities</Text>
-            <Switch value={formData.allowLearningActivities} onValueChange={value => setFormData(current => ({ ...current, allowLearningActivities: value }))}
+            <Switch accessibilityLabel="Allow project-based learning activities" value={formData.allowLearningActivities} onValueChange={value => setFormData(current => ({ ...current, allowLearningActivities: value }))}
               trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={formData.allowLearningActivities ? colors.primary : colors.textMuted} />
           </View>
 
@@ -345,7 +345,7 @@ export const ProjectEditScreen: React.FC = () => {
           <Text style={styles.hint}>Let projects nested anywhere below this one search its documents. This setting controls access to this project's documents.</Text>
           <View style={uiStyles.settingRow}>
             <Text style={[styles.label, uiStyles.settingLabel]}>Share documents with nested projects</Text>
-            <Switch testID="project-share-documents-with-children" value={formData.shareDocumentsWithChildren} onValueChange={value => setFormData(current => ({ ...current, shareDocumentsWithChildren: value }))}
+            <Switch accessibilityLabel="Share documents with nested projects" testID="project-share-documents-with-children" value={formData.shareDocumentsWithChildren} onValueChange={value => setFormData(current => ({ ...current, shareDocumentsWithChildren: value }))}
               trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={formData.shareDocumentsWithChildren ? colors.primary : colors.textMuted} />
           </View>
 
@@ -354,7 +354,7 @@ export const ProjectEditScreen: React.FC = () => {
             <Text style={styles.hint}>Allow folder-level writing actions to use this project's files and chats. This does not change who can open this project.</Text>
             <View style={uiStyles.settingRow}>
               <Text style={[styles.label, uiStyles.settingLabel]}>Share project content with parent folder</Text>
-              <Switch testID="project-share-content-with-parent" value={formData.shareContentWithParent} onValueChange={value => setFormData(current => ({ ...current, shareContentWithParent: value }))}
+              <Switch accessibilityLabel="Share project content with parent folder" testID="project-share-content-with-parent" value={formData.shareContentWithParent} onValueChange={value => setFormData(current => ({ ...current, shareContentWithParent: value }))}
                 trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={formData.shareContentWithParent ? colors.primary : colors.textMuted} />
             </View>
           </>}

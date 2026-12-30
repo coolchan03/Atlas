@@ -55,7 +55,7 @@ export function ScheduledSmsSection() {
     <TextInput style={input} value={number} onChangeText={setNumber} keyboardType="phone-pad" placeholder="+15551234567" placeholderTextColor={colors.textMuted}/>
     <TextInput style={input} value={body} onChangeText={setBody} maxLength={1000} multiline placeholder="Message to send" placeholderTextColor={colors.textMuted}/>
     <TextInput style={input} value={time} onChangeText={setTime} placeholder="YYYY-MM-DD HH:mm (local)" placeholderTextColor={colors.textMuted}/>
-    <View style={styles.row}><Text style={{color:colors.text}}>Alert on reply for seven days</Text><Switch value={watch} onValueChange={setWatch}/></View>
+    <View style={styles.row}><Text style={{color:colors.text}}>Alert on reply for seven days</Text><Switch accessibilityLabel="Watch this message" value={watch} onValueChange={setWatch}/></View>
     <Button title="Review and schedule SMS" disabled={busy} onPress={send}/>
     <Button title="Watch for reply without sending" variant="outline" disabled={busy} onPress={watchOnly}/>
     {!!error&&<Text style={{color:colors.error}}>{error}</Text>}

@@ -1,0 +1,44 @@
+# Everything new in 0.610
+
+- **Business profile:** business projects keep services, ideal clients, offers, claims, brand voice and lead rules, and project chats use them.
+- **Social calendars and leads:** calendars export as CSV. Public lead search shows its source and evidence, and outreach is drafted for your review, never sent.
+- **Exchange files:** merge two devices with no network. Save an encrypted file in **Settings > Backup**, open it on the other device, check the preview, then merge.
+- **Role agents:** after a business Roundtable, hand the decision to CFO, marketing and HR agents, with a CEO agent reviewing.
+- **Practice:** repeating deadlines, invoices you mark paid, and a Today tab of what is due, owed and unbilled.
+- **Study imports:** paste or open a Quizlet export, a CSV, or your own quiz or exam with its answers. It becomes practice questions, mock exams and flashcards on the device, with a preview of anything it could not read.
+- **Flashcards:** every question, in order or shuffled, either side first, and copy the set back out.
+- **Run and start a business:** goals, expenses with category totals, competitors, ideas, risks, starter templates, a ten-step start-up plan, break-even, margin, runway, sales tax and loan calculators, payment reminder drafts, a weekly summary and a calendar file of due dates.
+- **Slash commands in chat:** `/export`, `/save`, `/copy`, `/code`, `/quote`, `/status`, `/compact`, `/title`, `/pin`, `/archive`, `/plan`, `/explain`, `/summarize`, `/todos`, `/verify`, `/shorter`, `/longer`, `/simpler` and `/help`. Up recalls your last message on a keyboard, and code blocks download as files.
+- **Templates, letters and calendar:** fill-in templates you can star and hand to the model, letters with stationery, stickers and draggable words, and an in-app calendar where you add dates and tick them off.
+- **Easier reading:** maths and task lists are drawn properly, suggested next messages sit under an answer, long chats and the chat list show dates, code lines can wrap, and `/outline`, `/duplicate` and `/saveall` join the commands.
+- **Business team chat:** CEO, CFO, Marketing, HR, Chief of Staff, COO, Controller, Client Success, Project Manager, Research Analyst, Product Lead, Quality Reviewer, Proposal Lead and Executive Assistant, each with its own chat and ready tasks.
+- **Fill-in templates:** books, social calendars, proposals, statements of work, client messages, plans, checklists and more.
+- **Letters and your own templates:** write a note on stationery or your own picture, place the words, and save it as a picture. Upload a text or Markdown template and its blanks become boxes.
+- **A calendar inside the app:** deadlines, planned posts and dated records. Nothing reaches your phone calendar unless you export it.
+- **Business records:** client deliverables, meetings, decisions, recurring admin, vendors, content experiments and versioned templates, with a client copy that leaves internal notes out, bulk done and delete with undo, and CSV.
+- **Today and daily workflows:** a business opens on what is due, owed and changed this week. Quick starts run a daily or weekly review, lead search, call prep, proposal, onboarding and client status draft. Nothing is sent for you.
+- **Lead queue:** stages from new to won or lost, a remembered stage filter, snooze and done on follow-ups, age warnings and CSV.
+- **Project images:** give a project its own logo or picture.
+- **Jump there:** the command palette opens a business's Today, records, leads, calendar or profile.
+- **Gallery fix:** pictures whose files are gone are cleared, a failed delete says so, and locked chats stay out of the chat view.
+- **Finding things:** search, filter, star and save several pictures at once in the gallery, reuse a picture's prompt, search the journal and People, save either to a file, and sort projects by name.
+- **More chat commands:** `/find`, `/links`, `/files`, `/tasks`, `/context`, `/memory`, `/tone` and `/rewind`, plus your own: save a message with `/saveprompt name` and type `/name` to use it again. Tab finishes a command on a keyboard.
+- **Mock exams:** flag and jump between questions, see the right answers to what you missed, ask about any of them, and keep your scores to compare.
+- **Screen readers:** switches, text boxes and icon buttons have names that can be read aloud.
+- **Time tracking:** start a timer on a client, or fill in 15, 30 or 60 minutes. Invoices can carry a due date.
+- **Following up:** note when you were last in touch, add dated notes, and see active clients you have not contacted in 30 days.
+- **Money and hours:** unpaid invoices by age, this month's time per client, and a timesheet and invoice list saved as spreadsheet files.
+- **Check voice input first:** in a voice call, turn on Check first to read and fix what was heard before it is sent.
+- **Client list:** search, filter by stage, sort, paste in many at once, save it as a spreadsheet file, and email or call from a client's page. A lead can be added to clients in one tap.
+- **Money and records:** the year's invoices and expenses on Today, expense totals by month, overdue records marked, reminder emails ready in your mail app, and mileage and tax set-aside calculators.
+- **Spreadsheet paste and status updates:** add many records from pasted rows, finish or move due work from Today with undo, and copy a client status update that leaves internal notes out.
+- **More chat commands:** `/instruct`, `/stats`, `/continue`, `/review`, `/fix`, `/tests`, `/commit`, `/translate`, `/proofread`, `/checklist`, `/table` and `/proscons`.
+- **Helpers:** solve a problem, or fit your most important jobs into the hours you have.
+- **Analysis tools:** 17 methods worked out on the device, from sensitivity analysis and critical path to forecasting, clustering and econometrics, each with a worked example.
+- **Charts and explanations:** analysis, statistics and hypothesis results come with charts, and a loaded model can explain them or write a report.
+- **Clearer chats:** one status line names the file being written, its size and the time taken. Home lists each chat once and opens it.
+- **Bring from another AI app:** **Settings > Backup** takes skills, commands, agents, instruction files and MCP server lists from Claude, Codex, OpenClaw, Cursor or VS Code. Servers arrive switched off, and program files are not run.
+- **Social sites on phones:** X, Facebook, Instagram, Reddit and LinkedIn are read in the in-app browser, with your own sign-in.
+- **Agent mode on Android and Windows only:** the web app no longer offers it, and **Settings > Device Information** lists what each version leaves out.
+- **Box layout:** Home is a grid on tablets and desktops. The rules are in [DESIGN.md](../../DESIGN.md).
+- **Aera and Taxora (Windows):** connect them in MCP tool servers and the Accountant proposes entries and tax figures for your approval. It does not file returns.

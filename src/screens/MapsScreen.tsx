@@ -23,7 +23,7 @@ import {
 import { listingBytes, mapState, roomFor, type MapState } from '../atlasMaps/mapUpdates';
 import { ErrorState } from '../components/ErrorState';
 import { HUE, NIGHT, ON_COLOR, scrim } from '../design/hues';
-import { FONT_SIZE, SPACING } from '../constants';
+import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
 
 const BACKGROUNDCOLOR_2A0000 = NIGHT.bar;
 const COLOR_FFF = ON_COLOR;
@@ -37,7 +37,7 @@ const COLOR_DC2626 = HUE.red600;
 const uiStyles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
   padTight: { padding: 6 },
-  headerTitle: { color: COLOR_FFF, fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: SPACING.sm, flex: 1 },
+  headerTitle: { ...TYPOGRAPHY.h2, color: COLOR_FFF, marginLeft: SPACING.sm, flex: 1 },
   headerButton: { flexDirection: 'row', alignItems: 'center', padding: 6 },
   headerActionText: { color: COLOR_FFF, marginLeft: 6, fontWeight: '400' },
   card: { borderRadius: 12, padding: SPACING.md, marginBottom: 10 },
@@ -200,7 +200,7 @@ export const MapsScreen: React.FC = () => {
         <Icon name="crosshair" size={18} color={accent} />
         <Text style={[{ color: colors.text }, uiStyles.cardTitle]}>Your position</Text>
         {!!here && (
-          <TouchableOpacity onPress={() => { Clipboard.setString(`${here.lat.toFixed(6)}, ${here.lon.toFixed(6)}`); Alert.alert('Copied', 'Coordinates copied. Paste them in a text to tell someone where you are.'); }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Copy coordinates" onPress={() => { Clipboard.setString(`${here.lat.toFixed(6)}, ${here.lon.toFixed(6)}`); Alert.alert('Copied', 'Coordinates copied. Paste them in a text to tell someone where you are.'); }}>
             <Icon name="copy" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         )}
@@ -498,7 +498,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
             ))}
             <View style={uiStyles.choiceRow}>
               <Text style={[{ color: colors.text }, uiStyles.flexOne]}>Miles and feet (off = km and meters)</Text>
-              <Switch value={imperial} onValueChange={setImperial} />
+              <Switch accessibilityLabel="Miles and feet (off = km and meters)" value={imperial} onValueChange={setImperial} />
             </View>
             <Text style={[{ color: colors.textMuted }, uiStyles.emptyText]}>Maps are OpenStreetMap data (© OpenStreetMap contributors) from the Mapsforge project, drawn on your phone. Roads, trails, rivers, towns and buildings - no satellite photos.</Text>
           </ScrollView>

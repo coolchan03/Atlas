@@ -1,3 +1,4 @@
+import { useReadingPrefs } from '../chats/readingPrefs';
 /** Settings > Appearance & AI style: theme, background, accent, font, text size, bottom bar, and how the AI answers. */
 import { ChatFirstSetting } from '../windowsHost/ChatFirstSetting';
 import React from 'react';
@@ -99,6 +100,7 @@ export const AppearanceScreen: React.FC = () => {
   const updateSettings = useAppStore(s => s.updateSettings);
   const appearance: Appearance = settings.appearance ?? {};
   const ai: AiStyle = settings.aiStyle ?? {};
+  const replyChips = useReadingPrefs(s => s.replyChips);
   const setLook = (patch: Partial<Appearance>) => updateSettings({ appearance: { ...appearance, ...patch } });
   const resetLook = (prop: 'palette' | 'accent' | 'font' | 'textSize') => setLook(
     resetAppearanceProperty(appearance, prop, prop === 'palette' ? { palette: DEFAULT_PALETTE } : {}) as Partial<Appearance>,
@@ -331,6 +333,9 @@ export const AppearanceScreen: React.FC = () => {
         <Text style={styles.label}>Follow-up questions</Text>
         <Chips testID="ai-followups" value={ai.followUps} onPick={followUps => setAi({ followUps })}
           options={[{ id: undefined, name: 'Only when needed' }, { id: false, name: 'Never' }, { id: true, name: 'When useful' }]} />
+        <Text style={styles.label}>Suggested replies under an answer</Text>
+        <Chips testID="reply-chips-setting" value={replyChips} onPick={on => useReadingPrefs.getState().set({ replyChips: on })}
+          options={[{ id: true, name: 'Show' }, { id: false, name: 'Hide' }]} />
         <Text style={styles.label}>Where I am</Text>
         <Chips testID="share-location" value={settings.shareLocation !== false} onPick={on => updateSettings({ shareLocation: on })}
           options={[{ id: true, name: 'Tell the AI the city' }, { id: false, name: 'Never' }]} />

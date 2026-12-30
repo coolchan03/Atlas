@@ -9,7 +9,7 @@ import { useChatStore, useProjectStore } from '../stores';
 import { isPublicPinSource } from './privacy';
 import { usePins } from './store';
 import { EmptyState } from '../components/EmptyState';
-import { FONT_SIZE } from '../constants';
+import { FONT_SIZE, TYPOGRAPHY } from '../constants';
 
 /** Everything you pinned from any chat: read, copy, open the chat it came from, or unpin. */
 export const PinsScreen: React.FC = () => {
@@ -64,7 +64,7 @@ export const PinsScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  title: { fontSize: FONT_SIZE.display, fontWeight: '400' },
+  title: { ...TYPOGRAPHY.h2 },
   body: { padding: 16, gap: 12, paddingBottom: 60 },
   meta: { fontSize: FONT_SIZE.compact },
   card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },

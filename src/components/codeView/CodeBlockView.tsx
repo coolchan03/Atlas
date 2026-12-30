@@ -4,9 +4,11 @@ import { useTheme } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { COLLAPSE_OVER, COLLAPSED_LINES, matchingLines, parseCodeInfo, tokenizeLine, type TokenKind } from './codeInfo';
 import { openCodeInEditor, saveCodeToArtifacts, savedCodeFor } from './saveCode';
+import { saveText, safeFileName } from '../../study/exportFiles';
 import { useArtifacts } from '../../artifacts/store';
 import { RevisionComparison } from '../../artifacts/RevisionComparison';
 import { currentTarget } from '../../platform/featureSupport';
+import { useReadingPrefs } from '../../chats/readingPrefs';
 import type { PresentationMode } from '../../windowsHost/workspacePresentation';
 import { usePhone } from '../../phone/usePhone';
 import { PhoneActionSheet } from '../../phone/PhoneActionSheet';
@@ -31,6 +33,7 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
   const [query, setQuery] = useState('');
   const [copied, setCopied] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const wrap = useReadingPrefs((s) => s.wrapCode);
   const title = fileName ?? `${language} code`;
   const { saved, savedText, canCompare } = useSavedCode(title, code, saveable);
   const hits = useMemo(() => new Set(matchingLines(lines, query)), [lines, query]);
@@ -39,6 +42,11 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
   const save = () => {
     try { saveCodeToArtifacts({ code, title, language }, true); }
     catch (e) { Alert.alert('Cannot save code', (e as Error).message); }
+  };
+  const download = () => {
+    const extension = fileName?.split('.').pop() ?? 'txt';
+    saveText(safeFileName((fileName ?? `${language} code`).replace(/\.[^.]+$/, ''), extension), code)
+      .catch((e: Error) => Alert.alert('Cannot save the file', e.message));
   };
   const edit = () => {
     try { openCodeInEditor({ code, title, language }, saved?.id); }
@@ -60,8 +68,8 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
           {`${fileName ? `${fileName} · ` : ''}${language} · ${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`}
         </Text>
         <Action label={copied ? 'Copied' : 'Copy code'} id="copy-code-copy-code" color={copied ? colors.primary : colors.textMuted} onPress={() => { Clipboard.setString(code); setCopied(true); }} />
-        <CodeHeaderActions phone={phone} title={title} saveable={saveable} saved={!!saved} canCompare={canCompare} finding={finding}
-          onSave={save} onEdit={edit} onPresent={present} onCompare={() => setComparing(true)} onFind={() => { setFinding(!finding); setQuery(''); }}
+        <CodeHeaderActions wrap={wrap} onWrap={() => useReadingPrefs.getState().set({ wrapCode: !wrap })} phone={phone} title={title} saveable={saveable} saved={!!saved} canCompare={canCompare} finding={finding}
+          onSave={save} onDownload={download} onEdit={edit} onPresent={present} onCompare={() => setComparing(true)} onFind={() => { setFinding(!finding); setQuery(''); }}
           askText={askPart} askMatches={finding && hits.size > 0} />
       </View>
       {finding && <FindRow query={query} setQuery={setQuery} hits={hits.size} />}
@@ -77,15 +85,17 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
 }
 
 /** Save, Compare and Find: a row of links on a wide window; on a phone one button opens them in a sheet, so the header fits one line at any text size. */
-function CodeHeaderActions(p: { phone: boolean; title: string; saveable: boolean; saved: boolean; canCompare: boolean; finding: boolean; onSave: () => void; onEdit: () => void; onPresent: (mode: PresentationMode) => void; onCompare: () => void; onFind: () => void; askText: string; askMatches?: boolean }) {
+function CodeHeaderActions(p: { wrap: boolean; onWrap: () => void; phone: boolean; title: string; saveable: boolean; saved: boolean; canCompare: boolean; finding: boolean; onSave: () => void; onDownload: () => void; onEdit: () => void; onPresent: (mode: PresentationMode) => void; onCompare: () => void; onFind: () => void; askText: string; askMatches?: boolean }) {
   const { colors } = useTheme();
   if (p.phone) {
     return (
       <PhoneActionSheet title={p.title} label="Code actions" testID="code-view-more" icon="more-horizontal" actions={[
         ...(p.saveable ? [{ id: 'save', label: p.saved ? 'Save version' : 'Save to artifacts', icon: 'save', onPress: p.onSave }] : []),
+        { id: 'download', label: 'Save as a file', icon: 'download', onPress: p.onDownload },
         ...(p.saveable ? [{ id: 'edit', label: 'Edit in the code editor', icon: 'edit-2', onPress: p.onEdit }] : []),
         ...(p.canCompare ? [{ id: 'compare', label: 'Compare with saved version', icon: 'git-pull-request', onPress: p.onCompare }] : []),
         { id: 'find', label: p.finding ? 'Close find' : 'Find in code', icon: 'search', onPress: p.onFind },
+        { id: 'wrap', label: p.wrap ? 'Stop wrapping lines' : 'Wrap long lines', icon: 'corner-down-left', onPress: p.onWrap },
         ...(p.askText && canAskHere() ? [{ id: 'ask', label: p.askMatches ? 'Ask about the matching lines' : 'Ask about this code', icon: 'message-circle', onPress: () => askAbout(p.askText), hint: 'Only this part goes into the message box' }] : []),
       ]} />
     );
@@ -93,9 +103,11 @@ function CodeHeaderActions(p: { phone: boolean; title: string; saveable: boolean
   return (
     <>
       {p.saveable && <Action label={p.saved ? 'Save version' : 'Save'} id="code-view-save" color={colors.textMuted} onPress={p.onSave} />}
+      <Action label="Download" id="code-view-download" color={colors.textMuted} onPress={p.onDownload} />
       {p.canCompare && <Action label="Compare" id="code-view-compare" color={colors.textMuted} onPress={p.onCompare} />}
       {p.saveable && <Action label="Edit" id="code-view-edit" color={colors.textMuted} onPress={p.onEdit} />}
       <Action label={p.finding ? 'Close find' : 'Find'} id="code-view-find" color={colors.textMuted} onPress={p.onFind} />
+      <Action label={p.wrap ? 'No wrap' : 'Wrap'} id="code-view-wrap" color={colors.textMuted} onPress={p.onWrap} />
       {p.saveable && currentTarget() === 'windows' && (
         <>
           <Action label="Dock" id="code-view-dock" color={colors.textMuted} onPress={() => p.onPresent('docked')} />
@@ -147,18 +159,20 @@ function FindRow({ query, setQuery, hits }: { query: string; setQuery: (q: strin
 /** Numbered, coloured lines; a wide line scrolls sideways. Matching lines from Find are marked. */
 function CodeLines({ lines, total, language, hits, textStyle }: { lines: string[]; total: number; language: string; hits: Set<number>; textStyle?: StyleProp<TextStyle> }) {
   const { colors } = useTheme();
+  const wrap = useReadingPrefs((st) => st.wrapCode);
   const gutter = String(total).length;
   const tone: Record<TokenKind, string> = { plain: colors.text, keyword: colors.primary, string: colors.success, comment: colors.textMuted, number: colors.primary };
+  const rows = lines.map((line, i) => (
+    <Text key={i} selectable style={[textStyle, styles.line, hits.has(i + 1) && { backgroundColor: colors.surfaceHover }]} testID={hits.has(i + 1) ? 'code-view-hit' : undefined}>
+      <Text style={{ color: colors.textMuted }}>{`${String(i + 1).padStart(gutter, ' ')}  `}</Text>
+      {tokenizeLine(line, language).map((t, j) => <Text key={j} style={{ color: tone[t.kind] }}>{t.text}</Text>)}
+    </Text>
+  ));
+  // Wrapped, a long line continues below itself; otherwise the block scrolls sideways.
+  if (wrap) return <View testID="code-view-wrapped">{rows}</View>;
   return (
     <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator>
-      <View>
-        {lines.map((line, i) => (
-          <Text key={i} selectable style={[textStyle, styles.line, hits.has(i + 1) && { backgroundColor: colors.surfaceHover }]} testID={hits.has(i + 1) ? 'code-view-hit' : undefined}>
-            <Text style={{ color: colors.textMuted }}>{`${String(i + 1).padStart(gutter, ' ')}  `}</Text>
-            {tokenizeLine(line, language).map((t, j) => <Text key={j} style={{ color: tone[t.kind] }}>{t.text}</Text>)}
-          </Text>
-        ))}
-      </View>
+      <View>{rows}</View>
     </ScrollView>
   );
 }

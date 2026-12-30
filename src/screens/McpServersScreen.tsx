@@ -20,6 +20,12 @@ import { mcpServerCredentialNeed } from '../services/mcp/credentialGate';
 import { ActionGateNotice, useActionGate } from '../components/ActionGate';
 import { useScreenGuard } from '../platform/actionReadiness';
 import { ExternalLinkFeedback, useExternalLink } from '../components/ExternalLinkFeedback';
+import { currentTarget } from '../platform/featureSupport';
+
+// A server that runs a local command only works in the Windows app, so only it mentions them.
+const onWindows = currentTarget() === 'windows';
+const LOCAL_NOTE = onWindows ? ' A server that runs a local command is added with the JSON import below.' : '';
+const JSON_LOCAL_NOTE = onWindows ? ' Local command servers (command, args, env) are added too.' : '';
 
 function statusText(server: McpServer): string {
   if (server.status === 'new') return 'Not checked yet';
@@ -305,7 +311,7 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
       )}
       <ScrollView contentContainerStyle={[styles.content, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={[styles.note, { color: colors.textSecondary }]}>
-          MCP lets Atlantis use tools, resources and ready-made prompts from other apps and servers: calendars, notes, databases, home devices and more. The server lists its tools, resources and prompts here, the chat can use one when your message needs it, and Atlantis asks for your yes before any call. Inputs you send go to that server, so only connect servers you trust. Private chats never use MCP tools. For a web server, press Sign in to use browser sign-in (OAuth) when the server offers it, or paste an access token. JSON import also keeps custom headers. A server that runs a local command works in the Windows app (add it with the JSON import below); on this device use a web address.
+          MCP lets Atlantis use tools, resources and ready-made prompts from other apps and servers: calendars, notes, databases, home devices and more. The server lists its tools, resources and prompts here, the chat can use one when your message needs it, and Atlantis asks for your yes before any call. Inputs you send go to that server, so only connect servers you trust. Private chats never use MCP tools. For a web server, press Sign in to use browser sign-in (OAuth) when the server offers it, or paste an access token. JSON import also keeps custom headers.{LOCAL_NOTE}
         </Text>
 
         <View style={styles.card}>
@@ -327,7 +333,7 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
         {jsonOpen && (
           <View style={styles.card} testID="mcp-json-card">
             <Text style={[styles.cardTitle, { color: colors.text }]}>Import servers from JSON</Text>
-            <Text style={[styles.note, { color: colors.textSecondary }]}>Paste the mcpServers part of a Claude or OpenClaw config. Web (url) servers are added everywhere, and their custom headers are kept. Local command servers (command, args, env) are added in the Windows app; on other devices they are skipped.</Text>
+            <Text style={[styles.note, { color: colors.textSecondary }]}>Paste the mcpServers part of a Claude or OpenClaw config. Web (url) servers are added, and their custom headers are kept.{JSON_LOCAL_NOTE}</Text>
             <TextInput value={jsonText} onChangeText={setJsonText} multiline placeholder={'{"mcpServers":{"my-server":{"url":"https://example.com/mcp"}}}'} placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.jsonInput, { color: colors.text, borderColor: colors.border }]} testID="mcp-json-input" />
             <TouchableOpacity style={[styles.primaryButton, (adding || !jsonText.trim()) && styles.buttonDisabled]} disabled={adding || !jsonText.trim()} onPress={importGate.onPress} testID="mcp-json-import" accessibilityRole="button" accessibilityLabel="Import servers from JSON">
               <Text style={[styles.primaryButtonText, { color: colors.background }]}>Import servers</Text>

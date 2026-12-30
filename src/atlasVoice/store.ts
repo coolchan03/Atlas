@@ -37,6 +37,9 @@ interface AtlasVoiceState {
   /** Voice mode plays through the earpiece (hold the phone to your ear) instead of the loudspeaker. */
   earpiece: boolean;
   setEarpiece: (v: boolean) => void;
+  /** In a voice call, show what was heard and wait for Send before anything reaches the assistant. */
+  reviewFirst: boolean;
+  setReviewFirst: (v: boolean) => void;
   setSpeaking: (key: string | null, messageId?: string | null) => void;
   markDone: () => void;
   setHandsFree: (v: boolean) => void;
@@ -64,6 +67,8 @@ export const useAtlasVoiceStore = create<AtlasVoiceState>()(persist((set) => ({
   podcastExtraVoices: [],
   setPodcastExtraVoices: (podcastExtraVoices) => set({ podcastExtraVoices }),
   setEarpiece: (earpiece) => set({ earpiece }),
+  reviewFirst: false,
+  setReviewFirst: (reviewFirst) => set({ reviewFirst }),
   setCloneSteps: (steps) => set({ cloneSteps: [0, 2, 3, 5, 8].includes(steps) ? steps : 0 }),
   setNeural: (neuralVoice, sid, referenceId) => set((s) => ({
     neuralVoice, neuralSid: sid ?? s.neuralSid,
@@ -84,5 +89,5 @@ export const useAtlasVoiceStore = create<AtlasVoiceState>()(persist((set) => ({
     const old = state as { cloneSteps?: number };
     return version < 1 && old.cloneSteps === 2 ? { ...old, cloneSteps: 0 } as never : state as never;
   },
-  partialize: (s) => ({ handsFree: s.handsFree, rate: s.rate, autoSpeakInChat: s.autoSpeakInChat, neuralVoice: s.neuralVoice, neuralSid: s.neuralSid, neuralReferenceId: s.neuralReferenceId, cloneSteps: s.cloneSteps, readVoiceId: s.readVoiceId, earpiece: s.earpiece, podcastVoices: s.podcastVoices, podcastExtraVoices: s.podcastExtraVoices }),
+  partialize: (s) => ({ handsFree: s.handsFree, rate: s.rate, autoSpeakInChat: s.autoSpeakInChat, neuralVoice: s.neuralVoice, neuralSid: s.neuralSid, neuralReferenceId: s.neuralReferenceId, cloneSteps: s.cloneSteps, readVoiceId: s.readVoiceId, earpiece: s.earpiece, reviewFirst: s.reviewFirst, podcastVoices: s.podcastVoices, podcastExtraVoices: s.podcastExtraVoices }),
 }));

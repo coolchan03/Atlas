@@ -35,35 +35,30 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 
 ## New in 0.610
 
-- **Business profile:** business projects keep services, ideal clients, offers, claims, brand voice and lead rules, and project chats use them.
-- **Social calendars and leads:** calendars export as CSV. Public lead search shows its source and evidence, and outreach is drafted for your review, never sent.
-- **Exchange files:** merge two devices with no network. Save an encrypted file in **Settings > Backup**, open it on the other device, check the preview, then merge.
-- **Role agents:** after a business Roundtable, hand the decision to CFO, marketing and HR agents, with a CEO agent reviewing.
-- **Practice:** repeating deadlines, invoices you mark paid, and a Today tab of what is due, owed and unbilled.
-- **Study imports:** paste or open a Quizlet export, a CSV, or your own quiz or exam with its answers. It becomes practice questions, mock exams and flashcards on the device, with a preview of anything it could not read.
-- **Flashcards:** every question, in order or shuffled, either side first, and copy the set back out.
-- **Run and start a business:** goals, expenses with category totals, competitors, ideas, risks, starter templates, a ten-step start-up plan, break-even, margin, runway, sales tax and loan calculators, payment reminder drafts, a weekly summary and a calendar file of due dates.
-- **Business team chat:** CEO, CFO, Marketing, HR, Chief of Staff, COO, Controller, Client Success, Project Manager, Research Analyst, Product Lead, Quality Reviewer, Proposal Lead and Executive Assistant, each with its own chat and ready tasks.
-- **Fill-in templates:** books, social calendars, proposals, statements of work, client messages, plans, checklists and more.
-- **Letters and your own templates:** write a note on stationery or your own picture, place the words, and save it as a picture. Upload a text or Markdown template and its blanks become boxes.
-- **A calendar inside the app:** deadlines, planned posts and dated records. Nothing reaches your phone calendar unless you export it.
-- **Business records:** client deliverables, meetings, decisions, recurring admin, vendors, content experiments and versioned templates, with a client copy that leaves internal notes out, bulk done and delete with undo, and CSV.
-- **Today and daily workflows:** a business opens on what is due, owed and changed this week. Quick starts run a daily or weekly review, lead search, call prep, proposal, onboarding and client status draft. Nothing is sent for you.
-- **Lead queue:** stages from new to won or lost, a remembered stage filter, snooze and done on follow-ups, age warnings and CSV.
-- **Project images:** give a project its own logo or picture.
-- **Jump there:** the command palette opens a business's Today, records, leads, calendar or profile.
-- **Gallery fix:** pictures whose files are gone are cleared, a failed delete says so, and locked chats stay out of the chat view.
-- **Helpers:** solve a problem, or fit your most important jobs into the hours you have.
-- **Analysis tools:** 17 methods worked out on the device, from sensitivity analysis and critical path to forecasting, clustering and econometrics, each with a worked example.
-- **Charts and explanations:** analysis, statistics and hypothesis results come with charts, and a loaded model can explain them or write a report.
-- **Clearer chats:** one status line names the file being written, its size and the time taken. Home lists each chat once and opens it.
-- **Bring from another AI app:** **Settings > Backup** takes skills, commands, agents, instruction files and MCP server lists from Claude, Codex, OpenClaw, Cursor or VS Code. Servers arrive switched off, and program files are not run.
-- **Social sites on phones:** X, Facebook, Instagram, Reddit and LinkedIn are read in the in-app browser, with your own sign-in.
-- **Agent mode on Android and Windows only:** the web app no longer offers it, and **Settings > Device Information** lists what each version leaves out.
-- **Box layout:** Home is a grid on tablets and desktops. The rules are in [DESIGN.md](DESIGN.md).
-- **Aera and Taxora (Windows):** connect them in MCP tool servers and the Accountant proposes entries and tax figures for your approval. It does not file returns.
+| | |
+|---|---|
+| **Running a business** | A business team of 14 roles to chat with, a practice manager (clients, deadlines, time, invoices), a lead queue, goals and expenses, fill-in templates, letters and a calendar that stays inside the app. |
+| **Studying** | Import a Quizlet export, a CSV or your own exam with its answers, then take it as a quiz, mock exam or flashcards. |
+| **Analysis** | 17 methods worked out on the device, from forecasting and clustering to critical path and econometrics, with charts. |
+| **Skills** | 649 skills built in. 203 come with scripts: 123 run on every version, and 201 in the Windows app. |
+| **Moving in** | Bring skills, commands, agents and MCP server lists from Claude, Codex, OpenClaw, Cursor or VS Code. |
 
-What was fixed, what is still open and how to build each target: [0.610 notes](docs/ATLAS_HARDENING_0.610.md).
+The full list is in [everything new in 0.610](docs/history/WHATS_NEW_0.610.md), and what was fixed or is still open in the [0.610 notes](docs/ATLAS_HARDENING_0.610.md).
+
+## What works where
+
+Each version shows only what it can run. **Settings > Device Information** lists what yours leaves out.
+
+| | Android | Windows | Web |
+|---|:-:|:-:|:-:|
+| Chat, research, study, business tools, analysis | yes | yes | yes |
+| Agent mode (works the screen for you) | yes | yes | |
+| Skill scripts that need only Python | yes | yes | yes |
+| Skill scripts that need the internet, Node or Bash | | yes | |
+| Cloning a voice | yes | with a voice server | |
+| Home-screen widgets | yes | | |
+
+Scripts that run in the app download Python once, so the first run needs a connection. Some Windows scripts need Python, Node or Git Bash on the PC, and the skill says which.
 
 ## The Atlantis layout
 

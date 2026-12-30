@@ -200,11 +200,14 @@ describe('Phase 2.0/2.2 webhooks, events, hooks and verified book delivery', () 
 
 describe('Phase 2.0 Connections manager and API connectors with real catalog', () => {
   it('search returns only matching actions across data, agents and project scope and keeps default catalog statuses honest', () => {
+    const shown = (m: ReturnType<typeof buildConnectionsManager>) => [...m.sections.installed, ...m.sections.available, ...m.sections['needs-setup']];
+    const windows = buildConnectionsManager({ platform: 'windows' });
+    expect(shown(windows).length).toBeGreaterThan(10);
+    expect(shown(windows).find((i) => i.id === 'local-api')?.status).not.toBe('installed');
+    // A version lists only what it can run: the Windows-only local API is left out on a phone.
     const manager = buildConnectionsManager({ platform: 'android' });
-    expect(manager.sections.installed.length + manager.sections.available.length + manager.sections['needs-setup'].length).toBeGreaterThan(10);
-    const localApi = [...manager.sections.installed, ...manager.sections.available, ...manager.sections['needs-setup']].find((i) => i.id === 'local-api');
-    expect(localApi?.status).not.toBe('installed');
-    expect(localApi?.reason).toMatch(/Windows/i);
+    expect(shown(manager).find((i) => i.id === 'local-api')).toBeUndefined();
+    expect(shown(manager).length).toBeLessThan(shown(windows).length);
     expect(manager.actions.some((a) => a.source === 'template' && a.dataLeavesDevice)).toBe(true);
     expect(manager.actions.some((a) => a.source === 'catalog' && a.dataLeavesDevice === false)).toBe(true);
     const matches = searchConnectionActions(manager, 'github issues');

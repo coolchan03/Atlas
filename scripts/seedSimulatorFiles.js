@@ -5,9 +5,9 @@
  * so Maestro can navigate the native file picker and select them.
  *
  * Usage:
- *   node e2e/scripts/seedSimulatorFiles.js
+ *   node scripts/seedSimulatorFiles.js
  *
- * Run this BEFORE: maestro test e2e/maestro/import_vision_model.yaml
+ * Run this BEFORE: maestro test .maestro/extra/import_vision_model.yaml
  */
 
 const fs = require('node:fs');
@@ -123,4 +123,4 @@ for (const name of testFiles) {
 }
 
 console.log('\nDone. Now run:');
-console.log('  maestro test e2e/maestro/import_vision_model.yaml');
+console.log('  maestro test .maestro/extra/import_vision_model.yaml');

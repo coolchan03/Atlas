@@ -1,4 +1,5 @@
 import { parseRecord } from '../../utils/parseRecord';
+import { mergeExamRecords } from '../../study/examRecords';
 /**
  * Practice questions from both phones. Studying on each phone must not overwrite the other: every question from either phone is
  * kept, and for each question the copy with more attempts (the one that has been studied more) keeps its review schedule; with equal
@@ -59,6 +60,7 @@ export function mergeExercises(localRaw: string, remoteRaw: string, remoteNewer 
     ...(remoteNewer ? { ...x, ...y } : { ...y, ...x }),
     exercises: { ...(y.exercises ?? {}), ...(x.exercises ?? {}) },
     progress: mergeProgress(x.progress, y.progress),
+    ...(x.exams || y.exams ? { exams: mergeExamRecords(x.exams, y.exams) } : {}),
     ...mergeDailyCounts(x, y),
     deviceId: x.deviceId, // each phone keeps its own id
   };

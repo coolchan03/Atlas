@@ -193,7 +193,7 @@ function programFindings(capability: SkillCapability, runtime: SkillRuntime): Fi
     const version = runtime.python?.version;
     out.push({ id: 'python', ok: true, detail: version ? `Python ${version} is available.` : 'Python runtime is available.' });
   }
-  for (const name of capability.scripts) {
+  for (const name of capability.scriptsRun ? [] : capability.scripts) {
     out.push({
       id: 'scripts', ok: false, detail: `Needs its own script (${name}), which Atlantis does not install or run.`,
       status: 'unavailable', reason: `Script ${name} cannot be run by Atlantis.`, missing: `script ${name}`,

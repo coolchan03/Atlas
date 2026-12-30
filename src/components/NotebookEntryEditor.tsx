@@ -16,7 +16,7 @@ function Field({label,value,onChange,limit,id,multiline}:FieldProps) {
  const {colors}=useTheme();
  return <View style={s.field}>
   <Text style={{color:colors.textSecondary}}>{label}</Text>
-  <TextInput value={value} onChangeText={onChange} maxLength={limit} multiline={multiline} placeholderTextColor={colors.textMuted} style={[s.input,{color:colors.text,borderColor:colors.border}]} testID={id}/>
+  <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} maxLength={limit} multiline={multiline} placeholderTextColor={colors.textMuted} style={[s.input,{color:colors.text,borderColor:colors.border}]} testID={id}/>
  </View>;
 }
 const STATUS:FindingStatus[]=['supported by user review','uncertain','disputed'];

@@ -3,7 +3,7 @@
 // Add other reviewed store keys here as their schemas are audited.
 export const RESTORABLE_STORE_KEYS = new Set([
   // Review cards, vacation pauses, agent team runs and draft versions.
-  'atlas-review-cards', 'atlas-visual-novel-v1', 'atlas-hypothesis-lab-v1', 'atlas-exam-materials-saved-v1', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history', 'atlas-book-pipeline', 'atlas-language-trips', 'atlas-answer-strictness', 'atlas-contacts', 'atlas-jobs', 'atlas-job-preferences', 'atlas-job-assistant', 'atlas-practice', 'atlas-outreach', 'atlas-work-plans', 'atlas-ontology', 'atlas-result-alerts',
+  'atlas-review-cards', 'atlas-visual-novel-v1', 'atlas-hypothesis-lab-v1', 'atlas-exam-materials-saved-v1', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history', 'atlas-book-pipeline', 'atlas-language-trips', 'atlas-answer-strictness', 'atlas-contacts', 'atlas-jobs', 'atlas-job-preferences', 'atlas-job-assistant', 'atlas-practice', 'atlas-letters', 'atlas-chat-reading', 'atlas-gallery-prefs', 'atlas-outreach', 'atlas-work-plans', 'atlas-ontology', 'atlas-result-alerts',
   'atlas-custom-widget',
   'atlas-canvas-widget', 'atlas-canvas-library', 'atlas-literature-reviews',
   'atlas-game-sheets',
@@ -48,7 +48,7 @@ export const RESTORABLE_STORE_KEYS = new Set([
  * in RESTORABLE_STORE_KEYS, handled by sync itself (recordings, voices), or listed here, so a new store cannot be forgotten.
  */
 export const NOT_BACKED_UP: Record<string, string> = {
-  'atlas-business-drafts': 'half-filled business forms, templates and the letter being written, the last lead filter and which Today boxes are hidden on this window size; saved records are backed up with the practice and project stores',
+  'atlas-business-drafts': 'half-filled business forms, templates and the letter being written, the last lead filter and which Today boxes are hidden on this window size and a running work timer; saved records are backed up with the practice and project stores',
   'atlas-tool-approvals': 'which chats the person allowed to use write, network or send tools; a restore must not grant tool access on another phone, so the person allows it again',
   'atlas-writable-roots': 'full folder paths the person allowed as writable on this device; those paths belong to this phone or computer, so a restore must not grant write access to folders on another device',
   'atlas-desktop-settings': 'whether screen control and the local search server are on for this one computer; a restore must not switch screen control on elsewhere',
@@ -174,6 +174,7 @@ export function stripProtectedDerivatives(key: string, raw: string): string {
     if (key === 'atlas-exercises' && state.exercises && typeof state.exercises === 'object') {
       const drop = Object.keys(state.exercises).filter((id) => { const p = state.exercises[id]?.projectId; return p && locked.has(p); });
       for (const id of drop) { delete state.exercises[id]; if (state.progress) delete state.progress[id]; }
+      if (Array.isArray(state.exams)) state.exams = state.exams.filter((e: any) => !(e?.projectId && locked.has(e.projectId)));
     }
     if (key === 'atlas-business-profiles' && state.byProject && typeof state.byProject === 'object') {
       for (const id of Object.keys(state.byProject)) if (locked.has(id)) delete state.byProject[id];

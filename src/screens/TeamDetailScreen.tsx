@@ -89,10 +89,10 @@ export const TeamDetailScreen: React.FC = () => {
       <ScreenHeader title={team.name || 'Team'} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.label}>Name</Text>
-        <TextInput testID="team-name" style={styles.input} value={team.name} onChangeText={(name) => update({ name })} placeholderTextColor={colors.textMuted} />
+        <TextInput accessibilityLabel="Team name" testID="team-name" style={styles.input} value={team.name} onChangeText={(name) => update({ name })} placeholderTextColor={colors.textMuted} />
 
         <Text style={styles.label}>Round limit (1 to 10)</Text>
-        <TextInput
+        <TextInput accessibilityLabel="Round limit, 1 to 10"
           testID="team-round-limit"
           style={styles.input}
           keyboardType="number-pad"
@@ -133,7 +133,7 @@ export const TeamDetailScreen: React.FC = () => {
               <Text testID="team-parallel-warning" style={[styles.hint, { color: colors.warning }]}>Parallel mode needs at least two members. Add another member before you run this team.</Text>
             )}
             <Text style={styles.label}>Most members working at the same time (1 to 6)</Text>
-            <TextInput
+            <TextInput accessibilityLabel="Members working at the same time, 1 to 6"
               testID="team-max-parallel"
               style={styles.input}
               keyboardType="number-pad"
@@ -151,7 +151,7 @@ export const TeamDetailScreen: React.FC = () => {
             <Text style={styles.label}>Members may use tools that change things or go online</Text>
             <Text style={styles.hint}>Off by default. Turn it on only for a team you trust. It applies to each run's chat.</Text>
           </View>
-          <Switch testID="team-tools-switch" value={!!team.memberToolsAllowed} onValueChange={(memberToolsAllowed) => update({ memberToolsAllowed })} />
+          <Switch accessibilityLabel="Members may use tools that change things or go online" testID="team-tools-switch" value={!!team.memberToolsAllowed} onValueChange={(memberToolsAllowed) => update({ memberToolsAllowed })} />
         </View>
 
         <Text style={styles.label}>Project (saves the transcript here)</Text>
@@ -186,8 +186,8 @@ export const TeamDetailScreen: React.FC = () => {
                 <Text style={styles.actionText}>{reviewer ? 'Make worker' : 'Make reviewer'}</Text>
               </TouchableOpacity>
             )}
-            <TextInput testID={`member-name-${m.id}`} style={styles.input} value={m.name} onChangeText={(name) => updateMember(m.id, { name })} />
-            <TextInput
+            <TextInput accessibilityLabel="Member name" testID={`member-name-${m.id}`} style={styles.input} value={m.name} onChangeText={(name) => updateMember(m.id, { name })} />
+            <TextInput accessibilityLabel="Member instructions"
               testID={`member-role-${m.id}`}
               style={[styles.input, styles.multi]}
               multiline

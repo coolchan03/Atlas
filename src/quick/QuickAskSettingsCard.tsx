@@ -32,7 +32,7 @@ export const QuickAskSettingsCard: React.FC = () => {
           <Text style={styles.title}>Quick Ask shortcut</Text>
           <Text style={styles.hint}>Open a small always-on-top Quick Ask window from any app. It keeps your draft when you press Esc or close it.</Text>
         </View>
-        <Switch value={quickAsk.enabled} onValueChange={(enabled) => { void apply({ enabled }); }} testID="quick-ask-enabled"
+        <Switch accessibilityLabel="Quick Ask shortcut" value={quickAsk.enabled} onValueChange={(enabled) => { void apply({ enabled }); }} testID="quick-ask-enabled"
           trackColor={{ false: colors.border, true: colors.primary }} thumbColor={quickAsk.enabled ? colors.primary : colors.textMuted} />
       </View>
       <Text style={styles.label}>Shortcut</Text>

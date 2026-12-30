@@ -41,7 +41,7 @@ export const SessionReviewSheet: React.FC<Props> = ({ visible, proposal, canSave
             {proposal.lessons.map((lesson, i) => (
               <View key={`l${i}`} style={styles.row}>
                 <Text style={styles.text}>{lesson}</Text>
-                <Switch testID={`review-lesson-${i}`} value={lessons.has(lesson)} onValueChange={() => toggle(lessons, lesson, setLessons)} />
+                <Switch accessibilityLabel={`Keep this lesson: ${lesson}`} testID={`review-lesson-${i}`} value={lessons.has(lesson)} onValueChange={() => toggle(lessons, lesson, setLessons)} />
               </View>
             ))}
             {proposal.answers.length > 0 && <Text style={styles.heading}>Checked answers</Text>}
@@ -49,7 +49,7 @@ export const SessionReviewSheet: React.FC<Props> = ({ visible, proposal, canSave
             {proposal.answers.map((a) => (
               <View key={`a${a.index}`} style={styles.row}>
                 <Text style={styles.text}>{a.q}{'\n'}{a.answer}</Text>
-                <Switch testID={`review-answer-${a.index}`} value={answers.has(a.index)} onValueChange={() => toggle(answers, a.index, setAnswers)} />
+                <Switch accessibilityLabel={`Keep this answer: ${a.q}`} testID={`review-answer-${a.index}`} value={answers.has(a.index)} onValueChange={() => toggle(answers, a.index, setAnswers)} />
               </View>
             ))}
           </ScrollView>

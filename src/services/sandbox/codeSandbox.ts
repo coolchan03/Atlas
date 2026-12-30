@@ -16,6 +16,8 @@ export interface SandboxResult {
   ok: boolean;
   output: string;
   error?: string;
+  /** Files a skill script created. */
+  files?: Array<{ name: string; base64: string }>;
 }
 
 const READY_WAIT_MS = 12_000;

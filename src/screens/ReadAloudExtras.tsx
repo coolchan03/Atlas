@@ -46,7 +46,7 @@ export const ReadAloudExtras: React.FC<{ text: string; title: string; canSave: b
         style={[styles.action, { borderColor: colors.primary }, (!canSave || saving) && styles.dim]}>
         {saving ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary }}>Save as audio file</Text>}
       </TouchableOpacity>
-      <Text style={[styles.meta, { color: colors.textSecondary }]}>One file holds about {Math.round(MAX_SAVE_CHARS / 1000)} thousand characters (around 20 minutes), made on this phone in the voice chosen above.</Text>
+      <Text style={[styles.meta, { color: colors.textSecondary }]}>One file holds about {Math.round(MAX_SAVE_CHARS / 1000)} thousand characters (around 20 minutes), made on this device in the voice chosen above.</Text>
       {!!saved && <Text style={[styles.meta, { color: colors.textSecondary }]} testID="read-aloud-saved">{saved}</Text>}
       {!!error && <ErrorState testID="read-aloud-save-error" message={error} retry={{ label: 'Try again', onPress: () => { void save(); }, disabled: saving }} />}
     </View>

@@ -94,7 +94,7 @@ export const JobBehavioralCard: React.FC<{ job: Job }> = ({ job }) => {
           {result.status === 'answered' && result.answers ? (
             <>
               <Text style={styles.label}>Editable first-person answer</Text>
-              <TextInput value={fullText} onChangeText={setFullText} multiline style={[styles.input, styles.multi]} testID="job-answer-full" />
+              <TextInput accessibilityLabel="Editable first-person answer" value={fullText} onChangeText={setFullText} multiline style={[styles.input, styles.multi]} testID="job-answer-full" />
               <Text style={styles.label}>Short form version (within {result.answers.fieldLimit} characters, {result.answers.withinLimit ? 'fits' : 'over limit'})</Text>
               <Text style={styles.bodySecondary} testID="job-answer-form">{result.answers.form}</Text>
               <Text style={styles.label}>Spoken interview version</Text>

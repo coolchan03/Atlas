@@ -19,7 +19,7 @@ import { formatDuration, sunTimes } from '../atlasTools/sun';
 import { expiringSoon, useChecklists } from '../atlasTools/checklists';
 import { shuffle } from '../study/games/logic';
 import { HUE, ON_COLOR } from '../design/hues';
-import { SPACING, FONT_SIZE } from '../constants';
+import { SPACING, FONT_SIZE, TYPOGRAPHY } from '../constants';
 
 const BORDERWIDTH_0 = 0;
 const BORDERWIDTH_1 = 1;
@@ -41,7 +41,7 @@ const uiStyles = StyleSheet.create({
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md, borderBottomWidth: 1 },
   backButton: { padding: SPACING.sm },
-  headerTitle: { fontSize: FONT_SIZE.heading, fontWeight: '400', marginLeft: 6 },
+  headerTitle: { ...TYPOGRAPHY.h2, marginLeft: 6 },
   content: { padding: SPACING.lg, paddingBottom: 80, width: '100%', maxWidth: 820, alignSelf: 'center' },
   menuRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 12 },
   menuRowSpacing: { marginBottom: 10 },

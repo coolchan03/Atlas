@@ -11,6 +11,7 @@ import {
   BUNDLED_PACKS, bundledPackGroups, bundledPackSummary, isBundledPackSkill, packInfoForSkill,
   type BundledPackGroup, type BundledPackSummary,
 } from './catalog';
+import { skillsForThisBuild } from './skillsHere';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
@@ -30,11 +31,8 @@ type SkillRowComponent = React.ComponentType<SkillRowProps>;
 
 const packFilterTitle = (title: string, count?: number): string => (count === undefined ? title : `${title} (${count})`);
 
-const summaryText = (summary: BundledPackSummary): string => {
-  const base = `${summary.total} skills in ${summary.packs} packs. ${summary.available} are available to browse`;
-  if (summary.hidden) return `${base}; ${summary.hidden} are not listed.`;
-  return `${base}. A pack skill that shares a name with a built-in skill uses its pack ID, such as bookkeeping/bank-reconciliation.`;
-};
+const summaryText = (summary: BundledPackSummary): string =>
+  `${summary.available} skills in ${summary.packs} packs work on this version. A pack skill that shares a name with a built-in skill uses its pack ID, such as bookkeeping/bank-reconciliation.`;
 
 /** Skills in one pack that need their pack-qualified id because a built-in skill has the same plain name. */
 const sharedNameSkill = (group: BundledPackGroup | undefined): ParsedSkill | undefined =>
@@ -108,8 +106,8 @@ export function BundledPacksSection({ skills, colors, retentionLimit, onAdd, onA
     let alive = true;
     const timer = setTimeout(() => {
       try {
-        const nextGroups = bundledPackGroups();
-        const nextSummary = bundledPackSummary();
+        const nextGroups = bundledPackGroups().map((group) => ({ ...group, skills: skillsForThisBuild(group.skills) }));
+        const nextSummary = { ...bundledPackSummary(), available: nextGroups.reduce((n, group) => n + group.skills.length, 0) };
         if (alive) { setGroups(nextGroups); setSummary(nextSummary); setLoaded(true); }
       } catch (e) {
         if (alive) setError(e instanceof Error ? e.message : String(e));

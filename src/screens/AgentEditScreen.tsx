@@ -72,8 +72,8 @@ function PalSection({ kind, profile, onChange, styles, colors }: { kind: string;
 }
 
 /** One themed switch, matching the switches in Tools and Project settings. */
-function SettingSwitch({ value, onValueChange, colors, testID }: { value: boolean; onValueChange: (v: boolean) => void; colors: any; testID?: string }) {
-  return <Switch value={value} onValueChange={onValueChange} testID={testID} trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={value ? colors.primary : colors.textMuted} />;
+function SettingSwitch({ label, value, onValueChange, colors, testID }: { label: string; value: boolean; onValueChange: (v: boolean) => void; colors: any; testID?: string }) {
+  return <Switch accessibilityLabel={label} value={value} onValueChange={onValueChange} testID={testID} trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={value ? colors.primary : colors.textMuted} />;
 }
 
 function PalProfileFields({ profile, onChange, styles, colors }: { profile: Record<string, string>; onChange: (p: any) => void; styles: any; colors: any }) {
@@ -359,7 +359,7 @@ export const AgentEditScreen: React.FC = () => {
               <Text style={styles.label}>Custom model settings</Text>
               <Text style={styles.hint}>Off = use the global settings from Settings → Model settings.</Text>
             </View>
-            <SettingSwitch value={adv.custom} onValueChange={(v) => setAdv({ ...adv, custom: v })} colors={colors} />
+            <SettingSwitch label="Custom model settings" value={adv.custom} onValueChange={(v) => setAdv({ ...adv, custom: v })} colors={colors} />
           </View>
           {adv.custom && (
             <View>
@@ -387,14 +387,14 @@ export const AgentEditScreen: React.FC = () => {
               <Text style={styles.label}>Other agents can ask this one</Text>
               <Text style={styles.hint}>The assistant can put a question to this agent and pass on the answer. You are asked each time, and this agent sees only that question.</Text>
             </View>
-            <SettingSwitch value={adv.consultable} onValueChange={(v) => setAdv({ ...adv, consultable: v })} colors={colors} testID="agent-consultable" />
+            <SettingSwitch label="Other agents can ask this one" value={adv.consultable} onValueChange={(v) => setAdv({ ...adv, consultable: v })} colors={colors} testID="agent-consultable" />
           </View>
           <View style={styles.switchRow}>
             <View style={styles.switchText}>
               <Text style={styles.label}>Custom tools</Text>
               <Text style={styles.hint}>Tools add abilities the model does not have by itself, such as web search or a calculator. Off = use the tools switched on in the chat's tools menu.</Text>
             </View>
-            <SettingSwitch value={adv.toolsCustom} onValueChange={(v) => setAdv({ ...adv, toolsCustom: v })} colors={colors} />
+            <SettingSwitch label="Custom tools" value={adv.toolsCustom} onValueChange={(v) => setAdv({ ...adv, toolsCustom: v })} colors={colors} />
           </View>
           {adv.toolsCustom && <AgentToolsSection tools={adv.tools} onChange={(tools) => setAdv((p) => ({ ...p, tools }))} />}
           <AgentSkillsSection skills={adv.skills} onChange={(skills) => setAdv((p) => ({ ...p, skills }))} visible={kind === 'agent'} />

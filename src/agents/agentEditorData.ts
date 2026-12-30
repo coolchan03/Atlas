@@ -1,7 +1,6 @@
 /**
  * Pure data builders for the Agent editor's searchable tool and skill pickers (audit AG09, AG10).
- * Tools come from the real registry with platform availability and permission scope; unavailable tools are
- * listed with the reason. Skills show whether they are instructions only or need programs that Atlantis cannot run,
+ * Tools come from the real registry with permission scope; a tool this version does not have is not listed. Skills show whether they are instructions only or need programs that Atlantis cannot run,
  * their prerequisites, version label and honest test state.
  */
 import type { ToolDefinition } from '../services/tools/types';
@@ -26,18 +25,9 @@ export function toolScopeLabel(toolId: string): string {
   return SCOPE_LABEL[classifyTool(toolId)] ?? SCOPE_LABEL.write;
 }
 
-/** Why this build does not offer the tool, or null when it is offered here. */
-export function unavailableReason(tool: ToolDefinition, offered: boolean): string | null {
-  if (offered) return null;
-  if (tool.windowsOnly) return 'Windows app only';
-  if (tool.needsWebView) return 'Needs the in-app browser (not offered on the web build)';
-  if (tool.deviceCalendar) return 'Phone calendar only (not offered on the web or Windows build)';
-  return 'Not available on this build';
-}
-
 export interface ToolPickerItem { id: string; name: string; description: string; scope: string; risk: ToolRiskClass }
 export interface ToolPickerGroup { id: string; label: string; tools: ToolPickerItem[] }
-export interface ToolPickerView { available: ToolPickerGroup[]; unavailable: Array<ToolPickerItem & { reason: string }>; total: number }
+export interface ToolPickerView { available: ToolPickerGroup[]; total: number }
 
 const GROUP_OF: Record<string, string> = {};
 
@@ -46,11 +36,10 @@ function matchesQuery(text: string, query: string): boolean {
   return !q || text.toLowerCase().includes(q);
 }
 
-/** Build the searchable tool picker. Hidden legacy tools are never listed. Pure. */
+/** Build the searchable tool picker. Hidden legacy tools and tools this version lacks are never listed. Pure. */
 export function buildToolPicker(tools: ToolDefinition[], query: string, offered: (tool: ToolDefinition) => boolean): ToolPickerView {
   const shown = tools.filter((t) => !t.hidden);
   const available = shown.filter((t) => offered(t));
-  const unavailable = shown.filter((t) => !offered(t));
   const sections: ToolPickerGroup[] = [];
   for (const tool of available) {
     const groupId = toolGroupOf(tool.id);
@@ -61,10 +50,7 @@ export function buildToolPicker(tools: ToolDefinition[], query: string, offered:
   const filtered = sections
     .map((section) => ({ ...section, tools: section.tools.filter((t) => matchesQuery(`${t.id} ${t.name} ${t.description} ${t.scope} ${section.label}`, query)) }))
     .filter((section) => section.tools.length > 0);
-  const missing = unavailable
-    .map((t) => ({ id: t.id, name: t.displayName || t.id, description: t.description, scope: toolScopeLabel(t.id), risk: classifyTool(t.id), reason: unavailableReason(t, false) ?? 'Not available' }))
-    .filter((t) => matchesQuery(`${t.id} ${t.name} ${t.description} ${t.reason}`, query));
-  return { available: filtered, unavailable: missing, total: shown.length };
+  return { available: filtered, total: shown.length };
 }
 
 function toolGroupOf(id: string): { id: string; label: string } {
@@ -150,7 +136,8 @@ export function editorSkills(installed: Skill[], options: { includePacks?: boole
       return { installed, library: SKILL_LIBRARY };
     }
     const { catalogSkills } = require('../skills/catalog') as typeof import('../skills/catalog');
-    return { installed, library: catalogSkills() };
+    const { skillsForThisBuild } = require('../skills/skillsHere') as typeof import('../skills/skillsHere');
+    return { installed, library: skillsForThisBuild(catalogSkills()) };
   } catch {
     try {
       const { SKILL_LIBRARY } = require('../skills/library') as typeof import('../skills/library');

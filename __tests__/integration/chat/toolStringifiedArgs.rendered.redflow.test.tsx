@@ -29,10 +29,14 @@ describe('Q3 (behavioral) — stringified tool args surface an error bubble', ()
     await h.rtl.waitFor(() => { expect(h.view!.queryByText(/Calculating\./)).not.toBeNull(); }, { timeout: 20000 });
     await h.settle();
 
-    // The tool ran and produced a result bubble inside Work details...
-    const details = h.view!.queryByTestId('work-details-toggle');
-    if (details) h.rtl.fireEvent.press(details);
-    await h.rtl.waitFor(() => { expect(h.view!.queryByTestId('tool-result-label-calculator')).not.toBeNull(); }, { timeout: 20000 });
+    // The tool ran and produced a result bubble inside Work details. On a slow machine the toggle can appear after the
+    // reply, so open it as soon as it is there.
+    await h.rtl.waitFor(() => {
+      const label = () => h.view!.queryByTestId('tool-result-label-calculator');
+      const toggle = h.view!.queryByTestId('work-details-toggle');
+      if (!label() && toggle) h.rtl.fireEvent.press(toggle);
+      expect(label()).not.toBeNull();
+    }, { timeout: 20000 });
     // ...which must show the computed answer, NOT an internal failure. Today the stringified args break the
     // calculator so the bubble shows a failure → RED.
     expect(h.view!.queryByText(/failed \(internal\)|Cannot read properties|error/i)).toBeNull();
