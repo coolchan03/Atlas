@@ -123,6 +123,28 @@ describe('BUG #29(b) — second send while generating surfaces a queued indicato
     expect(queueCount).toBe(1);
     expect(queuedTexts).toEqual(['second message']);
 
+    generationService.clearQueue();
     unsub();
+  });
+
+  it('queues a send while the text model is loading and surfaces the waiting message', async () => {
+    const conversationId = setupWithConversation({ modelId: 'local-model' });
+    mockLlm.isModelLoaded.mockReturnValue(false);
+    mockActiveModelService.getActiveModels.mockReturnValue({
+      text: { model: null, isLoaded: false, isLoading: true },
+      image: { model: null, isLoaded: false, isLoading: false },
+    } as any);
+
+    const deps = makeDeps(conversationId);
+    const startGeneration = jest.fn(async () => {});
+    await handleSendFn(deps, { text: 'send when loaded', startGeneration, setDebugInfo: jest.fn() });
+    await flushPromises();
+
+    const queued = generationService.getState().queuedMessages;
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ conversationId, text: 'send when loaded' });
+    expect(startGeneration).not.toHaveBeenCalled();
+    expect(deps.addMessage).not.toHaveBeenCalled();
+    generationService.clearQueue();
   });
 });

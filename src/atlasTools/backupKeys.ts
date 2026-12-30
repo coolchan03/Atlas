@@ -35,6 +35,8 @@ export const RESTORABLE_STORE_KEYS = new Set([
   'atlas-hidden-tools',
   // Leads found online and their status, and email drafts waiting to be sent: plain text records kept on the device.
   'atlas-leads', 'atlas-mail-drafts',
+  // Saved Business Profile per project: business facts, brand voice and rules. Profiles of PIN/sealed projects are stripped below.
+  'atlas-business-profiles',
   // Consent-gated program checks and local acceptance receipts: small records of what this app verified.
   'atlas-skill-programs', 'atlas-acceptance-receipts',
   // Book writing state, checklist reports and chat message bookmarks belong to the person's projects and chats.
@@ -46,6 +48,7 @@ export const RESTORABLE_STORE_KEYS = new Set([
  * in RESTORABLE_STORE_KEYS, handled by sync itself (recordings, voices), or listed here, so a new store cannot be forgotten.
  */
 export const NOT_BACKED_UP: Record<string, string> = {
+  'atlas-business-drafts': 'half-filled business forms, templates and the letter being written, the last lead filter and which Today boxes are hidden on this window size; saved records are backed up with the practice and project stores',
   'atlas-tool-approvals': 'which chats the person allowed to use write, network or send tools; a restore must not grant tool access on another phone, so the person allows it again',
   'atlas-writable-roots': 'full folder paths the person allowed as writable on this device; those paths belong to this phone or computer, so a restore must not grant write access to folders on another device',
   'atlas-desktop-settings': 'whether screen control and the local search server are on for this one computer; a restore must not switch screen control on elsewhere',
@@ -160,7 +163,7 @@ function protectedProjectIds(): Set<string> {
  * ordinary stores. They are left out of backups and sync so protected content never travels as readable text.
  */
 export function stripProtectedDerivatives(key: string, raw: string): string {
-  if (key !== 'atlas-exercises' && key !== 'atlas-topics') return raw;
+  if (key !== 'atlas-exercises' && key !== 'atlas-topics' && key !== 'atlas-business-profiles') return raw;
   const locked = protectedProjectIds();
   if (!locked.size) return raw;
   try {
@@ -171,6 +174,9 @@ export function stripProtectedDerivatives(key: string, raw: string): string {
     if (key === 'atlas-exercises' && state.exercises && typeof state.exercises === 'object') {
       const drop = Object.keys(state.exercises).filter((id) => { const p = state.exercises[id]?.projectId; return p && locked.has(p); });
       for (const id of drop) { delete state.exercises[id]; if (state.progress) delete state.progress[id]; }
+    }
+    if (key === 'atlas-business-profiles' && state.byProject && typeof state.byProject === 'object') {
+      for (const id of Object.keys(state.byProject)) if (locked.has(id)) delete state.byProject[id];
     }
     return JSON.stringify(parsed);
   } catch { return raw; }

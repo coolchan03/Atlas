@@ -9,6 +9,7 @@ import type { Fill } from './canvasTypes';
 import { arcPath, barBoxes, chartRange, chartValues, linePoints, shapePath, stopColor } from './canvasGeometry';
 import { fillLive } from './formula';
 import { toNumber, truthy, type FormulaContext } from './values';
+import { localFileUri } from '../../utils/resolveDocumentPath';
 
 type Ctx = FormulaContext;
 
@@ -159,7 +160,7 @@ function Inner({ l, ctx, id }: { l: RenderLayer; ctx: Ctx; id: string }): React.
     case 'icon': return <IconView l={l} ctx={ctx} />;
     case 'image':
       if (l.path === 'mi:cover') return <Rect width={l.w} height={l.h} rx={l.radius} fill="#55555580" />;
-      return <SvgImage width={l.w} height={l.h} href={{ uri: `file://${l.path}` }} preserveAspectRatio={l.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'} />;
+      return <SvgImage width={l.w} height={l.h} href={{ uri: localFileUri(l.path) }} preserveAspectRatio={l.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'} />;
     case 'progress': return <ProgressView l={l} ctx={ctx} />;
     case 'chart': return <ChartView l={l} ctx={ctx} />;
     case 'group': {

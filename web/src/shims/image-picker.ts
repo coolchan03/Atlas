@@ -21,6 +21,15 @@ async function dims(url: string): Promise<{ width: number; height: number }> {
   });
 }
 
+/** A smaller copy when the picture is bigger than asked for; null keeps the original. */
+async function shrink(file: Blob, from: { width: number; height: number }, max: { width: number; height: number }): Promise<Blob | null> {
+  const scale = Math.min(max.width / from.width, max.height / from.height);
+  if (scale >= 1 || typeof OffscreenCanvas === 'undefined') return null;
+  const canvas = new OffscreenCanvas(Math.round(from.width * scale), Math.round(from.height * scale));
+  canvas.getContext('2d')!.drawImage(await createImageBitmap(file), 0, 0, canvas.width, canvas.height);
+  return canvas.convertToBlob({ type: 'image/png' });
+}
+
 async function run(opts: Opts, capture?: 'environment' | 'user'): Promise<ImagePickerResponse> {
   try {
     const accept = opts.mediaType === 'video' ? ['video/*'] : opts.mediaType === 'mixed' ? ['image/*', 'video/*'] : ['image/*'];
@@ -32,8 +41,13 @@ async function run(opts: Opts, capture?: 'environment' | 'user'): Promise<ImageP
       const d = p.type?.startsWith('image/') ? await dims(url) : { width: 0, height: 0 };
       URL.revokeObjectURL(url);
       let base64: string | undefined;
-      if (opts.includeBase64) base64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
-      assets.push({ uri: p.uri, fileName: p.name, type: p.type ?? undefined, fileSize: p.size, ...d, base64 });
+      let type = p.type ?? undefined;
+      if (opts.includeBase64) {
+        const small = d.width && opts.maxWidth ? await shrink(file, d, { width: opts.maxWidth, height: opts.maxHeight ?? opts.maxWidth }) : null;
+        if (small) type = small.type;
+        base64 = bytesToBase64(new Uint8Array(await (small ?? file).arrayBuffer()));
+      }
+      assets.push({ uri: p.uri, fileName: p.name, type, fileSize: p.size, ...d, base64 });
     }
     return { assets };
   } catch (e: any) {

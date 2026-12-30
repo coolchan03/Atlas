@@ -79,6 +79,7 @@ jest.mock('../../../src/services/engines', () => ({
   ...jest.requireActual('../../../src/services/engines'),
   completeSmallTask: jest.fn(),
   isRemoteTextModelActive: jest.fn(() => false),
+  isAnyTextModelLoaded: jest.fn(() => false),
 }));
 jest.mock('../../../src/atlasTools/models', () => ({
   ...jest.requireActual('../../../src/atlasTools/models'),

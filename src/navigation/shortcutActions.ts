@@ -1,4 +1,5 @@
 import { navigationRef } from '../utils/navigationRef';
+import { agentModeOffered } from '../platform/agentScope';
 import { startCodingChat } from '../chats/startCodingChat';
 import { startAgentChat } from '../chats/startAgentChat';
 import { useCommandPaletteOpen, useLayoutsSheetOpen, useShortcutsListOpen } from './commandPaletteOpen';
@@ -38,6 +39,8 @@ export const ACTION_HANDLERS: Partial<Record<ShortcutAction, () => void>> = {
   openEmergency,
   toggleSidebar: () => useShellPrefs.getState().toggleSidebar(),
   toggleInspector: () => useShellPrefs.getState().toggleInspector(),
+  dockInspectorLeft: () => useDesktopLayout.getState().setInspectorDock('left'),
+  dockInspectorRight: () => useDesktopLayout.getState().setInspectorDock('right'),
   toggleAssistant,
   closeBeside,
   closeTab: closeActiveTab,
@@ -59,6 +62,7 @@ const PALETTE_SCREENS: Partial<Record<string, string>> = {
 };
 
 export function paletteEntryReady(id: string, _revision = 0): boolean {
+  if (id === 'newAgentChat' && !agentModeOffered()) return false;
   const screen = PALETTE_SCREENS[id];
   return !screen || navigationReadiness(screen).allowed;
 }
@@ -84,6 +88,8 @@ export const PALETTE_ITEMS: PaletteItem[] = [
   { id: 'openEmergency', label: 'Atlas emergency agent', kind: 'screen', keywords: ['emergency', 'offline', 'survival', 'sos'] },
   { id: 'toggleSidebar', label: 'Fold or unfold the sidebar', kind: 'action', keywords: ['navigation', 'icons', 'collapse'] },
   { id: 'toggleInspector', label: 'Show or hide the inspector', kind: 'action', keywords: ['panel', 'right', 'files', 'details'] },
+  { id: 'dockInspectorLeft', label: 'Dock the inspector on the left', kind: 'action', keywords: ['panel', 'dock', 'left', 'files', 'details'] },
+  { id: 'dockInspectorRight', label: 'Dock the inspector on the right', kind: 'action', keywords: ['panel', 'dock', 'right', 'files', 'details'] },
   { id: 'toggleAssistant', label: 'Open or close the assistant beside your work', kind: 'action', keywords: ['ai', 'help', 'ask', 'side', 'chat'] },
   { id: 'closeBeside', label: 'Close the pane beside', kind: 'action', keywords: ['split', 'side by side'] },
   { id: 'reopenTab', label: 'Reopen the last closed tab', kind: 'action', keywords: ['undo', 'tab'] },
@@ -93,18 +99,24 @@ export const PALETTE_ITEMS: PaletteItem[] = [
   { id: 'layoutReview', label: 'Review layout', kind: 'action', keywords: ['layout', 'inspector'] },
 ];
 
+/** How each kind of named item opens. A business entry's id is `<projectId>:<tab>`. */
+const ITEM_OPENERS: Record<string, (id: string) => void> = {
+  chat: (id) => showTab({ kind: 'chat', id }),
+  artifact: (id) => showTab({ kind: 'artifact', id }),
+  project: (projectId) => open('ProjectDetail', { projectId }),
+  agent: (agentId) => open('AgentEdit', { agentId }),
+  model: (modelId) => open('ModelTest', { modelId }),
+  skill: () => open('Skills'),
+  tool: () => open('Tools'),
+  business: (place) => { const [projectId, tab] = place.split(':'); open('MyPractice', { projectId, tab }); },
+};
+
 /** Runs the handler for a palette entry, or opens the chat, project, artifact, agent, model or setting it names. */
 export function runPaletteItem(id: string): void {
   if (!navigationRef.isReady()) return;
   const [kind, ...rest] = id.split(':');
   const itemId = rest.join(':');
-  if (itemId && kind === 'chat') return showTab({ kind: 'chat', id: itemId });
-  if (itemId && kind === 'artifact') return showTab({ kind: 'artifact', id: itemId });
-  if (itemId && kind === 'project') return open('ProjectDetail', { projectId: itemId });
-  if (itemId && kind === 'agent') return open('AgentEdit', { agentId: itemId });
-  if (itemId && kind === 'model') return open('ModelTest', { modelId: itemId });
-  if (itemId && kind === 'skill') return open('Skills');
-  if (itemId && kind === 'tool') return open('Tools');
+  if (itemId && kind in ITEM_OPENERS) return ITEM_OPENERS[kind](itemId);
   if (kind === 'setting' && itemId) {
     const target = parseSettingPaletteId(itemId);
     if (target) open(target.route, target.params);

@@ -1,4 +1,5 @@
 import { registerToolLoopRunner } from './toolLoopRegistry';
+import { agentModeOffered } from '../platform/agentScope';
 import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-lines */
 /** Tool-calling generation loop. Extracted to keep generationService.ts under the max-lines limit. */
@@ -86,7 +87,7 @@ function isAgentModeChat(chatId: string | undefined): boolean {
   if (!chatId) return false;
   try {
     const conv = useChatStore.getState().conversations.find((c) => c.id === chatId);
-    return conv?.agentMode === true;
+    return conv?.agentMode === true && agentModeOffered();
   } catch { return false; }
 }
 

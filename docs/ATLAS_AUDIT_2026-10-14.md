@@ -42,7 +42,7 @@
 
 ## Safeguards and release gate
 
-- Original `P:\AI Projects\Atlas-Finishing-Touches` working tree with uncommitted changes was **not altered**.
-- Isolated Windows worktree: `C:\Users\coolc\Atlas-Audit-20261014`, based on the actual latest audit commit.
+- The original local working tree with uncommitted changes was **not altered**.
+- Isolated Windows worktree, based on the actual latest audit commit.
 - Do not merge or label as stable until broad regressions, native CI build, APK signing/install, encrypted storage migration/tamper/key-loss, privacy, model inference and phone/tablet device tests pass.
 - No SDK, JDK, or Flutter was installed on the Surface during this audit.

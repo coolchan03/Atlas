@@ -172,7 +172,8 @@ jobs:
         working-directory: desktop
         shell: bash
         run: |
-          npx electron-builder --win --dir --publish never
+          ATLAS_PACKAGE_VERSION="$(node scripts/windows-version.cjs)"
+          npx electron-builder --win --dir --publish never -c.extraMetadata.version="$ATLAS_PACKAGE_VERSION"
           ATLAS_SELFTEST=1 ATLAS_SELFTEST_SHOT=selftest.png ./dist/win-unpacked/Atlantis.exe || true
       # The code runners inside the packaged Windows app. Informational: it reports each runner's answer and never blocks the installer.
       - name: Packaged app runs JavaScript, Python and TypeScript
@@ -196,7 +197,8 @@ jobs:
         working-directory: desktop
         shell: bash
         run: |
-          npx electron-builder --win nsis portable zip --publish never -c.extraMetadata.atlasBuild=${{ github.run_number }}
+          ATLAS_PACKAGE_VERSION="$(node scripts/windows-version.cjs)"
+          npx electron-builder --win nsis portable zip --publish never -c.extraMetadata.atlasBuild=${{ github.run_number }} -c.extraMetadata.version="$ATLAS_PACKAGE_VERSION"
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Mark the zip as the flash-drive copy

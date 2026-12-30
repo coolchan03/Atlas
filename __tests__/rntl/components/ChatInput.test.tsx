@@ -1348,6 +1348,48 @@ describe('ChatInput', () => {
 
       expect(queryByTestId('queue-indicator')).toBeNull();
     });
+
+    it('expands the queue to remove or edit single messages and skips Edit for messages with attachments', () => {
+      const onRemoveQueued = jest.fn();
+      const { getByTestId, queryByTestId } = render(
+        <ChatInput
+          {...defaultProps}
+          queueCount={2}
+          queuedTexts={['First message', 'Message with a file']}
+          queuedItems={[
+            { id: 'q1', text: 'First message' },
+            { id: 'q2', text: 'Message with a file', attachments: [{ uri: 'file:///a.pdf' }] },
+          ]}
+          onClearQueue={jest.fn()}
+          onRemoveQueued={onRemoveQueued}
+        />
+      );
+      expect(queryByTestId('queue-list')).toBeNull();
+      fireEvent.press(getByTestId('queue-toggle'));
+      expect(getByTestId('queue-list')).toBeTruthy();
+      expect(getByTestId('queue-edit-0')).toBeTruthy();
+      expect(queryByTestId('queue-edit-1')).toBeNull();
+
+      fireEvent.press(getByTestId('queue-edit-0'));
+      expect(onRemoveQueued).toHaveBeenCalledWith('q1');
+      expect(getByTestId('chat-input').props.value).toBe('First message');
+
+      onRemoveQueued.mockClear();
+      fireEvent.press(getByTestId('queue-remove-1'));
+      expect(onRemoveQueued).toHaveBeenCalledWith('q2');
+    });
+
+    it('shows that the queue is waiting while the model loads', () => {
+      const { getByTestId } = render(
+        <ChatInput
+          {...defaultProps}
+          queueCount={1}
+          queuedTexts={['Hello']}
+          modelLoading
+        />
+      );
+      expect(getByTestId('queue-waiting')).toHaveTextContent(/Waiting for model/);
+    });
   });
 
   describe('handleStop guard', () => {

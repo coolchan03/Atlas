@@ -1,10 +1,13 @@
 /**
  * Runs one lead search, saves the new leads and builds the plain text the chat and notices show.
- * Used by the find_leads tool, the leads card and the scheduled daily lead watch.
+ * Used by the find_leads tool, the leads card and the scheduled daily lead watch. Business project searches
+ * use the saved Business Profile for the default words and for fit evidence, skip project records already
+ * known, and keep a resumable run record so the same search never adds a lead twice.
  */
 import { fetchLeadsOnline, type LeadKind, type WebSearcher } from './searchLeads';
 import type { Lead, LeadSource } from './publicLeads';
-import { useLeads, type StoredLead } from './leadStore';
+import { leadScope, leadSearchRunId, projectLeadRecords, useLeads, type StoredLead } from './leadStore';
+import { buildProfileSearchQuery, dedupeAgainstRecords, type BusinessProfile, type ExistingRecord } from '../business/leadPipeline';
 
 export type { LeadKind } from './searchLeads';
 
@@ -17,6 +20,15 @@ export interface FindLeadsInput {
   save?: boolean;
   webSearch?: WebSearcher;
   now?: number;
+  /** Optional profile override; when absent the saved profile of the Business project is used. */
+  profile?: BusinessProfile;
+}
+
+export interface LeadDuplicateNote {
+  title: string;
+  url: string;
+  kind: ExistingRecord['kind'];
+  name: string;
 }
 
 export interface LeadSearchResult {
@@ -27,6 +39,11 @@ export interface LeadSearchResult {
   fresh: StoredLead[];
   failed: string[];
   receivedAt: number;
+  /** Existing project clients, prospects or contacts that matched a found lead; these are not stored again. */
+  duplicates?: LeadDuplicateNote[];
+  /** True when the saved Business Profile supplied the search words or fit scoring. */
+  profileUsed?: boolean;
+  runId?: string;
 }
 
 const SOURCE_LABEL: Record<LeadSource, string> = {
@@ -35,13 +52,29 @@ const SOURCE_LABEL: Record<LeadSource, string> = {
 
 export const leadSourceLabel = (source: LeadSource): string => SOURCE_LABEL[source] ?? 'Public web';
 
-/** The search words to use when the person leaves the query empty: their ideal client or job wishes. */
+/** The saved Business Profile for a project, when the profile module is available. */
+export function businessProfileFor(projectId?: string): BusinessProfile | undefined {
+  if (!projectId) return undefined;
+  try {
+    const { useProjectStore } = require('../stores/projectStore') as typeof import('../stores/projectStore');
+    if (useProjectStore.getState().getProject(projectId)?.kind !== 'business') return undefined;
+    const mod = require('../business/businessProfile') as typeof import('../business/businessProfile');
+    return mod.getBusinessProfile(projectId);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The search words to use when the person leaves the query empty: the Business Profile, ideal client or job wishes. */
 export function defaultLeadQuery(kind: LeadKind, projectId?: string): string {
   if (kind === 'jobs') {
     const { useJobPreferences } = require('../jobs/jobPreferences') as typeof import('../jobs/jobPreferences');
     const p = useJobPreferences.getState().preferences;
     return [p.roles, p.locations].map((s) => s.trim()).filter(Boolean).join(' ').trim();
   }
+  const profile = businessProfileFor(projectId);
+  const fromProfile = profile ? buildProfileSearchQuery(profile) : '';
+  if (fromProfile) return fromProfile;
   const { usePractice } = require('../practice/practiceStore') as typeof import('../practice/practiceStore');
   const { useProjectStore } = require('../stores/projectStore') as typeof import('../stores/projectStore');
   const project = projectId ? useProjectStore.getState().getProject(projectId) : undefined;
@@ -52,16 +85,45 @@ export function defaultLeadQuery(kind: LeadKind, projectId?: string): string {
 /** Searches the public sources, saves new leads unless save is false, and returns what was found. */
 export async function runLeadSearch(input: FindLeadsInput): Promise<LeadSearchResult> {
   const kind = input.kind ?? 'clients';
+  const profile = input.profile ?? (kind === 'clients' ? businessProfileFor(input.projectId) : undefined);
   const query = input.query.trim() || defaultLeadQuery(kind, input.projectId);
   const receivedAt = input.now ?? Date.now();
   if (!query) return { query, kind, found: [], fresh: [], failed: [], receivedAt };
-  const { leads, failed } = await fetchLeadsOnline({
-    query, kind, area: input.area, webSearch: input.webSearch, includeSocial: true,
-  });
-  if (input.save === false) return { query, kind, found: leads, fresh: [], failed, receivedAt };
-  const fresh = useLeads.getState().ingest(leads, { query, projectId: input.projectId, now: receivedAt });
+  const records = input.projectId ? projectLeadRecords(input.projectId) : {};
+  const runId = leadSearchRunId({ kind, query, area: input.area, projectId: input.projectId });
+  const store = useLeads.getState();
+  if (input.save !== false) {
+    store.beginSearch({
+      id: runId, scope: leadScope(input.projectId), query, kind, ...(input.area?.trim() ? { area: input.area.trim() } : {}),
+      startedAt: receivedAt, status: 'running', found: 0, fresh: 0, skippedDuplicates: 0, failedSources: [],
+    });
+  }
+  let fetched: Awaited<ReturnType<typeof fetchLeadsOnline>>;
+  try {
+    fetched = await fetchLeadsOnline({
+      query, kind, area: input.area, webSearch: input.webSearch, includeSocial: true,
+    });
+  } catch (error) {
+    if (input.save !== false) {
+      useLeads.getState().finishSearch(runId, { status: 'failed', found: 0, fresh: 0, skippedDuplicates: 0, failedSources: [String((error as Error)?.message ?? 'search failed')], now: receivedAt });
+    }
+    throw error;
+  }
+  const { leads, failed } = fetched;
+  const dupes = dedupeAgainstRecords(leads, records).duplicates;
+  const duplicates: LeadDuplicateNote[] = dupes.map(({ lead, duplicate }) => ({
+    title: lead.title, url: lead.url, kind: duplicate.kind, name: duplicate.name,
+  }));
+  if (input.save === false) {
+    return { query, kind, found: leads, fresh: [], failed, receivedAt, duplicates, profileUsed: !!profile };
+  }
+  const fresh = useLeads.getState().ingest(leads, { query, projectId: input.projectId, now: receivedAt, ...(profile ? { profile } : {}), ...(input.projectId ? { records } : {}) });
   useLeads.getState().markChecked(input.projectId, receivedAt);
-  return { query, kind, found: leads, fresh, failed, receivedAt };
+  useLeads.getState().finishSearch(runId, {
+    status: 'done', found: leads.length, fresh: fresh.length,
+    skippedDuplicates: Math.max(0, leads.length - fresh.length), failedSources: failed, now: receivedAt,
+  });
+  return { query, kind, found: leads, fresh, failed, receivedAt, duplicates, profileUsed: !!profile, runId };
 }
 
 const clip = (text: string, n: number): string => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
@@ -77,7 +139,10 @@ export function formatLeadLines(leads: Array<Lead | StoredLead>, limit = 12): st
     const match = stored.qualification
       ? `; match: ${stored.qualification.matchedTerms.join(', ') || 'source result'} (${Math.round(stored.qualification.score * 100)}%)`
       : '';
-    return `${i + 1}. [${where}] ${lead.title}\n   ${lead.url}${snippet}\n   Access: ${scope}; found: ${found}${match}`;
+    const fit = typeof stored.fitConfidence === 'number'
+      ? `\n   Fit: ${Math.round(stored.fitConfidence * 100)}% (${stored.evidenceKind === 'direct' ? 'direct evidence' : 'inferred'})${stored.reviewState === 'needs-review' ? '; needs human review' : ''}. ${stored.fitRationale ?? ''}`.trimEnd()
+      : '';
+    return `${i + 1}. [${where}] ${lead.title}\n   ${lead.url}${snippet}\n   Access: ${scope}; found: ${found}${match}${fit}`;
   }).join('\n');
 }
 
@@ -104,7 +169,7 @@ export function createLeadWatch(input: { query?: string; kind?: LeadKind; area?:
   if (!query) {
     return kind === 'jobs'
       ? 'Add the roles and places you want in Job applications first, or give the words to search for.'
-      : 'Tell me who you want as clients first (your ideal client), or give the words to search for.';
+      : 'Tell me who you want as clients first (your ideal client or Business Profile), or give the words to search for.';
   }
   const clock = time ?? parseClock('08:00') ?? { hour: 8, minute: 0 };
   const area = input.area?.trim() || undefined;

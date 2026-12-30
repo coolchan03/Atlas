@@ -10,8 +10,11 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { AttachStep } from 'react-native-spotlight-tour';
 import { ChatInput, ModelFailureCard, ImageGenAdviceCard } from '../../components';
 import { ReplyEta } from '../../components/ReplyEta';
+import { useLiveProgress } from '../../services/progress/liveProgress';
+import { useAppStore } from '../../stores/appStore';
 import { LiveProgressPanel, RunSummaryCard } from '../../components/LiveProgressPanel';
 import { ChatStatusStrip } from './StatusStrip';
+import { StoppedReplyBar } from './StoppedReplyBar';
 import { AgentChatIntro } from './AgentChatIntro';
 import { ApprovalAlertBar } from './ApprovalAlertBar';
 import { messageGroupFlags } from '../../chats/messageGroups';
@@ -274,6 +277,12 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   // A coding chat always runs on the Coder agent (see useCodingChat).
   const isCodingChat = useCodingChat(chat.activeConversationId, chat.activeProject);
   const activeChatId = chat.activeConversationId;
+  const liveHasSteps = useLiveProgress((s) => {
+    const run = activeChatId ? s.runs[activeChatId] : undefined;
+    return !!run && !run.endedAt && (run.steps.length > 0 || !!run.checklist);
+  });
+  const showReplyDetails = !!useAppStore((s) => s.settings.showGenerationDetails);
+  const replyEtaShown = showReplyDetails && !chat.activeModelInfo?.isRemote && (chat.isStreaming || chat.isThinking);
   const listItems = useMemo(() => groupWorkMessages(chat.displayMessages), [chat.displayMessages]);
   const groupFlags = useMemo(() => messageGroupFlags(listItems), [listItems]);
   const renderMessageRow = ({ item, index }: { item: any; index: number }) => {
@@ -293,17 +302,10 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
       ? 'Long run paused'
       : `Long run · ${longRun.units.filter((unit) => !!longRun.results[unit.id]).length} of ${longRun.units.length} documents`))
     : null;
+  // The arrow is offered only when there is something to open.
+  const hasStatusDetails = !!chat.researchStatus || !!longRun || liveHasSteps || replyEtaShown;
   const statusDetails = (
     <View style={staticStyles.statusDetailsInner}>
-      {chat.isGeneratingImage && (
-        <ImageProgressIndicator
-          styles={styles} colors={colors}
-          imagePreviewPath={chat.imagePreviewPath}
-          imageGenerationStatus={chat.imageGenerationStatus}
-          imageGenerationProgress={chat.imageGenerationProgress}
-          onStop={chat.handleStop}
-        />
-      )}
       {!!chat.researchStatus && (
         <View style={staticStyles.detailsRow} testID="deep-research-status">
           <Text style={[styles.classifyingText, { color: colors.textSecondary }]}>{chat.researchStatus}</Text>
@@ -442,13 +444,30 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
       />
       {/* Urgent approvals stay docked above the compact status and composer while work waits for a yes. */}
       <ApprovalAlertBar />
-      {/* One compact status line (CHAT-02): glyph, real stage and Pause/Resume. Details open on request. */}
+      {/* The live image card (preview, progress, its own Stop) stays visible for every image run, not behind a toggle. */}
+      {chat.isGeneratingImage && (
+        <ImageProgressIndicator
+          styles={styles} colors={colors}
+          imagePreviewPath={chat.imagePreviewPath}
+          imageGenerationStatus={chat.imageGenerationStatus}
+          imageGenerationProgress={chat.imageGenerationProgress}
+          onStop={chat.handleStop}
+        />
+      )}
+      {/* After Stop ends a reply that left part of an answer, offer Resume from where it stopped. */}
+      <StoppedReplyBar
+        chatId={activeChatId}
+        messages={chat.activeConversation?.messages ?? []}
+        busy={isGeneratingHere(chat)}
+        colors={colors}
+        onResume={(text) => { if (chat.activeConversationId) chat.handleSend(text, undefined, undefined); }}
+      />
+      {/* One compact status line (CHAT-02): glyph and real stage. Details open on request. */}
       <ChatStatusStrip
         chatId={activeChatId}
         compacting={chat.isCompacting}
         researchStatus={chat.researchStatus}
         imageGenerating={chat.isGeneratingImage}
-        imageStatus={chat.imageGenerationStatus}
         modelLoading={chat.isModelLoading}
         modelName={chat.loadingModel?.name}
         classifying={chat.isClassifying}
@@ -457,7 +476,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         streamingChars={chat.isStreamingForThisConversation ? streamingChars : 0}
         generating={chat.isGeneratingForThisConversation || chat.isStreamingForThisConversation}
         longRunActivity={longRunLabel}
-        details={statusDetails}
+        details={hasStatusDetails ? statusDetails : undefined}
       />
       {/* Steps 3/15 share the same AttachStep wrapping ChatInput (multi-index).
          Steps 12/16 are handled inside ChatInput via activeSpotlight prop. */}
@@ -487,7 +506,10 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             onOpenSettings={() => chat.setShowSettingsPanel(true)}
             queueCount={chat.queueCount}
             queuedTexts={chat.queuedTexts}
+            queuedItems={chat.queuedItems}
             onClearQueue={chat.clearQueueHere}
+            onRemoveQueued={chat.removeQueued}
+            modelLoading={chat.isModelLoading}
             placeholder={composerPlaceholder(!!chat.activeConversation?.isPrivate, isCodingChat, {
               hasModel: chat.hasActiveModel,
               isModelLoading: chat.isModelLoading,

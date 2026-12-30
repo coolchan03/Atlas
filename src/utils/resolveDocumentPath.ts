@@ -24,3 +24,13 @@ export function resolveDocumentPath(stored: string): string {
   const base = RNFS.DocumentDirectoryPath.replace(/\/+$/, '');
   return `${base}/${relative}`;
 }
+
+/**
+ * URI for showing or opening a stored local file. Local paths get the current app container (see
+ * resolveDocumentPath) and a file:// scheme; other schemes (http, content, ph, asset) stay as they are.
+ */
+export function localFileUri(stored: string): string {
+  if (!stored) return stored;
+  if (/^(?!file:)[a-z][a-z0-9+.-]*:/i.test(stored)) return stored;
+  return `file://${resolveDocumentPath(stored).replace(/^file:\/\//, '')}`;
+}

@@ -20,6 +20,7 @@ import { rememberRules, scopeFor, type AccountingScope } from '../accounting/wor
 import { bill, meeting } from './everyday';
 import { contract, cook, explain, howItWorks, repair, writing } from './helperJobs';
 import { budget, decision, mealWeek, studyPlan } from './moreJobs';
+import { dayPlan, problemSolver } from './businessJobs';
 import { toWorkflow, useCustomHelpers } from './customHelpers';
 import { skillHelper } from '../skills/skillSteps';
 import { useSkills } from '../skills/skillsStore';
@@ -36,7 +37,7 @@ const executeWorkflowTool = (call: SkillToolCall) => {
 };
 
 type AnyRun = Run<any>;
-const WORKFLOWS: Record<string, Workflow<any>> = { accountant, meeting, bill, repair, cook, explain, writing, howitworks: howItWorks, contract, budget, studyplan: studyPlan, mealweek: mealWeek, decision, 'structured-extraction': structuredExtraction, 'scenario-comparison': scenarioComparison };
+const WORKFLOWS: Record<string, Workflow<any>> = { accountant, meeting, bill, repair, cook, explain, writing, howitworks: howItWorks, contract, budget, studyplan: studyPlan, mealweek: mealWeek, decision, 'problem-solver': problemSolver, 'day-plan': dayPlan, 'structured-extraction': structuredExtraction, 'scenario-comparison': scenarioComparison };
 /** Every helper: the built-in ones, then the ones the person wrote. */
 export const workflowList = (): Array<Workflow<any>> => [...Object.values(WORKFLOWS), ...useCustomHelpers.getState().helpers.map((helper) => toWorkflow(helper, { executeTool: executeWorkflowTool }))];
 const SKILL_PREFIX = 'custom-skill-';

@@ -612,7 +612,7 @@ describe('ChatMessage', () => {
       const onGenerateImage = jest.fn();
       const message = createUserMessage('A beautiful sunset over mountains');
 
-      const { getByTestId } = render(
+      const { getByTestId, queryByTestId } = render(
         <ChatMessage
           message={message}
           onGenerateImage={onGenerateImage}
@@ -621,8 +621,10 @@ describe('ChatMessage', () => {
         />
       );
 
-      // Open menu
+      // Open menu; Generate Image is tucked under More actions to keep the menu short.
       fireEvent(getByTestId('user-message'), 'longPress');
+      expect(queryByTestId('action-generate-image')).toBeNull();
+      fireEvent.press(getByTestId('action-more-toggle'));
 
       expect(getByTestId('action-generate-image')).toBeTruthy();
     });
@@ -640,8 +642,9 @@ describe('ChatMessage', () => {
         />
       );
 
-      // Open menu
+      // Open menu and expand More actions: Generate Image is still not offered.
       fireEvent(getByTestId('user-message'), 'longPress');
+      fireEvent.press(getByTestId('action-more-toggle'));
 
       expect(queryByTestId('action-generate-image')).toBeNull();
     });
@@ -659,8 +662,9 @@ describe('ChatMessage', () => {
         />
       );
 
-      // Open menu and generate
+      // Open menu, expand More actions, and generate
       fireEvent(getByTestId('user-message'), 'longPress');
+      fireEvent.press(getByTestId('action-more-toggle'));
       fireEvent.press(getByTestId('action-generate-image'));
 
       expect(onGenerateImage).toHaveBeenCalledWith('A beautiful sunset');
@@ -956,10 +960,9 @@ describe('ChatMessage', () => {
         />
       );
 
-      // Open menu
+      // Open menu, expand More actions, and press generate image
       fireEvent(getByTestId('assistant-message'), 'longPress');
-
-      // Press generate image
+      fireEvent.press(getByTestId('action-more-toggle'));
       fireEvent.press(getByTestId('action-generate-image'));
 
       // Should use the response part (not the thinking block)
@@ -1645,6 +1648,7 @@ describe('ChatMessage: check this answer', () => {
     const message = createAssistantMessage('The penalty is 5%.');
     const { getByTestId } = render(<ChatMessage message={message} onCheckAnswer={onCheckAnswer} showActions={true} />);
     fireEvent(getByTestId('assistant-message'), 'longPress');
+    fireEvent.press(getByTestId('action-reply-details'));
     fireEvent.press(getByTestId('action-check-answer'));
     act(() => { jest.advanceTimersByTime(400); });
     expect(onCheckAnswer).toHaveBeenCalledWith(expect.objectContaining({ content: 'The penalty is 5%.' }));
@@ -1653,6 +1657,7 @@ describe('ChatMessage: check this answer', () => {
   it('does not offer it on your own message', () => {
     const { getByTestId, queryByTestId } = render(<ChatMessage message={createUserMessage('hi')} onCheckAnswer={jest.fn()} showActions={true} />);
     fireEvent(getByTestId('user-message'), 'longPress');
+    expect(queryByTestId('action-reply-details')).toBeNull();
     expect(queryByTestId('action-check-answer')).toBeNull();
   });
 });
@@ -1691,6 +1696,7 @@ describe('ChatMessage: pin', () => {
     useChatStore.setState({ activeConversationId: 'c9', conversations: [{ id: 'c9', title: 'Trip', modelId: 'm', createdAt: '', updatedAt: '', messages: [reply] }] });
     const { getByTestId } = render(<ChatMessage message={reply} showActions={true} />);
     fireEvent(getByTestId('assistant-message'), 'longPress');
+    fireEvent.press(getByTestId('action-more-toggle'));
     fireEvent.press(getByTestId('action-pin'));
     expect(usePins.getState().pins.some((p: { id: string }) => p.id === 'pin-1')).toBe(true);
   });
@@ -1729,7 +1735,9 @@ describe('ChatMessage: why this answer', () => {
     const { getByTestId, queryByTestId } = render(<ChatMessage message={message} showActions={true} />);
     expect(queryByTestId('why-answer')).toBeNull();
     fireEvent(getByTestId('assistant-message'), 'longPress');
-    fireEvent.press(getByTestId('action-why'));
+    expect(queryByTestId('action-why')).toBeNull();
+    fireEvent.press(getByTestId('action-reply-details'));
+    expect(getByTestId('reply-details-sheet')).toBeTruthy();
     expect(getByTestId('why-answer')).toBeTruthy();
     const sheet = within(getByTestId('why-answer'));
     expect(sheet.getByText('General')).toBeTruthy();
@@ -1742,12 +1750,13 @@ describe('ChatMessage: why this answer', () => {
     const message = createAssistantMessage('Plain reply');
     const { getByTestId, getByText } = render(<ChatMessage message={message} showActions={true} />);
     fireEvent(getByTestId('assistant-message'), 'longPress');
-    fireEvent.press(getByTestId('action-why'));
+    fireEvent.press(getByTestId('action-reply-details'));
     expect(getByText('Nothing was recorded about what this reply was written from.')).toBeTruthy();
   });
   it('is not offered on your own message', () => {
     const { getByTestId, queryByTestId } = render(<ChatMessage message={createUserMessage('hi')} showActions={true} />);
     fireEvent(getByTestId('user-message'), 'longPress');
+    expect(queryByTestId('action-reply-details')).toBeNull();
     expect(queryByTestId('action-why')).toBeNull();
   });
 });
@@ -1762,6 +1771,7 @@ describe('ChatMessage: ask about this', () => {
     useChatStore.setState({ conversations: [chat], activeConversationId: chat.id });
     const { getByTestId, UNSAFE_getAllByType } = render(<ChatMessage message={reply} showActions={true} />);
     fireEvent(getByTestId('assistant-message'), 'longPress');
+    fireEvent.press(getByTestId('action-reply-details'));
     const { AnimatedPressable } = require('../../../src/components/AnimatedPressable');
     const staleAsk = UNSAFE_getAllByType(AnimatedPressable).find(a => a.props.testID === 'action-ask')!.props.onPress;
     fireEvent.press(getByTestId('action-ask'));

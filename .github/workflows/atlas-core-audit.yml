@@ -67,6 +67,9 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
       - name: Run all available core regression tests
+        env:
+          # The owner's private words, so the personal-data test can refuse them without naming them here.
+          PII_DENYLIST: ${{ secrets.PII_DENYLIST }}
         run: |
           set -o pipefail
           ./node_modules/.bin/jest --ci --maxWorkers=3 --coverage=false --silent 2>&1 | tee /tmp/jest-core.log

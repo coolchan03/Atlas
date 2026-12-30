@@ -469,3 +469,214 @@ describe('chat tool auto-apply actions', () => {
     expect(useJobAssistant.getState().packets[job.id].questions.map((question) => question.label)).toEqual(['How did you hear about us?']);
   });
 });
+
+/** A job with every answer saved, authorized automatic policy and active standing authorization. */
+function prepareAuthorized(): { job: Job; browser: FakeBrowser } {
+  const job = setupJob();
+  const initialPlan = prepareApplicationPacketForJob(job, { now: NOW });
+  const answers: Record<string, string> = {};
+  for (const question of initialPlan.questions) {
+    if (question.fieldId === 'employment') answers[question.key] = 'Staff Accountant at Clinic (2023 - Present)';
+    else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Mississippi.';
+    else if (question.fieldId === 'behavioral') answers[question.key] = STORY;
+    else if (question.fieldId === 'pay') answers[question.key] = '$85,000 - $95,000';
+    else answers[question.key] = 'Job board';
+  }
+  saveBatchAnswersForJob(job.id, answers, { questions: initialPlan.questions, now: NOW });
+  const pageOnly = planJobAutofill({
+    page: { elements: PAGE_ELEMENTS }, plan: planJobApplication({
+      job, app: useJobAssistant.getState().applications[job.id], experiences: [], resumes: useResumeFiles.getState().files, defaultResumeId: 'r1',
+      about: useAboutMe.getState().about, preferences: useJobPreferences.getState().preferences, bank: useJobAssistant.getState().answerBank, now: NOW,
+    }), bank: useJobAssistant.getState().answerBank, profile: useAutofillProfile.getState().profile, coverLetter: job.coverLetter, resumeText: RESUME, job,
+  }).missing;
+  for (const question of pageOnly) useJobAssistant.getState().saveAnswer({ question: question.question, label: question.label, answer: 'Job board', key: question.key });
+  const state = useJobAssistant.getState();
+  state.setApplication(job.id, { policy: 'authorized_automatic', signed: true, disclosuresAnswered: true, siteRulesAllowAutomatic: true });
+  state.setAuthorization(job.id, {
+    explicit: true, grantedAt: NOW - 1000, siteRulesAccepted: true,
+    limits: { employers: ['Northwind Clinics'], roles: ['Staff Accountant'], maxPerDay: 1, maxTotal: 5, allowUploads: false },
+  });
+  return { job, browser: fakeBrowser(PAGE_ELEMENTS, 'CONF-778899', job.link!) };
+}
+
+describe('submission safety before pressing submit', () => {
+  it('persists the in-flight attempt before the click and records submitting then submitted', async () => {
+    const { job, browser } = prepareAuthorized();
+    const originalAdd = useJobAssistant.getState().addSubmission;
+    const statuses: string[] = [];
+    let inFlightBeforeClick: boolean | null = null;
+    useJobAssistant.setState({
+      addSubmission: (record) => {
+        statuses.push(record.status);
+        originalAdd(record);
+      },
+    });
+    const click = browser.browser.click!;
+    browser.browser.click = async (id, allow) => {
+      inFlightBeforeClick = useJobAssistant.getState().submissions.some((r) => r.jobId === job.id && r.status === 'submitting');
+      return click(id, allow);
+    };
+    try {
+      const result = await autoApplyJobInBrowser(job, { browser: browser.browser, submitAuthorized: true, now: NOW + 5 });
+      expect(result.submitted).toBe(true);
+      expect(result.confirmationRef).toBe('CONF-778899');
+      expect(inFlightBeforeClick).toBe(true);
+      expect(statuses).toEqual(['submitting', 'submitted']);
+      expect(browser.clicks).toEqual([7]);
+      expect(useJobAssistant.getState().submissions).toHaveLength(1);
+      expect(useJobAssistant.getState().submissions[0]).toMatchObject({ status: 'submitted', confirmationRef: 'CONF-778899' });
+    } finally {
+      useJobAssistant.setState({ addSubmission: originalAdd });
+    }
+  });
+
+  it('does not press submit when the in-flight attempt cannot be saved', async () => {
+    const { job, browser } = prepareAuthorized();
+    const original = useJobAssistant.getState().addSubmission;
+    useJobAssistant.setState({ addSubmission: () => { throw new Error('storage full'); } });
+    try {
+      const thrown = await autoApplyJobInBrowser(job, { browser: browser.browser, submitAuthorized: true, now: NOW + 5 });
+      expect(thrown.submitted).toBe(false);
+      expect(browser.clicks).toEqual([]);
+      expect(thrown.message).toMatch(/could not be saved before sending/i);
+      expect(thrown.message).toMatch(/Nothing was pressed/);
+      expect(useJobAssistant.getState().submissions).toEqual([]);
+
+      // A store that silently drops the record also blocks the press.
+      useJobAssistant.setState({ addSubmission: () => undefined });
+      const dropped = await autoApplyJobInBrowser(job, { browser: browser.browser, submitAuthorized: true, now: NOW + 6 });
+      expect(dropped.submitted).toBe(false);
+      expect(browser.clicks).toEqual([]);
+      expect(dropped.message).toMatch(/not kept in the submission log/i);
+    } finally {
+      useJobAssistant.setState({ addSubmission: original });
+    }
+  });
+
+  it('blocks a duplicate run while the first submission is in flight and presses once', async () => {
+    const { job, browser } = prepareAuthorized();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const click = browser.browser.click!;
+    browser.browser.click = async (id, allow) => {
+      await gate;
+      return click(id, allow);
+    };
+    const first = autoApplyJobInBrowser(job, { browser: browser.browser, submitAuthorized: true, now: NOW + 5 });
+    for (let i = 0; i < 50 && !useJobAssistant.getState().submissions.some((r) => r.status === 'submitting'); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    expect(useJobAssistant.getState().submissions.some((r) => r.status === 'submitting')).toBe(true);
+    const secondBrowser = fakeBrowser(PAGE_ELEMENTS, 'CONF-778899', job.link!);
+    const second = await autoApplyJobInBrowser(job, { browser: secondBrowser.browser, submitAuthorized: true, now: NOW + 5 });
+    expect(second.submitted).toBe(false);
+    expect(secondBrowser.clicks).toEqual([]);
+    expect(second.message).toMatch(/already exists|already in progress/i);
+    release();
+    const done = await first;
+    expect(done.submitted).toBe(true);
+    expect(browser.clicks).toEqual([7]);
+    expect(useJobAssistant.getState().submissions).toHaveLength(1);
+  });
+
+  it('stops when field filling failed', async () => {
+    const { job, browser } = prepareAuthorized();
+    const type = browser.browser.type;
+    browser.browser.type = async (input) => {
+      if (input.id === 3) throw new Error('Field is disabled');
+      return type(input);
+    };
+    const result = await autoApplyJobInBrowser(job, { browser: browser.browser, submitAuthorized: true, now: NOW + 5 });
+    expect(result.submitted).toBe(false);
+    expect(browser.clicks).toEqual([]);
+    expect(result.message).toMatch(/Field filling failed/);
+    expect(useJobAssistant.getState().submissions.some((r) => r.status === 'submitted' || r.status === 'submitting')).toBe(false);
+  });
+
+  it('stops when the page became stale before submitting and saves the attempt as paused', async () => {
+    const { job, browser } = prepareAuthorized();
+    const baseRead = browser.browser.read;
+    let reads = 0;
+    browser.browser.read = async () => {
+      reads += 1;
+      if (reads >= 2) {
+        return {
+          url: 'https://careers.northwind.test/login?expired=1', title: 'Sign in', text: 'Your session expired.',
+          elements: [{ id: 1, kind: 'field', label: 'Email', inputType: 'email' }],
+        };
+      }
+      return baseRead();
+    };
+    const result = await autoApplyJobInBrowser(job, { browser: browser.browser, submitAuthorized: true, now: NOW + 5 });
+    expect(result.submitted).toBe(false);
+    expect(browser.clicks).toEqual([]);
+    expect(result.message).toMatch(/page changed before submitting|form changed/i);
+    expect(useJobAssistant.getState().submissions).toHaveLength(1);
+    expect(useJobAssistant.getState().submissions[0].status).toBe('paused');
+    expect(useJobs.getState().jobs[0].stage).not.toBe('applied');
+  });
+
+  it('stops when the final review does not match the intended application', async () => {
+    const { job, browser } = prepareAuthorized();
+    const baseRead = browser.browser.read;
+    let reads = 0;
+    browser.browser.read = async () => {
+      reads += 1;
+      const page = await baseRead();
+      if (reads >= 2) {
+        return { ...page, elements: page.elements.map((el) => (el.id === 1 ? { ...el, value: 'Someone Else' } : el)) };
+      }
+      return page;
+    };
+    const result = await autoApplyJobInBrowser(job, { browser: browser.browser, submitAuthorized: true, now: NOW + 5 });
+    expect(result.submitted).toBe(false);
+    expect(browser.clicks).toEqual([]);
+    expect(result.message).toMatch(/does not match the reviewed value/i);
+    expect(useJobAssistant.getState().submissions[0].status).toBe('paused');
+  });
+
+  it('records a click error as unconfirmed and a refusal as paused, never leaving the attempt in flight', async () => {
+    const first = prepareAuthorized();
+    first.browser.browser.click = async () => { throw new Error('browser closed'); };
+    const failed = await autoApplyJobInBrowser(first.job, { browser: first.browser.browser, submitAuthorized: true, now: NOW + 5 });
+    expect(failed.submitted).toBe(false);
+    expect(failed.status).toBe('needs_review');
+    expect(failed.message).toMatch(/unconfirmed/i);
+    expect(useJobAssistant.getState().submissions).toHaveLength(1);
+    expect(useJobAssistant.getState().submissions[0].status).toBe('unconfirmed');
+
+    useJobAssistant.getState().reset();
+    const second = prepareAuthorized();
+    second.browser.browser.click = async () => 'The person did not allow it. Nothing was pressed.';
+    const refused = await autoApplyJobInBrowser(second.job, { browser: second.browser.browser, submitAuthorized: true, now: NOW + 6 });
+    expect(refused.submitted).toBe(false);
+    expect(refused.message).toMatch(/did not allow/i);
+    expect(useJobAssistant.getState().submissions).toHaveLength(1);
+    expect(useJobAssistant.getState().submissions[0].status).toBe('paused');
+  });
+});
+
+describe('auto_apply submit flag is opt-in', () => {
+  it('fills only when submit is omitted, false, "false" or another value', async () => {
+    for (const args of [{}, { submit: false }, { submit: 'false' }, { submit: 'yes' }]) {
+      useJobAssistant.getState().reset();
+      const { browser } = prepareAuthorized();
+      setJobAssistantDeps({ now: () => NOW, live: false, browserApply: browser.browser });
+      const report = await runJobTool({ action: 'auto_apply', job: 'Northwind', ...args });
+      expect(report).toContain('Auto-apply pass');
+      expect(browser.clicks).toEqual([]);
+      expect(useJobAssistant.getState().submissions).toEqual([]);
+    }
+  });
+
+  it('presses submit only with explicit true or "true"', async () => {
+    for (const submit of [true, 'true'] as const) {
+      useJobAssistant.getState().reset();
+      const { browser } = prepareAuthorized();
+      setJobAssistantDeps({ now: () => NOW, live: false, browserApply: browser.browser });
+      const report = await runJobTool({ action: 'auto_apply', job: 'Northwind', submit });
+      expect(browser.clicks).toEqual([7]);
+      expect(report).toContain('Submitted with confirmation CONF-778899');
+    }
+  });
+});

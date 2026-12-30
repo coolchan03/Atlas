@@ -1,7 +1,8 @@
 /**
- * One compact status line above the composer (CHAT-02): activity glyph, the real current stage and
- * Pause/Resume on one line. Details open only on request. The stage text is the single live region;
- * Stop stays in the send position of the composer.
+ * One compact status line above the composer (CHAT-02): activity glyph and the real current stage on
+ * one line. Details open only on request. The stage text is the single live region. Stop is the only
+ * control while writing, in the send position of the composer; Resume shows only if the reply was
+ * paused from the Work center.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -10,14 +11,30 @@ import { useTheme } from '../../theme';
 import { SIZES } from '../../design/tokens';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { useLiveProgress } from '../../services/progress/liveProgress';
-import { pauseReply, resumeReply, useReplyControl } from '../../workcenter/replyControl';
+import { resumeReply, useReplyControl } from '../../workcenter/replyControl';
+import { useReplyProgress } from '../../services/progress/replyProgress';
 import { liveStageText, selectChatStage, type ChatStageInput } from './statusStrip';
 
-export interface ChatStatusStripProps extends Omit<ChatStageInput, 'paused' | 'liveRunning' | 'livePhase' | 'liveDetail' | 'liveStepText' | 'liveStepDetail'> {
+export interface ChatStatusStripProps extends Omit<ChatStageInput, 'paused' | 'replyTokens' | 'writingFile' | 'liveRunning' | 'livePhase' | 'liveDetail' | 'liveStepText' | 'liveStepDetail'> {
   chatId?: string | null;
   /** Expanded details (live steps, image preview, timing). Mounted only after the person opens them. */
   details?: React.ReactNode;
 }
+
+/** Seconds since this run started, so a long wait visibly moves. */
+function useElapsed(running: boolean, chatId?: string | null): number {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    setSeconds(0);
+    if (!running) return undefined;
+    const startedAt = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [running, chatId]);
+  return seconds;
+}
+
+const formatElapsed = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 export const ChatStatusStrip: React.FC<ChatStatusStripProps> = (props) => {
   const { chatId, details, ...stageProps } = props;
@@ -25,7 +42,10 @@ export const ChatStatusStrip: React.FC<ChatStatusStripProps> = (props) => {
   const run = useLiveProgress((s) => (chatId ? s.runs[chatId] : undefined));
   const paused = useReplyControl((s) => (chatId ? !!s.paused[chatId] : false));
   const [expanded, setExpanded] = useState(false);
-  const stage = selectChatStage({ ...stageProps, ...liveStageText(run), paused });
+  const replyTokens = useReplyProgress((s) => s.tokens);
+  const writingFile = useReplyProgress((s) => s.file);
+  const stage = selectChatStage({ ...stageProps, ...liveStageText(run), paused, replyTokens, writingFile });
+  const elapsed = useElapsed(!!stage && !paused, chatId);
   const stageKey = stage ? `${stage.key}:${stage.label}` : '';
   const announcedRef = useRef('');
   const hadStageRef = useRef(false);
@@ -48,10 +68,8 @@ export const ChatStatusStrip: React.FC<ChatStatusStripProps> = (props) => {
 
   if (!stage) return null;
 
-  const togglePause = () => {
-    if (!chatId) return;
-    if (paused) resumeReply(chatId);
-    else pauseReply(chatId);
+  const resume = () => {
+    if (chatId) resumeReply(chatId);
   };
 
   return (
@@ -70,16 +88,19 @@ export const ChatStatusStrip: React.FC<ChatStatusStripProps> = (props) => {
         {!!stage.detail && (
           <Text testID="chat-status-detail" numberOfLines={1} style={[styles.detail, { color: colors.textSecondary }]}>{stage.detail}</Text>
         )}
-        {stage.canPause && chatId && (
+        {!paused && elapsed > 0 && (
+          <Text testID="chat-status-elapsed" style={[styles.elapsed, { color: colors.textMuted }]}>{formatElapsed(elapsed)}</Text>
+        )}
+        {paused && chatId && (
           <TouchableOpacity
-            onPress={togglePause}
+            onPress={resume}
             accessibilityRole="button"
-            accessibilityLabel={paused ? 'Resume reply' : 'Pause reply'}
-            testID={paused ? 'reply-resume' : 'reply-pause'}
+            accessibilityLabel="Resume reply"
+            testID="reply-resume"
             style={[styles.pauseButton, { borderColor: colors.border, backgroundColor: colors.surface }]}
           >
-            <Icon name={paused ? 'play' : 'pause'} size={13} color={colors.primary} />
-            <Text style={[styles.pauseText, { color: colors.primary }]}>{paused ? 'Resume' : 'Pause'}</Text>
+            <Icon name="play" size={13} color={colors.primary} />
+            <Text style={[styles.pauseText, { color: colors.primary }]}>Resume</Text>
           </TouchableOpacity>
         )}
         {!!details && (
@@ -107,6 +128,7 @@ const styles = StyleSheet.create({
   detail: { ...TYPOGRAPHY.meta, flexShrink: 1, flex: 1, minWidth: 0 },
   pauseButton: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.sm, minHeight: SIZES.touchTarget },
   pauseText: { ...TYPOGRAPHY.meta },
+  elapsed: { ...TYPOGRAPHY.meta, marginLeft: 'auto' },
   detailsButton: { width: 36, height: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   details: { paddingBottom: SPACING.xs },
 });

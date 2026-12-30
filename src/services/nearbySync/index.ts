@@ -7,7 +7,7 @@ import { useChatStore } from '../../stores/chatStore';
 import { useAgentStore } from '../../stores/agentStore';
 import { useAuthStore } from '../../stores/authStore';
 import { collectProjectFiles, restoreProjectFiles } from '../../atlasTools/projectBackupFiles';
-import { markSent, mergeAgents, mergeConversations, mergeProjects, sharedSyncTime, validateSnapshot } from './merge';
+import { clockSkewNote, markSent, mergeAgents, mergeConversations, mergeProjects, sharedSyncTime, validateSnapshot } from './merge';
 import type { SyncSnapshot } from './merge';
 import { keepRemovedItems } from './removedItems';
 import { applyTombstones, captureRemovals, combineTombstones, emptyTombstones, readTombstones, validateTombstones } from './tombstones';
@@ -19,6 +19,7 @@ import { applySecrets, localSecrets } from './secrets';
 import { audioOnPhone, receiveAudio, sendMissingAudio } from './audio';
 import { audioChunk, docPiece, voiceRefChunk } from './payloads';
 import { syncLog } from './syncLog';
+import { previewMerge, type MergePreview } from './mergePreview';
 import { registerForgetDeletion } from './undoRegistry';
 import { receiveVoiceRef, sendMissingVoiceRefs, voiceRefsOnPhone } from './voiceReferences';
 import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, receiveDocInfo, sendMissingDocs, INLINE_BYTES } from './projectDocs';
@@ -231,12 +232,12 @@ class NearbySyncService {
       if (reply.payload.startsWith('{"error":')) throw new Error(JSON.parse(reply.payload).error);
     }).catch(error => this.publish({ lastError: `Voice samples: ${String(error?.message ?? error)}` }));
   }
-  private async apply(json: string, expectedPeerId: string): Promise<void> {
-    const pending = this.mergeQueue.then(() => this.applyOne(json, expectedPeerId));
+  private async apply(json: string, expectedPeerId: string, fromFile?: { from: string }): Promise<void> {
+    const pending = this.mergeQueue.then(() => this.applyOne(json, expectedPeerId, fromFile));
     this.mergeQueue = pending.catch(() => undefined);
     return pending;
   }
-  private async applyOne(json: string, expectedPeerId: string): Promise<void> {
+  private async applyOne(json: string, expectedPeerId: string, fromFile?: { from: string }): Promise<void> {
     const remote = validateSnapshot(JSON.parse(json));
     if (remote.sourceId !== expectedPeerId || remote.sourceId === this.deviceId)
       throw new Error('Wrong device identity in encrypted sync message');
@@ -258,7 +259,7 @@ class NearbySyncService {
     const remotePeer = this.status.peers.find((p) => p.id === expectedPeerId);
     const mergeOrigin = {
       localDevice: this.deviceName || 'This device',
-      remoteDevice: remotePeer ? peerLabel(remotePeer) : 'Other device',
+      remoteDevice: fromFile?.from ?? (remotePeer ? peerLabel(remotePeer) : 'Other device'),
       at: Date.now(),
     };
     const nextProjects = mergeProjects(
@@ -289,9 +290,9 @@ class NearbySyncService {
     this.applyingRemote = true;
     try { await applyStores(remote.stores, this.deleted.recordings); } finally { this.applyingRemote = false; }
     // API keys last, once the remote servers they belong to are here.
-    if (this.shareSecrets) await applySecrets(remote.secrets);
+    if (this.shareSecrets && !fromFile) await applySecrets(remote.secrets);
     syncLog(this.deviceId, remote.sourceId, `applied chats=${nextChats.items.length} projects=${nextProjects.items.length} agents=${nextAgents.items.length} files=${remote.files?.length ?? 0}`);
-    this.publish({ lastSync: sharedSyncTime(remote.at), lastRemoved: removed, lastError: this.fileNote });
+    this.publish({ lastSync: sharedSyncTime(remote.at), lastRemoved: removed, lastError: this.fileNote ?? (fromFile ? undefined : clockSkewNote(remote.at)) });
   }
   private async incoming(message: Incoming) {
     let ownsBusy = false;
@@ -351,19 +352,51 @@ class NearbySyncService {
   /** Stops sending documents after the piece in flight; they are offered again at the next sync. */
   cancelTransfer = false;
   stopTransfer() { this.cancelTransfer = true; }
+  private prepared: Promise<void> | null = null;
+  /**
+   * Loads the deletion and conflict ledgers and starts noticing deletions. Needed by the offline exchange file too, so it
+   * does not depend on nearby sync being available (the web app has none).
+   */
+  private prepare(): Promise<void> {
+    this.prepared ??= (async () => {
+      await this.hydrated();
+      this.deleted = combineTombstones(readTombstones(await AsyncStorage.getItem(DELETED_PREF)), this.deleted);
+      this.resolved = await readResolutionLedger();
+      this.deviceName = cleanDeviceName(await AsyncStorage.getItem(DEVICE_NAME_PREF));
+      this.watchStores();
+    })();
+    this.prepared.catch(() => { this.prepared = null; });
+    return this.prepared;
+  }
+  /** This device's records for an exchange file, under the file's own device id. API keys are never written to a file. */
+  async offlineSnapshot(sourceId: string): Promise<{ snapshot: SyncSnapshot; deviceName: string; note?: string }> {
+    await this.prepare();
+    const { secrets: _secrets, ...snapshot } = await this.snapshot();
+    return { snapshot: { ...snapshot, sourceId }, deviceName: this.deviceName, note: this.fileNote };
+  }
+  /** What merging `remote` would change here, without changing anything. */
+  async previewOffline(remote: SyncSnapshot): Promise<MergePreview> {
+    await this.prepare();
+    return previewMerge(remote, combineTombstones(this.deleted, validateTombstones(remote.deleted)));
+  }
+  /** Merges an exchange file exactly as a live sync would. Safe to run again with the same file. */
+  async importOffline(remote: SyncSnapshot, from: string): Promise<void> {
+    await this.prepare();
+    if (this.isLocked()) throw new Error('Unlock Atlantis first, then import the file again.');
+    if (this.busy || this.pairing) throw new Error(BUSY_REFUSAL);
+    this.busy = true; this.publish({ syncing: true });
+    try { await this.apply(JSON.stringify(remote), remote.sourceId, { from }); }
+    finally { this.busy = false; this.publish({ syncing: false }); }
+  }
   async init() {
+    await this.prepare();
     if (!nearbyAvailable || this.appListener) return;
     this.appListener = AppState.addEventListener('change', state => {
       this.active = state === 'active';
       if (!this.active) { this.stopRuntime().catch(() => undefined); return; }
       if (this.enabled) this.run().catch(e => this.publish({ lastError: String(e) }));
     });
-    await this.hydrated();
-    const savedDeletions = await AsyncStorage.getItem(DELETED_PREF);
-    this.deleted = readTombstones(savedDeletions); this.resolved = await readResolutionLedger();
-    this.deviceName = cleanDeviceName(await AsyncStorage.getItem(DEVICE_NAME_PREF));
     this.peerNames = this.readPeerNames(await AsyncStorage.getItem(PEER_NAMES_PREF));
-    this.watchStores();
     this.enabled = await AsyncStorage.getItem(PREF) === 'true';
     this.shareSecrets = await AsyncStorage.getItem(SHARE_SECRETS_PREF) === 'true';
     this.publish({ enabled: this.enabled, shareSecrets: this.shareSecrets, deviceName: this.deviceName });

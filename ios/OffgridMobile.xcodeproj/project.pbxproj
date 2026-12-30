@@ -424,7 +424,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = OffgridMobile/OffgridMobile.entitlements;
 				CURRENT_PROJECT_VERSION = 1794344428;
-				DEVELOPMENT_TEAM = 84V6KCAC49;
+				DEVELOPMENT_TEAM = "";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = OffgridMobile/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Atlantis Debug";
@@ -434,7 +434,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.0.609;
+				MARKETING_VERSION = 0.610;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -457,7 +457,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = OffgridMobile/OffgridMobile.entitlements;
 				CURRENT_PROJECT_VERSION = 1794344428;
-				DEVELOPMENT_TEAM = 84V6KCAC49;
+				DEVELOPMENT_TEAM = "";
 				INFOPLIST_FILE = OffgridMobile/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Atlantis";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -466,7 +466,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.0.609;
+				MARKETING_VERSION = 0.610;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",

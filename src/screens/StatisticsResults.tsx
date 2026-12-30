@@ -9,6 +9,7 @@ import { formatStat } from '../statistics/interpret';
 import type { RegressionResult } from '../statistics/types';
 import type { AnalysisChart } from '../statistics/analysisTypes';
 import { AnalysisChartView } from '../components/AnalysisChart';
+import { ExplainResults } from '../components/ExplainResults';
 
 interface Props {
   result: RegressionResult;
@@ -56,6 +57,14 @@ const pLabel = (value: number | null): string => {
   if (value === null || !Number.isFinite(value)) return 'p not available';
   return value < 0.001 ? 'p < 0.001' : `p = ${formatStat(value, 3)}`;
 };
+
+/** The fit as text, for the model to explain. */
+const regressionText = (result: RegressionResult): string => [
+  `Target ${result.target}, predictors ${result.predictors.join(', ')}, ${result.n} rows.`,
+  `R squared ${formatStat(result.rSquared)}, adjusted ${formatStat(result.adjustedRSquared)}, typical miss (RMSE) ${formatStat(result.rmse)}.`,
+  ...result.coefficients.map((t) => `${t.name}: ${t.aliased ? 'not estimable' : `estimate ${formatStat(t.estimate)}, interval ${t.ciLower === null ? 'n/a' : formatStat(t.ciLower)} to ${t.ciUpper === null ? 'n/a' : formatStat(t.ciUpper)}, ${pLabel(t.pValue)}`}`),
+  holdoutText(result), cvText(result), ...result.interpretation, ...result.warnings,
+].filter(Boolean).join('\n');
 
 /** The full regression report shown under the input form. */
 export const StatisticsResults: React.FC<Props> = ({ result, exportNote, exporting, onExportCsv, onExportXlsx }) => {
@@ -181,6 +190,7 @@ export const StatisticsResults: React.FC<Props> = ({ result, exportNote, exporti
         <Text style={[styles.bodySmall, { color: colors.textMuted }]}>The CSV and Excel files hold the summary, coefficients, predictions and chart data. Nothing is uploaded.</Text>
         {!!exportNote && <Text style={[styles.body, { color: colors.textSecondary }]} testID="stats-export-note">{exportNote}</Text>}
       </ResultSection>
+      <ExplainResults title={`Regression of ${result.target}`} results={() => regressionText(result)} />
     </View>
   );
 };

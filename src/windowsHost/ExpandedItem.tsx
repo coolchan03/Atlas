@@ -5,17 +5,19 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
+import { useMotionReduced } from '../design/motion';
 import { keepPress } from '../utils/pressGuard';
 import { presentItem, useWorkspacePresentation } from './workspacePresentation';
 import { PresentedContent } from './PresentedContent';
 
 export const ExpandedItem: React.FC = () => {
   const { colors } = useTheme();
+  const still = useMotionReduced();
   const item = useWorkspacePresentation((s) => s.expanded);
   const close = () => useWorkspacePresentation.getState().setExpanded(null);
   if (!item) return null;
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={close}>
+    <Modal visible transparent animationType={still ? 'none' : 'fade'} onRequestClose={close}>
       <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={close} testID="expanded-backdrop">
         <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={keepPress} testID="expanded-item">
           <View style={[styles.header, { borderColor: colors.border, minHeight: SIZES.tabStrip }]}>

@@ -22,6 +22,7 @@ const STORES: Record<string, () => any> = {
   'atlas-practice': () => require('../practice/practiceStore').usePractice,
   'atlas-outreach': () => require('../outreach/outreachStore').useOutreach,
   'atlas-leads': () => require('../leads/leadStore').useLeads,
+  'atlas-business-profiles': () => require('../business/businessProfile').useBusinessProfiles,
   'atlas-mail-drafts': () => require('../mail/mailDrafts').useMailDrafts,
   'atlas-ontology': () => require('../ontology/ontologyStore').useOntology,
   'atlas-result-alerts': () => require('../schedule/resultAlerts').useResultAlerts,

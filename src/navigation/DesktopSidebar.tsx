@@ -1,4 +1,5 @@
 import React from 'react';
+import { agentModeOffered } from '../platform/agentScope';
 import { SideRail } from '../components/SideRail';
 import { navigationRef } from '../utils/navigationRef';
 import { useChatStore } from '../stores';
@@ -31,7 +32,7 @@ export const DesktopSidebar: React.FC = () => (
     onOpenChat={(conversationId) => showTab({ kind: 'chat', id: conversationId })}
     onOpenProjects={() => open('Main', { screen: 'ProjectsTab' })}
     onCodingMode={() => ACTION_HANDLERS.newCodingChat?.()}
-    onAgentMode={() => ACTION_HANDLERS.newAgentChat?.()}
+    onAgentMode={agentModeOffered() ? () => ACTION_HANDLERS.newAgentChat?.() : undefined}
     wrapChat={(id, row) => <ContextMenu items={() => chatMenu(id)}>{row}</ContextMenu>}
     footer={<SidebarActivity open={open} />}
   />

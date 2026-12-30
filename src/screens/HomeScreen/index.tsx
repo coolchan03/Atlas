@@ -9,6 +9,8 @@ import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { BackupReminderCard } from '../../components/BackupReminderCard';
 import { ReviewDueCard } from '../../components/ReviewDueCard';
 import { ContinueCard } from './components/ContinueCard';
+import { ResumeCard, useResumeItems } from './components/ResumeCard';
+import { useIsFocused } from '@react-navigation/native';
 import { HomeShortcutsCard } from './HomeShortcutsCard';
 import { OnboardingSheet } from '../../components/onboarding/OnboardingSheet';
 import { FirstRunChecklist } from '../../components/firstRun/FirstRunChecklist';
@@ -56,8 +58,15 @@ type HomeScreenProps = {
 const stretchStyle = { alignSelf: 'stretch' as const };
 
 
+/** The chat the assistant card offers to continue: none when the resume list already offers it. */
+function useContinueChatId(chatId: string | undefined, focused: boolean): string | null {
+  const resumeItems = useResumeItems(focused);
+  return chatId && !resumeItems.some((item) => item.open?.params?.conversationId === chatId) ? chatId : null;
+}
+
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const focusTrigger = useFocusTrigger();
+  const homeFocused = useIsFocused();
   const { colors } = useTheme();
   const shell = useShellNav();
   const wide = useWideLayout(1180);
@@ -114,6 +123,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   }, [navigation]);
 
   // ── Collapsed Models control ──────────────────────────────────────────────
+  const lastChat = recentConversations[0];
+  const continueChatId = useContinueChatId(lastChat?.id, homeFocused !== false);
   const [modelsManagerOpen, setModelsManagerOpen] = React.useState(false);
   const [customizing, setCustomizing] = React.useState(false);
   const homeLayout = useHomeLayout((s) => s.layout);
@@ -262,6 +273,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
           {customizing ? <HomeCustomizePanel onDone={() => setCustomizing(false)} /> : <HomeReviewNotice onReview={() => setCustomizing(true)} />}
 
+          {/* One column on a phone; a two column grid of boxes on tablets and desktops. */}
+          <TileGrid wide={wide.isWide}>
           <FirstRunChecklist onStepPress={handleFirstRunStep} />
 
           {!shellyIntroDismissed && (
@@ -299,9 +312,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             onChat={startNewChat}
             onAgent={openAgentChat}
             onCode={() => openWith(startCodingChat)}
-            onContinue={recentConversations[0] ? () => continueChat(recentConversations[0].id) : undefined}
-            continueLabel={recentConversations[0]?.title}
+            onContinue={continueChatId ? () => continueChat(continueChatId) : undefined}
+            continueLabel={lastChat?.title}
           />
+
+          <ResumeCard navigation={navigation as any} focused={homeFocused !== false} />
 
           <WorkIndicator
             testID="home-work-indicator"
@@ -309,8 +324,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           />
 
           <HomeGuidedWorkflows navigation={navigation as any} />
-
-          <TileGrid wide={wide.isWide}>
           {homeSections.map((id) => <React.Fragment key={id}>{renderSection(id)}</React.Fragment>)}
           </TileGrid>
         </ScrollView >

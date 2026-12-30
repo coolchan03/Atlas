@@ -3,6 +3,7 @@ import { Platform, PermissionsAndroid } from 'react-native';
 import RNFS from 'react-native-fs';
 import { AlertState, showAlert } from '../../components';
 import logger from '../../utils/logger';
+import { resolveDocumentPath } from '../../utils/resolveDocumentPath';
 
 export async function saveImageToGallery(
   viewerImageUri: string | null,
@@ -22,7 +23,7 @@ export async function saveImageToGallery(
         },
       );
     }
-    const sourcePath = viewerImageUri.replace('file://', '');
+    const sourcePath = resolveDocumentPath(viewerImageUri);
     const picturesDir = Platform.OS === 'android'
       ? `${RNFS.ExternalStorageDirectoryPath}/Pictures/OffgridMobile`
       : `${RNFS.DocumentDirectoryPath}/OffgridMobile_Images`;

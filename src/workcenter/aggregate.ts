@@ -74,6 +74,7 @@ function jobItem(job: DurableJob, now: number): WorkItem {
     statusLabel: statusLabel(job.status),
     owner: job.owner?.agentId,
     ownerAgentId: job.owner?.agentId,
+    ...(job.kind === 'chat' && job.owner?.chatId ? { chatId: job.owner.chatId } : {}),
     detail: job.activity ?? job.note ?? job.error,
     updatedAt: job.updatedAt,
     checkpoint: `Checkpoint version ${job.checkpointVersion}`,

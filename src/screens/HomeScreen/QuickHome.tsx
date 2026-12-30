@@ -1,4 +1,5 @@
 /* eslint-disable prefer-template, complexity */
+import { agentModeOffered } from '../../platform/agentScope';
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -120,7 +121,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
   const setNudge = useNudges((st) => st.setNudge);
   // Widgets the person made are tiles too: they can be moved among the built-in ones (they are changed and removed under "My home widgets").
   const widgetItems = focus ? [] : widgets.map(widgetTile);
-  const available = shownOnly(destinations, (d) => d.screen);
+  const available = shownOnly(destinations, (d) => d.screen).filter((d) => d.action !== 'agent' || agentModeOffered());
   const everything = [...available, ...widgetItems];
   const keys = everything.map((d) => d.key);
   // Home stays short: only the core tiles, favorites and widgets the person made show until they favorite more under Customize.

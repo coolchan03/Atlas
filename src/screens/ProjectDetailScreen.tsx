@@ -36,7 +36,7 @@ import { isMarketResearchProject } from '../marketResearch/template';
 import { ProjectSnapshotsSection } from './ProjectSnapshotsSection';
 import { FolderContents } from './FolderContents';
 import { projectDocRoute } from '../artifacts/projectFiles';
-import { projectIconName } from '../projects/projectIcons';
+import { ProjectBadge } from '../projects/ProjectBadge';
 import { exportableProjectChats } from '../projects/projectChatExport';
 import { LanguageCourseCard } from '../language/LanguageCourseCard';
 import { ProjectPinGate } from '../components/ProjectPinGate';
@@ -328,7 +328,6 @@ export const ProjectDetailScreen: React.FC = () => {
     </>
   );
   const layout = projectLayout(project.kind);
-  const headerIcon = projectIconName(project);
   const toolsPanel = <ProjectToolsPanel title={layout.title} tools={layout.tools} onOpen={openProjectTool} />;
   const panel = (id: ProjectPanel): React.ReactNode => {
     switch (id) {
@@ -363,9 +362,7 @@ export const ProjectDetailScreen: React.FC = () => {
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <View style={styles.projectIcon}>
-            {headerIcon ? <Icon name={headerIcon} size={16} color={colors.primary} testID="project-header-icon" /> : (
-              <Text style={styles.projectIconText}>{project.name.charAt(0).toUpperCase()}</Text>
-            )}
+            <ProjectBadge project={project} size={16} color={colors.primary} letterStyle={styles.projectIconText} iconTestID="project-header-icon" />
           </View>
           <Text style={styles.headerTitle} numberOfLines={1}>{project.name}</Text>
         </View>

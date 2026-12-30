@@ -205,6 +205,9 @@ beforeEach(() => {
   mockFormatForPrompt.mockReturnValue('<knowledge_base>mock RAG context</knowledge_base>');
   mockChatStoreGetState.mockReturnValue({ conversations: [], updateCompactionState: jest.fn() });
   mockProjectStoreGetProject.mockReturnValue(null);
+  require('../../../src/chats/stoppedReplyStore').useStoppedReplyStore.setState({ stopped: {} });
+  require('../../../src/workcenter/replyControl').useReplyControl.setState({ paused: {} });
+  require('../../../src/stores/appStore').useAppStore.setState({ isLoadingModel: false });
 });
 
 // ─────────────────────────────────────────────
@@ -751,6 +754,32 @@ describe('handleSendFn', () => {
       expect.objectContaining({ conversationId: 'conv-1', text: 'hello' }),
     );
   });
+
+  it('queues a send while the text model is still loading instead of racing the load', async () => {
+    const { useAppStore } = require('../../../src/stores/appStore');
+    const startGeneration = jest.fn(() => Promise.resolve());
+    const deps = makeGenerationDeps({ activeConversationId: 'conv-loading' });
+    useAppStore.setState({ isLoadingModel: true });
+    try {
+      await handleSendFn(deps, { text: 'wait for the model', startGeneration, setDebugInfo: jest.fn() });
+      expect(mockEnqueueMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ conversationId: 'conv-loading', text: 'wait for the model' }),
+      );
+      expect(startGeneration).not.toHaveBeenCalled();
+    } finally {
+      useAppStore.setState({ isLoadingModel: false });
+    }
+  });
+
+  it('clears the stopped-reply Resume offer when the person sends a new message', async () => {
+    const { markReplyStopped, useStoppedReplyStore } = require('../../../src/chats/stoppedReplyStore');
+    markReplyStopped('conv-clear');
+    const deps = makeGenerationDeps({ activeConversationId: 'conv-clear' });
+    await handleSendFn(deps, {
+      text: 'new question', imageMode: 'disabled', startGeneration: jest.fn(() => Promise.resolve()), setDebugInfo: jest.fn(),
+    });
+    expect(useStoppedReplyStore.getState().stopped['conv-clear']).toBeUndefined();
+  });
 });
 
 // ─────────────────────────────────────────────
@@ -783,6 +812,16 @@ describe('handleStopFn', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('offers Resume for the stopped chat and clears a pause left from the Work center', async () => {
+    const { useStoppedReplyStore } = require('../../../src/chats/stoppedReplyStore');
+    const { pauseReply, isReplyPaused } = require('../../../src/workcenter/replyControl');
+    generationSession.begin('conv-stop');
+    pauseReply('conv-stop');
+    await handleStopFn(makeGenerationDeps({ isGeneratingImage: false }));
+    expect(useStoppedReplyStore.getState().stopped['conv-stop']).toBe(true);
+    expect(isReplyPaused('conv-stop')).toBe(false);
   });
 });
 

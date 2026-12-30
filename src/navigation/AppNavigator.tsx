@@ -50,7 +50,7 @@ import { openAppLink } from './appLinks';
 import { FONT_SIZE } from '../constants';
 
 import {
-  AboutScreen, AboutYouScreen, AccountingImportScreen, AgentActivityScreen, AgentEditScreen, AppearanceScreen, ApprovalsScreen, AskNotesScreen, AssistantAccessScreen, AtlasHubScreen, BackgroundSettingsScreen, BackupScreen, BriefingPaperScreen, BrowserScreen, CallScreen, CallSetupScreen, CodingRulesScreen, CompassScreen, CpaExamScreen, CpaPrepScreen, CrosswordScreen, CurrencyScreen, DeviceInfoScreen, DocumentQAScreen, DownloadManagerScreen, DrugReferenceScreen, EmergencyScreen, FieldGuidesScreen, FormulaScreen, GalleryScreen, GitHubScreen, JournalScreen, KnowledgeScreen, LanguageScreen, LearningListScreen, LearningPathScreen, LearningReliabilityScreen, LearningScreen, LessonScreen, ListeningScreen, LongRunScreen, MapsScreen, MetalDetectorScreen, ModelHubScreen, ModelSettingsScreen, ModelTestScreen, MusicStudioScreen, MyModelsScreen, NoiseMeterScreen, OfflineFeedScreen, OfflineLibraryScreen, OutreachScreen, PedometerScreen, PeopleScreen, PhotoStudioScreen, PhrasesScreen, PinsScreen, PlannerScreen, PracticeScreen, PresentationScreen, ProjectChatsScreen, ProjectDetailScreen, ProjectEditScreen, QualityChecklistScreen, RadioScreen, ReadAloudScreen, RecorderScreen, RecordingDetailScreen, RemoteServersScreen, ResumeToolsScreen, RoundtableScreen, RubricScreen, ScheduledTasksRoute, ScoreEditorScreen, SearchScreen, SecuritySettingsScreen, SelfCheckScreen, SensorsScreen, ShareScreen, SkillsScreen, StatisticsScreen, StorageSettingsScreen, StormWatchScreen, StudyScreen, SurvivalManualScreen, TeachBackScreen, TeamDetailScreen, TeamsScreen, TimeCapsuleScreen, ToolAuditScreen, ToolsScreen, TopicBoardScreen, TopicSquareScreen, TopicsScreen, TrailScreen, TranslatorScreen, TripScreen, VacationBasicsScreen, VacationGameScreen, VoiceLabScreen, WidgetDesignerScreen, WordBookScreen, WordSearchScreen, WorkflowsScreen,
+  AboutScreen, AboutYouScreen, AccountingImportScreen, AgentActivityScreen, AgentEditScreen, AppearanceScreen, ApprovalsScreen, AskNotesScreen, AssistantAccessScreen, AtlasHubScreen, BackgroundSettingsScreen, BackupScreen, BriefingPaperScreen, BrowserScreen, CallScreen, CallSetupScreen, CodingRulesScreen, CompassScreen, CpaExamScreen, CpaPrepScreen, CrosswordScreen, CurrencyScreen, DeviceInfoScreen, DocumentQAScreen, DownloadManagerScreen, DrugReferenceScreen, EmergencyScreen, FieldGuidesScreen, FormulaScreen, GalleryScreen, GitHubScreen, JournalScreen, KnowledgeScreen, LanguageScreen, LearningListScreen, LearningPathScreen, LearningReliabilityScreen, LearningScreen, LessonScreen, ListeningScreen, LongRunScreen, MapsScreen, MetalDetectorScreen, ModelHubScreen, ModelSettingsScreen, ModelTestScreen, MusicStudioScreen, MyModelsScreen, NoiseMeterScreen, OfflineFeedScreen, OfflineLibraryScreen, OutreachScreen, PedometerScreen, PeopleScreen, PhotoStudioScreen, PhrasesScreen, PinsScreen, PlannerScreen, PracticeScreen, PresentationScreen, ProjectChatsScreen, ProjectDetailScreen, ProjectEditScreen, QualityChecklistScreen, RadioScreen, ReadAloudScreen, RecorderScreen, RecordingDetailScreen, RemoteServersScreen, ResumeToolsScreen, RoundtableScreen, RubricScreen, ScheduledTasksRoute, ScoreEditorScreen, SearchScreen, SecuritySettingsScreen, SelfCheckScreen, SensorsScreen, ShareScreen, SkillsScreen, StatisticsScreen, AnalysisToolsScreen, StorageSettingsScreen, StormWatchScreen, StudyScreen, SurvivalManualScreen, TeachBackScreen, TeamDetailScreen, TeamsScreen, TimeCapsuleScreen, ToolAuditScreen, ToolsScreen, TopicBoardScreen, TopicSquareScreen, TopicsScreen, TrailScreen, TranslatorScreen, TripScreen, VacationBasicsScreen, VacationGameScreen, VoiceLabScreen, WidgetDesignerScreen, WordBookScreen, WordSearchScreen, WorkflowsScreen,
 } from './lazyScreens';
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
@@ -155,12 +155,14 @@ const MainTabs: React.FC = () => {
     }
     : {
       backgroundColor: colors.surface,
-      borderTopColor: colors.border,
-      borderTopWidth: 1,
       height: tabBarHeight,
       paddingBottom: bottomInset,
       paddingTop: density === 'compact' ? 4 : density === 'spacious' ? 13 : 10,
       ...shadows.medium,
+      // A bar has one line along its top, not a box around it: a full border would eat into its fixed height.
+      borderWidth: 0,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
     };
   // Start on the first shown tab that is a real page (a shortcut has no page of its own).
   const initialTab = initialMainTab(visible, (id) => !!TAB_PAGES[id as NavItemId]);
@@ -315,6 +317,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="TimeCapsule" component={TimeCapsuleScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Formula" component={FormulaScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Statistics" component={StatisticsScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="AnalysisTools" component={AnalysisToolsScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="AskNotes" component={AskNotesScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="TeachBack" component={TeachBackScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Roundtable" component={RoundtableScreen} options={{ headerShown: false }} />

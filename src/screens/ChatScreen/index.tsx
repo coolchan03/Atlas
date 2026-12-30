@@ -1,5 +1,6 @@
 import { isBranchableText } from '../../services/chatBranchPolicy';
 /* eslint-disable max-lines-per-function, complexity, max-lines -- Existing chat orchestrator coordinates many native model and UI lifecycles. */
+import { agentModeOffered } from '../../platform/agentScope';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOfflineSendQueue } from '../../services/chat/offlineSendQueue';
 import { useChatStore } from '../../stores';
@@ -482,7 +483,7 @@ export const ChatScreen: React.FC = () => {
               isRemote={chat.activeModelInfo?.isRemote}
               modelRuntimeLabel={textRuntime.compact}
               modelRuntimeState={textRuntime.state}
-              onToggleAgentMode={chat.activeConversation ? () => { const conv = chat.activeConversation; if (conv) useChatStore.getState().setConversationAgentMode(conv.id, !conv.agentMode); } : undefined}
+              onToggleAgentMode={chat.activeConversation && agentModeOffered() ? () => { const conv = chat.activeConversation; if (conv) useChatStore.getState().setConversationAgentMode(conv.id, !conv.agentMode); } : undefined}
               onOpenLongTasks={chat.activeConversation ? () => setLongTasksOpen(true) : undefined}
               visualNovelChat={visualNovelChat}
               onToggleVisualNovelChat={chat.activeConversation?.kind === 'coding' || chat.activeConversation?.agentId === 'coder'
@@ -490,6 +491,7 @@ export const ChatScreen: React.FC = () => {
             />
             <WorkIndicator
               testID="chat-work-indicator"
+              hideChatId={chat.activeConversationId}
               style={{ marginHorizontal: SPACING.lg }}
               onNavigate={(screen, params) => (rootNavigation.navigate as (name: string, args?: Record<string, unknown>) => void)(screen, params)}
             />

@@ -128,7 +128,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     icon: 'monitor',
     description: 'Device details and local tools for this platform.',
     items: [
-      { icon: 'smartphone', title: 'Device Information', desc: 'Hardware and compatibility', screen: 'DeviceInfo' },
+      { icon: 'smartphone', title: 'Device Information', desc: 'Hardware, compatibility, and features that are on other versions', screen: 'DeviceInfo', keywords: 'not available missing feature version android windows web' },
       { icon: 'terminal', title: 'Local API', desc: 'Let other programs on this Windows PC use the active model (OpenAI-compatible and ACP)', screen: 'LocalApi' },
     ],
   },

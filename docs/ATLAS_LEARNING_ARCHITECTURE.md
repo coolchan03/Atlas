@@ -74,7 +74,7 @@ has, refuses conflicting copies, and runs in one transaction. **Import never gra
 stored as a candidate with a note, because verification means a review on this device. Passages are left out unless asked for.
 Exam questions are never exported.
 
-Street Advisory's knowledge comes into Atlas through its own importer (see `ATLAS_LEARNING_INTERCHANGE.md`). How lessons are kept and
+The earlier advisory app's knowledge comes into Atlas through its own importer (see `ATLAS_LEARNING_INTERCHANGE.md`). How lessons are kept and
 scored is in `ATLAS_PLAYBOOK_LEARNING.md`.
 
 ## Training data
@@ -170,7 +170,7 @@ The Raspberry Pi and SLE export is scratched. What is wanted is one ZIP the owne
   (atlas-learning-interchange/1.0) already write and read a ZIP with a manifest, checksums, findings, reviews and cited chunks, with
   originals optional. Gaps: the project record itself, all the project's documents (not only the cited chunks) with originals on by
   default, the ledger claims and cards in one bundle (today the claims ledger and the reviewed findings are two stores), and a button
-  on the project's Teach AI screen. Street and SLE compatibility is no longer a goal.
+  on the project's Teach AI screen. The earlier app and SLE compatibility is no longer a goal.
 - What the Judge has learned (its verdicts and hidden application questions) is not part of the export. Exam questions stay out, as
   they do today, so a copied bundle cannot leak the answers to a test.
 
@@ -207,7 +207,7 @@ and resume; low-memory run). The final handoff lists code changes, test outcomes
 
 The owner chose to scratch privacy gating and the Pi and SLE export from this work. Not required, not tested, and not built here:
 
-- The Raspberry Pi and SLE v1 export, Street compatibility, and anything about the Pi reviewing records.
+- The Raspberry Pi and SLE v1 export, the app compatibility, and anything about the Pi reviewing records.
 - Excluding protected or private projects and chats from an export, and asking for consent per export or per card import.
 - Privacy-control tests, and any rule that a record may not leave the phone because of how it was protected.
 - A "do not silently weaken privacy" requirement for new learning features.

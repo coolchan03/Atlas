@@ -89,12 +89,33 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     marginTop: -2,
   },
   // Queue badge row (above input)
+  queueWrap: { marginBottom: 4, gap: 4 },
   queueRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    marginBottom: 4,
     gap: 4,
   },
+  queueWaiting: {
+    fontSize: FONT_SIZE.caption,
+    color: colors.textSecondary,
+    marginLeft: 4,
+  },
+  queueList: {
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  queueItem: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, minHeight: 36 },
+  queueItemText: {
+    flex: 1,
+    ...TYPOGRAPHY.bodySmall,
+    color: colors.text,
+  },
+  queueItemButton: { width: 40, height: 40, alignItems: 'center' as const, justifyContent: 'center' as const },
   queueBadge: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

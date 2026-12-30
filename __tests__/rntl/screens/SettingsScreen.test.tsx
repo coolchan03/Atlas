@@ -123,7 +123,7 @@ describe('SettingsScreen', () => {
     const { getByText } = render(<SettingsScreen />);
     expect(getByText('Installed models, downloads, remote providers, backup and performance in one place')).toBeTruthy();
     expect(getByText('Passphrase and app lock')).toBeTruthy();
-    expect(getByText('Hardware and compatibility')).toBeTruthy();
+    expect(getByText('Hardware, compatibility, and features that are on other versions')).toBeTruthy();
     expect(getByText('Models and data usage')).toBeTruthy();
   });
 

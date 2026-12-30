@@ -7,7 +7,7 @@ jest.mock('react-native-fs', () => ({
   DocumentDirectoryPath: '/var/mobile/Containers/Data/Application/CURRENT-UUID/Documents',
 }));
 
-import { resolveDocumentPath } from '../../../src/utils/resolveDocumentPath';
+import { localFileUri, resolveDocumentPath } from '../../../src/utils/resolveDocumentPath';
 
 const CURRENT = '/var/mobile/Containers/Data/Application/CURRENT-UUID/Documents';
 
@@ -34,5 +34,21 @@ describe('resolveDocumentPath', () => {
 
   it('returns empty input unchanged', () => {
     expect(resolveDocumentPath('')).toBe('');
+  });
+});
+
+describe('localFileUri', () => {
+  it('builds a file URI on the current container for stored local paths', () => {
+    const stale = '/var/mobile/Containers/Data/Application/OLD-UUID/Documents/generated_images/a.png';
+    expect(localFileUri(stale)).toBe(`file://${CURRENT}/generated_images/a.png`);
+    expect(localFileUri(`file://${CURRENT}/generated_images/a.png`)).toBe(`file://${CURRENT}/generated_images/a.png`);
+    expect(localFileUri('/tmp/x.png')).toBe('file:///tmp/x.png');
+    expect(localFileUri('')).toBe('');
+  });
+
+  it('keeps non-file schemes unchanged', () => {
+    expect(localFileUri('content://media/external/images/1')).toBe('content://media/external/images/1');
+    expect(localFileUri('https://example.com/a.png')).toBe('https://example.com/a.png');
+    expect(localFileUri('ph://ABC')).toBe('ph://ABC');
   });
 });

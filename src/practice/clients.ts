@@ -12,8 +12,13 @@ export const CLIENT_STAGES: Array<{ id: ClientStage; label: string }> = [
   { id: 'past', label: 'Past' },
 ];
 
-export interface Deadline { id: string; label: string; due: number; done: boolean }
-export interface TimeEntry { id: string; day: number; minutes: number; note: string; billed: boolean }
+export type Repeat = 'monthly' | 'quarterly' | 'yearly';
+export const REPEATS: Array<{ id: Repeat | 'once'; label: string }> = [{ id: 'once', label: 'Once' }, { id: 'monthly', label: 'Monthly' }, { id: 'quarterly', label: 'Quarterly' }, { id: 'yearly', label: 'Yearly' }];
+/** `monthDay` is the day first chosen, so a repeat on the 31st returns to it after a short month. */
+export interface Deadline { id: string; label: string; due: number; done: boolean; repeat?: Repeat; monthDay?: number; updatedAt?: number }
+/** An invoice made for the client, kept so it can be followed until it is paid. */
+export interface Invoice { id: string; ref: string; day: number; cents: number; paid: boolean; entryIds: string[]; updatedAt?: number }
+export interface TimeEntry { id: string; day: number; minutes: number; note: string; billed: boolean; invoiceId?: string }
 export interface IntakeDoc { name: string; received: boolean }
 
 export interface Client {
@@ -28,6 +33,7 @@ export interface Client {
   deadlines: Deadline[];
   hours: TimeEntry[];
   intake: IntakeDoc[];
+  invoices?: Invoice[];
   notes: string;
   createdAt: number;
   updatedAt: number;
@@ -64,9 +70,37 @@ export function newClient(name: string, fields: Partial<Pick<Client, 'contact' |
   return { id: uid('client'), name: clean.slice(0, 80), contact: (fields.contact ?? '').slice(0, 200), stage: fields.stage ?? 'lead', services: fields.services ?? [], billing: fields.billing ?? 'hourly', feeCents: fields.feeCents ?? 0, deadlines: [], hours: [], intake: [], notes: '', createdAt: now, updatedAt: now };
 }
 
-export function addDeadline(c: Client, label: string, due: number): Client {
+export function addDeadline(c: Client, label: string, when: number | { due: number; repeat?: Repeat }): Client {
+  const { due, repeat }: { due: number; repeat?: Repeat } = typeof when === 'number' ? { due: when } : when;
   if (!label.trim()) throw new Error('Say what is due.');
-  return { ...c, deadlines: [...c.deadlines, { id: uid('due'), label: label.trim().slice(0, 120), due: startOfDay(due), done: false }].sort((a, b) => a.due - b.due), updatedAt: Date.now() };
+  return { ...c, deadlines: [...c.deadlines, { id: uid('due'), label: label.trim().slice(0, 120), due: startOfDay(due), done: false, ...(repeat ? { repeat, monthDay: new Date(due).getDate() } : {}) }].sort((a, b) => a.due - b.due), updatedAt: Date.now() };
+}
+
+const MONTHS: Record<Repeat, number> = { monthly: 1, quarterly: 3, yearly: 12 };
+
+/** The same day of the month one period later, or that month's last day when it is shorter. */
+export function nextDue(due: number, repeat: Repeat, monthDay = new Date(due).getDate()): number {
+  const d = new Date(due);
+  const month = d.getMonth() + MONTHS[repeat];
+  const last = new Date(d.getFullYear(), month + 1, 0).getDate();
+  return new Date(d.getFullYear(), month, Math.min(monthDay, last)).getTime();
+}
+
+/**
+ * Ticks or unticks a deadline. Ticking a repeating one adds the next date, once: its id comes from this one, so ticking again,
+ * or ticking it on two devices, does not add it twice.
+ */
+export function toggleDeadline(c: Client, id: string): Client {
+  const found = c.deadlines.find((d) => d.id === id);
+  if (!found) return c;
+  const done = !found.done;
+  const deadlines = c.deadlines.map((d) => (d.id === id ? { ...d, done, updatedAt: Date.now() } : d));
+  if (done && found.repeat) {
+    const [base, count = '0'] = found.id.split('~');
+    const nextId = `${base}~${Number(count) + 1}`;
+    if (!deadlines.some((d) => d.id === nextId)) deadlines.push({ ...found, id: nextId, done: false, due: nextDue(found.due, found.repeat, found.monthDay), updatedAt: Date.now() });
+  }
+  return { ...c, deadlines: deadlines.sort((a, b) => a.due - b.due), updatedAt: Date.now() };
 }
 
 export function logTime(c: Client, entry: { minutes: number; note: string; day?: number }): Client {
@@ -105,7 +139,29 @@ export function invoiceText(c: Client, head: { from: string; ref: string; now?: 
   ].join('\n');
 }
 
-export const markBilled = (c: Client): Client => ({ ...c, hours: c.hours.map((h) => ({ ...h, billed: true })), updatedAt: Date.now() });
+/** Records an invoice that was just made and marks its time billed. A second one the same day gets its own number. */
+export function recordInvoice(c: Client, made: { ref: string; cents: number; entryIds: string[]; now?: number }): Client {
+  const { ref, cents, entryIds, now = Date.now() } = made;
+  const invoices = c.invoices ?? [];
+  const same = invoices.filter((i) => i.ref === ref || i.ref.startsWith(`${ref}-`)).length;
+  const invoice: Invoice = { id: uid('invoice'), ref: same ? `${ref}-${same + 1}` : ref, day: startOfDay(now), cents, paid: false, entryIds, updatedAt: now };
+  const hours = c.hours.map((h) => (entryIds.includes(h.id) ? { ...h, billed: true, invoiceId: invoice.id } : h));
+  return { ...c, hours, invoices: [invoice, ...invoices], updatedAt: now };
+}
+
+export const setPaid = (c: Client, id: string, paid: boolean): Client => ({ ...c, invoices: (c.invoices ?? []).map((i) => (i.id === id ? { ...i, paid, updatedAt: Date.now() } : i)) });
+
+/** Removes an invoice made by mistake; its time can be invoiced again. */
+export const voidInvoice = (c: Client, id: string): Client => {
+  const ids = new Set(c.invoices?.find((i) => i.id === id)?.entryIds ?? []);
+  return { ...c, invoices: (c.invoices ?? []).filter((i) => i.id !== id), hours: c.hours.map((h) => (ids.has(h.id) ? { ...h, billed: false, invoiceId: undefined } : h)) };
+};
+
+export const unpaid = (clients: Client[]): Array<{ client: Client; invoice: Invoice }> =>
+  clients.flatMap((client) => (client.invoices ?? []).filter((i) => !i.paid).map((invoice) => ({ client, invoice }))).sort((a, b) => a.invoice.day - b.invoice.day);
+
+/** Marks the invoiced entries (all of them when no ids are given). */
+export const markBilled = (c: Client, ids?: string[]): Client => ({ ...c, hours: c.hours.map((h) => (!ids || ids.includes(h.id) ? { ...h, billed: true } : h)), updatedAt: Date.now() });
 
 export interface DueItem { client: Client; deadline: Deadline; days: number }
 

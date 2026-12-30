@@ -3,7 +3,6 @@ import { CitationChips } from '../CitationChips';
 import { LessonChips } from '../LessonChips';
 import { sourcesFromSearch, type CheckedCitation } from '../../study/citations';
 import { quoteForAsk, useQuoteDraft } from '../../utils/quoteDraft';
-import { WhyAnswerSheet } from '../WhyAnswerSheet';
 
 import { sourcesBefore, citedNumbers, markSources } from '../../study/replySources';
 import React, { useMemo, useState } from 'react';
@@ -476,7 +475,6 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   const [showSelectText, setShowSelectText] = useState(false);
   const [showThinking, setShowThinking] = useState(!!isStreaming);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
-  const [showWhy, setShowWhy] = useState(false);
 
   const { displayContent, parsedContent: rawParsed } = buildMessageData(message);
   // Source numbers: a reply that cites a search result as [1] shows a small raised 1 and lists the sources under it.
@@ -568,10 +566,6 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     if (!chatId) return;
     setAlertState(showAlert('Asking a stronger model', 'The answer is added to this chat when it arrives.'));
     require('../../quick/strongerModel').askStronger(chatId, message.id).catch((e: unknown) => setAlertState(showAlert('Could not ask', e instanceof Error ? e.message : String(e))));
-  };
-  const handleWhy = () => {
-    setShowActionMenu(false);
-    setShowWhy(true);
   };
   const handleSources = () => {
     setShowActionMenu(false);
@@ -730,13 +724,15 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         }}
         onDelete={handleDelete}
         onSaveToProject={handleSaveToProject}
-        extras={{ pinned, onPin: handlePin, bookmarked, onBookmark: handleBookmark, onCopyPlain: () => handleCopyFormat('plain'), onCopyHtml: () => handleCopyFormat('html'), onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined, onArtifact: !isUser && !isStreaming && message.role === 'assistant' ? handleArtifact : undefined, onStronger: !isUser && !isStreaming && hasRemoteServer() ? handleStronger : undefined }}
+        meta={message.generationMeta}
+        sources={sources}
+        generationTimeMs={message.generationTimeMs}
+        extras={{ pinned, onPin: handlePin, bookmarked, onBookmark: handleBookmark, onCopyPlain: () => handleCopyFormat('plain'), onCopyHtml: () => handleCopyFormat('html'), onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined, onArtifact: !isUser && !isStreaming && message.role === 'assistant' ? handleArtifact : undefined, onStronger: !isUser && !isStreaming && hasRemoteServer() ? handleStronger : undefined }}
         onGenerateImage={handleGenerateImage}
         onSpeak={handleSpeak}
         onSelectText={handleSelectText}
         onCloseAlert={() => setAlertState(hideAlert())}
       />
-      {!isUser && <WhyAnswerSheet visible={showWhy} onClose={() => setShowWhy(false)} meta={message.generationMeta} sources={sources} />}
     </>
   );
 };

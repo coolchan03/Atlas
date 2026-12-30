@@ -1,4 +1,5 @@
 import React from 'react';
+import { agentModeOffered } from '../../platform/agentScope';
 import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -69,7 +70,8 @@ export const HomeToolTiles: React.FC = () => {
   const projects = useProjectStore((s) => s.projects);
   const last = lastCodingProject(conversations, projects);
   const resumeTile: ToolTile[] = last ? [{ action: 'resume-coding', project: last, icon: 'rotate-cw', title: `Resume coding: ${last.name}`, meta: 'Opens a coding chat that reads the project and carries on where it stopped', id: 'home-resume-coding' }] : [];
-  const tiles: ToolTile[] = shownOnly<ToolTile>([...resumeTile, ...TOOLS], (tile) => tile.screen);
+  const tiles: ToolTile[] = shownOnly<ToolTile>([...resumeTile, ...TOOLS], (tile) => tile.screen)
+    .filter((tile) => tile.action !== 'agent-chat' || agentModeOffered());
   return (
     <View>
       {tiles.map((t) => (

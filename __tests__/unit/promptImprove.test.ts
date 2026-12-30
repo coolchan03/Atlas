@@ -106,6 +106,16 @@ describe('Improve prompt output and ambiguities', () => {
     });
   });
 
+  it('cleans chatty lead-ins, wrapping code fences and bold Ambiguities labels', () => {
+    expect(parseImproveOutput('Sure, here is a clearer version:\n\n"Fix the bug in app.ts."\n\n**Ambiguities:**\n- Which build?')).toEqual({
+      text: 'Fix the bug in app.ts.',
+      ambiguities: ['Which build?'],
+    });
+    expect(parseImproveOutput('```text\nRewrite this request.\n```')).toEqual({ text: 'Rewrite this request.', ambiguities: [] });
+    const withCode = 'Fix this:\n```js\nconst a = 1;\n```\nKeep it.';
+    expect(parseImproveOutput(withCode).text).toBe(withCode);
+  });
+
   it('flags placeholders and very short requests separately', () => {
     const notes = findAmbiguities({ source: 'fix it', proposed: 'Fix it for [your city].', existing: ['Which app?'] });
     expect(notes).toEqual(expect.arrayContaining(['Which app?', 'Fill in: [your city]', expect.stringMatching(/request is short/i)]));

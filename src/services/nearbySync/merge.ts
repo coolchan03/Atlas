@@ -5,6 +5,7 @@ import type { Agent } from '../../stores/agentStore';
 import type { ProjectBackupFile } from '../../atlasTools/projectBackupFiles';
 import type { Tombstones } from './tombstones';
 import type { AgentMemorySyncMap } from './memorySync';
+import { mergePractice } from './businessMerge';
 import { validateResolutions, type ResolutionLedger } from './conflictResolutions';
 
 /** Copy-on-conflict synchronization. Remote data is never allowed to erase a local edit. */
@@ -61,7 +62,15 @@ export interface MergeResult<T> { items: T[]; added: number; updated: number; co
 type RecordItem = { id: string; updatedAt: string };
 const validTime = (date: string) => Number.isFinite(Date.parse(date)) ? Date.parse(date) : 0;
 const stable = (data: unknown): string => JSON.stringify(data);
-const conflictId = (id: string, item: unknown) => `${id  }-peer-${  sha256(stable(item)).slice(0, 12)}`;
+/**
+ * A record without the note saying which device a conflict copy came from. Each device writes its own note on the same
+ * copy, so comparing or hashing with it made every sync fork the copy again.
+ */
+const withoutOrigin = (item: unknown): unknown => {
+  const { syncConflictOrigin: _origin, ...rest } = item as Record<string, unknown>;
+  return rest;
+};
+const conflictId = (id: string, item: unknown) => `${id  }-peer-${  sha256(stable(withoutOrigin(item))).slice(0, 12)}`;
 function safeRecord(item: RecordItem): boolean {
   return item !== null && typeof item === 'object' &&
     /^[\w.-]{1,160}$/.test(item.id) && typeof item.updatedAt === 'string';
@@ -123,7 +132,7 @@ function sameApartFromId(a: object, b: object): boolean {
  * folder nobody edited differs between two phones only by those times: that is not an edit, and must not fork a conflict copy.
  */
 function sameApartFromTimes(a: object, b: object): boolean {
-  const strip = ({ updatedAt: _u, createdAt: _c, ...rest }: any) => stable(rest);
+  const strip = ({ updatedAt: _u, createdAt: _c, syncConflictOrigin: _o, ...rest }: any) => stable(rest);
   return strip(a) === strip(b);
 }
 export function mergeConversations(local: Conversation[], remote: Conversation[], options?: MergeOptionInput): MergeResult<Conversation> {
@@ -171,14 +180,28 @@ export function mergeConversations(local: Conversation[], remote: Conversation[]
   }
   return { items: output, added, updated, conflicts };
 }
-function mergeNamed<T extends RecordItem & { name: string; pinVerifier?: string; protectedBlob?: string }>(
+/**
+ * A business project's clients, deadlines and time are merged one by one, so work added on both devices stays in one project
+ * and does not fork a conflict copy. True when this device's records changed.
+ */
+function mergePracticeRecords<T extends RecordItem & { practiceWorkspace?: object }>(output: T[], index: number, incoming: T): boolean {
+  const mine = output[index];
+  if (!mine.practiceWorkspace || !incoming.practiceWorkspace) return false;
+  const theirsNewer = validTime(incoming.updatedAt) > validTime(mine.updatedAt);
+  const merged = theirsNewer ? mergePractice(incoming.practiceWorkspace, mine.practiceWorkspace) : mergePractice(mine.practiceWorkspace, incoming.practiceWorkspace);
+  if (stable(merged) === stable(mine.practiceWorkspace)) return false;
+  output[index] = { ...mine, practiceWorkspace: merged };
+  return true;
+}
+function mergeNamed<T extends RecordItem & { name: string; pinVerifier?: string; protectedBlob?: string; practiceWorkspace?: object }>(
   local: T[], remote: T[], options?: MergeOptionInput,
 ): MergeResult<T> {
   const { isOpen = () => true, origin } = readMergeOptions(options);
   const output = [...local];
   let added = 0, updated = 0, conflicts = 0;
-  for (const incoming of remote) {
-    if (!safeRecord(incoming) || !incoming.name) continue;
+  for (const record of remote) {
+    if (!safeRecord(record) || !record.name) continue;
+    const incoming = { ...record };
     const locked = mergeLocked(output, incoming, isOpen);
     if (locked) { added += Number(locked === 'added'); updated += Number(locked === 'updated'); continue; }
     const index = output.findIndex(item => item.id === incoming.id);
@@ -186,8 +209,11 @@ function mergeNamed<T extends RecordItem & { name: string; pinVerifier?: string;
       if (!output.some(item => !isProtected(item) && item.name === incoming.name && sameApartFromId(item, incoming))) { output.push(incoming); added++; }
       continue;
     }
+    if (isProtected(output[index])) continue;
+    if (mergePracticeRecords(output, index, incoming)) updated++;
     const existing = output[index];
-    if (isProtected(existing) || stable(existing) === stable(incoming) || sameApartFromTimes(existing, incoming)) continue;
+    if (existing.practiceWorkspace && incoming.practiceWorkspace) incoming.practiceWorkspace = existing.practiceWorkspace;
+    if (stable(existing) === stable(incoming) || sameApartFromTimes(existing, incoming)) continue;
     const remoteWins = validTime(incoming.updatedAt) > validTime(existing.updatedAt) ||
       (validTime(incoming.updatedAt) === validTime(existing.updatedAt) && stable(incoming) > stable(existing));
     if (remoteWins) {
@@ -214,6 +240,9 @@ export const mergeAgents = (local: Agent[], remote: Agent[], origin?: ConflictOr
 
 export function validateSnapshot(value: unknown): SyncSnapshot {
   const obj = value as Partial<SyncSnapshot> | null;
+  if (obj && typeof obj.version === 'number' && obj.version > 1) {
+    throw new Error('The other device runs a newer version of Atlantis. Update this device, then sync again.');
+  }
   if (!obj || obj.version !== 1 || typeof obj.sourceId !== 'string' ||
       !/^[a-zA-Z0-9_-]{8,128}$/.test(obj.sourceId) ||
       !Array.isArray(obj.projects) || !Array.isArray(obj.conversations) || !Array.isArray(obj.agents) ||
@@ -227,6 +256,13 @@ export function validateSnapshot(value: unknown): SyncSnapshot {
 let lastSentAt = 0;
 /** Called as this phone builds a snapshot: remembers when, and returns the time to put in it. */
 export const markSent = (): number => (lastSentAt = Date.now());
+/** Edits are ordered by each device's clock, so a wrong clock picks the wrong "newer" side. Says so when it is far off. */
+export const clockSkewNote = (remoteAt: unknown, now = Date.now()): string | undefined => {
+  if (typeof remoteAt !== 'number' || !Number.isFinite(remoteAt)) return undefined;
+  const minutes = Math.round((remoteAt - now) / 60_000);
+  if (Math.abs(minutes) < 5) return undefined;
+  return `The other device's clock is ${Math.abs(minutes)} minutes ${minutes > 0 ? 'ahead of' : 'behind'} this one. Set both clocks to automatic time so the right edit is treated as newer.`;
+};
 /**
  * The time both phones show for the same sync: the later of this phone's last send and the other phone's. Each phone has
  * seen both times once the exchange is done, so both choose the same one. An older phone that sends none falls back to now.

@@ -9,7 +9,7 @@ import { ragService } from '../services/rag';
 import logger from '../utils/logger';
 import type { Project } from '../types';
 
-export const PROJECT_UNDO_MS = 8000;
+export const PROJECT_UNDO_MS = 15000; // long enough to read the message and tap Undo
 
 interface Pending { project: Project; childIds: string[]; chatIds: string[]; timer: ReturnType<typeof setTimeout> }
 let pending: Pending | null = null;

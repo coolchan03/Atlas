@@ -18,7 +18,7 @@ const CHANNELS = ['stable', 'preview', 'developer'];
 const CHECK_NAMES = ['typecheck', 'lint', 'unitTests', 'integrationTests', 'deviceTests'];
 const CHECK_STATUS = ['pass', 'fail', 'not-run'];
 const COMMIT = /^[0-9a-f]{40}$/;
-const VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+const VERSION = /^\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
@@ -168,7 +168,7 @@ function buildProvenanceManifest(input, options = {}) {
   const channel = text(input.channel || 'developer').toLowerCase();
   if (!CHANNELS.includes(channel)) throw new Error(`Channel must be one of: ${CHANNELS.join(', ')}.`);
   const version = text(input.version);
-  if (!VERSION.test(version)) throw new Error('Version must look like 0.0.605 or 0.0.605-beta.1.');
+  if (!VERSION.test(version)) throw new Error('Version must look like 0.610 or 0.610-beta.1.');
   const commit = text(input.commit).toLowerCase();
   if (!COMMIT.test(commit)) throw new Error('Commit must be the exact 40-character lowercase hexadecimal source SHA.');
   const branch = text(input.branch);
@@ -248,7 +248,7 @@ function validateIdentityFields(m, errors) {
   if (m.schema !== SCHEMA) errors.push(`The schema must be ${SCHEMA}.`);
   if (!PLATFORMS.includes(m.platform)) errors.push(`platform must be one of: ${PLATFORMS.join(', ')}.`);
   if (!CHANNELS.includes(m.channel)) errors.push(`channel must be one of: ${CHANNELS.join(', ')}.`);
-  if (typeof m.version !== 'string' || !VERSION.test(m.version)) errors.push('version must look like 0.0.605.');
+  if (typeof m.version !== 'string' || !VERSION.test(m.version)) errors.push('version must look like 0.610.');
   if (typeof m.commit !== 'string' || !COMMIT.test(m.commit)) errors.push('commit must be the exact 40-character lowercase source SHA.');
   if (!text(m.branch)) errors.push('branch is required.');
   if (!text(m.workflow)) errors.push('workflow is required.');

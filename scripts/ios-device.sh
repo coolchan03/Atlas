@@ -57,7 +57,7 @@ if [ -z "$DEVICE_ID" ]; then
   echo "No connected iOS device found. Plug in and trust a device, or set IOS_DEVICE_ID." >&2
   exit 1
 fi
-TEAM="${IOS_TEAM:-84V6KCAC49}"
+TEAM="${IOS_TEAM:?Set IOS_TEAM to your Apple Developer Team ID}"
 # BUNDLE_ID is read from the built .app below, NOT hardcoded — the Debug config carries a
 # `.dev` suffix (ai.offgridmobile.dev) while Release is ai.offgridmobile, and hardcoding it
 # meant we installed the .dev build but launched the old ai.offgridmobile app.

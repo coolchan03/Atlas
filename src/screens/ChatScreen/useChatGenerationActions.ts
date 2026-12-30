@@ -52,7 +52,7 @@ import { APP_CONFIG } from '../../constants';
 import { buildToolSystemPromptHint } from '../../services/tools/registry';
 import {
   llmService, intentClassifier, generationService, imageGenerationService,
-  ImageGenerationState,
+  ImageGenerationState, activeModelService,
   contextCompactionService, ragService, retrievalService,
 } from '../../services';
 import { getToolExtensions } from '../../services/tools/extensions';
@@ -72,6 +72,8 @@ import { Message, MediaAttachment, Project, DownloadedModel, RemoteModel, CacheT
 import logger from '../../utils/logger';
 import { useOfflineSendQueue } from '../../services/chat/offlineSendQueue';
 import { inUndoRun } from '../../services/undo/undoLog';
+import { clearReplyStopped, markReplyStopped } from '../../chats/stoppedReplyStore';
+import { isReplyPaused, resumeReply } from '../../workcenter/replyControl';
 import { resetToolReceipt } from '../../services/generationToolLoop';
 import { appendResearchEvidence, buildDeepResearchBrief, cancelDeepResearch, ResearchCancelledError, type ResearchBrief } from '../../services/deepResearch';
 import { agentConsentMessage, preflightAgentRequest } from '../../goals/agentPreflight';
@@ -702,6 +704,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   if (messageText.length > 4000) journalEvent(`[ChatGen] a long message was sent: ${messageText.length} characters`);
   // Pure text executor — image-vs-text routing happens upstream in dispatchGenerationFn.
   generationSession.begin(targetConversationId);
+  clearReplyStopped(targetConversationId);
   const routing = maybeRouteForegroundText(deps, call);
   if (routing) {
     const routed = await routing;
@@ -1018,6 +1021,14 @@ async function interruptForSend(deps: GenerationDeps): Promise<void> {
   const busy = generationService.getState().isGenerating || imageGenerationService.getState().isGenerating;
   if (busy && deps.settings?.sendWhileBusy === 'interrupt') await handleStopFn(deps);
 }
+
+/** True while the selected text model is still loading, so a send waits in the queue instead of racing the load. */
+function isTextModelLoading(): boolean {
+  try {
+    if (activeModelService.getActiveModels?.()?.text?.isLoading) return true;
+  } catch (skippedError) { /* active model info may be unavailable while switching */ logIgnored('isTextModelLoading')(skippedError); }
+  return !!useAppStore.getState().isLoadingModel;
+}
 export async function handleSendFn(deps: GenerationDeps, call: SendCall): Promise<void> {
   const { attachments, imageMode = 'auto', startGeneration } = call;
   let { text } = call;
@@ -1045,8 +1056,10 @@ export async function handleSendFn(deps: GenerationDeps, call: SendCall): Promis
     deps.setActiveConversation(targetConversationId);
   }
   await interruptForSend(deps);
-  // Cross-modality serialization: queue if any generation is running (routed later).
-  if (generationService.getState().isGenerating || imageGenerationService.getState().isGenerating || researchInFlight || isTextRoutingBusy()) {
+  // A new message replaces the offer to resume a stopped reply (also when this send just stopped one).
+  clearReplyStopped(targetConversationId);
+  // Cross-modality serialization: queue if any generation or model load is running (routed later).
+  if (generationService.getState().isGenerating || imageGenerationService.getState().isGenerating || researchInFlight || isTextRoutingBusy() || isTextModelLoading()) {
     const messageText = appendAttachmentText(text, attachments);
     // Carry the user's forced modality through the queue so a queued force-image send is dispatched as
     // image on drain — not re-decided at 'auto' by resolveTurnKind (#510).
@@ -1085,7 +1098,13 @@ export async function handleStopFn(deps: Pick<GenerationDeps, 'isGeneratingImage
   callHook(HOOKS.audioStop); // abort must silence TTS too — buffered-ahead sentences keep playing otherwise
   try { await generationService.stopGeneration(); }
   catch (e) { logger.error('Error stopping generation:', diagnosticChatError(stoppedConversationId ?? undefined, e)); }
-  finally { generationSession.end('stopped'); }
+  finally {
+    generationSession.end('stopped');
+    // Stop also clears a pause left from the Work center, so the next reply is never stuck at the pause gate.
+    if (stoppedConversationId && isReplyPaused(stoppedConversationId)) resumeReply(stoppedConversationId);
+    // Offer Resume only when the stopped text reply left part of an answer (the chat screen checks the last message).
+    if (stoppedConversationId) markReplyStopped(stoppedConversationId);
+  }
   if (deps.isGeneratingImage) void imageGenerationService.cancelGeneration().catch(logIgnored('deps.isGeneratingImage) void imageGenerationService.cancelGeneration()'));
 }
 export async function executeDeleteConversationFn(
@@ -1142,6 +1161,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
       !(await ensureReadyOrAlert(deps, 'regenerate', () => { void regenerateResponseFn(deps, call); }))) return;
   logger.log('[RESEND-SM] regenerate → reached LLM generate path');
   generationSession.begin(targetConversationId);
+  clearReplyStopped(targetConversationId);
   // LiteRT: native history must be rewound to match the JS messages we're about to replay.
   // Dispatched via the service (no engine branch here); a no-op for engines without a KV cache.
   invalidateActiveConversation();

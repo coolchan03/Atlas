@@ -21,17 +21,20 @@ const ROWS = 14;
 const UNDO_DEPTH = 30;
 
 /** Edit a tune by hand: tap notes on a piano roll or drum grid, pick an instrument for each part, change the tempo, hear it, save it, or export it as MIDI. */
-export function ScoreEditorScreen({ route }: { route: { params: { scorePath?: string; score?: MusicScore } } }) {
+/** Opened from search or Tools there is no tune yet, so the editor starts with an empty one. */
+const BLANK_TUNE: MusicScore = { title: 'New tune', bpm: 100, notes: [] };
+
+export function ScoreEditorScreen({ route }: { route: { params?: { scorePath?: string; score?: MusicScore } } }) {
   const { colors } = useTheme();
-  const [score, setScore] = useState<MusicScore | null>(route.params.score ?? null);
+  const [score, setScore] = useState<MusicScore | null>(route.params?.score ?? (route.params?.scorePath ? null : BLANK_TUNE));
   const [undo, setUndo] = useState<MusicScore[]>([]);
   const [tab, setTab] = useState<Tab>('melody');
   const [top, setTop] = useState(START_TOP);
   const [busy, setBusy] = useState('');
   useEffect(() => {
-    if (score || !route.params.scorePath) return;
+    if (score || !route.params?.scorePath) return;
     RNFS.readFile(route.params.scorePath, 'utf8').then((t) => setScore(JSON.parse(t) as MusicScore)).catch(() => Alert.alert('Could not open the tune', 'Its notes could not be read.'));
-  }, [route.params.scorePath]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [route.params?.scorePath]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!score) return <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]}><ScreenHeader title="Edit notes" /><ActivityIndicator color={colors.primary} /></SafeAreaView>;
 
   const change = (next: MusicScore) => { setUndo((u) => [...u.slice(-(UNDO_DEPTH - 1)), score]); setScore(next); };

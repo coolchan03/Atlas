@@ -159,6 +159,10 @@ export const SCREEN_ACTIONS: Record<string, Record<string, ActionRequirement>> =
     'run-command': { dependencies: ['op:shell'] },
     'transfer-file': { dependencies: ['op:shell'] },
   },
+  AnalysisTools: {
+    open: { dependencies: [] },
+    'run-analysis': { dependencies: ['storage:local'] },
+  },
   Statistics: {
     open: { dependencies: [] },
     'run-analysis': { dependencies: ['storage:local'] },

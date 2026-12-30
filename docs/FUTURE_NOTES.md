@@ -84,7 +84,7 @@ Built in the Windows app: screen tools (`src/windowsHost/screenTools.ts`) take a
 
 ## Platforms
 
-- **Windows (worker).** The strongest place for long-running jobs. Atlas supplies the job queue, the permission gate and the audit log itself. Background services, a job queue that survives reboots, full file access, larger local models with a graphics card, and our own machine control. Street Advisory already targets Windows, so this is the natural home for roles. Limits still apply: UAC, Defender and sandboxing can block actions, and risky actions still need a yes.
+- **Windows (worker).** The strongest place for long-running jobs. Atlas supplies the job queue, the permission gate and the audit log itself. Background services, a job queue that survives reboots, full file access, larger local models with a graphics card, and our own machine control. the earlier advisory app already targets Windows, so this is the natural home for roles. Limits still apply: UAC, Defender and sandboxing can block actions, and risky actions still need a yes.
 - **Android (remote control and light roles).** Best as the front end: assign roles, watch progress, approve risky steps and read summaries. Short, private roles can run on the phone's local model. Long background work is limited by Doze, app standby and scoped storage, so it should not be the main worker.
 - **iOS.** Background work is strictly limited by the system, so long roles only run while the app is open, or they need a hosted model or a Windows worker. Widgets need native code. App Store rules limit running downloaded code.
 - **Web.** No practical on-device model for most phones or laptops. The web version would be a client for a model running on a home server or a hosted service. Storage and file access are limited.
@@ -114,7 +114,7 @@ Built in code for tablets and desktops; needs a wide-screen and Windows check:
 
 ## Quality for whole-job roles
 
-- **Reviewer step.** A second agent checks the work against the goal before a result is marked done. This is the learner and reviewer split from Street Advisory.
+- **Reviewer step.** A second agent checks the work against the goal before a result is marked done. This is the learner and reviewer split from the earlier advisory app.
 - **Graded checks per model and role.** A model must pass the role's test set before the role runs on it. A weak model gets a warning, not a silent failure.
 - **Sources and citations.** Each claim a role produces links to the page or file it came from, so a long job can be audited.
 
@@ -181,7 +181,7 @@ This is the area to build toward first. The long-term goal is to run all of your
 
 ### The Windows coding path
 
-Roles on the PC are the executor. Atlas supplies the tools and the shell, and the phone is the approval surface. The reviewer, ledgers and approval policy come from Street Advisory's design.
+Roles on the PC are the executor. Atlas supplies the tools and the shell, and the phone is the approval surface. The reviewer, ledgers and approval policy come from the earlier advisory app's design.
 
 - **Phase 1: one repo, one role, manual approval.** Every commit and PR needs a yes. This shows whether the role is worth trusting.
 - **Phase 2: unattended low-risk work.** Docs, test additions, lint fixes and dependency patch updates run without a yes, but are reviewed in the morning summary. Anything else still needs a yes.
@@ -204,7 +204,7 @@ Roles on the PC are the executor. Atlas supplies the tools and the shell, and th
 - **Rules from review comments.** Collect the recurring Gemini, Codecov and SonarCloud comments into a per-repo rules list, and check new diffs against it before a person sees them.
 - **Size and speed budgets.** Track APK size, bundle size and startup time on every build. Flag a change that crosses a budget before it merges.
 - **Docs drift check.** Compare README and docs claims against the code and open a fix when they disagree.
-- **Learning from rejections.** When a change is rejected, the reason is saved as a rule for that repo, in the same way as Street Advisory's feedback ledger.
+- **Learning from rejections.** When a change is rejected, the reason is saved as a rule for that repo, in the same way as the earlier advisory app's feedback ledger.
 
 ### Accounting extras
 

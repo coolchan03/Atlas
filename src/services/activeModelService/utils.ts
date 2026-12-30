@@ -7,7 +7,7 @@ import { hardwareService } from '../hardware';
 import { llmService } from '../llm';
 import { liteRTService } from '../litert';
 import { localDreamGeneratorService as onnxImageGeneratorService } from '../localDreamGenerator';
-import { ResourceUsage } from './types';
+import { IMAGE_MODEL_OVERHEAD_MULTIPLIER, ResourceUsage, textOverheadMultiplier } from './types';
 
 export async function getResourceUsage(): Promise<ResourceUsage> {
   const info = await hardwareService.refreshMemoryInfo();
@@ -17,13 +17,14 @@ export async function getResourceUsage(): Promise<ResourceUsage> {
   if (store.activeModelId) {
     const tm = store.downloadedModels.find(m => m.id === store.activeModelId);
     if (tm?.fileSize) {
-      estimatedModelMemory += tm.fileSize * 1.2;
+      // Same overhead as the loader's memory check, so the meter and the gate agree.
+      estimatedModelMemory += tm.fileSize * textOverheadMultiplier(store.settings?.inferenceBackend);
     }
   }
   if (store.activeImageModelId) {
     const im = store.downloadedImageModels.find(m => m.id === store.activeImageModelId);
     if (im?.size) {
-      estimatedModelMemory += im.size * 1.3;
+      estimatedModelMemory += im.size * IMAGE_MODEL_OVERHEAD_MULTIPLIER;
     }
   }
 

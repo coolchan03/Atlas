@@ -1,6 +1,6 @@
 /* eslint-disable max-lines, max-lines-per-function -- composer keeps draft, undo, voice, attachments and overlays together. */
 import { composerKeyHandler } from './composerKeys';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useChatDrafts, recoverDraft, NEW_CHAT_DRAFT } from '../../chats/draftStore';
 import { composerDraftId } from '../../chats/draftStamp';
 import { createSendUndoController, normalizeSendUndoWindow } from '../../chats/sendUndo';
@@ -26,7 +26,7 @@ import logger from '../../utils/logger';
 import { LongPasteChip, useLongPaste } from './LongPaste';
 import { showAlert, hideAlert, AlertState, initialAlertState } from '../CustomAlert';
 import { createStyles, PILL_ICON_SIZE } from './styles';
-import { QueueRow } from './Toolbar';
+import { QueueRow, type QueueItem } from './Toolbar';
 import { AttachmentPreview, useAttachments } from './Attachments';
 import { takeForChat } from '../../lookup/lookupBox';
 import { useVoiceInput } from './Voice';
@@ -58,7 +58,12 @@ interface ChatInputProps {
   /** Optional delay (0–5000 ms) before a send leaves the composer. 0 sends at once. */
   sendUndoWindowMs?: number;
   queuedTexts?: string[];
+  /** Full queued messages for this chat, so single items can be removed or edited. */
+  queuedItems?: Array<{ id: string; text: string; attachments?: unknown[] }>;
+  /** True while the text model loads; queued messages wait for it. */
+  modelLoading?: boolean;
   onClearQueue?: () => void;
+  onRemoveQueued?: (id: string) => void;
   onToolsPress?: () => void;
   /** Coding mode: the typed text becomes a coding task on the chat's project. Absent when the chat has no project. */
   enabledToolCount?: number;
@@ -120,7 +125,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   imageModelLoaded = false,
   onImageModeChange,
   onOpenSettings: _onOpenSettings,
-  queueCount = 0, sendUndoWindowMs = 0, queuedTexts = [], onClearQueue,
+  queueCount = 0, sendUndoWindowMs = 0, queuedTexts = [], queuedItems = [], modelLoading = false, onClearQueue, onRemoveQueued,
   onToolsPress,
   enabledToolCount = 0,
   supportsToolCalling = false,
@@ -317,6 +322,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     handlePickImage();
   };
 
+  const handleEditQueued = useCallback((item: QueueItem) => {
+    if (!onRemoveQueued) return;
+    onRemoveQueued(item.id);
+    setMessage(item.text);
+    inputRef.current?.focus();
+  }, [onRemoveQueued]);
+
   const handleStop = () => {
     if (onStop && isGenerating) {
       triggerHaptic('impactLight');
@@ -439,7 +451,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       <QueueRow
         queueCount={queueCount}
         queuedTexts={queuedTexts}
+        queuedItems={queuedItems}
+        modelLoading={modelLoading}
         onClearQueue={onClearQueue}
+        onRemoveQueued={onRemoveQueued}
+        onEditQueued={handleEditQueued}
       />
       <SkillSuggestions message={message} onPick={setMessage} conversationId={conversationId} />
       <ImproveComposer

@@ -3,6 +3,8 @@ import { CustomAlert, AlertState } from '../../CustomAlert';
 import type { FeedbackKind } from '../../../services/replyFeedback';
 import { ActionMenuSheet, SelectTextSheet } from './ActionMenuSheet';
 import { createStyles } from '../styles';
+import type { CheckedCitation } from '../../../study/citations';
+import type { GenerationMeta } from '../../../types';
 
 // The action sheets + alert overlays for a message. Split out of ChatMessage so the
 // several visibility / capability decisions live here, not in ChatMessage's body.
@@ -38,6 +40,9 @@ interface MessageOverlaysProps {
   onSpeak: () => void;
   onSelectText: () => void;
   onCloseAlert: () => void;
+  meta?: Partial<GenerationMeta>;
+  sources?: CheckedCitation[];
+  generationTimeMs?: number;
   extras?: { pinned: boolean; onPin: () => void; bookmarked?: boolean; onBookmark?: () => void; onCopyPlain?: () => void; onCopyHtml?: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void; onArtifact?: () => void; onStronger?: () => void };
 }
 
@@ -45,7 +50,7 @@ export const MessageOverlays: React.FC<MessageOverlaysProps> = ({
   styles, showActionMenu, showSelectText, isUser,
   canEdit, canRetry, canContinue, canDelete, canSaveToProject, canGenerateImage, canSpeak, showSelectTextAction, displayContent,
   alertState, onCloseActionMenu, onCloseSelectText, onCopy, onEdit,
-  onRetry, onContinue, onRetryAnotherModel, canRewind, onRewind, canFeedback, onFeedback, onDelete, onSaveToProject, onGenerateImage, onSpeak, onSelectText, onCloseAlert, extras,
+  onRetry, onContinue, onRetryAnotherModel, canRewind, onRewind, canFeedback, onFeedback, onDelete, onSaveToProject, onGenerateImage, onSpeak, onSelectText, onCloseAlert, meta, sources, generationTimeMs, extras,
 }) => (
   <>
     <ActionMenuSheet
@@ -74,6 +79,10 @@ export const MessageOverlays: React.FC<MessageOverlaysProps> = ({
       onGenerateImage={onGenerateImage}
       onSpeak={onSpeak}
       onSelectText={showSelectTextAction ? onSelectText : undefined}
+      meta={meta}
+      sources={sources}
+      displayContent={displayContent}
+      generationTimeMs={generationTimeMs}
       extras={extras}
     />
     <SelectTextSheet

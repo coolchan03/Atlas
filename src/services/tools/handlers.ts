@@ -99,7 +99,7 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
     return (await import('../../assistant/longTaskTools')).runLongTaskTool(call.name, call.arguments ?? {}, call.context);
   }
   if (CALENDAR_TOOL_IDS.has(call.name)) return runCalendarTool(call.name, call.arguments ?? {});
-  if (BUSINESS_TOOL_IDS.has(call.name)) return runBusinessTool(call.name, call.arguments ?? {});
+  if (BUSINESS_TOOL_IDS.has(call.name)) return runBusinessTool(call.name, call.arguments ?? {}, call.context?.projectId);
   if (EXTRA_TOOL_IDS.has(call.name)) return runExtraTool(call.name, call.arguments ?? {}, call.context);
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
   if (call.name.startsWith('browse_')) return (await import('../browser/browserTools')).runBrowserTool(call.name, call.arguments ?? {});
@@ -132,6 +132,7 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   if (call.name === 'create_document' || call.name === 'create_spreadsheet' || call.name === 'create_presentation') return (await import('../../documents/officeCreate')).runOfficeCreateTool(call.name, call.arguments ?? {});
   if (call.name === 'edit_document' || call.name === 'edit_spreadsheet' || call.name === 'edit_presentation') return (await import('../../documents/documentEdit')).runDocumentEditTool(call.arguments ?? {}, call.name);
   if (call.name === 'youtube_transcript') return (await import('../../youtube/fetchTranscript')).runYoutubeTool(call.arguments ?? {});
+  if (call.name === 'analysis') return (await import('../../analysis')).analysisTool(call.arguments ?? {});
   if (call.name === 'statement_to_csv') return (await import('../../accounting/statementTool')).runStatementTool(call.arguments ?? {}, call.context?.conversationId);
   if (call.name === 'activate_skill') {
     const name = requireString(call, 'skill')?.trim().toLowerCase().replace(/^\//, '');

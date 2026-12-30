@@ -15,11 +15,12 @@ const size = (bytes: number): string => {
 };
 
 /** Everything Atlas keeps on this phone, grouped, each with its size and a Delete button that says what it will break. */
-export const StorageItemsSection: React.FC = () => {
+export const StorageItemsSection: React.FC<{ refreshToken?: number }> = ({ refreshToken = 0 }) => {
   const { colors } = useTheme();
   const [groups, setGroups] = useState<StorageGroup[] | null>(null);
   const refresh = useCallback(() => { loadStorageGroups().then(setGroups).catch(() => setGroups([])); }, []);
-  useEffect(refresh, [refresh]);
+  // The token lets the screen ask this list to reload after Free up space removed something.
+  useEffect(refresh, [refresh, refreshToken]);
 
   const confirmDelete = (item: StorageItem) => Alert.alert(`Delete ${item.name}?`, item.warning ?? 'This cannot be undone.', [
     { text: 'Cancel', style: 'cancel' },

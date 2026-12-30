@@ -5,35 +5,35 @@ describe('selectChatStage (CHAT-02 compact status)', () => {
     expect(selectChatStage({})).toBeNull();
   });
 
-  it('shows the real stage and hides Pause when it does not apply', () => {
+  it('shows the real stage for work that cannot be paused', () => {
     expect(selectChatStage({ modelLoading: true, modelName: 'Qwen 3B' })).toEqual({
-      key: 'loading-model', label: 'Loading model', detail: 'Qwen 3B', canPause: false,
+      key: 'loading-model', label: 'Loading model', detail: 'Qwen 3B',
     });
-    expect(selectChatStage({ classifying: true })).toEqual({ key: 'classifying', label: 'Reading your message', canPause: false });
+    expect(selectChatStage({ classifying: true })).toEqual({ key: 'classifying', label: 'Reading your message' });
     expect(selectChatStage({ imageGenerating: true, imageStatus: 'Enhancing prompt with AI…' })).toEqual({
-      key: 'image', label: 'Making image', detail: 'Enhancing prompt with AI…', canPause: false,
+      key: 'image', label: 'Making image', detail: 'Enhancing prompt with AI…',
     });
-    expect(selectChatStage({ researchStatus: 'Reading 3 pages' })).toEqual({ key: 'research', label: 'Reading 3 pages', canPause: false });
-    expect(selectChatStage({ compacting: true })).toEqual({ key: 'compacting', label: 'Compacting chat', canPause: false });
+    expect(selectChatStage({ researchStatus: 'Reading 3 pages' })).toEqual({ key: 'research', label: 'Reading 3 pages' });
+    expect(selectChatStage({ compacting: true })).toEqual({ key: 'compacting', label: 'Compacting chat' });
   });
 
-  it('shows Thinking, Preparing reply and Generating for a reply, with Pause available', () => {
-    expect(selectChatStage({ generating: true, thinking: true })).toEqual({ key: 'thinking', label: 'Thinking', canPause: true });
-    expect(selectChatStage({ generating: true, streaming: true, streamingChars: 0 })).toEqual({ key: 'preparing', label: 'Preparing reply', canPause: true });
-    expect(selectChatStage({ generating: true, streaming: true, streamingChars: 12 })).toEqual({ key: 'generating', label: 'Generating', canPause: true });
+  it('shows Thinking, Preparing reply and Generating for a reply', () => {
+    expect(selectChatStage({ generating: true, thinking: true })).toEqual({ key: 'thinking', label: 'Thinking' });
+    expect(selectChatStage({ generating: true, streaming: true, streamingChars: 0 })).toEqual({ key: 'preparing', label: 'Preparing reply' });
+    expect(selectChatStage({ generating: true, streaming: true, streamingChars: 12 })).toEqual({ key: 'generating', label: 'Generating' });
   });
 
   it('shows Paused with Resume whenever the reply is paused, before other stages', () => {
     const stage = selectChatStage({ paused: true, generating: true, streaming: true, streamingChars: 40 });
-    expect(stage).toEqual({ key: 'paused', label: 'Paused', detail: 'Tap Resume to continue the reply.', canPause: true });
+    expect(stage).toEqual({ key: 'paused', label: 'Paused', detail: 'Tap Resume to continue the reply.' });
   });
 
   it('uses real live-run steps and phases, never a made-up percentage', () => {
     expect(selectChatStage({ liveRunning: true, liveStepText: 'Reading 2 of 5 files' })).toEqual({
-      key: 'live', label: 'Reading 2 of 5 files', detail: undefined, canPause: false,
+      key: 'live', label: 'Reading 2 of 5 files', detail: undefined,
     });
     expect(selectChatStage({ liveRunning: true, livePhase: 'Writing', liveDetail: 'Writing · 1,240 characters' })).toEqual({
-      key: 'live', label: 'Writing', detail: 'Writing · 1,240 characters', canPause: false,
+      key: 'live', label: 'Writing', detail: 'Writing · 1,240 characters',
     });
     expect(selectChatStage({ liveRunning: true, livePhase: 'Reading your message' })?.label).toBe('Reading your message');
     expect(selectChatStage({ liveRunning: true })).toBeNull();
@@ -42,7 +42,7 @@ describe('selectChatStage (CHAT-02 compact status)', () => {
 
   it('shows a real long-run activity line when the chat is otherwise idle', () => {
     expect(selectChatStage({ longRunActivity: 'Long run · 2 of 5 documents' })).toEqual({
-      key: 'long-run', label: 'Long run · 2 of 5 documents', canPause: false,
+      key: 'long-run', label: 'Long run · 2 of 5 documents',
     });
   });
 });

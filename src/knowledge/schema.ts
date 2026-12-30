@@ -214,7 +214,7 @@ export interface ExportManifest {
   includesOriginals: boolean;
   counts: { agents: number; cycles: number; findings: number; reviews: number; documents: number; chunks: number; revisions: number; tombstones: number };
   files: Array<{ path: string; bytes: number; sha256: string }>;
-  compatibility: { interchange: string; streetAdvisory: 'adapter-required'; note: string };
+  compatibility: { interchange: string; legacyAdvisory: 'adapter-required'; note: string };
 }
 
 // ---------------------------------------------------------------- validators

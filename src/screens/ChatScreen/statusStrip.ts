@@ -20,6 +20,10 @@ export interface ChatStageInput {
   streamingChars?: number;
   /** True when the reply belongs to this conversation. */
   generating?: boolean;
+  /** Tokens the model on this device has produced this turn, including ones the chat does not show. */
+  replyTokens?: number;
+  /** The file being written by a tool call that is still streaming. */
+  writingFile?: string | null;
   /** Live run state for this chat, when the tool loop reports one. */
   liveRunning?: boolean;
   livePhase?: string | null;
@@ -35,8 +39,6 @@ export interface ChatStage {
   key: string;
   label: string;
   detail?: string;
-  /** True when Pause/Resume applies to this stage (reply generation only). */
-  canPause: boolean;
 }
 
 const clean = (value: string | null | undefined): string | undefined => {
@@ -44,21 +46,42 @@ const clean = (value: string | null | undefined): string | undefined => {
   return text || undefined;
 };
 
+/** A plain size for what has been written so far. A token is about three quarters of a word. */
+const wordsSoFar = (tokens: number | undefined): string | undefined =>
+  tokens && tokens > 0 ? `about ${Math.max(1, Math.round(tokens * 0.75))} words so far` : undefined;
+
+/** A file being written, or text that is produced but not shown yet, is real progress and is named as such. */
+function hiddenWritingStage(input: ChatStageInput): ChatStage | null {
+  if (!input.generating || clean(input.liveStepText)) return null;
+  const file = clean(input.writingFile);
+  if (file) return { key: 'writing-file', label: `Writing ${file}`, detail: wordsSoFar(input.replyTokens) };
+  if (!input.streamingChars && input.replyTokens) return { key: 'working', label: 'Working on the reply', detail: wordsSoFar(input.replyTokens) };
+  return null;
+}
+
+function replyStage(input: ChatStageInput): ChatStage | null {
+  if (input.thinking) return { key: 'thinking', label: 'Thinking' };
+  if (!input.generating && !input.streaming) return null;
+  return (input.streamingChars ?? 0) > 0 ? { key: 'generating', label: 'Generating' } : { key: 'preparing', label: 'Preparing reply' };
+}
+
 /** The one stage to show above the composer, or null when nothing is running. */
 export function selectChatStage(input: ChatStageInput): ChatStage | null {
   if (input.paused) {
-    return { key: 'paused', label: 'Paused', detail: 'Tap Resume to continue the reply.', canPause: true };
+    return { key: 'paused', label: 'Paused', detail: 'Tap Resume to continue the reply.' };
   }
   if (input.compacting) {
-    return { key: 'compacting', label: 'Compacting chat', canPause: false };
+    return { key: 'compacting', label: 'Compacting chat' };
   }
   const research = clean(input.researchStatus);
   if (research) {
-    return { key: 'research', label: research, canPause: false };
+    return { key: 'research', label: research };
   }
   if (input.imageGenerating) {
-    return { key: 'image', label: 'Making image', detail: clean(input.imageStatus), canPause: false };
+    return { key: 'image', label: 'Making image', detail: clean(input.imageStatus) };
   }
+  const writing = hiddenWritingStage(input);
+  if (writing) return writing;
   if (input.liveRunning) {
     const stepText = clean(input.liveStepText);
     const phase = clean(input.livePhase);
@@ -67,27 +90,20 @@ export function selectChatStage(input: ChatStageInput): ChatStage | null {
     const label = stepText || phase || runDetail;
     if (label) {
       const detail = stepDetail || (runDetail && runDetail !== label ? runDetail : undefined);
-      return { key: 'live', label, detail, canPause: false };
+      return { key: 'live', label, detail };
     }
   }
   if (input.modelLoading) {
-    return { key: 'loading-model', label: 'Loading model', detail: clean(input.modelName), canPause: false };
+    return { key: 'loading-model', label: 'Loading model', detail: clean(input.modelName) };
   }
   if (input.classifying) {
-    return { key: 'classifying', label: 'Reading your message', canPause: false };
+    return { key: 'classifying', label: 'Reading your message' };
   }
-  if (input.thinking) {
-    return { key: 'thinking', label: 'Thinking', canPause: true };
-  }
-  if (input.generating || input.streaming) {
-    if ((input.streamingChars ?? 0) > 0) {
-      return { key: 'generating', label: 'Generating', canPause: true };
-    }
-    return { key: 'preparing', label: 'Preparing reply', canPause: true };
-  }
+  const replying = replyStage(input);
+  if (replying) return replying;
   const longRun = clean(input.longRunActivity);
   if (longRun) {
-    return { key: 'long-run', label: longRun, canPause: false };
+    return { key: 'long-run', label: longRun };
   }
   return null;
 }

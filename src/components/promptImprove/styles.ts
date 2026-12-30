@@ -67,7 +67,8 @@ export const createImproveStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   secondaryButtonText: { ...TYPOGRAPHY.label, color: colors.text },
   disabled: { opacity: 0.45 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm },
+  statusRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm, paddingVertical: SPACING.sm },
+  statusBody: { flex: 1, gap: SPACING.xs },
   codeInput: {
     minHeight: 72, maxHeight: 150, borderWidth: 1, borderColor: colors.border, borderRadius: 8,
     padding: SPACING.sm, color: colors.text, backgroundColor: colors.background,

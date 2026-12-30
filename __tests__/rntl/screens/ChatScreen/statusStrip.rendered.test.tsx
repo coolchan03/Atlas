@@ -12,12 +12,12 @@ function setup() {
 describe('ChatStatusStrip (compact status above composer)', () => {
   beforeEach(() => { setup(); });
 
-  it('shows one compact line with the real stage and Pause/Resume on the same line', () => {
-    const { render, fireEvent } = requireRTL();
+  it('shows one compact line with the real stage and no Pause button while writing', () => {
+    const { render, fireEvent, act } = requireRTL();
     const React = require('react');
     const { Text } = require('react-native');
     const { ChatStatusStrip } = require('../../../../src/screens/ChatScreen/StatusStrip');
-    const { isReplyPaused } = require('../../../../src/workcenter/replyControl');
+    const { isReplyPaused, pauseReply } = require('../../../../src/workcenter/replyControl');
 
     const view = render(React.createElement(ChatStatusStrip, {
       chatId: 'chat-1', generating: true, streaming: true, streamingChars: 12,
@@ -28,18 +28,17 @@ describe('ChatStatusStrip (compact status above composer)', () => {
     expect(view.queryByTestId('chat-status-details')).toBeNull();
     const stripRow = view.getByTestId('chat-status-row');
     expect(stripRow.props.style).toMatchObject({ minHeight: 48 });
-    expect(view.getByTestId('reply-pause')).toBeTruthy();
+    expect(view.queryByTestId('reply-pause')).toBeNull();
+    expect(view.queryByTestId('reply-resume')).toBeNull();
 
-    // Rapid pause/resume/pause keeps one logical state and one strip.
-    fireEvent.press(view.getByTestId('reply-pause'));
+    // A reply paused from the Work center still offers Resume here (and only Resume).
+    act(() => { pauseReply('chat-1'); });
     expect(isReplyPaused('chat-1')).toBe(true);
     expect(view.getByTestId('chat-status-text')).toHaveTextContent('Paused');
-    expect(view.getByTestId('reply-resume')).toBeTruthy();
+    expect(view.queryByTestId('reply-pause')).toBeNull();
     fireEvent.press(view.getByTestId('reply-resume'));
     expect(isReplyPaused('chat-1')).toBe(false);
-    expect(view.getByTestId('reply-pause')).toBeTruthy();
-    fireEvent.press(view.getByTestId('reply-pause'));
-    expect(isReplyPaused('chat-1')).toBe(true);
+    expect(view.getByTestId('chat-status-text')).toHaveTextContent('Generating');
     expect(view.getAllByTestId('chat-status-strip')).toHaveLength(1);
     expect(view.getAllByTestId('chat-status-text')).toHaveLength(1);
   });
@@ -66,7 +65,7 @@ describe('ChatStatusStrip (compact status above composer)', () => {
     expect(view.queryByTestId('detail-body')).toBeNull();
   });
 
-  it('hides Pause when it does not apply (image, research, loading, live tool steps)', () => {
+  it('shows no reply controls for image, loading or live tool steps', () => {
     const { render } = requireRTL();
     const React = require('react');
     const { ChatStatusStrip } = require('../../../../src/screens/ChatScreen/StatusStrip');

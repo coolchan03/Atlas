@@ -32,6 +32,7 @@ import { canDraw, illustrateScene } from './illustrate';
 import { resolveDocumentPath } from '../utils/resolveDocumentPath';
 import { startCodingChat } from '../chats/startCodingChat';
 import { buildStarter, canStartBuilding } from './buildHandoff';
+import { teamForDecision } from '../teams/fromRoundtable';
 import { useProjectStore } from '../stores/projectStore';
 import {
   addProjectContext, archivedProjectRoundtables, projectRoundtables, roundtableDecisionText,
@@ -198,6 +199,12 @@ function startBuilding(session: Session, navigation: { navigate: (...a: any[]) =
   navigation.navigate('Chat', { conversationId: id, starter: buildStarter(session) });
 }
 
+/** Open the role team for this decision with its task filled in, ready to run. */
+function dispatchDecision(session: Session, navigation: { navigate: (...a: any[]) => void }): void {
+  const target = teamForDecision(session);
+  if (target) navigation.navigate('TeamDetail', target);
+}
+
 /** Copy a completed Business team roundtable into the project's chats once. */
 function keepBusinessChat(done: Session): Session {
   if (done.formatId !== 'business-team' || !done.projectId || done.status !== 'done' || done.savedToChat || !done.turns.some((t) => !t.hidden)) return done;
@@ -340,7 +347,7 @@ const RunView: React.FC<{
       <RoundtableActions
         session={session} working={working} listening={listening} hasTurns={!!turns.length}
         onRun={onRun} onStop={onStop} onListen={() => { listen(); }} onEpisode={() => navigation.navigate('Study', saveEpisode(session))}
-        onLeave={onLeave} onBuild={() => startBuilding(session, navigation)} onSaveSummary={onSaveSummary}
+        onLeave={onLeave} onBuild={() => startBuilding(session, navigation)} onDispatch={() => dispatchDecision(session, navigation)} onSaveSummary={onSaveSummary}
         onRerun={onRerun} onArchive={onArchive} onDelete={onDelete}
         canStartBuilding={canStartBuilding}
         onShare={() => { shareItem({ title: `${fmt?.label}: ${session.topic}`, text: transcriptText(session) }); }}

@@ -1,4 +1,5 @@
 import { useChatStore } from '../stores/chatStore';
+import { agentModeOffered } from '../platform/agentScope';
 import { activeTextModelIdForChat } from './activeTextModel';
 
 /**
@@ -9,9 +10,11 @@ export function startAgentChat(modelId?: string | null, projectId?: string, agen
   const model = modelId ?? activeTextModelIdForChat();
   if (!model) return null;
   const chats = useChatStore.getState();
-  const id = chats.createConversation(model, 'New agent chat', projectId, false, 'agent');
+  // Where Agent mode is not offered, the same entry points open an ordinary chat.
+  const agent = agentModeOffered();
+  const id = chats.createConversation(model, agent ? 'New agent chat' : undefined, projectId, false, agent ? 'agent' : 'chat');
   if (agentId) chats.setConversationAgent(id, agentId);
-  chats.setConversationAgentMode(id, true);
+  if (agent) chats.setConversationAgentMode(id, true);
   chats.setActiveConversation(id);
   return id;
 }

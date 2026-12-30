@@ -16,6 +16,7 @@ type QueueOptions = {
 export function useChatQueue({ activeConversationId, genDepsRef, startGenerationRef }: QueueOptions) {
   const [queueCount, setQueueCount] = useState(0);
   const [queuedTexts, setQueuedTexts] = useState<string[]>([]);
+  const [queuedItems, setQueuedItems] = useState<QueuedMessage[]>([]);
   const conversationIdRef = useRef(activeConversationId);
   conversationIdRef.current = activeConversationId;
 
@@ -24,6 +25,7 @@ export function useChatQueue({ activeConversationId, genDepsRef, startGeneration
       const mine = queued.filter((m) => m.conversationId === conversationIdRef.current);
       setQueueCount(mine.length);
       setQueuedTexts(mine.map((m) => m.text));
+      setQueuedItems(mine);
     };
     const unsub = generationService.subscribe((state) => apply(state.queuedMessages));
     apply(generationService.getState().queuedMessages);
@@ -34,6 +36,7 @@ export function useChatQueue({ activeConversationId, genDepsRef, startGeneration
     const mine = generationService.getState().queuedMessages.filter((m) => m.conversationId === activeConversationId);
     setQueueCount(mine.length);
     setQueuedTexts(mine.map((m) => m.text));
+    setQueuedItems(mine);
   }, [activeConversationId]);
 
   // Drain queued messages through the same routing layer as a fresh send.
@@ -54,5 +57,9 @@ export function useChatQueue({ activeConversationId, genDepsRef, startGeneration
     generationService.clearQueue(activeConversationId ?? undefined);
   }, [activeConversationId]);
 
-  return { queueCount, queuedTexts, clearQueueHere };
+  const removeQueued = useCallback((id: string) => {
+    generationService.removeFromQueue(id);
+  }, []);
+
+  return { queueCount, queuedTexts, queuedItems, clearQueueHere, removeQueued };
 }

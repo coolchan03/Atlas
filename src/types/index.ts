@@ -455,7 +455,7 @@ export interface Project {
   /** Research libraries (large read-only collections that arrive pre-indexed) this project searches; see services/researchLibrary. */
   researchLibraryIds?: string[];
   /** Archived projects stay out of the current list until shown; iconName is the chosen Feather icon (projects/projectIcons). */
-  isPinned?: boolean; isArchived?: boolean; iconName?: string;
+  isPinned?: boolean; isArchived?: boolean; iconName?: string; iconImage?: string;
   /** The GitHub repo (owner/name) this project stands for. Set on the project inside the GitHub folder, one per saved repo. */
   githubRepo?: string;
   /** The GitHub folder: it holds one project per saved repo, kept in step with the saved list (see services/github/githubProjects.ts). */

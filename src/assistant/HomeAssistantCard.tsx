@@ -2,6 +2,7 @@
  * Home assistant card (blueprint C03): the active assistant, its real current state, one line about what to do next
  * and the main ways to start work. The picture supports the name and status; the text still carries both.
  */
+import { agentModeOffered } from '../platform/agentScope';
 import React, { useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
@@ -90,7 +91,7 @@ export const HomeAssistantCard: React.FC<HomeAssistantCardProps> = ({ onChat, on
       <Text style={[styles.summary, { color: colors.textSecondary }]} numberOfLines={2}>{summary}</Text>
       <View style={styles.actions}>
         <Action label="New chat" testID="home-assistant-chat" onPress={onChat} primary />
-        <Action label="Agent task" testID="home-assistant-agent" onPress={onAgent} />
+        {agentModeOffered() ? <Action label="Agent task" testID="home-assistant-agent" onPress={onAgent} /> : null}
         <Action label="Code task" testID="home-assistant-code" onPress={onCode} />
         {onContinue ? <Action label={continueText} testID="home-assistant-continue" onPress={onContinue} /> : null}
       </View>

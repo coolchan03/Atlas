@@ -15,6 +15,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { MediaAttachment } from '../../../types';
 import { viewDocument } from '@react-native-documents/viewer';
 import logger from '../../../utils/logger';
+import { localFileUri } from '../../../utils/resolveDocumentPath';
 
 interface FadeInImageProps {
   uri: string;
@@ -128,8 +129,7 @@ export function MessageAttachments({
                 ts: 'text/typescript',
               };
               const mimeType = ext ? mimeMap[ext] || 'application/octet-stream' : undefined;
-              let uri = attachment.uri;
-              if (uri.startsWith('/') || !uri.includes('://')) uri = `file://${uri}`;
+              const uri = localFileUri(attachment.uri);
               logger.log('[ChatMessage] Opening attached document');
               viewDocument({ uri, mimeType, grantPermissions: 'read' }).catch((err: any) => {
                 logger.warn('[ChatMessage] Failed to open attached document:', err?.name || 'Error');
@@ -161,11 +161,11 @@ export function MessageAttachments({
         ) : (
           <FadeInImage
             key={attachment.id}
-            uri={attachment.uri}
+            uri={localFileUri(attachment.uri)}
             imageStyle={styles.attachmentImage}
             wrapperTestID={isUser ? `message-attachment-${index}` : 'generated-image'}
             testID={isUser ? `message-image-${index}` : 'generated-image-content'}
-            onPress={() => onImagePress?.(attachment.uri)}
+            onPress={() => onImagePress?.(localFileUri(attachment.uri))}
           />
         )
       )}

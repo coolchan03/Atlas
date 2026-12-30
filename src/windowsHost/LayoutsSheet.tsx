@@ -9,6 +9,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
+import { useMotionReduced } from '../design/motion';
 import { keepPress } from '../utils/pressGuard';
 import { useLayoutsSheetOpen } from '../navigation/commandPaletteOpen';
 import { useDesktopLayout } from './desktopLayout';
@@ -35,6 +36,7 @@ function LayoutRow({ label, own, onApply }: { label: string; own?: boolean; onAp
 
 export const LayoutsSheet: React.FC = () => {
   const { colors } = useTheme();
+  const still = useMotionReduced();
   const open = useLayoutsSheetOpen((s) => s.open);
   const layouts = useDesktopLayout((s) => s.layouts);
   const restore = useDesktopLayout((s) => s.restoreSession);
@@ -53,7 +55,7 @@ export const LayoutsSheet: React.FC = () => {
     }
   };
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+    <Modal visible={open} transparent animationType={still ? 'none' : 'fade'} onRequestClose={close}>
       <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={close}>
         <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={keepPress} testID="layouts-sheet">
           <Text style={[styles.title, { color: colors.text }]}>Layouts</Text>

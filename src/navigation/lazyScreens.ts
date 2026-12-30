@@ -84,6 +84,7 @@ export const SelfCheckScreen = lazyScreen(() => Promise.resolve(require('../scre
 export const SensorsScreen = lazyScreen(() => Promise.resolve(require('../sensors/SensorsScreen')).then((m) => ({ default: m.SensorsScreen })));
 export const ShareScreen = lazyScreen(() => Promise.resolve(require('../share/ShareScreen')).then((m) => ({ default: m.ShareScreen })));
 export const SkillsScreen = lazyScreen(() => Promise.resolve(require('../skills/SkillsScreen')).then((m) => ({ default: m.SkillsScreen })));
+export const AnalysisToolsScreen = lazyScreen(() => Promise.resolve(require('../screens/AnalysisToolsScreen')).then((m) => ({ default: m.AnalysisToolsScreen })));
 export const StatisticsScreen = lazyScreen(() => Promise.resolve(require('../screens/StatisticsScreen')).then((m) => ({ default: m.StatisticsScreen })));
 export const StorageSettingsScreen = lazyScreen(() => Promise.resolve(require('../screens/StorageSettingsScreen')).then((m) => ({ default: m.StorageSettingsScreen })));
 export const StormWatchScreen = lazyScreen(() => Promise.resolve(require('../storm/StormWatchScreen')).then((m) => ({ default: m.StormWatchScreen })));

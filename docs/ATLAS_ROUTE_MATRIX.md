@@ -3,7 +3,7 @@
 One row per routable screen (stack and registered routes). Every cell starts as "not tested". Fill a row in only after the route was checked on a real device: absence of a bug report is never a pass. A row can also be filled automatically only when the visual evidence manifest has a passing receipt for every required platform, viewport and theme.
 Regenerate with `node scripts/route-matrix.cjs`; rows you filled in are kept.
 
-Visual evidence: 0 of 165 routes are complete for commit 740b3367eb60; 0 receipts recorded in `docs/release-evidence/visual-evidence.json`. Validate with `node scripts/visual-evidence.cjs --strict`. Web screenshots are web regression evidence only and never prove installed Android or Windows.
+Visual evidence: 0 of 166 routes are complete for commit 57e030de2b04; 0 receipts recorded in `docs/release-evidence/visual-evidence.json`. Validate with `node scripts/visual-evidence.cjs --strict`. Web screenshots are web regression evidence only and never prove installed Android or Windows.
 
 | route | reachable | controls checked | empty | error | compact portrait | compact landscape | tablet portrait | tablet landscape | TalkBack | light/dark | comments | commit | reviewer |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -12,6 +12,7 @@ Visual evidence: 0 of 165 routes are complete for commit 740b3367eb60; 0 receipt
 | AccountingImport | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |
 | AgentActivity | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |
 | AgentEdit | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |
+| AnalysisTools | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |
 | AndroidAgentMode | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |
 | Appearance | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |
 | Approvals | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested | not tested |  |  |  |

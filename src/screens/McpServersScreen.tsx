@@ -10,8 +10,9 @@ import { SIZES } from '../design/tokens';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { useMcpStore, type McpServer } from '../stores/mcpStore';
 import { parseMcpConfig } from '../mcp/client';
-import { desktopStdioAvailable } from '../mcp/stdio';
 import { McpCatalogCard } from '../mcp/McpCatalogCard';
+import { AccountingAppsCard } from '../mcp/AccountingAppsCard';
+import { desktopStdioAvailable } from '../mcp/stdio';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
 import { loadGitHubToken } from '../services/github/githubToken';
@@ -335,6 +336,7 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
           </View>
         )}
 
+        <AccountingAppsCard />
         <McpCatalogCard servers={servers} onNote={setNote} onError={setError} />
 
         {!!error && <ErrorState message={error} testID="mcp-error" />}
