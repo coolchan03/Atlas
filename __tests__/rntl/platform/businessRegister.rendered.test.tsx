@@ -6,6 +6,9 @@ import { RecordsTab } from '../../../src/practice/RecordsTab';
 import { usePractice } from '../../../src/practice/practiceStore';
 import { addMonths, completeRecords, saveRecord } from '../../../src/practice/register';
 import { useBusinessDrafts } from '../../../src/practice/draftStore';
+import { addLaunchPlan } from '../../../src/practice/starters';
+import { calendarFile } from '../../../src/practice/calendarFile';
+import { CALCULATORS, calculate } from '../../../src/practice/businessMaths';
 
 beforeEach(() => {
   usePractice.setState({ records: undefined, removed: undefined });
@@ -53,4 +56,32 @@ it('gives a repeating task its next date and keeps earlier template text', () =>
   const two = saveRecord(one, { id: one[0].id, kind: 'template', title: 'Welcome', status: 'Approved', due: '', fields: { body: 'Hi there' } });
   expect(two[0].status).toBe('Draft');
   expect(two[0].versions![0].fields.body).toBe('Hello');
+});
+
+it('totals expenses, searches records, adds the start-up plan once and writes a calendar file', () => {
+  render(<RecordsTab />);
+  const add = (title: string, amount: string, category: string) => {
+    fireEvent.changeText(screen.getByTestId('record-field-title'), title);
+    fireEvent.changeText(screen.getByTestId('record-field-amount'), amount);
+    fireEvent.changeText(screen.getByTestId('record-field-category'), category);
+    fireEvent.press(screen.getByTestId('record-save'));
+  };
+  fireEvent.press(screen.getByTestId('record-kind-expense'));
+  add('Printer', '$1,200.50', 'Equipment');
+  add('Drive to client', '18', 'mileage');
+  expect(screen.getByTestId('record-totals')).toHaveTextContent('Total 1218.50: equipment 1200.50, mileage 18.00');
+  fireEvent.changeText(screen.getByTestId('record-search'), 'mileage');
+  expect(screen.queryByText('Printer')).toBeNull();
+
+  const plan = addLaunchPlan(addLaunchPlan([], '2026-01-01'), '2026-01-01');
+  expect(plan).toHaveLength(10);
+  const file = calendarFile([], plan);
+  expect(file.count).toBe(10);
+  expect(file.text).toContain('DTSTART;VALUE=DATE:20260108');
+});
+
+it('works out a break-even point and refuses a price below cost', () => {
+  const [breakEven] = CALCULATORS;
+  expect(calculate(breakEven, { fixed: '1,000', price: '50', cost: '30' })).toContain('50 sales a month');
+  expect(() => calculate(breakEven, { fixed: '1000', price: '10', cost: '30' })).toThrow('above the cost');
 });

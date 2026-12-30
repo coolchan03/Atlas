@@ -4,7 +4,7 @@
  */
 import { csvEscapeCell } from '../business/socialCalendarCsv';
 
-export type RecordKind = 'deliverable' | 'meeting' | 'decision' | 'admin' | 'vendor' | 'experiment' | 'template';
+export type RecordKind = 'deliverable' | 'meeting' | 'decision' | 'admin' | 'goal' | 'expense' | 'vendor' | 'competitor' | 'idea' | 'risk' | 'experiment' | 'template';
 export type Every = '' | 'monthly' | 'quarterly' | 'yearly';
 
 /** `internal` fields never appear in the copy made for a client. */
@@ -20,8 +20,18 @@ export const RECORD_KINDS: KindDef[] = [
     fields: [{ key: 'options', label: 'Options considered', multi: true }, { key: 'rationale', label: 'Why', multi: true }, { key: 'confidence', label: 'Confidence' }, { key: 'revisit', label: 'What would change it' }] },
   { id: 'admin', label: 'Admin', one: 'task', titleLabel: 'Task', dueLabel: 'Due', statuses: ['To do', 'Done'], closed: ['Done'],
     fields: [{ key: 'every', label: 'Repeats (monthly, quarterly or yearly)' }, { key: 'notes', label: 'Notes', multi: true }] },
+  { id: 'goal', label: 'Goals', one: 'goal', titleLabel: 'Goal', dueLabel: 'By', statuses: ['On track', 'At risk', 'Met', 'Dropped'], closed: ['Met', 'Dropped'],
+    fields: [{ key: 'target', label: 'Target' }, { key: 'current', label: 'Where it is now' }, { key: 'source', label: 'Where the number comes from' }] },
+  { id: 'expense', label: 'Expenses', one: 'expense', titleLabel: 'What was bought', dueLabel: 'Date', statuses: ['No receipt', 'Receipt saved', 'Entered'], closed: ['Entered'],
+    fields: [{ key: 'amount', label: 'Amount' }, { key: 'category', label: 'Category, for example mileage, software, supplies' }, { key: 'notes', label: 'Notes or miles driven', multi: true }] },
   { id: 'vendor', label: 'Vendors', one: 'vendor', titleLabel: 'Vendor or subscription', dueLabel: 'Renews', statuses: ['Active', 'Cancelled'], closed: ['Cancelled'],
     fields: [{ key: 'cost', label: 'Cost and billing period' }, { key: 'notes', label: 'Notes', multi: true }] },
+  { id: 'competitor', label: 'Competitors', one: 'competitor', titleLabel: 'Business name', dueLabel: 'Look again on', statuses: ['Watching', 'Ignored'], closed: ['Ignored'],
+    fields: [{ key: 'website', label: 'Website' }, { key: 'offer', label: 'What they offer and charge', multi: true }, { key: 'edge', label: 'Where you differ', multi: true }, { key: 'source', label: 'Where and when you saw it' }] },
+  { id: 'idea', label: 'Ideas', one: 'idea', titleLabel: 'Idea', dueLabel: 'Decide by', statuses: ['New', 'Trying', 'Used', 'Parked'], closed: ['Used', 'Parked'],
+    fields: [{ key: 'notes', label: 'Notes', multi: true }, { key: 'effort', label: 'Effort and cost' }] },
+  { id: 'risk', label: 'Risks', one: 'risk', titleLabel: 'What could go wrong', dueLabel: 'Review on', statuses: ['Open', 'Handled'], closed: ['Handled'],
+    fields: [{ key: 'likely', label: 'How likely, and how bad' }, { key: 'plan', label: 'What you will do', multi: true }] },
   { id: 'experiment', label: 'Experiments', one: 'experiment', titleLabel: 'What you are testing', dueLabel: 'Review on', statuses: ['Planned', 'Running', 'Finished'], closed: ['Finished'],
     fields: [{ key: 'baseline', label: 'Baseline' }, { key: 'postedAt', label: 'When it was posted' }, { key: 'format', label: 'Content format' }, { key: 'result', label: 'Result you measured' }, { key: 'source', label: 'Where the numbers came from' }] },
   { id: 'template', label: 'Templates', one: 'template', titleLabel: 'Template name', dueLabel: 'Review by', statuses: ['Draft', 'Approved'], closed: [],
@@ -122,6 +132,28 @@ export function recordsCsv(kind: RecordKind, list: BusinessRecord[]): string {
   const head = ['title', 'status', 'due', ...def.fields.map((f) => f.key)];
   const rows = list.filter((r) => r.kind === kind).map((r) => [r.title, r.status, r.due, ...def.fields.map((f) => r.fields[f.key] ?? '')]);
   return `${[head, ...rows].map((row) => row.map(csvEscapeCell).join(',')).join('\r\n')}\r\n`;
+}
+
+/** The records matching the words typed, in any part of them; finished ones only if asked. */
+export function findRecords(list: BusinessRecord[], words: string, openOnly = false): BusinessRecord[] {
+  const q = words.trim().toLowerCase();
+  return list.filter((r) => (!openOnly || isOpen(r)) && (!q || [r.title, r.status, r.due, ...Object.values(r.fields)].join(' ').toLowerCase().includes(q)));
+}
+
+/** Expense amounts added up, in total and by category. Amounts that are not numbers are counted apart. */
+export function expenseTotals(list: BusinessRecord[]): { total: number; byCategory: Array<[string, number]>; unreadable: number } {
+  const by = new Map<string, number>();
+  let total = 0;
+  let unreadable = 0;
+  for (const r of list.filter((x) => x.kind === 'expense')) {
+    const text = (r.fields.amount ?? '').replace(/[$,\s]/g, '');
+    const n = Number(text);
+    if (!text || !Number.isFinite(n)) { unreadable += 1; continue; }
+    const category = (r.fields.category ?? '').trim().toLowerCase() || 'uncategorised';
+    by.set(category, Math.round(((by.get(category) ?? 0) + n) * 100) / 100);
+    total = Math.round((total + n) * 100) / 100;
+  }
+  return { total, byCategory: [...by].sort((a, b) => b[1] - a[1]), unreadable };
 }
 
 /** One line per open record, for the assistant. */

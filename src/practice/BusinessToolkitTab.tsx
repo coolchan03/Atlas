@@ -29,6 +29,7 @@ const numOrUndefined = (v: string): number | undefined => {
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 };
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : 'Something went wrong. Try again.');
+import { CalculatorsSection } from './CalculatorsSection';
 
 const RepurposeSection: React.FC<{ profile: BusinessProfile }> = ({ profile }) => {
   const styles = useThemedStyles(createStyles);
@@ -320,6 +321,7 @@ export const BusinessToolkitTab: React.FC<{ projectId?: string }> = ({ projectId
   return (
     <View style={styles.box} testID="biz-toolkit">
       <Text style={styles.meta}>Practical helpers for your business. They print and copy text only; nothing is posted or sent, and unknown facts stay in [brackets].</Text>
+      <CalculatorsSection />
       <RepurposeSection profile={profile} />
       <UtmSection />
       <PipelineSection projectId={projectId} />

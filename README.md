@@ -33,6 +33,9 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 - **Exchange files:** merge two devices with no network. Save an encrypted file in **Settings > Backup**, open it on the other device, check the preview, then merge.
 - **Role agents:** after a business Roundtable, hand the decision to CFO, marketing and HR agents, with a CEO agent reviewing.
 - **Practice:** repeating deadlines, invoices you mark paid, and a Today tab of what is due, owed and unbilled.
+- **Study imports:** paste or open a Quizlet export, a CSV, or your own quiz or exam with its answers. It becomes practice questions, mock exams and flashcards on the device, with a preview of anything it could not read.
+- **Flashcards:** every question, in order or shuffled, either side first, and copy the set back out.
+- **Run and start a business:** goals, expenses with category totals, competitors, ideas, risks, starter templates, a ten-step start-up plan, break-even, margin, runway, sales tax and loan calculators, payment reminder drafts, a weekly summary and a calendar file of due dates.
 - **Business records:** client deliverables, meetings, decisions, recurring admin, vendors, content experiments and versioned templates, with a client copy that leaves internal notes out, bulk done and delete with undo, and CSV.
 - **Today and daily workflows:** a business opens on what is due, owed and changed this week. Quick starts run a daily or weekly review, lead search, call prep, proposal, onboarding and client status draft. Nothing is sent for you.
 - **Lead queue:** stages from new to won or lost, a remembered stage filter, snooze and done on follow-ups, age warnings and CSV.
