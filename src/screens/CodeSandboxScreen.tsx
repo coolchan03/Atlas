@@ -19,6 +19,7 @@ import {
   MAX_SNIPPET_NAME, deleteSnippet, listSnippets, saveSnippet, type SandboxSnippet,
 } from '../services/sandbox/snippets';
 import { runSavedSuite } from '../services/sandbox/sandboxTools';
+import { useSandboxBackends } from '../services/sandbox/sandboxBackends';
 import { useTestSuites } from '../services/sandbox/testSuites';
 import { go } from '../shell/destinations';
 import { codeSelection, useReportSelection } from '../tablet/askAbout';
@@ -45,6 +46,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   const [snippetName, setSnippetName] = useState('');
   const [snippetNotice, setSnippetNotice] = useState('');
   const suites = useTestSuites((state) => state.suites);
+  const online = useSandboxBackends((state) => state.onlineCompilers);
   const suiteNames = Object.keys(suites);
   // On a tablet or unfolded foldable, the side panel can ask the assistant about this code (only what is selected).
   useReportSelection(codeSelection(code, range, output));
@@ -102,6 +104,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
     stopPlayground();
   };
   const runAction = language === 'python' ? 'run-python' : language === 'typescript' ? 'run-typescript' : 'run-javascript';
+  const offered = (id: PlaygroundLanguage) => availablePlaygroundLanguages(runtime, online).some((option) => option.id === id);
   const runGate = useActionGate({
     screen: 'CodeSandbox', action: runAction, onPress: run, disabled: busy || !code.trim(),
   });
@@ -141,7 +144,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   };
 
   const loadSnippet = (snippet: SandboxSnippet): void => {
-    const allowed = availablePlaygroundLanguages(runtime).some((option) => option.id === snippet.language);
+    const allowed = offered(snippet.language);
     const nextLanguage: PlaygroundLanguage = allowed ? snippet.language : 'javascript';
     setCode(snippet.code);
     setStdin(snippet.input);
@@ -173,7 +176,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
       {!embedded && <ScreenHeader title="Code sandbox" />}
       <ScrollView contentContainerStyle={styles.body} testID="code-sandbox-screen">
         <RuntimeNotes runtime={runtime} onOpenSettings={() => go('SandboxBackend')} />
-        <LanguagePicker runtime={runtime} value={language} onChange={chooseLanguage} />
+        <LanguagePicker runtime={runtime} online={online} value={language} onChange={chooseLanguage} />
         <TextInput
           value={code}
           onChangeText={setCode}

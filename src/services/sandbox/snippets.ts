@@ -4,12 +4,14 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SANDBOX_LIMITS } from './sandboxPage';
+import { SANDBOX_LANGUAGES } from './languages';
+import type { PlaygroundLanguage } from './runtimeStatus';
 
 const STORAGE_KEY = 'atlas-sandbox-snippets-v1';
 export const MAX_SNIPPETS = 30;
 export const MAX_SNIPPET_NAME = 60;
 
-export type SnippetLanguage = 'javascript' | 'python' | 'typescript';
+export type SnippetLanguage = PlaygroundLanguage;
 
 export interface SandboxSnippet {
   id: string;
@@ -30,7 +32,7 @@ export interface SnippetInput {
 
 export type SaveSnippetResult = { ok: true; snippet: SandboxSnippet } | { ok: false; error: string };
 
-const LANGUAGES: readonly string[] = ['javascript', 'python', 'typescript'];
+const LANGUAGES: readonly string[] = SANDBOX_LANGUAGES.filter((l) => l.mode === 'run' || l.mode === 'online').map((l) => l.id);
 
 function validSnippet(value: unknown): value is SandboxSnippet {
   if (!value || typeof value !== 'object') return false;

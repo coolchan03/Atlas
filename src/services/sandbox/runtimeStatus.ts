@@ -4,18 +4,27 @@
  * only after one successful run or compile; until then the playground does not offer them as runnable.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { EngineLanguage } from './enginePages';
+import { ONLINE_LANGUAGES, type OnlineLanguageId } from './onlineCompilers';
 
 export type DownloadedRuntime = 'python' | 'typescript';
-export type PlaygroundLanguage = 'javascript' | 'python' | 'typescript';
+export type PlaygroundLanguage = 'javascript' | 'python' | 'typescript' | EngineLanguage | OnlineLanguageId;
 export interface PlaygroundLanguageOption { id: PlaygroundLanguage; label: string }
 
 export interface SandboxRuntimeStatus { javascript: true; python: boolean; typescript: boolean }
 
-/** The languages the playground screen may offer: JavaScript always, the downloaded engines only after a run. */
-export function availablePlaygroundLanguages(status: SandboxRuntimeStatus): PlaygroundLanguageOption[] {
+const ENGINE_OPTIONS: PlaygroundLanguageOption[] = [{ id: 'r', label: 'R' }, { id: 'ruby', label: 'Ruby' }, { id: 'lua', label: 'Lua' }, { id: 'sql', label: 'SQL' }];
+
+/**
+ * The languages the playground screen may offer: JavaScript always, Python and TypeScript after a run, R, Ruby, Lua and SQL
+ * (which download on their first run), and the compiled languages when online compilers are on.
+ */
+export function availablePlaygroundLanguages(status: SandboxRuntimeStatus, online = false): PlaygroundLanguageOption[] {
   const options: PlaygroundLanguageOption[] = [{ id: 'javascript', label: 'JavaScript' }];
   if (status.python) options.push({ id: 'python', label: 'Python' });
   if (status.typescript) options.push({ id: 'typescript', label: 'TypeScript' });
+  options.push(...ENGINE_OPTIONS);
+  if (online) options.push(...(Object.keys(ONLINE_LANGUAGES) as OnlineLanguageId[]).map((id) => ({ id, label: ONLINE_LANGUAGES[id].name })));
   return options;
 }
 

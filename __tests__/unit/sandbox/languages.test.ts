@@ -5,14 +5,15 @@ describe('sandbox languages', () => {
     expect(sandboxLanguage('javascript')?.mode).toBe('run');
     expect(sandboxLanguage('json')?.mode).toBe('run');
     expect(sandboxLanguage('python')?.mode).toBe('run');
-    expect(sandboxLanguage('java')?.mode).toBe('check');
-    expect(sandboxLanguage('c')).toBeNull();
+    expect(sandboxLanguage('java')?.mode).toBe('online');
+    expect(sandboxLanguage('r')?.mode).toBe('run');
+    expect(sandboxLanguage('c')?.mode).toBe('online');
   });
 
   it('understands the common short names', () => {
     expect(sandboxLanguage('js')?.id).toBe('javascript');
     expect(sandboxLanguage('TS')?.id).toBe('typescript');
-    expect(sandboxLanguage('c++')).toBeNull();
+    expect(sandboxLanguage('c++')?.id).toBe('cpp');
     expect(sandboxLanguage('py')?.id).toBe('python');
   });
 
@@ -22,7 +23,7 @@ describe('sandbox languages', () => {
 
   it('says plainly what happens to each language', () => {
     expect(sandboxModeText(sandboxLanguage('javascript')!)).toBe('JavaScript: runs in the sandbox.');
-    expect(sandboxModeText(sandboxLanguage('java')!)).toMatch(/^Java: Checked for syntax/);
+    expect(sandboxModeText(sandboxLanguage('java')!)).toMatch(/^Java: Compiled and run by Compiler Explorer/);
     expect(SANDBOX_LANGUAGES.length).toBeGreaterThanOrEqual(7);
   });
 });

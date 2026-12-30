@@ -432,7 +432,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   {
     id: 'run_code', name: 'run_code', displayName: 'Run code', icon: 'terminal',
-    description: "Run code in an isolated sandbox on the device to test it before you give it to the person: write it, run it, read the error, fix it, run it again. JavaScript, TypeScript and Python run; JSON is parsed; HTML and CSS are checked for structure and Java for syntax, not run. console.log (or print in Python) output and the final value come back. The program's input (the input text, or a workspace file passed as file) is the variable input in JavaScript and TypeScript, and what input() reads in Python. In JavaScript you also have assert(condition, message) and assertEqual(actual, expected). Python can import the packages that ship with its engine, such as numpy and pandas. To test many JavaScript cases at once, pass tests: a JSON list of {name, code, input}, and each case is reported PASS or FAIL. The sandbox has no internet (Python and TypeScript download only their own engine and packages the first time) and cannot reach the person's files or Atlantis itself; a JavaScript program that runs past 5 seconds is stopped.",
+    description: "Run code in an isolated sandbox on the device to test it before you give it to the person: write it, run it, read the error, fix it, run it again. JavaScript, TypeScript, Python, R, Ruby, Lua and SQL run on the device; Rust, Java, Kotlin, Dart, Go, C, C++, C# and Swift are compiled by an online service only if the person turned online compilers on; JSON is parsed; HTML and CSS are checked for structure, not run. Printed output comes back. The program's input (the input text, or a workspace file passed as file) is the variable input in JavaScript and TypeScript, and what input() reads in Python. In JavaScript you also have assert(condition, message) and assertEqual(actual, expected). Python can import the packages that ship with its engine, such as numpy and pandas. To test many JavaScript cases at once, pass tests: a JSON list of {name, code, input}, and each case is reported PASS or FAIL. The sandbox has no internet (each engine only downloads itself the first time) and cannot reach the person's files or Atlantis itself; a JavaScript program that runs past 5 seconds is stopped.",
     parameters: {
       code: { type: 'string', description: 'The code to run (JavaScript may use await). Leave empty when passing tests.' },
       input: { type: 'string', description: 'Text the program reads as input' },
@@ -440,7 +440,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       save_as: { type: 'string', description: 'With tests: a name to save these cases under, so they can be run again later' },
       suite: { type: 'string', description: 'The name of a saved suite to run again (instead of code or tests)' },
       file: { type: 'string', description: 'A file in the Atlantis workspace to read as the program\'s input (the same files read_file can read)' },
-      language: { type: 'string', description: 'The language of the code: javascript (the default), typescript or python (run), json (parsed), html or css (checked for structure), java (checked for syntax)' },
+      language: { type: 'string', description: 'The language of the code: javascript (the default), typescript, python, r, ruby, lua or sql (run on the device), rust, java, kotlin, dart, go, c, cpp, csharp or swift (online compiler), json (parsed), html or css (checked for structure)' },
     },
   },
   ...SANDBOX_TOOL_SPECS,

@@ -33,6 +33,6 @@ describe('run_code description', () => {
       expect(language).toContain(lang.id);
     }
     expect(language).not.toMatch(/not run[^)]*python/i);
-    expect(language).not.toMatch(/\bcpp\b/);
+    expect(language).toContain('(online compiler)');
   });
 });

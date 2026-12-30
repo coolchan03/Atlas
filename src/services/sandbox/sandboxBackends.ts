@@ -27,6 +27,9 @@ export const SANDBOX_BACKENDS: Array<{ id: SandboxBackendId; name: string; note:
 interface SandboxBackendsState {
   backend: SandboxBackendId;
   sshHost: string;
+  /** Lets Rust, Java, Kotlin and other compiled languages be sent to an online compiler. Off until the person turns it on. */
+  onlineCompilers: boolean;
+  setOnlineCompilers: (on: boolean) => void;
   setBackend: (backend: SandboxBackendId) => void;
   setSshHost: (host: string) => void;
 }
@@ -35,7 +38,8 @@ interface SandboxBackendsState {
 export const useSandboxBackends = create<SandboxBackendsState>()(
   persist(
     (set) => ({
-      backend: 'local', sshHost: '',
+      backend: 'local', sshHost: '', onlineCompilers: false,
+      setOnlineCompilers: (onlineCompilers) => set({ onlineCompilers }),
       setBackend: (backend) => set({ backend }),
       setSshHost: (sshHost) => set({ sshHost: sshHost.trim() }),
     }),

@@ -239,6 +239,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "TARGET JOB POSTING", route: "Roundtable" },
   { label: "TOPIC", route: "Roundtable" },
   { label: "Use my About me profile for this roast", route: "Roundtable" },
+  { label: "Online compilers", route: "SandboxBackend" },
   { label: "Quiet hours", route: "Schedule" },
   { label: "Run AI tasks with Atlantis closed", route: "Schedule" },
   { label: "Scheduled SMS and reply alerts", route: "Schedule" },
