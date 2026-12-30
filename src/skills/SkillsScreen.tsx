@@ -43,7 +43,7 @@ function statusColor(status: SkillHealthStatus, colors: Colors): string {
 function dependencyWarning(capability: SkillCapability): string {
   const parts: string[] = [];
   if (capability.missingPrograms.length) parts.push(`Expects ${capability.missingPrograms.join(', ')}, which Atlantis cannot run in this session.`);
-  if (capability.scripts.length) parts.push(`Needs its own script (${capability.scripts.join(', ')}), which Atlantis does not install or run.`);
+  if (capability.scripts.length && !capability.scriptsRun) parts.push(`Needs its own script (${capability.scripts.join(', ')}), which Atlantis does not install or run.`);
   if (capability.missingTools.length) parts.push(`Needs app tool ${capability.missingTools.join(', ')} in this chat.`);
   if (capability.missingMcp) parts.push(`Needs an MCP server connection (${capability.mcpServers.join(', ')}).`);
   return parts.join(' ');
@@ -199,7 +199,7 @@ function SkillDetails({ skill, installed, colors, health, open, onRemove, onProg
           <Text style={[styles.meta, { color: item.bundled ? colors.textSecondary : colors.error }]}>Script: {item.path}. {item.note}</Text>
           {item.resourceName ? (
             <TouchableOpacity style={styles.tapRow} onPress={() => setOpenResource((name) => name === item.resourceName ? null : item.resourceName || null)} accessibilityRole="button" testID={`${idPrefix}-script-open-${skill.name}`}>
-              <Text style={[styles.linkText, { color: colors.primary }]}>{openResource === item.resourceName ? 'Hide script text' : 'View script text (not run)'}</Text>
+              <Text style={[styles.linkText, { color: colors.primary }]}>{openResource === item.resourceName ? 'Hide script text' : item.runnable ? 'View script text' : 'View script text (not run)'}</Text>
             </TouchableOpacity>
           ) : null}
           {item.resourceName && openResource === item.resourceName ? (

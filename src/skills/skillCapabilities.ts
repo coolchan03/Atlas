@@ -15,7 +15,7 @@ import { useRemoteServerStore } from '../stores/remoteServerStore';
 import { currentTarget } from '../platform/featureSupport';
 import { toolHostReady } from '../platform/toolAvailability';
 import { canCheckProgramsOnHost, verifiedProgramNames } from './programChecks';
-import { shipsItsScripts } from './skillScripts';
+import { runsInApp, shipsItsScripts } from './skillScripts';
 
 /** Status of one MCP tool the skill needs: schema hash and required inputs reported by the live server. */
 export interface SkillMcpToolRuntime { schemaHash?: string; requiredParams?: readonly string[] }
@@ -71,6 +71,8 @@ export interface SkillCapability {
   scripts: string[];
   /** True when this version can run those scripts, because all of them are included with the skill. */
   scriptsRun: boolean;
+  /** Where they run: in the app's own Python on every version, or on this computer in the Windows app. */
+  scriptHost?: 'app' | 'computer';
   tools: string[];
   mcpServers: string[];
   missingPrograms: string[];
@@ -240,7 +242,7 @@ function missingLabels(input: {
 
 function adaptersFor(parts: {
   tools: string[]; missingTools: string[]; programs: string[]; missingPrograms: string[];
-  scripts: string[]; scriptsRun: boolean; mcpServers: string[]; mcpReady: boolean; instructionOnly: boolean;
+  scripts: string[]; scriptHost?: 'app' | 'computer'; mcpServers: string[]; mcpReady: boolean; instructionOnly: boolean;
 }): SkillRuntimeAdapter[] {
   const adapters: SkillRuntimeAdapter[] = [];
   const readyTools = parts.tools.filter((name) => !parts.missingTools.includes(name));
@@ -252,7 +254,8 @@ function adaptersFor(parts: {
   if (parts.mcpServers.length) {
     adapters.push({ kind: 'mcp-service', label: parts.mcpReady ? 'MCP service' : 'MCP service (not connected)', detail: parts.mcpReady ? `Uses the connected MCP server for ${parts.mcpServers.join(', ')}.` : `Needs an MCP server connection for ${parts.mcpServers.join(', ')}.` });
   }
-  if (parts.scripts.length && parts.scriptsRun) adapters.push({ kind: 'windows-sandbox', label: 'Its own scripts', detail: `Runs ${parts.scripts.join(', ')} in your work folder, asking before each command.` });
+  if (parts.scriptHost === 'app') adapters.push({ kind: 'built-in-tool', label: 'Its own scripts', detail: `Runs ${parts.scripts.join(', ')} in the app's own Python, with no internet.` });
+  else if (parts.scriptHost === 'computer') adapters.push({ kind: 'windows-sandbox', label: 'Its own scripts', detail: `Runs ${parts.scripts.join(', ')} in your work folder, asking before each command.` });
   else if (parts.scripts.length) adapters.push({ kind: 'unsupported', label: 'Skill script (not run)', detail: `Atlantis does not install or run skill scripts: ${parts.scripts.join(', ')}.` });
   if (parts.instructionOnly || adapters.length === 0) {
     adapters.push({ kind: 'manual-workflow', label: 'Manual workflow', detail: 'Follows the written instructions directly. No tool or script is run.' });
@@ -270,9 +273,12 @@ export function analyzeSkillCapability(skill: ParsedSkill, runtime: SkillRuntime
   const availableTools = rt.availableTools ?? [];
   const availablePrograms = (rt.availablePrograms ?? []).map(baseName);
   const scripts = scriptsIn(skill.body ?? '');
-  const scriptsRun = rt.runsScripts === true && shipsItsScripts(skill, scripts);
-  const needsPython = scriptsRun && scripts.some((s) => s.endsWith('.py'));
-  const named = programsIn(skill);
+  const inApp = runsInApp(skill, scripts);
+  const scriptHost = inApp ? 'app' : rt.runsScripts === true && shipsItsScripts(skill, scripts) ? 'computer' : undefined;
+  const scriptsRun = scriptHost !== undefined;
+  // The app brings its own Python, so a script that runs in it asks for no program at all.
+  const named = programsIn(skill).filter((p) => !(inApp && PYTHON_NAMES.has(p)));
+  const needsPython = scriptHost === 'computer' && scripts.some((s) => s.endsWith('.py'));
   const programs = needsPython && !named.some((p) => PYTHON_NAMES.has(p)) ? [...named, 'python'] : named;
   const blockedScripts = scriptsRun ? [] : scripts;
   const known = Array.from(new Set([...registryToolIds(), ...availableTools]));
@@ -292,9 +298,9 @@ export function analyzeSkillCapability(skill: ParsedSkill, runtime: SkillRuntime
   const text = capabilityText({ missing: problems, tools, programs, instructionOnly, blocked });
   const missing = missingLabels({ missingPrograms, scripts: blockedScripts, missingTools, missingMcp, mcpServers });
   const status = statusFor(blockedScripts, blocked, instructionOnly);
-  const adapters = adaptersFor({ tools, missingTools, programs, missingPrograms, scripts, scriptsRun, mcpServers, mcpReady: !missingMcp, instructionOnly });
+  const adapters = adaptersFor({ tools, missingTools, programs, missingPrograms, scripts, scriptHost, mcpServers, mcpReady: !missingMcp, instructionOnly });
   return {
-    kind, instructionOnly, programs, scripts, scriptsRun, tools, mcpServers,
+    kind, instructionOnly, programs, scripts, scriptsRun, ...(scriptHost ? { scriptHost } : {}), tools, mcpServers,
     missingPrograms, missingTools, missingMcp, blocked,
     label: text.label, explanation: text.explanation,
     status, statusLabel: SKILL_STATUS_LABEL[status], adapters, missing, missingText: missing.join(', '),

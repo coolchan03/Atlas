@@ -45,7 +45,7 @@ export function skillDependencyGraph(skill: ParsedSkill, runtime: SkillRuntime =
   const nodes: SkillDependencyNode[] = [root];
   for (const file of skill.resources ?? []) nodes.push({ id: `file:${file.name}`, kind: 'file', label: file.name, available: true });
   for (const name of capability.programs) nodes.push({ id: `program:${name}`, kind: 'program', label: `program ${name}`, available: !capability.missingPrograms.includes(name) });
-  for (const name of capability.scripts) nodes.push({ id: `script:${name}`, kind: 'script', label: name, available: false });
+  for (const name of capability.scripts) nodes.push({ id: `script:${name}`, kind: 'script', label: name, available: capability.scriptsRun });
   for (const name of capability.tools) nodes.push({ id: `tool:${name}`, kind: 'tool', label: `tool ${name}`, available: !capability.missingTools.includes(name) });
   for (const name of capability.mcpServers) nodes.push({ id: `mcp:${name}`, kind: 'mcp', label: `MCP ${name}`, available: !capability.missingMcp });
   const edges = nodes.slice(1).map((node) => ({ from: rootId, to: node.id }));
