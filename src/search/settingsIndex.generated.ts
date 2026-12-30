@@ -164,6 +164,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Queue stage", route: "MyPractice" },
   { label: "Search public posts for clients", route: "MyPractice" },
   { label: "Make the copy no longer editable", route: "PdfForms" },
+  { label: "Set or exam text", route: "Practice" },
   { label: "Cite my books", route: "ProjectDetail" },
   { label: "Delete", route: "ProjectDetail" },
   { label: "Verified answer mode", route: "ProjectDetail" },
