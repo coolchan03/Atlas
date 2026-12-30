@@ -28,7 +28,7 @@ import { AnimatedListItem } from '../components/AnimatedListItem';
 import { useFocusTrigger } from '../hooks/useFocusTrigger';
 import { useTheme, useThemedStyles } from '../theme';
 import { createStyles } from './ChatsListScreen.styles';
-import { SPACING , FONT_SIZE } from '../constants';
+import { SPACING , FONT_SIZE, TYPOGRAPHY } from '../constants';
 import { startCodingChat } from '../chats/startCodingChat';
 import { ChatsSplitFrame, PaneRoute, useSplitLayout } from './ChatsSplitPane';
 import { ChatsEmptyState } from './ChatsEmptyState';
@@ -48,6 +48,9 @@ import { Conversation } from '../types';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import { ChatSwipeActions } from '../chats/ChatSwipeActions';
 import { buildChatListRows, type ChatListRow } from './chatListGrouping';
+import { chatListHeadings } from '../chats/dayLabels';
+import { useChatDrafts } from '../chats/draftStore';
+import { decideDraftRecovery } from '../chats/draftRecovery';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { DuplicateChatsBanner } from '../chats/DuplicateChatsBanner';
 import { formatChatDate } from '../utils/formatChatDate';
@@ -64,6 +67,14 @@ const SEARCH_PAUSE_MS = 180;
 /** The title, preview and project badge of one chat row, with a code icon when it is a coding chat. */
 function ChatRowContent({ item, nested, project, styles, colors }: { item: Conversation; nested: boolean; project?: { name: string } | null; styles: any; colors: any }) {
   const lastMessage = item.messages[item.messages.length - 1];
+  // Words typed and not sent show in the list, so a half-written message is found again.
+  // Only a draft that opening the chat would still bring back.
+  const draft = useChatDrafts((s) => {
+    const text = s.drafts[item.id];
+    const found = text ? { chatId: item.id, text, savedAt: s.savedAt[item.id] ?? Date.now() } : null;
+    const decision = decideDraftRecovery(found, item.id, Date.now());
+    return decision.action === 'restore' ? decision.text : '';
+  });
   return (
     <View style={styles.chatContent}>
       <View style={styles.chatHeader}>
@@ -82,7 +93,9 @@ function ChatRowContent({ item, nested, project, styles, colors }: { item: Conve
         </View>
         <Text style={styles.chatDate}>{formatChatDate(item.updatedAt)}</Text>
       </View>
-      {item.isPrivate ? <Text style={styles.chatPreview} testID="incognito-row-note">Incognito · not saved</Text> : item.pinVerifier ? <Text style={styles.chatPreview}>PIN required</Text> : lastMessage && (
+      {item.isPrivate ? <Text style={styles.chatPreview} testID="incognito-row-note">Incognito · not saved</Text> : item.pinVerifier ? <Text style={styles.chatPreview}>PIN required</Text> : draft.trim() ? (
+        <Text style={[styles.chatPreview, { color: colors.primary }]} numberOfLines={1} testID="chat-row-draft">{`Draft: ${draft.trim()}`}</Text>
+      ) : lastMessage && (
         <Text style={styles.chatPreview} numberOfLines={1}>
           {lastMessage.role === 'user' ? 'You: ' : ''}{lastMessage.content}
         </Text>
@@ -336,6 +349,7 @@ export const ChatsListScreen: React.FC = () => {
   const searchExpanded = new Set(expandedProjectIds);
   if (query) for (const chat of matchingConversations) if (chat.projectId && !searchCollapsedIds.includes(chat.projectId)) searchExpanded.add(chat.projectId);
   const chatRows = buildChatListRows(matchingConversations, projects, searchExpanded);
+  const headings = chatListHeadings(chatRows);
   // Filters can empty the list while the search words are still blank; that is still a search state, not an empty inbox.
   const filtersActive = hasChatFilters(chatFilterState.activeFilters);
   const searchingNow = !!query || filtersActive;
@@ -382,9 +396,13 @@ export const ChatsListScreen: React.FC = () => {
       ) : (
         <FlatList
           data={chatRows}
-          renderItem={({ item, index }) => item.kind === 'folder'
-            ? <ProjectFolderRow row={item} open={searchExpanded.has(item.projectId)} selecting={selecting} picked={pickedProjects.has(item.projectId)} showingArchived={showArchived} styles={styles} colors={colors} onPress={() => onFolderPress(item)} onToggle={() => onFolderToggle(item, searchExpanded.has(item.projectId))} onLongPress={() => { if (!selecting && !item.locked) startSelectingProject(item.projectId); }} onArchive={() => archiveVisibleFolder(sortedConversations, item.projectId)} />
-            : renderChat({ item: item.conversation, index, nested: item.nested })}
+          renderItem={({ item, index }) => {
+            const row = item.kind === 'folder'
+              ? <ProjectFolderRow row={item} open={searchExpanded.has(item.projectId)} selecting={selecting} picked={pickedProjects.has(item.projectId)} showingArchived={showArchived} styles={styles} colors={colors} onPress={() => onFolderPress(item)} onToggle={() => onFolderToggle(item, searchExpanded.has(item.projectId))} onLongPress={() => { if (!selecting && !item.locked) startSelectingProject(item.projectId); }} onArchive={() => archiveVisibleFolder(sortedConversations, item.projectId)} />
+              : renderChat({ item: item.conversation, index, nested: item.nested });
+            const heading = headings.get(item.id);
+            return heading ? <><Text style={[staticStyles.heading, { color: colors.textMuted }]} testID="chat-list-heading">{heading}</Text>{row}</> : row;
+          }}
           keyExtractor={(item) => item.id}
           contentContainerStyle={[styles.list, wide.column]}
           showsVerticalScrollIndicator={false}
@@ -456,6 +474,7 @@ export const ChatsListScreen: React.FC = () => {
 const BORDER = 1;
 const SCRIM = scrim(0.55);
 const staticStyles = StyleSheet.create({
+  heading: { ...TYPOGRAPHY.meta, paddingVertical: SPACING.xs },
   folderMain: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, minWidth: 0 },
   h1: { flex: 1 },
   titleRow: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs },

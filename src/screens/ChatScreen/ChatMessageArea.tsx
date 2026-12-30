@@ -1,3 +1,4 @@
+import { messageDayLabels } from '../../chats/dayLabels';
 import { PersonQuestionCard } from '../../components/PersonQuestionCard';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { View, FlatList, ScrollView, Text, TouchableOpacity, Keyboard, Platform, StyleSheet } from 'react-native';
@@ -44,7 +45,7 @@ import { CodingTestBar } from '../../coding/CodingTestBar';
 import { LiveShellCard } from '../../coding/LiveShellCard';
 import { ToolsStoppedBanner } from '../../services/tools/ToolsStoppedBanner';
 import { CodingSplit, useCodingPanel } from '../../coding/CodingSidePanel';
-import { FONT_SIZE } from '../../constants';
+import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../../constants';
 import { useStableComposerKey } from './useStableComposerKey';
 import { ReplyControlPanel } from '../../workcenter/ReplyControlPanel';
 import { useReplyControl } from '../../workcenter/replyControl';
@@ -285,9 +286,13 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const replyEtaShown = showReplyDetails && !chat.activeModelInfo?.isRemote && (chat.isStreaming || chat.isThinking);
   const listItems = useMemo(() => groupWorkMessages(chat.displayMessages), [chat.displayMessages]);
   const groupFlags = useMemo(() => messageGroupFlags(listItems), [listItems]);
+  // A chat carried on over several days shows where each day starts.
+  const dayLabels = useMemo(() => messageDayLabels(listItems), [listItems]);
   const renderMessageRow = ({ item, index }: { item: any; index: number }) => {
     const flags = groupFlags[index] ?? { groupStart: true, groupEnd: true };
-    return renderItem({ item, index, groupStart: flags.groupStart, groupEnd: flags.groupEnd });
+    const row = renderItem({ item, index, groupStart: flags.groupStart, groupEnd: flags.groupEnd });
+    const day = dayLabels.get(item.id);
+    return day ? <><Text style={[staticStyles.dayLabel, { color: colors.textMuted }]} testID="chat-day-label">{day}</Text>{row}</> : row;
   };
   const agentIntro = (isAgentChat || isCodingChat) ? (
     <AgentChatIntro
@@ -537,6 +542,7 @@ const hiddenStyle = StyleSheet.create({
 });
 
 const staticStyles = StyleSheet.create({
+  dayLabel: { ...TYPOGRAPHY.meta, textAlign: 'center', paddingVertical: SPACING.sm },
   messageList: { flex: 1, minHeight: 0 },
   emptyScroll: { flex: 1, minHeight: 0 },
   emptyContent: { flexGrow: 1 },

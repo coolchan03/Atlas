@@ -11,6 +11,7 @@ import { useAppStore } from '../stores/appStore';
 import { useProjectStore } from '../stores/projectStore';
 import { contextCompactionService } from '../services/contextCompaction';
 import { saveMarkdown, safeFileName } from '../study/exportFiles';
+import { branchChatFromMessage } from '../services/chatBranches';
 import { stripControlTokens } from '../utils/messageContent';
 import type { Conversation } from '../types';
 
@@ -49,6 +50,29 @@ function status(chat?: Conversation): string {
     chat?.compactionSummary ? 'Older turns are summarized' : 'Nothing summarized yet', ...(project ? [`Project: ${project}`] : []), ''].join('. ').trim();
 }
 
+/** Every chat that is not private or locked, as one Markdown document. */
+function allChats(): Conversation[] {
+  const projects = useProjectStore.getState();
+  return useChatStore.getState().conversations.filter((c) => !c.isPrivate && !c.pinVerifier && !c.protectedBlob
+    && !(c.projectId && projects.getProject(c.projectId)?.pinVerifier) && spoken(c).length);
+}
+const saveAll = (): CommandResult => {
+  const chats = allChats();
+  if (!chats.length) return { note: 'There are no chats to save.' };
+  const name = `all-chats-${new Date().toISOString().slice(0, 10)}.md`;
+  return { note: saveMarkdown(name, chats.map(chatMarkdown).join('\n\n')).then((where) => (where ? `Saved ${chats.length} ${chats.length === 1 ? 'chat' : 'chats'} to ${where}.` : 'Not saved.')) };
+};
+
+/** The questions asked in this chat, numbered, to find one again. */
+const outline = (chat?: Conversation) => spoken(chat).filter((m) => m.role === 'user')
+  .map((m, i) => `${i + 1}. ${m.text.split('\n')[0].slice(0, 80)}`).join('\n') || 'No questions asked yet.';
+
+async function duplicate(chat: Conversation): Promise<string> {
+  const id = await branchChatFromMessage(chat.id, chat.messages[chat.messages.length - 1].id);
+  useChatStore.getState().renameConversation(id, `${chat.title} (copy)`);
+  return 'Made a copy of the text. Find it under Chats.';
+}
+
 const withChat = (chat: Conversation | undefined, act: (c: Conversation) => CommandResult): CommandResult =>
   (chat ? act(chat) : { note: 'Send a message first.' });
 
@@ -68,10 +92,13 @@ export const CHAT_COMMANDS: Command[] = [
   { name: 'help', hint: 'List the commands', run: () => ({ note: CHAT_COMMANDS.map((c) => `/${c.name}: ${c.hint}`).join('\n') }) },
   { name: 'export', hint: 'Copy the whole chat', run: (_a, chat) => withChat(chat, (c) => copy(chatMarkdown(c), 'Copied the whole chat as Markdown.', 'Nothing to copy yet.')) },
   { name: 'save', hint: 'Save the chat as a file', run: (_a, chat) => withChat(chat, (c) => ({ note: saveMarkdown(safeFileName(c.title, 'md'), chatMarkdown(c)).then((where) => (where ? `Saved to ${where}.` : 'Not saved.')) })) },
+  { name: 'saveall', hint: 'Save every open chat as one file', run: () => saveAll() },
   { name: 'copy', hint: 'Copy the last answer', run: (_a, chat) => copy(lastReply(chat), 'Copied the last answer.', 'There is no answer to copy.') },
   { name: 'code', hint: 'Copy the last code block', run: (_a, chat) => copy([...lastReply(chat).matchAll(/```[^\n]*\n([\s\S]*?)```/g)].pop()?.[1].trimEnd() ?? '', 'Copied the last code block.', 'The last answer has no code block.') },
   { name: 'quote', hint: 'Quote the last answer', run: (arg, chat) => (lastReply(chat) ? { draft: `${(arg || lastReply(chat).slice(0, 280)).split('\n').map((l) => `> ${l}`).join('\n')}\n\n` } : { note: 'There is no answer to quote.' }) },
   { name: 'status', hint: 'Model and chat size', run: (_a, chat) => ({ note: status(chat) }) },
+  { name: 'outline', hint: 'List your questions in this chat', run: (_a, chat) => ({ note: outline(chat) }) },
+  { name: 'duplicate', hint: 'Copy this chat to try something else', run: (_a, chat) => withChat(chat, (c) => (c.messages.length ? { note: duplicate(c).catch((e: Error) => e.message) } : { note: 'Send a message first.' })) },
   { name: 'compact', hint: 'Summarize older turns now', run: (_a, chat) => withChat(chat, (c) => ({ note: contextCompactionService.compactNow(c.id, 6, true).then((done) => (done ? 'Older turns are now summarized.' : 'There is not enough in this chat to summarize yet.')) })) },
   { name: 'title', hint: 'Rename this chat', run: (arg, chat) => withChat(chat, (c) => { if (!arg) return { note: 'Type the new name after /title.' }; useChatStore.getState().renameConversation(c.id, arg); return { note: `Renamed to "${arg.slice(0, 100)}".` }; }) },
   { name: 'pin', hint: 'Pin or unpin this chat', run: (_a, chat) => withChat(chat, (c) => { useChatStore.getState().setConversationPinned(c.id, !c.isPinned); return { note: c.isPinned ? 'Unpinned.' : 'Pinned.' }; }) },
