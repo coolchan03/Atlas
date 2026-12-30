@@ -11,6 +11,8 @@ import { createStyles, galleryColumns } from './styles';
 import { useGalleryActions } from './useGalleryActions';
 import { GalleryGridItem } from './GridItem';
 import { FullscreenViewer } from './FullscreenViewer';
+import { GalleryTools } from './GalleryTools';
+import { useGalleryPrefs } from '../../gallery/galleryPrefs';
 
 type GalleryScreenRouteProp = RouteProp<RootStackParamList, 'Gallery'>;
 
@@ -42,6 +44,10 @@ export const GalleryScreen: React.FC = () => {
     handleDeleteSelected,
     selectAll,
     handleSaveImage,
+    handleSaveSelected,
+    allCount,
+    projects,
+    favorites,
     handleCancelGeneration,
     closeViewer,
   } = useGalleryActions(conversationId);
@@ -98,6 +104,12 @@ export const GalleryScreen: React.FC = () => {
             <TouchableOpacity style={styles.headerButton} onPress={selectAll}>
               <Text style={styles.headerButtonText}>All</Text>
             </TouchableOpacity>
+            {/* iOS saves through the share sheet, one picture at a time. */}
+            {Platform.OS !== 'ios' && selectedIds.size > 0 ? (
+              <TouchableOpacity accessibilityLabel="Save the selected images" style={styles.headerButton} onPress={() => { void handleSaveSelected(); }} testID="gallery-save-selected">
+                <Icon name="download" size={20} color={colors.text} />
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity accessibilityLabel="Delete the selected images"
               style={[styles.headerButton, selectedIds.size === 0 && styles.headerButtonDisabled]}
               onPress={handleDeleteSelected}
@@ -166,13 +178,16 @@ export const GalleryScreen: React.FC = () => {
         </View>
       )}
 
+      {/* Not while selecting: narrowing the list then would leave pictures selected that are off screen. */}
+      {allCount > 1 && !isSelectMode ? <GalleryTools projects={projects} /> : null}
+
       {displayImages.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Icon name="image" size={48} color={colors.textMuted} />
           <Text style={styles.emptyTitle}>
-            {conversationId ? 'No images in this chat' : 'No generated images yet'}
+            {allCount ? 'No pictures match' : conversationId ? 'No images in this chat' : 'No generated images yet'}
           </Text>
-          <Text style={styles.emptyText}>Generate images from any chat conversation.</Text>
+          <Text style={styles.emptyText}>{allCount ? 'Clear the search or the filters to see the rest.' : 'Generate images from any chat conversation.'}</Text>
         </View>
       ) : (
         <FlatList
@@ -195,6 +210,12 @@ export const GalleryScreen: React.FC = () => {
         onToggleDetails={() => setShowDetails(prev => !prev)}
         onSave={handleSaveImage}
         onDelete={handleDelete}
+        starred={!!selectedImage && favorites.includes(selectedImage.id)}
+        onStar={(image) => useGalleryPrefs.getState().toggleFavorite(image.id)}
+        onUsePrompt={(image) => {
+          closeViewer();
+          (navigation as unknown as { navigate: (route: string, params: object) => void }).navigate('Chat', { starter: `Draw ${image.prompt}` });
+        }}
       />
       <CustomAlert
         visible={alertState.visible}

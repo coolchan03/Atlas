@@ -36,6 +36,10 @@ export const GalleryGridItem: React.FC<GalleryGridItemProps> = ({
         onPress={onPress}
         onLongPress={onLongPress}
         activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`Picture: ${String(item.prompt ?? '').slice(0, 60)}`}
+        accessibilityState={{ selected: isSelected }}
+        testID={`gallery-item-${index}`}
       >
         <Image
           source={{ uri: localFileUri(item.imagePath) }}
