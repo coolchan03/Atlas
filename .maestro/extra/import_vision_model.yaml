@@ -3,7 +3,7 @@ appId: ai.offgridmobile
 # E2E — Full vision model import flow (2 GGUF files)
 #
 # Pre-condition: seed the simulator first:
-#   node e2e/scripts/seedSimulatorFiles.js
+#   node scripts/seedSimulatorFiles.js
 #
 # What this tests end-to-end:
 #   ✅ Import Local File button tapped
