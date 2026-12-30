@@ -34,6 +34,9 @@ export const FILL_TEMPLATES: FillTemplate[] = [
   t('Operations', 'Invoice note', 'Invoice {{Number}} to {{Client}}, {{Date}}\n\n{{Work done}}\n\nTotal due: {{Total}} by {{Due date}}\nHow to pay: {{Payment method}}\n\nThank you.'),
 ];
 
+/** A template written with [Name] blanks (and none in braces) gets boxes for them. Links and checkboxes are left alone. */
+export const asBoxes = (body: string): string => (body.includes('{{') ? body : body.replace(/\[([A-Za-z][^\]\n]{0,59})\](?!\()/g, (all, name: string) => (name.length < 2 ? all : `{{${name}}}`)));
+
 /** The boxes a template asks for, once each, in the order they appear. */
 export const boxesOf = (body: string): string[] => [...new Set([...body.matchAll(/\{\{([^}]+)\}\}/g)].map((m) => m[1]))];
 

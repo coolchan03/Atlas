@@ -6,7 +6,10 @@ import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { saveMarkdown, safeFileName } from '../study/exportFiles';
-import { FILL_TEMPLATES, boxesOf, fill, type FillTemplate } from './templateLibrary';
+import { FILL_TEMPLATES, asBoxes, boxesOf, fill, type FillTemplate } from './templateLibrary';
+import { saveRecord, type BusinessRecord } from './register';
+import { usePractice } from './practiceStore';
+import { pickTextFile } from '../utils/pickTextFile';
 import { useBusinessDrafts } from './draftStore';
 
 const Filled: React.FC<{ template: FillTemplate; onBack: () => void }> = ({ template, onBack }) => {
@@ -38,16 +41,34 @@ const Filled: React.FC<{ template: FillTemplate; onBack: () => void }> = ({ temp
   );
 };
 
-export const TemplateLibraryTab: React.FC = () => {
+/** The person's own templates are kept with the business records, so they are backed up and merged with them. */
+const ownTemplates = (records: BusinessRecord[]): FillTemplate[] => records
+  .filter((r) => r.kind === 'template' && r.fields.body)
+  .map((r) => ({ id: r.id, group: 'Yours', title: r.title, body: asBoxes(r.fields.body) }));
+
+export const TemplateLibraryTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const styles = useThemedStyles(createStyles);
   const [picked, setPicked] = useState<FillTemplate | null>(null);
   const [query, setQuery] = useState('');
+  const [said, setSaid] = useState('');
+  const records = usePractice((s) => s.getWorkspace(projectId).records) ?? [];
+  const upload = () => {
+    pickTextFile().then((file) => {
+      if (!file) return;
+      if (/\u0000/.test(file.text)) throw new Error('That is not a text file. Save it as .txt or .md first.');
+      const title = file.name.replace(/\.[^.]+$/, '');
+      usePractice.getState().setRecords(saveRecord(records, { kind: 'template', title, status: 'Draft', due: '', fields: { body: file.text } }), projectId);
+      setSaid(`Added "${title}". Parts written as {{Name}} or [Name] become boxes.`);
+    }).catch((e: Error) => setSaid(e.message));
+  };
   if (picked) return <Filled template={picked} onBack={() => setPicked(null)} />;
   const q = query.trim().toLowerCase();
-  const shown = FILL_TEMPLATES.filter((t) => !q || `${t.group} ${t.title}`.toLowerCase().includes(q));
+  const shown = [...ownTemplates(records), ...FILL_TEMPLATES].filter((t) => !q || `${t.group} ${t.title}`.toLowerCase().includes(q));
   return (
     <View style={styles.box} testID="template-library">
       <TextInput value={query} onChangeText={setQuery} placeholder={`Search ${FILL_TEMPLATES.length} templates`} placeholderTextColor={styles.meta.color} accessibilityLabel="Search templates" style={styles.input} testID="template-search" />
+      <Button title="Upload your own template" size="small" variant="outline" onPress={upload} testID="template-upload" />
+      {said ? <Text style={styles.meta} testID="template-said">{said}</Text> : null}
       {[...new Set(shown.map((t) => t.group))].map((group) => (
         <View key={group} style={styles.box}>
           <Text style={styles.meta}>{group}</Text>

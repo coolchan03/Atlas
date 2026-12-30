@@ -122,6 +122,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Code review panel', route: 'Roundtable', params: { formatId: 'code-review' }, icon: 'users', keywords: 'code review security performance readability pull request diff' },
   { title: 'Peer review', route: 'Roundtable', params: { formatId: 'peer-review' }, icon: 'users', keywords: 'paper peer review methods literature essay thesis research academic' },
   { title: 'Class from a document', route: 'Roundtable', params: { formatId: 'class' }, icon: 'users', keywords: 'class lesson teacher classmate quiz document learn study' },
+  { title: 'Letters and notes', route: 'MyPractice', params: { tab: 'letters' }, icon: 'mail', keywords: 'letter note stationery paper card thank you write' },
   { title: 'Templates to fill in', route: 'MyPractice', params: { tab: 'templates' }, icon: 'file-text', keywords: 'template book outline chapter story social media calendar proposal statement of work business plan sop checklist' },
   { title: 'My practice', route: 'MyPractice', icon: 'clipboard', keywords: 'clients consulting bookkeeping tax business practice deadlines invoice billable hours time tracking engagement letter proposal intake pricing rates setup ein ptin leads' },
   { title: 'Sales outreach', route: 'Outreach', icon: 'send', keywords: 'sales outreach prospects cold email follow up pipeline leads approve draft mail opt out business' },

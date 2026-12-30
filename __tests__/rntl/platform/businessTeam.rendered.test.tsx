@@ -7,7 +7,10 @@ import { keepInCalendar } from '../../../src/practice/keepInCalendar';
 import { AgendaTab } from '../../../src/practice/AgendaTab';
 import { usePractice } from '../../../src/practice/practiceStore';
 import { BUSINESS_ROLES } from '../../../src/practice/roles';
-import { FILL_TEMPLATES } from '../../../src/practice/templateLibrary';
+import { FILL_TEMPLATES, asBoxes } from '../../../src/practice/templateLibrary';
+import { LettersTab } from '../../../src/letters/LettersTab';
+import { PAPERS, letterSvg } from '../../../src/letters/letterSvg';
+import { useBusinessDrafts } from '../../../src/practice/draftStore';
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: mockNavigate }) }));
@@ -37,4 +40,16 @@ it('puts social posts in the in-app calendar once', () => {
   expect(keepInCalendar([row])).toContain('already');
   render(<AgendaTab />);
   expect(screen.getByText('Content: LinkedIn: Close your books')).toBeTruthy();
+});
+
+it('turns an uploaded template into boxes and places words on a letter', () => {
+  expect(asBoxes('Dear [Name], see [the site](https://x.test) - [ ] done')).toBe('Dear {{Name}}, see [the site](https://x.test) - [ ] done');
+  render(<LettersTab />);
+  fireEvent.changeText(screen.getByTestId('letter-text'), 'Hello <friend> & family');
+  fireEvent.press(screen.getByTestId('letter-Down'));
+  const saved = useBusinessDrafts.getState().letter!;
+  expect(saved.layout.y).toBe(22);
+  const { xml, cut } = letterSvg({ text: saved.text, paper: PAPERS[0], layout: saved.layout });
+  expect(xml).toContain('Hello &lt;friend&gt; &amp; family');
+  expect(cut).toBe(false);
 });

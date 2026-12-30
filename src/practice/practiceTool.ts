@@ -4,6 +4,7 @@ import { CLIENT_STAGES, REPEATS, addDeadline, deadlinesSoon, dueWords, duration,
 import { MAX_CLIENTS, usePractice } from './practiceStore';
 import type { PracticeWorkspace } from './types';
 import { dueRecords, registerSummary, saveRecord } from './register';
+import { FILL_TEMPLATES } from './templateLibrary';
 import { dayText } from './clients';
 import { useProjectStore } from '../stores/projectStore';
 import { isProtectedProjectUnlocked } from '../stores/protectionState';
@@ -59,6 +60,14 @@ function planAction(args: Record<string, unknown>, projectId?: string): string {
   return `Saved "${str(args.what)}" in the business calendar${str(args.date) ? ` for ${str(args.date)}` : ''}. Nothing was added to the phone calendar.`;
 }
 
+/** One of the person's own or the built-in templates, so the model writes in their layout. */
+function templateAction(name: string, projectId?: string): string {
+  const own = (usePractice.getState().getWorkspace(projectId).records ?? []).filter((r) => r.kind === 'template' && r.fields.body).map((r) => ({ title: r.title, body: r.fields.body }));
+  const all = [...own, ...FILL_TEMPLATES];
+  const found = name ? all.find((t) => t.title.toLowerCase() === name.toLowerCase()) ?? all.find((t) => t.title.toLowerCase().includes(name.toLowerCase())) : undefined;
+  return found ? `${found.title}\n\n${found.body}` : `Templates: ${all.map((t) => t.title).join(', ')}`;
+}
+
 /** The read-only lists that need no client name. */
 function listAction(action: string, { clients, records = [] }: PracticeWorkspace): string | undefined {
   if (action === 'records') return registerSummary(records) || 'No open records yet. They are added under Practice, Records.';
@@ -80,6 +89,7 @@ export async function runPracticeTool(args: Record<string, unknown>, projectId?:
   }
   const action = str(args.action) || 'due';
   if (action === 'plan') return planAction(args, projectId);
+  if (action === 'template') return templateAction(str(args.what), projectId);
   const listing = listAction(action, usePractice.getState().getWorkspace(projectId));
   if (listing !== undefined) return listing;
   const { clients } = usePractice.getState().getWorkspace(projectId);
@@ -100,9 +110,9 @@ export async function runPracticeTool(args: Record<string, unknown>, projectId?:
 export const PRACTICE_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'practice_clients', name: 'practice_clients', displayName: 'My practice', icon: 'briefcase',
-    description: 'The person\'s own consulting, bookkeeping and tax clients. Actions: plan (what, date YYYY-MM-DD, kind post or task: keeps content and work plans in the business calendar, never the phone calendar), due (deadlines and records due in the next two weeks), records (open client work, meetings, decisions, admin, vendors, experiments and templates), list, add (client, stage lead/proposal/active/past, what = service), show (client), deadline (client, what, date YYYY-MM-DD, repeat once/monthly/quarterly/yearly), time (client, minutes, what), stage (client, stage). Stays on this device. Filing dates are the ones the person gives; never state a tax deadline as fact without a source.',
+    description: 'The person\'s own consulting, bookkeeping and tax clients. Actions: template (what = name, or empty to list; write in that layout), plan (what, date YYYY-MM-DD, kind post or task: keeps content and work plans in the business calendar, never the phone calendar), due (deadlines and records due in the next two weeks), records (open client work, meetings, decisions, admin, vendors, experiments and templates), list, add (client, stage lead/proposal/active/past, what = service), show (client), deadline (client, what, date YYYY-MM-DD, repeat once/monthly/quarterly/yearly), time (client, minutes, what), stage (client, stage). Stays on this device. Filing dates are the ones the person gives; never state a tax deadline as fact without a source.',
     parameters: {
-      action: { type: 'string', description: 'due, plan, records, list, add, show, deadline, time or stage (default due)' },
+      action: { type: 'string', description: 'due, template, plan, records, list, add, show, deadline, time or stage (default due)' },
       kind: { type: 'string', description: 'post or task, for plan' },
       client: { type: 'string', description: 'The client\'s name' },
       what: { type: 'string', description: 'What is due, the work done, or the service' },

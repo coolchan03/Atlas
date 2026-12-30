@@ -1,28 +1,14 @@
 /** Bring a Quizlet set, a spreadsheet or your own quiz with its answers, check what was read, then add it to practice. */
 import React, { useMemo, useState } from 'react';
 import { Switch, Text, TextInput, View } from 'react-native';
-import RNFS from 'react-native-fs';
-import { pick, types } from '@react-native-documents/picker';
 import { Button } from '../components/Button';
 import { useTheme } from '../theme';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
-import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
+import { pickTextFile } from '../utils/pickTextFile';
 import { addToPractice, type QuestionScope } from '../cpa/importQuestions';
 import { asQuestions, readSet } from './importSets';
-
-const MAX_BYTES = 2 * 1024 * 1024;
-
-async function pickText(): Promise<string | null> {
-  let picked;
-  try { picked = await pick({ mode: 'open', type: [types.allFiles] }); } catch { return null; }
-  const file = picked?.[0];
-  if (!file) return null;
-  const local = (await resolvePickedFileUri(file.uri, file.name || 'set.txt')).replace(/^file:\/\//, '');
-  if (Number((await RNFS.stat(local)).size) > MAX_BYTES) throw new Error('That file is over 2 MB. Split it and add it in parts.');
-  return RNFS.readFile(local, 'utf8');
-}
 
 export const ImportSetPanel: React.FC<{ scope: QuestionScope; topics: string[] }> = ({ scope, topics }) => {
   const styles = useThemedStyles(createStyles);
@@ -34,7 +20,7 @@ export const ImportSetPanel: React.FC<{ scope: QuestionScope; topics: string[] }
   const set = useMemo(() => readSet(text), [text]);
   const terms = set.kind === 'cards';
 
-  const open = () => { pickText().then((t) => { if (t !== null) { setText(t); setNote(''); } }).catch((e: Error) => setNote(e.message)); };
+  const open = () => { pickTextFile().then((f) => { if (f) { setText(f.text); setNote(''); } }).catch((e: Error) => setNote(e.message)); };
   const add = () => {
     const items = terms ? asQuestions(set.items, { swap, choices }) : set.items;
     const r = addToPractice(items, { ...(typeof scope === 'string' ? { projectId: scope } : scope), exact: true }, topics);
