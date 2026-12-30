@@ -273,6 +273,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
           {customizing ? <HomeCustomizePanel onDone={() => setCustomizing(false)} /> : <HomeReviewNotice onReview={() => setCustomizing(true)} />}
 
+          {/* One column on a phone; a two column grid of boxes on tablets and desktops. */}
+          <TileGrid wide={wide.isWide}>
           <FirstRunChecklist onStepPress={handleFirstRunStep} />
 
           {!shellyIntroDismissed && (
@@ -322,8 +324,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           />
 
           <HomeGuidedWorkflows navigation={navigation as any} />
-
-          <TileGrid wide={wide.isWide}>
           {homeSections.map((id) => <React.Fragment key={id}>{renderSection(id)}</React.Fragment>)}
           </TileGrid>
         </ScrollView >

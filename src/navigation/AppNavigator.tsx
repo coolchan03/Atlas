@@ -155,12 +155,14 @@ const MainTabs: React.FC = () => {
     }
     : {
       backgroundColor: colors.surface,
-      borderTopColor: colors.border,
-      borderTopWidth: 1,
       height: tabBarHeight,
       paddingBottom: bottomInset,
       paddingTop: density === 'compact' ? 4 : density === 'spacious' ? 13 : 10,
       ...shadows.medium,
+      // A bar has one line along its top, not a box around it: a full border would eat into its fixed height.
+      borderWidth: 0,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
     };
   // Start on the first shown tab that is a real page (a shortcut has no page of its own).
   const initialTab = initialMainTab(visible, (id) => !!TAB_PAGES[id as NavItemId]);
