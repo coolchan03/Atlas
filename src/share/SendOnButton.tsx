@@ -1,13 +1,13 @@
 /** Sends a result on to the rest of the app: a team, a round table, a chat, an email draft, a project or the journal. */
-import React, { useContext } from 'react';
+import React from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
-import { NavigationContext } from '@react-navigation/native';
+import { useNearbyNavigation } from '../connect/navigationContexts';
 import Icon from 'react-native-vector-icons/Feather';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useTheme } from '../theme';
 
 export const SendOnButton: React.FC<{ text: string; testID?: string }> = ({ text, testID = 'send-on' }) => {
-  const navigation = useContext(NavigationContext) as { navigate: (name: string, params: object) => void } | undefined;
+  const navigation = useNearbyNavigation();
   const { colors } = useTheme();
   if (!navigation || !text?.trim()) return null;
   return (

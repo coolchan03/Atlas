@@ -33,6 +33,7 @@ import { dependencySource } from '../models/browserDownload';
 import type { PickedFile } from '../models/useBrowserImport';
 import { deleteTextModel } from './myModelsDeletion';
 import { InstalledModelsPanel } from '../components/models/InstalledModelsPanel';
+import { ConnectButton } from '../connect/ConnectButton';
 
 /**
  * Everything downloaded, in one place: load, use, test, delete, rename, move to the SD card, add vision/MTP files,
@@ -398,6 +399,7 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         <View style={styles.headerRow}>
           <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.backButton}><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
           <Text style={[styles.titleText, { color: colors.text }]}>My models</Text>
+          <ConnectButton />
         </View>
       )}
       {body}

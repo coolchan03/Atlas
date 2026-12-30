@@ -14,6 +14,7 @@ import { useAtlasVoiceStore } from '../atlasVoice/store';
 import { prepareMessageForSpeech } from '../utils/messageContent';
 import { HUE, NIGHT, ON_COLOR } from '../design/hues';
 import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const BACKGROUNDCOLOR_FFF = HUE.white;
 const COLOR_888 = HUE.gray400;
@@ -198,6 +199,7 @@ export const SurvivalManualScreen: React.FC = () => {
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setSize((s) => Math.max(13, s - 2))} style={uiStyles.headerAction}><Text style={uiStyles.whiteText}>A-</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSize((s) => Math.min(28, s + 2))} style={uiStyles.headerAction}><Text style={uiStyles.headerActionLarge}>A+</Text></TouchableOpacity>
+          <ConnectButton />
         </View>
         <ScrollView
           ref={scrollRef}

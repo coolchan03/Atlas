@@ -35,6 +35,7 @@ import { useAtlasVoiceStore } from '../atlasVoice/store';
 import { cancelVideoExport, exportSlidesVideo, openVideo, shareVideo, videoExportAvailable, VideoExportCancelled, type SavedVideo, type VideoProgress } from '../services/videoExport';
 import { whatToTry } from '../utils/whatToTry';
 import { HUE, ON_COLOR, greenWash, scrim } from '../design/hues';
+import { ConnectButton } from '../connect/ConnectButton';
 const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = scrim(0.5);
 const FONTWEIGHT_400 = '400';
 const FONTWEIGHT_600 = '400';
@@ -472,6 +473,7 @@ export const StudyScreen: React.FC = () => {
       <TouchableOpacity accessibilityLabel="Back" onPress={back} style={uiStyles.mrMedium}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
       <Text style={[{ color: colors.text }, uiStyles.screenTitle]} numberOfLines={1}>{title}</Text>
       {busy && <ActivityIndicator color={colors.primary} />}
+      <ConnectButton />
     </View>
   );
 

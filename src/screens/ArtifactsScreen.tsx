@@ -20,6 +20,7 @@ import { LibraryBrowser } from '../artifacts/editors/LibraryBrowser';
 import '../artifacts/editors/register';
 import { openArtifact, openNewFile, type EditorState } from '../artifacts/editorSession';
 import type { RootStackParamList } from '../navigation/types';
+import { ConnectButton } from '../connect/ConnectButton';
 
 /** Which file the library shows open. Kept in a store so a layout change (fold, resize) never loses it. */
 export const useLibraryView = create<{ openId?: string; projectId?: string; setOpen: (id?: string) => void; setProject: (id?: string) => void }>()((set) => ({
@@ -81,6 +82,7 @@ export function ArtifactsScreen() {
           <Icon name="arrow-left" size={SIZES.icon.md} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Artifacts</Text>
+        <ConnectButton />
       </View>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {wide ? (

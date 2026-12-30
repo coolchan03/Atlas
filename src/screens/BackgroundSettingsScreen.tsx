@@ -10,6 +10,7 @@ import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { whatToTry } from '../utils/whatToTry';
 import { shownOnly } from '../platform/featureSupport';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const SCREENS = [
   { key: 'Home', label: 'Home screen' },
@@ -70,6 +71,7 @@ export const BackgroundSettingsScreen: React.FC = () => {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Background images</Text>
         <View style={styles.backButton} />
+        <ConnectButton />
       </View>
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
         <Text style={styles.sectionLabel}>SCREENS</Text>

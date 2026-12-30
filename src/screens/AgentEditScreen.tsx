@@ -65,17 +65,14 @@ function buildPalProfile(kind: string, p: Record<string, string>) {
   for (const k of ['age', 'occupation', 'origin', 'appearance']) r[k] = p[k]?.trim() || undefined;
   return r as { age?: string; occupation?: string; origin?: string; appearance?: string };
 }
-
 function PalSection({ kind, profile, onChange, styles, colors }: { kind: string; profile: Record<string, string>; onChange: (p: any) => void; styles: any; colors: any }) {
   if (kind !== 'pal') return null;
   return <PalProfileFields profile={profile} onChange={onChange} styles={styles} colors={colors} />;
 }
-
 /** One themed switch, matching the switches in Tools and Project settings. */
 function SettingSwitch({ label, value, onValueChange, colors, testID }: { label: string; value: boolean; onValueChange: (v: boolean) => void; colors: any; testID?: string }) {
   return <Switch accessibilityLabel={label} value={value} onValueChange={onValueChange} testID={testID} trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={value ? colors.primary : colors.textMuted} />;
 }
-
 function PalProfileFields({ profile, onChange, styles, colors }: { profile: Record<string, string>; onChange: (p: any) => void; styles: any; colors: any }) {
   return (
     <>
@@ -93,6 +90,8 @@ function PalProfileFields({ profile, onChange, styles, colors }: { profile: Reco
 
 const fmtK = (v: number) => (v >= 1024 ? `${(v / 1024).toFixed(v % 1024 ? 1 : 0)}K` : String(v));
 import { RootStackParamList } from '../navigation/types';
+import { ConnectButton } from '../connect/ConnectButton';
+
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'AgentEdit'>;
 type RouteProps = RouteProp<RootStackParamList, 'AgentEdit'>;
 
@@ -267,6 +266,7 @@ export const AgentEditScreen: React.FC = () => {
           <TouchableOpacity onPress={handleSave} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Save agent">
             <Text style={styles.saveText}>Save</Text>
           </TouchableOpacity>
+          <ConnectButton />
         </View>
 
         <ScrollView

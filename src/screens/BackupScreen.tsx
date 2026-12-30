@@ -21,6 +21,7 @@ import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { whatToTry } from '../utils/whatToTry';
 import { getSlot, SLOTS } from '../bootstrap/slotRegistry';
 import { scrim } from '../design/hues';
+import { ConnectButton } from '../connect/ConnectButton';
 
 export const BackupScreen: React.FC = () => {
   const ClonedVoices = getSlot(SLOTS.settingsClonedVoices);
@@ -82,6 +83,7 @@ export const BackupScreen: React.FC = () => {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{'Backup & sync'}</Text>
         <View style={styles.backButton} />
+        <ConnectButton />
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>

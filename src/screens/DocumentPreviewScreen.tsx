@@ -21,6 +21,7 @@ import { RootStackParamList } from '../navigation/types';
 import logger from '../utils/logger';
 import { whatToTry } from '../utils/whatToTry';
 import { ErrorState } from '../components/ErrorState';
+import { ConnectButton } from '../connect/ConnectButton';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'DocumentPreview'>;
@@ -216,6 +217,7 @@ export const DocumentPreviewScreen: React.FC = () => {
             <Icon name="download" size={20} color={colors.text} />
           </TouchableOpacity>
         )}
+        <ConnectButton />
       </View>
 
       {isLoading ? (

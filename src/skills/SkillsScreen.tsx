@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY, FONT_SIZE } from '../constants';
 import { Button } from '../components/Button';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { SkillChatAction } from './SkillChatAction';
 import { PackPreview } from './SkillsPackPreview';
 
 export { PackPreview } from './SkillsPackPreview';
@@ -303,6 +304,7 @@ function SkillRow({ skill, installed, colors, onAdd, onRemove, idPrefix = 'skill
       {sourceLine ? (
         <Text style={[styles.meta, { color: colors.textMuted }]} testID={`${idPrefix}-source-${skill.name}`}>{sourceLine}</Text>
       ) : null}
+      {installed?.enabled && gate.allowed ? <SkillChatAction name={skill.name} testID={`${idPrefix}-chat-${skill.name}`} /> : null}
       {steps > 0 && installed ? <SkillStepsAction skill={skill} installed={installed} steps={steps} colors={colors} idPrefix={idPrefix} /> : null}
       {!!installed?.resources?.length && <Text style={[styles.meta, { color: colors.textSecondary }]}>{installed.resources.length} reference file{installed.resources.length === 1 ? '' : 's'} kept with it.</Text>}
       <SkillDetails skill={skill} installed={installed} colors={colors} health={health} open={open} onRemove={onRemove} idPrefix={idPrefix}

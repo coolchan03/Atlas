@@ -13,6 +13,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { currentCompose, finishCompose } from '../services/compose/composeRequest';
 import { RewriteButton } from '../components/RewriteButton';
 import { navigationRef } from '../utils/navigationRef';
+import { ConnectButton } from '../connect/ConnectButton';
 
 export const ComposeScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -56,6 +57,7 @@ export const ComposeScreen: React.FC = () => {
             <Text style={[styles.actionText, { color: empty ? colors.textMuted : colors.primary }]}>{request?.offerSaveOnly ? 'Send again' : 'Done'}</Text>
           </TouchableOpacity>
         </View>
+        <ConnectButton />
       </View>
         <TextInput
           value={text}

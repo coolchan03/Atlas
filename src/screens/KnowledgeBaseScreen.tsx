@@ -40,6 +40,7 @@ import { useReadingQueue } from '../researchDraft/readingQueueStore';
 import { AddProjectDocumentMenu } from '../knowledge/AddProjectDocumentMenu';
 import { exportProjectDocument } from '../projects/projectDocumentExport';
 import { projectDocRoute } from '../artifacts/projectFiles';
+import { ConnectButton } from '../connect/ConnectButton';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'KnowledgeBase'>;
@@ -306,6 +307,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
             <Icon name="plus" size={20} color={colors.primary} />
           )}
         </TouchableOpacity>
+        <ConnectButton />
       </View>
 
       {!indexingFile && <View style={styles.indexingBanner}>

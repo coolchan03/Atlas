@@ -36,6 +36,8 @@ import { phaseOf } from '../learning/phase';
 import { whatToTry } from '../utils/whatToTry';
 import { LearningPathSection } from '../study/LearningPathSection';
 import { HUE, ON_COLOR } from '../design/hues';
+import { ConnectButton } from '../connect/ConnectButton';
+
 const uiStyles = StyleSheet.create({
   flushTop: { marginTop: 0 },
   textRegular: { fontWeight: '400' },
@@ -572,6 +574,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             <Icon name="book-open" size={20} color={colors.text} />
           </TouchableOpacity>
           <Text style={styles.title}>Teach the AI</Text>
+          <ConnectButton />
         </View>
       )}
       {wide ? (

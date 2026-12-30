@@ -27,6 +27,7 @@ import { discoverLANServers } from '../services/networkDiscovery';
 import { CustomAlert, AlertState, initialAlertState, showAlert } from '../components/CustomAlert';
 import { createStyles } from './RemoteServersScreen.styles';
 import { CLOUD_PROVIDER_KEY_PAGES } from '../services/remoteServerKeys';
+import { ConnectButton } from '../connect/ConnectButton';
 
 export { CLOUD_PROVIDER_KEY_PAGES };
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'RemoteServers'>;
@@ -133,6 +134,7 @@ export const RemoteServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded
             <Icon name="chevron-left" size={24} color={theme.colors.text} />
           </TouchableOpacity>
           <Text style={styles.title}>Remote Servers</Text>
+          <ConnectButton />
         </View>
       )}
 

@@ -1,0 +1,39 @@
+/**
+ * No screen is on its own: every route is either connected (a chat with a model, a team, a round table, related screens) or listed
+ * as standing alone with a reason. From a screen, the person can start a chat with the right tools on.
+ */
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import React from 'react';
+import { fireEvent, render } from '@testing-library/react-native';
+import { NavigationContext, NavigationRouteContext } from '@react-navigation/native';
+import { ScreenHeader } from '../../src/components/ScreenHeader';
+import { AREAS, STAND_ALONE, areaFor } from '../../src/connect/screenLinks';
+import { AVAILABLE_TOOLS } from '../../src/services/tools/registry';
+
+const routes = [...readFileSync(join(__dirname, '../../src/navigation/AppNavigator.tsx'), 'utf8').matchAll(/<(?:RootStack|Tab|[A-Za-z]+Stack)\.Screen\s+name="([A-Za-z]+)"/g)].map((m) => m[1]);
+
+it('connects every screen, with tools and destinations that exist', () => {
+  expect(routes.length).toBeGreaterThan(80);
+  const tabs = ['HomeTab', 'ProjectsTab', 'ChatsTab', 'AgentsTab', 'ModelsTab', 'SettingsTab'];
+  expect(routes.filter((r) => !areaFor(r) && !STAND_ALONE[r] && !tabs.includes(r))).toEqual([]);
+  const tools = new Set(AVAILABLE_TOOLS.map((t) => t.id));
+  for (const [, area] of AREAS) {
+    expect(area.tools.filter((t) => !tools.has(t))).toEqual([]);
+    expect(area.related.map(([name]) => name).filter((name) => !routes.includes(name))).toEqual([]);
+  }
+});
+
+it('starts a chat from a screen with its tools on and the question ready', () => {
+  const navigate = jest.fn();
+  const view = render(
+    <NavigationContext.Provider value={{ navigate, goBack: jest.fn() } as any}>
+      <NavigationRouteContext.Provider value={{ key: 'k', name: 'MusicStudio' } as any}>
+        <ScreenHeader title="Music studio" />
+      </NavigationRouteContext.Provider>
+    </NavigationContext.Provider>,
+  );
+  fireEvent.press(view.getByTestId('screen-connect'));
+  fireEvent.press(view.getByTestId('connect-chat'));
+  expect(navigate).toHaveBeenCalledWith('Chat', expect.objectContaining({ starter: 'Help me make something (Music studio): ', scopedTools: ['make_music', 'find_image', 'manage_document'] }));
+});

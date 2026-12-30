@@ -27,6 +27,7 @@ import { profileKey, type LocalProfile } from '../services/performance/localProf
 import { getBuildStamp } from '../utils/buildStamp';
 import { EmptyState } from '../components/EmptyState';
 import { HUE, ON_COLOR } from '../design/hues';
+import { ConnectButton } from '../connect/ConnectButton';
 const COLOR_FFF = ON_COLOR;
 const BORDERCOLOR_D4A017 = HUE.gold;
 const uiStyles = StyleSheet.create({
@@ -328,6 +329,7 @@ const TextModelTestScreen: React.FC = () => {
       <View style={uiStyles.header}>
         <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" onPress={() => navigation.goBack()} style={uiStyles.backButton}><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
         <Text style={[{ color: colors.text }, uiStyles.title]}>Test model</Text>
+        <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={uiStyles.content}>
         {!model ? <EmptyState icon="cpu" title="This model is not on this device" body="It may have been deleted. Open My models to test another one." action={{ label: 'Go back', onPress: () => navigation.goBack() }} testID="model-test-missing" /> : (

@@ -7,6 +7,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { useInWideFrame } from './WideFrameContext';
 import { useCurrentRoute } from '../windowsHost/useCurrentRoute';
 import { tabForRoute } from '../windowsHost/workspaceTabs';
+import { ConnectButton } from '../connect/ConnectButton';
 
 interface Props {
   title: string;
@@ -30,8 +31,7 @@ export const ScreenHeader: React.FC<Props> = ({ title, left, right, colors: give
   // A workspace tab (chat, artifact, widget, project document) has its title and close button in the tab strip,
   // so only its own controls are kept. Every other screen in the wide frame keeps its title and back arrow.
   if (inWideFrame && tabForRoute(route) !== null) {
-    if (!left && !right) return null;
-    return <View style={styles.controls}>{left}{right}</View>;
+    return <View style={styles.controls}>{left}{right}<ConnectButton title={title} /></View>;
   }
   return (
     <View style={[styles.header, { borderBottomColor: colors.border }]}>
@@ -41,6 +41,7 @@ export const ScreenHeader: React.FC<Props> = ({ title, left, right, colors: give
       {left}
       <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
       {right}
+      <ConnectButton title={title} />
     </View>
   );
 };

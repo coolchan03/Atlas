@@ -9,6 +9,7 @@ import { checkDraft, parseRubric, type CriterionResult } from '../study/rubric';
 import { ErrorState } from '../components/ErrorState';
 import { HUE } from '../design/hues';
 import { TYPOGRAPHY } from '../constants';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const OK = HUE.green600;
 
@@ -36,6 +37,7 @@ export const RubricScreen: React.FC = () => {
       <View style={st.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
         <Text style={[st.title, { color: colors.text }]}>Rubric check</Text>
+        <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.textSecondary }}>Paste the assignment rubric, one criterion per line, then your draft. The check looks for each criterion's key words in your draft. It finds criteria you may have skipped; it cannot judge how well you wrote them.</Text>

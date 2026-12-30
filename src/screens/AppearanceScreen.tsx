@@ -24,6 +24,8 @@ import { whatToTry } from '../utils/whatToTry';
 import { compactDensity, decorationEnabled, resetAppearanceProperty } from '../theme/polish';
 import { QuickAskSettingsCard } from '../quick/QuickAskSettingsCard';
 import { currentTarget } from '../platform/featureSupport';
+import { ConnectButton } from '../connect/ConnectButton';
+
 const uiStyles = StyleSheet.create({
   themeInput: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 90 },
 });
@@ -141,6 +143,7 @@ export const AppearanceScreen: React.FC = () => {
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>Appearance & AI style</Text>
+        <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.section}>Look</Text>

@@ -17,6 +17,7 @@ import {
 import { EmptyState } from '../components/EmptyState';
 import { ON_COLOR } from '../design/hues';
 import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const COLOR_FFF = ON_COLOR;
 const uiStyles = StyleSheet.create({
@@ -153,6 +154,7 @@ export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedde
           <TouchableOpacity accessibilityLabel="Go back" onPress={() => (article ? setArticle(null) : navigation.goBack())} style={uiStyles.backButton}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
           <Text style={[{ color: colors.text }, uiStyles.headerTitle]} numberOfLines={1}>{article ? article.title : 'Offline library'}</Text>
           {(busy || !!busyUri) && <ActivityIndicator color={colors.primary} />}
+          <ConnectButton />
         </View>
       )}
       {article ? (

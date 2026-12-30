@@ -12,6 +12,7 @@ import { AtlasGames } from '../components/AtlasGames';
 import { AtlasEmergencyTools } from '../components/AtlasEmergencyTools';
 import { HUE, NIGHT, ON_COLOR, glaze } from '../design/hues';
 import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const COLOR_FFF = ON_COLOR;
 const BACKGROUNDCOLOR_1E0202 = NIGHT.deep;
@@ -192,6 +193,7 @@ export const EmergencyScreen: React.FC = () => {
         <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={uiStyles.padTight}><Icon name="arrow-left" size={24} color={ON_COLOR} /></TouchableOpacity>
         <Text style={uiStyles.screenTitle}>Emergency</Text>
         <TouchableOpacity onPress={() => setNight(!night)} style={uiStyles.padSmall} accessibilityLabel="Red night mode"><Icon name="moon" size={20} color={ON_COLOR} /></TouchableOpacity>
+        <ConnectButton />
       </View>
       <AtlasGames visible={gamesOpen} onClose={() => setGamesOpen(false)} />
       <AtlasEmergencyTools visible={toolsOpen} onClose={() => setToolsOpen(false)} />
