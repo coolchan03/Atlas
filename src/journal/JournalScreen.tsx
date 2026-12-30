@@ -8,6 +8,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { promptFor } from './prompts';
+import { safeFileName, saveMarkdown } from '../study/exportFiles';
 import { dayKey, MOODS, streak, useJournal, type JournalEntry } from './store';
 import { summarizeWeek } from './summary';
 import { draftDiffers, loadJournalDrafts, saveJournalDrafts, shiftDay, type JournalDraft } from './journalDrafts';
@@ -31,6 +32,16 @@ export const JournalScreen: React.FC = () => {
   const draftsRef = React.useRef(drafts);
   draftsRef.current = drafts;
   const [undo, setUndo] = React.useState<JournalEntry | null>(null);
+  const [find, setFind] = React.useState('');
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+  const earlier = entries.filter((e) => e.day !== day && words.every((w) => `${e.day} ${e.text}`.toLowerCase().includes(w)));
+  const saveAll = () => {
+    const pages = [...entries].sort((a, b) => a.day.localeCompare(b.day))
+      .map((e) => `## ${e.day}${e.mood ? ` (${MOODS.find((m) => m.value === e.mood)?.label})` : ''}\n\n${e.text}`);
+    saveMarkdown(safeFileName('journal', 'md'), `# Journal\n\n${pages.join('\n\n')}\n`)
+      .then((where) => setNote(where ? `Saved ${entries.length} ${entries.length === 1 ? 'page' : 'pages'} to ${where}.` : 'Not saved.'))
+      .catch((e: Error) => setNote(`Could not save the file: ${e.message}`));
+  };
 
   const persistDrafts = (next: Record<string, JournalDraft>) => {
     draftsRef.current = next;
@@ -146,12 +157,18 @@ export const JournalScreen: React.FC = () => {
         {!!summary && <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}><Text style={{ color: colors.text, ...TYPOGRAPHY.body }} testID="journal-summary">{summary}</Text></View>}
 
         {entries.length > 0 && <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>EARLIER PAGES</Text>}
-        {entries.filter((e) => e.day !== day).map((e) => (
+        {entries.length > 1 && (
+          <TextInput value={find} onChangeText={setFind} placeholder="Search your pages" placeholderTextColor={colors.textMuted} accessibilityLabel="Search journal pages" testID="journal-search"
+            style={[styles.find, { color: colors.text, borderColor: colors.border }]} />
+        )}
+        {!!find && !earlier.length && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>No earlier page has those words.</Text>}
+        {earlier.map((e) => (
           <TouchableOpacity key={e.day} onPress={() => open(e.day)} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityRole="button" testID={`journal-page-${e.day}`}>
             <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>{e.day}{e.mood ? `  ·  ${MOODS.find((m) => m.value === e.mood)?.label.toUpperCase()}` : ''}</Text>
             {!!e.text && <Text numberOfLines={2} style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }}>{e.text}</Text>}
           </TouchableOpacity>
         ))}
+        {entries.length > 0 && <Button title="Save all pages to a file" variant="ghost" onPress={saveAll} testID="journal-export" />}
       </ScrollView>
     </SafeAreaView>
   );
@@ -165,4 +182,5 @@ const styles = StyleSheet.create({
   mood: { flex: 1, borderWidth: 1, borderRadius: SPACING.sm, paddingVertical: SPACING.sm, alignItems: 'center', gap: 2 },
   row: { flexDirection: 'row', gap: SPACING.md, flexWrap: 'wrap' },
   card: { borderWidth: 1, borderRadius: SPACING.md, padding: SPACING.md, gap: SPACING.xs },
+  find: { ...TYPOGRAPHY.bodySmall, borderWidth: 1, borderRadius: SPACING.sm, padding: SPACING.sm },
 });
