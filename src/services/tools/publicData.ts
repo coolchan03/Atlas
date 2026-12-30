@@ -3,7 +3,7 @@
  * without a sign-in and allows a browser to call it, so the same list works on Android, Windows and the web.
  * The reply is trimmed to the fields that matter, so a small model is not buried in raw JSON.
  */
-type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = any;
 
 export interface PublicDataSource {
   id: string;

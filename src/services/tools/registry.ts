@@ -16,7 +16,7 @@ import { IMPROVE_SKILL_TOOL_SPECS } from '../../skills/improveSkillTool';
 import { EXPORT_TRAJECTORY_TOOL_SPECS } from './exportTrajectoryTool';
 import { MANAGE_DOCUMENT_TOOL } from '../../documents/manageDocument';
 import { LEGACY_FILE_TOOL_SPECS } from './legacyFileToolSpecs';
-import { ROLE_TOOL_SPECS } from './roleToolSpecs';
+import { ROLE_TOOL_SPECS } from './roleToolSpecs'; import { PUBLIC_DATA_TOOL_SPECS } from './publicDataSpec';
 import { CODING_TOOL_DEF } from '../../coding/codingToolSpec';
 import { GAME_SHEET_TOOL_SPECS } from '../../game/gameSheetTool'; import { STATEMENT_TOOL_SPECS } from '../../accounting/statementTool'; import { PDF_TOOL_SPECS } from '../pdf/pdfTool'; import { toolOfferedHere, SHELL_TOOL_SPECS } from './shellTool'; import { DATABASE_TOOL_SPECS } from '../../database/dbTool'; import { CRM_TOOL_SPECS } from '../../crm/crmTool'; import { DOCUMENT_EDIT_TOOL_SPECS } from '../../documents/documentEdit'; import { OFFICE_CREATE_TOOL_SPECS } from '../../documents/officeCreate'; import { PDF_EDIT_TOOL_SPECS } from '../../pdfEdit/pdfEditTool'; import { GIT_STEPS_TOOL_SPECS } from '../../coding/gitStepsTool'; import { REVERSE_API_TOOL_SPECS } from '../../coding/reverseApiTool'; import { MINI_APP_TOOL_SPECS } from '../../miniapp/miniApp'; import { YOUTUBE_TOOL_SPECS } from '../../youtube/fetchTranscript';
 import { AGENT_REACH_TOOL_SPECS } from '../../agentReach/agentReachSpec';
@@ -144,18 +144,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     requiresNetwork: true,
     parameters: { query: { type: 'string', description: 'What the picture should show', required: true } },
   },
-  {
-    id: 'public_data',
-    name: 'public_data',
-    displayName: 'Public data',
-    description: 'Look up current facts from free public services. source is one of: exchange_rate (query like "100 USD EUR"), books, research_papers, medical_papers, economy (query like "US inflation"), tech_news, dictionary (one word), us_interest_rates, public_holidays (query like "US 2027"), federal_register (US rules), github_repos, earthquakes, place (a town), crypto_price (a coin), stack_overflow.',
-    icon: 'database',
-    requiresNetwork: true,
-    parameters: {
-      source: { type: 'string', description: 'Which service to ask', required: true },
-      query: { type: 'string', description: 'What to look for', required: true },
-    },
-  },
+  ...PUBLIC_DATA_TOOL_SPECS,
   {
     id: 'science_data',
     name: 'science_data',
@@ -493,7 +482,6 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   ...CALENDAR_TOOL_SPECS, ...BUSINESS_TOOL_SPECS,
   CODING_TOOL_DEF, ...EXTRA_TOOL_SPECS,
 ];
-
 const LEGACY_DOCUMENT_TOOLS = new Set(['read_file', 'read_attached_document', 'write_file', 'open_file', 'edit_document', 'edit_spreadsheet', 'edit_presentation', 'edit_pdf', 'create_document', 'create_spreadsheet', 'create_presentation', 'read_spreadsheet', 'write_pdf']);
 AVAILABLE_TOOLS.forEach((tool) => { if (LEGACY_DOCUMENT_TOOLS.has(tool.id)) tool.hidden = true; });
 

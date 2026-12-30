@@ -4,6 +4,9 @@ import { randomNumber, rollDice } from './randomTool';
 import { Platform } from 'react-native';
 import { runStudyTool } from '../../study/studyTools';
 import { runPublicData } from './publicData';
+
+/** Facts looked up from outside the chat: public data services, and the study and science helpers. */
+const runLookupTool = (name: string, args: Record<string, unknown>) => (name === 'public_data' ? runPublicData(args) : runStudyTool(name, args));
 import { noteStage } from '../../atlasTools/stageTimes';
 import DeviceInfo from 'react-native-device-info';
 import { ToolCall, ToolResult, ToolOutput, ToolAttachment } from './types';
@@ -206,12 +209,11 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
     case 'roll_dice':
       return rollDice(call.arguments as Record<string, unknown>);
     case 'public_data':
-      return runPublicData(call.arguments as Record<string, unknown>);
     case 'find_image':
     case 'study_helpers':
     case 'study_math':
     case 'science_data':
-      return runStudyTool(call.name, call.arguments as Record<string, unknown>);
+      return runLookupTool(call.name, call.arguments as Record<string, unknown>);
     case 'get_current_datetime':
       return handleGetDatetime(call.arguments.timezone);
     case 'get_device_info':
