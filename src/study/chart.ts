@@ -2,45 +2,12 @@
  * Charts in answers. The model writes a ```chart block of small JSON; the app draws it. Nothing is drawn from malformed data, and a
  * chart with no named source is labelled so the person knows the numbers were not backed by a document.
  */
-export interface ChartSeries { name: string; values: number[] }
-/**
- * A chart. `values` is the first (or only) series; `series` holds every series when there are several, as for sales and costs by
- * month, and then `values` is the same as series[0].values.
- */
-export interface ChartSpec { type: 'pie' | 'bar' | 'line'; title: string; unit?: string; labels: string[]; values: number[]; source?: string; series?: ChartSeries[] }
+import type { ChartSpec } from './chartTypes';
+
+export type { ChartSeries, ChartSpec, ChartType } from './chartTypes';
+export { parseChart } from './chartParse';
 
 const MAX_SERIES = 6;
-
-/** Extra series from the JSON, each with as many numbers as there are labels. Null when one is malformed. */
-function seriesOf(j: any, count: number): ChartSeries[] | null {
-  if (!Array.isArray(j.series)) return [];
-  const out: ChartSeries[] = [];
-  for (const raw of j.series.slice(0, MAX_SERIES)) {
-    if (!raw || !Array.isArray(raw.values) || raw.values.length !== count) return null;
-    const values = raw.values.map((v: unknown) => Number(v));
-    if (values.some((v: number) => !Number.isFinite(v))) return null;
-    out.push({ name: String(raw.name ?? `Series ${out.length + 1}`).slice(0, 40), values });
-  }
-  return out;
-}
-
-const labelsMatch = (j: any): boolean => Array.isArray(j.labels) && Array.isArray(j.values) && j.labels.length === j.values.length && j.labels.length >= 2;
-
-export function parseChart(text: string): { chart?: ChartSpec; error?: string } {
-  let j: any;
-  try { j = JSON.parse(text); } catch { return { error: 'The chart data was not valid JSON.' }; }
-  if (!j || !['pie', 'bar', 'line'].includes(j.type)) return { error: 'Chart type must be pie, bar or line.' };
-  if (!Array.isArray(j.values) && Array.isArray(j.series) && j.series[0]) j.values = j.series[0].values;
-  if (!labelsMatch(j)) return { error: 'A chart needs matching labels and values (at least 2).' };
-  const values = j.values.map((v: unknown) => Number(v));
-  if (values.some((v: number) => !Number.isFinite(v))) return { error: 'Every chart value must be a number.' };
-  if (j.type === 'pie' && (values.some((v: number) => v < 0) || values.every((v: number) => v === 0))) return { error: 'A pie chart needs non-negative values that are not all zero.' };
-  const series = seriesOf(j, values.length);
-  if (series === null) return { error: 'Each series needs a number for every label.' };
-  const chart: ChartSpec = { type: j.type, title: String(j.title ?? '').slice(0, 80), unit: j.unit ? String(j.unit).slice(0, 12) : undefined, labels: j.labels.map((l: unknown) => String(l).slice(0, 40)), values, source: j.source ? String(j.source).slice(0, 160) : undefined };
-  if (series.length > 1 && j.type !== 'pie') { chart.series = series; chart.values = series[0].values; }
-  return { chart };
-}
 
 /** A number written in a table cell, such as "$1,234.50", "12%", "-3.5" or "(40)" for a loss. Null when the cell is not a number. */
 export function cellNumber(text: string): number | null {
@@ -87,8 +54,8 @@ export function shares(values: number[]): number[] {
 
 export const chartCaption = (c: ChartSpec) => (c.source ? `Source: ${c.source}` : 'No source given: these numbers were not checked against a document.');
 
-const WANTS_CHART = /\b(chart|graph|plot|pie|bar chart|line chart|percent(age)?s?|breakdown|distribution|trend|trends|compare|comparison|visuali[sz]e|over time|per (year|month|week|day)|by (year|month|week|day|category|region)|growth|statistics|stats|spending|budget|sales|revenue|population|prices?|scores?|database|query|how (much|many) .* (each|per|by))\b|\d\s?%/i;
+const WANTS_CHART = /\b(chart|graph|plot|pie|donut|bar chart|line chart|histogram|scatter|heat ?map|radar|funnel|waterfall|box plot|timeline|gantt|schedule|roadmap|dashboard|percent(age)?s?|breakdown|distribution|trends?|correlat\w*|compare|comparison|visuali[sz]e|over time|per (year|month|week|day)|by (year|month|week|day|category|region)|(last|past|next) \d+ (years?|months?|weeks?|days?|quarters?)|history of|growth|statistics|stats|figures|numbers|data|rates?|market|cash ?flow|profit|expenses|spending|budget|sales|revenue|income|population|prices?|scores?|database|query|how (much|many) .* (each|per|by))\b|\d\s?%/i;
 /** A short instruction about charts, added to the prompt only when the message looks like it wants numbers shown. */
 export const chartNote = (message: string): string => (WANTS_CHART.test(message)
-  ? '\n\nWhen an answer has several numbers that compare or change over time, also show them as a chart: write a fenced block ```chart then JSON {"type":"pie|bar|line","title":"...","unit":"...","labels":[...],"values":[...],"source":"where the numbers come from"} then ```. Use line for change over time, pie for parts of a whole, bar to compare. For two or more series (such as sales and costs by month), give "series":[{"name":"...","values":[...]}] instead of "values". Use only numbers from the user, a document or a tool result; never invent them. If you have no source, leave "source" out.'
+  ? '\n\nWhen an answer has several numbers, dates or stages (from the person, a document or a web search), also show them visually: write a fenced block ```chart then JSON {"type":"...","title":"...","unit":"...","labels":[...],"values":[...],"source":"where the numbers come from"} then ```. Pick the type by the job: bar or column to compare; line or area for change over time; pie or donut for parts of a whole; stacked for parts over time; funnel for sales stages; waterfall for what moved a total (values are the changes); histogram for how raw numbers spread; scatter for two measures ("points":[[x,y]],"xLabel","yLabel"); radar to score options; heatmap for rows by columns; box to compare spreads ("series" of raw numbers); stats for a few headline figures ("changes":["up 4%"]); timeline ("events":[{"date","label"}]); gantt for a plan ("tasks":[{"name","start":"2026-01-05","end":"2026-01-20"}]). For several series give "series":[{"name":"...","values":[...]}] instead of "values". For a list of items with several facts each, use a Markdown table instead. Use only numbers you were given or found; never invent them. With no source, leave "source" out.'
   : '');

@@ -59,3 +59,53 @@ it('draws a real line for change over time, several series with a legend, and of
   const words = rtl.render(React.createElement(MarkdownText, null, '| Name | Role |\n| --- | --- |\n| Ada | Writer |\n| Grace | Admiral |'));
   expect(words.queryByTestId('table-chart-toggle')).toBeNull();
 });
+
+it('draws every form from its own data, and says what a malformed one needs', () => {
+  const rtl = requireRTL();
+  const React = require('react');
+  const { MarkdownText } = require('../../src/components/MarkdownText');
+  const { CHART_TYPES } = require('../../src/study/chartParse');
+  const two = { labels: ['Jan', 'Feb', 'Mar'], values: [3, 5, 4] };
+  const series = { labels: ['Q1', 'Q2', 'Q3'], series: [{ name: 'Sales', values: [3, 5, 4] }, { name: 'Costs', values: [2, 2, 3] }] };
+  const good: Record<string, object> = {
+    pie: two, donut: two, bar: two, column: two, stacked: series, line: two, area: two, radar: series, funnel: { labels: ['Leads', 'Calls', 'Won'], values: [40, 20, 5] },
+    waterfall: { labels: ['Sales', 'Rent', 'Pay'], values: [100, -30, -40] }, scatter: { points: [[1, 2], [3, 5], [4, 4]], xLabel: 'Hours', yLabel: 'Fees' },
+    histogram: { values: [1, 2, 2, 3, 5, 8, 9] }, box: { series: [{ name: 'North', values: [1, 4, 6, 9] }, { name: 'South', values: [2, 3, 5, 12] }] },
+    heatmap: series, stats: { labels: ['Clients', 'Overdue'], values: [12, 3], changes: ['up 2'] },
+    timeline: { events: [{ date: '2026-04-15', label: 'File return' }, { date: '2026-01-31', label: 'Send 1099s' }] },
+    gantt: { tasks: [{ name: 'Collect records', start: '2026-02-01', end: '2026-02-10' }, { name: 'Prepare', start: '2026-02-11', end: '2026-02-20' }] },
+  };
+  expect(Object.keys(good).sort()).toEqual([...CHART_TYPES].sort());
+  for (const type of CHART_TYPES) {
+    const r = rtl.render(React.createElement(MarkdownText, null, `\`\`\`chart\n${JSON.stringify({ type, title: type, source: 'the ledger', ...good[type] })}\n\`\`\``));
+    expect({ type, drawn: !!r.queryByTestId(`chart-${type}`) }).toEqual({ type, drawn: true });
+    r.unmount();
+  }
+  const bad = (json: object) => rtl.render(React.createElement(MarkdownText, null, `\`\`\`chart\n${JSON.stringify(json)}\n\`\`\``));
+  expect(bad({ type: 'stacked', ...two }).getByText(/at least two series/)).toBeTruthy();
+  expect(bad({ type: 'scatter', points: [[1, 2], [3, null]] }).getByText(/an x and a y/)).toBeTruthy();
+  expect(bad({ type: 'gantt', tasks: [{ name: 'a', start: '2026-02-10', end: '2026-02-01' }] }).getByText(/on or after it/)).toBeTruthy();
+  expect(bad({ type: 'spider', ...two }).getByText(/must be one of/)).toBeTruthy();
+});
+
+it('redraws the same numbers as another form, puts the largest first, lists the numbers and copies them', () => {
+  const rtl = requireRTL();
+  const React = require('react');
+  const { Clipboard } = require('react-native');
+  const copied: string[] = [];
+  Clipboard.setString = (text: string) => { copied.push(text); };
+  const { MarkdownText } = require('../../src/components/MarkdownText');
+  const block = '```chart\n{"type":"bar","title":"Fees","labels":["Ada","Grace","Edsger"],"values":[2,9,5],"source":"the ledger"}\n```';
+  const r = rtl.render(React.createElement(MarkdownText, null, block));
+  rtl.fireEvent.press(r.getByTestId('chart-view-donut'));
+  expect(r.getByTestId('chart-donut')).toBeTruthy();
+  expect(r.queryByTestId('chart-bar')).toBeNull();
+  rtl.fireEvent.press(r.getByTestId('chart-view-column'));
+  expect(r.getByTestId('chart-column')).toBeTruthy();
+  rtl.fireEvent.press(r.getByTestId('chart-sort'));
+  rtl.fireEvent.press(r.getByTestId('chart-numbers'));
+  expect(r.getByTestId('chart-table')).toBeTruthy();
+  rtl.fireEvent.press(r.getByTestId('chart-copy'));
+  expect(copied[0]).toBe('Label\tFees\nGrace\t9\nEdsger\t5\nAda\t2');
+  expect(r.getByText('Copied')).toBeTruthy();
+});
