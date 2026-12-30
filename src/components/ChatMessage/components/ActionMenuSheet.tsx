@@ -6,6 +6,7 @@ import { AppSheet } from '../../AppSheet';
 import { AnimatedPressable } from '../../AnimatedPressable';
 import type { FeedbackKind } from '../../../services/replyFeedback';
 import type { CheckedCitation } from '../../../study/citations';
+import { useNearbyNavigation } from '../../../connect/navigationContexts';
 import type { GenerationMeta } from '../../../types';
 import { ReplyDetailsView } from './ReplyDetailsSheet';
 
@@ -108,6 +109,7 @@ export function ActionMenuSheet({
   const { colors } = useTheme();
   const [view, setView] = useState<'menu' | 'details'>('menu');
   const [moreOpen, setMoreOpen] = useState(false);
+  const navigation = useNearbyNavigation();
 
   // Every opening starts at the compact menu, with More actions closed.
   useEffect(() => {
@@ -118,6 +120,7 @@ export function ActionMenuSheet({
   }, [visible]);
 
   const saveShare: MoreRow[] = [];
+  if (navigation && displayContent?.trim()) saveShare.push({ testID: 'action-use-elsewhere', icon: 'share-2', label: 'Use this elsewhere', onPress: () => { onClose(); navigation.navigate('Share', { text: displayContent }); } });
   if (canGenerateImage) saveShare.push({ testID: 'action-generate-image', icon: 'image', label: 'Generate Image', onPress: onGenerateImage });
   if (!isUser && extras?.onSlides) saveShare.push({ testID: 'action-slides', icon: 'monitor', label: 'Make slides from this', onPress: extras.onSlides });
   if (!isUser && extras?.onArtifact) saveShare.push({ testID: 'action-artifact', icon: 'file-text', label: 'Save as artifact', onPress: extras.onArtifact });

@@ -4,7 +4,8 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
 import { SPACING } from '../constants';
 import { wrapUp, type Session } from './engine';
-import { canDispatchDecision } from '../teams/fromRoundtable';
+import { canDispatchDecision, textToSendOn } from '../teams/fromRoundtable';
+import { SendOnButton } from '../share/SendOnButton';
 
 const styles = StyleSheet.create({ actions: { gap: SPACING.sm, marginTop: SPACING.md } });
 
@@ -29,6 +30,7 @@ export const RoundtableActions: React.FC<{
       {hasTurns && <Button title={listening ? 'Stop listening' : 'Listen'} variant="outline" onPress={onListen} testID="roundtable-listen" />}
       {hasTurns && session.status === 'done' && <Button title="Make an audio episode" variant="outline" onPress={onEpisode} testID="roundtable-episode" />}
       {hasTurns && <Button title="Share" variant="outline" onPress={onShare} testID="roundtable-share" />}
+      {hasTurns && <SendOnButton text={textToSendOn(session)} testID="roundtable-send-on" />}
       <Button title="Run again" variant="outline" onPress={onRerun} testID="roundtable-rerun" />
       <Button title="Archive" variant="outline" onPress={onArchive} testID="roundtable-archive" />
       <Button title="Delete roundtable" variant="outline" onPress={onDelete} testID="roundtable-delete" />

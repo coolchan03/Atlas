@@ -1,5 +1,5 @@
 /** Hands a finished round table's conclusion to a team with the same roles, who do the work, tracked like any team run. */
-import type { Session } from '../roundtable/engine';
+import { transcriptText, type Session } from '../roundtable/engine';
 import { useTeamStore } from './store';
 
 import { chairOfFormat, presetIdForFormat } from './rolePresets';
@@ -10,6 +10,12 @@ const conclusionOf = (session: Session): string | undefined =>
 
 export const canDispatchDecision = (session: Session): boolean =>
   session.status === 'done' && !!presetIdForFormat(session.formatId) && !!conclusionOf(session);
+
+/** What to send on from a round table: what it concluded first, so it survives a short text box, then everything said. */
+export function textToSendOn(session: Session): string {
+  const conclusion = conclusionOf(session);
+  return [conclusion ? `Conclusion on ${session.topic}:\n${conclusion}` : '', transcriptText(session)].filter(Boolean).join('\n\n');
+}
 
 export function decisionTask(session: Session): string {
   return [

@@ -54,6 +54,9 @@ export function ShareDestinations({text,file}:{text:string;file?:SharedFile}) {
       })}/>
       <Destination label="Write an email or message about it" icon="mail" id="share-email" disabled={busy} press={()=>chat('Help me write an email about this. Show me the draft; nothing is sent.','draft_message')}/>
       <Destination label="Make slides or a document from it" icon="monitor" id="share-slides" disabled={busy} press={()=>chat('Make a slide deck from this.','manage_document')}/>
+      <Destination label="Make reminders and calendar entries from it" icon="calendar" id="share-remind" disabled={busy} press={()=>chat('List the dates and tasks in this, then offer to set a reminder for each. Ask me before adding anything.','schedule_task')}/>
+      <Destination label="Study it with flashcards and questions" icon="book-open" id="share-study" disabled={busy} press={()=>chat('Make flashcards and practice questions from this.','study_helpers')}/>
+      <Destination label="Check the numbers in it" icon="bar-chart-2" id="share-analyse" disabled={busy} press={()=>chat('Analyse the figures in this and say what they show and what they do not.','analysis')}/>
       {projects.length>0&&<Destination label="Save to a project" icon="folder-plus" id="share-project" disabled={busy} press={()=>setPicking(!picking)}/>}
       {picking&&projects.map(p=><Destination key={p.id} label={p.name} icon="folder" id={`share-project-${p.id}`} disabled={busy} press={()=>saveTo(p)}/>)}
       <Destination label="Review a letter or notice" icon="file-text" id="share-explain-helper" disabled={busy} press={()=>helper('explain')}/>

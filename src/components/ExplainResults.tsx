@@ -12,6 +12,7 @@ import { saveMarkdown } from '../study/exportFiles';
 import { logIgnored } from '../utils/logIgnored';
 import { Button } from './Button';
 import { MarkdownText } from './MarkdownText';
+import { SendOnButton } from '../share/SendOnButton';
 
 /** A small model reads only so much; the headline and first tables matter most. */
 const MOST_CHARS = 6000;
@@ -76,6 +77,7 @@ export const ExplainResults: React.FC<Props> = ({ title, results }) => {
       {!!error && <Text style={[styles.note, { color: colors.error }]} testID="explain-error">{error}</Text>}
       {!!answer && <View testID="explain-answer"><MarkdownText>{answer}</MarkdownText></View>}
       {!!answer && !busy && <Button title="Save the report" size="small" variant="outline" onPress={save} testID="explain-save" />}
+      {!busy && <SendOnButton text={[title, answer, results()].filter(Boolean).join('\n\n')} testID="explain-send" />}
     </View>
   );
 };
