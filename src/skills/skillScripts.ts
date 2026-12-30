@@ -7,7 +7,8 @@
 import type { ParsedSkill } from './parseSkill';
 import { useWorkFolder, virtualFolder } from '../coding/workFolder';
 
-const RUNNABLE = /\.(py|ps1)$/i;
+// What the Windows app can run. Python, Node or Bash has to be on the computer for the kinds that need it.
+const RUNNABLE = /\.(py|ps1|js|mjs|cjs|ts|sh)$/i;
 const tail = (path: string): string => path.replace(/\\/g, '/').replace(/^(\.\/|\/)+/, '').toLowerCase();
 const safeName = (name: string): boolean => !!name && !/^[\\/]|^[a-z]:|(^|[\\/])\.\.([\\/]|$)/i.test(name);
 
@@ -85,5 +86,5 @@ export async function prepareSkillScripts(skill: ParsedSkill): Promise<string> {
     await host.write(`${root}/${at}`, new TextEncoder().encode(file.text));
     written.push(at);
   }
-  return `THIS SKILL'S FILES ARE IN ${folder}\\${relative.replace(/\//g, '\\')} (${written.join(', ')}). Run its scripts with run_shell, with that folder as "folder", using "python" (not "python3"). The person approves each command. If a script reports a missing Python package, say which and offer "python -m pip install <package>". Report only output a command really gave.`;
+  return `THIS SKILL'S FILES ARE IN ${folder}\\${relative.replace(/\//g, '\\')} (${written.join(', ')}). Run its scripts with run_shell, with that folder as "folder": "python" (not "python3") for .py, "node" for .js, .mjs, .cjs and .ts, "bash" for .sh. The person approves each command. If a script reports a missing Python package, say which and offer "python -m pip install <package>". Report only output a command really gave.`;
 }

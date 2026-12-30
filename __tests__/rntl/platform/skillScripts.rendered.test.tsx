@@ -25,6 +25,14 @@ it('is offered on every version, since its script runs in the app', () => {
   expect(analyzeSkillCapability(aging())).toMatchObject({ scriptHost: 'app', blocked: false, programs: [] });
 });
 
+it('offers Node and Bash scripts in the Windows app only, and names the program they need', () => {
+  const builder = findCatalogSkill('web-artifacts-builder')!;
+  expect([runsOnThisBuild(builder, 'windows'), runsOnThisBuild(builder, 'android'), runsOnThisBuild(builder, 'web')]).toEqual([true, false, false]);
+  const onWindows = analyzeSkillCapability(builder, { platform: 'windows', runsScripts: true });
+  expect(onWindows.scriptHost).toBe('computer');
+  expect(onWindows.programs).toContain('bash');
+});
+
 it('keeps a skill that needs the internet to the Windows app, with Python under any name', () => {
   const crawl = findCatalogSkill('socialcrawl')!;
   expect(runsOnThisBuild(crawl, 'android')).toBe(false);

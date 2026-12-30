@@ -189,6 +189,8 @@ const PYTHON_NAMES = new Set(['python', 'python3', 'py', 'pip', 'pip3']);
 const programPresent = (name: string, available: string[]): boolean =>
   available.includes(name) || (PYTHON_NAMES.has(name) && available.some((p) => PYTHON_NAMES.has(p)));
 
+const SCRIPT_RUNTIMES: ReadonlyArray<readonly [RegExp, string]> = [[/\.(?:js|mjs|cjs|ts)$/i, 'node'], [/\.sh$/i, 'bash']];
+
 /** Where the skill's scripts would run, and the programs that then have to be on the computer. */
 function scriptNeeds(skill: ParsedSkill, scripts: string[], computer: boolean): { scriptHost?: 'app' | 'computer'; programs: string[] } {
   if (runsInApp(skill, scripts)) {
@@ -197,8 +199,10 @@ function scriptNeeds(skill: ParsedSkill, scripts: string[], computer: boolean): 
   }
   const named = programsIn(skill);
   if (!computer || !shipsItsScripts(skill, scripts)) return { programs: named };
-  const needsPython = scripts.some((s) => s.endsWith('.py')) && !named.some((p) => PYTHON_NAMES.has(p));
-  return { scriptHost: 'computer', programs: needsPython ? [...named, 'python'] : named };
+  const programs = [...named];
+  if (scripts.some((s) => s.endsWith('.py')) && !named.some((p) => PYTHON_NAMES.has(p))) programs.push('python');
+  for (const [pattern, runtime] of SCRIPT_RUNTIMES) if (scripts.some((s) => pattern.test(s)) && !programs.includes(runtime)) programs.push(runtime);
+  return { scriptHost: 'computer', programs };
 }
 
 function programsIn(skill: ParsedSkill): string[] {
