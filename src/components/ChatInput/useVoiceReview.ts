@@ -14,7 +14,8 @@ export function useVoiceReview(conversationId: string | null | undefined, inCall
     callProps: (disabled: boolean | undefined, send: (text: string, attachment?: MediaAttachment) => void) => ({
       disabled: disabled || !!heard,
       heard: heard?.text,
-      onSendHeard: (text: string) => { send(text, heard?.attachment); setHeard(null); },
+      // Corrected words go without the recording, or a model that listens to audio could follow the recording instead.
+      onSendHeard: (text: string) => { send(text, text === heard?.text.trim() ? heard?.attachment : undefined); setHeard(null); },
       onDiscardHeard: () => setHeard(null),
     }),
   };

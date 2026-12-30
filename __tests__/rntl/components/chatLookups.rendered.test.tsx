@@ -1,6 +1,6 @@
 /** Looking things up in a chat, keeping something from it, your own slash commands, and Tab to finish one. */
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { ChatInput } from '../../../src/components/ChatInput';
 import { CHAT_COMMANDS, runChatCommand } from '../../../src/chats/chatCommands';
 import { calledSlashTool } from '../../../src/services/tools/slashCommands';
@@ -9,6 +9,8 @@ import { useChatStore } from '../../../src/stores/chatStore';
 import { useAboutMe } from '../../../src/stores/aboutMeStore';
 import { usePromptLibrary } from '../../../src/prompts/store';
 import { HeardReview } from '../../../src/atlasVoice/HeardReview';
+import { useVoiceReview } from '../../../src/components/ChatInput/useVoiceReview';
+import { useAtlasVoiceStore } from '../../../src/atlasVoice/store';
 
 function seed() {
   const chats = useChatStore.getState();
@@ -100,4 +102,18 @@ it('lets the words a call heard be fixed before they are sent', () => {
   expect(sendIt).toHaveBeenCalledWith('book the 4 pm slot');
   fireEvent.press(screen.getByTestId('voice-heard-discard'));
   expect(drop).toHaveBeenCalled();
+});
+
+it('sends the recording with the heard words only when they were not corrected', () => {
+  useAtlasVoiceStore.setState({ reviewFirst: true });
+  const sent = jest.fn();
+  const clip = { id: 'a', type: 'audio' as const, uri: 'file:///a.wav' };
+  const hook = renderHook(() => useVoiceReview('c', true));
+  act(() => hook.result.current.hold!('call Ana', clip));
+  expect(hook.result.current.callProps(false, sent).disabled).toBe(true);
+  act(() => hook.result.current.callProps(false, sent).onSendHeard('call Anna'));
+  act(() => hook.result.current.hold!('call Ana', clip));
+  act(() => hook.result.current.callProps(false, sent).onSendHeard('call Ana'));
+  expect(sent.mock.calls).toEqual([['call Anna', undefined], ['call Ana', clip]]);
+  useAtlasVoiceStore.setState({ reviewFirst: false });
 });
