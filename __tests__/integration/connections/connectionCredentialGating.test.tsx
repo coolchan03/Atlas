@@ -50,15 +50,14 @@ describe('Connections hub key links', () => {
 
     const view = rtl.render(React.createElement(ConnectionsAutomationHubScreen));
     expect(view.getByTestId('connection-key-links-github')).toBeTruthy();
-    expect(view.getByTestId('connection-key-links-telegram-bot')).toBeTruthy();
+    // The Telegram bridge runs only in the Windows app, so the phone does not list it.
+    expect(view.queryByTestId('connection-telegram-bot')).toBeNull();
     expect(view.getByTestId('connection-key-links-chat-channels')).toBeTruthy();
 
     rtl.fireEvent.press(view.getByTestId('connection-key-github-0'));
-    rtl.fireEvent.press(view.getByTestId('connection-key-telegram-bot-0'));
     rtl.fireEvent.press(view.getByTestId('connection-key-chat-channels-0'));
     expect(open).toHaveBeenNthCalledWith(1, 'https://github.com/settings/tokens');
-    expect(open).toHaveBeenNthCalledWith(2, 'https://t.me/BotFather');
-    expect(open).toHaveBeenNthCalledWith(3, 'https://discord.com/developers/applications');
+    expect(open).toHaveBeenNthCalledWith(2, 'https://discord.com/developers/applications');
   });
 });
 

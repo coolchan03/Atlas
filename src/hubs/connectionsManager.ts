@@ -4,6 +4,7 @@
  * an action. Search returns only the matching action definitions, so a small model does not receive every schema.
  */
 import { CONNECTION_ENTRIES, type ConnectionEntry } from './connectionCatalog';
+import { isScreenShown, type BuildTarget } from '../platform/featureSupport';
 import type { McpServer } from '../stores/mcpStore';
 import type { ExtensionHook } from '../extensions/hookStore';
 import { API_TEMPLATES } from '../integrations/apiConnectors';
@@ -55,6 +56,13 @@ export interface ConnectionManagerInput {
 const isWindows = (platform?: string) => platform === 'windows' || platform === 'win32';
 const WINDOWS_ONLY = new Set(['mcp-local-command', 'hooks', 'local-api', 'sandbox-backends']);
 
+/** Whether this version can use the connection at all. One it cannot is not listed. */
+export function entryRunsOn(entry: ConnectionEntry, platform?: string): boolean {
+  if (!platform) return true;
+  if (WINDOWS_ONLY.has(entry.id) && !isWindows(platform)) return false;
+  return isScreenShown(entry.screen, isWindows(platform) ? 'windows' : (platform as BuildTarget));
+}
+
 function mcpFor(servers: McpServer[], entryId: string): McpServer[] {
   if (entryId === 'mcp-local-command') return servers.filter((server) => !!server.command);
   if (entryId === 'mcp-oauth') return servers.filter((server) => !server.command && !!server.oauth);
@@ -63,9 +71,6 @@ function mcpFor(servers: McpServer[], entryId: string): McpServer[] {
 }
 
 function stateFor(entry: ConnectionEntry, input: Required<Pick<ConnectionManagerInput, 'entries' | 'mcpServers' | 'hooks'>> & ConnectionManagerInput): { status: ConnectionStatus; reason: string } {
-  if (WINDOWS_ONLY.has(entry.id) && !isWindows(input.platform) && entry.id !== 'mcp-local-command') {
-    return { status: 'needs-setup', reason: entry.id === 'hooks' ? 'Hooks run only in the Windows app.' : 'This option runs only in the Windows app.' };
-  }
   if (entry.screen === 'McpServers') {
     const servers = mcpFor(input.mcpServers, entry.id);
     if (servers.length > 0) {
@@ -140,7 +145,7 @@ function actionsFor(input: Required<Pick<ConnectionManagerInput, 'mcpServers' | 
 
 /** Builds the three sections and the searchable action list from the catalog and live stores. Pure. */
 export function buildConnectionsManager(input: ConnectionManagerInput = {}): ConnectionsManager {
-  const entries = input.entries ?? CONNECTION_ENTRIES;
+  const entries = (input.entries ?? CONNECTION_ENTRIES).filter((entry) => entryRunsOn(entry, input.platform));
   const full = { ...input, entries, mcpServers: input.mcpServers ?? [], hooks: input.hooks ?? [] };
   const sections: Record<ConnectionStatus, ConnectionManagerItem[]> = { installed: [], available: [], 'needs-setup': [] };
   const items: ConnectionManagerItem[] = entries.map((entry) => {

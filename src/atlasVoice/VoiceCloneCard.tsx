@@ -200,6 +200,8 @@ export function VoiceCloneCard() {
     try { await importVoiceFile(); } catch (e: any) { if (!/cancel/i.test(String(e?.message || e?.code))) fail(e); } finally { setBusyModel(false); }
   };
 
+  // Cloning is made on the phone. A version without it does not show the card at all.
+  if (!available) return null;
   return (
     <View testID="voice-clone-card" style={[styles.card, { backgroundColor: colors.surface }]}>
       <Text style={[styles.heading, { color: colors.text }]}>Clone a voice</Text>

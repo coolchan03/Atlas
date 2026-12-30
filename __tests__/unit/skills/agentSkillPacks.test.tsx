@@ -33,12 +33,12 @@ describe('agent skills from bundled packs', () => {
     fireEvent(screen.getByTestId('agent-skill-switch-break-even-calc'), 'valueChange', true);
     expect(onChange).toHaveBeenCalledWith(['break-even-calc']);
 
-    fireEvent.changeText(screen.getByTestId('agent-skill-search'), 'socialcrawl');
-    expect(screen.getByTestId('agent-skill-row-socialcrawl')).toBeTruthy();
-    expect(disabled(screen.getByTestId('agent-skill-switch-socialcrawl'))).toBe(true);
-    fireEvent(screen.getByTestId('agent-skill-switch-socialcrawl'), 'valueChange', true);
+    fireEvent.changeText(screen.getByTestId('agent-skill-search'), 'canva');
+    expect(screen.getByTestId('agent-skill-row-canva')).toBeTruthy();
+    expect(disabled(screen.getByTestId('agent-skill-switch-canva'))).toBe(true);
+    fireEvent(screen.getByTestId('agent-skill-switch-canva'), 'valueChange', true);
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('agent-skill-blocked-socialcrawl')).toBeTruthy();
+    expect(screen.getByTestId('agent-skill-blocked-canva')).toBeTruthy();
   });
 
   it('shows an assigned pack skill in the picker before the person types a search', () => {

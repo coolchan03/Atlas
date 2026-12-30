@@ -15,6 +15,7 @@ import { useRemoteServerStore } from '../stores/remoteServerStore';
 import { currentTarget } from '../platform/featureSupport';
 import { toolHostReady } from '../platform/toolAvailability';
 import { canCheckProgramsOnHost, verifiedProgramNames } from './programChecks';
+import { shipsItsScripts } from './skillScripts';
 
 /** Status of one MCP tool the skill needs: schema hash and required inputs reported by the live server. */
 export interface SkillMcpToolRuntime { schemaHash?: string; requiredParams?: readonly string[] }
@@ -29,6 +30,8 @@ export interface SkillRuntime {
   availablePrograms?: readonly string[];
   hasMcp?: boolean;
   platform?: string;
+  /** True in the Windows app, which can run the scripts a skill brings with it, after approval. */
+  runsScripts?: boolean;
   /** Live MCP connections and the tools/schema each server reports. */
   mcpConnections?: Record<string, SkillMcpConnectionRuntime>;
   /** OAuth and API-key state keyed by the name the skill requires. */
@@ -66,6 +69,8 @@ export interface SkillCapability {
   instructionOnly: boolean;
   programs: string[];
   scripts: string[];
+  /** True when this version can run those scripts, because all of them are included with the skill. */
+  scriptsRun: boolean;
   tools: string[];
   mcpServers: string[];
   missingPrograms: string[];
@@ -138,6 +143,7 @@ export function defaultSkillRuntime(): SkillRuntime {
     availablePrograms: verified,
     hasMcp: flag('hasMcp'),
     platform: typeof host?.platform === 'string' ? host.platform : 'current session',
+    runsScripts: target === 'windows',
     ...(host?.mcpConnections && typeof host.mcpConnections === 'object' ? { mcpConnections: host.mcpConnections as SkillRuntime['mcpConnections'] } : {}),
     secretStates: { ...liveSecretStates(), ...(hostSecrets ?? {}) },
     ...(host?.python && typeof host.python === 'object' ? { python: host.python as SkillRuntime['python'] } : {}),
@@ -175,6 +181,11 @@ function mcpServersIn(body: string): string[] {
   if (!names.size && MCP_PATTERN.test(body)) names.add('MCP server');
   return [...names];
 }
+
+const PYTHON_NAMES = new Set(['python', 'python3', 'py', 'pip', 'pip3']);
+/** Windows names Python "python" or "py", so any of them answers a skill that asks for "python3" or "pip". */
+const programPresent = (name: string, available: string[]): boolean =>
+  available.includes(name) || (PYTHON_NAMES.has(name) && available.some((p) => PYTHON_NAMES.has(p)));
 
 function programsIn(skill: ParsedSkill): string[] {
   const found = new Set<string>();
@@ -229,7 +240,7 @@ function missingLabels(input: {
 
 function adaptersFor(parts: {
   tools: string[]; missingTools: string[]; programs: string[]; missingPrograms: string[];
-  scripts: string[]; mcpServers: string[]; mcpReady: boolean; instructionOnly: boolean;
+  scripts: string[]; scriptsRun: boolean; mcpServers: string[]; mcpReady: boolean; instructionOnly: boolean;
 }): SkillRuntimeAdapter[] {
   const adapters: SkillRuntimeAdapter[] = [];
   const readyTools = parts.tools.filter((name) => !parts.missingTools.includes(name));
@@ -241,7 +252,8 @@ function adaptersFor(parts: {
   if (parts.mcpServers.length) {
     adapters.push({ kind: 'mcp-service', label: parts.mcpReady ? 'MCP service' : 'MCP service (not connected)', detail: parts.mcpReady ? `Uses the connected MCP server for ${parts.mcpServers.join(', ')}.` : `Needs an MCP server connection for ${parts.mcpServers.join(', ')}.` });
   }
-  if (parts.scripts.length) adapters.push({ kind: 'unsupported', label: 'Skill script (not run)', detail: `Atlantis does not install or run skill scripts: ${parts.scripts.join(', ')}.` });
+  if (parts.scripts.length && parts.scriptsRun) adapters.push({ kind: 'windows-sandbox', label: 'Its own scripts', detail: `Runs ${parts.scripts.join(', ')} in your work folder, asking before each command.` });
+  else if (parts.scripts.length) adapters.push({ kind: 'unsupported', label: 'Skill script (not run)', detail: `Atlantis does not install or run skill scripts: ${parts.scripts.join(', ')}.` });
   if (parts.instructionOnly || adapters.length === 0) {
     adapters.push({ kind: 'manual-workflow', label: 'Manual workflow', detail: 'Follows the written instructions directly. No tool or script is run.' });
   }
@@ -257,28 +269,32 @@ export function analyzeSkillCapability(skill: ParsedSkill, runtime: SkillRuntime
   const rt = { ...defaultSkillRuntime(), ...runtime };
   const availableTools = rt.availableTools ?? [];
   const availablePrograms = (rt.availablePrograms ?? []).map(baseName);
-  const programs = programsIn(skill);
   const scripts = scriptsIn(skill.body ?? '');
+  const scriptsRun = rt.runsScripts === true && shipsItsScripts(skill, scripts);
+  const needsPython = scriptsRun && scripts.some((s) => s.endsWith('.py'));
+  const named = programsIn(skill);
+  const programs = needsPython && !named.some((p) => PYTHON_NAMES.has(p)) ? [...named, 'python'] : named;
+  const blockedScripts = scriptsRun ? [] : scripts;
   const known = Array.from(new Set([...registryToolIds(), ...availableTools]));
   const tools = referencedTools(skill.body ?? '', known);
   const mcpServers = mcpServersIn(skill.body ?? '');
-  const missingPrograms = programs.filter((name) => !availablePrograms.includes(name));
+  const missingPrograms = programs.filter((name) => !programPresent(name, availablePrograms));
   const missingTools = tools.filter((name) => !availableTools.includes(name));
   const missingMcp = mcpServers.length > 0 && rt.hasMcp !== true;
   const problems: string[] = [];
   if (missingPrograms.length) problems.push(`This skill needs program ${missingPrograms.map((p) => `"${p}"`).join(', ')}, which this session cannot run.`);
-  if (scripts.length) problems.push(`This skill needs its own script (${scripts.join(', ')}), which Atlantis does not install or run.`);
+  if (blockedScripts.length) problems.push(`This skill needs its own script (${blockedScripts.join(', ')}), which Atlantis does not install or run.`);
   if (missingTools.length) problems.push(`This skill needs tool ${missingTools.map((t) => `"${t}"`).join(', ')}, which is not available in this chat.`);
   if (missingMcp) problems.push('This skill needs an MCP server connection, which is not set up in this chat.');
   const blocked = problems.length > 0;
   const instructionOnly = !blocked && tools.length === 0 && programs.length === 0 && scripts.length === 0 && mcpServers.length === 0;
   const kind: SkillCapabilityKind = blocked ? 'blocked' : instructionOnly ? 'instructions-only' : 'tool-assisted';
   const text = capabilityText({ missing: problems, tools, programs, instructionOnly, blocked });
-  const missing = missingLabels({ missingPrograms, scripts, missingTools, missingMcp, mcpServers });
-  const status = statusFor(scripts, blocked, instructionOnly);
-  const adapters = adaptersFor({ tools, missingTools, programs, missingPrograms, scripts, mcpServers, mcpReady: !missingMcp, instructionOnly });
+  const missing = missingLabels({ missingPrograms, scripts: blockedScripts, missingTools, missingMcp, mcpServers });
+  const status = statusFor(blockedScripts, blocked, instructionOnly);
+  const adapters = adaptersFor({ tools, missingTools, programs, missingPrograms, scripts, scriptsRun, mcpServers, mcpReady: !missingMcp, instructionOnly });
   return {
-    kind, instructionOnly, programs, scripts, tools, mcpServers,
+    kind, instructionOnly, programs, scripts, scriptsRun, tools, mcpServers,
     missingPrograms, missingTools, missingMcp, blocked,
     label: text.label, explanation: text.explanation,
     status, statusLabel: SKILL_STATUS_LABEL[status], adapters, missing, missingText: missing.join(', '),

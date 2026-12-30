@@ -146,13 +146,7 @@ export function AgentToolsSection({ tools, onChange }: ToolsProps) {
           </View>
         );
       })}
-      {view.available.length === 0 && <Text style={styles.hint}>No tool offered on this build matches your search.</Text>}
-      {view.unavailable.length > 0 && (
-        <View style={styles.group}>
-          <Text style={styles.groupTitle}>Not available on this build</Text>
-          {view.unavailable.slice(0, 12).map((tool) => <ToolRow key={tool.id} tool={tool} label={tool.reason} on={false} />)}
-        </View>
-      )}
+      {view.available.length === 0 && <Text style={styles.hint}>No tool matches your search.</Text>}
     </View>
   );
 }

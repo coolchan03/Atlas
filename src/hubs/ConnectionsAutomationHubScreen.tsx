@@ -20,7 +20,7 @@ import { SIZES } from '../design/tokens';
 import { McpServersScreen } from '../screens/McpServersScreen';
 import { HooksScreen } from '../settings/HooksScreen';
 import { connectionsByCategory } from './connectionCatalog';
-import { buildConnectionsManager, searchConnectionActions, type ConnectionStatus } from './connectionsManager';
+import { buildConnectionsManager, entryRunsOn, searchConnectionActions, type ConnectionStatus } from './connectionsManager';
 import { useMcpStore } from '../stores/mcpStore';
 import { useHookStore } from '../extensions/hookStore';
 import { currentTarget, isScreenShown } from '../platform/featureSupport';
@@ -163,7 +163,7 @@ const ConnectionOverview: React.FC = () => {
           ))}
         </View>
       )}
-      {!statusView && connectionsByCategory().map(({ category, entries }) => (
+      {!statusView && connectionsByCategory().map(({ category, entries }) => ({ category, entries: entries.filter((e) => entryRunsOn(e, platform)) })).filter((group) => group.entries.length).map(({ category, entries }) => (
         <View key={category.id} testID={`connection-category-${category.id}`} style={styles.group}>
           <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">{category.label}</Text>
           <Text style={[styles.note, { color: colors.textSecondary }]}>{category.description}</Text>

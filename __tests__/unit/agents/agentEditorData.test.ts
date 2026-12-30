@@ -1,4 +1,4 @@
-import { buildSkillPicker, buildToolPicker, toolScopeLabel, unavailableReason } from '../../../src/agents/agentEditorData';
+import { buildSkillPicker, buildToolPicker, toolScopeLabel } from '../../../src/agents/agentEditorData';
 import type { ToolDefinition } from '../../../src/services/tools/types';
 
 const tool = (id: string, over: Partial<ToolDefinition> = {}): ToolDefinition => ({
@@ -21,18 +21,11 @@ describe('agent editor pickers (AG09, AG10)', () => {
     expect(toolScopeLabel('calculator')).toBe('Reads only');
   });
 
-  it('builds a searchable picker and lists unavailable tools with the reason', () => {
+  it('builds a searchable picker that leaves out what this version does not have', () => {
     const view = buildToolPicker(tools, '', (t) => !t.windowsOnly && !t.needsWebView && !t.deviceCalendar);
     expect(view.total).toBe(5); // hidden legacy tool is never listed
     expect(view.available.flatMap((g) => g.tools.map((t) => t.id)).sort()).toEqual(['manage_document', 'web_search']);
-    expect(view.unavailable.map((t) => [t.id, t.reason])).toEqual(expect.arrayContaining([
-      ['run_shell', 'Windows app only'],
-      ['browse_open', 'Needs the in-app browser (not offered on the web build)'],
-      ['calendar_events', 'Phone calendar only (not offered on the web or Windows build)'],
-    ]));
-    const search = buildToolPicker(tools, 'shell', () => false);
-    expect(search.unavailable.map((t) => t.id)).toEqual(['run_shell']);
-    expect(unavailableReason(tools[0], true)).toBeNull();
+    expect(buildToolPicker(tools, 'shell', (t) => !t.windowsOnly).available).toEqual([]);
   });
 
   it('shows skills with prerequisites, version and honest test state, assigned first', () => {

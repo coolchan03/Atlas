@@ -134,6 +134,8 @@ export function skillInstructions(skill: Skill, message: string, contextTokens: 
   const capability = analyzeSkillCapability(skill);
   const capNote = capability.blocked
     ? blockedSkillNote(capability)
+    : capability.scriptsRun
+      ? `[CAPABILITY: this skill runs its own scripts on this computer. Call activate_skill with skill "${skill.name}" first: it puts the files in the work folder and says where. Then run them with run_shell, which asks the person before each command.]\n`
     : capability.instructionOnly
       ? '[CAPABILITY: instructions only - plain text, no scripts or extra tools needed.]\n'
       : `[CAPABILITY: instructions plus app tools (${capability.tools.join(', ') || capability.programs.join(', ')}). Use them only as the skill directs.]\n`;

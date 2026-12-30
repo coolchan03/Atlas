@@ -23,8 +23,9 @@ async function openPacks() {
 
 it('browses the packs, adds a ready pack skill, switches it off and lists it with its pack source', async () => {
   const { screen, fireEvent, useSkills } = await openPacks();
-  expect(screen.getByText(/589 skills in 14 packs/)).toBeTruthy();
-  expect(screen.getByText(/589 are available to browse/)).toBeTruthy();
+  // Only what this version can run is counted: skills that need scripts or programs are not listed on a phone.
+  expect(screen.getByText(/\d+ skills in 14 packs work on this version/)).toBeTruthy();
+  expect(screen.queryByText(/589 skills/)).toBeNull();
   expect(screen.getByTestId('skill-pack-filter-all')).toBeTruthy();
 
   fireEvent.press(screen.getByTestId('skill-pack-filter-openaccountant'));
@@ -50,13 +51,13 @@ it('browses the packs, adds a ready pack skill, switches it off and lists it wit
 
 it('keeps a blocked pack skill off until its requirement is ready', async () => {
   const { screen, fireEvent, useSkills } = await openPacks();
-  fireEvent.changeText(screen.getByTestId('skill-pack-search'), 'socialcrawl');
-  expect(screen.getByTestId('pack-skill-row-socialcrawl')).toBeTruthy();
-  expect(screen.getByTestId('pack-skill-status-socialcrawl').props.children).not.toBe('Ready');
-  expect(screen.getByTestId('pack-skill-missing-socialcrawl')).toBeTruthy();
-  fireEvent.press(screen.getByTestId('pack-skill-add-socialcrawl'));
-  expect(useSkills.getState().skills.find((s: { name: string }) => s.name === 'socialcrawl')).toMatchObject({ enabled: false });
-  const toggle = screen.getByTestId('pack-skill-switch-socialcrawl');
+  fireEvent.changeText(screen.getByTestId('skill-pack-search'), 'canva');
+  expect(screen.getByTestId('pack-skill-row-canva')).toBeTruthy();
+  expect(screen.getByTestId('pack-skill-status-canva').props.children).not.toBe('Ready');
+  expect(screen.getByTestId('pack-skill-missing-canva')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('pack-skill-add-canva'));
+  expect(useSkills.getState().skills.find((s: { name: string }) => s.name === 'canva')).toMatchObject({ enabled: false });
+  const toggle = screen.getByTestId('pack-skill-switch-canva');
   expect(toggle.props.disabled === true || toggle.props.accessibilityState?.disabled === true).toBe(true);
 });
 

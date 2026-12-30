@@ -77,8 +77,14 @@ export async function probeProgramWithHost(program: string): Promise<{ available
   if (!bridge || typeof bridge.ext !== 'function') {
     throw new Error('Program checks run only in the Windows app.');
   }
-  const raw = await bridge.ext('program:check', { name: program });
-  const result = (raw && typeof raw === 'object' ? raw : {}) as { supported?: unknown; available?: unknown; detail?: unknown };
+  // Windows usually installs Python as "python" or "py", so a skill's "python3" or "pip" is looked for under those too.
+  const names = /^(python3?|pip3?)$/i.test(program) ? [program, 'python', 'py'] : [program];
+  let result: { supported?: unknown; available?: unknown; detail?: unknown } = {};
+  for (const name of new Set(names)) {
+    const raw = await bridge.ext('program:check', { name });
+    result = (raw && typeof raw === 'object' ? raw : {}) as typeof result;
+    if (result.available === true || result.supported === false) break;
+  }
   if (result.supported === false) {
     throw new Error(typeof result.detail === 'string' && result.detail ? result.detail : 'Program checks run only in the Windows app.');
   }

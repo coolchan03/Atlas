@@ -19,6 +19,7 @@ import { pickSkill, pickSkills, skillFromUrl } from './importSkill';
 import { skillJobId, skillSteps } from './skillSteps';
 import { useNavigation } from '@react-navigation/native';
 import { SKILL_LIBRARY } from './library';
+import { runsOnThisBuild, skillsForThisBuild } from './skillsHere';
 import { OWN_CATEGORY, SKILL_CATEGORIES, categoryOf, type SkillCategory } from './skillCategories';
 import { isBundledPackSkill, packInfoForSkill } from './catalog';
 import { BundledPacksSection, InstalledPackCard, packSourceLine, type SkillRowProps } from './SkillsPacksSection';
@@ -322,7 +323,7 @@ function SkillRow({ skill, installed, colors, onAdd, onRemove, idPrefix = 'skill
 /** A group of skills with what it is for, and how many are on. Opens to show the skills. */
 function CategoryCard({ category, skills, colors, onAdd, onRemove }: { category: SkillCategory; skills: InstalledSkill[]; colors: Colors; onAdd: (s: ParsedSkill) => void; onRemove: (name: string) => void }) {
   const [open, setOpen] = useState(false);
-  const offered = SKILL_LIBRARY.filter((l) => category.names.includes(l.name) && !skills.some((s) => s.name === l.name));
+  const offered = skillsForThisBuild(SKILL_LIBRARY).filter((l) => category.names.includes(l.name) && !skills.some((s) => s.name === l.name));
   const on = skills.filter((s) => s.enabled).length;
   return (
     <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
@@ -413,7 +414,9 @@ function AddOwnCard({ colors, adding, pasted, url, onToggle, onPaste, onUrl, onP
  */
 export const SkillsScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { skills, retention, add, addMany, remove } = useSkills();
+  const { skills: stored, retention, add, addMany, remove } = useSkills();
+  // A built-in skill this version cannot run is left out here. The person's own skills are always listed.
+  const skills = stored.filter((s) => !(isBundledPackSkill(s) || SKILL_LIBRARY.some((l) => l.name === s.name)) || runsOnThisBuild(s));
   const [pending, setPending] = useState<ParsedSkill | null>(null);
   const [pendingPack, setPendingPack] = useState<ParsedSkill[] | null>(null);
   const [error, setError] = useState<string | null>(null);

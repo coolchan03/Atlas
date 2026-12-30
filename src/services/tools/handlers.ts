@@ -145,10 +145,12 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
     if (!skill) throw new Error(`The skill "${name}" is not enabled for this chat.`);
     const page = Number(call.arguments?.page);
     if (Number.isFinite(page) && page > 0) return require('../../skills/selectSkills').skillPage(skill, page);
-    return require('../../skills/selectSkills').skillInstructions(
+    const instructions: string = require('../../skills/selectSkills').skillInstructions(
       skill, String(call.arguments?.request ?? ''),
       require('../../stores/appStore').useAppStore.getState().settings.contextLength || 4096,
     );
+    const scripts = require('../../skills/skillCapabilities').analyzeSkillCapability(skill).scriptsRun;
+    return scripts ? `${await require('../../skills/skillScripts').prepareSkillScripts(skill)}\n\n${instructions}` : instructions;
   }
   if (call.name === 'game_sheet') return (await import('../../game/gameSheetTool')).runGameSheetTool(call.arguments ?? {});
   if (call.name === 'build_mini_app') return (await import('../../miniapp/miniApp')).runMiniAppTool(call.arguments ?? {});
