@@ -9,7 +9,7 @@ import type { CatalogManifest } from './types';
 
 // Kept as a runtime require: the bundled JSON holds ~80,000 landmarks, and a static JSON import makes
 // TypeScript infer a huge literal type from it. Validation treats the value as unknown anyway.
-const rawCatalog: unknown = require('./bundledCatalog.json');
+const rawCatalog: unknown = require('./bundledCatalogData.json');
 
 /** Catalog id of the five-track CC0 sample bundled with the app. */
 export const BUNDLED_CATALOG_ID = 'atlas-cc0-catalog-v1';
