@@ -14,6 +14,8 @@ import type { ThemeColors } from '../theme';
 import { TYPOGRAPHY, SPACING, FONTS , FONT_SIZE } from '../constants';
 import { tableRows, tableToMarkdown } from './markdownTable';
 import { copyTableToClipboard } from '../utils/richClipboard';
+import { tableToCsv } from '../utils/tableFormat';
+import { safeFileName, saveText } from '../study/exportFiles';
 import { useTablePrefs } from './tablePrefs';
 
 /**
@@ -126,7 +128,7 @@ const selectableRules = {
 };
 
 /** Small copy actions under a table or code block. */
-type CopyAction = { label: string; text?: () => string; run?: () => Promise<unknown> };
+type CopyAction = { label: string; said?: string; text?: () => string; run?: () => Promise<unknown> };
 
 /** One copy button. `more` adds an arrow that opens the other formats, so they do not each take a button. */
 function CopyActions({ actions, testID, extra, more }: {
@@ -146,7 +148,7 @@ function CopyActions({ actions, testID, extra, more }: {
   const button = (a: CopyAction) => (
     <TouchableOpacity key={a.label} accessibilityRole="button" accessibilityLabel={a.label} testID={`${testID}-${a.label.toLowerCase().replace(/\s+/g, '-')}`}
       onPress={() => press(a)}>
-      <Text style={[copyStyles.label, { color: done === a.label ? colors.primary : colors.textMuted }]}>{done === a.label ? 'Copied' : a.label}</Text>
+      <Text style={[copyStyles.label, { color: done === a.label ? colors.primary : colors.textMuted }]}>{done === a.label ? a.said ?? 'Copied' : a.label}</Text>
     </TouchableOpacity>
   );
   return (
@@ -159,6 +161,8 @@ function CopyActions({ actions, testID, extra, more }: {
           </TouchableOpacity>
         )}
         {extra}
+        {/* A choice from the other formats closes them, so it is confirmed here. */}
+        {!open && more?.filter((a) => a.label === done).map((a) => <Text key={a.label} style={[copyStyles.label, { color: colors.primary }]} testID={`${testID}-said`}>{a.said ?? 'Copied'}</Text>)}
       </View>
       {open && !!more && <View style={copyStyles.row}>{more.map(button)}</View>}
     </View>
@@ -211,6 +215,8 @@ function TableBlock({ node, styles, children }: { node: any; styles: any; childr
       ]} more={[
         { label: 'Copy as CSV', run: () => copyTableToClipboard(tableRows(node), 'csv') },
         { label: 'Copy as Markdown', text: () => tableToMarkdown(tableRows(node)) },
+        // A spreadsheet opens this file as it is.
+        { label: 'Save as CSV', said: 'Saved', run: async () => { if (!await saveText(safeFileName('table', 'csv'), tableToCsv(tableRows(node)))) throw new Error('not saved'); } },
       ]} />
       {chart && showChart && <PhoneWidgetFrame title={chart.title || 'Chart'} inlineHeight={280} testID="chart-frame" askText={chartForAsk(chart)}><ChartCard spec={chart} /></PhoneWidgetFrame>}
     </View>
