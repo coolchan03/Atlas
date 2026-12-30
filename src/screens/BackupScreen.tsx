@@ -12,6 +12,7 @@ import { ExchangeFileSection } from '../components/settings/ExchangeFileSection'
 import {ScopedBackupSection} from '../components/settings/ScopedBackupSection';
 import { AutomaticBackupSection } from '../components/settings/AutomaticBackupSection';
 import { HistoryImportSection } from '../components/settings/HistoryImportSection';
+import { ToolImportSection } from '../components/settings/ToolImportSection';
 import { ChatFileImportSection } from '../components/settings/ChatFileImportSection';
 import { CompactLongChatsSection } from '../components/settings/CompactLongChatsSection';
 import { useTheme, useThemedStyles } from '../theme';
@@ -190,7 +191,8 @@ export const BackupScreen: React.FC = () => {
             <View style={styles.paneHalf}>
               <AutomaticBackupSection/>
               <ScopedBackupSection/>
-              <HistoryImportSection/>
+              <HistoryImportSection />
+              <ToolImportSection />
               <ChatFileImportSection/>
             </View>
             <View style={styles.paneHalf}>
@@ -205,6 +207,7 @@ export const BackupScreen: React.FC = () => {
             <AutomaticBackupSection/>
             <ScopedBackupSection/>
             <HistoryImportSection/>
+            <ToolImportSection />
             <ChatFileImportSection/>
             <CompactLongChatsSection/>
             <NearbySyncSettings />
