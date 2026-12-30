@@ -124,14 +124,14 @@ describe('license inventory (F25)', () => {
     }
   });
 
-  it('audits the real repository: 15 packs, all with a verified license, and no pack is executed by the loader', () => {
+  it('audits the real repository: 16 packs, all with a verified license, and no pack is executed by the loader', () => {
     const report = collectLicenseInventory();
-    expect(report.skillPacks.packCount).toBe(15);
+    expect(report.skillPacks.packCount).toBe(16);
     expect(report.skillPacks.missingManifestEntries).toEqual([]);
     expect(report.skillPacks.missingPackFiles).toEqual([]);
     expect(report.skillPacks.missingLicenseFiles).toEqual([]);
     expect(report.skillPacks.noLicensePacks).toEqual([]);
-    expect(report.skillPacks.packs.filter((pack: { licenseFileExists: boolean }) => pack.licenseFileExists).length).toBe(15);
+    expect(report.skillPacks.packs.filter((pack: { licenseFileExists: boolean }) => pack.licenseFileExists).length).toBe(16);
     expect(report.findings.join('\n')).not.toContain('has no upstream license');
     expect(report.skillPacks.embeddedScriptFiles.length).toBeGreaterThan(0);
     expect(report.skillPacks.execution.loaderExecutionTokens).toEqual([]);
@@ -144,7 +144,7 @@ describe('license inventory (F25)', () => {
     const json = spawnSync(process.execPath, [scriptPath, '--json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
     expect(json.status).toBe(0);
     const parsed = JSON.parse(json.stdout);
-    expect(parsed.skillPacks.packCount).toBe(15);
+    expect(parsed.skillPacks.packCount).toBe(16);
     expect(parsed.skillPacks.noLicensePacks).toEqual([]);
 
     const strict = spawnSync(process.execPath, [scriptPath, '--strict'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
