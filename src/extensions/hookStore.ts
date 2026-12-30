@@ -19,6 +19,15 @@ export const HOOK_EVENT_INFO: Array<{ id: HookEvent; label: string; hint: string
   { id: 'session_end', label: 'A chat closes', hint: 'Runs when an ordinary chat is deleted. Private chats do not run it.' },
 ];
 
+/** Ready-made hooks. Each one fills the form, so the person reads the command before adding it. PowerShell, Windows only. */
+export const HOOK_TEMPLATES: ReadonlyArray<{ id: string; name: string; event: HookEvent; command: string }> = [
+  { id: 'log-tools', name: 'Keep a log of every tool call', event: 'post_tool_call', command: 'Add-Content -Path "$HOME\\atlantis-tools.log" -Value "$(Get-Date -Format s) $env:ATLAS_HOOK_PAYLOAD"' },
+  { id: 'work-hours', name: 'Run tools only from 7 am to 10 pm', event: 'pre_tool_call', command: 'if ((Get-Date).Hour -lt 7 -or (Get-Date).Hour -ge 22) { Write-Output "Outside working hours."; exit 1 }' },
+  { id: 'disk-space', name: 'Stop tools when the disk is nearly full', event: 'pre_tool_call', command: 'if ((Get-PSDrive C).Free -lt 2GB) { Write-Output "Less than 2 GB free."; exit 1 }' },
+  { id: 'battery', name: 'Stop tools when the battery is low', event: 'pre_tool_call', command: '$b = Get-CimInstance Win32_Battery; if ($b -and $b.EstimatedChargeRemaining -lt 15) { Write-Output "Battery below 15 percent."; exit 1 }' },
+  { id: 'log-chats', name: 'Note when each chat starts', event: 'session_start', command: 'Add-Content -Path "$HOME\\atlantis-sessions.log" -Value "$(Get-Date -Format s) chat started"' },
+];
+
 export const DEFAULT_HOOK_TIMEOUT_MS = 15000;
 export const MIN_HOOK_TIMEOUT_MS = 500;
 export const MAX_HOOK_TIMEOUT_MS = 60000;

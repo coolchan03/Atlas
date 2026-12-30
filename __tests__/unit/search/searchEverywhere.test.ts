@@ -35,7 +35,9 @@ describe('home search covers the whole app', () => {
     const notPages = new Set(['Main', 'Onboarding', 'Search', 'Chat', 'Compose', 'Share', 'HowTo', 'AccountingImport', 'BriefingPaper', 'CodePreview',
       'CpaExam', 'DocumentPreview', 'KnowledgeBase', 'Lesson', 'Listening', 'Practice', 'ProjectChats', 'ProjectDocument', 'RecordingDetail',
       'Study', 'TeamDetail', 'TopicBoard', 'TopicSquare', 'VacationGame', 'LessonCards', 'ProjectDetail', 'ProjectEdit', 'AgentEdit', 'ModelTest',
-      'QualityChecklist', 'VoiceLab']);
+      'QualityChecklist', 'VoiceLab',
+      // Opens the combined Statistics and Hypothesis Lab, which is listed under HypothesisLab.
+      'Statistics']);
     const all = new Set(listDestinations().map((d) => d.route));
     const missing = names.filter((n) => !notPages.has(n) && !all.has(n))
       .filter((n) => require('../../../src/platform/featureSupport').isScreenShown(n));

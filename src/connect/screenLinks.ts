@@ -23,7 +23,7 @@ export const AREAS: Array<[string[], Area]> = [
     ['Help me study this', 'study_helpers study_math manage_document web_search'],
     'Learning:Learn a lesson, Study:Flashcards and quizzes, TeachBack:Teach it back, WordBook:Word book'),
   area('Knowledge KnowledgeBase AskNotes AskDocument OfflineLibrary OfflineFeed BriefingPaper DailyBrief Search Pins Browser SurvivalManual FieldGuides DrugReference',
-    ['Help me research this', 'web_search read_url search_knowledge_base library_search'],
+    ['Help me research this', 'web_search read_url public_data search_knowledge_base library_search'],
     'Search:Search everything, AskNotes:Ask your notes, Statistics:Test it with data, Roundtable:Debate it'),
   area('Statistics AnalysisTools Database FieldCalc Formula Currency CodeSandbox CodePreview CodingRules GitHub',
     ['Help me analyse this', 'analysis test_hypothesis calculator run_code manage_document'],

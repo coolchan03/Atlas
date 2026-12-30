@@ -48,6 +48,65 @@ function server(input: CatalogInput): McpCatalogEntry {
 const SECONDS = 'Usually a few seconds.';
 const ACCOUNT_LIMITS = 'Limits are set by your account plan.';
 
+/** Servers that refuse calls from a web page. The phone app and the Windows app reach them; the web version does not list them. */
+const APPS_ONLY = ['android', 'windows'] as const;
+const NO_ACCOUNT_TERMS: Record<string, string> = {
+  'exa': 'https://exa.ai/terms-of-service',
+  'huggingface': 'https://huggingface.co/terms-of-service',
+  'grep-github': 'https://vercel.com/legal/terms',
+  'gitmcp': 'https://gitmcp.io',
+  'coingecko': 'https://www.coingecko.com/en/api_terms',
+  'aws-knowledge': 'https://aws.amazon.com/terms/',
+  'openai-docs': 'https://openai.com/policies/',
+  'claude-code-docs': 'https://www.anthropic.com/legal',
+  'mcp-docs': 'https://modelcontextprotocol.io',
+  'svelte': 'https://svelte.dev',
+  'astro': 'https://astro.build',
+  'nuxt': 'https://nuxt.com',
+  'twilio-docs': 'https://www.twilio.com/legal/tos',
+  'openzeppelin': 'https://www.openzeppelin.com/tos',
+  'kiwi': 'https://www.kiwi.com/en/pages/content/legal/',
+  'ferryhopper': 'https://www.ferryhopper.com/en/terms-of-use',
+};
+
+const noLogin = (id: string, [name, url, description]: [string, string, string], platforms: IntegrationDescriptor['platforms'] = APPS_ONLY) => server({
+  id, name, url, description, platforms, auth: 'none', latency: SECONDS, quota: 'Free public use; the provider sets the limits.', terms: NO_ACCOUNT_TERMS[id],
+});
+
+const NO_ACCOUNT_GROUPS: readonly McpCatalogGroup[] = [
+  {
+    id: 'search', label: 'Search and reference, no account',
+    entries: [
+      noLogin('exa', ['Exa web search', 'https://mcp.exa.ai/mcp', 'Search the web and read pages.']),
+      noLogin('huggingface', ['Hugging Face', 'https://huggingface.co/mcp', 'Find models, datasets and papers.'], ALL_PLATFORMS),
+      noLogin('grep-github', ['Grep code search', 'https://mcp.grep.app', 'Search real code in public repositories.']),
+      noLogin('gitmcp', ['GitMCP', 'https://gitmcp.io/docs', 'Read the documentation of any public repository.']),
+      noLogin('coingecko', ['CoinGecko', 'https://mcp.api.coingecko.com/mcp', 'Cryptocurrency prices and market data.']),
+    ],
+  },
+  {
+    id: 'docs', label: 'Official documentation, no account',
+    entries: [
+      noLogin('aws-knowledge', ['AWS Knowledge', 'https://knowledge-mcp.global.api.aws', 'Amazon Web Services documentation.']),
+      noLogin('openai-docs', ['OpenAI docs', 'https://developers.openai.com/mcp', 'OpenAI developer documentation.']),
+      noLogin('claude-code-docs', ['Claude Code docs', 'https://code.claude.com/docs/mcp', 'Claude Code documentation.']),
+      noLogin('mcp-docs', ['Model Context Protocol docs', 'https://modelcontextprotocol.io/mcp', 'How MCP servers and clients work.']),
+      noLogin('svelte', ['Svelte', 'https://mcp.svelte.dev/mcp', 'Svelte documentation and code checks.'], ALL_PLATFORMS),
+      noLogin('astro', ['Astro docs', 'https://mcp.docs.astro.build/mcp', 'Astro website framework documentation.']),
+      noLogin('nuxt', ['Nuxt', 'https://nuxt.com/mcp', 'Nuxt documentation and modules.'], ALL_PLATFORMS),
+      noLogin('twilio-docs', ['Twilio docs', 'https://mcp.twilio.com/docs', 'Twilio messaging and calling documentation.']),
+      noLogin('openzeppelin', ['OpenZeppelin contracts', 'https://mcp.openzeppelin.com/contracts/solidity/mcp', 'Write smart contracts from reviewed parts.']),
+    ],
+  },
+  {
+    id: 'travel', label: 'Travel, no account',
+    entries: [
+      noLogin('kiwi', ['Kiwi flights', 'https://mcp.kiwi.com', 'Search flights.']),
+      noLogin('ferryhopper', ['Ferryhopper', 'https://mcp.ferryhopper.com/mcp', 'Ferry ports, routes and times.'], ALL_PLATFORMS),
+    ],
+  },
+];
+
 export const MCP_CATALOG_GROUPS: readonly McpCatalogGroup[] = [
   {
     id: 'code',
@@ -75,7 +134,7 @@ export const MCP_CATALOG_GROUPS: readonly McpCatalogGroup[] = [
         dataSensitivity: 'Sends project, issue and merge request data you ask for.',
       }),
       server({
-        id: 'sentry', name: 'Sentry', url: 'https://mcp.sentry.dev/mcp',
+        platforms: APPS_ONLY, id: 'sentry', name: 'Sentry', url: 'https://mcp.sentry.dev/mcp',
         description: 'Errors, performance and projects.', auth: 'sign-in', authNote: 'Sign in in your browser.',
         terms: 'https://sentry.io/terms/', quota: ACCOUNT_LIMITS, latency: SECONDS,
         dataSensitivity: 'Sends error, performance and project data you ask for.',
@@ -98,7 +157,7 @@ export const MCP_CATALOG_GROUPS: readonly McpCatalogGroup[] = [
         terms: 'https://learn.microsoft.com/en-us/legal/termsofuse', dataSensitivity: 'Sends documentation questions you approve.',
       }),
       server({
-        id: 'cloudflare-docs', name: 'Cloudflare Docs', url: 'https://docs.mcp.cloudflare.com/mcp',
+        platforms: APPS_ONLY, id: 'cloudflare-docs', name: 'Cloudflare Docs', url: 'https://docs.mcp.cloudflare.com/mcp',
         description: 'Cloudflare developer documentation.', auth: 'none', authNote: 'No account needed.',
         terms: 'https://www.cloudflare.com/website-terms/', dataSensitivity: 'Sends documentation questions you approve.',
       }),
@@ -121,7 +180,7 @@ export const MCP_CATALOG_GROUPS: readonly McpCatalogGroup[] = [
         dataSensitivity: 'Sends issue, project and team data you ask for.',
       }),
       server({
-        id: 'asana', name: 'Asana', url: 'https://mcp.asana.com/v2/mcp',
+        platforms: APPS_ONLY, id: 'asana', name: 'Asana', url: 'https://mcp.asana.com/v2/mcp',
         description: 'Tasks and projects.', auth: 'sign-in', authNote: 'Sign in in your browser.',
         terms: 'https://asana.com/terms', quota: ACCOUNT_LIMITS, latency: SECONDS,
         dataSensitivity: 'Sends task, project and workspace data you ask for.',
@@ -133,7 +192,7 @@ export const MCP_CATALOG_GROUPS: readonly McpCatalogGroup[] = [
         dataSensitivity: 'Sends Jira issue and Confluence page data you ask for.',
       }),
       server({
-        id: 'slack', name: 'Slack', url: 'https://mcp.slack.com/mcp',
+        platforms: APPS_ONLY, id: 'slack', name: 'Slack', url: 'https://mcp.slack.com/mcp',
         description: 'Messages, channels and search.', auth: 'sign-in', authNote: 'Sign in. Your workspace may need to allow the app.',
         terms: 'https://slack.com/terms-of-service', quota: 'Limits depend on your Slack workspace plan.', latency: SECONDS,
         dataSensitivity: 'Sends message, channel and search data you ask for.',
@@ -145,7 +204,7 @@ export const MCP_CATALOG_GROUPS: readonly McpCatalogGroup[] = [
     label: 'Money, design and hosting',
     entries: [
       server({
-        id: 'stripe', name: 'Stripe', url: 'https://mcp.stripe.com',
+        platforms: APPS_ONLY, id: 'stripe', name: 'Stripe', url: 'https://mcp.stripe.com',
         description: 'Customers, payments, invoices and other Stripe API data.', auth: 'sign-in',
         authNote: 'Sign in, or paste a Stripe key. This can change live data.',
         authLabels: ['OAuth', 'Paid key'], credential: 'oauth', terms: 'https://stripe.com/legal',
@@ -159,19 +218,20 @@ export const MCP_CATALOG_GROUPS: readonly McpCatalogGroup[] = [
         dataSensitivity: 'Sends design file and frame data you ask for.',
       }),
       server({
-        id: 'supabase', name: 'Supabase', url: 'https://mcp.supabase.com/mcp',
+        platforms: APPS_ONLY, id: 'supabase', name: 'Supabase', url: 'https://mcp.supabase.com/mcp',
         description: 'Projects, tables and SQL.', auth: 'sign-in', authNote: 'Sign in in your browser.',
         terms: 'https://supabase.com/terms', quota: ACCOUNT_LIMITS, latency: SECONDS,
         dataSensitivity: 'Sends project, table and SQL query data you ask for.',
       }),
       server({
-        id: 'vercel', name: 'Vercel', url: 'https://mcp.vercel.com',
+        platforms: APPS_ONLY, id: 'vercel', name: 'Vercel', url: 'https://mcp.vercel.com',
         description: 'Projects, deployments and logs.', auth: 'sign-in', authNote: 'Sign in in your browser.',
         terms: 'https://vercel.com/legal/terms', quota: ACCOUNT_LIMITS, latency: SECONDS,
         dataSensitivity: 'Sends project, deployment and log data you ask for.',
       }),
     ],
   },
+  ...NO_ACCOUNT_GROUPS,
 ];
 
 /** Every server in the list, in screen order. */
@@ -194,7 +254,7 @@ export function catalogEntryForUrl(url?: string): McpCatalogEntry | undefined {
   return MCP_CATALOG.find((entry) => sameServerUrl(entry.url, url));
 }
 
-/** Platforms a server supports. Web servers work on every build. */
+/** Every platform; each entry narrows this when a browser cannot call the server. */
 export const MCP_CATALOG_PLATFORMS = ALL_PLATFORMS;
 
 /** Re-exported label type for screens that show directory labels. */

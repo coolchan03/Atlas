@@ -3,6 +3,7 @@ import { logIgnored } from '../../utils/logIgnored';
 import { randomNumber, rollDice } from './randomTool';
 import { Platform } from 'react-native';
 import { runStudyTool } from '../../study/studyTools';
+import { runPublicData } from './publicData';
 import { noteStage } from '../../atlasTools/stageTimes';
 import DeviceInfo from 'react-native-device-info';
 import { ToolCall, ToolResult, ToolOutput, ToolAttachment } from './types';
@@ -204,6 +205,8 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
       return randomNumber(call.arguments as Record<string, unknown>);
     case 'roll_dice':
       return rollDice(call.arguments as Record<string, unknown>);
+    case 'public_data':
+      return runPublicData(call.arguments as Record<string, unknown>);
     case 'find_image':
     case 'study_helpers':
     case 'study_math':

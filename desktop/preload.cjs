@@ -62,6 +62,7 @@ contextBridge.exposeInMainWorld('atlasHost', {
   kind: 'electron',
   platform: process.platform,
   versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
+  httpRequest: (url, init) => inv('http:request', url, init),
   fsRaw: {
     read: (p) => inv('fs:read', p), readRange: (p, pos, len) => inv('fs:readRange', p, pos, len), write: (p, d) => inv('fs:write', p, d),
     append: (p, d) => inv('fs:append', p, d), stat: (p) => inv('fs:stat', p), exists: (p) => inv('fs:exists', p), mkdir: (p) => inv('fs:mkdir', p),

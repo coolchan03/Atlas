@@ -6,7 +6,7 @@ import { formatById } from '../roundtable/formats';
 import type { TeamMember, TeamPreset } from './types';
 
 export const TEAM_TOOLKIT = [
-  'web_search', 'read_url', 'search_knowledge_base', 'library_search', 'calculator', 'analysis', 'test_hypothesis', 'get_current_datetime',
+  'web_search', 'read_url', 'public_data', 'search_knowledge_base', 'library_search', 'calculator', 'analysis', 'test_hypothesis', 'get_current_datetime',
   'list_files', 'manage_document', 'draft_message', 'calendar_events',
 ];
 

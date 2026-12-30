@@ -68,7 +68,7 @@ const GROUPS: Array<[string[], ToolDependencyManifest]> = [
   [['start_role', 'role_status', 'answer_role', 'needs_person', 'stop_role', 'delegate_task', 'work_in_steps',
     'ask_specialist', 'coding_task', 'debug_code', 'goal', 'write_book', 'start_long_run'],
     entry('model', { requiresModel: true, storage: ['workspace'] })],
-  [['web_search', 'read_url', 'find_image', 'standards_check', 'source_updates', 'case_status', 'add_source',
+  [['web_search', 'read_url', 'public_data', 'find_image', 'standards_check', 'source_updates', 'case_status', 'add_source',
     'drug_label', 'youtube_transcript', 'watch_youtube_channel', 'watch_company', 'vercel_status',
     'find_leads', 'save_link', 'morning_digest', 'deep_research', 'test_hypothesis'], entry('network', { requiresNetwork: true })],
   [['reverse_engineer'], entry('in-app', { storage: ['workspace'], note: 'Reads local HAR files, tokens, JSON and file headers on every device without network access.' })],

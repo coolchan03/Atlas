@@ -24,7 +24,7 @@ const URL_CREDENTIALS = /:\/\/[^/\s:@]+:[^/\s@]+@/;
 const EXFIL_COMMAND = /(?:\bcurl\b|\bwget\b|invoke-webrequest|\binvoke-restmethod\b|\biwr\b|\birm\b|\bnc\b|\bnetcat\b|\bsftp\b|\bscp\b|\bftp\b|\bsend-mailmessage\b)[^\n]*(?:\$env:|%[a-z_]+%|get-content|\bcat\b|\btype\b|base64|\.env\b|\.ssh\b|id_rsa|credential|secret|token|password|api[_-]?key)/i;
 const CLIPBOARD_EXFIL_COMMAND = /\bset-clipboard\b[^\n]*(?:\$env:|get-content|\.env\b|\.ssh\b|id_rsa|credential|secret|token|password|api[_-]?key)/i;
 
-const URL_TOOLS = new Set(['read_url', 'browse_open', 'web_search', 'x_search', 'agent_reach', 'find_image', 'save_link']);
+const URL_TOOLS = new Set(['read_url', 'browse_open', 'web_search', 'x_search', 'agent_reach', 'find_image', 'public_data', 'save_link']);
 const CLIPBOARD_TOOLS = new Set(['clipboard_copy', 'share_text']);
 const SHELL_TOOLS = new Set(['run_shell', 'run_code', 'coding_task', 'debug_code', 'check_page', 'ssh_exec']);
 const SEND_PATTERN = /^(?:email$|github_(?:create|comment|merge|post|close|reopen|review|push|delete|write|upload|publish|open_pr|run_workflow|pull)|ssh_transfer$|browse_type$)/;
@@ -57,7 +57,7 @@ function unsafeUrl(call: ToolCall): boolean {
   const args = call.arguments ?? {};
   const urls = [args.url, args.href, args.link, args.uri].filter((v) => typeof v === 'string' && v.trim().length > 0) as string[];
   if (urls.some(urlCarriesSecret)) return true;
-  if (call.name === 'web_search' || call.name === 'x_search' || call.name === 'agent_reach' || call.name === 'find_image') {
+  if (call.name === 'web_search' || call.name === 'x_search' || call.name === 'agent_reach' || call.name === 'find_image' || call.name === 'public_data') {
     const query = typeof args.query === 'string' ? args.query : '';
     return containsSecretValue(query);
   }

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, Notification, powerSaveBlocker, nativeTheme, Tray, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, Notification, powerSaveBlocker, nativeTheme, Tray, nativeImage, globalShortcut, net } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -36,6 +36,7 @@ const { allowDroppedFile } = require('./lib/droppedFile.cjs');
 const quickAskLib = require('./lib/quickAsk.cjs');
 const { registerGracefulShutdown } = require('./lib/gracefulShutdown.cjs');
 const { protectIpc } = require('./lib/ipcGuard.cjs');
+const { createHttpBridge } = require('./lib/httpBridge.cjs');
 const trustedFoldersLib = require('./lib/trustedFolders.cjs');
 
 // Flash-drive mode moves every folder Atlantis writes to beside the app. It has to run before anything reads them.
@@ -293,6 +294,8 @@ function registerIpc() {
       try { return await ops[name](...a); } catch (e) { return { __err: { message: String(e && e.message || e), code: e && e.code } }; }
     });
   }
+  const httpRequest = createHttpBridge({ fetch: (url, init) => net.fetch(url, init) });
+  ipcMain.handle('http:request', (_e, url, init) => httpRequest(url, init));
   ipcMain.handle('sandbox:register', (_e, html) => {
     try { return proto.sandboxPages.register(html); }
     catch (e) { return { __err: { message: String(e && e.message || e) } }; }
