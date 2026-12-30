@@ -13,4 +13,4 @@ export const useReadingPrefs = create<ReadingPrefs>()(persist((set) => ({
   replyChips: true,
   wrapCode: false,
   set: (patch) => set(patch),
-}), { name: 'atlas-reading-prefs', version: 1, storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ replyChips: s.replyChips, wrapCode: s.wrapCode }) }));
+}), { name: 'atlas-chat-reading', version: 1, storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ replyChips: s.replyChips, wrapCode: s.wrapCode }) }));

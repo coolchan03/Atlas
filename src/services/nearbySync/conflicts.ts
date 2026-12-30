@@ -202,6 +202,7 @@ export const STORE_NAMES: Record<string, string> = {
   'atlas-pins': 'Pinned answers',
   'atlas-practice': 'My practice',
   'atlas-letters': 'Kept letters',
+  'atlas-chat-reading': 'Chat reading settings',
   'atlas-pressure-log': 'Pressure log',
   'atlas-recordings': 'Recordings',
   'atlas-resume-files': 'Resume files',
