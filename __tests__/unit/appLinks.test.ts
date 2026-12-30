@@ -10,6 +10,7 @@ describe('launcher shortcut links', () => {
     expect(appLinkTarget('atlas://app/brief')).toBe('brief');
     expect(appLinkTarget('atlas://app/schedule')).toBe('schedule');
     expect(appLinkTarget('atlas://app/feed')).toBe('feed');
+    expect(appLinkTarget('atlas://app/music')).toBe('music');
     expect(appLinkTarget('atlas://app/delete-everything')).toBeNull();
     expect(appLinkTarget('atlas://sync?id=abc&key=xyz')).toBeNull();
     expect(appLinkTarget('https://example.com/chat')).toBeNull();

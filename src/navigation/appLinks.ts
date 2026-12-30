@@ -5,7 +5,7 @@ import { navigateGuarded, openScreenGuarded } from './navigateGuarded';
 
 /** Where an atlas://app/<where> link goes (the launcher shortcuts and the canvas widget use these). */
 export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'news' | 'schedule' | 'feed' | 'widgets' | 'canvas' | 'assist' | 'lookup' | 'ask' | 'run'
-  | 'skills' | 'models' | 'backup' | 'backup-servers' | 'connections' | 'settings' | 'tools' | 'workflows' | 'statistics' | 'hypothesis' | 'roundtable' | 'visual-novel' | 'learn';
+  | 'skills' | 'models' | 'backup' | 'backup-servers' | 'connections' | 'settings' | 'tools' | 'workflows' | 'statistics' | 'hypothesis' | 'roundtable' | 'visual-novel' | 'learn' | 'music';
 /**
  * 'assist' comes from AssistActivity when Atlas is the phone's assistant; it opens a new chat like 'chat'.
  * 'lookup' (atlas://app/lookup?text=...) opens Look up, with the shared screen text ready to search or copy.
@@ -14,7 +14,7 @@ export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'news' | 'sch
  * can open an atlas:// link.
  */
 const TARGETS: AppLinkTarget[] = ['chat', 'call', 'record', 'brief', 'news', 'schedule', 'feed', 'widgets', 'canvas', 'assist', 'lookup', 'ask', 'run',
-  'skills', 'models', 'backup', 'backup-servers', 'connections', 'settings', 'tools', 'workflows', 'statistics', 'hypothesis', 'roundtable', 'visual-novel', 'learn'];
+  'skills', 'models', 'backup', 'backup-servers', 'connections', 'settings', 'tools', 'workflows', 'statistics', 'hypothesis', 'roundtable', 'visual-novel', 'learn', 'music'];
 
 export interface AppLink { target: AppLinkTarget; text?: string }
 
@@ -100,7 +100,7 @@ const SCREENS: Partial<Record<AppLinkTarget, string>> = {
   record: 'Recorder', brief: 'DailyBrief', schedule: 'Schedule', feed: 'OfflineFeed', widgets: 'WidgetStudio', canvas: 'CanvasWidget',
   skills: 'Skills', models: 'ModelHub', backup: 'Backup', connections: 'ConnectionsAutomation', tools: 'Tools',
   workflows: 'Workflows', statistics: 'Statistics', hypothesis: 'HypothesisLab', roundtable: 'Roundtable',
-  'visual-novel': 'VisualNovel', learn: 'LearningMemory',
+  'visual-novel': 'VisualNovel', learn: 'LearningMemory', music: 'MusicStudio',
 };
 
 function targetDestination(target: AppLinkTarget): { screen: string; params?: Record<string, unknown> } | null {

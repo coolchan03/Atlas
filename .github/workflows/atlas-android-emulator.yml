@@ -9,6 +9,11 @@ on:
         description: 'Run ID (databaseId) of a completed x86_64 test build whose Atlas-apk-x86_64 artifact is kept'
         required: true
         type: string
+      open_links:
+        description: 'Screens to open after launch, as atlas://app/<name> names separated by spaces; each must not crash the app'
+        required: false
+        type: string
+        default: 'music hypothesis statistics roundtable'
 
 permissions:
   contents: read
@@ -52,7 +57,9 @@ jobs:
           ls -la "$ANDROID_AVD_HOME"
           test -f "$ANDROID_AVD_HOME/atlas-smoke.ini"
       - name: Boot emulator, install APK, launch app, capture screen and logcat
-        timeout-minutes: 20
+        timeout-minutes: 25
+        env:
+          OPEN_LINKS: ${{ inputs.open_links }}
         run: |-
           set -euo pipefail
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
@@ -99,11 +106,32 @@ jobs:
           timeout 60 "$ADB" logcat -d -t 800 > logcat.txt
           ! grep -E "FATAL EXCEPTION|AndroidRuntime: Process: ai.offgridmobile.atlas" logcat.txt
           echo "Android emulator smoke passed: main activity stayed up and screenshot captured."
+          FAILED=""
+          for name in $OPEN_LINKS; do
+            case "$name" in *[!a-z-]*) echo "Skipping odd link name"; continue;; esac
+            "$ADB" logcat -c || true
+            timeout 90 "$ADB" shell am start -W -a android.intent.action.VIEW -d "atlas://app/$name" ai.offgridmobile.atlas | tee -a launch.log || true
+            sleep 20
+            timeout 60 "$ADB" exec-out screencap -p > "screen-$name.png" || true
+            timeout 60 "$ADB" logcat -d > "logcat-$name.txt" || true
+            if grep -qE "FATAL EXCEPTION|Fatal signal|AndroidRuntime: Process: ai.offgridmobile.atlas" "logcat-$name.txt" || [ -z "$(timeout 30 "$ADB" shell pidof ai.offgridmobile.atlas | tr -d '\r')" ]; then
+              echo "::error::Opening $name crashed the app"
+              grep -E -A25 "FATAL EXCEPTION|Fatal signal" "logcat-$name.txt" | head -80 || true
+              FAILED="$FAILED $name"
+              timeout 90 "$ADB" shell am start -W -n "$ACTIVITY" > /dev/null || true
+              sleep 10
+            else
+              echo "Opened $name without a crash."
+            fi
+          done
+          test -z "$FAILED"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: android-emulator-smoke
           path: |-
+            screen-*.png
+            logcat-*.txt
             emulator-screen.png
             logcat.txt
             install.log
