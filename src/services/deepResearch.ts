@@ -8,6 +8,7 @@ import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower'
 import { buildOfflineProjectResearch } from './offlineProjectResearch';
 import { MAX_RESEARCH_SEARCHES, DEFAULT_RESEARCH_SEARCHES, DEEP_RESEARCH_TOOL_SPECS } from './deepResearchToolSpec';
 import { buildEvidenceAppendix } from './researchEvidence/citations';
+import { CHART_HINT } from '../study/chart';
 export { MAX_RESEARCH_SEARCHES, DEFAULT_RESEARCH_SEARCHES, DEEP_RESEARCH_TOOL_SPECS };
 
 /** Adds the checkable source list and citation audit to a finished Deep Research answer. Pure. */
@@ -285,11 +286,12 @@ export async function buildDeepResearchBrief(question: string, opts: ResearchOpt
     let context = prefix + comparisonLine;
     for (const source of sources) {
       const heading = `\n[${source.id}] ${source.title}\nURL: ${source.url}\nEvidence: ${source.evidenceType ?? 'search snippet'}\nPublished: ${source.publishedAt ?? 'not stated'}\nExcerpt: `;
-      const remaining = budget - context.length - heading.length - 280;
+      const remaining = budget - context.length - heading.length - 280 - CHART_HINT.length;
       if (remaining < 90) break;
       context += `${heading + source.excerpt.slice(0, Math.min(remaining, 1150))}\n`;
     }
     context += '\nVerify every [n] against the source list before writing. Write a structured report supported only by the evidence above.';
+    context += `\n${CHART_HINT}`;
     opts.onStatus?.('Synthesizing report…');
     return { context, sources, depth, log, comparison };
   } finally {
