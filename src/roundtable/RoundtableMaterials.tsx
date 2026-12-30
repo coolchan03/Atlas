@@ -11,7 +11,8 @@ import { Button } from '../components/Button';
 import { pickTextFiles, type PickedText } from '../documents/pickTextFile';
 import { loadProjectDocs, type ProjectDoc } from '../artifacts/projectFiles';
 import { ragService } from '../services/rag';
-import { appendMaterialToNotes, materialTopic } from './materials';
+import { appendMaterialToNotes, materialTopic, MATERIAL_NOTES_LIMIT, MAX_MATERIAL_CHARS } from './materials';
+import { notesLimitFor } from './engine';
 
 const COPY: Record<string, { label: string; hint: string }> = {
   class: {
@@ -51,10 +52,13 @@ export const RoundtableMaterials: React.FC<Props> = ({ formatId, notes, onChange
       setError('That file has no readable words. Try another file, or paste the text in Notes.');
       return;
     }
-    onChangeNotes(usable.reduce((all, f) => appendMaterialToNotes(all, f.name, f.text), notes));
+    const next = usable.reduce((all, f) => appendMaterialToNotes(all, f.name, f.text), notes);
+    onChangeNotes(next);
     if (!topic.trim()) onChangeTopic(materialTopic(usable[0].name) || 'Class material');
     setError('');
-    setStatus(`Added material: ${usable.map((f) => f.name).join(', ')}.`);
+    const limit = Math.max(notesLimitFor(formatId), MATERIAL_NOTES_LIMIT);
+    const cut = next.length > limit || usable.some((f) => f.text.length > MAX_MATERIAL_CHARS);
+    setStatus(`Added material: ${usable.map((f) => f.name).join(', ')}.${cut ? ' This is more than the speakers can read at once, so each file is cut to its first part.' : ''}`);
   };
   const importFile = async () => {
     setError(''); setStatus('');
