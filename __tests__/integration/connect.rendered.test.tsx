@@ -58,3 +58,22 @@ it('starts a chat from a tool in the Tools list with that tool on', () => {
   fireEvent.press(view.getByTestId('tool-chat-calculator'));
   expect(navigate).toHaveBeenCalledWith('Chat', expect.objectContaining({ scopedTools: ['calculator'] }));
 });
+
+it('offers only screens this version has', () => {
+  (globalThis as { atlasHost?: unknown }).atlasHost = {};
+  try {
+    const view = render(
+      <NavigationContext.Provider value={{ navigate: jest.fn(), goBack: jest.fn() } as any}>
+        <NavigationRouteContext.Provider value={{ key: 'k', name: 'Compass' } as any}>
+          <ScreenHeader title="Compass" />
+        </NavigationRouteContext.Provider>
+      </NavigationContext.Provider>,
+    );
+    fireEvent.press(view.getByTestId('screen-connect'));
+    expect(view.getByTestId('connect-Trip')).toBeTruthy();
+    expect(view.queryByTestId('connect-StormWatch')).toBeNull();
+    expect(view.queryByTestId('connect-Emergency')).toBeNull();
+  } finally {
+    delete (globalThis as { atlasHost?: unknown }).atlasHost;
+  }
+});

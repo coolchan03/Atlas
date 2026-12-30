@@ -118,7 +118,7 @@ const createStyles = (colors: ThemeColors) => ({
   card: { borderWidth: 1, borderRadius: 10, padding: SPACING.sm, gap: SPACING.xs },
   note: { ...TYPOGRAPHY.meta, marginTop: 2 },
   chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs, borderWidth: 1, borderRadius: 10, padding: SPACING.xs },
-  chip: { minHeight: 48, minWidth: 48, justifyContent: 'center' as const, borderWidth: 1, borderRadius: 24, paddingHorizontal: SPACING.md },
+  chip: { minHeight: 48, minWidth: 48, justifyContent: 'center' as const, alignItems: 'center' as const, borderWidth: 1, borderRadius: 24, paddingHorizontal: SPACING.md },
   chipSelected: { backgroundColor: colors.surfaceLight },
   chipText: { ...TYPOGRAPHY.bodySmall },
   link: { minHeight: 48, justifyContent: 'center' as const, alignSelf: 'flex-start' as const, paddingRight: SPACING.md },

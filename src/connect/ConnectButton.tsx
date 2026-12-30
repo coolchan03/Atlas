@@ -4,6 +4,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { AppSheet } from '../components/AppSheet';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { isScreenShown } from '../platform/featureSupport';
 import { useTheme } from '../theme';
 import { areaFor, type Area } from './screenLinks';
 import { startChatWith } from './startChat';
@@ -30,7 +31,7 @@ const Sheet: React.FC<{ area: Area; route: string; title: string; navigation: Na
         <Row icon="message-circle" label="Ask the assistant" testID="connect-chat" onPress={go(() => startChatWith(navigation, { starter: ask, tools: area.tools }))} />
         <Row icon="users" label="Ask a team" testID="connect-team" onPress={go(() => navigation.navigate('Teams', { shared: ask }))} />
         {route !== 'Roundtable' && <Row icon="mic" label="Talk it over at a round table" testID="connect-roundtable" onPress={go(() => navigation.navigate('Roundtable', { topic: title }))} />}
-        {area.related.filter(([name]) => name !== route).map(([name, label]) => (
+        {area.related.filter(([name]) => name !== route && isScreenShown(name)).map(([name, label]) => (
           <Row key={`${name}-${label}`} icon="arrow-right" label={label} testID={`connect-${name}`} onPress={go(() => navigation.navigate(name))} />
         ))}
       </View>

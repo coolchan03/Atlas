@@ -59,6 +59,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   label: { ...TYPOGRAPHY.body },
   input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, ...TYPOGRAPHY.body },
-  weeks: { minWidth: 56 },
+  weeks: { width: 72 },
   note: { ...TYPOGRAPHY.bodySmall },
 });

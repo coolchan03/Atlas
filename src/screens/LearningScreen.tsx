@@ -210,7 +210,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <LearningPathSection />
 
       <Text style={styles.subject} testID="subject-name">{expertName(agentId)}</Text>
-      <Text style={styles.note}>{agentId === NO_AGENT ? 'General is for anything that is not one field.' : `${expertName(agentId)}: `}Describe something to get good at. The AI researches it, writes reports, a judge checks them, and what it learns is kept as lessons for this subject.</Text>
+      <Text style={styles.note}>{agentId === NO_AGENT ? 'General is for anything that is not one field. ' : `${expertName(agentId)}: `}Describe something to get good at. The AI researches it, writes reports, a judge checks them, and what it learns is kept as lessons for this subject.</Text>
       <WebStatusCard useWeb={cfg.useWeb} reports={st?.reportLog} />
       {locked ? (
         <View style={styles.lockCard} testID="setup-locked">

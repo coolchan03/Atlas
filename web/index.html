@@ -23,7 +23,7 @@
       @font-face { font-family: 'AtlasBold'; src: url('fonts/AtlasBold.otf') format('opentype'); font-display: swap; }
       @font-face { font-family: 'AtlasHand'; src: url('fonts/AtlasHand.ttf') format('truetype'); font-display: swap; }
       html, body, #root { height: 100%; margin: 0; background: #0F131A; }
-      textarea, input { outline: none; }
+      textarea, input { outline: none; min-width: 0; } /* without this a text box will not shrink, and squeezes the button beside it */
       body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
       #root { display: flex; flex-direction: column; }
       #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #7D8290; font: 13px 'Segoe UI', system-ui, sans-serif; }

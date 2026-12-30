@@ -104,6 +104,7 @@
 
   ## Other fixes
 
+  - Buttons beside text boxes are no longer cut off on web and Windows.
   - One chat no longer shows as several paused jobs, and there is one running line.
   - Long file writing is not stopped early. Mobile data no longer reads as offline.
   - Undo in business records no longer removes later items, and bulk actions skip hidden ones.
