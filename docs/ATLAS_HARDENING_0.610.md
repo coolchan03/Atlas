@@ -97,3 +97,14 @@ A browser sweep opened all 166 screens at 390 and 1440 pixels wide. Screens that
 
 A second pass pressed 1,457 controls across the 166 screens in the web build. It found one crash: opening a Survival Manual topic on web, because the picture size helper was missing. Fixed. It does not cover typing, long presses, file pickers or anything that needs a loaded model.
 
+
+## Added after the first round
+
+| Change | Test |
+|---|---|
+| Business team chat, fill-in templates, template upload, letters, in-app business calendar | `__tests__/rntl/platform/businessTeam.rendered.test.tsx` |
+| Fix: "Lost" and "Proposal" lead stages were treated as open or uncontacted in reviews and follow-ups | full suite |
+| Fix: a plain term list with words like "key" or "answer" was read as a quiz | `__tests__/unit/importSets.test.ts` |
+| Agent mode is no longer offered by the web app | full suite |
+
+Not checked on a real phone or Windows PC.

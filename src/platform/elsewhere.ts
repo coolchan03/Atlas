@@ -1,4 +1,5 @@
 /** What this version of Atlantis leaves out, and which versions have it. Read from the capability matrix, so it cannot drift. */
+import { agentModeOffered } from './agentScope';
 import { BUILD_TARGETS, capabilityStatus, type BuildTarget, type OperationId } from './capabilities';
 
 export const TARGET_NAMES: Record<BuildTarget, string> = { android: 'Android', web: 'Web', windows: 'Windows' };
@@ -27,13 +28,17 @@ const FEATURES: Partial<Record<OperationId, string>> = {
   'offline-emergency': 'Offline emergency hub',
 };
 
-export interface ElsewhereFeature { operation: OperationId; name: string; on: string[] }
+export interface ElsewhereFeature { operation: OperationId | 'agent-mode'; name: string; on: string[] }
 
 export function featuresElsewhere(target: BuildTarget): ElsewhereFeature[] {
-  return (Object.entries(FEATURES) as Array<[OperationId, string]>)
+  const agentMode: ElsewhereFeature[] = agentModeOffered(target) ? [] : [{
+    operation: 'agent-mode', name: 'Agent mode (the assistant working through a task on its own)',
+    on: BUILD_TARGETS.filter((t) => agentModeOffered(t)).map((t) => TARGET_NAMES[t]),
+  }];
+  return [...agentMode, ...(Object.entries(FEATURES) as Array<[OperationId, string]>)
     .filter(([operation]) => capabilityStatus(operation, target) === 'unavailable')
     .map(([operation, name]) => ({
       operation, name,
       on: BUILD_TARGETS.filter((t) => capabilityStatus(operation, t) !== 'unavailable').map((t) => TARGET_NAMES[t]),
-    }));
+    }))];
 }

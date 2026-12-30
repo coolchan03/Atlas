@@ -11,9 +11,8 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { saveToPhone } from '../study/exportFiles';
 import { askShaped } from '../study/engine';
 import { useBusinessDrafts } from '../practice/draftStore';
-import { DEFAULT_LAYOUT, PAGE, PAPERS, clampLayout, letterSvg, paperById, type Layout } from './letterSvg';
+import { DEFAULT_LAYOUT, INKS, PAGE, PAPERS, clampLayout, letterSvg, paperById, type Layout } from './letterSvg';
 
-const INKS = ['#111111', '#2F4A2C', '#14425C', '#7A1F3D', '#FFFFFF'];
 const EMPTY = { text: '', paper: PAPERS[0].id, layout: DEFAULT_LAYOUT, picture: undefined as string | undefined };
 const SYSTEM = 'You write short, warm letters and notes. Use only the facts given; invent no names, dates or events. Write only the letter, with a greeting and a sign off, under 120 words.';
 

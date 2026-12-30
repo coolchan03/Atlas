@@ -1,4 +1,5 @@
 import { SPACING, TYPOGRAPHY } from '../../constants';
+import { agentModeOffered } from '../../platform/agentScope';
 import React from 'react';
 import {
   View,
@@ -325,7 +326,7 @@ export const ChatHeader: React.FC<{
     </View>
     {activeConversation?.isPrivate && <IncognitoBanner colors={colors} isRemote={isRemote || modelRuntimeState === 'remote'} />}
     {coderChat && !activeConversation?.isPrivate && <CodingModeBanner colors={colors} />}
-    {activeConversation?.agentMode && <AgentModeBanner colors={colors} onPress={() => setShowSettingsPanel(true)} />}
+    {activeConversation?.agentMode && agentModeOffered() && <AgentModeBanner colors={colors} onPress={() => setShowSettingsPanel(true)} />}
   </View>
   );
 };

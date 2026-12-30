@@ -1,4 +1,5 @@
 import React from 'react';
+import { agentModeOffered } from '../../platform/agentScope';
 import {
   ModelSelectorModal, GenerationSettingsModal,
   ProjectSelectorSheet, DebugSheet,
@@ -97,7 +98,7 @@ export const ChatModalSection: React.FC<ChatModalSectionProps> = ({
       researchBusy={researchBusy}
       researchStatus={researchStatus}
       agentMode={!!activeConversation?.agentMode}
-      onAgentModeChange={(on) => { if (activeConversationId) useChatStore.getState().setConversationAgentMode(activeConversationId, on); }}
+      onAgentModeChange={agentModeOffered() ? (on) => { if (activeConversationId) useChatStore.getState().setConversationAgentMode(activeConversationId, on); } : undefined}
       onOpenProject={() => setShowProjectSelector(true)}
       onOpenModels={onOpenModels}
       activeConversationId={activeConversationId}

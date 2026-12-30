@@ -1,4 +1,5 @@
 import { navigationRef } from '../utils/navigationRef';
+import { agentModeOffered } from '../platform/agentScope';
 import { startCodingChat } from '../chats/startCodingChat';
 import { startAgentChat } from '../chats/startAgentChat';
 import { useCommandPaletteOpen, useLayoutsSheetOpen, useShortcutsListOpen } from './commandPaletteOpen';
@@ -61,6 +62,7 @@ const PALETTE_SCREENS: Partial<Record<string, string>> = {
 };
 
 export function paletteEntryReady(id: string, _revision = 0): boolean {
+  if (id === 'newAgentChat' && !agentModeOffered()) return false;
   const screen = PALETTE_SCREENS[id];
   return !screen || navigationReadiness(screen).allowed;
 }

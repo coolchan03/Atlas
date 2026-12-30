@@ -18,6 +18,13 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 
 ---
 
+<p align="center">
+<img src="docs/screenshots/home.png" alt="The home screen in the web app" width="49%" />
+<img src="docs/screenshots/team.png" alt="The business team, fourteen roles to chat with" width="49%" />
+<img src="docs/screenshots/templates.png" alt="Fill-in templates for books, social media, sales and planning" width="49%" />
+<img src="docs/screenshots/letter.png" alt="A letter written on stationery" width="24%" />
+</p>
+
 ## What it is good at
 
 | | |
@@ -38,6 +45,7 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 - **Run and start a business:** goals, expenses with category totals, competitors, ideas, risks, starter templates, a ten-step start-up plan, break-even, margin, runway, sales tax and loan calculators, payment reminder drafts, a weekly summary and a calendar file of due dates.
 - **Business team chat:** CEO, CFO, Marketing, HR, Chief of Staff, COO, Controller, Client Success, Project Manager, Research Analyst, Product Lead, Quality Reviewer, Proposal Lead and Executive Assistant, each with its own chat and ready tasks.
 - **Fill-in templates:** books, social calendars, proposals, statements of work, client messages, plans, checklists and more.
+- **Letters and your own templates:** write a note on stationery or your own picture, place the words, and save it as a picture. Upload a text or Markdown template and its blanks become boxes.
 - **A calendar inside the app:** deadlines, planned posts and dated records. Nothing reaches your phone calendar unless you export it.
 - **Business records:** client deliverables, meetings, decisions, recurring admin, vendors, content experiments and versioned templates, with a client copy that leaves internal notes out, bulk done and delete with undo, and CSV.
 - **Today and daily workflows:** a business opens on what is due, owed and changed this week. Quick starts run a daily or weekly review, lead search, call prep, proposal, onboarding and client status draft. Nothing is sent for you.
@@ -51,6 +59,7 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 - **Clearer chats:** one status line names the file being written, its size and the time taken. Home lists each chat once and opens it.
 - **Bring from another AI app:** **Settings > Backup** takes skills, commands, agents, instruction files and MCP server lists from Claude, Codex, OpenClaw, Cursor or VS Code. Servers arrive switched off, and program files are not run.
 - **Social sites on phones:** X, Facebook, Instagram, Reddit and LinkedIn are read in the in-app browser, with your own sign-in.
+- **Agent mode on Android and Windows only:** the web app no longer offers it, and **Settings > Device Information** lists what each version leaves out.
 - **Box layout:** Home is a grid on tablets and desktops. The rules are in [DESIGN.md](DESIGN.md).
 - **Aera and Taxora (Windows):** connect them in MCP tool servers and the Accountant proposes entries and tax figures for your approval. It does not file returns.
 
@@ -172,6 +181,8 @@ Chats, documents, notes, locations and voice stay on your device. The internet i
 - Natural voices are repackaged by `.github/workflows/atlas-voices.yml` onto the `atlas-voices` release.
 
 ## Credits and license
+Plans and notes from earlier releases are in [docs/history](docs/history).
+
 MIT licensed (see [LICENSE](LICENSE)). Built on the open-source Off Grid app, [llama.cpp](https://github.com/ggerganov/llama.cpp), [whisper.cpp](https://github.com/ggerganov/whisper.cpp), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Kiwix](https://www.kiwix.org), [Mapsforge](https://github.com/mapsforge/mapsforge) with OpenStreetMap data, and the [Survival Manual](https://github.com/ligi/SurvivalManual). Library documents belong to their publishers and are free public resources.
 
 **Medical content is general guidance, not a doctor. Get professional care whenever you can.**

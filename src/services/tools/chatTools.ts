@@ -3,6 +3,7 @@
  * sends: the chat's own choice if it has one, else its agent's default tools, else the app-wide
  * defaults from Settings -> Tools. Turning a tool on or off inside a chat changes only that chat.
  */
+import { agentModeOffered } from '../../platform/agentScope';
 import { STUDY_TOOL_IDS } from '../../stores/appStore';
 import { agentGroupHint, agentModeToolsFor } from '../../assistant/agentModeCopy';
 import { useChatStore } from '../../stores/chatStore';
@@ -185,7 +186,7 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   // Agent mode: the chat gets its platform's agent tools on top of whatever else it has. Phones get the
   // website and web tools; the web build gets the web tools that work there; Windows gets the whole computer set.
   // Agent additions go in before the final Coder gate, so a non-Coder Agent Mode chat never gains coding-only tools.
-  const agentIds = conv?.agentMode ? agentModeToolsFor(AGENT_MODE_TOOL_IDS) : [];
+  const agentIds = conv?.agentMode && agentModeOffered() ? agentModeToolsFor(AGENT_MODE_TOOL_IDS) : [];
   const withAgent = agentIds.length ? [...withRepo, ...agentIds.filter((t) => !withRepo.includes(t))] : withRepo;
   const allowed = sessionOnly ? withAgent.filter((toolId) => !SESSION_ONLY_BACKGROUND_TOOL_IDS.has(toolId)) : withAgent;
   // Final policy filter: project kind, session privacy and coding scope all apply to the completed list.
