@@ -20,8 +20,8 @@ const NO_WORDS: never[] = [];
 export const VacationGameScreen: React.FC = () => {
   const { colors } = useTheme();
   const { params } = useRoute<RouteProp<RootStackParamList, 'VacationGame'>>();
-  const words = useVacation((s) => (params ? s.packs[packKey(params.language)]?.words : undefined) ?? NO_WORDS);
-  if (!params) return (
+  const words = useVacation((s) => (params?.language ? s.packs[packKey(params.language)]?.words : undefined) ?? NO_WORDS);
+  if (!params?.language) return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Vacation game" />
       <Text style={[styles.text, styles.body, { color: colors.textSecondary }]} testID="vacation-empty">Choose a game from Vacation basics.</Text>

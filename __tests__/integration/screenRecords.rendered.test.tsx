@@ -72,11 +72,13 @@ it('says what is missing, with a way back, when a screen is opened without what 
   const rtl = requireRTL();
   const React = require('react');
   const Navigation = require('@react-navigation/native');
-  jest.spyOn(Navigation, 'useRoute').mockReturnValue({ key: 'k', name: 'x' });
+  const route = jest.spyOn(Navigation, 'useRoute');
   const { CpaExamScreen } = require('../../src/cpa/CpaScreens');
   const { VacationGameScreen } = require('../../src/vacation/VacationGameScreen');
   const { RecordingDetailScreen } = require('../../src/atlasRecorder/RecordingDetailScreen');
-  for (const [Screen, testID] of [[CpaExamScreen, 'cpa-exam-none'], [VacationGameScreen, 'vacation-empty'], [RecordingDetailScreen, 'recording-missing']]) {
+  // A link or a "related screen" button can arrive with no parameters or an empty set of them.
+  for (const params of [undefined, {}]) for (const [Screen, testID] of [[CpaExamScreen, 'cpa-exam-none'], [VacationGameScreen, 'vacation-empty'], [RecordingDetailScreen, 'recording-missing']]) {
+    route.mockReturnValue({ key: 'k', name: 'x', params });
     const view = rtl.render(React.createElement(Screen));
     expect(view.getByTestId(testID)).toBeTruthy();
     expect(view.getByLabelText('Back')).toBeTruthy();
