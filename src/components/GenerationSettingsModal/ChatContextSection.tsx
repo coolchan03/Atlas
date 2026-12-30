@@ -1,3 +1,4 @@
+import { setChatInstructions } from '../../chats/chatInstructions';
 import React, { useEffect, useState } from 'react';
 import { getMaxContextForDevice } from '../../services/llmHelpers';
 import { autoReplyTokens } from '../../services/contextWindow';
@@ -57,7 +58,7 @@ export const ChatContextSection: React.FC = () => {
   useEffect(() => {
     if (!convId || text === (conv?.instructions || '')) return;
     const t = setTimeout(() => {
-      useChatStore.setState((s: any) => ({ conversations: s.conversations.map((c: any) => (c.id === convId ? { ...c, instructions: text } : c)) }));
+      setChatInstructions(convId, text);
     }, 600);
     return () => clearTimeout(t);
   }, [text, convId]); // eslint-disable-line react-hooks/exhaustive-deps

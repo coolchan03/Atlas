@@ -12,6 +12,7 @@ import { calledSlashTool } from '../services/tools/slashCommands';
 import { calledSkill } from '../skills/selectSkills';
 import { chatSkills } from '../skills/agentSkills';
 import type { Conversation } from '../types';
+import { setChatInstructions } from './chatInstructions';
 import { spoken, withChat, type Command, type CommandResult } from './commandKit';
 
 const NOT_KEPT = 'This chat is private or locked, so nothing from it is saved.';
@@ -117,6 +118,41 @@ function savePrompt(arg: string, chat: Conversation, taken: string[]): CommandRe
   return { note: `${old ? 'Updated' : 'Saved'}. Type /${name} to use it. Where it says $ARGUMENTS, what you type after the name is put in.` };
 }
 
+function instruct(arg: string, chat: Conversation): CommandResult {
+  const now = chat.instructions?.trim();
+  if (!arg) return { note: now ? `This chat's instructions:\n${now}\nType /instruct off to remove them.` : 'Type what every answer in this chat should follow after /instruct.' };
+  const off = ['off', 'clear'].includes(arg.toLowerCase());
+  setChatInstructions(chat.id, off ? '' : arg.slice(0, 4000));
+  return { note: off ? 'Instructions for this chat removed.' : 'Every answer in this chat will follow that. It replaces any earlier instructions for this chat.' };
+}
+
+/** Every chat that is not private or locked. */
+export function openChats(): Conversation[] {
+  const projects = useProjectStore.getState();
+  return useChatStore.getState().conversations.filter((c) => !c.isPrivate && !c.pinVerifier && !c.protectedBlob
+    && !(c.projectId && projects.getProject(c.projectId)?.pinVerifier) && spoken(c).length);
+}
+
+function stats(): CommandResult {
+  const chats = openChats();
+  if (!chats.length) return { note: 'There are no chats to count yet.' };
+  const weekAgo = Date.now() - 7 * 86_400_000;
+  const turns = chats.flatMap((c) => spoken(c));
+  const words = (role: string) => turns.filter((t) => t.role === role).reduce((n, t) => n + t.text.split(/\s+/).length, 0);
+  const meta = chats.flatMap((c) => c.messages.flatMap((m) => (m.generationMeta ? [m.generationMeta] : [])));
+  const models = new Map<string, number>();
+  for (const m of meta) if (m.modelName) models.set(m.modelName, (models.get(m.modelName) ?? 0) + 1);
+  const top = [...models].sort((a, b) => b[1] - a[1])[0];
+  const speeds = meta.flatMap((m) => (m.tokensPerSecond ? [m.tokensPerSecond] : []));
+  return { note: [
+    `${many(chats.length, 'chat')}, ${many(turns.length, 'message')}. ${many(chats.filter((c) => Date.parse(c.updatedAt) >= weekAgo).length, 'chat')} used in the last 7 days.`,
+    `Words: ${words('user').toLocaleString('en-US')} from you, ${words('assistant').toLocaleString('en-US')} from the assistant.`,
+    ...(top ? [`Most answers came from ${top[0]} (${top[1]}).`] : []),
+    ...(speeds.length ? [`Average speed: ${(speeds.reduce((a, b) => a + b, 0) / speeds.length).toFixed(1)} tokens a second over ${many(speeds.length, 'answer')}.`] : []),
+    'Private and locked chats are not counted.',
+  ].join('\n') };
+}
+
 /** `taken` gives the built-in names a saved prompt may not use. */
 export const lookupCommands = (taken: () => string[]): Command[] => [
   { name: 'find', hint: 'Find words in this chat', run: find },
@@ -126,6 +162,8 @@ export const lookupCommands = (taken: () => string[]): Command[] => [
   { name: 'context', hint: 'What goes with your next message', run: (_a, chat) => withChat(chat, context) },
   { name: 'memory', hint: 'List the saved facts', run: () => memory() },
   { name: 'tone', hint: 'Set the tone of this chat', run: (arg, chat) => withChat(chat, (c) => tone(arg, c)) },
+  { name: 'instruct', hint: 'Give this chat standing instructions', run: (arg, chat) => withChat(chat, (c) => instruct(arg, c)) },
+  { name: 'stats', hint: 'Count your chats, words and speed', run: () => stats() },
   { name: 'rewind', hint: 'Take back the file changes from your last message', run: (_a, chat) => withChat(chat, rewind) },
   { name: 'saveprompt', hint: 'Keep your last message as a command', run: (arg, chat) => withChat(chat, (c) => savePrompt(arg, c, taken())) },
 ];

@@ -14,7 +14,7 @@ import { saveMarkdown, safeFileName } from '../study/exportFiles';
 import { branchChatFromMessage } from '../services/chatBranches';
 import type { Conversation } from '../types';
 import { spoken, withChat, type Command, type CommandResult } from './commandKit';
-import { lookupCommands, savedPromptCommands } from './lookupCommands';
+import { lookupCommands, openChats, savedPromptCommands } from './lookupCommands';
 
 export type { CommandResult } from './commandKit';
 
@@ -42,13 +42,8 @@ function status(chat?: Conversation): string {
 }
 
 /** Every chat that is not private or locked, as one Markdown document. */
-function allChats(): Conversation[] {
-  const projects = useProjectStore.getState();
-  return useChatStore.getState().conversations.filter((c) => !c.isPrivate && !c.pinVerifier && !c.protectedBlob
-    && !(c.projectId && projects.getProject(c.projectId)?.pinVerifier) && spoken(c).length);
-}
 const saveAll = (): CommandResult => {
-  const chats = allChats();
+  const chats = openChats();
   if (!chats.length) return { note: 'There are no chats to save.' };
   const name = `all-chats-${new Date().toISOString().slice(0, 10)}.md`;
   return { note: saveMarkdown(name, chats.map(chatMarkdown).join('\n\n')).then((where) => (where ? `Saved ${chats.length} ${chats.length === 1 ? 'chat' : 'chats'} to ${where}.` : 'Not saved.')) };
@@ -74,6 +69,16 @@ const ASKS: Array<[name: string, hint: string, message: string, needs?: string]>
   ['shorter', 'Make the answer shorter', 'Rewrite your last answer, shorter. %'],
   ['longer', 'Make the answer longer', 'Rewrite your last answer with more detail. %'],
   ['simpler', 'Make the answer simpler', 'Rewrite your last answer in simpler words. %'],
+  ['continue', 'Carry on where it stopped', 'Continue your last answer from where it stopped, without repeating what you already wrote. %'],
+  ['review', 'Review code for problems', 'Review this code for bugs, security problems and unclear parts. List each with where it is and how to fix it, most serious first. %'],
+  ['fix', 'Fix an error', 'Find the cause of this error, explain it in one or two lines, then give the corrected code.\n\n%', 'the error or code to fix'],
+  ['tests', 'Write tests', 'Write tests for this code, covering the normal case, edge cases and failures. %'],
+  ['commit', 'Write a commit message', 'Write a commit message for these changes: a short summary line, then why, in plain words. %'],
+  ['translate', 'Translate the last answer', 'Translate your last answer into the language named here, keeping the meaning and layout: %', 'the language'],
+  ['proofread', 'Fix spelling and grammar', 'Fix spelling, grammar and punctuation in this text. Keep the wording and tone, then list what changed.\n\n%', 'the text to proofread'],
+  ['checklist', 'Turn it into a checklist', 'Turn your last answer into a checklist of steps with boxes to tick, one action per line. %'],
+  ['table', 'Turn it into a table', 'Put the information from your last answer into a table with clear column names. %'],
+  ['proscons', 'Weigh the options', 'List the pros and cons of each option here, then say which you would pick and why.\n\n%', 'the options to weigh'],
 ];
 
 export const CHAT_COMMANDS: Command[] = [
