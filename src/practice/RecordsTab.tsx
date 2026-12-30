@@ -10,10 +10,11 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { usePractice } from './practiceStore';
 import { useLayoutClass } from '../hooks/useLayoutClass';
 import { useBusinessDrafts } from './draftStore';
-import { PERIODS, RECORD_KINDS, RECORD_SORTS, addMonths, clientCopy, completeRecords, emptyDraft, expenseTotals, findRecords, finishedStatus, inPeriod, isOpen, isOverdue, isStale, kindDef, recordsCsv, saveRecord, sortRecords, type BusinessRecord, type Period, type RecordDraft, type RecordKind, type RecordSort } from './register';
+import { PERIODS, RECORD_KINDS, RECORD_SORTS, addMonths, clientCopy, completeRecords, emptyDraft, expenseTotals, findRecords, finishedStatus, inPeriod, isOpen, isOverdue, isStale, kindDef, postponeRecords, putBack, recordsCsv, saveRecord, sortRecords, type BusinessRecord, type Period, type RecordChange, type RecordDraft, type RecordKind, type RecordSort } from './register';
 import { saveText } from '../study/exportFiles';
 import { addLaunchPlan, addStarterTemplates } from './starters';
 import { dayText } from './clients';
+import { RecordsImport } from './RecordsImport';
 
 type Styles = ReturnType<typeof createStyles>;
 
@@ -78,7 +79,8 @@ export const RecordsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const records = usePractice((s) => s.getWorkspace(projectId).records);
   const [kind, setKind] = useState<RecordKind>('deliverable');
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [undo, setUndo] = useState<BusinessRecord[] | null>(null);
+  // The list just before and just after one bulk change, so Undo takes back that change and nothing else.
+  const [undo, setUndo] = useState<RecordChange | null>(null);
   const [note, setNote] = useState('');
   const key = `${projectId ?? 'device'}:${kind}`;
   const draft = useBusinessDrafts((s) => s.drafts[key]) ?? emptyDraft(kind);
@@ -102,18 +104,18 @@ export const RecordsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const save = () => {
     try { write(saveRecord(all, draft)); setDraft(null); setNote('Saved.'); } catch (e) { setNote((e as Error).message); }
   };
-  const finish = () => {
-    setUndo(all);
-    write(completeRecords(all, selected));
-    setNote(`Marked ${selected.size} done.`);
+  // Only what is on screen: a selected record hidden by the search or a filter is left alone.
+  const picked = new Set(shown.filter((r) => selected.has(r.id)).map((r) => r.id));
+  const change = (after: BusinessRecord[], said: string) => {
+    setUndo({ before: all, after });
+    write(after);
+    setNote(said);
     setSelected(new Set());
   };
-  const remove = () => {
-    setUndo(all);
-    write(all.filter((r) => !selected.has(r.id)));
-    setNote(`Deleted ${selected.size}.`);
-    setSelected(new Set());
-  };
+  const finish = () => change(completeRecords(all, picked), `Marked ${picked.size} done.`);
+  const remove = () => change(all.filter((r) => !picked.has(r.id)), `Deleted ${picked.size}.`);
+  const postpone = () => change(postponeRecords(all, picked, today), `Moved ${picked.size} a week on.`);
+  const takeBack = () => { if (undo) write(putBack(all, undo)); setUndo(null); setNote('Put back.'); };
   const toggle = (id: string) => setSelected((s) => { const next = new Set(s); if (!next.delete(id)) next.add(id); return next; });
   const copy = (text: string, said: string) => { Clipboard.setString(text); setNote(said); };
 
@@ -132,10 +134,11 @@ export const RecordsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
       </View>
       <View style={[styles.box, wide && styles.pane]}>
       {note ? <Text style={styles.meta} testID="record-note">{note}</Text> : null}
-      {undo ? <Button title="Undo" size="small" variant="outline" onPress={() => { write(undo); setUndo(null); setNote('Put back.'); }} testID="record-undo" /> : null}
-      {selected.size ? (
+      {undo ? <Button title="Undo" size="small" variant="outline" onPress={takeBack} testID="record-undo" /> : null}
+      {picked.size ? (
         <View style={styles.row}>
-          {finishedStatus(kind) ? <Button title={`Mark ${selected.size} done`} size="small" onPress={finish} testID="record-bulk-done" /> : null}
+          {finishedStatus(kind) ? <Button title={`Mark ${picked.size} done`} size="small" onPress={finish} testID="record-bulk-done" /> : null}
+          <Button title="Push back a week" size="small" variant="ghost" onPress={postpone} testID="record-bulk-later" />
           <Button title="Delete selected" size="small" variant="outline" onPress={remove} testID="record-bulk-delete" />
         </View>
       ) : null}
@@ -145,6 +148,7 @@ export const RecordsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
         {kind === 'template' ? <Button title="Add starter templates" size="small" variant="outline" onPress={() => { write(addStarterTemplates(all)); setNote('Starter templates added as drafts. Edit the parts in [brackets].'); }} testID="record-starters" /> : null}
         {kind === 'admin' ? <Button title="Add a start-a-business plan" size="small" variant="outline" onPress={() => { write(addLaunchPlan(all, dayText(Date.now()))); setNote('Ten start-up steps added, one a week. Move the dates to suit you.'); }} testID="record-launch" /> : null}
       </View>
+      <RecordsImport key={kind} kind={kind} list={all} onAdd={(result, said) => (result.added ? change(result.records, said) : setNote(said))} />
       <Choices items={RECORD_SORTS} on={sort} pick={setSort} prefix="record-sort" styles={styles} />
       {kind === 'expense' ? <Choices items={PERIODS} on={period} pick={(p) => { setPeriod(p); setSelected(new Set()); }} prefix="record-period" styles={styles} /> : null}
       {kind === 'expense' && shown.length ? <Text style={styles.name} testID="record-totals">{totalsLine(shown)}</Text> : null}

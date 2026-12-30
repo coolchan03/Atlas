@@ -117,6 +117,31 @@ export function completeRecords(list: BusinessRecord[], ids: ReadonlySet<string>
   return [...next.filter((n) => !done.some((r) => r.id === n.id)), ...done];
 }
 
+/** The list just before and just after one change. */
+export interface RecordChange { before: BusinessRecord[]; after: BusinessRecord[] }
+
+/** Takes back one change: what it altered or removed comes back, what it made goes, and anything added since stays. */
+export function putBack(current: BusinessRecord[], change: RecordChange, now = Date.now()): BusinessRecord[] {
+  const { before, after } = change;
+  const made = new Map(after.map((r) => [r.id, r]));
+  const had = new Set(before.map((r) => r.id));
+  // Stamped now, so a merge with another device keeps the put-back version.
+  const changed = new Map(before.filter((r) => made.get(r.id) !== r).map((r) => [r.id, { ...r, updatedAt: now }]));
+  const kept = current.filter((r) => had.has(r.id) || !made.has(r.id)).map((r) => changed.get(r.id) ?? r);
+  const here = new Set(current.map((r) => r.id));
+  return [...[...changed.values()].filter((r) => !here.has(r.id)), ...kept];
+}
+
+/** Moves open records a week on: from their date, or from today when the date has passed or there is none. */
+export function postponeRecords(list: BusinessRecord[], ids: ReadonlySet<string>, today: string): BusinessRecord[] {
+  const now = Date.now();
+  return list.map((r) => {
+    if (!ids.has(r.id) || !isOpen(r)) return r;
+    const from = r.due && r.due > today ? r.due : today;
+    return { ...r, due: new Date(Date.parse(`${from}T00:00:00Z`) + 7 * DAY).toISOString().slice(0, 10), updatedAt: now };
+  });
+}
+
 export const dueRecords = (list: BusinessRecord[], today: string, days = 7): BusinessRecord[] => {
   const until = new Date(Date.parse(`${today}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
   return list.filter((r) => isOpen(r) && r.due && r.due <= until).sort((a, b) => a.due.localeCompare(b.due));

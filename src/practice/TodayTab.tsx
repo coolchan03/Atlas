@@ -13,7 +13,7 @@ import { contactParts, mailLink } from './clientList';
 import { usePractice } from './practiceStore';
 import { isClosedStage } from '../business/leadPipeline';
 import { useBusinessDrafts } from './draftStore';
-import { changedSince, dueRecords, expenseTotals, inPeriod, kindDef } from './register';
+import { changedSince, completeRecords, dueRecords, expenseTotals, finishedStatus, inPeriod, kindDef, postponeRecords, putBack, type BusinessRecord, type RecordChange } from './register';
 import { useLayoutClass } from '../hooks/useLayoutClass';
 
 const paymentReminder = (name: string, invoice: { ref: string; day: number; cents: number }): string =>
@@ -67,6 +67,18 @@ export const TodayTab: React.FC<{ projectId?: string; onOpen: (clientId: string)
       .catch((e: Error) => setSaid(`Could not save the file: ${e.message}`));
   };
   const line = (r: (typeof records)[number], extra: string) => <Text key={r.id} style={extra && r.due < today ? styles.late : styles.text}>{`${kindDef(r.kind).label}: ${r.title}${extra ? ` (${extra})` : ''}`}</Text>;
+  const [undo, setUndo] = useState<RecordChange | null>(null);
+  const write = (next: BusinessRecord[]) => usePractice.getState().setRecords(next, projectId);
+  const change = (after: BusinessRecord[]) => { setUndo({ before: records, after }); write(after); };
+  const takeBack = () => { if (undo) write(putBack(records, undo)); setUndo(null); };
+  // A due record can be finished or moved without leaving Today.
+  const task = (r: BusinessRecord) => (
+    <View key={r.id} style={styles.row}>
+      {line(r, r.due)}
+      {finishedStatus(r.kind) ? <Button title="Done" size="small" variant="ghost" onPress={() => change(completeRecords(records, new Set([r.id])))} testID={`today-done-${r.id}`} /> : null}
+      <Button title="Next week" size="small" variant="ghost" onPress={() => change(postponeRecords(records, new Set([r.id]), today))} testID={`today-later-${r.id}`} />
+    </View>
+  );
   const boxes = [['money', 'This year'], ['due', 'Deadlines'], ['records', 'Work due'], ['owed', 'Owed'], ['unbilled', 'Time to invoice'], ['leads', 'Lead follow-ups'], ['changed', 'Changed this week']] as const;
   const card = ({ id, title, empty, rows }: { id: string; title: string; empty: string; rows: React.ReactNode[] }) => hidden.includes(id) ? null : (
     <View style={styles.card} testID={`today-${id}`}>
@@ -83,7 +95,8 @@ export const TodayTab: React.FC<{ projectId?: string; onOpen: (clientId: string)
     <View style={styles.grid} testID="practice-today">
       {card({ id: 'money', title: `${year} so far`, empty: 'No invoices or expenses dated this year.', rows: moneyRows.map((text) => <Text key={text} style={styles.text}>{text}</Text>) })}
       {card({ id: 'due', title: 'Due this week', empty: 'No deadlines in the next 7 days.', rows: due.map((d) => row({ key: d.deadline.id, clientId: d.client.id, text: `${d.client.name}: ${d.deadline.label} (${dueWords(d.days)})`, late: d.days < 0 })) })}
-      {card({ id: 'records', title: 'Work, meetings and admin due', empty: 'Nothing from Records is due in the next 7 days.', rows: soon.map((r) => line(r, r.due)) })}
+      {card({ id: 'records', title: 'Work, meetings and admin due', empty: 'Nothing from Records is due in the next 7 days.', rows: soon.map(task) })}
+      {undo ? <Button title="Undo the last change" size="small" variant="outline" onPress={takeBack} testID="today-undo" /> : null}
       {card({ id: 'owed', title: `Owed to you: ${money(owed.reduce((s, o) => s + o.invoice.cents, 0))}`, empty: 'No unpaid invoices.', rows: owed.map((o) => row({ key: o.invoice.id, clientId: o.client.id, text: `${o.client.name}: ${money(o.invoice.cents)}, sent ${dayText(o.invoice.day)}` })) })}
       {owed.length ? <Button title="Copy payment reminders" size="small" variant="ghost" onPress={() => { Clipboard.setString(owed.map((o) => paymentReminder(o.client.name, o.invoice)).join('\n\n---\n\n')); setSaid(`${owed.length} ${owed.length === 1 ? 'reminder' : 'reminders'} copied. Send them yourself.`); }} testID="today-reminders" /> : null}
       {mailable.length ? (

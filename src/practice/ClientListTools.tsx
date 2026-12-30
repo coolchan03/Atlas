@@ -56,7 +56,7 @@ export const ClientListTools: React.FC<{ projectId?: string; clients: Client[]; 
   const count = (id: string) => clients.filter((c) => id === 'all' || c.stage === id).length;
   return (
     <View style={styles.box}>
-      {clients.length > 1 ? (
+      {clients.length > 1 || view.query || view.stage !== 'all' ? (
         <>
           <TextInput value={view.query} onChangeText={(query) => onView({ ...view, query })} placeholder="Search name, contact, service or notes" placeholderTextColor={styles.meta.color}
             accessibilityLabel="Search clients" style={styles.input} testID="clients-search" />

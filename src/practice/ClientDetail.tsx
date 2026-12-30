@@ -15,7 +15,7 @@ import { CLIENT_STAGES, REPEATS, addDeadline, dayText, duration, invoiceDraft, i
 import { INTAKE_TEMPLATES, fillTemplate, intakeText } from './practiceKit';
 import { usePractice } from './practiceStore';
 import { ClientStatements } from './ClientStatements';
-import { contactParts, mailLink, phoneLink } from './clientList';
+import { contactParts, mailLink, phoneLink, statusUpdate } from './clientList';
 
 const BILLING: Array<{ id: Billing; label: string }> = [{ id: 'hourly', label: 'Hourly' }, { id: 'monthly', label: 'Monthly' }, { id: 'fixed', label: 'Fixed fee' }];
 
@@ -158,6 +158,21 @@ function Reach({ client, styles }: { client: Client; styles: ReturnType<typeof c
   );
 }
 
+function StatusUpdate({ client, projectId, styles }: { client: Client; projectId?: string; styles: ReturnType<typeof createStyles> }) {
+  const [said, setSaid] = useState('');
+  const copy = () => {
+    const text = statusUpdate(client, usePractice.getState().getWorkspace(projectId).records ?? [], dayText(Date.now()));
+    if (text) Clipboard.setString(text);
+    setSaid(text ? 'Status update copied. Internal notes are left out. Read it, then send it yourself.' : 'No open work or dates for this client yet.');
+  };
+  return (
+    <View>
+      <Button title="Copy a status update" size="small" variant="ghost" onPress={copy} testID="client-status-update" />
+      {said ? <Text style={styles.meta} testID="client-status-said">{said}</Text> : null}
+    </View>
+  );
+}
+
 export const ClientDetail: React.FC<{ client: Client; projectId?: string }> = ({ client, projectId }) => {
   const styles = useThemedStyles(createStyles);
   const put = (c: Client) => usePractice.getState().put(c, projectId);
@@ -177,6 +192,7 @@ export const ClientDetail: React.FC<{ client: Client; projectId?: string }> = ({
       <Chips items={CLIENT_STAGES} on={(id) => client.stage === id} pick={(id) => put({ ...client, stage: id as Client['stage'] })} prefix="client-stage" styles={styles} />
       <TextInput value={client.contact} onChangeText={(t) => put({ ...client, contact: t.slice(0, 200) })} placeholder="Email or phone" style={styles.input} accessibilityLabel="Contact" testID="client-contact" />
       <Reach client={client} styles={styles} />
+      <StatusUpdate client={client} projectId={projectId} styles={styles} />
       <TextInput value={services} onChangeText={setServices} onBlur={saveServices} onSubmitEditing={saveServices} placeholder="Services, separated by commas" style={styles.input} accessibilityLabel="Services" testID="client-services" />
       <Chips items={BILLING} on={(id) => client.billing === id} pick={(id) => put({ ...client, billing: id as Billing })} prefix="client-billing" styles={styles} />
       <TextInput value={fee} onChangeText={setFee} onBlur={saveFee} onSubmitEditing={saveFee} keyboardType="decimal-pad" placeholder={client.billing === 'hourly' ? 'Hourly rate' : 'Fee'} style={styles.input} accessibilityLabel="Fee" testID="client-fee" />

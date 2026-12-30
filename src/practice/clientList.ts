@@ -2,6 +2,7 @@
 import { csvEscapeCell } from '../business/socialCalendarCsv';
 import { parseClipboardTable } from '../utils/tableFormat';
 import { CLIENT_STAGES, dayText, money, type Client, type ClientStage } from './clients';
+import { isOpen, kindDef, type BusinessRecord } from './register';
 
 export type ClientSort = 'added' | 'name' | 'due';
 export interface ClientView { query: string; stage: ClientStage | 'all'; sort: ClientSort }
@@ -47,6 +48,19 @@ export function clientsCsv(clients: Client[]): string {
   const rows = clients.map((c) => [c.name, c.contact, CLIENT_STAGES.find((s) => s.id === c.stage)?.label ?? c.stage, c.services.join('; '),
     c.billing, c.feeCents ? money(c.feeCents) : '', Number.isFinite(nextDate(c)) ? dayText(nextDate(c)) : '', c.notes]);
   return `${[head, ...rows].map((row) => row.map(csvEscapeCell).join(',')).join('\r\n')}\r\n`;
+}
+
+/** An update safe to send the client: their open work and dates. Internal notes, reviewers and sources are left out. */
+export function statusUpdate(client: Client, records: BusinessRecord[], today: string): string {
+  const theirs = records.filter((r) => isOpen(r) && (r.kind === 'deliverable' || r.kind === 'meeting') && (r.fields.client ?? '').trim().toLowerCase() === client.name.toLowerCase());
+  const work = theirs.map((r) => {
+    const note = r.kind === 'deliverable' ? r.fields.clientNote : r.fields.followUps;
+    return `- ${r.title} (${r.status.toLowerCase()}${r.due ? `, ${kindDef(r.kind).dueLabel.toLowerCase()} ${r.due}` : ''})${note ? `: ${note}` : ''}`;
+  });
+  const dates = client.deadlines.filter((d) => !d.done).sort((a, b) => a.due - b.due).map((d) => `- ${d.label}: ${dayText(d.due)}`);
+  if (!work.length && !dates.length) return '';
+  return [`Hi ${client.name},`, `Here is where things stand on ${today}.`,
+    work.length ? `Work in progress:\n${work.join('\n')}` : '', dates.length ? `Dates coming up:\n${dates.join('\n')}` : ''].filter(Boolean).join('\n\n');
 }
 
 /** The email address and phone number written in a contact box, when there are any. */

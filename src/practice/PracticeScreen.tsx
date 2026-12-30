@@ -107,7 +107,7 @@ const MoveDeviceRecords: React.FC<{ projectId: string }> = ({ projectId }) => {
 
 const TabBody: React.FC<{ tab: Tab; projectId?: string; show: string | null; onOpen: (id: string) => void }> = ({ tab, projectId, show, onOpen }) => {
   switch (tab) {
-    case 'today': return <TodayTab projectId={projectId} onOpen={onOpen} />;
+    case 'today': return <TodayTab key={projectId ?? 'device'} projectId={projectId} onOpen={onOpen} />;
     case 'clients': return <ClientsTab projectId={projectId} show={show} />;
     case 'deadlines': return <DeadlinesTab projectId={projectId} />;
     case 'find': return <FindClientsTab projectId={projectId} />;
@@ -117,7 +117,7 @@ const TabBody: React.FC<{ tab: Tab; projectId?: string; show: string | null; onO
     case 'templates': return <TemplateLibraryTab projectId={projectId} />;
     case 'letters': return <LettersTab />;
     case 'team': return <TeamTab projectId={projectId} />;
-    case 'records': return <RecordsTab projectId={projectId} />;
+    case 'records': return <RecordsTab key={projectId ?? 'device'} projectId={projectId} />;
     case 'profile': return <BusinessProfileTab projectId={projectId} />;
     case 'calendar': return <SocialCalendarTab projectId={projectId} />;
     case 'leads': return <LeadQueueTab projectId={projectId} />;
