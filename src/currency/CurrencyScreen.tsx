@@ -22,7 +22,7 @@ const STALE_DAYS = 7;
 export const CurrencyScreen: React.FC = () => {
   const { colors } = useTheme();
   const wide = useWideLayout(700);
-  const { from, to, amount, rates, date, own, set, swap, setOwn } = useCurrency();
+  const { from, to, amount, rates, date, own, recent, set, swap, setOwn } = useCurrency();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const pair = `${from}>${to}`;
@@ -46,6 +46,14 @@ export const CurrencyScreen: React.FC = () => {
           <TouchableOpacity onPress={swap} accessibilityRole="button" accessibilityLabel="Swap the two" testID="currency-swap"><Icon name="repeat" size={20} color={colors.primary} /></TouchableOpacity>
           <View style={styles.half}><Select label="To" options={OPTIONS} value={to} onChange={(id) => set({ to: id })} testID="currency-to" /></View>
         </View>
+        {recent.length > 0 && (
+          <View style={styles.recent} testID="currency-recent">
+            {recent.map((p) => {
+              const [a, b] = p.split('>');
+              return <Button key={p} title={`${a} to ${b}`} variant="ghost" size="small" onPress={() => set({ from: a, to: b })} testID={`currency-recent-${a}-${b}`} />;
+            })}
+          </View>
+        )}
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {value === null && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.body }} testID="currency-need-number">Type an amount, for example 25 or 1,200.50.</Text>}
           {value !== null && rate !== null && (
@@ -77,6 +85,7 @@ const styles = StyleSheet.create({
   body: { padding: SPACING.lg, gap: SPACING.md },
   amount: { ...TYPOGRAPHY.h1, borderWidth: 1, borderRadius: SPACING.sm, padding: SPACING.md },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: SPACING.sm, padding: SPACING.md },
+  recent: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
   pair: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   half: { flex: 1 },
   card: { borderWidth: 1, borderRadius: SPACING.md, padding: SPACING.lg, gap: SPACING.xs },

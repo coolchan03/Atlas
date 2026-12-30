@@ -100,3 +100,14 @@ it('narrows People to who is due and drafts their check-in in a chat', async () 
   fireEvent.press(ui.getByTestId('person-draft-Robin'));
   expect(await ui.findByTestId('chat-start')).toHaveTextContent(/Draft a short, friendly message to Robin \(client\)/);
 });
+
+it('offers the last currency pair to go back to', () => {
+  const { useCurrency } = require('../../src/currency/store');
+  useCurrency.setState({ from: 'USD', to: 'EUR', amount: '10', recent: [] });
+  useCurrency.getState().set({ to: 'GBP' });
+  const { CurrencyScreen } = require('../../src/currency/CurrencyScreen');
+  const ui = mount(CurrencyScreen);
+  fireEvent.press(ui.getByTestId('currency-recent-USD-EUR'));
+  expect(useCurrency.getState().to).toBe('EUR');
+  expect(ui.getByTestId('currency-recent-USD-GBP')).toBeTruthy();
+});
