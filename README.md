@@ -33,7 +33,7 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 | **Research and learning** <br> Quick answers with sources, private multi-engine search, literature reviews, study guides, quizzes and podcasts made from your own documents. | **Roundtable** <br> Several AI roles talk a question through: a business team, an idea stress test, a code review panel, a resume roast, debates and games. |
 | **Runs while you sleep** <br> Scheduled and overnight tasks, watchers for pages, repos, channels and company filings, and a morning briefing. | **Off the grid** <br> Emergency cards, the Survival Manual, offline maps, encyclopedias and phrases, all with no internet once set up. |
 
-## New in 0.610
+## New in 0.611
 
 | | |
 |---|---|
@@ -42,8 +42,10 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 | **Analysis** | 17 methods worked out on the device, from forecasting and clustering to critical path and econometrics, with charts. |
 | **Skills** | 650 skills built in. 200 come with scripts: 121 run on every version, and 198 in the Windows app. |
 | **Moving in** | Bring skills, commands, agents and MCP server lists from Claude, Codex, OpenClaw, Cursor or VS Code. |
+| **Photo editor** | Select part of a picture and only that part changes: adjustments, fill from surroundings, or a repaint with an image model on Android and Windows. |
+| **Connected** | Screens, tools and skills start a chat, and answers can be sent on to reminders, study cards, documents and more. |
 
-The full list is in [everything new in 0.610](docs/history/WHATS_NEW_0.610.md), and what was fixed or is still open in the [0.610 notes](docs/ATLAS_HARDENING_0.610.md).
+The full list is in the [release notes](docs/ATLAS_RELEASE_0.0.105.md). Earlier: [everything new in 0.610](docs/history/WHATS_NEW_0.610.md) and the [0.610 notes](docs/ATLAS_HARDENING_0.610.md).
 
 ## What works where
 
