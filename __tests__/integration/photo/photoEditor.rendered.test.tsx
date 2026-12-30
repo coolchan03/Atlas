@@ -54,6 +54,12 @@ it('repaints only through the selection the page sends, refuses undressing, and 
   rtl.fireEvent.changeText(view.getByTestId('edit-words'), 'a red brick wall');
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('edit-repaint')); });
   expect(mockPageScripts.at(-1)).toContain('window.photo.repaint(512)');
+  // Until the repainted part is back, the picture and the selection cannot be changed under it.
+  const before = mockPageScripts.length;
+  rtl.fireEvent.press(view.getByTestId('edit-rotate'));
+  rtl.fireEvent.press(view.getByTestId('edit-select-all'));
+  rtl.fireEvent.press(view.getByTestId('edit-open'));
+  expect(mockPageScripts).toHaveLength(before);
 
   await rtl.act(async () => { mockSendFromPage({ type: 'repaint', image: PART, mask: MASK }); });
   await rtl.waitFor(() => expect(mockPageScripts.at(-1)).toContain('window.photo.applyRepaint("data:image/png;base64,'), { timeout: 8000 });

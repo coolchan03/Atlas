@@ -115,6 +115,9 @@ export const PhotoEditorScreen: React.FC = () => {
     else if (got.type === 'error') { setMessage(got.message); setBusy(false); }
   };
 
+  // While a repaint runs, nothing may move the picture or the selection it will be put back into.
+  const change = (call: string) => { if (!busy) run(call); };
+  const locked = busy ? 'none' as const : 'auto' as const;
   const startRepaint = (words: string, strength: number) => {
     if (support.kind !== 'ready') return;
     ask.current = { words, strength };
@@ -127,7 +130,7 @@ export const PhotoEditorScreen: React.FC = () => {
 
   const canvas = (
     <View style={[styles.canvasColumn, wide.isWide && styles.canvasWide]}>
-      <View style={[styles.canvas, { height: Math.max(260, height * (wide.isWide ? 0.7 : 0.45)) }]}>
+      <View style={[styles.canvas, { height: Math.max(260, height * (wide.isWide ? 0.7 : 0.45)) }]} pointerEvents={locked}>
         <WebView ref={web} originWhitelist={['*']} source={{ html }} javaScriptEnabled {...ISOLATED_PAGE_PROPS} onMessage={(e: { nativeEvent: { data: string } }) => onMessage(e.nativeEvent.data)} testID="photo-editor-canvas" />
       </View>
       <View style={styles.actions}>
@@ -145,9 +148,9 @@ export const PhotoEditorScreen: React.FC = () => {
       <ScreenHeader title="Photo editor" />
       <ScrollView contentContainerStyle={[styles.body, wide.column]} testID="photo-editor">
         <View style={styles.actions}>
-          <Button title={hasPicture ? 'Open another' : 'Open a photo'} variant={hasPicture ? 'outline' : 'primary'} size="small" onPress={() => pick('library').catch(logIgnored('pick(library)'))} testID="edit-open" />
-          <Button title="Take a photo" variant="outline" size="small" onPress={() => pick('camera').catch(logIgnored('pick(camera)'))} testID="edit-camera" />
-          <Button title="From your gallery" variant="outline" size="small" onPress={() => navigation.navigate('Gallery')} testID="edit-from-gallery" />
+          <Button title={hasPicture ? 'Open another' : 'Open a photo'} variant={hasPicture ? 'outline' : 'primary'} size="small" disabled={busy} onPress={() => pick('library').catch(logIgnored('pick(library)'))} testID="edit-open" />
+          <Button title="Take a photo" variant="outline" size="small" disabled={busy} onPress={() => pick('camera').catch(logIgnored('pick(camera)'))} testID="edit-camera" />
+          <Button title="From your gallery" variant="outline" size="small" disabled={busy} onPress={() => navigation.navigate('Gallery')} testID="edit-from-gallery" />
         </View>
         {!hasPicture && <Text style={styles.hint} testID="edit-empty">Open a picture, paint over a part of it, then change just that part. Your original is never overwritten.</Text>}
         {!hasPicture && !!message && <Text style={styles.message}>{message}</Text>}
@@ -155,11 +158,15 @@ export const PhotoEditorScreen: React.FC = () => {
           <View style={wide.isWide ? styles.panes : styles.stack}>
             {canvas}
             <View style={[styles.stack, wide.isWide && styles.toolsWide]}>
-              <SelectPanel tool={tool} size={size} onTool={chooseTool} onSize={chooseSize} run={run} />
+              <View pointerEvents={locked} style={busy && styles.locked}>
+                <SelectPanel tool={tool} size={size} onTool={chooseTool} onSize={chooseSize} run={change} />
+              </View>
               <RepaintPanel support={support} selected={state.selected} busy={busy} status={status} onRepaint={startRepaint}
                 onCancel={() => { imageGenerationService.cancelGeneration().catch(logIgnored('cancel repaint')); }}
                 onChooseModel={() => navigation.navigate('Main', { screen: 'ModelsTab', params: { initialTab: 'image' } })} />
-              <ChangePanels run={run} selected={state.selected} />
+              <View pointerEvents={locked} style={[styles.stack, busy && styles.locked]}>
+                <ChangePanels run={change} selected={state.selected} />
+              </View>
             </View>
           </View>
         )}
@@ -174,6 +181,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   hint: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
   message: { ...TYPOGRAPHY.bodySmall, color: colors.text },
   stack: { gap: SPACING.md },
+  locked: { opacity: 0.4 },
   panes: { flexDirection: 'row' as const, gap: SPACING.md, alignItems: 'flex-start' as const },
   canvasColumn: { gap: SPACING.sm },
   canvasWide: { flex: 3 },
