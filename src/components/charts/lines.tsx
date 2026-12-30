@@ -3,7 +3,7 @@ import React from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Line, Polygon, Polyline } from 'react-native-svg';
 import { useTheme } from '../../theme';
-import { Label, seriesOf, shared, useSeriesColors, type Draw } from './common';
+import { LISTED, Label, seriesOf, shared, useSeriesColors, type Draw } from './common';
 
 const W = 300;
 const H = 150;
@@ -43,7 +43,7 @@ const Plot: React.FC<Parameters<Draw>[0] & { filled: boolean; testID: string }> 
         <Label tone="textSecondary" text={spec.labels[0]} />
         <Label tone="textSecondary" text={spec.labels[spec.labels.length - 1]} />
       </View>
-      {spec.labels.map((label, i) => <Label key={i} tone="textSecondary" text={`${label}: ${all.map((s) => fmt(s.values[i])).join(', ')}`} />)}
+      {spec.labels.length <= LISTED && spec.labels.map((label, i) => <Label key={i} tone="textSecondary" text={`${label}: ${all.map((s) => fmt(s.values[i])).join(', ')}`} />)}
     </View>
   );
 };

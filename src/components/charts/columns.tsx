@@ -3,17 +3,15 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { useTheme } from '../../theme';
-import { Label, seriesOf, shared, useSeriesColors, type Draw } from './common';
+import { LISTED, Label, seriesOf, shared, useSeriesColors, type Draw } from './common';
 
 const W = 300;
 const H = 150;
-/** The most labels that each fit under their own column. */
-const FITS = 8;
 
 /** Text under or over the columns: one for each when they fit, else the first and the last. */
 const Along: React.FC<{ items: string[] }> = ({ items }) => {
   const { colors } = useTheme();
-  if (items.length > FITS) {
+  if (items.length > LISTED) {
     return <View style={shared.between}><Label tone="textMuted" text={items[0]} /><Label tone="textMuted" text={items[items.length - 1]} /></View>;
   }
   return (
@@ -50,10 +48,10 @@ const Grouped: React.FC<Parameters<Draw>[0] & { gap: number; testID: string }> =
   })));
   return (
     <View testID={testID}>
-      {all.length === 1 && spec.labels.length <= FITS && <Along items={spec.values.map(fmt)} />}
+      {all.length === 1 && spec.labels.length <= LISTED && <Along items={spec.values.map(fmt)} />}
       <Plot blocks={blocks} low={Math.min(0, ...nums)} high={Math.max(0, ...nums)} />
       <Along items={spec.labels} />
-      {all.length > 1 && spec.labels.map((label, i) => <Label key={i} tone="textSecondary" text={`${label}: ${all.map((s) => fmt(s.values[i])).join(', ')}`} />)}
+      {all.length > 1 && spec.labels.length <= LISTED && spec.labels.map((label, i) => <Label key={i} tone="textSecondary" text={`${label}: ${all.map((s) => fmt(s.values[i])).join(', ')}`} />)}
     </View>
   );
 };
@@ -78,7 +76,7 @@ export const Stacked: Draw = ({ spec, fmt }) => {
     <View testID="chart-stacked">
       <Plot blocks={blocks} low={0} high={Math.max(...totals, 1e-9)} />
       <Along items={spec.labels} />
-      {spec.labels.map((label, i) => <Label key={i} tone="textSecondary" text={`${label}: ${fmt(totals[i])} (${all.map((s) => fmt(s.values[i])).join(' + ')})`} />)}
+      {spec.labels.length <= LISTED && spec.labels.map((label, i) => <Label key={i} tone="textSecondary" text={`${label}: ${fmt(totals[i])} (${all.map((s) => fmt(s.values[i])).join(' + ')})`} />)}
     </View>
   );
 };

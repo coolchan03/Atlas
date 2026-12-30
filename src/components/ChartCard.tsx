@@ -74,9 +74,9 @@ export const ChartCard: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
     <View testID="chart-card" style={[st.card, { borderColor: colors.border }]}>
       {!!spec.title && <Text style={[st.title, { color: colors.text }]}>{spec.title}</Text>}
       {views.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.actions}>
+        <View style={st.actions}>
           {views.map((v) => <Action key={v} label={CHART_NAMES[v]} testID={`chart-view-${v}`} on={v === type} onPress={() => setChosen(v)} />)}
-        </ScrollView>
+        </View>
       )}
       <Legend spec={shown} />
       <Drawing spec={shown} fmt={fmt} />

@@ -8,6 +8,8 @@ import type { ChartSeries, ChartSpec } from '../../study/chartTypes';
 export interface DrawProps { spec: ChartSpec; fmt: (v: number) => string }
 export type Draw = React.FC<DrawProps>;
 
+/** The most labels listed in words under a drawing; longer ones are read through Numbers. */
+export const LISTED = 8;
 export const useSeriesColors = (): string[] => CHART_SERIES[useTheme().isDark ? 'dark' : 'light'];
 export const seriesOf = (spec: ChartSpec): ChartSeries[] => spec.series ?? [{ name: spec.title, values: spec.values }];
 
