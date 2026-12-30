@@ -469,7 +469,8 @@ export const ImageViewerModal: React.FC<{
   viewerImageUri: string | null;
   onClose: () => void;
   onSave: () => void;
-}> = ({ styles, colors, viewerImageUri, onClose, onSave }) => (
+  onEdit: () => void;
+}> = ({ styles, colors, viewerImageUri, onClose, onSave, onEdit }) => (
   <Modal visible={!!viewerImageUri} transparent animationType="fade" onRequestClose={onClose}>
     <View style={styles.imageViewerContainer}>
       <TouchableOpacity style={styles.imageViewerBackdrop} activeOpacity={1} onPress={onClose} />
@@ -480,6 +481,10 @@ export const ImageViewerModal: React.FC<{
             <TouchableOpacity style={styles.imageViewerButton} onPress={onSave}>
               <Icon name="download" size={24} color={colors.text} />
               <Text style={styles.imageViewerButtonText}>Save</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.imageViewerButton} onPress={onEdit} accessibilityRole="button" testID="chat-image-edit">
+              <Icon name="edit-2" size={24} color={colors.text} />
+              <Text style={styles.imageViewerButtonText}>Edit</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.imageViewerButton} onPress={onClose}>
               <Icon name="x" size={24} color={colors.text} />
