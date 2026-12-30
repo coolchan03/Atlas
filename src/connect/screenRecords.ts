@@ -47,6 +47,8 @@ const RECORDS: Array<[routes: string, keys: string]> = [
   ['Ontology', 'atlas-ontology'],
   ['CanvasWidget WidgetStudio WidgetDesigner', 'atlas-canvas-widget atlas-canvas-library atlas-custom-widget'],
   ['AboutYou MemoryProvider', 'atlas-about-me'],
+  ['Translator', 'atlas-translator'],
+  ['Emergency', 'atlas-checklists'],
 ];
 
 export const recordKeys = (route: string | undefined): string[] =>
@@ -159,11 +161,30 @@ function loadProjectDesk(value: string, projectId: string): boolean {
   return true;
 }
 
+type Item = { id: string; done?: boolean; expires?: string };
+type Listed = { id: string; items: Item[] };
+
+/** Every phone starts with the same checklists, so it is their items that are brought back: a tick on either side stays. */
+function mergeChecklists(mine: Listed[], theirs: Listed[]): Listed[] {
+  const combined = (a: Item[], b: Item[]): Item[] => [
+    ...a.map((x) => { const y = b.find((i) => i.id === x.id); return y ? { ...x, done: !!(x.done || y.done), expires: x.expires ?? y.expires } : x; }),
+    ...b.filter((y) => !a.some((x) => x.id === y.id)),
+  ];
+  return [
+    ...mine.map((list) => { const other = theirs.find((l) => l.id === list.id); return other ? { ...list, items: combined(list.items, other.items) } : list; }),
+    ...theirs.filter((l) => !mine.some((m) => m.id === l.id)),
+  ];
+}
+
 /** The store's own merge where it has one, with this device winning; otherwise only what is missing is added. */
 function merged(key: string, localRaw: string, incomingRaw: string): string {
   const local = JSON.parse(localRaw) as { state?: Obj; version?: number };
   const incoming = JSON.parse(incomingRaw) as { state?: Obj };
   const [mine, theirs] = forLoading(local.state ?? {}, incoming.state ?? {});
+  // Sync's rule for checklists keeps this device's ticks; a file is for bringing ticks back.
+  if (key === 'atlas-checklists') {
+    return JSON.stringify({ ...local, state: { ...mine, lists: mergeChecklists((mine.lists ?? []) as Listed[], (theirs.lists ?? []) as Listed[]) } });
+  }
   if (!hasOwnMerge(key)) {
     const state = Object.fromEntries([...new Set([...Object.keys(mine), ...Object.keys(theirs)])].map((k) => [k, addMissing(mine[k], theirs[k])]));
     return JSON.stringify({ ...local, state });

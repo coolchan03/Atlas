@@ -19,6 +19,8 @@ import {
   MAX_SNIPPET_NAME, deleteSnippet, listSnippets, saveSnippet, type SandboxSnippet,
 } from '../services/sandbox/snippets';
 import { runSavedSuite } from '../services/sandbox/sandboxTools';
+import { sourceExtension } from '../services/sandbox/languages';
+import { safeFileName, saveText } from '../study/exportFiles';
 import { useSandboxBackends } from '../services/sandbox/sandboxBackends';
 import { useTestSuites } from '../services/sandbox/testSuites';
 import { go } from '../shell/destinations';
@@ -135,6 +137,15 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
     }
   };
 
+  const saveFile = async (): Promise<void> => {
+    try {
+      const saved = await saveText(safeFileName(snippetName.trim() || 'code', sourceExtension(language)), code);
+      if (saved) setSnippetNotice(`Saved as ${saved}.`);
+    } catch (e) {
+      setError(String((e as Error)?.message ?? e));
+    }
+  };
+
   const saveCurrentSnippet = async (): Promise<void> => {
     const result = await saveSnippet({ name: snippetName, language, code, input: stdin });
     if (!result.ok) { setSnippetNotice(result.error); return; }
@@ -193,6 +204,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
         <View style={styles.buttonRow}>
           <Button title="Paste" variant="outline" size="small" onPress={() => { void pasteCode(); }} testID="code-sandbox-paste" />
           <Button title="Import file" variant="outline" size="small" onPress={() => { void importFile(); }} testID="code-sandbox-import" />
+          <Button title="Save to file" variant="outline" size="small" disabled={!code.trim()} onPress={() => { void saveFile(); }} testID="code-sandbox-export" />
         </View>
         <Text style={[styles.label, { color: colors.textSecondary }]}>Input the program reads</Text>
         <TextInput

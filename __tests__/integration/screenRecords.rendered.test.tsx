@@ -83,3 +83,42 @@ it('says what is missing, with a way back, when a screen is opened without what 
     view.unmount();
   }
 });
+
+it('saves the code in the sandbox to a file under its language', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const RNFS = require('react-native-fs');
+  const picker = require('@react-native-documents/picker');
+  const files: Array<{ name: string; text: string }> = [];
+  picker.saveDocuments = jest.fn(async ({ sourceUris, fileName }: { sourceUris: string[]; fileName: string }) => {
+    files.push({ name: fileName, text: await RNFS.readFile(sourceUris[0].replace('file://', ''), 'utf8') });
+    return [{ name: fileName, uri: 'file:///chosen' }];
+  });
+  const { NavigationContainer } = require('@react-navigation/native');
+  const { CodeSandboxScreen } = require('../../src/screens/CodeSandboxScreen');
+  const view = rtl.render(React.createElement(NavigationContainer, null, React.createElement(CodeSandboxScreen)));
+  rtl.fireEvent.changeText(view.getByTestId('code-sandbox-input'), 'console.log(7)');
+  rtl.fireEvent.changeText(view.getByTestId('code-sandbox-snippet-name'), 'seven');
+  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('code-sandbox-export')); });
+  await rtl.waitFor(() => expect(view.getByTestId('code-sandbox-snippet-notice').props.children).toBe('Saved as seven.js.'));
+  expect(files).toEqual([{ name: 'seven.js', text: 'console.log(7)' }]);
+});
+
+it('brings checklist ticks back without removing the ones made since', async () => {
+  installNativeBoundary({ fs: true });
+  const { useChecklists } = require('../../src/atlasTools/checklists');
+  const { readRecords, loadRecords, parseRecordsFile } = require('../../src/connect/screenRecords');
+  const [first, second] = useChecklists.getState().lists[0].items;
+  const listId = useChecklists.getState().lists[0].id;
+  useChecklists.getState().toggle(listId, first.id);
+  await new Promise((r) => setTimeout(r, 0));
+  const file = parseRecordsFile(JSON.stringify(await readRecords('Emergency')));
+
+  useChecklists.getState().reset(listId);
+  useChecklists.getState().toggle(listId, second.id);
+  await new Promise((r) => setTimeout(r, 0));
+  await loadRecords('Emergency', file);
+  const done = useChecklists.getState().lists[0].items.filter((i: { done: boolean }) => i.done).map((i: { id: string }) => i.id);
+  expect(done).toEqual([first.id, second.id]);
+});

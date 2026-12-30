@@ -39,6 +39,11 @@ export function sandboxLanguage(id: string): SandboxLanguage | null {
   return BY_ID.get(ALIASES[key] ?? key) ?? null;
 }
 
+const EXTENSIONS: Record<string, string> = { javascript: 'js', typescript: 'ts', python: 'py', ruby: 'rb', rust: 'rs', kotlin: 'kt', csharp: 'cs' };
+
+/** The file name ending for code in this language; most ids are already it. */
+export const sourceExtension = (id: string): string => EXTENSIONS[id] ?? id;
+
 /** Plain-words line for what the sandbox will do with a language. */
 export function sandboxModeText(lang: SandboxLanguage): string {
   return lang.mode === 'run' ? `${lang.name}: runs in the sandbox.` : `${lang.name}: ${lang.note}`;
