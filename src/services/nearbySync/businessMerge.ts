@@ -37,8 +37,11 @@ function joinClient(removed: Set<string>) {
   return (winner: Obj, other: Obj): Obj => {
     const received = new Map<string, Obj>([...list(other.intake), ...list(winner.intake)].map((d) => [d.name, d]));
     const invoices = mergeItems(winner.invoices, other.invoices, { removed }).sort((a, b) => b.day - a.day);
+    // The later contact counts, whichever device noted it.
+    const contacted = Math.max(winner.contactedAt ?? 0, other.contactedAt ?? 0);
     return {
       ...fill(winner, other),
+      ...(contacted ? { contactedAt: contacted } : {}),
       deadlines: mergeItems(winner.deadlines, other.deadlines, { removed }).sort((a, b) => a.due - b.due),
       // Time billed on either device stays billed, so it is not invoiced twice (unless that invoice was removed).
       hours: mergeItems(winner.hours, other.hours, { removed, join: (w, o) => ({ ...w, billed: !!(w.billed || (o.billed && !removed.has(o.invoiceId))) }) }),

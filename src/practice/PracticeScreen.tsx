@@ -17,6 +17,7 @@ import { usePractice } from './practiceStore';
 import { ClientDetail } from './ClientDetail';
 import { ClientListTools } from './ClientListTools';
 import { SHOW_ALL, filterClients } from './clientList';
+import { clientMoneyLine, lastContact } from './clientWork';
 import { TodayTab } from './TodayTab';
 import { DeadlinesTab, FindClientsTab, PricingTab, SetupTab } from './PracticeTabs';
 import { BusinessProfileTab } from './BusinessProfileTab';
@@ -73,6 +74,8 @@ const ClientsTab: React.FC<{ projectId?: string; show: string | null }> = ({ pro
               <Text style={styles.name}>{c.name}</Text>
               <Text style={styles.meta}>{CLIENT_STAGES.find((s) => s.id === c.stage)?.label}{c.services.length ? `, ${c.services.join(', ')}` : ''}</Text>
               {due ? <Text style={due.days < 0 ? styles.late : styles.due}>{`${due.deadline.label} ${dueWords(due.days)}`}</Text> : null}
+              {clientMoneyLine(c) ? <Text style={styles.meta} testID={`practice-money-${c.id}`}>{clientMoneyLine(c)}</Text> : null}
+              {c.stage === 'active' && c.contactedAt ? <Text style={styles.meta}>{lastContact(c, now)}</Text> : null}
             </TouchableOpacity>
             {open === c.id ? <ClientDetail client={c} projectId={projectId} /> : null}
           </View>

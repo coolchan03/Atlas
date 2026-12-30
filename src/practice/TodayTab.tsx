@@ -15,6 +15,8 @@ import { isClosedStage } from '../business/leadPipeline';
 import { useBusinessDrafts } from './draftStore';
 import { changedSince, completeRecords, dueRecords, expenseTotals, finishedStatus, inPeriod, kindDef, postponeRecords, putBack, type BusinessRecord, type RecordChange } from './register';
 import { useLayoutClass } from '../hooks/useLayoutClass';
+import { BookkeeperFiles, MonthTime, QuietClients, RunningTimer } from './TodayExtras';
+import { moneyExtras } from './todayMoney';
 
 const paymentReminder = (name: string, invoice: { ref: string; day: number; cents: number }): string =>
   `Hi ${name},\n\nInvoice ${invoice.ref} for ${money(invoice.cents)}, sent on ${dayText(invoice.day)}, is still open. Could you let me know when to expect it? If it has already gone, thank you and please ignore this.`;
@@ -40,10 +42,12 @@ export const TodayTab: React.FC<{ projectId?: string; onOpen: (clientId: string)
   const year = new Date(now).getFullYear();
   const made = yearMoney(clients, year);
   const spent = expenseTotals(inPeriod(records.filter((r) => r.kind === 'expense'), 'year', today));
-  const moneyRows = made.count || spent.total || spent.unreadable ? [
+  // Old unpaid money is shown even in a year with nothing dated in it yet.
+  const thisYear = made.count || spent.total || spent.unreadable ? [
     `Invoiced: ${money(made.invoiced)}. Paid of that: ${money(made.paid)}. Still open: ${money(made.open)}.`,
     `Expenses: ${spent.total.toFixed(2)}${spent.unreadable ? ` (${spent.unreadable} without a readable amount)` : ''}.`,
   ] : [];
+  const moneyRows = [...thisYear, ...moneyExtras(clients, { year, paidCents: made.paid, expenses: spent.total, now })];
   // One message per unpaid invoice, for clients with an email address in their contact box.
   const mailable = owed.flatMap((o) => { const { email } = contactParts(o.client.contact); return email ? [{ ...o, email }] : []; });
   const remind = (o: (typeof mailable)[number]) => {
@@ -79,7 +83,7 @@ export const TodayTab: React.FC<{ projectId?: string; onOpen: (clientId: string)
       <Button title="Next week" size="small" variant="ghost" onPress={() => change(postponeRecords(records, new Set([r.id]), today))} testID={`today-later-${r.id}`} />
     </View>
   );
-  const boxes = [['money', 'This year'], ['due', 'Deadlines'], ['records', 'Work due'], ['owed', 'Owed'], ['unbilled', 'Time to invoice'], ['leads', 'Lead follow-ups'], ['changed', 'Changed this week']] as const;
+  const boxes = [['money', 'This year'], ['due', 'Deadlines'], ['records', 'Work due'], ['owed', 'Owed'], ['unbilled', 'Time to invoice'], ['month', 'Time this month'], ['quiet', 'Quiet clients'], ['leads', 'Lead follow-ups'], ['changed', 'Changed this week']] as const;
   const card = ({ id, title, empty, rows }: { id: string; title: string; empty: string; rows: React.ReactNode[] }) => hidden.includes(id) ? null : (
     <View style={styles.card} testID={`today-${id}`}>
       <Text style={styles.title}>{title}</Text>
@@ -93,6 +97,7 @@ export const TodayTab: React.FC<{ projectId?: string; onOpen: (clientId: string)
   );
   return (
     <View style={styles.grid} testID="practice-today">
+      <RunningTimer projectId={projectId} />
       {card({ id: 'money', title: `${year} so far`, empty: 'No invoices or expenses dated this year.', rows: moneyRows.map((text) => <Text key={text} style={styles.text}>{text}</Text>) })}
       {card({ id: 'due', title: 'Due this week', empty: 'No deadlines in the next 7 days.', rows: due.map((d) => row({ key: d.deadline.id, clientId: d.client.id, text: `${d.client.name}: ${d.deadline.label} (${dueWords(d.days)})`, late: d.days < 0 })) })}
       {card({ id: 'records', title: 'Work, meetings and admin due', empty: 'Nothing from Records is due in the next 7 days.', rows: soon.map(task) })}
@@ -105,8 +110,11 @@ export const TodayTab: React.FC<{ projectId?: string; onOpen: (clientId: string)
         </View>
       ) : null}
       {card({ id: 'unbilled', title: 'Time to invoice', empty: 'All logged time is invoiced.', rows: toBill.map((x) => row({ key: x.c.id, clientId: x.c.id, text: `${x.c.name}: ${duration(x.minutes)}, ${money(lineCents(x.minutes, x.c.feeCents))}` })) })}
+      {hidden.includes('month') ? null : <MonthTime clients={clients} onOpen={onOpen} />}
+      {hidden.includes('quiet') ? null : <QuietClients projectId={projectId} clients={clients} onOpen={onOpen} />}
       {card({ id: 'leads', title: 'Lead follow-ups', empty: 'No follow-ups due.', rows: followUps.map((l) => <Text key={l.id} style={styles.text}>{`${l.title}: ${l.nextStep} (${l.nextStepDue})`}</Text>) })}
       {card({ id: 'changed', title: 'Changed this week', empty: 'No records changed in the last 7 days.', rows: changed.map((r) => line(r, '')) })}
+      <BookkeeperFiles clients={clients} />
       <View style={styles.choose}>
         <View style={styles.row}>
           <Button title="Copy this summary" size="small" variant="outline" onPress={copySummary} testID="today-copy" />

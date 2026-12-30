@@ -16,6 +16,9 @@ import { INTAKE_TEMPLATES, fillTemplate, intakeText } from './practiceKit';
 import { usePractice } from './practiceStore';
 import { ClientStatements } from './ClientStatements';
 import { contactParts, mailLink, phoneLink, statusUpdate } from './clientList';
+import { ContactLog, TermsChips, TimerControls } from './TimeTools';
+import { invoiceAge } from './clientWork';
+import { useBusinessDrafts } from './draftStore';
 
 const BILLING: Array<{ id: Billing; label: string }> = [{ id: 'hourly', label: 'Hourly' }, { id: 'monthly', label: 'Monthly' }, { id: 'fixed', label: 'Fixed fee' }];
 
@@ -68,6 +71,8 @@ const Hours: React.FC<{ client: Client; put: (c: Client) => void; styles: Styles
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const open = unbilled(client);
+  // A timer started while the client was billed by the hour can still be stopped after the billing is changed.
+  const timing = useBusinessDrafts((s) => s.timer?.clientId === client.id);
   const draft = invoiceDraft(client);
   const log = () => { try { put(logTime(client, { minutes: Number(minutes), note })); setMinutes(''); setNote(''); setMsg(null); } catch (e) { setMsg((e as Error).message); } };
   const invoice = async () => {
@@ -96,12 +101,14 @@ const Hours: React.FC<{ client: Client; put: (c: Client) => void; styles: Styles
           <Button title="Log time" variant="outline" onPress={log} disabled={!minutes.trim()} testID="client-log-time" />
         </>
       ) : null}
+      {client.billing === 'hourly' || timing ? <TimerControls client={client} projectId={projectId} note={note} onMinutes={setMinutes} onSaid={setMsg} onStopped={() => setNote('')} /> : null}
+      <TermsChips client={client} put={put} />
       <Text style={styles.text} testID="client-invoice-total">{`Next invoice: ${money(draft.totalCents)}${client.billing === 'hourly' ? ` for ${duration(open.reduce((s, h) => s + h.minutes, 0))}` : ''}`}</Text>
       <Button title="Make invoice PDF" onPress={invoice} disabled={draft.totalCents <= 0} testID="client-invoice" />
       {msg ? <Text style={styles.meta} testID="client-hours-msg">{msg}</Text> : null}
       {(client.invoices ?? []).map((i) => (
         <TouchableOpacity key={i.id} onPress={() => put(setPaid(client, i.id, !i.paid))} onLongPress={() => confirmRemove('Remove this invoice?', `${i.ref} for ${money(i.cents)}. Its time can be invoiced again.`, () => put(voidInvoice(client, i.id)))} accessibilityRole="checkbox" accessibilityState={{ checked: i.paid }} accessibilityHint="Tap to mark paid, hold to remove" testID={`client-invoice-${i.ref}`}>
-          <Text style={i.paid ? styles.done : styles.text}>{`${i.paid ? 'Paid' : 'Unpaid'}  ${dayText(i.day)}  ${money(i.cents)}  ${i.ref}`}</Text>
+          <Text style={i.paid ? styles.done : styles.text}>{`${i.paid ? 'Paid' : 'Unpaid'}  ${dayText(i.day)}  ${money(i.cents)}  ${i.ref}${i.paid ? '' : `  (${invoiceAge(i)})`}`}</Text>
         </TouchableOpacity>
       ))}
     </>
@@ -192,6 +199,7 @@ export const ClientDetail: React.FC<{ client: Client; projectId?: string }> = ({
       <Chips items={CLIENT_STAGES} on={(id) => client.stage === id} pick={(id) => put({ ...client, stage: id as Client['stage'] })} prefix="client-stage" styles={styles} />
       <TextInput value={client.contact} onChangeText={(t) => put({ ...client, contact: t.slice(0, 200) })} placeholder="Email or phone" style={styles.input} accessibilityLabel="Contact" testID="client-contact" />
       <Reach client={client} styles={styles} />
+      <ContactLog client={client} put={put} />
       <StatusUpdate client={client} projectId={projectId} styles={styles} />
       <TextInput value={services} onChangeText={setServices} onBlur={saveServices} onSubmitEditing={saveServices} placeholder="Services, separated by commas" style={styles.input} accessibilityLabel="Services" testID="client-services" />
       <Chips items={BILLING} on={(id) => client.billing === id} pick={(id) => put({ ...client, billing: id as Billing })} prefix="client-billing" styles={styles} />
