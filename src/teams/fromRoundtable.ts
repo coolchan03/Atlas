@@ -1,19 +1,22 @@
-/** Hands a finished Business team roundtable's decision to role agents who do the work, tracked like any team run. */
-import { roundtableDecisionText } from '../roundtable/projectSessions';
+/** Hands a finished round table's conclusion to a team with the same roles, who do the work, tracked like any team run. */
 import type { Session } from '../roundtable/engine';
 import { useTeamStore } from './store';
 
-const PRESET_ID = 'business-round-table';
+import { chairOfFormat, presetIdForFormat } from './rolePresets';
+
+/** The chair's last word: what the round table concluded. */
+const conclusionOf = (session: Session): string | undefined =>
+  [...(session.turns ?? [])].reverse().find((turn) => turn.role === chairOfFormat(session.formatId) && !turn.hidden)?.text?.trim() || undefined;
 
 export const canDispatchDecision = (session: Session): boolean =>
-  session.formatId === 'business-team' && session.status === 'done' && !!roundtableDecisionText(session);
+  session.status === 'done' && !!presetIdForFormat(session.formatId) && !!conclusionOf(session);
 
 export function decisionTask(session: Session): string {
   return [
     `Topic: ${session.topic}`,
     'First list the actions this decision needs, most important first. Then each role does its own part and returns it as a file.',
     session.notes?.trim() ? `Notes and numbers:\n${session.notes.trim()}` : '',
-    `Decision:\n${roundtableDecisionText(session) ?? ''}`,
+    `Decision:\n${conclusionOf(session) ?? ''}`,
   ].filter(Boolean).join('\n\n');
 }
 
@@ -23,11 +26,12 @@ export function decisionTask(session: Session): string {
  */
 export function teamForDecision(session: Session): { teamId: string; task: string } | null {
   if (!canDispatchDecision(session)) return null;
+  const presetId = presetIdForFormat(session.formatId)!;
   const store = useTeamStore.getState();
   const name = `Round table: ${session.topic}`.slice(0, 80);
-  let team = store.teams.find((t) => t.presetId === PRESET_ID && t.name === name && t.projectId === session.projectId);
+  let team = store.teams.find((t) => t.presetId === presetId && t.name === name && t.projectId === session.projectId);
   if (!team) {
-    const made = store.createFromPreset(PRESET_ID);
+    const made = store.createFromPreset(presetId);
     if (!made) return null;
     team = { ...made, name, projectId: session.projectId };
     store.saveTeam(team);
