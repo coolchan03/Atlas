@@ -33,7 +33,9 @@ export function fitMaterialNotes(notes: string, limit: number): string {
   const parts = notes.split(/\n\n(?=MATERIAL: )/);
   const own = parts[0].startsWith('MATERIAL: ') ? '' : parts.shift()!;
   if (!parts.length) return notes.slice(0, limit);
-  const kept = own.slice(0, Math.floor(limit / 3));
+  // Typed notes keep at least a third, and more when the files leave room.
+  const filesLength = parts.reduce((sum, part) => sum + part.length + 2, 0);
+  const kept = own.slice(0, Math.max(Math.floor(limit / 3), limit - filesLength));
   let room = limit - kept.length - 2 * parts.length;
   // Shortest first, so what a short file does not use goes to the longer ones.
   const fitted = new Array<string>(parts.length);

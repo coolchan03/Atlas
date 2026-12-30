@@ -190,7 +190,7 @@ window.photo = {
     img.onload = () => {
       const fit = Math.min(1, MAX / Math.max(img.width, img.height));
       work = make(Math.max(1, Math.round(img.width * fit)), Math.max(1, Math.round(img.height * fit)));
-      ctx(work).drawImage(img, 0, 0, work.width, work.height); mask = make(work.width, work.height); past = []; future = []; done();
+      ctx(work).drawImage(img, 0, 0, work.width, work.height); mask = make(work.width, work.height); past = []; future = []; repaintBox = null; done();
     };
     img.onerror = () => post({ type: 'error', message: 'This picture could not be opened.' });
     img.src = dataUrl;

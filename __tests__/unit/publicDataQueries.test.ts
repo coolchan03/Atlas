@@ -16,6 +16,10 @@ it('asks about the country and the currencies that were named', async () => {
   expect(asked[1]).toContain('/country/GB/');
   expect(asked[2]).toContain('/2027/US');
   expect(asked[3]).toContain('amount=100&from=USD&to=EUR');
+  await runPublicData({ source: 'economy', query: 'UNEMPLOYMENT IN FRANCE' });
+  await runPublicData({ source: 'economy', query: 'show us FR inflation' });
+  await runPublicData({ source: 'economy', query: 'north korea population' });
+  expect(asked.slice(4).map((url) => /country\/(\w\w)\//.exec(url)?.[1])).toEqual(['FR', 'FR', 'KP']);
 });
 
 it('says so rather than answering about another country', async () => {
