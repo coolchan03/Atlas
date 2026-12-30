@@ -204,9 +204,10 @@ function MakeMusic() {
   ]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const useSoundfont = useMusicLibrary((st) => st.useSoundfont);
+  const consoleChoice = useMusicLibrary((st) => st.consoleSound);
   const soundfont = useMusicLibrary((st) => st.soundfont);
   const background = useMusicLibrary((st) => st.background);
-  const choices: MakeChoices = { prompt, mood, energy, seconds: duration, maker, instruments, noise, sound: useSoundfont && soundfont ? 'soundfont' : 'synth' };
+  const choices: MakeChoices = { prompt, mood, energy, seconds: duration, maker, instruments, noise, sound: consoleChoice ?? (useSoundfont && soundfont ? 'soundfont' : 'synth') };
   const change = (patch: Partial<MakeChoices>) => {
     if (patch.prompt !== undefined) describe(patch.prompt);
     if (patch.mood !== undefined) { setMood(patch.mood); setVariant(0); }
@@ -215,7 +216,11 @@ function MakeMusic() {
     if (patch.maker !== undefined) setMaker(patch.maker);
     if (patch.instruments !== undefined) setInstruments(patch.instruments);
     if (patch.noise !== undefined) setNoise(patch.noise);
-    if (patch.sound !== undefined) useMusicLibrary.getState().setUseSoundfont(patch.sound === 'soundfont');
+    if (patch.sound !== undefined) {
+      const { setUseSoundfont, setConsole } = useMusicLibrary.getState();
+      setConsole(patch.sound === 'synth' || patch.sound === 'soundfont' ? null : patch.sound);
+      setUseSoundfont(patch.sound === 'soundfont');
+    }
   };
   const makeIt = () => (maker === 'ai' ? askComposer() : maker === 'quick' ? make() : makeAmbientTrack(noise));
   return (

@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import RNFS from 'react-native-fs';
 import type { MusicMood, SoundPreset } from './composition';
 import { clampMusicVolume } from './playerPolicy';
+import type { ConsoleSound } from './consoleSounds';
 
 /** Metadata only. Original WAV and score JSON stay locally in the app's document directory. */
 export interface InstrumentalTrack {
@@ -23,6 +24,9 @@ interface MusicLibraryState {
   soundfont: InstalledSoundfont | null;
   /** Play on the real instruments when a SoundFont is installed. */
   useSoundfont: boolean;
+  /** An old-console sound to make tunes with, instead of the synthesiser or a SoundFont. */
+  consoleSound: ConsoleSound | null;
+  setConsole: (sound: ConsoleSound | null) => void;
   /** Keep playing when Atlas is in the background or closed from the recent apps, with controls in the phone's media player. */
   background: boolean;
   setBackground: (on: boolean) => void;
@@ -34,7 +38,8 @@ interface MusicLibraryState {
   removeTrack: (id: string) => void;
 }
 export const useMusicLibrary = create<MusicLibraryState>()(persist((set) => ({
-  tracks: [], volume: 0.45, loop: true, soundfont: null, useSoundfont: true, background: true,
+  tracks: [], volume: 0.45, loop: true, soundfont: null, useSoundfont: true, consoleSound: null, background: true,
+  setConsole: (consoleSound) => set({ consoleSound }),
   setBackground: (background) => set({ background }),
   setSoundfont: (soundfont) => set({ soundfont }),
   setUseSoundfont: (useSoundfont) => set({ useSoundfont }),

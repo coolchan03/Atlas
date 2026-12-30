@@ -5,6 +5,7 @@
  */
 import { composeStyled, isStyleMood, type StyleMood } from './styles';
 import type { MusicNote, MusicRole, MusicScore, SoundPreset } from './types';
+import { CONSOLE_ROOM, consoleSound } from './consoleSounds';
 import { noteWave } from './instruments';
 
 /** Sample rate of every rendered tune. 24 kHz keeps the top end that makes a piano or a cymbal sound like one. */
@@ -127,9 +128,11 @@ function mixNote(buffer: Float32Array, note: MusicNote, { bpm, preset, rate, loo
 /** A soft room echo and a light low-pass to take the edge off, in place. Pads get a longer echo. Returns the loudest sample. */
 function echoAndSmooth(buffer: Float32Array, preset: SoundPreset, rate: number): number {
   const ambient = preset === 'ambient';
-  const delay = Math.round(rate * (ambient ? 0.21 : 0.11));
-  const echoGain = ambient ? 0.28 : 0.1;
-  const smoothing = ambient ? 0.55 : 0.88;
+  const machine = consoleSound();
+  const room = machine ? CONSOLE_ROOM[machine] : { delay: ambient ? 0.21 : 0.11, gain: ambient ? 0.28 : 0.1, smoothing: ambient ? 0.55 : 0.88 };
+  const delay = Math.round(rate * room.delay);
+  const echoGain = room.gain;
+  const smoothing = room.smoothing;
   let filtered = 0;
   let peak = 0;
   for (let i = 0; i < buffer.length; i++) {
