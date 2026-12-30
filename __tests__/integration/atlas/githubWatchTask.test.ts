@@ -67,3 +67,29 @@ it('does not announce pull requests again when a repo could not be reached for a
   expect(await runTask(id)).toBeNull(); // back again: #11 is still not new
   expect(useChatStore.getState().conversations.length).toBe(before);
 });
+
+it('only announces the pull requests that mention what the person asked about', async () => {
+  const Keychain = require('react-native-keychain');
+  Keychain.getGenericPassword.mockResolvedValue({ username: 'github', password: 'ghp_test' });
+  pulls = [];
+  fakeGitHub();
+  const { useGitHubRepos } = require('../../../src/services/github/githubRepos');
+  const { useSchedule } = require('../../../src/schedule/store');
+  const { runTask } = require('../../../src/schedule/runner');
+  const { useChatStore } = require('../../../src/stores');
+  useGitHubRepos.getState().add('octo/hello');
+  useSchedule.getState().add({ name: 'Watch 3', kind: 'github', prompt: '', onlyIf: 'security', repeat: 'daily', hour: 9, minute: 0, enabled: true, createdAt: Date.now() });
+  const id = useSchedule.getState().tasks.at(-1).id;
+  expect(await runTask(id)).toBeNull();
+  const before = useChatStore.getState().conversations.length;
+
+  pulls = [{ number: 20, title: 'Tidy the docs', html_url: 'x', head: { ref: 'atlas/docs' } }];
+  expect(await runTask(id)).toBeNull();
+  expect(useChatStore.getState().conversations.length).toBe(before);
+
+  pulls = [...pulls, { number: 21, title: 'Security fix for sign-in', html_url: 'x', head: { ref: 'atlas/sec' } }];
+  expect(await runTask(id)).toBeNull();
+  const content = useChatStore.getState().conversations.at(-1).messages.at(-1).content;
+  expect(content).toContain('#21 Security fix for sign-in');
+  expect(content).not.toContain('#20');
+});

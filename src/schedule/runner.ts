@@ -126,7 +126,10 @@ async function runGitHubWatch(task: ScheduledTask, options: RunOptions): Promise
   // Without a token nothing was looked at: keep the old snapshot, so connecting later does not announce everything as new.
   if (skipped.some((s) => /has no token saved/.test(s))) return {};
   const snapshot = keepUnreachable(before, { pullRequests: now.pullRequests, failedRuns: now.failedRuns }, skipped);
-  const text = githubWatchText(newGitHubItems(before, snapshot));
+  // "Only tell me when it mentions" narrows what is announced; the snapshot still remembers everything that was seen.
+  const fresh = newGitHubItems(before, snapshot);
+  const wanted = (item: string) => mentions(item, task.onlyIf);
+  const text = githubWatchText({ pullRequests: fresh.pullRequests.filter(wanted), failedRuns: fresh.failedRuns.filter(wanted) });
   if (!text) return { lastText: snapshotText(snapshot) };
   const skippedNote = skipped.length ? `\n\nNot checked: ${skipped.join('; ')}` : '';
   return { chatId: await keepAsChat(task, text + skippedNote, options.headless), lastText: snapshotText(snapshot) };
