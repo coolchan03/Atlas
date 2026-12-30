@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { SplitView } from '../components/SplitView';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { dueReason, newContact } from './contacts';
@@ -49,7 +50,7 @@ export const PeopleScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title="People" />
-      <ScrollView contentContainerStyle={styles.body} testID="people-screen">
+      <SplitView testID="people-screen" side={<>
         <TextInput value={name} onChangeText={setName} placeholder="Name" style={styles.input} accessibilityLabel="Name" testID="people-name" />
         <TextInput value={role} onChangeText={setRole} placeholder="Who they are, such as client or cousin" style={styles.input} accessibilityLabel="Role" testID="people-role" />
         <TextInput value={every} onChangeText={setEvery} placeholder="Check in every how many days (optional)" keyboardType="number-pad" style={styles.input} accessibilityLabel="Check in every days" testID="people-every" />
@@ -58,8 +59,10 @@ export const PeopleScreen: React.FC = () => {
         {contacts.length > 1 ? <TextInput value={find} onChangeText={setFind} placeholder="Search by name, role or next step" style={styles.input} accessibilityLabel="Search people" testID="people-search" /> : null}
         {contacts.length ? <Button title="Save the list as a spreadsheet file" variant="ghost" onPress={saveCsv} testID="people-export" /> : null}
         {saved ? <Text style={styles.meta} testID="people-saved">{saved}</Text> : null}
+      </>}>
         {contacts.length > 0 && ordered.length === 0 ? <Text style={styles.meta}>No one matches that search.</Text> : null}
         {contacts.length === 0 && <EmptyState icon="users" title="No one saved yet" body="Add a person above, then log what was said so Atlantis can remind you when it is time to check in." testID="people-empty" />}
+        <View style={styles.grid}>
         {ordered.map((c) => {
           const why = dueReason(c, now);
           return (
@@ -78,16 +81,17 @@ export const PeopleScreen: React.FC = () => {
             </View>
           );
         })}
-      </ScrollView>
+        </View>
+      </SplitView>
     </SafeAreaView>
   );
 };
 
 const createStyles = (colors: ThemeColors) => ({
   fill: { flex: 1, backgroundColor: colors.background },
-  body: { padding: SPACING.lg, gap: SPACING.sm },
+  grid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.sm, alignItems: 'flex-start' as const },
   input: { ...TYPOGRAPHY.body, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.md },
-  card: { padding: SPACING.md, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, gap: SPACING.xs },
+  card: { flexGrow: 1, flexBasis: 300, padding: SPACING.md, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, gap: SPACING.xs },
   name: { ...TYPOGRAPHY.body, color: colors.text },
   meta: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
   due: { ...TYPOGRAPHY.bodySmall, color: colors.primary },

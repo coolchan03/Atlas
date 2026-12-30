@@ -1,12 +1,12 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
-import { useWideLayout } from '../hooks/useWideLayout';
+import { SplitView } from '../components/SplitView';
 import { promptFor } from './prompts';
 import { safeFileName, saveMarkdown } from '../study/exportFiles';
 import { dayKey, MOODS, streak, useJournal, type JournalEntry } from './store';
@@ -16,7 +16,6 @@ import { draftDiffers, loadJournalDrafts, saveJournalDrafts, shiftDay, type Jour
 /** A private page for each day: a question to start from, how the day felt, and a short look back at the week by the phone's own AI. */
 export const JournalScreen: React.FC = () => {
   const { colors } = useTheme();
-  const wide = useWideLayout(760);
   const { entries, save, remove } = useJournal();
   const today = dayKey();
   const initialPage = entries.find((e) => e.day === today);
@@ -125,7 +124,22 @@ export const JournalScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Journal" />
-      <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled">
+      <SplitView testID="journal-panes" sideLast side={<>
+        <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>EARLIER PAGES</Text>
+        {entries.length === 0 && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>Pages you save are listed here.</Text>}
+        {entries.length > 1 && (
+          <TextInput value={find} onChangeText={setFind} placeholder="Search your pages" placeholderTextColor={colors.textMuted} accessibilityLabel="Search journal pages" testID="journal-search"
+            style={[styles.find, { color: colors.text, borderColor: colors.border }]} />
+        )}
+        {!!find && !earlier.length && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>No earlier page has those words.</Text>}
+        {earlier.map((e) => (
+          <TouchableOpacity key={e.day} onPress={() => open(e.day)} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityRole="button" testID={`journal-page-${e.day}`}>
+            <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>{e.day}{e.mood ? `  ·  ${MOODS.find((m) => m.value === e.mood)?.label.toUpperCase()}` : ''}</Text>
+            {!!e.text && <Text numberOfLines={2} style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }}>{e.text}</Text>}
+          </TouchableOpacity>
+        ))}
+        {entries.length > 0 && <Button title="Save all pages to a file" variant="ghost" onPress={saveAll} testID="journal-export" />}
+      </>}>
         <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }} testID="journal-day">{day === today ? `TODAY, ${day}` : day}{run > 1 ? `  ·  ${run} DAYS IN A ROW` : ''}</Text>
         <View style={styles.row}>
           <Button title="Previous day" variant="outline" onPress={() => open(shiftDay(day, -1))} testID="journal-prev" />
@@ -156,27 +170,13 @@ export const JournalScreen: React.FC = () => {
         <Button title={busy ? 'Writing…' : 'Look back on the week'} variant="outline" onPress={() => { void review(); }} disabled={busy} testID="journal-review" />
         {!!summary && <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}><Text style={{ color: colors.text, ...TYPOGRAPHY.body }} testID="journal-summary">{summary}</Text></View>}
 
-        {entries.length > 0 && <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>EARLIER PAGES</Text>}
-        {entries.length > 1 && (
-          <TextInput value={find} onChangeText={setFind} placeholder="Search your pages" placeholderTextColor={colors.textMuted} accessibilityLabel="Search journal pages" testID="journal-search"
-            style={[styles.find, { color: colors.text, borderColor: colors.border }]} />
-        )}
-        {!!find && !earlier.length && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>No earlier page has those words.</Text>}
-        {earlier.map((e) => (
-          <TouchableOpacity key={e.day} onPress={() => open(e.day)} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityRole="button" testID={`journal-page-${e.day}`}>
-            <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>{e.day}{e.mood ? `  ·  ${MOODS.find((m) => m.value === e.mood)?.label.toUpperCase()}` : ''}</Text>
-            {!!e.text && <Text numberOfLines={2} style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }}>{e.text}</Text>}
-          </TouchableOpacity>
-        ))}
-        {entries.length > 0 && <Button title="Save all pages to a file" variant="ghost" onPress={saveAll} testID="journal-export" />}
-      </ScrollView>
+      </SplitView>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  body: { padding: SPACING.lg, gap: SPACING.md },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: SPACING.sm, padding: SPACING.md, minHeight: 160, textAlignVertical: 'top' },
   moods: { flexDirection: 'row', gap: SPACING.sm },
   mood: { flex: 1, borderWidth: 1, borderRadius: SPACING.sm, paddingVertical: SPACING.sm, alignItems: 'center', gap: 2 },

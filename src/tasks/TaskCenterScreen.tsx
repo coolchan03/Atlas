@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING , FONT_SIZE } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { SplitView } from '../components/SplitView';
 import { displayTitle, isActive, progressPercent, useTasks, type Task } from './taskRegistry';
 import { readAiStatus } from './aiStatus';
 import { useAiActivity } from '../services/aiActivity';
@@ -69,7 +70,7 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
         ))}
       </View>
       {tab === 'scheduled' ? <ScheduleScreen embedded /> : (
-      <ScrollView contentContainerStyle={styles.body}>
+      <SplitView testID="task-panes" side={<>
         {projectId ? (
           <View style={[styles.row, styles.scope]} testID="tasks-project-scope">
             <Text style={[styles.scopeText, { color: colors.textSecondary }]}>Showing this project's tasks</Text>
@@ -81,6 +82,7 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
         <BackgroundQueueControl />
         <LongRunTasks />
         <ApprovalsCard />
+      </>}>
         {tasks.length > 0 && (
           <View style={styles.row} testID="task-filters">
             {TASK_FILTERS.map((f) => (
@@ -93,10 +95,11 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
         )}
         {tasks.length > 0 && shown.length === 0 && <Text style={{ color: colors.textMuted }} testID="tasks-filter-empty">None here right now.</Text>}
         {tasks.length === 0 && <EmptyState icon="activity" title="Nothing is running" body="Imports, downloads and other long jobs appear here while they work, and stay here if they fail." testID="tasks-empty" />}
+        <View style={styles.grid}>
         {shown.map((t) => {
           const pct = progressPercent(t);
           return (
-            <View key={t.id} style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`task-${t.id}`}>
+            <View key={t.id} style={[styles.card, styles.tile, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`task-${t.id}`}>
               <View style={styles.row}>
                 <Icon name={t.status === 'failed' || t.status === 'interrupted' ? 'alert-circle' : t.status === 'done' ? 'check-circle' : 'loader'} size={18} color={colors.primary} />
                 <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{displayTitle(t)}</Text>
@@ -116,7 +119,8 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
             </View>
           );
         })}
-      </ScrollView>
+        </View>
+      </SplitView>
       )}
     </SafeAreaView>
   );
@@ -165,7 +169,8 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.sm },
   tab: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
   fill: { flex: 1 },
-  body: { padding: 16, gap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md, alignItems: 'flex-start' },
+  tile: { flexGrow: 1, flexBasis: 300 },
   card: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   title: { fontSize: FONT_SIZE.bodyLarge, flexShrink: 1 },

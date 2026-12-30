@@ -3,13 +3,14 @@
  * and finding clients. Everything stays on the device; Atlas drafts and the person sends.
  */
 import React, { useEffect, useState } from 'react';
-import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute } from '@react-navigation/native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { SplitView, useSideBySide } from '../components/SplitView';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { CLIENT_STAGES, deadlinesSoon, dueWords, newClient } from './clients';
@@ -128,6 +129,21 @@ const TabBody: React.FC<{ tab: Tab; projectId?: string; show: string | null; onO
   }
 };
 
+/** The sections of a practice: chips above the page on a phone, a list down the side on a tablet or PC. */
+const Sections: React.FC<{ tabs: ReadonlyArray<{ id: Tab; label: string }>; tab: Tab; onTab: (id: Tab) => void }> = ({ tabs, tab, onTab }) => {
+  const styles = useThemedStyles(createStyles);
+  const listed = useSideBySide();
+  return (
+    <View style={listed ? styles.list : styles.tabs}>
+      {tabs.map((t) => (
+        <TouchableOpacity key={t.id} onPress={() => onTab(t.id)} accessibilityRole="tab" accessibilityState={{ selected: tab === t.id }} style={[styles.tab, listed && styles.row, tab === t.id && styles.tabOn]} testID={`practice-tab-${t.id}`}>
+          <Text style={tab === t.id ? styles.tabTextOn : styles.tabText}>{t.label}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+};
+
 export const PracticeScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
   const route = useRoute<any>();
@@ -146,26 +162,22 @@ export const PracticeScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top']}>
       {project && <ProjectPinGate projectId={project.id} />}
       <ScreenHeader title={project ? `${project.name} practice` : 'My practice'} />
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" testID="practice-screen">
-        <View style={styles.tabs}>
-          {tabs.map((t) => (
-            <TouchableOpacity key={t.id} onPress={() => setTab(t.id)} accessibilityRole="tab" accessibilityState={{ selected: tab === t.id }} style={[styles.tab, tab === t.id && styles.tabOn]} testID={`practice-tab-${t.id}`}>
-              <Text style={tab === t.id ? styles.tabTextOn : styles.tabText}>{t.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+      <SplitView testID="practice-screen" sideWidth={200} side={
+        <Sections tabs={tabs} tab={tab} onTab={setTab} />
+      }>
         <TabBody tab={tab} projectId={projectId} show={show} onOpen={openClient} />
-      </ScrollView>
+      </SplitView>
     </SafeAreaView>
   );
 };
 
 const createStyles = (colors: ThemeColors) => ({
   fill: { flex: 1, backgroundColor: colors.background },
-  body: { padding: SPACING.lg, gap: SPACING.sm },
   box: { gap: SPACING.sm },
   tabs: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs, marginBottom: SPACING.sm },
   tab: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
+  list: { gap: SPACING.xs },
+  row: { borderRadius: 8, borderColor: 'transparent', paddingVertical: SPACING.sm },
   tabOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   tabText: { ...TYPOGRAPHY.bodySmall, color: colors.text },
   tabTextOn: { ...TYPOGRAPHY.bodySmall, color: colors.background },
