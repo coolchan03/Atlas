@@ -9,6 +9,11 @@ export function useNearbyNavigation(): { navigate: (name: string, params?: objec
   return useContext(context) as { navigate: (name: string, params?: object) => void } | undefined;
 }
 
+export function useNearbyRouteParams<T>(): T | undefined {
+  const context = (Navigation.NavigationRouteContext ?? NONE) as React.Context<unknown>;
+  return (useContext(context) as { params?: T } | undefined)?.params;
+}
+
 export function useNearbyRouteName(): string | undefined {
   const context = (Navigation.NavigationRouteContext ?? NONE) as React.Context<unknown>;
   return (useContext(context) as { name?: string } | undefined)?.name;

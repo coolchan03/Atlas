@@ -73,7 +73,6 @@ function Header({ title, onBack }: { title: string; onBack: () => void }) {
     </View>
   );
 }
-
 /** The choice to build the course chapter by chapter, shown only when there is a textbook (files added now, or a project with documents). */
 function ByChapterToggle({ show, on, onToggle }: { show: boolean; on: boolean; onToggle: () => void }) {
   const { colors } = useTheme();
@@ -195,6 +194,7 @@ export const TopicsScreen: React.FC = () => {
         {!form && <Button title="New course" onPress={() => setForm(true)} testID="course-new" />}
         {!form && <Button title="Open a course someone sent" variant="outline" onPress={openFile} testID="course-import" />}
         {!form && <Button title="Import a Quizlet set, quiz or exam" variant="outline" onPress={() => navigation.navigate('Practice', { projectId: given.projectId })} testID="course-import-set" />}
+        {!form && <Button title="Teach it back: explain a topic" variant="outline" onPress={() => navigation.navigate('TeachBack')} testID="course-teach-back" />}
         {form && (
           <View style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="course-form">
             <TextInput value={topic} onChangeText={setTopic} placeholder="What do you want to learn?" placeholderTextColor={colors.textMuted}

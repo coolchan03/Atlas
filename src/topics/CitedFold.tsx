@@ -14,6 +14,7 @@ import { ttsAvailable } from '../atlasVoice/tts';
 import type { SquareContent } from './formats';
 import type { Rewrite } from './service';
 import { whatToTry } from '../utils/whatToTry';
+import { useNearbyNavigation } from '../connect/navigationContexts';
 
 interface Passage { source: string; url?: string; docId?: number; where?: string; text: string }
 
@@ -104,6 +105,7 @@ const styles = StyleSheet.create({
 export function RewriteRow({ show, onPick, content, title }: { show: boolean; onPick: (how: Rewrite) => void; content?: SquareContent | null; title?: string }) {
   const { colors } = useTheme();
   const reading = useReadAloud((s) => s.status === 'reading' && s.title === title);
+  const navigation = useNearbyNavigation();
   if (!show) return null;
   const saveWord = async () => {
     try {
@@ -123,6 +125,11 @@ export function RewriteRow({ show, onPick, content, title }: { show: boolean; on
       {content?.kind === 'lesson' && (
         <TouchableOpacity onPress={() => { void saveWord(); }} accessibilityRole="button" accessibilityLabel="Save this lesson as a Word document" testID="square-save-word">
           <Text style={{ color: colors.primary }}>Save as Word</Text>
+        </TouchableOpacity>
+      )}
+      {!!navigation && content?.kind === 'lesson' && (
+        <TouchableOpacity onPress={() => navigation.navigate('TeachBack', { title, source: lessonText(content) })} accessibilityRole="button" accessibilityLabel="Teach this lesson back" testID="square-teach-back">
+          <Text style={{ color: colors.primary }}>Teach it back</Text>
         </TouchableOpacity>
       )}
       {!!content && ttsAvailable() && (

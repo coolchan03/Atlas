@@ -68,7 +68,7 @@ export type RootStackParamList = {
   Statistics: undefined;
   AnalysisTools: undefined;
   AskNotes: undefined;
-  TeachBack: undefined;
+  TeachBack: { title?: string; source?: string } | undefined;
   Roundtable: { topic?: string; formatId?: string; notes?: string; projectId?: string } | undefined;
   PhotoStudio: undefined;
   Trail: undefined;
