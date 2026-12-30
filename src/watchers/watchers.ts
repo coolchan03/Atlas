@@ -8,6 +8,34 @@ export const WATCH_KINDS: TaskKind[] = ['watch', 'github', 'youtube', 'earnings'
 
 const KIND_LABEL: Partial<Record<TaskKind, string>> = { watch: 'Web page', github: 'GitHub', youtube: 'YouTube channel', earnings: 'Earnings (SEC filings)', news: 'News' };
 
+const HISTORY_KEPT = 12;
+
+/** True when the person gave no words to look for, or the text holds at least one of them. */
+export function mentions(text: string, onlyIf?: string): boolean {
+  const words = (onlyIf ?? '').split(',').map((w) => w.trim().toLowerCase()).filter(Boolean);
+  const lower = text.toLowerCase();
+  return !words.length || words.some((w) => lower.includes(w));
+}
+
+/** The lines of the page that were not there at the last check, so a word already on the page does not count as news. */
+export function addedText(before: string, now: string): string {
+  const old = new Set(before.split('\n').map((l) => l.trim()));
+  return now.split('\n').filter((l) => !old.has(l.trim())).join('\n');
+}
+
+export function withHistory(history: ScheduledTask['history'], entry: { at: number; chatId: string; answer: string }): NonNullable<ScheduledTask['history']> {
+  const line = entry.answer.split('\n').map((l) => l.replace(/^[#>*\-\s]+/, '').trim()).find(Boolean) ?? 'A change';
+  return [{ at: entry.at, chatId: entry.chatId, line: line.slice(0, 140) }, ...(history ?? [])].slice(0, HISTORY_KEPT);
+}
+
+/** One line for the top of the screen, such as "3 watching, 1 new, 1 with a problem". */
+export function watchSummary(rows: WatcherRow[]): string {
+  const on = rows.filter((r) => r.enabled).length;
+  const unseen = rows.filter((r) => r.unseen).length;
+  const failed = rows.filter((r) => r.error).length;
+  return [`${on} watching`, unseen ? `${unseen} new` : '', failed ? `${failed} with a problem` : '', rows.length > on ? `${rows.length - on} paused` : ''].filter(Boolean).join(', ');
+}
+
 export interface WatcherRow {
   id: string;
   name: string;
@@ -20,6 +48,12 @@ export interface WatcherRow {
   enabled: boolean;
   error?: string;
   chatId?: string;
+  /** A result the person has not opened yet. */
+  unseen: boolean;
+  history: NonNullable<ScheduledTask['history']>;
+  onlyIf?: string;
+  repeat: ScheduledTask['repeat'];
+  hour: number;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -52,6 +86,11 @@ export function watcherRows(tasks: ScheduledTask[], now = Date.now()): WatcherRo
       enabled: t.enabled,
       error: t.lastError,
       chatId: t.lastChatId,
+      unseen: !!t.lastChatId && t.resultSeen === false,
+      history: t.history ?? [],
+      onlyIf: t.onlyIf,
+      repeat: t.repeat,
+      hour: t.hour,
     }))
     .sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name));
 }
