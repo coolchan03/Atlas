@@ -53,6 +53,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Spacing", route: "Appearance" },
   { label: "Straight to the point", route: "Appearance" },
   { label: "Style", route: "Appearance" },
+  { label: "Suggested replies under an answer", route: "Appearance" },
   { label: "Temperature", route: "Appearance" },
   { label: "Text size", route: "Appearance" },
   { label: "Tone", route: "Appearance" },

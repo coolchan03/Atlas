@@ -16,6 +16,7 @@ import { requestCompose } from '../../services/compose/composeRequest';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActionSheetIOS, Alert } from 'react-native';
 import { SkillSuggestions } from './SkillSuggestions';
 import { useComposerCommands } from './useComposerCommands';
+import { ReplyChips } from './ReplyChips';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
 import { ImageModeState, MediaAttachment } from '../../types';
@@ -303,6 +304,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     }
   };
 
+  /** A suggested next message goes out as if it had been typed, with the same chance to undo it. */
+  const sendReady = (text: string) => {
+    if (disabled) return;
+    triggerHaptic('impactLight');
+    const prepared: PreparedSend = { rawText: text, text, imageMode };
+    if (normalizeSendUndoWindow(sendUndoWindowMs) > 0) { setPendingSend(prepared); sendUndoRef.current?.schedule(prepared, sendUndoWindowMs); } else onSend(text, undefined, imageMode);
+  };
+
   const handleImageModeToggle = () => {
     // Gate on whether an image model is DOWNLOADED, not whether it was selected
     // on the Home screen. If one is downloaded but not yet selected, select it
@@ -466,6 +475,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         onEditQueued={handleEditQueued}
       />
       <SkillSuggestions message={message} onPick={setMessage} conversationId={conversationId} note={commands.note} />
+      <ReplyChips conversationId={conversationId} message={message} busy={[isGenerating, disabled, queueCount, pendingSend, attachments.length].some(Boolean)} onPick={sendReady} />
       <ImproveComposer
         improve={improve}
         message={message}
