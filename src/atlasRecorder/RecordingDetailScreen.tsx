@@ -15,6 +15,7 @@ import { recorderService } from './recorderService';
 import { clock, speakerName } from './transcript';
 import { createStyles } from './RecordingDetailScreen.styles';
 import { whatToTry } from '../utils/whatToTry';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const PEOPLE = [0, 2, 3, 4, 5, 6];
 const fail = (title: string) => (e: any) => Alert.alert(title, whatToTry(e));
@@ -59,6 +60,7 @@ export const RecordingDetailScreen: React.FC = () => {
         <TouchableOpacity onPress={remove} style={styles.backButton} accessibilityLabel="Delete recording">
           <Icon name="trash-2" size={18} color={colors.textMuted} />
         </TouchableOpacity>
+        <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={[styles.content, wide.column]}>
         <Card>

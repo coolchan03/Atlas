@@ -13,6 +13,7 @@ import { GalleryGridItem } from './GridItem';
 import { FullscreenViewer } from './FullscreenViewer';
 import { GalleryTools } from './GalleryTools';
 import { useGalleryPrefs } from '../../gallery/galleryPrefs';
+import { ConnectButton } from '../../connect/ConnectButton';
 
 type GalleryScreenRouteProp = RouteProp<RootStackParamList, 'Gallery'>;
 
@@ -134,6 +135,7 @@ export const GalleryScreen: React.FC = () => {
                 <Icon name="check-square" size={20} color={colors.text} />
               </TouchableOpacity>
             )}
+            <ConnectButton />
           </>
         )}
       </View>

@@ -16,6 +16,7 @@ import { pieceForSpace } from './library';
 import { Tappable } from './Tappable';
 import { useListeningAudio } from './useListeningAudio';
 import type { LevelId } from './teaching';
+import { ConnectButton } from '../connect/ConnectButton';
 
 /**
  * Story or podcast mode: easy text in the language, read aloud part by part, with a question
@@ -62,6 +63,7 @@ export const ListeningScreen: React.FC = () => {
         <Icon name="arrow-left" size={20} color={colors.text} />
       </TouchableOpacity>
       <Text style={styles.title} numberOfLines={1}>{piece?.title ?? (kind === 'story' ? 'Stories' : 'Podcasts')}</Text>
+      <ConnectButton />
     </View>
   );
 

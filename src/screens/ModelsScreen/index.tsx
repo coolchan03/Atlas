@@ -23,6 +23,7 @@ import { useSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { useShellNav } from '../../design/useShellNav';
 import { tabTopEdges } from '../../phone/tabTopEdges';
 import { PendingBrowserImports } from '../../components/models/PendingBrowserImports';
+import { ConnectButton } from '../../connect/ConnectButton';
 const uiStyles = StyleSheet.create({
   downloadManagerRow: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', marginRight: SPACING.sm },
   myModelsTitle: { marginLeft: 6, fontWeight: '400' },
@@ -119,6 +120,7 @@ export const ModelsScreen: React.FC = () => {
               )}
             </TouchableOpacity>
           </AttachStep>
+          <ConnectButton />
         </View>
 
         {/* Import Local File (the Installed tab has its own import and file tools). */}

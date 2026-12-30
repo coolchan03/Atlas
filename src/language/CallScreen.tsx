@@ -15,6 +15,7 @@ import { createCall, type Call, type CallState } from './callService';
 import { createStyles } from './CallScreen.styles';
 import { Tappable } from './Tappable';
 import { speakVaried } from './voices';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const STATUS: Record<CallState['phase'], string> = {
   ringing: 'Ringing…',
@@ -186,6 +187,7 @@ export const CallScreen: React.FC = () => {
       <TouchableOpacity onPress={() => languageService.setCaptions(!captions)} testID="call-captions-header" accessibilityLabel={captions ? 'Captions on' : 'Captions off'}>
         <Icon name={captions ? 'type' : 'eye-off'} size={18} color={captions ? colors.primary : colors.textMuted} />
       </TouchableOpacity>
+      <ConnectButton />
     </View>
   );
 

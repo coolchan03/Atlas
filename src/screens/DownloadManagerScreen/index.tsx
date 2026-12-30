@@ -11,6 +11,7 @@ import { ActiveDownloadCard, CompletedDownloadCard, formatBytes, type DownloadIt
 import { useDownloadManager } from './useDownloadManager';
 import { isQueuedStatus, isDownloadingStatus, isFailedStatus, type DownloadStatus } from '../../stores/downloadStore';
 import { PendingBrowserImports } from '../../components/models/PendingBrowserImports';
+import { ConnectButton } from '../../connect/ConnectButton';
 
 type FilterType = 'all' | 'text' | 'vision' | 'image' | 'voice';
 
@@ -92,6 +93,7 @@ export const DownloadManagerScreen: React.FC = () => {
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>Download Manager</Text>
+        <ConnectButton />
       </View>
 
       <FlatList

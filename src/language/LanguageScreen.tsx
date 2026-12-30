@@ -30,6 +30,7 @@ import { useTripStore } from './tripStore';
 import { TripBoardView } from './TripBoardView';
 import { useActiveTrip } from './useActiveTrip';
 import { TutorMaterials } from './TutorMaterials';
+import { ConnectButton } from '../connect/ConnectButton';
 
 /**
  * Learn a language: four levels (Basic, Intermediate, Advanced, Fluent), each a board game.
@@ -93,6 +94,7 @@ export const LanguageScreen: React.FC = () => {
         <View style={styles.stat} accessibilityLabel={`${xp} XP`}>
           <Icon name="award" size={16} color={colors.primary} /><Text style={styles.statText}>{xp} XP</Text>
         </View>
+        <ConnectButton />
       </View>
       <ScrollView ref={scroll} contentContainerStyle={styles.scroll}>
         <Select label="Language" value={code} testID="language-select" onChange={(c) => languageService.setLanguage(c)}

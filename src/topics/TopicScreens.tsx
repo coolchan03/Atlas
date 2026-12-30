@@ -43,6 +43,7 @@ import { UndoRow, useUndo } from '../components/UndoRow';
 import { whatToTry } from '../utils/whatToTry';
 import { EmptyState } from '../components/EmptyState';
 import { FONT_SIZE, TYPOGRAPHY } from '../constants';
+import { ConnectButton } from '../connect/ConnectButton';
 /** The board's colored band is chosen by a square's kind; each format borrows one so formats read apart at a glance. */
 const BOARD_KIND: Record<SquareFormat, SpaceKind> = {
   lesson: 'lesson', quiz: 'speed', cards: 'story', match: 'wordsearch', order: 'podcast', practice: 'call',
@@ -69,7 +70,7 @@ function Header({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <View style={styles.header}>
       <TouchableOpacity onPress={onBack} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
-      <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
+      <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text><ConnectButton />
     </View>
   );
 }
@@ -84,7 +85,6 @@ function ByChapterToggle({ show, on, onToggle }: { show: boolean; on: boolean; o
     </TouchableOpacity>
   );
 }
-
 /** A subject that names a known exam ("CFA level 1", "Series 7"): its folder and board come from the layout Atlas already knows, with any files added to that folder. */
 async function buildKnownExam(args: { code: ExamCode; request: CourseRequest; online: boolean; files: PickedFile[]; setStep: (s: string) => void }): Promise<string | null> {
   const { code, request, online, files, setStep } = args;

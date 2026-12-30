@@ -10,6 +10,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES, radius } from '../design/tokens';
+import { ConnectButton } from '../connect/ConnectButton';
 
 export interface HubTab {
   id: string;
@@ -40,6 +41,7 @@ export const HubScreen: React.FC<Props> = ({ title, tabs, testID }) => {
           <Icon name="arrow-left" size={SIZES.icon.md} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
+        <ConnectButton />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.tabBar, { borderBottomColor: colors.border }]}
         contentContainerStyle={styles.tabRow} accessibilityRole="tablist">

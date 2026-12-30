@@ -20,6 +20,7 @@ import { installAtlasStarter } from '../learning/starter';
 import { isScreenShown } from '../platform/featureSupport';
 import { useOfflineLibrary } from '../atlasTools/offlineLibrary';
 import { ATLAS_AGENT_ID, ATLAS_LIBRARY_ROUTE, atlasSectionsFor, librarySummary, type AtlasEntry } from './atlasWorkspace';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const columnsFor = (width: number): number => {
   const cls = widthClassFor(width);
@@ -97,6 +98,7 @@ export const AtlasWorkspaceScreen: React.FC = () => {
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Atlas</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Offline preparedness, emergencies and survival. Everything here works with no internet.</Text>
         </View>
+        <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={styles.content} testID="atlas-workspace">
         <Pressable testID="atlas-emergency" onPress={() => navigation.navigate('Emergency')} accessibilityRole="button"

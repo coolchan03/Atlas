@@ -10,6 +10,7 @@ import { isPublicPinSource } from './privacy';
 import { usePins } from './store';
 import { EmptyState } from '../components/EmptyState';
 import { FONT_SIZE, TYPOGRAPHY } from '../constants';
+import { ConnectButton } from '../connect/ConnectButton';
 
 /** Everything you pinned from any chat: read, copy, open the chat it came from, or unpin. */
 export const PinsScreen: React.FC = () => {
@@ -32,6 +33,7 @@ export const PinsScreen: React.FC = () => {
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]}>Pinned</Text>
+        <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {pins.length > 3 && (

@@ -9,6 +9,7 @@ import { TYPOGRAPHY, SPACING } from '../constants';
 import { LANGUAGES, languageService } from './languageService';
 import { useLanguage } from './store';
 import { speakVaried } from './voices';
+import { ConnectButton } from '../connect/ConnectButton';
 
 type Sort = 'az' | 'due';
 const DAY = 864e5;
@@ -50,6 +51,7 @@ export const WordBookScreen: React.FC = () => {
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
         <Text style={styles.title}>Word book</Text>
         <Text style={styles.meta}>{all.length} words</Text>
+        <ConnectButton />
       </View>
       <View style={styles.tools}>
         <TextInput value={query} onChangeText={setQuery} placeholder={`Search in ${langName} or English`} placeholderTextColor={colors.textMuted}
