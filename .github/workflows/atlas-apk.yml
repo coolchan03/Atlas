@@ -136,7 +136,14 @@ jobs:
       - name: Install JS dependencies
         run: npm ci --ignore-scripts
       - name: Install llama.rn native artifacts
-        run: node node_modules/llama.rn/install/download-native-artifacts.js
+        # The download is refused now and then. Files already fetched and checked are skipped, so trying again is cheap.
+        run: |
+          for attempt in 1 2 3 4; do
+            node node_modules/llama.rn/install/download-native-artifacts.js && exit 0
+            echo "Download failed on attempt $attempt."
+            sleep $((attempt * 30))
+          done
+          exit 1
       - name: Apply audited native dependency patches
         run: ./node_modules/.bin/patch-package
       - name: Apply the llama.rn patches (Prism Q1_0 family, MoE cache options)
