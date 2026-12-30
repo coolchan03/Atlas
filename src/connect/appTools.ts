@@ -4,7 +4,7 @@
  * appToolSpecs.ts, which imports nothing.
  */
 import { isScreenShown } from '../platform/featureSupport';
-import { listDestinations, searchEverything } from '../search/searchIndex';
+import { listDestinations, listSettings, searchEverything } from '../search/searchIndex';
 import { navigationRef } from '../utils/navigationRef';
 
 /**
@@ -31,6 +31,8 @@ function exact(name: string): Screen | undefined {
   const all = listDestinations();
   const found = all.find((d) => plain(d.title) === wanted) ?? all.find((d) => plain(d.route) === wanted && !d.params) ?? all.find((d) => plain(d.route) === wanted);
   if (found) return found;
+  const setting = listSettings().find((s) => plain(s.label) === wanted);
+  if (setting) return { route: setting.route, params: setting.params, title: setting.label };
   const route = records?.routes().find((r) => plain(r) === wanted && isScreenShown(r));
   return route ? { route, title: route } : undefined;
 }

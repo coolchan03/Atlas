@@ -105,6 +105,8 @@ const UNTRUSTED_RESULT_TOOLS = new Set([
   'search_knowledge_base', 'library_read', 'library_search', 'email', 'morning_digest', 'read_tool_output', 'youtube_transcript',
   'screen_look', 'screen_observe', 'screen_read', 'run_shell', 'run_code', 'ssh_exec', 'read_receipt', 'case_status',
   'source_updates', 'standards_check', 'drug_label', 'read_pdf', 'read_pdf_text', 'pdf_read', 'read_text', 'extract_text',
+  // Saved records can hold text pasted or fetched from the web (a lead, a job advert, a clipped note).
+  'read_screen_records',
 ]);
 
 /** True when a tool result is outside text that must stay labelled as data, never instructions. Pure. */

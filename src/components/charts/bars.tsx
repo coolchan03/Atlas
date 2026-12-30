@@ -2,6 +2,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../theme';
+import { SPACING } from '../../constants';
 import { Dot, Label, Track, seriesOf, shared, useSeriesColors, type Draw } from './common';
 
 export const Bars: Draw = ({ spec, fmt }) => {
@@ -87,4 +88,4 @@ export const Waterfall: Draw = ({ spec, fmt }) => {
   );
 };
 
-const styles = StyleSheet.create({ line: { flexDirection: 'row', alignItems: 'center', gap: 4 } });
+const styles = StyleSheet.create({ line: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs } });

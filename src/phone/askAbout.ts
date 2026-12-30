@@ -6,6 +6,7 @@
 import { useChatStore } from '../stores/chatStore';
 import { useQuoteDraft } from '../utils/quoteDraft';
 import type { ChartSpec } from '../study/chart';
+import { chartRows } from '../study/chartViews';
 
 export const MAX_ASK_LINES = 80;
 
@@ -18,14 +19,16 @@ export function codeForAsk(code: string, language = '', max = MAX_ASK_LINES): st
   return `\`\`\`${language}\n${kept.join('\n')}\n\`\`\`${note}\n\n`;
 }
 
-/** A chart's title and numbers as a short table, so a question about it carries the data and not the picture. */
-export function chartForAsk(spec: Pick<ChartSpec, 'title' | 'labels' | 'values' | 'series'>): string {
-  const series = spec.series ?? [{ name: spec.title || 'Value', values: spec.values ?? [] }];
-  const head = `| | ${series.map((s) => s.name).join(' | ')} |`;
-  const rule = `|${'---|'.repeat(series.length + 1)}`;
-  const rows = spec.labels.map((l, i) => `| ${l} | ${series.map((s) => s.values[i] ?? '').join(' | ')} |`);
+/**
+ * A chart's title and numbers as a short table, so a question about it carries the data and not the picture. The rows are
+ * the ones Copy and Save CSV use, so dates, events and both axes of a scatter go with it.
+ */
+export function chartForAsk(spec: Pick<ChartSpec, 'title' | 'labels' | 'values' | 'series'> & Partial<ChartSpec>): string {
+  const [head, ...rows] = chartRows({ type: 'bar', ...spec } as ChartSpec);
+  const line = (cells: string[]) => `| ${cells.join(' | ')} |`;
+  const top = head[0] === 'Label' ? `| | ${head.slice(1).join(' | ')} |` : line(head);
   const heading = spec.title ? `Chart: ${spec.title}\n\n` : '';
-  return `${heading}${[head, rule, ...rows].join('\n')}\n\n`;
+  return `${heading}${[top, `|${'---|'.repeat(head.length)}`, ...rows.map(line)].join('\n')}\n\n`;
 }
 
 /** True where a question can go to a chat: the chat screen is showing and has a conversation open. */

@@ -3,6 +3,7 @@ import React from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Line, Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../theme';
+import { TYPOGRAPHY } from '../../constants';
 import { shares } from '../../study/chart';
 import { Dot, Label, seriesOf, shared, useSeriesColors, type Draw } from './common';
 
@@ -29,7 +30,7 @@ const Round: React.FC<Parameters<Draw>[0] & { hole: number; testID: string }> = 
             return v > 0 ? <Path key={i} d={path} fill={hues[i % hues.length]} stroke={colors.surface} strokeWidth={2} /> : null;
           })}
           {hole > 0 && <Circle cx={80} cy={80} r={hole} fill={colors.surface} />}
-          {hole > 0 && <SvgText x={80} y={85} textAnchor="middle" fill={colors.text} fontSize={14}>{fmt(total)}</SvgText>}
+          {hole > 0 && <SvgText x={80} y={85} textAnchor="middle" fill={colors.text} fontSize={TYPOGRAPHY.body.fontSize}>{fmt(total)}</SvgText>}
         </Svg>
       </View>
       {spec.labels.map((label, i) => (
@@ -68,7 +69,7 @@ export const Radar: Draw = ({ spec, fmt }) => {
           {all.map((s, k) => (
             <Polygon key={s.name || k} points={s.values.map((v, i) => at(i, v / max).join(',')).join(' ')} fill={hues[k % hues.length]} fillOpacity={0.14} stroke={hues[k % hues.length]} strokeWidth={2} />
           ))}
-          {spec.labels.map((_, i) => <SvgText key={i} x={at(i, 1.14)[0]} y={at(i, 1.14)[1] + 4} textAnchor="middle" fill={colors.textSecondary} fontSize={11}>{String(i + 1)}</SvgText>)}
+          {spec.labels.map((_, i) => <SvgText key={i} x={at(i, 1.14)[0]} y={at(i, 1.14)[1] + 4} textAnchor="middle" fill={colors.textSecondary} fontSize={TYPOGRAPHY.meta.fontSize}>{String(i + 1)}</SvgText>)}
         </Svg>
       </View>
       {spec.labels.map((label, i) => <Label key={i} tone="textSecondary" text={`${i + 1}. ${label}: ${all.map((s) => fmt(s.values[i])).join(', ')}`} />)}

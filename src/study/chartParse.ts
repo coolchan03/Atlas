@@ -15,7 +15,8 @@ const list = (v: unknown): any[] => (Array.isArray(v) ? v.slice(0, MAX_ITEMS) : 
 /** Every item as a finite number, or null when one is not. */
 const numbers = (v: unknown): number[] | null => {
   if (!Array.isArray(v)) return null;
-  const out = v.map((x: unknown) => Number(x));
+  // Number(null) and Number("") are 0, which would draw a missing value as a real zero.
+  const out = v.map((x: unknown) => (x === null || typeof x === 'boolean' || (typeof x === 'string' && !x.trim()) ? NaN : Number(x)));
   return out.every(Number.isFinite) ? out : null;
 };
 

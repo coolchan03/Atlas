@@ -279,6 +279,15 @@ function chatHits(raw: string, data: SearchData): SearchHit[] {
   });
 }
 
+/** The best of each kind. Chats get more room: what was said in them is what people search for most. */
+export function topPerKind(hits: SearchHit[], limit = 6): SearchHit[] {
+  const seen: Partial<Record<SearchKind, number>> = {};
+  return hits.filter((h) => {
+    seen[h.kind] = (seen[h.kind] ?? 0) + 1;
+    return h.kind === 'document' || (seen[h.kind] as number) <= (h.kind === 'chat' ? limit * 3 : limit);
+  });
+}
+
 export function searchEverything(query: string, data: SearchData, limit = 6): SearchHit[] {
   const q = norm(query.trim());
   if (q.length < 2) return [];
@@ -297,6 +306,5 @@ export function searchEverything(query: string, data: SearchData, limit = 6): Se
   }
   hits.push(...agentHits(data.agents ?? [], q, words), ...toolHits(data.tools ?? [], q, words));
   const order: SearchKind[] = ['screen', 'setting', 'chat', 'project', 'model', 'agent', 'tool'];
-  // Chats get more room: what was said in them is what people search for most.
-  return order.flatMap((k) => hits.filter((h) => h.kind === k).sort((a, b) => b.score - a.score).slice(0, k === 'chat' ? limit * 3 : limit));
+  return topPerKind(order.flatMap((k) => hits.filter((h) => h.kind === k).sort((a, b) => b.score - a.score)), limit);
 }

@@ -112,7 +112,7 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'FilesFolders', title: 'Files & folders', description: 'Files helper and folder helper in one hub', icon: 'folder', category: 'files' },
   // Media and games
   { route: 'ReadAloud', title: 'Read aloud', description: 'Listen to a document or any text', icon: 'volume-2', category: 'media' },
-  { route: 'VoiceLab', title: 'Voice lab', description: 'Make and test voices for reading aloud; Windows uses the desktop Voicebox server', icon: 'mic', category: 'media' },
+  { route: 'VoiceLab', title: 'Voice lab', description: 'Make and test voices for reading aloud', icon: 'mic', category: 'media' },
   { route: 'ScoreEditor', title: 'Music score editor', description: 'Write and edit sheet music', icon: 'edit', category: 'media' },
   { route: 'DailyBrief', title: 'Daily briefing', description: 'A short news podcast on the topics you pick', icon: 'sunrise', category: 'media' },
   { route: 'OfflineFeed', title: 'Offline feed', description: 'Posts and channels made on this device', icon: 'rss', category: 'media' },

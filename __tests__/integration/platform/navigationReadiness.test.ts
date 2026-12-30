@@ -68,6 +68,6 @@ describe('platform labels (A11)', () => {
 
   it('labels Android Agent Mode and the Windows Voicebox path truthfully', () => {
     expect(APP_UTILITIES.find((utility) => utility.route === 'AndroidAgentMode')?.title).toBe('Android Agent Mode');
-    expect(APP_UTILITIES.find((utility) => utility.route === 'VoiceLab')?.description).toMatch(/Windows uses the desktop Voicebox server/);
+    expect(APP_UTILITIES.find((utility) => utility.route === 'VoiceLab')?.description).toBe('Make and test voices for reading aloud');
   });
 });

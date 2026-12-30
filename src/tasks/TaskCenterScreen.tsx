@@ -43,6 +43,10 @@ function AiNowCard() {
   );
 }
 
+/** The clock time for today's jobs; an older one also says which day. */
+const startedAtText = (at: number): string =>
+  (new Date(at).toDateString() === new Date().toDateString() ? formatTime(at) : `${new Date(at).toLocaleDateString()} ${formatTime(at)}`);
+
 /** Running, waiting, finished and failed work in one place, with Cancel, Retry and Dismiss. Failed jobs stay until dismissed. */
 export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: { projectId?: string } } }> = ({ initialTab = 'running', route }) => {
   const { colors } = useTheme();
@@ -109,7 +113,7 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
               <Text style={{ color: colors.textSecondary }} testID={`task-status-${t.id}`}>
                 {LABEL[t.status]}{t.stage ? `: ${t.stage}` : ''}{pct !== null ? ` (${pct}%)` : ''}
               </Text>
-              <Text style={{ color: colors.textMuted }} testID={`task-time-${t.id}`}>{t.status === 'done' ? `Took ${formatDuration(t.updatedAt - t.startedAt)}` : `Started ${formatTime(t.startedAt)}`}</Text>
+              <Text style={{ color: colors.textMuted }} testID={`task-time-${t.id}`}>{t.status === 'done' ? `Took ${formatDuration(t.updatedAt - t.startedAt)}` : `Started ${startedAtText(t.startedAt)}`}</Text>
               {!!t.model && <Text style={{ color: colors.textMuted }} testID={`task-model-${t.id}`}>Model: {t.model}</Text>}
               {!!t.error && <Text style={{ color: colors.textSecondary }}>{t.error}</Text>}
               <View style={styles.row}>

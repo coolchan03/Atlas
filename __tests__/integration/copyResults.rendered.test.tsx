@@ -126,7 +126,7 @@ it('says how many results are under each search heading', () => {
   const { SearchScreen } = require('../../src/search/SearchScreen');
   const ui = mount(SearchScreen);
   fireEvent.changeText(ui.getByTestId('search-input'), 'calculator');
-  expect(ui.getAllByTestId(/^search-heading-/)[0]).toHaveTextContent(/\(\d+\)$/);
+  expect(ui.getAllByTestId(/^search-heading-/)[0]).toHaveTextContent(/\(\d+( of \d+)?\)$/);
 });
 
 it('makes a browser ask before closing the tab while a download is running', () => {
