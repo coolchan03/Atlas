@@ -32,6 +32,16 @@ This pass covered personal data, sync, network timeouts and Round Table dispatch
 | Analysis tools: sensitivity, decisions, NPV, Delphi, critical path, linear programming, order quantity, queuing, simulation, A/B test, forecasting, clustering, classification, chi-square, regression, difference in differences, two-stage least squares | Analysis tools screen, and the `analysis` assistant tool | `__tests__/unit/analysis/methods.test.ts`, `__tests__/rntl/platform/analysisTools.rendered.test.tsx` |
 | Connect the Aera books and Taxora tax programs; the Accountant categorises, answers and drafts through them | Windows, MCP tool servers | `__tests__/rntl/platform/accountingApps.rendered.test.tsx` |
 
+## Business workspace audit
+
+Added: project image, business records (deliverables, meetings, decisions, admin, vendors, experiments, templates), Today review with boxes chosen per window size, daily workflow quick starts, pipeline stages and filters, profile completeness, palette entries, gallery delete and reconcile fixes.
+
+Not done from that audit:
+- Campaign results are recorded as experiments by hand. Nothing reads them from a social account.
+- No lead CSV import, and no board view of the pipeline.
+- Desktop panes are not resizable inside the Practice screen.
+- No accessibility pass with a screen reader, and no visual check on Windows or Android hardware.
+
 ## Aera and Taxora limits
 
 - Neither program files or e-files a return. The Accountant prepares drafts, and you file.

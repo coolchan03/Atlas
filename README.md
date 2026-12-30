@@ -33,6 +33,12 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 - **Exchange files:** merge two devices with no network. Save an encrypted file in **Settings > Backup**, open it on the other device, check the preview, then merge.
 - **Role agents:** after a business Roundtable, hand the decision to CFO, marketing and HR agents, with a CEO agent reviewing.
 - **Practice:** repeating deadlines, invoices you mark paid, and a Today tab of what is due, owed and unbilled.
+- **Business records:** client deliverables, meetings, decisions, recurring admin, vendors, content experiments and versioned templates, with a client copy that leaves internal notes out, bulk done and delete with undo, and CSV.
+- **Today and daily workflows:** a business opens on what is due, owed and changed this week. Quick starts run a daily or weekly review, lead search, call prep, proposal, onboarding and client status draft. Nothing is sent for you.
+- **Lead queue:** stages from new to won or lost, a remembered stage filter, snooze and done on follow-ups, age warnings and CSV.
+- **Project images:** give a project its own logo or picture.
+- **Jump there:** the command palette opens a business's Today, records, leads, calendar or profile.
+- **Gallery fix:** pictures whose files are gone are cleared, a failed delete says so, and locked chats stay out of the chat view.
 - **Helpers:** solve a problem, or fit your most important jobs into the hours you have.
 - **Analysis tools:** 17 methods worked out on the device, from sensitivity analysis and critical path to forecasting, clustering and econometrics, each with a worked example.
 - **Charts and explanations:** analysis, statistics and hypothesis results come with charts, and a loaded model can explain them or write a report.
