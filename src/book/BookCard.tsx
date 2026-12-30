@@ -14,6 +14,8 @@ import { AuthorControlsPanel } from './AuthorControlsPanel';
 import { findingsFromReview, hintsFromStoryBible } from './authorControls';
 import { exportBookFile, type BookFileFormat } from './bookFormatExport';
 import { reviewExistingBook } from './existingBookReview';
+import { ImportedBookSection } from './ImportedBookSection';
+import type { Manuscript } from './manuscript';
 
 const textList = (value: unknown): string[] => (Array.isArray(value) ? value.map((v) => String(v ?? '')) : typeof value === 'string' ? [value] : []);
 
@@ -58,13 +60,13 @@ export function BookCard() {
       setActionNotice({ text: e instanceof Error ? e.message : 'Could not export the book.', error: true });
     } finally { setAction(''); }
   };
-  const reviewBook = async (runId?: string, targetProjectId = chosen) => {
+  const reviewBook = async (runId?: string, targetProjectId = chosen, how: { manuscript?: Manuscript; finishAnyway?: boolean } = {}) => {
     if (!targetProjectId || busy) return;
     const key = `review:${runId ?? targetProjectId}`;
     setAction(key); setActionNotice({ text: 'Reviewing the book: reading it with the critic, then the writer and final editor.' });
     try {
       const result = await reviewExistingBook({
-        projectId: targetProjectId, runId,
+        projectId: targetProjectId, runId, ...how,
         onProgress: (_stage, detail) => setActionNotice({ text: detail }),
       });
       setActionNotice({ text: result.message, error: !result.ok });
@@ -169,10 +171,13 @@ export function BookCard() {
               onPress={() => { void exportExisting('epub'); }} testID="book-existing-export-epub" />
             <Button title={action === `review:${chosen}` ? 'Reviewing' : 'Review writing'} variant="outline" size="small" disabled={busy}
               onPress={() => { void reviewBook(); }} testID="book-existing-review" />
+            <Button title="Finish all three anyway" variant="outline" size="small" disabled={busy}
+              onPress={() => { void reviewBook(undefined, chosen, { finishAnyway: true }); }} testID="book-existing-force" />
           </View>
           <Text style={[styles.meta, { color: colors.textMuted }]} testID="book-existing-hint">
-            An approved review is saved as "Book - Reviewed.md" and the report as "Book - Review report.md". A review with open items saves a "Book - Revised draft.md" instead and never replaces the reviewed copy.
+            An approved review is saved as "Book - Reviewed.md" and the report as "Book - Review report.md". A review with open items saves a "Book - Revised draft.md" instead and never replaces the reviewed copy. A review that stopped carries on from where it got to. "Finish all three anyway" runs to the end even if the model cannot manage some parts, and the report says which.
           </Text>
+          <ImportedBookSection busy={busy} onReview={(manuscript, finishAnyway) => { void reviewBook(undefined, chosen, { manuscript, finishAnyway }); }} />
         </View>
       )}
       {!!actionNotice && (

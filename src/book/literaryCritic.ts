@@ -141,6 +141,8 @@ export interface CritiqueOptions {
   chunkSizeChars?: number;
   reader: CriticReader;
   resumeState?: CriticRunState;
+  /** Called after each part is read, so a long review can be saved as it goes. */
+  onState?: (state: CriticRunState) => void;
   signal?: AbortSignal;
 }
 
@@ -218,6 +220,7 @@ export async function runLiteraryCritic(manuscript: Manuscript, options: Critiqu
     state.chunksRead = [...state.chunksRead, chunk.id];
     state.nextChunkIndex = index + 1;
     state.coverage = coverageMap(manuscript, state.chunks, state.chunksRead);
+    options.onState?.({ ...state });
   }
   const coverage = coverageMap(manuscript, state.chunks, state.chunksRead);
   const blockers = [...new Set(state.blockers)];

@@ -40,6 +40,35 @@ export function manuscriptFromRun(run: BookRun): Manuscript | null {
   return freezeManuscript({ title: stripThinkingRemnants(run.title).trim() || 'Untitled book', chapters });
 }
 
+const CHAPTER_LINE = /^\s*(#{1,3}\s+\S.*|chapter\s+([0-9]+|[ivxlc]+|[a-z-]+)\b.{0,80}|prologue|epilogue)\s*$/i;
+const ENDS_SENTENCE = /[.!?…:"'”’)\]]$/;
+
+/** Text from a Word or PDF file often has no blank lines: a new paragraph starts after a line that ends a sentence. */
+function withParagraphBreaks(text: string): string {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  if (lines.filter((line) => !line.trim()).length > lines.length / 20) return lines.join('\n');
+  return lines.reduce((out, line, i) => (i === 0 ? line : `${out}${ENDS_SENTENCE.test(lines[i - 1].trim()) || CHAPTER_LINE.test(line) ? '\n\n' : '\n'}${line}`), '');
+}
+
+/** One file split at its chapter headings. Words before the first heading open the book. */
+function chaptersInText(text: string, title: string): Array<{ title: string; markdown: string }> {
+  const chapters: Array<{ title: string; lines: string[] }> = [{ title, lines: [] }];
+  for (const line of withParagraphBreaks(text).split('\n')) {
+    if (CHAPTER_LINE.test(line)) chapters.push({ title: line.replace(/^\s*#+\s*/, '').trim(), lines: [] });
+    else chapters[chapters.length - 1].lines.push(line);
+  }
+  return chapters.map((c) => ({ title: c.title, markdown: c.lines.join('\n') })).filter((c) => c.markdown.trim());
+}
+
+/** A book the person already wrote: one file with chapter headings, or one file for each chapter in name order. */
+export function manuscriptFromFiles(files: Array<{ name: string; text: string }>): Manuscript {
+  const bare = (name: string): string => name.replace(/\.[^.]+$/, '').trim();
+  const ordered = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const title = bare(ordered[0]?.name ?? '') || 'My book';
+  const chapters = ordered.length > 1 ? ordered.map((f) => ({ title: bare(f.name), markdown: withParagraphBreaks(f.text) })) : chaptersInText(ordered[0]?.text ?? '', title);
+  return manuscriptFromBookModel({ title, chapters } as BookModel);
+}
+
 /**
  * Loads the text to export or review: a saved run's manuscript first, otherwise the project's
  * published/reviewed document or its selected project documents.
