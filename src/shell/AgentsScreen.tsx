@@ -106,7 +106,10 @@ export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: Reac
   const { colors, shape } = useTheme();
   useNavigationAvailability();
   const shell = useShellNav();
-  const { width } = useWindowDimensions();
+  const window = useWindowDimensions();
+  // The box this directory has, which in a side pane is much narrower than the window.
+  const [box, setBox] = useState<number | null>(null);
+  const width = box ?? window.width;
   const agents = useAgentStore((s) => s.agents);
   const activeAgentId = useAgentStore((s) => s.activeAgentId);
   const setActiveAgent = useAgentStore((s) => s.setActiveAgent);
@@ -142,7 +145,7 @@ export const AgentsScreen: React.FC<{ embedded?: boolean; headerAccessory?: Reac
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : tabTopEdges(shell.kind)}>
       {phoneEmbedded && <AppTopHeader title="Agents" actions={headerAccessory} testID="agents-top-header" />}
-      <ScrollView contentContainerStyle={styles.content} testID="agents-screen" keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.content} testID="agents-screen" keyboardShouldPersistTaps="handled" onLayout={(e) => { const w = e.nativeEvent.layout.width; if (w > 0) setBox(w); }}>
         <View style={[styles.titleRow, phoneEmbedded && styles.titleRowEmbedded]}>
           {!phoneEmbedded && <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Agents</Text>}
           <View style={styles.headActions}>
