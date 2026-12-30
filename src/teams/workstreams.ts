@@ -116,6 +116,21 @@ const decomposePrompt = (task: string, workers: TeamMember[]): string => [
   '', `Task:\n${task}`,
 ].join('\n');
 
+/** The reviewer's reply as JSON. A small model may answer in plain words; that is kept as the conclusion, marked as unchecked. */
+function readReview(reply: string): { conclusion: string; findings: unknown[]; resolutions: unknown[] } {
+  try {
+    const parsed = parseJsonObject(reply);
+    return {
+      conclusion: typeof parsed.conclusion === 'string' ? parsed.conclusion.trim() : '',
+      findings: Array.isArray(parsed.findings) ? parsed.findings : [],
+      resolutions: Array.isArray(parsed.resolutions) ? parsed.resolutions : [],
+    };
+  } catch {
+    const unchecked = { passage: 'The whole result', issue: 'The reviewer answered in plain words, so read it before relying on the work.' };
+    return { conclusion: reply.trim(), findings: [unchecked], resolutions: [] };
+  }
+}
+
 /** Reads a worker's reply: JSON with files, a report and tests when present, else the whole reply is the report. */
 export function parseWorkstreamArtifact(text: string): WorkstreamArtifact {
   const start = text.indexOf('{');
@@ -174,9 +189,9 @@ const conflictPrompt = (conflicts: Conflict[], task: string): string => [
 ].join('\n\n');
 
 const mergeReviewPrompt = (content: string, task: string): string => [
-  'Review the merged team deliverable against the task. Reply with JSON only:',
-  '{"findings": [{"passage": "<exact text from the deliverable>", "issue": "<what is wrong and why>"}]}',
-  'Report only real problems. Reply with {"findings": []} when it is sound.',
+  'Review the merged team deliverable against the task, then say what the team concludes. Reply with JSON only:',
+  '{"conclusion": "<the answer in plain words, ending with a numbered list of what to do, who does it and by when>", "findings": [{"passage": "<exact text from the deliverable>", "issue": "<what is wrong and why>"}]}',
+  'Report only real problems. Use "findings": [] when it is sound.',
   '', `Task:\n${task}`, '', `Deliverable:\n${content}`,
 ].join('\n');
 
@@ -275,8 +290,7 @@ async function reviewMerged(args: {
     journal.setActive({ memberId: reviewer.id, tool: 'merge' });
     const reply = await journal.run('merge:resolve', () => call(reviewer, conflictPrompt(conflicts, task)));
     reviewerUsed = true;
-    const parsed = parseJsonObject(reply);
-    const resolutions = Array.isArray(parsed.resolutions) ? parsed.resolutions : [];
+    const { resolutions } = readReview(reply);
     for (const c of conflicts) {
       const r = resolutions.find((x): x is Record<string, unknown> => !!x && typeof x === 'object' && (x as Record<string, unknown>).path === c.path);
       if (!r || typeof r.content !== 'string') continue;
@@ -293,8 +307,7 @@ async function reviewMerged(args: {
     journal.setActive({ memberId: reviewer.id, tool: 'merge' });
     const reply = await journal.run('merge:review', () => call(reviewer, mergeReviewPrompt(mergedText, task)));
     reviewerUsed = true;
-    const parsed = parseJsonObject(reply);
-    const reviewFindings = Array.isArray(parsed.findings) ? parsed.findings : [];
+    const { conclusion, findings: reviewFindings } = readReview(reply);
     reviewFindings.forEach((entry, i) => {
       if (!entry || typeof entry !== 'object') return;
       const item = entry as Record<string, unknown>;
@@ -303,7 +316,7 @@ async function reviewMerged(args: {
     });
     transcript.push({
       id: `t${transcript.length + 1}`, round: 1, speakerId: reviewer.id, speakerName: reviewer.name, kind: 'review',
-      text: reviewFindings.length ? `${reviewFindings.length} finding${reviewFindings.length === 1 ? '' : 's'} on the merged result.` : 'No findings on the merged result.',
+      text: [conclusion, reviewFindings.length ? `${reviewFindings.length} finding${reviewFindings.length === 1 ? '' : 's'} on the merged result.` : 'No findings on the merged result.'].filter(Boolean).join('\n\n'),
     });
   }
   journal.setActive({ memberId: null, tool: null });

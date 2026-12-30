@@ -287,6 +287,7 @@ export const ProjectDetailScreen: React.FC = () => {
               )}
             </TouchableOpacity>
             <View style={styles.sectionActions}>
+              <Button title="Team" variant="outline" size="small" onPress={() => navigation.navigate('Teams', { projectId })} testID="project-team-chat" />
               <Button
                 title="New"
                 variant="primary"

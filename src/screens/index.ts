@@ -2,7 +2,7 @@ export { OnboardingScreen } from './OnboardingScreen';
 export { ModelDownloadScreen } from './ModelDownloadScreen';
 export { HomeScreen } from './HomeScreen';
 export { ModelsScreen } from './ModelsScreen';
-export { ChatScreen } from './ChatScreen';
+export { ChatScreen } from './ChatRoute';
 export { SettingsScreen } from './SettingsScreen';
 export { GalleryScreen } from './GalleryScreen';
 export { ProjectDetailScreen } from './ProjectDetailScreen';

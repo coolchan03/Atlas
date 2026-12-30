@@ -5,7 +5,10 @@
 import { formatById } from '../roundtable/formats';
 import type { TeamMember, TeamPreset } from './types';
 
-export const TEAM_TOOLKIT = ['web_search', 'read_url', 'search_knowledge_base', 'calculator', 'get_current_datetime', 'manage_document'];
+export const TEAM_TOOLKIT = [
+  'web_search', 'read_url', 'search_knowledge_base', 'library_search', 'calculator', 'analysis', 'test_hypothesis', 'get_current_datetime',
+  'list_files', 'manage_document', 'draft_message', 'calendar_events',
+];
 
 const HOW = 'Check facts with your tools and give the sources. When a document, spreadsheet or slide deck would help, make it with manage_document and give its file name. Do not invent figures.';
 
@@ -44,8 +47,8 @@ function fromFormat(formatId: string, check = 'Put the parts together, settle di
   };
 }
 
-const jobTeam = (id: string, name: string, description: string, members: Member[]): TeamPreset =>
-  ({ id, name, description, mode: 'parallel', roundLimit: 1, checks: [{ kind: 'banned', name: 'Banned words', words: [] }], members });
+const jobTeam = (id: string, about: { name: string; description: string }, members: Member[]): TeamPreset =>
+  ({ id, ...about, mode: 'parallel', roundLimit: 1, checks: [{ kind: 'banned', name: 'Banned words', words: [] }], members });
 
 export const BUSINESS_PRESET: TeamPreset = {
   ...fromFormat('business-team'),
@@ -56,7 +59,7 @@ export const BUSINESS_PRESET: TeamPreset = {
 export const ROUNDTABLE_PRESETS: TeamPreset[] = ['collaborate', 'panel', 'redteam', 'debate', 'critique', 'app-planning', 'idea-stress', 'code-review', 'peer-review'].map((id) => fromFormat(id));
 
 export const JOB_PRESETS: TeamPreset[] = [
-  jobTeam('business-office', 'Business office', 'Planning, operations, the books, client care and proposals, checked before anything goes out.', [
+  jobTeam('business-office', { name: 'Business office', description: 'Planning, operations, the books, client care and proposals, checked before anything goes out.' }, [
     teamMember('Chief of Staff', 'Turn goals, client promises and deadlines into a realistic week. Point out conflicts and anything with no owner.'),
     teamMember('COO', 'Map how the work moves from intake to delivery, with checklists and the step where it waits.'),
     teamMember('Controller', 'Check that numbers have records behind them: billing, reconciliations and what is missing.'),
@@ -64,25 +67,25 @@ export const JOB_PRESETS: TeamPreset[] = [
     teamMember('Proposal Lead', 'Draft proposals and scopes from approved services only, with assumptions and open questions.'),
     teamMember('Quality Reviewer', 'List unsupported claims, missing pieces, math errors and unclear wording, with the fix for each.', 'reviewer'),
   ]),
-  jobTeam('marketing-campaign', 'Marketing campaign', 'A plan, the posts, a slide deck and what to measure.', [
+  jobTeam('marketing-campaign', { name: 'Marketing campaign', description: 'A plan, the posts, a slide deck and what to measure.' }, [
     teamMember('Strategist', 'Decide the audience, the offer and the channels.'),
     teamMember('Copywriter', 'Write the posts, the email and the page text. Promise nothing the person did not say.'),
     teamMember('Slide designer', 'Make the campaign slide deck.'),
     teamMember('Analyst', 'Say what to measure, the budget arithmetic and what would show it is not working.', 'reviewer'),
   ]),
-  jobTeam('research-report', 'Research report', 'Find sources, analyse them, write the report and check every claim.', [
+  jobTeam('research-report', { name: 'Research report', description: 'Find sources, analyse them, write the report and check every claim.' }, [
     teamMember('Researcher', 'Search for primary sources and record the date each was read.'),
     teamMember('Analyst', 'Compare the findings and work out the numbers, showing each sum.'),
     teamMember('Writer', 'Write the report with a source next to every claim.'),
     teamMember('Fact checker', 'Open the sources and mark any claim they do not support.', 'reviewer'),
   ]),
-  jobTeam('pitch-deck', 'Pitch deck', 'A story, the market, the money and a deck, tested by an investor.', [
+  jobTeam('pitch-deck', { name: 'Pitch deck', description: 'A story, the market, the money and a deck, tested by an investor.' }, [
     teamMember('Storyteller', 'Write the story of the pitch, slide by slide.'),
     teamMember('Market researcher', 'Find the market, competitors and prices, with sources.'),
     teamMember('Finance', 'Work out price, cost, cash needed and break-even from the numbers given.'),
     teamMember('Investor', 'Ask the hardest questions, then make the deck with the answers in it.', 'reviewer'),
   ]),
-  jobTeam('bookkeeping-close', 'Month-end books', 'Sort the month, note tax points and check the close.', [
+  jobTeam('bookkeeping-close', { name: 'Month-end books', description: 'Sort the month, note tax points and check the close.' }, [
     teamMember('Bookkeeper', 'Categorise the transactions supplied and list the ones that need a receipt or an answer.'),
     teamMember('Tax preparer', 'Note deductible items, filings and dates that may apply, say they depend on the place and who to check with.'),
     teamMember('Controller', 'Check totals against statements and report what is reconciled and what is missing.', 'reviewer'),

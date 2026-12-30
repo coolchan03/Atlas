@@ -4,17 +4,15 @@
  */
 import React, { useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import { pick as pickDocument, keepLocalCopy, types, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
-import { documentService } from '../services/documentService';
+import { pickTextFiles, type PickedText } from '../documents/pickTextFile';
 import { loadProjectDocs, type ProjectDoc } from '../artifacts/projectFiles';
 import { ragService } from '../services/rag';
 import { appendMaterialToNotes, materialTopic } from './materials';
 
-const SUPPORTED = ['class', 'peer-review'];
 const COPY: Record<string, { label: string; hint: string }> = {
   class: {
     label: 'CLASS MATERIAL',
@@ -24,6 +22,10 @@ const COPY: Record<string, { label: string; hint: string }> = {
     label: 'DOCUMENT TO REVIEW',
     hint: 'Import a PDF, Word or text file, or use a project document. The reviewers read this text. Long files are shortened.',
   },
+};
+const ANY_COPY = {
+  label: 'FILES TO DISCUSS',
+  hint: 'Import PDF, Word, spreadsheet, slide or text files, or use project documents. Every speaker reads them. Long files are shortened.',
 };
 
 interface Props {
@@ -42,33 +44,27 @@ export const RoundtableMaterials: React.FC<Props> = ({ formatId, notes, onChange
   const [projectDocs, setProjectDocs] = useState<ProjectDoc[]>([]);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
-  if (!SUPPORTED.includes(formatId)) return null;
-  const copy = COPY[formatId] ?? COPY.class;
-  const applyMaterial = (name: string, text: string) => {
-    const clean = text.trim();
-    if (!clean) {
+  const copy = COPY[formatId] ?? ANY_COPY;
+  const applyMaterial = (files: PickedText[]) => {
+    const usable = files.map((f) => ({ name: f.name, text: f.text.trim() })).filter((f) => f.text);
+    if (!usable.length) {
       setError('That file has no readable words. Try another file, or paste the text in Notes.');
       return;
     }
-    onChangeNotes(appendMaterialToNotes(notes, name, clean));
-    if (!topic.trim()) onChangeTopic(materialTopic(name) || 'Class material');
+    onChangeNotes(usable.reduce((all, f) => appendMaterialToNotes(all, f.name, f.text), notes));
+    if (!topic.trim()) onChangeTopic(materialTopic(usable[0].name) || 'Class material');
     setError('');
-    setStatus(`Added material: ${name}.`);
+    setStatus(`Added material: ${usable.map((f) => f.name).join(', ')}.`);
   };
   const importFile = async () => {
     setError(''); setStatus('');
     setBusy(true);
     try {
-      const [picked] = await pickDocument({ type: [types.pdf, types.docx, types.plainText], mode: 'import', allowMultiSelection: false });
-      const name = picked.name ?? 'material';
-      const [copyFile] = await keepLocalCopy({ files: [{ uri: picked.uri, fileName: name }], destination: 'documentDirectory' });
-      const path = copyFile.status === 'success' ? copyFile.localUri : picked.uri;
-      const doc = await documentService.processDocumentFromPath(path, name);
-      applyMaterial(name, doc?.textContent ?? '');
+      const files = await pickTextFiles();
+      if (files.length) applyMaterial(files);
     } catch (e) {
-      if (!(isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED)) {
-        setError('That file could not be read. Pick a PDF, Word or text file and try again.');
-      }
+      const why = (e as Error)?.message ?? '';
+      setError(why.includes('no readable words') ? `${why} Try another file, or paste the text in Notes.` : 'That file could not be read. Pick a PDF, Word or text file and try again.');
     } finally { setBusy(false); }
   };
   const showProjectDocs = async () => {
@@ -87,7 +83,7 @@ export const RoundtableMaterials: React.FC<Props> = ({ formatId, notes, onChange
     setError(''); setStatus(''); setBusy(true);
     try {
       const text = await ragService.readDocumentText(projectId, doc.id);
-      applyMaterial(doc.name, text);
+      applyMaterial([{ name: doc.name, text }]);
     } catch {
       setError('Could not read that project document. Unlock the project or try another one.');
     } finally { setBusy(false); }

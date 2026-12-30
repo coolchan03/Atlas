@@ -261,18 +261,27 @@ function makeRunJournal(setup: RunSetup, prior: TeamRunRecord | undefined, onChe
   return createRunJournal({ ...saved, modelId: setup.modelId, onCheckpoint });
 }
 
+/** The saved team, working in the given project when there is one. */
+function teamToRun(teamId: string, projectId: string | undefined): Team {
+  const found = useTeamStore.getState().teams.find((t) => t.id === teamId);
+  if (!found) throw new Error('This team no longer exists.');
+  return projectId ? { ...found, projectId } : found;
+}
+
+/** `conversationId` files the run in that chat (a team chat) instead of a new one; `projectId` works in that project. */
+interface RunOptions { resume?: boolean; conversationId?: string; projectId?: string }
+
 /** Runs a team on a task and saves the run, checkpoints and final deliverable. A saved interrupted run resumes. */
-export async function runTeamInProject(teamId: string, task: string, options: { resume?: boolean } = {}): Promise<TeamRunRecord> {
+export async function runTeamInProject(teamId: string, task: string, options: RunOptions = {}): Promise<TeamRunRecord> {
   const state = useTeamStore.getState();
-  const team = state.teams.find((t) => t.id === teamId);
-  if (!team) throw new Error('This team no longer exists.');
+  const team = teamToRun(teamId, options.projectId);
   const prior = state.runs[teamId];
   const resuming = shouldResume(prior, task, options);
   const token = { stop: false };
   activeRuns.set(teamId, token);
   const agents = useAgentStore.getState().agents;
   const modelId = useAppStore.getState().activeModelId ?? '';
-  const conversationId = openChat(team.name, task, team.projectId);
+  const conversationId = options.conversationId ?? openChat(team.name, task, team.projectId);
   const blockAll = isProtectedProject(team.projectId);
   if (conversationId && team.memberToolsAllowed && !blockAll) allowToolsForChat(conversationId, approvalToolsForTeam(team));
   const jobId = await startTeamJob({ team, conversationId, resuming, prior });

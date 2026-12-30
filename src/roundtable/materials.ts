@@ -11,7 +11,7 @@ export function materialTopic(name: string): string {
 export function materialBlock(name: string, text: string): string {
   const clean = text.replace(/\r\n/g, '\n').trim();
   const cut = clean.length > MAX_MATERIAL_CHARS
-    ? `${clean.slice(0, MAX_MATERIAL_CHARS).trimEnd()}\n[Material shortened to fit the class.]`
+    ? `${clean.slice(0, MAX_MATERIAL_CHARS).trimEnd()}\n[Material shortened.]`
     : clean;
   return `MATERIAL: ${name}\n${cut}`;
 }

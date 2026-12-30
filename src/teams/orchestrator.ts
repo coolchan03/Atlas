@@ -73,6 +73,19 @@ export function parseRevise(text: string): ReviseVerdict {
   };
 }
 
+interface JsonAsk { callStep: (key: string, member: TeamMember, prompt: string) => Promise<string>; step: string; member: TeamMember; prompt: string }
+
+/** Small models often answer in plain words first. They are asked once more for the JSON; a second miss is an error, never a silent pass. */
+async function askForJson<T>({ callStep, step, member, prompt }: JsonAsk, parse: (reply: string) => T): Promise<T> {
+  const first = await callStep(step, member, prompt);
+  try {
+    return parse(first);
+  } catch (e) {
+    if (!(e instanceof TeamReplyError)) throw e;
+    return parse(await callStep(`${step}:again`, member, `${prompt}\n\nYour last reply was not JSON. Reply with the JSON object only, with nothing before or after it.`));
+  }
+}
+
 const draftPrompt = (task: string): string => `Task:\n${task}\n\nWrite the message now. Reply with the message only.`;
 
 function reviewPrompt(draft: string, openModel: Finding[]): string {
@@ -182,7 +195,7 @@ async function runReviewRound(ctx: {
   if (hits.length > 0) say({ round, speaker: CHECKS, kind: 'checks', text: `${hits.length} check ${hits.length === 1 ? 'finding' : 'findings'} on the draft.` });
 
   const openModel = state.findings.filter((f) => f.status === 'open' && f.source === 'model');
-  const verdict = parseReview(await callStep(`review:${round}`, reviewer, reviewPrompt(state.draft, openModel)));
+  const verdict = await askForJson({ callStep, step: `review:${round}`, member: reviewer, prompt: reviewPrompt(state.draft, openModel) }, parseReview);
   for (const id of verdict.resolved) {
     const f = openModel.find((x) => x.id === id);
     if (f) { f.status = 'closed'; f.closedBy = 'reviewer'; }
@@ -197,7 +210,7 @@ async function runReviewRound(ctx: {
   if (state.findings.every((f) => f.status !== 'open')) return 'clean';
   if (lastRound) return 'continue';
 
-  const revise = parseRevise(await callStep(`revise:${round}`, author, revisePrompt(state.draft, state.findings.filter((f) => f.status === 'open'))));
+  const revise = await askForJson({ callStep, step: `revise:${round}`, member: author, prompt: revisePrompt(state.draft, state.findings.filter((f) => f.status === 'open')) }, parseRevise);
   for (const r of revise.replies) {
     const f = state.findings.find((x) => x.id === r.id);
     if (f) say({ round, speaker: author, kind: 'reply', text: `Re "${f.passage}": ${r.reply}` });

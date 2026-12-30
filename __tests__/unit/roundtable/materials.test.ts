@@ -12,7 +12,7 @@ describe('roundtable material helpers', () => {
     const long = `START ${'x'.repeat(MAX_MATERIAL_CHARS + 50)} END`;
     const block = materialBlock('cells.pdf', long);
     expect(block.startsWith('MATERIAL: cells.pdf\nSTART ')).toBe(true);
-    expect(block).toContain('[Material shortened to fit the class.]');
+    expect(block).toContain('[Material shortened.]');
     expect(block).not.toContain(' END');
     const notes = appendMaterialToNotes('My own note.', 'cells.pdf', 'Cells use energy.');
     expect(notes).toBe('My own note.\n\nMATERIAL: cells.pdf\nCells use energy.');
