@@ -96,7 +96,6 @@ function deriveTitle(currentTitle: string, role: string, content: string): strin
   const truncated = content.slice(0, 50);
   return content.length > 50 ? `${truncated}…` : truncated;
 }
-
 /** Map over conversations, applying `updater` only to the one matching `conversationId`. */
 const mapConversation = (
   conversations: Conversation[], conversationId: string, updater: (conv: Conversation) => Conversation,

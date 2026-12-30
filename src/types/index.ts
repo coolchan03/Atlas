@@ -34,7 +34,6 @@ export interface ModelInfo {
   paramCount?: number;
   minRamGB?: number; gated?: boolean | string; // Hugging Face gated flag: the file needs a publisher sign-in.
 }
-
 export interface ModelFile {
   name: string;
   size: number;
