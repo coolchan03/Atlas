@@ -9,6 +9,7 @@
  *
  * The storage and the step executor are injected, so the runner is tested without a device.
  */
+import { withScreenAwake } from '../atlasTools/runtimePower';
 import { createQueue, nextPendingTask, runQueue, type QueueTask, type TaskOutcome, type TaskQueue } from '../tasks/taskQueue';
 import { answerTask } from '../tasks/handoff';
 import { roleNotices, type RoleNotice } from '../tasks/roleNotices';
@@ -256,7 +257,11 @@ export class RoleRunner {
   }
 
   /** Works through pending tasks in order until none is left, a limit is hit, or the person stops the role. */
-  async run(): Promise<RoleRunState> {
+  run(): Promise<RoleRunState> {
+    return withScreenAwake('role', () => this.work());
+  }
+
+  private async work(): Promise<RoleRunState> {
     const s = this.require();
     if (s.running) return s;
     if (s.usage.stopped) { s.stopReason = LIMIT_TEXT.stopped; await this.persist(); return s; }

@@ -112,3 +112,11 @@ export function holdBackgroundWork(reason: string, on: boolean): void {
 export function screenAwakeReasons(): string[] {
   return [...new Set([...screenReasons, ...workReasons])];
 }
+
+let awakeRuns = 0;
+/** Holds the screen for as long as a multi-step job runs: several model turns, searches and saves in a row. */
+export async function withScreenAwake<T>(name: string, work: () => Promise<T>): Promise<T> {
+  const reason = `run:${name}:${(awakeRuns += 1)}`;
+  holdScreenAwake(reason);
+  try { return await work(); } finally { releaseScreenAwake(reason); }
+}

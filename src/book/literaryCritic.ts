@@ -6,6 +6,7 @@
  * and it cannot pass control to the Writer while text is unread or a check is unresolved. Pure engine; the local model
  * is passed in as a reader function.
  */
+import { withScreenAwake } from '../atlasTools/runtimePower';
 import {
   chunkManuscript, coverageMap, freezeManuscript, manuscriptText, paragraphMap,
   type BookBrief, type CoverageMap, type Manuscript, type ManuscriptChunk,
@@ -164,7 +165,10 @@ export function criticCanPassToWriter(state: CriticRunState, manuscript: Manuscr
 }
 
 /** Reads all remaining chunks with the local model, resumes from a saved state and files validated findings. */
-export async function runLiteraryCritic(manuscript: Manuscript, options: CritiqueOptions): Promise<CriticRunState> {
+export const runLiteraryCritic = (manuscript: Manuscript, options: CritiqueOptions): Promise<CriticRunState> =>
+  withScreenAwake('critic', () => critique(manuscript, options));
+
+async function critique(manuscript: Manuscript, options: CritiqueOptions): Promise<CriticRunState> {
   const brief = options.brief ?? { genre: 'fiction' };
   let state: CriticRunState = options.resumeState
     ? { ...options.resumeState, chunksRead: [...options.resumeState.chunksRead], findings: options.resumeState.findings.map((f) => ({ ...f })), ignored: [...options.resumeState.ignored], blockers: options.resumeState.blockers.filter((b) => !/stopped before every chunk was read/i.test(b)) }

@@ -3,6 +3,7 @@
  * can run overnight as a step of the overnight plan. Each finished stage is written to the project as a document the person can read
  * and edit. The store holds the run; the runner below does the work and is the only writer.
  */
+import { withScreenAwake } from '../atlasTools/runtimePower';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -137,7 +138,9 @@ async function writeUnitWithRetry(run: BookRun, opts: RunBookOptions): Promise<s
  * Runs the book until it is finished, paused or fails. Safe to call again after a pause: it carries on from the saved stage and chapter.
  * Resolves with the status it ended on.
  */
-export async function runBook(id: string, opts: RunBookOptions = {}): Promise<BookStatus> {
+export const runBook = (id: string, opts: RunBookOptions = {}): Promise<BookStatus> => withScreenAwake('book', () => driveBook(id, opts));
+
+async function driveBook(id: string, opts: RunBookOptions): Promise<BookStatus> {
   const get = () => useBookRuns.getState().runs.find((r) => r.id === id);
   const patch = (c: Partial<BookRun>) => useBookRuns.getState().patch(id, c);
   if (!get() || driving.has(id)) return get()?.status ?? 'failed';

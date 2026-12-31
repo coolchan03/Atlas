@@ -2,6 +2,7 @@
  * From a plain question to a tested answer: choose what to measure, fetch it from public data, join it by date and run
  * the lab's time-ordered test. A loaded model picks the search words when there is one; otherwise the question is split.
  */
+import { withScreenAwake } from '../atlasTools/runtimePower';
 import { correlation } from './math';
 import { useHypothesisStore } from './store';
 import { DEFAULT_PLACE, fetchColumn, joinColumns, searchPublicData, type DataColumn, type DataHit } from './webData';
@@ -102,7 +103,12 @@ function relationLine(columns: DataColumn[]): string {
 }
 
 /** `keepLab` is for a test asked for from outside the lab: it must not replace what the person has in there. */
-export async function runAutoTest(question: string, options: { ask?: AskModel; onStep?: (text: string) => void; keepLab?: boolean } = {}): Promise<AutoTestResult> {
+type AutoTestOptions = { ask?: AskModel; onStep?: (text: string) => void; keepLab?: boolean };
+
+export const runAutoTest = (question: string, options: AutoTestOptions = {}): Promise<AutoTestResult> =>
+  withScreenAwake('hypothesis', () => autoTest(question, options));
+
+async function autoTest(question: string, options: AutoTestOptions): Promise<AutoTestResult> {
   const step = options.onStep ?? (() => undefined);
   if (!question.trim()) throw new Error('Write the question you want tested.');
   step('Choosing what to measure');
