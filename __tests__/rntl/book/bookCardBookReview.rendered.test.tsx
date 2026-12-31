@@ -31,7 +31,8 @@ it('exports a saved book run as PDF and EPUB and reviews it once it is not still
 
   fireEvent.press(screen.getByTestId(`book-export-pdf-${id}`));
   await waitFor(() => expect(exportBookFile).toHaveBeenCalledWith({ projectId: 'p1', runId: id, format: 'pdf' }));
-  expect(screen.getByTestId('book-action-notice').props.children).toContain('Saved "My novel.pdf"');
+  // The message appears after the export resolves, which is later than the call itself on a busy machine.
+  await waitFor(() => expect(screen.getByTestId('book-action-notice').props.children).toContain('Saved "My novel.pdf"'));
 
   fireEvent.press(screen.getByTestId(`book-export-epub-${id}`));
   await waitFor(() => expect(exportBookFile).toHaveBeenCalledWith({ projectId: 'p1', runId: id, format: 'epub' }));
