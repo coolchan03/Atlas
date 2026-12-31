@@ -142,7 +142,7 @@ describe('WhatsApp adapter', () => {
     entry: [{ changes: [{ field: 'messages', value: {
       messaging_product: 'whatsapp',
       metadata: { phone_number_id: phoneNumberId },
-      contacts: [{ profile: { name: 'Alex' }, wa_id: '15551234567' }],
+      contacts: [{ profile: { name: 'Jordan' }, wa_id: '15551234567' }],
       messages: [
         { from: '15551234567', id: 'wamid.1', timestamp: '1767225600', type: 'text', text: { body: ' plan my week ' } },
         { from: '15551234567', id: 'wamid.2', timestamp: '1767225601', type: 'image', image: { id: 'img' } },

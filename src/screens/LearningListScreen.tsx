@@ -49,7 +49,7 @@ export const LearningListScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
           <Icon name="check-square" size={20} color={colors.text} />
         </TouchableOpacity>
       } />}
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           Each subject learns on its own, so one never blurs into another. Open a subject to set its task and sources, run it and read what it learned. A chat uses the lessons of the subject it is about.
         </Text>

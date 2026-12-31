@@ -12,6 +12,7 @@ import logger from '../utils/logger';
 import { localUniqueId } from '../utils/uniqueId';
 import { mergeExamRecords, type ExamRecord } from './examRecords';
 import { normText, termFound, type AnswerStrictness } from './shortAnswer';
+import { localDay } from '../utils/localDay';
 
 interface ExerciseSource { doc: string; page?: number; section?: string; quote: string }
 interface Base { id: string; topic?: string; /** How hard it is (beginner, moderate or hard), when it was written or kept at a chosen level. */ level?: Difficulty; /** The project (for example one CPA exam) the question belongs to; unset questions show everywhere. */ projectId?: string; /** The exam (for example FAR or AUD) the question belongs to. Exams are kept apart by this code, even when they share one project or have none. */ examCode?: string; prompt: string; explain?: string; source?: ExerciseSource }
@@ -242,7 +243,7 @@ export const useExerciseStore = create<ExerciseState>()(persist((set) => ({
     const dev = { ...(p.dev ?? {}), [me]: { a: mine.a + 1, c: mine.c + (correct ? 1 : 0) } };
     const base = p.base ?? p.attempts; const baseC = p.baseC ?? p.correct;
     const box = correct ? Math.min(DAYS.length - 1, p.box + 1) : 0;
-    const day = new Date(now).toISOString().slice(0, 10);
+    const day = localDay(now);
     return { progress: { ...st.progress, [id]: { ...p, box, due: now + DAYS[box] * 86400000, attempts: p.attempts + 1, correct: p.correct + (correct ? 1 : 0), last: correct, answered: true, dev, base, baseC } }, daily: { ...st.daily, [day]: (st.daily[day] ?? 0) + 1 }, dailyBy: { ...st.dailyBy, [day]: { ...(st.dailyBy?.[day] ?? {}), [me]: (st.dailyBy?.[day]?.[me] ?? 0) + 1 } }, dailyBase: { ...st.dailyBase, [day]: st.dailyBase?.[day] ?? (st.daily[day] ?? 0) }, deviceId: me };
   }),
   saveDraft: (id, draft) => set((st) => ({ progress: { ...st.progress, [id]: { ...(st.progress[id] ?? { box: 0, due: 0, attempts: 0, correct: 0 }), saved: draft } } })),
@@ -297,7 +298,7 @@ export function answerText(ex: Exercise): string {
 
 /** Days in a row, ending today or yesterday, with at least `perDay` questions answered. */
 export function streak(daily: Record<string, number>, today: string, perDay: number): number {
-  const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const day = (t: number) => localDay(t);
   let t = Date.parse(`${today}T00:00:00Z`);
   if ((daily[day(t)] ?? 0) < perDay) t -= 86400000; // today may still be in progress
   let n = 0;

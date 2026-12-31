@@ -12,7 +12,7 @@ describe('about you', () => {
     expect(note).not.toContain('Age');
   });
   it('uses the older Settings name when the box is empty', () => {
-    expect(aboutMeNote(EMPTY_ABOUT, [], 'Alex')).toContain('Name: Alex');
+    expect(aboutMeNote(EMPTY_ABOUT, [], 'Jordan')).toContain('Name: Jordan');
   });
   it('keeps remembered facts, once each', () => {
     const s = useAboutMe.getState();

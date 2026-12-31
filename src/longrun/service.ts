@@ -28,6 +28,7 @@ import { useModelRouting } from '../stores/modelRoutingStore';
 import { beginLongRunLedger, syncLongRunLedger } from './executionSync';
 import { formatPassage, indexLongDocument, removeDocumentIndexes, retrieveDocumentPassages } from './largeDocument';
 import { mirrorLongRunToAndroid, notifyLongRunProgress } from '../platform/androidWorkJob';
+import { localDay } from '../utils/localDay';
 
 /** Legacy display constant. Reads no longer cut a document at this length (audit A07). */
 export const MAX_DOC_CHARS = 280000;
@@ -447,7 +448,7 @@ export async function projectDocuments(projectId: string): Promise<Array<{ name:
 
 /** A file name in `dir` that is free: "Long run report 2026-12-01.docx", then "... (2).docx". */
 async function freeName(dir: string, ext: string): Promise<string> {
-  const day = new Date().toISOString().slice(0, 10);
+  const day = localDay();
   for (let n = 1; ; n += 1) {
     const name = `${REPORT_NAME} ${day}${n > 1 ? ' ('.concat(String(n), ')') : ''}`;
     if (!(await RNFS.exists(`${dir}/${name}.${ext}`)) && !(await RNFS.exists(`${dir}/${name}.docx`))) return name;

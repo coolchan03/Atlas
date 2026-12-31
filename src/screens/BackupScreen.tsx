@@ -86,7 +86,7 @@ export const BackupScreen: React.FC = () => {
         <ConnectButton />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.navSection}>
           <TouchableOpacity style={styles.navItem} onPress={() => {
             Alert.alert('Unencrypted backup', 'This is a readable JSON file of projects and settings only. Project documents and chats are not included; use Encrypted backup to preserve project documents and ordinary chats. Never store plain backups in a shared location.', [
@@ -223,7 +223,7 @@ export const BackupScreen: React.FC = () => {
         <View style={styles.backupBackdrop}>
           <View style={styles.backupSheet}>
             <Text style={styles.backupTitle}>Which project?</Text>
-            <ScrollView style={styles.projectList}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.projectList}>
               {exportableProjects().map((p) => (
                 <TouchableOpacity key={p.id} style={styles.navItem} accessibilityRole="button" accessibilityLabel={`Back up ${p.name}`}
                   onPress={() => { setPickingProject(false); setProjectId(p.id); setBackupPassword(''); setBackupPasswordAction('exportProject'); }}>

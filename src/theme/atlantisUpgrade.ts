@@ -1,6 +1,6 @@
 /**
  * Once, on the upgrade to Atlantis, everyone moves to the new Atlantis look and layout, even people who had picked or made
- * their own look (Alex's decision). What they had is kept as their previous look, and Appearance offers it back with one tap.
+ * their own look. What they had is kept as their previous look, and Appearance offers it back with one tap.
  * Text size and motion are left alone: they are accessibility choices, not a look.
  */
 import type { Appearance } from './appearance';

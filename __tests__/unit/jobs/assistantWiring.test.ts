@@ -13,7 +13,7 @@ import { derivePipelineItems, pipelineSummaryText, summarizePipeline } from '../
 import { newJob } from '../../../src/jobs/jobs';
 import { checkSubmissionReadiness, isRealConfirmationRef } from '../../../src/jobs/assistant/submissionChecks';
 import { beginSubmission, executeSubmission } from '../../../src/jobs/assistant/submission';
-import { makeAlexSavedSearch } from '../../../src/jobs/assistant/searchFilters';
+import { makeExampleSearch } from '../../../src/jobs/assistant/searchFilters';
 import { useJobAssistant, latestSubmissionFor } from '../../../src/jobs/assistant/assistantStore';
 import { getJobAssistantDeps, setJobAssistantDeps } from '../../../src/jobs/jobAssistantRuntime';
 import { useJobs } from '../../../src/jobs/jobStore';
@@ -52,12 +52,12 @@ beforeEach(() => {
 describe('profile and candidate helpers', () => {
   it('builds the application profile only from About me, the chosen resume and the approved minimum pay', () => {
     const profile = buildApplicationProfile({
-      about: { ...EMPTY_ABOUT, name: 'Alex Rivera' },
-      resumeText: 'Alex Rivera\nalex@example.test\n(601) 555-1234\nQuickBooks and Excel\nCPA candidate',
+      about: { ...EMPTY_ABOUT, name: 'Jordan Rivera' },
+      resumeText: 'Jordan Rivera\njordan@example.test\n(303) 555-1234\nQuickBooks and Excel\nCPA candidate',
       minimumPay: '80,000',
     });
-    expect(profile.name).toBe('Alex Rivera');
-    expect(profile.email).toBe('alex@example.test');
+    expect(profile.name).toBe('Jordan Rivera');
+    expect(profile.email).toBe('jordan@example.test');
     expect(profile.phone).toContain('555-1234');
     expect(profile.skills?.map((skill) => skill.name)).toEqual(expect.arrayContaining(['QuickBooks', 'Excel']));
     expect(profile.skills?.every((skill) => skill.documented)).toBe(true);
@@ -71,12 +71,12 @@ describe('profile and candidate helpers', () => {
   });
 
   it('ranks only with confirmed skills and credentials, and keeps safe attachment names', () => {
-    const filters = makeAlexSavedSearch(NOW);
+    const filters = makeExampleSearch(NOW);
     const profile = buildCandidateProfile({ filters, experiences: [], resumeText: 'Skills: QuickBooks, Excel, internal controls, financial reporting', profileText: '' });
     expect(profile.qualifications).toEqual(expect.arrayContaining(['QuickBooks', 'Excel', 'financial reporting']));
     expect(profile.qualifications).not.toContain('loan analysis');
-    expect(profile.preferredLocations).toEqual(expect.arrayContaining(['Jackson, MS']));
-    expect(profile.remoteStates).toEqual(['MS']);
+    expect(profile.preferredLocations).toEqual(expect.arrayContaining(['Denver, CO']));
+    expect(profile.remoteStates).toEqual(['CO']);
     expect(profile.preferDirectEmployers).toBe(true);
     expect(safeAttachmentName('../Bad/Name')).toBe('-Bad-Name.txt');
     expect(safeAttachmentName('Resume.pdf')).toBe('Resume.pdf');
@@ -92,15 +92,15 @@ const setup = () => {
   const resumes = [resume('r-default', 'Default.pdf', 'Default resume text', 1), resume('r-tailored', 'Tailored.pdf', 'Tailored resume — José', 2)];
   const plan = planApplicationFields({
     form: APPLICATION_FORM_FIELDS,
-    profile: { name: 'Alex Rivera', email: 'alex@example.test' },
+    profile: { name: 'Jordan Rivera', email: 'jordan@example.test' },
     job: { employer: job.company, title: job.title, posting: job.posting, requisitionId: 'REQ-42' },
     behavioralAnswers: { behavioral: 'I found two missed invoices, corrected the posting and added a second review before release.' },
-    preserveProgress: { employment: 'Bookkeeper, HOA (2019 - 2021); Staff Accountant, Clinic (2023 - Present)', why_company: 'I want to support community health.' },
+    preserveProgress: { employment: 'Bookkeeper, nonprofit (2019 - 2021); Staff Accountant, Clinic (2023 - Present)', why_company: 'I want to support community health.' },
     now: NOW,
   });
   const completedPlan = {
     ...plan,
-    completed: { ...plan.completed, employment: 'Bookkeeper, HOA (2019 - 2021); Staff Accountant, Clinic (2023 - Present)', why_company: 'I want to support community health.' },
+    completed: { ...plan.completed, employment: 'Bookkeeper, nonprofit (2019 - 2021); Staff Accountant, Clinic (2023 - Present)', why_company: 'I want to support community health.' },
   };
   return { job, resumes, plan: completedPlan };
 };
@@ -188,7 +188,7 @@ describe('application request, approval and job sync', () => {
   it('records the confirmed submission on the job flow and builds a draft summary', () => {
     const { job, resumes, plan } = setup();
     const draft = buildDefaultApplicationDraft(plan, job);
-    expect(draft).toContain('Full name: Alex Rivera');
+    expect(draft).toContain('Full name: Jordan Rivera');
     expect(draft).toContain('Cover letter:');
     expect(draft).toContain('I keep accurate records');
     expect(planSummary(plan)).toBe('Filled 3, needs your answer 5, left blank 4, pauses 2.');
@@ -279,7 +279,7 @@ describe('pipeline derivation and summary', () => {
 describe('assistant store and runtime adapters', () => {
   it('keeps searches, sources, experiences, briefs, applications, submissions and authorizations on device', () => {
     const store = useJobAssistant.getState();
-    const filters = makeAlexSavedSearch(NOW);
+    const filters = makeExampleSearch(NOW);
     store.saveSearch(filters);
     expect(useJobAssistant.getState().searches).toHaveLength(1);
     useJobAssistant.getState().toggleSource('ashby');

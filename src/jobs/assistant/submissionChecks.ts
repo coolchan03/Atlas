@@ -8,6 +8,7 @@ import type {
   AutomaticLimits, StandingAuthorization, SubmissionApproval, SubmissionBlocker, SubmissionRecord, SubmissionRequest,
   SubmissionTransfer, SubmissionVersions,
 } from './submissionTypes';
+import { localDay } from '../../utils/localDay';
 
 export type SubmissionAction = 'find_only' | 'prepare' | 'submit' | 'pause' | 'blocked';
 export interface SubmissionCheckInput { request: SubmissionRequest; history: SubmissionRecord[]; now: number }
@@ -139,8 +140,8 @@ function volumeBlockers(input: { history: SubmissionRecord[]; now: number; limit
   const out: SubmissionBlocker[] = [];
   const attempts = input.history.filter((record) => record.status === 'submitted' || record.status === 'submitting' || record.status === 'unconfirmed');
   if (input.limits.maxPerDay !== undefined) {
-    const today = new Date(input.now).toISOString().slice(0, 10);
-    const countToday = attempts.filter((record) => new Date(record.submittedAt ?? record.updatedAt).toISOString().slice(0, 10) === today).length;
+    const today = localDay(input.now);
+    const countToday = attempts.filter((record) => localDay(record.submittedAt ?? record.updatedAt) === today).length;
     if (countToday >= input.limits.maxPerDay) out.push(blocker('volume_limit', `The daily limit of ${input.limits.maxPerDay} automatic submissions is reached.`));
   }
   if (input.limits.maxTotal !== undefined && attempts.length >= input.limits.maxTotal) out.push(blocker('volume_limit', `The standing authorization allows ${input.limits.maxTotal} submissions in total.`));

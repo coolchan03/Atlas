@@ -6,11 +6,12 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { useRemoteUsageStore, type UsageEntry, type UsageSettings } from '../stores/remoteUsageStore';
 import { monthStart, spentSince, usageTotals, type UsageTotals } from '../services/remoteUsage';
 import { showMoney } from '../currency/convert';
+import { readNumber } from '../workflows/calc';
 
 const formatSeconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 const parseAmount = (text: string): number => {
-  const n = parseFloat(text);
-  return Number.isFinite(n) && n >= 0 ? n : 0;
+  const n = readNumber(text) ?? 0;
+  return n >= 0 ? n : 0;
 };
 
 function TotalsBlock({ label, totals }: { label: string; totals: UsageTotals }) {
@@ -58,7 +59,7 @@ export function UsageSheet({ visible, onClose, conversationId, projectId }: { vi
   const commit = (patch: Partial<UsageSettings>) => setSettings(patch);
   return (
     <AppSheet visible={visible} title="Usage and cost" onClose={onClose} enableDynamicSizing>
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
         <TotalsBlock label="This chat" totals={chatTotals} />
         {!!projectId && <TotalsBlock label="This project" totals={projectTotals} />}
         <View style={[styles.block, { borderColor: colors.border, backgroundColor: colors.surface }]}>

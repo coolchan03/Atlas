@@ -47,7 +47,10 @@ export interface RoundtableFormat {
   /** What to type in the topic box. */
   topicHint: string;
   roles: (topic: string) => Role[];
-  plan: (rounds: number) => Step[];
+  /** `seated` is who the person put at the table, in formats that let them choose (`seats`). */
+  plan: (rounds: number, seated?: Role[]) => Step[];
+  /** The person chooses who is at the table; this role id chairs and cannot leave it. */
+  seats?: { chair: string };
   /** Rules every role follows in this format. */
   rules: string;
   defaultRounds: number;

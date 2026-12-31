@@ -39,3 +39,17 @@ test('the first text is the title and the rest become the body', () => {
   expect(payload.lines).toEqual(['08:00 Brief', '09:00 Walk', 'Blocked: no data source named "x"']);
   expect(payload).toMatchObject({ titleColor: '#FF0000', bodyColor: '#00FF00' });
 });
+
+it('the name keeps its spaces as they are typed and can be cleared, and a colour is taken once it is whole', () => {
+  const view = render(<WidgetDesignerScreen />);
+  const name = view.getByTestId('widget-name');
+  fireEvent.changeText(name, '');
+  expect(view.getByTestId('widget-name').props.value).toBe('');
+  fireEvent.changeText(name, 'My ');
+  expect(view.getByTestId('widget-name').props.value).toBe('My ');
+  fireEvent.changeText(view.getByTestId('widget-background'), '#12');
+  expect(view.getByTestId('widget-background').props.value).toBe('#12');
+  fireEvent.changeText(view.getByTestId('widget-background'), '#123456');
+  fireEvent(view.getByTestId('widget-background'), 'blur');
+  expect(view.getByTestId('widget-background').props.value).toBe('#123456');
+});

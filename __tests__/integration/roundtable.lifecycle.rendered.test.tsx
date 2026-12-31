@@ -67,8 +67,8 @@ it('uses chosen answer length, per-role thinking and independent cited research,
   rtl.fireEvent.press(view.getByTestId('roundtable-thinking-pro-high'));
   expect(view.getByTestId('roundtable-thinking-pro-high').props.accessibilityState).toMatchObject({ selected: true });
   rtl.fireEvent(view.getByTestId('roundtable-research'), 'valueChange', true);
-  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-down'));
-  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-down'));
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-decrement'));
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-decrement'));
   rtl.fireEvent.changeText(view.getByTestId('roundtable-topic'), 'Should cities ban cars downtown?');
   rtl.fireEvent.press(view.getByTestId('roundtable-start'));
 
@@ -92,8 +92,8 @@ it('marks a requested thinking setting as unsupported in the transcript instead 
   const { rtl, view } = mount();
   rtl.fireEvent.press(view.getByTestId('roundtable-format-debate'));
   rtl.fireEvent.press(view.getByTestId('roundtable-thinking-pro-high'));
-  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-down'));
-  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-down'));
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-decrement'));
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-decrement'));
   rtl.fireEvent.changeText(view.getByTestId('roundtable-topic'), 'Should cities ban cars?');
   rtl.fireEvent.press(view.getByTestId('roundtable-start'));
   await rtl.waitFor(() => expect(view.getByTestId('roundtable-thinking-status-0')).toBeTruthy(), { timeout: 8000 });
@@ -107,8 +107,8 @@ it('reruns preserving the original, then archives, restores and deletes only aft
     const { Alert } = require('react-native');
     const alertSpy = jest.spyOn(Alert, 'alert');
     rtl.fireEvent.press(view.getByTestId('roundtable-format-debate'));
-    rtl.fireEvent.press(view.getByTestId('roundtable-rounds-down'));
-    rtl.fireEvent.press(view.getByTestId('roundtable-rounds-down'));
+    rtl.fireEvent.press(view.getByTestId('roundtable-rounds-decrement'));
+    rtl.fireEvent.press(view.getByTestId('roundtable-rounds-decrement'));
     rtl.fireEvent.changeText(view.getByTestId('roundtable-topic'), 'Should cities ban cars?');
     rtl.fireEvent.press(view.getByTestId('roundtable-start'));
     await rtl.waitFor(() => expect(view.getByText(/Verdict: Pro/)).toBeTruthy(), { timeout: 8000 });

@@ -13,7 +13,7 @@ it('says what will go, wipes it on yes, and keeps it on cancel', () => {
   const { useChatStore } = require('../../src/stores/chatStore');
   const { AboutYouScreen } = require('../../src/screens/AboutYouScreen');
 
-  useAboutMe.getState().setField('name', 'Alex');
+  useAboutMe.getState().setField('name', 'Jordan');
   useAboutMe.getState().addMemory('Works as an accountant');
   useAboutMe.getState().addMemory('Lives near the lake');
   const helper = useAgentStore.getState().agents[0];

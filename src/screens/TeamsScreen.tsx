@@ -14,6 +14,9 @@ import type { Team } from '../teams/types';
 import { useAgentStore } from '../stores/agentStore';
 import { useProjectStore } from '../stores/projectStore';
 import { openTeamChat, teamForPreset } from '../teams/teamChat';
+import { isTeamRunRunning } from '../teams/runner';
+import { teamWorkingText } from './TeamRunningBar';
+import { Button } from '../components/Button';
 
 /** Teams: two or more agents that review each other's work in rounds. Start from a preset, or open a team to edit and run it. */
 export const TeamsScreen: React.FC = () => {
@@ -25,6 +28,7 @@ export const TeamsScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
   const teams = useTeamStore((s) => s.teams);
   const createFromPreset = useTeamStore((s) => s.createFromPreset);
+  const createBlank = useTeamStore((s) => s.createBlank);
   const saveTeam = useTeamStore((s) => s.saveTeam);
   const runs = useTeamStore((s) => s.runs);
   const agents = useAgentStore((s) => s.agents);
@@ -61,18 +65,30 @@ export const TeamsScreen: React.FC = () => {
     else Alert.alert('No team chat here', opened.reason);
   };
 
+  const addPreset = (presetId: string) => {
+    const team = createFromPreset(presetId);
+    if (team) openTeam(team);
+  };
   const startFromPreset = (presetId: string) => {
     if (projectId || route.params?.shared) {
       const teamId = teamForPreset(presetId, projectId);
       if (teamId) chatWith(teamId);
       return;
     }
-    const team = createFromPreset(presetId);
-    if (team) openTeam(team);
+    // A second tap must not quietly make a twin: ask which the person meant.
+    const have = useTeamStore.getState().teams.filter((t) => t.presetId === presetId);
+    if (!have.length) { addPreset(presetId); return; }
+    const last = have[have.length - 1];
+    Alert.alert(`You already have "${last.name}"`, 'Open it, or make a second team from the same preset?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Make another', onPress: () => addPreset(presetId) },
+      { text: 'Open it', onPress: () => openTeam(last) },
+    ]);
   };
 
   const summary = (team: Team): string => {
     const run = runs[team.id];
+    if (run?.running && isTeamRunRunning(team.id)) return `Running now: ${teamWorkingText(team, run).title}`;
     if (!run) return 'Not run yet';
     if (run.status === 'error') return `Stopped with an error: ${run.error ?? 'unknown'}`;
     return run.openFindings.length ? `${run.openFindings.length} open after ${run.rounds} round${run.rounds === 1 ? '' : 's'}` : 'No open findings';
@@ -89,8 +105,10 @@ export const TeamsScreen: React.FC = () => {
         {!!projectName && <Text style={styles.help} testID="teams-for-project">{`Pick a team to chat with in ${projectName}.`}</Text>}
         {!!route.params?.shared && <Text style={styles.help} testID="teams-for-shared">Pick a team to discuss what you sent. It will be waiting in the message box.</Text>}
 
+        <Button title="Make your own team" variant="outline" onPress={() => openTeam(createBlank())} testID="team-new-blank" />
+
         <Text style={styles.sectionTitle}>Your teams</Text>
-        {teams.length === 0 && <Text style={styles.hint}>No teams yet. Start from a preset below.</Text>}
+        {teams.length === 0 && <Text style={styles.hint}>No teams yet. Make your own, or start from a preset below.</Text>}
         {teams.map((team) => (
           <TouchableOpacity key={team.id} testID={`team-${team.id}`} style={styles.card} onPress={() => openTeam(team)} activeOpacity={0.75}>
             <View style={styles.cardText}>
@@ -98,7 +116,8 @@ export const TeamsScreen: React.FC = () => {
               <Text style={styles.desc}>
                 {team.members.length} members, {team.checks.length} checks, up to {team.roundLimit} rounds, {MAX_MEMBER_STEPS} tool steps per member turn
               </Text>
-              <Text style={styles.meta}>{summary(team)}</Text>
+              <Text style={styles.meta} testID={`team-status-${team.id}`}>{summary(team)}</Text>
+              <Text style={styles.meta}>Made {new Date(team.createdAt).toLocaleString()}</Text>
             </View>
             <TouchableOpacity testID={`team-chat-${team.id}`} onPress={() => chatWith(team.id)} accessibilityRole="button" accessibilityLabel={`Chat with ${team.name}`} hitSlop={SPACING.md}>
               <Icon name="message-circle" size={18} color={colors.primary} />

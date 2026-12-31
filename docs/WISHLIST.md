@@ -1,6 +1,6 @@
 # Wishlist: everything asked for, with its status
 
-One list of every feature and fix Alex asked for, gathered from the chats on Dec 13 and 14, 2026 (the paused coding chat, the build chat and this project's chat). Statuses:
+One list of every feature and fix the owner asked for, gathered from the chats on Dec 13 and 14, 2026 (the paused coding chat, the build chat and this project's chat). Statuses:
 
 - **built**: in the code on `claude/remaining-features`, with tests. "Device" means it still needs a check on a phone or a Windows PC.
 - **partial**: some of it is built; the rest is named.
@@ -50,7 +50,7 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 | Tap actions: website, ask Atlas, AI task, other apps, torch, music, volume, settings pages | built Dec 13. Device |
 | The AI designs a widget from a description | built (canvas widget tool; the older make-widget idea is covered by it) |
 | Several canvas widgets at once | built Dec 14: each placed widget keeps its own design, chosen in the maker. Device |
-| Alex's four widgets as starters: UV pills 7am to 7pm, two YouTube Music playlists on shuffle, latest news | built Dec 14. Device |
+| Four widgets as starters: UV pills 7am to 7pm, two YouTube Music playlists on shuffle, latest news | built Dec 14. Device |
 | Export and import of widget designs | built Dec 14: share a design as text, paste one in |
 
 ## Windows
@@ -59,8 +59,8 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 |---|---|
 | Resizable chat list, chat tabs, right-click menus | built Dec 13. Device |
 | Desktop layouts for Settings, Projects and Coding | built Dec 14: two-column Settings, Projects list beside a preview, coding chats with a task and command side panel |
-| Chat-first layout (Alex, Dec 14: chat focused, other features shown more quietly) | built Dec 14: opens on a chat, the chat list holds folded Tools, a line on what is running and a row of the other pages, the tab bar hides, and an empty chat suggests things to try. Switch in Appearance. Device |
-| Default list of allowed commands includes node, python and npx | question to Alex, unchanged until answered |
+| Chat-first layout (the owner, Dec 14: chat focused, other features shown more quietly) | built Dec 14: opens on a chat, the chat list holds folded Tools, a line on what is running and a row of the other pages, the tab bar hides, and an empty chat suggests things to try. Switch in Appearance. Device |
+| Default list of allowed commands includes node, python and npx | question to the owner, unchanged until answered |
 
 ## Android
 
@@ -74,7 +74,7 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 | News briefing speed | improved Dec 14 (fewer AI calls). Device |
 | Music prep speed (audit item 10) | open, needs a device to measure |
 
-## Bugs Alex reported
+## Bugs the owner reported
 
 | Item | Status |
 |---|---|
@@ -102,7 +102,7 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 
 Conversational RL training, real sub-agents, OpenClaw itself (Atlas has its own machine control), stock analysis, Google Voice, secrets vault, session recovery, light roles, iOS, PIN pairing, design-token sweep of hard-coded font sizes.
 
-## Ideas from Alex, Dec 14 (built Dec 14 unless marked not needed)
+## Ideas from the owner, Dec 14 (built Dec 14 unless marked not needed)
 
 The linked projects were read only as inspiration. Several carry licences that bar copying (CC BY-NC, ELv2), so anything added is written fresh.
 
@@ -123,9 +123,9 @@ The linked projects were read only as inspiration. Several carry licences that b
 | promptflow (LLM flow builder) | Multi-step helpers and workflows | Not needed |
 | context-mode (keep big tool output out of the chat) | Tool results are cut at 24,000 characters | Worth adding: big results are saved aside and the model gets a summary it can search, so long jobs keep their memory. Built: long results kept aside, read_tool_output pages through them |
 
-## Job search, Roundtable roles and everyday use (Alex, Dec 14; built Dec 14)
+## Job search, Roundtable roles and everyday use (the owner, Dec 14; built Dec 14)
 
-Alex is applying to jobs now and uses Claude and ChatGPT mainly to build apps, think through ideas and look things up, so those come first. Linked projects (agency-agents, ai-job-search, Smart-AI-Resume-Analyzer) were read only for ideas.
+Building apps, thinking through ideas and looking things up come first. Linked projects (agency-agents, ai-job-search, Smart-AI-Resume-Analyzer) were read only for ideas.
 
 ### Job search
 
@@ -160,7 +160,7 @@ Alex is applying to jobs now and uses Claude and ChatGPT mainly to build apps, t
 | From idea to app in one path | Coding agent, previews, overnight mini-apps | Worth adding: App planning room hands its spec to the coding tool, with the plan kept in a file. Built: App planning room has Start building |
 | Answer-first replies, prompt improver, search of old chats, debug mode | See the earlier list | Already on the list above |
 
-## Alex's consulting and bookkeeping/tax business (Dec 14; built Dec 14 as My practice)
+## Consulting and bookkeeping/tax practice (Dec 14; built Dec 14 as My practice)
 
 Already in Atlas: several companies' books (accounts, journal entries, bank import and reconciliation, receivables, budgets, cash forecast, invoices as PDF, contractor payment totals, tax-period summary, month-end checklist), the Accountant agent, the CPA course, people reminders and company watchers. Legal and tax answers say they are not professional advice and point to the source.
 
@@ -198,7 +198,7 @@ Not built, and why:
 - CPU usage and data usage: Android hides CPU use from apps, and data usage needs a special access setting.
 - Other apps' home-screen shortcuts: only the phone's launcher can start them; Atlas can open apps, links and settings pages instead.
 
-## Is Atlas professional and fully functional? (Dec 14; not built, Alex picks first)
+## Is Atlas professional and fully functional? (Dec 14; not built, the owner picks first)
 
 Atlas does far more than most apps and has 12,000+ automated tests, but most of it has never been tried on a real phone or PC,
 and a few things make it look unfinished. Top gaps, most important first:
@@ -229,7 +229,7 @@ Looked at each one's public docs and feature lists, for ideas only. Items alread
 | Overnight and scheduled coding runs hold their files for approval instead of saving with nobody there | built |
 | A saved work plan counts as the plan a big job needs, also after a restart | built |
 
-### The ten ideas (Alex: "You can add all of them"; built Dec 14 on claude/coding-agent-review unless marked; Device)
+### The ten ideas (the owner: "You can add all of them"; built Dec 14 on claude/coding-agent-review unless marked; Device)
 
 | Item | Status |
 |---|---|
@@ -245,7 +245,7 @@ Looked at each one's public docs and feature lists, for ideas only. Items alread
 | 9. LiteRT tool limit: coding chats get 8 tool calls per answer on LiteRT, other chats 3 | built |
 | 10. One yes approves a whole held overnight change | built |
 
-### Also built Dec 14 (Alex's later asks)
+### Also built Dec 14 (The owner's later asks)
 
 - Live progress lines and a live step checklist while Atlas works, and a summary at the end.
 - Databases of any size: 500 rows is one page on screen, with Load more; the AI's own queries read the whole database.

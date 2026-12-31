@@ -113,7 +113,7 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
           <View style={styles.headerSpacer} />
         </View>
 
-        <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} contentContainerStyle={styles.contentContainer}>
           <View style={styles.iconContainer}>
             <View style={styles.iconBox}>
               <Icon name="lock" size={48} color={colors.primary} />

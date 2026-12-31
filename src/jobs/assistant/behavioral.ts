@@ -52,7 +52,7 @@ export function inferCompetency(job: JobForBehavioral, research?: EmployerResear
 const FAILURE_QUESTION = /\b(fail(?:ure|ed)?|mistake|setback|went wrong|disappoint(?:ed|ment)?|missed a deadline|overlooked|error you made|did not go well|didn't go well)\b/i;
 export const isFailureQuestion = (question: string): boolean => FAILURE_QUESTION.test(question);
 
-export const ALEX_BOOKKEEPING_QUESTION = 'When you took over bookkeeping work, was there a time you underestimated the cleanup or found a discrepancy later than you wanted?';
+export const BOOKKEEPING_QUESTION = 'When you took over bookkeeping work, was there a time you underestimated the cleanup or found a discrepancy later than you wanted?';
 
 const PREFERRED_CATEGORIES: Record<CompetencyId, string[]> = {
   detect_escalate_prevent: ['internal_controls', 'financial_discrepancy', 'mistake', 'process_change'],

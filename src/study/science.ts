@@ -98,7 +98,7 @@ export function molarMass(formula: string): { mass: number; counts: Record<strin
   return { mass: Math.round(mass * 1000) / 1000, counts };
 }
 
-const CONSTANTS: Record<string, { value: string; unit: string; name: string }> = {
+export const CONSTANTS: Record<string, { value: string; unit: string; name: string }> = {
   c: { name: 'speed of light in a vacuum', value: '299792458', unit: 'm/s' },
   g: { name: 'standard gravity', value: '9.80665', unit: 'm/s^2' },
   G: { name: 'gravitational constant', value: '6.67430e-11', unit: 'm^3 kg^-1 s^-2' },

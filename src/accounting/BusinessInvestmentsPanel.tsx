@@ -11,6 +11,7 @@ import type { LedgerBook } from './book';
 import type { JournalInput } from './bookJournalPlan';
 import { BusinessSaleLedger, NO_LEDGER_CHOICE, type LedgerChoice } from './BusinessSaleLedger';
 import { saleJournal } from './bookInvestmentSale';
+import { localDay } from '../utils/localDay';
 
 /**
  * Investment lots, sales and valuation. Atlas records the lots and realized gain; the sale's cash side is posted to the ledger
@@ -19,7 +20,7 @@ import { saleJournal } from './bookInvestmentSale';
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const SECURITY = /^[A-Za-z0-9:_-]{1,64}$/;
 const newLotId = (security: string) => `${security}-${Date.now().toString(36)}`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 
 interface Props { companyId: string; book: LedgerBook; data: BusinessData; disabled: boolean; onQueue: (input: JournalInput) => Promise<boolean> }
 export function BusinessInvestmentsPanel({ companyId, book, data, disabled, onQueue }: Props) {
@@ -89,7 +90,7 @@ export function BusinessInvestmentsPanel({ companyId, book, data, disabled, onQu
     <TextInput value={security} onChangeText={setSecurity} accessibilityLabel="Security identifier" placeholder="Security, e.g. FUND:ABC" placeholderTextColor={colors.textMuted} maxLength={64} editable={!disabled} style={style} />
     <TextInput value={acquired} onChangeText={setAcquired} accessibilityLabel="Acquisition date" placeholder="Acquired YYYY-MM-DD" placeholderTextColor={colors.textMuted} maxLength={10} editable={!disabled} style={style} />
     <TextInput value={units} onChangeText={setUnits} accessibilityLabel="Units bought" placeholder="Units, e.g. 10" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
-    <TextInput value={cost} onChangeText={setCost} accessibilityLabel="Total cost" placeholder="Total cost paid, e.g. 1000.00" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
+    <TextInput keyboardType="decimal-pad" value={cost} onChangeText={setCost} accessibilityLabel="Total cost" placeholder="Total cost paid, e.g. 1000.00" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
     <Button title="Record purchase lot" variant="outline" disabled={disabled || !security.trim() || !units.trim() || !cost.trim()} onPress={() => { addLot(); }} testID="business-add-lot" />
 
     <Text style={{ color: colors.text }}>Sell units (first in, first out)</Text>
@@ -109,7 +110,7 @@ export function BusinessInvestmentsPanel({ companyId, book, data, disabled, onQu
     <Text style={{ color: colors.text }}>Prices</Text>
     <TextInput value={priceSecurity} onChangeText={setPriceSecurity} accessibilityLabel="Price security" placeholder="Security" placeholderTextColor={colors.textMuted} maxLength={64} editable={!disabled} style={style} />
     <TextInput value={priceDate} onChangeText={setPriceDate} accessibilityLabel="Price date" placeholder="Date YYYY-MM-DD" placeholderTextColor={colors.textMuted} maxLength={10} editable={!disabled} style={style} />
-    <TextInput value={price} onChangeText={setPrice} accessibilityLabel="Price per unit" placeholder="Price per unit, e.g. 120.50" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
+    <TextInput keyboardType="decimal-pad" value={price} onChangeText={setPrice} accessibilityLabel="Price per unit" placeholder="Price per unit, e.g. 120.50" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
     <Button title="Record price" variant="outline" disabled={disabled || !priceSecurity.trim() || !price.trim()} onPress={() => { addPrice(); }} />
 
     <Text style={{ color: colors.text }}>Valuation at {today()}</Text>

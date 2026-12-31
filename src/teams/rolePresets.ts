@@ -19,7 +19,7 @@ export const teamMember = (name: string, role: string, teamRole: 'worker' | 'rev
 /** The round table formats that produce work, and which of their roles sums up and checks it. */
 const CHAIRS: Record<string, string> = {
   'business-team': 'ceo', debate: 'judge', collaborate: 'editor', panel: 'mod', redteam: 'aud', critique: 'writer', 'writer-editor': 'editor',
-  'app-planning': 'pm', 'idea-stress': 'judge', 'code-review': 'lead', 'peer-review': 'ed',
+  'app-planning': 'pm', 'idea-stress': 'judge', 'code-review': 'lead', 'peer-review': 'ed', 'own-table': 'chair',
 };
 
 /** The team preset for a round table format, or undefined for formats that are a game, a lesson or an interview. */
@@ -27,6 +27,7 @@ export function presetIdForFormat(formatId: string): string | undefined {
   if (!CHAIRS[formatId]) return undefined;
   if (formatId === 'business-team') return 'business-round-table';
   if (formatId === 'writer-editor') return 'writer-editor';
+  if (formatId === 'own-table') return 'rt-own-table';
   return `rt-${formatId}`;
 }
 
@@ -53,7 +54,7 @@ const jobTeam = (id: string, about: { name: string; description: string }, membe
 export const BUSINESS_PRESET: TeamPreset = {
   ...fromFormat('business-team'),
   name: 'Business round table',
-  description: 'CEO, CFO, HR, marketing, compliance and sales leads turn a decision into prioritized work. Each does their own part, then the CEO checks it together.',
+  description: 'CEO, CFO, HR, marketing, compliance, legal and sales leads turn a decision into prioritized work. Each does their own part, then the CEO checks it together.',
 };
 
 export const ROUNDTABLE_PRESETS: TeamPreset[] = ['collaborate', 'panel', 'redteam', 'debate', 'critique', 'app-planning', 'idea-stress', 'code-review', 'peer-review'].map((id) => fromFormat(id));

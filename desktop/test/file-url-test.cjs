@@ -12,7 +12,7 @@ const fileUrl = eval(match[1]);
 // What the atlas-file:// protocol handler reads back from the address (desktop/lib/protocol.cjs).
 const pathFromUrl = (url) => decodeURIComponent(new URL(url).pathname);
 
-for (const p of ['/C:/Users/Alex/Invoices/Invoice #12.pdf', '/C:/Users/Alex/What now?.png', '/C:/Users/Alex/Q3 100%25 target.pdf', '/C:/Users/Alex/Résumé.docx', 'C:/Users/Alex/plain.txt']) {
+for (const p of ['/C:/Users/Sam/Invoices/Invoice #12.pdf', '/C:/Users/Sam/What now?.png', '/C:/Users/Sam/Q3 100%25 target.pdf', '/C:/Users/Sam/Résumé.docx', 'C:/Users/Sam/plain.txt']) {
   const expected = p.startsWith('/') ? p : `/${p}`;
   assert.equal(pathFromUrl(fileUrl(p)), expected, p);
 }

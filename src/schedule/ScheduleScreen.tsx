@@ -24,6 +24,7 @@ import type { RunCondition } from './conditions';
 import { ScheduleDependencyPicker, ScheduleDependencyStatus } from './ScheduleDependencyControls';
 import { dependencyChoice } from './dependencies';
 import { FONT_SIZE } from '../constants';
+import { ICON_BUTTON } from '../constants/touch';
 
 const REPEATS: { id: Repeat; label: string }[] = [
   { id: 'once', label: 'Once' }, { id: 'daily', label: 'Every day' }, { id: 'weekdays', label: 'Weekdays' }, { id: 'weekly', label: 'Weekly' },
@@ -71,9 +72,9 @@ function Stepper({ label, value, onChange, testID }: { label: string; value: num
   const { colors } = useTheme();
   return (
     <View style={styles.stepper}>
-      <TouchableOpacity onPress={() => onChange(-1)} testID={`${testID}-down`} accessibilityLabel={`${label} down`}><Icon name="minus-circle" size={24} color={colors.primary} /></TouchableOpacity>
+      <TouchableOpacity style={ICON_BUTTON} onPress={() => onChange(-1)} testID={`${testID}-down`} accessibilityLabel={`${label} down`}><Icon name="minus-circle" size={24} color={colors.primary} /></TouchableOpacity>
       <Text style={[styles.big, { color: colors.text }]} testID={testID}>{pad(value)}</Text>
-      <TouchableOpacity onPress={() => onChange(1)} testID={`${testID}-up`} accessibilityLabel={`${label} up`}><Icon name="plus-circle" size={24} color={colors.primary} /></TouchableOpacity>
+      <TouchableOpacity style={ICON_BUTTON} onPress={() => onChange(1)} testID={`${testID}-up`} accessibilityLabel={`${label} up`}><Icon name="plus-circle" size={24} color={colors.primary} /></TouchableOpacity>
     </View>
   );
 }
@@ -260,7 +261,7 @@ export const ScheduleScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]}>Scheduled tasks</Text>
       </View>
       {panes}

@@ -24,12 +24,12 @@ import type { Job } from '../../../src/jobs/jobs';
 
 const NOW = Date.parse('2026-12-28T12:00:00Z');
 const POSTING = [
-  'Assistant Controller at Acme Health in Jackson, MS.',
-  'Requirements: Financial statements, internal controls, loan analysis, CPA.',
+  'Staff Accountant at Acme Health in Denver, CO.',
+  'Requirements: Financial statements, internal controls, reconciliations, CPA.',
   'Nice to have: Excel.',
   'Prepare monthly reports and support audit findings.',
 ].join('\n');
-const RESUME_TEXT = 'Alex Rivera\nalex@example.test\nBookkeeper and staff accountant\nQuickBooks, Excel, internal controls, financial reporting';
+const RESUME_TEXT = 'Jordan Rivera\njordan@example.test\nBookkeeper and staff accountant\nQuickBooks, Excel, internal controls, financial reporting';
 const STORY = [
   'Situation: A monthly close at a clinic ran late during a busy quarter.',
   'Responsibility: I owned the posting batch for the close.',
@@ -40,25 +40,25 @@ const STORY = [
 ].join('\n');
 
 const BOARD_HITS: Record<string, WebSearchHit> = {
-  'jobs.ashbyhq.com': { title: 'Assistant Controller - Acme Health | Ashby', snippet: 'Remote in MS.', url: 'https://jobs.ashbyhq.com/acmehealth/req-77' },
-  'job-boards.greenhouse.io': { title: 'Assistant Controller (Remote) - Acme Health | Greenhouse', snippet: 'Remote in MS.', url: 'https://job-boards.greenhouse.io/acmehealth/jobs/77' },
-  'boards.greenhouse.io': { title: 'Assistant Controller (Remote) - Acme Health | Greenhouse', snippet: 'Remote in MS.', url: 'https://job-boards.greenhouse.io/acmehealth/jobs/77' },
-  'jobs.lever.co': { title: 'Assistant Controller - Acme Health | Lever', snippet: 'Remote in MS.', url: 'https://jobs.lever.co/acmehealth/req-77' },
+  'jobs.ashbyhq.com': { title: 'Staff Accountant - Acme Health | Ashby', snippet: 'Remote in CO.', url: 'https://jobs.ashbyhq.com/acmehealth/req-77' },
+  'job-boards.greenhouse.io': { title: 'Staff Accountant (Remote) - Acme Health | Greenhouse', snippet: 'Remote in CO.', url: 'https://job-boards.greenhouse.io/acmehealth/jobs/77' },
+  'boards.greenhouse.io': { title: 'Staff Accountant (Remote) - Acme Health | Greenhouse', snippet: 'Remote in CO.', url: 'https://job-boards.greenhouse.io/acmehealth/jobs/77' },
+  'jobs.lever.co': { title: 'Staff Accountant - Acme Health | Lever', snippet: 'Remote in CO.', url: 'https://jobs.lever.co/acmehealth/req-77' },
 };
 const OPEN_CHECK: PostingCheckResult = {
-  status: 'open', employer: 'Acme Health', title: 'Assistant Controller', requisitionId: 'REQ-77', location: 'Jackson, MS',
-  remoteEligibleStates: ['MS'], pay: '$90,000 - $105,000 a year', postingText: POSTING, datePosted: '2026-12-20', checkedAt: NOW,
+  status: 'open', employer: 'Acme Health', title: 'Staff Accountant', requisitionId: 'REQ-77', location: 'Denver, CO',
+  remoteEligibleStates: ['CO'], pay: '$90,000 - $105,000 a year', postingText: POSTING, datePosted: '2026-12-20', checkedAt: NOW,
   applicationUrl: 'https://careers.acmehealth.com/jobs/REQ-77',
-  requirements: ['Financial statements', 'internal controls', 'loan analysis', 'CPA'], niceToHave: ['Excel'],
+  requirements: ['Financial statements', 'internal controls', 'reconciliations', 'CPA'], niceToHave: ['Excel'],
   links: [{ url: 'https://www.linkedin.com/jobs/view/77' }, { url: 'https://careers.acmehealth.com/jobs/REQ-77' }],
 };
 const PAGES: Record<string, FetchedPage> = {
   'https://careers.acmehealth.com/about': {
-    url: 'https://careers.acmehealth.com/about', title: 'About Acme Health', employerName: 'Acme Health', locations: ['Jackson, MS'],
-    text: 'Acme Health provides community clinic services across Mississippi. Our mission is to serve patients with integrity. Acme Health announced a new clinic in 2026. Acme Health annual report revenue reached $50 million last year.',
+    url: 'https://careers.acmehealth.com/about', title: 'About Acme Health', employerName: 'Acme Health', locations: ['Denver, CO'],
+    text: 'Acme Health provides community clinic services across Colorado. Our mission is to serve patients with integrity. Acme Health announced a new clinic in 2026. Acme Health annual report revenue reached $50 million last year.',
   },
   'https://careers.acmehealth.com/team': {
-    url: 'https://careers.acmehealth.com/team', title: 'Finance team', employerName: 'Acme Health', locations: ['Jackson, MS'],
+    url: 'https://careers.acmehealth.com/team', title: 'Finance team', employerName: 'Acme Health', locations: ['Denver, CO'],
     text: 'The finance team values accuracy and internal controls. The accounting department prepares monthly reports for clinic leaders.',
   },
 };
@@ -77,9 +77,9 @@ const fakeSearch: SearchProviderAdapter = {
   },
 };
 const uiJob = (): Job => ({
-  ...newJob({ posting: POSTING, company: 'Acme Health', title: 'Assistant Controller', link: 'https://jobs.ashbyhq.com/acmehealth/req-77' }, NOW),
+  ...newJob({ posting: POSTING, company: 'Acme Health', title: 'Staff Accountant', link: 'https://jobs.ashbyhq.com/acmehealth/req-77' }, NOW),
   id: 'job-ui-1', requisitionId: 'REQ-77', applicationUrl: 'https://careers.acmehealth.com/jobs/REQ-77', resumeId: 'r-tailored',
-  location: 'Jackson, MS', pay: { min: 90000, max: 105000, currency: 'USD', period: 'year', raw: '$90,000 - $105,000 a year' },
+  location: 'Denver, CO', pay: { min: 90000, max: 105000, currency: 'USD', period: 'year', raw: '$90,000 - $105,000 a year' },
   coverLetter: 'Dear Acme Health, I have kept accurate books for clinics.',
 });
 const flatten = (value: unknown): string => {
@@ -103,11 +103,11 @@ beforeEach(() => {
   useResumeFiles.setState({
     files: [
       { id: 'r-default', kind: 'resume', name: 'Default.pdf', uri: 'file:///r-default', text: RESUME_TEXT, addedAt: 1 },
-      { id: 'r-tailored', kind: 'resume', name: 'Tailored.pdf', uri: 'file:///r-tailored', text: 'Alex Rivera\nalex@example.test\nTailored resume text for Acme Health', addedAt: 2 },
+      { id: 'r-tailored', kind: 'resume', name: 'Tailored.pdf', uri: 'file:///r-tailored', text: 'Jordan Rivera\njordan@example.test\nTailored resume text for Acme Health', addedAt: 2 },
     ],
     inUseId: 'r-default',
   });
-  useAboutMe.setState({ about: { ...EMPTY_ABOUT, name: 'Alex Rivera' } });
+  useAboutMe.setState({ about: { ...EMPTY_ABOUT, name: 'Jordan Rivera' } });
   useJobPreferences.setState({ preferences: EMPTY_PREFERENCES });
   setJobAssistantDeps({
     search: fakeSearch,
@@ -117,9 +117,9 @@ beforeEach(() => {
   });
 });
 
-it('saves the Alex example, edits it, runs a confirmed-source search and saves the verified lead with three sources', async () => {
+it('saves the Jordan example, edits it, runs a confirmed-source search and saves the verified lead with three sources', async () => {
   render(<JobsScreen />);
-  fireEvent.press(screen.getByTestId('job-search-alex'));
+  fireEvent.press(screen.getByTestId('job-search-example'));
   expect(screen.getByTestId('job-search-hard-lines')).toBeTruthy();
   expect(textOf('job-search-soft-lines')).toContain('Job titles');
   expect(textOf('job-search-unknown-lines')).toContain('No minimum pay is set');
@@ -134,11 +134,11 @@ it('saves the Alex example, edits it, runs a confirmed-source search and saves t
   expect(textOf('job-search-message')).toContain('1 lead');
   expect(textOf('job-search-message')).toContain('duplicate');
   const leadReasons = screen.getAllByTestId(/^job-lead-reasons-/)[0];
-  expect(JSON.stringify(leadReasons.props.children)).toContain('Gaps: Financial statements, loan analysis, CPA');
+  expect(JSON.stringify(leadReasons.props.children)).toContain('Gaps: Financial statements, reconciliations, CPA');
   fireEvent.press(screen.getByText('Save to my jobs'));
   await waitFor(() => expect(useJobs.getState().jobs).toHaveLength(1));
   const saved = useJobs.getState().jobs[0];
-  expect(saved).toMatchObject({ company: 'Acme Health', title: 'Assistant Controller', requisitionId: 'REQ-77', stage: 'saved' });
+  expect(saved).toMatchObject({ company: 'Acme Health', title: 'Staff Accountant', requisitionId: 'REQ-77', stage: 'saved' });
   expect(saved.sources).toHaveLength(3);
   expect(saved.applicationUrl).toBe('https://careers.acmehealth.com/jobs/REQ-77');
   expect(screen.getByText('Saved')).toBeTruthy();
@@ -187,11 +187,11 @@ it('runs research, the experience library, behavioral answers, approved manual s
   expect(screen.getByTestId('job-policy-assisted_application').props.accessibilityState.selected).toBe(true);
   fireEvent.changeText(screen.getByTestId('job-app-requisition'), 'REQ-77');
   await waitFor(() => expect(useJobs.getState().jobs[0].requisitionId).toBe('REQ-77'));
-  fireEvent.changeText(screen.getByTestId('job-app-field-employment'), 'Bookkeeper, HOA (2019 - 2021); Staff Accountant, Clinic (2023 - Present)');
-  fireEvent.changeText(screen.getByTestId('job-app-goal'), 'I want to support community health in Mississippi.');
+  fireEvent.changeText(screen.getByTestId('job-app-field-employment'), 'Bookkeeper, nonprofit (2019 - 2021); Staff Accountant, Clinic (2023 - Present)');
+  fireEvent.changeText(screen.getByTestId('job-app-goal'), 'I want to support community health in Colorado.');
   await waitFor(() => expect(screen.queryByTestId('job-app-field-why_company')).toBeNull());
   fireEvent.press(screen.getByTestId('job-app-build-draft'));
-  await waitFor(() => expect(textOf('job-app-draft')).toContain('Full name: Alex Rivera'));
+  await waitFor(() => expect(textOf('job-app-draft')).toContain('Full name: Jordan Rivera'));
   fireEvent.press(screen.getByTestId('job-app-approve'));
   await waitFor(() => expect(textOf('job-app-approval-status')).toContain('Exact submission approved'));
   fireEvent.press(screen.getByTestId('job-app-signed'));
@@ -212,7 +212,7 @@ it('runs research, the experience library, behavioral answers, approved manual s
   useResumeFiles.setState({
     files: [
       { id: 'r-default', kind: 'resume', name: 'Default.pdf', uri: 'file:///r-default', text: RESUME_TEXT, addedAt: 1 },
-      { id: 'r-tailored', kind: 'resume', name: 'Tailored.pdf', uri: 'file:///r-tailored', text: 'Alex Rivera\nalex@example.test\nTailored resume text for Acme Health', addedAt: 2 },
+      { id: 'r-tailored', kind: 'resume', name: 'Tailored.pdf', uri: 'file:///r-tailored', text: 'Jordan Rivera\njordan@example.test\nTailored resume text for Acme Health', addedAt: 2 },
       { id: 'r-new', kind: 'resume', name: 'Newer.pdf', uri: 'file:///r-new', text: 'Newer resume text', addedAt: 3 },
     ],
     inUseId: 'r-new',

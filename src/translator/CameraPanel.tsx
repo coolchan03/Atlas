@@ -10,6 +10,7 @@ import { languageFor } from './languages';
 import { loadVisionModel, translatePicture, visionChoices } from './translateService';
 import { useAppStore } from '../stores/appStore';
 import { useTranslator } from './store';
+import { ICON_BUTTON } from '../constants/touch';
 
 interface Found { original: string; translation: string; found: boolean }
 
@@ -69,7 +70,7 @@ export function CameraPanel({ shared }: { shared?: { uri: string; mime: string }
         <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="translator-picture-result">
           {!!found.original && <Text selectable style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>{found.original}</Text>}
           <Text selectable style={{ color: colors.text, ...TYPOGRAPHY.body }}>{found.translation}</Text>
-          <TouchableOpacity onPress={() => Clipboard.setString(found.translation)} accessibilityRole="button" accessibilityLabel="Copy the translation" testID="translator-copy"><Icon name="copy" size={20} color={colors.primary} /></TouchableOpacity>
+          <TouchableOpacity style={ICON_BUTTON} onPress={() => Clipboard.setString(found.translation)} accessibilityRole="button" accessibilityLabel="Copy the translation" testID="translator-copy"><Icon name="copy" size={20} color={colors.primary} /></TouchableOpacity>
         </View>
       )}
     </View>

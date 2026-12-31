@@ -196,7 +196,7 @@ export const SshHostsScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="ssh-hosts-screen">
       <ScreenHeader title="SSH hosts" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           Save remote computers for the assistant to use with SSH tools: run a command (ssh_exec) or send and fetch files
           with SFTP (ssh_transfer: upload, download, list a folder, make a folder). Every action asks for your approval first.

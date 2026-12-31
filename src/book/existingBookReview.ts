@@ -4,6 +4,7 @@
  * Editor rechecks and sends at most two correction cycles back to the Writer. The original
  * files stay unchanged; the revised book and a report are saved as new project documents.
  */
+import { withScreenAwake } from '../atlasTools/runtimePower';
 import { completeSmallTask } from '../services/engines';
 import type { BookBrief, Manuscript } from './manuscript';
 import {
@@ -222,7 +223,10 @@ function readWholeBook(options: ExistingBookReviewOptions, original: Manuscript,
 }
 
 /** Runs critic -> writer -> editor on an old or existing book, then saves the revised book and report. */
-export async function reviewExistingBook(options: ExistingBookReviewOptions): Promise<ExistingBookReviewResult> {
+export const reviewExistingBook = (options: ExistingBookReviewOptions): Promise<ExistingBookReviewResult> =>
+  withScreenAwake('book-review', () => reviewBook(options));
+
+async function reviewBook(options: ExistingBookReviewOptions): Promise<ExistingBookReviewResult> {
   const { projectId, brief = { genre: 'fiction' } } = options;
   const progress = options.onProgress ?? (() => undefined);
   let original: Manuscript;

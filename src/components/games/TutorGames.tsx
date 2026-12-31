@@ -153,7 +153,7 @@ export function TutorGame({ result }: GameProps) {
   return (
     <View>
       <Banner>Goal: {goal}. The tutor asks questions instead of giving answers, using only your documents.</Banner>
-      <ScrollView ref={scroll} style={uiStyles.chatScroll} nestedScrollEnabled>
+      <ScrollView keyboardShouldPersistTaps="handled" ref={scroll} style={uiStyles.chatScroll} nestedScrollEnabled>
         {history.map((m, i) => (
           <View key={i} style={[{ alignSelf: m.role === 'user' ? ALIGNSELF_FLEX_END : ALIGNSELF_FLEX_START }, uiStyles.chatBubble, { backgroundColor: m.role === 'user' ? colors.primary : colors.surface }, uiStyles.chatBubblePad]}>
             <Text style={{ color: m.role === 'user' ? COLOR_FFF : colors.text }}>{m.content}</Text>

@@ -6,6 +6,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { localDay } from '../utils/localDay';
 
 export type Rating = 'again' | 'hard' | 'good' | 'easy';
 export interface ProgressItem {
@@ -23,7 +24,7 @@ export interface ProgressItem {
 }
 
 const DAY = 86_400_000;
-const dayKey = (t: number) => new Date(t).toISOString().slice(0, 10);
+const dayKey = (t: number) => localDay(t);
 
 /** SM-2 step. Exported for tests. */
 export function schedule(item: Pick<ProgressItem, 'ease' | 'interval' | 'reps'>, rating: Rating, now: number) {

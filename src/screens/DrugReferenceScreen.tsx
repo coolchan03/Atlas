@@ -7,6 +7,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { DRUG_SECTIONS, DrugLabel, compareLabels } from '../drugs/openFda';
 import { lookupDrug, useSavedDrugs } from '../drugs/store';
+import { ICON_BUTTON } from '../constants/touch';
 
 const nameOf = (l: DrugLabel) => l.brand || l.generic;
 const subtitle = (l: DrugLabel) => [l.brand && l.generic ? l.generic : '', l.manufacturer, l.type].filter(Boolean).join(' · ');
@@ -116,7 +117,7 @@ export const DrugReferenceScreen: React.FC = () => {
                   <Text style={[styles.meta, { color: colors.textSecondary }]}>{subtitle(l)}</Text>
                 </TouchableOpacity>
                 {!results && (
-                  <TouchableOpacity onPress={() => remove(l.id)} accessibilityLabel={`Remove ${nameOf(l)}`} testID={`drug-remove-${l.id}`}>
+                  <TouchableOpacity style={ICON_BUTTON} onPress={() => remove(l.id)} accessibilityLabel={`Remove ${nameOf(l)}`} testID={`drug-remove-${l.id}`}>
                     <Icon name="trash-2" size={18} color={colors.textMuted} />
                   </TouchableOpacity>
                 )}

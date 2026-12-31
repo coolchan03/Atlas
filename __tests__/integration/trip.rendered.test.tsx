@@ -70,6 +70,12 @@ it('starts a trip, translates the basic phrases for its language, ticks off pack
   rtl.fireEvent.changeText(view.getByTestId('trip-name'), 'Berlin');
   rtl.fireEvent.press(view.getByTestId('trip-start'));
   expect(useTrips.getState().trips).toHaveLength(2);
+  // One tap asks first; the trip is still there until the person says Delete.
+  const { Alert } = require('react-native');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   rtl.fireEvent.press(view.getByTestId('trip-delete'));
+  expect(useTrips.getState().trips).toHaveLength(2);
+  const buttons = alert.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+  rtl.act(() => { buttons.find((button) => button.text === 'Delete')?.onPress?.(); });
   expect(view.getByTestId('trip-title').props.children).toBe('Lisbon in May');
 });

@@ -59,7 +59,7 @@ export const LayoutsSheet: React.FC = () => {
       <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={close}>
         <Pressable style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={keepPress} testID="layouts-sheet">
           <Text style={[styles.title, { color: colors.text }]}>Layouts</Text>
-          <ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={[styles.heading, { color: colors.textMuted }]}>Built in</Text>
             {BUILT_IN_WINDOW_LAYOUTS.map((l) => <LayoutRow key={l.name} label={l.name} onApply={apply} />)}
             {layouts.length ? <Text style={[styles.heading, { color: colors.textMuted }]}>Yours</Text> : null}

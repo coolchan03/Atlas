@@ -2,7 +2,10 @@
 import { transcriptText, type Session } from '../roundtable/engine';
 import { useTeamStore } from './store';
 
-import { chairOfFormat, presetIdForFormat } from './rolePresets';
+import { chairOfFormat, presetIdForFormat, teamMember } from './rolePresets';
+import { formatById } from '../roundtable/formats';
+import { generateId } from '../utils/generateId';
+import type { Team } from './types';
 
 /** The chair's last word: what the round table concluded. */
 const conclusionOf = (session: Session): string | undefined =>
@@ -37,10 +40,22 @@ export function teamForDecision(session: Session): { teamId: string; task: strin
   const name = `Round table: ${session.topic}`.slice(0, 80);
   let team = store.teams.find((t) => t.presetId === presetId && t.name === name && t.projectId === session.projectId);
   if (!team) {
-    const made = store.createFromPreset(presetId);
+    const made = formatById(session.formatId)?.seats ? teamFromTable(session, presetId) : store.createFromPreset(presetId);
     if (!made) return null;
     team = { ...made, name, projectId: session.projectId };
     store.saveTeam(team);
   }
   return { teamId: team.id, task: decisionTask(session) };
+}
+
+/** The same people who sat at this table, the chair checking last. A table the person arranged has no ready preset. */
+function teamFromTable(session: Session, presetId: string): Team | null {
+  const chair = chairOfFormat(session.formatId);
+  // A conclusion saved without its seats (an old or imported one) uses the format's own.
+  const seated = (session.roles ?? formatById(session.formatId)!.roles('')).filter((r) => !r.human);
+  if (seated.length < 2) return null;
+  const members = [...seated.filter((r) => r.id !== chair), ...seated.filter((r) => r.id === chair)]
+    .map((r) => ({ ...teamMember(r.name, r.persona, r.id === chair ? 'reviewer' : 'worker'), id: generateId() }));
+  const now = new Date().toISOString();
+  return { id: generateId(), name: '', presetId, members, checks: [], roundLimit: 1, mode: 'parallel', createdAt: now, updatedAt: now };
 }

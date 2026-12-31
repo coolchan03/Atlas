@@ -15,6 +15,7 @@ import { branchChatFromMessage } from '../services/chatBranches';
 import type { Conversation } from '../types';
 import { spoken, withChat, type Command, type CommandResult } from './commandKit';
 import { lookupCommands, openChats, savedPromptCommands } from './lookupCommands';
+import { localDay } from '../utils/localDay';
 
 export type { CommandResult } from './commandKit';
 
@@ -45,7 +46,7 @@ function status(chat?: Conversation): string {
 const saveAll = (): CommandResult => {
   const chats = openChats();
   if (!chats.length) return { note: 'There are no chats to save.' };
-  const name = `all-chats-${new Date().toISOString().slice(0, 10)}.md`;
+  const name = `all-chats-${localDay()}.md`;
   return { note: saveMarkdown(name, chats.map(chatMarkdown).join('\n\n')).then((where) => (where ? `Saved ${chats.length} ${chats.length === 1 ? 'chat' : 'chats'} to ${where}.` : 'Not saved.')) };
 };
 

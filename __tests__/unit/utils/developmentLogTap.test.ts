@@ -29,12 +29,12 @@ describe('development diagnostic mirroring privacy', () => {
     const base = jest.fn();
     const add = jest.fn();
     const persist = jest.fn();
-    mirrorDevelopmentLog('error', ['failed C:\\Users\\Alex Smith\\Docs\\bank.pdf token=sk-abcdef123456789 alex@example.com'], { base, add, persist });
+    mirrorDevelopmentLog('error', ['failed C:\\Users\\Jordan Smith\\Docs\\bank.pdf token=sk-abcdef123456789 jordan@example.com'], { base, add, persist });
     const message = add.mock.calls[0][0].message;
     expect(message).not.toContain('C:\\Users');
     expect(message).not.toContain('bank.pdf');
     expect(message).not.toContain('sk-abcdef123456789');
-    expect(message).not.toContain('alex@example.com');
+    expect(message).not.toContain('jordan@example.com');
     expect(message).toContain('[path]');
   });
 });

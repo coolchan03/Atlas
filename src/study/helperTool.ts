@@ -3,6 +3,7 @@ import { apaReference, apaInText } from './citations';
 import { buildPlan, behind, todaysTarget, type PlanExam } from './planner';
 import { checkDraft, parseRubric, rubricSummary } from './rubric';
 import { matrixMarkdown, referenceListApa, type Paper } from './literature';
+import { localDay } from '../utils/localDay';
 
 const json = (v: unknown, what: string): any => { try { return typeof v === 'string' ? JSON.parse(v) : v; } catch { throw new Error(`${what} must be valid JSON.`); } };
 
@@ -26,7 +27,7 @@ export function studyHelpers(a: Record<string, unknown>): string {
   switch (a.action) {
     case 'plan': {
       const exams = json(a.exams, 'exams') as PlanExam[];
-      const today = String(a.today ?? new Date().toISOString().slice(0, 10));
+      const today = String(a.today ?? localDay());
       const plan = buildPlan(exams, today, { reviewDays: a.review_days ? Number(a.review_days) : undefined });
       const done = Array.isArray(a.done_topics) ? (a.done_topics as string[]) : [];
       return JSON.stringify({ today: todaysTarget(plan, today), behind: behind(plan, done, today), days: plan.length, first: plan.slice(0, 14) });

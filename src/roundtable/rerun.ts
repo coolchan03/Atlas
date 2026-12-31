@@ -28,6 +28,7 @@ export function createRerunSession(original: Session, opts: { id?: string; now?:
     answerLength: original.answerLength,
     research: original.research,
     roleThinking: original.roleThinking,
+    seated: original.roles,
   });
   return {
     ...fresh,

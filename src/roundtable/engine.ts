@@ -104,16 +104,18 @@ export function newSession(format: RoundtableFormat, opts: {
   topic: string; rounds?: number; notes?: string; id?: string; pictures?: boolean; roleModels?: Record<string, string>;
   projectId?: string; requiredPoints?: RequiredPoint[]; answerLength?: AnswerLength; research?: boolean;
   roleThinking?: RoundtableThinkingMap;
+  /** Who the person seated, in formats that let them choose. */
+  seated?: Role[];
 }): Session {
   const rounds = Math.max(1, Math.min(format.maxRounds, Math.round(opts.rounds ?? format.defaultRounds)));
-  const roles = format.roles(opts.topic);
+  const roles = format.seats && opts.seated?.length ? opts.seated.map((r) => ({ ...r })) : format.roles(opts.topic);
   const sides = roles.filter((r) => !r.human && r.id !== 'judge').map((r) => r.id);
   const requiredPoints = cleanRequiredPoints(opts.requiredPoints, sides);
   const answerLength = normalizeAnswerLength(opts.answerLength);
   const roleThinking = normalizeRoleThinking(opts.roleThinking);
   return {
     id: opts.id ?? localUniqueId('rt'), ...(opts.projectId ? { projectId: opts.projectId } : {}), formatId: format.id, topic: opts.topic.trim(), notes: (opts.notes ?? '').trim(),
-    roles, steps: format.plan(rounds), cursor: 0, turns: [], summary: '', summarized: 0, state: '', status: 'running', createdAt: Date.now(), rounds,
+    roles, steps: format.plan(rounds, roles), cursor: 0, turns: [], summary: '', summarized: 0, state: '', status: 'running', createdAt: Date.now(), rounds,
     ...(opts.pictures ? { pictures: true } : {}),
     ...(opts.roleModels && Object.keys(opts.roleModels).length ? { roleModels: opts.roleModels } : {}),
     ...(Object.keys(roleThinking).length ? { roleThinking } : {}),

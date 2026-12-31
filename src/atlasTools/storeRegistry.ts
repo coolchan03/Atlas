@@ -64,6 +64,7 @@ const STORES: Record<string, () => any> = {
   'atlas-journal-import': () => require('../stores/journalStore').useJournalStore,
   'atlas-therapy-memory': () => require('../stores/therapyStore').useTherapyStore,
   'atlas-trips': () => require('../trip/store').useTrips,
+  'atlas-kept-text': () => require('../drafts/keptText').useKept,
   'atlas-capsules': () => require('../capsule/store').useCapsules,
   'atlas-trails': () => require('../trail/store').useTrails,
   'atlas-language': () => require('../language/store').useLanguage,

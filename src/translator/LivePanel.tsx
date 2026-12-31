@@ -10,6 +10,7 @@ import { createInterpreter, type InterpreterState } from './interpreter';
 import { useTranslator } from './store';
 import { useMissingVoice } from './useMissingVoice';
 import { hasMultilingualWhisper } from '../language/listenTurn';
+import { ICON_BUTTON } from '../constants/touch';
 
 const PHASE_TEXT: Record<InterpreterState['phase'], string> = { idle: 'Stopped', listening: 'Listening…', transcribing: 'Writing down what was said…', translating: 'Translating…', speaking: 'Speaking…' };
 
@@ -76,7 +77,7 @@ export function LivePanel({ bothWays }: { bothWays: boolean }) {
         <View key={line.id} style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`translator-line-${line.id}`}>
           <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>{line.heard}</Text>
           <Text selectable style={{ color: colors.text, ...TYPOGRAPHY.body }}>{line.said}</Text>
-          <TouchableOpacity onPress={() => { void speakInAndWait(line.said, line.toCode, { messageId: 'interpreter' }); }} accessibilityRole="button" accessibilityLabel="Say it again" testID={`translator-replay-${line.id}`}>
+          <TouchableOpacity style={ICON_BUTTON} onPress={() => { void speakInAndWait(line.said, line.toCode, { messageId: 'interpreter' }); }} accessibilityRole="button" accessibilityLabel="Say it again" testID={`translator-replay-${line.id}`}>
             <Icon name="volume-2" size={18} color={colors.primary} />
           </TouchableOpacity>
         </View>

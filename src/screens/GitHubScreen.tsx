@@ -15,6 +15,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Fold } from '../components/Fold';
 import { HowToSection } from '../howto/HowToSection';
 import { ExternalLinkFeedback, useExternalLink } from '../components/ExternalLinkFeedback';
+import { ICON_BUTTON } from '../constants/touch';
 
 const RULES = 'Atlantis uses only the repos listed here. It changes files only on branches it makes, named atlas/, and never on the default branch. It merges only pull requests it opened. Every change asks you first.';
 
@@ -65,6 +66,7 @@ export const GitHubScreen: React.FC = () => {
   const testConnection = async () => {
     const token = await loadGitHubToken();
     if (!token) { setNote('Add a token first.'); return; }
+    setNote('Checking the connection…');
     try {
       const user = await getUser(token);
       setLogin(user.login);
@@ -93,7 +95,7 @@ export const GitHubScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="github-screen">
       <ScreenHeader title="GitHub" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text style={[styles.description, { color: colors.textSecondary }]}>{RULES}</Text>
 
         <Text style={[styles.section, { color: colors.text }]}>Token</Text>
@@ -161,7 +163,7 @@ export const GitHubScreen: React.FC = () => {
             {list.map((full) => (
               <View key={full} style={[styles.repoRow, { borderColor: colors.border }]} testID={`github-repo-${full}`}>
                 <Text style={[styles.repoName, { color: colors.text }]}>{full.slice(owner.length + 1)}</Text>
-                <TouchableOpacity onPress={() => removeRepo(full)} accessibilityRole="button" accessibilityLabel={`Remove ${full}`} testID={`github-repo-remove-${full}`}>
+                <TouchableOpacity style={ICON_BUTTON} onPress={() => removeRepo(full)} accessibilityRole="button" accessibilityLabel={`Remove ${full}`} testID={`github-repo-remove-${full}`}>
                   <Icon name="x" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>

@@ -7,10 +7,10 @@ import type { WebSearchHit } from '../../../src/jobs/assistant/searchTypes';
 const input: EmployerResearchInput = {
   employer: 'Meridian',
   title: 'Staff Accountant',
-  location: 'Jackson, MS',
+  location: 'Denver, CO',
   postingUrl: 'https://jobs.ashbyhq.com/meridian/REQ-7',
   postingText: [
-    'Staff Accountant at Meridian Health in Jackson, MS.',
+    'Staff Accountant at Meridian Health in Denver, CO.',
     '- Prepare monthly reconciliations and financial statements.',
     '- Support internal controls and audit findings.',
     '- Analyze loan portfolio reports.',
@@ -20,7 +20,7 @@ const input: EmployerResearchInput = {
     'Prepared monthly reconciliations for a clinic and reduced the close time by 2 days.',
     'Reviewed loan portfolio reports and found billing errors.',
   ],
-  privateTexts: ['My private story: I saved the HOA $48,000 after finding a duplicate payment.'],
+  privateTexts: ['My private story: I saved the nonprofit $48,000 after finding a duplicate payment.'],
 };
 
 const pages: Record<string, FetchedPage> = {
@@ -28,13 +28,13 @@ const pages: Record<string, FetchedPage> = {
     url: 'https://www.meridianhealth.com/about',
     title: 'About Meridian Health',
     employerName: 'Meridian Health',
-    locations: ['Jackson, MS'],
+    locations: ['Denver, CO'],
     text: [
-      'Meridian Health provides community clinic services across Mississippi.',
+      'Meridian Health provides community clinic services across Colorado.',
       'Our mission is to serve patients with integrity and community commitment.',
       'Meridian Health announced a new clinic in 2026.',
       'Meridian Health revenue reached $50 million last year.',
-      'The weather in Mississippi is warm in summer.',
+      'The weather in Colorado is warm in summer.',
     ].join(' '),
   },
   'https://www.meridiancapital.com/about': {
@@ -47,7 +47,7 @@ const pages: Record<string, FetchedPage> = {
   'https://www.jacksonfreepress.com/meridian': {
     url: 'https://www.jacksonfreepress.com/meridian',
     title: 'Meridian Health news',
-    text: 'Meridian Health announced a partnership with a local college in Jackson, MS to expand rural training.',
+    text: 'Meridian Health announced a partnership with a local college in Denver, CO to expand rural training.',
   },
 };
 
@@ -75,11 +75,11 @@ describe('employer research queries and identity', () => {
       'official-site', 'careers', 'services', 'business-model', 'department', 'values', 'recent', 'industry', 'financial', 'interview',
     ]);
     expect(queries[0].text).toContain('"Meridian"');
-    expect(queries[0].text).toContain('"Jackson, MS"');
+    expect(queries[0].text).toContain('"Denver, CO"');
     expect(queries.find((query) => query.purpose === 'careers')?.text).toContain('careers');
     expect(queries.find((query) => query.purpose === 'financial')?.text).toContain('annual report');
     const all = queries.map((query) => query.text).join(' ');
-    expect(all).not.toContain('HOA');
+    expect(all).not.toContain('nonprofit');
     expect(all).not.toContain('48,000');
     expect(all).not.toContain('duplicate payment');
   });
@@ -135,7 +135,7 @@ describe('employer research brief', () => {
     // No private story text was ever sent in a search query.
     expect(deps.queries.length).toBe(10);
     expect(deps.queries.every((query) => query.includes('Meridian'))).toBe(true);
-    expect(deps.queries.join(' ')).not.toContain('HOA');
+    expect(deps.queries.join(' ')).not.toContain('nonprofit');
     expect(deps.queries.join(' ')).not.toContain('48,000');
     expect(brief.searchQueries).toHaveLength(10);
     expect(brief.searchQueries.every((entry) => entry.sourceId === 'configured-search' && entry.at === deps.now!())).toBe(true);
@@ -245,9 +245,9 @@ describe('employer research brief', () => {
 
   it('refuses to put private text into a research query', async () => {
     const deps = makeDeps();
-    const privateStory = 'I saved the HOA $48,000 after finding a duplicate payment.';
-    const leaky: EmployerResearchInput = { ...input, title: 'saved the HOA 48000', privateTexts: [privateStory] };
-    expect(buildEmployerQueries(leaky).map((query) => query.text).join(' ')).toContain('saved the HOA 48000'); // the builder uses only employer/title/location
+    const privateStory = 'I saved the nonprofit $48,000 after finding a duplicate payment.';
+    const leaky: EmployerResearchInput = { ...input, title: 'saved the nonprofit 48000', privateTexts: [privateStory] };
+    expect(buildEmployerQueries(leaky).map((query) => query.text).join(' ')).toContain('saved the nonprofit 48000'); // the builder uses only employer/title/location
     await expect(researchEmployer(leaky, deps)).rejects.toThrow(/private résumé or story text/);
     expect(deps.queries).toEqual([]);
   });

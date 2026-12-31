@@ -7,7 +7,7 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const PLACEHOLDER_USERS = '(?:me|user|you|sam|alex|alice|bob|admin|runner|builder|tester|name|yourname|username|<[^>]+>|\\$\\{?\\w+\\}?|%\\w+%)';
+const PLACEHOLDER_USERS = '(?:me|user|you|sam|alice|bob|admin|runner|builder|tester|name|yourname|username|<[^>]+>|\\$\\{?\\w+\\}?|%\\w+%)';
 
 const RULES = [
   { id: 'windows-user-path', re: new RegExp(`[A-Za-z]:(?:\\\\{1,4}|/)Users(?:\\\\{1,4}|/)(?!${PLACEHOLDER_USERS}(?![\\w.-]))(?!Public\\b|Shared\\b)[A-Za-z0-9._-]+`, 'i') },

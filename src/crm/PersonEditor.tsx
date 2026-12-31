@@ -6,6 +6,7 @@ import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { parseDay, type Contact } from './contacts';
 import { useContacts } from './contactStore';
+import { DayChips } from '../components/DayChips';
 
 const dayText = (ms?: number): string => (ms ? new Date(ms).toISOString().slice(0, 10) : '');
 
@@ -30,6 +31,7 @@ export const PersonEditor: React.FC<{ contact: Contact }> = ({ contact }) => {
       <TextInput value={role} onChangeText={setRole} placeholder="Who they are" style={styles.input} accessibilityLabel={`Role of ${key}`} testID={`person-edit-role-${key}`} />
       <TextInput value={step} onChangeText={setStep} placeholder="Next step" style={styles.input} accessibilityLabel={`Next step for ${key}`} testID={`person-edit-step-${key}`} />
       <TextInput value={date} onChangeText={setDate} placeholder="Next step date, YYYY-MM-DD" style={styles.input} accessibilityLabel={`Next step date for ${key}`} testID={`person-edit-date-${key}`} />
+      <DayChips onPick={setDate} testID={`person-edit-day-${key}`} />
       <TextInput value={every} onChangeText={setEvery} placeholder="Check in every how many days" keyboardType="number-pad" style={styles.input} accessibilityLabel={`Check in days for ${key}`} testID={`person-edit-every-${key}`} />
       <Button title="Save changes" variant="outline" onPress={save} testID={`person-edit-save-${key}`} />
       {!!message && <Text style={styles.meta} testID={`person-edit-message-${key}`}>{message}</Text>}

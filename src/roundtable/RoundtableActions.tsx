@@ -6,6 +6,7 @@ import { SPACING } from '../constants';
 import { wrapUp, type Session } from './engine';
 import { canDispatchDecision, textToSendOn } from '../teams/fromRoundtable';
 import { SendOnButton } from '../share/SendOnButton';
+import { CopyButton } from '../components/CopyButton';
 
 const styles = StyleSheet.create({ actions: { gap: SPACING.sm, marginTop: SPACING.md } });
 
@@ -30,6 +31,7 @@ export const RoundtableActions: React.FC<{
       {hasTurns && <Button title={listening ? 'Stop listening' : 'Listen'} variant="outline" onPress={onListen} testID="roundtable-listen" />}
       {hasTurns && session.status === 'done' && <Button title="Make an audio episode" variant="outline" onPress={onEpisode} testID="roundtable-episode" />}
       {hasTurns && <Button title="Share" variant="outline" onPress={onShare} testID="roundtable-share" />}
+      {hasTurns && session.status === 'done' && <CopyButton text={textToSendOn(session)} label="Copy the conclusion" testID="roundtable-copy" />}
       {hasTurns && <SendOnButton text={textToSendOn(session)} testID="roundtable-send-on" />}
       <Button title="Run again" variant="outline" onPress={onRerun} testID="roundtable-rerun" />
       <Button title="Archive" variant="outline" onPress={onArchive} testID="roundtable-archive" />

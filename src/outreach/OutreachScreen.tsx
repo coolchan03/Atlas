@@ -147,7 +147,7 @@ export const OutreachScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="outreach-screen">
       <ScreenHeader title="Sales outreach" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
           This outreach workspace is built in. Your chats can find prospects, add them with a real source, and save drafts. Nothing sends by itself: you approve a draft, then send it from your own mail app. Opted-out people get no more drafts or email.
         </Text>

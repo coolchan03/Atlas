@@ -40,6 +40,8 @@ const PICKS: Record<string, Pick[]> = {
   classify: [{ from: 'What pushes', title: 'What pushes toward yes (above zero) or no', columns: [1] }],
   chisquare: [{ from: 'Counts expected', title: 'Counts expected if unrelated', columns: [1] }],
   regression: [{ from: 'Coefficients', title: 'Effect of each term', columns: [1], rows: (r) => r[0] !== '(Intercept)' }],
+  'molar-mass': [{ from: 'What it is made of', title: 'Mass of each element in one mole (g)', columns: [3] }],
+  summary: [{ from: 'Summary', title: 'Smallest, middle, average and largest', columns: [1], rows: (r) => ['min', 'median', 'mean', 'max'].includes(r[0]) }],
 };
 
 /** The history followed by the forecast, so the direction can be seen at a glance. */

@@ -16,6 +16,8 @@ import { translateText } from '../translator/translateService';
 import { useTranslator } from '../translator/store';
 import { speakInAndWait, stop as stopSpeech } from '../atlasVoice/tts';
 import { BASIC_PHRASES, useTrips, type Trip } from './store';
+import { confirmRemove } from '../utils/confirmRemove';
+import { ICON_BUTTON } from '../constants/touch';
 
 const LANGUAGES: SelectOption[] = TRANSLATOR_LANGUAGES.map((l) => ({ id: l.code, label: l.name, hint: l.native }));
 const MONEY: SelectOption[] = CURRENCIES.map((c) => ({ id: c.code, label: `${c.code}  ${c.name}` }));
@@ -90,8 +92,8 @@ export const TripScreen: React.FC = () => {
                   <Text style={{ color: colors.text, ...TYPOGRAPHY.body }}>{p.translation}</Text>
                   <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>{p.text}</Text>
                 </View>
-                <TouchableOpacity onPress={() => { stopSpeech(); void speakInAndWait(p.translation, trip.language, { messageId: 'trip' }); }} accessibilityRole="button" accessibilityLabel={`Say ${p.text}`} testID={`trip-say-${p.id}`}><Icon name="volume-2" size={20} color={colors.primary} /></TouchableOpacity>
-                <TouchableOpacity onPress={() => store.removePhrase(trip.id, p.id)} accessibilityRole="button" accessibilityLabel={`Remove ${p.text}`}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
+                <TouchableOpacity style={ICON_BUTTON} onPress={() => { stopSpeech(); void speakInAndWait(p.translation, trip.language, { messageId: 'trip' }); }} accessibilityRole="button" accessibilityLabel={`Say ${p.text}`} testID={`trip-say-${p.id}`}><Icon name="volume-2" size={20} color={colors.primary} /></TouchableOpacity>
+                <TouchableOpacity style={ICON_BUTTON} onPress={() => store.removePhrase(trip.id, p.id)} accessibilityRole="button" accessibilityLabel={`Remove ${p.text}`}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
               </View>
             ))}
             <View style={styles.row}>
@@ -114,7 +116,7 @@ export const TripScreen: React.FC = () => {
                 style={[styles.input, styles.grow, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
               <Button title="Add" variant="outline" onPress={() => { store.addPack(trip.id, item); setItem(''); }} disabled={!item.trim()} testID="trip-pack-add" />
             </View>
-            <Button title="Delete this trip" variant="outline" onPress={() => store.remove(trip.id)} testID="trip-delete" />
+            <Button title="Delete this trip" variant="outline" onPress={() => confirmRemove('this trip', () => store.remove(trip.id), 'Its plan and phrases are deleted too.')} testID="trip-delete" />
           </>
         )}
       </ScrollView>

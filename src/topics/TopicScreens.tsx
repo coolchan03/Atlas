@@ -44,6 +44,7 @@ import { whatToTry } from '../utils/whatToTry';
 import { EmptyState } from '../components/EmptyState';
 import { FONT_SIZE, TYPOGRAPHY } from '../constants';
 import { ConnectButton } from '../connect/ConnectButton';
+import { ICON_BUTTON } from '../constants/touch';
 /** The board's colored band is chosen by a square's kind; each format borrows one so formats read apart at a glance. */
 const BOARD_KIND: Record<SquareFormat, SpaceKind> = {
   lesson: 'lesson', quiz: 'speed', cards: 'story', match: 'wordsearch', order: 'podcast', practice: 'call',
@@ -69,7 +70,7 @@ function Header({ title, onBack }: { title: string; onBack: () => void }) {
   const { colors } = useTheme();
   return (
     <View style={styles.header}>
-      <TouchableOpacity onPress={onBack} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+      <TouchableOpacity style={ICON_BUTTON} onPress={onBack} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
       <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text><ConnectButton />
     </View>
   );
@@ -212,7 +213,7 @@ export const TopicsScreen: React.FC = () => {
               <View key={f.name} style={styles.row}>
                 <Icon name="file-text" size={14} color={colors.textMuted} />
                 <Text style={[styles.meta, styles.grow, { color: colors.textSecondary }]} numberOfLines={1}>{f.name}</Text>
-                <TouchableOpacity onPress={() => setFiles((current) => current.filter((x) => x.name !== f.name))} testID={`course-file-remove-${f.name}`} accessibilityLabel={`Remove ${f.name}`}><Icon name="x" size={16} color={colors.textMuted} /></TouchableOpacity>
+                <TouchableOpacity style={ICON_BUTTON} onPress={() => setFiles((current) => current.filter((x) => x.name !== f.name))} testID={`course-file-remove-${f.name}`} accessibilityLabel={`Remove ${f.name}`}><Icon name="x" size={16} color={colors.textMuted} /></TouchableOpacity>
               </View>
             ))}
             <Chip label="Add files" on={false} onPress={chooseFiles} testID="course-add-files" />
@@ -292,7 +293,7 @@ function SourcesCard({ course }: { course: Course }) {
         <View key={x.id} style={styles.row}>
           <Icon name={x.questionBank ? 'help-circle' : x.kind === 'web' ? 'globe' : x.kind === 'file' ? 'file-text' : 'edit-3'} size={14} color={colors.textMuted} />
           <Text style={[styles.meta, styles.grow, { color: colors.textSecondary }]} numberOfLines={1}>{x.title}{x.questionBank ? ` (question bank: ${sourceQuestions([x]).length} questions, used for quizzes and exams)` : ''}</Text>
-          <TouchableOpacity onPress={() => useTopics.getState().removeSource(course.id, x.id)} testID={`source-remove-${x.id}`} accessibilityLabel={`Remove ${x.title}`}><Icon name="x" size={16} color={colors.textMuted} /></TouchableOpacity>
+          <TouchableOpacity style={ICON_BUTTON} onPress={() => useTopics.getState().removeSource(course.id, x.id)} testID={`source-remove-${x.id}`} accessibilityLabel={`Remove ${x.title}`}><Icon name="x" size={16} color={colors.textMuted} /></TouchableOpacity>
         </View>
       ))}
       {busy && <View style={styles.row}><ActivityIndicator color={colors.primary} /><Text style={[styles.meta, { color: colors.textSecondary }]}>{step}</Text></View>}
@@ -339,7 +340,7 @@ export const TopicBoardScreen: React.FC = () => {
   const p = courseProgress(course);
   const stars = Object.values(course.progress).reduce((n, x) => n + x.stars, 0);
   const boardPane = (
-    <ScrollView contentContainerStyle={styles.body}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text style={[styles.name, { color: colors.text }]}>{course.title}</Text>
         {!!course.summary && <Text style={[styles.meta, { color: colors.textSecondary }]}>{course.summary}</Text>}
         <SourceLine course={course} />{!!course.style && <Text style={[styles.meta, { color: colors.textMuted }]} testID="course-style">How it teaches: {course.style}</Text>}
@@ -480,7 +481,6 @@ export const TopicSquareScreen: React.FC<{ courseId?: string; squareKey?: string
     </SafeAreaView>
   );
 };
-
 const styles = StyleSheet.create({
   container: { flex: 1 },
   fill: { flex: 1 },

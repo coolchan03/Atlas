@@ -1,4 +1,5 @@
 import { wouldLoop } from './projectTree';
+import { uniqueName } from '../utils/uniqueName';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { protectedProjectStorage } from './protectedProjectStorage';
@@ -167,7 +168,7 @@ export const useProjectStore = create<ProjectState>()(
         const duplicate: Project = {
           ...original,
           id: generateId(),
-          name: `${original.name} (Copy)`,
+          name: uniqueName(`${original.name} (Copy)`, get().projects.map((p) => p.name)),
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };

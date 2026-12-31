@@ -9,6 +9,9 @@ import { buildPlan, behind, daysToGo, todaysTarget, type PlanDay } from '../stud
 import { parseExamLines, usePlanStore } from '../study/planStore';
 import { TYPOGRAPHY } from '../constants';
 import { ConnectButton } from '../connect/ConnectButton';
+import { localDay } from '../utils/localDay';
+import { ICON_BUTTON } from '../constants/touch';
+import { DayChips } from '../components/DayChips';
 
 const st = StyleSheet.create({
   flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { ...TYPOGRAPHY.h2, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },
@@ -23,7 +26,7 @@ export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
   const [text, setText] = useState(exams.map(toLine).join('\n'));
   const [msg, setMsg] = useState('');
   const [form, setForm] = useState({ name: '', date: '', topics: '' });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const plan = useMemo<PlanDay[]>(() => {
     try { return buildPlan(exams.map((e) => ({ ...e, done })), today); } catch { return []; }
   }, [exams, done, today]);
@@ -55,7 +58,7 @@ export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
     <SafeAreaView style={[st.flex, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
       {!embedded && (
         <View style={st.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
+          <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
           <Text style={[st.title, { color: colors.text }]}>Study plan</Text>
           <ConnectButton />
         </View>
@@ -67,6 +70,7 @@ export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
             placeholder={k === 'name' ? 'Exam name, such as REG' : k === 'date' ? 'Date, such as 2026-12-20' : 'Topics, separated by commas'} placeholderTextColor={colors.textMuted}
             style={[st.line, st.top8, { borderColor: colors.border, color: colors.text }]} />
         ))}
+        <DayChips onPick={(date) => setForm((f) => ({ ...f, date }))} testID="plan-day" />
         <Button title="Add exam" onPress={addExam} testID="plan-add" style={st.top8} />
         <Text style={[st.top14, { color: colors.textSecondary }]}>Or edit them all as text. One exam per line, in the order you will sit them:  Name | YYYY-MM-DD | topic, topic, topic</Text>
         <TextInput testID="plan-text" value={text} onChangeText={setText} multiline autoCapitalize="none" autoCorrect={false} placeholder={'REG | 2026-12-20 | Basis, Gains, Entities, Ethics'} placeholderTextColor={colors.textMuted} style={[st.input, st.top8, { borderColor: colors.border, color: colors.text }]} />
@@ -82,7 +86,7 @@ export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
             {exams.map((e) => (
               <View key={e.name} style={st.row}>
                 <Text testID={`exam-days-${e.name}`} style={[st.flex, { color: colors.textSecondary }]}>{e.name}: {e.date} ({daysToGo(e.date, today)})</Text>
-                <TouchableOpacity onPress={() => removeExam(e.name)} accessibilityLabel={`Remove ${e.name}`} testID={`exam-remove-${e.name}`}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
+                <TouchableOpacity style={ICON_BUTTON} onPress={() => removeExam(e.name)} accessibilityLabel={`Remove ${e.name}`} testID={`exam-remove-${e.name}`}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
               </View>
             ))}
             <Text style={[st.semi, st.top14, { color: colors.text }]}>Topics (tap when finished)</Text>

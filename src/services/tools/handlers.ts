@@ -1,6 +1,7 @@
 import { registerWebPageReader } from './webPageReader';
 import { logIgnored } from '../../utils/logIgnored';
 import { randomNumber, rollDice } from './randomTool';
+import { toolCallSchemaProblem } from './toolSchema';
 import { Platform } from 'react-native';
 import { runStudyTool } from '../../study/studyTools';
 import { runPublicData } from './publicData';
@@ -69,7 +70,10 @@ export async function executeToolCall(call: ToolCall): Promise<ToolResult> {
     return makeResult(call, start, { content: out.content, attachments: out.attachments });
   } catch (error: any) {
     logger.error(`[Tools] Error executing ${call.name}:`, diagnosticChatError(call.context?.conversationId, error));
-    return makeResult(call, start, { content: '', error: error.message || 'Tool execution failed' });
+    // A code-level failure from a missing or wrong value is told in words the model and the person can act on.
+    const unreadable = error instanceof TypeError ? toolCallSchemaProblem(call) : null;
+    const message = unreadable ? `The "${call.name}" tool was not run: ${unreadable}.` : error.message;
+    return makeResult(call, start, { content: '', error: message || 'Tool execution failed' });
   }
 }
 
@@ -456,7 +460,8 @@ async function collectDeviceSection(
 }
 
 async function handleGetDeviceInfo(infoType = 'all'): Promise<string> {
-  const type = infoType;
+  // Anything that is not one of the sections answers with all of them, never with nothing.
+  const type = ['memory', 'storage', 'battery'].includes(infoType) ? infoType : 'all';
   const parts: string[] = [];
 
   if (type === 'all' || type === 'memory') {

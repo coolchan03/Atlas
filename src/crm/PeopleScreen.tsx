@@ -15,8 +15,10 @@ import { useContacts } from './contactStore';
 import { safeFileName, saveText } from '../study/exportFiles';
 import { tableToCsv } from '../utils/tableFormat';
 import { PersonEditor } from './PersonEditor';
+import { localDay } from '../utils/localDay';
+import { confirmRemove } from '../utils/confirmRemove';
 
-const day = (ms?: number): string => (ms ? new Date(ms).toISOString().slice(0, 10) : 'never');
+const day = (ms?: number): string => (ms ? localDay(ms) : 'never');
 
 const checkInAsk = (c: Contact, why: string): string =>
   `Draft a short, friendly message to ${c.name}${c.role ? ` (${c.role})` : ''}. Why now: ${why}.${c.notes.length ? ` Last note: ${c.notes[c.notes.length - 1]}.` : ''} `;
@@ -84,7 +86,7 @@ export const PeopleScreen: React.FC = () => {
               <TextInput value={note[c.id] ?? ''} onChangeText={(t) => setNote({ ...note, [c.id]: t })} placeholder="What was said" style={styles.input} accessibilityLabel={`Note for ${c.name}`} testID={`person-note-${c.name}`} />
               <View style={styles.row}>
                 <Button title="Log contact" onPress={() => { log(c.id, note[c.id] ?? ''); setNote({ ...note, [c.id]: '' }); }} testID={`person-log-${c.name}`} />
-                <TouchableOpacity onPress={() => remove(c.id)} accessibilityRole="button" accessibilityLabel={`Remove ${c.name}`} testID={`person-remove-${c.name}`}>
+                <TouchableOpacity onPress={() => confirmRemove(c.name, () => remove(c.id), 'Their notes and next step are deleted too.')} accessibilityRole="button" accessibilityLabel={`Remove ${c.name}`} testID={`person-remove-${c.name}`}>
                   <Text style={styles.meta}>Remove</Text>
                 </TouchableOpacity>
               </View>

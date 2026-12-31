@@ -12,6 +12,7 @@ import { useTranslator } from './store';
 import { useMissingVoice } from './useMissingVoice';
 import { useLayoutClass } from '../hooks/useLayoutClass';
 import { runKeyHandler } from '../utils/runKey';
+import { ICON_BUTTON } from '../constants/touch';
 
 /** Text mode: type or paste text, get the translation, hear it, copy it. Recent translations are kept below. */
 export function TextPanel() {
@@ -58,9 +59,9 @@ export function TextPanel() {
         <View style={[styles.card, twoPane && styles.pane, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="translator-result">
           <Text selectable style={{ color: colors.text, ...TYPOGRAPHY.body }}>{result}</Text>
           <View style={styles.actions}>
-            <TouchableOpacity onPress={() => { stopSpeech(); void speakInAndWait(result, languageFor(to).code, { messageId: 'translator' }); }} accessibilityRole="button" accessibilityLabel="Speak the translation" testID="translator-speak"><Icon name="volume-2" size={20} color={colors.primary} /></TouchableOpacity>
-            <TouchableOpacity onPress={() => Clipboard.setString(result)} accessibilityRole="button" accessibilityLabel="Copy the translation" testID="translator-copy"><Icon name="copy" size={20} color={colors.primary} /></TouchableOpacity>
-            {!!from && <TouchableOpacity onPress={() => { set({ from: to, to: from }); setText(result); setResult(''); }} accessibilityRole="button" accessibilityLabel="Translate this back" testID="translator-back"><Icon name="repeat" size={20} color={colors.primary} /></TouchableOpacity>}
+            <TouchableOpacity style={ICON_BUTTON} onPress={() => { stopSpeech(); void speakInAndWait(result, languageFor(to).code, { messageId: 'translator' }); }} accessibilityRole="button" accessibilityLabel="Speak the translation" testID="translator-speak"><Icon name="volume-2" size={20} color={colors.primary} /></TouchableOpacity>
+            <TouchableOpacity style={ICON_BUTTON} onPress={() => Clipboard.setString(result)} accessibilityRole="button" accessibilityLabel="Copy the translation" testID="translator-copy"><Icon name="copy" size={20} color={colors.primary} /></TouchableOpacity>
+            {!!from && <TouchableOpacity style={ICON_BUTTON} onPress={() => { set({ from: to, to: from }); setText(result); setResult(''); }} accessibilityRole="button" accessibilityLabel="Translate this back" testID="translator-back"><Icon name="repeat" size={20} color={colors.primary} /></TouchableOpacity>}
           </View>
         </View>
       )}

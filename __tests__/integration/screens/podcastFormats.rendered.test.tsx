@@ -23,7 +23,8 @@ it('the podcast options let a person pick a format and any length, and show what
   expect(view.getByTestId('podcast-format-story')).toBeTruthy();
 
   // A length that is not one of the quick picks: typed, then read back as parts, words and a time to write it.
-  const minutes = view.getByTestId('podcast-minutes');
+  const minutes = view.getByTestId('podcast-minutes-value');
+  rtl.fireEvent(minutes, 'focus'); // tapping it replaces the number, so "12" is twelve and not the old digits plus 12
   rtl.fireEvent.changeText(minutes, '12');
   rtl.fireEvent(minutes, 'blur');
   expect(view.getByTestId('podcast-length-note').props.children.join('')).toMatch(/8 parts, around 1,860 spoken words/);
@@ -31,7 +32,7 @@ it('the podcast options let a person pick a format and any length, and show what
   // Out-of-range input is brought back into range instead of reaching the writer.
   rtl.fireEvent.changeText(minutes, '99');
   rtl.fireEvent(minutes, 'blur');
-  expect(view.getByTestId('podcast-minutes').props.value).toBe('90');
-  rtl.fireEvent.press(view.getByTestId('podcast-minutes-down'));
-  expect(view.getByTestId('podcast-minutes').props.value).toBe('89');
+  expect(view.getByTestId('podcast-minutes-value').props.value).toBe('90');
+  rtl.fireEvent.press(view.getByTestId('podcast-minutes-decrement'));
+  expect(view.getByTestId('podcast-minutes-value').props.value).toBe('89');
 }, 30000);

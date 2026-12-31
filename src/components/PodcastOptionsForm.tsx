@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import Icon from 'react-native-vector-icons/Feather';
 import { useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
@@ -9,6 +8,7 @@ import {
   clampMinutes, lengthPlan, hostsFor, type PodcastStyle,
 } from '../study/podcastFormats';
 import { PodcastVoicePicker } from './PodcastVoicePicker';
+import { NumericStepper } from './NumericStepper';
 
 export interface PodcastChoices { prompt: string; minutes: number; hosts: 1 | 2 | 3; style: PodcastStyle; research: boolean }
 export const DEFAULT_PODCAST: PodcastChoices = { prompt: '', minutes: 5, hosts: 2, style: 'casual', research: false };
@@ -39,13 +39,9 @@ export const PodcastOptionsForm: React.FC<{
 }> = ({ value, onChange, voiceCount, promptPlaceholder, tokensPerSecond, contextWarning, allowResearch = true }) => {
   const styles = useThemedStyles(createStyles);
   const set = (patch: Partial<PodcastChoices>) => onChange({ ...value, ...patch });
-  const [typed, setTyped] = useState(String(value.minutes));
-  useEffect(() => { setTyped(String(value.minutes)); }, [value.minutes]);
   const format = PODCAST_FORMATS[value.style];
   const hosts = hostsFor(value.style, voiceCount >= 2 ? value.hosts : 1);
   const fixedHosts = !!format.hosts;
-  const commit = (text: string) => { const m = clampMinutes(parseInt(text, 10)); setTyped(String(m)); set({ minutes: m }); };
-  const step = (by: number) => set({ minutes: clampMinutes(value.minutes + by) });
 
   return (
     <View testID="podcast-options">
@@ -66,17 +62,8 @@ export const PodcastOptionsForm: React.FC<{
       <Text style={styles.hint} testID="podcast-format-blurb">{format.blurb}</Text>
 
       <Text style={styles.label}>HOW LONG</Text>
-      <View style={styles.stepper}>
-        <TouchableOpacity onPress={() => step(-1)} accessibilityLabel="One minute shorter" testID="podcast-minutes-down" style={styles.stepButton}>
-          <Icon name="minus" size={16} color={styles.icon.color} />
-        </TouchableOpacity>
-        <TextInput value={typed} onChangeText={setTyped} onEndEditing={(e) => commit(e.nativeEvent.text)} onBlur={() => commit(typed)}
-          keyboardType="number-pad" maxLength={2} accessibilityLabel="Minutes" testID="podcast-minutes" style={styles.minutes} />
-        <Text style={styles.chipText}>min</Text>
-        <TouchableOpacity onPress={() => step(1)} accessibilityLabel="One minute longer" testID="podcast-minutes-up" style={styles.stepButton}>
-          <Icon name="plus" size={16} color={styles.icon.color} />
-        </TouchableOpacity>
-      </View>
+      <NumericStepper editable label={`Minutes, ${MIN_PODCAST_MINUTES} to ${MAX_PODCAST_MINUTES}`} testID="podcast-minutes" value={value.minutes}
+        min={MIN_PODCAST_MINUTES} max={MAX_PODCAST_MINUTES} step={1} onChange={(minutes) => set({ minutes: clampMinutes(minutes) })} />
       <View style={styles.chips}>
         {PODCAST_MINUTE_PRESETS.map((m) => (
           <TouchableOpacity key={m} onPress={() => set({ minutes: m })} testID={`podcast-minutes-${m}`} style={[styles.chip, value.minutes === m && styles.chipOn]}>
@@ -125,7 +112,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   hint: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginTop: SPACING.xs },
   label: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginTop: SPACING.md },
   placeholder: { color: colors.textMuted },
-  icon: { color: colors.text },
   warning: { ...TYPOGRAPHY.meta, color: colors.error, marginTop: SPACING.xs },
   input: { ...TYPOGRAPHY.body, backgroundColor: colors.background, color: colors.text, borderRadius: 8, padding: SPACING.sm, marginTop: SPACING.sm, minHeight: 56 },
   chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs, marginTop: SPACING.xs },
@@ -133,9 +119,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { ...TYPOGRAPHY.bodySmall, color: colors.text },
   chipTextOn: { ...TYPOGRAPHY.bodySmall, color: colors.background },
-  stepper: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, marginTop: SPACING.xs },
-  stepButton: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.border, alignItems: 'center' as const, justifyContent: 'center' as const },
-  minutes: { ...TYPOGRAPHY.body, color: colors.text, minWidth: 48, textAlign: 'center' as const, borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: 2 },
   switchRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.md, marginTop: SPACING.md },
   switchText: { flex: 1 },
   switchTitle: { ...TYPOGRAPHY.body, color: colors.text },

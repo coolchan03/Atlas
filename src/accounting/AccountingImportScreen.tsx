@@ -19,12 +19,13 @@ import { BankReconcileView } from './BankReconcileView';
 import { CashRangeCard } from './CashRangeCard';
 import { forecastFromBook } from './cashInputs';
 import { ErrorState } from '../components/ErrorState';
+import { localDay } from '../utils/localDay';
 
 export interface AccountingImportParams { companyId: string; accountId: string }
 
 const EMPTY_BOOK = { accounts: [], transactions: [] } as unknown as LedgerBook;
 
-const todayIso = (): string => new Date().toISOString().slice(0, 10);
+const todayIso = (): string => localDay();
 
 /** Imports a bank statement file for one account. Known vendors are categorized by rule; the rest wait in a review queue. */
 export const AccountingImportScreen: React.FC<{ route: { params: AccountingImportParams } }> = ({ route }) => {

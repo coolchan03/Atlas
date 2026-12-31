@@ -265,7 +265,7 @@ const ModelDetailView: React.FC<DetailProps> = ({
       {isLoadingFiles ? (
         <View style={styles.loadingContainer}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : (
-        <FlatList
+        <FlatList keyboardShouldPersistTaps="handled"
           data={modelFiles
             .filter(f => f.size > 0 && !fileExceedsBudget(f.size, ramGB) && (filterState.quant === 'all' || f.name.includes(filterState.quant)))
             .sort((a, b) => {
@@ -464,7 +464,7 @@ export const TextModelsTab: React.FC<Props> = (props) => {
           <Text style={styles.loadingText}>Loading models...</Text>
         </View>
       ) : (
-        <FlatList
+        <FlatList keyboardShouldPersistTaps="handled"
           data={hasSearched ? filteredResults : [...(Platform.OS === 'android' && buildFeature('liteRt').available ? [LITERT_RECOMMENDED_MODEL] : []), ...recommendedAsModelInfo]}
           renderItem={renderModelItem}
           keyExtractor={item => item.id}

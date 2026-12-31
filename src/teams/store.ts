@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { generateId } from '../utils/generateId';
 import { cloneTeam, instantiatePreset, TEAM_PRESETS } from './presets';
+import { uniqueName } from '../utils/uniqueName';
 import type { RunJournalSnapshot } from './journal';
 import type { Team, TeamCheckpoint, TeamPhase, TeamRunResult } from './types';
 
@@ -38,6 +39,8 @@ interface TeamState {
   /** The latest run per team. */
   runs: Record<string, TeamRunRecord>;
   createFromPreset: (presetId: string) => Team | null;
+  /** An empty team the person fills with their own members. */
+  createBlank: () => Team;
   saveTeam: (team: Team) => void;
   cloneTeam: (teamId: string) => Team | null;
   deleteTeam: (teamId: string) => void;
@@ -54,7 +57,14 @@ export const useTeamStore = create<TeamState>()(
       createFromPreset: (presetId) => {
         const preset = TEAM_PRESETS.find((p) => p.id === presetId);
         if (!preset) return null;
-        const team = instantiatePreset(preset, () => generateId(), now());
+        const made = instantiatePreset(preset, () => generateId(), now());
+        const team = { ...made, name: uniqueName(made.name, get().teams.map((t) => t.name)) };
+        set((s) => ({ teams: [...s.teams, team] }));
+        return team;
+      },
+      createBlank: () => {
+        const stamp = now();
+        const team: Team = { id: generateId(), name: uniqueName('My team', get().teams.map((t) => t.name)), members: [], checks: [], roundLimit: 2, createdAt: stamp, updatedAt: stamp };
         set((s) => ({ teams: [...s.teams, team] }));
         return team;
       },
@@ -67,7 +77,8 @@ export const useTeamStore = create<TeamState>()(
       cloneTeam: (teamId) => {
         const source = get().teams.find((t) => t.id === teamId);
         if (!source) return null;
-        const copy = cloneTeam(source, () => generateId(), now());
+        const made = cloneTeam(source, () => generateId(), now());
+        const copy = { ...made, name: uniqueName(made.name, get().teams.map((t) => t.name)) };
         set((s) => ({ teams: [...s.teams, copy] }));
         return copy;
       },

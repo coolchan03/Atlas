@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { keepPress } from '../utils/pressGuard';
 import { searchLanguages, type TranslatorLanguage } from './languages';
+import { ICON_BUTTON } from '../constants/touch';
 
 interface Props {
   visible: boolean;
@@ -28,7 +29,7 @@ export function LanguagePicker({ visible, title, allowDetect, selected, onPick, 
       <Pressable style={[styles.panel, { backgroundColor: colors.background, borderColor: colors.border }]} onPress={keepPress}>
         <View style={[styles.header, { borderBottomColor: colors.border }]}>
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-          <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="language-picker-close"><Icon name="x" size={22} color={colors.text} /></TouchableOpacity>
+          <TouchableOpacity style={ICON_BUTTON} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="language-picker-close"><Icon name="x" size={22} color={colors.text} /></TouchableOpacity>
         </View>
         <TextInput
           value={query} onChangeText={setQuery} placeholder="Search languages" placeholderTextColor={colors.textMuted} autoCorrect={false} testID="language-search"

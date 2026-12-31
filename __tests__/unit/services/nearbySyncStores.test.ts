@@ -124,7 +124,7 @@ describe('localStores and applyStores', () => {
     const first = await localStores(100);
     expect(first[APP_STORE].changedAt).toBe(100);
     expect(first[APP_STORE].fields?.['settings.userName']).toBeDefined();
-    await AsyncStorage.setItem(APP_STORE, app({ userName: 'Alex' }));
+    await AsyncStorage.setItem(APP_STORE, app({ userName: 'Jordan' }));
     const second = await localStores(200);
     expect(second[APP_STORE].changedAt).toBe(200);
     expect(second[APP_STORE].fields?.['settings.userName']).toBe(200);
@@ -155,9 +155,9 @@ describe('localStores and applyStores', () => {
     const { applyStores, localStores, APP_STORE } = load();
     await AsyncStorage.setItem(APP_STORE, app({ userName: 'Sam', keep: 1 }));
     await localStores(100);
-    const entry = { value: app({ userName: 'Alex', keep: 2 }), changedAt: 500, fields: { 'settings.userName': 400, 'settings.keep': 50, themeMode: 400 } };
+    const entry = { value: app({ userName: 'Jordan', keep: 2 }), changedAt: 500, fields: { 'settings.userName': 400, 'settings.keep': 50, themeMode: 400 } };
     expect(await applyStores({ [APP_STORE]: entry })).toEqual([APP_STORE]);
     const saved = JSON.parse((await AsyncStorage.getItem(APP_STORE))!);
-    expect(saved.state.settings.userName).toBe('Alex');
+    expect(saved.state.settings.userName).toBe('Jordan');
   });
 });

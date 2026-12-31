@@ -5,6 +5,7 @@ import { useTheme } from '../../theme';
 import { FONT_SIZE } from '../../constants';
 import { LONG_PASTE_CHARS, MAX_TOTAL_CHARS } from '../../services/longMessage';
 import { clearHeldPaste, loadHeldPaste, saveHeldPaste } from '../../chats/longPasteStore';
+import { ICON_BUTTON } from '../../constants/touch';
 
 const SAVE_FAILED = 'The pasted text is kept in this chat for now, but it could not be saved on this device. It will be lost if the app closes.';
 
@@ -91,7 +92,7 @@ export const LongPasteChip: React.FC<{ chars: number; onRemove: () => void; warn
     <View testID="long-paste-chip" style={styles.row}>
       <Icon name="file-text" size={16} color={colors.primary} />
       <Text style={[styles.label, { color: colors.text }]}>{`Pasted text, ${chars.toLocaleString()} characters. It sends in numbered parts.`}</Text>
-      <TouchableOpacity onPress={onRemove} accessibilityRole="button" accessibilityLabel="Remove pasted text" testID="long-paste-remove"><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
+      <TouchableOpacity style={ICON_BUTTON} onPress={onRemove} accessibilityRole="button" accessibilityLabel="Remove pasted text" testID="long-paste-remove"><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
       {!!warning && (
         <View style={styles.warningRow} testID="long-paste-warning">
           <Text style={[styles.warning, { color: colors.error }]}>{warning}</Text>

@@ -8,12 +8,13 @@ import { cashBasisIncome, type CashBasisRow } from './bookCashBasis';
 import { convertTotals, totalsByCurrency } from './bookCurrency';
 import type { BusinessData } from './businessData';
 import { updateBusinessData } from './businessStore';
+import { localDay } from '../utils/localDay';
 
 /** Accrual and cash-basis income side by side, and totals per currency converted with recorded rates only. */
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY = /^CURRENCY:[A-Z]{3}$/;
-const today = () => new Date().toISOString().slice(0, 10);
-const yearStart = () => `${new Date().getUTCFullYear()}-01-01`;
+const today = () => localDay();
+const yearStart = () => `${new Date().getFullYear()}-01-01`;
 
 interface Props { companyId: string; book: LedgerBook; data: BusinessData; disabled: boolean }
 export function BusinessReportsPanel({ companyId, book, data, disabled }: Props) {
@@ -69,7 +70,7 @@ export function BusinessReportsPanel({ companyId, book, data, disabled }: Props)
     <Text style={{ color: colors.textSecondary }}>Recorded exchange rates ({data.rates.length})</Text>
     <Select label="Rate from" value={rateFrom} disabled={disabled} options={[{ id: '', label: 'Currency' }, ...currencies.map(c => ({ id: c, label: c.replace('CURRENCY:', '') }))]} onChange={setRateFrom} />
     <Select label="Rate to" value={rateTo} disabled={disabled} options={[{ id: '', label: 'Currency' }, ...currencies.map(c => ({ id: c, label: c.replace('CURRENCY:', '') }))]} onChange={setRateTo} />
-    <TextInput value={rate} onChangeText={setRate} accessibilityLabel="Exchange rate" placeholder="Rate, e.g. 1.0850" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
+    <TextInput keyboardType="decimal-pad" value={rate} onChangeText={setRate} accessibilityLabel="Exchange rate" placeholder="Rate, e.g. 1.0850" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
     <TextInput value={rateDate} onChangeText={setRateDate} accessibilityLabel="Rate date" placeholder="Rate date YYYY-MM-DD" placeholderTextColor={colors.textMuted} maxLength={10} editable={!disabled} style={style} />
     <Button title="Record exchange rate" variant="outline" disabled={disabled || !rate.trim()} onPress={() => { saveRate(); }} />
   </View>;

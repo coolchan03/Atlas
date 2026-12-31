@@ -4,8 +4,9 @@ import { exportLedger } from './knowledgePorting';
 import { toKnowledgeJsonl, type PortableClaim } from './knowledgeInterchange';
 import { buildTrainingSet, toSftJsonl, type TrainingManifest } from './trainingExport';
 import { exams } from './engine';
+import { localDay } from '../utils/localDay';
 
-const stamp = () => new Date().toISOString().slice(0, 10);
+const stamp = () => localDay();
 const ALL = ['candidate', 'verified', 'disputed', 'superseded', 'rejected'] as const;
 
 async function folder(): Promise<string> {

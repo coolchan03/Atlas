@@ -86,7 +86,7 @@ export function DocumentEditor(props: WidgetViewProps<EditorState>) {
           <View style={[styles.body, shown === 'split' && styles.split]}>
             {shown !== 'preview' && <View style={styles.pane}>{editor}</View>}
             {shown !== 'edit' && (
-              <ScrollView style={[styles.pane, styles.preview, { borderColor: colors.border }]} contentContainerStyle={styles.readable}>
+              <ScrollView keyboardShouldPersistTaps="handled" style={[styles.pane, styles.preview, { borderColor: colors.border }]} contentContainerStyle={styles.readable}>
                 <DocumentPreview text={state.text} format={state.format} />
               </ScrollView>
             )}

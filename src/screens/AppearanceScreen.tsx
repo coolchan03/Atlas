@@ -145,7 +145,7 @@ export const AppearanceScreen: React.FC = () => {
         <Text style={styles.title}>Appearance & AI style</Text>
         <ConnectButton />
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text style={styles.section}>Look</Text>
         <Text style={styles.label}>Easy mode</Text>
         <Button title={appearance.layoutMode === 'focus' ? 'Easy mode is on. Turn off' : 'Turn on easy mode'} testID="easy-mode" variant={appearance.layoutMode === 'focus' ? 'outline' : 'primary'}

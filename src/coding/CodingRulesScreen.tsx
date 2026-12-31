@@ -63,7 +63,7 @@ export const CodingRulesScreen: React.FC<Props> = ({ projectId = '', embedded = 
   return (
     <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
       {!embedded && <ScreenHeader title="Coding rules" />}
-      <ScrollView contentContainerStyle={[styles.body, wide.column]} testID="coding-rules-screen">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, wide.column]} testID="coding-rules-screen">
         <Text style={styles.meta}>{`Every coding task in this project follows ${CODING_RULES_FILE}.`}</Text>
         <TextInput
           value={rules}

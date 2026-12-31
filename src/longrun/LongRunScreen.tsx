@@ -16,6 +16,8 @@ import type { LongJob } from './types';
 import { LongRunActivity } from './LongRunActivity';
 import { LongRunPlan } from './LongRunPlan';
 import { LongRunPrivacyOptions } from './LongRunPrivacyOptions';
+import { RecentChips } from '../components/RecentChips';
+import { useKept, useKeptText } from '../drafts/keptText';
 
 /** One finished run's own box: ask a question of its summaries. The answer is written into the run's chat. */
 const AskBox: React.FC<{ job: LongJob; onError: (m: string) => void }> = ({ job, onError }) => {
@@ -68,7 +70,7 @@ export const LongRunScreen: React.FC = () => {
   const [folder, setFolder] = React.useState<FolderListing | null>(null);
   const [typedPath, setTypedPath] = React.useState('');
   const starter = (React.useContext(NavigationRouteContext)?.params as { starter?: string } | undefined)?.starter;
-  const [instruction, setInstruction] = React.useState(starter ?? '');
+  const [instruction, setInstruction] = useKeptText('longrun-instruction', starter);
   const [privateRun, setPrivate] = React.useState(false);
   const [powerPause, setPowerPause] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -132,6 +134,7 @@ export const LongRunScreen: React.FC = () => {
         const { conversationId } = await create(instruction, all, options);
         if (conversationId) navigation.navigate('Chat', { conversationId });
       }
+      useKept.getState().remember('longrun', instruction);
       resetForm();
     } catch (e: any) { setError(String(e?.message || e)); }
     finally { setBusy(null); }
@@ -183,6 +186,7 @@ export const LongRunScreen: React.FC = () => {
         {docs.map((d, i) => <Text key={`${i}-${d.name}`} style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }} testID={`longrun-doc-${i}`}>{`${d.name} (${Math.round(d.text.length / 1000)}k characters)`}</Text>)}
         <TextInput value={instruction} onChangeText={setInstruction} multiline testID="longrun-instruction" placeholder="What should be done with each document?" placeholderTextColor={colors.textMuted}
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
+        <RecentChips list="longrun" onPick={setInstruction} />
         <View style={styles.chips}>
           {IDEAS.map((idea) => (
             <TouchableOpacity key={idea} onPress={() => setInstruction(idea)} style={[styles.chip, { borderColor: colors.border }]} accessibilityRole="button" accessibilityLabel={idea}>
@@ -277,7 +281,7 @@ const styles = StyleSheet.create({
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: SPACING.sm, padding: SPACING.md, minHeight: 72, textAlignVertical: 'top' },
   card: { borderWidth: 1, borderRadius: SPACING.md, padding: SPACING.md, gap: SPACING.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  chip: { borderWidth: 1, borderRadius: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs },
+  chip: { borderWidth: 1, borderRadius: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, maxWidth: '100%', flexShrink: 1 },
   askInput: { ...TYPOGRAPHY.bodySmall, borderWidth: 1, borderRadius: SPACING.sm, padding: SPACING.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
 });

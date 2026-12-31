@@ -22,6 +22,7 @@ import { lessonCards, lessonCardsSubject, lessonTopicInput } from './lessonDeckI
 import { useReviewCards } from '../learning/reviewCardsStore';
 import { topicDeck, type TopicInput } from '../presentations/topicDeck';
 import { checkCells, withConjugation } from './conjugationTables';
+import { ICON_BUTTON } from '../constants/touch';
 
 const EMPTY: Attempt = { value: '', checked: false };
 
@@ -171,10 +172,10 @@ export const LessonScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.top}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Leave lesson"><Icon name="x" size={22} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Leave lesson"><Icon name="x" size={22} color={colors.text} /></TouchableOpacity>
         <View style={styles.bar}><View style={[styles.barFill, { width: `${(speed ? secondsLeft / SPEED_SECONDS : i / exercises.length) * 100}%` }]} /></View>
         {speed && <Text style={styles.meta} testID="speed-clock">{secondsLeft}s</Text>}
-        <TouchableOpacity onPress={() => setHelp(true)} accessibilityLabel="Ask the tutor" testID="lesson-help">
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => setHelp(true)} accessibilityLabel="Ask the tutor" testID="lesson-help">
           <Icon name="help-circle" size={22} color={colors.primary} />
         </TouchableOpacity>
       </View>

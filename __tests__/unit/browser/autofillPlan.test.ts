@@ -1,7 +1,7 @@
 import { planAutofill } from '../../../src/services/browser/autofillPlan';
 import type { PageElement } from '../../../src/services/browser/pageSnapshot';
 
-const PROFILE = { name: 'Alex Doe', email: 'alex@example.com', phone: '', address: '', city: '', postcode: '' };
+const PROFILE = { name: 'Jordan Doe', email: 'jordan@example.com', phone: '', address: '', city: '', postcode: '' };
 const field = (id: number, label: string, extra: Partial<PageElement> = {}): PageElement => ({ id, kind: 'field', label, ...extra });
 
 it('fills each profile detail once, skips passwords and filled fields', () => {

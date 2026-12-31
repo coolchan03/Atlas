@@ -8,7 +8,7 @@ jest.mock('../../src/services/engines', () => ({ completeSmallTask: jest.fn() })
 
 const LONG = [
   'Background',
-  'Alex runs a small advisory practice and studies for the CPA exam. Prefers short answers with the reasoning shown.',
+  'Jordan runs a small advisory practice and studies for the CPA exam. Prefers short answers with the reasoning shown.',
   '- Allergic to penicillin.',
   '- Lives in Texas; uses metric units for cooking only.',
   `Writing: ${'Likes slow-burn mystery novels with unreliable narrators. '.repeat(30)}`,

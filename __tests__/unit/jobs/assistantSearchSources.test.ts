@@ -49,14 +49,14 @@ describe('job search sources', () => {
   });
 
   it('parses employer and title from search result titles and identifies boards', () => {
-    expect(parseSearchHit({ title: 'Assistant Controller - Acme Health | Greenhouse', snippet: '' }))
-      .toEqual({ title: 'Assistant Controller', employer: 'Acme Health' });
+    expect(parseSearchHit({ title: 'Staff Accountant - Acme Health | Greenhouse', snippet: '' }))
+      .toEqual({ title: 'Staff Accountant', employer: 'Acme Health' });
     expect(parseSearchHit({ title: 'Staff Accountant at Meridian Health', snippet: '' }))
       .toEqual({ title: 'Staff Accountant', employer: 'Meridian Health' });
     expect(parseSearchHit({ title: 'Meridian Health is hiring Internal Auditor', snippet: '' }))
       .toEqual({ employer: 'Meridian Health', title: 'Internal Auditor' });
-    expect(parseSearchHit({ title: 'Credit Analyst, Jackson MS', snippet: '' }))
-      .toEqual({ title: 'Credit Analyst', employer: 'Jackson MS' });
+    expect(parseSearchHit({ title: 'Financial Analyst, Denver CO', snippet: '' }))
+      .toEqual({ title: 'Financial Analyst', employer: 'Denver CO' });
     expect(parseSearchHit({ title: 'Lonely title', snippet: '' })).toEqual({ title: 'Lonely title', employer: '' });
 
     expect(isThirdPartyBoardUrl('https://www.linkedin.com/jobs/view/1')).toBe(true);

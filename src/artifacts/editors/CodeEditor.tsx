@@ -95,7 +95,7 @@ export function CodeEditor(props: WidgetViewProps<EditorState>) {
       <EditorChrome {...props} kind="code" selection={state.text.slice(sel.start, sel.end)} tools={tools}>
         {finding && <FindReplace text={state.text} onReplace={setText} onJump={setSel} />}
         {preview ? (
-          <ScrollView style={styles.fill} testID="artifact-code-preview">
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.fill} testID="artifact-code-preview">
             <CodeBlockView code={state.text || ' '} info={`${language}${/\.[A-Za-z0-9]{1,6}$/.test(state.title.trim()) ? ` title=${state.title.trim()}` : ''}`} saveable={false} />
           </ScrollView>
         ) : (

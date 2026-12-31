@@ -27,7 +27,7 @@ function setup(over: Partial<BridgeState> = {}) {
   return { deps, sent, kept, resolved, state: () => state };
 }
 
-const msg = (chatId: number, text: string, type = 'private') => ({ update_id: 1, message: { message_id: 5, chat: { id: chatId, type }, from: { id: chatId, username: 'alex' }, text } });
+const msg = (chatId: number, text: string, type = 'private') => ({ update_id: 1, message: { message_id: 5, chat: { id: chatId, type }, from: { id: chatId, username: 'jordan' }, text } });
 
 describe('Telegram API helpers', () => {
   it('puts fields in the address, objects as JSON, and drops empty ones', () => {

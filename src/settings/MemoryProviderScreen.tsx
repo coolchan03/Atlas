@@ -93,7 +93,7 @@ export const MemoryProviderScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="memory-provider-screen">
       <ScreenHeader title="Memory provider" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           Choose where the assistant saves facts you ask it to remember and finds them again for a later question.
           On this device keeps facts in Atlantis memory. A hosted or custom provider sends the question or fact to that service.

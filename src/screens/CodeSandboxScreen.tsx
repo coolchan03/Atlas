@@ -187,7 +187,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   return (
     <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
       {!embedded && <ScreenHeader title="Code sandbox" />}
-      <ScrollView contentContainerStyle={styles.body} testID="code-sandbox-screen">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} testID="code-sandbox-screen">
         <RuntimeNotes runtime={runtime} onOpenSettings={() => go('SandboxBackend')} />
         <LanguagePicker runtime={runtime} online={online} value={language} onChange={chooseLanguage} />
         <TextInput

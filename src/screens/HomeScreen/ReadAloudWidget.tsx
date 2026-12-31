@@ -6,6 +6,7 @@ import { readAloud, useReadAloud } from '../../atlasVoice/readAloud';
 import { useReadAloudSource } from '../../atlasVoice/useReadAloudSource';
 import { ReadVoiceChooser } from '../../atlasVoice/ReadVoiceChooser';
 import { widgetStyles as w } from './widgetStyles';
+import { ICON_BUTTON } from '../../constants/touch';
 
 /** Paste text or open a document, pick a voice and read it, all without leaving Home. The full screen has more room. */
 export function ReadAloudWidget({ openReader }: { openReader: () => void }) {
@@ -29,12 +30,12 @@ export function ReadAloudWidget({ openReader }: { openReader: () => void }) {
       <ReadVoiceChooser />
       <View style={w.actions}>
         {reading && (
-          <TouchableOpacity testID="widget-read-toggle" onPress={readAloud.pause} accessibilityLabel="Pause reading">
+          <TouchableOpacity style={ICON_BUTTON} testID="widget-read-toggle" onPress={readAloud.pause} accessibilityLabel="Pause reading">
             <Icon name="pause-circle" size={29} color={colors.primary} />
           </TouchableOpacity>
         )}
         {paused && (
-          <TouchableOpacity testID="widget-read-resume" onPress={readAloud.play} accessibilityLabel="Resume reading">
+          <TouchableOpacity style={ICON_BUTTON} testID="widget-read-resume" onPress={readAloud.play} accessibilityLabel="Resume reading">
             <Icon name="play-circle" size={29} color={colors.primary} />
           </TouchableOpacity>
         )}
@@ -44,7 +45,7 @@ export function ReadAloudWidget({ openReader }: { openReader: () => void }) {
           </TouchableOpacity>
         )}
         {(reading || paused) && (
-          <TouchableOpacity testID="widget-read-stop" onPress={readAloud.stop} accessibilityLabel="Stop reading">
+          <TouchableOpacity style={ICON_BUTTON} testID="widget-read-stop" onPress={readAloud.stop} accessibilityLabel="Stop reading">
             <Icon name="square" size={23} color={colors.text} />
           </TouchableOpacity>
         )}

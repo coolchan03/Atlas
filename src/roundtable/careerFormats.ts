@@ -3,7 +3,7 @@
  * practice, a business team, an app planning room, an idea stress test, a code review panel, a peer review and a class
  * made from a document. Data only, like formats.ts; the engine runs them the same way.
  */
-import type { RoundtableFormat, Step } from './types';
+import type { Role, RoundtableFormat, Step } from './types';
 
 const say = (role: string, instruction: string, more: Partial<Step> = {}): Step => ({ role, kind: 'say', instruction, ...more });
 const you = (instruction: string): Step => ({ role: 'you', kind: 'player', instruction });
@@ -12,6 +12,26 @@ const times = <T>(n: number, make: (i: number) => T[]): T[] => Array.from({ leng
 const PLAIN = 'Speak in plain spoken sentences, as the person, with no headings, bullet points or stage directions. Never write the other roles\' lines. Facts come only from the topic, the notes and what was said so far; if you do not know, say so.';
 const FACTS_ONLY = 'Never invent a job, employer, date, degree, number or skill for the person. Anything that would need a new fact is asked as a question.';
 const NOT_ADVICE = 'Nothing said here is legal, tax or financial advice. Where a rule depends on the place or the year, say so and name where to check it.';
+
+/** What each business seat is asked each round, and in how many sentences. */
+const BUSINESS_ASKS: Record<string, [string, number]> = {
+  cfo: ['Give the money view, with sums from the notes.', 5],
+  hr: ['Give the people and staffing view. Identify who owns each people-related next step.', 4],
+  mkt: ['Give the client and message view.', 4],
+  comp: ['Give the rules and risk view.', 4],
+  legal: ['Give the contract and liability view, and what a lawyer has to check.', 4],
+  sales: ['Give the objections and answers.', 4],
+};
+
+const businessRoles = (): Role[] => [
+  { id: 'ceo', name: 'CEO', persona: 'You chair the meeting, keep it on the decision and make the call at the end.' },
+  { id: 'cfo', name: 'CFO', persona: 'You check money: price, cost, cash flow and break-even, with the sums shown.' },
+  { id: 'hr', name: 'HR lead', persona: 'You check staffing needs, role clarity, hiring and people practices. Flag employment rules as location-specific and name where to verify them.' },
+  { id: 'mkt', name: 'Marketing lead', persona: 'You ask who the client is, where they look, and what message makes them call.' },
+  { id: 'comp', name: 'Compliance lead', persona: 'You name the licences, rules, insurance and deadlines that could apply, say they depend on the place, and say who to check with.' },
+  { id: 'legal', name: 'Legal counsel', persona: 'You read for contracts, engagement terms, liability and who carries the risk. You are not a licensed lawyer and you say when one has to look.' },
+  { id: 'sales', name: 'Salesperson', persona: 'You talk to clients. You say what they will object to and how to answer.' },
+];
 
 export const CAREER_FORMATS: RoundtableFormat[] = [
   {
@@ -91,29 +111,39 @@ export const CAREER_FORMATS: RoundtableFormat[] = [
     ],
   },
   {
-    id: 'business-team', label: 'Business team', blurb: 'A CEO, CFO, HR, marketing lead, compliance lead and salesperson work through a plan for your business and agree next steps.',
+    id: 'business-team', label: 'Business team', blurb: 'A CEO leads your CFO, HR, marketing, compliance, legal and sales roles through a plan for your business and agrees next steps. Add or remove seats.',
     topicHint: 'What to decide, e.g. Should my bookkeeping practice offer monthly packages? Add your numbers in the notes.',
     rules: `This is a planning meeting for the person's own business. Use only numbers from the topic and the notes and show any sum. ${NOT_ADVICE} ${PLAIN}`,
-    defaultRounds: 2, maxRounds: 4,
+    defaultRounds: 2, maxRounds: 4, seats: { chair: 'ceo' },
+    roles: () => businessRoles(),
+    plan: (rounds, seated) => {
+      const others = (seated ?? businessRoles()).filter((r) => !r.human && r.id !== 'ceo');
+      return [
+        say('ceo', 'Open: restate the decision and what a good outcome looks like.', { sentences: 3 }),
+        ...times(rounds, () => others.map((r) => say(r.id, BUSINESS_ASKS[r.id]?.[0] ?? `Give your view as ${r.name}, and say who owns the next step.`, { sentences: BUSINESS_ASKS[r.id]?.[1] ?? 4 }))),
+        say('ceo', 'Decide. Give the decision, the three next steps with an owner (the person) and a date, and what to check first.', { closing: true, sentences: 8 }),
+      ];
+    },
+  },
+  {
+    id: 'own-table', label: 'Your own table', blurb: 'You choose who sits at the table, including roles you write yourself. A chair frames the question and sums up.',
+    topicHint: 'What to work through, e.g. How should I win three new monthly clients by March?',
+    rules: `This is a working meeting. Build on or push back on what was said before and add something new each turn. Use only numbers from the topic and the notes. ${NOT_ADVICE} ${PLAIN}`,
+    defaultRounds: 2, maxRounds: 6, seats: { chair: 'chair' },
     roles: () => [
-      { id: 'ceo', name: 'CEO', persona: 'You chair the meeting, keep it on the decision and make the call at the end.' },
-      { id: 'cfo', name: 'CFO', persona: 'You check money: price, cost, cash flow and break-even, with the sums shown.' },
-      { id: 'hr', name: 'HR lead', persona: 'You check staffing needs, role clarity, hiring and people practices. Flag employment rules as location-specific and name where to verify them.' },
-      { id: 'mkt', name: 'Marketing lead', persona: 'You ask who the client is, where they look, and what message makes them call.' },
-      { id: 'comp', name: 'Compliance lead', persona: 'You name the licences, rules, insurance and deadlines that could apply, say they depend on the place, and say who to check with.' },
-      { id: 'sales', name: 'Salesperson', persona: 'You talk to clients. You say what they will object to and how to answer.' },
+      { id: 'chair', name: 'Chair', persona: 'You chair the meeting: you frame the question, point at the real disagreement and make the call at the end.' },
+      { id: 'research', name: 'Research Analyst', persona: 'You bring what is known from the topic and notes, and say what still has to be found out.' },
+      { id: 'advocate', name: "Devil's Advocate", persona: 'You argue the strongest case against the favoured option, fairly.' },
     ],
-    plan: (rounds) => [
-      say('ceo', 'Open: restate the decision and what a good outcome looks like.', { sentences: 3 }),
-      ...times(rounds, () => [
-        say('cfo', 'Give the money view, with sums from the notes.', { sentences: 5 }),
-        say('hr', 'Give the people and staffing view. Identify who owns each people-related next step.', { sentences: 4 }),
-        say('mkt', 'Give the client and message view.', { sentences: 4 }),
-        say('comp', 'Give the rules and risk view.', { sentences: 4 }),
-        say('sales', 'Give the objections and answers.', { sentences: 4 }),
-      ]),
-      say('ceo', 'Decide. Give the decision, the three next steps with an owner (the person) and a date, and what to check first.', { closing: true, sentences: 8 }),
-    ],
+    plan: (rounds, seated) => {
+      const others = (seated ?? []).filter((r) => !r.human && r.id !== 'chair');
+      const table = others.length ? others : [{ id: 'research' }, { id: 'advocate' }];
+      return [
+        say('chair', 'Open: frame the question in two sentences and say what a good answer needs.', { sentences: 3 }),
+        ...times(rounds, () => table.map((r) => say(r.id, 'Add your view: build on or push back on what was said, with something concrete.', { sentences: 4 }))),
+        say('chair', 'Close: the decision, where people still disagree, and the next steps with owners and dates.', { closing: true, sentences: 8 }),
+      ];
+    },
   },
   {
     id: 'app-planning', label: 'App planning room', blurb: 'A product manager, engineer, designer and first user turn an app idea into a short plan the coding tool can start from.',

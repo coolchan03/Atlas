@@ -54,7 +54,7 @@ export const TelegramScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="telegram-screen">
       <ScreenHeader title="Telegram" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         {!bridgeOnThisBuild && (
           <Text style={[styles.note, { color: colors.error }]} testID="telegram-platform-note">
             The Telegram bridge runs only in the Atlantis Windows app. On this build you can save a bot token, but Atlantis cannot answer Telegram messages or send approval buttons.

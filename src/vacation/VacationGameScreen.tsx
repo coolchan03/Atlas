@@ -30,7 +30,7 @@ export const VacationGameScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title={`${params.language}: ${params.mode === 'match' ? 'match the words' : 'type the word'}`} />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         {words.length === 0
           ? <Text style={[styles.text, { color: colors.textSecondary }]} testID="vacation-empty">There are no words for {params.language} yet. Add it to the overnight plan to write them.</Text>
           : params.mode === 'match' ? <MatchGame words={words} /> : <PictureGame words={words} />}

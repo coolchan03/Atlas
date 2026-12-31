@@ -19,11 +19,11 @@ describe('Telegram screen', () => {
   afterEach(() => { (global as any).fetch = undefined; });
 
   it('checks the token with Telegram, then makes a pairing code', async () => {
-    (global as any).fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, result: { id: 1, username: 'alex_atlas_bot' } }) }));
+    (global as any).fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, result: { id: 1, username: 'jordan_atlas_bot' } }) }));
     const screen = render(<TelegramScreen />);
     fireEvent.changeText(screen.getByTestId('telegram-token'), TOKEN);
     await act(async () => { fireEvent.press(screen.getByTestId('telegram-save')); });
-    await waitFor(() => expect(screen.getByTestId('telegram-bot').props.children.join('')).toBe('Your bot: @alex_atlas_bot'));
+    await waitFor(() => expect(screen.getByTestId('telegram-bot').props.children.join('')).toBe('Your bot: @jordan_atlas_bot'));
     fireEvent.press(screen.getByTestId('telegram-pair'));
     expect(screen.getByTestId('telegram-code').props.children.join('')).toMatch(/^\/start [A-Z2-9]{4}-[A-Z2-9]{4}$/);
     expect(screen.getByText(/WhatsApp only offers bots to registered businesses/)).toBeTruthy();

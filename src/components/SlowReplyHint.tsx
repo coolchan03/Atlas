@@ -13,6 +13,7 @@ import { vulkanEngine } from '../services/vulkanEngine';
 import { localGpuInfo } from '../services/engines';
 import { FONT_SIZE } from '../constants';
 import { currentTarget } from '../platform/featureSupport';
+import { ICON_BUTTON } from '../constants/touch';
 
 /**
  * One line above the message box when this model has been slow on a few replies. It says WHY when the settings show it
@@ -61,7 +62,7 @@ export const SlowReplyHint: React.FC = () => {
         <TouchableOpacity onPress={() => navigation.navigate('ModelTest', { modelId })} accessibilityLabel={android ? "Test this model's speed on this phone" : `Test this model's speed on this ${where}`} testID="first-test-run">
           <Text style={[styles.text, { color: colors.primary }]}>Test speed</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => useSlowHint.getState().dismiss(modelId!)} accessibilityLabel="Hide this tip" testID="first-test-dismiss">
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => useSlowHint.getState().dismiss(modelId!)} accessibilityLabel="Hide this tip" testID="first-test-dismiss">
           <Icon name="x" size={12} color={colors.textMuted} />
         </TouchableOpacity>
       </View>
@@ -81,7 +82,7 @@ export const SlowReplyHint: React.FC = () => {
       <TouchableOpacity onPress={() => navigation.navigate('ModelTest', { modelId })} accessibilityLabel="Find faster settings for this model">
         <Text style={[styles.text, { color: colors.primary }]}>Find faster settings</Text>
       </TouchableOpacity>
-      <TouchableOpacity onPress={() => useSlowHint.getState().dismiss(modelId!)} accessibilityLabel="Hide this tip" testID="slow-reply-hint-dismiss">
+      <TouchableOpacity style={ICON_BUTTON} onPress={() => useSlowHint.getState().dismiss(modelId!)} accessibilityLabel="Hide this tip" testID="slow-reply-hint-dismiss">
         <Icon name="x" size={12} color={colors.textMuted} />
       </TouchableOpacity>
     </View>

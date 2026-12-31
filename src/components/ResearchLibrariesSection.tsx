@@ -8,6 +8,7 @@ import { TYPOGRAPHY, SPACING } from '../constants';
 import { useProjectStore } from '../stores';
 import { useResearchLibraryStore } from '../stores/researchLibraryStore';
 import { importLibraryZip, removeLibrary } from '../services/researchLibrary/install';
+import { ICON_BUTTON } from '../constants/touch';
 
 const createStyles = (colors: ThemeColors, _s: ThemeShadows) => ({
   box: { marginHorizontal: SPACING.lg, marginVertical: SPACING.sm, padding: SPACING.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
@@ -57,7 +58,7 @@ export function ResearchLibrariesSection({ projectId }: { projectId: string }) {
       <View style={styles.head}>
         <Text style={styles.title}>Research libraries</Text>
         {busy ? <ActivityIndicator size="small" color={colors.primary} /> : (
-          <TouchableOpacity onPress={add} accessibilityLabel="Install a research library from a .zip" testID="library-install"><Icon name="download" size={20} color={colors.primary} /></TouchableOpacity>
+          <TouchableOpacity style={ICON_BUTTON} onPress={add} accessibilityLabel="Install a research library from a .zip" testID="library-install"><Icon name="download" size={20} color={colors.primary} /></TouchableOpacity>
         )}
       </View>
       {busy ? <Text style={styles.note}>{busy}</Text> : null}

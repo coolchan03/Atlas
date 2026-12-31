@@ -8,6 +8,7 @@ import { TYPOGRAPHY, SPACING } from '../constants';
 import { Button } from '../components/Button';
 import { languageService } from './languageService';
 import type { Exercise } from './lessons';
+import { ICON_BUTTON } from '../constants/touch';
 
 /** What the tutor is told about the exercise on screen (without giving the answer away in the prompt itself). */
 export function exerciseContext(ex: Exercise | undefined, langName: string, tip: string): string {
@@ -38,7 +39,7 @@ export function HelpSheet({ visible, onClose, context }: { visible: boolean; onC
         <View style={styles.sheet} testID="lesson-help-sheet">
           <View style={styles.head}>
             <Text style={styles.title}>Ask the tutor</Text>
-            <TouchableOpacity onPress={onClose} accessibilityLabel="Close"><Icon name="x" size={20} color={colors.text} /></TouchableOpacity>
+            <TouchableOpacity style={ICON_BUTTON} onPress={onClose} accessibilityLabel="Close"><Icon name="x" size={20} color={colors.text} /></TouchableOpacity>
           </View>
           <View style={styles.quick}>
             {['Give me a hint', 'Why is that the answer?', 'Explain the grammar'].map((x) => (

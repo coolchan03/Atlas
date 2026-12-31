@@ -62,7 +62,7 @@ export const GameSheetsScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Game sheets" />
-      <ScrollView contentContainerStyle={[styles.body, wide.column]} testID="game-sheets-screen">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, wide.column]} testID="game-sheets-screen">
         <View style={wide.isWide ? styles.split : styles.stack}>
           {sheets_}
           <View style={wide.isWide ? styles.side : undefined}><DiceTray /></View>

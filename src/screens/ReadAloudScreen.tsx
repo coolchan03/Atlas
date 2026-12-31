@@ -11,6 +11,7 @@ import { useReadAloudSource } from '../atlasVoice/useReadAloudSource';
 import { ttsAvailable } from '../atlasVoice/tts';
 import { readAloud, readingMinutes, useReadAloud } from '../atlasVoice/readAloud';
 import { ReadAloudExtras } from './ReadAloudExtras';
+import { ICON_BUTTON } from '../constants/touch';
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 
@@ -53,17 +54,17 @@ const Player: React.FC<{ canPlay: boolean; onPlay: () => void }> = ({ canPlay, o
       </Text>
       <PhaseNotice />
       <View style={styles.controls}>
-        <TouchableOpacity onPress={() => readAloud.jump(-1)} disabled={!hasParts} accessibilityLabel="Previous part" testID="read-aloud-prev">
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => readAloud.jump(-1)} disabled={!hasParts} accessibilityLabel="Previous part" testID="read-aloud-prev">
           <Icon name="skip-back" size={22} color={hasParts ? colors.text : colors.textMuted} />
         </TouchableOpacity>
-        <TouchableOpacity onPress={reading ? readAloud.pause : onPlay} disabled={!reading && !canPlay} testID={reading ? 'read-aloud-pause' : 'read-aloud-play'}
+        <TouchableOpacity style={ICON_BUTTON} onPress={reading ? readAloud.pause : onPlay} disabled={!reading && !canPlay} testID={reading ? 'read-aloud-pause' : 'read-aloud-play'}
           accessibilityLabel={reading ? 'Pause reading' : 'Start reading'}>
           <Icon name={reading ? 'pause-circle' : 'play-circle'} size={44} color={reading || canPlay ? colors.primary : colors.textMuted} />
         </TouchableOpacity>
-        <TouchableOpacity onPress={readAloud.stop} disabled={reader.status === 'idle'} accessibilityLabel="Stop reading" testID="read-aloud-stop">
+        <TouchableOpacity style={ICON_BUTTON} onPress={readAloud.stop} disabled={reader.status === 'idle'} accessibilityLabel="Stop reading" testID="read-aloud-stop">
           <Icon name="square" size={22} color={reader.status === 'idle' ? colors.textMuted : colors.text} />
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => readAloud.jump(1)} disabled={!hasParts} accessibilityLabel="Next part" testID="read-aloud-next">
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => readAloud.jump(1)} disabled={!hasParts} accessibilityLabel="Next part" testID="read-aloud-next">
           <Icon name="skip-forward" size={22} color={hasParts ? colors.text : colors.textMuted} />
         </TouchableOpacity>
       </View>

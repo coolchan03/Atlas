@@ -9,6 +9,7 @@ import { TYPOGRAPHY, SPACING } from '../../constants';
 import { WHISPER_MODELS } from '../../services';
 import { useWhisperStore } from '../../stores/whisperStore';
 import { useSttDownloadState } from '../../hooks/useSttDownloadState';
+import { confirmRemove } from '../../utils/confirmRemove';
 
 type Props = {
   visible: boolean;
@@ -74,7 +75,7 @@ export const WhisperPickerSheet: React.FC<Props> = ({ visible, onClose }) => {
                 if (active) return <Icon name="check" size={16} color={colors.primary} />;
                 if (present) {
                   return (
-                    <AnimatedPressable hapticType="selection" hitSlop={8} onPress={() => deleteModelById(m.id)}>
+                    <AnimatedPressable hapticType="selection" hitSlop={8} onPress={() => confirmRemove('this voice model', () => { void deleteModelById(m.id); }, 'You can download it again later.')}>
                       <Icon name="trash-2" size={16} color={colors.textMuted} />
                     </AnimatedPressable>
                   );

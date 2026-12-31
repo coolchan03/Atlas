@@ -35,16 +35,44 @@ export function useToolsLibrary() {
   return { items, allItems, hidden, favorites, recent, instances };
 }
 
+/** AI tools that also have a screen of their own to use by hand: tapping one opens it. */
+export const TOOL_SCREENS: Record<string, [route: string, params?: object]> = {
+  science_data: ['AnalysisTools', { method: 'element' }],
+  study_math: ['AnalysisTools', { method: 'units' }],
+  analysis: ['AnalysisTools'],
+  test_hypothesis: ['HypothesisLab'],
+  public_data: ['HypothesisLab'],
+  drug_label: ['DrugReference'],
+  run_code: ['CodeWorkspace'],
+  make_music: ['MusicStudio'],
+  list_maps: ['Maps'],
+  map_places: ['Maps'],
+  search_knowledge_base: ['KnowledgeLibrary'],
+  schedule_task: ['Schedule'],
+  job_applications: ['Jobs'],
+  practice_clients: ['MyPractice'],
+  watch_company: ['Watchers'],
+  watch_youtube_channel: ['Watchers'],
+  ontology: ['Ontology'],
+  how_to: ['HowTo'],
+};
+
+/** Starts a chat with one AI tool added for that chat. */
+export function chatWithTool(item: LibraryItem): void {
+  const toolId = item.id.replace(/^tool:/, '');
+  // A keyed tool cannot start a chat until its key is saved; send the person to Tools to add the key.
+  if (toolKeyRequirement(toolId) && !isToolKeyReady(toolId)) return go('Tools');
+  go('Chat', { starter: `Use the ${item.title} tool: `, scopedTools: [toolId] });
+}
+
 /**
- * Opens a library entry the way its kind works: a Mini App opens itself, an AI Tool starts a chat with only that tool
- * added for the chat, and a skill or agent opens where it is managed.
+ * Opens a library entry the way its kind works: a Mini App opens itself, an AI Tool opens its screen when it has one
+ * (and otherwise starts a chat with only that tool added), and a skill or agent opens where it is managed.
  */
 export function openLibraryItem(item: LibraryItem): void {
   if (item.kind === 'background') {
-    const toolId = item.id.replace(/^tool:/, '');
-    // A keyed tool cannot start a chat until its key is saved; send the person to Tools to add the key.
-    if (toolKeyRequirement(toolId) && !isToolKeyReady(toolId)) return go('Tools');
-    return go('Chat', { starter: `Use the ${item.title} tool: `, scopedTools: [toolId] });
+    const screen = TOOL_SCREENS[item.id.replace(/^tool:/, '')];
+    return screen ? go(screen[0] as never, screen[1] as never) : chatWithTool(item);
   }
   if (item.kind === 'skill') return go('Skills');
   if (item.kind === 'agent') return goTab('AgentsTab');

@@ -2,9 +2,10 @@
 import type { ToolDefinition } from '../services/tools/types';
 import { dueContacts, findContact, newContact, type Contact } from './contacts';
 import { MAX_CONTACTS, useContacts } from './contactStore';
+import { localDay } from '../utils/localDay';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-const day = (ms?: number): string => (ms ? new Date(ms).toISOString().slice(0, 10) : 'never');
+const day = (ms?: number): string => (ms ? localDay(ms) : 'never');
 
 const when = (v: unknown): number | undefined => { const t = str(v) ? Date.parse(str(v)) : NaN; return Number.isNaN(t) ? undefined : t; };
 

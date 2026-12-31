@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Button } from '../components/Button';
+import { DraftTextInput } from '../components/DraftTextInput';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useTheme } from '../theme';
@@ -21,6 +22,8 @@ const PERMISSIONS: { id: Permission; label: string }[] = [{ id: 'schedule', labe
 const asAlpha = (hex: string, opacity: number): string => `${hex}${Math.round(Math.min(1, Math.max(0, opacity)) * 255).toString(16).padStart(2, '0')}`;
 
 /** Design the home-screen widget: add text and lists from live sources, order them, pick colors, and allow what they read. */
+const isHexColor = (t: string): boolean => /^#[0-9a-f]{6}$/i.test(t);
+
 export const WidgetDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { colors } = useTheme();
   const navigation = useNavigation();
@@ -66,8 +69,8 @@ export const WidgetDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
             <Text style={[styles.text, { color: colors.text }]}>
               {i + 1}. {el.kind === 'divider' ? 'Divider' : `${el.kind === 'list' ? 'List' : 'Text'}: ${CUSTOM_SOURCES.find((s) => s.id === ('source' in el ? el.source : ''))?.label ?? ('text' in el && el.text ? el.text : 'fixed text')}`}
             </Text>
-            {el.kind === 'text' && !el.source && <TextInput value={el.text ?? ''} onChangeText={(t) => updateElement(i, { text: t })} placeholder="Text to show" placeholderTextColor={colors.textMuted} style={field} testID={`widget-text-${i}`} />}
-            <TextInput value={el.color} onChangeText={(t) => updateElement(i, { color: t })} autoCapitalize="characters" placeholder="#RRGGBB" placeholderTextColor={colors.textMuted} style={field} testID={`widget-color-${i}`} />
+            {el.kind === 'text' && !el.source && <DraftTextInput value={el.text ?? ''} onChange={(t) => updateElement(i, { text: t })} placeholder="Text to show" placeholderTextColor={colors.textMuted} style={field} testID={`widget-text-${i}`} />}
+            <DraftTextInput value={el.color} onChange={(t) => updateElement(i, { color: t })} accepts={isHexColor} autoCapitalize="characters" placeholder="#RRGGBB" placeholderTextColor={colors.textMuted} style={field} testID={`widget-color-${i}`} />
             <View style={styles.row}>
               <Button title="Up" variant="outline" disabled={i === 0} onPress={() => moveElement(i, -1)} testID={`widget-up-${i}`} />
               <Button title="Down" variant="outline" disabled={i === design.elements.length - 1} onPress={() => moveElement(i, 1)} testID={`widget-down-${i}`} />
@@ -86,8 +89,8 @@ export const WidgetDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
         <Button title="Add: divider" variant="outline" onPress={() => addElement({ kind: 'divider', color: ON_COLOR })} testID="widget-add-divider" />
 
         <Text style={[styles.heading, { color: colors.text }]}>Look</Text>
-        <TextInput value={design.name} onChangeText={(t) => setDesign({ name: t })} placeholder="Widget name" placeholderTextColor={colors.textMuted} style={field} testID="widget-name" />
-        <TextInput value={design.background.color} onChangeText={(t) => setDesign({ background: { ...design.background, color: t } })} autoCapitalize="characters" placeholder="Background #RRGGBB" placeholderTextColor={colors.textMuted} style={field} testID="widget-background" />
+        <DraftTextInput value={design.name} onChange={(t) => setDesign({ name: t })} placeholder="Widget name" placeholderTextColor={colors.textMuted} style={field} testID="widget-name" />
+        <DraftTextInput value={design.background.color} onChange={(t) => setDesign({ background: { ...design.background, color: t } })} accepts={isHexColor} autoCapitalize="characters" placeholder="Background #RRGGBB" placeholderTextColor={colors.textMuted} style={field} testID="widget-background" />
         <View style={styles.row}>
           <Button title="More see-through" variant="outline" onPress={() => setDesign({ background: { ...design.background, opacity: design.background.opacity - 0.1 } })} testID="widget-opacity-down" />
           <Button title="Less see-through" variant="outline" onPress={() => setDesign({ background: { ...design.background, opacity: design.background.opacity + 0.1 } })} testID="widget-opacity-up" />

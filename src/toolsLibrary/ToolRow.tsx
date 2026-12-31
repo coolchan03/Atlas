@@ -15,9 +15,21 @@ interface Props {
   onOpen: () => void;
   onFavorite: () => void;
   onHide: () => void;
+  /** For an AI tool that has its own screen: a second way in, straight to a chat with it. */
+  onChat?: () => void;
 }
 
-export const ToolRow: React.FC<Props> = ({ item, favorite, hidden = false, onOpen, onFavorite, onHide }) => {
+const ChatButton: React.FC<{ item: LibraryItem; onChat?: () => void }> = ({ item, onChat }) => {
+  const { colors } = useTheme();
+  if (!onChat) return null;
+  return (
+    <TouchableOpacity testID={`tools-chat-${item.id}`} accessibilityRole="button" accessibilityLabel={`Use ${item.title} in a chat`} onPress={onChat} style={styles.action}>
+      <Icon name="message-circle" size={SIZES.icon.sm} color={colors.primary} />
+    </TouchableOpacity>
+  );
+};
+
+export const ToolRow: React.FC<Props> = ({ item, favorite, hidden = false, onOpen, onFavorite, onHide, onChat }) => {
   const { colors, shape } = useTheme();
   const usable = isUsable(item);
   const keyState = useToolKeyState();
@@ -49,6 +61,7 @@ export const ToolRow: React.FC<Props> = ({ item, favorite, hidden = false, onOpe
             {item.unavailable ? <Text style={[styles.desc, { color: colors.textMuted }]}>{item.unavailable}</Text> : null}
           </View>
         </Pressable>
+        <ChatButton item={item} onChat={onChat} />
         {usable && (
           <View style={styles.actions}>
             <TouchableOpacity testID={`tools-fav-${item.id}`} accessibilityRole="button" accessibilityState={{ selected: favorite }}

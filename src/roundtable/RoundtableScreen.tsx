@@ -10,7 +10,8 @@ import { SIZES } from '../design/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import { useWideLayout } from '../hooks/useWideLayout';
-import { speakAndWait, stop as stopSpeech, listVoices, keepScreenOn } from '../atlasVoice/tts';
+import { speakAndWait, stop as stopSpeech, listVoices } from '../atlasVoice/tts';
+import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { castLine } from '../atlasVoice/podcastAudio';
 import { shareItem } from '../utils/shareItem';
 import { ROUNDTABLE_FORMATS, formatById, formatDraws, type RoundtableFormat } from './formats';
@@ -48,6 +49,13 @@ import { useJobs } from '../jobs/jobStore';
 import { followOnContentSize, followOnLayout, followOnScroll, initialFollowState, jumpToLatest, jumpToLatestLabel, pauseFollow, type FollowState } from './followScroll';
 import { RequiredPointsEditor } from './RequiredPointsEditor';
 import { requiredPointStatus, type RequiredPoint } from './requiredPoints';
+import { NumericStepper } from '../components/NumericStepper';
+import { RunningBar } from '../components/RunningBar';
+import { RecentChips } from '../components/RecentChips';
+import { useKept, useKeptText } from '../drafts/keptText';
+import { useLiveProgress } from '../services/progress/liveProgress';
+import { SeatPicker } from './SeatPicker';
+import type { Role } from './types';
 
 const clampRounds = (f: RoundtableFormat, n: number) => (Number.isFinite(n) ? Math.max(1, Math.min(f.maxRounds, Math.round(n))) : f.defaultRounds);
 type Styles = ReturnType<typeof createStyles>;
@@ -61,10 +69,10 @@ const SetupView: React.FC<{
   const { colors } = useTheme();
   const wide = useWideLayout(760);
   const [format, setFormat] = useState<RoundtableFormat>(formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]);
-  const [topic, setTopic] = useState(initialTopic??'');
+  const [topic, setTopic] = useKeptText('roundtable-topic', initialTopic);
   const [notes, setNotes] = useState(initialNotes ?? '');
   const [rounds, setRounds] = useState((formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]).defaultRounds);
-  const [roundsText, setRoundsText] = useState(String((formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]).defaultRounds));
+  const [seated, setSeated] = useState<Role[]>(() => (formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]).roles(''));
   const [requiredPoints, setRequiredPoints] = useState<RequiredPoint[]>([]);
   const [pictures, setPictures] = useState(false);
   const [roleModels, setRoleModels] = useState<Record<string, string>>({});
@@ -80,18 +88,16 @@ const SetupView: React.FC<{
   const isDebate = format.id === 'debate';
   const isRoast = format.id === 'resume-roast';
   const { intake, setIntake, resumeFiles, clearDraft } = useResumeRoastIntake(isRoast, initialRoastSeed);
-  const setRoundsValue = (value: number) => { const next = clampRounds(format, value); setRounds(next); setRoundsText(String(next)); };
-  const changeRoundsText = (value: string) => {
-    const digits = value.replace(/[^0-9]/g, '');
-    setRoundsText(digits);
-    if (digits) setRounds(clampRounds(format, Number(digits)));
-  };
+  const atTable = format.seats ? seated : format.roles('');
+  /** The topic moves to "Used before" and the box is empty for the next one. */
+  const keepTopic = () => { useKept.getState().remember('roundtable', topic); useKept.getState().setDraft('roundtable-topic', ''); };
   const start = () => {
     if (!roundtableModelInfo()) {
       Alert.alert('No model', 'Download a local text model or choose a remote model before starting a roundtable.');
       return;
     }
     if (isRoast) {
+      keepTopic();
       startResumeRoast({
         format, topic, rounds: shown, notes, intake, resumeFiles, jobs,
         aboutText: [about.name, about.work, about.helpWith, about.interests, about.notes].filter((part) => part.trim()).join('\n'),
@@ -100,7 +106,9 @@ const SetupView: React.FC<{
       return;
     }
     if (!topic.trim()) { Alert.alert('Add a topic first', format.topicHint); return; }
-    onStart(newSession(format, { topic, rounds: shown, notes, pictures: canIllustrate && pictures, roleModels, answerLength, roleThinking, research, ...(isDebate && requiredPoints.length ? { requiredPoints } : {}) }));
+    if (format.seats && atTable.length < 2) { Alert.alert('Seat one more', 'The chair needs at least one other person at the table.'); return; }
+    keepTopic();
+    onStart(newSession(format, { topic, rounds: shown, notes, ...(format.seats ? { seated } : {}), pictures: canIllustrate && pictures, roleModels, answerLength, roleThinking, research, ...(isDebate && requiredPoints.length ? { requiredPoints } : {}) }));
   };
   return (
     <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled" testID="roundtable-setup">
@@ -109,38 +117,24 @@ const SetupView: React.FC<{
       <Text style={styles.label}>FORMAT</Text>
       <View style={styles.chips}>
         {ROUNDTABLE_FORMATS.map((f) => (
-          <TouchableOpacity key={f.id} onPress={() => { setFormat(f); setRounds(f.defaultRounds); setRoundsText(String(f.defaultRounds)); setRequiredPoints([]); setRoleModels({}); }} testID={`roundtable-format-${f.id}`} accessibilityRole="radio" accessibilityState={{ selected: format.id === f.id }} style={[styles.chip, format.id === f.id && styles.chipOn]}>
+          <TouchableOpacity key={f.id} onPress={() => { setFormat(f); setRounds(f.defaultRounds); setSeated(f.roles('')); setRequiredPoints([]); setRoleModels({}); }} testID={`roundtable-format-${f.id}`} accessibilityRole="radio" accessibilityState={{ selected: format.id === f.id }} style={[styles.chip, format.id === f.id && styles.chipOn]}>
             <Text style={format.id === f.id ? styles.chipTextOn : styles.chipText}>{f.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
       <Text style={styles.hint} testID="roundtable-blurb">{format.blurb}</Text>
-      <Text style={styles.hint}>Roles: {format.roles('').map((r) => r.name).join(', ')}.</Text>
+      {!format.seats && <Text style={styles.hint}>Roles: {format.roles('').map((r) => r.name).join(', ')}.</Text>}
       <Text style={styles.label}>TOPIC</Text>
       <TextInput value={topic} onChangeText={setTopic} multiline placeholder={format.topicHint} placeholderTextColor={colors.textMuted} style={styles.input} testID="roundtable-topic" />
+      <RecentChips list="roundtable" onPick={setTopic} />
       <Text style={styles.label}>{format.id === 'game' ? 'TURNS YOU PLAY' : 'ROUNDS'}</Text>
       <View style={styles.stepper}>
-        <TouchableOpacity onPress={() => setRoundsValue(shown - 1)} accessibilityLabel="One fewer" accessibilityHint="Decrease the number by one" testID="roundtable-rounds-down"
-          style={[styles.stepButton, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-          <Icon name="minus" size={16} color={colors.text} />
-          <Text style={[styles.stepButtonText, { color: colors.text }]}>Fewer</Text>
-        </TouchableOpacity>
-        <Text style={styles.count} testID="roundtable-rounds">{shown}</Text>
-        <TouchableOpacity onPress={() => setRoundsValue(shown + 1)} accessibilityLabel="One more" accessibilityHint="Increase the number by one" testID="roundtable-rounds-up"
-          style={[styles.stepButton, { borderColor: colors.primary, backgroundColor: colors.primary }]}>
-          <Icon name="plus" size={16} color={colors.background} />
-          <Text style={[styles.stepButtonText, { color: colors.background }]}>More</Text>
-        </TouchableOpacity>
-        <View style={styles.typeWrap}>
-          <Text style={styles.typeLabel}>Or type</Text>
-          <TextInput value={roundsText} onChangeText={changeRoundsText} onBlur={() => setRoundsText(String(shown))} keyboardType="number-pad" maxLength={2}
-            accessibilityLabel={format.id === 'game' ? 'Type the number of turns you play' : 'Type the number of rounds'} testID="roundtable-rounds-input"
-            style={[styles.roundsInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
-        </View>
+        <NumericStepper editable testID="roundtable-rounds" label={format.id === 'game' ? 'Turns you play' : 'Rounds'} value={shown} min={1} max={format.maxRounds} step={1} onChange={setRounds} />
+        <Text style={styles.hint} testID="roundtable-rounds-help">
+          {`1 to ${format.maxRounds}.${isDebate ? ' Round 1 is the opening, later rounds are rebuttals, then closing statements and the judge’s verdict.' : ''}`}
+        </Text>
       </View>
-      <Text style={styles.hint} testID="roundtable-rounds-help">
-        {`Use Fewer (${'−'}) or More (+) to change by one, or type a number from 1 to ${format.maxRounds}.${isDebate ? ' Round 1 is the opening, later rounds are rebuttals, then closing statements and the judge’s verdict.' : ''}`}
-      </Text>
+      {!!format.seats && <SeatPicker chair={format.seats.chair} seated={seated} onChange={(next) => { setSeated(next); setRoleModels((p) => Object.fromEntries(Object.entries(p).filter(([id]) => next.some((r) => r.id === id)))); }} />}
       {isDebate && <RequiredPointsEditor points={requiredPoints} sides={format.roles('').filter((r) => !r.human && r.id !== 'judge').slice(0, 2).map((r) => ({ id: r.id, name: r.name }))} onChange={setRequiredPoints} />}
       <RoundtableMaterials formatId={format.id} notes={notes} onChangeNotes={setNotes} topic={topic} onChangeTopic={setTopic} projectId={projectId} />
       <Text style={styles.label}>NOTES (OPTIONAL)</Text>
@@ -150,7 +144,7 @@ const SetupView: React.FC<{
         <>
           <Text style={styles.label}>A MODEL FOR EACH ROLE (OPTIONAL)</Text>
           <Text style={styles.hint}>Each role can think on a different downloaded model. Switching models takes a while on a phone, so roles that share a model go together. Your own model is put back at the end.</Text>
-          {format.roles('').filter((r) => !r.human).map((r) => (
+          {atTable.filter((r) => !r.human).map((r) => (
             <View key={r.id} testID={`roundtable-models-${r.id}`}>
               <Text style={styles.name}>{r.name}</Text>
               <View style={styles.chips}>
@@ -165,7 +159,7 @@ const SetupView: React.FC<{
         </>
       )}
       <RoundtableOptions
-        format={format} answerLength={answerLength} onAnswerLength={setAnswerLength}
+        format={format} roles={atTable} answerLength={answerLength} onAnswerLength={setAnswerLength}
         roleThinking={roleThinking}
         onRoleThinking={(roleId: string, effort: RoundtableThinkingEffort) => setRoleThinking((prev) => {
           const next = { ...prev };
@@ -252,6 +246,7 @@ const RunView: React.FC<{
   const speaking = next && next.kind !== 'player' ? session.roles.find((r) => r.id === next.role)?.name : undefined;
   const bar = progress(session);
   const status = session.status === 'done' ? 'finished' : session.status === 'waiting' ? 'your turn' : session.status;
+  const liveStep = useLiveProgress((s) => s.runs[roundtableProgressKey(session.id)]?.steps.find((x) => x.outcome === 'running')?.text);
 
   const applyFollow = (nextState: FollowState) => {
     followRef.current = nextState;
@@ -297,7 +292,9 @@ const RunView: React.FC<{
 
   return (
     <View style={styles.runWrap}>
-    <ScrollView ref={scroller} contentContainerStyle={[styles.body, wide.column]} onScroll={onScroll} scrollEventThrottle={16}
+    {working && <RunningBar testID="roundtable-running" title={liveStep ?? (speaking ? `${speaking} is writing` : 'Starting')} detail={`${bar.done} of ${bar.total} steps done`}
+      people={session.roles.filter((r) => !r.human)} activeId={next?.role} onStop={onStop} />}
+    <ScrollView keyboardShouldPersistTaps="handled" ref={scroller} contentContainerStyle={[styles.body, wide.column]} onScroll={onScroll} scrollEventThrottle={16}
       onContentSizeChange={onContentSizeChange} onLayout={onLayout} testID="roundtable-run">
       <Text style={styles.name}>{session.topic}</Text>
       {requiredStatus.length > 0 && (
@@ -381,7 +378,7 @@ export const RoundtableScreen: React.FC = () => {
   // be undone by a run that is still finishing its last turn.
   const current = useRef<{ stopped: boolean; left: boolean } | null>(null);
   const halt = () => { if (current.current) current.current.stopped = true; };
-  useEffect(() => () => { halt(); keepScreenOn(false, 'roundtable'); }, []);
+  useEffect(() => () => { halt(); releaseScreenAwake('roundtable'); }, []);
 
   const persist = (s: Session) => {
     if (s.projectId) saveProjectRoundtable(s);
@@ -406,7 +403,7 @@ export const RoundtableScreen: React.FC = () => {
     catch(e){ current.current=null; Alert.alert('Roundtable',(e as Error).message); return; }
     setWorking(true);
     setSession(from);
-    keepScreenOn(true, 'roundtable'); // several model turns in a row: don't let the phone sleep and pause it
+    holdScreenAwake('roundtable'); // several model turns in a row: don't let the phone sleep and pause it
     try {
       const prepared = await researchBeforeRun(from, live, setSession);
       persist(prepared);
@@ -419,12 +416,12 @@ export const RoundtableScreen: React.FC = () => {
       try { persist(failed); } catch { /* The project may have locked while a turn was running. */ }
     } finally {
       try { await runner.restore(); } catch(e) { if(live())Alert.alert('Roundtable model restoration',(e as Error).message); }
-      if (current.current===mine) { current.current=null; setWorking(false); keepScreenOn(false, 'roundtable'); }
+      if (current.current===mine) { current.current=null; setWorking(false); releaseScreenAwake('roundtable'); }
     }
   };
   const leave = () => {
     if(current.current){ current.current.stopped=true; current.current.left=true; }
-    setWorking(false); keepScreenOn(false, 'roundtable'); setSession(null);
+    setWorking(false); releaseScreenAwake('roundtable'); setSession(null);
   };
 
   const start = (initial: Session) => {
@@ -467,7 +464,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   hint: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
   label: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginTop: SPACING.md },
   name: { ...TYPOGRAPHY.h2, color: colors.text },
-  count: { ...TYPOGRAPHY.h2, color: colors.text, minWidth: 32, textAlign: 'center' as const },
   chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs },
   chip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
@@ -475,12 +471,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   chipTextOn: { ...TYPOGRAPHY.bodySmall, color: colors.background },
   input: { ...TYPOGRAPHY.body, color: colors.text, backgroundColor: colors.surface, borderRadius: 8, padding: SPACING.sm, minHeight: 56, textAlignVertical: 'top' as const },
   notes: { minHeight: 80 },
-  stepper: { flexDirection: 'row' as const, alignItems: 'center' as const, flexWrap: 'wrap' as const, gap: SPACING.sm },
-  stepButton: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 4, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.md, borderRadius: SIZES.touchTarget / 2, borderWidth: 1 },
-  stepButtonText: { ...TYPOGRAPHY.bodySmall },
-  typeWrap: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs },
-  typeLabel: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
-  roundsInput: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, minWidth: 64, minHeight: SIZES.touchTarget, textAlign: 'center' as const, paddingHorizontal: SPACING.sm },
+  stepper: { flexDirection: 'row' as const, alignItems: 'center' as const, flexWrap: 'wrap' as const, gap: SPACING.md },
   requiredBox: { gap: SPACING.xs, padding: SPACING.sm, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   unmet: { ...TYPOGRAPHY.meta, color: colors.error },
   saved: { padding: SPACING.sm, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },

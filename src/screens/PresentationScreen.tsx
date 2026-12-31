@@ -15,6 +15,7 @@ import { exportPresentation, sharePresentation, type ExportedPresentation, type 
 import { whatToTry } from '../utils/whatToTry';
 import { FONT_SIZE, TYPOGRAPHY } from '../constants';
 import { ConnectButton } from '../connect/ConnectButton';
+import { ICON_BUTTON } from '../constants/touch';
 
 const DRAFT_KEY = 'atlas-presentation-draft-v1';
 type Layout = PresentationSlide['layout'];
@@ -126,7 +127,7 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
     <SafeAreaView edges={embedded ? [] : ['top', 'bottom']} style={[staticStyles.h5, { backgroundColor: colors.background }]}>
       {!embedded && (
         <View style={[staticStyles.h6, { borderColor: colors.border }]}>
-          <TouchableOpacity accessibilityLabel="Back" onPress={() => navigation.goBack()}>
+          <TouchableOpacity style={ICON_BUTTON} accessibilityLabel="Back" onPress={() => navigation.goBack()}>
             <Icon name="arrow-left" size={24} color={colors.text} />
           </TouchableOpacity>
           <View style={staticStyles.h7}>
@@ -136,7 +137,7 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
           <ConnectButton />
         </View>
       )}
-      <ScrollView contentContainerStyle={staticStyles.h33}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={staticStyles.h33}>
         <View>{label('File name')}{field(name, text => setName(text.slice(0, 70)), 'Presentation name')}</View>
         <View>
           {label('Choose a PowerPoint template')}

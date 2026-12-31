@@ -40,8 +40,8 @@ it('pauses auto-follow when the reader scrolls up, counts new turns, and Jump to
   mockCalls = 0;
   const { rtl, view } = mount();
   rtl.fireEvent.press(view.getByTestId('roundtable-format-debate'));
-  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-down'));
-  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-down'));
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-decrement'));
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-decrement'));
   rtl.fireEvent.changeText(view.getByTestId('roundtable-topic'), 'Should cities ban cars downtown?');
   let release: () => void = () => undefined;
   mockHold = new Promise<void>((resolve) => { release = resolve; });

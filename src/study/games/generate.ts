@@ -12,6 +12,7 @@ import { buildCloze, buildFixItems, buildPairs, shuffle, type ClozeItem, type Ma
 import { parseJsonLoose, srcList, str } from './json';
 import { useStudyProgress } from '../progress';
 import { runBackgroundJob } from '../../services/llmJobQueue';
+import { localDay } from '../../utils/localDay';
 
 export type GameType =
   | 'review' | 'pairs' | 'hangman' | 'cloze' | 'timeline' | 'sort' | 'truefalse' | 'jeopardy'
@@ -254,7 +255,7 @@ export async function generateGame(projectId: string, type: GameType, req: { top
 
   if (type === 'daily') {
     seedReviewItems(projectId);
-    return make(sources, { day: new Date().toISOString().slice(0, 10) });
+    return make(sources, { day: localDay() });
   }
   if (['pairs', 'hangman', 'cloze', 'feynman', 'palace', 'scramble'].includes(type)) {
     onStep('Finding key terms in your documents…');

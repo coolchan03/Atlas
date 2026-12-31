@@ -10,6 +10,7 @@ import { LANGUAGES, languageService } from './languageService';
 import { useLanguage } from './store';
 import { speakVaried } from './voices';
 import { ConnectButton } from '../connect/ConnectButton';
+import { ICON_BUTTON } from '../constants/touch';
 
 type Sort = 'az' | 'due';
 const DAY = 864e5;
@@ -48,7 +49,7 @@ export const WordBookScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
         <Text style={styles.title}>Word book</Text>
         <Text style={styles.meta}>{all.length} words</Text>
         <ConnectButton />
@@ -64,14 +65,14 @@ export const WordBookScreen: React.FC = () => {
           ))}
         </View>
       </View>
-      <FlatList
+      <FlatList keyboardShouldPersistTaps="handled"
         data={words}
         keyExtractor={(w) => w.t}
         contentContainerStyle={styles.list}
         ListEmptyComponent={<Text style={styles.empty}>{all.length ? 'No words match.' : 'Finish a lesson and its words appear here.'}</Text>}
         renderItem={({ item }) => (
           <View style={styles.row} testID={`word-${item.t}`}>
-            <TouchableOpacity onPress={() => speakVaried(item.t, code, 'lesson')} accessibilityLabel={`Play ${item.t}`}>
+            <TouchableOpacity style={ICON_BUTTON} onPress={() => speakVaried(item.t, code, 'lesson')} accessibilityLabel={`Play ${item.t}`}>
               <Icon name="volume-2" size={18} color={colors.primary} />
             </TouchableOpacity>
             <View style={styles.text}>

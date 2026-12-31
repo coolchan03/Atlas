@@ -8,6 +8,7 @@ import { budgetVersusActual, validateBudget, type Budget, type BudgetLine } from
 import type { BusinessData } from './businessData';
 import { updateBusinessData } from './businessStore';
 import { validateTaxTable, type TaxTable } from './bookTax';
+import { localDay } from '../utils/localDay';
 
 /** Tax tables and budgets. Each change is validated as a whole record before it is stored. */
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -32,7 +33,7 @@ function TaxTables({ companyId, book, data, disabled }: Props) {
   const [taxAccountId, setTaxAccountId] = useState('');
   const [percent, setPercent] = useState('');
   const [mode, setMode] = useState<'exclusive' | 'inclusive'>('exclusive');
-  const [effectiveFrom, setEffectiveFrom] = useState(() => new Date().toISOString().slice(0, 10));
+  const [effectiveFrom, setEffectiveFrom] = useState(() => localDay());
   const style = [styles.input, { color: colors.text, borderColor: colors.border }];
   const taxAccounts = book.accounts.filter(a => a.type === 'LIABILITY' || a.type === 'ASSET');
   const byId = new Map(book.accounts.map(a => [a.id, a]));
@@ -54,7 +55,7 @@ function TaxTables({ companyId, book, data, disabled }: Props) {
     </View>)}
     <TextInput value={name} onChangeText={setName} accessibilityLabel="Tax table name" placeholder="Tax table name, e.g. Sales tax" placeholderTextColor={colors.textMuted} maxLength={200} editable={!disabled} style={style} />
     <Select label="Tax account" value={taxAccountId} disabled={disabled} options={[{ id: '', label: 'Choose tax account' }, ...taxAccounts.map(a => ({ id: a.id, label: accountPath(a, byId) }))]} onChange={setTaxAccountId} />
-    <TextInput value={percent} onChangeText={setPercent} accessibilityLabel="Tax percentage" placeholder="Rate, e.g. 8.25" placeholderTextColor={colors.textMuted} maxLength={8} editable={!disabled} style={style} />
+    <TextInput keyboardType="decimal-pad" value={percent} onChangeText={setPercent} accessibilityLabel="Tax percentage" placeholder="Rate, e.g. 8.25" placeholderTextColor={colors.textMuted} maxLength={8} editable={!disabled} style={style} />
     <Select label="Tax applied" value={mode} disabled={disabled} options={[{ id: 'exclusive', label: 'Added to net amounts' }, { id: 'inclusive', label: 'Included in gross amounts' }]} onChange={v => setMode(v as 'exclusive' | 'inclusive')} />
     <TextInput value={effectiveFrom} onChangeText={setEffectiveFrom} accessibilityLabel="Tax effective date" placeholder="Effective from YYYY-MM-DD" placeholderTextColor={colors.textMuted} maxLength={10} editable={!disabled} style={style} />
     <Button title="Save tax table" variant="outline" disabled={disabled || !name.trim() || !taxAccountId || !percent.trim() || !ISO.test(effectiveFrom)} onPress={() => { save(); }} testID="business-save-tax" />
@@ -103,7 +104,7 @@ function Budgets({ companyId, book, data, disabled }: Props) {
     <TextInput value={startDate} onChangeText={setStartDate} accessibilityLabel="Budget start date" placeholder="First month YYYY-MM-DD" placeholderTextColor={colors.textMuted} maxLength={10} editable={!disabled} style={style} />
     <TextInput value={months} onChangeText={setMonths} accessibilityLabel="Number of months" keyboardType="number-pad" maxLength={2} editable={!disabled} style={style} />
     <Select label="Account" value={accountId} disabled={disabled || !currency} options={[{ id: '', label: 'Choose income or expense account' }, ...eligible.map(a => ({ id: a.id, label: accountPath(a, byId) }))]} onChange={setAccountId} />
-    <TextInput value={monthly} onChangeText={setMonthly} accessibilityLabel="Monthly amount" placeholder="Amount per month, e.g. 250.00" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
+    <TextInput keyboardType="decimal-pad" value={monthly} onChangeText={setMonthly} accessibilityLabel="Monthly amount" placeholder="Amount per month, e.g. 250.00" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
     <Button title="Add budget line" variant="outline" disabled={disabled || !accountId || !monthly.trim() || !periods.length || lines.length >= 500} onPress={addLine} />
     {lines.map(l => <Text key={l.accountId} style={{ color: colors.textSecondary }}>{byId.get(l.accountId)?.name} · {l.amounts[0]} per month</Text>)}
     <Button title="Save budget" disabled={disabled || !name.trim() || !currency || !lines.length} onPress={() => { save(); }} testID="business-save-budget" />

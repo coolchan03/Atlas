@@ -53,10 +53,10 @@ it('a debate runs side against side and ends with the judge\'s verdict', async (
   const { rtl, view } = mount();
   rtl.fireEvent.press(view.getByTestId('roundtable-format-debate'));
   expect(view.getByTestId('roundtable-blurb').props.children).toMatch(/judge scores the evidence/);
-  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-down'));
-  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-down'));
-  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-down'));
-  expect(view.getByTestId('roundtable-rounds').props.children).toBe(1);
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-decrement'));
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-decrement'));
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-decrement'));
+  expect(view.getByTestId('roundtable-rounds-value').props.value).toBe('1');
   rtl.fireEvent.press(view.getByTestId('roundtable-start')); // no topic yet: nothing starts
   expect(view.queryByTestId('roundtable-run')).toBeNull();
   rtl.fireEvent.changeText(view.getByTestId('roundtable-topic'), 'Should cities ban cars downtown?');
@@ -107,10 +107,10 @@ it('lets the person type the round count and require specific points, and shows 
   mockSeenPrompts = [];
   const { rtl, view } = mount();
   rtl.fireEvent.press(view.getByTestId('roundtable-format-debate'));
-  rtl.fireEvent.changeText(view.getByTestId('roundtable-rounds-input'), '5');
-  expect(view.getByTestId('roundtable-rounds').props.children).toBe(5);
-  rtl.fireEvent.changeText(view.getByTestId('roundtable-rounds-input'), '1');
-  expect(view.getByTestId('roundtable-rounds').props.children).toBe(1);
+  rtl.fireEvent.changeText(view.getByTestId('roundtable-rounds-value'), '5');
+  expect(view.getByTestId('roundtable-rounds-value').props.value).toBe('5');
+  rtl.fireEvent.changeText(view.getByTestId('roundtable-rounds-value'), '1');
+  expect(view.getByTestId('roundtable-rounds-value').props.value).toBe('1');
 
   const burritoPoint = 'It has a bread-like substance surrounding meat, so it is a sandwich.';
   rtl.fireEvent.changeText(view.getByTestId('roundtable-required-text'), burritoPoint);
@@ -138,24 +138,13 @@ it('lets the person type the round count and require specific points, and shows 
   view.unmount();
 }, 30000);
 
-it('shows clearly different Fewer and More buttons and a number field for typing', () => {
-  const { view } = mount();
-  expect(view.getByText('Fewer')).toBeTruthy();
-  expect(view.getByText('More')).toBeTruthy();
-  expect(view.getByText('Or type')).toBeTruthy();
-  expect(view.getByTestId('roundtable-rounds-up').props.accessibilityHint).toMatch(/Increase/);
-  expect(view.getByTestId('roundtable-rounds-down').props.accessibilityHint).toMatch(/Decrease/);
-  expect(view.getByTestId('roundtable-rounds-help').props.children).toMatch(/type a number from 1 to/);
-  view.unmount();
-});
-
 it('a writer and an editor pass a draft back and forth, up to three rounds, and the editor checks the final draft', async () => {
   const { rtl, view } = mount();
   rtl.fireEvent.press(view.getByTestId('roundtable-format-writer-editor'));
   expect(view.getByTestId('roundtable-blurb').props.children).toMatch(/up to three rounds/);
-  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-up'));
-  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-up'));
-  expect(view.getByTestId('roundtable-rounds').props.children).toBe(3);
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-increment'));
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-increment'));
+  expect(view.getByTestId('roundtable-rounds-value').props.value).toBe('3');
   rtl.fireEvent.changeText(view.getByTestId('roundtable-topic'), 'A note to my landlord about the broken boiler');
   rtl.fireEvent.press(view.getByTestId('roundtable-start'));
   await rtl.waitFor(() => expect(view.getByText('Checked: approved by the reviewer.')).toBeTruthy(), { timeout: 8000 });

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { uniqueName } from '../utils/uniqueName';
 import { ActivityIndicator, Alert, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -211,9 +212,9 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
     setError(null); setNote(null);
     if (!name.trim() || !url.trim()) { setError('Give the server a name and an address.'); return; }
     setAdding(true);
-    const addedName = name.trim();
+    const addedName = uniqueName(name.trim(), useMcpStore.getState().servers.map((s) => s.name));
     try {
-      const id = await addServer({ name, url, token });
+      const id = await addServer({ name: addedName, url, token });
       const added = useMcpStore.getState().servers.find((server) => server.id === id);
       const need = added ? mcpServerCredentialNeed(added) : { needed: false, note: '' };
       if (added && need.needed) {

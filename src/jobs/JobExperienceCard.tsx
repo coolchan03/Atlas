@@ -13,6 +13,7 @@ import { createAssistantStyles } from './assistantUi';
 import {
   EXPERIENCE_CATEGORIES, applyExperienceAnswer, extractKnownFacts, nextExperienceQuestion, type ExperienceEntry,
 } from './assistant/experiences';
+import { localDay } from '../utils/localDay';
 
 const categoryLabel = (entry: ExperienceEntry): string => EXPERIENCE_CATEGORIES.find((item) => item.id === entry.category)?.label ?? entry.category;
 
@@ -128,7 +129,7 @@ export const JobExperienceCard: React.FC = () => {
       {experiences.slice(-4).reverse().map((entry) => (
         <View key={entry.id} style={styles.divider} testID={`job-experience-entry-${entry.id}`}>
           <Text style={styles.body}>{categoryLabel(entry)}: {describeEntry(entry)}</Text>
-          <Text style={styles.hint}>{entry.restrictions.length ? `Restrictions: ${entry.restrictions.join('; ')}` : 'No extra restrictions'} · confirmed {new Date(entry.lastConfirmedAt).toISOString().slice(0, 10)}</Text>
+          <Text style={styles.hint}>{entry.restrictions.length ? `Restrictions: ${entry.restrictions.join('; ')}` : 'No extra restrictions'} · confirmed {localDay(entry.lastConfirmedAt)}</Text>
           <TouchableOpacity onPress={() => { setCorrectingId(entry.id); setAnswer(editableText(entry)); setMessage(null); setError(null); setFollowUp(null); }}
             accessibilityRole="button" testID={`job-experience-correct-${entry.id}`}>
             <Text style={styles.label}>Correct this story</Text>

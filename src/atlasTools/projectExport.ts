@@ -14,6 +14,7 @@ import { pickBackupText, portableCrypto } from './backup';
 import { mergeConversations, mergeProjects } from '../services/nearbySync/merge';
 import { parseRecord } from '../utils/parseRecord';
 import { pickSavedName } from '../utils/savePicker';
+import { localDay } from '../utils/localDay';
 
 const MAGIC = 'OffGridAtlasProject';
 const LIMIT_MB = 35;
@@ -44,7 +45,7 @@ export async function exportProject(projectId: string, password: string): Promis
   const bytes = unescape(encodeURIComponent(json)).length;
   if (bytes > LIMIT_MB * 1024 * 1024) throw new Error(`This project is ${(bytes / 1048576).toFixed(1)} MB, over the ${LIMIT_MB} MB limit. Remove some documents and try again.`);
   const safeName = data.project.name.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 40) || 'project';
-  const name = `Atlas-project-${safeName}-${new Date().toISOString().slice(0, 10)}.atlasproject`;
+  const name = `Atlas-project-${safeName}-${localDay()}.atlasproject`;
   const path = `${RNFS.CachesDirectoryPath}/${name}`;
   await RNFS.writeFile(path, await portableCrypto().encryptPortableBackup(json, password), 'utf8');
   try {

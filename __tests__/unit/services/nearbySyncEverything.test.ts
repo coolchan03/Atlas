@@ -37,7 +37,7 @@ beforeEach(() => mockFiles.clear());
 it('takes the other phone\'s settings, merges the language course and recordings, and keeps hardware settings', async () => {
   // Phone A: dark theme, two lessons done, a recording.
   await phone({
-    'local-llm-app-storage': store({ themeMode: 'dark', settings: { userName: 'Alex', nThreads: 8, inferenceBackend: 'vulkan' }, downloadedModels: [{ id: 'a' }] }),
+    'local-llm-app-storage': store({ themeMode: 'dark', settings: { userName: 'Jordan', nThreads: 8, inferenceBackend: 'vulkan' }, downloadedModels: [{ id: 'a' }] }),
     'atlas-language': store({ language: 'es-ES', xp: 200, progress: { 'es-ES': { basics: { stars: 3, lessons: 2 } } }, content: { 'es-ES': { basics: [{ en: 'hello', t: 'hola' }] } } }, 2),
     'atlas-recordings': store({ recordings: [{ id: 'rec-a', title: 'Meeting', status: 'done', audioPath: '/elsewhere/rec-a.wav' }], consent: true }),
   });
@@ -55,7 +55,7 @@ it('takes the other phone\'s settings, merges the language course and recordings
 
   const app = JSON.parse((await AsyncStorage.getItem('local-llm-app-storage'))!).state;
   expect(app.themeMode).toBe('dark');
-  expect(app.settings).toMatchObject({ userName: 'Alex', nThreads: 4, inferenceBackend: 'cpu' });
+  expect(app.settings).toMatchObject({ userName: 'Jordan', nThreads: 4, inferenceBackend: 'cpu' });
   expect(app.downloadedModels).toEqual([{ id: 'b' }]);
 
   // The running app has both phones' course progress, and both recordings.
@@ -144,12 +144,12 @@ it('takes each setting from the phone that changed it last, so one phone does no
   await phone({ 'local-llm-app-storage': app({ enhanceImagePrompts: false, userName: 'Sam' }) });
   await localStores(100);
   // Phone B later changes only the name, at 300.
-  await AsyncStorage.setItem('local-llm-app-storage', app({ enhanceImagePrompts: false, userName: 'Alex' }));
+  await AsyncStorage.setItem('local-llm-app-storage', app({ enhanceImagePrompts: false, userName: 'Jordan' }));
   const fromB = await localStores(300);
 
   await applyStores(fromA); // on B: takes A's newer enhancement choice, keeps its own newer name
   expect(JSON.parse((await AsyncStorage.getItem('local-llm-app-storage'))!).state.settings)
-    .toMatchObject({ enhanceImagePrompts: true, userName: 'Alex' });
+    .toMatchObject({ enhanceImagePrompts: true, userName: 'Jordan' });
   const fromBAfter = await localStores(400);
 
   await phone({ 'local-llm-app-storage': app({ enhanceImagePrompts: true, userName: 'Sam' }) });
@@ -157,7 +157,7 @@ it('takes each setting from the phone that changed it last, so one phone does no
   await applyStores(fromB); // on A: the older copy from B does not turn enhancement back off
   await applyStores(fromBAfter);
   expect(JSON.parse((await AsyncStorage.getItem('local-llm-app-storage'))!).state.settings)
-    .toMatchObject({ enhanceImagePrompts: true, userName: 'Alex' });
+    .toMatchObject({ enhanceImagePrompts: true, userName: 'Jordan' });
 });
 
 it('does not tell the other phone to delete chats that drop out because an older backup was restored', async () => {

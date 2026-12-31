@@ -8,6 +8,9 @@ import { Button } from '../components/Button';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { answerFromPassages, indexPassages, type Answer, type DocIndex } from '../docqa';
 import { collectNotes, type NotePassage } from './corpus';
+import { RecentChips } from '../components/RecentChips';
+import { useKept, useKeptText } from '../drafts/keptText';
+import { CopyButton } from '../components/CopyButton';
 
 /** Passage vectors kept while the app runs, so asking again does not read every note again. */
 const known = new Map<string, number[] | null>();
@@ -21,7 +24,7 @@ export const AskNotesScreen: React.FC = () => {
   const [notes, setNotes] = React.useState<{ passages: NotePassage[]; index: DocIndex } | null>(null);
   const [progress, setProgress] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [question, setQuestion] = React.useState('');
+  const [question, setQuestion] = useKeptText('notes-question');
   const [asked, setAsked] = React.useState<Asked[]>([]);
   const [busy, setBusy] = React.useState(false);
   const [open, setOpen] = React.useState<string | null>(null);
@@ -43,6 +46,7 @@ export const AskNotesScreen: React.FC = () => {
     const q = question.trim();
     if (!notes || !q || busy) return;
     setBusy(true); setQuestion('');
+    useKept.getState().remember('notes', q);
     try {
       const answer = await answerFromPassages(q, notes.index, { labelOf: (i) => notes.passages[i].source, none: 'I could not find anything about that in your notes.', task: 'Answering from your notes' });
       setAsked((a) => [{ question: q, answer }, ...a]);
@@ -64,6 +68,7 @@ export const AskNotesScreen: React.FC = () => {
             <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="notes-count">{notes.passages.length} passages ready.</Text>
             <TextInput value={question} onChangeText={setQuestion} multiline testID="notes-question" placeholder="What did I decide about the trip? When did I last feel stressed?" placeholderTextColor={colors.textMuted}
               style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
+            <RecentChips list="notes" onPick={setQuestion} />
             <Button title={busy ? 'Looking…' : 'Ask'} onPress={() => { void ask(); }} disabled={busy || !question.trim()} testID="notes-ask" />
           </>
         )}
@@ -72,6 +77,7 @@ export const AskNotesScreen: React.FC = () => {
           <View key={`${n}-${a.question}`} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={`notes-answer-${asked.length - 1 - n}`}>
             <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>{a.question.toUpperCase()}</Text>
             {!!a.answer && <Text selectable style={{ color: colors.text, ...TYPOGRAPHY.body }}>{a.answer.text}</Text>}
+            {!!a.answer && <CopyButton text={a.answer.text} label="Copy the answer" testID={`notes-copy-${asked.length - 1 - n}`} />}
             {!!a.error && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }}>{a.error}</Text>}
             {!!a.answer?.from.length && a.answer.from.map((p) => (
               <TouchableOpacity key={p} onPress={() => setOpen(open === `${n}-${p}` ? null : `${n}-${p}`)} accessibilityRole="button" testID={`notes-source-${asked.length - 1 - n}-${p}`}>

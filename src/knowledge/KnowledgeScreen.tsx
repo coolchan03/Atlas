@@ -18,6 +18,8 @@ import {
   previewPackage, snapshotFor, startStudy, transferHistory, useKnowledgeStatus,
 } from './controller';
 import { ConnectButton } from '../connect/ConnectButton';
+import { localDay } from '../utils/localDay';
+import { ICON_BUTTON } from '../constants/touch';
 const uiStyles = StyleSheet.create({
   fill: { flex: 1 },
   rowCenter: { flexDirection: 'row', alignItems: 'center' },
@@ -84,7 +86,7 @@ export const KnowledgeScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     try {
       const { text, cycles } = await allReportsMarkdown();
       if (!cycles) { setNotice('No learning cycles yet, so there are no reports to save.'); return; }
-      const saved = await saveMarkdown(`atlas-learning-reports-${new Date().toISOString().slice(0, 10)}.md`, text);
+      const saved = await saveMarkdown(`atlas-learning-reports-${localDay()}.md`, text);
       setNotice(saved ? `Saved ${cycles} report${cycles === 1 ? '' : 's'} to ${saved}.` : 'You closed the save dialog, so nothing was saved.');
     } catch (e: any) { setNotice(String(e?.message || e)); }
   };
@@ -112,7 +114,7 @@ export const KnowledgeScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     <SafeAreaView style={[uiStyles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
       {!embedded && (
         <View style={[uiStyles.rowCenter, { padding: SPACING.md, gap: SPACING.sm }]}>
-          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+          <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
           <Text style={[s.text, uiStyles.fill]}>Knowledge</Text>
           <ConnectButton />
         </View>

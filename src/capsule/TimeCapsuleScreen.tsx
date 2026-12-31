@@ -9,6 +9,7 @@ import { useWideLayout } from '../hooks/useWideLayout';
 import { useJournal } from '../journal/store';
 import { isOpen, MAX_LETTER, monthsAfter, OPEN_AFTER, useCapsules } from './store';
 import { lookBack } from './summary';
+import { confirmRemove } from '../utils/confirmRemove';
 
 const dateText = (t: number) => new Date(t).toDateString();
 
@@ -61,7 +62,7 @@ export const TimeCapsuleScreen: React.FC = () => {
                   : <Button title={busy === c.id ? 'Writing…' : 'Look back on that time'} variant="outline" onPress={() => { void read(c.id, c.sealedAt, c.opensAt); }} disabled={busy === c.id} testID={`capsule-lookback-${c.id}`} />}
               </>
             ) : <Text style={{ color: colors.text, ...TYPOGRAPHY.body }} testID={`capsule-shut-${c.id}`}>{`Shut. Opens on ${dateText(c.opensAt)}.`}</Text>}
-            <Button title="Delete" variant="outline" onPress={() => remove(c.id)} testID={`capsule-delete-${c.id}`} />
+            <Button title="Delete" variant="outline" onPress={() => confirmRemove('this time capsule', () => remove(c.id))} testID={`capsule-delete-${c.id}`} />
           </View>
         ))}
       </ScrollView>

@@ -1,3 +1,4 @@
+import { localDay } from '../utils/localDay';
 /**
  * Personal CRM, first draft: the people the person wants to keep in touch with, what was last said, and what to do next.
  * Pure rules live here; the store keeps them on the device. Nothing is sent anywhere.
@@ -36,7 +37,7 @@ export function newContact(name: string, fields: Partial<Pick<Contact, 'role' | 
 /** Adds a note and counts it as contact today. The oldest notes drop first once there are too many. */
 export function logContact(c: Contact, note: string, now = Date.now()): Contact {
   const text = clean(note, NOTE_CHARS);
-  return { ...c, lastContact: now, notes: text ? [...c.notes, `${new Date(now).toISOString().slice(0, 10)}: ${text}`].slice(-MAX_NOTES) : c.notes };
+  return { ...c, lastContact: now, notes: text ? [...c.notes, `${localDay(now)}: ${text}`].slice(-MAX_NOTES) : c.notes };
 }
 
 /** Why this person is due, or null when they are not. A dated step that has come up beats the check-in rule. */

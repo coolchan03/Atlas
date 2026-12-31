@@ -1,19 +1,19 @@
 import {
-  ALEX_SAVED_SEARCH_REQUEST, describeSavedSearch, editSavedSearch, makeAlexSavedSearch, parseSearchRequest,
+  EXAMPLE_SEARCH_REQUEST, describeSavedSearch, editSavedSearch, makeExampleSearch, parseSearchRequest,
   unknownFilterDetails, validateSavedSearch,
 } from '../../../src/jobs/assistant/searchFilters';
 
 describe('saved job search filters', () => {
-  it('parses the supplied Alex request into editable fields', () => {
-    const filters = parseSearchRequest(ALEX_SAVED_SEARCH_REQUEST, { now: 1700000000000, id: 'alex' });
-    expect(filters.id).toBe('alex');
-    expect(filters.rawRequest).toBe(ALEX_SAVED_SEARCH_REQUEST);
-    expect(filters.titles).toEqual(['Assistant Controller', 'Internal Auditor', 'Financial Reporting Accountant', 'Credit Analyst']);
-    expect(filters.responsibilities).toEqual(['statements', 'controls', 'audit findings', 'loan analysis']);
-    expect(filters.locations).toEqual(['Jackson, MS', 'Brandon, MS']);
-    expect(filters.remoteStates).toEqual(['MS']);
+  it('parses the supplied Jordan request into editable fields', () => {
+    const filters = parseSearchRequest(EXAMPLE_SEARCH_REQUEST, { now: 1700000000000, id: 'jordan' });
+    expect(filters.id).toBe('jordan');
+    expect(filters.rawRequest).toBe(EXAMPLE_SEARCH_REQUEST);
+    expect(filters.titles).toEqual(['Staff Accountant', 'Internal Auditor', 'Financial Reporting Accountant', 'Financial Analyst']);
+    expect(filters.responsibilities).toEqual(['statements', 'controls', 'audit findings', 'reconciliations']);
+    expect(filters.locations).toEqual(['Denver, CO', 'Boulder, CO']);
+    expect(filters.remoteStates).toEqual(['CO']);
     expect(filters.workArrangements).toEqual(['remote', 'hybrid']);
-    expect(filters.hybridLocations).toEqual(['Houston, TX']);
+    expect(filters.hybridLocations).toEqual(['Chicago, IL']);
     expect(filters.employerSizes).toEqual(['small']);
     expect(filters.preferDirectEmployers).toBe(true);
     expect(filters.dealBreakers).toEqual([]);
@@ -24,24 +24,24 @@ describe('saved job search filters', () => {
     expect(validateSavedSearch(filters)).toEqual([]);
   });
 
-  it('makes the supplied Alex example with the same editable fields', () => {
-    const alex = makeAlexSavedSearch(42);
-    expect(alex.id).toBe('alex-accounting-ms');
-    expect(alex.titles).toHaveLength(4);
-    expect(alex.locations).toEqual(['Jackson, MS', 'Brandon, MS']);
-    expect(alex.hybridLocations).toEqual(['Houston, TX']);
-    expect(alex.remoteStates).toEqual(['MS']);
-    expect(alex.employerSizes).toEqual(['small']);
-    expect(alex.dealBreakers).toEqual([]);
-    expect(alex.updatedAt).toBe(42);
-    expect(validateSavedSearch(alex)).toEqual([]);
+  it('makes the supplied Jordan example with the same editable fields', () => {
+    const jordan = makeExampleSearch(42);
+    expect(jordan.id).toBe('example-accounting');
+    expect(jordan.titles).toHaveLength(4);
+    expect(jordan.locations).toEqual(['Denver, CO', 'Boulder, CO']);
+    expect(jordan.hybridLocations).toEqual(['Chicago, IL']);
+    expect(jordan.remoteStates).toEqual(['CO']);
+    expect(jordan.employerSizes).toEqual(['small']);
+    expect(jordan.dealBreakers).toEqual([]);
+    expect(jordan.updatedAt).toBe(42);
+    expect(validateSavedSearch(jordan)).toEqual([]);
   });
 
   it('separates hard deal breakers from soft preferences', () => {
     const filters = parseSearchRequest(
       'Must pay at least $95,000. Exclude staffing agencies. Jobs posted within 14 days. '
-      + 'Senior-level roles in the healthcare industry, within 25 miles of Dallas, Texas. '
-      + 'Must be remote in Texas or on-site in Austin, Texas.',
+      + 'Senior-level roles in the healthcare industry, within 25 miles of Dallas, Illinois. '
+      + 'Must be remote in Illinois or on-site in Austin, Illinois.',
       { now: 100, id: 'hard' },
     );
     expect(filters.minimumPay).toBe(95000);
@@ -52,8 +52,8 @@ describe('saved job search filters', () => {
     expect(filters.industries).toEqual(['healthcare']);
     expect(filters.commutingDistanceMiles).toBe(25);
     expect(filters.commutingLocations).toEqual(['Dallas']);
-    expect(filters.locations).toEqual(expect.arrayContaining(['Dallas, TX', 'Austin, TX']));
-    expect(filters.remoteStates).toEqual(['TX']);
+    expect(filters.locations).toEqual(expect.arrayContaining(['Dallas, IL', 'Austin, IL']));
+    expect(filters.remoteStates).toEqual(['IL']);
     expect(filters.workArrangements).toEqual(['remote', 'onsite']);
     expect(filters.dealBreakers).toEqual(expect.arrayContaining(['minimumPay', 'exclusions', 'remoteStates', 'workArrangements', 'locations']));
     expect(filters.dealBreakers).not.toContain('seniority');
@@ -80,7 +80,7 @@ describe('saved job search filters', () => {
   });
 
   it('validates and edits filters while keeping hard and soft limits disjoint', () => {
-    const base = makeAlexSavedSearch(10);
+    const base = makeExampleSearch(10);
     expect(validateSavedSearch({ ...base, titles: [], responsibilities: [] })).toContain('Add at least one job title or responsibility.');
     expect(validateSavedSearch({ ...base, dealBreakers: ['titles'], preferences: ['titles'] }).join(' ')).toContain('cannot be both');
     expect(validateSavedSearch({ ...base, minimumPay: -5 }).join(' ')).toContain('Minimum pay');
@@ -92,7 +92,7 @@ describe('saved job search filters', () => {
     expect(edited.dealBreakers).toEqual(['minimumPay']);
     expect(edited.preferences).not.toContain('minimumPay');
     expect(edited.updatedAt).toBe(500);
-    expect(base.titles[0]).toBe('Assistant Controller');
+    expect(base.titles[0]).toBe('Staff Accountant');
     expect(validateSavedSearch(edited)).toEqual([]);
   });
 
