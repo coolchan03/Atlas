@@ -13,7 +13,9 @@ import { saveMarkdown } from '../study/exportFiles';
 import { ChartCard } from '../components/ChartCard';
 import { ExplainResults } from '../components/ExplainResults';
 import { PeriodicTable } from '../components/PeriodicTable';
+import { useKept, useKeptText } from '../drafts/keptText';
 import { METHODS, METHOD_GROUPS, exampleValues, markdown, methodById, runMethod, type Method, type Output, type Values } from '../analysis';
+import { CopyButton } from '../components/CopyButton';
 
 const Results: React.FC<{ out: Output }> = ({ out }) => {
   const { colors } = useTheme();
@@ -46,17 +48,29 @@ const Results: React.FC<{ out: Output }> = ({ out }) => {
   );
 };
 
+const readValues = (kept: string): Values => {
+  try { return kept ? JSON.parse(kept) as Values : {}; } catch { return {}; }
+};
+
 const MethodForm: React.FC<{ method: Method }> = ({ method }) => {
   const { colors } = useTheme();
-  const [values, setValues] = useState<Values>({});
+  const [kept, setKept] = useKeptText(`analysis:${method.id}`);
+  const [values, setTyped] = useState<Values>(() => readValues(kept));
+  const setValues = (next: Values) => { setTyped(next); setKept(Object.values(next).some(Boolean) ? JSON.stringify(next) : ''); };
   const [out, setOut] = useState<Output | null>(null);
   const [error, setError] = useState('');
-  const set = (id: string, value: string) => { setValues((v) => ({ ...v, [id]: value })); setOut(null); };
+  const set = (id: string, value: string) => { setValues({ ...values, [id]: value }); setOut(null); };
   const run = (with_: Values = values) => {
-    try { setOut(runMethod(method.id, with_)); setError(''); }
+    try { setOut(runMethod(method.id, with_)); setError(''); useKept.getState().remember('analysis-methods', method.id); }
     catch (e) { setOut(null); setError(e instanceof Error ? e.message : 'This could not be worked out.'); }
   };
+  /** Ctrl+Enter (Cmd+Enter on a Mac keyboard) runs, without leaving the box. */
+  const runKey = (event: { nativeEvent: { key: string; ctrlKey?: boolean; metaKey?: boolean } }) => {
+    const { key, ctrlKey, metaKey } = event.nativeEvent;
+    if (key === 'Enter' && (ctrlKey || metaKey)) run();
+  };
   const pick = (symbol: string) => { const next = { element: symbol }; setValues(next); run(next); };
+  const clear = () => { setValues({}); setOut(null); setError(''); };
   const save = () => { saveMarkdown(`${method.id}-analysis.md`, markdown(method.title, out!)).catch(() => setError('Could not save the report.')); };
 
   return (
@@ -69,14 +83,15 @@ const MethodForm: React.FC<{ method: Method }> = ({ method }) => {
           <Text style={[styles.title, { color: colors.text }]}>{f.label}{f.optional ? ' (optional)' : ''}</Text>
           {!!f.help && <Text style={[styles.note, { color: colors.textSecondary }]}>{f.help}</Text>}
           <TextInput value={values[f.id] ?? ''} onChangeText={(t) => set(f.id, t)} multiline={f.multiline} placeholder={f.example} placeholderTextColor={colors.textMuted}
-            autoCapitalize="none" autoCorrect={false} accessibilityLabel={f.label} testID={`analysis-field-${f.id}`}
+            autoCapitalize="none" autoCorrect={false} onKeyPress={runKey} accessibilityLabel={f.label} testID={`analysis-field-${f.id}`}
             style={[styles.input, f.multiline && styles.multiline, { color: colors.text, borderColor: colors.border }]} />
         </View>
       ))}
       <Button title="Run" onPress={() => run()} testID="analysis-run" />
       <Button title="Fill in the example" variant="outline" onPress={() => { setValues(exampleValues(method)); setOut(null); setError(''); }} testID="analysis-example" />
+      {Object.values(values).some(Boolean) && <Button title="Clear" variant="ghost" onPress={clear} testID="analysis-clear" />}
       {!!error && <Text style={[styles.note, { color: colors.error }]} testID="analysis-error">{error}</Text>}
-      {out && <><Results out={out} /><ExplainResults title={method.title} results={() => markdown(method.title, out, 40)} /><Button title="Save the report" variant="outline" onPress={save} testID="analysis-save" /></>}
+      {out && <><Results out={out} /><CopyButton text={markdown(method.title, out)} label="Copy the result" testID="analysis-copy" /><ExplainResults title={method.title} results={() => markdown(method.title, out, 40)} /><Button title="Save the report" variant="outline" onPress={save} testID="analysis-save" /></>}
     </View>
   );
 };
@@ -88,13 +103,23 @@ export const AnalysisToolsScreen: React.FC<{ route?: { params?: { method?: strin
   // Opened from a tool (the science calculator, say), it starts on that method.
   const asked = route?.params?.method;
   const [method, setMethod] = useState<Method | null>(() => (asked ? methodById(asked) ?? null : null));
+  const [find, setFind] = useState('');
+  const recent = useKept((s) => s.recents['analysis-methods']);
+  const wanted = find.trim().toLowerCase();
+  const groups = [
+    ...(wanted || !recent?.length ? [] : [{ group: 'Used recently', methods: recent.map(methodById).filter((m): m is Method => !!m) }]),
+    ...METHOD_GROUPS.map((group) => ({ group: group as string, methods: METHODS.filter((m) => m.group === group && (!wanted || `${m.title} ${m.summary}`.toLowerCase().includes(wanted))) })),
+  ].filter((g) => g.methods.length > 0);
   const list = (
     <View style={[styles.stack, wide.isWide && styles.side]}>
-      {METHOD_GROUPS.map((group) => (
+      <TextInput value={find} onChangeText={setFind} placeholder="Find a method" placeholderTextColor={colors.textMuted} autoCapitalize="none" accessibilityLabel="Find a method" testID="analysis-search"
+        style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+      {!!wanted && !groups.length && <Text style={[styles.note, { color: colors.textSecondary }]}>No method matches that.</Text>}
+      {groups.map(({ group, methods }) => (
         <View key={group} style={[styles.box, { borderColor: colors.border }]}>
           <Text style={[styles.note, { color: colors.textSecondary }]}>{group}</Text>
-          {METHODS.filter((m) => m.group === group).map((m) => (
-            <TouchableOpacity key={m.id} onPress={() => setMethod(m)} style={[styles.item, { borderColor: colors.border }]} testID={`analysis-method-${m.id}`}
+          {methods.map((m) => (
+            <TouchableOpacity key={m.id} onPress={() => setMethod(m)} style={[styles.item, { borderColor: colors.border }]} testID={group === 'Used recently' ? `analysis-recent-${m.id}` : `analysis-method-${m.id}`}
               accessibilityRole="button" accessibilityState={{ selected: method?.id === m.id }}>
               <Text style={[styles.title, { color: method?.id === m.id ? colors.primary : colors.text }]}>{m.title}</Text>
               {!wide.isWide && <Text style={[styles.note, { color: colors.textSecondary }]}>{m.summary}</Text>}
