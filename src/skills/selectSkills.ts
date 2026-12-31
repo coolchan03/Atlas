@@ -8,6 +8,7 @@ import type { Skill } from './skillsStore';
 import { skillSteps } from './skillSteps';
 import { analyzeSkillCapability, blockedSkillNote, shortCapabilityLabel } from './skillCapabilities';
 import { skillActivationCheck } from './skillGate';
+import { skillGapNote } from './skillGaps';
 
 /** True only for a skill the person switched on and the gate allows in this session. */
 const activeSkill = (skill: Skill): boolean => skill.enabled && skillActivationCheck(skill).allowed;
@@ -141,8 +142,9 @@ export function skillInstructions(skill: Skill, message: string, contextTokens: 
     : capability.instructionOnly
       ? '[CAPABILITY: instructions only - plain text, no scripts or extra tools needed.]\n'
       : `[CAPABILITY: instructions plus app tools (${capability.tools.join(', ') || capability.programs.join(', ')}). Use them only as the skill directs.]\n`;
-  const header = `SKILL "${skill.name}" (instructions the user enabled; follow them for this request):\n${capNote}`;
-  const bodyRoom = Math.max(120, (files.length ? Math.round(room * 0.65) : room) - capNote.length);
+  const gaps = skillGapNote(skill);
+  const header = `SKILL "${skill.name}" (instructions the user enabled; follow them for this request):\n${capNote}${gaps}`;
+  const bodyRoom = Math.max(120, (files.length ? Math.round(room * 0.65) : room) - capNote.length - gaps.length);
   const pages = skillPages(skill).length;
   const body = skill.body.length > bodyRoom ? truncatedBody(skill.body, bodyRoom, pages) : skill.body;
   const refs = files.length ? relevantReferences(message, files, Math.max(0, room - header.length - body.length)) : [];
