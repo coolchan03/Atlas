@@ -26,7 +26,7 @@ export interface Output {
 
 export type Values = Record<string, string>;
 
-export type MethodGroup = 'Decisions' | 'Operations' | 'Statistics' | 'Econometrics';
+export type MethodGroup = 'Decisions' | 'Operations' | 'Statistics' | 'Econometrics' | 'Science' | 'Maths';
 
 export interface Method {
   id: string;

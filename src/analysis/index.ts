@@ -8,6 +8,7 @@ import { linearProgram } from './linear';
 import { criticalPath, eoq, queuing } from './operations';
 import { simulation } from './simulation';
 import { abTest, chiSquare } from './statisticsMethods';
+import { NUMBER_METHODS, SCIENCE_METHODS } from './science';
 import type { Method, MethodGroup, Output, Table, Values } from './types';
 
 export type { Method, Output, Values } from './types';
@@ -17,8 +18,9 @@ export const METHODS: readonly Method[] = [
   criticalPath, linearProgram, eoq, queuing, simulation,
   abTest, timeSeries, clustering, classification, chiSquare,
   regression, diffInDiff, twoStage,
+  ...NUMBER_METHODS, ...SCIENCE_METHODS,
 ];
-export const METHOD_GROUPS: readonly MethodGroup[] = ['Decisions', 'Operations', 'Statistics', 'Econometrics'];
+export const METHOD_GROUPS: readonly MethodGroup[] = ['Science', 'Maths', 'Decisions', 'Operations', 'Statistics', 'Econometrics'];
 
 export const methodById = (id: string): Method | undefined => METHODS.find((m) => m.id === id);
 export const exampleValues = (method: Method): Values => Object.fromEntries(method.fields.map((f) => [f.id, f.example]));

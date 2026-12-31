@@ -16,12 +16,12 @@ import { Fold } from '../components/Fold';
 import { KIND_FILTERS, filterCatalog, groupByCategory, isUnusual, isUsable, pickByIds, type LibraryItem, type LibraryFilter } from './catalog';
 import { ToolRow } from './ToolRow';
 import { WidgetsShelf } from './WidgetsShelf';
-import { openLibraryItem, useToolsLibrary } from './useToolsLibrary';
+import { TOOL_SCREENS, chatWithTool, openLibraryItem, useToolsLibrary } from './useToolsLibrary';
 import { useHiddenTools } from './hiddenTools';
 
 const KIND_NOTES: Partial<Record<LibraryFilter, string>> = {
   'mini-app': 'Mini apps and utilities you open and use yourself. Tap one to open it.',
-  background: 'Tools the model can use in a chat, such as web search or a calculator. Tap one to start a chat with that tool added for this chat only.',
+  background: 'Tools the model can use in a chat, such as web search or a calculator. Tap one to use it on its own screen, or to start a chat with it when it has no screen.',
   skill: 'Skills change how the model thinks and writes. They add no new abilities. Tap one to manage skills.',
   agent: 'Someone to talk to, each with its own tools. Tap one to open the agent directory.',
 };
@@ -46,7 +46,8 @@ export const ToolsLibraryScreen: React.FC<{ phoneTab?: boolean }> = ({ phoneTab 
       <View style={styles.cell}>
         <ToolRow item={item} favorite={favorites.includes(item.id)} hidden={isHidden}
           onOpen={() => openLibraryItem(item)} onFavorite={() => useWidgetInstances.getState().toggleFavorite(item.id)}
-          onHide={() => (isHidden ? showTool(item.id) : hideTool(item.id))} />
+          onHide={() => (isHidden ? showTool(item.id) : hideTool(item.id))}
+          onChat={item.kind === 'background' && TOOL_SCREENS[item.id.replace(/^tool:/, '')] ? () => chatWithTool(item) : undefined} />
       </View>
     </View>
   );

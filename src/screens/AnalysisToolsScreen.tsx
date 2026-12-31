@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
@@ -12,7 +12,8 @@ import { Button } from '../components/Button';
 import { saveMarkdown } from '../study/exportFiles';
 import { ChartCard } from '../components/ChartCard';
 import { ExplainResults } from '../components/ExplainResults';
-import { METHODS, METHOD_GROUPS, exampleValues, markdown, runMethod, type Method, type Output, type Values } from '../analysis';
+import { PeriodicTable } from '../components/PeriodicTable';
+import { METHODS, METHOD_GROUPS, exampleValues, markdown, methodById, runMethod, type Method, type Output, type Values } from '../analysis';
 
 const Results: React.FC<{ out: Output }> = ({ out }) => {
   const { colors } = useTheme();
@@ -51,16 +52,18 @@ const MethodForm: React.FC<{ method: Method }> = ({ method }) => {
   const [out, setOut] = useState<Output | null>(null);
   const [error, setError] = useState('');
   const set = (id: string, value: string) => { setValues((v) => ({ ...v, [id]: value })); setOut(null); };
-  const run = () => {
-    try { setOut(runMethod(method.id, values)); setError(''); }
+  const run = (with_: Values = values) => {
+    try { setOut(runMethod(method.id, with_)); setError(''); }
     catch (e) { setOut(null); setError(e instanceof Error ? e.message : 'This could not be worked out.'); }
   };
+  const pick = (symbol: string) => { const next = { element: symbol }; setValues(next); run(next); };
   const save = () => { saveMarkdown(`${method.id}-analysis.md`, markdown(method.title, out!)).catch(() => setError('Could not save the report.')); };
 
   return (
     <View style={styles.stack}>
       <Text style={[styles.headline, { color: colors.text }]}>{method.title}</Text>
       <Text style={[styles.note, { color: colors.textSecondary }]}>{method.summary}</Text>
+      {method.id === 'element' && <PeriodicTable picked={values.element} onPick={(e) => pick(e.symbol)} />}
       {method.fields.map((f) => (
         <View key={f.id} style={styles.field}>
           <Text style={[styles.title, { color: colors.text }]}>{f.label}{f.optional ? ' (optional)' : ''}</Text>
@@ -70,7 +73,7 @@ const MethodForm: React.FC<{ method: Method }> = ({ method }) => {
             style={[styles.input, f.multiline && styles.multiline, { color: colors.text, borderColor: colors.border }]} />
         </View>
       ))}
-      <Button title="Run" onPress={run} testID="analysis-run" />
+      <Button title="Run" onPress={() => run()} testID="analysis-run" />
       <Button title="Fill in the example" variant="outline" onPress={() => { setValues(exampleValues(method)); setOut(null); setError(''); }} testID="analysis-example" />
       {!!error && <Text style={[styles.note, { color: colors.error }]} testID="analysis-error">{error}</Text>}
       {out && <><Results out={out} /><ExplainResults title={method.title} results={() => markdown(method.title, out, 40)} /><Button title="Save the report" variant="outline" onPress={save} testID="analysis-save" /></>}
@@ -82,7 +85,9 @@ export const AnalysisToolsScreen: React.FC = () => {
   const { colors } = useTheme();
   const navigation = useNavigation<{ navigate: (route: string) => void }>();
   const wide = useWideLayout(1200);
-  const [method, setMethod] = useState<Method | null>(null);
+  // Opened from a tool (the science calculator, say), it starts on that method.
+  const asked = (useRoute?.()?.params as { method?: string } | undefined)?.method;
+  const [method, setMethod] = useState<Method | null>(() => (asked ? methodById(asked) ?? null : null));
   const list = (
     <View style={[styles.stack, wide.isWide && styles.side]}>
       {METHOD_GROUPS.map((group) => (

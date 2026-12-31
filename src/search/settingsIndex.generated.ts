@@ -268,7 +268,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Most members working at the same time (1 to 6)", route: "TeamDetail" },
   { label: "Name", route: "TeamDetail" },
   { label: "Project (saves the transcript here)", route: "TeamDetail" },
-  { label: "Round limit (1 to 10)", route: "TeamDetail" },
+  { label: "Rounds (1 to 10)", route: "TeamDetail" },
   { label: "3. Choose what it does", route: "Telegram" },
   { label: "Always on in the background", route: "Telegram" },
   { label: "Answer messages sent from Telegram", route: "Telegram" },
