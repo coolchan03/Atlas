@@ -136,6 +136,11 @@
   - In a browser, closing the tab during a reply or download asks first.
   - Search headings say how many results there are.
 
+  ## Security
+
+  - Every high-severity warning in the libraries of the Android, Windows and web versions is cleared.
+  - The Windows app moves to Electron 45.
+
   ## Differences between versions
 
   - The web version has no agent mode, and its photo editor has no AI repaint. Settings, Device Information lists what each version cannot do.

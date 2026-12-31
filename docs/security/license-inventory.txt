@@ -1,7 +1,7 @@
-License inventory (2026-12-30T20:06:00.209Z)
+License inventory (2026-12-31T00:20:18.593Z)
 
-Dependencies: 1195 packages tracked in package-lock.json.
-Top licenses: MIT (995), ISC (75), Apache-2.0 (46), BSD-3-Clause (31), BSD-2-Clause (28), (MIT OR CC0-1.0) (3), 0BSD (3), BlueOak-1.0.0 (3).
+Dependencies: 1181 packages tracked in package-lock.json.
+Top licenses: MIT (988), ISC (74), Apache-2.0 (46), BSD-3-Clause (31), BSD-2-Clause (22), (MIT OR CC0-1.0) (3), 0BSD (3), BlueOak-1.0.0 (3).
 Missing license fields: 1 (exit@0.1.2).
 Copyleft licenses flagged for review: 1.
   - eslint-plugin-sonarjs@1.0.4: LGPL-3.0-only (node_modules/eslint-plugin-sonarjs)

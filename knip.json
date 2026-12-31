@@ -6,7 +6,6 @@
   "ignoreDependencies": [
     "metro",
     "react-compiler-runtime",
-    "eslint-plugin-react-compiler",
     "eslint-plugin-react-native",
     "eslint-plugin-react",
     "eslint-plugin-react-hooks",
