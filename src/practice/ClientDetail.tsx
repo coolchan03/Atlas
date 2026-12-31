@@ -22,6 +22,7 @@ import { invoiceAge } from './clientWork';
 import { useBusinessDrafts } from './draftStore';
 import { roleChat } from './TeamTab';
 import { BUSINESS_ROLES } from './roles';
+import { DayChips } from '../components/DayChips';
 
 const BILLING: Array<{ id: Billing; label: string }> = [{ id: 'hourly', label: 'Hourly' }, { id: 'monthly', label: 'Monthly' }, { id: 'fixed', label: 'Fixed fee' }];
 
@@ -60,6 +61,7 @@ const Deadlines: React.FC<{ client: Client; put: (c: Client) => void; styles: St
       ))}
       <TextInput value={label} onChangeText={setLabel} placeholder="What is due, such as Q4 estimated payment" style={styles.input} accessibilityLabel="Deadline" testID="client-deadline-label" />
       <TextInput value={due} onChangeText={setDue} placeholder="Due date, YYYY-MM-DD" style={styles.input} accessibilityLabel="Due date" testID="client-deadline-date" />
+      <DayChips onPick={setDue} testID="client-deadline-day" />
       <Chips items={REPEATS} on={(id) => repeat === id} pick={(id) => setRepeat(id as Repeat | 'once')} prefix="client-repeat" styles={styles} />
       <Button title="Add deadline" variant="outline" onPress={add} disabled={!label.trim() || !due.trim()} testID="client-deadline-add" />
       {error ? <Text style={styles.error}>{error}</Text> : null}
