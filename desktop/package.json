@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "cross-env": "^10.1.0",
-    "electron": "^39.0.0",
+    "electron": "^45.8.3",
     "electron-builder": "^26.0.0",
     "fflate": "^0.8.3"
   },
@@ -119,5 +119,8 @@
         ]
       }
     ]
+  },
+  "overrides": {
+    "tar": "^8.2.3"
   }
 }
