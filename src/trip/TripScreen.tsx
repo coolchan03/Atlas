@@ -16,6 +16,7 @@ import { translateText } from '../translator/translateService';
 import { useTranslator } from '../translator/store';
 import { speakInAndWait, stop as stopSpeech } from '../atlasVoice/tts';
 import { BASIC_PHRASES, useTrips, type Trip } from './store';
+import { confirmRemove } from '../utils/confirmRemove';
 
 const LANGUAGES: SelectOption[] = TRANSLATOR_LANGUAGES.map((l) => ({ id: l.code, label: l.name, hint: l.native }));
 const MONEY: SelectOption[] = CURRENCIES.map((c) => ({ id: c.code, label: `${c.code}  ${c.name}` }));
@@ -114,7 +115,7 @@ export const TripScreen: React.FC = () => {
                 style={[styles.input, styles.grow, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
               <Button title="Add" variant="outline" onPress={() => { store.addPack(trip.id, item); setItem(''); }} disabled={!item.trim()} testID="trip-pack-add" />
             </View>
-            <Button title="Delete this trip" variant="outline" onPress={() => store.remove(trip.id)} testID="trip-delete" />
+            <Button title="Delete this trip" variant="outline" onPress={() => confirmRemove('this trip', () => store.remove(trip.id), 'Its plan and phrases are deleted too.')} testID="trip-delete" />
           </>
         )}
       </ScrollView>

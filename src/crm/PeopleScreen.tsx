@@ -16,6 +16,7 @@ import { safeFileName, saveText } from '../study/exportFiles';
 import { tableToCsv } from '../utils/tableFormat';
 import { PersonEditor } from './PersonEditor';
 import { localDay } from '../utils/localDay';
+import { confirmRemove } from '../utils/confirmRemove';
 
 const day = (ms?: number): string => (ms ? localDay(ms) : 'never');
 
@@ -85,7 +86,7 @@ export const PeopleScreen: React.FC = () => {
               <TextInput value={note[c.id] ?? ''} onChangeText={(t) => setNote({ ...note, [c.id]: t })} placeholder="What was said" style={styles.input} accessibilityLabel={`Note for ${c.name}`} testID={`person-note-${c.name}`} />
               <View style={styles.row}>
                 <Button title="Log contact" onPress={() => { log(c.id, note[c.id] ?? ''); setNote({ ...note, [c.id]: '' }); }} testID={`person-log-${c.name}`} />
-                <TouchableOpacity onPress={() => remove(c.id)} accessibilityRole="button" accessibilityLabel={`Remove ${c.name}`} testID={`person-remove-${c.name}`}>
+                <TouchableOpacity onPress={() => confirmRemove(c.name, () => remove(c.id), 'Their notes and next step are deleted too.')} accessibilityRole="button" accessibilityLabel={`Remove ${c.name}`} testID={`person-remove-${c.name}`}>
                   <Text style={styles.meta}>Remove</Text>
                 </TouchableOpacity>
               </View>

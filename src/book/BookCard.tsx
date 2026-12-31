@@ -16,6 +16,7 @@ import { exportBookFile, type BookFileFormat } from './bookFormatExport';
 import { reviewExistingBook } from './existingBookReview';
 import { ImportedBookSection } from './ImportedBookSection';
 import type { Manuscript } from './manuscript';
+import { confirmRemove } from '../utils/confirmRemove';
 
 const textList = (value: unknown): string[] => (Array.isArray(value) ? value.map((v) => String(v ?? '')) : typeof value === 'string' ? [value] : []);
 
@@ -144,7 +145,7 @@ export function BookCard() {
               {r.status === 'running'
                 ? <Button title="Pause" variant="outline" size="small" onPress={() => pauseBook(r.id)} testID={`book-pause-${r.id}`} />
                 : r.status !== 'done' && <Button title={r.status === 'ready' ? 'Start writing' : 'Carry on'} size="small" onPress={() => { void runBook(r.id); }} testID={`book-run-now-${r.id}`} />}
-              <Button title="Remove" variant="outline" size="small" disabled={r.status === 'running'} onPress={() => useBookRuns.getState().remove(r.id)} testID={`book-remove-${r.id}`} />
+              <Button title="Remove" variant="outline" size="small" disabled={r.status === 'running'} onPress={() => confirmRemove('this book run', () => useBookRuns.getState().remove(r.id))} testID={`book-remove-${r.id}`} />
             </View>
             <View style={styles.row} testID={`book-formats-${r.id}`}>
               <Button title={action === `${r.id}:pdf` ? 'Making PDF' : 'PDF'} variant="outline" size="small" disabled={busy || !runReady}
