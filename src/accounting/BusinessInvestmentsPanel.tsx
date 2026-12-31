@@ -11,6 +11,7 @@ import type { LedgerBook } from './book';
 import type { JournalInput } from './bookJournalPlan';
 import { BusinessSaleLedger, NO_LEDGER_CHOICE, type LedgerChoice } from './BusinessSaleLedger';
 import { saleJournal } from './bookInvestmentSale';
+import { localDay } from '../utils/localDay';
 
 /**
  * Investment lots, sales and valuation. Atlas records the lots and realized gain; the sale's cash side is posted to the ledger
@@ -19,7 +20,7 @@ import { saleJournal } from './bookInvestmentSale';
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const SECURITY = /^[A-Za-z0-9:_-]{1,64}$/;
 const newLotId = (security: string) => `${security}-${Date.now().toString(36)}`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 
 interface Props { companyId: string; book: LedgerBook; data: BusinessData; disabled: boolean; onQueue: (input: JournalInput) => Promise<boolean> }
 export function BusinessInvestmentsPanel({ companyId, book, data, disabled, onQueue }: Props) {

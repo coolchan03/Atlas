@@ -7,13 +7,11 @@ import { accountPath, type LedgerBook } from './book';
 import { decimalJournalAmount, journalAccounts, type JournalInput } from './bookJournalPlan';
 import { add, display, rational, zero, isZero } from './rational';
 import {recurringDates,recurringInputs,type Recurrence} from './bookRecurrence';
+import { localDay } from '../utils/localDay';
 
 type Row = { key: number; accountId: string; amount: string; memo: string };
 const empty = (key: number): Row => ({ key, accountId: '', amount: '', memo: '' });
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const today = () => localDay();
 function totals(rows: Row[]) {
   try {
     const total = rows.reduce((n, row) => add(n, rational(decimalJournalAmount(row.amount))), zero());

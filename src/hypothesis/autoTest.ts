@@ -6,6 +6,7 @@ import { withScreenAwake } from '../atlasTools/runtimePower';
 import { correlation } from './math';
 import { useHypothesisStore } from './store';
 import { DEFAULT_PLACE, fetchColumn, joinColumns, searchPublicData, type DataColumn, type DataHit } from './webData';
+import { localDay } from '../utils/localDay';
 
 export interface QuestionPlan { searches: string[]; place: string }
 export interface AutoTestResult { summary: string; runId?: string }
@@ -58,7 +59,7 @@ const NO_SHARED_DATES = 'These data sets share no dates, so they cannot be teste
 
 function joinedImport(columns: DataColumn[], place: string) {
   const joined = joinColumns(columns);
-  const source = { source: `Our World in Data, ${place}: ${columns.map((c) => c.title).join('; ')}`, asOf: new Date().toISOString().slice(0, 10), revision: '' };
+  const source = { source: `Our World in Data, ${place}: ${columns.map((c) => c.title).join('; ')}`, asOf: localDay(), revision: '' };
   return { rows: joined.rows, input: { text: joined.csv, source } };
 }
 

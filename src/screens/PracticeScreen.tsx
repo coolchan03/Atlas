@@ -27,8 +27,9 @@ import { AfterExam, ExamHistory } from './ExamHistoryParts';
 import { examRecord, historyFor, trendLine } from '../study/examHistory';
 import { StudyCardsBar } from '../study/StudyCardsBar';
 import { ConnectButton } from '../connect/ConnectButton';
+import { localDay } from '../utils/localDay';
 
-const todayKey = () => new Date().toISOString().slice(0, 10);
+const todayKey = () => localDay();
 
 export const PracticeScreen: React.FC = () => {
   const navigation = useNavigation<any>();

@@ -9,6 +9,7 @@ import { buildPlan, behind, daysToGo, todaysTarget, type PlanDay } from '../stud
 import { parseExamLines, usePlanStore } from '../study/planStore';
 import { TYPOGRAPHY } from '../constants';
 import { ConnectButton } from '../connect/ConnectButton';
+import { localDay } from '../utils/localDay';
 
 const st = StyleSheet.create({
   flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { ...TYPOGRAPHY.h2, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },
@@ -23,7 +24,7 @@ export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
   const [text, setText] = useState(exams.map(toLine).join('\n'));
   const [msg, setMsg] = useState('');
   const [form, setForm] = useState({ name: '', date: '', topics: '' });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const plan = useMemo<PlanDay[]>(() => {
     try { return buildPlan(exams.map((e) => ({ ...e, done })), today); } catch { return []; }
   }, [exams, done, today]);

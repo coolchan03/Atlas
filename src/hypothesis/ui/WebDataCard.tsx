@@ -8,6 +8,7 @@ import { runAutoTest, loadColumns } from '../autoTest';
 import { DEFAULT_PLACE, fetchColumn, fetchCsvFromAddress, searchPublicData, type DataColumn, type DataHit } from '../webData';
 import { ActionButton, LabeledInput, Notice } from './controls';
 import { createHypothesisStyles } from './theme';
+import { localDay } from '../../utils/localDay';
 
 /** One task at a time, with what it is doing and how it ended. */
 function useTask() {
@@ -54,7 +55,7 @@ export const WebDataCard: React.FC<{ onTested: () => void }> = ({ onTested }) =>
     return `Loaded ${loaded.rows} rows. The last column added is the one a test predicts.`;
   });
   const openAddress = () => task.run('Downloading', async () => {
-    const result = importDataset({ text: await fetchCsvFromAddress(address), source: { source: address.trim(), asOf: new Date().toISOString().slice(0, 10) } });
+    const result = importDataset({ text: await fetchCsvFromAddress(address), source: { source: address.trim(), asOf: localDay() } });
     if (!result.ok) throw new Error(result.error);
     return 'Loaded the file from that address.';
   });

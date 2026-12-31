@@ -28,6 +28,7 @@ import { runSavedSearch } from './assistant/search';
 import { applyDealBreakers, candidatesFromSearchRun, openingToJobRecord, rankOpenings, verifyLeads } from './assistant/leads';
 import type { Job } from './jobs';
 import { openExternalUrl } from '../services/externalLink';
+import { localDay } from '../utils/localDay';
 
 /** Fields that currently hold a value in a saved search. */
 export function presentFilterFields(filters: SavedSearchFilters): FilterField[] {
@@ -102,7 +103,7 @@ const OpeningCard: React.FC<OpeningCardProps> = ({ opening, saved, onSave, onOpe
   const styles = useThemedStyles(createAssistantStyles);
   const link = opening.applicationUrl ?? opening.sources[0]?.url;
   const reasons = reasonSummary(opening);
-  const checked = opening.dateChecked ? new Date(opening.dateChecked).toISOString().slice(0, 10) : 'not checked';
+  const checked = opening.dateChecked ? localDay(new Date(opening.dateChecked)) : 'not checked';
   const hard = failed?.length ? failed.join(' ') : '';
   return (
     <View style={styles.divider} testID={`job-lead-${opening.id}`}>

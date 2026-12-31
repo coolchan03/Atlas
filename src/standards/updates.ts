@@ -11,6 +11,7 @@
 import { hostOf, isOfficialUrl } from './authority';
 import { classifyIn, supersededIn, type SourceProfile } from './profiles';
 import { classifyTaxSource, supersededEditions, type TaxKind } from './taxSources';
+import { localDay } from '../utils/localDay';
 
 interface Page { title: string; url: string; snippet?: string }
 export type Search = (query: string) => Promise<Array<{ title: string; url?: string; snippet?: string }>>;
@@ -111,7 +112,7 @@ export async function addSource(url: string, deps: AddDeps): Promise<string> {
   const text = await deps.fetchPage(url);
   if (text.trim().length < 200) return 'Not added: the page had almost no readable text (it may need a browser to open). Tell the user to download it and add it with Add document.';
   const name = savedName(text, url);
-  await deps.save(name, `Source: ${url}\nFetched: ${(deps.now ?? new Date()).toISOString().slice(0, 10)}\n\n${text}`);
+  await deps.save(name, `Source: ${url}\nFetched: ${localDay(deps.now ?? new Date())}\n\n${text}`);
   const stale = [...res.retired([...deps.held, name])].filter((n) => deps.held.includes(n));
   return `Added "${name}" to the project.${stale.length ? ' It is a newer edition, so these are no longer used in answers: '.concat(String(stale.join('; ')), '.') : ''} If the type shown under it is wrong, the user can tap it to change it. The page may be cut off if it was long.`;
 }

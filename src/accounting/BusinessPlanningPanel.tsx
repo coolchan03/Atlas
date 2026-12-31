@@ -8,6 +8,7 @@ import { budgetVersusActual, validateBudget, type Budget, type BudgetLine } from
 import type { BusinessData } from './businessData';
 import { updateBusinessData } from './businessStore';
 import { validateTaxTable, type TaxTable } from './bookTax';
+import { localDay } from '../utils/localDay';
 
 /** Tax tables and budgets. Each change is validated as a whole record before it is stored. */
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -32,7 +33,7 @@ function TaxTables({ companyId, book, data, disabled }: Props) {
   const [taxAccountId, setTaxAccountId] = useState('');
   const [percent, setPercent] = useState('');
   const [mode, setMode] = useState<'exclusive' | 'inclusive'>('exclusive');
-  const [effectiveFrom, setEffectiveFrom] = useState(() => new Date().toISOString().slice(0, 10));
+  const [effectiveFrom, setEffectiveFrom] = useState(() => localDay());
   const style = [styles.input, { color: colors.text, borderColor: colors.border }];
   const taxAccounts = book.accounts.filter(a => a.type === 'LIABILITY' || a.type === 'ASSET');
   const byId = new Map(book.accounts.map(a => [a.id, a]));

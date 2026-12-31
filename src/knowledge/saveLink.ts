@@ -3,6 +3,7 @@
  * read as text once (nothing on it is pressed), saved with its address and the day it was read, and kept up to MAX_LINK_CHARS long.
  */
 import type { ToolDefinition } from '../services/tools/types';
+import { localDay } from '../utils/localDay';
 
 export const MAX_LINK_CHARS = 120_000;
 
@@ -15,7 +16,7 @@ export function linkDocName(url: string, text: string): string {
 
 /** The document text: where it came from and when, then the page. Pure. */
 export function linkDocText(url: string, text: string, now = new Date()): string {
-  return `Source: ${url}\nRead on: ${now.toISOString().slice(0, 10)}\n\n${text.trim()}`;
+  return `Source: ${url}\nRead on: ${localDay(now)}\n\n${text.trim()}`;
 }
 
 interface SaveDeps {

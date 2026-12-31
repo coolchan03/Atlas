@@ -7,6 +7,7 @@ import { accountPath, type BookAccount, type LedgerBook } from './book';
 import type { JournalInput } from './bookJournalPlan';
 import { agingReport, documentJournal, outstandingByRef, paymentJournal, type AgingRow, type DocumentLine, type Side } from './bookReceivables';
 import { taxedLine, type TaxTable } from './bookTax';
+import { localDay } from '../utils/localDay';
 
 /** Customer invoices and credit notes (receivable) or vendor bills and credit notes (payable), payments, and aging. */
 const CONTROL_TYPE: Record<Side, string> = { receivable: 'RECEIVABLE', payable: 'PAYABLE' };
@@ -15,7 +16,7 @@ const TERMS_DAYS = 30;
 
 interface LineDraft { key: number; description: string; accountId: string; amount: string; taxTableId: string }
 const blankLine = (key: number): LineDraft => ({ key, description: '', accountId: '', amount: '', taxTableId: '' });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 const currencyName = (commodity: string) => commodity.replace('CURRENCY:', '');
 
 function documentLines(lines: LineDraft[], taxTables: TaxTable[], date: string): DocumentLine[] {

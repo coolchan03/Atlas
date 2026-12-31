@@ -10,8 +10,9 @@ import { useJobAssistant } from './assistant/assistantStore';
 import { createAssistantStyles } from './assistantUi';
 import { summarizePipeline } from './assistant/pipelineProjection';
 import { PIPELINE_STATES } from './assistant/pipeline';
+import { localDay } from '../utils/localDay';
 
-const dateOf = (at: number): string => new Date(at).toISOString().slice(0, 10);
+const dateOf = (at: number): string => localDay(at);
 const countLines = (counts: Record<string, number>): string =>
   Object.entries(counts).map(([key, value]) => `${key}: ${value}`).join(' · ') || 'none';
 

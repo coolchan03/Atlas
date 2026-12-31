@@ -7,12 +7,9 @@ import {accountPath,type LedgerBook} from './book';
 import {display,rational} from './rational';
 import {evaluateReconciliation,MAX_RECONCILE_SPLITS,reconciliationAccounts,reconciliationRows,statementAmount,type StatementReconciliation} from './bookReconciliation';
 import { ErrorState } from '../components/ErrorState';
+import { localDay } from '../utils/localDay';
 
 const PAGE=40;
-function localDate():string {
-  const d=new Date();
-  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-}
 function rowsFor(book:LedgerBook,accountId:string,date:string){
   if(!accountId)return {data:null,error:''};
   try{return {data:reconciliationRows(book,accountId,date),error:''};}
@@ -31,7 +28,7 @@ export function ReconciliationPanel({book,disabled,otherChanges,onSave}:Props){
   const {colors}=useTheme();
   const [open,setOpen]=useState(false);
   const [accountId,setAccountId]=useState('');
-  const [date,setDate]=useState(localDate);
+  const [date,setDate]=useState(() => localDay());
   const [opening,setOpening]=useState('');
   const [ending,setEnding]=useState('');
   const [selected,setSelected]=useState<string[]>([]);

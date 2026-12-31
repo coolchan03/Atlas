@@ -18,6 +18,7 @@ import {
   previewPackage, snapshotFor, startStudy, transferHistory, useKnowledgeStatus,
 } from './controller';
 import { ConnectButton } from '../connect/ConnectButton';
+import { localDay } from '../utils/localDay';
 const uiStyles = StyleSheet.create({
   fill: { flex: 1 },
   rowCenter: { flexDirection: 'row', alignItems: 'center' },
@@ -84,7 +85,7 @@ export const KnowledgeScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     try {
       const { text, cycles } = await allReportsMarkdown();
       if (!cycles) { setNotice('No learning cycles yet, so there are no reports to save.'); return; }
-      const saved = await saveMarkdown(`atlas-learning-reports-${new Date().toISOString().slice(0, 10)}.md`, text);
+      const saved = await saveMarkdown(`atlas-learning-reports-${localDay()}.md`, text);
       setNotice(saved ? `Saved ${cycles} report${cycles === 1 ? '' : 's'} to ${saved}.` : 'You closed the save dialog, so nothing was saved.');
     } catch (e: any) { setNotice(String(e?.message || e)); }
   };

@@ -8,12 +8,13 @@ import { cashBasisIncome, type CashBasisRow } from './bookCashBasis';
 import { convertTotals, totalsByCurrency } from './bookCurrency';
 import type { BusinessData } from './businessData';
 import { updateBusinessData } from './businessStore';
+import { localDay } from '../utils/localDay';
 
 /** Accrual and cash-basis income side by side, and totals per currency converted with recorded rates only. */
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY = /^CURRENCY:[A-Z]{3}$/;
-const today = () => new Date().toISOString().slice(0, 10);
-const yearStart = () => `${new Date().getUTCFullYear()}-01-01`;
+const today = () => localDay();
+const yearStart = () => `${new Date().getFullYear()}-01-01`;
 
 interface Props { companyId: string; book: LedgerBook; data: BusinessData; disabled: boolean }
 export function BusinessReportsPanel({ companyId, book, data, disabled }: Props) {

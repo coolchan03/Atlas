@@ -10,6 +10,7 @@ import { speakAndWait, stop } from '../../atlasVoice/tts';
 import { Banner, BAD, Card, Choice, Finished, GameButton, GOOD, ScoreLine, SourceLinks, Title, useGameColors, useRecord, type GameProps } from './kit';
 import { HUE, ON_COLOR } from '../../design/hues';
 import { FONT_SIZE, SPACING } from '../../constants';
+import { localDay } from '../../utils/localDay';
 
 const COLOR_FFF = ON_COLOR;
 const FONTWEIGHT_800 = '400';
@@ -394,7 +395,7 @@ export function DailyGame({ result, projectId, onOpenSource }: GameProps) {
     const cz: ClozeItem[] = records.flatMap((r) => (r.game?.type === 'cloze' ? r.game.data.items : r.game?.type === 'exam' ? r.game.data.cloze ?? [] : []));
     return [
       ...due,
-      ...shuffle(tf, Date.parse(new Date().toISOString().slice(0, 10))).slice(0, 2).map((s) => ({ kind: 'tf' as const, prompt: s.text, answer: s.isTrue ? 'True' : `False: ${s.fix}`, isTrue: s.isTrue, src: s.src })),
+      ...shuffle(tf, Date.parse(localDay())).slice(0, 2).map((s) => ({ kind: 'tf' as const, prompt: s.text, answer: s.isTrue ? 'True' : `False: ${s.fix}`, isTrue: s.isTrue, src: s.src })),
       ...shuffle(cz, 7).slice(0, 1).map((c) => ({ kind: 'cloze' as const, prompt: c.sentence, answer: c.answer, src: c.src })),
     ].slice(0, 8);
   }, [projectId, saved]);
@@ -402,7 +403,7 @@ export function DailyGame({ result, projectId, onOpenSource }: GameProps) {
   const [shown, setShown] = useState(false);
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const streak = streakFrom(doneDays, today);
   useEffect(() => { if (tasks.length && i >= tasks.length) markDailyDone(); }, [i, tasks.length, markDailyDone]);
   if (!tasks.length) {

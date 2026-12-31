@@ -15,6 +15,7 @@ import { briefToResearchSnapshot } from './assistant/applicationProfile';
 import { currentResumeSnapshot, interviewSnapshotForJob } from './assistant/applicationSnapshots';
 import { buildInterviewPack, openInterviewPrep, refreshEmployerResearch, type InterviewPack } from './assistant/interview';
 import type { Job } from './jobs';
+import { localDay } from '../utils/localDay';
 
 const numeric = (value: string | undefined): number | undefined => {
   const parsed = Number(String(value ?? '').replace(/[^0-9.]/g, ''));
@@ -29,7 +30,7 @@ const PackView: React.FC<{ pack: InterviewPack; onRefresh: () => void }> = ({ pa
   return (
     <View style={styles.divider} testID="job-interview-pack">
       <Text style={styles.hint} testID="job-interview-uses">
-        Uses submission {pack.usesSubmission.confirmationRef} · submitted {new Date(pack.usesSubmission.submittedAt).toISOString().slice(0, 10)} · resume {pack.usesSubmission.resumeVersion} · cover letter {pack.usesSubmission.coverLetterVersion || 'none'} · {answerCount} answer version{answerCount === 1 ? '' : 's'}.
+        Uses submission {pack.usesSubmission.confirmationRef} · submitted {localDay(pack.usesSubmission.submittedAt)} · resume {pack.usesSubmission.resumeVersion} · cover letter {pack.usesSubmission.coverLetterVersion || 'none'} · {answerCount} answer version{answerCount === 1 ? '' : 's'}.
       </Text>
       {notices ? <Text style={styles.error} testID="job-interview-notices">{notices}</Text> : null}
       <Text style={styles.label}>Company briefing</Text>

@@ -6,6 +6,7 @@ import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
 import { applyProjectBundle, writeProjectBundle, type BundleManifest, type BundleResult } from './projectBundle';
 import { directoryProblems, MAX_ENTRIES } from './zipStaging';
 import { readZipDirectory } from './zipDirectory';
+import { localDay } from '../utils/localDay';
 
 const MAX_ZIP_BYTES = 2 * 1024 * 1024 * 1024;
 
@@ -18,7 +19,7 @@ export async function exportProjectZip(projectId: string): Promise<{ name: strin
     const manifest = await writeProjectBundle(projectId, scratch);
     await zip(scratch, target);
     const safe = manifest.project.name.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 40) || 'project';
-    const name = `Atlas-project-${safe}-${new Date().toISOString().slice(0, 10)}.zip`;
+    const name = `Atlas-project-${safe}-${localDay()}.zip`;
     let saved: { name?: string | null } | undefined;
     try { [saved] = await saveDocuments({ sourceUris: [`file://${target}`], mimeType: 'application/zip', fileName: name, copy: true }); }
     catch (e) { if (isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED) return null; throw e; } // backing out of the save sheet is not an error

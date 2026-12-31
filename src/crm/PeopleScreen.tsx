@@ -15,8 +15,9 @@ import { useContacts } from './contactStore';
 import { safeFileName, saveText } from '../study/exportFiles';
 import { tableToCsv } from '../utils/tableFormat';
 import { PersonEditor } from './PersonEditor';
+import { localDay } from '../utils/localDay';
 
-const day = (ms?: number): string => (ms ? new Date(ms).toISOString().slice(0, 10) : 'never');
+const day = (ms?: number): string => (ms ? localDay(ms) : 'never');
 
 const checkInAsk = (c: Contact, why: string): string =>
   `Draft a short, friendly message to ${c.name}${c.role ? ` (${c.role})` : ''}. Why now: ${why}.${c.notes.length ? ` Last note: ${c.notes[c.notes.length - 1]}.` : ''} `;
