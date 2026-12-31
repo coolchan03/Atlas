@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { DraftTextInput } from '../components/DraftTextInput';
 import { Alert, View, Text, ScrollView, Switch, TextInput, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -230,13 +231,13 @@ export const TeamDetailScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
             {c.kind === 'outline' && (
-              <TextInput testID={`check-items-${c.id}`} style={styles.input} value={c.items.join(', ')} placeholder="Outline points" placeholderTextColor={colors.textMuted} onChangeText={(t) => updateCheck(c.id, { items: splitList(t) })} />
+              <DraftTextInput testID={`check-items-${c.id}`} style={styles.input} value={c.items.join(', ')} placeholder="Outline points" placeholderTextColor={colors.textMuted} onChange={(t) => updateCheck(c.id, { items: splitList(t) })} />
             )}
             {c.kind === 'banned' && (
-              <TextInput testID={`check-items-${c.id}`} style={styles.input} value={c.words.join(', ')} placeholder="Words to flag" placeholderTextColor={colors.textMuted} onChangeText={(t) => updateCheck(c.id, { words: splitList(t) })} />
+              <DraftTextInput testID={`check-items-${c.id}`} style={styles.input} value={c.words.join(', ')} placeholder="Words to flag" placeholderTextColor={colors.textMuted} onChange={(t) => updateCheck(c.id, { words: splitList(t) })} />
             )}
             {c.kind === 'documents' && (
-              <TextInput testID={`check-items-${c.id}`} style={styles.input} value={c.required.join(', ')} placeholder="Document names" placeholderTextColor={colors.textMuted} onChangeText={(t) => updateCheck(c.id, { required: splitList(t) })} />
+              <DraftTextInput testID={`check-items-${c.id}`} style={styles.input} value={c.required.join(', ')} placeholder="Document names" placeholderTextColor={colors.textMuted} onChange={(t) => updateCheck(c.id, { required: splitList(t) })} />
             )}
             {c.kind === 'phrase' && (
               <TextInput testID={`check-items-${c.id}`} style={styles.input} value={c.phrase} placeholder="Phrase to find" placeholderTextColor={colors.textMuted} onChangeText={(phraseText) => updateCheck(c.id, { phrase: phraseText, name: `Phrase: ${phraseText}` })} />

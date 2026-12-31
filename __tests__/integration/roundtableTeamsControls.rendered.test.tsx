@@ -106,3 +106,17 @@ it('asks before making a twin team, and lets a person build their own', () => {
   rtl.act(() => { (asked.mock.calls[0][2] as any[]).find((b) => b.text === 'Remove').onPress(); });
   expect(names()).toEqual(['Legal Counsel']);
 }, 30000);
+
+it('a team check list keeps the spaces in what is typed', () => {
+  const { rtl, React } = load();
+  const { TeamDetailScreen } = require('../../src/screens/TeamDetailScreen');
+  const { useTeamStore } = require('../../src/teams/store');
+  const team = useTeamStore.getState().createFromPreset('writer-editor');
+  const check = team.checks.find((c: any) => c.kind === 'banned') ?? team.checks.find((c: any) => c.kind === 'outline' || c.kind === 'documents');
+  (globalThis as any).routeParams = { teamId: team.id };
+  const view = rtl.render(React.createElement(TeamDetailScreen));
+  rtl.fireEvent.changeText(view.getByTestId(`check-items-${check.id}`), 'red tape, ');
+  expect(view.getByTestId(`check-items-${check.id}`).props.value).toBe('red tape, ');
+  const saved = useTeamStore.getState().teams.find((t: any) => t.id === team.id).checks.find((c: any) => c.id === check.id);
+  expect(saved.words ?? saved.items ?? saved.required).toEqual(['red tape']);
+}, 30000);
