@@ -5,19 +5,29 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { buildCapabilities } from '../services/buildCapabilities';
 
-/** This version of Atlas: the CPU type it was built for, and every feature that depends on native code with whether it is in this build. */
+/** What the app was built for. Windows has no CPU types to choose between, so it says what runs the models instead. */
+const builtFor = (abi: string, abiName: string, unknown: boolean): string => {
+  if (abi === 'windows') return 'Windows desktop build. Local GGUF models run on the CPU or a supported GPU.';
+  return unknown ? 'Built for this device.' : `Built for ${abiName} (${abi}).`;
+};
+
+/**
+ * This version of Atlas: the CPU type it was built for, and every feature that depends on native code with whether it is in
+ * this build. What no build for this platform can have is listed with the other versions' features instead.
+ */
 export function BuildFeaturesCard() {
   const { colors } = useTheme();
   const caps = buildCapabilities();
-  const missing = caps.features.filter((f) => !f.available);
+  const features = caps.features.filter((f) => !f.elsewhere);
+  const missing = features.filter((f) => !f.available);
   return (
     <View style={styles.box} testID="build-features">
       <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>This version of Atlantis</Text>
       <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="build-abi">
-        {caps.unknown ? 'Built for this device.' : `Built for ${caps.abiName} (${caps.abi}).`}
+        {builtFor(caps.abi, caps.abiName, caps.unknown)}
         {missing.length ? ` ${missing.length} feature${missing.length === 1 ? ' is' : 's are'} not in this version.` : caps.unknown ? '' : ' Every feature is included.'}
       </Text>
-      {caps.features.map((f) => (
+      {features.map((f) => (
         <View key={f.id} style={styles.row} testID={`build-feature-${f.id}`}>
           <Icon name={f.available ? 'check' : 'slash'} size={16} color={f.available ? colors.success : colors.textMuted} />
           <View style={styles.text}>

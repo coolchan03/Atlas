@@ -19,6 +19,7 @@ describe.each(['windows', 'web'] as const)('the %s build', (target) => {
     require('../../src/services/buildCapabilities').resetBuildCapabilities();
     const { MissingFeatureForTab } = require('../../src/components/MissingFeatureNote');
     const { BuildFeaturesCard } = require('../../src/components/BuildFeaturesCard');
+    const { ElsewhereFeaturesCard } = require('../../src/components/ElsewhereFeaturesCard');
     const { BackendSelector } = require('../../src/components/settings/textGenAdvancedSections');
 
     const tabs = rtl.render(React.createElement(MissingFeatureForTab, { tab: 'text' }));
@@ -32,9 +33,12 @@ describe.each(['windows', 'web'] as const)('the %s build', (target) => {
     backends.unmount();
 
     const card = rtl.render(React.createElement(BuildFeaturesCard));
-    expect(card.getByText('LiteRT models: not in this version')).toBeTruthy();
-    expect(card.getAllByText('Only in the Android app.').length).toBeGreaterThan(0);
-    if (target === 'web') expect(card.getByText('Image generation: not in this version')).toBeTruthy();
+    expect(card.queryByTestId('build-feature-liteRt')).toBeNull();
     card.unmount();
+
+    const elsewhere = rtl.render(React.createElement(ElsewhereFeaturesCard));
+    expect(elsewhere.getByTestId('elsewhere-liteRt')).toHaveTextContent('LiteRT modelsAvailable on Android');
+    if (target === 'web') expect(elsewhere.getByTestId('elsewhere-imageGeneration')).toHaveTextContent('Image generationAvailable on Android and Windows');
+    elsewhere.unmount();
   });
 });

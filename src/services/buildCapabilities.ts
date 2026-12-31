@@ -12,7 +12,7 @@ export type BuildFeatureId =
   | 'localAi' | 'npu' | 'openclText' | 'imageGeneration' | 'liteRt' | 'neuralVoices' | 'whisper';
 
 export interface BuildInfo { abi: string; nativeLibs: string[] }
-export interface BuildFeature { id: BuildFeatureId; label: string; available: boolean; /** Why it is missing, and what to do (empty when available). */ missing: string; /** No version for this platform can have it: not offered here, only listed in Settings. */ elsewhere?: boolean }
+export interface BuildFeature { id: BuildFeatureId; label: string; available: boolean; /** Why it is missing, and what to do (empty when available). */ missing: string; /** No version for this platform can have it: not offered here, only listed in Settings. */ elsewhere?: boolean; /** For those, the platforms that have it. */ on?: BuildTarget[] }
 export interface BuildCapabilities { abi: string; abiName: string; /** True when the library list could not be read: nothing is marked missing, as before. */ unknown: boolean; features: BuildFeature[] }
 
 const ABI_NAMES: Record<string, string> = { 'arm64-v8a': '64-bit ARM', 'armeabi-v7a': '32-bit ARM', x86_64: '64-bit x86 (emulators)', x86: '32-bit x86 (emulators)', arm64: '64-bit ARM', wasm32: 'web browsers', windows: 'Windows desktop' };
@@ -35,7 +35,7 @@ const PLATFORM_NAMES: Record<BuildTarget, string> = { android: 'Android', window
 const onlyIn = (targets: BuildTarget[]): string => `Only in the ${targets.map((t) => PLATFORM_NAMES[t]).join(' and ')} app${targets.length > 1 ? 's' : ''}.`;
 
 function feature(r: Rule, libs: string[] | null, target: BuildTarget): BuildFeature {
-  if (r.on && !r.on.includes(target)) return { id: r.id, label: r.label, available: false, missing: onlyIn(r.on), elsewhere: true };
+  if (r.on && !r.on.includes(target)) return { id: r.id, label: r.label, available: false, missing: onlyIn(r.on), elsewhere: true, on: r.on };
   const available = libs ? r.needs(libs) : true;
   const why = target === 'windows' ? `${r.label} is not included in this Windows build.` : r.why;
   return { id: r.id, label: r.label, available, missing: available ? '' : why };
