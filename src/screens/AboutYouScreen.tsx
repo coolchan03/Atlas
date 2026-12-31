@@ -41,7 +41,7 @@ export const AboutYouScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="about-you-screen">
       <ScreenHeader title="About you" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text style={styles.note}>Every chat knows this, so you do not have to repeat it. Fill in only what you want; each box is optional.</Text>
         {ABOUT_FIELDS.map(f => (
           <View key={f.key}>

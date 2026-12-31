@@ -57,7 +57,7 @@ export const CpaPrepScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
       {!embedded && <ScreenHeader title="Professional exam prep" />}
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>Your FAR, AUD and REG textbooks, question banks and practice never mix: every exam keeps its own questions and scores, with no project needed. Each has a checklist of topics that shows whether you actually understand them, from how you answer questions, not just from ticking a box.</Text>
         {!ready && <Button title="Set up FAR, AUD and REG" onPress={() => { setupAllCpaExams(); }} testID="cpa-setup" />}
         {CPA_EXAMS.map((e) => <ExamCard key={e.code} code={e.code} onOpen={() => navigation.navigate('CpaExam', { code: e.code })} />)}

@@ -64,7 +64,7 @@ export const WordBookScreen: React.FC = () => {
           ))}
         </View>
       </View>
-      <FlatList
+      <FlatList keyboardShouldPersistTaps="handled"
         data={words}
         keyExtractor={(w) => w.t}
         contentContainerStyle={styles.list}

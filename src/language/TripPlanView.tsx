@@ -29,7 +29,7 @@ export const TripPlanView: React.FC<{ trip: SavedTrip; onBack: () => void }> = (
 
   if (!result.ok) {
     return (
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         <Text style={styles.intro}>{result.error}</Text>
         <TouchableOpacity onPress={onBack} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Back</Text></TouchableOpacity>
       </ScrollView>
@@ -50,7 +50,7 @@ export const TripPlanView: React.FC<{ trip: SavedTrip; onBack: () => void }> = (
     const done = idx >= quiz.length;
     const q = quiz[Math.min(idx, quiz.length - 1)];
     return (
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         {done ? (
           <>
             <Text style={styles.result} testID="trip-score">Score {score} of {quiz.length}</Text>
@@ -76,7 +76,7 @@ export const TripPlanView: React.FC<{ trip: SavedTrip; onBack: () => void }> = (
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll} testID="trip-plan">
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} testID="trip-plan">
       <Text style={styles.tripTitle}>{trip.city}, {trip.country}</Text>
       <Text style={styles.intro}>
         {nameOf(plan.language)} · {modeLabel} · starts {trip.startDate} · {plan.season}

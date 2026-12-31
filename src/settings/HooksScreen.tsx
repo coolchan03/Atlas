@@ -80,7 +80,7 @@ export const HooksScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top', 'bottom']} testID="hooks-screen">
       {!embedded && <ScreenHeader title="Hooks" />}
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>
           Hooks run a command when a tool is about to run, after it runs, or when an ordinary chat starts or ends.
           They run only in the Windows app. Each run asks for your approval in a desktop dialog first, and a hook before a tool call that fails, times out or breaks stops that tool. Private chats, helper chats and channel history do not run chat hooks.

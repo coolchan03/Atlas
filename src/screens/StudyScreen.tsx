@@ -491,7 +491,7 @@ export const StudyScreen: React.FC = () => {
               <ExternalLinkFeedback link={sourceLink} url={src.url} testID="study-source-link" />
             </>
           )}
-          <ScrollView><Text style={[{ color: colors.text }, uiStyles.bodyText]}>{src?.text}</Text></ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled"><Text style={[{ color: colors.text }, uiStyles.bodyText]}>{src?.text}</Text></ScrollView>
         </View>
       </TouchableOpacity>
     </Modal>
@@ -502,7 +502,7 @@ export const StudyScreen: React.FC = () => {
     return (
       <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
         {header(v.title || `${KINDS.find((k) => k.kind === v.kind)?.label || 'Answer'}${v.topic ? ': '.concat(String(v.topic)) : ''}`, () => { halt(); if (openAt) navigation.goBack(); else setView(null); })}
-        <ScrollView contentContainerStyle={uiStyles.pageContent}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={uiStyles.pageContent}>
           {!!v.text && (
             <View style={card}>
               <MarkdownText>{v.text}</MarkdownText>

@@ -287,7 +287,7 @@ const RunView: React.FC<{
     <View style={styles.runWrap}>
     {working && <RunningBar testID="roundtable-running" title={liveStep ?? (speaking ? `${speaking} is writing` : 'Starting')} detail={`${bar.done} of ${bar.total} steps done`}
       people={session.roles.filter((r) => !r.human)} activeId={next?.role} onStop={onStop} />}
-    <ScrollView ref={scroller} contentContainerStyle={[styles.body, wide.column]} onScroll={onScroll} scrollEventThrottle={16}
+    <ScrollView keyboardShouldPersistTaps="handled" ref={scroller} contentContainerStyle={[styles.body, wide.column]} onScroll={onScroll} scrollEventThrottle={16}
       onContentSizeChange={onContentSizeChange} onLayout={onLayout} testID="roundtable-run">
       <Text style={styles.name}>{session.topic}</Text>
       {requiredStatus.length > 0 && (

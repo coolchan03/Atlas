@@ -322,7 +322,7 @@ export const MapsScreen: React.FC = () => {
       {wide ? (
         <View style={uiStyles.splitRow}>
           {mapArea}
-          <ScrollView style={uiStyles.sidebar} contentContainerStyle={uiStyles.padMedium}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={uiStyles.sidebar} contentContainerStyle={uiStyles.padMedium}>
             <OfflineNote what="downloading maps" />
             {gpsCard}{actions}{placesList}
           </ScrollView>
@@ -330,7 +330,7 @@ export const MapsScreen: React.FC = () => {
       ) : (
         <>
           {mapArea}
-          <ScrollView style={uiStyles.sheetMax} contentContainerStyle={uiStyles.padComfort}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={uiStyles.sheetMax} contentContainerStyle={uiStyles.padComfort}>
             <OfflineNote what="downloading maps" />
             {gpsCard}{actions}{placesList}
           </ScrollView>
@@ -449,7 +449,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
           </Text>
         </View>
         {path === null ? (
-          <ScrollView contentContainerStyle={uiStyles.modalContent}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={uiStyles.modalContent}>
             {local.map((m) => (
               <View key={m.path} style={[uiStyles.rowCenter, { backgroundColor: colors.surface }, uiStyles.infoCard, { borderWidth: current === m.path ? BORDERWIDTH_2 : BORDERWIDTH_0, borderColor: accent }]}>
                 <TouchableOpacity style={uiStyles.flexOne} onPress={() => { setCurrent(m.path); onClose(); }}>
@@ -509,7 +509,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
         ) : err ? (
           <ErrorState message={err} retry={{ onPress: () => setListTry((v) => v + 1) }} />
         ) : (
-          <FlatList
+          <FlatList keyboardShouldPersistTaps="handled"
             ListHeaderComponent={<Text style={[{ color: colors.textMuted }, uiStyles.emptyText]}>A smaller area uses less storage: pick a state or county instead of a whole country. Sizes are shown before you download. A map marked Update has a newer file.</Text>}
             data={entries}
             keyExtractor={(e) => e.path}

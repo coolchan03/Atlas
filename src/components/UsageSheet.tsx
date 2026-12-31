@@ -58,7 +58,7 @@ export function UsageSheet({ visible, onClose, conversationId, projectId }: { vi
   const commit = (patch: Partial<UsageSettings>) => setSettings(patch);
   return (
     <AppSheet visible={visible} title="Usage and cost" onClose={onClose} enableDynamicSizing>
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
         <TotalsBlock label="This chat" totals={chatTotals} />
         {!!projectId && <TotalsBlock label="This project" totals={projectTotals} />}
         <View style={[styles.block, { borderColor: colors.border, backgroundColor: colors.surface }]}>

@@ -150,7 +150,7 @@ export const MyModelsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const whisperOnDisk = WHISPER_MODELS.filter((w: any) => whisperPresent.includes(w.id));
 
   const body = (
-      <ScrollView contentContainerStyle={styles.scrollBody} testID={embedded ? 'my-models-embedded-scroll' : 'my-models-scroll'}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollBody} testID={embedded ? 'my-models-embedded-scroll' : 'my-models-scroll'}>
         <SpeedRankingCard style={card} />
         <BackgroundModelCard style={card} />
         {/* Storage */}

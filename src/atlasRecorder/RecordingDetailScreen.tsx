@@ -70,7 +70,7 @@ export const RecordingDetailScreen: React.FC = () => {
         </TouchableOpacity>
         <ConnectButton />
       </View>
-      <ScrollView contentContainerStyle={[styles.content, wide.column]}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, wide.column]}>
         <Card>
           <TextInput accessibilityLabel="Recording title" defaultValue={rec.title} onEndEditing={(e) => recorderService.rename(id, e.nativeEvent.text)}
             style={styles.titleInput} testID="recording-title" />

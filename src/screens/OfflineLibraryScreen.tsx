@@ -158,7 +158,7 @@ export const OfflineLibraryScreen: React.FC<{ embedded?: boolean }> = ({ embedde
         </View>
       )}
       {article ? (
-        <ScrollView contentContainerStyle={[uiStyles.articleContent, wide.column]}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[uiStyles.articleContent, wide.column]}>
           <Text style={[{ color: colors.text }, uiStyles.articleTitle]}>{article.text}</Text>
         </ScrollView>
       ) : (

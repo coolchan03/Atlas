@@ -339,7 +339,7 @@ export const TopicBoardScreen: React.FC = () => {
   const p = courseProgress(course);
   const stars = Object.values(course.progress).reduce((n, x) => n + x.stars, 0);
   const boardPane = (
-    <ScrollView contentContainerStyle={styles.body}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text style={[styles.name, { color: colors.text }]}>{course.title}</Text>
         {!!course.summary && <Text style={[styles.meta, { color: colors.textSecondary }]}>{course.summary}</Text>}
         <SourceLine course={course} />{!!course.style && <Text style={[styles.meta, { color: colors.textMuted }]} testID="course-style">How it teaches: {course.style}</Text>}

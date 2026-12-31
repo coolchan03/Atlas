@@ -171,7 +171,7 @@ export const EmergencyScreen: React.FC = () => {
           <TouchableOpacity onPress={() => setSize((s) => Math.max(14, s - 2))} style={uiStyles.padSmall}><Text style={uiStyles.controlText}>A-</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSize((s) => Math.min(30, s + 2))} style={uiStyles.padSmall}><Text style={uiStyles.controlTextLarge}>A+</Text></TouchableOpacity>
         </View>
-        <ScrollView contentContainerStyle={uiStyles.pageContent}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={uiStyles.pageContent}>
           <TouchableOpacity
             onPress={() => (speaking ? stop() : speak(open.body.replace(/\*\*/g, '').replace(/^## /gm, ''), 'emergency-card'))}
             style={[uiStyles.chipButton, { borderColor: zc }, uiStyles.chipButtonPadded]}

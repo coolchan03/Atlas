@@ -109,7 +109,7 @@ export const SettingsScreen: React.FC = () => {
           <ConnectButton />
         </View>
       )}
-      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
         <TextInput
           testID="settings-search"
           value={query}

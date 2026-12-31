@@ -123,7 +123,7 @@ function HistoryPanel({ text, latest, mono, dirty, onRestore, onClose }: { text:
         <ToolButton text="Restore" label="Restore as the newest version" testID="artifact-restore" disabled={dirty} onPress={onRestore} />
         <ToolButton text="Back to editing" label="Back to editing" testID="editor-history-close" onPress={onClose} />
       </View>
-      <ScrollView style={[styles.readOnly, { borderColor: colors.border }]}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={[styles.readOnly, { borderColor: colors.border }]}>
         <Text selectable style={[styles.readText, mono && styles.mono, { color: colors.text }]}>{text}</Text>
       </ScrollView>
       {comparing && <RevisionComparison older={text} latest={latest} onClose={() => setComparing(false)} />}

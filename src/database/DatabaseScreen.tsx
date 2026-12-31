@@ -182,8 +182,8 @@ export const DatabaseScreen: React.FC<{ embedded?: boolean }> = ({ embedded }) =
         <EmptyState icon="database" title="No database open" body="Open a SQLite file (.db, .sqlite, .sqlite3). It opens read only; switch on edit mode to make changes, which ask first." testID="db-empty" />
       ) : (
         <View style={isWide ? styles.wide : styles.narrow}>
-          <ScrollView style={isWide ? styles.sideScroll : undefined}>{tableList}</ScrollView>
-          <ScrollView style={styles.main} contentContainerStyle={styles.mainBody}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={isWide ? styles.sideScroll : undefined}>{tableList}</ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.main} contentContainerStyle={styles.mainBody}>
             <QueryInput styles={styles} box={{ input, setInput, question, setQuestion, sql, setSql, busy }} onAsk={() => { ask().catch(logIgnored('db ask')); }} onRun={() => { run().catch(logIgnored('db query')); }} />
             <View style={styles.bar}>
               <Button title={copied ? 'Copied' : 'Copy all as CSV'} onPress={() => { copyCsv().catch(logIgnored('db copy')); }} disabled={busy || !result} testID="db-copy" />

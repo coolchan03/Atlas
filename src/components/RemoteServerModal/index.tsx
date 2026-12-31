@@ -112,7 +112,7 @@ const TestResultSection: React.FC<TestResultSectionProps> = ({ testResult, disco
     {discoveredModels.length > 0 && (
       <View style={styles.modelList}>
         <Text style={styles.sectionHeader}>Discovered Models</Text>
-        <ScrollView style={styles.modelScroll} nestedScrollEnabled>
+        <ScrollView keyboardShouldPersistTaps="handled" style={styles.modelScroll} nestedScrollEnabled>
           {discoveredModels.map((model) => (
             <View key={model.id} style={styles.modelItem}>
               <Text style={styles.modelName}>{model.name}</Text>
@@ -171,7 +171,7 @@ export const RemoteServerModal: React.FC<RemoteServerModalProps> = ({
       snapPoints={['80%']}
       enableDynamicSizing
     >
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.container} contentContainerStyle={styles.content}>
         <Text style={styles.label}>Server Name</Text>
         <TextInput
           style={[styles.input, errors.name && styles.inputError]}

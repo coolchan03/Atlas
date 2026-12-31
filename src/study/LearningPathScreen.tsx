@@ -32,7 +32,7 @@ export const LearningPathScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.fill} edges={['top', 'bottom']}>
       <ScreenHeader title="Learning path" />
-      <ScrollView contentContainerStyle={styles.body} testID="learning-path-screen">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} testID="learning-path-screen">
         <Text style={styles.label}>Goal</Text>
         <TextInput style={styles.input} value={goal} onChangeText={setGoal} placeholder="What do you want to learn?" testID="path-goal" />
         <Text style={styles.label}>Weeks</Text>

@@ -66,7 +66,7 @@ export function LearningReliabilityScreen() {
       <ScreenHeader title="Learning reliability" right={
         <TouchableOpacity onPress={refresh} accessibilityLabel="Refresh evidence"><Icon name="refresh-cw" size={18} color={colors.primary} /></TouchableOpacity>
       } />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text style={[styles.intro, { color: colors.textSecondary }]}>This shows candidate claims and supporting source records. An AI judge saying PASS does not make a claim verified. The label “verified” means a person explicitly reviewed a source passage; it is not a guarantee of truth.</Text>
         {Boolean(error) && <ErrorState message={String(error)} />}
         <View style={styles.stats}>

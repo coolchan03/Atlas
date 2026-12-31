@@ -579,8 +579,8 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       )}
       {wide ? (
         <View style={styles.wideRow}>
-          <ScrollView style={styles.wideLeft} contentContainerStyle={styles.pad}>{settings}</ScrollView>
-          <ScrollView style={styles.wideRight} contentContainerStyle={styles.pad}>{feed}</ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.wideLeft} contentContainerStyle={styles.pad}>{settings}</ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.wideRight} contentContainerStyle={styles.pad}>{feed}</ScrollView>
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">{settings}{feed}</ScrollView>

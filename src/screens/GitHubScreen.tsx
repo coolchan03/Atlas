@@ -93,7 +93,7 @@ export const GitHubScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="github-screen">
       <ScreenHeader title="GitHub" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text style={[styles.description, { color: colors.textSecondary }]}>{RULES}</Text>
 
         <Text style={[styles.section, { color: colors.text }]}>Token</Text>

@@ -91,7 +91,7 @@ function Review({ state, onDone }: { state: CallState; onDone: () => void }) {
   const { colors } = useTheme();
   const list = state.corrections;
   return (
-    <ScrollView contentContainerStyle={styles.body} testID="call-review">
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} testID="call-review">
       <Text style={styles.big}>{state.passed ? 'Nice call.' : 'Call ended.'}</Text>
       {list === null && <ActivityIndicator color={colors.primary} />}
       {list !== null && !list.length && <Text style={styles.bodyText}>{state.turns.some((t) => t.who === 'me') ? 'No mistakes to fix.' : 'You did not say anything this time.'}</Text>}
@@ -206,7 +206,7 @@ export const CallScreen: React.FC = () => {
         <Text style={styles.status} testID="call-status">{state.note ?? STATUS[state.phase]}</Text>
         {state.needsModel && <ForceLoadModel testID="call-force-load" />}
       </View>
-      <ScrollView ref={scroll} style={styles.transcriptScroll} contentContainerStyle={styles.transcript} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+      <ScrollView keyboardShouldPersistTaps="handled" ref={scroll} style={styles.transcriptScroll} contentContainerStyle={styles.transcript} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
         {state.turns.map((t, i) => (
           <Bubble key={i} turn={t} index={i} hidden={t.who === 'them' && !captions && !shown.includes(i)} onReveal={() => setShown((s) => [...s, i])} />
         ))}

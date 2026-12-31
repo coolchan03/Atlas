@@ -136,7 +136,7 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
           <ConnectButton />
         </View>
       )}
-      <ScrollView contentContainerStyle={staticStyles.h33}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={staticStyles.h33}>
         <View>{label('File name')}{field(name, text => setName(text.slice(0, 70)), 'Presentation name')}</View>
         <View>
           {label('Choose a PowerPoint template')}

@@ -90,7 +90,7 @@ export const ListeningScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {header}
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         {!done ? (
           <PartCard piece={piece} part={part} podcast={podcast} state={{ playing, showText, english, picked }}
             on={{ play, toggleText: () => setShowText(!showText), toggleEnglish: () => setEnglish(!english), pick: setPicked,
@@ -151,7 +151,7 @@ function ListeningStart({ kind, langName, step, error, onClearError, onMake, onO
   const styles = useThemedStyles(createStyles);
   const [topic, setTopic] = useState('');
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
       {step ? <View style={styles.progressRow}><ActivityIndicator color={colors.primary} /><Text style={styles.body}>{step}</Text></View>
         : !!error && <PieceWaiting step={null} error={error} onRetry={onClearError} />}
       <Card title={kind === 'story' ? `Write your own story in ${langName}` : `Make your own podcast in ${langName}`}

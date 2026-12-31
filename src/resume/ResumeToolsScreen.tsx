@@ -54,7 +54,7 @@ export const ResumeToolsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.fill} edges={['top', 'bottom']}>
       <ScreenHeader title="Resume tools" />
-      <ScrollView contentContainerStyle={styles.body} testID="resume-tools-screen">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} testID="resume-tools-screen">
         <ResumeFilesCard selectedId={selected?.id ?? null} onSelect={(f) => { setInUse(f.id); setCopied(null); setTailorError(null); }} />
         <ResumeChangesCard file={selected} />
         <Text style={styles.label}>Job posting (optional)</Text>

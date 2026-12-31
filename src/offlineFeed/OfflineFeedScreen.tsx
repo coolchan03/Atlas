@@ -80,7 +80,7 @@ export const OfflineFeedScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title="Offline feed" />
-      <ScrollView contentContainerStyle={styles.body} testID="offline-feed-screen">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} testID="offline-feed-screen">
         <Text style={styles.hint}>Name a theme. The model invents channels, people and posts about it. Nothing is fetched and nothing is real.</Text>
         <Button
           title={busy ? 'Writing…' : 'Start a random feed'}
