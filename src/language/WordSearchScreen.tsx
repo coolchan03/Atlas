@@ -13,6 +13,7 @@ import { useLanguage } from './store';
 import { buildLangWordSearch, searchWords, wordAt, type LangWordSearch } from './wordSearch';
 import type { Item } from './lessons';
 import { playFeedback } from './sounds';
+import { ICON_BUTTON } from '../constants/touch';
 
 /**
  * Word search square on the board: find the words from the English list hidden in the grid
@@ -84,7 +85,7 @@ const WordSearchBoard: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
         <Text style={styles.title}>Word search</Text>
         <Text style={styles.meta}>{found.length} of {puzzle.hidden.length}</Text>
       </View>

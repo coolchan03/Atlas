@@ -16,6 +16,7 @@ import { createStyles } from './CallScreen.styles';
 import { Tappable } from './Tappable';
 import { speakVaried } from './voices';
 import { ConnectButton } from '../connect/ConnectButton';
+import { ICON_BUTTON } from '../constants/touch';
 
 const STATUS: Record<CallState['phase'], string> = {
   ringing: 'Ringing…',
@@ -52,7 +53,7 @@ function HintBox({ hint, code }: { hint: { say: string; en: string }; code: stri
     <View style={styles.hint} testID="call-hint">
       <Text style={styles.prompt}>You could say</Text>
       <View style={styles.sayRow}>
-        <TouchableOpacity onPress={() => speakVaried(hint.say, code, 'call-hint')} accessibilityLabel="Hear the hint"><Icon name="volume-2" size={22} color={colors.primary} /></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => speakVaried(hint.say, code, 'call-hint')} accessibilityLabel="Hear the hint"><Icon name="volume-2" size={22} color={colors.primary} /></TouchableOpacity>
         <View style={styles.sayText}><Tappable text={hint.say} style={styles.bubbleText as any} /></View>
       </View>
       {!!hint.en && <Text style={styles.meta}>{hint.en}</Text>}
@@ -182,9 +183,9 @@ export const CallScreen: React.FC = () => {
 
   const header = (
     <View style={styles.top}>
-      <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+      <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
       <Text style={[styles.prompt, styles.sayText]}>Practice call in {langName}</Text>
-      <TouchableOpacity onPress={() => languageService.setCaptions(!captions)} testID="call-captions-header" accessibilityLabel={captions ? 'Captions on' : 'Captions off'}>
+      <TouchableOpacity style={ICON_BUTTON} onPress={() => languageService.setCaptions(!captions)} testID="call-captions-header" accessibilityLabel={captions ? 'Captions on' : 'Captions off'}>
         <Icon name={captions ? 'type' : 'eye-off'} size={18} color={captions ? colors.primary : colors.textMuted} />
       </TouchableOpacity>
       <ConnectButton />
@@ -218,7 +219,7 @@ export const CallScreen: React.FC = () => {
         <View style={styles.top}>
           <TextInput value={typed} onChangeText={setTyped} onSubmitEditing={send} placeholder="Type what you would say" placeholderTextColor={colors.textMuted}
             autoCapitalize="none" style={[styles.typed, styles.sayText]} testID="call-typed" />
-          <TouchableOpacity onPress={send} accessibilityLabel="Send" testID="call-send"><Icon name="send" size={22} color={colors.primary} /></TouchableOpacity>
+          <TouchableOpacity style={ICON_BUTTON} onPress={send} accessibilityLabel="Send" testID="call-send"><Icon name="send" size={22} color={colors.primary} /></TouchableOpacity>
         </View>
       )}
       <CallControls call={call} listening={listening} captions={captions} />

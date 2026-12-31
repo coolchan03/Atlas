@@ -16,6 +16,7 @@ import { useOfflineFeedStore } from './feedStore';
 import { OfflineFeedView } from './OfflineFeedView';
 import type { OfflineFeed } from './feedTypes';
 import { logIgnored } from '../utils/logIgnored';
+import { ICON_BUTTON } from '../constants/touch';
 
 const BUSY = 'The model is busy with a chat answer. Try the feed again when it finishes.';
 
@@ -66,7 +67,7 @@ export const OfflineFeedScreen: React.FC = () => {
             onSubmitEditing={() => jump(search)} testID="feed-search"
           />
           {busy ? <ActivityIndicator /> : (
-            <TouchableOpacity onPress={() => jump(pickRandomFeedTopic())} accessibilityRole="button" accessibilityLabel="Jump to a random subreddit" testID="feed-search-random">
+            <TouchableOpacity style={ICON_BUTTON} onPress={() => jump(pickRandomFeedTopic())} accessibilityRole="button" accessibilityLabel="Jump to a random subreddit" testID="feed-search-random">
               <Icon name="shuffle" size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           )}

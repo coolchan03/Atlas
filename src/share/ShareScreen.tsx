@@ -12,6 +12,7 @@ import type { SharedFile } from '../navigation/types';
 import { sharedKind, sharedName } from './sharedFile';
 import { ShareDestinations } from './ShareDestinations';
 import { FONT_SIZE, TYPOGRAPHY } from '../constants';
+import { ICON_BUTTON } from '../constants/touch';
 
 /** What Atlas can do with text another app shared (or that was selected and sent with "Ask Atlas"). Each choice opens a chat with the request typed. */
 const SHARE_ACTIONS: { id: string; label: string; icon: string; prompt: (text: string) => string }[] = [
@@ -67,7 +68,7 @@ export const ShareScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Close"><Icon name="x" size={22} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Close"><Icon name="x" size={22} color={colors.text} /></TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]}>What should Atlantis do with this?</Text>
       </View>
       <ScrollView contentContainerStyle={styles.body}>

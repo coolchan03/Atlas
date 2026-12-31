@@ -8,6 +8,7 @@ import { widgetStyles as w } from './widgetStyles';
 import { PlaybackSeekBar, usePlaybackPosition } from '../../music/PlaybackSeekBar';
 import { useMusicLibrary as useLibrary } from '../../music/library';
 import { whatToTry } from '../../utils/whatToTry';
+import { ICON_BUTTON } from '../../constants/touch';
 
 /** Functional in-app widget; audio graph survives Home -> Chat -> Studio navigation. */
 export function MusicPlayerWidget({ openStudio }: { openStudio: () => void }) {
@@ -33,8 +34,8 @@ export function MusicPlayerWidget({ openStudio }: { openStudio: () => void }) {
       <Text testID="home-music-song-catalog" style={[w.detail, { color: colors.textMuted }]}>Now Playing: sample local catalog, five tracks (CC0). Matching runs on this device; microphone audio is not saved or uploaded.</Text>
       {!!playback.current && <PlaybackSeekBar position={position} duration={playback.current.seconds ?? 0} onSeek={(s) => instrumentalPlayer.seek(s)} />}
       <View style={w.actions}>
-        <TouchableOpacity testID="widget-music-toggle" onPress={toggle} accessibilityLabel={playback.playing ? 'Pause music' : 'Play music'}><Icon name={playback.playing ? 'pause-circle' : 'play-circle'} size={29} color={colors.primary}/></TouchableOpacity>
-        <TouchableOpacity testID="widget-music-next" onPress={next} disabled={!tracks.length} accessibilityLabel="Next instrumental"><Icon name="skip-forward" size={23} color={tracks.length ? colors.text : colors.textMuted}/></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} testID="widget-music-toggle" onPress={toggle} accessibilityLabel={playback.playing ? 'Pause music' : 'Play music'}><Icon name={playback.playing ? 'pause-circle' : 'play-circle'} size={29} color={colors.primary}/></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} testID="widget-music-next" onPress={next} disabled={!tracks.length} accessibilityLabel="Next instrumental"><Icon name="skip-forward" size={23} color={tracks.length ? colors.text : colors.textMuted}/></TouchableOpacity>
         <TouchableOpacity testID="widget-music-open" onPress={openStudio} accessibilityLabel="Open Music Studio" style={w.pushRight}><Text style={{ color: colors.primary }}>Music Studio</Text></TouchableOpacity>
       </View>
     </View>

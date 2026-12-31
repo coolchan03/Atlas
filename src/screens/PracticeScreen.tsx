@@ -28,6 +28,7 @@ import { examRecord, historyFor, trendLine } from '../study/examHistory';
 import { StudyCardsBar } from '../study/StudyCardsBar';
 import { ConnectButton } from '../connect/ConnectButton';
 import { localDay } from '../utils/localDay';
+import { ICON_BUTTON } from '../constants/touch';
 
 const todayKey = () => localDay();
 
@@ -130,7 +131,7 @@ export const PracticeScreen: React.FC = () => {
   return (
     <SafeAreaView style={[st.flex, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={st.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
         <Text style={[st.title, { color: colors.text }]}>{(() => { const name = examCode ?? project?.name; return name ? `Practice: ${name}` : 'Practice'; })()}</Text>
         <ConnectButton />
       </View>

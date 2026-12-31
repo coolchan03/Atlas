@@ -14,6 +14,7 @@ import { CameraPanel } from './CameraPanel';
 import { useTranslator, type TranslatorMode } from './store';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { preStageForTrigger } from '../services/modelPreStageService';
+import { ICON_BUTTON } from '../constants/touch';
 
 const MODES: Array<{ id: TranslatorMode; label: string; icon: string }> = [
   { id: 'text', label: 'Text', icon: 'type' },
@@ -57,7 +58,7 @@ export const TranslatorScreen: React.FC = () => {
               <TouchableOpacity style={[styles.language, { borderColor: colors.border, backgroundColor: colors.surface }]} onPress={() => setPicking('from')} accessibilityRole="button" accessibilityLabel={`Translate from ${fromLabel}`} testID="translator-from">
                 <Text numberOfLines={1} style={{ color: colors.text, ...TYPOGRAPHY.body }}>{fromLabel}</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={swap} disabled={!from} accessibilityRole="button" accessibilityLabel="Swap languages" testID="translator-swap">
+              <TouchableOpacity style={ICON_BUTTON} onPress={swap} disabled={!from} accessibilityRole="button" accessibilityLabel="Swap languages" testID="translator-swap">
                 <Icon name="repeat" size={20} color={from ? colors.primary : colors.textDisabled} />
               </TouchableOpacity>
             </>

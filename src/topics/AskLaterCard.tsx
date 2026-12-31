@@ -9,6 +9,7 @@ import { useVoiceRecording } from '../hooks/useVoiceRecording';
 import { useAppStore, useChatStore } from '../stores';
 import { useAskLater } from './askLater';
 import type { Course } from './store';
+import { ICON_BUTTON } from '../constants/touch';
 
 /** Write or say a question while studying and keep it on the course; ask the tutor any of them later with the course's books. */
 export function AskLaterCard({ course }: { course: Course }) {
@@ -36,11 +37,11 @@ export function AskLaterCard({ course }: { course: Course }) {
         <TextInput value={text} onChangeText={setText} placeholder="A question that came up" placeholderTextColor={colors.textMuted} testID="ask-later-input" multiline
           style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
         {voice.isAvailable && (
-          <TouchableOpacity onPress={() => (voice.isRecording ? voice.stopRecording() : voice.startRecording())} accessibilityRole="button" accessibilityLabel={voice.isRecording ? 'Stop listening' : 'Say a question'} testID="ask-later-mic">
+          <TouchableOpacity style={ICON_BUTTON} onPress={() => (voice.isRecording ? voice.stopRecording() : voice.startRecording())} accessibilityRole="button" accessibilityLabel={voice.isRecording ? 'Stop listening' : 'Say a question'} testID="ask-later-mic">
             <Icon name={voice.isRecording ? 'mic-off' : 'mic'} size={22} color={voice.isRecording ? colors.error : colors.primary} />
           </TouchableOpacity>
         )}
-        <TouchableOpacity onPress={save} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Save the question" testID="ask-later-save">
+        <TouchableOpacity style={ICON_BUTTON} onPress={save} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Save the question" testID="ask-later-save">
           <Icon name="plus-circle" size={24} color={text.trim() ? colors.primary : colors.textMuted} />
         </TouchableOpacity>
       </View>
@@ -49,7 +50,7 @@ export function AskLaterCard({ course }: { course: Course }) {
         <View key={q.id} style={styles.row} testID={`ask-later-${q.id}`}>
           <Text style={[styles.grow, { color: colors.text }]}>{q.text}</Text>
           <TouchableOpacity onPress={() => ask(q.text)} accessibilityRole="button" accessibilityLabel={`Ask the tutor: ${q.text}`} testID={`ask-later-ask-${q.id}`}><Text style={{ color: colors.primary }}>Ask</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => remove(q.id)} accessibilityRole="button" accessibilityLabel="Remove the question"><Icon name="x" size={16} color={colors.textMuted} /></TouchableOpacity>
+          <TouchableOpacity style={ICON_BUTTON} onPress={() => remove(q.id)} accessibilityRole="button" accessibilityLabel="Remove the question"><Icon name="x" size={16} color={colors.textMuted} /></TouchableOpacity>
         </View>
       ))}
       {!mine.length && <Text style={[styles.small, { color: colors.textSecondary }]}>Nothing saved yet. Write or say a question and it waits here for the tutor.</Text>}

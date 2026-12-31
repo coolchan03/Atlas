@@ -15,6 +15,7 @@ import { updateRates } from './service';
 import { useCurrency } from './store';
 import { CopyButton } from '../components/CopyButton';
 import { NumberField } from '../components/NumberField';
+import { ICON_BUTTON } from '../constants/touch';
 
 const OPTIONS: SelectOption[] = CURRENCIES.map((c) => ({ id: c.code, label: `${c.code}  ${c.name}` }));
 const STALE_DAYS = 7;
@@ -44,7 +45,7 @@ export const CurrencyScreen: React.FC = () => {
           style={[styles.amount, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} placeholder="Amount" placeholderTextColor={colors.textMuted} />
         <View style={styles.pair}>
           <View style={styles.half}><Select label="From" options={OPTIONS} value={from} onChange={(id) => set({ from: id })} testID="currency-from" /></View>
-          <TouchableOpacity onPress={swap} accessibilityRole="button" accessibilityLabel="Swap the two" testID="currency-swap"><Icon name="repeat" size={20} color={colors.primary} /></TouchableOpacity>
+          <TouchableOpacity style={ICON_BUTTON} onPress={swap} accessibilityRole="button" accessibilityLabel="Swap the two" testID="currency-swap"><Icon name="repeat" size={20} color={colors.primary} /></TouchableOpacity>
           <View style={styles.half}><Select label="To" options={OPTIONS} value={to} onChange={(id) => set({ to: id })} testID="currency-to" /></View>
         </View>
         {recent.length > 0 && (

@@ -15,6 +15,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Fold } from '../components/Fold';
 import { HowToSection } from '../howto/HowToSection';
 import { ExternalLinkFeedback, useExternalLink } from '../components/ExternalLinkFeedback';
+import { ICON_BUTTON } from '../constants/touch';
 
 const RULES = 'Atlantis uses only the repos listed here. It changes files only on branches it makes, named atlas/, and never on the default branch. It merges only pull requests it opened. Every change asks you first.';
 
@@ -162,7 +163,7 @@ export const GitHubScreen: React.FC = () => {
             {list.map((full) => (
               <View key={full} style={[styles.repoRow, { borderColor: colors.border }]} testID={`github-repo-${full}`}>
                 <Text style={[styles.repoName, { color: colors.text }]}>{full.slice(owner.length + 1)}</Text>
-                <TouchableOpacity onPress={() => removeRepo(full)} accessibilityRole="button" accessibilityLabel={`Remove ${full}`} testID={`github-repo-remove-${full}`}>
+                <TouchableOpacity style={ICON_BUTTON} onPress={() => removeRepo(full)} accessibilityRole="button" accessibilityLabel={`Remove ${full}`} testID={`github-repo-remove-${full}`}>
                   <Icon name="x" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>

@@ -16,6 +16,7 @@ import { AVAILABLE_TOOLS } from '../services/tools/registry';
 import { toolOfferedHere } from '../services/tools/shellTool';
 import { FONT_SIZE } from '../constants';
 import { ConnectButton } from '../connect/ConnectButton';
+import { ICON_BUTTON } from '../constants/touch';
 
 const HEADINGS: Record<SearchKind, string> = { screen: 'Pages', setting: 'Settings', chat: 'Chats', project: 'Projects', model: 'Models', document: 'Documents', agent: 'Agents', tool: 'Tools' };
 
@@ -66,7 +67,7 @@ export const SearchScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
         <TextInput value={query} onChangeText={setQuery} autoFocus={width < 720} placeholder="Search everything, or > for commands" placeholderTextColor={colors.textMuted}
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} testID="search-input" returnKeyType="search" autoCorrect={false} />
         <ConnectButton />

@@ -25,6 +25,7 @@ import { ErrorState } from '../components/ErrorState';
 import { HUE, NIGHT, ON_COLOR, scrim } from '../design/hues';
 import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
 import { ConnectButton } from '../connect/ConnectButton';
+import { ICON_BUTTON } from '../constants/touch';
 
 const BACKGROUNDCOLOR_2A0000 = NIGHT.bar;
 const COLOR_FFF = ON_COLOR;
@@ -202,7 +203,7 @@ export const MapsScreen: React.FC = () => {
         <Icon name="crosshair" size={18} color={accent} />
         <Text style={[{ color: colors.text }, uiStyles.cardTitle]}>Your position</Text>
         {!!here && (
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Copy coordinates" onPress={() => { Clipboard.setString(`${here.lat.toFixed(6)}, ${here.lon.toFixed(6)}`); Alert.alert('Copied', 'Coordinates copied. Paste them in a text to tell someone where you are.'); }}>
+          <TouchableOpacity style={ICON_BUTTON} accessibilityRole="button" accessibilityLabel="Copy coordinates" onPress={() => { Clipboard.setString(`${here.lat.toFixed(6)}, ${here.lon.toFixed(6)}`); Alert.alert('Copied', 'Coordinates copied. Paste them in a text to tell someone where you are.'); }}>
             <Icon name="copy" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         )}

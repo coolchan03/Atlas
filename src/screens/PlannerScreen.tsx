@@ -10,6 +10,7 @@ import { parseExamLines, usePlanStore } from '../study/planStore';
 import { TYPOGRAPHY } from '../constants';
 import { ConnectButton } from '../connect/ConnectButton';
 import { localDay } from '../utils/localDay';
+import { ICON_BUTTON } from '../constants/touch';
 
 const st = StyleSheet.create({
   flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { ...TYPOGRAPHY.h2, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },
@@ -56,7 +57,7 @@ export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
     <SafeAreaView style={[st.flex, { backgroundColor: colors.background }]} edges={embedded ? [] : ['top']}>
       {!embedded && (
         <View style={st.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
+          <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
           <Text style={[st.title, { color: colors.text }]}>Study plan</Text>
           <ConnectButton />
         </View>
@@ -83,7 +84,7 @@ export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
             {exams.map((e) => (
               <View key={e.name} style={st.row}>
                 <Text testID={`exam-days-${e.name}`} style={[st.flex, { color: colors.textSecondary }]}>{e.name}: {e.date} ({daysToGo(e.date, today)})</Text>
-                <TouchableOpacity onPress={() => removeExam(e.name)} accessibilityLabel={`Remove ${e.name}`} testID={`exam-remove-${e.name}`}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
+                <TouchableOpacity style={ICON_BUTTON} onPress={() => removeExam(e.name)} accessibilityLabel={`Remove ${e.name}`} testID={`exam-remove-${e.name}`}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
               </View>
             ))}
             <Text style={[st.semi, st.top14, { color: colors.text }]}>Topics (tap when finished)</Text>

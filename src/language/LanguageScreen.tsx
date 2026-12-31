@@ -31,6 +31,7 @@ import { TripBoardView } from './TripBoardView';
 import { useActiveTrip } from './useActiveTrip';
 import { TutorMaterials } from './TutorMaterials';
 import { ConnectButton } from '../connect/ConnectButton';
+import { ICON_BUTTON } from '../constants/touch';
 
 /**
  * Learn a language: four levels (Basic, Intermediate, Advanced, Fluent), each a board game.
@@ -148,15 +149,15 @@ export const LanguageScreen: React.FC = () => {
               <Text style={styles.extraOn}>My words</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity onPress={() => languageService.setSounds(!sounds)} testID="language-sounds"
+          <TouchableOpacity style={ICON_BUTTON} onPress={() => languageService.setSounds(!sounds)} testID="language-sounds"
             accessibilityLabel={sounds ? 'Sounds on' : 'Sounds off'}>
             <Icon name={sounds ? 'volume-2' : 'volume-x'} size={18} color={sounds ? colors.primary : colors.textMuted} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => languageService.setSlowVoice(!slowVoice)} testID="language-slow-voice"
+          <TouchableOpacity style={ICON_BUTTON} onPress={() => languageService.setSlowVoice(!slowVoice)} testID="language-slow-voice"
             accessibilityLabel={slowVoice ? 'Slower voice on' : 'Slower voice off'}>
             <Icon name={slowVoice ? 'volume-1' : 'volume-2'} size={18} color={slowVoice ? colors.primary : colors.textMuted} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => languageService.setSpeaking(!speaking)} testID="language-speaking"
+          <TouchableOpacity style={ICON_BUTTON} onPress={() => languageService.setSpeaking(!speaking)} testID="language-speaking"
             accessibilityLabel={speaking ? 'Speaking exercises on' : 'Speaking exercises off'}>
             <Icon name={speaking ? 'mic' : 'mic-off'} size={18} color={speaking ? colors.primary : colors.textMuted} />
           </TouchableOpacity>

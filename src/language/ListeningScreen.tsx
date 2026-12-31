@@ -17,6 +17,7 @@ import { Tappable } from './Tappable';
 import { useListeningAudio } from './useListeningAudio';
 import type { LevelId } from './teaching';
 import { ConnectButton } from '../connect/ConnectButton';
+import { ICON_BUTTON } from '../constants/touch';
 
 /**
  * Story or podcast mode: easy text in the language, read aloud part by part, with a question
@@ -116,7 +117,7 @@ function PartCard({ piece, part, podcast, state, on }: {
   const answered = !cur.question || picked !== null;
   return (
           <Card title={`Part ${part + 1} of ${piece.parts.length}`} testID="listening-part"
-            headerRight={<TouchableOpacity onPress={on.play} accessibilityLabel={playing ? 'Stop' : 'Play'}><Icon name={playing ? 'square' : 'volume-2'} size={22} color={colors.primary} /></TouchableOpacity>}>
+            headerRight={<TouchableOpacity style={ICON_BUTTON} onPress={on.play} accessibilityLabel={playing ? 'Stop' : 'Play'}><Icon name={playing ? 'square' : 'volume-2'} size={22} color={colors.primary} /></TouchableOpacity>}>
             {podcast && !showText && <Text style={styles.body} testID="listening-audio-only">{playing ? 'Listening…' : 'Tap the speaker to hear it again.'}</Text>}
             {showText && cur.lines.map((l, i) => (
               <View key={i} style={styles.line}>

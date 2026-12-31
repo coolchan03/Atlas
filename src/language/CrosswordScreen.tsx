@@ -14,6 +14,7 @@ import { buildCrossword, entryCells, isAnswer, type Crossword } from './crosswor
 import type { Item } from './lessons';
 import { playFeedback } from './sounds';
 import { speakIn } from '../atlasVoice/tts';
+import { ICON_BUTTON } from '../constants/touch';
 
 /**
  * Crossword square on the board (optional: Skip moves on). The clues are in English and the answers
@@ -90,7 +91,7 @@ const CrosswordBoard: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+        <TouchableOpacity style={ICON_BUTTON} onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
         <Text style={styles.title}>Crossword</Text>
         <Text style={styles.meta}>{solved.length} of {puzzle.entries.length}</Text>
       </View>
