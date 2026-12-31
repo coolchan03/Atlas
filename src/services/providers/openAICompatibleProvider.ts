@@ -17,6 +17,7 @@ import { createStreamingRequest, parseOpenAIMessage } from '../httpClient';
 import { ThinkTagParser, processDelta, generateOllamaChatImpl } from './openAICompatibleStream';
 import { buildOpenAIMessagesImpl } from './openAIMessageBuilder';
 import logger from '../../utils/logger';
+import { withScreenAwake } from '../../atlasTools/runtimePower';
 import type {
   OpenAIChatMessage,
   OpenAIConfig,
@@ -108,11 +109,12 @@ export class OpenAICompatibleProvider implements LLMProvider {
     };
   }
 
-  async generate(
-    messages: Message[],
-    options: GenerationOptions,
-    callbacks: StreamCallbacks
-  ): Promise<void> {
+  /** Every reply from a server, whichever screen asked, keeps the screen on until it is finished. */
+  generate(messages: Message[], options: GenerationOptions, callbacks: StreamCallbacks): Promise<void> {
+    return withScreenAwake('server-model', () => this.stream(messages, options, callbacks));
+  }
+
+  private async stream(messages: Message[], options: GenerationOptions, callbacks: StreamCallbacks): Promise<void> {
     if (!this.config.modelId) {
       callbacks.onError(new Error('No model selected'));
       return;
