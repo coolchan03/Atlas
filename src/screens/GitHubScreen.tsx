@@ -65,6 +65,7 @@ export const GitHubScreen: React.FC = () => {
   const testConnection = async () => {
     const token = await loadGitHubToken();
     if (!token) { setNote('Add a token first.'); return; }
+    setNote('Checking the connection…');
     try {
       const user = await getUser(token);
       setLogin(user.login);

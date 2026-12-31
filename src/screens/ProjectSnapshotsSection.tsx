@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
@@ -27,7 +27,10 @@ export const ProjectSnapshotsSection: React.FC<Props> = ({ projectId, setAlertSt
 
   useEffect(() => { reload(); }, [reload]);
 
+  const saving = useRef(false);
   const save = async () => {
+    if (saving.current) return; // a second tap would save the same documents twice
+    saving.current = true;
     const name = `Snapshot ${new Date().toLocaleString()}`;
     try {
       const snap = await takeProjectSnapshot(projectId, name);
@@ -35,7 +38,7 @@ export const ProjectSnapshotsSection: React.FC<Props> = ({ projectId, setAlertSt
       reload();
     } catch (e) {
       setAlertState(showAlert('Snapshot failed', errorText(e)));
-    }
+    } finally { saving.current = false; }
   };
 
   const restore = (snap: ProjectSnapshotInfo) => {
