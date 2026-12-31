@@ -28,6 +28,7 @@
 
   - Settings search has a Clear button and uses the search key on the keyboard.
   - Tools library search has a Clear button and uses the search key on the keyboard.
+  - Home and the floating New button follow the shared spacing scale.
 
 - 0.612: Fixes and additions after trying 0.611.
 

@@ -250,6 +250,8 @@ export const FONT_SIZE = {
 
 // Spacing Scale - Consistent whitespace
 export const SPACING = {
+  /** Micro spacing for tight inline gaps and badges. */
+  xxs: 2,
   xs: 4,
   sm: 8,
   md: 12,

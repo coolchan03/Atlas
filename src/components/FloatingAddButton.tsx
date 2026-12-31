@@ -3,7 +3,7 @@ import React from 'react';
 import { StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
-import { SIZES } from '../design/tokens';
+import { SIZES, SPACING } from '../design/tokens';
 
 interface Props {
   onPress: () => void;
@@ -32,5 +32,5 @@ export const FloatingAddButton: React.FC<Props> = ({ onPress, label, testID, ico
 };
 
 const styles = StyleSheet.create({
-  button: { position: 'absolute', right: 20, bottom: 20, width: 56, height: 56, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, borderRadius: 28, alignItems: 'center', justifyContent: 'center', zIndex: 5 },
+  button: { position: 'absolute', right: SPACING.lg + SPACING.xs, bottom: SPACING.lg + SPACING.xs, width: 56, height: 56, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, borderRadius: 28, alignItems: 'center', justifyContent: 'center', zIndex: 5 },
 });

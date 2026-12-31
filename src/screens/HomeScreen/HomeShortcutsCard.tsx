@@ -27,7 +27,7 @@ import { whatToTry } from '../../utils/whatToTry';
 import { shownOnly } from '../../platform/featureSupport';
 import { LIVE_KINDS, LiveWidget, type LiveKind } from './LiveWidgets';
 import { OPEN_TARGETS, openTarget } from './openTargets';
-import { FONT_SIZE } from '../../constants';
+import { FONT_SIZE, SPACING } from '../../constants';
 
 type Choice = { id: string; label: string };
 type Details = Omit<HomeShortcut, 'id'>;
@@ -348,23 +348,23 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
   );
 }
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 12, padding: 12, marginVertical: 10 },
-  top: { flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 48 },
-  addBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
+  card: { borderWidth: 1, borderRadius: 12, padding: SPACING.md, marginVertical: SPACING.sm + SPACING.xxs },
+  top: { flexDirection: 'row', gap: SPACING.sm, alignItems: 'center', minHeight: 48 },
+  addBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: SPACING.sm },
   launchBtn: { minHeight: 48, justifyContent: 'center' },
   iconBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   heading: { flex: 1, fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
-  small: { fontSize: FONT_SIZE.small, lineHeight: 18, marginTop: 4 },
-  savedRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderTopWidth: 1, paddingVertical: 10, marginTop: 8 },
+  small: { fontSize: FONT_SIZE.small, lineHeight: 18, marginTop: SPACING.xs },
+  savedRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm, borderTopWidth: 1, paddingVertical: SPACING.sm + SPACING.xxs, marginTop: SPACING.sm },
   flex: { flex: 1 },
   widgetTitle: { fontSize: FONT_SIZE.body, fontWeight: '400' },
   centered: { textAlign: 'center' },
-  input: { borderWidth: 1, borderRadius: 8, minHeight: 48, padding: 10, marginTop: 12 },
-  selector: { marginTop: 10 },
-  caption: { fontSize: FONT_SIZE.small, marginBottom: 5 },
-  chips: { flexDirection: 'row', gap: 8, paddingBottom: 2 },
-  chip: { borderWidth: 1, borderRadius: 16, minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6 },
-  iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  input: { borderWidth: 1, borderRadius: 8, minHeight: 48, padding: SPACING.sm + SPACING.xxs, marginTop: SPACING.md },
+  selector: { marginTop: SPACING.sm + SPACING.xxs },
+  caption: { fontSize: FONT_SIZE.small, marginBottom: SPACING.xs },
+  chips: { flexDirection: 'row', gap: SPACING.sm, paddingBottom: SPACING.xxs },
+  chip: { borderWidth: 1, borderRadius: 16, minHeight: 48, justifyContent: 'center', paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs + SPACING.xxs },
+  iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   iconChoice: { borderWidth: 1, borderRadius: 10, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  save: { borderWidth: 1, borderRadius: 8, minHeight: 48, justifyContent: 'center', paddingVertical: 12, marginTop: 14 },
+  save: { borderWidth: 1, borderRadius: 8, minHeight: 48, justifyContent: 'center', paddingVertical: SPACING.md, marginTop: SPACING.md + SPACING.xxs },
 });

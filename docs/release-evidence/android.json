@@ -1,15 +1,17 @@
 {
+  "version": "0.613",
   "changelog": [
-    "Version 0.612. The full list of changes since build 666 is the 0.612 and 0.611 entries in docs/ATLAS_RELEASE_0.0.105.md, which is also the release description."
+    "Version 0.613. The full list of changes is the 0.613 entry in docs/ATLAS_RELEASE_0.0.105.md, which is also the release description."
   ],
   "knownIssues": [
-    "Not tried on a physical phone.",
-    "The tested-device record below is from version 0.0.604, not from this version.",
+    "Not tried on a physical phone or emulator for this version.",
+    "No Android device or browser run is recorded for 0.613 yet. The 0.0.604 record is kept under historicalTestedDevices only and does not satisfy the stable release gate.",
     "The photo editor's AI repaint has not been tried on a phone.",
     "Online compilers (off by default) send code to godbolt.org."
   ],
   "migrations": [],
-  "testedDevices": [
+  "testedDevices": [],
+  "historicalTestedDevices": [
     {
       "platform": "android",
       "device": "Android emulator (x86_64) on GitHub Actions ubuntu-latest",
@@ -26,15 +28,13 @@
   ],
   "checks": {
     "typecheck": "pass",
-    "lint": "pass",
-    "unitTests": "pass",
-    "integrationTests": "pass",
-    "deviceTests": "pass"
+    "lint": "not-run",
+    "unitTests": "not-run",
+    "integrationTests": "not-run",
+    "deviceTests": "not-run"
   },
   "rollback": {
-    "artifacts": [
-      "GitHub release atlas-640 (release id 496476229, target b8f925c1b5b4fa56fbb2c35cf205fdec66400afe): Atlantis-640.apk and Atlas-640.apk (version 0.0.603, arm64-v8a, 341,152,042 bytes each), release-manifest.json, release-notes.md"
-    ],
-    "notes": "The 0.0.604 APK uses a higher Android version code than atlas-640. To roll back, back up chats and settings, uninstall the 0.0.604 app (uninstalling removes local app data), then install Atlantis-640.apk from release atlas-640. No data migration is added in 0.0.604."
+    "artifacts": [],
+    "notes": "No artifact is recorded for a 0.613 release yet. Before a stable publish, record the previous published build links for rollback. No data migration is added in 0.613; saved chats and settings stay compatible with the previous release."
   }
 }

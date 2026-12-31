@@ -29,7 +29,7 @@ import { HUE } from '../../design/hues';
 import { useShellNav } from '../../design/useShellNav';
 import { tabTopEdges } from '../../phone/tabTopEdges';
 import { homeKindLabel, homeTileKind } from './homeTaxonomy';
-import { TYPOGRAPHY } from '../../constants';
+import { SPACING, TYPOGRAPHY } from '../../constants';
 
 type Props = { navigation: any; mode: LayoutMode };
 type Destination = { key: string; label: string; hint: string; icon: string; tab?: string; screen?: string; action?: 'load' | 'agent' | 'coding'; optional?: boolean; /** A widget the person made: pressing it runs this instead of opening a screen. */ widget?: HomeShortcut; tint: string; tintDark: string; color: [string, string] };
@@ -248,20 +248,20 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
 const staticStyles = StyleSheet.create({
   h1: { flex: 1 },
   h2: { fontWeight: '400' },
-  h3: { marginTop: 6 },
+  h3: { marginTop: SPACING.xs + SPACING.xxs },
   h4: { flexWrap: 'wrap' },
   h5: { alignItems: 'center', borderWidth: 1 },
   h6: { borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   h7: { fontWeight: '400' },
-  h8: { marginTop: 4 },
-  h9: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  h10: { alignSelf: 'center', marginTop: 14, minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
+  h8: { marginTop: SPACING.xs },
+  h9: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs + SPACING.xxs },
+  h10: { alignSelf: 'center', marginTop: SPACING.md + SPACING.xxs, minHeight: 48, justifyContent: 'center', paddingHorizontal: SPACING.md },
   h17: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   h11: { fontWeight: '400' },
-  h12: { textAlign: 'center', marginTop: 4 },
-  h13: { marginTop: 20, textAlign: 'center' },
-  h14: { paddingBottom: 44 },
+  h12: { textAlign: 'center', marginTop: SPACING.xs },
+  h13: { marginTop: SPACING.lg + SPACING.xs, textAlign: 'center' },
+  h14: { paddingBottom: SPACING.xxl + SPACING.md },
   lifted: { transform: [{ scale: 1.03 }], opacity: 0.8 },
-  h15: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
-  h16: { ...TYPOGRAPHY.meta, marginTop: 2 },
+  h15: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 48 },
+  h16: { ...TYPOGRAPHY.meta, marginTop: SPACING.xxs },
 });

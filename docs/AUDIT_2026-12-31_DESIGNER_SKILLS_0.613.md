@@ -1,6 +1,6 @@
 # Atlantis 0.613 design and flow audit (against Owl-Listener/designer-skills)
 
-Audited baseline: `0c890f979` (version 0.612) plus the 0.613 fixes in this branch. A follow-up pass in the same branch finished DS-10 (App startup test) and DS-12 (top bar title long press for screen readers).
+Audited baseline: `0c890f979` (version 0.612) plus the 0.613 fixes in this branch. A follow-up pass finished DS-10 (App startup test) and DS-12 (top bar title long press for screen readers). A third pass migrated the Home styles and floating add button to spacing tokens, added a spacing guard and ratchet, and replaced stale release evidence with 0.613-bound evidence.
 Reference collection: https://github.com/Owl-Listener/designer-skills (skills used as the rule set: `accessibility-audit`, `loading-states`, `error-handling-ux`, `feedback-patterns`, `responsive-design`, `layout-grid`, `design-token`).
 Project rules: `DESIGN.md`, `docs/design/ATLANTIS_DESIGN_SYSTEM.md`, `docs/design/VISUAL_HIERARCHY_STANDARD.md`.
 
@@ -10,23 +10,25 @@ What was checked directly:
 - Whole-repo static scans: raw colour literals (kept out by `__tests__/unit/design/noRawColours.test.ts`), hardcoded font sizes (only `src/constants/index.ts` tokens), font weights above 400 (0 matches), icon-only buttons (`scripts/a11y-icon-buttons.cjs` reports 0 unlabelled), emoji scan.
 - Shared UI primitives: Button, EmptyState, ErrorState, ScreenHeader, TileGrid, AppSheet, Select, CustomAlert, UndoBar, ThinkingIndicator, AnimatedPressable, PulsatingIcon, OfflineBanner, AppTopHeader, ShellTopBar, FloatingAddButton, ErrorBoundary.
 - Core flows traced by reading code: app start (`App.tsx`), startup/lock/retry, navigation shell (`AppNavigator.tsx`, `WideNavLayout.tsx`), Home, Settings search, Tools library search/filters, Chats list header/search, command palette, undo bar, bottom sheets, alerts, selects.
-- Automated checks run locally: `npx tsc --noEmit` (pass), eslint on changed files (pass), Jest suites: design/a11y/theme (83 tests), shared controls + AppSheet/CustomAlert/ErrorState/AppSheet (224 tests), Home/Settings/ChatsList/CommandPalette/skills/tools library/search (183 tests), version consistency/latest notes (pass). Follow-up pass: `App.test.tsx` (3 tests, now collected), shell top bar (7 tests) and ChatsTopBar (2 new tests, 3 existing tests), ChatsListScreen suite. The full suite was not run.
+- Automated checks run locally: `npx tsc --noEmit` (pass), eslint on changed files (pass), Jest suites: design/a11y/theme (83 tests), shared controls + AppSheet/CustomAlert/ErrorState/AppSheet (224 tests), Home/Settings/ChatsList/CommandPalette/skills/tools library/search (183 tests), version consistency/latest notes (pass). Follow-up pass: `App.test.tsx` (3 tests, now collected), shell top bar (7 tests), ChatsTopBar (5 tests) and ChatsListScreen suite. Third pass: spacing and release-evidence guards plus Home, QuickHome, f28 visual guards and release gate suites (194 tests). The full suite was not run.
 
 What was NOT verified:
 - Per-screen visual review at phone, tablet, foldable and Windows sizes; no browser or device was run and no screenshot was reviewed.
 - Most of the 172 screen files were not opened. Their rows are `UNVERIFIED`.
 - The 650 skill definitions and their runtime tool contracts were not traced one by one; only the skill gating/contract modules and their unit suites were checked.
 - `__tests__/App.test.tsx` now runs (DS-10 fixed) and covers download restore, the boot error retry screen and the run-once startup guard. Other screens still rely on their own existing suites.
+- Raw spacing values remain in 308 legacy files (1,914 matches). The new guard stops growth, but the legacy files need a screen-by-screen visual pass before they are migrated.
+- No 0.613 device or browser run is recorded. The evidence files now say this truthfully and the stable release gate stays closed until real results are recorded.
 - Live GitHub Pages deployment, Windows/Android binaries and publish gates were not run from this workspace.
 
 ## Executive summary
 
-Overall readiness: **0.613 is ready for review and versioned for release, but the audit is not a clean bill of health for the whole app.** No P0 blocker was found in the inspected core paths. The six P1 findings are all in shared controls and app startup and are fixed in 0.613. The remaining risk sits in breadth, not in the paths touched.
+Overall readiness: **0.613 is ready for review and versioned for release. Preview and developer builds can run. Stable publishing is blocked until a real 0.613 device or browser run is recorded.** No P0 blocker was found in the inspected core paths. All P1 findings are fixed, and all P2/P3 findings are fixed or contained by a guard. The remaining risk sits in breadth, not in the paths touched.
 
 Top 3 systemic risks:
 1. **Unverified breadth.** 172 screen files and the skill catalogue exist; only the core paths and shared controls were traced. Large feature areas (Chat send/save, Agents, Projects, Artifacts, Business, Study, Emergency, device tools) remain `UNVERIFIED` without a device/browser pass.
-2. **Remaining evidence gap.** `__tests__/App.test.tsx` now runs and passes (DS-10 fixed), but the full test suite and a device/browser pass were not run for this audit. Release evidence JSON still describes 0.612 and 0.0.604 devices (DS-14).
-3. **Legacy token and feedback drift.** Authored token scales exist (`SPACING`, `TYPOGRAPHY`, `SIZES`, motion helpers), but many older screen style files still use raw numbers and local animation timings (DS-11). Shared primitives are aligned; legacy screens need a per-screen pass.
+2. **Device evidence gap.** `__tests__/App.test.tsx` now runs and passes (DS-10 fixed), and the release evidence is bound to 0.613 with old 0.0.604 records kept only as history (DS-14). The stable gate stays closed until a real 0.613 device/browser run is recorded. The full test suite was not run for this audit.
+3. **Legacy token drift.** Home and the floating add button now use `SPACING` tokens and a guard blocks new raw spacing (DS-11). The remaining 1,914 raw spacing values in 308 legacy files still need a screen-by-screen visual pass before they can move to tokens safely.
 
 ## Findings
 
@@ -42,10 +44,10 @@ Top 3 systemic risks:
 | DS-08 | P2 Medium | Empty/error states | `src/components/EmptyState.tsx`, `src/components/ErrorState.tsx` | Action/retry buttons used `minHeight: 44` instead of `SIZES.touchTarget` (48) and did not expose disabled state to screen readers. | Inconsistent touch size and disabled buttons are not announced. | Use `SIZES.touchTarget`, label the buttons, add `accessibilityState.disabled` and dim while disabled. Done in 0.613; tested. |
 | DS-09 | P2 Medium | Motion / navigation | `src/navigation/AppNavigator.tsx` (`TabBarIcon`) | Focus scale always ran `withSpring`; `useMotionReduced` was not consulted. | Motion-sensitive people still get a spring on every tab change despite reduced motion. | Set the scale directly when motion is reduced; keep the spring otherwise. Done in 0.613. |
 | DS-10 | P2 Medium | Tests / dead code | `jest.config.js`, `__tests__/App.test.tsx` | `testPathIgnorePatterns` excluded `App.test.tsx`, and the test failed when forced: mocked stores lacked `subscribe` (used by share/link intake effects), so the ErrorBoundary caught the crash before startup ran. | Startup and auth regressions had no automated coverage; the ignored test gave false confidence. | Rebuild the test mocks (subscriptions, startup side effects), use RTL with `waitFor`, add tests for the boot error retry screen and the run-once guard, and remove `App.test.tsx` from the ignore list. Done in 0.613 follow-up; 3 tests pass. |
-| DS-11 | P2 Medium | Tokens / design system | `src/screens/HomeScreen/styles.ts` (`content.padding: 20`, `gap: 12`, `padding: 14`), `src/components/FloatingAddButton.tsx` (`right: 20`, `bottom: 20`), older screen styles | Raw spacing numbers outside the `SPACING` scale in many legacy style files (scan shows token values used mostly in newer components only). | Visual drift between screens and themes; density/layout scaling cannot work consistently. | Migrate legacy style files to `SPACING`/`SIZES`/`radius()` per screen with a screenshot check; add an eslint rule or test for raw spacing. Not done. |
+| DS-11 | P2 Medium | Tokens / design system | `src/screens/HomeScreen/styles.ts`, `widgetStyles.ts`, `HomeStartersSeeAll.tsx`, `HomeShortcutsCard.tsx`, `QuickHome.tsx`, `src/components/FloatingAddButton.tsx`, older screen styles | Raw spacing numbers outside the `SPACING` scale in many legacy style files. The Home styles (91 matches) and the floating add button offsets were migrated; `SPACING.xxs` (2) was added for tight inline gaps. A scan still finds 1,914 raw spacing values in 308 legacy files. | Visual drift between screens and themes; density/layout scaling cannot work consistently. | Home and the floating add button now use `SPACING` only (no visual size change except 1 px on two tiny values). `__tests__/unit/design/spacingTokens.test.ts` locks the migrated files at zero and ratchets the legacy count at 1,914. Remaining legacy files need a visual screen-by-screen pass and the baseline must go down as they migrate. Guard done; legacy migration remains. |
 | DS-12 | P2 Medium | Accessibility | `src/shell/ShellTopBar.tsx`, `src/components/AppTopHeader.tsx`, `src/screens/ChatsTopBar.tsx` | The page title used plain `Text onLongPress` without an accessibility action or role. The wide Chats title had a hint but no role or action. | Screen-reader users cannot discover or run the locked-chats long press on the title. | Make the title a button with a long-press accessibility action and hint when `onTitleLongPress` is present (both top bar branches, forwarded through `AppTopHeader`), and do the same for the wide Chats title. Done in 0.613 follow-up; tests added. |
 | DS-13 | P3 Low | QoL / forms | `src/screens/SettingsScreen.tsx`, `src/toolsLibrary/ToolsLibraryScreen.tsx` | Search inputs had no clear button; Settings lacked `returnKeyType="search"` and `autoCorrect={false}`. | Extra editing to start a new search; keyboard does not show Search. | Add a labelled 48 dp Clear button when the query is non-empty and search keyboard options. Done in 0.613. |
-| DS-14 | P3 Low | Release process | `docs/release-evidence/{web,android,windows}.json` | Evidence still names version 0.612 and tested devices from 0.0.604. | Stable release gates that require evidence would be stale or misleading. | Replace with real device/emulator run results for 0.613 before claiming stable evidence; do not invent device results. Not done. |
+| DS-14 | P3 Low | Release process | `docs/release-evidence/{web,android,windows}.json` | Evidence changed to version 0.613 and the 0.613 release notes. The 0.0.604 runs moved to `historicalTestedDevices`; `testedDevices` is empty and `checks.deviceTests` is `not-run`. | Stale evidence can no longer pass as 0.613 evidence, and the stable gate now blocks until real 0.613 device or browser runs are recorded. | `__tests__/unit/release/releaseEvidence.test.ts` binds each evidence file to the package version and checks that the stable gate stays closed while preview still opens. Remaining: record real 0.613 runs for each platform before a stable publish. Real device runs are not possible in this workspace. |
 
 No `P0 Blocker` was confirmed in the inspected scope.
 
@@ -75,10 +77,10 @@ Statuses: `OK` = code traced and relevant automated check passed; `DEFECT` = a d
 | Empty/error states | Action/retry, disabled | OK | DS-08 fixed; ErrorState + new tests pass. |
 | Reduced motion | Tab switch, sheet close, thinking dots, press scale | OK (static) | DS-02/DS-09 fixed; other animations also use `useMotionReduced` (AnimatedPressable, AnimatedEntry, ThinkingIndicator, PulsatingIcon). |
 | App update check | Daily check after 8 s | UNVERIFIED | Not traced beyond startup code. |
-| Release / publish | Web, Windows, Android artefacts | UNVERIFIED | Version bumped to 0.613; workflows not dispatched from this workspace. |
+| Release / publish | Web, Windows, Android artefacts | UNVERIFIED | Version bumped to 0.613. Evidence is 0.613-bound and truthfully marks device tests not run, so the stable gate blocks until real runs exist. Workflows were not dispatched from this workspace. |
 
 ### Shared controls
-`Button`, `Card`, `ScreenHeader`, `TileGrid`, `OfflineBanner`, `AppTopHeader`, `ShellTopBar`, `FloatingAddButton`, `ErrorBoundary`: read and scanned; no P0/P1 found. DS-12 is fixed: the actionable title is a button with a named long-press action on both top bar branches and in the wide Chats header. `Button`, `ScreenHeader`, `TileGrid` use tokens; `FloatingAddButton` has DS-11 raw offsets.
+`Button`, `Card`, `ScreenHeader`, `TileGrid`, `OfflineBanner`, `AppTopHeader`, `ShellTopBar`, `FloatingAddButton`, `ErrorBoundary`: read and scanned; no P0/P1 found. DS-12 is fixed: the actionable title is a button with a named long-press action on both top bar branches and in the wide Chats header. `Button`, `ScreenHeader`, `TileGrid` use tokens; `FloatingAddButton` offsets now use `SPACING` and are locked by the spacing guard.
 
 ### Skill and feature entrypoints
 | Item | Status | Note |
@@ -284,14 +286,17 @@ Every file under `src/screens` is listed. Status is `UNVERIFIED` unless a flow a
 10. Rendered tests for the shared-control changes; version bump to 0.613 and release notes.
 11. DS-10 `App.test.tsx` now runs with tests for download restore, the boot retry screen and the startup run-once guard.
 12. DS-12 top bar title long press is a screen-reader button with a named action, with tests for phone and wide headers.
+13. DS-11 Home screen styles and the floating add button now use `SPACING`; a guard test locks those files at zero raw spacing and ratchets the legacy count.
+14. DS-14 release evidence is bound to 0.613, old 0.0.604 device records are history only, and the stable gate is locked until real 0.613 runs are recorded.
 
 ### Next pass (before a stable claim)
-1. Run a device/browser smoke pass on 0.613 (phone, tablet, Windows, web) and update `docs/release-evidence` only with real results (DS-14).
+1. Run a device/browser smoke pass on 0.613 (phone, tablet, Windows, web). Replace the empty `testedDevices` in each evidence file with those real results and update `rollback` with the previous published build links (DS-14). Stable stays blocked until this is done.
 2. Spot-check the largest feature areas: Chat send/save/retry, Agents, Projects, Artifacts, Business, Study, Emergency, device tools. Mark only what was actually traced.
-3. Run the full test suite before the release dispatch (`npm test`, plus lint/typecheck) and record the results.
+3. Burn down the 1,914 raw spacing values screen by screen with a before/after screenshot check, lowering the baseline in `__tests__/unit/design/spacingTokens.test.ts` as each file migrates (DS-11).
+4. Run the full test suite before the release dispatch (`npm test`, plus lint/typecheck) and record the results.
 
 ### Structural refactors
-1. DS-11: migrate legacy screen styles to `SPACING`/`SIZES`/`radius()` and add a guard so raw spacing does not return.
+1. DS-11: continue the legacy screen style migration to `SPACING`/`SIZES`/`radius()` (Home done; 1,914 raw values remain under the ratchet) and keep the guard test green.
 2. Make one shared accessible pressable/touch-target wrapper and route repeated touchable-without-role patterns through it; extend the a11y scanner beyond icon-only buttons.
 3. Add a motion audit test that fails when new `withSpring`/`Animated.timing` calls bypass `useMotionReduced`.
 4. Replace stale release evidence files with a generated evidence step from real CI/device runs.
@@ -300,4 +305,5 @@ Every file under `src/screens` is listed. Status is `UNVERIFIED` unless a flow a
 ## Release status for 0.613
 
 - Version 0.613 is set in `package.json`, `package-lock.json`, `web/`, `desktop/`, `android/app/build.gradle`, iOS `MARKETING_VERSION`, and release notes in `docs/ATLAS_RELEASE_0.0.105.md`; `node scripts/release/check-version-consistency.cjs` passes.
-- Web deploys on merge to `main` (workflow `atlas-web.yml`). Windows and Android releases need `workflow_dispatch` with `publish=true` (`atlas-windows.yml`, `atlas-apk.yml`); this workspace has no GitHub token to dispatch them.
+- Release evidence in `docs/release-evidence/{android,windows,web}.json` is bound to 0.613. Device tests are marked `not-run` and the old 0.0.604 records are history only, so the stable release gate stays closed until real 0.613 device/browser runs are recorded. Preview and developer builds can still be produced.
+- Web deploys on merge to `main` (workflow `atlas-web.yml`). Windows and Android releases need `workflow_dispatch` with `publish=true` (`atlas-windows.yml`, `atlas-apk.yml`); this workspace has no GitHub token to dispatch them. The stable channels will reject the run while device tests are `not-run`.
