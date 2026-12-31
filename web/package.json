@@ -40,6 +40,8 @@
     "workbox-window": "^7.3.0"
   },
   "overrides": {
-    "tar": "8.1.8"
+    "tar": "^8.2.3",
+    "sharp": "^0.35.6",
+    "serialize-javascript": "^7.1.7"
   }
 }
