@@ -57,10 +57,10 @@ describe('crash journal across launches', () => {
   });
 
   it('redacts sensitive details from new and previously retained crash journal lines', async () => {
-    await launch((j) => j.journalEvent('failed C:\\Users\\Alex Smith\\Taxes\\return.pdf token=sk-abcdef123456789 for alex@example.com'));
+    await launch((j) => j.journalEvent('failed C:\\Users\\Jordan Smith\\Taxes\\return.pdf token=sk-abcdef123456789 for jordan@example.com'));
     const next = await launch(() => undefined);
     const report = (await next.readPreviousJournal()) ?? '';
-    for (const value of ['C:\\Users', 'return.pdf', 'sk-abcdef123456789', 'alex@example.com']) expect(report).not.toContain(value);
+    for (const value of ['C:\\Users', 'return.pdf', 'sk-abcdef123456789', 'jordan@example.com']) expect(report).not.toContain(value);
     expect(report).toContain('[path]');
     expect(report).toContain('[email]');
   });

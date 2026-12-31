@@ -41,7 +41,7 @@ describe('clients', () => {
     const d = invoiceDraft(c);
     expect(d.lines.map((l) => l.cents)).toEqual([13500, 3000]);
     expect(d.totalCents).toBe(16500);
-    expect(invoiceText(c, { from: 'Alex Books', ref: 'INV-1', now: NOW })).toContain('**Total: 165.00**');
+    expect(invoiceText(c, { from: 'Jordan Books', ref: 'INV-1', now: NOW })).toContain('**Total: 165.00**');
     expect(invoiceDraft(markBilled(c)).totalCents).toBe(0);
   });
 
@@ -81,7 +81,7 @@ describe('clients', () => {
 describe('practice kit', () => {
   it('fills a letter and leaves unknown or missing parts in brackets', () => {
     const c = newClient('Lakeside Diner', { services: ['Monthly bookkeeping'], billing: 'monthly', feeCents: 45000 });
-    const out = fillTemplate(`${DEFAULT_LETTER_TEMPLATE}\n{{unknown}}`, c, { name: 'Alex', business: '', now: NOW });
+    const out = fillTemplate(`${DEFAULT_LETTER_TEMPLATE}\n{{unknown}}`, c, { name: 'Jordan', business: '', now: NOW });
     expect(out).toContain('Lakeside Diner');
     expect(out).toContain('- Monthly bookkeeping');
     expect(out).toContain('[your business name]');
@@ -91,7 +91,7 @@ describe('practice kit', () => {
 
   it('has intake templates for each service and sources on official steps', () => {
     expect(INTAKE_TEMPLATES.map((t) => t.id)).toEqual(expect.arrayContaining(['bookkeeping', 'tax', 'consulting']));
-    expect(intakeText(INTAKE_TEMPLATES[0], 'Acme', 'Alex')).toContain('Acme');
+    expect(intakeText(INTAKE_TEMPLATES[0], 'Acme', 'Jordan')).toContain('Acme');
     for (const s of SETUP_CHECKLIST.filter((x) => x.source)) expect(s.source!.url).toMatch(/^https:\/\/www\.(sba|irs)\.gov\//);
   });
 

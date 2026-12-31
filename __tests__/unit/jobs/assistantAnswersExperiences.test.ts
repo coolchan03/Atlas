@@ -1,5 +1,5 @@
 import {
-  ALEX_OPENING_QUESTION, applyExperienceAnswer, extractKnownFacts, inferPersonalResponsibility, nextExperienceQuestion,
+  OPENING_QUESTION, applyExperienceAnswer, extractKnownFacts, inferPersonalResponsibility, nextExperienceQuestion,
   redactSensitive, validateExperience, type ExperienceEntry, type ExperienceQuestion,
 } from '../../../src/jobs/assistant/experiences';
 
@@ -28,9 +28,9 @@ const baseEntry = (over: Partial<ExperienceEntry> = {}): ExperienceEntry => ({
 
 describe('experience library (Part 2 section 3)', () => {
   it('reads only facts that exist in the resume and approved profile', () => {
-    const facts = extractKnownFacts('Senior Bookkeeper at HOA\nCPA\nCut close time by 25%', 'Approved profile text');
+    const facts = extractKnownFacts('Senior Bookkeeper at nonprofit\nCPA\nCut close time by 25%', 'Approved profile text');
     const values = facts.map((fact) => fact.value);
-    expect(values).toContain('Senior Bookkeeper at HOA');
+    expect(values).toContain('Senior Bookkeeper at nonprofit');
     expect(values).toContain('CPA');
     expect(values).toContain('25%');
     expect(facts.some((fact) => fact.kind === 'role' && fact.source === 'resume')).toBe(true);
@@ -38,10 +38,10 @@ describe('experience library (Part 2 section 3)', () => {
     expect(extractKnownFacts('', '')).toEqual([]);
   });
 
-  it('asks one targeted question at a time and prefers the Alex bookkeeping opener', () => {
-    const knownFacts = extractKnownFacts('Senior Bookkeeper at HOA');
+  it('asks one targeted question at a time and prefers the Jordan bookkeeping opener', () => {
+    const knownFacts = extractKnownFacts('Senior Bookkeeper at nonprofit');
     const first = nextExperienceQuestion({ entries: [], knownFacts });
-    expect(first?.text).toBe(ALEX_OPENING_QUESTION);
+    expect(first?.text).toBe(OPENING_QUESTION);
     expect(first?.id).toBe('exp:mistake:bookkeeping');
     const skipped = nextExperienceQuestion({ entries: [], knownFacts, state: { skipped: ['exp:mistake:bookkeeping'] } });
     expect(skipped?.id).not.toBe('exp:mistake:bookkeeping');
@@ -79,9 +79,9 @@ describe('experience library (Part 2 section 3)', () => {
   });
 
   it('removes client names, e-mail addresses, SSNs and long account numbers', () => {
-    const result = redactSensitive('Acme Corp paid alex@example.com from account 1234-5678-9012 123-45-6789', { clientNames: ['Acme Corp'] });
+    const result = redactSensitive('Acme Corp paid jordan@example.com from account 1234-5678-9012 123-45-6789', { clientNames: ['Acme Corp'] });
     expect(result.text).not.toContain('Acme Corp');
-    expect(result.text).not.toContain('alex@example.com');
+    expect(result.text).not.toContain('jordan@example.com');
     expect(result.text).not.toContain('123-45-6789');
     expect(result.text).not.toContain('5678');
     expect(result.removed.length).toBeGreaterThan(0);

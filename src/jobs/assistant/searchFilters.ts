@@ -1,7 +1,7 @@
 /**
  * Editable saved-search filters and a plain-language parser (audit handoff Part 2, section 1).
  *
- * The parser turns a request such as the Alex example into ordinary fields. The person can edit every field
+ * The parser turns a request such as the sample one into ordinary fields. The person can edit every field
  * afterwards. It never hides an unknown: `unknownFilterDetails` lists limits that were not stated.
  */
 import {
@@ -25,16 +25,16 @@ export const US_STATES: Record<string, string> = {
 const STATE_CODES = new Set(Object.values(US_STATES));
 const STATE_NAMES_BY_LENGTH = Object.keys(US_STATES).sort((a, b) => b.length - a.length);
 const CITY_STATES: Record<string, string> = {
-  Houston: 'TX', Jackson: 'MS', Brandon: 'MS', Dallas: 'TX', Austin: 'TX', Atlanta: 'GA', Chicago: 'IL',
+  Houston: 'TX', Jackson: 'MS', Boulder: 'CO', Dallas: 'TX', Austin: 'TX', Atlanta: 'GA', Chicago: 'IL',
   'New York': 'NY', Boston: 'MA', Seattle: 'WA', Denver: 'CO', Phoenix: 'AZ', Miami: 'FL', Nashville: 'TN',
   Birmingham: 'AL', Memphis: 'TN', 'New Orleans': 'LA', Charlotte: 'NC', Raleigh: 'NC', Richmond: 'VA',
 };
 
-/** The supplied Alex search request (Part 2, section 1). Kept verbatim so it can be re-parsed. */
-export const ALEX_SAVED_SEARCH_REQUEST =
-  'Prioritize remote or Jackson/Brandon, Mississippi roles at smaller employers, with Houston hybrid as a separate option. '
-  + 'Include Assistant Controller, Internal Auditor, Financial Reporting Accountant and Credit Analyst. '
-  + 'Favor duties involving statements, controls, audit findings and loan analysis. '
+/** A sample request, so a person can see what the parser reads out of one. */
+export const EXAMPLE_SEARCH_REQUEST =
+  'Prioritize remote or Denver/Boulder, Colorado roles at smaller employers, with Chicago hybrid as a separate option. '
+  + 'Include Staff Accountant, Internal Auditor, Financial Reporting Accountant and Financial Analyst. '
+  + 'Favor duties involving statements, controls, audit findings and reconciliations. '
   + 'Prefer direct employer applications. Keep these settings editable for each search.';
 
 const clean = (value: string): string => value.replace(/\s+/g, ' ').trim();
@@ -77,7 +77,7 @@ function findStates(text: string): Array<{ code: string; index: number; length: 
       from = at + needle.length;
     }
   }
-  // Two-letter codes count only after a comma or as a standalone all-caps token ("Jackson, MS").
+  // Two-letter codes count only after a comma or as a standalone all-caps token ("Austin, TX").
   const codePattern = /(?:,\s*|\b)([A-Z]{2})\b/g;
   let match: RegExpExecArray | null;
   while ((match = codePattern.exec(text)) !== null) {
@@ -98,7 +98,7 @@ function parseLocations(text: string): { locations: string[]; stateCodes: string
     const city = /([A-Z][A-Za-z.'’-]+(?:\s*\/\s*[A-Z][A-Za-z.'’-]+)*)\s*,?\s*$/.exec(prefix);
     if (!city) continue;
     const raw = city[1];
-    // "Mississippi" inside a sentence with no city list leaves a lowercase word or nothing behind.
+    // "Colorado" inside a sentence with no city list leaves a lowercase word or nothing behind.
     for (const part of raw.split('/').map((item) => clean(item)).filter(Boolean)) {
       if (part.split(' ').length > 3) continue;
       locations.push(`${part}, ${state.code}`);
@@ -320,9 +320,9 @@ export function parseSearchRequest(
   };
 }
 
-/** The supplied Alex example as an editable saved search. */
-export function makeAlexSavedSearch(now = 0): SavedSearchFilters {
-  return parseSearchRequest(ALEX_SAVED_SEARCH_REQUEST, { now, id: 'alex-accounting-ms', name: 'Alex: accounting roles, Mississippi and remote' });
+/** The sample request as an editable saved search. */
+export function makeExampleSearch(now = 0): SavedSearchFilters {
+  return parseSearchRequest(EXAMPLE_SEARCH_REQUEST, { now, id: 'example-accounting', name: 'Example: accounting roles, Colorado and remote' });
 }
 
 function numericErrors(filters: SavedSearchFilters): string[] {

@@ -12,7 +12,7 @@ import type { LeadVerificationDeps, PostingCheckResult } from '../../../src/jobs
 
 const NOW = Date.parse('2026-12-28T12:00:00Z');
 const HIT: WebSearchHit = {
-  title: 'Assistant Controller - Acme Health | Ashby', snippet: 'Remote in MS. Full time.',
+  title: 'Staff Accountant - Acme Health | Ashby', snippet: 'Remote in CO. Full time.',
   url: 'https://jobs.ashbyhq.com/acmehealth/req-77',
 };
 const SEARCH: SearchProviderAdapter = {
@@ -26,17 +26,17 @@ const SEARCH: SearchProviderAdapter = {
   },
 };
 const OPEN_CHECK: PostingCheckResult = {
-  status: 'open', employer: 'Acme Health', title: 'Assistant Controller', requisitionId: 'REQ-77',
-  location: 'Jackson, MS', remoteEligibleStates: ['MS'], pay: '$90,000 - $105,000 a year',
-  postingText: 'Assistant Controller at Acme Health\nRequirements: financial statements, internal controls, loan analysis.\nPrepare monthly reports and support audit findings.',
+  status: 'open', employer: 'Acme Health', title: 'Staff Accountant', requisitionId: 'REQ-77',
+  location: 'Denver, CO', remoteEligibleStates: ['CO'], pay: '$90,000 - $105,000 a year',
+  postingText: 'Staff Accountant at Acme Health\nRequirements: financial statements, internal controls, loan analysis.\nPrepare monthly reports and support audit findings.',
   datePosted: '2026-12-20', checkedAt: NOW, applicationUrl: 'https://careers.acmehealth.com/jobs/REQ-77',
   requirements: ['financial statements', 'internal controls', 'loan analysis'],
 };
 const CHECK_POSTING: NonNullable<LeadVerificationDeps['checkPosting']> = async () => OPEN_CHECK;
 const PAGES: Record<string, { url: string; title: string; employerName: string; locations: string[]; text: string }> = {
   'https://careers.acmehealth.com/about': {
-    url: 'https://careers.acmehealth.com/about', title: 'About Acme Health', employerName: 'Acme Health', locations: ['Jackson, MS'],
-    text: 'Acme Health provides community clinic services across Mississippi. Our mission is to serve patients with integrity. Acme Health announced a new clinic in 2026. Acme Health annual report revenue reached $50 million last year.',
+    url: 'https://careers.acmehealth.com/about', title: 'About Acme Health', employerName: 'Acme Health', locations: ['Denver, CO'],
+    text: 'Acme Health provides community clinic services across Colorado. Our mission is to serve patients with integrity. Acme Health announced a new clinic in 2026. Acme Health annual report revenue reached $50 million last year.',
   },
 };
 
@@ -55,8 +55,8 @@ const fakeDeps = (over: Parameters<typeof setJobAssistantDeps>[0] = {}) => ({
 
 const addJob = () => {
   const job = {
-    ...newJob({ posting: 'Assistant Controller at Acme Health\nRequirements: financial statements, internal controls, loan analysis.\nPrepare monthly reports and support audit findings.', company: 'Acme Health', title: 'Assistant Controller', link: 'https://jobs.ashbyhq.com/acmehealth/req-77' }, NOW),
-    requisitionId: 'REQ-77', location: 'Jackson, MS', applicationUrl: 'https://careers.acmehealth.com/jobs/REQ-77',
+    ...newJob({ posting: 'Staff Accountant at Acme Health\nRequirements: financial statements, internal controls, loan analysis.\nPrepare monthly reports and support audit findings.', company: 'Acme Health', title: 'Staff Accountant', link: 'https://jobs.ashbyhq.com/acmehealth/req-77' }, NOW),
+    requisitionId: 'REQ-77', location: 'Denver, CO', applicationUrl: 'https://careers.acmehealth.com/jobs/REQ-77',
   };
   useJobs.setState({ jobs: [job] });
   return job;
@@ -70,12 +70,12 @@ beforeEach(() => {
 
 it('runs a saved search through the configured provider and reports source, time and ranked leads', async () => {
   useJobAssistant.setState({ catalog: useJobAssistant.getState().catalog.map((source) => ({ ...source, confirmed: source.id === 'ashby' })) });
-  const output = await runJobTool({ action: 'search_jobs', request: 'Remote accounting roles in Mississippi. Include Assistant Controller. Prefer direct employer applications.' });
+  const output = await runJobTool({ action: 'search_jobs', request: 'Remote accounting roles in Colorado. Include Staff Accountant. Prefer direct employer applications.' });
   expect(output).toContain('Saved search:');
   expect(output).toContain('Search provider used: Fake search (configured)');
   expect(output).toContain('local or unverified run');
   expect(output).toContain('Leads: 1 ready');
-  expect(output).toContain('Assistant Controller at Acme Health [verified-open]');
+  expect(output).toContain('Staff Accountant at Acme Health [verified-open]');
   expect(useJobAssistant.getState().searches).toHaveLength(1);
   const result = Object.values(useJobAssistant.getState().results)[0];
   expect(result.ranked).toHaveLength(1);
@@ -86,7 +86,7 @@ it('runs a saved search through the configured provider and reports source, time
 
 it('offers Google browser links and says so when no provider is configured', async () => {
   setJobAssistantDeps({ now: () => NOW, live: false });
-  const output = await runJobTool({ action: 'search_jobs', request: 'Include Internal Auditor. Remote in Mississippi.' });
+  const output = await runJobTool({ action: 'search_jobs', request: 'Include Internal Auditor. Remote in Colorado.' });
   expect(output).toContain('Google search link in the browser (browser-link)');
   expect(output).toContain('Browser fallback links: https://www.google.com/search?q=');
   expect(output).toContain('No search provider was configured');

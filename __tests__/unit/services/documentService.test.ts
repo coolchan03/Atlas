@@ -771,7 +771,7 @@ describe('DocumentService', () => {
     });
 
     it('reads a native drive-path file URI and stores the durable chat attachment', async () => {
-      const pickedUri = 'file:///C:/Users/Alex/Documents/bank%20statement.txt';
+      const pickedUri = 'file:///C:/Users/Jordan/Documents/bank%20statement.txt';
 
       const attachment = await documentService.processDocumentFromPath(pickedUri, 'bank statement.txt');
 

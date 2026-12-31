@@ -25,14 +25,14 @@ import { newJob, type Job } from '../../../src/jobs/jobs';
 import type { PageElement, PageSnapshot } from '../../../src/services/browser/pageSnapshot';
 
 const NOW = Date.parse('2026-12-29T12:00:00Z');
-const RESUME = 'Alex Rivera\nalex@example.test\n(601) 555-1234\nBookkeeper and Staff Accountant\nQuickBooks, Excel, internal controls';
+const RESUME = 'Jordan Rivera\njordan@example.test\n(303) 555-1234\nBookkeeper and Staff Accountant\nQuickBooks, Excel, internal controls';
 const STORY = 'I found two missed invoices, corrected the posting and added a second review before release. I now check the register before every close.';
 
 function bankEntry(over: Partial<AnswerBankEntry>): AnswerBankEntry {
   const question = over.question ?? 'What is your employment history?';
   return {
     key: answerKey(question), question, label: over.label ?? question, fieldId: 'employment', kind: 'employment',
-    answer: 'Bookkeeper at HOA (2019 - 2021)', createdAt: NOW, updatedAt: NOW, useCount: 0, ...over,
+    answer: 'Bookkeeper at nonprofit (2019 - 2021)', createdAt: NOW, updatedAt: NOW, useCount: 0, ...over,
   };
 }
 
@@ -92,10 +92,10 @@ function fakeBrowser(initial: PageElement[], confirmationRef: string, url = 'htt
 beforeEach(() => {
   useJobs.setState({ jobs: [] });
   useJobAssistant.getState().reset();
-  useResumeFiles.setState({ files: [{ id: 'r1', kind: 'resume', name: 'Alex.pdf', uri: 'file:///Alex.pdf', text: RESUME, addedAt: 1 }], inUseId: 'r1' });
-  useAboutMe.setState({ about: { ...EMPTY_ABOUT, name: 'Alex Rivera' } });
+  useResumeFiles.setState({ files: [{ id: 'r1', kind: 'resume', name: 'Jordan.pdf', uri: 'file:///Jordan.pdf', text: RESUME, addedAt: 1 }], inUseId: 'r1' });
+  useAboutMe.setState({ about: { ...EMPTY_ABOUT, name: 'Jordan Rivera' } });
   useJobPreferences.setState({ preferences: { ...EMPTY_PREFERENCES, minimumPay: '80000' } });
-  useAutofillProfile.setState({ profile: { name: 'Alex Rivera', email: 'alex@example.test', phone: '(601) 555-1234', address: '12 Main Street', city: 'Jackson', postcode: '39201' } });
+  useAutofillProfile.setState({ profile: { name: 'Jordan Rivera', email: 'jordan@example.test', phone: '(303) 555-1234', address: '12 Main Street', city: 'Denver', postcode: '39201' } });
   setJobAssistantDeps({ now: () => NOW, live: false });
 });
 
@@ -105,13 +105,13 @@ describe('reusable application answers', () => {
   it('reuses a saved answer across jobs, trims long answers to a field limit, and scopes why-company answers', () => {
     const base = planApplicationFields({
       form: APPLICATION_FORM_FIELDS,
-      profile: { name: 'Alex Rivera', email: 'alex@example.test' },
+      profile: { name: 'Jordan Rivera', email: 'jordan@example.test' },
       job: { employer: 'Northwind Clinics', title: 'Staff Accountant' },
       behavioralAnswers: { behavioral: STORY },
       now: NOW,
     });
     const employment = base.fields.find((field) => field.id === 'employment')!;
-    const saved = bankEntry({ question: employment.question ?? employment.label, label: employment.label, fieldId: 'employment', kind: 'employment', answer: 'Bookkeeper at HOA (2019 - 2021); Staff Accountant at Clinic (2023 - Present)' });
+    const saved = bankEntry({ question: employment.question ?? employment.label, label: employment.label, fieldId: 'employment', kind: 'employment', answer: 'Bookkeeper at nonprofit (2019 - 2021); Staff Accountant at Clinic (2023 - Present)' });
     const filled = applyAnswerBankToPlan(base, [saved], { employer: 'Northwind Clinics', now: NOW });
     expect(filled.fields.find((field) => field.id === 'employment')).toMatchObject({ status: 'fill', source: 'saved answer', value: saved.answer });
     expect(filled.blocking.map((field) => field.id)).not.toContain('employment');
@@ -159,7 +159,7 @@ describe('reusable application answers', () => {
     const questions = before.questions;
     const answers = Object.fromEntries(questions.map((question) => {
       if (question.fieldId === 'employment') return [question.key, 'Staff Accountant at Clinic (2023 - Present)'];
-      if (question.fieldId === 'why_company') return [question.key, 'I want to support community health in Mississippi.'];
+      if (question.fieldId === 'why_company') return [question.key, 'I want to support community health in Colorado.'];
       if (question.fieldId === 'behavioral') return [question.key, STORY];
       if (question.fieldId === 'pay') return [question.key, '$85,000 - $95,000'];
       return [question.key, 'Job board'];
@@ -192,16 +192,16 @@ describe('reusable application answers', () => {
 describe('browser autofill planning', () => {
   it('reads dated roles and education from the resume so the plan can fill them without asking', () => {
     const profile = buildApplicationProfile({
-      about: { ...EMPTY_ABOUT, name: 'Alex Rivera' },
-      resumeText: 'Alex Rivera\nalex@example.test\n(601) 555-1234\nStaff Accountant at Northwind Clinic (2023 - Present)\nBookkeeper, HOA (2019 - 2021)\nBachelor of Science in Accounting, University of Mississippi (2019)',
+      about: { ...EMPTY_ABOUT, name: 'Jordan Rivera' },
+      resumeText: 'Jordan Rivera\njordan@example.test\n(303) 555-1234\nStaff Accountant at Northwind Clinic (2023 - Present)\nBookkeeper, nonprofit (2019 - 2021)\nBachelor of Science in Accounting, University of Colorado (2019)',
     });
-    expect(profile.phone).toBe('(601) 555-1234');
+    expect(profile.phone).toBe('(303) 555-1234');
     expect(profile.employment).toEqual([
       { title: 'Staff Accountant', employer: 'Northwind Clinic', start: '2023', end: 'Present' },
-      { title: 'Bookkeeper', employer: 'HOA', start: '2019', end: '2021' },
+      { title: 'Bookkeeper', employer: 'nonprofit', start: '2019', end: '2021' },
     ]);
     expect(profile.education).toEqual([
-      { degree: 'Bachelor of Science in Accounting', school: 'University of Mississippi', year: '2019' },
+      { degree: 'Bachelor of Science in Accounting', school: 'University of Colorado', year: '2019' },
     ]);
   });
 
@@ -233,12 +233,12 @@ describe('browser autofill planning', () => {
       coverLetter: job.coverLetter, resumeText: RESUME, job,
     });
     const byLabel = new Map(planned.steps.map((step) => [step.label, step]));
-    expect(byLabel.get('Full name')?.value).toBe('Alex Rivera');
-    expect(byLabel.get('First name')?.value).toBe('Alex');
-    expect(byLabel.get('Email')?.value).toBe('alex@example.test');
-    expect(byLabel.get('Phone')?.value).toBe('(601) 555-1234');
+    expect(byLabel.get('Full name')?.value).toBe('Jordan Rivera');
+    expect(byLabel.get('First name')?.value).toBe('Jordan');
+    expect(byLabel.get('Email')?.value).toBe('jordan@example.test');
+    expect(byLabel.get('Phone')?.value).toBe('(303) 555-1234');
     expect(byLabel.get('Street address')?.value).toBe('12 Main Street');
-    expect(byLabel.get('City')?.value).toBe('Jackson');
+    expect(byLabel.get('City')?.value).toBe('Denver');
     expect(byLabel.get('Zip code')?.value).toBe('39201');
     expect(byLabel.get('Cover letter')?.value).toContain('Northwind Clinics');
     expect(byLabel.get('Resume')?.key).toBe('resume_text');
@@ -283,7 +283,7 @@ describe('auto-apply in the browser', () => {
     const answers: Record<string, string> = {};
     for (const question of first.questions) {
       if (question.fieldId === 'employment') answers[question.key] = 'Staff Accountant at Clinic (2023 - Present)';
-      else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Mississippi.';
+      else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Colorado.';
       else if (question.fieldId === 'behavioral') answers[question.key] = STORY;
       else if (question.fieldId === 'pay') answers[question.key] = '$85,000 - $95,000';
       else if (question.fromPage) answers[question.key] = 'Job board';
@@ -299,8 +299,8 @@ describe('auto-apply in the browser', () => {
     expect(second.status).toBe('needs_review');
     expect(secondBrowser.clicks).toEqual([]);
     expect(secondBrowser.values()).toMatchObject({
-      1: 'Alex Rivera', 2: 'alex@example.test', 3: 'Staff Accountant at Clinic (2023 - Present)',
-      4: 'I want to support community health in Mississippi.', 5: STORY, 6: 'Job board',
+      1: 'Jordan Rivera', 2: 'jordan@example.test', 3: 'Staff Accountant at Clinic (2023 - Present)',
+      4: 'I want to support community health in Colorado.', 5: STORY, 6: 'Job board',
     });
     expect(secondBrowser.typed.map((item) => item.id)).toEqual(expect.arrayContaining([1, 2, 3, 4, 5, 6]));
   });
@@ -311,7 +311,7 @@ describe('auto-apply in the browser', () => {
     const answers: Record<string, string> = {};
     for (const question of initialPlan.questions) {
       if (question.fieldId === 'employment') answers[question.key] = 'Staff Accountant at Clinic (2023 - Present)';
-      else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Mississippi.';
+      else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Colorado.';
       else if (question.fieldId === 'behavioral') answers[question.key] = STORY;
       else if (question.fieldId === 'pay') answers[question.key] = '$85,000 - $95,000';
       else answers[question.key] = 'Job board';
@@ -346,7 +346,7 @@ describe('auto-apply in the browser', () => {
     expect(result.confirmationRef).toBe('CONF-778899');
     expect(result.status).toBe('submitted');
     expect(run.clicks).toEqual([7]);
-    expect(run.values()).toMatchObject({ 1: 'Alex Rivera', 2: 'alex@example.test', 3: 'Staff Accountant at Clinic (2023 - Present)', 4: 'I want to support community health in Mississippi.', 5: STORY, 6: 'Job board' });
+    expect(run.values()).toMatchObject({ 1: 'Jordan Rivera', 2: 'jordan@example.test', 3: 'Staff Accountant at Clinic (2023 - Present)', 4: 'I want to support community health in Colorado.', 5: STORY, 6: 'Job board' });
     const stored = useJobAssistant.getState();
     expect(stored.submissions).toHaveLength(1);
     expect(stored.submissions[0]).toMatchObject({ status: 'submitted', confirmationRef: 'CONF-778899', employer: 'Northwind Clinics' });
@@ -360,7 +360,7 @@ describe('auto-apply in the browser', () => {
     const answers: Record<string, string> = {};
     for (const question of initialPlan.questions) {
       if (question.fieldId === 'employment') answers[question.key] = 'Staff Accountant at Clinic (2023 - Present)';
-      else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Mississippi.';
+      else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Colorado.';
       else if (question.fieldId === 'behavioral') answers[question.key] = STORY;
       else if (question.fieldId === 'pay') answers[question.key] = '$85,000 - $95,000';
       else answers[question.key] = 'Job board';
@@ -402,7 +402,7 @@ describe('auto-apply in the browser', () => {
     const answers: Record<string, string> = {};
     for (const question of initialPlan.questions) {
       if (question.fieldId === 'employment') answers[question.key] = 'Staff Accountant at Clinic (2023 - Present)';
-      else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Mississippi.';
+      else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Colorado.';
       else if (question.fieldId === 'behavioral') answers[question.key] = STORY;
       else if (question.fieldId === 'pay') answers[question.key] = '$85,000 - $95,000';
       else answers[question.key] = 'Job board';
@@ -434,7 +434,7 @@ describe('chat tool auto-apply actions', () => {
     const answers: Record<string, string> = {};
     for (const question of packet.questions) {
       if (question.fieldId === 'employment') answers[question.key] = 'Staff Accountant at Clinic (2023 - Present)';
-      else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Mississippi.';
+      else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Colorado.';
       else if (question.fieldId === 'behavioral') answers[question.key] = STORY;
       else if (question.fieldId === 'pay') answers[question.key] = '$85,000 - $95,000';
       else answers[question.key] = 'Job board';
@@ -454,7 +454,7 @@ describe('chat tool auto-apply actions', () => {
     const answers: Record<string, string> = {};
     for (const question of prepared.questions) {
       if (question.fieldId === 'employment') answers[question.key] = 'Staff Accountant at Clinic (2023 - Present)';
-      else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Mississippi.';
+      else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Colorado.';
       else if (question.fieldId === 'behavioral') answers[question.key] = STORY;
       else if (question.fieldId === 'pay') answers[question.key] = '$85,000 - $95,000';
       else answers[question.key] = 'Job board';
@@ -477,7 +477,7 @@ function prepareAuthorized(): { job: Job; browser: FakeBrowser } {
   const answers: Record<string, string> = {};
   for (const question of initialPlan.questions) {
     if (question.fieldId === 'employment') answers[question.key] = 'Staff Accountant at Clinic (2023 - Present)';
-    else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Mississippi.';
+    else if (question.fieldId === 'why_company') answers[question.key] = 'I want to support community health in Colorado.';
     else if (question.fieldId === 'behavioral') answers[question.key] = STORY;
     else if (question.fieldId === 'pay') answers[question.key] = '$85,000 - $95,000';
     else answers[question.key] = 'Job board';

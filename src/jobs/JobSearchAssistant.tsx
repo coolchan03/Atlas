@@ -2,6 +2,7 @@
  * Job search assistant: turns a plain request into an editable saved search, runs it through a configured
  * provider or Google browser links, verifies leads and shows ranking reasons before saving one to the job list.
  */
+import { DraftTextInput } from '../components/DraftTextInput';
 import React, { useState } from 'react';
 import { Clipboard, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Button } from '../components/Button';
@@ -15,7 +16,7 @@ import { buildCandidateProfile } from './assistant/applicationProfile';
 import { prepareApplicationPacketForJob } from './assistant/applicationWorkflow';
 import { createAssistantStyles } from './assistantUi';
 import {
-  ALEX_SAVED_SEARCH_REQUEST, describeSavedSearch, editSavedSearch, makeAlexSavedSearch, parseSearchRequest,
+  describeSavedSearch, editSavedSearch, makeExampleSearch, parseSearchRequest,
   validateSavedSearch,
 } from './assistant/searchFilters';
 import {
@@ -131,7 +132,7 @@ const LabeledInput: React.FC<{
   return (
     <>
       <Text style={styles.label}>{label}</Text>
-      <TextInput value={value} onChangeText={onChangeText} style={[styles.input, multiline && styles.multi]} placeholder={placeholder}
+      <DraftTextInput value={value} onChange={onChangeText} style={[styles.input, multiline && styles.multi]} placeholder={placeholder}
         keyboardType={numeric ? 'numeric' : 'default'} testID={testID} />
     </>
   );
@@ -219,7 +220,7 @@ const SearchEditor: React.FC<{
   return (
     <View style={styles.divider} testID="job-search-editor">
       <Text style={styles.label}>Search request</Text>
-      <Text style={styles.hint}>{filters.rawRequest ?? ALEX_SAVED_SEARCH_REQUEST}</Text>
+      <Text style={styles.hint}>{filters.rawRequest ?? ''}</Text>
       <Text style={styles.label}>Must meet (deal breakers)</Text>
       <Text style={styles.body} testID="job-search-hard-lines">{hardText || 'None yet. Tap a field below to make it a deal breaker.'}</Text>
       <Text style={styles.label}>Preferences</Text>
@@ -321,14 +322,14 @@ export const JobSearchAssistant: React.FC = () => {
     if (active) useJobAssistant.getState().saveSearch(editSavedSearch(active, patch, Date.now()));
   };
   const parseAndSave = () => {
-    if (!request.trim()) { setError('Describe the roles you want, or use the Alex example.'); return; }
+    if (!request.trim()) { setError('Describe the roles you want, or use the example.'); return; }
     const filters = parseSearchRequest(request, { now: Date.now() });
     useJobAssistant.getState().saveSearch(filters);
     setSelectedId(filters.id); setRequest(''); setError(null);
     setMessage(`Saved search: ${filters.name}. Check the filters and confirmed sources, then run it.`);
   };
-  const useAlex = () => {
-    const filters = makeAlexSavedSearch(Date.now());
+  const loadExample = () => {
+    const filters = makeExampleSearch(Date.now());
     useJobAssistant.getState().saveSearch(filters);
     setSelectedId(filters.id); setRequest(''); setError(null);
     setMessage(`Saved search: ${filters.name}. Edit any field, confirm sources, then run it.`);
@@ -385,10 +386,10 @@ export const JobSearchAssistant: React.FC = () => {
       <Text style={styles.title}>Job search assistant</Text>
       <Text style={styles.hint}>Describe the roles you want. Atlantis builds separate queries and records the search provider and time. A search result is a lead only: check the employer or portal page before you apply. Résumé scoring stays separate; nothing uploads your résumé without your consent.</Text>
       <TextInput value={request} onChangeText={setRequest} multiline style={[styles.input, styles.multi]}
-        placeholder="For example: remote accounting roles in Mississippi, or paste the Alex request" accessibilityLabel="Job search request" testID="job-search-request" />
+        placeholder="For example: remote accounting roles in Colorado at smaller employers" accessibilityLabel="Job search request" testID="job-search-request" />
       <View style={styles.row}>
         <Button title="Save search" onPress={parseAndSave} disabled={busy} testID="job-search-parse" />
-        <Button title="Use the Alex example" variant="outline" onPress={useAlex} disabled={busy} testID="job-search-alex" />
+        <Button title="Use an example" variant="outline" onPress={loadExample} disabled={busy} testID="job-search-example" />
       </View>
       {searches.map((item) => (
         <TouchableOpacity key={item.id} onPress={() => { setSelectedId(item.id); setMessage(null); setError(null); }}

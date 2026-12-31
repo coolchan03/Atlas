@@ -294,11 +294,11 @@ export function applyExperienceAnswer(input: ExperienceAnswerInput, library: Exp
   return { ...outcome, entries: saved, persisted: true };
 }
 
-const ALEX_BOOKKEEPING_QUESTION = 'When you took over bookkeeping work, was there a time you underestimated the cleanup or found a discrepancy later than you wanted?';
-export const ALEX_OPENING_QUESTION = ALEX_BOOKKEEPING_QUESTION;
-export const ALEX_FOLLOW_UPS = {
+const BOOKKEEPING_QUESTION = 'When you took over bookkeeping work, was there a time you underestimated the cleanup or found a discrepancy later than you wanted?';
+export const OPENING_QUESTION = BOOKKEEPING_QUESTION;
+export const FOLLOW_UPS = {
   yes: 'What did you personally miss, how did you discover it, who was affected, how did you correct it, and what changed afterward?',
-  no: 'Let us explore another real situation from your HOA, clinic or financial reporting work. Was there a time you personally missed something, or found a problem later than you wanted?',
+  no: 'Let us explore another real situation from any of your work. Was there a time you personally missed something, or found a problem later than you wanted?',
 };
 
 const coveredCategories = (entries: ExperienceEntry[], category: ExperienceCategory): boolean => entries.some((entry) => {
@@ -320,7 +320,7 @@ export function nextExperienceQuestion(input: { entries: ExperienceEntry[]; know
   if (isBookkeeping && !coveredCategories(input.entries, 'mistake')) {
     const id = 'exp:mistake:bookkeeping';
     if (!answeredOrSkipped(id, state)) {
-      return { id, category: 'mistake', competency: 'accuracy_correction_review', text: ALEX_BOOKKEEPING_QUESTION, missing: 'personal_action', reason: 'Bookkeeping work is on the resume; no confirmed personal setback story is saved yet.' };
+      return { id, category: 'mistake', competency: 'accuracy_correction_review', text: BOOKKEEPING_QUESTION, missing: 'personal_action', reason: 'Bookkeeping work is on the resume; no confirmed personal setback story is saved yet.' };
     }
   }
   for (const info of EXPERIENCE_CATEGORIES) {

@@ -1,4 +1,4 @@
-import { parseSearchRequest, editSavedSearch, validateSavedSearch, makeAlexSavedSearch } from '../../../src/jobs/assistant/searchFilters';
+import { parseSearchRequest, editSavedSearch, validateSavedSearch, makeExampleSearch } from '../../../src/jobs/assistant/searchFilters';
 import { confirmSources, defaultSourceCatalog, enabledSources } from '../../../src/jobs/assistant/sources';
 import { buildSearchQueries, googleSearchUrl, runSavedSearch } from '../../../src/jobs/assistant/search';
 import { applyDealBreakers, candidatesFromSearchRun, openingToJobRecord, rankOpenings, verifyLeads } from '../../../src/jobs/assistant/leads';
@@ -6,14 +6,14 @@ import { briefMarkdown, researchEmployer, type FetchedPage } from '../../../src/
 import type { OpeningCandidate, PostingCheckResult } from '../../../src/jobs/assistant/leads';
 import type { SearchProviderAdapter } from '../../../src/jobs/assistant/searchTypes';
 
-const ALEX = 'Prioritize remote or Jackson/Brandon, Mississippi roles at smaller employers, with Houston hybrid as a separate option. '
-  + 'Include Assistant Controller, Internal Auditor, Financial Reporting Accountant and Credit Analyst. '
-  + 'Favor duties involving statements, controls, audit findings and loan analysis. Prefer direct employer applications.';
+const JORDAN = 'Prioritize remote or Denver/Boulder, Colorado roles at smaller employers, with Chicago hybrid as a separate option. '
+  + 'Include Staff Accountant, Internal Auditor, Financial Reporting Accountant and Financial Analyst. '
+  + 'Favor duties involving statements, controls, audit findings and reconciliations. Prefer direct employer applications.';
 
 describe('job discovery to employer research flow (local fixtures)', () => {
   it('runs from a plain request to one verified opening, a ranked record and an employer brief', async () => {
     const now = Date.parse('2026-12-28T12:00:00Z');
-    const parsed = parseSearchRequest(ALEX, { now, id: 'alex-flow', name: 'Alex flow' });
+    const parsed = parseSearchRequest(JORDAN, { now, id: 'jordan-flow', name: 'Jordan flow' });
     const filters = editSavedSearch(parsed, { minimumPay: 85000 }, now + 1);
     expect(validateSavedSearch(filters)).toEqual([]);
     const catalog = confirmSources(defaultSourceCatalog(), ['ashby', 'greenhouse-boards', 'lever']);
@@ -21,13 +21,13 @@ describe('job discovery to employer research flow (local fixtures)', () => {
 
     const queries = buildSearchQueries(filters, catalog);
     expect(queries.some((query) => query.kind === 'domain' && query.text.includes('site:jobs.ashbyhq.com'))).toBe(true);
-    expect(queries.some((query) => query.kind === 'location' && query.text.includes('"Jackson, MS"'))).toBe(true);
-    expect(queries.some((query) => query.kind === 'title' && query.text.includes('"Remote" "MS"'))).toBe(true);
+    expect(queries.some((query) => query.kind === 'location' && query.text.includes('"Denver, CO"'))).toBe(true);
+    expect(queries.some((query) => query.kind === 'title' && query.text.includes('"Remote" "CO"'))).toBe(true);
 
     const boardHits: Record<string, { title: string; snippet: string; url: string }> = {
-      'jobs.ashbyhq.com': { title: 'Assistant Controller - Acme Health | Ashby', snippet: 'Remote in MS. Full time.', url: 'https://jobs.ashbyhq.com/acmehealth/req-77' },
-      'greenhouse.io': { title: 'Assistant Controller (Remote) - Acme Health | Greenhouse', snippet: 'Remote in MS. Full time.', url: 'https://boards.greenhouse.io/acmehealth/jobs/77' },
-      'jobs.lever.co': { title: 'Assistant Controller - Acme Health | Lever', snippet: 'Remote in MS. Full time.', url: 'https://jobs.lever.co/acmehealth/req-77' },
+      'jobs.ashbyhq.com': { title: 'Staff Accountant - Acme Health | Ashby', snippet: 'Remote in CO. Full time.', url: 'https://jobs.ashbyhq.com/acmehealth/req-77' },
+      'greenhouse.io': { title: 'Staff Accountant (Remote) - Acme Health | Greenhouse', snippet: 'Remote in CO. Full time.', url: 'https://boards.greenhouse.io/acmehealth/jobs/77' },
+      'jobs.lever.co': { title: 'Staff Accountant - Acme Health | Lever', snippet: 'Remote in CO. Full time.', url: 'https://jobs.lever.co/acmehealth/req-77' },
     };
     const google: SearchProviderAdapter = {
       id: 'google', label: 'Google',
@@ -50,17 +50,17 @@ describe('job discovery to employer research flow (local fixtures)', () => {
     expect(candidates.every((item) => item.foundAt === now && !!item.sourceId)).toBe(true);
 
     const postingText = [
-      'Assistant Controller at Acme Health in Jackson, MS.',
-      'Requirements: Financial statements, internal controls, loan analysis, CPA.',
+      'Staff Accountant at Acme Health in Denver, CO.',
+      'Requirements: Financial statements, internal controls, reconciliations, CPA.',
       'Nice to have: Excel.',
-      'Remote in MS. Prepare monthly reports and support audit findings.',
+      'Remote in CO. Prepare monthly reports and support audit findings.',
     ].join('\n');
     const checkPosting = async (): Promise<PostingCheckResult> => ({
-      status: 'open', employer: 'Acme Health', title: 'Assistant Controller', requisitionId: 'REQ-77',
-      location: 'Jackson, MS', remoteEligibleStates: ['MS'], pay: '$90,000 - $105,000 a year',
+      status: 'open', employer: 'Acme Health', title: 'Staff Accountant', requisitionId: 'REQ-77',
+      location: 'Denver, CO', remoteEligibleStates: ['CO'], pay: '$90,000 - $105,000 a year',
       postingText, datePosted: '2026-12-20', checkedAt: now,
       applicationUrl: 'https://careers.acmehealth.com/jobs/REQ-77',
-      requirements: ['Financial statements', 'internal controls', 'loan analysis', 'CPA'],
+      requirements: ['Financial statements', 'internal controls', 'reconciliations', 'CPA'],
       niceToHave: ['Excel'],
       links: [{ url: 'https://www.linkedin.com/jobs/view/77' }, { url: 'https://careers.acmehealth.com/jobs/REQ-77' }],
     });
@@ -84,10 +84,10 @@ describe('job discovery to employer research flow (local fixtures)', () => {
     expect(opening.pay).toMatchObject({ min: 90000, max: 105000, currency: 'USD', period: 'year' });
 
     const ranked = rankOpenings(verified.openings, {
-      qualifications: ['financial statements', 'internal controls', 'loan analysis'],
-      preferredLocations: ['Jackson, MS'], remoteStates: ['MS'], minimumPay: 85000, preferDirectEmployers: true,
+      qualifications: ['financial statements', 'internal controls', 'reconciliations'],
+      preferredLocations: ['Denver, CO'], remoteStates: ['CO'], minimumPay: 85000, preferDirectEmployers: true,
     });
-    expect(ranked[0].ranking?.matched).toEqual(['financial statements', 'internal controls', 'loan analysis']);
+    expect(ranked[0].ranking?.matched).toEqual(['financial statements', 'internal controls', 'reconciliations']);
     expect(ranked[0].ranking?.gaps).toEqual(['CPA']);
     expect(ranked[0].ranking?.uncertain).toContain('Excel');
     expect(ranked[0].ranking?.directLink).toBe('https://careers.acmehealth.com/jobs/REQ-77');
@@ -95,7 +95,7 @@ describe('job discovery to employer research flow (local fixtures)', () => {
     expect(ranked[0].ranking?.reasons.some((reason) => reason.kind === 'match')).toBe(true);
     expect(ranked[0].ranking?.reasons.some((reason) => reason.kind === 'gap' && reason.detail.includes('CPA'))).toBe(true);
 
-    // Hard limits: the title and Jackson location match; only the stated deal breakers block.
+    // Hard limits: the title and Denver location match; only the stated deal breakers block.
     const hard = editSavedSearch(filters, {
       dealBreakers: ['titles', 'locations'], preferences: filters.preferences.filter((field) => field !== 'titles' && field !== 'locations'),
     }, now + 2);
@@ -104,12 +104,12 @@ describe('job discovery to employer research flow (local fixtures)', () => {
     expect(checked.failed).toEqual([]);
     const strictPay = editSavedSearch(hard, { dealBreakers: ['titles', 'locations', 'minimumPay'], preferences: hard.preferences.filter((field) => field !== 'minimumPay') }, now + 3);
     expect(applyDealBreakers(ranked, strictPay, now).passed).toHaveLength(1);
-    const wrongPlace = editSavedSearch(strictPay, { locations: ['Houston, TX'] }, now + 4);
+    const wrongPlace = editSavedSearch(strictPay, { locations: ['Chicago, IL'] }, now + 4);
     expect(applyDealBreakers(ranked, wrongPlace, now).failed[0].failures.join(' ')).toContain('Location does not match');
 
     const record = openingToJobRecord(opening, now);
-    expect(record).toMatchObject({ company: 'Acme Health', title: 'Assistant Controller', stage: 'saved', requisitionId: 'REQ-77', applicationUrl: 'https://careers.acmehealth.com/jobs/REQ-77' });
-    expect(record.posting).toContain('loan analysis');
+    expect(record).toMatchObject({ company: 'Acme Health', title: 'Staff Accountant', stage: 'saved', requisitionId: 'REQ-77', applicationUrl: 'https://careers.acmehealth.com/jobs/REQ-77' });
+    expect(record.posting).toContain('reconciliations');
     expect(record.sources).toHaveLength(3);
 
     // A confirmed submission for the same employer and requisition prevents a duplicate application.
@@ -124,25 +124,25 @@ describe('job discovery to employer research flow (local fixtures)', () => {
     // Employer research for the same job, using local fixtures.
     const pages: Record<string, FetchedPage> = {
       'https://www.acmehealth.com/about': {
-        url: 'https://www.acmehealth.com/about', title: 'About Acme Health', employerName: 'Acme Health', locations: ['Jackson, MS'],
-        text: 'Acme Health provides community clinic services across Mississippi. Our mission is to serve patients with integrity. Acme Health announced a new clinic in 2026. Acme Health revenue reached $50 million last year.',
+        url: 'https://www.acmehealth.com/about', title: 'About Acme Health', employerName: 'Acme Health', locations: ['Denver, CO'],
+        text: 'Acme Health provides community clinic services across Colorado. Our mission is to serve patients with integrity. Acme Health announced a new clinic in 2026. Acme Health revenue reached $50 million last year.',
       },
       'https://www.acmehealth.com/careers': {
-        url: 'https://www.acmehealth.com/careers', title: 'Careers at Acme Health', employerName: 'Acme Health', locations: ['Jackson, MS'],
-        text: 'Our finance team values accuracy and internal controls. We offer hybrid work in Jackson, MS.',
+        url: 'https://www.acmehealth.com/careers', title: 'Careers at Acme Health', employerName: 'Acme Health', locations: ['Denver, CO'],
+        text: 'Our finance team values accuracy and internal controls. We offer hybrid work in Denver, CO.',
       },
       'https://www.jacksonfreepress.com/acme': {
         url: 'https://www.jacksonfreepress.com/acme', title: 'Acme Health news',
-        text: 'Acme Health announced a partnership with a local college in Jackson, MS to expand rural training.',
+        text: 'Acme Health announced a partnership with a local college in Denver, CO to expand rural training.',
       },
     };
     const researchQueries: string[] = [];
     const research = await researchEmployer({
-      employer: 'Acme Health', title: 'Assistant Controller', location: 'Jackson, MS',
+      employer: 'Acme Health', title: 'Staff Accountant', location: 'Denver, CO',
       postingUrl: 'https://jobs.ashbyhq.com/acmehealth/req-77', postingText,
       responsibilities: ['Prepare monthly reports and support audit findings', 'Analyze loan portfolio reports'],
       candidateExperiences: ['Prepared monthly reports and supported audit findings for a clinic.'],
-      privateTexts: ['My private story about a duplicate payment of $48,000 at the HOA.'],
+      privateTexts: ['My private story about a duplicate payment of $48,000 at the nonprofit.'],
       officialDomain: 'acmehealth.com',
     }, {
       search: async (query) => {
@@ -174,7 +174,7 @@ describe('job discovery to employer research flow (local fixtures)', () => {
   });
 
   it('flags unresolved identity and leaves live execution unverified when no provider is available', async () => {
-    const filters = makeAlexSavedSearch(100);
+    const filters = makeExampleSearch(100);
     const noProvider = await runSavedSearch(filters, { sources: defaultSourceCatalog(), now: () => 200, maxQueries: 2 });
     expect(noProvider.status).toBe('browser-fallback');
     expect(noProvider.providerUsed.mode).toBe('browser-link');
@@ -185,7 +185,7 @@ describe('job discovery to employer research flow (local fixtures)', () => {
 
     const postingText = 'Staff Accountant\n- Prepare reconciliations\n- Support audits\n- Analyze loans';
     const brief = await researchEmployer({
-      employer: 'Meridian', title: 'Staff Accountant', location: 'Jackson, MS', postingUrl: 'https://jobs.example.com/meridian',
+      employer: 'Meridian', title: 'Staff Accountant', location: 'Denver, CO', postingUrl: 'https://jobs.example.com/meridian',
       postingText, responsibilities: ['Prepare reconciliations', 'Support audits', 'Analyze loans'],
       officialDomain: 'meridian.com',
     }, {

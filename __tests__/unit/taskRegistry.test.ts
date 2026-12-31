@@ -38,9 +38,9 @@ describe('UX-13 task registry', () => {
   });
   it('keeps session-only task progress in memory but excludes it from persistent task history', () => {
     const id = useTasks.getState().start({ type: 'other', title: 'Working through steps', sessionOnly: true });
-    useTasks.getState().update(id, { stage: 'Private appointment with Alex', checkpoint: 'Sensitive notes' });
+    useTasks.getState().update(id, { stage: 'Private appointment with Jordan', checkpoint: 'Sensitive notes' });
 
-    expect(useTasks.getState().tasks[0]).toMatchObject({ sessionOnly: true, stage: 'Private appointment with Alex' });
+    expect(useTasks.getState().tasks[0]).toMatchObject({ sessionOnly: true, stage: 'Private appointment with Jordan' });
     expect(persistedTasks(useTasks.getState().tasks)).toEqual([]);
   });
   it('loads saved jobs that a previous run left queued or running as interrupted, and keeps jobs this run already started', () => {

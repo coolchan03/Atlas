@@ -25,7 +25,7 @@ const PILL_H = `max(4, min(64, round(${HOUR_UV} * 6)))`;
 const BASE = 168;
 const formula = (body: string): string => ['$', body, '$'].join('');
 
-/** Laid out like Alex's own UV widget: a sun to tap, then UV now and today's max over one pill per hour from 7 AM to 7 PM. */
+/** A UV widget: a sun to tap, then UV now and today's max over one pill per hour from 7 AM to 7 PM. */
 const uv = {
   name: 'UV today', width: 400, height: 200, background: { color: '#00000000', radius: 0, opacity: 0 }, tap: 'toggle:open',
   globals: [{ name: 'open', kind: 'switch', value: '0' }],

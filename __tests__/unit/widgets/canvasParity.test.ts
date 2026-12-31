@@ -20,7 +20,7 @@ const PHONE: NonNullable<FormulaContext['phone']> = {
   notif: { count: 3, items: [{ app: 'Mail', pkg: 'com.mail', title: 'Hi', text: 'Hello there' }, { app: 'Chat', pkg: 'com.chat', title: 'Sam', text: 'Lunch?' }] },
 };
 const BATTERY = { level: 40, charging: false, temp: 31.5, volt: 4.1 };
-const ctx: FormulaContext = { now: new Date(NOW), battery: BATTERY, storage: { freeGb: 1, totalGb: 2 }, sources: {}, globals: { page: '2', name: 'Alex', on: '1' }, phone: PHONE };
+const ctx: FormulaContext = { now: new Date(NOW), battery: BATTERY, storage: { freeGb: 1, totalGb: 2 }, sources: {}, globals: { page: '2', name: 'Jordan', on: '1' }, phone: PHONE };
 
 const CASES = [
   '1 + 2 * 3', '(1 + 2) * 3', '-4 + 1', '10 / 4', '10 % 4', '7 / 3', '0.1 + 0.2', '2 - -3', '"a" + 1', '1 + "2"', '"x" + 2 * 3',

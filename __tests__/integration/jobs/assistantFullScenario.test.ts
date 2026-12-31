@@ -4,13 +4,13 @@
  * preparation -> controlled submission with crash/timeout recovery -> interview preparation after a resume
  * change -> pipeline summary. No real provider, employer or job application is used.
  */
-import { editSavedSearch, makeAlexSavedSearch, parseSearchRequest, validateSavedSearch } from '../../../src/jobs/assistant/searchFilters';
+import { editSavedSearch, makeExampleSearch, parseSearchRequest, validateSavedSearch } from '../../../src/jobs/assistant/searchFilters';
 import { confirmSources, defaultSourceCatalog } from '../../../src/jobs/assistant/sources';
 import { runSavedSearch } from '../../../src/jobs/assistant/search';
 import { applyDealBreakers, candidatesFromSearchRun, openingToJobRecord, rankOpenings, verifyLeads } from '../../../src/jobs/assistant/leads';
 import { researchEmployer, briefMarkdown, type FetchedPage } from '../../../src/jobs/assistant/research';
 import {
-  ALEX_OPENING_QUESTION, applyExperienceAnswer, extractKnownFacts, nextExperienceQuestion, type ExperienceEntry,
+  OPENING_QUESTION, applyExperienceAnswer, extractKnownFacts, nextExperienceQuestion, type ExperienceEntry,
 } from '../../../src/jobs/assistant/experiences';
 import { buildBehavioralAnswer } from '../../../src/jobs/assistant/behavioral';
 import {
@@ -42,18 +42,18 @@ import type { Job } from '../../../src/jobs/jobs';
 
 const NOW = Date.parse('2026-12-28T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
-const RESUME_TEXT = 'Alex Rivera\nalex@example.test\nBookkeeper and staff accountant\nQuickBooks, Excel, internal controls, financial reporting';
-const TAILORED_TEXT = 'Alex Rivera — tailored resume for Acme Health\nStaff Accountant (2023 - Present)';
+const RESUME_TEXT = 'Jordan Rivera\njordan@example.test\nBookkeeper and staff accountant\nQuickBooks, Excel, internal controls, financial reporting';
+const TAILORED_TEXT = 'Jordan Rivera — tailored resume for Acme Health\nStaff Accountant (2023 - Present)';
 const POSTING_TEXT = [
-  'Assistant Controller at Acme Health in Jackson, MS.',
-  'Requirements: Financial statements, internal controls, loan analysis, CPA.',
+  'Staff Accountant at Acme Health in Denver, CO.',
+  'Requirements: Financial statements, internal controls, reconciliations, CPA.',
   'Nice to have: Excel.',
-  'Remote in MS. Prepare monthly reports and support audit findings.',
+  'Remote in CO. Prepare monthly reports and support audit findings.',
 ].join('\n');
-const APPROVED_EXPORT = 'Dear Acme Health,\n\nJosé — €400 ± 2% confirmed for the Assistant Controller role.\n\nFinal sentence.';
+const APPROVED_EXPORT = 'Dear Acme Health,\n\nJosé — €400 ± 2% confirmed for the Staff Accountant role.\n\nFinal sentence.';
 
 const STORY = [
-  'Situation: A monthly close at Confidential Client LLC ran late during a busy quarter while the team covered two open roles and answered several urgent requests from managers and auditors. I also emailed alex@example.test about the delay.',
+  'Situation: A monthly close at Confidential Client LLC ran late during a busy quarter while the team covered two open roles and answered several urgent requests from managers and auditors. I also emailed jordan@example.test about the delay.',
   'Responsibility: I owned the posting batch for the close.',
   'Actions: I checked the register twice; I corrected the posting and added a second review; I communicated the delay to the controller',
   'Result: I found two missed invoices and fixed them before release.',
@@ -62,27 +62,27 @@ const STORY = [
 ].join('\n');
 
 const BOARD_HITS: Record<string, WebSearchHit> = {
-  'jobs.ashbyhq.com': { title: 'Assistant Controller - Acme Health | Ashby', snippet: 'Remote in MS. Full time.', url: 'https://jobs.ashbyhq.com/acmehealth/req-77' },
-  'job-boards.greenhouse.io': { title: 'Assistant Controller (Remote) - Acme Health | Greenhouse', snippet: 'Remote in MS. Full time.', url: 'https://job-boards.greenhouse.io/acmehealth/jobs/77' },
-  'boards.greenhouse.io': { title: 'Assistant Controller (Remote) - Acme Health | Greenhouse', snippet: 'Remote in MS. Full time.', url: 'https://job-boards.greenhouse.io/acmehealth/jobs/77' },
-  'jobs.lever.co': { title: 'Assistant Controller - Acme Health | Lever', snippet: 'Remote in MS. Full time.', url: 'https://jobs.lever.co/acmehealth/req-77' },
+  'jobs.ashbyhq.com': { title: 'Staff Accountant - Acme Health | Ashby', snippet: 'Remote in CO. Full time.', url: 'https://jobs.ashbyhq.com/acmehealth/req-77' },
+  'job-boards.greenhouse.io': { title: 'Staff Accountant (Remote) - Acme Health | Greenhouse', snippet: 'Remote in CO. Full time.', url: 'https://job-boards.greenhouse.io/acmehealth/jobs/77' },
+  'boards.greenhouse.io': { title: 'Staff Accountant (Remote) - Acme Health | Greenhouse', snippet: 'Remote in CO. Full time.', url: 'https://job-boards.greenhouse.io/acmehealth/jobs/77' },
+  'jobs.lever.co': { title: 'Staff Accountant - Acme Health | Lever', snippet: 'Remote in CO. Full time.', url: 'https://jobs.lever.co/acmehealth/req-77' },
 };
 
 const OPEN_CHECK: PostingCheckResult = {
-  status: 'open', employer: 'Acme Health', title: 'Assistant Controller', requisitionId: 'REQ-77',
-  location: 'Jackson, MS', remoteEligibleStates: ['MS'], pay: '$90,000 - $105,000 a year', postingText: POSTING_TEXT,
+  status: 'open', employer: 'Acme Health', title: 'Staff Accountant', requisitionId: 'REQ-77',
+  location: 'Denver, CO', remoteEligibleStates: ['CO'], pay: '$90,000 - $105,000 a year', postingText: POSTING_TEXT,
   datePosted: '2026-12-20', checkedAt: NOW, applicationUrl: 'https://careers.acmehealth.com/jobs/REQ-77',
-  requirements: ['Financial statements', 'internal controls', 'loan analysis', 'CPA'], niceToHave: ['Excel'],
+  requirements: ['Financial statements', 'internal controls', 'reconciliations', 'CPA'], niceToHave: ['Excel'],
   links: [{ url: 'https://www.linkedin.com/jobs/view/77' }, { url: 'https://careers.acmehealth.com/jobs/REQ-77' }],
 };
 
 const RESEARCH_PAGES: Record<string, FetchedPage> = {
   'https://careers.acmehealth.com/about': {
-    url: 'https://careers.acmehealth.com/about', title: 'About Acme Health', employerName: 'Acme Health', locations: ['Jackson, MS'],
-    text: 'Acme Health provides community clinic services across Mississippi. Our mission is to serve patients with integrity. Acme Health announced a new clinic in 2026. Acme Health annual report revenue reached $50 million last year.',
+    url: 'https://careers.acmehealth.com/about', title: 'About Acme Health', employerName: 'Acme Health', locations: ['Denver, CO'],
+    text: 'Acme Health provides community clinic services across Colorado. Our mission is to serve patients with integrity. Acme Health announced a new clinic in 2026. Acme Health annual report revenue reached $50 million last year.',
   },
   'https://careers.acmehealth.com/team': {
-    url: 'https://careers.acmehealth.com/team', title: 'Finance team', employerName: 'Acme Health', locations: ['Jackson, MS'],
+    url: 'https://careers.acmehealth.com/team', title: 'Finance team', employerName: 'Acme Health', locations: ['Denver, CO'],
     text: 'The finance team values accuracy and internal controls. The accounting department prepares monthly reports for clinic leaders.',
   },
 };
@@ -128,7 +128,7 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
       ],
       inUseId: 'r-default',
     });
-    useAboutMe.setState({ about: { ...EMPTY_ABOUT, name: 'Alex Rivera' } });
+    useAboutMe.setState({ about: { ...EMPTY_ABOUT, name: 'Jordan Rivera' } });
     useJobPreferences.setState({ preferences: { ...EMPTY_PREFERENCES, minimumPay: '85000' } });
     setJobAssistantDeps({
       search: { id: 'fake-search', label: 'Fake search', search: async (q) => boardSearch.search(q) },
@@ -138,15 +138,15 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
   });
 
   it('runs one complete search-to-interview flow and satisfies every Part 2 acceptance condition', async () => {
-    // 1. Saved search: Alex's editable request, confirmed sources, separate queries and a recorded source/time.
+    // 1. Saved search: Jordan's editable request, confirmed sources, separate queries and a recorded source/time.
     const filters = editSavedSearch(
-      parseSearchRequest(makeAlexSavedSearch(NOW).rawRequest ?? '', { now: NOW, id: 'alex-scenario', name: 'Alex scenario' }),
+      parseSearchRequest(makeExampleSearch(NOW).rawRequest ?? '', { now: NOW, id: 'jordan-scenario', name: 'Jordan scenario' }),
       { minimumPay: 85000, payCurrency: 'USD' }, NOW + 1,
     );
     expect(validateSavedSearch(filters)).toEqual([]);
-    expect(filters.titles).toEqual(expect.arrayContaining(['Assistant Controller', 'Internal Auditor', 'Financial Reporting Accountant', 'Credit Analyst']));
-    expect(filters.locations).toEqual(expect.arrayContaining(['Jackson, MS', 'Brandon, MS']));
-    expect(filters.hybridLocations).toEqual(['Houston, TX']);
+    expect(filters.titles).toEqual(expect.arrayContaining(['Staff Accountant', 'Internal Auditor', 'Financial Reporting Accountant', 'Financial Analyst']));
+    expect(filters.locations).toEqual(expect.arrayContaining(['Denver, CO', 'Boulder, CO']));
+    expect(filters.hybridLocations).toEqual(['Chicago, IL']);
     expect(filters.employerSizes).toContain('small');
     expect(filters.preferDirectEmployers).toBe(true);
     const catalog = confirmSources(defaultSourceCatalog(), ['ashby', 'greenhouse-boards', 'lever']);
@@ -180,7 +180,7 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
       postingUrl: opening.applicationUrl, officialDomain: 'careers.acmehealth.com',
       responsibilities: ['Prepare monthly reports and support audit findings', 'Analyze loan portfolio reports'],
       candidateExperiences: ['Prepared monthly reports and supported audit findings for a clinic.'],
-      privateTexts: [RESUME_TEXT, 'My private story about a duplicate payment of $48,000 at the HOA.'],
+      privateTexts: [RESUME_TEXT, 'My private story about a duplicate payment of $48,000 at the nonprofit.'],
     }, {
       search: async (query) => { researchQueries.push(query); return researchSearch(query); },
       fetchPage: async (url) => { const page = RESEARCH_PAGES[url]; if (!page) throw new Error(`No page for ${url}`); return page; },
@@ -196,14 +196,14 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
     expect(researchQueries.length).toBe(10);
     expect(researchQueries.join(' ')).not.toContain('duplicate payment');
     expect(researchQueries.join(' ')).not.toContain('48,000');
-    expect(researchQueries.join(' ')).not.toContain('alex@example.test');
+    expect(researchQueries.join(' ')).not.toContain('jordan@example.test');
     expect(briefMarkdown(brief)).toContain('## Three priorities');
     expect(briefMarkdown(brief)).toContain('https://careers.acmehealth.com/about');
     expect(briefMarkdown(brief)).toContain('Live execution was not run');
 
     // Two companies with the same name: a mismatched employer is flagged and never used.
     const sameName = await researchEmployer({
-      employer: 'Meridian', title: 'Staff Accountant', location: 'Jackson, MS', postingUrl: 'https://jobs.example.com/meridian',
+      employer: 'Meridian', title: 'Staff Accountant', location: 'Denver, CO', postingUrl: 'https://jobs.example.com/meridian',
       postingText: 'Staff Accountant\n- Prepare reconciliations\n- Support audits\n- Analyze loans',
       responsibilities: ['Prepare reconciliations', 'Support audits', 'Analyze loans'], officialDomain: 'meridian.com',
     }, {
@@ -224,7 +224,7 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
     const knownFacts = extractKnownFacts(RESUME_TEXT, '');
     expect(knownFacts.some((fact) => fact.kind === 'skill' && fact.value === 'QuickBooks')).toBe(true);
     const firstQuestion = nextExperienceQuestion({ entries: [], knownFacts });
-    expect(firstQuestion?.text).toBe(ALEX_OPENING_QUESTION);
+    expect(firstQuestion?.text).toBe(OPENING_QUESTION);
     const answered = applyExperienceAnswer({
       question: firstQuestion!, answer: STORY, action: 'save', now: NOW + 10, privateByDefault: true, restrictions: [], clientNames: ['Confidential Client LLC'],
     }, []);
@@ -235,7 +235,7 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
     expect(entry.personalActions).toHaveLength(3);
     expect(entry.confirmedNumbers).toEqual(['two invoices']);
     expect(JSON.stringify(entry)).not.toContain('Confidential Client LLC');
-    expect(JSON.stringify(entry)).not.toContain('alex@example.test');
+    expect(JSON.stringify(entry)).not.toContain('jordan@example.test');
     expect(JSON.stringify(entry)).toContain('[client]');
     const skippedQuestion = nextExperienceQuestion({ entries: [entry], knownFacts, state: { answered: [firstQuestion!.id], skipped: [] } });
     expect(skippedQuestion).not.toBeNull();
@@ -263,7 +263,7 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
     expect(answer.answers?.form).toContain('I corrected the posting');
     expect(answer.answers?.form).toContain('I now check the register before every close');
     expect(answer.answers?.form).not.toContain('Confidential Client LLC');
-    expect(answer.answers?.form).not.toContain('alex@example.test');
+    expect(answer.answers?.form).not.toContain('jordan@example.test');
     expect(answer.answers?.spoken.startsWith('So,')).toBe(true);
     expect(answer.reviewPane.citations.length).toBeGreaterThan(0);
     expect(answer.reviewPane.citations.some((item) => item.url === 'https://careers.acmehealth.com/about')).toBe(true);
@@ -308,7 +308,7 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
       expect(text).toContain('I now check the register before every close.');
       expect(text).not.toContain('Confidential Client LLC');
       expect(text).not.toContain('Confidential Client');
-      expect(text).not.toContain('alex@example.test');
+      expect(text).not.toContain('jordan@example.test');
     }
     expect(bankAnswer.reviewPane.citations[0].url).toBe('https://bank.example/about');
     expect(smallBusinessAnswer.reviewPane.citations[0].url).toBe('https://small.example/about');
@@ -345,7 +345,7 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
       dealBreakers: ['titles', 'locations'], preferences: filters.preferences.filter((field) => field !== 'titles' && field !== 'locations'),
     });
     expect(applyDealBreakers([rankedOpening], hardFilters, NOW).passed).toHaveLength(1);
-    const wrongPlace = editSavedSearch(hardFilters, { locations: ['Houston, TX'] });
+    const wrongPlace = editSavedSearch(hardFilters, { locations: ['Chicago, IL'] });
     expect(applyDealBreakers([rankedOpening], wrongPlace, NOW).failed[0].failures.join(' ')).toContain('Location does not match');
 
     const record = openingToJobRecord(rankedOpening, NOW);
@@ -368,7 +368,7 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
 
     const profile = buildApplicationProfile({ about: useAboutMe.getState().about, resumeText: RESUME_TEXT, minimumPay: '85000' });
     const whyCompany = {
-      verifiedFact: brief.facts.find((fact) => fact.kind === 'employer-claim')!.text, goal: 'I want to support community health in Mississippi.',
+      verifiedFact: brief.facts.find((fact) => fact.kind === 'employer-claim')!.text, goal: 'I want to support community health in Colorado.',
       example: entry.result,
     };
     const planned = planApplicationFields({
@@ -378,8 +378,8 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
       whyCompany, behavioralAnswers: { behavioral: answer.answers!.form }, preserveProgress: {}, now: NOW,
     });
     const fieldById = (id: string) => planned.fields.find((field) => field.id === id);
-    expect(fieldById('name')).toMatchObject({ status: 'fill', value: 'Alex Rivera' });
-    expect(fieldById('email')).toMatchObject({ status: 'fill', value: 'alex@example.test' });
+    expect(fieldById('name')).toMatchObject({ status: 'fill', value: 'Jordan Rivera' });
+    expect(fieldById('email')).toMatchObject({ status: 'fill', value: 'jordan@example.test' });
     expect(fieldById('software')?.value).toContain('QuickBooks');
     expect(fieldById('behavioral')).toMatchObject({ status: 'fill', maxLength: 500 });
     expect((fieldById('behavioral')?.value ?? '').length).toBeLessThanOrEqual(500);
@@ -395,10 +395,10 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
 
     const completedPlan = {
       ...planned,
-      completed: { ...planned.completed, employment: 'Bookkeeper, HOA (2019 - 2021); Staff Accountant, Clinic (2023 - Present)' },
+      completed: { ...planned.completed, employment: 'Bookkeeper, nonprofit (2019 - 2021); Staff Accountant, Clinic (2023 - Present)' },
     };
     const draft = buildDefaultApplicationDraft(completedPlan, job);
-    expect(draft).toContain('Full name: Alex Rivera');
+    expect(draft).toContain('Full name: Jordan Rivera');
     expect(draft).toContain('Cover letter:');
     const resumes = useResumeFiles.getState().files;
     const baseRequest = buildSubmissionRequest({
@@ -424,7 +424,7 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
     expect(blockedByPerson.blockers.find((item) => item.code === 'unapproved_disclosure')?.message).toContain('Voluntary disclosures');
     const paused = beginSubmission({ request: signedRequest, history: [], now: NOW + 100 });
     expect(paused.record.status).toBe('paused');
-    expect(savedDraftValues(paused.record)).toMatchObject({ name: 'Alex Rivera', email: 'alex@example.test' });
+    expect(savedDraftValues(paused.record)).toMatchObject({ name: 'Jordan Rivera', email: 'jordan@example.test' });
     expect(savedDraftValues(paused.record).employment).toContain('Staff Accountant, Clinic');
     expect(savedDraftValues(paused.record).why_company).toContain('community health');
     expect(recoverSubmissionRecord(paused.record, NOW + 101).action).toBe('restore_draft');
@@ -533,7 +533,7 @@ describe('Part 2 search-to-interview scenario (disposable data, local fixtures)'
     expect(items[0].resumeVersion).toBe('Tailored.pdf@2');
     const summary = summarizePipeline({ jobs: [pipelineJob], submissions: [submitted], applications: { [job.id]: { interviewPrep: refreshed } } }, NOW + 3 * DAY);
     expect(summary.counts.total).toBe(1);
-    expect(summary.counts.byTitle['Assistant Controller']).toBe(1);
+    expect(summary.counts.byTitle['Staff Accountant']).toBe(1);
     expect(summary.counts.byResumeVersion['Tailored.pdf@2']).toBe(1);
     expect(summary.stats.sampleSize).toBe(1);
     expect(summary.stats.responses).toBe(1);

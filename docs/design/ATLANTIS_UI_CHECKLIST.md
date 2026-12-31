@@ -1,10 +1,10 @@
 # Atlantis UI and branding: what is done and what is left
 
-Living checklist for the final UI/UX and branding work (Alex's spec, parts 1 to 15, and the addendum, parts 1 to 14). Update it in the same commit as the work.
+Living checklist for the final UI/UX and branding work (The owner's spec, parts 1 to 15, and the addendum, parts 1 to 14). Update it in the same commit as the work.
 Status: done (in code, tested), partial, not started, or unverified (in code, needs a real device or a person's eyes).
 
 Branch: `claude/atlantis-ui` (integration). Platform threads branch from it and merge back into it. Nothing merges into `main`
-until the overhaul is finished, audited and Alex says so; the rename ships with it.
+until the overhaul is finished, audited and the owner says so; the rename ships with it.
 
 ## Foundation (this branch)
 
@@ -54,7 +54,7 @@ until the overhaul is finished, audited and Alex says so; the rename ships with 
 
 ## Decisions made at integration
 
-- Everyone moves to the Atlantis look and layout once, on upgrade (Alex, 2026-12-17). Saved and imported themes stay in Appearance. `__tests__/unit/theme/atlantisUpgrade.test.ts`.
+- Everyone moves to the Atlantis look and layout once, on upgrade (the owner, 2026-12-17). Saved and imported themes stay in Appearance. `__tests__/unit/theme/atlantisUpgrade.test.ts`.
 - The widget host keeps one workspace presenter per shell (default, tablet, desktop), so a Windows window and a tablet split never take each other's presenter.
 - Each Windows document, artifact and tool tab has its own screen (#69), so switching tabs keeps scroll place and edits; a closed tab's screen leaves the stack. Chats stay one screen.
 - Every main phone page has the Atlantis top bar with the emergency shortcut (#70).
@@ -78,7 +78,7 @@ until the overhaul is finished, audited and Alex says so; the rename ships with 
 
 Each one still needs a look on a real phone, tablet, foldable and Windows PC; see `DEVICE_TEST_SCRIPT.md`.
 
-## Needs a real device or Alex (marked unverified until then)
+## Needs a real device or the owner (marked unverified until then)
 
 - Launcher icon look on Android launchers (adaptive mask shapes, themed icons on Android 13 and later).
 - Fold and posture changes on a real foldable (cover screen, book, tabletop); drafts and scroll kept across them.

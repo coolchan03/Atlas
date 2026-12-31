@@ -21,10 +21,10 @@ beforeEach(() => {
   useJobs.setState({ jobs: [] });
   useJobAssistant.getState().reset();
   useResumeFiles.setState({
-    files: [{ id: 'r1', kind: 'resume', name: 'Alex.pdf', uri: 'file:///Alex.pdf', text: 'Alex Rivera\nalex@example.test\nStaff Accountant', addedAt: 1 }],
+    files: [{ id: 'r1', kind: 'resume', name: 'Jordan.pdf', uri: 'file:///Jordan.pdf', text: 'Jordan Rivera\njordan@example.test\nStaff Accountant', addedAt: 1 }],
     inUseId: 'r1',
   });
-  useAboutMe.setState({ about: { ...EMPTY_ABOUT, name: 'Alex Rivera' } });
+  useAboutMe.setState({ about: { ...EMPTY_ABOUT, name: 'Jordan Rivera' } });
   useJobPreferences.setState({ preferences: EMPTY_PREFERENCES });
 });
 

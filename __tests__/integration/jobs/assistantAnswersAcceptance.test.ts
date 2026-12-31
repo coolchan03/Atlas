@@ -18,11 +18,11 @@ const APPROVED = 'Dear Northwind Clinics,\n\nJosé — 東京 €400 ± 2% is co
 
 const makeRequest = (over: Partial<SubmissionRequest> = {}): SubmissionRequest => ({
   jobId: 'job-1', employer: 'Northwind Clinics', requisitionId: 'REQ-42', title: 'Staff Accountant',
-  location: 'Jackson, MS', salary: 72000, policy: 'assisted_application', exportedDraft: APPROVED, approvedDraft: APPROVED,
-  resume: { id: 'resume-1', version: 'v2', filename: 'Alex-Rivera-Resume.pdf', text: 'Resume text — José' },
-  coverLetter: { version: 'v1', filename: 'Alex-Rivera-Cover-Letter.pdf', text: 'Cover letter text' },
+  location: 'Denver, CO', salary: 72000, policy: 'assisted_application', exportedDraft: APPROVED, approvedDraft: APPROVED,
+  resume: { id: 'resume-1', version: 'v2', filename: 'Jordan-Rivera-Resume.pdf', text: 'Resume text — José' },
+  coverLetter: { version: 'v1', filename: 'Jordan-Rivera-Cover-Letter.pdf', text: 'Cover letter text' },
   answers: [{ id: 'why_company', version: 'v1', text: 'I want to support community health.', limit: 200 }],
-  requiredFields: [{ id: 'full_name', label: 'Full name', value: 'Alex Rivera' }],
+  requiredFields: [{ id: 'full_name', label: 'Full name', value: 'Jordan Rivera' }],
   ...over,
 });
 const withApproval = (request: SubmissionRequest): SubmissionRequest => ({
@@ -41,7 +41,7 @@ const adapterFor = (result: SubmissionAdapterResult = { outcome: 'confirmed', co
 };
 const AUTO_AUTH: StandingAuthorization = {
   explicit: true, grantedAt: NOW - DAY, siteRulesAccepted: true,
-  limits: { employers: ['Northwind Clinics'], roles: ['Accountant'], minSalary: 60000, maxSalary: 90000, locations: ['Jackson'], maxPerDay: 2, maxTotal: 5, allowUploads: true },
+  limits: { employers: ['Northwind Clinics'], roles: ['Accountant'], minSalary: 60000, maxSalary: 90000, locations: ['Denver'], maxPerDay: 2, maxTotal: 5, allowUploads: true },
 };
 const automaticRequest = (over: Partial<SubmissionRequest> = {}): SubmissionRequest => withApproval(makeRequest({
   policy: 'authorized_automatic', authorization: AUTO_AUTH, siteRules: { allowAutomaticSubmission: true, allowUploads: true }, ...over,
@@ -107,8 +107,8 @@ describe('application evidence, planning and controlled submission (Part 2 secti
       form,
       job: { employer: 'Northwind Clinics', title: 'Staff Accountant', posting: 'Reconciliations and close.' },
       profile: {
-        name: 'Alex Rivera', email: 'alex@example.test', location: 'Jackson, MS',
-        employment: [{ employer: 'HOA', title: 'Bookkeeper', start: '2019', end: '2021' }, { employer: 'Clinic', title: 'Staff Accountant', start: '2023', end: 'Present' }],
+        name: 'Jordan Rivera', email: 'jordan@example.test', location: 'Denver, CO',
+        employment: [{ employer: 'nonprofit', title: 'Bookkeeper', start: '2019', end: '2021' }, { employer: 'Clinic', title: 'Staff Accountant', start: '2023', end: 'Present' }],
         education: [{ school: 'State University', degree: 'BBA Accounting', year: '2019' }],
         skills: [{ name: 'QuickBooks', documented: true, years: 4 }, { name: 'Excel', documented: true, source: 'coursework' }],
         certifications: [{ name: 'CPA', verified: false, source: 'coursework' }],
@@ -123,7 +123,7 @@ describe('application evidence, planning and controlled submission (Part 2 secti
     const result = planApplicationFields(base);
     const field = (id: string) => result.fields.find((item) => item.id === id);
     expect(field('name')?.status).toBe('fill');
-    expect(field('email')?.value).toBe('alex@example.test');
+    expect(field('email')?.value).toBe('jordan@example.test');
     expect(field('history')?.status).toBe('ask');
     expect(field('history')?.question).toMatch(/gap between 2021 and 2023/);
     expect(field('edu')?.status).toBe('fill');
@@ -157,9 +157,9 @@ describe('application evidence, planning and controlled submission (Part 2 secti
 
     const resumed = planApplicationFields({ ...base, preserveProgress: { sig: 'typed-initials', name: 'Stale Name' } });
     expect(resumed.fields.find((item) => item.id === 'sig')?.savedValue).toBe('typed-initials');
-    expect(resumed.fields.find((item) => item.id === 'name')?.value).toBe('Alex Rivera');
+    expect(resumed.fields.find((item) => item.id === 'name')?.value).toBe('Jordan Rivera');
     expect(resumed.progress.sig).toBe('typed-initials');
-    expect(resumed.progress.name).toBe('Alex Rivera');
+    expect(resumed.progress.name).toBe('Jordan Rivera');
     const explicitChoice = planApplicationFields({ ...base, profile: { ...base.profile, sensitiveChoices: { veteran: 'I prefer not to answer' } } });
     expect(explicitChoice.fields.find((item) => item.id === 'veteran')?.status).toBe('fill');
     const inferredOnly = planApplicationFields({ ...base, form: [{ id: 'why', label: 'Why us?', kind: 'why_company', required: true }], employerResearch: { facts: [{ claim: 'Invests in rural clinics', kind: 'inferred' }] } });
@@ -180,7 +180,7 @@ describe('application evidence, planning and controlled submission (Part 2 secti
     expect(signed.blockers.find((item) => item.code === 'signature_required')?.fieldIds).toEqual(['I certify this application is true and complete']);
     const paused = beginSubmission({ request: { ...base, signaturesRequired: ['I certify this application is true and complete'] }, history: [], now: NOW });
     expect(paused.record.status).toBe('paused');
-    expect(savedDraftValues(paused.record)).toEqual({ full_name: 'Alex Rivera', why_company: 'I want to support community health.' });
+    expect(savedDraftValues(paused.record)).toEqual({ full_name: 'Jordan Rivera', why_company: 'I want to support community health.' });
     expect(recoverSubmissionRecord(paused.record, NOW + 1).action).toBe('restore_draft');
     const disclosure = readiness({ ...base, unapprovedDisclosures: ['Veteran status'] });
     expect(disclosure.action).toBe('pause');
@@ -252,14 +252,14 @@ describe('application evidence, planning and controlled submission (Part 2 secti
     expect(found.record.confirmationRef).toBe('CONF-998877');
     expect(crashAdapter.submit).not.toHaveBeenCalled();
 
-    const rejectAdapter = adapterFor({ outcome: 'rejected', detail: 'password=hunter2 Bearer abc.def alex@example.com 123-45-6789' });
+    const rejectAdapter = adapterFor({ outcome: 'rejected', detail: 'password=hunter2 Bearer abc.def jordan@example.com 123-45-6789' });
     const rejectedBegun = beginSubmission({ request, history: [], now: NOW, id: 'sub-4' });
     const rejected = await executeSubmission({ record: rejectedBegun.record, request, adapter: rejectAdapter, now: NOW + 5 });
     expect(rejected.record.status).toBe('paused');
     expect(rejected.record.blockers[0].code).toBe('rejected');
     const visible = `${rejected.record.log.join(' ')} ${rejected.record.blockers[0].message}`;
-    for (const secret of ['hunter2', 'abc.def', 'alex@example.com', '123-45-6789']) expect(visible).not.toContain(secret);
-    expect(redactSubmissionLog('token=secret-token alex@example.com')).not.toMatch(/secret-token|alex@example\.com/);
+    for (const secret of ['hunter2', 'abc.def', 'jordan@example.com', '123-45-6789']) expect(visible).not.toContain(secret);
+    expect(redactSubmissionLog('token=secret-token jordan@example.com')).not.toMatch(/secret-token|jordan@example\.com/);
   });
 
   it('requires explicit standing authorization, matching limits and volume room for automatic submission', () => {

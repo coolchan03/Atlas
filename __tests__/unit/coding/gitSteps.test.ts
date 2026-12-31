@@ -18,7 +18,7 @@ function fakeGit(over: Record<string, string> = {}) {
     if (command.startsWith('git log')) return 'Exit code 0.\n1a2b3c4 Add the login form';
     if (command.startsWith('git diff --stat')) return 'Exit code 0.\n src/login.ts | 40 +++\n 1 file changed';
     if (command.startsWith('git push')) return 'Exit code 0.\n(no output)';
-    if (command === 'git remote get-url origin') return 'Exit code 0.\nhttps://github.com/alex/atlas.git';
+    if (command === 'git remote get-url origin') return 'Exit code 0.\nhttps://github.com/jordan/atlas.git';
     return 'Exit code 1.\nunknown';
   });
   return { run, ran };
@@ -35,7 +35,7 @@ describe('git steps helpers', () => {
     expect(commitTitle('x'.repeat(100)).length).toBeLessThanOrEqual(72);
     expect(parseRun('Exit code 0.\n(no output)')).toEqual({ ok: true, out: '', ran: true });
     expect(parseRun('The command did not run.').ran).toBe(false);
-    expect(githubRepoOf('git@github.com:alex/atlas.git')).toEqual({ owner: 'alex', repo: 'atlas' });
+    expect(githubRepoOf('git@github.com:jordan/atlas.git')).toEqual({ owner: 'jordan', repo: 'atlas' });
     expect(githubRepoOf('https://gitlab.com/a/b.git')).toBeNull();
   });
 });
@@ -83,12 +83,12 @@ describe('a pull request the person approves', () => {
   it('pushes and opens only after a yes, and never merges', async () => {
     useGitSteps.setState({ branches: { c1: 'atlas/login' } });
     const { run, ran } = fakeGit();
-    const open = jest.fn(async () => 'https://github.com/alex/atlas/pull/7');
+    const open = jest.fn(async () => 'https://github.com/jordan/atlas/pull/7');
     const confirm = jest.fn(async (..._args: string[]) => true);
     const reply = await openStepsPullRequest({ chatId: 'c1', folder: 'F', title: 'Login form', body: 'Adds it', run, confirm, open });
     expect(confirm.mock.calls[0][1]).toMatch(/Add the login form/);
     expect(ran).toContain("git push -u origin 'atlas/login'");
-    expect(open).toHaveBeenCalledWith({ owner: 'alex', repo: 'atlas' }, { head: 'atlas/login', base: 'main', title: 'Login form', body: 'Adds it' });
+    expect(open).toHaveBeenCalledWith({ owner: 'jordan', repo: 'atlas' }, { head: 'atlas/login', base: 'main', title: 'Login form', body: 'Adds it' });
     expect(reply).toMatch(/pull\/7[\s\S]*will not merge/);
     expect(ran.some((c) => /merge/.test(c))).toBe(false);
   });
@@ -99,7 +99,7 @@ describe('a pull request the person approves', () => {
     expect(no.ran.some((c) => c.startsWith('git push'))).toBe(false);
     const link = fakeGit();
     expect(await openStepsPullRequest({ chatId: 'c1', folder: 'F', title: 't', body: '', run: link.run, confirm: async () => true, open: async () => null }))
-      .toMatch(/github\.com\/alex\/atlas\/compare\/main\.\.\.atlas\/login\?expand=1/);
+      .toMatch(/github\.com\/jordan\/atlas\/compare\/main\.\.\.atlas\/login\?expand=1/);
   });
   it('needs a branch first', async () => {
     const { run } = fakeGit();

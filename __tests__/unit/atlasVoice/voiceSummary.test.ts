@@ -12,9 +12,9 @@ describe('summarizeVoices', () => {
   it('counts two cloned voices and names the active clone', () => {
     const references = [
       { id: 'r1', name: 'Sam' },
-      { id: 'r2', name: 'Alex' },
+      { id: 'r2', name: 'Jordan' },
     ];
-    expect(summarizeVoices({ ...base, neuralReferenceId: 'r2', references })).toEqual({ label: 'Alex (cloned)', count: 3 });
+    expect(summarizeVoices({ ...base, neuralReferenceId: 'r2', references })).toEqual({ label: 'Jordan (cloned)', count: 3 });
   });
 
   it('adds installed natural voices to the count and shows the active one by name', () => {

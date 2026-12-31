@@ -56,8 +56,8 @@ it('fills the name the person allows, skips the email they refuse, and never fil
   const { BrowserScreen } = require('../../../src/screens/BrowserScreen');
   const { runBrowserTool } = require('../../../src/services/browser/browserTools');
   const { useAutofillProfile } = require('../../../src/services/browser/autofillProfile');
-  useAutofillProfile.getState().setField('name', 'Alex Doe');
-  useAutofillProfile.getState().setField('email', 'alex@example.com');
+  useAutofillProfile.getState().setField('name', 'Jordan Doe');
+  useAutofillProfile.getState().setField('email', 'jordan@example.com');
 
   rtl.render(React.createElement(BrowserScreen));
   let result = '';
@@ -69,9 +69,9 @@ it('fills the name the person allows, skips the email they refuse, and never fil
   });
   await rtl.act(async () => { result = await runBrowserTool('browse_autofill', {}); });
 
-  expect(alert.mock.calls.map((c) => c[1])).toEqual(['Fill "Full name" with "Alex Doe"?', 'Fill "Email" with "alex@example.com"?']);
+  expect(alert.mock.calls.map((c) => c[1])).toEqual(['Fill "Full name" with "Jordan Doe"?', 'Fill "Email" with "jordan@example.com"?']);
   expect(mockTyped).toHaveLength(1);
-  expect(mockTyped[0]).toContain('Alex Doe');
+  expect(mockTyped[0]).toContain('Jordan Doe');
   expect(result).toContain('Filled: Full name.');
   expect(result).toContain('Not filled, the person said no: Email.');
   expect(result).toContain('Nothing was submitted');
