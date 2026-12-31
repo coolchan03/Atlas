@@ -7,6 +7,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SIZES, SPACING, TYPOGRAPHY, radius, widthClassFor } from '../design/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -62,9 +63,16 @@ export const ToolsLibraryScreen: React.FC<{ phoneTab?: boolean }> = ({ phoneTab 
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={phoneTab ? [] : ['top']}>
       {!phoneTab && <ScreenHeader title="Tools library" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="tools-library">
-        <TextInput testID="tools-search" value={query} onChangeText={setQuery} placeholder="Search tools, apps, skills and agents"
-          placeholderTextColor={colors.textMuted} accessibilityLabel="Search tools"
-          style={[styles.search, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: radius('md', shape.radius) }]} />
+        <View style={styles.searchWrap}>
+          <TextInput testID="tools-search" value={query} onChangeText={setQuery} placeholder="Search tools, apps, skills and agents"
+            placeholderTextColor={colors.textMuted} accessibilityLabel="Search tools" returnKeyType="search" autoCorrect={false}
+            style={[styles.search, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: radius('md', shape.radius), paddingRight: SPACING.xxl }]} />
+          {!!query && (
+            <TouchableOpacity testID="tools-search-clear" accessibilityRole="button" accessibilityLabel="Clear tool search" onPress={() => setQuery('')} style={styles.searchClear}>
+              <Icon name="x" size={16} color={colors.textSecondary} />
+            </TouchableOpacity>
+          )}
+        </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {KIND_FILTERS.map((k) => {
             const on = kind === k.id;
@@ -110,7 +118,9 @@ export const ToolsLibraryScreen: React.FC<{ phoneTab?: boolean }> = ({ phoneTab 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
+  searchWrap: { position: 'relative' as const },
   search: { ...TYPOGRAPHY.body, borderWidth: 1, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget },
+  searchClear: { position: 'absolute' as const, right: 0, top: 0, bottom: 0, width: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   chips: { gap: SPACING.xs },
   chip: { borderWidth: 1, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   chipText: { ...TYPOGRAPHY.label },

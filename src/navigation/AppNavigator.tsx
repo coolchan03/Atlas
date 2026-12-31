@@ -64,10 +64,16 @@ const TabBarIcon: React.FC<{ name: string; focused: boolean }> = ({ name, focuse
   const multi = useAppStore((st) => st.settings.appearance?.accent === 'multi' || st.settings.appearance?.layoutMode === 'colorful');
   const tabStyles = useThemedStyles(createTabBarStyles);
   const scale = useSharedValue(focused ? 1.1 : 1);
+  const still = useMotionReduced();
 
   useEffect(() => {
+    // Reduced motion: the selected tab grows at once, with no spring in between.
+    if (still) {
+      scale.value = focused ? 1.1 : 1;
+      return;
+    }
     scale.value = withSpring(focused ? 1.1 : 1, { damping: 15, stiffness: 150 });
-  }, [focused, scale]);
+  }, [focused, scale, still]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],

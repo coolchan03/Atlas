@@ -110,15 +110,30 @@ export const SettingsScreen: React.FC = () => {
         </View>
       )}
       <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
-        <TextInput
-          testID="settings-search"
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search settings"
-          placeholderTextColor={colors.textMuted}
-          accessibilityLabel="Search settings"
-          style={[styles.search, { color: colors.text, borderColor: colors.border }]}
-        />
+        <View style={styles.searchWrap}>
+          <TextInput
+            testID="settings-search"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search settings"
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Search settings"
+            returnKeyType="search"
+            autoCorrect={false}
+            style={[styles.search, { color: colors.text, borderColor: colors.border }]}
+          />
+          {!!query && (
+            <TouchableOpacity
+              testID="settings-search-clear"
+              accessibilityRole="button"
+              accessibilityLabel="Clear settings search"
+              onPress={() => setQuery('')}
+              style={styles.searchClear}
+            >
+              <Icon name="x" size={16} color={colors.textSecondary} />
+            </TouchableOpacity>
+          )}
+        </View>
         {!searching && <SettingsPresetsCard />}
         {!searching && (
           <TouchableOpacity
@@ -212,7 +227,9 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   title: { ...TYPOGRAPHY.h2, color: colors.text },
   scrollView: { flex: 1 },
   content: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: SPACING.xxl },
-  search: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: 48, marginBottom: SPACING.md },
+  searchWrap: { position: 'relative' as const, marginBottom: SPACING.md },
+  search: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingRight: SPACING.xxl, minHeight: SIZES.touchTarget },
+  searchClear: { position: 'absolute' as const, right: 0, top: 0, bottom: 0, width: SIZES.touchTarget, alignItems: 'center' as const, justifyContent: 'center' as const },
   advancedToggle: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, minHeight: 48 },
   advancedToggleText: { ...TYPOGRAPHY.meta },
   navSection: {

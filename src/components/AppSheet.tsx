@@ -54,13 +54,17 @@ function createSheetPanResponder({
   backdropOpacity,
   setModalVisible,
   onCloseRef,
+  onClosedRef,
   heightRef,
+  getDuration,
 }: {
   heightRef: React.MutableRefObject<number>;
   translateY: Animated.Value;
   backdropOpacity: Animated.Value;
   setModalVisible: (v: boolean) => void;
   onCloseRef: React.MutableRefObject<() => void>;
+  onClosedRef: React.MutableRefObject<(() => void) | undefined>;
+  getDuration: (ms: number) => number;
 }) {
   return PanResponder.create({
     onStartShouldSetPanResponder: () => false,
@@ -72,20 +76,23 @@ function createSheetPanResponder({
     },
     onPanResponderRelease: (_, { dy, vy }) => {
       if (dy > 80 || vy > 0.5) {
+        const duration = getDuration(150);
         Animated.parallel([
           Animated.timing(translateY, {
             toValue: heightRef.current,
-            duration: 150,
+            duration,
             useNativeDriver: true,
           }),
           Animated.timing(backdropOpacity, {
             toValue: 0,
-            duration: 150,
+            duration,
             useNativeDriver: true,
           }),
         ]).start(() => {
           setModalVisible(false);
           onCloseRef.current();
+          // A swipe closes the sheet too, so it must fire onClosed like the Done button and backdrop do.
+          onClosedRef.current?.();
         });
       } else {
         Animated.spring(translateY, {
@@ -276,9 +283,15 @@ export const AppSheet: React.FC<AppSheetProps> = ({
     }
   }, [dismiss]);
 
-  // Swipe-to-dismiss on handle
+  // Swipe-to-dismiss on handle. The duration follows the current motion setting, read through a ref
+  // because the responder is created once.
+  const stillRef = useRef(still);
+  stillRef.current = still;
   const panResponder = useRef(
-    createSheetPanResponder({ translateY, backdropOpacity, setModalVisible, onCloseRef, heightRef }),
+    createSheetPanResponder({
+      translateY, backdropOpacity, setModalVisible, onCloseRef, onClosedRef: onClosedRef as React.MutableRefObject<(() => void) | undefined>, heightRef,
+      getDuration: (ms) => (stillRef.current ? 0 : ms),
+    }),
   ).current;
 
   if (!modalVisible && !visible) {
@@ -306,6 +319,7 @@ export const AppSheet: React.FC<AppSheetProps> = ({
 
         {/* Sheet */}
         <Animated.View
+          accessibilityViewIsModal
           style={[
             styles.sheet,
             {

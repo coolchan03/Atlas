@@ -2,6 +2,32 @@
 
 ## Release notes
 
+- 0.613: One pass over the shared controls for screen readers, touch and motion, plus small conveniences.
+
+  ## Screen readers and touch
+
+  - The blinking setup dot on Home is a labelled button. A screen reader says "Open Atlantis setup tips".
+  - Alert buttons say what they do and cannot be tapped twice while an alert is saving.
+  - Undo buttons on the undo bar are full buttons with a 48 dp touch area.
+  - Empty and error screens use 48 dp buttons and say when a button is disabled.
+  - A dropdown tells a screen reader that it is open and reads each choice with its hint.
+  - The app tells a screen reader when a bottom sheet is open.
+
+  ## Motion
+
+  - A swipe down on a bottom sheet now runs the same after-close step as Done and the backdrop.
+  - A swipe close and the tab bar icon follow the reduced motion setting.
+
+  ## Startup
+
+  - If startup fails, the app says what to do and offers Try again. Before, it opened with half its state.
+  - Startup runs once per launch. Turning the app lock on or off no longer repeats hardware detection and the update check.
+
+  ## Conveniences
+
+  - Settings search has a Clear button and uses the search key on the keyboard.
+  - Tools library search has a Clear button and uses the search key on the keyboard.
+
 - 0.612: Fixes and additions after trying 0.611.
 
   ## Round table and teams

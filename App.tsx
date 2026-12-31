@@ -8,7 +8,7 @@
 import './src/tasks/taskRegistry';
 import 'react-native-gesture-handler';
 import React, { useEffect, useState, useCallback } from 'react';
-import { ActivityIndicator, AppState, Image, View, StyleSheet } from 'react-native';
+import { ActivityIndicator, AppState, Image, Text, View, StyleSheet } from 'react-native';
 import { AtlantisMark } from './src/design/AtlantisMark';
 import { SystemBars } from 'react-native-edge-to-edge';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -41,6 +41,8 @@ import { LockScreen } from './src/screens/LockScreen';
 import { useAppState } from './src/hooks/useAppState';
 import { useDownloadStore } from './src/stores/downloadStore';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { Button } from './src/components/Button';
+import { SPACING, TYPOGRAPHY } from './src/constants';
 import { registerAtlasVoice } from './src/atlasVoice';
 import { startLowPowerMonitor, stopLowPowerMonitor } from './src/atlasTools/lowPower';
 import { startThermalMonitor, stopThermalMonitor } from './src/atlasTools/thermal';
@@ -129,6 +131,31 @@ const ensureRemoteServerStoreHydrated = async () => {
   }
 };
 
+/** The splash while startup runs, and the retry screen when startup fails. */
+function StartupScreen({ error = false, onRetry }: { error?: boolean; onRetry?: () => void }) {
+  const { colors, isDark } = useTheme();
+  return (
+    <GestureHandlerRootView style={[styles.flex, { backgroundColor: colors.background }]}>
+      <SafeAreaProvider>
+        <SystemBars style={isDark ? 'light' : 'dark'} />
+        {error ? (
+          <View style={styles.bootErrorContainer} testID="app-boot-error">
+            <AtlantisMark size={64} color={colors.text} />
+            <Text style={[styles.bootErrorTitle, { color: colors.text }]} accessibilityRole="header">Atlantis could not finish starting</Text>
+            <Text style={[styles.bootErrorBody, { color: colors.textSecondary }]}>Your chats and models are saved on your device. Check that there is free space, then try again.</Text>
+            <Button title="Try again" onPress={onRetry ?? (() => undefined)} testID="app-boot-retry" />
+          </View>
+        ) : (
+          <View style={[styles.loadingContainer, { backgroundColor: colors.background }]} testID="app-loading">
+            <AtlantisMark size={72} color={colors.text} />
+            <ActivityIndicator size="small" color={colors.primary} style={styles.loadingSpinner} accessibilityLabel="Starting Atlantis" />
+          </View>
+        )}
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
 function App() {
   useNearbyPairingIntent();
   useEffect(() => { void noteLastExit(); }, []); // how the last run ended (Android keeps a record), written to the app log of every build
@@ -158,6 +185,8 @@ function App() {
   }, []);
   useDownloadListeners();
   const [isInitializing, setIsInitializing] = useState(true);
+  const [bootError, setBootError] = useState(false);
+  const startupStarted = React.useRef(false);
   const setDeviceInfo = useAppStore((s) => s.setDeviceInfo);
   const setModelRecommendation = useAppStore((s) => s.setModelRecommendation);
   const setDownloadedModels = useAppStore((s) => s.setDownloadedModels);
@@ -292,6 +321,7 @@ function App() {
   }, [setDownloadedModels, setDownloadedImageModels, reattachTextDownloadRecovery]);
 
   const initializeApp = useCallback(async () => {
+    setBootError(false);
     try {
       // Ensure persisted download metadata is loaded before restore logic reads it.
       await ensureAppStoreHydrated();
@@ -376,6 +406,8 @@ function App() {
       // are first used. This keeps app launch responsive.
     } catch (error) {
       logger.error('[App] Error initializing app:', error);
+      // Say what happened and offer a retry, instead of opening an app with half its state loaded.
+      setBootError(true);
       setIsInitializing(false);
     }
   }, [
@@ -390,26 +422,26 @@ function App() {
   ]);
 
   useEffect(() => {
-    initializeApp();
+    // Startup runs once per app launch. Turning the app lock on or off changes authEnabled (and so
+    // this callback); it must not run hardware detection, download recovery and the update check again.
+    if (startupStarted.current) return;
+    startupStarted.current = true;
+    void initializeApp();
+  }, [initializeApp]);
+
+  const retryStartup = useCallback(() => {
+    setIsInitializing(true);
+    void initializeApp();
   }, [initializeApp]);
 
   const handleUnlock = useCallback(() => {
     setLocked(false);
   }, [setLocked]);
 
-  if (isInitializing) {
-    return (
-      <GestureHandlerRootView style={[styles.flex, { backgroundColor: colors.background }]}>
-        <SafeAreaProvider>
-          <View style={[styles.loadingContainer, { backgroundColor: colors.background }]} testID="app-loading">
-            <SystemBars style={isDark ? 'light' : 'dark'} />
-            <AtlantisMark size={72} color={colors.text} />
-            <ActivityIndicator size="small" color={colors.primary} style={styles.loadingSpinner} accessibilityLabel="Starting Atlantis" />
-          </View>
-        </SafeAreaProvider>
-      </GestureHandlerRootView>
-    );
-  }
+  if (isInitializing) return <StartupScreen />;
+
+  // Startup failed: explain what to do next and try again. The loading screen above shows while a retry runs.
+  if (bootError) return <StartupScreen error onRetry={retryStartup} />;
 
   // Show lock screen if auth is enabled and app is locked
   if (authEnabled && isLocked) {
@@ -488,6 +520,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingSpinner: { marginTop: 24 },
+  bootErrorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.xl,
+  },
+  bootErrorTitle: {
+    ...TYPOGRAPHY.h2,
+    marginTop: SPACING.lg,
+    marginBottom: SPACING.sm,
+    textAlign: 'center',
+  },
+  bootErrorBody: {
+    ...TYPOGRAPHY.body,
+    textAlign: 'center',
+    marginBottom: SPACING.xl,
+    maxWidth: 420,
+  },
 });
 
 // KeyboardProvider drives react-native-keyboard-controller's edge-to-edge-aware

@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import type { ThemeColors } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 
 export const createStyles = (colors: ThemeColors) => StyleSheet.create({
   bar: {
@@ -10,5 +11,9 @@ export const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
   },
   text: { ...TYPOGRAPHY.body, color: colors.text, flex: 1, marginRight: SPACING.md },
-  undo: { ...TYPOGRAPHY.label, color: colors.primary, letterSpacing: 1, paddingVertical: SPACING.xs },
+  undo: {
+    ...TYPOGRAPHY.label, color: colors.primary, letterSpacing: 1,
+    minHeight: SIZES.touchTarget, minWidth: 64, textAlign: 'center' as const,
+    paddingVertical: SPACING.sm, paddingHorizontal: SPACING.xs,
+  },
 });

@@ -7,6 +7,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 
 export interface EmptyStateProps {
   icon: string;
@@ -25,7 +26,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ icon, title, body, actio
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.body, { color: colors.textSecondary }]}>{body}</Text>
       {action && (
-        <TouchableOpacity onPress={action.onPress} disabled={action.disabled} accessibilityRole="button" style={[styles.button, { borderColor: colors.primary }]}>
+        <TouchableOpacity onPress={action.onPress} disabled={action.disabled} accessibilityRole="button" accessibilityLabel={action.label} accessibilityState={{ disabled: !!action.disabled }} style={[styles.button, { borderColor: colors.primary }, action.disabled && styles.buttonDisabled]}>
           <Text style={[styles.buttonText, { color: colors.primary }]}>{action.label}</Text>
         </TouchableOpacity>
       )}
@@ -37,6 +38,7 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center', padding: SPACING.lg, gap: SPACING.sm },
   title: { ...TYPOGRAPHY.h2, textAlign: 'center' },
   body: { ...TYPOGRAPHY.body, textAlign: 'center' },
-  button: { marginTop: SPACING.sm, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg, borderWidth: 1, borderRadius: 4, minHeight: 44, justifyContent: 'center' },
+  button: { marginTop: SPACING.sm, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg, borderWidth: 1, borderRadius: 4, minHeight: SIZES.touchTarget, justifyContent: 'center' },
+  buttonDisabled: { opacity: 0.5 },
   buttonText: { ...TYPOGRAPHY.label },
 });
