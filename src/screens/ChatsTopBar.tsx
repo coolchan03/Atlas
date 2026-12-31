@@ -59,6 +59,7 @@ export const ChatsTopBar: React.FC<ChatsTopBarProps> = ({ phone, showArchived, v
           title={title}
           testID="chats-top-header"
           onTitleLongPress={onLongPress}
+          titleLongPressHint="Opens or closes locked chats"
           actions={<>{newChat}{searchButton}{button({ onPress: () => setMoreOpen(true), label: 'More chat actions', icon: 'more-horizontal', testID: 'chats-more-actions' })}</>}
         />
         <AppSheet visible={moreOpen} onClose={() => setMoreOpen(false)} enableDynamicSizing title="Chats">
@@ -70,7 +71,18 @@ export const ChatsTopBar: React.FC<ChatsTopBarProps> = ({ phone, showArchived, v
   return (
     <View style={themed.header}>
       {/* The title takes the spare width, so on a tablet or PC the buttons sit together at the right, not spread across. */}
-      <TouchableOpacity style={styles.titleBox} onLongPress={onLongPress} delayLongPress={600} activeOpacity={1} accessibilityHint="Long press to open or close locked chats">
+      <TouchableOpacity
+        style={styles.titleBox}
+        onLongPress={onLongPress}
+        delayLongPress={600}
+        activeOpacity={1}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityHint="Opens or closes locked chats"
+        accessibilityActions={[{ name: 'longpress', label: 'Opens or closes locked chats' }]}
+        onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === 'longpress') onLongPress(); }}
+      >
         <Text style={themed.title}>{title}</Text>
       </TouchableOpacity>
       {newChat}
@@ -83,6 +95,6 @@ export const ChatsTopBar: React.FC<ChatsTopBarProps> = ({ phone, showArchived, v
 };
 
 const styles = StyleSheet.create({
-  titleBox: { flex: 1 },
+  titleBox: { flex: 1, justifyContent: 'center', minHeight: SIZES.touchTarget },
   button: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
 });

@@ -56,3 +56,28 @@ describe('ChatsTopBar New chat actions (NBUG-01)', () => {
     expect(p.onNewChat).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ChatsTopBar title long press', () => {
+  it('wide title is a labelled button with a screen reader long-press action', () => {
+    const p = props(false);
+    const view = render(<ChatsTopBar {...p} />);
+    const title = view.getByRole('button', { name: 'Chats' });
+    expect(title.props.accessibilityHint).toBe('Opens or closes locked chats');
+
+    fireEvent(title, 'accessibilityAction', { nativeEvent: { actionName: 'longpress' } });
+    expect(p.onOpenVaultPrompt).toHaveBeenCalledTimes(1);
+
+    fireEvent(title, 'longPress');
+    expect(p.onOpenVaultPrompt).toHaveBeenCalledTimes(2);
+  });
+
+  it('phone title forwards the same hint and can close an open vault', () => {
+    const p = { ...props(true), vaultOpen: true, hideLocked: true };
+    const view = render(<ChatsTopBar {...p} />);
+    const title = view.getByRole('button', { name: 'Chats + vault' });
+    expect(title.props.accessibilityHint).toBe('Opens or closes locked chats');
+
+    fireEvent(title, 'accessibilityAction', { nativeEvent: { actionName: 'longpress' } });
+    expect(p.onCloseVault).toHaveBeenCalledTimes(1);
+  });
+});

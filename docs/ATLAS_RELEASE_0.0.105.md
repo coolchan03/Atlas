@@ -12,6 +12,7 @@
   - Empty and error screens use 48 dp buttons and say when a button is disabled.
   - A dropdown tells a screen reader that it is open and reads each choice with its hint.
   - The app tells a screen reader when a bottom sheet is open.
+  - The page title in the top bar is a button for screen readers when a long press has an action. The Chats title says that a long press opens or closes locked chats, and screen readers can run that action on phones and wide windows.
 
   ## Motion
 
