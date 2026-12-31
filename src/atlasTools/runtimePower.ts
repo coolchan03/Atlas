@@ -16,6 +16,27 @@ let nativeScreen = false;
 let nativeLabel: string | null = null;
 let syncChain: Promise<void> = Promise.resolve();
 
+/**
+ * Long jobs are chains of short steps (a model turn, a search, the next turn). Clearing the screen flag between two of them
+ * lets a phone whose timeout has passed go dark at once, so the flag stays for a short while after the last holder lets go.
+ */
+export const SCREEN_GRACE_MS = 20_000;
+let graceMs = SCREEN_GRACE_MS;
+let offTimer: ReturnType<typeof setTimeout> | null = null;
+export function __setScreenGraceForTests(ms: number): void { graceMs = ms; }
+const screenWanted = (): boolean => screenReasons.size > 0 || offTimer !== null;
+
+function changeScreen(change: () => void): void {
+  const held = screenReasons.size > 0;
+  change();
+  if (screenReasons.size) {
+    if (offTimer) { clearTimeout(offTimer); offTimer = null; }
+  } else if (held && graceMs > 0 && !offTimer) {
+    offTimer = setTimeout(() => { offTimer = null; scheduleNativeSync(); }, graceMs);
+    (offTimer as { unref?: () => void }).unref?.();
+  }
+}
+
 const labelFor = (): string => {
   const has = (r: string) => workReasons.has(r);
   if (has('image-generation')) return 'Generating an image locally';
@@ -28,7 +49,7 @@ const labelFor = (): string => {
 async function syncNativeState(): Promise<void> {
   if (!Platform || Platform.OS !== 'android') return;
   const work = workReasons.size > 0;
-  const screen = screenReasons.size > 0;
+  const screen = screenWanted();
   const label = labelFor();
   const device = NativeModules?.AtlasDevice;
   // The screen flag and the notice are separate: a phone that refuses the notice (no notification permission, a background
@@ -57,28 +78,28 @@ let watching = false;
 function watchForReturn(): void {
   if (watching) return;
   watching = true;
-  AppState?.addEventListener?.('change', (next) => { if (next === 'active' && screenReasons.size) refreshPower(); });
+  AppState?.addEventListener?.('change', (next) => { if (next === 'active' && screenWanted()) refreshPower(); });
 }
 
 /** Puts the phone's state back now, even if nothing changed (Android can drop the flag when the screen is recreated). */
 export function refreshPower(): void {
-  nativeScreen = !screenReasons.size; // force the next sync to send the screen state again
+  nativeScreen = !screenWanted(); // force the next sync to send the screen state again
   scheduleNativeSync();
 }
 
 /** AI work that needs the display on and the foreground notice (generation, loading a model). */
 export function holdScreenAwake(reason: string): void {
-  screenReasons.add(reason); workReasons.add(reason);
+  changeScreen(() => screenReasons.add(reason)); workReasons.add(reason);
   scheduleNativeSync();
 }
 export function releaseScreenAwake(reason: string): void {
-  screenReasons.delete(reason); workReasons.delete(reason);
+  changeScreen(() => screenReasons.delete(reason)); workReasons.delete(reason);
   scheduleNativeSync();
 }
 
 /** Only the display kept on (no notice): for a screen that is being watched or recorded. */
 export function holdScreenOnly(reason: string, on: boolean): void {
-  if (on) screenReasons.add(reason); else screenReasons.delete(reason);
+  changeScreen(() => { if (on) screenReasons.add(reason); else screenReasons.delete(reason); });
   scheduleNativeSync();
 }
 

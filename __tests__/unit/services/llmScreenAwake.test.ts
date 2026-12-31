@@ -36,6 +36,7 @@ describe('the screen during a native completion', () => {
     (Platform as { OS: string }).OS = 'android';
     const device: Record<string, jest.Mock> = { setKeepScreenOn: jest.fn(async () => undefined), setAiWorkActive: jest.fn(async () => undefined) };
     (NativeModules as Record<string, unknown>).AtlasDevice = device;
+    require('../../../src/atlasTools/runtimePower').__setScreenGraceForTests(0);
 
     const ctx = createMockLlamaContext();
     mockedInitLlama.mockResolvedValue(ctx as any);

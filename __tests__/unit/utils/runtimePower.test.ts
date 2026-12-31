@@ -1,5 +1,5 @@
 import { NativeModules, Platform } from 'react-native';
-import { holdScreenAwake, releaseScreenAwake, screenAwakeReasons } from '../../../src/atlasTools/runtimePower';
+import { __setScreenGraceForTests, holdScreenAwake, releaseScreenAwake, screenAwakeReasons, SCREEN_GRACE_MS } from '../../../src/atlasTools/runtimePower';
 
 const flushNativeSync = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -10,6 +10,7 @@ describe('runtimePower', () => {
   let setAiWorkActive: jest.Mock;
 
   beforeEach(() => {
+    __setScreenGraceForTests(0); // these follow the holders exactly; the grace period has its own test below
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
     setKeepScreenOn = jest.fn().mockResolvedValue(true);
     setAiWorkActive = jest.fn().mockResolvedValue(true);
@@ -64,6 +65,24 @@ describe('runtimePower', () => {
     holdBackgroundWork('learning', false);
     await flushNativeSync();
     expect(setAiWorkActive).toHaveBeenCalledWith(false, null);
+  });
+
+  it('stays on through the gap between two steps of a long job, then lets the screen sleep', async () => {
+    jest.useFakeTimers();
+    __setScreenGraceForTests(SCREEN_GRACE_MS);
+    const settle = () => jest.advanceTimersByTimeAsync(0);
+    holdScreenAwake('turn');
+    await settle();
+    releaseScreenAwake('turn');
+    await jest.advanceTimersByTimeAsync(SCREEN_GRACE_MS - 1000);
+    holdScreenAwake('turn'); // the next step starts inside the gap
+    await settle();
+    releaseScreenAwake('turn');
+    await settle();
+    expect(setKeepScreenOn).not.toHaveBeenCalledWith(false);
+    await jest.advanceTimersByTimeAsync(SCREEN_GRACE_MS);
+    expect(setKeepScreenOn).toHaveBeenLastCalledWith(false);
+    jest.useRealTimers();
   });
 
   it('a screen that only needs the display awake does not start the AI foreground notice', async () => {
