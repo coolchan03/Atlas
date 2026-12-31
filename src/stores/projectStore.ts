@@ -1,4 +1,5 @@
 import { wouldLoop } from './projectTree';
+import { uniqueName } from '../utils/uniqueName';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { protectedProjectStorage } from './protectedProjectStorage';
@@ -100,6 +101,8 @@ export const useProjectStore = create<ProjectState>()(
       createProject: (projectData) => {
         const project: Project = {
           ...projectData,
+          // Two things with one name cannot be told apart in a list: the second gets a number.
+          name: uniqueName(projectData.name, get().projects.map((p) => p.name)),
           shareDocumentsWithChildren: projectData.shareDocumentsWithChildren ?? false,
           shareContentWithParent: projectData.shareContentWithParent ?? false,
           toolPreset: projectData.toolPreset ?? 'act',
@@ -167,7 +170,7 @@ export const useProjectStore = create<ProjectState>()(
         const duplicate: Project = {
           ...original,
           id: generateId(),
-          name: `${original.name} (Copy)`,
+          name: uniqueName(`${original.name} (Copy)`, get().projects.map((p) => p.name)),
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };

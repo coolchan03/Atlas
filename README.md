@@ -33,10 +33,12 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 | **Research and learning** <br> Quick answers with sources, private multi-engine search, literature reviews, study guides, quizzes and podcasts made from your own documents. | **Roundtable** <br> Several AI roles talk a question through: a business team, an idea stress test, a code review panel, a resume roast, debates and games. |
 | **Runs while you sleep** <br> Scheduled and overnight tasks, watchers for pages, repos, channels and company filings, and a morning briefing. | **Off the grid** <br> Emergency cards, the Survival Manual, offline maps, encyclopedias and phrases, all with no internet once set up. |
 
-## New in 0.611
+## New in 0.611 and 0.612
 
 | | |
 |---|---|
+| **Round table and teams** | Choose who sits or add your own role, build your own team, and see who is working with a Stop button while the screen stays on. |
+| **Science and maths** | A tappable periodic table, molar mass, pH, constants, unit converter, equations, shapes, dates and loan calculators. |
 | **Running a business** | A business team of 15 roles to chat with, client slide decks with editable charts and a source workbook, a practice manager (clients, deadlines, time, invoices), a lead queue, goals and expenses, fill-in templates, letters and a calendar that stays inside the app. |
 | **Studying** | Import a Quizlet export, a CSV or your own exam with its answers, then take it as a quiz, mock exam or flashcards. |
 | **Analysis** | 17 methods worked out on the device, from forecasting and clustering to critical path and econometrics, with charts. |

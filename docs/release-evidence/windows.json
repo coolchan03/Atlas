@@ -1,6 +1,6 @@
 {
   "changelog": [
-    "Version 0.611. The full list of changes since build 666 is the 0.611 entry in docs/ATLAS_RELEASE_0.0.105.md, which is also the release description."
+    "Version 0.612. The full list of changes since build 666 is the 0.612 and 0.611 entries in docs/ATLAS_RELEASE_0.0.105.md, which is also the release description."
   ],
   "knownIssues": [
     "Not tried on a physical PC.",

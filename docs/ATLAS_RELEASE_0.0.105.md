@@ -2,6 +2,33 @@
 
 ## Release notes
 
+- 0.612: Fixes and additions after trying 0.611.
+
+  ## Round table and teams
+
+  - Typing a number of rounds now sets that number. Before, the new digits were added to the old ones and the result was cut to the maximum.
+  - The round table has a Legal counsel seat. You choose who sits: remove a role, add one from the list or describe your own. "Your own table" starts almost empty.
+  - Business team has Legal Counsel, Compliance and Sales as separate roles.
+  - Make your own team, and add, remove and reorder its members.
+  - Adding a preset twice asks whether to open the one you have. A second copy is numbered, and each team shows when it was made.
+  - A bar at the top shows who is working, what tool they are using and the round, with a Stop button.
+  - "Split the work" replaces "Parallel". The number of members working at the same time is only offered when your servers can do that.
+
+  ## Screen stays on
+
+  - Team, round table, book, review, hypothesis and role runs keep the screen on from start to finish, including the gaps between steps. This now also works in the Windows app, and the web version takes the hold back after you return to the tab.
+
+  ## Science and maths
+
+  - Analysis tools has a tappable periodic table, molar mass and moles, pH, physical constants, a unit converter, equations, percentages, fractions, whole numbers, shapes, dates, loans and savings, t-test, sample size and a summary of numbers.
+  - The assistant's analysis tool runs the same calculations.
+  - Tapping an AI tool in the Tools library opens its screen when it has one, with a separate button for a chat.
+
+  ## Smaller fixes
+
+  - A second project, assistant or server with the same name is numbered so you can tell them apart.
+  - Podcast length, mail ports, character hit points and your own exchange rate can be typed without the box rewriting what you type.
+
 - 0.611: Everything that changed since build 666.
 
   ## Business and Work mode
