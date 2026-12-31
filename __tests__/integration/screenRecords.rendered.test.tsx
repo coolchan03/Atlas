@@ -32,7 +32,10 @@ it('saves a screen to a file, brings it back, and shows it to the model', async 
   await rtl.waitFor(() => expect(view.getByTestId('connect-records-message').props.children).toContain('Saved as Atlantis-People-'));
   expect(saved).toContain('Dana Rivers');
 
-  rtl.fireEvent.press(view.getByTestId('person-remove-Dana Rivers'));
+  // Removing a person asks first.
+  const { Alert } = require('react-native');
+  jest.spyOn(Alert, 'alert').mockImplementation(((_title: string, _message: string, buttons: { text: string; onPress?: () => void }[]) => { buttons.find((b) => b.text === 'Delete')?.onPress?.(); }) as never);
+  rtl.act(() => { rtl.fireEvent.press(view.getByTestId('person-remove-Dana Rivers')); });
   expect(view.queryByTestId('person-Dana Rivers')).toBeNull();
 
   await RNFS.writeFile('/caches/people.json', saved, 'utf8');
