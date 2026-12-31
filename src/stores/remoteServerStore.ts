@@ -6,7 +6,6 @@
  * Handles server CRUD, model discovery, and active server selection.
  */
 
-import { uniqueName } from '../utils/uniqueName';
 import { create } from 'zustand';
 import { notifyAvailabilityChanged } from '../platform/availabilityEvents';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -96,7 +95,6 @@ export const useRemoteServerStore = create<RemoteServerState>()(
         const { apiKey: _apiKey, ...safeServerData } = serverData as any;
         const server: RemoteServer = {
           ...safeServerData,
-          name: uniqueName(safeServerData.name, get().servers.map((s) => s.name)),
           id,
           createdAt: new Date().toISOString(),
         };

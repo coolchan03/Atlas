@@ -1,4 +1,6 @@
 /** The project form's saved fields, shared by editing and retrying setup without creating a second project. */
+import { useProjectStore } from '../stores/projectStore';
+import { uniqueName } from '../utils/uniqueName';
 import { normalizeProjectChatOverrides, type ProjectChatOverrides } from '../projects/projectChatOverrides';
 import type { ProjectKind } from '../projects/projectTypes';
 import type { ToolPreset } from '../projects/toolPreset';
@@ -70,7 +72,9 @@ export function saveProjectFlow<T extends { id: string }>(ops: SaveProjectOps<T>
     ops.retrySetup(pendingId);
     return;
   }
-  const created = ops.createProject(newProjectInput(ops.fields));
+  const input = newProjectInput(ops.fields);
+  // A second project with the same name could not be told apart in any list, so it gets a number.
+  const created = ops.createProject({ ...input, name: uniqueName(input.name, useProjectStore.getState().projects.map((p) => p.name)) });
   ops.onCreated(created.id);
   ops.markClean();
   ops.retrySetup(created.id);

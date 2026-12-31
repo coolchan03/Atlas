@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { uniqueName } from '../utils/uniqueName';
 import { useWideLayout } from '../hooks/useWideLayout';
 import {
   View,
@@ -235,7 +236,7 @@ export const AgentEditScreen: React.FC = () => {
       if (useAgentStore.getState().activeAgentId === existingProject.id) setActiveAgent(existingProject.id);
     } else {
       const created = createAgent({
-        name: formData.name.trim(),
+        name: uniqueName(formData.name.trim(), (useAgentStore.getState().agents ?? []).map((a) => a.name)),
         description: formData.description.trim(),
         systemPrompt: formData.systemPrompt.trim(),
         kind,
@@ -245,7 +246,6 @@ export const AgentEditScreen: React.FC = () => {
       });
       setActiveAgent(created.id);
     }
-
     leaveNow();
   };
 

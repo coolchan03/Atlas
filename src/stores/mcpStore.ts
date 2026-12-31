@@ -3,7 +3,6 @@
  * server). Tokens are kept in secure storage (OS Keychain), never in plain saved settings. The saved GitHub token
  * is reused only by a server that asks for it and only while the person allows it (audit NBUG-14).
  */
-import { uniqueName } from '../utils/uniqueName';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -89,7 +88,7 @@ const patch = (servers: McpServer[], id: string, changes: Partial<McpServer>): M
 export const useMcpStore = create<McpState>()(persist((set, get) => ({
   servers: [],
   addServer: async ({ name, url, token, headers, command, args, env, credentialRef, projectId, off }) => {
-    const cleanName = uniqueName(name.trim().slice(0, 60) || 'MCP server', get().servers.map((s) => s.name));
+    const cleanName = name.trim().slice(0, 60) || 'MCP server';
     const local = (command || '').trim();
     if (!local && !(url || '').trim()) throw new Error('Give the server a name and either a web address or a local command.');
     const id = generateId();

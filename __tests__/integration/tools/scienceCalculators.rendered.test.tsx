@@ -5,10 +5,8 @@ import { AnalysisToolsScreen } from '../../../src/screens/AnalysisToolsScreen';
 import { ToolsLibraryScreen } from '../../../src/toolsLibrary/ToolsLibraryScreen';
 
 const mockNavigate = jest.fn();
-let mockParams: object | undefined;
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn(), canGoBack: () => false }),
-  useRoute: () => ({ params: mockParams }),
   useFocusEffect: () => {},
 }));
 jest.mock('../../../src/shell/destinations', () => ({ ...jest.requireActual('../../../src/shell/destinations'), go: (...args: unknown[]) => mockNavigate(...args) }));
@@ -22,8 +20,7 @@ it('opens the periodic table from the Science data tool and works out a molar ma
   expect(mockNavigate).toHaveBeenLastCalledWith('Chat', { starter: 'Use the Science data tool: ', scopedTools: ['science_data'] });
   library.unmount();
 
-  mockParams = { method: 'element' };
-  const view = render(<AnalysisToolsScreen />);
+  const view = render(<AnalysisToolsScreen route={{ params: { method: 'element' } }} />);
   fireEvent.press(view.getByTestId('element-Fe'));
   expect(view.getByTestId('analysis-headline')).toHaveTextContent('Iron (Fe), atomic mass 55.845.');
 

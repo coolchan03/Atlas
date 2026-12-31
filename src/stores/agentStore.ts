@@ -1,5 +1,4 @@
 import { logIgnored } from '../utils/logIgnored';
-import { uniqueName } from '../utils/uniqueName';
 import { CONNECTED_BOOKS } from '../agents/connectedBooks';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -341,8 +340,7 @@ export const useAgentStore = create<AgentState>()(
       archivedAgents: {},
       activeAgentId: null,
       createAgent: (a) => {
-        const name = uniqueName(a.name, get().agents.map((x) => x.name));
-        const agent: Agent = { ...a, name, id: generateId(), createdAt: now(), updatedAt: now() };
+        const agent: Agent = { ...a, id: generateId(), createdAt: now(), updatedAt: now() };
         set((s) => ({ agents: [...s.agents, agent] }));
         return agent;
       },

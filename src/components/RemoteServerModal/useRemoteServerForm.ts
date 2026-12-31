@@ -1,4 +1,5 @@
 import { logIgnored } from '../../utils/logIgnored';
+import { uniqueName } from '../../utils/uniqueName';
 import { useState, useCallback, useEffect } from 'react';
 import { remoteServerManager } from '../../services/remoteServerManager';
 import { useRemoteServerStore } from '../../stores';
@@ -123,7 +124,7 @@ export function useRemoteServerForm({ server, visible, onSave, onClose }: FormOp
         onSave?.(server);
       } else {
         const newServer = await remoteServerManager.addServer({
-          name, endpoint, providerType: 'openai-compatible', notes: notes || undefined, apiKey: apiKey || undefined,
+          name: uniqueName(name, useRemoteServerStore.getState().servers.map((s) => s.name)), endpoint, providerType: 'openai-compatible', notes: notes || undefined, apiKey: apiKey || undefined,
         });
         if (discoveredModels.length > 0) {
           useRemoteServerStore.getState().setDiscoveredModels(newServer.id, discoveredModels);

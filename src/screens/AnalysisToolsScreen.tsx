@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
@@ -81,12 +81,12 @@ const MethodForm: React.FC<{ method: Method }> = ({ method }) => {
   );
 };
 
-export const AnalysisToolsScreen: React.FC = () => {
+export const AnalysisToolsScreen: React.FC<{ route?: { params?: { method?: string } } }> = ({ route }) => {
   const { colors } = useTheme();
   const navigation = useNavigation<{ navigate: (route: string) => void }>();
   const wide = useWideLayout(1200);
   // Opened from a tool (the science calculator, say), it starts on that method.
-  const asked = (useRoute?.()?.params as { method?: string } | undefined)?.method;
+  const asked = route?.params?.method;
   const [method, setMethod] = useState<Method | null>(() => (asked ? methodById(asked) ?? null : null));
   const list = (
     <View style={[styles.stack, wide.isWide && styles.side]}>

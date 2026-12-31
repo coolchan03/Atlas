@@ -101,8 +101,6 @@ export const useProjectStore = create<ProjectState>()(
       createProject: (projectData) => {
         const project: Project = {
           ...projectData,
-          // Two things with one name cannot be told apart in a list: the second gets a number.
-          name: uniqueName(projectData.name, get().projects.map((p) => p.name)),
           shareDocumentsWithChildren: projectData.shareDocumentsWithChildren ?? false,
           shareContentWithParent: projectData.shareContentWithParent ?? false,
           toolPreset: projectData.toolPreset ?? 'act',
