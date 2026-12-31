@@ -47,4 +47,21 @@ describe('happy — image-mode toggle routes correctly (heavy entry point)', () 
     await h.rtl.waitFor(() => { expect(h.view!.queryByText(/A dragon is a mythical reptile\./)).not.toBeNull(); });
     expect(h.boundary.diffusion.calls.generateImage.length).toBe(0);
   });
+
+  it('offers the image style in chat while pictures can be made (auto or ON) and hides it when OFF', async () => {
+    const h = await setupChatScreen({ engine: 'litert', platform: 'ios' });
+    h.render();
+    await h.placeImageModel();
+    const open = () => h.rtl.fireEvent.press(h.view!.getByTestId('quick-settings-button'));
+
+    open(); // auto
+    h.rtl.fireEvent.press(h.view!.getByTestId('image-style-anime'));
+    expect(h.view!.getByTestId('image-style-anime').props.accessibilityState.selected).toBe(true);
+    h.rtl.fireEvent.press(h.view!.getByTestId('quick-image-mode')); // ON
+    open();
+    await h.rtl.waitFor(() => { expect(h.view!.queryByTestId('image-style-picker')).not.toBeNull(); });
+    h.rtl.fireEvent.press(h.view!.getByTestId('quick-image-mode')); // OFF
+    open();
+    expect(h.view!.queryByTestId('image-style-picker')).toBeNull();
+  });
 });

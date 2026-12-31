@@ -21,7 +21,8 @@ describe('integration directory metadata (audit NBUG-14)', () => {
       expect(entry.availability).toBe('available');
       expect(entry.platforms.length).toBeGreaterThan(0);
       expect(INTEGRATION_AUTH_LABELS).toContain(entry.authLabels[0]);
-      expect(entry.platforms).toEqual(expect.arrayContaining(['android', 'web', 'windows']));
+      // Every server works in the phone and Windows apps. The web version lists only those a browser can call.
+      expect(entry.platforms).toEqual(expect.arrayContaining(['android', 'windows']));
       expect(integrationFactLines(entry)).toHaveLength(5);
     }
     expect(new Set(MCP_CATALOG.map((entry) => entry.id)).size).toBe(MCP_CATALOG.length);

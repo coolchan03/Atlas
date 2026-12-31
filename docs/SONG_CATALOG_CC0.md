@@ -2,7 +2,7 @@
 
 Date: 2026-12-25
 
-`src/music/songRecognition/bundledCatalog.json` holds the offline song catalog bundled with Atlas.
+`src/music/songRecognition/bundledCatalogData.json` holds the offline song catalog bundled with Atlas.
 It contains fingerprints only. It does not contain audio.
 
 - Catalog id: `atlas-cc0-catalog-v1`

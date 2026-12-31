@@ -5,6 +5,20 @@ tracks them. It is a triage and evidence record, not a claim that the app is fre
 clearance. No `npm audit fix --force` was applied. Major and native upgrades were selected only after peer-range checks
 and focused tests; see "Dependency updates applied in this pass" below.
 
+## 0.611 (31 December 2026): no high or critical advisories left
+
+The older sections below are kept as the record of earlier builds. Their five exceptions are gone.
+
+| Package set | What changed | Left open |
+| --- | --- | --- |
+| Root (`package-lock.json`, SHA-256 `f7f0b5d5fe9dafea5a9d134990ea02d51dd473af1540a7074e747dcd4f2cbc94`) | Removed the unused `eslint-plugin-react-compiler` (the lint config never loaded it), which took `zod` 3 and `zod-validation-error` 3 with it. Overrode `react-native-svg`'s `css-select` to `^7.0.0` (`domutils` 4); the app does not import `react-native-svg/css`, the only code that loads it. `js-yaml` and `ws` moved to patched releases. | 1 moderate (`minimatch`) |
+| `web/` | Overrides for `tar`, `sharp` and `serialize-javascript`. `sharp` and `tar` are Node-only helpers under `@huggingface/transformers`; `serialize-javascript` runs only while the service worker is built. | 1 moderate (`ua-parser-js`) |
+| `desktop/` | Electron 39 to 45, which also drops `extract-zip`. `tar` overridden to 8 under `electron-builder`. `js-yaml` and `cross-spawn` patched. | 8 moderate, most in the installer tools; `electron-updater` and `semver` ship in the app |
+
+Electron 40 to 45 breaking changes were checked against the shell: the preload loads only `electron`, the main process
+does not use Electron's clipboard module, `display-capture` was already an allowed permission, and only x64 is built.
+`safeStorage`'s synchronous calls are deprecated in 45 and need replacing before Electron 46.
+
 ## Re-verified for 0.0.606 (26 December 2026)
 
 - `package-lock.json` changed with the 0.0.606 version bump. New SHA-256:

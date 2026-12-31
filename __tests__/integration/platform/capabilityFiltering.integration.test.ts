@@ -97,8 +97,7 @@ describe('capability filtering across the app', () => {
     await withTarget('windows', () => {
       expect(schemaNames(TOOL_IDS)).toEqual(['browse_open', 'calculator', 'run_shell', 'web_search']);
       expect(isScreenShown('Database')).toBe(true);
-      expect(isScreenShown('VoiceLab')).toBe(true);
-      expect(featureAvailability('VoiceLab').status).toBe('needs-setup');
+      expect(isScreenShown('VoiceLab')).toBe(false);
       expect(isScreenShown('AndroidAgentMode')).toBe(false);
       expect(isScreenShown('WidgetStudio')).toBe(true);
       expect(featureAvailability('Database').status).toBe('available');

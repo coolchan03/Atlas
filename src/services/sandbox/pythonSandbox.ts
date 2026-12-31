@@ -34,7 +34,10 @@ export function parsePythonMessage(raw: string): PythonMessage | null {
   return null;
 }
 
-interface Waiting { output: string; resolve: (r: SandboxResult) => void; timer: ReturnType<typeof setTimeout> }
+interface Waiting { output: string; resolve: (r: SandboxResult) => void; timer: ReturnType<typeof setTimeout>; python: boolean }
+
+export interface PageEngine { python: boolean; waitMs: number }
+const PYTHON_ENGINE: PageEngine = { python: true, waitMs: PYTHON_WAIT_MS };
 
 class PythonSandbox {
   private listener: ((req: PythonRequest | null) => void) | null = null;
@@ -62,9 +65,12 @@ class PythonSandbox {
     return this.runPage((id) => pyodidePage(id, code, input));
   }
 
-  /** Runs a prepared engine page, one at a time. Used for the playground's programs and for skill scripts. */
-  runPage(build: (id: string) => string): Promise<SandboxResult> {
-    const next = this.queue.then(() => this.runOne(build));
+  /**
+   * Runs a prepared engine page, one at a time. Used for the playground's programs, skill scripts and the other engines.
+   * [engine] says which engine a success proves: Python unless the page runs something else.
+   */
+  runPage(build: (id: string) => string, engine: PageEngine = PYTHON_ENGINE): Promise<SandboxResult> {
+    const next = this.queue.then(() => this.runOne(build, engine));
     this.queue = next.catch(() => undefined);
     return next;
   }
@@ -82,14 +88,14 @@ class PythonSandbox {
     this.finish(msg.requestId, { ok: msg.ok, output: w.output.trimEnd(), error: msg.error, ...(msg.files ? { files: msg.files } : {}) });
   }
 
-  private runOne(build: (id: string) => string): Promise<SandboxResult> {
+  private runOne(build: (id: string) => string, engine: PageEngine): Promise<SandboxResult> {
     if (agentActivity.isStopped()) return Promise.reject(new Error(STOPPED_MESSAGE));
     const id = `py${++this.seq}`;
     return new Promise<SandboxResult>((resolve) => {
       const timer = setTimeout(() => {
-        this.finish(id, { ok: false, output: this.waiting.get(id)?.output ?? '', error: 'The Python run did not finish in time. A loop may never end, or the engine could not download.' });
-      }, PYTHON_WAIT_MS);
-      this.waiting.set(id, { output: '', resolve, timer });
+        this.finish(id, { ok: false, output: this.waiting.get(id)?.output ?? '', error: 'The run did not finish in time. A loop may never end, or the engine could not download.' });
+      }, engine.waitMs);
+      this.waiting.set(id, { output: '', resolve, timer, python: engine.python });
       this.current = { id, html: build(id) };
       this.listener?.(this.current);
     });
@@ -108,7 +114,7 @@ class PythonSandbox {
     this.current = null;
     this.listener?.(null);
     // A successful run proves the downloaded Python engine loaded on this device.
-    if (result.ok) void markSandboxRuntimeReady('python');
+    if (result.ok && w.python) void markSandboxRuntimeReady('python');
     w.resolve(result);
   }
 

@@ -28,6 +28,15 @@ export const HUE = {
   white: '#FFFFFF',
 } as const;
 
+/**
+ * Chart series, in a fixed order, checked for colour-blind readers in both modes: blue, orange, aqua, yellow, magenta, green,
+ * violet, red. Light marks that sit low against white are always labelled with their value.
+ */
+export const CHART_SERIES = {
+  light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
+  dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
+};
+
 /** The night-vision red used by the field tools when Night mode is on: no blue or green light, so eyes stay dark-adapted. */
 export const NIGHT = {
   background: '#1A0000', deep: '#1E0202', bar: '#2A0000', panel: '#3A0A0A', raised: '#5A0E0E',

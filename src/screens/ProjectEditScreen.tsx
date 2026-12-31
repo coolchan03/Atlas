@@ -43,6 +43,8 @@ import { useProjectSetupRetry } from './useProjectSetupRetry';
 import { ProjectSetupRetryNotice } from './ProjectSetupRetryNotice';
 import { confirmDiscard, useUnsaved } from '../shell/unsavedChanges';
 import { scrim } from '../design/hues';
+import { ConnectButton } from '../connect/ConnectButton';
+
 const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = scrim(0.5);
 const uiStyles = StyleSheet.create({
   settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACING.md },
@@ -213,6 +215,7 @@ export const ProjectEditScreen: React.FC = () => {
           <TouchableOpacity onPress={handleSave} disabled={setupBusy} style={styles.headerButton} accessibilityRole="button" accessibilityLabel={saveButtonAccessibility(setupState)} accessibilityState={{ disabled: setupBusy }}>
             <Text style={styles.saveText}>{saveButtonLabel(setupBusy)}</Text>
           </TouchableOpacity>
+          <ConnectButton />
         </View>
 
         <ScrollView

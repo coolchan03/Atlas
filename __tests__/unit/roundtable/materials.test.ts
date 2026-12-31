@@ -1,6 +1,6 @@
 import { advance, newSession, notesLimitFor, type Ask } from '../../../src/roundtable/engine';
 import { formatById } from '../../../src/roundtable/formats';
-import { appendMaterialToNotes, materialBlock, materialTopic, MAX_MATERIAL_CHARS } from '../../../src/roundtable/materials';
+import { appendMaterialToNotes, materialBlock, materialTopic, MAX_MATERIAL_CHARS, fitMaterialNotes, MATERIAL_NOTES_LIMIT } from '../../../src/roundtable/materials';
 
 describe('roundtable material helpers', () => {
   it('makes a short topic from a file name', () => {
@@ -12,7 +12,7 @@ describe('roundtable material helpers', () => {
     const long = `START ${'x'.repeat(MAX_MATERIAL_CHARS + 50)} END`;
     const block = materialBlock('cells.pdf', long);
     expect(block.startsWith('MATERIAL: cells.pdf\nSTART ')).toBe(true);
-    expect(block).toContain('[Material shortened to fit the class.]');
+    expect(block).toContain('[Material shortened.]');
     expect(block).not.toContain(' END');
     const notes = appendMaterialToNotes('My own note.', 'cells.pdf', 'Cells use energy.');
     expect(notes).toBe('My own note.\n\nMATERIAL: cells.pdf\nCells use energy.');
@@ -40,4 +40,13 @@ describe('roundtable prompt note limits', () => {
     expect(await promptFor('resume-roast', roastNotes)).toContain('END_ROAST_MARKER');
     expect(await promptFor('debate', longNotes)).not.toContain('END_MARKER');
   });
+});
+
+it('shares the room between attached files so the second one is still read', () => {
+  const notes = appendMaterialToNotes(appendMaterialToNotes('Mine.', 'a.txt', 'a'.repeat(5000)), 'b.txt', 'b'.repeat(5000));
+  const fitted = fitMaterialNotes(notes, MATERIAL_NOTES_LIMIT);
+  expect(fitted.length).toBeLessThanOrEqual(MATERIAL_NOTES_LIMIT);
+  expect(fitted).toContain('Mine.');
+  expect((fitted.match(/a/g) ?? []).length).toBeGreaterThan(3000);
+  expect((fitted.match(/b/g) ?? []).length).toBeGreaterThan(3000);
 });

@@ -26,6 +26,7 @@ import { SettingsPresetsCard } from '../components/SettingsPresetsCard';
 import { useInWideFrame } from '../components/WideFrameContext';
 import { useShellNav } from '../design/useShellNav';
 import { tabTopEdges } from '../phone/tabTopEdges';
+import { ConnectButton } from '../connect/ConnectButton';
 
 type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'SettingsTab'>,
@@ -105,6 +106,7 @@ export const SettingsScreen: React.FC = () => {
       {!inWideFrame && (
         <View style={styles.header}>
           <Text style={styles.title}>Settings</Text>
+          <ConnectButton />
         </View>
       )}
       <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>

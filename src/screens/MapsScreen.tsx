@@ -24,6 +24,7 @@ import { listingBytes, mapState, roomFor, type MapState } from '../atlasMaps/map
 import { ErrorState } from '../components/ErrorState';
 import { HUE, NIGHT, ON_COLOR, scrim } from '../design/hues';
 import { FONT_SIZE, SPACING, TYPOGRAPHY } from '../constants';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const BACKGROUNDCOLOR_2A0000 = NIGHT.bar;
 const COLOR_FFF = ON_COLOR;
@@ -191,6 +192,7 @@ export const MapsScreen: React.FC = () => {
       <TouchableOpacity onPress={() => setManager(true)} style={uiStyles.headerButton}>
         <Icon name="layers" size={20} color={ON_COLOR} /><Text style={uiStyles.headerActionText}>Maps on phone</Text>
       </TouchableOpacity>
+      <ConnectButton />
     </View>
   );
 

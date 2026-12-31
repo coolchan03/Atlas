@@ -29,6 +29,7 @@ import { ErrorState } from '../components/ErrorState';
 import { OvernightAppsCard } from '../miniapp/OvernightAppsCard';
 import { useShellNav } from '../design/useShellNav';
 import { tabTopEdges } from '../phone/tabTopEdges';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const EMPTY: never[] = [];
 const LENGTHS = [3, 5, 10, 15, 20];
@@ -129,6 +130,7 @@ export const DailyBriefScreen: React.FC = () => {
           </TouchableOpacity>
         )}
         <Text style={styles.title}>Daily briefing</Text>
+        <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={[styles.content, wide.column]} keyboardShouldPersistTaps="handled">
         <OfflineNote what="the daily briefing" />

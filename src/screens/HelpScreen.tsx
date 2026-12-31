@@ -13,6 +13,7 @@ import { currentTarget, isScreenShown } from '../platform/featureSupport';
 import { pressGuarded, useNavigationAvailability } from '../navigation/navigateGuarded';
 import { RuntimeCapabilityPanel } from '../capabilities/RuntimeCapabilityPanel';
 import { formatBuildStampLines, getBuildStamp } from '../utils/buildStamp';
+import { ConnectButton } from '../connect/ConnectButton';
 
 /** What Agent mode can do here, named on the Start here card. */
 function startHelpBody(): string {
@@ -56,6 +57,7 @@ export const HelpScreen: React.FC = () => {
         <TouchableOpacity accessibilityLabel="Open About" accessibilityRole="button" onPress={() => navigation.navigate('About')} style={styles.backButton} testID="help-about">
           <Icon name="info" size={18} color={colors.text} />
         </TouchableOpacity>
+        <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={[styles.content, wide.column, wide.isWide && styles.wideGrid]}>
         <RuntimeCapabilityPanel fullWidth={wide.isWide} />

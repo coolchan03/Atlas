@@ -218,7 +218,7 @@ export const HomeCustomizePanel: React.FC<{ onDone: () => void }> = ({ onDone })
         </View>
       ))}
       {hidden.length > 0 && (
-        <View style={styles.tray} testID="home-hidden-sections">
+        <View style={[styles.tray, { borderColor: colors.border }]} testID="home-hidden-sections">
           <Text style={[styles.trayTitle, { color: colors.textSecondary }]}>Hidden sections</Text>
           {hidden.map((id) => (
             <View key={id} style={styles.hiddenRow} testID={`home-hidden-${id}`}>
@@ -231,7 +231,7 @@ export const HomeCustomizePanel: React.FC<{ onDone: () => void }> = ({ onDone })
         </View>
       )}
       {(hiddenCards.length > 0 || !!cardUndo) && (
-        <View style={styles.tray} testID="home-hidden-cards">
+        <View style={[styles.tray, { borderColor: colors.border }]} testID="home-hidden-cards">
           <Text style={[styles.trayTitle, { color: colors.textSecondary }]}>Hidden cards</Text>
           {hiddenCards.map((card) => (
             <View key={card.id} style={styles.hiddenRow} testID={`home-hidden-card-${card.id}`}>

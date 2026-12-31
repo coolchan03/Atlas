@@ -26,6 +26,7 @@ import { ImportSetPanel } from '../study/ImportSetPanel';
 import { AfterExam, ExamHistory } from './ExamHistoryParts';
 import { examRecord, historyFor, trendLine } from '../study/examHistory';
 import { StudyCardsBar } from '../study/StudyCardsBar';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
@@ -130,6 +131,7 @@ export const PracticeScreen: React.FC = () => {
       <View style={st.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
         <Text style={[st.title, { color: colors.text }]}>{(() => { const name = examCode ?? project?.name; return name ? `Practice: ${name}` : 'Practice'; })()}</Text>
+        <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         {exam && <ExamRunner exam={exam} questions={exam.ids.map((id) => exercises[id]).filter(Boolean)} answers={answers} onAnswer={(id, v) => setAnswers((a) => ({ ...a, [id]: v }))} onFinish={finishExam} onSpent={(id, s) => { timesRef.current[id] = (timesRef.current[id] ?? 0) + s; }} colors={colors} />}

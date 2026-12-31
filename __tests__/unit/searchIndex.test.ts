@@ -48,9 +48,9 @@ describe('search everything', () => {
 
   it('finds the statistics and regression mini app by title and common data terms', () => {
     const routes = searchEverything('statistics', data, 20).map((h) => h.route);
-    expect(routes).toContain('Statistics');
+    expect(routes).toContain('HypothesisLab');
     for (const query of ['regression', 'OLS', 'scatter', 'data analysis', 'csv', 'xlsx']) {
-      expect(searchEverything(query, data, 20).some((h) => h.route === 'Statistics')).toBe(true);
+      expect(searchEverything(query, data, 20).some((h) => h.route === 'HypothesisLab')).toBe(true);
     }
   });
 });

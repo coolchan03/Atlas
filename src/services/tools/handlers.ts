@@ -3,6 +3,10 @@ import { logIgnored } from '../../utils/logIgnored';
 import { randomNumber, rollDice } from './randomTool';
 import { Platform } from 'react-native';
 import { runStudyTool } from '../../study/studyTools';
+import { runPublicData } from './publicData';
+
+/** Facts looked up from outside the chat: public data services, and the study and science helpers. */
+const runLookupTool = (name: string, args: Record<string, unknown>) => (name === 'public_data' ? runPublicData(args) : runStudyTool(name, args));
 import { noteStage } from '../../atlasTools/stageTimes';
 import DeviceInfo from 'react-native-device-info';
 import { ToolCall, ToolResult, ToolOutput, ToolAttachment } from './types';
@@ -133,6 +137,10 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
   if (call.name === 'edit_document' || call.name === 'edit_spreadsheet' || call.name === 'edit_presentation') return (await import('../../documents/documentEdit')).runDocumentEditTool(call.arguments ?? {}, call.name);
   if (call.name === 'youtube_transcript') return (await import('../../youtube/fetchTranscript')).runYoutubeTool(call.arguments ?? {});
   if (call.name === 'analysis') return (await import('../../analysis')).analysisTool(call.arguments ?? {});
+  if (call.name === 'test_hypothesis') {
+    const { runAutoTest } = await import('../../hypothesis/autoTest');
+    return (await runAutoTest(String(call.arguments?.question ?? ''), { keepLab: true })).summary;
+  }
   if (call.name === 'statement_to_csv') return (await import('../../accounting/statementTool')).runStatementTool(call.arguments ?? {}, call.context?.conversationId);
   if (call.name === 'activate_skill') {
     const name = requireString(call, 'skill')?.trim().toLowerCase().replace(/^\//, '');
@@ -200,11 +208,12 @@ async function dispatchTool(call: ToolCall): Promise<string | ToolOutput> {
       return randomNumber(call.arguments as Record<string, unknown>);
     case 'roll_dice':
       return rollDice(call.arguments as Record<string, unknown>);
+    case 'public_data':
     case 'find_image':
     case 'study_helpers':
     case 'study_math':
     case 'science_data':
-      return runStudyTool(call.name, call.arguments as Record<string, unknown>);
+      return runLookupTool(call.name, call.arguments as Record<string, unknown>);
     case 'get_current_datetime':
       return handleGetDatetime(call.arguments.timezone);
     case 'get_device_info':

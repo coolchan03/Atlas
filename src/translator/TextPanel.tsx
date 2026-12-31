@@ -11,6 +11,7 @@ import { translateText } from './translateService';
 import { useTranslator } from './store';
 import { useMissingVoice } from './useMissingVoice';
 import { useLayoutClass } from '../hooks/useLayoutClass';
+import { runKeyHandler } from '../utils/runKey';
 
 /** Text mode: type or paste text, get the translation, hear it, copy it. Recent translations are kept below. */
 export function TextPanel() {
@@ -41,7 +42,7 @@ export function TextPanel() {
       <View style={twoPane ? styles.panes : styles.gap} testID="translator-panes">
       <View style={[styles.gap, twoPane && styles.pane]}>
       <TextInput
-        value={text} onChangeText={setText} multiline placeholder="Type or paste text to translate" placeholderTextColor={colors.textMuted} testID="translator-input"
+        value={text} onChangeText={setText} multiline onKeyPress={runKeyHandler(translate)} placeholder="Type or paste text to translate" placeholderTextColor={colors.textMuted} testID="translator-input"
         style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]}
       />
       <View style={styles.actions}>

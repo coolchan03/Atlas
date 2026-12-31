@@ -299,7 +299,8 @@ class ImageGenerationService {
 
   private async _enhancePrompt(params: GenerateImageParams, steps: number, requestEpoch: number = this.requestEpoch): Promise<string> {
     const { settings } = useAppStore.getState();
-    if (!settings.enhanceImagePrompts) {
+    // A repaint describes one area of a picture, so the words are used as typed.
+    if (params.edit || !settings.enhanceImagePrompts) {
       logger.log('[ImageGen] Enhancement disabled, using original prompt');
       return params.prompt;
     }
@@ -345,6 +346,12 @@ class ImageGenerationService {
   private _saveResult(result: any, opts: { params: GenerateImageParams; activeImageModel: any; meta: { steps: number; guidanceScale: number; useOpenCL: boolean; computeBackend?: 'vulkan' | 'opencl' | 'cpu'; fallbackNotes?: string[]; startTime: number } }): GeneratedImage {
     const { params, activeImageModel, meta } = opts;
     result.modelId = activeImageModel.id;
+    if (params.edit) {
+      // The repainted square is a part of another picture: the editor places it and keeps what it needs.
+      useAppStore.getState().markImageModelWarmed(activeImageModel.id);
+      this.updateState({ phase: 'done', progress: null, status: null, previewPath: null, result, error: null });
+      return result;
+    }
     if (params.conversationId) result.conversationId = params.conversationId;
     // A picture made in a private or PIN-locked chat stays with that chat: it is hidden from the
     // Gallery and never written to the saved image list (its prompt would be readable there).
@@ -444,6 +451,7 @@ class ImageGenerationService {
       const result = await onnxImageGeneratorService.generateImage(
         { ...styled(enhancedPrompt, params.negativePrompt), steps, guidanceScale, seed: params.seed, width: imageWidth, height: imageHeight, previewInterval: params.previewInterval ?? 2, useOpenCL,
           ...(computeBackend ? { computeBackend } : {}),
+          ...(params.edit ? { initImage: params.edit.initImage, maskImage: params.edit.maskImage, strength: params.edit.strength } : {}),
           threads: useAppStore.getState().settings.imageThreads ?? 4 },
         handlers.onProgress,
         handlers.onPreview,
@@ -518,8 +526,8 @@ class ImageGenerationService {
     const steps = params.steps ?? preset.steps;
     const guidanceScale = params.guidanceScale || getImageGuidance(activeImageModel, settings.imageGuidanceScale);
     // Native SDXL defaults differ from compressed, low-resolution mobile models.
-    const imageWidth = preset.width;
-    const imageHeight = preset.height;
+    const imageWidth = params.edit?.side ?? preset.width;
+    const imageHeight = params.edit?.side ?? preset.height;
 
     const enhancedPrompt = await this._enhancePrompt(params, steps, requestEpoch);
     logger.log('[ImageGen] enhanceImagePrompts setting:', settings.enhanceImagePrompts);

@@ -204,9 +204,10 @@ function MakeMusic() {
   ]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const useSoundfont = useMusicLibrary((st) => st.useSoundfont);
+  const consoleChoice = useMusicLibrary((st) => st.consoleSound);
   const soundfont = useMusicLibrary((st) => st.soundfont);
   const background = useMusicLibrary((st) => st.background);
-  const choices: MakeChoices = { prompt, mood, energy, seconds: duration, maker, instruments, noise, sound: useSoundfont && soundfont ? 'soundfont' : 'synth' };
+  const choices: MakeChoices = { prompt, mood, energy, seconds: duration, maker, instruments, noise, sound: consoleChoice ?? (useSoundfont && soundfont ? 'soundfont' : 'synth') };
   const change = (patch: Partial<MakeChoices>) => {
     if (patch.prompt !== undefined) describe(patch.prompt);
     if (patch.mood !== undefined) { setMood(patch.mood); setVariant(0); }
@@ -215,7 +216,11 @@ function MakeMusic() {
     if (patch.maker !== undefined) setMaker(patch.maker);
     if (patch.instruments !== undefined) setInstruments(patch.instruments);
     if (patch.noise !== undefined) setNoise(patch.noise);
-    if (patch.sound !== undefined) useMusicLibrary.getState().setUseSoundfont(patch.sound === 'soundfont');
+    if (patch.sound !== undefined) {
+      const { setUseSoundfont, setConsole } = useMusicLibrary.getState();
+      setConsole(patch.sound === 'synth' || patch.sound === 'soundfont' ? null : patch.sound);
+      setUseSoundfont(patch.sound === 'soundfont');
+    }
   };
   const makeIt = () => (maker === 'ai' ? askComposer() : maker === 'quick' ? make() : makeAmbientTrack(noise));
   return (
@@ -266,8 +271,8 @@ function MakeMusic() {
             </View>
             <View style={styles.switchRow}>
               <Text style={[styles.flex, { color: colors.text }]}>Volume {Math.round(volume * 100)}%</Text>
-              <TouchableOpacity style={styles.option} onPress={() => changeVolume(-0.1)} accessibilityLabel="Lower music volume" testID="music-volume-down"><Icon name="volume-1" size={18} color={colors.text} /></TouchableOpacity>
-              <TouchableOpacity style={styles.option} onPress={() => changeVolume(0.1)} accessibilityLabel="Raise music volume" testID="music-volume-up"><Icon name="volume-2" size={18} color={colors.text} /></TouchableOpacity>
+              <TouchableOpacity style={[styles.option, { borderColor: colors.border }]} onPress={() => changeVolume(-0.1)} accessibilityLabel="Lower music volume" testID="music-volume-down"><Icon name="volume-1" size={18} color={colors.text} /></TouchableOpacity>
+              <TouchableOpacity style={[styles.option, { borderColor: colors.border }]} onPress={() => changeVolume(0.1)} accessibilityLabel="Raise music volume" testID="music-volume-up"><Icon name="volume-2" size={18} color={colors.text} /></TouchableOpacity>
             </View>
             <SoundfontCard />
           </View>
@@ -287,8 +292,8 @@ export function MusicStudioScreen({ startOn }: { startOn?: 'radio' } = {}) {
       <ModeTabs mode={mode} onChange={setMode} />
       <View style={styles.miniApps} testID="music-mini-app-links">
         <Text style={[styles.small, { color: colors.textSecondary }]}>More mini apps:</Text>
-        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Statistics')} testID="music-open-statistics" style={styles.option}><Text style={{ color: colors.primary }}>Statistics</Text></TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Formula')} testID="music-open-formula" style={styles.option}><Text style={{ color: colors.primary }}>Formula helper</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Statistics')} testID="music-open-statistics" style={[styles.option, { borderColor: colors.border }]}><Text style={{ color: colors.primary }}>Statistics</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Formula')} testID="music-open-formula" style={[styles.option, { borderColor: colors.border }]}><Text style={{ color: colors.primary }}>Formula helper</Text></TouchableOpacity>
       </View>
       {mode === 'radio' ? <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled"><RadioPanel /></ScrollView> : <MakeMusic />}
     </SafeAreaView>

@@ -47,8 +47,9 @@ async function start() {
   } catch (e) { console.warn('[start] font choice unavailable', e); }
   const { default: App } = await import('../../App');
   if (import.meta.env.VITE_ATLAS_WALK === '1') {
-    // Screen walk builds only (VITE_ATLAS_WALK=1): lets a browser test open any screen by name. Normal builds leave this out.
+    // Screen walk builds only (VITE_ATLAS_WALK=1): lets a browser test open any screen by name and put a reply in a chat. Normal builds leave this out.
     (globalThis as any).__atlasNav = (await import('../../src/utils/navigationRef')).navigationRef;
+    (globalThis as any).__atlasChat = (await import('../../src/stores/chatStore')).useChatStore;
   }
   AppRegistry.registerComponent('Atlas', () => App);
   AppRegistry.runApplication('Atlas', { rootTag: document.getElementById('root')! });

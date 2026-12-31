@@ -54,6 +54,8 @@ export interface GenerateImageParams {
   guidanceScale?: number;
   seed?: number;
   previewInterval?: number;
+  /** Repaint part of a picture instead of making a new one. The result is handed back and not added to the gallery. */
+  edit?: { initImage: string; maskImage: string; strength: number; side: number };
 }
 
 export interface ActiveImageModel {

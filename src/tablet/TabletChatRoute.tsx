@@ -8,7 +8,7 @@
  */
 import React, { useEffect } from 'react';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { ChatScreen } from '../screens/ChatScreen';
+import { ChatScreen } from '../screens/ChatRoute';
 import { AdaptivePanes } from './AdaptivePanes';
 import { ContextPane, OpenBesideButton } from './ContextPane';
 import { closeBeside, useWorkspace } from './workspaceStore';

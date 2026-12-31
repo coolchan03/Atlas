@@ -6,6 +6,9 @@ import { codeSandbox, type SandboxResult } from './codeSandbox';
 import { pythonSandbox } from './pythonSandbox';
 import { typescriptCompiler, typescriptReport } from './typescriptCompiler';
 import { pythonReport } from './pythonCheck';
+import { isEngineLanguage, runEngine } from './runEngine';
+import { ONLINE_OFF, runOnline, stopOnlineRun } from './onlineCompilers';
+import { useSandboxBackends } from './sandboxBackends';
 import type { PlaygroundLanguage } from './runtimeStatus';
 
 export async function runPlaygroundProgram(language: PlaygroundLanguage, code: string, input = ''): Promise<SandboxResult> {
@@ -25,12 +28,15 @@ export async function runPlaygroundProgram(language: PlaygroundLanguage, code: s
     // Keep a single argument when there is no input, so callers and spies see the same simple call for JavaScript.
     return input ? codeSandbox.run(compiled.js, input) : codeSandbox.run(compiled.js);
   }
+  if (isEngineLanguage(language)) return runEngine(language, code, input);
+  if (language !== 'javascript') return useSandboxBackends.getState().onlineCompilers ? runOnline(language, code, input) : { ok: false, output: '', error: ONLINE_OFF };
   return input ? codeSandbox.run(code, input) : codeSandbox.run(code);
 }
 
-/** Stops the JavaScript, Python and TypeScript engines that are running in the playground. */
+/** Stops whatever is running in the playground. */
 export function stopPlayground(): void {
   codeSandbox.stop();
   pythonSandbox.stop();
   typescriptCompiler.stop();
+  stopOnlineRun();
 }

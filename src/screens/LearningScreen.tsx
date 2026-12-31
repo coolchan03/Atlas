@@ -36,6 +36,8 @@ import { phaseOf } from '../learning/phase';
 import { whatToTry } from '../utils/whatToTry';
 import { LearningPathSection } from '../study/LearningPathSection';
 import { HUE, ON_COLOR } from '../design/hues';
+import { ConnectButton } from '../connect/ConnectButton';
+
 const uiStyles = StyleSheet.create({
   flushTop: { marginTop: 0 },
   textRegular: { fontWeight: '400' },
@@ -208,7 +210,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <LearningPathSection />
 
       <Text style={styles.subject} testID="subject-name">{expertName(agentId)}</Text>
-      <Text style={styles.note}>{agentId === NO_AGENT ? 'General is for anything that is not one field.' : `${expertName(agentId)}: `}Describe something to get good at. The AI researches it, writes reports, a judge checks them, and what it learns is kept as lessons for this subject.</Text>
+      <Text style={styles.note}>{agentId === NO_AGENT ? 'General is for anything that is not one field. ' : `${expertName(agentId)}: `}Describe something to get good at. The AI researches it, writes reports, a judge checks them, and what it learns is kept as lessons for this subject.</Text>
       <WebStatusCard useWeb={cfg.useWeb} reports={st?.reportLog} />
       {locked ? (
         <View style={styles.lockCard} testID="setup-locked">
@@ -329,7 +331,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <TouchableOpacity style={styles.row} accessibilityRole="switch" accessibilityState={{ checked: cfg.keepAwake !== false }} testID="learning-keep-awake"
         onPress={() => setConfig(agentId, { keepAwake: cfg.keepAwake === false })}>
         <Icon name={cfg.keepAwake !== false ? 'check-square' : 'square'} size={18} color={colors.primary} />
-        <Text style={styles.counts}>  Keep the screen on while it learns. When the screen sleeps, Android pauses Atlantis and learning stops.</Text>
+        <Text style={styles.counts}>  Keep the screen on while it learns. If the device sleeps, learning stops.</Text>
       </TouchableOpacity>
       <View style={styles.row}>
         <TouchableOpacity
@@ -572,6 +574,7 @@ export const LearningScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             <Icon name="book-open" size={20} color={colors.text} />
           </TouchableOpacity>
           <Text style={styles.title}>Teach the AI</Text>
+          <ConnectButton />
         </View>
       )}
       {wide ? (

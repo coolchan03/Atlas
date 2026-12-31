@@ -4,6 +4,7 @@
  */
 import RNFS from 'react-native-fs';
 import { useMusicLibrary } from './library';
+import { CONSOLE_SOUNDS, setConsoleSound } from './consoleSounds';
 import { hasSoundfont, loadSoundfontBytes, setActiveSoundfont } from './sampled';
 
 /** A small, free General MIDI SoundFont (TimGM6mb, GPL licence), downloaded only when the person asks. */
@@ -131,7 +132,9 @@ let loadedPath = '';
  * progress line. Never throws: a file that cannot be read means the built-in synthesiser plays, and the reason is returned.
  */
 export async function prepareInstruments(): Promise<{ real: boolean; note: string }> {
-  const { soundfont, useSoundfont } = useMusicLibrary.getState();
+  const { soundfont, useSoundfont, consoleSound } = useMusicLibrary.getState();
+  setConsoleSound(consoleSound ?? null);
+  if (consoleSound) return { real: false, note: `the ${CONSOLE_SOUNDS.find((c) => c.id === consoleSound)?.label ?? 'console'} sound` };
   if (!soundfont || !useSoundfont) { setActiveSoundfont(null); loadedPath = ''; return { real: false, note: 'the built-in synthesiser' }; }
   if (loadedPath === soundfont.path && hasSoundfont()) return { real: true, note: `real instruments (${soundfont.name})` };
   try {

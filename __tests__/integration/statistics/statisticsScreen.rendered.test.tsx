@@ -17,7 +17,7 @@ it('runs a regression from the example data, shows real numbers and saves an exp
   const React = require('react');
   const { StatisticsScreen } = require('../../../src/screens/StatisticsScreen');
   const view = rtl.render(React.createElement(StatisticsScreen));
-  expect(view.getByText('Statistics')).toBeTruthy();
+  expect(view.getByText('Statistics and Hypothesis Lab')).toBeTruthy();
 
   rtl.fireEvent.press(view.getByTestId('stats-example'));
   expect(view.getByTestId('stats-table-summary').props.children).toContain('12 data rows, 4 columns');

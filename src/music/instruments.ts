@@ -9,6 +9,7 @@
  */
 import type { Band, DrumKind, MusicNote, MusicRole, SoundPreset, Voice as VoiceName } from './types';
 import { sampledNote } from './sampled';
+import { consoleNote } from './consoleSounds';
 
 const TAU = 2 * Math.PI;
 const NYQUIST_GUARD = 9000; // partials above this are left out so they cannot alias at the lowest sample rate used
@@ -294,6 +295,9 @@ export const isVoiceName = (v: unknown): v is VoiceName => typeof v === 'string'
 /** The samples of one note: its own attack and release already applied, ready to be added to the mix wherever it plays. */
 export function noteWave(note: MusicNote, format: { samples: number; rate: number; preset: SoundPreset; band?: Partial<Band> }): Float32Array {
   const { samples, rate, preset, band } = format;
+  // A console sound replaces every instrument, so a tune sounds of one machine.
+  const chip = consoleNote(note, { samples, rate });
+  if (chip) return chip;
   const out = new Float32Array(samples);
   const role = note.role ?? 'melody';
   if (role === 'perc') {

@@ -13,7 +13,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import {
   HOOK_EVENTS, HOOK_EVENT_INFO, HOOK_LIMITS, MAX_HOOK_TIMEOUT_MS, MIN_HOOK_TIMEOUT_MS,
-  useHookStore, type ExtensionHook, type HookEvent,
+  useHookStore, HOOK_TEMPLATES, type ExtensionHook, type HookEvent,
 } from '../extensions/hookStore';
 
 const hooksCanRun = (): boolean =>
@@ -93,6 +93,13 @@ export const HooksScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
 
         <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           <Text style={[styles.title, { color: colors.text }]}>Add a hook</Text>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>Ready-made (fills the form for you to check)</Text>
+          <View style={styles.chips}>
+            {HOOK_TEMPLATES.map((item) => (
+              <Button key={item.id} title={item.name} size="small" variant="outline" testID={`hook-template-${item.id}`}
+                onPress={() => { setName(item.name); setEvent(item.event); setMatcher(''); setCommand(item.command); }} />
+            ))}
+          </View>
           <TextInput value={name} onChangeText={setName} placeholder="Name (optional)" placeholderTextColor={colors.textMuted}
             style={inputStyle} maxLength={HOOK_LIMITS.name} testID="hook-name" />
           <Text style={[styles.note, { color: colors.textSecondary }]}>When it runs</Text>

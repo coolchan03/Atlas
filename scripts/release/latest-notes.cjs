@@ -20,5 +20,8 @@ module.exports = { latestNotes };
 if (require.main === module) {
   const file = path.join(__dirname, '..', '..', 'docs', 'ATLAS_RELEASE_0.0.105.md');
   const notes = latestNotes(fs.readFileSync(file, 'utf8'));
-  process.stdout.write(`Install this APK on your Android phone or tablet (download it, open it, allow installing from this source).\n\n${notes}\n`);
+  const how = process.argv[2] === 'windows'
+    ? 'Download the installer (.exe) below and run it on your Windows PC.'
+    : 'Install this APK on your Android phone or tablet (download it, open it, allow installing from this source).';
+  process.stdout.write(`${how}\n\n${notes}\n`);
 }

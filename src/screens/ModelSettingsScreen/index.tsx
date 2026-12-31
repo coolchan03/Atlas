@@ -22,6 +22,7 @@ import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { WhisperPickerSheet } from '../../components/models/WhisperPickerSheet';
 import { useWhisperStore } from '../../stores/whisperStore';
 import { WHISPER_MODELS } from '../../services/whisperService';
+import { ConnectButton } from '../../connect/ConnectButton';
 
 export const ModelSettingsScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -201,6 +202,7 @@ export const ModelSettingsScreen: React.FC = () => {
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>Model Settings</Text>
+        <ConnectButton />
       </View>
       <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column, twoPane && styles.contentWide]}>
         {twoPane ? (

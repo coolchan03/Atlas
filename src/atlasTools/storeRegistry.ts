@@ -99,7 +99,13 @@ const STORES: Record<string, () => any> = {
   'atlas-book-turns': () => require('../book/bookTurns').useBookTurns,
   'atlas-book-checklist-reports': () => require('../book/writingChecklist').useChecklistReports,
   'atlas-message-bookmarks': () => require('../chatTools/bookmarkStore').useMessageBookmarks,
+  'atlas-translator': () => require('../translator/store').useTranslator,
 };
+
+/** What a store holds in the running app now, or null when this build does not have it. */
+export function liveStoreState(key: string): Record<string, unknown> | null {
+  try { return STORES[key]?.()?.getState?.() ?? null; } catch (skippedError) { logIgnored('storeRegistry.ts liveStoreState')(skippedError); return null; }
+}
 
 /** Loads the given stores from storage again (unknown keys and missing stores are skipped). */
 export async function rehydrateStores(keys: Iterable<string>): Promise<void> {

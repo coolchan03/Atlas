@@ -148,14 +148,12 @@ export const CanvasDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedde
           setNote(issues.length ? `Editing ${name}, with changes: ${issues.join('; ')}` : `Editing ${name}. Undo goes back.`);
         }} />
 
-        <Text style={step}>{homeWidgets ? '4. Put it on your home screen' : '4. Use it inside the app'}</Text>
-        {homeWidgets ? (
+        {homeWidgets && (
           <>
+            <Text style={step}>4. Put it on your home screen</Text>
             <Text style={muted}>Touch and hold your home screen, then Widgets, Atlantis canvas. Each one can show a different saved widget: pick it here.</Text>
             <PlacedWidgets designs={choices} onNote={setNote} />
           </>
-        ) : (
-          <Text style={muted} testID="canvas-in-app-note">Home-screen placement needs Android. On this build your saved widgets work inside the app; the design, preview and saved list above stay the same.</Text>
         )}
 
         <Fold title="Advanced: layers, formulas, values and data" testID="canvas-fold-more">

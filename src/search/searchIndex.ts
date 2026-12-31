@@ -44,7 +44,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Android agent mode', route: 'AndroidAgentMode', icon: 'smartphone', keywords: 'android agent mode background job progress checkpoint stop resume doze notification handoff' },
   { title: 'Show AI usage details', route: 'UsageDetails', icon: 'eye', keywords: 'usage details tokens speed tok/s reply time backend gpu npu probes context diagnostics performance show generation details' },
   { title: 'Story lessons', route: 'VisualNovel', icon: 'book-open', keywords: 'story lessons visual novel learning mode jake maya professor owl shelly tutor practice questions review' },
-  { title: 'Hypothesis Lab', route: 'HypothesisLab', icon: 'trending-up', keywords: 'hypothesis lab market research backtest walk-forward paper trading macro valuation prediction baseline csv research protocol' },
+  { title: 'Statistics and Hypothesis Lab', route: 'HypothesisLab', icon: 'trending-up', keywords: 'statistics stats regression ols linear multivariate scatter correlation anova data analysis csv xlsx excel predict forecast residual outlier cross validation confidence interval hypothesis lab market research backtest walk-forward paper trading macro valuation prediction baseline python code public data research protocol' },
   { title: 'Compare models', route: 'ModelCompare', icon: 'columns', keywords: 'compare models side by side local model speed ram compatibility check manual fixtures' },
   { title: 'Exam materials', route: 'ExamMaterials', icon: 'file-text', keywords: 'exam materials study sources openstax ocw libretexts public domain open license citations practice planner cpa prep' },
   { title: 'Market Research starter', route: 'MarketResearchStarter', icon: 'trending-up', keywords: 'market research starter project template hide restore research protocol hypothesis lab' },
@@ -74,8 +74,8 @@ const DESTINATIONS: Destination[] = [
   { title: 'Time capsule', route: 'TimeCapsule', icon: 'archive', keywords: 'letter future self seal open year later memory message to myself' },
   { title: 'Formula helper', route: 'Formula', icon: 'percent', keywords: 'spreadsheet excel sheets formula sum sumif average vlookup cells columns' },
   { title: 'Analysis tools', route: 'AnalysisTools', icon: 'bar-chart-2', keywords: 'sensitivity tornado decision tree payoff delphi npv irr critical path cpm pert queuing queue eoq inventory linear programming simulation monte carlo a/b test forecast time series clustering classification chi-square regression econometrics difference in differences instrumental variables' },
-  { title: 'Statistics and regression', route: 'Statistics', icon: 'trending-up', keywords: 'statistics stats regression ols linear multivariate scatter correlation data analysis csv xlsx excel predict forecast residual outlier cross validation confidence interval' },
   { title: 'Ask my notes', route: 'AskNotes', icon: 'search', keywords: 'my notes journal chats recordings remember what did i say decide search memory personal wiki' },
+  { title: 'Photo editor', route: 'PhotoEditor', icon: 'edit-3', keywords: 'edit photo picture retouch erase remove object inpaint repaint change part crop rotate filter caption' },
   { title: 'Photo studio', route: 'PhotoStudio', icon: 'camera', keywords: 'photo picture camera narrator describe time machine past future sketch drawing paint image vision look' },
   { title: 'Roundtable', route: 'Roundtable', icon: 'message-circle', keywords: 'debate panel red team critique game master story tutor quiz roles argue discuss roleplay agents talk to each other' },
   { title: 'Teach it back', route: 'TeachBack', icon: 'users', keywords: 'explain teach feynman study learn gaps missed points tutor revise exam' },
@@ -87,7 +87,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Learn a topic', route: 'Topics', icon: 'grid', keywords: 'lessons quiz exercises course study exam prep topic teach me' },
   { title: 'Planner', route: 'Planner', icon: 'calendar', keywords: 'exam dates study schedule day by day plan' },
   { title: 'Multi-step helpers', route: 'Workflows', icon: 'list', keywords: 'helper workflow steps bank statement recipe split bill calculator reply writer' },
-  { title: 'Scheduled tasks', route: 'Schedule', icon: 'clock', keywords: 'schedule remind later repeat daily task alarm automatic background messages outgoing incoming overnight while i sleep night coding loop mini app book prototype' },
+  { title: 'Scheduled tasks', route: 'Schedule', icon: 'clock', keywords: 'schedule remind later repeat daily task alarm automatic background messages outgoing incoming overnight while i sleep night coding loop mini app book prototype critic writer editor review finish manuscript novel' },
   { title: 'Atlas agent', route: 'AtlasHub', icon: 'life-buoy', keywords: 'atlas hub maps phrases compass off-grid offline library emergency survival preparedness' },
   { title: 'Sensors', route: 'Sensors', icon: 'cpu', keywords: 'gps pressure light motion accelerometer sensors phone' },
   { title: 'Tools', route: 'Tools', icon: 'tool', keywords: 'web search calculator tools enable' },
@@ -100,7 +100,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Voice lab', route: 'VoiceLab', icon: 'mic', keywords: 'voice clone sample recording reference speaker neural expressive tts' },
   { title: 'Voice call settings', route: 'CallSetup', icon: 'phone', keywords: 'hands free call video camera microphone speech recognition interruption' },
   { title: 'AI background settings', route: 'BackgroundSettings', icon: 'activity', keywords: 'background model tasks download battery power performance routing' },
-  { title: 'Shelly access', route: 'AssistantAccess', icon: 'shield', keywords: 'permissions files notifications calendar contacts storage shelly assistant' },
+  { title: 'Shelly access', route: 'AssistantAccess', icon: 'shield', keywords: 'permissions files notifications calendar contacts storage folder documents where saved shelly assistant' },
   { title: 'Self check', route: 'SelfCheck', icon: 'check-circle', keywords: 'diagnostics troubleshoot test errors status model download problem' },
   { title: 'Drug reference', route: 'DrugReference', icon: 'heart', keywords: 'medicine medication drug label fda pharmacy prescribing' },
   { title: 'CPA exam preparation', route: 'CpaPrep', icon: 'book-open', keywords: 'accounting cpa exam regulation tax far reg tcp aud practice' },
@@ -279,6 +279,15 @@ function chatHits(raw: string, data: SearchData): SearchHit[] {
   });
 }
 
+/** The best of each kind. Chats get more room: what was said in them is what people search for most. */
+export function topPerKind(hits: SearchHit[], limit = 6): SearchHit[] {
+  const seen: Partial<Record<SearchKind, number>> = {};
+  return hits.filter((h) => {
+    seen[h.kind] = (seen[h.kind] ?? 0) + 1;
+    return h.kind === 'document' || (seen[h.kind] as number) <= (h.kind === 'chat' ? limit * 3 : limit);
+  });
+}
+
 export function searchEverything(query: string, data: SearchData, limit = 6): SearchHit[] {
   const q = norm(query.trim());
   if (q.length < 2) return [];
@@ -297,6 +306,5 @@ export function searchEverything(query: string, data: SearchData, limit = 6): Se
   }
   hits.push(...agentHits(data.agents ?? [], q, words), ...toolHits(data.tools ?? [], q, words));
   const order: SearchKind[] = ['screen', 'setting', 'chat', 'project', 'model', 'agent', 'tool'];
-  // Chats get more room: what was said in them is what people search for most.
-  return order.flatMap((k) => hits.filter((h) => h.kind === k).sort((a, b) => b.score - a.score).slice(0, k === 'chat' ? limit * 3 : limit));
+  return topPerKind(order.flatMap((k) => hits.filter((h) => h.kind === k).sort((a, b) => b.score - a.score)), limit);
 }

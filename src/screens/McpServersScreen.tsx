@@ -21,6 +21,7 @@ import { ActionGateNotice, useActionGate } from '../components/ActionGate';
 import { useScreenGuard } from '../platform/actionReadiness';
 import { ExternalLinkFeedback, useExternalLink } from '../components/ExternalLinkFeedback';
 import { currentTarget } from '../platform/featureSupport';
+import { ConnectButton } from '../connect/ConnectButton';
 
 // A server that runs a local command only works in the Windows app, so only it mentions them.
 const onWindows = currentTarget() === 'windows';
@@ -307,6 +308,7 @@ export const McpServersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = 
           <TouchableOpacity accessibilityLabel="Check every server again" accessibilityRole="button" accessibilityState={{ busy: refreshingAll, disabled: refreshingAll }} disabled={refreshingAll} onPress={() => { void refreshEvery(); }} style={[styles.backButton, refreshingAll && styles.buttonDisabled]} testID="mcp-refresh-all">
             {refreshingAll ? <ActivityIndicator size="small" color={colors.text} /> : <Icon name="refresh-cw" size={18} color={colors.text} />}
           </TouchableOpacity>
+          <ConnectButton />
         </View>
       )}
       <ScrollView contentContainerStyle={[styles.content, wide.column]} keyboardShouldPersistTaps="handled">

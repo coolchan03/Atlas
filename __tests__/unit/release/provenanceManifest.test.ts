@@ -63,7 +63,7 @@ describe('provenance manifest generation (F20)', () => {
       id: 'run_shell', operations: ['shell'], availability: { android: false, web: false, windows: true },
     });
     expect(manifest.capabilityMatrix.operations.database).toEqual({ android: 'unavailable', web: 'unavailable', windows: 'available' });
-    expect(Object.keys(manifest.capabilityMatrix.operations)).toHaveLength(31);
+    expect(Object.keys(manifest.capabilityMatrix.operations)).toHaveLength(32);
     expect(validateProvenanceManifest(manifest)).toEqual({ ok: true, errors: [], warnings: [] });
     const again = buildProvenanceManifest(baseInput([latest, setup]), { rootDir: root });
     expect(JSON.stringify(again)).toBe(JSON.stringify(manifest));

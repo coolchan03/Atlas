@@ -9,7 +9,7 @@ const FEATURES: Partial<Record<OperationId, string>> = {
   'screen-control': 'Screen, mouse and keyboard control by the agent',
   shell: 'PowerShell commands, hooks and running programs',
   database: 'Database browser',
-  'desktop-tools': 'Desktop tools, such as local MCP servers (Aera and Taxora)',
+  'desktop-tools': 'Desktop tools, such as SSH hosts and local MCP servers (Aera and Taxora)',
   'desktop-local-api': 'Local API server for other programs',
   'telegram-bridge': 'Telegram bridge',
   'android-agent-mode': 'Android Agent Mode',
@@ -24,6 +24,7 @@ const FEATURES: Partial<Record<OperationId, string>> = {
   barometer: 'Storm watch (air pressure)',
   pedometer: 'Step counter',
   'voice-clone': 'Voice cloning',
+  'voice-lab': 'Voice measurement lab',
   'binary-file-write': 'Filling PDF forms',
   'offline-emergency': 'Offline emergency hub',
 };

@@ -13,7 +13,9 @@ import { codeSandbox, SandboxResult } from './codeSandbox';
 import { MAX_TEST_CASES } from './limits';
 import { SuiteCase, findSuite, saveSuite, useTestSuites } from './testSuites';
 import { withActivity } from '../agentActivity';
-import { runOnSandboxBackend, selectedSandboxBackend } from './sandboxBackends';
+import { runOnSandboxBackend, selectedSandboxBackend, useSandboxBackends } from './sandboxBackends';
+import { isEngineLanguage, runEngine } from './runEngine';
+import { ONLINE_OFF, runOnline, type OnlineLanguageId } from './onlineCompilers';
 
 interface TestCase { name?: string; code?: string; input?: string }
 
@@ -70,10 +72,16 @@ async function inputFor(args: Record<string, unknown>): Promise<string> {
   return text;
 }
 
+/** A compiled language with online compilers off: checked for mistakes where the phone can, never run. */
+function checkOffline(lang: SandboxLanguage, code: string): string {
+  if (['java', 'c', 'cpp', 'csharp'].includes(lang.id)) return `${cFamilyReport(lang.name, code)}\n${ONLINE_OFF}`;
+  return `Not run. ${ONLINE_OFF}`;
+}
+
 /** The report for a language the phone checks but does not run, or null for a language that runs. */
 function checkWithoutRunning(lang: SandboxLanguage, code: string): string | null {
   if (lang.id === 'html' || lang.id === 'css') return markupReport(lang.id, code);
-  if (lang.id === 'java') return cFamilyReport(lang.name, code);
+  if (lang.mode === 'online') return useSandboxBackends.getState().onlineCompilers ? null : checkOffline(lang, code);
   if (lang.mode !== 'run') return `Not run. ${sandboxModeText(lang)}`;
   return null;
 }
@@ -136,6 +144,8 @@ async function runProgramWith(lang: SandboxLanguage, code: string, args: Record<
     if (!syntax.startsWith('Python check: no syntax problems')) return syntax;
     return describeRun(await pythonSandbox.run(code, await inputFor(args)));
   }
+  if (isEngineLanguage(lang.id)) return describeRun(await runEngine(lang.id, code, await inputFor(args)));
+  if (lang.mode === 'online') return describeRun(await runOnline(lang.id as OnlineLanguageId, code, await inputFor(args)));
   return describeRun(await codeSandbox.run(code, await inputFor(args)));
 }
 

@@ -8,6 +8,7 @@ import { Button } from '../../components/Button';
 import { Fold } from '../../components/Fold';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { useTheme } from '../../theme';
+import { currentTarget } from '../../platform/featureSupport';
 import { useCanvasWidget } from './canvasStore';
 import { GlobalsEditor } from './GlobalsEditor';
 import { LayerEditor, type LayerActions } from './LayerEditor';
@@ -80,9 +81,13 @@ export const CanvasAdvanced: React.FC<Props> = ({ selected, version, bump, actio
               <Switch accessibilityLabel={p.label} value={granted.includes(p.id)} onValueChange={(on) => setGranted(p.id, on)} testID={`canvas-allow-${p.id}`} />
             </View>
           ))}
-          <Text style={muted}>The song playing and your notifications need Android's notification access for Atlantis. The Wi-Fi name also needs location.</Text>
-          <Button title="Allow music and notifications" variant="outline" size="small" testID="canvas-allow-notifications"
-            onPress={() => { openNotificationAccess().then((ok) => { if (!ok) onNote('This device has no page for that.'); }).catch(() => undefined); }} />
+          {currentTarget() === 'android' && (
+            <>
+              <Text style={muted}>The song playing and your notifications need Android's notification access for Atlantis. The Wi-Fi name also needs location.</Text>
+              <Button title="Allow music and notifications" variant="outline" size="small" testID="canvas-allow-notifications"
+                onPress={() => { openNotificationAccess().then((ok) => { if (!ok) onNote('This device has no page for that.'); }).catch(() => undefined); }} />
+            </>
+          )}
         </View>
       </Fold>
       <Fold title="Saved designs: edit, share, paste" testID="canvas-fold-designs">

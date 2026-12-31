@@ -25,3 +25,9 @@ describe('ModelFitNotice', () => {
     expect(screen.queryByTestId('model-fit-warning')).toBeNull();
   });
 });
+
+it('says nothing for a file whose size is not known', () => {
+  const view = render(<ModelFitNotice sizeBytes={0} totalRamMB={16000} />);
+  expect(view.queryByTestId('model-fit-ok')).toBeNull();
+  expect(view.queryByTestId('model-fit-warning')).toBeNull();
+});

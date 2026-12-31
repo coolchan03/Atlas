@@ -58,6 +58,7 @@ export const OfflineLibraryScreen = lazyScreen(() => Promise.resolve(require('..
 export const OutreachScreen = lazyScreen(() => Promise.resolve(require('../outreach/OutreachScreen')).then((m) => ({ default: m.OutreachScreen })));
 export const PedometerScreen = lazyScreen(() => Promise.resolve(require('../screens/PedometerScreen')).then((m) => ({ default: m.PedometerScreen })));
 export const PeopleScreen = lazyScreen(() => Promise.resolve(require('../crm/PeopleScreen')).then((m) => ({ default: m.PeopleScreen })));
+export const PhotoEditorScreen = lazyScreen(() => Promise.resolve(require('../photo/PhotoEditorScreen')).then((m) => ({ default: m.PhotoEditorScreen })));
 export const PhotoStudioScreen = lazyScreen(() => Promise.resolve(require('../photo/PhotoStudioScreen')).then((m) => ({ default: m.PhotoStudioScreen })));
 export const PhrasesScreen = lazyScreen(() => Promise.resolve(require('../screens/PhrasesScreen')).then((m) => ({ default: m.PhrasesScreen })));
 export const PinsScreen = lazyScreen(() => Promise.resolve(require('../pins/PinsScreen')).then((m) => ({ default: m.PinsScreen })));

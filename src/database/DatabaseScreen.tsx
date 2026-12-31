@@ -106,6 +106,7 @@ export const DatabaseScreen: React.FC<{ embedded?: boolean }> = ({ embedded }) =
     if (!file) return;
     setResult(await readPage(file, from, { offset: 0, limit: PAGE_ROWS }));
     setSource(from);
+    if ('sql' in from) useDbSettings.getState().remember(from.sql);
   };
   const show = (table: string) => guard(async () => { await load({ table }); setSql(`SELECT * FROM "${table}"`); });
   /** Runs one statement: a read shows its rows; a change needs edit mode and the person's yes, and keeps a backup first. */
@@ -213,6 +214,21 @@ interface Box {
   sql: string; setSql: (t: string) => void; busy: boolean;
 }
 
+/** Queries that ran before. Tapping one puts it back in the box; nothing runs until Run query. */
+function RecentQueries({ styles, onPick }: { styles: ReturnType<typeof createStyles>; onPick: (sql: string) => void }) {
+  const recent = useDbSettings((s) => s.recent);
+  if (!recent.length) return null;
+  return (
+    <View testID="db-recent">
+      {recent.map((q, i) => (
+        <TouchableOpacity key={q} onPress={() => onPick(q)} accessibilityRole="button" accessibilityLabel={`Use the query ${q}`} testID={`db-recent-${i}`}>
+          <Text numberOfLines={1} style={styles.recent}>{q}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+
 /** The SQL or Ask AI switch, the box for the query or the question, and its button. */
 function QueryInput({ styles, box, onAsk, onRun }: { styles: ReturnType<typeof createStyles>; box: Box; onAsk: () => void; onRun: () => void }) {
   const { input, setInput, question, setQuestion, sql, setSql, busy } = box;
@@ -233,6 +249,7 @@ function QueryInput({ styles, box, onAsk, onRun }: { styles: ReturnType<typeof c
           ? <Button title="Ask AI" onPress={onAsk} disabled={busy || !question.trim()} testID="db-ask-go" />
           : <Button title="Run query" onPress={onRun} disabled={busy || !sql.trim()} testID="db-run" />}
       </View>
+      {input === 'sql' && <RecentQueries styles={styles} onPick={setSql} />}
     </>
   );
 }
@@ -243,6 +260,7 @@ const createStyles = (colors: ThemeColors) => ({
   wide: { flex: 1, flexDirection: 'row' as const },
   narrow: { flex: 1 },
   side: { padding: SPACING.md, gap: SPACING.xs },
+  recent: { ...TYPOGRAPHY.bodySmall, color: colors.primary, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.sm },
   sideScroll: { width: 260, borderRightWidth: 1, borderRightColor: colors.border },
   top: { padding: SPACING.md, gap: SPACING.xs },
   main: { flex: 1 },

@@ -29,6 +29,10 @@ export interface ScheduledTask {
   lastDependencyRunAt?: number;
   /** A routine runs these steps in order, each one given the answer before it. */
   steps?: string[];
+  /** A watch only reports a change that mentions one of these words or phrases (comma separated). */
+  onlyIf?: string;
+  /** The changes a watch has reported, newest first. */
+  history?: Array<{ at: number; chatId: string; line: string }>;
   /** A watch keeps the page text it saw last, to tell whether it changed. A GitHub watch keeps its last snapshot here too (digest/githubWatch.ts). */
   lastText?: string;
   /** A briefing task also makes the briefing as one audio file, so it is ready to play or share. */

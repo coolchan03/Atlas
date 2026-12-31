@@ -98,7 +98,9 @@ it('Documents & data adds files and versions and the CSV editor to the existing 
 it('Connections & Automation shows honest cost categories and opens existing setup and test screens', async () => {
   const view = render(<ConnectionsAutomationHubScreen />);
   expect(view.getByTestId('connections-automation-hub')).toBeTruthy();
-  for (const id of ['free', 'key-required', 'oauth', 'local']) expect(view.getByTestId(`connection-category-${id}`)).toBeTruthy();
+  for (const id of ['free', 'key-required', 'oauth']) expect(view.getByTestId(`connection-category-${id}`)).toBeTruthy();
+  // Everything in "local" (command servers, hooks, the local API, SSH hosts, sandbox backends) needs the Windows app.
+  expect(view.queryByTestId('connection-category-local')).toBeNull();
   expect(view.getByTestId('connection-cost-remote-api').props.children).toMatch(/charge/i);
   expect(view.getByTestId('connection-test-github').props.children).toMatch(/Test connection/);
   fireEvent.press(view.getByTestId('connection-open-local-ai-servers'));

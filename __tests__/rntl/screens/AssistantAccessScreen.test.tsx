@@ -18,7 +18,7 @@ describe('Shelly settings screen', () => {
     const screen = render(<AssistantAccessScreen />);
     expect(screen.getByText('Shelly settings')).toBeTruthy();
     expect(screen.getByText('Shelly access')).toBeTruthy();
-    expect(screen.getByText(/Workspace folder:/)).toBeTruthy();
+    expect(screen.getByTestId('file-home')).toBeTruthy();
     expect(screen.getAllByText(/Reminders and tips/i).length).toBeGreaterThan(0);
   });
 

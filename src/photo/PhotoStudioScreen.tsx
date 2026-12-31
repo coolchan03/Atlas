@@ -2,6 +2,7 @@ import { logIgnored } from '../utils/logIgnored';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import type { Asset } from 'react-native-image-picker';
 import { useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
@@ -24,6 +25,7 @@ import { setTorch } from './torch';
 /** Photo studio: the narrator, the time machine and sketch to picture, all from one photo. */
 export const PhotoStudioScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
+  const navigation = useNavigation() as unknown as { navigate: (route: string, params?: object) => void };
   const wide = useWideLayout(760);
   useAppStore((s) => s.activeModelId); // the vision choices follow the selected model
   const [mode, setMode] = useState<PhotoMode>(PHOTO_MODES[0]);
@@ -94,6 +96,7 @@ export const PhotoStudioScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title="Photo studio" />
       <ScrollView contentContainerStyle={[styles.body, wide.column]} testID="photo-studio">
+        <Button title={asset?.uri ? 'Edit this photo' : 'Open the photo editor'} variant="outline" onPress={() => navigation.navigate('PhotoEditor', asset?.uri ? { imagePath: asset.uri } : undefined)} testID="photo-open-editor" />
         <View style={styles.chips}>
           {PHOTO_MODES.map((m) => (
             <TouchableOpacity key={m.id} onPress={() => pickMode(m)} testID={`photo-mode-${m.id}`} accessibilityRole="radio" accessibilityState={{ selected: mode.id === m.id }} style={[styles.chip, mode.id === m.id && styles.chipOn]}>

@@ -13,6 +13,7 @@ import { GalleryGridItem } from './GridItem';
 import { FullscreenViewer } from './FullscreenViewer';
 import { GalleryTools } from './GalleryTools';
 import { useGalleryPrefs } from '../../gallery/galleryPrefs';
+import { ConnectButton } from '../../connect/ConnectButton';
 
 type GalleryScreenRouteProp = RouteProp<RootStackParamList, 'Gallery'>;
 
@@ -134,6 +135,7 @@ export const GalleryScreen: React.FC = () => {
                 <Icon name="check-square" size={20} color={colors.text} />
               </TouchableOpacity>
             )}
+            <ConnectButton />
           </>
         )}
       </View>
@@ -212,6 +214,10 @@ export const GalleryScreen: React.FC = () => {
         onDelete={handleDelete}
         starred={!!selectedImage && favorites.includes(selectedImage.id)}
         onStar={(image) => useGalleryPrefs.getState().toggleFavorite(image.id)}
+        onEdit={(image) => {
+          closeViewer();
+          (navigation as unknown as { navigate: (route: string, params: object) => void }).navigate('PhotoEditor', { imagePath: image.imagePath });
+        }}
         onUsePrompt={(image) => {
           closeViewer();
           (navigation as unknown as { navigate: (route: string, params: object) => void }).navigate('Chat', { starter: `Draw ${image.prompt}` });

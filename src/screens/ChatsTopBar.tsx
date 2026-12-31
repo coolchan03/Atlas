@@ -69,7 +69,8 @@ export const ChatsTopBar: React.FC<ChatsTopBarProps> = ({ phone, showArchived, v
   }
   return (
     <View style={themed.header}>
-      <TouchableOpacity onLongPress={onLongPress} delayLongPress={600} activeOpacity={1} accessibilityHint="Long press to open or close locked chats">
+      {/* The title takes the spare width, so on a tablet or PC the buttons sit together at the right, not spread across. */}
+      <TouchableOpacity style={styles.titleBox} onLongPress={onLongPress} delayLongPress={600} activeOpacity={1} accessibilityHint="Long press to open or close locked chats">
         <Text style={themed.title}>{title}</Text>
       </TouchableOpacity>
       {newChat}
@@ -82,5 +83,6 @@ export const ChatsTopBar: React.FC<ChatsTopBarProps> = ({ phone, showArchived, v
 };
 
 const styles = StyleSheet.create({
+  titleBox: { flex: 1 },
   button: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
 });

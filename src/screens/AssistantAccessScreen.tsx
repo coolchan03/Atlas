@@ -10,6 +10,7 @@ import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { NudgesCard } from '../components/NudgesCard';
 import { DefaultAssistantCard } from '../assistant/DefaultAssistantCard';
+import { ConnectButton } from '../connect/ConnectButton';
 
 export const AssistantAccessScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -24,6 +25,7 @@ export const AssistantAccessScreen: React.FC = () => {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Shelly settings</Text>
         <View style={styles.backButton} />
+        <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <DefaultAssistantCard onOpenLookUp={() => (navigation as any).navigate('LookUp')} />

@@ -22,6 +22,8 @@ export interface DelegationContext { conversationId?: string; projectId?: string
 const BLOCKED_READ = new Set([
   'delegate_task', 'ask_person', 'ask_specialist', 'role_status', 'needs_person',
   'search_chats', 'read_tool_output', 'activate_skill', 'coding_tasks', 'work_in_steps',
+  // A helper works in the background: it must not move the screen the person is on.
+  'open_screen',
 ]);
 /** Web reads a helper may use without asking the person. */
 const SAFE_NETWORK = new Set([

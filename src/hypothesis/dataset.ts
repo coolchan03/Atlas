@@ -191,7 +191,6 @@ export function defaultSource(input: ParseDatasetInput): DataSourceMeta {
 
 function sourceWarnings(source: DataSourceMeta): string[] {
   const out: string[] = [];
-  if (!source.license) out.push('The data license is blank. Record the license before you trust or share the result.');
   if (!source.asOf) out.push('The data as-of date is blank. Record the snapshot or release date.');
   return out;
 }

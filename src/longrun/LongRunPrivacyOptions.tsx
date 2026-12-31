@@ -12,7 +12,7 @@ export function LongRunPrivacyOptions({ privateRun, setPrivate, powerPause, setP
       <Switch value={privateRun} disabled={!available || lockPrivacy} onValueChange={setPrivate} testID="longrun-private" accessibilityLabel="Private device-only run" />
       <Text style={[styles.label, { color: colors.text, ...TYPOGRAPHY.bodySmall }]}>Private device-only run</Text>
     </View>
-    <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>{lockPrivacy ? 'Privacy mode is fixed for a saved run. Create another run to change it.' : available ? 'Private runs use the local model and Android device-key encrypted storage. No normal chat or automatic report export. They are not PIN-locked. Original files are unchanged.' : 'Private encrypted runs require the Android encryption bridge. Ordinary runs may store plaintext on this platform.'}</Text>
+    <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>{lockPrivacy ? 'Privacy mode is fixed for a saved run. Create another run to change it.' : available ? 'Private runs use the local model and storage encrypted with a key kept on this device. No normal chat or automatic report export. They are not PIN-locked. Original files are unchanged.' : 'Private encrypted runs need device encryption, which this device does not offer. Ordinary runs may be stored unencrypted.'}</Text>
     <View style={styles.row}>
       <Switch value={powerPause} onValueChange={setPowerPause} testID="longrun-power-pause" accessibilityLabel="Pause on low battery or heat" />
       <Text style={[styles.label, { color: colors.text, ...TYPOGRAPHY.bodySmall }]}>Pause between AI calls at battery limit or high heat; resume manually</Text>

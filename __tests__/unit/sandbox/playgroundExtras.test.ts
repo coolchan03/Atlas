@@ -30,12 +30,12 @@ beforeEach(async () => {
 describe('sandbox runtime status', () => {
   it('offers only JavaScript until a downloaded engine has actually run here', async () => {
     expect(await getSandboxRuntimeStatus()).toEqual({ javascript: true, python: false, typescript: false });
-    expect(availablePlaygroundLanguages({ javascript: true, python: false, typescript: false }).map((l) => l.id)).toEqual(['javascript']);
+    expect(availablePlaygroundLanguages({ javascript: true, python: false, typescript: false }).map((l) => l.id)).toEqual(['javascript', 'r', 'ruby', 'lua', 'sql']);
     await markSandboxRuntimeReady('python');
     expect(await getSandboxRuntimeStatus()).toEqual({ javascript: true, python: true, typescript: false });
-    expect(availablePlaygroundLanguages(await getSandboxRuntimeStatus()).map((l) => l.id)).toEqual(['javascript', 'python']);
+    expect(availablePlaygroundLanguages(await getSandboxRuntimeStatus()).map((l) => l.id)).toEqual(['javascript', 'python', 'r', 'ruby', 'lua', 'sql']);
     await markSandboxRuntimeReady('typescript');
-    expect(availablePlaygroundLanguages(await getSandboxRuntimeStatus()).map((l) => l.id)).toEqual(['javascript', 'python', 'typescript']);
+    expect(availablePlaygroundLanguages(await getSandboxRuntimeStatus()).map((l) => l.id)).toEqual(['javascript', 'python', 'typescript', 'r', 'ruby', 'lua', 'sql']);
     await resetSandboxRuntimeStatus();
     expect((await getSandboxRuntimeStatus()).python).toBe(false);
   });

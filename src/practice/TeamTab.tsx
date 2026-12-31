@@ -16,7 +16,8 @@ function agentFor(role: BusinessRole): string {
   const name = roleAgentName(role);
   return (store.agents.find((a) => a.name === name) ?? store.createAgent({
     name, description: role.does, systemPrompt: rolePrompt(role),
-    enabledTools: ['practice_clients', 'calculator', 'web_search', 'read_attached_document', 'manage_document'],
+    enabledTools: ['practice_clients', 'calculator', 'web_search', 'read_attached_document', 'manage_document', ...(role.skills ? ['activate_skill', 'read_url'] : [])],
+    skills: role.skills,
   })).id;
 }
 

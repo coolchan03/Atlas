@@ -15,6 +15,7 @@ import {
 } from './bookTurns';
 import { stripThinkingRemnants } from './bookTextClean';
 import { loadBookManuscript } from './bookSource';
+import { batchedWriter, resumableCritique, retryingReader, unreadParts } from './resilientTurns';
 import { recordEditorialRelease } from './editorialRelease';
 
 export const BOOK_REVIEWED_DOC = 'Book - Reviewed.md';
@@ -163,6 +164,12 @@ export interface ExistingBookReviewOptions {
   /** Tests may supply deterministic critic/writer functions. By default the active text model is used. */
   reader?: CriticReader;
   writer?: Writer;
+  /** A book brought in from a file, instead of the project's own book. */
+  manuscript?: Manuscript;
+  /** Run all three turns to the end even when the model could not manage some parts. The report says which. */
+  finishAnyway?: boolean;
+  /** Wait between tries of one request. Tests set it to zero. */
+  retryPauseMs?: number;
   onProgress?: (stage: ReviewStage, detail: string) => void;
 }
 
@@ -179,6 +186,41 @@ export interface ExistingBookReviewResult {
   blockers?: string[];
 }
 
+/** The names of the files one review saves. A brought-in book is named after itself, so two books never overwrite each other. */
+function reviewDocNames(manuscript: Manuscript, approved: boolean, imported: boolean): { revised: string; report: string } {
+  if (!imported) return { revised: approved ? BOOK_REVIEWED_DOC : BOOK_REVISED_DRAFT_DOC, report: BOOK_REVIEW_REPORT_DOC };
+  const title = manuscript.title.slice(0, 50);
+  return { revised: `${title} - ${approved ? 'Reviewed' : 'Revised draft'}.md`, report: `${title} - Review report.md` };
+}
+
+/** A book brought in from a file is not the project's own book, so its progress is kept apart. */
+const stateKey = (options: ExistingBookReviewOptions): string => (options.manuscript ? `${options.projectId}::${options.manuscript.title}` : options.projectId);
+
+/** The writer for one review. Forced to the end, a writer that cannot answer changes nothing and the editor reports the findings as still open. */
+function writerFor(options: ExistingBookReviewOptions): Writer {
+  const batched = batchedWriter(options.writer ?? writerFromModel(), options.retryPauseMs);
+  if (!options.finishAnyway) return batched;
+  return async (input) => { try { return await batched(input); } catch { return { edits: [], conflicts: [] }; } };
+}
+
+/** Strictly, every part must have been read well. Forced to the end, it is enough that every part was tried. */
+const mayGoToWriter = (critic: CriticRunState, original: Manuscript, finishAnyway?: boolean): boolean =>
+  criticCanPassToWriter(critic, original) || (!!finishAnyway && critic.coverage.complete);
+
+/** The critic's turn, saved after every part and carried on from a stopped run of the same text. */
+function readWholeBook(options: ExistingBookReviewOptions, original: Manuscript, brief: BookBrief): Promise<CriticRunState> {
+  const key = stateKey(options);
+  return runLiteraryCritic(original, {
+    brief,
+    reader: retryingReader(options.reader ?? criticReaderFromModel(), options.retryPauseMs),
+    resumeState: resumableCritique(useBookTurns.getState().projects[key]?.criticState, original.versionId),
+    onState: (state) => {
+      useBookTurns.getState().save(key, { original, criticState: state });
+      if (state.chunks.length > 1) options.onProgress?.('critic', `Critic has read ${state.chunksRead.length} of ${state.chunks.length} parts`);
+    },
+  });
+}
+
 /** Runs critic -> writer -> editor on an old or existing book, then saves the revised book and report. */
 export async function reviewExistingBook(options: ExistingBookReviewOptions): Promise<ExistingBookReviewResult> {
   const { projectId, brief = { genre: 'fiction' } } = options;
@@ -186,21 +228,21 @@ export async function reviewExistingBook(options: ExistingBookReviewOptions): Pr
   let original: Manuscript;
   try {
     progress('load', 'Reading the book');
-    original = await loadBookManuscript(projectId, options.runId);
+    original = options.manuscript ?? await loadBookManuscript(projectId, options.runId);
   } catch (error) {
     return { ok: false, stage: 'load', message: error instanceof Error ? error.message : 'The book could not be read.' };
   }
   progress('critic', 'Critic is reading every part of the book');
-  const reader = options.reader ?? criticReaderFromModel();
-  const writer = options.writer ?? writerFromModel();
+  const writer = writerFor(options);
   let critic: CriticRunState;
   try {
-    critic = await runLiteraryCritic(original, { brief, reader });
+    critic = await readWholeBook(options, original, brief);
   } catch (error) {
     return { ok: false, stage: 'critic', original, message: error instanceof Error ? error.message : 'The critic could not read the book.' };
   }
-  useBookTurns.getState().save(projectId, { original, criticState: critic });
-  if (!criticCanPassToWriter(critic, original)) {
+  useBookTurns.getState().save(stateKey(options), { original, criticState: critic });
+  const skipped = unreadParts(critic);
+  if (!mayGoToWriter(critic, original, options.finishAnyway)) {
     const blockers = critic.blockers.length ? critic.blockers : ['The critic did not finish reading every paragraph.'];
     return {
       ok: false, stage: 'critic', original, critic, blockers,
@@ -215,7 +257,7 @@ export async function reviewExistingBook(options: ExistingBookReviewOptions): Pr
   } catch (error) {
     return { ok: false, stage: 'writer', original, critic, message: error instanceof Error ? error.message : 'The writer could not revise the book.' };
   }
-  useBookTurns.getState().save(projectId, { writerState: writerResult });
+  useBookTurns.getState().save(stateKey(options), { writerState: writerResult });
 
   progress('editor', 'Final Editor is rechecking the revised book');
   let editor: FinalEditorReport;
@@ -226,31 +268,33 @@ export async function reviewExistingBook(options: ExistingBookReviewOptions): Pr
   } catch (error) {
     return { ok: false, stage: 'editor', original, critic, writer: writerResult, message: error instanceof Error ? error.message : 'The final editor could not finish the review.' };
   }
-  useBookTurns.getState().save(projectId, { editorReport: editor });
+  useBookTurns.getState().save(stateKey(options), { editorReport: editor });
 
   progress('saving', 'Saving the revised book and review report');
   const revised = chapterMarkdown(editor.manuscript);
+  if (skipped) editor = { ...editor, status: 'needs-review', summary: `${editor.summary} The model could not read ${skipped} part(s); only the built-in checks covered them.` };
   const report = reportMarkdown({ original, critic, writer: writerResult, editor });
   const approved = editor.status === 'approved';
-  const revisedDocument = approved ? BOOK_REVIEWED_DOC : BOOK_REVISED_DRAFT_DOC;
+  const names = reviewDocNames(original, approved, !!options.manuscript);
+  const revisedDocument = names.revised;
   try {
     const { ragService } = require('../services/rag') as typeof import('../services/rag');
     await ragService.saveProjectNote({ projectId, name: revisedDocument, text: revised, mode: 'replace' });
-    await ragService.saveProjectNote({ projectId, name: BOOK_REVIEW_REPORT_DOC, text: report, mode: 'replace' });
+    await ragService.saveProjectNote({ projectId, name: names.report, text: report, mode: 'replace' });
   } catch (error) {
     return {
       ok: false, stage: 'saving', original, critic, writer: writerResult, editor,
       message: `The review finished, but its files could not be saved: ${error instanceof Error ? error.message : String(error)}`,
     };
   }
-  recordEditorialRelease(projectId, {
+  if (!options.manuscript) recordEditorialRelease(projectId, {
     critic, writer: writerResult, review: editor, manuscriptVersion: editor.manuscript.versionId,
   });
   const verdict = approved ? 'approved by the Final Editor' : 'finished with open items for review; the revised book is a draft, not an approved copy';
   return {
     ok: true, stage: 'saving', original, critic, writer: writerResult, editor,
-    revisedDocument, reportDocument: BOOK_REVIEW_REPORT_DOC,
-    message: `Review ${verdict}: ${critic.findings.length} critic finding${critic.findings.length === 1 ? '' : 's'}, ${writerResult.changedParagraphIds.length} paragraph${writerResult.changedParagraphIds.length === 1 ? '' : 's'} revised. Saved "${revisedDocument}" and "${BOOK_REVIEW_REPORT_DOC}".`,
+    revisedDocument, reportDocument: names.report,
+    message: `Review ${verdict}: ${critic.findings.length} critic finding${critic.findings.length === 1 ? '' : 's'}, ${writerResult.changedParagraphIds.length} paragraph${writerResult.changedParagraphIds.length === 1 ? '' : 's'} revised. Saved "${revisedDocument}" and "${names.report}".`,
   };
 }
 

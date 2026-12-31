@@ -113,6 +113,7 @@ export const ChatModalSection: React.FC<ChatModalSectionProps> = ({
       viewerImageUri={viewerImageUri}
       onClose={() => setViewerImageUri(null)}
       onSave={handleSaveImage}
+      onEdit={() => { setViewerImageUri(null); navigation.navigate('PhotoEditor', { imagePath: viewerImageUri ?? undefined }); }}
     />
   </>
 );

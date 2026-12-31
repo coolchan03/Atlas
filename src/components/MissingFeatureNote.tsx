@@ -5,11 +5,11 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { buildFeature, type BuildFeatureId } from '../services/buildCapabilities';
 
-/** Says a feature is missing from this version of Atlas (because its native library is not in this build) and why. Nothing when the feature is there. */
+/** Says a feature is missing from this version of Atlas (because its native library is not in this build) and why. Nothing when the feature is there, or when this platform never has it (Settings lists those). */
 export function MissingFeatureNote({ feature }: { feature: BuildFeatureId }) {
   const { colors } = useTheme();
   const f = buildFeature(feature);
-  if (f.available) return null;
+  if (f.available || f.elsewhere) return null;
   return (
     <View style={[styles.box, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`missing-${feature}`} accessibilityRole="alert">
       <Icon name="slash" size={16} color={colors.textSecondary} />

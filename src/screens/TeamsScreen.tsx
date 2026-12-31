@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { Alert, View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -12,11 +12,15 @@ import { TEAM_PRESETS } from '../teams/presets';
 import { MAX_MEMBER_STEPS } from '../teams/memberTurn';
 import type { Team } from '../teams/types';
 import { useAgentStore } from '../stores/agentStore';
+import { useProjectStore } from '../stores/projectStore';
+import { openTeamChat, teamForPreset } from '../teams/teamChat';
 
 /** Teams: two or more agents that review each other's work in rounds. Start from a preset, or open a team to edit and run it. */
 export const TeamsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const route = useRoute<any>() as { params?: { agentId?: string } };
+  const route = useRoute<any>() as { params?: { agentId?: string; projectId?: string; shared?: string } };
+  const projectId = route.params?.projectId;
+  const projectName = useProjectStore((s) => s.projects.find((p) => p.id === projectId)?.name);
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const teams = useTeamStore((s) => s.teams);
@@ -51,7 +55,18 @@ export const TeamsScreen: React.FC = () => {
     navigation.navigate('TeamDetail', { teamId: team.id });
   }, [route.params?.agentId, agents, teams, createFromPreset, saveTeam, navigation]);
 
+  const chatWith = (teamId: string) => {
+    const opened = openTeamChat(teamId, projectId);
+    if ('id' in opened) navigation.navigate('Chat', { conversationId: opened.id, ...(route.params?.shared ? { starter: route.params.shared } : {}) });
+    else Alert.alert('No team chat here', opened.reason);
+  };
+
   const startFromPreset = (presetId: string) => {
+    if (projectId || route.params?.shared) {
+      const teamId = teamForPreset(presetId, projectId);
+      if (teamId) chatWith(teamId);
+      return;
+    }
     const team = createFromPreset(presetId);
     if (team) openTeam(team);
   };
@@ -71,6 +86,8 @@ export const TeamsScreen: React.FC = () => {
           A team is two or more agents that talk in rounds on a project. The first member writes. The others review and name
           each passage they question. Checks run first. Open points after the round limit come back to you.
         </Text>
+        {!!projectName && <Text style={styles.help} testID="teams-for-project">{`Pick a team to chat with in ${projectName}.`}</Text>}
+        {!!route.params?.shared && <Text style={styles.help} testID="teams-for-shared">Pick a team to discuss what you sent. It will be waiting in the message box.</Text>}
 
         <Text style={styles.sectionTitle}>Your teams</Text>
         {teams.length === 0 && <Text style={styles.hint}>No teams yet. Start from a preset below.</Text>}
@@ -83,7 +100,9 @@ export const TeamsScreen: React.FC = () => {
               </Text>
               <Text style={styles.meta}>{summary(team)}</Text>
             </View>
-            <Icon name="chevron-right" size={18} color={colors.textMuted} />
+            <TouchableOpacity testID={`team-chat-${team.id}`} onPress={() => chatWith(team.id)} accessibilityRole="button" accessibilityLabel={`Chat with ${team.name}`} hitSlop={SPACING.md}>
+              <Icon name="message-circle" size={18} color={colors.primary} />
+            </TouchableOpacity>
           </TouchableOpacity>
         ))}
 

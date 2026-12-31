@@ -38,3 +38,21 @@ it('shows which key points of the source were covered and which were missed, dec
   expect(user).toMatch(/Points missed:\n- The Calvin cycle/);
   expect(view.getByTestId('teachback-note').props.children).toMatch(/What does the plant build/);
 });
+
+it('takes an uploaded document from a lesson route, counts a second answer and keeps what was already covered', async () => {
+  const rtl = requireRTL();
+  const React = require('react');
+  const { TeachBackScreen } = require('../../src/teachback/TeachBackScreen');
+  const view = rtl.render(React.createElement(TeachBackScreen));
+  rtl.fireEvent.changeText(view.getByTestId('teachback-source'), SOURCE);
+  rtl.fireEvent.changeText(view.getByTestId('teachback-explain'), 'Photosynthesis happens inside chloroplasts, which contain the green pigment chlorophyll.');
+  rtl.fireEvent.press(view.getByTestId('teachback-listener-examiner'));
+  mockShaped.mockResolvedValue('Good start. Which gas is released when water is split?');
+  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('teachback-check')); });
+  expect(view.getByTestId('teachback-score').props.children).toBe('YOU COVERED 1 OF 4 KEY POINTS');
+  expect(mockShaped.mock.calls.at(-1)[0]).toContain('fair examiner');
+  rtl.fireEvent.changeText(view.getByTestId('teachback-answer'), 'The light reactions capture sunlight energy and split water, releasing oxygen as a waste gas.');
+  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('teachback-check-answer')); });
+  expect(view.getByTestId('teachback-score').props.children).toBe('YOU COVERED 2 OF 4 KEY POINTS');
+  expect(view.getByTestId('teachback-rounds').props.children).toBe('By round: 1, 2');
+});

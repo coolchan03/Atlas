@@ -1,6 +1,6 @@
 /** The project templates the plan asks for (Business, Accounting, Coding, Research, General) reuse agents, skills and tools that already exist. */
 import { PROJECT_TYPES, isStarterAgent, projectType } from '../../../src/projects/projectTypes';
-import { SKILL_LIBRARY } from '../../../src/skills/library';
+import { findCatalogSkill } from '../../../src/skills/catalog';
 import { useAgentStore } from '../../../src/stores/agentStore';
 import { PROJECT_KIND_TOOLS, projectToolIdsFor, toolsForConversation } from '../../../src/services/tools/chatTools';
 import { useProjectStore } from '../../../src/stores/projectStore';
@@ -22,10 +22,9 @@ describe('project templates', () => {
   });
 
   it('names only agents and library skills that exist', () => {
-    const library = new Set(SKILL_LIBRARY.map((s) => s.name));
     for (const t of PROJECT_TYPES) {
       if (t.agentId) expect(useAgentStore.getState().getAgent(t.agentId)).toBeTruthy();
-      for (const name of t.skills ?? []) expect(library.has(name)).toBe(true);
+      for (const name of t.skills ?? []) expect(findCatalogSkill(name)).toBeTruthy();
     }
     expect(projectType('accounting').agentId).toBe('accountant');
     expect(projectType('coding').agentId).toBe('coder');

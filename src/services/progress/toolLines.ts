@@ -55,6 +55,7 @@ const LINES: Record<string, Lines> = {
   get_current_datetime: { now: () => 'Checking the date and time', done: () => 'Checked the date and time' },
   query_database: { now: (a) => (a.sql ? 'Querying the database' : `Reading the table ${named(a.table, 'list')}`), done: (a) => (typeof a.sql === 'string' && /^\s*(insert|update|delete|replace|create|alter|drop)\b/i.test(a.sql) ? 'Asked to change the database' : 'Read the database') },
   read_spreadsheet: { now: (a) => `Reading ${fileName(a.path ?? a.file)}`, done: (a) => `Read ${fileName(a.path ?? a.file)}` },
+  public_data: { now: (a) => `Looking up${quoted(a.query)}`, done: (a) => `Looked up${quoted(a.query)}` },
   find_image: { now: (a) => `Looking for a picture of${quoted(a.query ?? a.subject)}`, done: () => 'Looked for a picture' },
   search_knowledge_base: { now: (a) => `Searching your documents for${quoted(a.query)}`, done: (a) => `Searched your documents for${quoted(a.query)}` },
   search_chats: { now: (a) => `Searching past chats for${quoted(a.query)}`, done: (a) => `Searched past chats for${quoted(a.query)}` },

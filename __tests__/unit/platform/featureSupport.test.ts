@@ -38,11 +38,10 @@ describe('feature support by build', () => {
     expect(isScreenShown('Recorder', 'windows')).toBe(true);
     expect(supportLevel('Trail', 'web')).toBe('partial');
   });
-  it('keeps the compass on the web, where phones report orientation, and shows Voice lab on Windows for Voicebox', () => {
+  it('keeps the compass on the web, where phones report orientation, and offers the voice lab on Android only', () => {
     expect(isScreenShown('Compass', 'web')).toBe(true);
     expect(isScreenShown('VoiceLab', 'web')).toBe(false);
-    expect(isScreenShown('VoiceLab', 'windows')).toBe(true);
-    expect(supportLevel('VoiceLab', 'windows')).toBe('partial');
+    expect(isScreenShown('VoiceLab', 'windows')).toBe(false);
     expect(isScreenShown('VoiceLab', 'android')).toBe(true);
     expect(supportLevel('VoiceLab', 'android')).toBe('full');
   });
@@ -106,11 +105,11 @@ describe('feature support by build', () => {
     expect(recorder.missing.map((entry) => entry.operation)).toContain('speech-to-text');
   });
   it('keeps reachable screens that only have an optional unavailable feature, and lists it as a note', () => {
-    const localApi = featureAvailability('LocalApi', 'android');
-    expect(localApi.level).toBe('full');
-    expect(localApi.available).toBe(true);
-    expect(localApi.notes.map((entry) => entry.operation)).toEqual(['desktop-local-api']);
-    expect(featureAvailability('LocalApi', 'windows').notes).toEqual([]);
+    // A screen that can do nothing on a build is not shown there.
+    expect(featureAvailability('LocalApi', 'android').level).toBe('none');
+    expect(featureAvailability('LocalApi', 'windows').level).toBe('full');
+    expect(featureAvailability('SshHosts', 'web').level).toBe('none');
+    expect(featureAvailability('SshHosts', 'windows').level).toBe('full');
     const translator = featureAvailability('Translator', 'web');
     expect(translator.level).toBe('full');
     expect(translator.notes.map((entry) => entry.operation).sort()).toEqual(['camera', 'speech-to-text']);

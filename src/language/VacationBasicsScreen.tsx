@@ -8,6 +8,7 @@ import { useTripStore, type SavedTrip } from './tripStore';
 import { TripPlanView } from './TripPlanView';
 import { TRAVEL_MODES, isoDateAfter, planTrip, type TravelMode } from './tripPlanner';
 import { createStyles } from './VacationBasicsScreen.styles';
+import { ConnectButton } from '../connect/ConnectButton';
 
 /**
  * Trip planner: say where you are going, when, and how you travel, and it builds the phrases
@@ -48,6 +49,7 @@ export const VacationBasicsScreen: React.FC = () => {
         <Icon name="arrow-left" size={22} color={colors.text} />
       </TouchableOpacity>
       <Text style={styles.title}>Trip planner</Text>
+      <ConnectButton />
     </View>
   );
 

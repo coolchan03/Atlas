@@ -10,7 +10,7 @@ import React, { useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { NavigationContext, NavigationRouteContext, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
-import { ChatScreen } from './ChatScreen';
+import { ChatScreen } from './ChatRoute';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { useChatStore } from '../stores';
 import { EmptyState } from '../components/EmptyState';

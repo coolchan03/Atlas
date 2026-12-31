@@ -106,15 +106,21 @@ describe('Backup servers screen', () => {
 });
 
 describe('SSH hosts screen', () => {
-  it('shows the needs-Windows message and adds a key host that can be tested', async () => {
+  it('is not offered outside Windows, and on Windows adds a key host that can be tested', async () => {
     const rtl = requireRTL();
     const React = require('react');
     fakeKeychain();
     const { SshHostsScreen } = require('../../src/settings/SshHostsScreen');
-    const { useSshHosts, SSH_NEEDS_WINDOWS } = require('../../src/remote/sshClient');
+    const { useSshHosts } = require('../../src/remote/sshClient');
     useSshHosts.setState({ hosts: [] });
+    const elsewhere = rtl.render(React.createElement(SshHostsScreen));
+    await rtl.waitFor(() => expect(elsewhere.getByTestId('ssh-hosts-blocked')).toBeTruthy());
+    expect(elsewhere.queryByTestId('ssh-add')).toBeNull();
+    elsewhere.unmount();
+
+    const run = jest.fn(async (_req: { command: string; env?: Record<string, string> }) => ({ code: 0, output: 'atlas-ssh-ok', timedOut: false }));
+    g.atlasHost = { shell: { run, env: true } };
     const view = rtl.render(React.createElement(SshHostsScreen));
-    expect(view.getByTestId('ssh-needs-windows').props.children).toBe(SSH_NEEDS_WINDOWS);
     expect(view.getByTestId('ssh-empty')).toBeTruthy();
 
     rtl.fireEvent.changeText(view.getByTestId('ssh-name'), 'Build box');
@@ -126,8 +132,6 @@ describe('SSH hosts screen', () => {
     expect(host).toMatchObject({ name: 'Build box', host: 'example.com', user: 'builder', port: 22, identityFile: 'C:\\Users\\me\\.ssh\\id_ed25519' });
     expect(view.getByTestId(`ssh-host-${host.id}`)).toBeTruthy();
 
-    const run = jest.fn(async (_req: { command: string; env?: Record<string, string> }) => ({ code: 0, output: 'atlas-ssh-ok', timedOut: false }));
-    g.atlasHost = { shell: { run, env: true } };
     await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId(`ssh-test-${host.id}`)); await Promise.resolve(); });
     await rtl.waitFor(() => expect(view.getByTestId(`ssh-host-note-${host.id}`).props.children).toContain('Connected to Build box'));
     const keyRequest = run.mock.calls[0]?.[0];

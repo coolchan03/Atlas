@@ -43,6 +43,7 @@ import { UndoRow, useUndo } from '../components/UndoRow';
 import { whatToTry } from '../utils/whatToTry';
 import { EmptyState } from '../components/EmptyState';
 import { FONT_SIZE, TYPOGRAPHY } from '../constants';
+import { ConnectButton } from '../connect/ConnectButton';
 /** The board's colored band is chosen by a square's kind; each format borrows one so formats read apart at a glance. */
 const BOARD_KIND: Record<SquareFormat, SpaceKind> = {
   lesson: 'lesson', quiz: 'speed', cards: 'story', match: 'wordsearch', order: 'podcast', practice: 'call',
@@ -69,11 +70,10 @@ function Header({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <View style={styles.header}>
       <TouchableOpacity onPress={onBack} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
-      <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
+      <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text><ConnectButton />
     </View>
   );
 }
-
 /** The choice to build the course chapter by chapter, shown only when there is a textbook (files added now, or a project with documents). */
 function ByChapterToggle({ show, on, onToggle }: { show: boolean; on: boolean; onToggle: () => void }) {
   const { colors } = useTheme();
@@ -85,7 +85,6 @@ function ByChapterToggle({ show, on, onToggle }: { show: boolean; on: boolean; o
     </TouchableOpacity>
   );
 }
-
 /** A subject that names a known exam ("CFA level 1", "Series 7"): its folder and board come from the layout Atlas already knows, with any files added to that folder. */
 async function buildKnownExam(args: { code: ExamCode; request: CourseRequest; online: boolean; files: PickedFile[]; setStep: (s: string) => void }): Promise<string | null> {
   const { code, request, online, files, setStep } = args;
@@ -195,6 +194,7 @@ export const TopicsScreen: React.FC = () => {
         {!form && <Button title="New course" onPress={() => setForm(true)} testID="course-new" />}
         {!form && <Button title="Open a course someone sent" variant="outline" onPress={openFile} testID="course-import" />}
         {!form && <Button title="Import a Quizlet set, quiz or exam" variant="outline" onPress={() => navigation.navigate('Practice', { projectId: given.projectId })} testID="course-import-set" />}
+        {!form && <Button title="Teach it back: explain a topic" variant="outline" onPress={() => navigation.navigate('TeachBack')} testID="course-teach-back" />}
         {form && (
           <View style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="course-form">
             <TextInput value={topic} onChangeText={setTopic} placeholder="What do you want to learn?" placeholderTextColor={colors.textMuted}

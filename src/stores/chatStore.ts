@@ -96,7 +96,6 @@ function deriveTitle(currentTitle: string, role: string, content: string): strin
   const truncated = content.slice(0, 50);
   return content.length > 50 ? `${truncated}…` : truncated;
 }
-
 /** Map over conversations, applying `updater` only to the one matching `conversationId`. */
 const mapConversation = (
   conversations: Conversation[], conversationId: string, updater: (conv: Conversation) => Conversation,
@@ -119,6 +118,7 @@ interface ChatState {
   pruneBlankChats: (keepActive?: boolean) => void; // removes empty chats; keeps the active chat unless keepActive is false, and any streaming chat
   getActiveConversation: () => Conversation | null;
   setConversationProject: (conversationId: string, projectId: string | null) => void;
+  setConversationTeam: (conversationId: string, teamId: string) => void;
   setConversationArchived: (conversationId: string, archived: boolean) => void;
   setConversationPinned: (conversationId: string, pinned: boolean) => void;
   renameConversation: (conversationId: string, title: string) => void;
@@ -255,7 +255,7 @@ export const useChatStore = create<ChatState>()(
         set((state) => ({ conversations: mapConversation(state.conversations, conversationId,
           (conv) => ({ ...conv, isPinned: pinned, updatedAt: nextUpdatedAt(conv.updatedAt) })) }));
       },
-
+      setConversationTeam: (conversationId, teamId) => set((state) => ({ conversations: state.conversations.map((c) => (c.id === conversationId ? { ...c, teamId } : c)) })),
       setConversationProject: (conversationId, projectId) => {
         const conv = get().conversations.find((c) => c.id === conversationId);
         if (projectId && conv?.isPrivate) throw new Error('Temporary private chats cannot join projects.');

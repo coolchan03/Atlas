@@ -2,6 +2,153 @@
 
 ## Release notes
 
+- 0.611: Everything that changed since build 666.
+
+  ## Business and Work mode
+
+  - A business team of 15 roles to chat with: CEO, CFO, Marketing, HR, Chief of Staff, COO, Controller, Client Success, Project Manager, Research Analyst, Product Lead, Quality Reviewer, Proposal Lead, Consultant and Executive Assistant. Each keeps its own chat and has ready tasks.
+  - Client slide decks. The Consultant role, a client's page and a business project build consulting-style PowerPoint decks with editable charts and a workbook that lists the source of every number. It uses the open hire-your-mck skill by Brian Lee. A capable model writes much better decks than a small one.
+  - A round table decision can be handed to CEO, CFO, marketing and HR agents as their own jobs.
+  - Clients: search, filter, sort, paste a list in, save it to a file, email or call, turn a lead into a client, contact log, follow-ups due, snooze and export for leads.
+  - Time and money: a work timer that keeps counting when you leave, repeating deadlines, invoices with due dates and payment terms, what each client owes, month and year money views, timesheet and invoice files.
+  - Records: goals, expenses, competitors, ideas and risks, with search, duplicate, one-tap due dates and bulk actions.
+  - A Today view, daily and weekly reviews, and your day as text to copy.
+  - Calculators: break-even, margin and markup, cash runway, sales tax, loan payment, mileage and tax set-aside.
+  - 40 fill-in templates, including book plans and a month of social posts. Upload your own .txt or .md templates.
+  - A social and content calendar that stays inside the app, so plans do not fill your phone calendar.
+  - Letters on 11 papers or your own picture: drag the words, add stickers, save as a picture.
+  - A project can have its own logo.
+  - Accounting apps: the Windows app can connect Aera and Taxora, and the Accountant agent knows how to use them.
+
+  ## Teams and round table
+
+  - Teams have the same roles as the round table, including a business team.
+  - Ready teams for jobs: Business office, Marketing campaign, Research report, Pitch deck and Month-end books, with web search, documents and slides.
+  - A team is a chat type inside a project.
+  - Give files to a team or a round table. A round table ends with a conclusion you can pass to a team or send elsewhere. Each attached file gets a share of what the speakers read, and the screen says when files are cut.
+
+  ## Everything connects
+
+  - Screens and mini apps have a connect button that starts a chat with the right tools, or opens a team, a round table or a related screen.
+  - Every tool in the Tools list and every usable skill has "Use in a chat".
+  - "Use this elsewhere" on an answer sends it to reminders, study cards, analysis, documents and more.
+  - A picture in a chat opens straight into the photo editor.
+  - On screens that keep your records, the connect button can put them in front of a model, save them to a file, and load that file back. Loading only adds. Locked projects are left out. The file is not locked, so treat it as private.
+  - The code sandbox saves code to a file.
+  - The "Business desk" link now opens the business desk, not the study questions.
+  - With the app tools on, the model can open a screen by name and, after you say yes, read what you saved on it.
+
+  ## Photo editor
+
+  - Select part of a picture with a brush or a box. Changes apply to that part only.
+  - Brightness, contrast, warmth, colour filters, blur, sharpen, crop, rotate, flip, words on the picture, undo and redo.
+  - Remove a small object by filling from its surroundings.
+  - Repaint the selected part with an image model (Android and Windows). This has not yet been tried on a phone.
+  - It does not undress people or make sexual changes.
+
+  ## Images and gallery
+
+  - Choose a realistic, anime or cartoon style in the chat while image generation is Auto or On.
+  - Gallery: search, filter, star, reuse a prompt, save several at once. A picture is removed only when its file is gone, and locked chats stay out.
+
+  ## Studying
+
+  - Import Quizlet sets, quizzes and exams with their answers, from pasted text, CSV or a file.
+  - Study them as flashcards, shuffled or answer first, or as multiple choice made from a term list.
+  - Mock exams keep your scores, show the right answers to what you missed, and let you flag, jump and sit them again.
+  - Teach it back takes documents, topics and lessons, and listens in four ways.
+
+  ## Charts and tables in chat
+
+  - Seventeen forms: bar, column, stacked, line, area, pie, donut, scatter, radar, histogram, box, heatmap, waterfall, stat cards, progress, timeline and Gantt.
+  - Switch between the forms that fit the data, sort by size, show the numbers as a table, copy them, save them as CSV or ask about them.
+  - Figures found by research and web search are offered as charts, with their source.
+
+  ## Books and writing
+
+  - Send any book, including one brought in from a file, through critic, writer and editor passes.
+
+  ## Statistics and Hypothesis Lab
+
+  - One combined place. It can gather its own data from the web to test a question, and every tab works.
+  - New methods: sensitivity analysis, decision analysis, Delphi, NPV and IRR, regression, difference in differences, two-stage least squares, time series forecast, clustering, classification, linear programming, critical path, queuing, order quantity, Monte Carlo simulation, A/B test and chi-square.
+  - Charts for results, and a loaded model can explain them or write a report.
+  - R and SQL run beside Python on the same data.
+
+  ## Code
+
+  - R, Ruby, Lua, SQL, Python, JavaScript and TypeScript run on the device. The first run of an engine needs internet once.
+  - Rust, Java, Kotlin, Dart, Go, C, C++, C# and Swift run through Compiler Explorer (godbolt.org) only if you turn online compilers on. Your code leaves the device for those.
+  - Save a code block as a file.
+
+  ## Skills and tools
+
+  - Skill scripts run inside the app on every version. The Windows app also runs Node, Bash and skills that need your computer, after you approve.
+  - Bring skills, commands, agents and tool server lists over from Claude, Codex, OpenClaw, Cursor or VS Code. Plugin code and hooks are listed but not run.
+  - 16 more tool servers that need no account, one public data tool for 15 services, and ready-made hooks.
+
+  ## Chat
+
+  - Slash commands such as /summarize, /find, /outline, /instruct and /stats, your own commands from saved prompts, and Tab to finish one.
+  - Suggested next messages, which you can hide. Maths and task lists are drawn properly. Save a table as CSV.
+  - Date headings, unsent drafts shown in the chat list, and Up recalls your last message.
+  - In a voice call you can check what was heard before it is sent.
+
+  ## Watchers, memory, files and sync
+
+  - Watchers can filter by words, keep a history of changes, mark new results and hand them to a chat.
+  - Saved facts can be compressed so prompts stay short.
+  - Files the app makes are kept in one place, inside the app or in Documents/Atlas. Choose under Shelly settings.
+  - Sync no longer copies the same conflict again or fails when a clock runs fast, and business records merge item by item.
+  - With no network, two devices can merge through an encrypted exchange file.
+
+  ## Social sites and web
+
+  - On a phone the assistant can read X, Facebook, Instagram, Reddit and LinkedIn in the app's own browser, signed in as you. This has not been tried against the real sites, and they can restrict accounts browsed by software.
+  - A silent server can no longer hang a tool.
+
+  ## Layout and music
+
+  - Home is a grid on tablets and desktops. The default look uses thin borders. Titles match across screens.
+  - Tablets and desktops show two panes on My practice, Journal, People and Tasks.
+  - Music Studio no longer crashes on Android. It has four old-console style sounds made from scratch and links to free SoundFonts.
+
+  ## Other fixes
+
+  - Buttons beside text boxes are no longer cut off on web and Windows.
+  - One chat no longer shows as several paused jobs, and there is one running line.
+  - Long file writing is not stopped early. Mobile data no longer reads as offline.
+  - Undo in business records no longer removes later items, and bulk actions skip hidden ones.
+  - Crossword, word search and the score editor open from search.
+  - The Models screen no longer crashes on Windows.
+  - Switches, text boxes and icon buttons have names for screen readers.
+
+  ## Small improvements
+
+  - Copy buttons on the formula helper, currency converter, field calculators, code output, quick answers and the self-check report.
+  - Tasks: clear the finished ones in one tap, and see how long each took.
+  - Word counts on journal pages and long chat drafts.
+  - Tool filters show how many they hold, and My Models shows the space models use.
+  - People: show only who is due, and draft their check-in in a chat.
+  - The last database queries and currency pairs are one tap away.
+  - Ctrl+Enter runs code, translates and writes a formula.
+  - Windows: right-click a text box for cut, copy and paste.
+  - In a browser, closing the tab during a reply or download asks first.
+  - Search headings say how many results there are.
+
+  ## Security
+
+  - Every high-severity warning in the libraries of the Android, Windows and web versions is cleared.
+  - The Windows app moves to Electron 45.
+
+  ## Differences between versions
+
+  - The web version has no agent mode, and its photo editor has no AI repaint. Settings, Device Information lists what each version cannot do.
+  - Features that need Android or the Windows app are no longer shown or mentioned in versions that lack them.
+
+  ## Not tested
+
+  - Automated tests and cloud builds passed. These changes have not been tried on a physical phone or PC.
 - 0.610: Business workflow and desktop release, and the first release with the shorter 0.xxx version (0.0.610 is now 0.610). Business projects have a saved Business Profile (services, ideal clients, offers, claims, brand voice, platforms, lead rules) that project chats and quick starts use automatically. Social calendars vary by platform and show timing sources, dates and time zones, export a real editable UTF-8 CSV (17 fixed fields), save to the project, and include an after-campaign review. Public lead search fits the saved profile, shows source, evidence, match confidence and review flags, removes duplicates against project clients and prospects, saves to a local lead queue with next-step reminders, drafts outreach in the saved voice for review only (never sends), and adds a weekly pipeline review. The Business workspace adds content repurposing, UTM builder, monthly snapshot, client templates and a pipeline view. Windows keeps its labeled navigation rail, tabs, command palette, resizable/dockable panels and adds keyboard resizable dividers, left/right inspector dock actions, 8-point spacing, tabular numerals, reflowing bento Home columns, reduced-motion spring reveals and focusable controls. Reliability: application submission is opt-in and never clicks without an explicit true submit, persists an in-flight attempt before clicking, locks against duplicate runs, re-reads the page before submitting, and stops on stale pages or fill failures; Orthodox Easter uses a correct Julian-to-Gregorian conversion for all years; overnight steps retry only transient model failures and never repeat side-effect steps, with retry counts kept in history. Checks passed: TypeScript, ESLint on changed files, dependency-cruiser, focused unit, integration and rendered tests, and desktop menu tests. The web app was built locally. The Windows package uses 0.610.0 internally because Electron's updater requires three-part versions; the app shows 0.610 and compares it with the 0.610 release tag. Android and Windows installers and a human visual review of the Windows shell and phone screens were not run here.
 - 0.0.609: Nearby sync names this device and paired devices, shows peer names, refreshes addresses and retries discovery for stale paired addresses. Overnight plans add AI tasks, continue-chat steps and dated social-media schedules, preload the text model, and retry every failed model step once after a reload. Books export proper typeset PDF and EPUB files cleaned of thinking remnants; old books get critic, writer and final-editor review, and an unapproved revision is saved as a draft instead of replacing the reviewed copy. Job auto-fill batches all missing questions, refines and reuses answers, refines the resume, and keeps automatic submission behind a separate confirmed action, strict authorization and an immediate unconfirmed record. Models, My Models and Installed Models share one list. Tables copy as HTML, TSV and CSV and paste into the spreadsheet editor. The roundtable round controls show different Fewer and More buttons plus a typed number. Calendar and business helpers are on by default in regular chats and Shelly's tools, with 242 holiday definitions, regional fixes, posting-time guides, social calendars, community searches and business playbooks. Browser tabs are wired into Agent mode, and Android Agent mode offers the code sandbox tools to the Coder. Local typecheck, lint and automated tests passed. No physical Android or Windows device, real model, live provider or human visual review was available, so those checks remain unverified.
 - 0.0.608: App-wide audit and job assistant update. Fixes all 35 audit findings: Resume Roast keeps full sources with per-source budgets and never cuts reserved rules; workflow steps keep complete instructions, use bounded batches, pin approvals, stop independently, separate source attachments from instructions and route tools through the real executor; skills get qualified pack IDs, ranked catalogs with attachment context, searchable pack previews and honest readiness probes; Visual Novel lessons split long sources and scanned PDFs read in bounded OCR batches; book PDF export uses Unicode text and the editorial gate requires a real critic report, revised manuscript, independent review and validated PDF linked by revision (a manual export is never labeled reviewed); chat drafts, history import, model deletion, offline library, project setup, journal, client statements, add-ons, links, mail testing, sharing and model compare fixed with retry, undo or clear errors. Adds the job assistant: verified job search filters and leads, sourced employer research briefs, a reusable real-experience library, employer-specific behavioral answers, application preparation with evidence checks, submission policies with explicit authorization and no automatic submission adapter, interview preparation from submitted versions, and pipeline tracking. Local typecheck, lint, dependency checks and changed tests passed. No physical phone or Windows PC was available; visual layout, real device input and live job providers remain unverified.

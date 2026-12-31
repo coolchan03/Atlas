@@ -29,7 +29,7 @@ export interface ModelToolBudget {
 
 const TINY_SAFE_EXPLICIT_TOOLS = new Set([
   'calculator', 'get_current_datetime', 'get_device_info', 'random_number', 'roll_dice',
-  'study_math', 'analysis', 'science_data', 'find_image', 'web_search', 'read_url', 'read_file', 'list_files', 'search_code',
+  'study_math', 'analysis', 'test_hypothesis', 'science_data', 'public_data', 'find_image', 'web_search', 'read_url', 'read_file', 'list_files', 'search_code',
   'search_knowledge_base', 'read_attached_document', 'check_writing_style',
 ]);
 

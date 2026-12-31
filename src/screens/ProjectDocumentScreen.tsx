@@ -26,6 +26,7 @@ import { useDraftHistory } from '../writing/draftHistoryStore';
 import { ErrorState } from '../components/ErrorState';
 import { documentDraftKey, forgetDraft, keepDraft, useDocumentDrafts } from '../writing/documentDrafts';
 import { exportTextDocument } from '../projects/projectDocumentExport';
+import { ConnectButton } from '../connect/ConnectButton';
 
 type RouteProps = RouteProp<RootStackParamList, 'ProjectDocument'>;
 
@@ -82,6 +83,7 @@ function ProtectedDocumentReader({params}:{params:RouteProps['params']}){
         <Icon name="maximize-2" size={20} color={colors.text}/>
       </TouchableOpacity>
       <ExportDocumentButton name={title} text={text} disabled={loading || !!error} styles={styles} colors={colors} />
+      <ConnectButton />
     </View>}
     {!fullscreen && <Text style={[styles.meta, styles.metaNote]}>Encrypted extracted text. The original file is not retained in this vault.</Text>}
     {fullscreen && <View style={[styles.fullscreenBar, { paddingTop: insets.top + SPACING.sm, paddingRight: Math.max(insets.right, SPACING.lg) }]}>
@@ -273,6 +275,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
         </TouchableOpacity>
         <ExportDocumentButton name={name} text={text} disabled={loading || !!loadError || editor.saving} styles={styles} colors={colors} />
         <Button title="Save" size="small" onPress={editor.save} loading={editor.saving} disabled={loading || !!loadError || !editor.dirty || !name.trim() || !text.trim() || editor.saving} testID="project-doc-save" />
+        <ConnectButton title="Shared document" />
       </View>}
       {loading ? (
         <View style={styles.centered}><ActivityIndicator color={colors.primary} /></View>

@@ -16,6 +16,7 @@ import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { useAppStore } from '../stores';
 import { hardwareService } from '../services';
+import { ConnectButton } from '../connect/ConnectButton';
 
 export const DeviceInfoScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -49,6 +50,7 @@ export const DeviceInfoScreen: React.FC = () => {
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>Device Information</Text>
+        <ConnectButton />
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>

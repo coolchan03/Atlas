@@ -58,7 +58,7 @@ export type RootStackParamList = {
   AccountingImport: { companyId: string; accountId: string };
   SurvivalManual: { chapterId?: string } | undefined;
   Phrases: undefined;
-  Teams: { agentId?: string } | undefined;
+  Teams: { agentId?: string; projectId?: string; /** Words sent on from elsewhere, put in the team chat's message box. */ shared?: string } | undefined;
   TeamDetail: { teamId: string; task?: string };
   Translator: { picture?: SharedFile } | undefined;
   Radio: undefined;
@@ -68,9 +68,10 @@ export type RootStackParamList = {
   Statistics: undefined;
   AnalysisTools: undefined;
   AskNotes: undefined;
-  TeachBack: undefined;
+  TeachBack: { title?: string; source?: string } | undefined;
   Roundtable: { topic?: string; formatId?: string; notes?: string; projectId?: string } | undefined;
   PhotoStudio: undefined;
+  PhotoEditor: { imagePath?: string } | undefined;
   Trail: undefined;
   Currency: undefined;
   Journal: undefined;

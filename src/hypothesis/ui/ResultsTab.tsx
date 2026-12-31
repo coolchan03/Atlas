@@ -53,7 +53,7 @@ const RunChip: React.FC<{ run: SavedRun; active: boolean; onPick: () => void }> 
   );
 };
 
-export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperStarted }) => {
+export const ResultsTab: React.FC<{ onPaperStarted: () => void; onNeedData?: () => void; onOpenRegression?: () => void }> = ({ onPaperStarted, onNeedData, onOpenRegression }) => {
   const { colors } = useTheme();
   const styles = createHypothesisStyles(colors);
   const navigation = useNavigation<any>();
@@ -64,6 +64,7 @@ export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperSt
   const updateReport = useHypothesisStore((s) => s.updateReport);
   const renameRun = useHypothesisStore((s) => s.renameRun);
   const deleteRun = useHypothesisStore((s) => s.deleteRun);
+  const runExploratory = useHypothesisStore((s) => s.runExploratory);
   const reproduceRun = useHypothesisStore((s) => s.reproduceRun);
   const startPaperExperiment = useHypothesisStore((s) => s.startPaperExperiment);
   const [notice, setNotice] = useState('');
@@ -75,7 +76,13 @@ export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperSt
     return (
       <ScrollView contentContainerStyle={styles.content} testID="hypothesis-report-tab">
         <Text style={styles.pageTitle}>Saved reports</Text>
-        <Text style={styles.small}>No saved runs yet. Lock a protocol, import data and run a test on the Test tab.</Text>
+        <Text style={styles.small}>No saved runs yet. {dataset ? 'Run one now, or set your own protocol first.' : 'Get data first, then run a test.'}</Text>
+        <View style={styles.row}>
+          {dataset
+            ? <ActionButton label="Run the test now" primary onPress={() => { const r = runExploratory(); if (!r.ok) setError(r.error ?? 'The test could not run.'); }} testID="hypothesis-report-run" />
+            : <ActionButton label="Get data" primary onPress={() => onNeedData?.()} testID="hypothesis-report-get-data" />}
+        </View>
+        <Notice text={error} tone="error" testID="hypothesis-report-error" />
       </ScrollView>
     );
   }
@@ -198,7 +205,7 @@ export const ResultsTab: React.FC<{ onPaperStarted: () => void }> = ({ onPaperSt
         <ActionButton label="Check reproducibility" onPress={onReproduce} testID="hypothesis-reproduce" />
         <ActionButton label="Copy JSON export" onPress={onCopy} testID="hypothesis-export" />
         <ActionButton label="Use for paper test" onPress={onPaper} primary testID="hypothesis-start-paper" />
-        <ActionButton label="Open data in Statistics" onPress={() => { openDatasetInStatistics(navigation, dataset); }} disabled={!dataset} testID="hypothesis-open-statistics" />
+        <ActionButton label="Fit a regression" onPress={() => { if (onOpenRegression) onOpenRegression(); else openDatasetInStatistics(navigation, dataset); }} disabled={!dataset} testID="hypothesis-open-statistics" />
         <ActionButton label="Delete run" onPress={confirmDelete} testID="hypothesis-delete-run" />
       </View>
       <Notice text={error} tone="error" testID="hypothesis-report-error" />

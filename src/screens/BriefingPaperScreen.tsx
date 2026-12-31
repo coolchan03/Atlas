@@ -13,6 +13,7 @@ import { uvAdvice } from '../atlasTools/weather';
 import { fmtTemp, useUnits } from '../atlasTools/units';
 import { TYPOGRAPHY } from '../constants';
 import { MissingItemScreen } from '../components/MissingItemScreen';
+import { ConnectButton } from '../connect/ConnectButton';
 
 type Route = RouteProp<RootStackParamList, 'BriefingPaper'>;
 
@@ -92,6 +93,7 @@ export const BriefingPaperScreen: React.FC = () => {
           <Icon name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={[staticStyles.h12, { ...TYPOGRAPHY.h3, color: colors.text }]}>Read</Text>
+        <ConnectButton />
       </View>
 
       {weather && <WeatherBand weather={weather} />}

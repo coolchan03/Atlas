@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY, FONT_SIZE } from '../constants';
 import { Button } from '../components/Button';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { SkillChatAction } from './SkillChatAction';
 import { PackPreview } from './SkillsPackPreview';
 
 export { PackPreview } from './SkillsPackPreview';
@@ -303,6 +304,7 @@ function SkillRow({ skill, installed, colors, onAdd, onRemove, idPrefix = 'skill
       {sourceLine ? (
         <Text style={[styles.meta, { color: colors.textMuted }]} testID={`${idPrefix}-source-${skill.name}`}>{sourceLine}</Text>
       ) : null}
+      {installed?.enabled && gate.allowed ? <SkillChatAction name={skill.name} testID={`${idPrefix}-chat-${skill.name}`} /> : null}
       {steps > 0 && installed ? <SkillStepsAction skill={skill} installed={installed} steps={steps} colors={colors} idPrefix={idPrefix} /> : null}
       {!!installed?.resources?.length && <Text style={[styles.meta, { color: colors.textSecondary }]}>{installed.resources.length} reference file{installed.resources.length === 1 ? '' : 's'} kept with it.</Text>}
       <SkillDetails skill={skill} installed={installed} colors={colors} health={health} open={open} onRemove={onRemove} idPrefix={idPrefix}
@@ -440,7 +442,7 @@ export const SkillsScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={[styles.meta, { color: colors.textSecondary }]}>Skills change how the model thinks and writes. They do not add new abilities. Tools do the outside work, such as web search or a calculator.</Text>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>Open a group and tap Add. Switch a skill on or off here, or call it with /name in a chat.</Text>
-        {!skills.length ? <EmptyState icon="zap" title="No skills added yet" body="Open a group above and add the guidance you want. Built-in skills are plain text and need no key." testID="skills-empty" /> : null}
+        {!skills.length ? <EmptyState icon="zap" title="No skills added yet" body="Open a group below and add the guidance you want. Built-in skills are plain text and need no key." testID="skills-empty" /> : null}
         {pending ? <PendingPreview pending={pending} colors={colors} onAdd={() => { add(pending); closePreview(); }} onCancel={() => setPending(null)} /> : null}
         {pendingPack ? <PackPreview pack={pendingPack} colors={colors} onAdd={(chosen) => { addMany(chosen); closePreview(); }} onCancel={() => setPendingPack(null)} /> : null}
         {error ? <Text style={[styles.warn, { color: colors.error }]} testID="skill-error">{error}</Text> : null}

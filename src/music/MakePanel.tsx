@@ -7,10 +7,11 @@ import { STYLES, type Energy, type StyleMood } from './styles';
 import { INSTRUMENTS } from './catalog';
 import { AMBIENT, type AmbientKind } from './ambient';
 import { instrumentsOf } from './simple';
+import { CONSOLE_SOUNDS, type ConsoleSound } from './consoleSounds';
 import { PRESETS } from './presets';
 
 export type Maker = 'ai' | 'quick' | 'noise' | 'own';
-type SoundChoice = 'synth' | 'soundfont';
+type SoundChoice = 'synth' | 'soundfont' | ConsoleSound;
 
 const MAKERS: SelectOption[] = [
   { id: 'ai', label: 'AI composer', hint: 'Writes a score on your phone; takes a minute or two' },
@@ -46,6 +47,7 @@ export function MakePanel({ choices, onChange, soundfontName, busy, onMake, onSu
   const ai = maker === 'ai';
   const soundOptions: SelectOption[] = [
     { id: 'synth', label: 'Built-in synthesiser', hint: 'Always available' },
+    ...CONSOLE_SOUNDS,
     { id: 'soundfont', label: soundfontName ? `Real instruments (${soundfontName})` : 'Real instruments (add a SoundFont under Sound and playback)', hint: soundfontName ? 'Recorded instruments, more natural' : 'No SoundFont installed yet' },
   ];
   return (

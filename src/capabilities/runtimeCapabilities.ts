@@ -94,7 +94,7 @@ function platformCapabilities(facts: RuntimeFacts): RuntimeCapability[] {
       : { status: 'temporarily-unavailable' as const, detail: 'The Windows desktop host is not connected right now.' };
   return [
     { id: 'browser', label: 'In-app browser', ...browser },
-    { id: 'android-apps', label: 'Control other Android apps', status: 'unsupported', detail: 'Android cannot control other installed apps. Use manual steps or the in-app browser.' },
+    ...(facts.target === 'android' ? [{ id: 'android-apps' as const, label: 'Control other Android apps', status: 'unsupported' as const, detail: 'Android cannot control other installed apps. Use manual steps or the in-app browser.' }] : []),
     { id: 'windows-computer', label: 'Windows computer use', ...windows },
   ];
 }

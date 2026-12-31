@@ -83,11 +83,21 @@ jobs:
           mkdir -p prev
           ./$exe -m ../../../model-cache/model.gguf -p "a small red house on a green hill, watercolor" -o out.png -W 256 -H 256 --steps 4 -s 7 --cfg-scale 1.0 --vae-tiling --clip-on-cpu --threads 4 --log-level verbose --backend cpu --preview proj --preview-interval 2 --preview-path "$PWD/prev/step_%04d.png" > gen.log 2>&1 || echo "exit $?"
           tr '\r' '\n' < gen.log | tail -30
+      - name: Repaint under a mask (the photo editor), and check only the white part changed
+        working-directory: desktop/resources/sd/cpu
+        run: |
+          exe=sd-cli.exe; [ -f "$exe" ] || exe=sd.exe
+          node ../../../scripts/check-repaint.mjs mask mask.png 256
+          ./$exe -m ../../../model-cache/model.gguf -p "a bright blue pond" -o repaint.png -W 256 -H 256 --steps 8 -s 11 --cfg-scale 1.0 --vae-tiling --clip-on-cpu --threads 4 --backend cpu --init-img out.png --mask mask.png --strength 0.95 > repaint.log 2>&1 || { tr '\r' '\n' < repaint.log | tail -30; exit 1; }
+          node ../../../scripts/check-repaint.mjs compare out.png repaint.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: sd-probe
           path: |
+            desktop/resources/sd/cpu/repaint.png
+            desktop/resources/sd/cpu/mask.png
+            desktop/resources/sd/cpu/repaint.log
             desktop/resources/sd/cpu/out.png
             desktop/work/out/*.png
             desktop/resources/sd/cpu/help.txt

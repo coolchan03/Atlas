@@ -37,6 +37,7 @@ export const BUNDLED_PACKS: readonly BundledPackInfo[] = [
   { id: 'financeskills', title: 'Finance skills', description: 'Audit, analysis and finance tasks', license: 'MIT', source: 'GAJETOso/financeskills' },
   { id: 'b2boutreach', title: 'B2B outreach', description: 'Plan business-to-business outreach', license: 'MIT', source: 'microsoft/cat-agent-skills' },
   { id: 'invoiceorganizer', title: 'Invoice organizer', description: 'Sort and organize invoices', license: 'MIT', source: 'CommandCodeAI/agent-skills' },
+  { id: 'hireyourmck', title: 'Consulting decks', description: 'Client slide decks with charts and a source workbook', license: 'MIT', source: 'brianlee0113/hire-your-mck' },
 ];
 
 const PACK_BY_ID = new Map(BUNDLED_PACKS.map((pack) => [pack.id, pack] as const));
@@ -84,6 +85,7 @@ type PackArrays = {
   financeskills: ParsedSkill[];
   b2boutreach: ParsedSkill[];
   invoiceorganizer: ParsedSkill[];
+  hireyourmck: ParsedSkill[];
 };
 
 type PackModule = {
@@ -101,6 +103,7 @@ type PackModule = {
   FINANCESKILLS: ParsedSkill[];
   B2BOUTREACH_SKILLS: ParsedSkill[];
   INVOICEORGANIZER_SKILLS: ParsedSkill[];
+  HIREYOURMCK_SKILLS: ParsedSkill[];
 };
 
 /** The qualified catalog id of a pack skill, for example "bookkeeping/bank-reconciliation". Pure. */
@@ -149,6 +152,7 @@ function packArrays(mod: PackModule): PackArrays {
     financeskills: mod.FINANCESKILLS,
     b2boutreach: mod.B2BOUTREACH_SKILLS,
     invoiceorganizer: mod.INVOICEORGANIZER_SKILLS,
+    hireyourmck: mod.HIREYOURMCK_SKILLS,
   };
 }
 

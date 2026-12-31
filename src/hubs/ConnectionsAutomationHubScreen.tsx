@@ -204,8 +204,9 @@ const ConnectionOverview: React.FC = () => {
 export const connectionApiLinks = (): Destination[] => [
   { id: 'api-remote-servers', title: 'Remote servers and API keys', description: 'Add a local or remote model server, test it and set its keys', icon: 'server', onPress: () => go('RemoteServers') },
   { id: 'api-failover', title: 'Failover and API key pools', description: 'Backup servers and key rotation in Models > Backups (not a file backup)', icon: 'repeat', onPress: () => go('ModelHub', { tab: 'backup' }) },
-  { id: 'api-local-api', title: 'Local API', description: 'Let other programs on this Windows PC use the active model', icon: 'terminal', onPress: () => go('LocalApi') },
-  { id: 'api-ssh-hosts', title: 'SSH hosts', description: 'Saved remote computers for SSH commands and file transfer', icon: 'hard-drive', onPress: () => go('SshHosts') },
+  // These two need the Windows app, so other builds do not list them.
+  ...(isScreenShown('LocalApi') ? [{ id: 'api-local-api', title: 'Local API', description: 'Let other programs on this Windows PC use the active model', icon: 'terminal', onPress: () => go('LocalApi') }] : []),
+  ...(isScreenShown('SshHosts') ? [{ id: 'api-ssh-hosts', title: 'SSH hosts', description: 'Saved remote computers for SSH commands and file transfer', icon: 'hard-drive', onPress: () => go('SshHosts') }] : []),
   { id: 'api-sandbox', title: 'Code sandbox backend', description: 'Built-in sandbox, Docker on Windows or a saved SSH host', icon: 'box', onPress: () => go('SandboxBackend') },
 ];
 

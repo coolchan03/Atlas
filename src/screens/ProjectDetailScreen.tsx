@@ -49,6 +49,7 @@ import { whatToTry } from '../utils/whatToTry';
 import { ON_COLOR, glaze } from '../design/hues';
 import { FONT_SIZE } from '../constants';
 import { SPACING } from '../constants';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const COLOR_FFF = ON_COLOR;
 const COLOR_RGBA_255_255_255_0_85 = glaze(0.85);
@@ -287,6 +288,7 @@ export const ProjectDetailScreen: React.FC = () => {
               )}
             </TouchableOpacity>
             <View style={styles.sectionActions}>
+              <Button title="Team" variant="outline" size="small" onPress={() => navigation.navigate('Teams', { projectId })} testID="project-team-chat" />
               <Button
                 title="New"
                 variant="primary"
@@ -369,6 +371,7 @@ export const ProjectDetailScreen: React.FC = () => {
         <TouchableOpacity accessibilityLabel="Edit" onPress={() => navigation.navigate('ProjectEdit', { projectId })} style={styles.editButton}>
           <Icon name="edit-2" size={16} color={colors.textSecondary} />
         </TouchableOpacity>
+        <ConnectButton />
       </View>
 
       <ScrollView contentContainerStyle={styles.pageBody} testID="project-detail-scroll">

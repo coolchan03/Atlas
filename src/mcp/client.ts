@@ -86,13 +86,31 @@ function headersFor(connection: McpConnection, session: SessionState, key: strin
   return headers;
 }
 
+interface DesktopReply { status: number; headers: Record<string, string>; body: string }
+type DesktopRequest = (url: string, init: { method?: string; headers?: unknown; body?: unknown }) => Promise<DesktopReply>;
+
+/** What the desktop process will send: secure addresses, and plain http to this computer only. */
+const BRIDGED = /^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?=[:/?#]|$))/i;
+
+/** In the Windows app the desktop process sends the request, so servers that refuse web pages still work. A server on the home network goes the window's own way. */
+async function platformFetch(url: string, init: RequestInit): Promise<Response> {
+  const desktop = (globalThis as { atlasHost?: { httpRequest?: DesktopRequest } }).atlasHost?.httpRequest;
+  if (!desktop || !BRIDGED.test(url)) return fetch(url, init);
+  const stopped = new Promise<never>((_resolve, reject) => {
+    init.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+  });
+  const reply = await Promise.race([desktop(url, { method: init.method, headers: init.headers, body: init.body }), stopped]);
+  const headers = new Map(Object.entries(reply.headers).map(([name, value]) => [name.toLowerCase(), value]));
+  return { status: reply.status, ok: reply.status >= 200 && reply.status < 300, headers: { get: (name: string) => headers.get(name.toLowerCase()) ?? null }, text: async () => reply.body } as unknown as Response;
+}
+
 async function fetchWithTimeout(url: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const onAbort = () => controller.abort();
   signal?.addEventListener('abort', onAbort);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    return await platformFetch(url, { ...init, signal: controller.signal });
   } catch (error) {
     const err = error as Error;
     if (err?.name === 'AbortError') throw new Error(signal?.aborted ? 'The call was stopped.' : 'The server did not answer in time.');

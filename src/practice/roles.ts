@@ -1,5 +1,5 @@
 /** The people a small business would ask: each is an agent the owner can chat with, with a few ready tasks. */
-export interface BusinessRole { id: string; name: string; does: string; how: string; tasks: Array<[label: string, ask: string]> }
+export interface BusinessRole { id: string; name: string; does: string; how: string; tasks: Array<[label: string, ask: string]>; /** Library skills its chats load. */ skills?: string[] }
 
 export const BUSINESS_ROLES: BusinessRole[] = [
   { id: 'ceo', name: 'CEO', does: 'Direction, priorities and the call when options compete.', how: 'Name the decision, the trade-off and one next step.',
@@ -28,6 +28,8 @@ export const BUSINESS_ROLES: BusinessRole[] = [
     tasks: [['Review before sending', 'Review what I paste before it goes to a client. Check claims, gaps, arithmetic and clarity.']] },
   { id: 'proposal', name: 'Proposal Lead', does: 'Turns approved services and discovery notes into a proposal or statement of work.', how: 'Use only approved services and prices; list assumptions and open questions.',
     tasks: [['Proposal or SOW', 'Draft a proposal or statement of work from the approved services. Ask who it is for and what they need.'], ['Discovery call', 'Prepare a discovery call, and afterwards write the follow-up summary from my notes.']] },
+  { id: 'consultant', name: 'Consultant', does: 'Client decks and strategy work: storyline, charts and a workbook that traces every number.', how: 'Load the hire-your-mck skill and follow it. A number with no source is a placeholder, never a guess.', skills: ['hire-your-mck'],
+    tasks: [['Client deck', 'Build a slide deck for a client with the hire-your-mck skill. Start by asking me what to build, what material I have and who decides.'], ['One slide', 'Make one consulting-style slide with the hire-your-mck skill. Ask me for the message and the data.'], ['Work through a decision', 'Work a client decision through as a problem with the hire-your-mck skill (issue tree, hypotheses, then the deck). Ask me what the decision is.']] },
   { id: 'assistant', name: 'Executive Assistant', does: 'Meetings, reminders, documents and routine drafts, kept in order.', how: 'Organise and draft; bring decisions back to the owner instead of making them.',
     tasks: [['Today', 'What is on today and what needs a decision from me? Use practice_clients due and records.'], ['Meeting agenda', 'Write an agenda for a meeting. Ask who and why.']] },
 ];

@@ -23,6 +23,7 @@ import {
 import { speakIn, stop, onMissingLanguage } from '../atlasVoice/tts';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { HUE, NIGHT, ON_COLOR } from '../design/hues';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const LAST_LANG = 'atlas-phrases-lang';
 
@@ -108,6 +109,7 @@ export const PhrasesScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
             <Icon name="arrow-left" size={22} color={ON_COLOR} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: ON_COLOR }]}>Travel phrases</Text>
+          <ConnectButton />
         </View>
       )}
       <LanguageChips code={code} onPick={pickLang} colors={colors} accent={accent} />

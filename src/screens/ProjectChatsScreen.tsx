@@ -26,6 +26,7 @@ import { Conversation } from '../types';
 import { RootStackParamList } from '../navigation/types';
 import { useActiveTextModel } from '../hooks/useActiveTextModel';
 import { formatChatDate } from '../utils/formatChatDate';
+import { ConnectButton } from '../connect/ConnectButton';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'ProjectChats'>;
@@ -276,6 +277,7 @@ export const ProjectChatsScreen: React.FC = () => {
         <TouchableOpacity accessibilityLabel="New chat" accessibilityRole="button" accessibilityState={{ disabled: !hasModels }} onPress={handleNewChat} style={styles.addButton} disabled={!hasModels}>
           <Icon name="plus" size={20} color={hasModels ? colors.primary : colors.textMuted} />
         </TouchableOpacity>
+        <ConnectButton />
       </View>
 
       {projectChats.length === 0 ? (

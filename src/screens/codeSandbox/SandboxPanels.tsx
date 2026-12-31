@@ -9,13 +9,13 @@ import {
 import type { SandboxSnippet } from '../../services/sandbox/snippets';
 
 export const LanguagePicker: React.FC<{
-  runtime: SandboxRuntimeStatus; value: PlaygroundLanguage; onChange: (language: PlaygroundLanguage) => void;
-}> = ({ runtime, value, onChange }) => {
+  runtime: SandboxRuntimeStatus; online: boolean; value: PlaygroundLanguage; onChange: (language: PlaygroundLanguage) => void;
+}> = ({ runtime, online, value, onChange }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.chips, { borderColor: colors.border }]} testID="code-sandbox-languages">
-      {availablePlaygroundLanguages(runtime).map((option) => {
+      {availablePlaygroundLanguages(runtime, online).map((option) => {
         const selected = option.id === value;
         return (
           <TouchableOpacity key={option.id} onPress={() => onChange(option.id)} accessibilityRole="button"
@@ -42,6 +42,9 @@ export const RuntimeNotes: React.FC<{ runtime: SandboxRuntimeStatus; onOpenSetti
     <View style={[styles.card, { borderColor: colors.border }]} testID="code-sandbox-runtime-info">
       <Text style={[styles.note, { color: colors.textSecondary }]}>
         JavaScript runs on this device only. The sandbox has no network access and cannot read or change files.
+      </Text>
+      <Text testID="code-sandbox-languages-note" style={[styles.note, { color: colors.textSecondary }]}>
+        R, Ruby, Lua and SQL also run here, after a one-time download. Rust, Java, Kotlin, Dart, Go, C, C++, C# and Swift need online compilers, which you can turn on under Sandbox runtimes.
       </Text>
       {missing.length > 0 ? (
         <Text testID="code-sandbox-runtimes-missing" style={[styles.note, { color: colors.textSecondary }]}>{missingNote}</Text>
@@ -115,7 +118,7 @@ const createStyles = (colors: ThemeColors) => ({
   card: { borderWidth: 1, borderRadius: 10, padding: SPACING.sm, gap: SPACING.xs },
   note: { ...TYPOGRAPHY.meta, marginTop: 2 },
   chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs, borderWidth: 1, borderRadius: 10, padding: SPACING.xs },
-  chip: { minHeight: 48, minWidth: 48, justifyContent: 'center' as const, borderWidth: 1, borderRadius: 24, paddingHorizontal: SPACING.md },
+  chip: { minHeight: 48, minWidth: 48, justifyContent: 'center' as const, alignItems: 'center' as const, borderWidth: 1, borderRadius: 24, paddingHorizontal: SPACING.md },
   chipSelected: { backgroundColor: colors.surfaceLight },
   chipText: { ...TYPOGRAPHY.bodySmall },
   link: { minHeight: 48, justifyContent: 'center' as const, alignSelf: 'flex-start' as const, paddingRight: SPACING.md },

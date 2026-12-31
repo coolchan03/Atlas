@@ -13,6 +13,8 @@ export interface SkillScriptRun {
   inputs: Record<string, string>;
   /** Base64 wheels to unpack onto the import path. */
   wheels: string[];
+  /** The engine's own packages the wheels need, which the scripts do not import themselves. */
+  packages?: string[];
   script: string;
   args: string[];
 }
@@ -82,7 +84,9 @@ export function skillScriptPage(requestId: string, run: SkillScriptRun): string 
   try {
     if (typeof loadPyodide !== 'function') throw new Error('The Python engine did not download. Check the internet connection, then run it again.');
     var py = await loadPyodide({ stdout: out, stderr: out });
-    var files = JSON.parse(RUN).files;
+    var parsed = JSON.parse(RUN);
+    var files = parsed.files;
+    if (parsed.packages && parsed.packages.length) await py.loadPackage(parsed.packages, { messageCallback: function () {}, errorCallback: function () {} });
     for (var name in files) {
       if (!/\\.py$/.test(name)) continue;
       try { await py.loadPackagesFromImports(files[name], { messageCallback: function () {}, errorCallback: function () {} }); } catch (e) { /* shows as an ImportError from the script */ }

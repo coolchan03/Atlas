@@ -153,7 +153,7 @@ export const SCREEN_ACTIONS: Record<string, Record<string, ActionRequirement>> =
   Settings: { open: { dependencies: [] }, save: { dependencies: ['storage:local'] } },
   Skills: { open: { dependencies: [] }, 'run-skill': { dependencies: ['model:text', 'storage:local'] } },
   SshHosts: {
-    open: { dependencies: [], optional: ['op:desktop-tools'] },
+    open: { dependencies: ['op:shell'] },
     'add-host': { dependencies: ['storage:local'], note: 'Hosts are saved on every build; running commands and SFTP need OpenSSH in the Windows app.' },
     'test-host': { dependencies: ['op:shell'], note: 'Testing a host runs OpenSSH through the Windows desktop host.' },
     'run-command': { dependencies: ['op:shell'] },
@@ -194,10 +194,6 @@ export const SCREEN_ACTIONS: Record<string, Record<string, ActionRequirement>> =
   VoiceLab: {
     open: { dependencies: [] },
     'run-voice-lab': { dependencies: ['op:voice-clone', 'binary:android-voice-lab'] },
-    'clone-voice': { dependencies: ['op:voice-clone', 'binary:voicebox'] },
-    'setup-voicebox': { dependencies: ['op:voice-clone', 'host:desktop-ext', 'network'] },
-    'start-voicebox': { dependencies: ['op:voice-clone', 'host:desktop-ext', 'binary:voicebox'] },
-    'list-voicebox-profiles': { dependencies: ['op:voice-clone', 'host:desktop-ext', 'binary:voicebox'] },
   },
   WidgetDesigner: { open: { dependencies: ['op:widget-designer'] } },
   WidgetStudio: {

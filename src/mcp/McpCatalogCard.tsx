@@ -10,6 +10,7 @@ import { MCP_CATALOG_GROUPS, serverForEntry, type McpCatalogEntry } from './cata
 import { credentialDescription, visibleDirectoryGroups } from '../integrations/directory';
 import { mcpServerCredentialNeed, type McpCredentialNeed } from '../services/mcp/credentialGate';
 import { currentTarget } from '../platform/featureSupport';
+import { TARGET_NAMES } from '../platform/elsewhere';
 import { ExternalLinkFeedback, useExternalLink } from '../components/ExternalLinkFeedback';
 
 interface Props {
@@ -114,12 +115,12 @@ export const McpCatalogCard: React.FC<Props> = ({ servers, onNote, onError }) =>
                       <Text style={[styles.rowTitle, { color: colors.text }]}>{entry.name}</Text>
                       <Text style={[styles.note, { color: colors.textSecondary }]}>{entry.description}</Text>
                       <Text style={[styles.note, { color: colors.textMuted }]} testID={`mcp-catalog-labels-${entry.id}`}>{entry.authLabels.join(' · ')}</Text>
-                      <Text style={[styles.note, { color: colors.textMuted }]}>{entry.authNote}</Text>
+                      {entry.authNote.replace(/\.$/, '') !== entry.authLabels.join(' · ') && <Text style={[styles.note, { color: colors.textMuted }]}>{entry.authNote}</Text>}
                       <Text style={[styles.note, { color: colors.textMuted }]} testID={`mcp-catalog-details-${entry.id}`}>
                         {`Terms: ${entry.terms.replace(/^https?:\/\//, '')} · Limits: ${entry.quota} · Speed: ${entry.latency} · Data sent: ${entry.dataSensitivity}`}
                       </Text>
                       <Text style={[styles.note, { color: colors.textMuted }]} testID={`mcp-catalog-credential-${entry.id}`}>
-                        {entry.credentialNote ?? credentialDescription(entry)} · Works on: {entry.platforms.join(', ')}
+                        {entry.credentialNote ?? credentialDescription(entry)} · Works on: {entry.platforms.map((p) => TARGET_NAMES[p]).join(', ')}
                       </Text>
                       {need.needed && (
                         <View style={styles.keyBox} testID={`mcp-catalog-key-needed-${entry.id}`}>

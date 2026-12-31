@@ -18,7 +18,7 @@ const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const DEFAULT_OUT = path.join(ROOT, 'src/music/songRecognition/bundledCatalog.json');
+const DEFAULT_OUT = path.join(ROOT, 'src/music/songRecognition/bundledCatalogData.json');
 const LICENSE_NAME = 'CC0 1.0 Universal (Public Domain Dedication)';
 const TERMS_URL = 'https://creativecommons.org/publicdomain/zero/1.0/';
 const TRACKS = [

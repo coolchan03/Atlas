@@ -44,7 +44,7 @@ it('finds a single setting, opens its page and says what to look for', () => {
   const { useFindOnPage } = require('../../../src/search/findOnPage');
   const screen = render(<SearchScreen />);
   fireEvent.changeText(screen.getByTestId('search-input'), 'passphrase lock');
-  expect(screen.getByText('Settings')).toBeTruthy();
+  expect(screen.getByTestId('search-heading-setting')).toHaveTextContent(/^Settings \(\d+\)$/);
   expect(screen.getByText('In Security & PIN')).toBeTruthy();
   fireEvent.press(screen.getByText('Passphrase Lock'));
   expect(mockNav.navigate).toHaveBeenCalledWith('SecuritySettings', undefined);

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View, Linking } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useMusicLibrary } from './library';
@@ -46,6 +46,11 @@ export function SoundfontCard() {
           {button(sf?.name === c.name ? 'Installed' : 'Download', () => download(c), c.id === 'timgm6mb' ? 'music-sf-download' : `music-sf-download-${c.id}`)}
         </View>
       ))}
+      <View style={styles.row}>
+        {button('Browse more free SoundFonts', () => { void Linking.openURL('https://musical-artifacts.com/artifacts?formats=sf2'); }, 'music-sf-browse')}
+        {button('About GeneralUser GS', () => { void Linking.openURL('https://schristiancollins.com/generaluser.php'); }, 'music-sf-about')}
+      </View>
+      <Text style={[styles.small, { color: colors.textMuted }]}>Old-console sounds are under Sound when you make a tune, with nothing to download. Check a SoundFont's licence before using its sounds in work you share.</Text>
       <Text style={[styles.small, { color: colors.textMuted }]}>Any .sf2 SoundFont works too, and a bigger one sounds better. Tunes already made keep the sound they were made with. The AI composer plays on these instruments as well.</Text>
     </View>
   );

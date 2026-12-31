@@ -41,6 +41,9 @@ const PATH_LABEL: Record<ExecutionPath, string> = {
 
 const decision = (value: SharedPermissionDecision): SharedPermissionDecision => Object.freeze(value);
 
+/** Tools that move the screen the person is on: fine when they ask in a chat, never from a team, a role or a timed run. */
+const MOVES_SCREEN: ReadonlySet<string> = new Set(['open_screen']);
+
 /**
  * Decides whether a tool call may run, needs the person's approval, or is refused. Rules, in order:
  * 1. A scope list (when given) must contain the tool.
@@ -55,6 +58,12 @@ export function sharedPermission(request: SharedPermissionRequest): SharedPermis
     return decision({
       allowed: false, needsApproval: false, approval: 'denied', risk,
       reason: `The tool "${request.tool}" is not in the scope of this ${pathName}, so it did not run.`,
+    });
+  }
+  if (MOVES_SCREEN.has(request.tool) && (request.path !== 'chat' || request.unattended)) {
+    return decision({
+      allowed: false, needsApproval: false, approval: 'denied', risk,
+      reason: `Only the chat you are in can move your screen, so "${request.tool}" did not run in this ${pathName}.`,
     });
   }
   const roleAction = request.path === 'role' && request.roleMode === 'action';

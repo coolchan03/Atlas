@@ -3,6 +3,7 @@ import { Alert, AppState, Linking, PermissionsAndroid, Platform, StyleSheet, Tex
 import { useTheme } from '../theme';
 import { whatToTry } from '../utils/whatToTry';
 import { FONT_SIZE } from '../constants';
+import { currentTarget } from '../platform/featureSupport';
 
 /** Every dangerous permission explicitly declared in android/app/src/main/AndroidManifest.xml. */
 export const ASSISTANT_PERMISSIONS = [
@@ -29,7 +30,7 @@ export function permissionRelevant(minApi: number, api: number): boolean { retur
 /** One overview for every permission Atlas asks for. It does not silently grant capabilities to agents. */
 export function AppPermissionsCard() {
   const { colors } = useTheme();
-  const android = Platform.OS === 'android';
+  const android = Platform.OS === 'android' && currentTarget() === 'android';
   const api = typeof Platform.Version === 'number' ? Platform.Version : 0;
   const [allowed, setAllowed] = useState<Record<string, boolean>>({});
   const refresh = useCallback(async () => {
@@ -55,7 +56,7 @@ export function AppPermissionsCard() {
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="assistant-permission-inventory">
       <Text style={[styles.heading, { color: colors.text }]}>Device permissions</Text>
       <Text style={[styles.desc, { color: colors.textSecondary }]}>Permissions granted to the app, not automatic permission for an AI agent to take actions. Tools still follow their separate consent settings.</Text>
-      {!android && <Text style={{ color: colors.textSecondary }}>Review device permissions in your phone's system settings.</Text>}
+      {!android && <Text style={{ color: colors.textSecondary }}>Review permissions in your system settings, or in your browser's settings for this site.</Text>}
       {android && ASSISTANT_PERMISSIONS.filter((p) => permissionRelevant(p.minApi, api)).map((p) => (
         <View key={p.id} style={[styles.row, { borderTopColor: colors.border }]}>
           <View style={styles.flex}>

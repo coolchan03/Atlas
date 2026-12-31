@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING , FONT_SIZE } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { displayTitle, isActive, progressPercent, useTasks, type Task } from './taskRegistry';
+import { SplitView } from '../components/SplitView';
+import { displayTitle, isActive, progressPercent, useTasks, type Task, isFinished } from './taskRegistry';
 import { readAiStatus } from './aiStatus';
 import { useAiActivity } from '../services/aiActivity';
 import { LongRunTasks } from './LongRunTasks';
@@ -16,6 +17,7 @@ import { EmptyState } from '../components/EmptyState';
 import { go } from '../shell/destinations';
 import { useApprovalQueue } from '../services/approvals/approvalQueue';
 import { TASK_FILTERS, filterTasks, taskCounts, tasksForProject, type TaskFilter } from './taskFilters';
+import { formatDuration, formatTime } from '../components/ChatMessage/utils';
 
 type Tab = 'running' | 'scheduled';
 
@@ -41,6 +43,10 @@ function AiNowCard() {
   );
 }
 
+/** The clock time for today's jobs; an older one also says which day. */
+const startedAtText = (at: number): string =>
+  (new Date(at).toDateString() === new Date().toDateString() ? formatTime(at) : `${new Date(at).toLocaleDateString()} ${formatTime(at)}`);
+
 /** Running, waiting, finished and failed work in one place, with Cancel, Retry and Dismiss. Failed jobs stay until dismissed. */
 export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: { projectId?: string } } }> = ({ initialTab = 'running', route }) => {
   const { colors } = useTheme();
@@ -51,7 +57,7 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
   const [filter, setFilter] = useState<TaskFilter>('all');
   const counts = taskCounts(tasks);
   const shown = filterTasks(tasks, filter);
-  const { cancel, retry, dismiss } = useTasks.getState();
+  const { cancel, retry, dismiss, clearFinished } = useTasks.getState();
   const action = (label: string, onPress: () => void, testID: string) => (
     <TouchableOpacity key={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={[styles.action, { borderColor: colors.border }]}>
       <Text style={{ color: colors.primary }}>{label}</Text>
@@ -69,7 +75,7 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
         ))}
       </View>
       {tab === 'scheduled' ? <ScheduleScreen embedded /> : (
-      <ScrollView contentContainerStyle={styles.body}>
+      <SplitView testID="task-panes" side={<>
         {projectId ? (
           <View style={[styles.row, styles.scope]} testID="tasks-project-scope">
             <Text style={[styles.scopeText, { color: colors.textSecondary }]}>Showing this project's tasks</Text>
@@ -81,6 +87,7 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
         <BackgroundQueueControl />
         <LongRunTasks />
         <ApprovalsCard />
+      </>}>
         {tasks.length > 0 && (
           <View style={styles.row} testID="task-filters">
             {TASK_FILTERS.map((f) => (
@@ -91,12 +98,14 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
             ))}
           </View>
         )}
+        {tasks.filter(isFinished).length > 1 && !projectId && action('Clear finished', clearFinished, 'tasks-clear-finished')}
         {tasks.length > 0 && shown.length === 0 && <Text style={{ color: colors.textMuted }} testID="tasks-filter-empty">None here right now.</Text>}
         {tasks.length === 0 && <EmptyState icon="activity" title="Nothing is running" body="Imports, downloads and other long jobs appear here while they work, and stay here if they fail." testID="tasks-empty" />}
+        <View style={styles.grid}>
         {shown.map((t) => {
           const pct = progressPercent(t);
           return (
-            <View key={t.id} style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`task-${t.id}`}>
+            <View key={t.id} style={[styles.card, styles.tile, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`task-${t.id}`}>
               <View style={styles.row}>
                 <Icon name={t.status === 'failed' || t.status === 'interrupted' ? 'alert-circle' : t.status === 'done' ? 'check-circle' : 'loader'} size={18} color={colors.primary} />
                 <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{displayTitle(t)}</Text>
@@ -104,6 +113,7 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
               <Text style={{ color: colors.textSecondary }} testID={`task-status-${t.id}`}>
                 {LABEL[t.status]}{t.stage ? `: ${t.stage}` : ''}{pct !== null ? ` (${pct}%)` : ''}
               </Text>
+              <Text style={{ color: colors.textMuted }} testID={`task-time-${t.id}`}>{t.status === 'done' ? `Took ${formatDuration(t.updatedAt - t.startedAt)}` : `Started ${startedAtText(t.startedAt)}`}</Text>
               {!!t.model && <Text style={{ color: colors.textMuted }} testID={`task-model-${t.id}`}>Model: {t.model}</Text>}
               {!!t.error && <Text style={{ color: colors.textSecondary }}>{t.error}</Text>}
               <View style={styles.row}>
@@ -116,7 +126,8 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: {
             </View>
           );
         })}
-      </ScrollView>
+        </View>
+      </SplitView>
       )}
     </SafeAreaView>
   );
@@ -165,7 +176,8 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.sm },
   tab: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
   fill: { flex: 1 },
-  body: { padding: 16, gap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md, alignItems: 'flex-start' },
+  tile: { flexGrow: 1, flexBasis: 300 },
   card: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   title: { fontSize: FONT_SIZE.bodyLarge, flexShrink: 1 },

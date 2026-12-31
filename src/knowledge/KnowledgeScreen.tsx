@@ -17,6 +17,7 @@ import {
   addPdfs, allReportsMarkdown, autoBackup, listBackups, restoreBackup, decide, deleteDocument, evaluateAgent, exportKnowledge, importPackage, listDocuments, listProfiles, pauseStudy,
   previewPackage, snapshotFor, startStudy, transferHistory, useKnowledgeStatus,
 } from './controller';
+import { ConnectButton } from '../connect/ConnectButton';
 const uiStyles = StyleSheet.create({
   fill: { flex: 1 },
   rowCenter: { flexDirection: 'row', alignItems: 'center' },
@@ -113,6 +114,7 @@ export const KnowledgeScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         <View style={[uiStyles.rowCenter, { padding: SPACING.md, gap: SPACING.sm }]}>
           <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
           <Text style={[s.text, uiStyles.fill]}>Knowledge</Text>
+          <ConnectButton />
         </View>
       )}
       <View style={[uiStyles.row, { paddingHorizontal: SPACING.md, gap: SPACING.xs }]}>

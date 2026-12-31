@@ -12,6 +12,7 @@ import { recorderService } from './recorderService';
 import { clock } from './transcript';
 import { createStyles } from './RecorderScreen.styles';
 import { whatToTry } from '../utils/whatToTry';
+import { ConnectButton } from '../connect/ConnectButton';
 
 /** Seconds since the recording started, updated every second while recording. */
 function useElapsed(startedAt: number, running: boolean): number {
@@ -74,6 +75,7 @@ export const RecorderScreen: React.FC = () => {
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>Recorder</Text>
+        <ConnectButton />
       </View>
       <ScrollView contentContainerStyle={[styles.content, wide.column]}>
         {!consent ? (

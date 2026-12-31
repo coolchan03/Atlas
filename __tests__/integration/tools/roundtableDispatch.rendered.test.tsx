@@ -26,7 +26,8 @@ it('opens one role team per roundtable with the decision filled in as its task',
   const teams = useTeamStore.getState().teams;
   expect(teams).toHaveLength(1);
   expect(teams[0]).toMatchObject({ mode: 'parallel', projectId: 'p1' });
-  expect(teams[0].members.map((m) => [m.name, m.teamRole])).toEqual([['CFO', 'worker'], ['Marketing', 'worker'], ['HR', 'worker'], ['CEO', 'reviewer']]);
+  expect(teams[0].members.map((m) => [m.name, m.teamRole])).toEqual([['CFO', 'worker'], ['HR lead', 'worker'], ['Marketing lead', 'worker'], ['Compliance lead', 'worker'], ['Salesperson', 'worker'], ['CEO', 'reviewer']]);
+  expect(teams[0].members.every((m) => m.tools.includes('web_search') && m.tools.includes('manage_document'))).toBe(true);
 
   const panel = render(<TeamRunPanel team={teams[0]} initialTask={target!.task} />);
   const task = panel.getByTestId('team-task').props.value;
@@ -36,4 +37,12 @@ it('opens one role team per roundtable with the decision filled in as its task',
 
 it('offers nothing for an unfinished roundtable', () => {
   expect(teamForDecision({ ...session, status: 'stopped' })).toBeNull();
+});
+
+it('gives any working round table format to a team with the same roles', () => {
+  const panel = { ...session, id: 's2', formatId: 'panel', topic: 'Plan meals', turns: [{ role: 'mod', text: 'Cook twice a week.' }] };
+  const target = teamForDecision(panel)!;
+  const team = useTeamStore.getState().teams.find((t) => t.id === target.teamId)!;
+  expect(team.members.map((m) => m.name)).toEqual(['Optimist', 'Skeptic', 'Specialist', 'Moderator']);
+  expect(target.task).toContain('Cook twice a week.');
 });

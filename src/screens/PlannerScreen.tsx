@@ -8,6 +8,7 @@ import { Button } from '../components/Button';
 import { buildPlan, behind, daysToGo, todaysTarget, type PlanDay } from '../study/planner';
 import { parseExamLines, usePlanStore } from '../study/planStore';
 import { TYPOGRAPHY } from '../constants';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const st = StyleSheet.create({
   flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { ...TYPOGRAPHY.h2, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },
@@ -56,6 +57,7 @@ export const PlannerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fal
         <View style={st.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
           <Text style={[st.title, { color: colors.text }]}>Study plan</Text>
+          <ConnectButton />
         </View>
       )}
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">

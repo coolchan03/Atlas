@@ -1,6 +1,6 @@
 {
   "name": "atlas-web",
-  "version": "0.610",
+  "version": "0.611",
   "private": true,
   "type": "module",
   "description": "Atlas for the web (PWA): the React Native app compiled with react-native-web.",
@@ -40,6 +40,8 @@
     "workbox-window": "^7.3.0"
   },
   "overrides": {
-    "tar": "8.1.8"
+    "tar": "^8.2.3",
+    "sharp": "^0.35.6",
+    "serialize-javascript": "^7.1.7"
   }
 }

@@ -19,12 +19,17 @@ import {
   MAX_SNIPPET_NAME, deleteSnippet, listSnippets, saveSnippet, type SandboxSnippet,
 } from '../services/sandbox/snippets';
 import { runSavedSuite } from '../services/sandbox/sandboxTools';
+import { sourceExtension } from '../services/sandbox/languages';
+import { safeFileName, saveText } from '../study/exportFiles';
+import { useSandboxBackends } from '../services/sandbox/sandboxBackends';
 import { useTestSuites } from '../services/sandbox/testSuites';
 import { go } from '../shell/destinations';
 import { codeSelection, useReportSelection } from '../tablet/askAbout';
 import { useUnsavedInPane } from '../tablet/unsavedInPane';
 import { logIgnored } from '../utils/logIgnored';
 import { LanguagePicker, RuntimeNotes, SavedSuites, SnippetList } from './codeSandbox/SandboxPanels';
+import { CopyButton } from '../components/CopyButton';
+import { runKeyHandler } from '../utils/runKey';
 
 const STARTER_CODE = 'console.log("hello from the sandbox");';
 const NO_ENGINE: SandboxRuntimeStatus = { javascript: true, python: false, typescript: false };
@@ -45,6 +50,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   const [snippetName, setSnippetName] = useState('');
   const [snippetNotice, setSnippetNotice] = useState('');
   const suites = useTestSuites((state) => state.suites);
+  const online = useSandboxBackends((state) => state.onlineCompilers);
   const suiteNames = Object.keys(suites);
   // On a tablet or unfolded foldable, the side panel can ask the assistant about this code (only what is selected).
   useReportSelection(codeSelection(code, range, output));
@@ -102,6 +108,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
     stopPlayground();
   };
   const runAction = language === 'python' ? 'run-python' : language === 'typescript' ? 'run-typescript' : 'run-javascript';
+  const offered = (id: PlaygroundLanguage) => availablePlaygroundLanguages(runtime, online).some((option) => option.id === id);
   const runGate = useActionGate({
     screen: 'CodeSandbox', action: runAction, onPress: run, disabled: busy || !code.trim(),
   });
@@ -132,6 +139,15 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
     }
   };
 
+  const saveFile = async (): Promise<void> => {
+    try {
+      const saved = await saveText(safeFileName(snippetName.trim() || 'code', sourceExtension(language)), code);
+      if (saved) setSnippetNotice(`Saved as ${saved}.`);
+    } catch (e) {
+      setError(String((e as Error)?.message ?? e));
+    }
+  };
+
   const saveCurrentSnippet = async (): Promise<void> => {
     const result = await saveSnippet({ name: snippetName, language, code, input: stdin });
     if (!result.ok) { setSnippetNotice(result.error); return; }
@@ -141,7 +157,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
   };
 
   const loadSnippet = (snippet: SandboxSnippet): void => {
-    const allowed = availablePlaygroundLanguages(runtime).some((option) => option.id === snippet.language);
+    const allowed = offered(snippet.language);
     const nextLanguage: PlaygroundLanguage = allowed ? snippet.language : 'javascript';
     setCode(snippet.code);
     setStdin(snippet.input);
@@ -173,11 +189,12 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
       {!embedded && <ScreenHeader title="Code sandbox" />}
       <ScrollView contentContainerStyle={styles.body} testID="code-sandbox-screen">
         <RuntimeNotes runtime={runtime} onOpenSettings={() => go('SandboxBackend')} />
-        <LanguagePicker runtime={runtime} value={language} onChange={chooseLanguage} />
+        <LanguagePicker runtime={runtime} online={online} value={language} onChange={chooseLanguage} />
         <TextInput
           value={code}
           onChangeText={setCode}
           onSelectionChange={(e) => setRange(e.nativeEvent.selection)}
+          onKeyPress={runKeyHandler(() => { if (!busy && code.trim()) runGate.onPress(); })}
           multiline
           autoCapitalize="none"
           autoCorrect={false}
@@ -190,6 +207,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
         <View style={styles.buttonRow}>
           <Button title="Paste" variant="outline" size="small" onPress={() => { void pasteCode(); }} testID="code-sandbox-paste" />
           <Button title="Import file" variant="outline" size="small" onPress={() => { void importFile(); }} testID="code-sandbox-import" />
+          <Button title="Save to file" variant="outline" size="small" disabled={!code.trim()} onPress={() => { void saveFile(); }} testID="code-sandbox-export" />
         </View>
         <Text style={[styles.label, { color: colors.textSecondary }]}>Input the program reads</Text>
         <TextInput
@@ -215,6 +233,7 @@ export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded =
         {output !== null && (
           <View style={styles.box} testID="code-sandbox-output">
             <Text style={styles.output} selectable>{output}</Text>
+            <CopyButton text={output} label="Copy output" testID="code-sandbox-copy-output" />
           </View>
         )}
         {error !== null && <ErrorState message={error} testID="code-sandbox-error" />}

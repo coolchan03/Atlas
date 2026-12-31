@@ -4,7 +4,7 @@
  * cannot be chosen on a build that cannot run them, so run_code never points at a backend that is guaranteed to fail.
  */
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -26,6 +26,7 @@ export const SandboxBackendScreen: React.FC = () => {
   const { colors } = useTheme();
   const backend = useSandboxBackends((s) => s.backend);
   const sshHost = useSandboxBackends((s) => s.sshHost);
+  const online = useSandboxBackends((s) => s.onlineCompilers);
   const hosts = useSshHosts((s) => s.hosts);
   const onWindows = hasDesktopShell();
   const selectedHost = hosts.find((h) => h.id === sshHost || h.name.toLowerCase() === sshHost.toLowerCase());
@@ -42,7 +43,7 @@ export const SandboxBackendScreen: React.FC = () => {
       <ScreenHeader title="Code sandbox" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>
-          Choose where the assistant runs JavaScript and Python programs with run_code. Test suites and saved suites always stay in the built-in sandbox. {onWindows ? ' Docker and SSH run only JavaScript and Python.' : ''}
+          Choose where the assistant runs JavaScript and Python programs with run_code. Other languages are set below. Test suites and saved suites always stay in the built-in sandbox. {onWindows ? ' Docker and SSH run only JavaScript and Python.' : ''}
         </Text>
 
         {SANDBOX_BACKENDS.filter((item) => onWindows || !needsWindows(item.id as SandboxBackendId)).map((item) => {
@@ -61,6 +62,15 @@ export const SandboxBackendScreen: React.FC = () => {
             </TouchableOpacity>
           );
         })}
+        <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <View style={styles.row}>
+            <Text style={[styles.title, styles.grow, { color: colors.text }]}>Online compilers</Text>
+            <Switch accessibilityLabel="Online compilers" value={online} onValueChange={(on) => useSandboxBackends.getState().setOnlineCompilers(on)} testID="sandbox-online" />
+          </View>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>
+            Runs Rust, Java, Kotlin, Dart, Go, C, C++, C# and Swift. Each program and its input are sent to Compiler Explorer (godbolt.org), so do not include passwords or private data. Off-grid mode blocks it.
+          </Text>
+        </View>
         {backendUnavailable ? (
           <View style={[styles.card, { borderColor: colors.error, backgroundColor: colors.surface }]}>
             <Text style={[styles.note, { color: colors.error }]} testID="sandbox-note">{unavailableNote}</Text>
@@ -119,5 +129,7 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, gap: SPACING.sm },
   host: { borderWidth: 1, borderRadius: 8, padding: SPACING.sm, gap: SPACING.xs, minHeight: SIZES.touchTarget },
   title: { ...TYPOGRAPHY.body },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  grow: { flex: 1 },
   note: { ...TYPOGRAPHY.bodySmall },
 });

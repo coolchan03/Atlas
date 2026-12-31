@@ -1,16 +1,11 @@
 {
   "changelog": [
-    "Follow-up audit fixes: the Windows OCR probe must read the ATLAS sample and reports not ready on a miss; Deep Research chat answers append the real source list and citation audit; research date extraction accepts only real calendar dates and keeps looking after an invalid date; Agent Mode background, overnight or paid/costly work needs a separate Start run confirmation before any model or tool work starts.",
-    "New-build reaudit fixes: an open Android and web chat has a floating New chat button above the composer that hides while the keyboard is open; Actions and phone action sheets scroll so lower rows are not clipped; the Work center is task-first with approvals first and a collapsed Advanced details panel, and model suitability refreshes after a model switch.",
-    "Local model tool budget: models below 1B get no tools in ordinary chat (at most one safe explicit slash tool), models from 1B to 2B get at most three relevant tools, full Agent Mode applies only to standard models, and tiny models get a short direct-answer note without external or MCP tool catalogs. Core Audit run 1356 at code commit da820386 passed 2,067 suites and 15,111 tests in 673.436 s.",
-    "Version 0.0.604 Windows installer, portable exe and flash-drive zip with the bundled llama-server.exe engine."
+    "Version 0.611. The full list of changes since build 666 is the 0.611 entry in docs/ATLAS_RELEASE_0.0.105.md, which is also the release description."
   ],
   "knownIssues": [
-    "Physical Windows PC checks were not run: installation, update, rollback, DPI, multi-monitor and human desktop use are unverified. The 0.0.604 chat and Work center UI changes were not viewed in a Windows window.",
-    "The OCR probe, structured OCR status, display-aware capture and stale-state checks are covered by unit tests with stand-ins, but live screen capture and OCR were not exercised on a real Windows desktop session with an OCR language pack.",
-    "OCR auto-provisioning is not shipped: the default build uses Windows OCR only and does not download a fallback OCR engine or checksum manifest.",
-    "Physical Android phone checks were not run; the Android evidence file describes an Android emulator smoke test only.",
-    "Still open from the 24 December new-build reaudit: sync conflict discovery, Models Manager duplication and consolidation, offline custom-topic feed, debate judge, Resume Roast upload, Android widgets that are too small, consolidation of Files/learning/knowledge/Hooks settings, remaining Windows Agent Mode W01-W03 and W05-W06, OCR auto-provisioning and fallback, and the larger capability registry."
+    "Not tried on a physical PC.",
+    "The tested-device record below is from version 0.0.604, not from this version.",
+    "Online compilers (off by default) send code to godbolt.org."
   ],
   "migrations": [],
   "testedDevices": [

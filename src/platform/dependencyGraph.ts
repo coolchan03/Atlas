@@ -240,8 +240,8 @@ const SIGNALS: Record<string, DependencyNode> = {
       if (context.target === 'android') return READY('Android uses its local cloning voice instead of Voicebox.');
       if (context.target !== 'windows') return BLOCKED('Voicebox runs only in Atlantis for Windows.', 'Use the Android app or Atlantis for Windows.');
       if (context.binaries?.voicebox === true) return READY('The desktop Voicebox server is set up.');
-      if (context.binaries?.voicebox === false) return SETUP('The desktop Voicebox server is not set up yet.', 'Open Voice lab and set up the desktop voice server.');
-      return SETUP('The desktop Voicebox server has not been checked yet.', 'Open Voice lab and check or set up the desktop voice server.');
+      if (context.binaries?.voicebox === false) return SETUP('The desktop Voicebox server is not set up yet.', 'Open Settings, Voice and set up the desktop voice server.');
+      return SETUP('The desktop Voicebox server has not been checked yet.', 'Open Settings, Voice and check or set up the desktop voice server.');
     },
   },
   'binary:node': {

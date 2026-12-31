@@ -20,7 +20,7 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 
 <p align="center">
 <img src="docs/screenshots/home.png" alt="The home screen in the web app" width="49%" />
-<img src="docs/screenshots/team.png" alt="The business team, fourteen roles to chat with" width="49%" />
+<img src="docs/screenshots/team.png" alt="The business team, roles to chat with" width="49%" />
 <img src="docs/screenshots/templates.png" alt="Fill-in templates for books, social media, sales and planning" width="49%" />
 <img src="docs/screenshots/letter.png" alt="A letter written on stationery" width="24%" />
 </p>
@@ -33,17 +33,20 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 | **Research and learning** <br> Quick answers with sources, private multi-engine search, literature reviews, study guides, quizzes and podcasts made from your own documents. | **Roundtable** <br> Several AI roles talk a question through: a business team, an idea stress test, a code review panel, a resume roast, debates and games. |
 | **Runs while you sleep** <br> Scheduled and overnight tasks, watchers for pages, repos, channels and company filings, and a morning briefing. | **Off the grid** <br> Emergency cards, the Survival Manual, offline maps, encyclopedias and phrases, all with no internet once set up. |
 
-## New in 0.610
+## New in 0.611
 
 | | |
 |---|---|
-| **Running a business** | A business team of 14 roles to chat with, a practice manager (clients, deadlines, time, invoices), a lead queue, goals and expenses, fill-in templates, letters and a calendar that stays inside the app. |
+| **Running a business** | A business team of 15 roles to chat with, client slide decks with editable charts and a source workbook, a practice manager (clients, deadlines, time, invoices), a lead queue, goals and expenses, fill-in templates, letters and a calendar that stays inside the app. |
 | **Studying** | Import a Quizlet export, a CSV or your own exam with its answers, then take it as a quiz, mock exam or flashcards. |
 | **Analysis** | 17 methods worked out on the device, from forecasting and clustering to critical path and econometrics, with charts. |
-| **Skills** | 649 skills built in. 203 come with scripts: 123 run on every version, and 201 in the Windows app. |
+| **Skills** | 650 skills built in. 200 come with scripts: 121 run on every version, and 198 in the Windows app. |
 | **Moving in** | Bring skills, commands, agents and MCP server lists from Claude, Codex, OpenClaw, Cursor or VS Code. |
+| **Photo editor** | Select part of a picture and only that part changes: adjustments, fill from surroundings, or a repaint with an image model on Android and Windows. |
+| **Connected** | Screens, tools and skills start a chat, and answers can be sent on to reminders, study cards, documents and more. |
+| **Charts** | 17 chart, table and timeline forms in chat. Switch forms, read the numbers, copy them or save them as CSV. |
 
-The full list is in [everything new in 0.610](docs/history/WHATS_NEW_0.610.md), and what was fixed or is still open in the [0.610 notes](docs/ATLAS_HARDENING_0.610.md).
+The full list is in the [release notes](docs/ATLAS_RELEASE_0.0.105.md). Earlier: [everything new in 0.610](docs/history/WHATS_NEW_0.610.md) and the [0.610 notes](docs/ATLAS_HARDENING_0.610.md).
 
 ## What works where
 

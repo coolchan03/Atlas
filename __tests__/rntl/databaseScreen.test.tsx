@@ -45,6 +45,9 @@ it('opens a file, lists its tables, shows rows, runs a query and shows a refusal
   fireEvent.press(screen.getByTestId('db-run'));
   await waitFor(() => expect(screen.getByTestId('db-error')).toBeTruthy());
   expect(screen.getByText(/Only SELECT queries run here/)).toBeTruthy();
+  // A query that ran can be put back in the box; a refused one is not kept.
+  fireEvent.press(screen.getByTestId('db-recent-0'));
+  expect(screen.getByTestId('db-sql').props.value).toBe('SELECT * FROM "people"');
   expect(useDbSettings.getState().current).toBe('C:\\data\\sample.db');
 });
 

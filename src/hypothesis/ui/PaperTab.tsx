@@ -42,7 +42,36 @@ function scheduleModeLine(schedule: PaperScheduleState, canSchedule: boolean): s
   return `Schedule saved (${schedule.runAtLocal}, ${schedule.timezone}). This build does not run it in the background; use a manual paper run below.`;
 }
 
-export const PaperTab: React.FC = () => {
+/** Before there is an experiment: start one from the latest run, or go and make a run. */
+const PaperEmpty: React.FC<{ onNeedRun?: () => void }> = ({ onNeedRun }) => {
+  const { colors } = useTheme();
+  const styles = createHypothesisStyles(colors);
+  const latestRun = useHypothesisStore((s) => s.runs[0]);
+  const startPaperExperiment = useHypothesisStore((s) => s.startPaperExperiment);
+  const [error, setError] = useState('');
+  const start = () => {
+    const started = startPaperExperiment(latestRun.id);
+    if (!started.ok) setError(started.error ?? 'The paper test could not start.');
+  };
+  return (
+    <ScrollView contentContainerStyle={styles.content} testID="hypothesis-paper-tab">
+      <Text style={styles.pageTitle}>Daily paper test</Text>
+      <Text style={styles.small}>
+        A paper test freezes a trained model, records its predictions, and scores them when the real values arrive.
+        {latestRun ? ` Your latest run is "${latestRun.name}".` : ' It needs one finished test run first.'}
+      </Text>
+      <View style={styles.row}>
+        {latestRun
+          ? <ActionButton label="Start a paper test from the latest run" primary onPress={start} testID="hypothesis-paper-start" />
+          : <ActionButton label="Go to Test" primary onPress={() => onNeedRun?.()} testID="hypothesis-paper-go-test" />}
+      </View>
+      <Notice text={error} tone="error" testID="hypothesis-paper-start-error" />
+      {currentTarget() === 'windows' && <PaperTestPanel />}
+    </ScrollView>
+  );
+};
+
+export const PaperTab: React.FC<{ onNeedRun?: () => void }> = ({ onNeedRun }) => {
   const { colors } = useTheme();
   const styles = createHypothesisStyles(colors);
   const experiments = useHypothesisStore((s) => s.paperExperiments);
@@ -60,18 +89,7 @@ export const PaperTab: React.FC = () => {
   const [reasons, setReasons] = useState<string[]>([]);
   const experiment = experiments.find((item) => item.id === selectedId) ?? experiments[0];
 
-  if (!experiment) {
-    return (
-      <ScrollView contentContainerStyle={styles.content} testID="hypothesis-paper-tab">
-        <Text style={styles.pageTitle}>Daily paper test</Text>
-        <Text style={styles.small}>
-          Run a test first, open its report and press "Use for paper test". That freezes the trained model. You can
-          then opt in to a once-per-day prediction with a later score when the ground truth is released.
-        </Text>
-        <PaperTestPanel />
-      </ScrollView>
-    );
-  }
+  if (!experiment) return <PaperEmpty onNeedRun={onNeedRun} />;
 
   const summary = paperSummary({ ledger, dayKey: runDate, experimentId: experiment.id });
   const canSchedule = currentTarget() === 'windows';
@@ -143,7 +161,7 @@ export const PaperTab: React.FC = () => {
         </Text>
         <Text style={styles.muted}>Missed days catch up once at the next active time, not once per missed day. Offline runs back off and retry. Overlapping runs are skipped. Pause or stop takes effect at the next run.</Text>
       </View>}
-      <PaperTestPanel frozenExperiment={experiment as unknown as Record<string, unknown>} />
+      {canSchedule && <PaperTestPanel frozenExperiment={experiment as unknown as Record<string, unknown>} />}
       <LabeledInput label="Manual paper run day" hint="YYYY-MM-DD. Rows dated after this day, or released after it, are refused." value={runDate} onChangeText={setRunDate} testID="hypothesis-paper-run-date" />
       <LabeledInput label="New observations CSV" hint={`Needs columns: ${observationHeader}. Availability column is optional.`} value={observationsText} onChangeText={setObservationsText} multiline testID="hypothesis-paper-observations" />
       <LabeledInput label="Ground truth CSV (optional)" hint={`Needs columns: ${truthHeader}. Scores are added only when the availability date is on or before the run day.`} value={truthText} onChangeText={setTruthText} multiline testID="hypothesis-paper-truth" />

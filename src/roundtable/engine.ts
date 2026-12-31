@@ -15,6 +15,7 @@ import {
   requiredPointsCheckText, requiredPointsPrompt, type RequiredPoint,
 } from './requiredPoints';
 import { fitResumeRoastNotes, RESUME_ROAST_NOTES_LIMIT } from './resumeRoast';
+import { fitMaterialNotes, hasMaterial, MATERIAL_NOTES_LIMIT } from './materials';
 
 export interface Turn {
   role: string; name: string; text: string; /** Actual local model used for this completed turn. */ modelId?: string; hidden?: boolean;   /** A picture drawn for this turn (file path). */ image?: string;
@@ -173,10 +174,10 @@ export function turnPrompt(i: TurnInput): { system: string; user: string } {
   const sentences = Math.max(1, Math.round((i.step.sentences ?? 4) * scale));
   const lengthNote = i.step.kind !== 'hidden' && length !== 'standard' ? ` Answer length: ${ANSWER_LABELS[length]}.` : '';
   const system = `${i.role.persona}\n${i.format.rules}\nYou are ${i.role.name}. Speak only as ${i.role.name}, in at most ${sentences} sentences.${lengthNote}`;
-  const notesLimit = notesLimitFor(i.format.id);
+  const notesLimit = hasMaterial(i.notes ?? '') ? Math.max(notesLimitFor(i.format.id), MATERIAL_NOTES_LIMIT) : notesLimitFor(i.format.id);
   // Resume Roast notes are section-marked: fit them by section ID so the reserved rules, the coverage record and the
-  // tail of each source always survive. Other formats keep the plain prefix cut.
-  const notesText = i.notes ? (i.format.id === 'resume-roast' ? fitResumeRoastNotes(i.notes, notesLimit) : i.notes.slice(0, notesLimit)) : '';
+  // tail of each source always survive. Other formats share the room between the attached files.
+  const notesText = i.notes ? (i.format.id === 'resume-roast' ? fitResumeRoastNotes(i.notes, notesLimit) : fitMaterialNotes(i.notes, notesLimit)) : '';
   const parts = [
     `Topic: ${i.topic}`,
     notesText ? `Notes (facts may come from these):\n${notesText}` : '',

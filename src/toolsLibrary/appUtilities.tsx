@@ -66,13 +66,12 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'GitHub', title: 'GitHub', description: 'Connect a token, choose the repos Atlantis may use, and see the how-to steps', icon: 'github', category: 'coding' },
   // Finance and calculations
   { route: 'AnalysisTools', title: 'Analysis tools', description: 'Sensitivity, decisions, scheduling, forecasting, simulation, econometrics and more', icon: 'bar-chart-2', category: 'finance' },
-  { route: 'Statistics', title: 'Statistics', description: 'Fit a regression, check residuals and export results', icon: 'trending-up', category: 'finance' },
   { route: 'Formula', title: 'Formula helper', description: 'Try a spreadsheet formula on your rows', icon: 'percent', category: 'finance' },
   { route: 'FieldCalc', title: 'Field calculator', description: 'Distances, water, fuel and unit conversions offline', icon: 'hash', category: 'finance' },
   { route: 'Currency', title: 'Currency', description: 'Convert money with saved rates, offline', icon: 'dollar-sign', category: 'finance' },
   // Research and information
   { route: 'QuickAnswer', title: 'Quick answer', description: 'A short answer from the web, with sources', icon: 'zap', category: 'research' },
-  { route: 'HypothesisLab', title: 'Hypothesis Lab', description: 'Write a hypothesis first, import data, run a walk-forward baseline and keep a paper-only ledger', icon: 'trending-up', category: 'research' },
+  { route: 'HypothesisLab', title: 'Statistics and Hypothesis Lab', description: 'Get data from the web or a file, then regression, group tests, walk-forward tests and Python', icon: 'trending-up', category: 'research' },
   { route: 'AskDocument', title: 'Ask a document', description: 'Questions about one long file, answered from its passages', icon: 'file-text', category: 'research' },
   { route: 'AskNotes', title: 'Ask my notes', description: 'Questions about your journal, chats, recordings and trips', icon: 'search', category: 'research' },
   { route: 'LongRun', title: 'Long run', description: 'Many documents, one job, worked through while you are away', icon: 'layers', category: 'research' },
@@ -113,13 +112,14 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'FilesFolders', title: 'Files & folders', description: 'Files helper and folder helper in one hub', icon: 'folder', category: 'files' },
   // Media and games
   { route: 'ReadAloud', title: 'Read aloud', description: 'Listen to a document or any text', icon: 'volume-2', category: 'media' },
-  { route: 'VoiceLab', title: 'Voice lab', description: 'Make and test voices for reading aloud; Windows uses the desktop Voicebox server', icon: 'mic', category: 'media' },
+  { route: 'VoiceLab', title: 'Voice lab', description: 'Make and test voices for reading aloud', icon: 'mic', category: 'media' },
   { route: 'ScoreEditor', title: 'Music score editor', description: 'Write and edit sheet music', icon: 'edit', category: 'media' },
   { route: 'DailyBrief', title: 'Daily briefing', description: 'A short news podcast on the topics you pick', icon: 'sunrise', category: 'media' },
   { route: 'OfflineFeed', title: 'Offline feed', description: 'Posts and channels made on this device', icon: 'rss', category: 'media' },
   { route: 'GameSheets', title: 'Game sheets and dice', description: 'Tabletop character sheets and dice rolls. Hidden from the main list by default; the Game Master uses sheets in chat, and you can show this tool under Hidden tools', icon: 'box', category: 'media' },
   { route: 'MusicStudio', title: 'Music Studio', description: 'Pick a style and a small band plays an original tune', icon: 'music', category: 'media' },
   { route: 'PhotoStudio', title: 'Photo studio', description: 'A narrator for any photo, a time machine, and sketch to picture', icon: 'camera', category: 'media' },
+  { route: 'PhotoEditor', title: 'Photo editor', description: 'Change one part of a picture, remove things, crop and adjust', icon: 'edit-3', category: 'media' },
   { route: 'Gallery', title: 'Image gallery', description: 'Pictures you made', icon: 'image', category: 'media' },
   { route: 'Radio', title: 'AI radio', description: 'Endless songs with poems read over them', icon: 'radio', category: 'media' },
 ];

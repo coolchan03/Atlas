@@ -11,7 +11,19 @@ import { ActionButton, ChipPicker, LabeledNumberInput, Notice } from './controls
 import { createHypothesisStyles } from './theme';
 import { ActionGateNotice, useActionGate } from '../../components/ActionGate';
 
-export const TestTab: React.FC<{ onRan: () => void }> = ({ onRan }) => {
+const TestNeedsData: React.FC<{ onNeedData?: () => void }> = ({ onNeedData }) => {
+  const { colors } = useTheme();
+  const styles = createHypothesisStyles(colors);
+  return (
+    <ScrollView contentContainerStyle={styles.content} testID="hypothesis-test-tab">
+      <Text style={styles.pageTitle}>Test the protocol</Text>
+      <Text style={styles.small}>Import a CSV file first. Then choose the target, features and time split here.</Text>
+      {!!onNeedData && <View style={styles.row}><ActionButton label="Get data" primary onPress={onNeedData} testID="hypothesis-test-get-data" /></View>}
+    </ScrollView>
+  );
+};
+
+export const TestTab: React.FC<{ onRan: () => void; onNeedData?: () => void }> = ({ onRan, onNeedData }) => {
   const { colors } = useTheme();
   const styles = createHypothesisStyles(colors);
   const dataset = useHypothesisStore((s) => s.dataset);
@@ -20,6 +32,7 @@ export const TestTab: React.FC<{ onRan: () => void }> = ({ onRan }) => {
   const config = useHypothesisStore((s) => s.config);
   const setConfig = useHypothesisStore((s) => s.setConfig);
   const runEvaluation = useHypothesisStore((s) => s.runEvaluation);
+  const runExploratory = useHypothesisStore((s) => s.runExploratory);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const locked = !!protocol && !protocolChanged(draft, protocol);
@@ -30,18 +43,17 @@ export const TestTab: React.FC<{ onRan: () => void }> = ({ onRan }) => {
     setNotice('Test complete. The report was saved on this device.');
     onRan();
   };
+  const onQuickRun = (): void => {
+    setError(''); setNotice('');
+    const result = runExploratory();
+    if (!result.ok) { setError(result.error ?? 'The test could not run.'); return; }
+    onRan();
+  };
   const runGate = useActionGate({
     screen: 'HypothesisLab', action: 'run-test', onPress: onRun, disabled: !protocol || !locked,
   });
 
-  if (!dataset) {
-    return (
-      <ScrollView contentContainerStyle={styles.content} testID="hypothesis-test-tab">
-        <Text style={styles.pageTitle}>Test the protocol</Text>
-        <Text style={styles.small}>Import a CSV file first. Then choose the target, features and time split here.</Text>
-      </ScrollView>
-    );
-  }
+  if (!dataset) return <TestNeedsData onNeedData={onNeedData} />;
   const effective = config ?? defaultEvalConfig(dataset, protocol?.baseline ?? draft.baseline);
   const numeric = numericColumns(dataset);
   const dateColumns = dataset.columns.filter((c) => c.type === 'date').map((c) => c.name);
@@ -71,7 +83,8 @@ export const TestTab: React.FC<{ onRan: () => void }> = ({ onRan }) => {
       </Text>
       <View style={styles.banner}>
         <Text style={styles.body}>{`Baseline: ${BASELINE_LABELS[baseline]}${protocol && locked ? ' (from the locked protocol)' : ''}`}</Text>
-        {!protocol && <Text style={styles.small}>Lock the protocol first. You can still choose columns and settings now.</Text>}
+        {!protocol && <Text style={styles.small}>No protocol is locked. Lock your own on the Protocol tab, or run now and one is written from this data.</Text>}
+        {!locked && <View style={styles.row}><ActionButton label="Run now" primary onPress={onQuickRun} testID="hypothesis-quick-run" /></View>}
         {!!protocol && !locked && <Text style={styles.small}>The protocol text changed. Lock the new revision on the Protocol tab before testing.</Text>}
       </View>
       <ChipPicker

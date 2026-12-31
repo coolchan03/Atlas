@@ -4,6 +4,8 @@ import { useVoiceProfiles } from '../atlasVoice/profiles';
 import { EmptyState } from './EmptyState';
 import { ON_COLOR } from '../design/hues';
 import { FONT_SIZE, SPACING } from '../constants';
+import { capabilityStatus } from '../platform/capabilities';
+import { currentTarget } from '../platform/featureSupport';
 
 const uiStyles = StyleSheet.create({
   scroller: { marginBottom: SPACING.xs },
@@ -35,7 +37,7 @@ export function VoiceProfileChips({ value, onChange, colors }: {
           </TouchableOpacity>
         );
       })}
-      {profiles.length === 0 && <EmptyState icon="mic" title="No voice profiles yet" body="Record a voice in Voice lab on the Android app. It then appears here for reading aloud." />}
+      {profiles.length === 0 && capabilityStatus('voice-clone', currentTarget()) !== 'unavailable' && <EmptyState icon="mic" title="No voice profiles yet" body="Add one under Settings, Voice. It then appears here for reading aloud." />}
     </ScrollView>
   );
 }

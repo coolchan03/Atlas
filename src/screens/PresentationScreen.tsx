@@ -14,6 +14,7 @@ import { templateFonts } from '../services/presentationPreview';
 import { exportPresentation, sharePresentation, type ExportedPresentation, type PresentationFormat } from '../services/presentationExport';
 import { whatToTry } from '../utils/whatToTry';
 import { FONT_SIZE, TYPOGRAPHY } from '../constants';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const DRAFT_KEY = 'atlas-presentation-draft-v1';
 type Layout = PresentationSlide['layout'];
@@ -132,6 +133,7 @@ export const PresentationScreen: React.FC<{ embedded?: boolean }> = ({ embedded 
             <Text style={[staticStyles.h8, { color: colors.text }]}>Presentation Studio</Text>
             <Text style={[staticStyles.h9, { color: colors.textMuted }]}>Offline PowerPoint and PDF creator</Text>
           </View>
+          <ConnectButton />
         </View>
       )}
       <ScrollView contentContainerStyle={staticStyles.h33}>

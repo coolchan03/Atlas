@@ -34,3 +34,11 @@ it('matches a saved server to a list entry, ignoring case and a trailing slash',
   expect(serverForEntry(servers, entry)).toBe(servers[0]);
   expect(serverForEntry([{ url: 'https://example.com/mcp' }], entry)).toBeUndefined();
 });
+
+it('has at least fifteen servers that need no account, and hides the ones a browser cannot call from the web version', () => {
+  expect(MCP_CATALOG.filter((entry) => entry.auth === 'none').length).toBeGreaterThanOrEqual(18);
+  const onWeb = MCP_CATALOG.filter((entry) => entry.platforms.includes('web')).map((entry) => entry.id);
+  expect(onWeb).toEqual(expect.arrayContaining(['deepwiki', 'huggingface', 'svelte', 'nuxt', 'ferryhopper']));
+  expect(onWeb).not.toContain('exa');
+  expect(MCP_CATALOG.find((entry) => entry.id === 'exa')?.platforms).toEqual(['android', 'windows']);
+});

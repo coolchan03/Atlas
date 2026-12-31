@@ -25,6 +25,7 @@ interface FullscreenViewerProps {
   starred: boolean;
   onStar: (image: GeneratedImage) => void;
   onUsePrompt: (image: GeneratedImage) => void;
+  onEdit: (image: GeneratedImage) => void;
 }
 
 export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
@@ -37,6 +38,7 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
   starred,
   onStar,
   onUsePrompt,
+  onEdit,
 }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -96,15 +98,15 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
                     </View>
                   ) : null}
                   <View style={styles.detailsMetaRow}>
-                    <View style={styles.detailChip}>
+                    {image.steps > 0 && <View style={styles.detailChip}>
                       <Text style={styles.detailChipText}>{image.steps} steps</Text>
-                    </View>
+                    </View>}
                     <View style={styles.detailChip}>
                       <Text style={styles.detailChipText}>{image.width}x{image.height}</Text>
                     </View>
-                    <View style={styles.detailChip}>
+                    {image.steps > 0 && <View style={styles.detailChip}>
                       <Text style={styles.detailChipText}>Seed: {image.seed}</Text>
-                    </View>
+                    </View>}
                   </View>
                   <Text style={styles.detailDate}>{formatDate(image.createdAt)}</Text>
                 </ScrollView>
@@ -123,6 +125,10 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({
               <TouchableOpacity style={styles.viewerButton} onPress={() => onStar(image)} accessibilityRole="button" accessibilityLabel={starred ? 'Remove star' : 'Star this picture'} testID="gallery-star">
                 <Icon name="star" size={22} color={starred ? colors.primary : colors.text} />
                 <Text style={starred ? styles.viewerButtonTextPrimary : styles.viewerButtonText}>{starred ? 'Starred' : 'Star'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.viewerButton} onPress={() => onEdit(image)} accessibilityRole="button" accessibilityLabel="Edit this picture" testID="gallery-edit">
+                <Icon name="edit-3" size={22} color={colors.text} />
+                <Text style={styles.viewerButtonText}>Edit</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.viewerButton} onPress={() => onSave(image)}>
                 <Icon name="download" size={22} color={colors.text} />

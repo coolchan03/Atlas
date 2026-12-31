@@ -71,7 +71,6 @@ describe('dataset profiling', () => {
     expect(dataset.rows[0].spread).toBe(1.2);
     expect(dataset.source.source).toBe('prices.csv');
     expect(dataset.source.retrievedAt).toBe('2026-01-01T00:00:00.000Z');
-    expect(dataset.warnings.join(' ')).toMatch(/license is blank/i);
     expect(dataset.warnings.join(' ')).toMatch(/as-of date is blank/i);
     expect(dataset.hash).toBe(hashText(JSON.stringify({ header: dataset.rawHeader, rows: dataset.rows })));
     expect(parseDataset({ text: csv, fileName: 'prices.csv' }).ok).toBe(true);
@@ -88,7 +87,6 @@ describe('dataset profiling', () => {
     if (!parsed.ok) return;
     expect(parsed.dataset.columns.find((c) => c.name === 'y')?.type).toBe('text');
     expect(parsed.dataset.warnings.join(' ')).toMatch(/no usable values/i);
-    expect(parsed.dataset.warnings.join(' ')).not.toMatch(/license is blank/i);
     expect(parsed.dataset.source.license).toBe('CC0');
   });
 

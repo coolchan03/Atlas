@@ -33,6 +33,7 @@ import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { ProjectPreviewPane } from '../projects/ProjectPreviewPane';
 import { ProjectsEmptyState } from '../projects/ProjectsEmptyState';
 import { ProjectRow } from '../projects/ProjectRow';
+import { ConnectButton } from '../connect/ConnectButton';
 
 type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'ProjectsTab'>,
@@ -168,6 +169,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
         <View style={styles.header}>
           <Text style={[styles.title, staticStyles.fill]}>Projects</Text>
           {headerAccessory}
+          <ConnectButton />
         </View>
       )}
 

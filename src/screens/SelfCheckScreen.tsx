@@ -15,6 +15,7 @@ import { HealthPanel } from '../health/HealthScreen';
 import { WeeklySessionCard } from '../therapy/WeeklySessionCard';
 import { DiagnosticsPanel } from '../diagnostics/DiagnosticsPanel';
 import { formatBuildStampLines, getBuildStamp } from '../utils/buildStamp';
+import { CopyButton } from '../components/CopyButton';
 
 const ICON = { pass: 'check-circle', fail: 'x-circle', skip: 'minus-circle' } as const;
 
@@ -52,6 +53,7 @@ export const SelfCheckScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
         <DiagnosticsPanel />
         {running && <ActivityIndicator color={colors.primary} />}
         {done && <Text style={[styles.summary, { color: colors.text }]} testID="selfcheck-summary">{summarize(results)}</Text>}
+        {done && <CopyButton text={[...buildLines, summarize(results), ...results.map((r) => `${r.name}: ${r.status}. ${r.detail}`)].join('\n')} label="Copy the report" testID="selfcheck-copy" />}
         {results.map((r) => (
           <Card key={r.id} style={styles.card} testID={`selfcheck-${r.id}`}>
             <View style={styles.head}>

@@ -79,6 +79,16 @@ async function saveMade(skill: ParsedSkill, made: readonly MadeFile[]): Promise<
   return saved;
 }
 
+/** The bundled wheels these scripts import, and the engine's own packages those wheels need. */
+export function libraries(sources: readonly string[]): { wheels: string[]; packages: string[] } {
+  const uses = (name: RegExp) => sources.some((text) => name.test(text));
+  const slides = uses(/^[ \t]*(from|import) pptx\b/m);
+  const names = [...(uses(/openpyxl/) ? ['openpyxl', 'et_xmlfile'] : []), ...(slides ? ['python-pptx', 'XlsxWriter'] : [])];
+  if (!names.length) return { wheels: [], packages: [] };
+  const all = require('./python/wheels.json') as Record<string, string>;
+  return { wheels: names.map((name) => all[name]), packages: slides ? ['lxml', 'pillow', 'typing-extensions'] : [] };
+}
+
 async function run(skill: ParsedSkill, args: Record<string, unknown>, conversation: Conversation): Promise<string> {
   const capability = analyzeSkillCapability(skill);
   if (capability.scriptHost !== 'app') throw new Error(`The skill "${skill.name}" has no script that runs inside the app.`);
@@ -86,9 +96,7 @@ async function run(skill: ParsedSkill, args: Record<string, unknown>, conversati
   if (!file || !/\.py$/i.test(file.name)) throw new Error(`"${String(args.script)}" is not one of this skill's scripts: ${capability.scripts.join(', ')}.`);
   const files = Object.fromEntries((skill.resources ?? []).filter((r) => !r.name.includes('..')).map((r) => [appPath(skill.name, r.name), r.text]));
   const inputs = { ...await attachedFiles(conversation), ...givenFiles(args.files) };
-  const needsExcel = Object.values(files).some((text) => text.includes('openpyxl'));
-  const wheels = needsExcel ? Object.values(require('./python/wheels.json') as Record<string, string>) : [];
-  const result = await pythonSandbox.runPage((id) => skillScriptPage(id, { files, inputs, wheels, script: appPath(skill.name, file.name), args: argumentList(args.arguments) }));
+  const result = await pythonSandbox.runPage((id) => skillScriptPage(id, { files, inputs, ...libraries(Object.values(files)), script: appPath(skill.name, file.name), args: argumentList(args.arguments) }));
   const saved = await saveMade(skill, result.files ?? []);
   return [
     result.ok ? `${file.name} finished.` : `${file.name} did not finish successfully.`,

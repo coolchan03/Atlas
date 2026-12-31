@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { useAppStore, useChatStore, useProjectStore } from '../stores';
-import { canSearchChat, searchEverything, type SearchHit, type SearchKind } from './searchIndex';
+import { canSearchChat, searchEverything, type SearchHit, type SearchKind, topPerKind } from './searchIndex';
 import { commandHits } from './commandPalette';
 import { useCommandPalette } from '../stores/commandPaletteStore';
 import { askWhere } from './askWhere';
@@ -15,6 +15,7 @@ import { useAgentStore } from '../stores/agentStore';
 import { AVAILABLE_TOOLS } from '../services/tools/registry';
 import { toolOfferedHere } from '../services/tools/shellTool';
 import { FONT_SIZE } from '../constants';
+import { ConnectButton } from '../connect/ConnectButton';
 
 const HEADINGS: Record<SearchKind, string> = { screen: 'Pages', setting: 'Settings', chat: 'Chats', project: 'Projects', model: 'Models', document: 'Documents', agent: 'Agents', tool: 'Tools' };
 
@@ -31,10 +32,17 @@ export const SearchScreen: React.FC = () => {
   const favorites = useCommandPalette(s => s.favorites);
   const recent = useCommandPalette(s => s.recent);
   const commandMode = !query.trim() || query.trimStart().startsWith('>');
-  const hits = useMemo(
-    () => commandMode ? commandHits(query, favorites, recent) : [...searchEverything(query, { conversations, projects, agents, tools: AVAILABLE_TOOLS.filter(t => !t.hidden && toolOfferedHere(t)), models: models.map((m) => ({ id: m.id, name: m.name })) }), ...searchDocuments(query, projects)],
+  // Everything that matches, so each heading can say how many there are beyond the ones listed.
+  const found = useMemo(
+    () => commandMode ? commandHits(query, favorites, recent) : [...searchEverything(query, { conversations, projects, agents, tools: AVAILABLE_TOOLS.filter(t => !t.hidden && toolOfferedHere(t)), models: models.map((m) => ({ id: m.id, name: m.name })) }, Number.MAX_SAFE_INTEGER), ...searchDocuments(query, projects)],
     [query, commandMode, favorites, recent, conversations, projects, models, agents],
   );
+  const hits = useMemo(() => (commandMode ? found : topPerKind(found)), [found, commandMode]);
+  const howMany = (k: SearchKind): string => {
+    const listed = hits.filter((h) => h.kind === k).length;
+    const all = found.filter((h) => h.kind === k).length;
+    return all > listed ? `${listed} of ${all}` : String(listed);
+  };
   const [suggested, setSuggested] = useState<{ query: string; hits: SearchHit[] } | null>(null);
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
@@ -61,6 +69,7 @@ export const SearchScreen: React.FC = () => {
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
         <TextInput value={query} onChangeText={setQuery} autoFocus={width < 720} placeholder="Search everything, or > for commands" placeholderTextColor={colors.textMuted}
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} testID="search-input" returnKeyType="search" autoCorrect={false} />
+        <ConnectButton />
       </View>
       <ScrollView style={styles.container} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {query.trim().length >= 2 && !hits.length && <Text style={[styles.empty, { color: colors.textMuted }]} testID="search-empty">Nothing found for "{query.trim()}".</Text>}
@@ -92,7 +101,7 @@ export const SearchScreen: React.FC = () => {
         )}
         {kinds.map((k) => (
           <View key={k}>
-            <Text style={[styles.heading, { color: colors.textMuted }]}>{HEADINGS[k]}</Text>
+            <Text style={[styles.heading, { color: colors.textMuted }]} testID={`search-heading-${k}`}>{HEADINGS[k]} ({howMany(k)})</Text>
             {hits.filter((h) => h.kind === k).map((h) => (
               <View key={`${h.kind}-${h.id}`} style={styles.resultRow}>
                 <TouchableOpacity style={[styles.row, styles.rowText]} onPress={() => open(h)} testID={`search-hit-${h.kind}-${h.id}`} accessibilityRole="button">

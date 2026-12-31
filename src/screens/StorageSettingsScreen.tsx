@@ -24,6 +24,7 @@ import { useDownloadStore } from '../stores/downloadStore';
 import { hardwareService, modelManager } from '../services';
 import { OrphanedFilesSection } from './OrphanedFilesSection';
 import { createStyles } from './StorageSettingsScreen.styles';
+import { ConnectButton } from '../connect/ConnectButton';
 
 export const StorageSettingsScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -125,6 +126,7 @@ export const StorageSettingsScreen: React.FC = () => {
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>Storage</Text>
+        <ConnectButton />
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>

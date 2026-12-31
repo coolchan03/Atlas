@@ -50,6 +50,8 @@ interface State {
   fail: (id: string, error: string, retryable?: boolean) => void;
   cancel: (id: string) => void;
   dismiss: (id: string) => void;
+  /** Removes finished and cancelled jobs in one go. Failed ones stay, because they say what went wrong. */
+  clearFinished: () => void;
   /** Called when the app starts: anything still marked running was cut off by the system. */
   markInterrupted: () => void;
   /** Runs a failed or cancelled job again, but only while the code that started it is still alive (see `trackTask`); false otherwise. */
@@ -72,6 +74,8 @@ export function canStartNow(tasks: Task[], type: TaskType): boolean {
 }
 
 export const isActive = (t: Task): boolean => ACTIVE.includes(t.status);
+/** Ended with nothing left to read: done or cancelled. */
+export const isFinished = (t: Task): boolean => t.status === 'done' || t.status === 'cancelled';
 const touch = (t: Task, patch: Partial<Task>): Task => ({ ...t, ...patch, updatedAt: Date.now() });
 
 /** Private-session jobs remain visible while the app is open but are never serialized to device storage. */
@@ -130,6 +134,7 @@ export const useTasks = create<State>()(persist((set, get) => ({
     runners.delete(id);
     set(s => ({ tasks: s.tasks.filter(t => t.id !== id) }));
   },
+  clearFinished: () => get().tasks.filter(isFinished).forEach((t) => get().dismiss(t.id)),
   markInterrupted: () => set((s) => ({ tasks: s.tasks.map(interrupted) })),
   retry: (id) => {
     const t = get().tasks.find((x) => x.id === id);

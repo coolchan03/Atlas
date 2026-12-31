@@ -15,6 +15,7 @@ import { useWidgetInstances } from './instances';
 import { presentWidget } from './presenter';
 import { useWidget } from './useWidget';
 import type { Presentation } from './types';
+import { startChatWith } from '../../connect/startChat';
 
 interface Props {
   instanceId: string;
@@ -29,6 +30,12 @@ interface Props {
 
 /** Reads the navigator only when a widget is expanded, so screens (and tests) that render a widget need no navigator. */
 const openScreen: Parameters<typeof presentWidget>[1] = (...args) => require('../../shell/destinations').go(...args);
+
+/** Starts a chat about a mini app, with what is in it written out so the model can see it. Nothing is sent until the person presses send. */
+function askAboutWidget(title: string, state: unknown): void {
+  const inside = JSON.stringify(state ?? {}).slice(0, 1500);
+  startChatWith({ navigate: openScreen as (name: string, params: object) => void }, { starter: `Help me with my ${title} mini app. What is in it: ${inside}\n\n`, tools: ['calculator', 'manage_document'] });
+}
 
 const HeaderButton: React.FC<{ icon: string; label: string; onPress: () => void; color: string; testID?: string; size: number }> = ({ icon, label, onPress, color, testID, size }) => (
   <TouchableOpacity testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.button, { width: size, height: size }]}>
@@ -64,6 +71,7 @@ export const WidgetFrame: React.FC<Props> = ({ instanceId, presentation, pinPlac
           {presentation !== 'standalone' && def.presentations.some((p) => p !== 'inline') && (
             <HeaderButton size={size} testID="widget-expand" icon="maximize-2" label="Open larger" color={colors.textSecondary} onPress={() => presentWidget(instance, openScreen)} />
           )}
+          <HeaderButton size={size} testID="widget-ask" icon="message-circle" label="Ask the assistant about this" color={colors.textSecondary} onPress={() => askAboutWidget(def.title, instance.state)} />
           <HeaderButton size={size} testID="widget-pin" icon="bookmark" label={instance.pinned ? 'Unpin' : 'Pin'} color={instance.pinned ? colors.primary : colors.textSecondary}
             onPress={() => store.setPinned(instanceId, !instance.pinned, pinPlace)} />
           <HeaderButton size={size} testID="widget-close" icon="x" label="Close" color={colors.textSecondary} onPress={close} />

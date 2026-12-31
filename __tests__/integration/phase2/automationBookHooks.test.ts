@@ -209,7 +209,7 @@ describe('Phase 2.0 Connections manager and API connectors with real catalog', (
     expect(shown(manager).find((i) => i.id === 'local-api')).toBeUndefined();
     expect(shown(manager).length).toBeLessThan(shown(windows).length);
     expect(manager.actions.some((a) => a.source === 'template' && a.dataLeavesDevice)).toBe(true);
-    expect(manager.actions.some((a) => a.source === 'catalog' && a.dataLeavesDevice === false)).toBe(true);
+    expect(windows.actions.some((a) => a.source === 'catalog' && a.dataLeavesDevice === false)).toBe(true);
     const matches = searchConnectionActions(manager, 'github issues');
     expect(matches.length).toBeGreaterThan(0);
     expect(matches.every((a) => /github/i.test(`${a.label} ${a.description} ${a.ownerTitle}`))).toBe(true);

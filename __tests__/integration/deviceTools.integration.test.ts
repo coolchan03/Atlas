@@ -19,9 +19,12 @@ const load = (opts: { allFiles?: boolean } = {}): { tools: Tools; RNFS: any; Ale
 const answer = (Alert: any, text: string | null) => jest.spyOn(Alert, 'alert').mockImplementation(((_t: string, _m: string, buttons: any[]) => { const b = buttons.find((x) => x.text === text); if (b) b.onPress(); else buttons[0].onPress(); }) as never);
 
 describe('device tools: the workspace and what may be reached', () => {
-  it('uses the app folder by default and the shared Documents/Atlas folder with all-files access', async () => {
+  it('keeps files in one place: the app folder, or Documents/Atlas when all-files access was there from the start', async () => {
     let t = load(); expect(await t.tools.hasAllFiles()).toBe(false);
     expect(await t.tools.workspaceDir()).toMatch(/Workspace$/);
+    // Granting access later does not split the files between two places. The person moves them in Settings.
+    t = load({ allFiles: true }); expect(await t.tools.workspaceDir()).toMatch(/Workspace$/);
+    const stored = require('@react-native-async-storage/async-storage'); await (stored.default ?? stored).clear();
     t = load({ allFiles: true }); expect(await t.tools.workspaceDir()).toBe('/storage/emulated/0/Documents/Atlas');
     await t.tools.requestAllFiles(); expect(native.requestAllFilesAccess).toHaveBeenCalled();
     native.hasAllFilesAccess.mockRejectedValue(new Error('x')); expect(await t.tools.hasAllFiles()).toBe(false);
