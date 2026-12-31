@@ -6,11 +6,12 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { useRemoteUsageStore, type UsageEntry, type UsageSettings } from '../stores/remoteUsageStore';
 import { monthStart, spentSince, usageTotals, type UsageTotals } from '../services/remoteUsage';
 import { showMoney } from '../currency/convert';
+import { readNumber } from '../workflows/calc';
 
 const formatSeconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 const parseAmount = (text: string): number => {
-  const n = parseFloat(text);
-  return Number.isFinite(n) && n >= 0 ? n : 0;
+  const n = readNumber(text) ?? 0;
+  return n >= 0 ? n : 0;
 };
 
 function TotalsBlock({ label, totals }: { label: string; totals: UsageTotals }) {

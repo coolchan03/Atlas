@@ -17,9 +17,11 @@ const numbers = (text: string): number[] => {
   if (!out.length || out.some((n) => !Number.isFinite(n))) throw new Error('Write numbers separated by commas.');
   return out;
 };
+/** A typed number. "1,200" is twelve hundred; powers of ten such as 1e-3 still work. */
+const numeric = (text: string | undefined): number => Number((text ?? '').trim().replace(/,(?=\d{3}\b)/g, ''));
 const optional = (text: string | undefined): number | undefined => {
   if (!text?.trim()) return undefined;
-  const n = Number(text);
+  const n = numeric(text);
   if (!Number.isFinite(n)) throw new Error(`Not a number: ${text}`);
   return n;
 };
@@ -65,7 +67,7 @@ const ph: Method = {
     field('of', { label: 'Of which ion', help: 'H+ (default) or OH-.', example: 'H+', optional: true }),
   ],
   run: (v) => {
-    const c = Number(v.concentration);
+    const c = numeric(v.concentration);
     if (Number.isNaN(c) || c <= 0) throw new Error('Concentration must be a number above zero.');
     const base = (v.of ?? '').trim().toLowerCase().startsWith('oh');
     const value = base ? 14 + Math.log10(c) : -Math.log10(c);
@@ -97,7 +99,7 @@ const units: Method = {
     field('to', { label: 'To', help: 'A unit of the same kind.', example: 'km' }),
   ],
   run: (v) => {
-    const n = Number(v.value);
+    const n = numeric(v.value);
     if (!Number.isFinite(n)) throw new Error('Amount must be a number.');
     const out = convertUnits(n, v.from.trim(), v.to.trim());
     return answer(`${n} ${v.from.trim()} is the same as ${out} ${v.to.trim()}.`, 'Result', { From: `${n} ${v.from.trim()}`, To: `${out} ${v.to.trim()}` });
@@ -142,7 +144,7 @@ const percent: Method = {
   id: 'percentages', title: 'Percentages', group: 'Maths', summary: 'The three percentage questions from two numbers.',
   fields: [field('a', { label: 'First number', help: 'Call it A.', example: '20' }), field('b', { label: 'Second number', help: 'Call it B.', example: '80' })],
   run: (v) => {
-    const a = Number(v.a); const b = Number(v.b);
+    const a = numeric(v.a); const b = numeric(v.b);
     if (!Number.isFinite(a) || !Number.isFinite(b)) throw new Error('Both must be numbers.');
     return answer(`${a}% of ${b} is ${fixed((a / 100) * b)}.`, 'Result', {
       'A percent of B': fixed((a / 100) * b),
@@ -239,7 +241,7 @@ const sample: Method = {
     field('confidence', { label: 'Confidence', help: '0.80, 0.90, 0.95 (default) or 0.99.', example: '0.95', optional: true }),
   ],
   run: (v) => {
-    const margin = Number(v.margin);
+    const margin = numeric(v.margin);
     if (!(margin > 0 && margin < 1)) throw new Error('Margin of error is a number between 0 and 1.');
     const n = sampleSize(margin, optional(v.confidence) ?? 0.95);
     return { ...answer(`Ask at least ${n} people.`, 'Result', { 'Sample size': n }), notes: ['Assumes a random sample and the widest case, a 50/50 split.'] };
