@@ -5,8 +5,9 @@
  * and immediate pause and revocation for standing authorization. No site submission adapter is present by
  * default, so the app never sends an application by itself.
  */
+import { DraftTextInput } from '../components/DraftTextInput';
 import React, { useState } from 'react';
-import { Alert, Text, TextInput, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import { useAboutMe } from '../stores/aboutMeStore';
 import { useResumeFiles } from '../resume/resumeStore';
@@ -309,7 +310,7 @@ export const JobApplicationCard: React.FC<{ job: Job }> = ({ job }) => {
       <Text style={styles.title}>Application preparation and submission control</Text>
       <Text style={styles.hint}>Default is Prepare: Atlantis drafts and checks, and sends nothing. You choose the policy per job. The submission record needs exact approval, matching files and answers, and a real confirmation reference.</Text>
       <Text style={styles.label}>Requisition ID (verified from the posting)</Text>
-      <TextInput value={storedJob.requisitionId ?? ''} onChangeText={(value) => useJobs.getState().update(job.id, { requisitionId: value.trim() })} style={styles.input} placeholder="For example REQ-42" autoCapitalize="characters" testID="job-app-requisition" />
+      <DraftTextInput value={storedJob.requisitionId ?? ''} onChange={(value) => useJobs.getState().update(job.id, { requisitionId: value.trim() })} style={styles.input} placeholder="For example REQ-42" autoCapitalize="characters" testID="job-app-requisition" />
       <PolicyPicker policy={model.policy} onChange={(policy) => updateApp({ policy })} />
       <PlanSection plan={model.plan} askFields={model.askFields} fieldAnswers={app.fieldAnswers ?? {}} goal={app.whyGoal ?? ''} goalPlaceholder={model.goalPlaceholder}
         onFieldAnswer={onFieldAnswer} onGoal={(value) => updateApp({ whyGoal: value })} />
