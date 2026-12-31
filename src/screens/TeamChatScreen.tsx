@@ -10,7 +10,8 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors } from '../theme';
 import { useChatStore } from '../stores/chatStore';
 import { useTeamStore } from '../teams/store';
-import { isTeamRunRunning, runTeamInProject, stopTeamRun } from '../teams/runner';
+import { isTeamRunRunning, runTeamInProject } from '../teams/runner';
+import { TeamRunningBar, teamWorkingText } from './TeamRunningBar';
 import { teamChatTask } from '../teams/teamChat';
 import { pickTextFiles, type PickedText } from '../documents/pickTextFile';
 import { materialBlock } from '../roundtable/materials';
@@ -24,7 +25,7 @@ export const TeamChatScreen: React.FC<{ conversationId: string; team: Team; star
   const styles = useThemedStyles(createStyles);
   const messages = useChatStore((s) => s.conversations.find((c) => c.id === conversationId)?.messages);
   const projectId = useChatStore((s) => s.conversations.find((c) => c.id === conversationId)?.projectId);
-  const activeTool = useTeamStore((s) => s.runs[team.id]?.checkpoint?.activeTool);
+  const run = useTeamStore((s) => s.runs[team.id]);
   const [text, setText] = useState(starter ?? '');
   const [files, setFiles] = useState<PickedText[]>([]);
   const [busy, setBusy] = useState(false);
@@ -66,6 +67,7 @@ export const TeamChatScreen: React.FC<{ conversationId: string; team: Team; star
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="team-chat-screen">
       <ScreenHeader title={team.name} />
+      <TeamRunningBar team={team} run={run} />
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.content} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
           <Text style={styles.help}>{`${team.members.map((m) => m.name).join(', ')}. Ask for anything: they can search the web and make documents and slides.`}</Text>
@@ -80,8 +82,7 @@ export const TeamChatScreen: React.FC<{ conversationId: string; team: Team; star
           {busy && (
             <View style={styles.row} testID="team-chat-working">
               <ActivityIndicator color={colors.primary} />
-              <Text style={styles.help}>{activeTool ? `Using ${activeTool}` : 'The team is working'}</Text>
-              <TouchableOpacity onPress={() => stopTeamRun(team.id)} accessibilityRole="button" testID="team-chat-stop"><Text style={styles.link}>Stop</Text></TouchableOpacity>
+              <Text style={styles.help}>{teamWorkingText(team, run).title}</Text>
             </View>
           )}
           {!!error && <Text style={styles.error} testID="team-chat-error">{error}</Text>}

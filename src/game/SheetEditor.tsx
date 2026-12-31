@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { NumberField } from '../components/NumberField';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { applySheetAction, type Sheet } from './sheet';
@@ -46,10 +47,10 @@ export const SheetEditor: React.FC<Props> = ({ sheet, onChange }) => {
           </TouchableOpacity>
         ))}
         <Text style={[styles.label, { color: colors.textSecondary }]}>Max</Text>
-        <TextInput
-          value={String(sheet.maxHp)}
-          onChangeText={(v) => { const n = Number(v); if (Number.isFinite(n) && n > 0) onChange(withHp(sheet, sheet.hp, n)); }}
-          keyboardType="number-pad"
+        <NumberField commitOnBlur min={1}
+          value={sheet.maxHp}
+          onChange={(n) => { if (n) onChange(withHp(sheet, sheet.hp, n)); }}
+         
           style={[box, styles.max]}
           accessibilityLabel="Maximum hit points"
         />

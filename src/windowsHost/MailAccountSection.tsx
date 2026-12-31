@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { NumberField } from '../components/NumberField';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -129,7 +130,7 @@ export const MailAccountSection: React.FC = () => {
         </View>
         <View style={styles.port}>
           <Text style={styles.meta}>Port</Text>
-          <TextInput value={form.imapPort} onChangeText={(v) => set({ imapPort: Number(v.replace(/[^0-9]/g, '')) || 0 })} keyboardType="number-pad"
+          <NumberField value={account.imapPort || null} onChange={(port) => set({ imapPort: port ?? 0 })} emptyValue={null} max={65535}
             placeholderTextColor={colors.textMuted} style={styles.input} accessibilityLabel="IMAP port" testID="mail-imap-port" />
         </View>
       </View>
@@ -141,7 +142,7 @@ export const MailAccountSection: React.FC = () => {
         </View>
         <View style={styles.port}>
           <Text style={styles.meta}>Port</Text>
-          <TextInput value={form.smtpPort} onChangeText={(v) => set({ smtpPort: Number(v.replace(/[^0-9]/g, '')) || 0 })} keyboardType="number-pad"
+          <NumberField value={account.smtpPort || null} onChange={(port) => set({ smtpPort: port ?? 0 })} emptyValue={null} max={65535}
             placeholderTextColor={colors.textMuted} style={styles.input} accessibilityLabel="SMTP port" testID="mail-smtp-port" />
         </View>
       </View>

@@ -6,6 +6,7 @@ import type { ThemeColors, ThemeShadows } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import type { RoundtableFormat } from './formats';
+import type { Role } from './types';
 import type { AnswerLength } from './types';
 import { ANSWER_LABELS } from './engine';
 import { RESEARCH_TOGGLE_HINT } from './research';
@@ -22,6 +23,8 @@ const LENGTH_HINT: Record<AnswerLength, string> = {
 
 export const RoundtableOptions: React.FC<{
   format: RoundtableFormat;
+  /** Who is at the table, when the person arranged it. */
+  roles?: Role[];
   answerLength: AnswerLength;
   onAnswerLength: (value: AnswerLength) => void;
   roleThinking: RoundtableThinkingMap;
@@ -29,10 +32,10 @@ export const RoundtableOptions: React.FC<{
   research: boolean;
   onResearch: (value: boolean) => void;
   disabled?: boolean;
-}> = ({ format, answerLength, onAnswerLength, roleThinking, onRoleThinking, research, onResearch, disabled = false }) => {
+}> = ({ format, roles: seated, answerLength, onAnswerLength, roleThinking, onRoleThinking, research, onResearch, disabled = false }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const roles = format.roles('').filter((role) => !role.human);
+  const roles = (seated ?? format.roles('')).filter((role) => !role.human);
   return (
     <View testID="roundtable-options">
       <Text style={styles.label}>ANSWER LENGTH</Text>

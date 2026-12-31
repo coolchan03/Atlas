@@ -28,23 +28,17 @@ const storedTeam = (): Team => useTeamStore.getState().teams[0];
 
 beforeEach(() => useTeamStore.setState({ teams: [makeTeam()], runs: {} }));
 
-it('switches an existing team to parallel, sets the worker limit and reviewer, and switches back', () => {
+it('switches a team to splitting the work, picks the reviewer, and switches back', () => {
   const screen = render(<TeamDetailScreen />);
   // Unset mode behaves as review mode.
   expect(screen.getByTestId('team-mode-review').props.accessibilityState).toEqual({ selected: true });
-  expect(screen.queryByTestId('team-max-parallel')).toBeNull();
+  expect(screen.queryByTestId('team-max-parallel-value')).toBeNull();
 
   fireEvent.press(screen.getByTestId('team-mode-parallel'));
   expect(storedTeam().mode).toBe('parallel');
-  expect(screen.getByTestId('team-parallel-help')).toBeTruthy();
-  expect(screen.getByTestId('team-parallel-help')).toHaveTextContent(/separate subtasks at the same time/);
-
-  const workers = screen.getByTestId('team-max-parallel');
-  expect(workers.props.value).toBe('3');
-  fireEvent.changeText(workers, '9');
-  expect(storedTeam().maxParallel).toBe(6);
-  fireEvent.changeText(screen.getByTestId('team-max-parallel'), '2');
-  expect(storedTeam().maxParallel).toBe(2);
+  // One local model can only work one member at a time, so no "at the same time" number is offered.
+  expect(screen.getByTestId('team-parallel-help')).toHaveTextContent(/one after another/);
+  expect(screen.queryByTestId('team-max-parallel-value')).toBeNull();
 
   // Before a choice, the last member is the reviewer.
   fireEvent.press(screen.getByTestId('member-role-toggle-m1'));
@@ -58,7 +52,7 @@ it('switches an existing team to parallel, sets the worker limit and reviewer, a
 
   fireEvent.press(screen.getByTestId('team-mode-review'));
   expect(storedTeam().mode).toBe('review');
-  expect(screen.queryByTestId('team-max-parallel')).toBeNull();
+  expect(screen.queryByTestId('team-max-parallel-value')).toBeNull();
   expect(screen.getByTestId('team-mode-review').props.accessibilityState).toEqual({ selected: true });
 });
 

@@ -1,4 +1,4 @@
-import { NativeModules, Platform } from 'react-native';
+import { AppState, NativeModules, Platform } from 'react-native';
 import logger from '../utils/logger';
 
 /**
@@ -31,18 +31,33 @@ async function syncNativeState(): Promise<void> {
   const screen = screenReasons.size > 0;
   const label = labelFor();
   const device = NativeModules?.AtlasDevice;
+  // The screen flag and the notice are separate: a phone that refuses the notice (no notification permission, a background
+  // start) must still keep its screen on.
+  if (screen !== nativeScreen) {
+    try { await device?.setKeepScreenOn?.(screen); nativeScreen = screen; } catch (error) {
+      logger.warn('[RuntimePower] Keeping the screen on failed:', error);
+    }
+  }
   try {
     if (work && (!nativeWork || label !== nativeLabel)) await device?.setAiWorkActive?.(true, label);
-    if (screen !== nativeScreen) await device?.setKeepScreenOn?.(screen);
     if (!work && nativeWork) await device?.setAiWorkActive?.(false, null);
-    nativeWork = work; nativeScreen = screen; nativeLabel = work ? label : null;
+    nativeWork = work; nativeLabel = work ? label : null;
   } catch (error) {
     logger.warn('[RuntimePower] Native AI work state update failed:', error);
   }
 }
 
 function scheduleNativeSync(): void {
+  watchForReturn();
   syncChain = syncChain.then(syncNativeState, syncNativeState);
+}
+
+// Coming back to the app: the phone or browser may have dropped the screen hold while it was away.
+let watching = false;
+function watchForReturn(): void {
+  if (watching) return;
+  watching = true;
+  AppState?.addEventListener?.('change', (next) => { if (next === 'active' && screenReasons.size) refreshPower(); });
 }
 
 /** Puts the phone's state back now, even if nothing changed (Android can drop the flag when the screen is recreated). */

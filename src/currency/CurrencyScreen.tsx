@@ -14,6 +14,7 @@ import { ageInDays, rateBetween, showMoney } from './convert';
 import { updateRates } from './service';
 import { useCurrency } from './store';
 import { CopyButton } from '../components/CopyButton';
+import { NumberField } from '../components/NumberField';
 
 const OPTIONS: SelectOption[] = CURRENCIES.map((c) => ({ id: c.code, label: `${c.code}  ${c.name}` }));
 const STALE_DAYS = 7;
@@ -71,7 +72,7 @@ export const CurrencyScreen: React.FC = () => {
         <Button title={busy ? 'Updating…' : 'Update the rates'} variant="outline" onPress={() => { void refresh(); }} disabled={busy} testID="currency-update" />
         {!!error && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="currency-error">{error}</Text>}
         <Text style={{ color: colors.text, ...TYPOGRAPHY.body }}>Your own rate for {from} to {to}</Text>
-        <TextInput value={typedRate ? String(typedRate) : ''} onChangeText={(v) => setOwn(pair, readNumber(v))} keyboardType="decimal-pad" testID="currency-own"
+        <NumberField key={pair} value={typedRate || null} onChange={(rate_) => setOwn(pair, rate_)} emptyValue={null} decimals testID="currency-own"
           placeholder={`How many ${to} one ${from} buys (optional)`} placeholderTextColor={colors.textMuted}
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
         <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>A rate you type is used instead of the fetched one. The rates are a guide: a bank or exchange office sets its own.</Text>

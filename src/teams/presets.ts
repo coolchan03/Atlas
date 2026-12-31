@@ -33,8 +33,8 @@ export const TEAM_PRESETS: TeamPreset[] = [
   BUSINESS_PRESET,
   {
     id: 'parallel-workstreams',
-    name: 'Parallel workstreams',
-    description: 'Three workers do separate subtasks at the same time. A reviewer resolves conflicting files and checks the merged result.',
+    name: 'Split the work',
+    description: 'Three workers each do a separate part. A reviewer puts the parts together and checks the result.',
     mode: 'parallel',
     members: [
       { name: 'Writer', agentId: 'writer', teamRole: 'worker', rolePrompt: 'Draft your part of the task in plain language. Say what you produced and which files you changed.', tools: [...TEAM_TOOLKIT], scope: { network: true } },

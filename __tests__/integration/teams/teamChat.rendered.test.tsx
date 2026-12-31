@@ -22,12 +22,18 @@ it('opens a team chat in a project and files the team answer there', async () =>
   const opened = openTeamChat(teamId, 'p1');
   const team = useTeamStore.getState().teams.find((t: any) => t.id === teamId);
   h.boundary.llama!.scriptCompletion({ text: 'Start with one monthly package.' });
+  // The screen is held on for the whole run, not only while a member is writing.
+  const { screenAwakeReasons } = require('../../../src/atlasTools/runtimePower');
+  let heldDuringRun: string[] = [];
+  useTeamStore.subscribe((s: any) => { if (s.runs[teamId]?.running) heldDuringRun = screenAwakeReasons(); });
   const view = render(React.createElement(TeamChatScreen, { conversationId: opened.id, team }));
 
   fireEvent.changeText(view.getByTestId('team-chat-input'), 'Should we offer monthly packages?');
   await act(async () => { fireEvent.press(view.getByTestId('team-chat-send')); });
   await waitFor(() => expect(view.queryByTestId('team-chat-working')).toBeNull(), { timeout: 30000 });
 
+  expect(heldDuringRun).toContain(`team:${teamId}`);
+  expect(screenAwakeReasons()).not.toContain(`team:${teamId}`);
   expect(view.getByText('Should we offer monthly packages?')).toBeTruthy();
   expect(view.queryByTestId('team-chat-error')).toBeNull();
   expect(view.getAllByText(/Start with one monthly package\./).length).toBeGreaterThan(0);

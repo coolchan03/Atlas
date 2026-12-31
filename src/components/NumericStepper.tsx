@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { NumberField } from './NumberField';
 
 interface NumericStepperProps {
   value: number;
@@ -13,6 +14,10 @@ interface NumericStepperProps {
   onChange: (value: number) => void;
   formatValue?: (value: number) => string;
   testID?: string;
+  /** The number can also be typed: tapping it replaces it. */
+  editable?: boolean;
+  /** What the number is, for screen readers. */
+  label?: string;
 }
 
 export const NumericStepper: React.FC<NumericStepperProps> = ({
@@ -24,6 +29,8 @@ export const NumericStepper: React.FC<NumericStepperProps> = ({
   onChange,
   formatValue,
   testID,
+  editable,
+  label,
 }) => {
   const { colors } = useTheme();
 
@@ -55,9 +62,15 @@ export const NumericStepper: React.FC<NumericStepperProps> = ({
         <Icon name="minus" size={14} color={canDecrement ? colors.text : colors.textMuted} />
       </TouchableOpacity>
 
-      <Text testID={testID ? `${testID}-value` : undefined} style={[styles.value, { color: colors.primary, borderColor: colors.border, backgroundColor: colors.surfaceLight }]}>
-        {display}
-      </Text>
+      {editable ? (
+        <NumberField testID={testID ? `${testID}-value` : undefined} accessibilityLabel={label} value={value} min={min} max={max} decimals={decimals > 0} replaceOnFocus
+          onChange={(next) => { if (next !== null) onChange(next); }} placeholderTextColor={colors.textMuted}
+          style={[styles.value, { color: colors.primary, borderColor: colors.border, backgroundColor: colors.surfaceLight }]} />
+      ) : (
+        <Text testID={testID ? `${testID}-value` : undefined} style={[styles.value, { color: colors.primary, borderColor: colors.border, backgroundColor: colors.surfaceLight }]}>
+          {display}
+        </Text>
+      )}
 
       <TouchableOpacity accessibilityLabel="Increase"
         testID={testID ? `${testID}-increment` : undefined}

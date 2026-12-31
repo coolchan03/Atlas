@@ -1,4 +1,5 @@
 import { allowToolsForChat } from '../services/tools/toolApprovals';
+import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { AVAILABLE_TOOLS } from '../services/tools/registry';
 import { currentModelWorld, modelTargetKey, targetsCanRunTogether, type ModelWorld } from '../agents/agentModel';
 import { exportArtifactsWithHandles } from './artifactFiles';
@@ -295,6 +296,9 @@ export async function runTeamInProject(teamId: string, task: string, options: Ru
     useTeamStore.getState().recordRun(partialRecord(setup, snapshot, marks));
     void updateFlowJob(jobId, ledgerPatch(snapshot)).then((saved) => reportTeamLedgerFailure(saved, (message) => { ledgerFailure = message; }));
   });
+  // Several members in a row with tool calls between them: the phone must not sleep in the gaps.
+  const awake = `team:${teamId}`;
+  holdScreenAwake(awake);
   try {
     journal.setPhase('thinking', { round: 0 });
     const documents = await projectDocumentNames(team.projectId);
@@ -347,6 +351,7 @@ export async function runTeamInProject(teamId: string, task: string, options: Ru
   } catch (error) {
     return await markTeamFailed(jobId, error);
   } finally {
+    releaseScreenAwake(awake);
     if (activeRuns.get(teamId) === token) activeRuns.delete(teamId);
   }
 }

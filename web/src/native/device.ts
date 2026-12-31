@@ -15,10 +15,11 @@ let screenLock: any = null;
 let aiLock: any = null;
 async function lock(kind: 'screen', want: boolean, held: any): Promise<any> {
   try {
-    if (want && !held && nav.wakeLock) return await nav.wakeLock.request(kind);
+    // A browser lets go of the lock by itself when the tab is hidden; a released one is asked for again.
+    if (want && (!held || held.released) && nav.wakeLock) return await nav.wakeLock.request(kind);
     if (!want && held) await held.release();
   } catch { /* not allowed in a background tab */ }
-  return want ? held : null;
+  return want && !held?.released ? held : null;
 }
 let torchStream: MediaStream | null = null;
 async function setTorch(on: boolean) {
@@ -94,7 +95,11 @@ async function downloadText(name: string, text: string, mime: string) {
 
 registerNativeModule('AtlasDevice', {
   addListener() {}, removeListeners() {},
-  async setKeepScreenOn(on: boolean) { screenLock = await lock('screen', on, screenLock); return true; },
+  async setKeepScreenOn(on: boolean) {
+    host()?.powerSaveBlocker?.(on); // the Windows app: the browser lock alone does not stop the PC's display sleeping
+    screenLock = await lock('screen', on, screenLock);
+    return true;
+  },
   async setAiWorkActive(on: boolean) { setBusy('ai', on); aiLock = await lock('screen', on, aiLock); return true; },
   async setTorch(on: boolean) { return setTorch(on); },
   async magneticDeclination() { return 0; },

@@ -195,6 +195,12 @@ function FindingsAndTranscript({ run, styles }: { run: TeamRunRecord; styles: Pa
   );
 }
 
+/** What to tell the person when the team is too small to run, or null when it can. */
+function missingMembers(team: Team): string | null {
+  if (team.mode === 'parallel') return team.members.length < 2 ? 'Add at least two members above before running the team.' : null;
+  return team.members.length ? null : 'Add a member above before running the team.';
+}
+
 /** Run a team on a task. Shows the deliverable, budget, checkpoints, open findings and transcript. */
 export const TeamRunPanel: React.FC<{ team: Team; initialTask?: string }> = ({ team, initialTask }) => {
   const { colors } = useTheme();
@@ -204,7 +210,9 @@ export const TeamRunPanel: React.FC<{ team: Team; initialTask?: string }> = ({ t
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const activeNow = isTeamRunRunning(team.id);
+  const missing = missingMembers(team);
   const running = busy || (run?.running === true && activeNow);
+  const blocked = running || !task.trim() || !!missing;
   const interrupted = run?.running === true && !activeNow;
   const paused = run?.paused === true || run?.phase === 'paused';
 
@@ -217,7 +225,7 @@ export const TeamRunPanel: React.FC<{ team: Team; initialTask?: string }> = ({ t
   };
   const start = async () => {
     const text = task.trim();
-    if (text && !running) await act(() => runTeamInProject(team.id, text));
+    if (text && !blocked) await act(() => runTeamInProject(team.id, text));
   };
   const resume = async () => { if (!running) await act(() => resumeTeamInProject(team.id)); };
   const retry = async () => { if (run && !running) await act(() => runTeamInProject(team.id, run.task)); };
@@ -226,8 +234,9 @@ export const TeamRunPanel: React.FC<{ team: Team; initialTask?: string }> = ({ t
     <View>
       <Text style={styles.section}>Run</Text>
       <TextInput testID="team-task" style={[styles.input, styles.multi]} multiline value={task} onChangeText={setTask} placeholder="What should the writer produce?" placeholderTextColor={colors.textMuted} accessibilityLabel="What should the team produce?" />
-      <TouchableOpacity testID="team-run" onPress={start} disabled={running || !task.trim()} style={[styles.runBtn, (running || !task.trim()) && styles.disabled]}
-        accessibilityRole="button" accessibilityLabel={running ? 'Team run in progress' : 'Run team'} accessibilityState={{ disabled: running || !task.trim(), busy: running }}>
+      {!!missing && <Text style={styles.meta} testID="team-needs-members">{missing}</Text>}
+      <TouchableOpacity testID="team-run" onPress={start} disabled={blocked} style={[styles.runBtn, blocked && styles.disabled]}
+        accessibilityRole="button" accessibilityLabel={running ? 'Team run in progress' : 'Run team'} accessibilityState={{ disabled: blocked, busy: running }}>
         {running ? <ActivityIndicator color={colors.primary} /> : <Text style={styles.runText}>Run team</Text>}
       </TouchableOpacity>
       {error && <ErrorState message={String(error)} />}

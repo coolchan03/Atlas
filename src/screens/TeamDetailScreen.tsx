@@ -13,6 +13,11 @@ import type { Team, TeamCheck, TeamMember } from '../teams/types';
 import { TeamRunPanel } from './TeamRunPanel';
 import { MissingItemScreen } from '../components/MissingItemScreen';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { NumericStepper } from '../components/NumericStepper';
+import { TeamMemberPicker } from './TeamMemberPicker';
+import { TeamRunningBar } from './TeamRunningBar';
+import { useAgentStore } from '../stores/agentStore';
+import { parallelLimitForTeam } from '../teams/runner';
 
 const splitList = (text: string): string[] => text.split(',').map((s) => s.trim()).filter(Boolean);
 
@@ -24,8 +29,6 @@ function reviewerMemberId(members: TeamMember[]): string | undefined {
   return members.length >= 2 ? members[members.length - 1].id : undefined;
 }
 
-/** Clamps the parallel worker count to 1..6. */
-const clampParallelWorkers = (value: number): number => Math.min(6, Math.max(1, value));
 /** Edit one team: its name, project, round limit, members, and checks. Changes save as you type. */
 export const TeamDetailScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -39,6 +42,8 @@ export const TeamDetailScreen: React.FC = () => {
   const deleteTeam = useTeamStore((s) => s.deleteTeam);
   const projects = useProjectStore((s) => s.projects);
   const [phrase, setPhrase] = useState('');
+  const agents = useAgentStore((s) => s.agents);
+  const run = useTeamStore((s) => s.runs[teamId]);
 
   if (!team) {
     return <MissingItemScreen title="Team" icon="users" heading="This team was deleted" body="Open Teams to pick another team or start one from a preset." />;
@@ -65,6 +70,19 @@ export const TeamDetailScreen: React.FC = () => {
     });
   };
 
+  const together = parallelLimitForTeam({ members: team.members, maxParallel: 6 }, agents) > 1;
+  const moveUp = (at: number) => {
+    const members = [...team.members];
+    [members[at - 1], members[at]] = [members[at], members[at - 1]];
+    update({ members });
+  };
+  const removeMember = (member: TeamMember) => {
+    Alert.alert(`Remove ${member.name}?`, 'Their instructions are removed from this team.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => update({ members: team.members.filter((x) => x.id !== member.id) }) },
+    ]);
+  };
+
   const addPhraseCheck = () => {
     const p = phrase.trim();
     if (!p) return;
@@ -87,21 +105,13 @@ export const TeamDetailScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']} testID="team-detail-screen">
       <ScreenHeader title={team.name || 'Team'} />
+      <TeamRunningBar team={team} run={run} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.label}>Name</Text>
         <TextInput accessibilityLabel="Team name" testID="team-name" style={styles.input} value={team.name} onChangeText={(name) => update({ name })} placeholderTextColor={colors.textMuted} />
 
-        <Text style={styles.label}>Round limit (1 to 10)</Text>
-        <TextInput accessibilityLabel="Round limit, 1 to 10"
-          testID="team-round-limit"
-          style={styles.input}
-          keyboardType="number-pad"
-          value={String(team.roundLimit)}
-          onChangeText={(t) => {
-            const n = parseInt(t, 10);
-            if (n >= 1) update({ roundLimit: Math.min(10, n) });
-          }}
-        />
+        <Text style={styles.label}>Rounds (1 to 10)</Text>
+        <NumericStepper editable label="Rounds, 1 to 10" testID="team-round-limit" value={team.roundLimit} min={1} max={10} step={1} onChange={(roundLimit) => update({ roundLimit })} />
 
         <Text style={styles.section}>How the team works</Text>
         <View style={styles.chips}>
@@ -112,7 +122,7 @@ export const TeamDetailScreen: React.FC = () => {
             onPress={() => update({ mode: 'review' })}
             style={[styles.chip, mode === 'review' && styles.chipOn]}
           >
-            <Text style={[styles.chipText, mode === 'review' && styles.chipTextOn]}>Review</Text>
+            <Text style={[styles.chipText, mode === 'review' && styles.chipTextOn]}>Take turns</Text>
           </TouchableOpacity>
           <TouchableOpacity
             testID="team-mode-parallel"
@@ -121,28 +131,25 @@ export const TeamDetailScreen: React.FC = () => {
             onPress={() => update({ mode: 'parallel' })}
             style={[styles.chip, mode === 'parallel' && styles.chipOn]}
           >
-            <Text style={[styles.chipText, mode === 'parallel' && styles.chipTextOn]}>Parallel</Text>
+            <Text style={[styles.chipText, mode === 'parallel' && styles.chipTextOn]}>Split the work</Text>
           </TouchableOpacity>
         </View>
         {mode === 'review' ? (
-          <Text style={styles.hint}>Review: the first member writes a draft. The others review it in turn until the open points close or the round limit is reached.</Text>
+          <Text style={styles.hint}>Take turns: the first member writes a draft. The others review it in turn until the open points close or the rounds run out.</Text>
         ) : (
           <View testID="team-parallel-help">
-            <Text style={styles.hint}>Parallel: members work on separate subtasks at the same time. One reviewer resolves conflicting files and checks the merged result. The last member reviews unless you mark a reviewer below.</Text>
+            <Text style={styles.hint}>{together
+              ? 'Split the work: members do separate parts, several at the same time on your servers, and one reviewer puts them together.'
+              : 'Split the work: each member does a separate part, one after another on this model, and one reviewer puts them together.'}</Text>
             {team.members.length < 2 && (
-              <Text testID="team-parallel-warning" style={[styles.hint, { color: colors.warning }]}>Parallel mode needs at least two members. Add another member before you run this team.</Text>
+              <Text testID="team-parallel-warning" style={[styles.hint, { color: colors.warning }]}>This needs at least two members. Add another member before you run the team.</Text>
             )}
-            <Text style={styles.label}>Most members working at the same time (1 to 6)</Text>
-            <TextInput accessibilityLabel="Members working at the same time, 1 to 6"
-              testID="team-max-parallel"
-              style={styles.input}
-              keyboardType="number-pad"
-              value={String(team.maxParallel ?? 3)}
-              onChangeText={(t) => {
-                const n = parseInt(t, 10);
-                if (n >= 1) update({ maxParallel: clampParallelWorkers(n) });
-              }}
-            />
+            {together && (
+              <>
+                <Text style={styles.label}>Most members working at the same time (1 to 6)</Text>
+                <NumericStepper editable label="Members working at the same time, 1 to 6" testID="team-max-parallel" value={team.maxParallel ?? 3} min={1} max={6} step={1} onChange={(maxParallel) => update({ maxParallel })} />
+              </>
+            )}
           </View>
         )}
 
@@ -195,9 +202,22 @@ export const TeamDetailScreen: React.FC = () => {
               onChangeText={(rolePrompt) => updateMember(m.id, { rolePrompt })}
             />
             <Text style={styles.meta}>Tools: {m.tools.length ? m.tools.join(', ') : 'none'}</Text>
+            <View style={styles.row}>
+              {i > 0 && (
+                <TouchableOpacity testID={`member-up-${m.id}`} onPress={() => moveUp(i)} accessibilityRole="button" accessibilityLabel={`Move ${m.name} earlier`} style={styles.actionBtn}>
+                  <Icon name="arrow-up" size={16} color={colors.primary} />
+                  <Text style={styles.actionText}>Earlier</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity testID={`member-remove-${m.id}`} onPress={() => removeMember(m)} accessibilityRole="button" accessibilityLabel={`Remove ${m.name}`} style={styles.actionBtn}>
+                <Icon name="user-minus" size={16} color={colors.error} />
+                <Text style={[styles.actionText, { color: colors.error }]}>Remove</Text>
+              </TouchableOpacity>
+            </View>
           </View>
           );
         })}
+        <TeamMemberPicker members={team.members} onAdd={(member) => update({ members: [...team.members, member] })} />
 
         <Text style={styles.section}>Checks</Text>
         <Text style={styles.hint}>Checks run before any reviewer. Lists are comma separated.</Text>
