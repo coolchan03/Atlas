@@ -17,6 +17,8 @@ import { pickTextFiles, type PickedText } from '../documents/pickTextFile';
 import { materialBlock } from '../roundtable/materials';
 import { SendOnButton } from '../share/SendOnButton';
 import type { Team } from '../teams/types';
+import { useKeptText } from '../drafts/keptText';
+import { CopyButton } from '../components/CopyButton';
 
 /** A chat with a team. Each message goes to every member; what they say and make is kept in this chat. */
 export const TeamChatScreen: React.FC<{ conversationId: string; team: Team; starter?: string }> = ({ conversationId, team, starter }) => {
@@ -26,7 +28,7 @@ export const TeamChatScreen: React.FC<{ conversationId: string; team: Team; star
   const messages = useChatStore((s) => s.conversations.find((c) => c.id === conversationId)?.messages);
   const projectId = useChatStore((s) => s.conversations.find((c) => c.id === conversationId)?.projectId);
   const run = useTeamStore((s) => s.runs[team.id]);
-  const [text, setText] = useState(starter ?? '');
+  const [text, setText] = useKeptText(`team-chat-${conversationId}`, starter);
   const [files, setFiles] = useState<PickedText[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -76,7 +78,7 @@ export const TeamChatScreen: React.FC<{ conversationId: string; team: Team; star
           </TouchableOpacity>
           {shown.map((m) => (
             <View key={m.id} style={m.role === 'user' ? styles.mine : styles.theirs}>
-              {m.role === 'user' ? <Text style={styles.body} selectable>{m.content}</Text> : <><MarkdownText>{m.content}</MarkdownText><SendOnButton text={m.content} testID={`send-on-${m.id}`} /></>}
+              {m.role === 'user' ? <Text style={styles.body} selectable>{m.content}</Text> : <><MarkdownText>{m.content}</MarkdownText><View style={styles.row}><CopyButton text={m.content} testID={`copy-${m.id}`} /><SendOnButton text={m.content} testID={`send-on-${m.id}`} /></View></>}
             </View>
           ))}
           {busy && (

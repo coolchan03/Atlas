@@ -28,7 +28,7 @@ export const RESTORABLE_STORE_KEYS = new Set([
   'atlas-vacation',
   // Practice questions and review dates (textbook question banks), exam prep, study plan, About me, Home widgets, call choices.
   'atlas-exercises', 'atlas-cpa-prep', 'atlas-study-plan', 'atlas-about-me', 'atlas-custom-home-shortcuts-v1', 'atlas-call-prefs',
-  'atlas-pressure-log', 'atlas-journal', 'atlas-journal-import', 'atlas-therapy-memory', 'atlas-trips', 'atlas-capsules', 'atlas-trails', 'atlas-memory-choice-v1', 'atlas-ask-later', 'atlas-roundtable',
+  'atlas-pressure-log', 'atlas-journal', 'atlas-journal-import', 'atlas-therapy-memory', 'atlas-trips', 'atlas-capsules', 'atlas-trails', 'atlas-memory-choice-v1', 'atlas-ask-later', 'atlas-roundtable', 'atlas-kept-text',
   // Which documents are the official standard, what each is for (teach or reference) and what the first pages of each showed (tax kind and year): the documents come back in an encrypted backup, so these must too.
   'atlas-official-docs', 'atlas-saved-prompts', 'atlas-knowledge-review-policy',
   // Tools the person hid from the Tools library and Home favorites: a simple list of tool ids, so they stay hidden after a restore.

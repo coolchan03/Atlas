@@ -51,6 +51,8 @@ import { RequiredPointsEditor } from './RequiredPointsEditor';
 import { requiredPointStatus, type RequiredPoint } from './requiredPoints';
 import { NumericStepper } from '../components/NumericStepper';
 import { RunningBar } from '../components/RunningBar';
+import { RecentChips } from '../components/RecentChips';
+import { useKept, useKeptText } from '../drafts/keptText';
 import { useLiveProgress } from '../services/progress/liveProgress';
 import { SeatPicker } from './SeatPicker';
 import type { Role } from './types';
@@ -67,7 +69,7 @@ const SetupView: React.FC<{
   const { colors } = useTheme();
   const wide = useWideLayout(760);
   const [format, setFormat] = useState<RoundtableFormat>(formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]);
-  const [topic, setTopic] = useState(initialTopic??'');
+  const [topic, setTopic] = useKeptText('roundtable-topic', initialTopic);
   const [notes, setNotes] = useState(initialNotes ?? '');
   const [rounds, setRounds] = useState((formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]).defaultRounds);
   const [seated, setSeated] = useState<Role[]>(() => (formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]).roles(''));
@@ -87,12 +89,15 @@ const SetupView: React.FC<{
   const isRoast = format.id === 'resume-roast';
   const { intake, setIntake, resumeFiles, clearDraft } = useResumeRoastIntake(isRoast, initialRoastSeed);
   const atTable = format.seats ? seated : format.roles('');
+  /** The topic moves to "Used before" and the box is empty for the next one. */
+  const keepTopic = () => { useKept.getState().remember('roundtable', topic); useKept.getState().setDraft('roundtable-topic', ''); };
   const start = () => {
     if (!roundtableModelInfo()) {
       Alert.alert('No model', 'Download a local text model or choose a remote model before starting a roundtable.');
       return;
     }
     if (isRoast) {
+      keepTopic();
       startResumeRoast({
         format, topic, rounds: shown, notes, intake, resumeFiles, jobs,
         aboutText: [about.name, about.work, about.helpWith, about.interests, about.notes].filter((part) => part.trim()).join('\n'),
@@ -102,6 +107,7 @@ const SetupView: React.FC<{
     }
     if (!topic.trim()) { Alert.alert('Add a topic first', format.topicHint); return; }
     if (format.seats && atTable.length < 2) { Alert.alert('Seat one more', 'The chair needs at least one other person at the table.'); return; }
+    keepTopic();
     onStart(newSession(format, { topic, rounds: shown, notes, ...(format.seats ? { seated } : {}), pictures: canIllustrate && pictures, roleModels, answerLength, roleThinking, research, ...(isDebate && requiredPoints.length ? { requiredPoints } : {}) }));
   };
   return (
@@ -120,6 +126,7 @@ const SetupView: React.FC<{
       {!format.seats && <Text style={styles.hint}>Roles: {format.roles('').map((r) => r.name).join(', ')}.</Text>}
       <Text style={styles.label}>TOPIC</Text>
       <TextInput value={topic} onChangeText={setTopic} multiline placeholder={format.topicHint} placeholderTextColor={colors.textMuted} style={styles.input} testID="roundtable-topic" />
+      <RecentChips list="roundtable" onPick={setTopic} />
       <Text style={styles.label}>{format.id === 'game' ? 'TURNS YOU PLAY' : 'ROUNDS'}</Text>
       <View style={styles.stepper}>
         <NumericStepper editable testID="roundtable-rounds" label={format.id === 'game' ? 'Turns you play' : 'Rounds'} value={shown} min={1} max={format.maxRounds} step={1} onChange={setRounds} />

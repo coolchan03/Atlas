@@ -12,6 +12,7 @@ import { useChatStore } from '../stores/chatStore';
 import { PlanTextEditor } from './PlanTextEditor';
 import { startBookFromProject } from '../writing/projectActions';
 import { addItem, itemKey, limitText, moveItem, parseLimit, removeItem, replaceItem, type PlanItem } from './plan';
+import { useKeptText } from '../drafts/keptText';
 
 /** What the person has put in the plan, in the order it runs. Each item can be moved, limited, or given a start time. */
 export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; onChange: (items: PlanItem[]) => void; disabled: boolean }) {
@@ -23,18 +24,18 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
   const conversations = useChatStore((s) => s.conversations);
   const chats = conversations.filter((c) => !c.isPrivate && !c.isArchived).slice(0, 12);
   const [promptName, setPromptName] = useState('');
-  const [promptTask, setPromptTask] = useState('');
+  const [promptTask, setPromptTask] = useKeptText('overnight-task');
   const [chatId, setChatId] = useState('');
   const [chatInstruction, setChatInstruction] = useState('');
   const [socialName, setSocialName] = useState('');
-  const [socialBrief, setSocialBrief] = useState('');
+  const [socialBrief, setSocialBrief] = useKeptText('overnight-social');
   const [socialPlatforms, setSocialPlatforms] = useState('');
   const [socialWeeks, setSocialWeeks] = useState('4');
   const [socialProjectId, setSocialProjectId] = useState('');
   const [language, setLanguage] = useState('');
   const [appName, setAppName] = useState('');
-  const [appBrief, setAppBrief] = useState('');
-  const [codeTask, setCodeTask] = useState('');
+  const [appBrief, setAppBrief] = useKeptText('overnight-app');
+  const [codeTask, setCodeTask] = useKeptText('overnight-code');
   const [asText, setAsText] = useState(false);
   const [bookNote, setBookNote] = useState('');
   const [startingBook, setStartingBook] = useState(false);
