@@ -103,7 +103,7 @@ function LinesEditor({ lines, lineAccounts, byId, taxTables, disabled, currency,
       <Text style={{ color: colors.text }}>Line {i + 1}</Text>
       <Select label="Account" value={line.accountId} disabled={disabled || !currency} options={[{ id: '', label: 'Choose account' }, ...lineAccounts.map(a => ({ id: a.id, label: accountPath(a, byId) }))]} onChange={id => onUpdate(line.key, { accountId: id })} />
       <TextInput value={line.description} onChangeText={description => onUpdate(line.key, { description })} accessibilityLabel={`Line ${i + 1} description`} placeholder="Description" placeholderTextColor={colors.textMuted} maxLength={2048} editable={!disabled} style={style} />
-      <TextInput value={line.amount} onChangeText={amount => onUpdate(line.key, { amount })} accessibilityLabel={`Line ${i + 1} amount`} placeholder="Net amount, e.g. 100.00" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
+      <TextInput keyboardType="decimal-pad" value={line.amount} onChangeText={amount => onUpdate(line.key, { amount })} accessibilityLabel={`Line ${i + 1} amount`} placeholder="Net amount, e.g. 100.00" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
       <Select label="Tax table" value={line.taxTableId} disabled={disabled || !taxTables.length} options={[{ id: '', label: 'No tax' }, ...taxTables.map(t => ({ id: t.id, label: t.name }))]} onChange={id => onUpdate(line.key, { taxTableId: id })} />
     </View>)}
     <Button title="Add line" variant="outline" disabled={disabled || lines.length >= 100} onPress={onAdd} />
@@ -131,7 +131,7 @@ function PaymentSection({ side, book, controlId, currency, openRefs, bankAccount
     <Text style={{ color: colors.text }}>Record a payment</Text>
     <TextInput value={paymentRef} onChangeText={setPaymentRef} accessibilityLabel="Payment reference" placeholder="Payment reference" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
     <Select label="Received into" value={bankChoice} disabled={disabled || !bankAccounts.length} options={[{ id: '', label: 'Choose bank account' }, ...bankAccounts.map(a => ({ id: a.id, label: accountPath(a, byId) }))]} onChange={setBankChoice} />
-    {openRefs.map(r => <TextInput key={r} value={allocations[r] ?? ''} onChangeText={amount => setAllocations(old => ({ ...old, [r]: amount }))} accessibilityLabel={`Amount to apply to ${r}`} placeholder={`Apply to ${r}`} placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />)}
+    {openRefs.map(r => <TextInput keyboardType="decimal-pad" key={r} value={allocations[r] ?? ''} onChangeText={amount => setAllocations(old => ({ ...old, [r]: amount }))} accessibilityLabel={`Amount to apply to ${r}`} placeholder={`Apply to ${r}`} placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />)}
     <Button title="Queue reviewed payment" variant="outline" disabled={disabled || !paymentRef.trim() || !bankChoice || !Object.values(allocations).some(a => a.trim())} onPress={() => { queuePayment(); }} testID="business-queue-payment" />
   </>;
 }
