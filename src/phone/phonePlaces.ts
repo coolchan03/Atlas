@@ -31,6 +31,7 @@ export const PHONE_PLACES: PhonePlace[] = [
   { id: 'files-folders', screen: 'FilesFolders', icon: 'folder', title: 'Files & folders', description: 'Files helper and folder helper' },
   { id: 'learning-memory', screen: 'LearningMemory', icon: 'book-open', title: 'Learning & memory', description: 'AI learning history, Teach the AI and learned facts' },
   { id: 'connections', screen: 'ConnectionsAutomation', icon: 'plug', title: 'Connections & automation', description: 'MCP servers, APIs and hooks' },
+  { id: 'power-hub', screen: 'PowerHub', icon: 'cpu', title: 'Swarm & team hub', description: 'Swarm, plugins, channels, coding, artifacts, memory, spaces and trust' },
   { id: 'learn', screen: 'Learn', icon: 'book', title: 'Learn', description: 'Study planner, exam prep, tutor and travel languages' },
   { id: 'models', navId: 'models', tab: 'ModelsTab', icon: 'cpu', title: 'Models', description: 'Download and choose models' },
   { id: 'model-manager', screen: 'ModelHub', params: { tab: 'installed' }, icon: 'cpu', title: 'Installed models', description: 'Load, unload, test and change the tool budget in the Models hub' },

@@ -11,7 +11,7 @@ import { currentTarget, shownOnly, type BuildTarget } from '../platform/featureS
 import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
-type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'Telegram' | 'Channels' | 'PhoneDocuments' | 'WidgetStudio' | 'CodeWorkspace' | 'WorkCenter' | 'Hooks' | 'MemoryProvider' | 'BackupServers' | 'FolderHelper' | 'SandboxBackend' | 'SshHosts' | 'LocalApi' | 'LearningMemory' | 'KnowledgeLibrary' | 'FilesFolders' | 'DocumentsData' | 'ConnectionsAutomation' | 'Learn' | 'AndroidAgentMode' | 'SyncConflict' | 'UsageDetails' | 'VisualNovel' | 'HypothesisLab' | 'ModelCompare' | 'ExamMaterials' | 'MarketResearchStarter' | 'AnalysisTools';
+type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'Telegram' | 'Channels' | 'PhoneDocuments' | 'WidgetStudio' | 'CodeWorkspace' | 'WorkCenter' | 'Hooks' | 'MemoryProvider' | 'BackupServers' | 'FolderHelper' | 'SandboxBackend' | 'SshHosts' | 'LocalApi' | 'LearningMemory' | 'KnowledgeLibrary' | 'FilesFolders' | 'DocumentsData' | 'ConnectionsAutomation' | 'PowerHub' | 'Learn' | 'AndroidAgentMode' | 'SyncConflict' | 'UsageDetails' | 'VisualNovel' | 'HypothesisLab' | 'ModelCompare' | 'ExamMaterials' | 'MarketResearchStarter' | 'AnalysisTools';
 interface Destination { title: string; route: keyof RootStackParamList | RegisteredRoute; params?: object; icon: string; keywords: string }
 
 /** Screens and settings pages, with the words people use for them. */
@@ -40,6 +40,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Documents workspace', route: 'DocumentsWorkspace', icon: 'file-text', keywords: 'documents workspace editor previews forms slides csv pdf' },
   { title: 'Backup servers (full screen)', route: 'BackupServers', icon: 'server', keywords: 'backup servers remote failover sync storage' },
   { title: 'Connections & automation', route: 'ConnectionsAutomation', icon: 'plug', keywords: 'connections automation mcp servers apis hooks free key oauth local hub' },
+  { title: 'Swarm & team hub', route: 'PowerHub', icon: 'cpu', keywords: 'swarm subagents plugins marketplace integrations mcp a2a openapi webhooks channels connectors slack discord whatsapp signal teams email coding worktrees pull request ci security artifacts office pdf unicode memory shared spaces roles trust evidence performance' },
   { title: 'Learn', route: 'Learn', icon: 'book', keywords: 'learn hub study planner exam prep tutor practice languages travel phrases courses' },
   { title: 'Android agent mode', route: 'AndroidAgentMode', icon: 'smartphone', keywords: 'android agent mode background job progress checkpoint stop resume doze notification handoff' },
   { title: 'Show AI usage details', route: 'UsageDetails', icon: 'eye', keywords: 'usage details tokens speed tok/s reply time backend gpu npu probes context diagnostics performance show generation details' },

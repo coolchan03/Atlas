@@ -21,6 +21,8 @@ export type RootStackParamList = {
   FilesFolders: { tab?: string } | undefined;
   DocumentsData: { tab?: string } | undefined;
   ConnectionsAutomation: { tab?: string } | undefined;
+  /** Swarm, plugins, channels, coding parity, live artifacts, memory, shared spaces and trust in one hub. */
+  PowerHub: { tab?: string } | undefined;
   Learn: { tab?: string } | undefined;
   AndroidAgentMode: undefined;
   SyncConflict: undefined;

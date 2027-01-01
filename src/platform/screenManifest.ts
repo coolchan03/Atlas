@@ -30,7 +30,7 @@ export const CORE_SCREENS: readonly string[] = [
   'MarketResearchStarter', 'MemoryCenter', 'MemoryProvider', 'ModelCompare', 'ModelDownload', 'ModelHub', 'ModelManager', 'ModelSettings',
   'ModelTest', 'ModelsTab', 'MoreTab', 'MusicStudio', 'MyModels', 'MyPractice',
   'OfflineFeed', 'OfflineLibrary', 'Onboarding', 'Ontology', 'Outreach', 'People', 'PhotoEditor',
-  'PhoneDocuments', 'Phrases', 'PhrasesTab', 'Pins', 'Planner', 'Practice',
+  'PhoneDocuments', 'Phrases', 'PhrasesTab', 'Pins', 'Planner', 'PowerHub', 'Practice',
   'Presentations', 'ProjectChats', 'ProjectDetail', 'ProjectDocument', 'ProjectEdit', 'ProjectsTab',
   'QualityChecklist', 'QuickAnswer', 'Radio', 'RecorderTab', 'RecordingDetail', 'RemoteServers',
   'ResumeTools', 'Roundtable', 'Rubric', 'SandboxBackend', 'ScoreEditor', 'Search',

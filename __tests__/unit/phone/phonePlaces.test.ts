@@ -15,7 +15,7 @@ describe('phone More places', () => {
     const more = ids(offBar(PHONE_PLACES, barFor(false)));
     for (const gone of ['chats', 'projects', 'agents', 'tools']) expect(more).not.toContain(gone);
     expect(more).toEqual([
-      'home', 'artifacts', 'tasks', 'documents', 'files-folders', 'learning-memory', 'connections', 'learn',
+      'home', 'artifacts', 'tasks', 'documents', 'files-folders', 'learning-memory', 'connections', 'power-hub', 'learn',
       'models', 'model-manager', 'knowledge', 'sync-conflicts',
     ]);
     expect(ids(offBar(PHONE_SETTINGS, barFor(false)))).toEqual(['settings']);

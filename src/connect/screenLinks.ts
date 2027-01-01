@@ -41,7 +41,7 @@ export const AREAS: Array<[string[], Area]> = [
   area('Teams TeamDetail Roundtable ProjectDetail ProjectChats ProjectEdit AgentEdit Skills',
     ['Help me decide who should work on this and how', 'ask_specialist manage_document web_search'],
     'Teams:Teams, Roundtable:Round table, TaskCenter:Work in progress, Skills:Skills'),
-  area('AtlasHub ModelHub MyModels ModelTest ModelSettings RemoteServers DeviceInfo StorageSettings Appearance Backup AssistantAccess BackgroundSettings SelfCheck AgentActivity Tools ToolAudit DownloadManager AboutYou ModelCompare UsageDetails McpServers Hooks ConnectionsAutomation Channels Telegram LocalApi BackupServers SyncConflict AndroidAgentMode ToolsLibrary ModelManager',
+  area('AtlasHub ModelHub MyModels ModelTest ModelSettings RemoteServers DeviceInfo StorageSettings Appearance Backup AssistantAccess BackgroundSettings SelfCheck AgentActivity Tools ToolAudit DownloadManager AboutYou ModelCompare UsageDetails McpServers Hooks ConnectionsAutomation PowerHub Channels Telegram LocalApi BackupServers SyncConflict AndroidAgentMode ToolsLibrary ModelManager',
     ['Help me set this up and explain what it does', 'get_device_info get_current_datetime'],
     'Tools:Tools, ModelHub:Get models, DeviceInfo:What this device can run, SelfCheck:Check the app'),
 ];
