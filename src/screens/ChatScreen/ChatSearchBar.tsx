@@ -30,10 +30,12 @@ export const ChatSearchBar: React.FC<ChatSearchBarProps> = ({ query, onChangeQue
         placeholderTextColor={colors.textMuted}
         autoCorrect={false}
         autoFocus
+        returnKeyType="search"
+        onSubmitEditing={() => { if (hasMatches) onNext(); }}
         accessibilityLabel="Find in this chat"
         testID="chat-search-input"
       />
-      <Text style={[styles.status, { color: colors.textSecondary }]} testID="chat-search-status">{status}</Text>
+      <Text style={[styles.status, { color: colors.textSecondary }]} testID="chat-search-status" accessibilityLiveRegion="polite">{status}</Text>
       <TouchableOpacity onPress={onPrevious} disabled={!hasMatches} accessibilityRole="button" accessibilityLabel="Previous match" accessibilityState={{ disabled: !hasMatches }} testID="chat-search-previous" style={styles.button}>
         <Icon name="chevron-up" size={18} color={hasMatches ? colors.text : colors.textMuted} />
       </TouchableOpacity>

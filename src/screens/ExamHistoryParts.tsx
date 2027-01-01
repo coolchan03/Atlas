@@ -1,12 +1,23 @@
 /** After a mock exam: what was missed and why. Before the next: the scores so far. */
 import React, { useState } from 'react';
-import { Clipboard, Text, TouchableOpacity, View } from 'react-native';
+import { Clipboard, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Button } from '../components/Button';
 import { good, st, type Colors } from '../components/practiceStyles';
 import { answerText, type Exercise } from '../study/exercises';
 import { askAboutMiss, givenText, percentOf, questionText, resultText } from '../study/examHistory';
 import type { ExamRecord } from '../study/examRecords';
 import type { ExamResult } from '../study/exam';
+import { SIZES } from '../design/tokens';
+
+const styles = StyleSheet.create({
+  tap: { minHeight: SIZES.touchTarget, justifyContent: 'center' },
+});
+
+/** A stored result with a damaged or missing timestamp still lists safely, without inventing a day. */
+function examDate(at: number): string {
+  const date = new Date(at);
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : 'Unknown date';
+}
 
 export interface AfterExamProps {
   result: ExamResult; bank: Record<string, Exercise>; given: Record<string, unknown>; trend: string;
@@ -29,7 +40,8 @@ export const AfterExam: React.FC<AfterExamProps> = ({ result, bank, given, trend
           <Text style={[st.top6, { color: colors.error }]}>{`Your answer: ${givenText(ex, given[ex.id])}`}</Text>
           <Text style={[st.top4, { color: good }]}>{`Right answer: ${answerText(ex)}`}</Text>
           {ex.explain ? <Text style={[st.top4, { color: colors.textSecondary }]}>{ex.explain}</Text> : null}
-          <TouchableOpacity onPress={() => onAsk(askAboutMiss(ex, given[ex.id]))} accessibilityRole="button" testID={`exam-ask-${ex.id}`}>
+          <TouchableOpacity style={styles.tap} onPress={() => onAsk(askAboutMiss(ex, given[ex.id]))} accessibilityRole="button"
+            accessibilityLabel={`Ask about this missed question: ${questionText(ex).slice(0, 80)}`} testID={`exam-ask-${ex.id}`}>
             <Text style={[st.top6, { color: colors.primary }]}>Ask about this one</Text>
           </TouchableOpacity>
         </View>
@@ -47,14 +59,19 @@ export const ExamHistory: React.FC<{ history: ExamRecord[]; onRetake: (record: E
   if (!history.length) return null;
   return (
     <View style={st.top18} testID="exam-history">
-      <Text style={[st.semi, { color: colors.text }]}>Past mock exams</Text>
-      {history.slice(0, all ? history.length : 5).map((r) => (
-        <View key={r.id} style={[st.wrap, st.pad8]}>
-          <Text style={{ color: percentOf(r) >= 70 ? good : colors.text }} testID={`exam-past-${r.id}`}>{`${new Date(r.at).toISOString().slice(0, 10)}: ${r.correct} of ${r.total} (${percentOf(r)}%)`}</Text>
-          <TouchableOpacity onPress={() => onRetake(r)} accessibilityRole="button" testID={`exam-again-${r.id}`}><Text style={[st.gap, { color: colors.primary }]}>Sit again</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => onRemove(r.id)} accessibilityRole="button" accessibilityLabel="Remove this result" testID={`exam-remove-${r.id}`}><Text style={[st.gap, { color: colors.textMuted }]}>Remove</Text></TouchableOpacity>
-        </View>
-      ))}
+      <Text accessibilityRole="header" style={[st.semi, { color: colors.text }]}>Past mock exams</Text>
+      {history.slice(0, all ? history.length : 5).map((r) => {
+        const when = examDate(r.at);
+        return (
+          <View key={r.id} style={[st.wrap, st.pad8]}>
+            <Text style={{ color: percentOf(r) >= 70 ? good : colors.text }} testID={`exam-past-${r.id}`}>{`${when}: ${r.correct} of ${r.total} (${percentOf(r)}%)`}</Text>
+            <TouchableOpacity style={styles.tap} onPress={() => onRetake(r)} accessibilityRole="button"
+              accessibilityLabel={`Sit the exam from ${when} again`} testID={`exam-again-${r.id}`}><Text style={[st.gap, { color: colors.primary }]}>Sit again</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.tap} onPress={() => onRemove(r.id)} accessibilityRole="button"
+              accessibilityLabel={`Remove the result from ${when}`} testID={`exam-remove-${r.id}`}><Text style={[st.gap, { color: colors.textMuted }]}>Remove</Text></TouchableOpacity>
+          </View>
+        );
+      })}
       {history.length > 5 ? <Button title={all ? 'Show fewer' : `Show all ${history.length}`} variant="ghost" onPress={() => setAll((v) => !v)} testID="exam-history-all" /> : null}
     </View>
   );

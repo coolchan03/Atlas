@@ -3,7 +3,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 const appState = {
   setDeviceInfo: jest.fn(),
@@ -90,6 +90,11 @@ jest.mock('../src/navigation', () => {
   const ReactLocal = require('react');
   const { View } = require('react-native');
   return { AppNavigator: () => ReactLocal.createElement(View, { testID: 'app-navigator' }) };
+});
+
+jest.mock('../src/services/networkStatus', () => {
+  const actual = jest.requireActual('../src/services/networkStatus');
+  return { ...actual, startNetworkWatch: jest.fn(() => () => undefined) };
 });
 
 jest.mock('../src/screens/LockScreen', () => ({ LockScreen: () => null }));
@@ -219,6 +224,7 @@ describe('App', () => {
     authState.isEnabled = false;
     authState.isLocked = false;
     mockHardware.fail = null;
+    require('../src/services/networkStatus').useNetworkStatus.setState({ offline: false });
   });
 
   it('restores in-flight downloads at startup and watches each to completion', async () => {
@@ -259,6 +265,33 @@ describe('App', () => {
     expect(view.queryByTestId('app-boot-error')).toBeNull();
     expect(view.queryByTestId('app-loading')).toBeNull();
     expect(hardwareService.getDeviceInfo).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the global offline strip above navigation when the device is offline', async () => {
+    const { useNetworkStatus } = require('../src/services/networkStatus');
+    useNetworkStatus.setState({ offline: true });
+    const App = require('../App').default;
+    const view = render(<App />);
+
+    await waitFor(() => expect(view.getByTestId('app-navigator')).toBeTruthy());
+    expect(view.getByTestId('app-offline-status')).toBeTruthy();
+    expect(view.getByTestId('offline-banner')).toBeTruthy();
+    await act(async () => { useNetworkStatus.setState({ offline: false }); });
+    expect(view.queryByTestId('offline-banner')).toBeNull();
+  });
+
+  it('keeps the global offline strip off the lock screen', async () => {
+    const { useNetworkStatus } = require('../src/services/networkStatus');
+    authState.isEnabled = true;
+    authState.isLocked = true;
+    useNetworkStatus.setState({ offline: true });
+    const App = require('../App').default;
+    const view = render(<App />);
+
+    await waitFor(() => expect(view.getByTestId('app-locked')).toBeTruthy());
+    expect(view.queryByTestId('app-offline-status')).toBeNull();
+    expect(view.queryByTestId('offline-banner')).toBeNull();
+    await act(async () => { useNetworkStatus.setState({ offline: false }); });
   });
 
   it('runs startup once per launch when the app lock setting changes', async () => {

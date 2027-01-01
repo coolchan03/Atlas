@@ -50,7 +50,11 @@ test('shows a team run with verified evidence and the role run waiting for permi
   expect(screen.getByTestId('workbench-state-role-worker')).toHaveTextContent('Waiting for your permission');
   expect(screen.getByText(/Waiting for approval: manage_document/)).toBeTruthy();
   expect(screen.getByText(/Goal: Check the numbers/)).toBeTruthy();
-  expect(screen.getByTestId('workbench-pause-role-worker')).toBeTruthy();
+  const pause = screen.getByTestId('workbench-pause-role-worker');
+  expect(pause).toBeTruthy();
+  expect(pause.props.accessibilityRole).toBe('button');
+  expect(pause.props.accessibilityLabel).toMatch(/^Pause /);
+  expect(pause.props.accessibilityState).toMatchObject({ disabled: false, busy: false });
 
   expect(screen.getByTestId('workbench-state-team-team-1')).toHaveTextContent('Verified done');
   expect(screen.getByText(/Evidence: Deliverable verified, revision 1, verified by reviewer\./)).toBeTruthy();

@@ -17,4 +17,13 @@ describe('About you screen', () => {
     fireEvent.changeText(view.getByTestId('ai-custom'), 'Use metric units.');
     expect(resolveAgentPrompt(undefined, 'You are helpful.')).toMatch(/Use metric units\./);
   });
+
+  it('uses suitable keyboards for autofill fields and marks the section heading', () => {
+    const view = render(<AboutYouScreen />);
+    expect(view.getByText('Autofill for web forms').props.accessibilityRole).toBe('header');
+    expect(view.getByTestId('autofill-email').props.keyboardType).toBe('email-address');
+    expect(view.getByTestId('autofill-email').props.autoCapitalize).toBe('none');
+    expect(view.getByTestId('autofill-phone').props.keyboardType).toBe('phone-pad');
+    expect(view.getByTestId('autofill-name').props.maxLength).toBe(200);
+  });
 });

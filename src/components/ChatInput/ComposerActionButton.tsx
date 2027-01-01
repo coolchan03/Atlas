@@ -34,9 +34,10 @@ export const ComposerActionButton: React.FC<ComposerActionButtonProps> = (props)
   } = props;
   if (canSend) {
     return (
-      <TouchableOpacity accessibilityLabel="Send"
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Send"
         accessibilityHint="Long press to switch between queueing and interrupting a reply that is still being written"
         testID="send-button"
+        hitSlop={4}
         style={styles.circleButton}
         onPress={onSend}
         onLongPress={onLongPressSend}
@@ -47,8 +48,9 @@ export const ComposerActionButton: React.FC<ComposerActionButtonProps> = (props)
   }
   if (isGenerating && onStop) {
     return (
-      <TouchableOpacity accessibilityLabel="Stop"
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Stop"
         testID="stop-button"
+        hitSlop={4}
         style={[styles.circleButton, styles.circleButtonStop]}
         onPress={onStop}
       >

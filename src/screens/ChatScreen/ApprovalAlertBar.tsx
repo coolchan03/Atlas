@@ -29,7 +29,7 @@ export const ApprovalAlertBar: React.FC = () => {
         style={[styles.bar, { borderTopColor: colors.border, backgroundColor: colors.surface }]}
       >
         <Icon name="alert-circle" size={16} color={warning} />
-        <Text style={[styles.text, { color: colors.text }]} numberOfLines={1}>Approval needed · {count} waiting</Text>
+        <Text style={[styles.text, { color: colors.text }]} numberOfLines={1} accessibilityLiveRegion="polite">Approval needed · {count} waiting</Text>
         <Text style={[styles.link, { color: colors.primary }]}>Review</Text>
       </TouchableOpacity>
       <AppSheet visible={open} onClose={() => setOpen(false)} title="Approvals" enableDynamicSizing>

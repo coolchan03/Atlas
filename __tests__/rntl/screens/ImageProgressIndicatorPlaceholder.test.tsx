@@ -34,7 +34,27 @@ describe('ImageProgressIndicator placeholder glyph', () => {
 
   it('HIDES the placeholder glyph once the live preview is showing (Refining Image)', () => {
     // The real thumbnail is up — the placeholder would just overlap it.
-    const { queryByTestId } = renderIndicator('file:///tmp/preview.png');
+    const { queryByTestId, getByLabelText } = renderIndicator('file:///tmp/preview.png');
     expect(queryByTestId('image-progress-placeholder-icon')).toBeNull();
+    expect(getByLabelText('Generated image preview')).toBeTruthy();
+  });
+
+  it('exposes the image progress to screen readers and clamps unsafe values', () => {
+    const { getByLabelText } = renderIndicator(null);
+    const bar = getByLabelText('Image progress');
+    expect(bar.props.accessibilityRole).toBe('progressbar');
+    expect(bar.props.accessibilityValue).toEqual({ min: 0, max: 8, now: 7, text: '7 of 8 steps' });
+
+    const broken = render(
+      <ImageProgressIndicator
+        styles={styles}
+        colors={colors}
+        imagePreviewPath={null}
+        imageGenerationStatus="Working"
+        imageGenerationProgress={{ step: 3, totalSteps: 0 }}
+        onStop={() => {}}
+      />,
+    );
+    expect(broken.getByLabelText('Image progress').props.accessibilityValue).toMatchObject({ min: 0, max: 0, now: 0 });
   });
 });

@@ -73,13 +73,13 @@ const StatisticsSetup: React.FC<SetupProps> = (props) => {
   return (
     <>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text style={[styles.label, { color: colors.text }]}>TARGET (WHAT TO EXPLAIN)</Text>
+        <Text accessibilityRole="header" style={[styles.label, { color: colors.text }]}>TARGET (WHAT TO EXPLAIN)</Text>
         <View style={styles.chips} testID="stats-targets">
           {choices.map((name) => (
             <ChoiceChip key={name} label={name} selected={target === name} onPress={() => onTarget(name)} testID={`stats-target-${name}`} />
           ))}
         </View>
-        <Text style={[styles.label, { color: colors.text }]}>PREDICTORS</Text>
+        <Text accessibilityRole="header" style={[styles.label, { color: colors.text }]}>PREDICTORS</Text>
         <View style={styles.chips} testID="stats-predictors">
           {candidates.map((name) => (
             <ChoiceChip key={name} label={name} selected={predictors.includes(name)} onPress={() => onTogglePredictor(name)}
@@ -91,7 +91,7 @@ const StatisticsSetup: React.FC<SetupProps> = (props) => {
       </View>
 
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text style={[styles.label, { color: colors.text }]}>OPTIONS</Text>
+        <Text accessibilityRole="header" style={[styles.label, { color: colors.text }]}>OPTIONS</Text>
         <Text style={[styles.hint, { color: colors.textSecondary }]}>Confidence level</Text>
         <View style={styles.chips}>
           {CONFIDENCE_LEVELS.map((level) => (
@@ -133,7 +133,7 @@ const StatisticsSetup: React.FC<SetupProps> = (props) => {
 
       <Button title="Run regression" onPress={onRun} disabled={!target || !predictors.length}
         icon={<Icon name="play" size={16} color={colors.text} />} testID="stats-run" />
-      {!!error && <Text style={[styles.error, { color: colors.error }]} testID="stats-error">{error}</Text>}
+      {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.error, { color: colors.error }]} testID="stats-error">{error}</Text>}
     </>
   );
 };
@@ -238,7 +238,7 @@ export const StatisticsPanel: React.FC<{ labData: string; onUseInLab: (text: str
           Fit a regression or run group tests, paired tests, correlation and ANOVA on your own data. Calculations, charts and intervals run on this device. An AI may explain the result, but it cannot change or invent these numbers.
         </Text>
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.label, { color: colors.text }]}>DATA</Text>
+          <Text accessibilityRole="header" style={[styles.label, { color: colors.text }]}>DATA</Text>
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
             Paste CSV or tab-separated rows. The first row holds column names. Empty cells, NA and null are treated as missing.
           </Text>
@@ -250,10 +250,10 @@ export const StatisticsPanel: React.FC<{ labData: string; onUseInLab: (text: str
           <Button title="Open Formula helper with this table" variant="outline" size="small" onPress={() => navigation.navigate('Formula', { sample: dataText })} disabled={!dataText.trim()} testID="stats-open-formula-button" />
           <Button title="Use this table in the lab" variant="outline" size="small" onPress={() => onUseInLab(dataText)} disabled={!dataText.trim()} testID="stats-open-hypothesis-button" />
           {!table && !!dataText.trim() && !!parsed.error && (
-            <Text style={[styles.error, { color: colors.error }]} testID="stats-parse-error">{parsed.error}</Text>
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.error, { color: colors.error }]} testID="stats-parse-error">{parsed.error}</Text>
           )}
           {table && (
-            <Text style={[styles.hint, { color: colors.textSecondary }]} testID="stats-table-summary">
+            <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: colors.textSecondary }]} testID="stats-table-summary">
               {`${table.rows.length} data row${table.rows.length === 1 ? '' : 's'}, ${table.columns.length} column${table.columns.length === 1 ? '' : 's'}. Numeric columns: ${numeric.length ? numeric.join(', ') : 'none'}.`}
             </Text>
           )}
@@ -261,7 +261,7 @@ export const StatisticsPanel: React.FC<{ labData: string; onUseInLab: (text: str
 
         {table && (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="stats-mode-card">
-            <Text style={[styles.label, { color: colors.text }]}>WHAT TO DO</Text>
+            <Text accessibilityRole="header" style={[styles.label, { color: colors.text }]}>WHAT TO DO</Text>
             <View style={styles.chips}>
               <ChoiceChip label="Regression" selected={mode === 'regression'} onPress={() => setMode('regression')} testID="stats-mode-regression" />
               <ChoiceChip label="Group tests and charts" selected={mode === 'analysis'} onPress={() => setMode('analysis')} testID="stats-mode-analysis" />

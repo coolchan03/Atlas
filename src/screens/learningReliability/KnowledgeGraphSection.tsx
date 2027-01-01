@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SIZES } from '../../design/tokens';
 import { useTheme } from '../../theme';
 import { REVIEW_WINDOWS } from '../../learning/knowledgeFreshness';
 import { useKnowledgeReviewPrefs } from '../../learning/knowledgeReviewPrefs';
@@ -7,6 +8,10 @@ import { buildKnowledgeGraph } from '../../learning/knowledgeGraph';
 import type { KnowledgeCard } from '../../learning/knowledgeCards';
 import { sectionStyles as s } from './sectionStyles';
 import { FindingEvidencePanel } from './FindingEvidencePanel';
+
+const styles = StyleSheet.create({
+  tap: { minHeight: SIZES.touchTarget, justifyContent: 'center' },
+});
 
 export function KnowledgeGraphSection({ cards, onReview }: { cards: KnowledgeCard[]; onReview: (id: string) => void }) {
   const { colors } = useTheme();
@@ -30,7 +35,8 @@ export function KnowledgeGraphSection({ cards, onReview }: { cards: KnowledgeCar
       </TouchableOpacity>)}
     </View>
     <Text style={[s.note, { color: colors.textSecondary }]}>{due.length} loaded cards due for review</Text>
-    <TouchableOpacity onPress={() => setExpanded(v => !v)} accessibilityRole="button" accessibilityState={{ expanded }} testID="learning-graph-toggle">
+    <TouchableOpacity style={styles.tap} onPress={() => setExpanded(v => !v)} accessibilityRole="button"
+      accessibilityLabel={expanded ? 'Hide knowledge graph' : 'Show knowledge graph'} accessibilityState={{ expanded }} testID="learning-graph-toggle">
       <Text style={[s.title, { color: colors.primary }]}>Knowledge graph {expanded ? '-' : '+'}</Text>
     </TouchableOpacity>
     {expanded && <>
@@ -46,14 +52,14 @@ export function KnowledgeGraphSection({ cards, onReview }: { cards: KnowledgeCar
         <Text style={[s.title, { color: colors.text }]}>{node.title}</Text>
         <Text selectable style={[s.note, { color: colors.text }]}>{node.text}</Text>
         <Text style={[s.small, { color: colors.textSecondary }]}>{node.status}{node.source ? ` - ${node.source}` : ''}{node.reviewDue ? ` - ${node.reviewDue}` : ''}</Text>
-        {node.origin === 'claim' && <TouchableOpacity accessibilityRole="button" onPress={() => onReview(node.deep.id)} testID="learning-graph-review">
+        {node.origin === 'claim' && <TouchableOpacity style={styles.tap} accessibilityRole="button" onPress={() => onReview(node.deep.id)} testID="learning-graph-review">
           <Text style={{ color: colors.primary }}>Open evidence and review</Text>
         </TouchableOpacity>}
         {node.origin === 'finding' && <FindingEvidencePanel key={node.deep.id} id={node.deep.id} />}
         {connected.map(e => {
           const id = e.from === node.id ? e.to : e.from;
           const other = graph.nodes.find(c => c.id === id);
-          return <TouchableOpacity key={id} accessibilityRole="button" onPress={() => setSelected(id)}>
+          return <TouchableOpacity key={id} style={styles.tap} accessibilityRole="button" onPress={() => setSelected(id)}>
             <Text style={{ color: colors.primary }}>{other?.title ?? id}</Text>
             <Text style={[s.small, { color: colors.textMuted }]}>Shared: {e.terms.join(', ')}</Text>
           </TouchableOpacity>;

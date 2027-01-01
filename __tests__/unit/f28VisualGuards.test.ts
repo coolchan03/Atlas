@@ -50,7 +50,8 @@ describe('F28 visual guards', () => {
     }
     const chats = read('src/screens/ChatsListScreen.tsx');
     expect(chats).toContain('h4: { minWidth: 48, minHeight: 48');
-    expect(chats).toContain('h13: { minWidth: 64, minHeight: 48');
+    expect(chats).toContain('h14: { minWidth: 48, minHeight: 48');
+    expect(read('src/chats/ChatsVaultModal.tsx')).toContain('dialogButton: { minWidth: 64, minHeight: SIZES.touchTarget');
     expect(chats).toContain('fabAnchor: { position: \'absolute\' as const, right: 20, bottom: 20, width: 56, height: 56');
     expect(read('src/components/FloatingAddButton.tsx')).toContain('width: 56, height: 56, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget');
     expect(read('src/screens/ChatsListScreen.styles.ts')).toContain('minHeight: 48');

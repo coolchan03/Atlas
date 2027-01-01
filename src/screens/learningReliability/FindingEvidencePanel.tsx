@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SIZES } from '../../design/tokens';
 import { useTheme } from '../../theme';
 import type { Finding } from '../../knowledge/schema';
 import { sectionStyles as s } from './sectionStyles';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+
+const styles = StyleSheet.create({
+  tap: { minHeight: SIZES.touchTarget, justifyContent: 'center' },
+});
 
 /** Read the actual record and its citations only when requested; never fabricate an evidence passage. */
 export function FindingEvidencePanel({ id }: { id: string }) {
@@ -26,15 +31,16 @@ export function FindingEvidencePanel({ id }: { id: string }) {
     return () => { live = false; };
   }, [open,id,again]);
   return <View style={s.row}>
-    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(v => !v)} testID="finding-evidence-toggle">
+    <TouchableOpacity style={styles.tap} accessibilityRole="button" accessibilityLabel={open ? 'Hide source evidence' : 'Read source evidence'}
+      accessibilityState={{ expanded: open }} onPress={() => setOpen(v => !v)} testID="finding-evidence-toggle">
       <Text style={{ color: colors.primary }}>{open ? 'Hide source evidence' : 'Read source evidence'}</Text>
     </TouchableOpacity>
     {open && <View style={[s.card, { borderColor: colors.border }]}>
       {!!error && <ErrorState message={String(error)} retry={{ onPress: () => setAgain(n => n + 1) }} />}
-      {!error && !finding && <Text style={{ color: colors.textMuted }}>Reading evidence...</Text>}
+      {!error && !finding && <Text accessibilityLiveRegion="polite" style={{ color: colors.textMuted }}>Reading evidence...</Text>}
       {!!finding && <>
         <Text selectable style={[s.note, { color: colors.text }]}>{finding.finding}</Text>
-        <Text style={[s.small, { color: colors.textSecondary }]}>Stored status: {finding.status}. Updated: {finding.updatedAt.slice(0,10)}</Text>
+        <Text style={[s.small, { color: colors.textSecondary }]}>Stored status: {finding.status}. Updated: {finding.updatedAt ? finding.updatedAt.slice(0, 10) : 'unknown date'}</Text>
         {!finding.evidence.length && <EmptyState icon="file-text" title="No evidence attached" body="This finding has no source passage, so it cannot be marked verified." />}
         {finding.evidence.slice(0,20).map((e,i) => <View key={`${e.sourceHash}-${e.chunkId}-${i}`} style={[s.card,{borderColor:colors.border}]}>
           <Text style={[s.title,{color:colors.text}]}>{finding.documentTitle || e.sourceId}</Text>

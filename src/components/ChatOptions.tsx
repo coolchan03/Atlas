@@ -13,11 +13,13 @@ import { PrivacyLogSheet } from './PrivacyLogSheet';
 import { UsageSheet } from './UsageSheet';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from './CustomAlert';
 import { useTheme } from '../theme';
-import { useChatStore } from '../stores';
+import { useChatStore, useProjectStore } from '../stores';
 import { protectChat, permanentlyUnprotectChat } from '../stores/encryptedChatStorage';
+import { ChatMoveProjectModal } from '../chats/ChatMoveProjectModal';
+import type { MenuItem } from '../windowsHost/ContextMenu';
 import { deleteChatWithUndo } from '../chats/undoDelete';
 import { chatContextFor } from '../chats/chatContext';
-import type { Conversation } from '../types';
+import type { Conversation, Project } from '../types';
 import { conversationToPlainText, hasShareableTurns } from '../utils/chatExport';
 import { chatDocumentMarkdown, chooseAndWriteWordDocument } from '../services/chatDocument';
 import { safeFileName, saveMarkdown, saveText } from '../study/exportFiles';
@@ -31,14 +33,94 @@ import { SIZES } from '../design/tokens';
 /** `onDeleted` runs after a chat is deleted (an open chat uses it to leave the screen). */
 const PIN_INPUT_LABELS = { set: 'New chat PIN', remove: 'Current chat PIN' } as const;
 
-export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => void }): { open: (c: Conversation) => void; confirmDelete: (c: Conversation) => void; element: React.ReactElement } {
+interface ChatMenuActions {
+  rename: (c: Conversation) => void;
+  pin: (c: Conversation) => void;
+  exportMarkdown: (c: Conversation) => void;
+  move: (c: Conversation) => void;
+  remove: (c: Conversation) => void;
+}
+
+/** Right-click menu items for a chat row. Private chats cannot move; locked placeholders have no turns to export. */
+function buildChatMenuItems(c: Conversation, actions: ChatMenuActions): MenuItem[] {
+  const items: MenuItem[] = [
+    { label: 'Rename', onPress: () => actions.rename(c) },
+    { label: c.isPinned ? 'Unpin from top' : 'Pin to top', onPress: () => actions.pin(c) },
+  ];
+  if (hasShareableTurns(c)) items.push({ label: 'Export as Markdown', onPress: () => actions.exportMarkdown(c) });
+  if (!c.isPrivate) items.push({ label: 'Move to project', onPress: () => actions.move(c) });
+  items.push({ label: 'Delete', onPress: () => actions.remove(c), danger: true });
+  return items;
+}
+
+function projectList(projects: Project[] | undefined): Project[] {
+  return Array.isArray(projects) ? projects : [];
+}
+
+function saveChatMarkdown(conversation: Conversation): void {
+  saveMarkdown(safeFileName(conversation.title || 'Chat', 'md'), chatDocumentMarkdown(conversation))
+    .catch((e) => Alert.alert('Could not save', whatToTry(e)));
+}
+
+
+
+function deleteChatAlert(conversation: Conversation, onDeleted?: (id: string) => void) {
+  const name = conversation.pinVerifier ? 'Locked conversation' : conversation.title;
+  return showAlert(
+    'Delete Chat',
+    `Delete "${name}"? This will also delete all images generated in this chat.`,
+    [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => { deleteChatWithUndo(conversation.id); onDeleted?.(conversation.id); } },
+    ],
+  );
+}
+
+
+type OptionColors = ReturnType<typeof useTheme>['colors'];
+
+/** The Move to project row; hidden for private chats because they cannot belong to a project. */
+function MoveProjectAction({ conversation, colors, onPress }: { conversation: Conversation; colors: OptionColors; onPress: () => void }) {
+  if (conversation.isPrivate) return null;
+  return (
+    <TouchableOpacity accessibilityRole="button" testID="chat-option-move-to-project" onPress={onPress} style={staticStyles.h1}>
+      <Icon name="folder" size={20} color={colors.textSecondary} />
+      <Text style={[staticStyles.h2, { color: colors.text }]}>Move to project</Text>
+    </TouchableOpacity>
+  );
+}
+
+/** Tracks which chat is being moved and applies the project change with a plain error message. */
+function useChatMoveProject() {
+  const [moveTarget, setMoveTarget] = useState<Conversation | null>(null);
+  const start = (conversation: Conversation) => setMoveTarget(conversation);
+  const close = () => setMoveTarget(null);
+  const moveTo = (projectId: string | null) => {
+    if (!moveTarget) return;
+    try {
+      useChatStore.getState().setConversationProject(moveTarget.id, projectId);
+      setMoveTarget(null);
+    } catch (e) {
+      Alert.alert('Could not move chat', whatToTry(e));
+    }
+  };
+  return { moveTarget, start, close, moveTo };
+}
+
+export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => void }): {
+  open: (c: Conversation) => void;
+  confirmDelete: (c: Conversation) => void;
+  contextMenuItems: (c: Conversation) => MenuItem[];
+  element: React.ReactElement;
+} {
   const { colors } = useTheme();
+  const projects = projectList(useProjectStore((s) => s.projects));
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
   const [renameTarget, setRenameTarget] = useState<Conversation | null>(null);
   const [menuTarget, setMenuTarget] = useState<Conversation | null>(null);
-  const afterMenuClose = useRef<(() => void) | null>(null);
+  const afterMenuClose = useRef<(() => void) | undefined>(undefined);
   const finishMenu = (next?: () => void) => {
-    afterMenuClose.current = next ?? null;
+    afterMenuClose.current = next;
     setMenuTarget(null);
   };
   const [renameTitle, setRenameTitle] = useState('');
@@ -49,6 +131,8 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
   const [pinBusy, setPinBusy] = useState(false);
   const [privacyTarget, setPrivacyTarget] = useState<Conversation | null>(null);
   const [usageTarget, setUsageTarget] = useState<Conversation | null>(null);
+  const move = useChatMoveProject();
+  const { moveTarget } = move;
 
   const closePin = () => { setPinTarget(null); setNewPin(''); setNewPin2(''); };
   const savePin = async () => {
@@ -65,22 +149,22 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
     finally { setPinBusy(false); }
   };
 
-  const deleteAlert = (conversation: Conversation) => (showAlert(
-      'Delete Chat',
-      `Delete "${conversation.pinVerifier ? 'Locked conversation' : conversation.title}"? This will also delete all images generated in this chat.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => { deleteChatWithUndo(conversation.id); opts?.onDeleted?.(conversation.id); } },
-      ],
-    ));
   // An ordinary chat is deleted at once and can be undone for a few seconds; a locked or private chat asks first.
   const confirmDelete = (conversation: Conversation) => {
-    if (conversation.pinVerifier || conversation.isPrivate) { setAlertState(deleteAlert(conversation)); return; }
+    if (conversation.pinVerifier || conversation.isPrivate) { setAlertState(deleteChatAlert(conversation, opts?.onDeleted)); return; }
     deleteChatWithUndo(conversation.id);
     opts?.onDeleted?.(conversation.id);
   };
 
   const open = (conversation: Conversation) => setMenuTarget(conversation);
+  const startRename = (conversation: Conversation) => { setRenameTitle(conversation.title); setRenameTarget(conversation); };
+  const contextMenuItems = (conversation: Conversation): MenuItem[] => buildChatMenuItems(conversation, {
+    rename: startRename,
+    pin: (c) => useChatStore.getState().setConversationPinned(c.id, !c.isPinned),
+    exportMarkdown: saveChatMarkdown,
+    move: move.start,
+    remove: confirmDelete,
+  });
   const menuAction = (icon: string, label: string, action: () => void, destructive = false) => (
     <TouchableOpacity key={label} accessibilityRole="button" testID={`chat-option-${  label.toLowerCase().replace(/\s+/g, '-')}`}
       onPress={action} style={staticStyles.h1}>
@@ -99,7 +183,7 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
       <UsageSheet visible={!!usageTarget} conversationId={usageTarget?.id ?? ''} projectId={usageTarget?.projectId} onClose={() => setUsageTarget(null)} />
       <AppSheet visible={!!menuTarget} title="Chat options" enableDynamicSizing
         onClose={() => setMenuTarget(null)}
-        onClosed={() => { const action = afterMenuClose.current; afterMenuClose.current = null; action?.(); }}>
+        onClosed={() => { const action = afterMenuClose.current; afterMenuClose.current = undefined; action?.(); }}>
         {menuTarget && (
           <View style={staticStyles.h3}>
             <Text numberOfLines={1} style={[staticStyles.h4, { color: colors.textMuted }]}>
@@ -108,17 +192,13 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
             {menuAction('info', 'What this chat uses', () => finishMenu(() => Alert.alert('What this chat uses', chatContextFor(menuTarget).join('\n'))))}
             {menuAction('shield', 'Privacy log', () => finishMenu(() => setPrivacyTarget(menuTarget)))}
             {menuAction('bar-chart-2', 'Usage and cost', () => finishMenu(() => setUsageTarget(menuTarget)))}
-            {menuAction('edit-2', 'Rename', () => finishMenu(() => {
-              setRenameTitle(menuTarget.title); setRenameTarget(menuTarget);
-            }))}
+            {menuAction('edit-2', 'Rename', () => finishMenu(() => startRename(menuTarget)))}
             {menuAction('star', menuTarget.isPinned ? 'Unpin from top' : 'Pin to top', () => {
               useChatStore.getState().setConversationPinned(menuTarget.id, !menuTarget.isPinned);
               finishMenu();
             })}
-            {hasShareableTurns(menuTarget) && menuAction('download', 'Save as Markdown', () => finishMenu(() => {
-              saveMarkdown(safeFileName(menuTarget.title || 'Chat', 'md'), chatDocumentMarkdown(menuTarget))
-                .catch((e) => Alert.alert('Could not save', whatToTry(e)));
-            }))}
+            <MoveProjectAction conversation={menuTarget} colors={colors} onPress={() => finishMenu(() => move.start(menuTarget))} />
+            {hasShareableTurns(menuTarget) && menuAction('download', 'Save as Markdown', () => finishMenu(() => saveChatMarkdown(menuTarget)))}
             {hasShareableTurns(menuTarget) && menuAction('file-text', 'Save as text file', () => finishMenu(() => {
               saveText(safeFileName(menuTarget.title || 'Chat', 'txt'), conversationToPlainText(menuTarget))
                 .catch((e) => Alert.alert('Could not save', whatToTry(e)));
@@ -146,6 +226,12 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
           </View>
         )}
       </AppSheet>
+      <ChatMoveProjectModal
+        chat={moveTarget}
+        projects={projects}
+        onSelect={move.moveTo}
+        onClose={move.close}
+      />
       <Modal visible={!!pinTarget} transparent animationType="fade" onRequestClose={closePin}>
         <View style={backdrop}>
           <View style={box}>
@@ -183,7 +269,7 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
     </>
   );
 
-  return { open, confirmDelete, element };
+  return { open, confirmDelete, contextMenuItems, element };
 }
 
 const styles = StyleSheet.create({

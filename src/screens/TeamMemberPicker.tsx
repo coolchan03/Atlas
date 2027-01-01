@@ -22,8 +22,9 @@ export const TeamMemberPicker: React.FC<{ members: TeamMember[]; onAdd: (member:
   const names = members.map((m) => m.name);
   const add = (memberName: string, instructions: string) => onAdd({ ...teamMember(uniqueName(memberName, names), instructions), id: generateId() });
   const addOwn = () => {
-    if (!name.trim()) return;
-    add(name.trim(), does.trim() || `You are the ${name.trim()}. Do your part of the task from that point of view.`);
+    const ownName = name.trim();
+    if (!ownName) return;
+    add(ownName, does.trim() || `You are the ${ownName}. Do your part of the task from that point of view.`);
     setName(''); setDoes('');
   };
   return (

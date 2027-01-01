@@ -9,7 +9,8 @@ import type { RagDocument } from '../services/rag';
 import { ErrorState } from './ErrorState';
 import { useWorkspaceHostId, useWorkspacePane } from '../tablet/AdaptivePanes';
 import { closeBeside, useWorkspace } from '../tablet/workspaceStore';
-import { FONT_SIZE } from '../constants';
+import { FONT_SIZE, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 
 const PAGE = 6000;
 function Reader({ projectId }: { projectId: string }) {
@@ -35,18 +36,18 @@ function Reader({ projectId }: { projectId: string }) {
     return () => { active = false; };
   }, [projectId, id, again]);
   return <ScrollView style={styles.reader} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-    <Text style={[styles.heading, { color: colors.text }]}>Project documents</Text>
+    <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>Project documents</Text>
     <Text style={{ color: colors.textSecondary }}>Read indexed text while keeping the chat open.</Text>
-    {docs.map(d => <TouchableOpacity key={d.id} onPress={() => setId(d.id)} style={[styles.control, { borderColor: id === d.id ? colors.primary : colors.border }]} accessibilityRole="button">
+    {docs.map(d => <TouchableOpacity key={d.id} onPress={() => setId(d.id)} style={[styles.control, { borderColor: id === d.id ? colors.primary : colors.border }]} accessibilityRole="button" accessibilityLabel={`Read ${d.name}`} accessibilityState={{ selected: id === d.id }}>
       <Text style={{ color: colors.text }}>{d.name}</Text>
     </TouchableOpacity>)}
-    {loading && <Text style={{ color: colors.textMuted }}>Reading document...</Text>}
+    {loading && <Text accessibilityLiveRegion="polite" style={{ color: colors.textMuted }}>Reading document...</Text>}
     {!!error && <ErrorState message={String(error)} retry={{ onPress: () => setAgain(n => n + 1) }} />}
     {!!text && <>
       <View style={styles.controls}>
-        <TouchableOpacity disabled={page === 0} onPress={() => setPage(p => Math.max(0, p - 1))}><Text style={{ color: colors.primary }}>Previous</Text></TouchableOpacity>
+        <TouchableOpacity disabled={page === 0} onPress={() => setPage(p => Math.max(0, p - 1))} accessibilityRole="button" accessibilityLabel="Previous page" accessibilityState={{ disabled: page === 0 }} style={styles.pageButton}><Text style={{ color: colors.primary }}>Previous</Text></TouchableOpacity>
         <Text style={{ color: colors.textSecondary }}>{page + 1} / {Math.ceil(text.length / PAGE)}</Text>
-        <TouchableOpacity disabled={(page + 1) * PAGE >= text.length} onPress={() => setPage(p => p + 1)}><Text style={{ color: colors.primary }}>Next</Text></TouchableOpacity>
+        <TouchableOpacity disabled={(page + 1) * PAGE >= text.length} onPress={() => setPage(p => p + 1)} accessibilityRole="button" accessibilityLabel="Next page" accessibilityState={{ disabled: (page + 1) * PAGE >= text.length }} style={styles.pageButton}><Text style={{ color: colors.primary }}>Next</Text></TouchableOpacity>
       </View>
       <Text selectable style={{ color: colors.text }}>{text.slice(page * PAGE, (page + 1) * PAGE)}</Text>
     </>}
@@ -75,7 +76,7 @@ export function TabletDocumentPane({ projectId, children }: { projectId?: string
     const offer = !!projectId && !protectedProject && canBeside && !(inPanes.context.visible && !hasBeside);
     return <View style={styles.wrapper}>
       {offer && <View style={styles.controls}>
-        <TouchableOpacity style={[styles.control, { borderColor: colors.border }]} testID="tablet-document-toggle-panes" accessibilityRole="button"
+        <TouchableOpacity style={[styles.control, { borderColor: colors.border }]} testID="tablet-document-toggle-panes" accessibilityRole="button" accessibilityState={{ expanded: besideDocs }}
           onPress={() => (besideDocs ? closeBeside(host) : useWorkspace.getState().setBeside(host, { screen: 'ProjectDocuments', params: { projectId }, title: 'Project documents' }))}>
           <Text style={{ color: colors.primary }}>{besideDocs ? 'Hide document reader' : 'Show document reader'}</Text>
         </TouchableOpacity>
@@ -86,12 +87,12 @@ export function TabletDocumentPane({ projectId, children }: { projectId?: string
   const available = width >= TWO_PANE_MIN_WIDTH && !!projectId && !protectedProject;
   return <View style={styles.wrapper}>
     {available && <View style={styles.controls}>
-      <TouchableOpacity style={[styles.control, { borderColor: colors.border }]} onPress={() => setOpen(v => !v)} testID="tablet-document-toggle" accessibilityRole="button">
+      <TouchableOpacity style={[styles.control, { borderColor: colors.border }]} onPress={() => setOpen(v => !v)} testID="tablet-document-toggle" accessibilityRole="button" accessibilityState={{ expanded: open }}>
         <Text style={{ color: colors.primary }}>{open ? 'Hide document reader' : 'Show document reader'}</Text>
       </TouchableOpacity>
       {open && <>
-        <TouchableOpacity onPress={() => setRatio(r => Math.max(0.28, r - 0.06))} accessibilityLabel="Make document reader narrower"><Text style={{ color: colors.primary }}>Narrower</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => setRatio(r => Math.min(0.45, r + 0.06))} accessibilityLabel="Make document reader wider"><Text style={{ color: colors.primary }}>Wider</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setRatio(r => Math.max(0.28, r - 0.06))} accessibilityRole="button" accessibilityLabel="Make document reader narrower" accessibilityState={{ disabled: ratio <= 0.28 }} disabled={ratio <= 0.28} style={styles.pageButton}><Text style={{ color: colors.primary }}>Narrower</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setRatio(r => Math.min(0.45, r + 0.06))} accessibilityRole="button" accessibilityLabel="Make document reader wider" accessibilityState={{ disabled: ratio >= 0.45 }} disabled={ratio >= 0.45} style={styles.pageButton}><Text style={{ color: colors.primary }}>Wider</Text></TouchableOpacity>
       </>}
     </View>}
     <PaneLayout panes={available && open ? 2 : 1} trailingRatio={ratio}>
@@ -107,8 +108,9 @@ const styles = StyleSheet.create({
   chat: { flex: 1, minWidth: 0 },
   pane: { minHeight: 0 },
   reader: { flex: 1 },
-  content: { padding: 12, gap: 12 },
+  content: { padding: SPACING.md, gap: SPACING.md },
   heading: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
-  controls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, paddingHorizontal: 12 },
-  control: { borderWidth: 1, borderRadius: 8, padding: 8 },
+  controls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SPACING.md, paddingHorizontal: SPACING.md },
+  control: { borderWidth: 1, borderRadius: 8, padding: SPACING.sm, minHeight: SIZES.touchTarget, justifyContent: 'center' },
+  pageButton: { minHeight: SIZES.touchTarget, justifyContent: 'center' },
 });

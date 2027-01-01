@@ -108,6 +108,9 @@ const ToolResultBubbleInner: React.FC<ToolResultBubbleProps> = ({
     <View testID="tool-message" style={styles.systemInfoContainer}>
       <TouchableOpacity
         style={styles.toolStatusRow}
+        accessibilityRole="button"
+        accessibilityLabel={toolLabel}
+        accessibilityState={{ disabled: !hasDetails, expanded }}
         onPress={hasDetails ? toggle : undefined}
         activeOpacity={hasDetails ? 0.6 : 1}
         disabled={!hasDetails}

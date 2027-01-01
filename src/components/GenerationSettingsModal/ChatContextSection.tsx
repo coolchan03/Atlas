@@ -15,7 +15,8 @@ import { useAgentStore } from '../../stores/agentStore';
 import { MemoryReviewCard } from '../MemoryReviewCard';
 import { ChatPickers } from './ChatPickers';
 import { whatToTry } from '../../utils/whatToTry';
-import { FONT_SIZE } from '../../constants';
+import { FONT_SIZE, SPACING } from '../../constants';
+import { SIZES } from '../../design/tokens';
 import { contextUsage, editConversationSummary, supportingFileTotals, findDuplicateFiles } from '../../services/context/contextStorage';
 import { searchAttachments } from '../../chatTools/conversationUtilities';
 
@@ -85,6 +86,7 @@ export const ChatContextSection: React.FC = () => {
 
   const save = (v: string) => setText(v);
   const compress = async () => {
+    if (busy) return;
     if (!llmService.isModelLoaded()) { Alert.alert('Load a model first', 'Compressing uses the loaded model to write the summary.'); return; }
     if (llmService.isCurrentlyGenerating()) { Alert.alert('Busy', 'Wait for the answer to finish, then try again.'); return; }
     setBusy(true);
@@ -106,6 +108,7 @@ export const ChatContextSection: React.FC = () => {
   };
   /** Turns every Word, PowerPoint, Excel, PDF, web page and CSV file in the workspace into a .md file in its Converted folder. */
   const convertWorkspace = async () => {
+    if (converting) return;
     setConverting('Converting…');
     try {
       const { workspaceDir } = require('../../atlasTools/deviceTools');
@@ -123,12 +126,13 @@ export const ChatContextSection: React.FC = () => {
       <ChatPickers conv={conv} />
       <MemoryReviewCard />
       <View style={styles.box}>
-        <Text style={styles.title}>Memory size (context)</Text>
+        <Text accessibilityRole="header" style={styles.title}>Memory size (context)</Text>
         <Text style={styles.hint}>
           How much of the conversation and documents the model can keep in mind. Bigger remembers more but uses more RAM and starts slower. The model reloads after a change. If a size is too much for this phone or model, Atlas goes back to the last size that worked.{agentCtx ? ` The ${agentName} agent sets its own size (${agentCtx / 1024}K): change it in Agents.` : ''}
         </Text>
         {!isLiteRT && (
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Automatically select a safe context window"
+            accessibilityState={{ selected: contextMode === 'auto' }}
             onPress={() => updateSettings({ contextMode: 'auto' })}
             style={contextMode === 'auto' ? styles.autoOn : styles.autoOff}>
             <Text style={contextMode === 'auto' ? styles.chipTextOn : styles.chipText}>Auto (RAM-aware)</Text>
@@ -137,13 +141,14 @@ export const ChatContextSection: React.FC = () => {
         <View style={styles.chipRow}>
           {(isLiteRT ? [2048, 4096, 8192] : [2048, 4096, 8192, 16384].filter((n) => n <= deviceCap && (!modelMax || n <= Math.max(modelMax, 4096)))).map((n) => (
             <TouchableOpacity key={n} accessibilityRole="button" accessibilityLabel={`Use ${n / 1024}K manual context`}
+              accessibilityState={{ selected: (isLiteRT || contextMode === 'manual') && ctxValue === n }}
               onPress={() => updateSettings({ [ctxKey]: n, ...(!isLiteRT && { contextMode: 'manual' }) } as any)}
               style={(isLiteRT || contextMode === 'manual') && ctxValue === n ? styles.chipOn : styles.chip}>
               <Text style={(isLiteRT || contextMode === 'manual') && ctxValue === n ? styles.chipTextOn : styles.chipText}>{n / 1024}K</Text>
             </TouchableOpacity>
           ))}
         </View>
-        <Text style={styles.subTitle}>Reply length</Text>
+        <Text accessibilityRole="header" style={styles.subTitle}>Reply length</Text>
         <Text style={styles.hint}>
           How much the model may write in one answer. Auto follows the memory size above, so long files, code and reports are written in one go instead of stopping and needing "continue".
         </Text>
@@ -152,6 +157,7 @@ export const ChatContextSection: React.FC = () => {
             const on = v === 'auto' ? replyMode !== 'manual' : replyMode === 'manual' && replyTokens === v;
             return (
               <TouchableOpacity key={String(v)} accessibilityRole="button" accessibilityLabel={v === 'auto' ? 'Automatic reply length' : `Reply length ${label} tokens`}
+                accessibilityState={{ selected: on }}
                 onPress={() => updateSettings(v === 'auto' ? { maxTokensMode: 'auto' } : { maxTokens: v, maxTokensMode: 'manual' })}
                 style={on ? styles.chipOn : styles.chip}>
                 <Text style={on ? styles.chipTextOn : styles.chipText}>{label}</Text>
@@ -163,7 +169,7 @@ export const ChatContextSection: React.FC = () => {
         <Text style={styles.small}>More options (temperature, length, GPU) are under Text generation below.</Text>
       </View>
       <View style={styles.box} testID="context-usage">
-        <Text style={styles.title}>Memory used</Text>
+        <Text accessibilityRole="header" style={styles.title}>Memory used</Text>
         <Text style={styles.hint} testID="context-usage-total">{usage.totals.tokens.toLocaleString()} tokens ({usage.totals.percent}% of {ctxValue.toLocaleString()})</Text>
         {usage.parts.length === 0 ? <Text style={styles.small}>No conversation text, summary or supporting files yet.</Text> : usage.parts.map((part) => (
           <Text key={part.id} style={styles.small} testID={`context-part-${part.id}`}>{part.label}: {part.tokens.toLocaleString()} tokens ({part.percent}%)</Text>
@@ -179,7 +185,7 @@ export const ChatContextSection: React.FC = () => {
         {attachmentFiles.length > 0 && (
           <>
             <TextInput testID="context-file-search" value={fileQuery} onChangeText={setFileQuery} placeholder="Find in supporting files"
-              placeholderTextColor={colors.textMuted} style={styles.input} accessibilityLabel="Find in supporting files" />
+              placeholderTextColor={colors.textMuted} style={styles.input} accessibilityLabel="Find in supporting files" returnKeyType="search" autoCorrect={false} />
             {!!fileQuery.trim() && (visibleFiles.length === 0
               ? <Text style={styles.small} testID="context-file-no-match">No supporting file matches.</Text>
               : visibleFiles.slice(0, 8).map((file) => (
@@ -189,12 +195,12 @@ export const ChatContextSection: React.FC = () => {
         )}
       </View>
       <View style={styles.box}>
-        <Text style={styles.title}>Instructions for this chat</Text>
+        <Text accessibilityRole="header" style={styles.title}>Instructions for this chat</Text>
         <Text style={styles.hint}>
           Added under {agentName ? `the ${agentName} agent's` : 'the agent\'s'} and the project's instructions, only in this chat. Edit agents in the Agents tab and projects in Projects.
         </Text>
         <TextInput value={text} onChangeText={save} multiline placeholder="e.g. Answer in Spanish. I am a nurse, use medical terms." placeholderTextColor={colors.textMuted}
-          style={styles.input} />
+          accessibilityLabel="Instructions for this chat" style={styles.input} />
       </View>
       <View style={styles.box}>
         <View style={styles.switchRow}>
@@ -204,7 +210,7 @@ export const ChatContextSection: React.FC = () => {
           </View>
           <Switch accessibilityLabel="Turn documents into Markdown before reading" value={toMarkdown} onValueChange={(v) => updateSettings({ convertToMarkdown: v })} testID="convert-to-markdown" />
         </View>
-        <TouchableOpacity onPress={convertWorkspace} disabled={!!converting} testID="convert-workspace" accessibilityRole="button" style={styles.convertButton}>
+        <TouchableOpacity onPress={convertWorkspace} disabled={!!converting} testID="convert-workspace" accessibilityRole="button" accessibilityLabel="Convert the Atlantis workspace folder to Markdown files" accessibilityState={{ disabled: !!converting, busy: !!converting }} style={styles.convertButton}>
           <Text style={styles.link}>{converting || 'Convert the Atlantis workspace folder to Markdown files'}</Text>
         </TouchableOpacity>
         <View style={styles.switchRow}>
@@ -229,15 +235,15 @@ export const ChatContextSection: React.FC = () => {
           <Switch accessibilityLabel="Compress long chats automatically" value={autoCompress} onValueChange={(v) => setPrefs({ autoCompress: v })} />
         </View>
         <View style={styles.actions}>
-          <TouchableOpacity onPress={compress} disabled={busy} style={styles.compressButton}>
+          <TouchableOpacity onPress={compress} disabled={busy} accessibilityRole="button" accessibilityLabel="Compress older messages now" accessibilityState={{ disabled: busy, busy }} style={styles.compressButton}>
             {busy ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="minimize-2" size={15} color={colors.primary} />}
             <Text style={styles.compressText}>Compress now</Text>
           </TouchableOpacity>
           {!!conv.compactionSummary && (
             <>
-              <TouchableOpacity testID="summary-view" onPress={() => setShowSummary((v) => !v)}><Text style={styles.secondary}>{showSummary ? 'Hide summary' : 'View summary'}</Text></TouchableOpacity>
-              <TouchableOpacity testID="summary-edit" onPress={() => { setSummaryDraft(conv.compactionSummary ?? ''); setEditingSummary((v) => !v); }}><Text style={styles.secondary}>{editingSummary ? 'Cancel edit' : 'Edit summary'}</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => contextCompactionService.clearSummary(convId)}><Text style={styles.muted}>Undo</Text></TouchableOpacity>
+              <TouchableOpacity testID="summary-view" accessibilityRole="button" accessibilityLabel={showSummary ? 'Hide compressed summary' : 'View compressed summary'} accessibilityState={{ expanded: showSummary }} style={styles.linkButton} onPress={() => setShowSummary((v) => !v)}><Text style={styles.secondary}>{showSummary ? 'Hide summary' : 'View summary'}</Text></TouchableOpacity>
+              <TouchableOpacity testID="summary-edit" accessibilityRole="button" accessibilityLabel={editingSummary ? 'Cancel summary edit' : 'Edit compressed summary'} accessibilityState={{ expanded: editingSummary }} style={styles.linkButton} onPress={() => { setSummaryDraft(conv.compactionSummary ?? ''); setEditingSummary((v) => !v); }}><Text style={styles.secondary}>{editingSummary ? 'Cancel edit' : 'Edit summary'}</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Undo compressed summary" style={styles.linkButton} onPress={() => contextCompactionService.clearSummary(convId)}><Text style={styles.muted}>Undo</Text></TouchableOpacity>
             </>
           )}
         </View>
@@ -248,7 +254,7 @@ export const ChatContextSection: React.FC = () => {
           <View>
             <TextInput testID="summary-input" value={summaryDraft} onChangeText={setSummaryDraft} multiline placeholder="Write the short summary of older messages"
               placeholderTextColor={colors.textMuted} style={styles.input} accessibilityLabel="Compressed chat summary" />
-            <TouchableOpacity testID="summary-save" accessibilityRole="button" onPress={() => {
+            <TouchableOpacity testID="summary-save" accessibilityRole="button" accessibilityLabel="Save compressed summary" onPress={() => {
               useChatStore.getState().updateCompactionState(convId, editConversationSummary(conv.compactionSummary ?? '', summaryDraft), conv.compactionCutoffMessageId);
               setEditingSummary(false); setShowSummary(true);
             }} style={styles.compressButton}>
@@ -281,10 +287,11 @@ const makeStyles = (colors: ThemeColors) => {
     switchRow: { ...row, marginBottom: 12 },
     switchRowLast: row,
     switchText: { flex: 1, paddingRight: 8 },
-    convertButton: { paddingVertical: 6, marginBottom: 12 },
+    convertButton: { paddingVertical: 6, marginBottom: 12, minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
     link: { color: colors.primary },
     actions: { ...row, marginTop: 10, gap: 14 },
-    compressButton: { ...row, borderWidth: 1, borderColor: colors.primary, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
+    compressButton: { ...row, borderWidth: 1, borderColor: colors.primary, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, minHeight: SIZES.touchTarget, justifyContent: 'center' as const },
+    linkButton: { minHeight: SIZES.touchTarget, justifyContent: 'center' as const, paddingHorizontal: SPACING.xs },
     compressText: { color: colors.primary, marginLeft: 6 },
     secondary: { color: colors.textSecondary },
     muted: { color: colors.textMuted },

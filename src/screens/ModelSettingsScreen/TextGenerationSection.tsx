@@ -8,9 +8,10 @@ import { hardwareService } from '../../services';
 import { createStyles } from './styles';
 import { TextGenerationAdvanced, LiteRTTextGenerationAdvanced } from './TextGenerationAdvanced';
 import { ShowGenerationDetailsToggle } from '../../components/settings/textGenAdvancedSections';
+import { boundedValue, formatContextValue } from './modelValues';
 
-const formatContext = (v: number) => v >= 1024 ? `${(v / 1024).toFixed(0)}K` : String(v);
 const formatMaxTokens = (v: number) => v >= 1024 ? `${(v / 1024).toFixed(1)}K` : String(v);
+const SAVED_RANGE_NOTE = "The saved value is outside this model's range. Move the slider to save a new value.";
 
 // ─── LiteRT Settings ─────────────────────────────────────────────────────────
 
@@ -21,11 +22,17 @@ const LiteRTTextSettings: React.FC = () => {
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const isLargeRam = hardwareService.getTotalMemoryGB() > 8;
-  const contextMax = modelMaxContext ?? (isLargeRam ? 32768 : 12288);
+  const contextMax = Math.max(512, modelMaxContext ?? (isLargeRam ? 32768 : 12288));
   const contextWarnThreshold = isLargeRam ? 16384 : 8192;
 
-  const temperature = settings?.liteRTTemperature ?? 0.7;
-  const maxTokens = settings?.liteRTMaxTokens ?? 4096;
+  const rawMaxTokens = settings?.liteRTMaxTokens;
+  const maxTokens = boundedValue(rawMaxTokens, 4096, { min: 512, max: contextMax });
+  const outsideRange = rawMaxTokens !== undefined && rawMaxTokens !== maxTokens;
+  const warning = outsideRange
+    ? SAVED_RANGE_NOTE
+    : maxTokens > contextWarnThreshold
+      ? 'High context uses significant RAM - may slow or crash on some devices'
+      : null;
 
   return (
     <Card style={styles.section}>
@@ -35,7 +42,7 @@ const LiteRTTextSettings: React.FC = () => {
         testID="litert-temperature"
         label="Temperature"
         description="Higher = more creative, Lower = more focused"
-        value={temperature}
+        value={boundedValue(settings?.liteRTTemperature, 0.7, { min: 0, max: 2 })}
         min={0} max={2} step={0.05} decimals={2}
         onChange={(value) => updateSettings({ liteRTTemperature: value })}
       />
@@ -44,10 +51,10 @@ const LiteRTTextSettings: React.FC = () => {
         testID="litert-max-tokens"
         label="Max Tokens"
         description="Total token budget - input, history, and output combined (requires reload)"
-        warning={maxTokens > contextWarnThreshold ? 'High context uses significant RAM - may slow or crash on some devices' : null}
+        warning={warning}
         value={maxTokens}
-        min={512} max={contextMax} step={1024}
-        formatValue={formatContext}
+        min={512} max={contextMax} step={512}
+        formatValue={formatContextValue}
         onChange={(value) => updateSettings({ liteRTMaxTokens: value })}
       />
 
@@ -67,10 +74,18 @@ const LlamaTextSettings: React.FC = () => {
   const modelMaxContext = useAppStore((s) => s.modelMaxContext);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const llmSliderMax = modelMaxContext ?? 32768;
+  const llmSliderMax = Math.max(512, modelMaxContext ?? 32768);
 
-  const maxTokens = settings?.maxTokens ?? 512;
-  const contextLength = settings?.contextLength ?? 2048;
+  const rawMaxTokens = settings?.maxTokens;
+  const maxTokens = boundedValue(rawMaxTokens, 512, { min: 64, max: 8192 });
+  const rawContextLength = settings?.contextLength;
+  const contextLength = boundedValue(rawContextLength, 2048, { min: 512, max: llmSliderMax });
+  const outsideRange = rawContextLength !== undefined && rawContextLength !== contextLength;
+  const warning = outsideRange
+    ? SAVED_RANGE_NOTE
+    : contextLength > 8192
+      ? 'High context uses significant RAM and may crash on some devices'
+      : null;
 
   return (
     <Card style={styles.section}>
@@ -80,7 +95,7 @@ const LlamaTextSettings: React.FC = () => {
         testID="llama-temperature"
         label="Temperature"
         description="Higher = more creative, Lower = more focused"
-        value={settings?.temperature ?? 0.7}
+        value={boundedValue(settings?.temperature, 0.7, { min: 0, max: 2 })}
         min={0} max={2} step={0.05} decimals={2}
         onChange={(value) => updateSettings({ temperature: value })}
       />
@@ -99,10 +114,10 @@ const LlamaTextSettings: React.FC = () => {
         testID="llama-context-length"
         label="Context Length"
         description="KV cache size - larger uses more RAM (requires reload)"
-        warning={contextLength > 8192 ? 'High context uses significant RAM and may crash on some devices' : null}
+        warning={warning}
         value={contextLength}
-        min={512} max={llmSliderMax} step={1024}
-        formatValue={formatContext}
+        min={512} max={llmSliderMax} step={512}
+        formatValue={formatContextValue}
         onChange={(value) => updateSettings({ contextLength: value })}
       />
 

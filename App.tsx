@@ -54,6 +54,7 @@ import { startTextAppearance } from './src/theme/globalText';
 import { useNearbyPairingIntent } from './src/services/nearbySync/useNearbyPairingIntent';
 import { startShareIntake, flushShare } from './src/share/shareIntake';
 import { UndoBar } from './src/chats/UndoBar';
+import { AppOfflineStatusProvider } from './src/components/OfflineQueueNotice';
 import { RootHosts } from './src/components/RootHosts';
 import { ThemeAtmosphere } from './src/components/ThemeAtmosphere';
 import { startScheduler } from './src/schedule/runner';
@@ -460,6 +461,7 @@ function App() {
       {backdrop ? <BackdropImage uri={backdrop.uri} dim={backdrop.dim} /> : null}
       <SafeAreaProvider>
         <SystemBars style={isDark ? 'light' : 'dark'} />
+        <AppOfflineStatusProvider>
         <NavigationContainer
           ref={navigationRef}
           onReady={() => { flushShare(); flushAppLink(); }}
@@ -495,6 +497,7 @@ function App() {
         >
           <AppNavigator />
         </NavigationContainer>
+        </AppOfflineStatusProvider>
         <ThemeAtmosphere />
         <UndoBar />
         <RootHosts />

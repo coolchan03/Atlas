@@ -20,6 +20,7 @@ import { expiringSoon, useChecklists } from '../atlasTools/checklists';
 import { shuffle } from '../study/games/logic';
 import { HUE, ON_COLOR } from '../design/hues';
 import { SPACING, FONT_SIZE, TYPOGRAPHY } from '../constants';
+import { SIZES } from '../design/tokens';
 
 const BORDERWIDTH_0 = 0;
 const BORDERWIDTH_1 = 1;
@@ -40,10 +41,10 @@ const TEXTDECORATIONLINE_NONE = 'none';
 const uiStyles = StyleSheet.create({
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md, borderBottomWidth: 1 },
-  backButton: { padding: SPACING.sm },
+  backButton: { padding: SPACING.sm, minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { ...TYPOGRAPHY.h2, marginLeft: 6 },
   content: { padding: SPACING.lg, paddingBottom: 80, width: '100%', maxWidth: 820, alignSelf: 'center' },
-  menuRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 12 },
+  menuRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 12, minHeight: SIZES.touchTarget },
   menuRowSpacing: { marginBottom: 10 },
   menuText: { marginLeft: SPACING.md, flex: 1 },
   itemTitle: { fontSize: FONT_SIZE.section, fontWeight: '400' },
@@ -67,9 +68,9 @@ const uiStyles = StyleSheet.create({
   figurePrompt: { fontWeight: '400', marginBottom: SPACING.xs },
   optionBox: { padding: SPACING.md, borderRadius: 10, borderWidth: 1, marginVertical: SPACING.xs },
   optionNote: { marginTop: SPACING.xs },
-  languageChip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: 16, marginRight: 6 },
+  languageChip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: 16, marginRight: 6, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   rowGap: { flexDirection: 'row', gap: SPACING.sm },
-  modeChip: { padding: SPACING.sm, borderRadius: 8 },
+  modeChip: { padding: SPACING.sm, borderRadius: 8, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   revealedPhrase: { fontSize: FONT_SIZE.heading, fontWeight: '400', marginVertical: 6 },
   phrasePrompt: { fontSize: FONT_SIZE.heading, fontWeight: '400' },
   phraseHint: { marginBottom: 6 },
@@ -77,7 +78,7 @@ const uiStyles = StyleSheet.create({
   signalScreen: { height: 520, borderRadius: 16 },
   signalScreenInner: { justifyContent: 'flex-end', alignItems: 'center', padding: SPACING.lg },
   signalInput: { borderRadius: 10, padding: SPACING.md, fontSize: FONT_SIZE.title, letterSpacing: 2 },
-  checkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACING.sm },
+  checkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACING.sm, minHeight: SIZES.touchTarget },
   checkLabel: { marginLeft: SPACING.sm },
   smallText: { fontSize: FONT_SIZE.small },
   daylightTitle: { fontSize: FONT_SIZE.title },
@@ -89,7 +90,8 @@ const uiStyles = StyleSheet.create({
   checklistRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1 },
   checklistMain: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   checklistText: { marginLeft: 10, flex: 1 },
-  iconButton: { padding: 6 },
+  iconButton: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
+  textButton: { minHeight: SIZES.touchTarget, justifyContent: 'center', paddingHorizontal: SPACING.xs },
   expiryEditRow: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm, alignItems: 'center' },
   inlineInput: { borderRadius: 8, padding: 10 },
   addItemRow: { flexDirection: 'row', gap: SPACING.sm, marginTop: 10, alignItems: 'center' },
@@ -115,14 +117,14 @@ export function AtlasEmergencyTools({ visible, onClose }: { visible: boolean; on
     <Modal visible={visible} animationType="slide" onRequestClose={() => (tool === 'menu' ? close() : setTool('menu'))}>
       <SafeAreaView style={[uiStyles.fill, { backgroundColor: colors.background }]}>
         <View style={[uiStyles.header, { borderBottomColor: colors.border }]}>
-          <TouchableOpacity onPress={() => (tool === 'menu' ? close() : setTool('menu'))} accessibilityLabel="Back" style={uiStyles.backButton}>
+          <TouchableOpacity onPress={() => (tool === 'menu' ? close() : setTool('menu'))} accessibilityRole="button" accessibilityLabel="Back" style={uiStyles.backButton}>
             <Icon name="arrow-left" size={22} color={colors.text} />
           </TouchableOpacity>
-          <Text style={[{ color: colors.text }, uiStyles.headerTitle]}>{tool === 'menu' ? 'Emergency tools' : TOOLS.find((t) => t.id === tool)?.title}</Text>
+          <Text accessibilityRole="header" style={[{ color: colors.text }, uiStyles.headerTitle]}>{tool === 'menu' ? 'Emergency tools' : TOOLS.find((t) => t.id === tool)?.title}</Text>
         </View>
         <ScrollView contentContainerStyle={uiStyles.content} keyboardShouldPersistTaps="handled">
           {tool === 'menu' && TOOLS.map((t) => (
-            <TouchableOpacity key={t.id} onPress={() => setTool(t.id)} accessibilityRole="button" style={[uiStyles.menuRow, { backgroundColor: colors.surface }, uiStyles.menuRowSpacing]}>
+            <TouchableOpacity key={t.id} onPress={() => setTool(t.id)} accessibilityRole="button" accessibilityLabel={`${t.title}. ${t.desc}`} style={[uiStyles.menuRow, { backgroundColor: colors.surface }, uiStyles.menuRowSpacing]}>
               <Icon name={t.icon} size={22} color={colors.primary} />
               <View style={uiStyles.menuText}>
                 <Text style={[{ color: colors.text }, uiStyles.itemTitle]}>{t.title}</Text>
@@ -145,7 +147,7 @@ export function AtlasEmergencyTools({ visible, onClose }: { visible: boolean; on
 function Btn({ label, onPress, primary = true, disabled }: { label: string; onPress: () => void; primary?: boolean; disabled?: boolean }) {
   const { colors } = useTheme();
   return (
-    <TouchableOpacity onPress={onPress} disabled={disabled} accessibilityRole="button"
+    <TouchableOpacity onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
       style={[uiStyles.button, { backgroundColor: primary ? colors.primary : colors.surface, borderWidth: primary ? BORDERWIDTH_0 : BORDERWIDTH_1, borderColor: colors.border, opacity: disabled ? OPACITY_0_5 : OPACITY_1 }]}>
       <Text style={[{ color: primary ? COLOR_FFF : colors.text }, uiStyles.buttonLabel]}>{label}</Text>
     </TouchableOpacity>
@@ -164,7 +166,7 @@ function Drills() {
       <View>
         <Text style={[{ color: colors.textSecondary }, uiStyles.gapBottom]}>Practise the right first steps before you need them. Every answer names the emergency card it comes from.</Text>
         {DRILLS.map((d) => (
-          <TouchableOpacity key={d.id} onPress={() => { setDrill(d); setNode(d.start); setFeedback(null); setScore({ good: 0, total: 0 }); }} style={[uiStyles.listRow, { backgroundColor: colors.surface }, uiStyles.gapBottom]}>
+          <TouchableOpacity key={d.id} onPress={() => { setDrill(d); setNode(d.start); setFeedback(null); setScore({ good: 0, total: 0 }); }} accessibilityRole="button" accessibilityLabel={`Start drill: ${d.title}`} style={[uiStyles.listRow, { backgroundColor: colors.surface }, uiStyles.gapBottom]}>
             <Icon name={d.icon} size={20} color={colors.primary} />
             <Text style={[{ color: colors.text }, uiStyles.listRowTitle]}>{d.title}</Text>
           </TouchableOpacity>
@@ -176,7 +178,7 @@ function Drills() {
   if (!current) {
     return (
       <View>
-        <Text style={[{ color: colors.text }, uiStyles.resultTitle]}>{score.good === score.total ? 'Well done.' : 'Drill finished'}</Text>
+        <Text accessibilityRole="header" style={[{ color: colors.text }, uiStyles.resultTitle]}>{score.good === score.total ? 'Well done.' : 'Drill finished'}</Text>
         <Text style={[{ color: colors.textSecondary }, uiStyles.resultNote]}>{score.good} of {score.total} best choices. Read the matching emergency cards to lock it in.</Text>
         <Btn label="Try it again" onPress={() => { setNode(drill.start); setScore({ good: 0, total: 0 }); }} />
         <Btn label="Other drills" primary={false} onPress={() => setDrill(null)} />
@@ -187,12 +189,12 @@ function Drills() {
     <View>
       <Text style={[{ color: colors.text }, uiStyles.questionText]}>{current.text}</Text>
       {!feedback ? current.choices.map((c, i) => (
-        <TouchableOpacity key={i} onPress={() => { setFeedback({ good: c.good, why: c.why, card: c.card, next: c.next }); setScore((s) => ({ good: s.good + (c.good ? 1 : 0), total: s.total + 1 })); }}
+        <TouchableOpacity key={i} onPress={() => { setFeedback({ good: c.good, why: c.why, card: c.card, next: c.next }); setScore((s) => ({ good: s.good + (c.good ? 1 : 0), total: s.total + 1 })); }} accessibilityRole="button" accessibilityLabel={c.text}
           style={[uiStyles.choiceBox, { borderColor: colors.border, backgroundColor: colors.surface }, uiStyles.gapBottom]}>
           <Text style={[{ color: colors.text }, uiStyles.choiceText]}>{c.text}</Text>
         </TouchableOpacity>
       )) : (
-        <View style={[uiStyles.feedbackBox, { backgroundColor: feedback.good ? BACKGROUNDCOLOR_16A34A33 : BACKGROUNDCOLOR_DC262633 }]}>
+        <View accessibilityLiveRegion="polite" style={[uiStyles.feedbackBox, { backgroundColor: feedback.good ? BACKGROUNDCOLOR_16A34A33 : BACKGROUNDCOLOR_DC262633 }]}>
           <Text style={[{ color: colors.text }, uiStyles.feedbackTitle]}>{feedback.good ? 'Good call' : 'Not the best choice'}</Text>
           <Text style={[{ color: colors.text }, uiStyles.feedbackWhy]}>{feedback.why}</Text>
           <Text style={[{ color: colors.textMuted }, uiStyles.feedbackSource]}>From emergency card {feedback.card}</Text>
@@ -231,7 +233,7 @@ function PictureQuiz() {
   if (!fig) {
     return (
       <View>
-        <Text style={[{ color: colors.text }, uiStyles.resultTitle]}>{score} / {round.length}</Text>
+        <Text accessibilityRole="header" style={[{ color: colors.text }, uiStyles.resultTitle]}>{score} / {round.length}</Text>
         <Btn label="New round" onPress={() => { setRound(shuffle(figures).slice(0, 10)); setI(0); setScore(0); setPicked(null); }} />
       </View>
     );
@@ -240,13 +242,13 @@ function PictureQuiz() {
     <View>
       <Text style={{ color: colors.textSecondary }}>Picture {i + 1} of {round.length} · score {score}</Text>
       <View style={uiStyles.figureBox}>
-        <Image source={SURVIVAL_IMAGES[fig.file]} style={uiStyles.figureImage} resizeMode="contain" accessibilityLabel="Survival Manual figure" />
+        <Image source={SURVIVAL_IMAGES[fig.file]} style={uiStyles.figureImage} resizeMode="contain" accessibilityRole="image" accessibilityLabel="Survival Manual figure" />
       </View>
       <Text style={[{ color: colors.text }, uiStyles.figurePrompt]}>What does this figure show?</Text>
       {options.map((o) => {
         const state = picked === null ? null : o === fig.title ? 'right' : o === picked ? 'wrong' : null;
         return (
-          <TouchableOpacity key={o} disabled={picked !== null} onPress={() => { setPicked(o); if (o === fig.title) setScore((s) => s + 1); }}
+          <TouchableOpacity key={o} disabled={picked !== null} onPress={() => { setPicked(o); if (o === fig.title) setScore((s) => s + 1); }} accessibilityRole="button" accessibilityLabel={o} accessibilityState={{ disabled: picked !== null, selected: picked === o }}
             style={[uiStyles.optionBox, { borderColor: state === 'right' ? BORDERCOLOR_16A34A : state === 'wrong' ? HUE.red600 : colors.border, backgroundColor: state === 'right' ? BACKGROUNDCOLOR_16A34A33 : state === 'wrong' ? HUE.red600Soft : colors.surface }]}>
             <Text style={{ color: colors.text }}>{o}</Text>
           </TouchableOpacity>
@@ -283,7 +285,7 @@ function PhrasePractice() {
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={uiStyles.gapBottom}>
         {PHRASE_LANGUAGES.map((l) => (
-          <TouchableOpacity key={l.code} onPress={() => { setLang(l); setOrder(shuffle(PHRASES_EN.map((_, k) => k))); setI(0); setScore(0); setPicked(null); setShown(false); }}
+          <TouchableOpacity key={l.code} onPress={() => { setLang(l); setOrder(shuffle(PHRASES_EN.map((_, k) => k))); setI(0); setScore(0); setPicked(null); setShown(false); }} accessibilityRole="button" accessibilityLabel={`Practice in ${l.name}`} accessibilityState={{ selected: l.code === lang.code }}
             style={[uiStyles.languageChip, { backgroundColor: l.code === lang.code ? colors.primary : colors.surface }]}>
             <Text style={{ color: l.code === lang.code ? COLOR_FFF : colors.text }}>{l.name}</Text>
           </TouchableOpacity>
@@ -291,7 +293,7 @@ function PhrasePractice() {
       </ScrollView>
       <View style={uiStyles.rowGap}>
         {(['listen', 'recall'] as const).map((m) => (
-          <TouchableOpacity key={m} onPress={() => { setMode(m); setPicked(null); setShown(false); }} style={[uiStyles.modeChip, { backgroundColor: mode === m ? colors.primary : colors.surface }]}>
+          <TouchableOpacity key={m} onPress={() => { setMode(m); setPicked(null); setShown(false); }} accessibilityRole="button" accessibilityLabel={m === 'listen' ? 'Listen: pick the meaning' : 'Recall: say it yourself'} accessibilityState={{ selected: mode === m }} style={[uiStyles.modeChip, { backgroundColor: mode === m ? colors.primary : colors.surface }]}>
             <Text style={{ color: mode === m ? COLOR_FFF : colors.text }}>{m === 'listen' ? 'Listen: pick the meaning' : 'Recall: say it yourself'}</Text>
           </TouchableOpacity>
         ))}
@@ -304,7 +306,7 @@ function PhrasePractice() {
           {options.map((k) => {
             const state = picked === null ? null : k === idx ? 'right' : k === picked ? 'wrong' : null;
             return (
-              <TouchableOpacity key={k} disabled={picked !== null} onPress={() => { setPicked(k); if (k === idx) setScore((s) => s + 1); }}
+              <TouchableOpacity key={k} disabled={picked !== null} onPress={() => { setPicked(k); if (k === idx) setScore((s) => s + 1); }} accessibilityRole="button" accessibilityLabel={PHRASES_EN[k]} accessibilityState={{ disabled: picked !== null, selected: picked === k }}
                 style={[uiStyles.optionBox, { borderColor: state === 'right' ? BORDERCOLOR_16A34A : state === 'wrong' ? HUE.red600 : colors.border, backgroundColor: colors.surface }]}>
                 <Text style={{ color: colors.text }}>{PHRASES_EN[k]}</Text>
               </TouchableOpacity>
@@ -365,7 +367,7 @@ function SignalTool() {
   };
   if (running) {
     return (
-      <TouchableOpacity activeOpacity={1} onPress={halt} accessibilityLabel="Stop signalling"
+      <TouchableOpacity activeOpacity={1} onPress={halt} accessibilityRole="button" accessibilityLabel="Stop signalling"
         style={[uiStyles.signalScreen, { backgroundColor: lit ? BACKGROUNDCOLOR_FFFFFF : BACKGROUNDCOLOR_000000 }, uiStyles.signalScreenInner]}>
         <Text style={{ color: lit ? COLOR_000 : COLOR_888 }}>{toMorse(text)} · tap to stop</Text>
       </TouchableOpacity>
@@ -374,14 +376,14 @@ function SignalTool() {
   return (
     <View>
       <Text style={[{ color: colors.textSecondary }, uiStyles.gapBottom]}>Flash a message in Morse code. At night a phone screen or flashlight can be seen from far away. Turn the screen brightness all the way up.</Text>
-      <TextInput value={text} onChangeText={(v) => setText(v.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 30))} placeholder="SOS" placeholderTextColor={colors.textMuted}
+      <TextInput value={text} onChangeText={(v) => setText(v.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 30))} placeholder="SOS" placeholderTextColor={colors.textMuted} accessibilityLabel="Morse message"
         style={[{ color: colors.text, backgroundColor: colors.surface }, uiStyles.signalInput]} />
       <Text style={[{ color: colors.textMuted }, uiStyles.resultNote]}>{toMorse(text || 'SOS')}</Text>
-      <TouchableOpacity onPress={() => setTorch((t) => !t)} accessibilityRole="switch" accessibilityState={{ checked: torch }} style={uiStyles.checkRow}>
+      <TouchableOpacity onPress={() => setTorch((t) => !t)} accessibilityRole="switch" accessibilityLabel="Also flash the flashlight" accessibilityState={{ checked: torch }} style={uiStyles.checkRow}>
         <Icon name={torch ? 'check-square' : 'square'} size={20} color={colors.primary} />
         <Text style={[{ color: colors.text }, uiStyles.checkLabel]}>Also flash the flashlight</Text>
       </TouchableOpacity>
-      <TouchableOpacity onPress={() => setSound((t) => !t)} accessibilityRole="switch" accessibilityState={{ checked: sound }} style={uiStyles.checkRow}>
+      <TouchableOpacity onPress={() => setSound((t) => !t)} accessibilityRole="switch" accessibilityLabel="Also play the tone" accessibilityState={{ checked: sound }} style={uiStyles.checkRow}>
         <Icon name={sound ? 'check-square' : 'square'} size={20} color={colors.primary} />
         <Text style={[{ color: colors.text }, uiStyles.checkLabel]}>Also play the tone</Text>
       </TouchableOpacity>
@@ -440,7 +442,7 @@ function Checklists() {
         {lists.map((l) => {
           const done = l.items.filter((i) => i.done).length;
           return (
-            <TouchableOpacity key={l.id} onPress={() => setOpen(l.id)} style={[uiStyles.languageChip, { backgroundColor: l.id === list.id ? colors.primary : colors.surface }]}>
+            <TouchableOpacity key={l.id} onPress={() => setOpen(l.id)} accessibilityRole="button" accessibilityLabel={`${l.title} checklist, ${done} of ${l.items.length} done`} accessibilityState={{ selected: l.id === list.id }} style={[uiStyles.languageChip, { backgroundColor: l.id === list.id ? colors.primary : colors.surface }]}>
               <Text style={{ color: l.id === list.id ? COLOR_FFF : colors.text }}>{l.title} {done}/{l.items.length}</Text>
             </TouchableOpacity>
           );
@@ -455,19 +457,19 @@ function Checklists() {
               {!!it.expires && <Text style={[{ color: colors.textMuted }, uiStyles.smallText]}>Expires {it.expires}</Text>}
             </View>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => { setEditing(it.id); setExpiryText(it.expires ?? ''); }} accessibilityLabel={`Set expiry for ${it.text}`} style={uiStyles.iconButton}><Icon name="calendar" size={16} color={colors.textMuted} /></TouchableOpacity>
-          <TouchableOpacity onPress={() => remove(list.id, it.id)} accessibilityLabel={`Remove ${it.text}`} style={uiStyles.iconButton}><Icon name="x" size={16} color={colors.textMuted} /></TouchableOpacity>
+          <TouchableOpacity onPress={() => { setEditing(it.id); setExpiryText(it.expires ?? ''); }} accessibilityRole="button" accessibilityLabel={`Set expiry for ${it.text}`} style={uiStyles.iconButton}><Icon name="calendar" size={16} color={colors.textMuted} /></TouchableOpacity>
+          <TouchableOpacity onPress={() => remove(list.id, it.id)} accessibilityRole="button" accessibilityLabel={`Remove ${it.text}`} style={uiStyles.iconButton}><Icon name="x" size={16} color={colors.textMuted} /></TouchableOpacity>
         </View>
       ))}
       {editing && (
         <View style={uiStyles.expiryEditRow}>
-          <TextInput value={expiryText} onChangeText={setExpiryText} placeholder="Expiry date YYYY-MM-DD" placeholderTextColor={colors.textMuted} style={[uiStyles.fill, { color: colors.text, backgroundColor: colors.surface }, uiStyles.inlineInput]} />
-          <TouchableOpacity onPress={() => { if (!expiryText || /^\d{4}-\d{2}-\d{2}$/.test(expiryText)) { setExpiry(list.id, editing, expiryText); setEditing(null); } }}><Text style={[{ color: colors.primary }, uiStyles.strongText]}>Save</Text></TouchableOpacity>
+          <TextInput value={expiryText} onChangeText={setExpiryText} placeholder="Expiry date YYYY-MM-DD" placeholderTextColor={colors.textMuted} accessibilityLabel={`Expiry date for ${list.items.find((item) => item.id === editing)?.text ?? 'item'}`} style={[uiStyles.fill, { color: colors.text, backgroundColor: colors.surface }, uiStyles.inlineInput]} />
+          <TouchableOpacity onPress={() => { if (!expiryText || /^\d{4}-\d{2}-\d{2}$/.test(expiryText)) { setExpiry(list.id, editing, expiryText); setEditing(null); } }} accessibilityRole="button" accessibilityLabel="Save expiry date" style={uiStyles.textButton}><Text style={[{ color: colors.primary }, uiStyles.strongText]}>Save</Text></TouchableOpacity>
         </View>
       )}
       <View style={uiStyles.addItemRow}>
-        <TextInput value={newItem} onChangeText={setNewItem} placeholder="Add an item" placeholderTextColor={colors.textMuted} style={[uiStyles.fill, { color: colors.text, backgroundColor: colors.surface }, uiStyles.inlineInput]} />
-        <TouchableOpacity onPress={() => { if (newItem.trim()) { add(list.id, newItem.trim()); setNewItem(''); } }}><Text style={[{ color: colors.primary }, uiStyles.strongText]}>Add</Text></TouchableOpacity>
+        <TextInput value={newItem} onChangeText={setNewItem} placeholder="Add an item" placeholderTextColor={colors.textMuted} accessibilityLabel="New checklist item" style={[uiStyles.fill, { color: colors.text, backgroundColor: colors.surface }, uiStyles.inlineInput]} />
+        <TouchableOpacity onPress={() => { if (newItem.trim()) { add(list.id, newItem.trim()); setNewItem(''); } }} disabled={!newItem.trim()} accessibilityRole="button" accessibilityLabel="Add checklist item" accessibilityState={{ disabled: !newItem.trim() }} style={uiStyles.textButton}><Text style={[{ color: colors.primary }, uiStyles.strongText]}>Add</Text></TouchableOpacity>
       </View>
       <Btn label="Untick all (repack)" primary={false} onPress={() => reset(list.id)} />
     </View>

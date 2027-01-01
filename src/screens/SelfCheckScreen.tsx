@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -25,16 +25,28 @@ export const SelfCheckScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
   const [results, setResults] = useState<CheckResult[]>([]);
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(false);
+  const [runError, setRunError] = useState('');
+  const runningRef = useRef(false);
   const [buildLines] = useState(() => formatBuildStampLines(getBuildStamp()));
   const navigation = useNavigation<any>();
   const colorFor = (s: CheckResult['status']) => (s === 'pass' ? colors.primary : s === 'fail' ? colors.error : colors.textMuted);
 
   const run = async () => {
-    setRunning(true); setDone(false); setResults([]);
+    if (runningRef.current) return;
+    runningRef.current = true;
+    setRunning(true); setDone(false); setResults([]); setRunError('');
     // The library check uses the CPA folder when there is one, else the first project.
     const projects = useProjectStore.getState().projects;
     const projectId = useCpa.getState().groupProjectId ?? projects[0]?.id;
-    try { await runChecks(checks ?? defaultChecks(projectId), (r) => setResults((all) => [...all, r])); } finally { setRunning(false); setDone(true); }
+    try {
+      await runChecks(checks ?? defaultChecks(projectId), (r) => setResults((all) => [...all, r]));
+      setDone(true);
+    } catch (error) {
+      setRunError(error instanceof Error ? error.message : 'The checks could not run. Try again.');
+    } finally {
+      runningRef.current = false;
+      setRunning(false);
+    }
   };
 
   return (
@@ -51,16 +63,19 @@ export const SelfCheckScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
         <Button title={running ? 'Checking…' : 'Run the checks'} onPress={run} disabled={running} testID="selfcheck-run" />
         <Button title="Open feature tests" variant="outline" onPress={() => navigation.navigate('QualityChecklist')} testID="selfcheck-feature-tests" />
         <DiagnosticsPanel />
-        {running && <ActivityIndicator color={colors.primary} />}
-        {done && <Text style={[styles.summary, { color: colors.text }]} testID="selfcheck-summary">{summarize(results)}</Text>}
+        {running && <ActivityIndicator color={colors.primary} accessibilityLabel="Running checks" testID="selfcheck-progress" />}
+        {!!runError && <Text accessibilityRole="alert" style={[styles.note, { color: colors.error }]} testID="selfcheck-error">{runError}</Text>}
+        {done && <Text style={[styles.summary, { color: colors.text }]} testID="selfcheck-summary" accessibilityLiveRegion="polite">{summarize(results)}</Text>}
         {done && <CopyButton text={[...buildLines, summarize(results), ...results.map((r) => `${r.name}: ${r.status}. ${r.detail}`)].join('\n')} label="Copy the report" testID="selfcheck-copy" />}
         {results.map((r) => (
           <Card key={r.id} style={styles.card} testID={`selfcheck-${r.id}`}>
-            <View style={styles.head}>
-              <Icon name={ICON[r.status]} size={18} color={colorFor(r.status)} />
-              <Text style={[styles.name, { color: colors.text }]}>{r.name}</Text>
+            <View accessible accessibilityLabel={`${r.name}: ${r.status}. ${r.detail}`} style={styles.cardBody}>
+              <View style={styles.head}>
+                <Icon name={ICON[r.status]} size={18} color={colorFor(r.status)} />
+                <Text style={[styles.name, { color: colors.text }]}>{r.name}</Text>
+              </View>
+              <Text style={{ color: colors.textSecondary }}>{r.detail}</Text>
             </View>
-            <Text style={{ color: colors.textSecondary }}>{r.detail}</Text>
           </Card>
         ))}
         <Text style={[styles.heading, { color: colors.text }]}>Health</Text>
@@ -77,6 +92,7 @@ const styles = StyleSheet.create({
   note: { ...TYPOGRAPHY.bodySmall },
   summary: { ...TYPOGRAPHY.body },
   card: { gap: SPACING.xs },
+  cardBody: { gap: SPACING.xs },
   head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   name: { ...TYPOGRAPHY.h3 },
   heading: { ...TYPOGRAPHY.h2, marginTop: SPACING.lg },

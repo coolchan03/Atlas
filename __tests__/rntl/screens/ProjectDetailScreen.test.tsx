@@ -335,6 +335,19 @@ describe('ProjectDetailScreen', () => {
       expect(getByText('Project Chat 1')).toBeTruthy();
     });
 
+    it('offers a More button and right-click wrapper for project chats', () => {
+      mockConversations = [{
+        id: 'conv1', title: 'Project Chat 1', projectId: 'proj1', modelId: 'model1', messages: [],
+        createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      }];
+      const { getByTestId, getByText } = render(<ProjectDetailScreen />);
+      expect(getByTestId('project-chat-context-menu-conv1')).toBeTruthy();
+      const more = getByTestId('project-chat-more-conv1');
+      expect(more.props.accessibilityLabel).toBe('More options for Project Chat 1');
+      fireEvent.press(more);
+      expect(getByText('Chat options')).toBeTruthy();
+    });
+
     it('does not show conversations from other projects', () => {
       mockConversations = [
         {

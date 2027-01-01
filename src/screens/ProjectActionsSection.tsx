@@ -124,17 +124,17 @@ export const ProjectActionsSection: React.FC<Props> = ({ projectId }) => {
           />
         ))}
       </View>
-      {!!result && <Text style={[styles.meta, { color: colors.text }]} testID="project-action-result">{result}</Text>}
+      {!!result && <Text accessibilityLiveRegion="polite" style={[styles.meta, { color: colors.text }]} testID="project-action-result">{result}</Text>}
       <AppSheet visible={!!preview} onClose={() => setPreview(null)} snapPoints={['75%']} title="Book preview">
         {preview && stats && (
           <ScrollView contentContainerStyle={styles.previewContent} testID="project-book-preview-panel">
-            <Text style={[styles.previewTitle, { color: colors.text }]} testID="project-book-preview-title">{preview.title}</Text>
+            <Text accessibilityRole="header" style={[styles.previewTitle, { color: colors.text }]} testID="project-book-preview-title">{preview.title}</Text>
             <Text style={[styles.previewMeta, { color: colors.textMuted }]} testID="project-book-preview-stats">
               {`${stats.chapters} chapter${stats.chapters === 1 ? '' : 's'} · ${stats.words} words · ${stats.headings} heading${stats.headings === 1 ? '' : 's'}`}
             </Text>
-            <Text style={[styles.previewHeading, { color: colors.text }]}>Summary</Text>
+            <Text accessibilityRole="header" style={[styles.previewHeading, { color: colors.text }]}>Summary</Text>
             <Text style={[styles.previewBody, { color: colors.textSecondary }]} testID="project-book-preview-summary">{preview.summary}</Text>
-            <Text style={[styles.previewHeading, { color: colors.text }]}>Contents</Text>
+            <Text accessibilityRole="header" style={[styles.previewHeading, { color: colors.text }]}>Contents</Text>
             {preview.chapters.length === 0
               ? <Text style={[styles.previewBody, { color: colors.textSecondary }]}>No chapters yet.</Text>
               : preview.chapters.map((chapter, index) => (

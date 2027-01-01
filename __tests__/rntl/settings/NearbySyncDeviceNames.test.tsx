@@ -27,11 +27,17 @@ it('shows the name a paired device sends, lets this device be named, and renames
   expect(await screen.findByTestId('peer-name-peer12345678')).toHaveTextContent('Pixel 9');
   expect(screen.queryByText('Device peer1234')).toBeNull();
 
+  expect(screen.getByTestId('nearby-device-name-save').props.accessibilityLabel).toBe('Save device name');
+  expect(screen.getByLabelText('Sync with Pixel 9').props.accessibilityRole).toBe('button');
+  expect(screen.getByLabelText('Unpair Pixel 9').props.accessibilityRole).toBe('button');
   fireEvent.changeText(screen.getByTestId('nearby-device-name-input'), "Sam's phone");
   fireEvent.press(screen.getByTestId('nearby-device-name-save'));
   await waitFor(() => expect(setDeviceName).toHaveBeenCalledWith("Sam's phone"));
 
   fireEvent.press(screen.getByTestId('rename-peer12345678'));
+  expect(await screen.findByLabelText('Device name')).toBeTruthy();
+  expect(screen.getByTestId('nearby-rename-cancel').props.accessibilityRole).toBe('button');
+  expect(screen.getByTestId('nearby-rename-save').props.accessibilityLabel).toBe('Save device name');
   fireEvent.changeText(await screen.findByTestId('nearby-rename-input'), 'Office phone');
   fireEvent.press(screen.getByTestId('nearby-rename-save'));
   await waitFor(() => expect(renamePeer).toHaveBeenCalledWith('peer12345678', 'Office phone'));

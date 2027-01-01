@@ -118,6 +118,21 @@ describe('GenerationSettingsModal', () => {
     };
   });
 
+  it('exposes accordion states, picker labels and image mode choices to screen readers', () => {
+    const { getByTestId } = render(<GenerationSettingsModal {...defaultProps} />);
+    expect(getByTestId('image-settings-toggle').props.accessibilityState).toMatchObject({ expanded: false });
+    expect(getByTestId('image-settings-toggle').props.accessibilityRole).toBe('button');
+    fireEvent.press(getByTestId('image-settings-toggle'));
+    expect(getByTestId('image-settings-toggle').props.accessibilityState).toMatchObject({ expanded: true });
+    expect(getByTestId('image-model-picker').props.accessibilityLabel).toBe('Image model: None selected');
+    expect(getByTestId('image-gen-mode-auto').props.accessibilityState).toMatchObject({ selected: true });
+    expect(getByTestId('image-gen-mode-manual').props.accessibilityState).toMatchObject({ selected: false });
+    expect(getByTestId('chat-settings-reset').props.accessibilityLabel).toBe('Reset chat settings to defaults');
+    expect(getByTestId('text-settings-toggle').props.accessibilityState).toMatchObject({ expanded: false });
+    fireEvent.press(getByTestId('text-settings-toggle'));
+    expect(getByTestId('text-settings-toggle').props.accessibilityState).toMatchObject({ expanded: true });
+  });
+
   it('keeps Deep Research in Chat Settings, with the switch and no header strip', () => {
     const onModeChange = jest.fn();
     const onDepthChange = jest.fn();

@@ -161,6 +161,7 @@ export const AppearanceScreen: React.FC = () => {
             : setLook({ ...SKINS.find(k => k.id === id)!.look, skin: id as typeof SKINS[number]['id'] }))}
           options={[{ id: 'none', name: 'Atlantis', hint: 'The standard look' }, ...SKINS.filter(k => k.id !== 'atlantis').map(k => ({ id: k.id, name: k.name, hint: k.hint }))]} />
         <Text style={styles.note}>A style sets the colors, font, chat style and the shape of boxes in one go. You can still change any part below: the app theme, the conversation look and the workspace layout each change on their own.</Text>
+        <Text style={styles.label}>Live preview</Text>
         <ThemePreview appearance={appearance} />
 
         {fold('shape', 'Shape, background picture and themes', <>

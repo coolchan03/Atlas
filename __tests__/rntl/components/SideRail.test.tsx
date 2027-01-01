@@ -23,6 +23,8 @@ it('lists recent chats on a wide layout and opens one when tapped', () => {
 
   expect(screen.getByText('Newest chat')).toBeTruthy();
   expect(screen.getByText('Older chat')).toBeTruthy();
+  expect(screen.getByText('Recent chats').props.accessibilityRole).toBe('header');
+  expect(screen.getByLabelText('Open chat Newest chat').props.accessibilityRole).toBe('button');
   fireEvent.press(screen.getByTestId('side-rail-chat-new'));
   expect(onOpenChat).toHaveBeenCalledWith('new');
 });

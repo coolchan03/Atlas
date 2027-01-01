@@ -33,7 +33,7 @@ const ResultSection: React.FC<{ title: string; children: React.ReactNode; testID
   const { colors } = useTheme();
   return (
     <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={testID}>
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
       {children}
     </View>
   );
@@ -62,7 +62,12 @@ const pLabel = (value: number | null): string => {
 const regressionText = (result: RegressionResult): string => [
   `Target ${result.target}, predictors ${result.predictors.join(', ')}, ${result.n} rows.`,
   `R squared ${formatStat(result.rSquared)}, adjusted ${formatStat(result.adjustedRSquared)}, typical miss (RMSE) ${formatStat(result.rmse)}.`,
-  ...result.coefficients.map((t) => `${t.name}: ${t.aliased ? 'not estimable' : `estimate ${formatStat(t.estimate)}, interval ${t.ciLower === null ? 'n/a' : formatStat(t.ciLower)} to ${t.ciUpper === null ? 'n/a' : formatStat(t.ciUpper)}, ${pLabel(t.pValue)}`}`),
+  ...result.coefficients.map((t) => {
+    if (t.aliased) return `${t.name}: not estimable`;
+    const lower = t.ciLower === null ? 'n/a' : formatStat(t.ciLower);
+    const upper = t.ciUpper === null ? 'n/a' : formatStat(t.ciUpper);
+    return `${t.name}: estimate ${formatStat(t.estimate)}, interval ${lower} to ${upper}, ${pLabel(t.pValue)}`;
+  }),
   holdoutText(result), cvText(result), ...result.interpretation, ...result.warnings,
 ].filter(Boolean).join('\n');
 
@@ -188,7 +193,7 @@ export const StatisticsResults: React.FC<Props> = ({ result, exportNote, exporti
             icon={<Icon name="grid" size={16} color={colors.textSecondary} />} onPress={onExportXlsx} testID="stats-export-xlsx" />
         </View>
         <Text style={[styles.bodySmall, { color: colors.textMuted }]}>The CSV and Excel files hold the summary, coefficients, predictions and chart data. Nothing is uploaded.</Text>
-        {!!exportNote && <Text style={[styles.body, { color: colors.textSecondary }]} testID="stats-export-note">{exportNote}</Text>}
+        {!!exportNote && <Text accessibilityLiveRegion="polite" style={[styles.body, { color: colors.textSecondary }]} testID="stats-export-note">{exportNote}</Text>}
       </ResultSection>
       <ExplainResults title={`Regression of ${result.target}`} results={() => regressionText(result)} />
     </View>

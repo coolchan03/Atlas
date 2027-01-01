@@ -52,6 +52,7 @@ const popoverStyles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 48,
     paddingVertical: 10,
     paddingHorizontal: 14,
     gap: 10,
@@ -225,6 +226,8 @@ export const QuickSettingsPopover: React.FC<QuickSettingsPopoverProps> = ({
     <PopoverFrame onClose={onClose} anchorY={anchorY} anchorX={anchorX} anchorTop={anchorTop}>
         <TouchableOpacity
           testID="quick-image-mode"
+          accessibilityRole="button"
+          accessibilityLabel={`Image generation mode: ${imgBadge.label}`}
           style={popoverStyles.row}
           onPress={() => { triggerHaptic('impactLight'); onImageModeToggle(); }}
         >
@@ -243,6 +246,9 @@ export const QuickSettingsPopover: React.FC<QuickSettingsPopoverProps> = ({
         {supportsThinking && (
           <TouchableOpacity
             testID="quick-thinking-toggle"
+            accessibilityRole="switch"
+            accessibilityLabel={`Thinking: ${LEVEL_LABEL[levelOf(settings)]}`}
+            accessibilityState={{ checked: !!settings.thinkingEnabled }}
             style={popoverStyles.row}
             onPress={() => {
               triggerHaptic('impactLight');
@@ -264,7 +270,9 @@ export const QuickSettingsPopover: React.FC<QuickSettingsPopoverProps> = ({
         <TouchableOpacity
           testID="quick-steps-toggle"
           style={popoverStyles.row}
+          accessibilityRole="switch"
           accessibilityLabel="Work through steps"
+          accessibilityState={{ checked: !!settings.workThroughSteps }}
           onPress={() => { triggerHaptic('impactLight'); updateSettings({ workThroughSteps: !settings.workThroughSteps }); }}
         >
           <Icon name="list" size={16} color={settings.workThroughSteps ? colors.primary : colors.textMuted} />
@@ -275,13 +283,13 @@ export const QuickSettingsPopover: React.FC<QuickSettingsPopoverProps> = ({
         </TouchableOpacity>
 
         {AudioRow && <AudioRow styles={popoverStyles} onClose={onClose} />}
-        {onImprovePrompt && canImprovePrompt && <TouchableOpacity testID="quick-improve-prompt" style={popoverStyles.row} onPress={() => {
+        {onImprovePrompt && canImprovePrompt && <TouchableOpacity testID="quick-improve-prompt" accessibilityRole="button" accessibilityLabel="Improve prompt" style={popoverStyles.row} onPress={() => {
           Keyboard.dismiss(); onClose(); setTimeout(onImprovePrompt, TOOLS_OPEN_DELAY_MS);
         }}>
           <Icon name="edit-3" size={16} color={colors.text} />
           <Text style={[popoverStyles.rowLabel, { color: colors.text }]}>Improve prompt</Text>
         </TouchableOpacity>}
-        {onSavedPrompts && <TouchableOpacity testID="quick-saved-prompts" style={popoverStyles.row} onPress={() => {
+        {onSavedPrompts && <TouchableOpacity testID="quick-saved-prompts" accessibilityRole="button" accessibilityLabel="Saved prompts" style={popoverStyles.row} onPress={() => {
           Keyboard.dismiss(); onClose(); setTimeout(onSavedPrompts, TOOLS_OPEN_DELAY_MS);
         }}>
           <Icon name="bookmark" size={16} color={colors.text} />
@@ -290,6 +298,8 @@ export const QuickSettingsPopover: React.FC<QuickSettingsPopoverProps> = ({
 
         <TouchableOpacity
           testID="quick-tools"
+          accessibilityRole="button"
+          accessibilityLabel={`Tools: ${tools.badgeLabel}`}
           style={popoverStyles.row}
           onPress={() => {
             triggerHaptic('impactLight');
@@ -335,6 +345,8 @@ export const AttachPickerPopover: React.FC<AttachPickerPopoverProps> = ({
     <PopoverFrame onClose={onClose} anchorY={anchorY} anchorX={anchorX} anchorTop={anchorTop}>
         <TouchableOpacity
           testID="attach-photo"
+          accessibilityRole="button"
+          accessibilityLabel="Photo"
           style={popoverStyles.row}
           onPress={() => { onClose(); onPhoto(); }}
         >
@@ -343,6 +355,8 @@ export const AttachPickerPopover: React.FC<AttachPickerPopoverProps> = ({
         </TouchableOpacity>
         <TouchableOpacity
           testID="attach-document"
+          accessibilityRole="button"
+          accessibilityLabel="Document"
           style={popoverStyles.row}
           onPress={() => { onClose(); onDocument(); }}
         >

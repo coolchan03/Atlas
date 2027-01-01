@@ -44,11 +44,11 @@ async function resumeImageFinalization(
 
 async function retryIosImageDownload(entry: DownloadEntry, setAlertState: (s: AlertState) => void): Promise<void> {
   const meta = parseEntryMetadata(entry);
-  if (!meta) return;
+  if (!meta || typeof meta !== 'object') throw new Error('The download details could not be read. Remove this download and start it again.');
   const isZip = meta.imageDownloadType === 'zip';
   if (isZip && !meta.imageModelDownloadUrl) {
     logger.error('[DownloadManager] retryIosImageDownload: missing imageModelDownloadUrl for zip download', { modelId: entry.modelId });
-    return;
+    throw new Error('The download link is missing. Remove this download and start it again.');
   }
   // Cancel the stale native row so it doesn't accumulate in the native DB across
   // retries. proceedWithDownload starts a fresh row.
@@ -102,7 +102,8 @@ export async function retryImageDownload(
   setAlertState: (s: AlertState) => void,
 ): Promise<void> {
   logger.log('[DownloadDebug] Image retry requested', { modelKey: item.modelKey, modelId: item.modelId, status: item.status });
+  if (!entry) throw new Error('The download record is missing. Remove this download and start it again.');
   if (await tryResumeImageFinalization(item, entry, setAlertState)) return;
-  if (entry) await retryIosImageDownload(entry, setAlertState);
+  await retryIosImageDownload(entry, setAlertState);
   backgroundDownloadService.startProgressPolling();
 }

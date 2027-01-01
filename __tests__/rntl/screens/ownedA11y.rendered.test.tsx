@@ -25,6 +25,8 @@ describe('ChatSearchBar accessibility', () => {
     const next = view.getByRole('button', { name: 'Next match' });
     expect(previous.props.accessibilityState).toMatchObject({ disabled: true });
     expect(next.props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent(view.getByLabelText('Find in this chat'), 'submitEditing');
+    expect(onNext).not.toHaveBeenCalled();
     fireEvent.press(view.getByRole('button', { name: 'Close search' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onPrevious).not.toHaveBeenCalled();
@@ -47,10 +49,13 @@ describe('ChatSearchBar accessibility', () => {
     );
     const previous = view.getByRole('button', { name: 'Previous match' });
     expect(previous.props.accessibilityState).toMatchObject({ disabled: false });
+    expect(view.getByTestId('chat-search-input').props.returnKeyType).toBe('search');
+    expect(view.getByTestId('chat-search-status').props.accessibilityLiveRegion).toBe('polite');
     fireEvent.press(previous);
     fireEvent.press(view.getByRole('button', { name: 'Next match' }));
+    fireEvent(view.getByTestId('chat-search-input'), 'submitEditing');
     expect(onPrevious).toHaveBeenCalledTimes(1);
-    expect(onNext).toHaveBeenCalledTimes(1);
+    expect(onNext).toHaveBeenCalledTimes(2);
   });
 });
 

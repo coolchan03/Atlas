@@ -155,3 +155,11 @@ it('lists saved test suites and runs one through the sandbox', async () => {
   await waitFor(() => expect(mockRunSuite).toHaveBeenCalledWith('Math basics'));
   await waitFor(() => expect(view.getByText('PASS adds\n1 of 1 passed.')).toBeTruthy());
 });
+
+it('shows a clear alert when runtime detection fails', async () => {
+  mockStatus.mockRejectedValueOnce(new Error('runtime lookup failed'));
+  const view = render(<CodeSandboxScreen />);
+  await waitFor(() => expect(view.getByTestId('code-sandbox-runtime-error')).toBeTruthy());
+  expect(view.getByTestId('code-sandbox-runtime-error').props.accessibilityRole).toBe('alert');
+  expect(view.getByTestId('code-sandbox-runtime-error').props.children).toBe('Could not check the sandbox runtimes on this device.');
+});

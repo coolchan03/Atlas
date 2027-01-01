@@ -19,7 +19,7 @@ const styles = StyleSheet.create({
 
 const GuideCard: React.FC<{ guide: CraftGuide; colors: ReturnType<typeof useTheme>['colors'] }> = ({ guide, colors }) => (
   <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`craft-guide-${guide.id}`}>
-    <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>{guide.title}</Text>
+    <Text accessibilityRole="header" style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>{guide.title}</Text>
     <Text style={[styles.summary, { color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }]}>{guide.summary}</Text>
     {guide.steps.map((step, i) => (
       <View key={`${guide.id}-${i}`} style={styles.step}>

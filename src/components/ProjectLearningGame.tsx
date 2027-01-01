@@ -7,6 +7,7 @@ import { matchWordSearch, normalizeLearningWord } from '../study/learningGames';
 import { GameFinishContext } from './games/kit';
 import { HUE, ON_COLOR } from '../design/hues';
 import { FONT_SIZE, SPACING } from '../constants';
+import { SIZES } from '../design/tokens';
 
 const OPACITY_0_5 = 0.5;
 const OPACITY_1 = 1;
@@ -17,8 +18,9 @@ const BACKGROUNDCOLOR_22C55E44 = HUE.green500Soft;
 const uiStyles = StyleSheet.create({
   sourceList: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 6 },
   sourceLink: { fontSize: FONT_SIZE.small },
+  sourceTap: { minHeight: SIZES.touchTarget, justifyContent: 'center' },
   banner: { marginVertical: SPACING.sm },
-  actionButton: { padding: 11, borderRadius: 8, marginVertical: 6 },
+  actionButton: { padding: 11, borderRadius: 8, marginVertical: 6, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   actionButtonText: { color: COLOR_FFF, textAlign: 'center', fontWeight: '400' },
   boardRows: { flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'center' },
   boardCell: { justifyContent: 'center', alignItems: 'center' },
@@ -33,7 +35,7 @@ const uiStyles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   scoreLine: { marginBottom: SPACING.md },
   clueHeading: { fontSize: FONT_SIZE.heading, fontWeight: '400', marginBottom: 10 },
-  option: { padding: 13, marginVertical: 5, borderRadius: 9, borderWidth: 1 },
+  option: { padding: 13, marginVertical: 5, borderRadius: 9, borderWidth: 1, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   completeText: { fontSize: FONT_SIZE.heading },
 });
 
@@ -67,13 +69,13 @@ export function ProjectLearningGame({ activity, onOpenSource }: Props) {
     <View style={uiStyles.sourceList}>
       {nums.map(n => {
         const source = activity.sources.find(s => s.n === n);
-        return source ? <TouchableOpacity key={n} onPress={() => onOpenSource(source)}><Text style={[{ color: colors.primary }, uiStyles.sourceLink]}>[{n}] {source.doc.slice(0, 30)}</Text></TouchableOpacity> : null;
+        return source ? <TouchableOpacity key={n} onPress={() => onOpenSource(source)} accessibilityRole="button" accessibilityLabel={`Open source ${n}: ${source.doc}`} style={uiStyles.sourceTap}><Text style={[{ color: colors.primary }, uiStyles.sourceLink]}>[{n}] {source.doc.slice(0, 30)}</Text></TouchableOpacity> : null;
       })}
     </View>
   );
   const banner = (message: string) => <Text style={[{ color: colors.textSecondary }, uiStyles.banner]}>{message}</Text>;
   const button = (label: string, action: () => void, disabled = false) =>
-    <TouchableOpacity onPress={action} disabled={disabled} style={[uiStyles.actionButton, { backgroundColor: colors.primary, opacity: disabled ? OPACITY_0_5 : OPACITY_1 }]}><Text style={uiStyles.actionButtonText}>{label}</Text></TouchableOpacity>;
+    <TouchableOpacity onPress={action} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} style={[uiStyles.actionButton, { backgroundColor: colors.primary, opacity: disabled ? OPACITY_0_5 : OPACITY_1 }]}><Text style={uiStyles.actionButtonText}>{label}</Text></TouchableOpacity>;
   const crossword = activity.crossword;
   if (activity.kind === 'crossword' && crossword) {
     const cellSize = Math.min(22, Math.max(15, Math.floor((width - 42) / crossword.size)));
@@ -103,7 +105,7 @@ export function ProjectLearningGame({ activity, onOpenSource }: Props) {
         })}
       </View>
       {banner(solved.length === crossword.entries.length ? 'All clues solved.' : `Solved ${solved.length} of ${crossword.entries.length} clues`)}
-      {crossword.entries.map(entry => <TouchableOpacity key={entry.id} onPress={() => { setSelected(entry.id); setEntryText(''); setNotice(''); }} style={[uiStyles.clueRow, { backgroundColor: selected === entry.id ? `${colors.primary}22` : colors.surface }]}>
+      {crossword.entries.map(entry => <TouchableOpacity key={entry.id} onPress={() => { setSelected(entry.id); setEntryText(''); setNotice(''); }} accessibilityRole="button" accessibilityLabel={`${entry.number} ${entry.direction === 'across' ? 'Across' : 'Down'}: ${entry.clue}, ${entry.answer.length} letters`} accessibilityState={{ selected: selected === entry.id }} style={[uiStyles.clueRow, { backgroundColor: selected === entry.id ? `${colors.primary}22` : colors.surface }]}>
         <View style={uiStyles.inlineRow}>
           <Text style={[{ color: colors.text }, uiStyles.plainText, uiStyles.shrink]}>{entry.number} {entry.direction === 'across' ? 'Across' : 'Down'} · {entry.clue} ({entry.answer.length})</Text>
           {solved.includes(entry.id) && <Icon name="check-circle" size={14} color={colors.primary} testID={`crossword-solved-${entry.id}`} />}
@@ -111,7 +113,7 @@ export function ProjectLearningGame({ activity, onOpenSource }: Props) {
         {sourceLinks(entry.src)}
       </TouchableOpacity>)}
       {activeEntry && !solved.includes(activeEntry.id) && <View style={uiStyles.entryWrap}>
-        <TextInput value={entryText} onChangeText={setEntryText} autoCapitalize="characters" autoCorrect={false} maxLength={activeEntry.answer.length} placeholder="Type your answer" placeholderTextColor={colors.textMuted} style={[{ color: colors.text, backgroundColor: colors.surface }, uiStyles.entryInput]} />
+        <TextInput value={entryText} onChangeText={setEntryText} autoCapitalize="characters" autoCorrect={false} maxLength={activeEntry.answer.length} placeholder="Type your answer" placeholderTextColor={colors.textMuted} accessibilityLabel={`Answer for ${activeEntry.number} ${activeEntry.direction === 'across' ? 'Across' : 'Down'}: ${activeEntry.clue}`} style={[{ color: colors.text, backgroundColor: colors.surface }, uiStyles.entryInput]} />
         {button('Check answer', () => {
           if (normalizeLearningWord(entryText) === activeEntry.answer) { setSolved(ids => [...ids, activeEntry.id]); setSelected(null); setEntryText(''); setNotice('Correct.'); }
           else setNotice('Not quite. Try again.');
@@ -139,9 +141,14 @@ export function ProjectLearningGame({ activity, onOpenSource }: Props) {
     return <View>
       {banner(`${activity.sources.length ? 'Find words from the project passages.' : 'Find the hidden words.'} Tap a word’s first letter, then its last letter; either direction works.`)}
       <View style={[uiStyles.boardRows, { width: cellSize * wordSearch.size }]}>
-        {wordSearch.cells.map((char, index) => <TouchableOpacity key={index} onPress={() => tap(index)} style={[{ width: cellSize, height: cellSize }, uiStyles.wordCell, { backgroundColor: foundIndices.has(index) ? BACKGROUNDCOLOR_22C55E44 : firstCell === index ? `${colors.primary}55` : colors.surface }]}>
-          <Text style={[{ color: colors.text, fontSize: Math.max(11, cellSize - 7) }, uiStyles.plainText]}>{char}</Text>
-        </TouchableOpacity>)}
+        {wordSearch.cells.map((char, index) => {
+          const row = Math.floor(index / wordSearch.size) + 1;
+          const col = (index % wordSearch.size) + 1;
+          const found = foundIndices.has(index);
+          return <TouchableOpacity key={index} onPress={() => tap(index)} accessibilityRole="button" accessibilityLabel={`Letter ${char}, row ${row}, column ${col}${found ? ', found' : ''}`} accessibilityState={{ selected: firstCell === index }} style={[{ width: cellSize, height: cellSize }, uiStyles.wordCell, { backgroundColor: found ? BACKGROUNDCOLOR_22C55E44 : firstCell === index ? `${colors.primary}55` : colors.surface }]}>
+            <Text style={[{ color: colors.text, fontSize: Math.max(11, cellSize - 7) }, uiStyles.plainText]}>{char}</Text>
+          </TouchableOpacity>;
+        })}
       </View>
       {banner(notice || (`Found ${solved.length} of ${wordSearch.entries.length} words`))}
       {wordSearch.entries.map(entry => <View key={entry.id} style={uiStyles.wordRow}>
@@ -163,7 +170,7 @@ export function ProjectLearningGame({ activity, onOpenSource }: Props) {
       {current ? <View>
         <Text style={[{ color: colors.text }, uiStyles.clueHeading]}>{current.clue}</Text>
         {sourceLinks(current.src)}
-        {termsWithOptions.map((candidate, i) => <TouchableOpacity key={i} disabled={matchingPicked !== null} onPress={() => {
+        {termsWithOptions.map((candidate, i) => <TouchableOpacity key={i} disabled={matchingPicked !== null} accessibilityRole="button" accessibilityLabel={candidate.answer} accessibilityState={{ disabled: matchingPicked !== null, selected: matchingPicked === candidate.answer }} onPress={() => {
           setMatchingPicked(candidate.answer);
           if (candidate.answer === current.answer) setMatchingScore(score => score + 1);
         }} style={[uiStyles.option, { borderColor: colors.border }, { backgroundColor: matchingPicked === candidate.answer ? `${colors.primary}33` : colors.surface }]}>

@@ -7,7 +7,7 @@
  * indicator while isModelLoading is true instead of the "Select Model" prompt.
  */
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 
 jest.mock('../../../src/components', () => ({
   ModelSelectorModal: () => null,
@@ -52,10 +52,21 @@ describe('NoModelScreen', () => {
   it('shows a loading indicator (not the prompt) while a model loads in the background', () => {
     const { getByText, getByTestId, queryByText } = renderScreen({ isModelLoading: true });
     expect(getByTestId('no-model-loading-indicator')).toBeTruthy();
+    expect(getByTestId('no-model-loading-indicator').props.accessibilityLabel).toBe('Loading model');
     expect(getByText('Loading Model')).toBeTruthy();
     // The idle prompt + Select button must be hidden so the user isn't told to
     // re-select a model that is already loading.
     expect(queryByText('No Model Selected')).toBeNull();
     expect(queryByText('Select Model')).toBeNull();
+  });
+
+  it('offers a labelled Open Models action when no model has been downloaded', () => {
+    const navigation = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId, queryByText } = renderScreen({ hasAvailableModels: false, navigation });
+    expect(queryByText('Select Model')).toBeNull();
+    const open = getByTestId('no-model-open-models');
+    expect(open.props.accessibilityLabel).toBe('Open Models');
+    fireEvent.press(open);
+    expect(navigation.navigate).toHaveBeenCalledWith('ModelsTab', { initialTab: 'text' });
   });
 });

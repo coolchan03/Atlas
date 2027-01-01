@@ -30,6 +30,28 @@
   - Tools library search has a Clear button and uses the search key on the keyboard.
   - Home and the floating New button follow the shared spacing scale.
 
+  ## Skills
+
+  - Search skills and filter them by All, Installed, Ready, Needs setup or Off.
+  - "Needs setup" lists blocked skills and what each one needs, with a shortcut to fix it.
+  - 15 bundled skill packs are included and checked for complete data.
+
+  ## Chat
+
+  - Each chat has a More button, and right-click opens Rename, Pin, Export, Move to project and Delete.
+  - Team chats open correctly even when the route has no chat ID.
+  - One offline strip now covers the whole app, and queued messages say they send when you choose a model.
+
+  ## Appearance
+
+  - The live preview now follows text size, spacing, shapes, chat layout, colours and effects.
+
+  ## Screen pass
+
+  - All visible screens got a second pass for screen readers, 48 dp touch targets, busy guards and clear error messages.
+  - Moving a chat to and from a project is available from the chat menu.
+  - Model Settings, Home tools, Field Calc, Field Guides, Compass, Statistics, Sync Conflict and the core hubs have clearer states and recovery actions.
+
 - 0.612: Fixes and additions after trying 0.611.
 
   ## Round table and teams

@@ -18,6 +18,9 @@ const ClearGPUCacheButton: React.FC = () => {
       style={[styles.settingHeader, styles.clearCacheButton, { backgroundColor: colors.surfaceLight }]}
       onPress={handleClearCache}
       disabled={clearing}
+      accessibilityRole="button"
+      accessibilityLabel="Clear GPU cache"
+      accessibilityState={{ disabled: clearing, busy: clearing }}
     >
       <Text style={[styles.settingDescription, { color: colors.primary }]}>
         {clearing ? 'Clearing…' : 'Clear GPU Cache'}

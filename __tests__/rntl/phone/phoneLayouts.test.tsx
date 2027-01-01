@@ -134,6 +134,17 @@ describe('Projects and Agents on a phone', () => {
     expect(workspaceMode(false, false, 'agents')).toMatchObject({ tabs: true, showProjects: false, showAgents: true });
   });
 
+  it('labels workspace tabs and gives them 48 dp touch targets', () => {
+    mockShell.width = 884;
+    const view = inNav(<WorkspaceScreen />);
+    const tab = view.getByTestId('workspace-projects');
+    expect(tab.props.accessibilityRole).toBe('tab');
+    expect(tab.props.accessibilityLabel).toBe('Projects');
+    expect(tab.props.accessibilityState.selected).toBe(true);
+    const style = Array.isArray(tab.props.style) ? Object.assign({}, ...tab.props.style.filter(Boolean)) : tab.props.style;
+    expect(style.minHeight).toBeGreaterThanOrEqual(48);
+  });
+
   it('Agents is the directory: Atlas first, then the agents to pick from', () => {
     const view = inNav(<AgentsScreen />);
     expect(view.getByTestId('atlas-agent-card')).toBeTruthy();

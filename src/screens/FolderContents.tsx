@@ -44,7 +44,7 @@ export const FolderContents: React.FC<{ projectId: string; onOpen: (id: string) 
           {sharesWithParent ? 'This project shares its files and chats with the parent folder.' : 'This project keeps its files and chats out of parent folder actions.'}
         </Text>
       )}
-      {inside.length > 0 && <Text style={[styles.head, { color: colors.textSecondary }]}>{`Inside this project (${inside.length})`}</Text>}
+      {inside.length > 0 && <Text style={[styles.head, { color: colors.textSecondary }]} accessibilityRole="header">{`Inside this project (${inside.length})`}</Text>}
       {inside.map((p) => {
         const counts = folderCounts(projects, p.id);
         const childIcon = projectIconName(p, counts.children > 0) ?? 'file-text';
@@ -58,7 +58,7 @@ export const FolderContents: React.FC<{ projectId: string; onOpen: (id: string) 
           </TouchableOpacity>
         );
       })}
-      <TouchableOpacity onPress={() => onNew(projectId)} style={styles.newLink} accessibilityRole="button" testID="folder-new-inside">
+      <TouchableOpacity onPress={() => onNew(projectId)} style={styles.newLink} accessibilityRole="button" accessibilityLabel="New project inside this project" testID="folder-new-inside">
         <Text style={{ color: colors.primary }}>New project inside this one</Text>
       </TouchableOpacity>
     </View>

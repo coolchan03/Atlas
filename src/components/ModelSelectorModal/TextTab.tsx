@@ -10,6 +10,7 @@ import { ModelRow } from '../ModelRow';
 import { createAllStyles } from './styles';
 import { HUE } from '../../design/hues';
 import { FONT_SIZE } from '../../constants';
+import { SIZES } from '../../design/tokens';
 
 export interface TextTabProps {
   downloadedModels: DownloadedModel[];
@@ -63,7 +64,7 @@ export const TextTab: React.FC<TextTabProps> = ({
         <View style={styles.loadedSection}>
           <View style={styles.loadedHeader}>
             <Icon name="check-circle" size={14} color={colors.success} />
-            <Text style={styles.loadedLabel}>Currently Loaded</Text>
+            <Text accessibilityRole="header" style={styles.loadedLabel}>Currently Loaded</Text>
           </View>
           <View style={styles.loadedModelItem} testID="currently-loaded-model">
             <View style={styles.loadedModelInfo}>
@@ -76,7 +77,7 @@ export const TextTab: React.FC<TextTabProps> = ({
                   : `Remote • ${activeRemoteModelInfo?.serverName ?? 'Model'}`}
               </Text>
             </View>
-            <TouchableOpacity style={styles.unloadButton} onPress={onUnloadModel} disabled={isAnyLoading}>
+            <TouchableOpacity style={styles.unloadButton} onPress={onUnloadModel} disabled={isAnyLoading} accessibilityRole="button" accessibilityLabel="Unload current text model" accessibilityState={{ disabled: isAnyLoading, busy: isAnyLoading }}>
               <Icon name="power" size={16} color={colors.error} />
               <Text style={styles.unloadButtonText}>Unload</Text>
             </TouchableOpacity>
@@ -84,7 +85,7 @@ export const TextTab: React.FC<TextTabProps> = ({
         </View>
       )}
 
-      <Text style={styles.sectionTitle}>{hasActive ? 'Switch Model' : 'Available Models'}</Text>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>{hasActive ? 'Switch Model' : 'Available Models'}</Text>
 
       {/* Empty state when no models at all */}
       {downloadedModels.length === 0 && remoteModels.length === 0 && (
@@ -93,12 +94,12 @@ export const TextTab: React.FC<TextTabProps> = ({
           <Text style={styles.emptyTitle}>No Text Models</Text>
           <Text style={styles.emptyText}>Download models from the Models tab</Text>
           <View style={localStyles.emptyActions}>
-            <TouchableOpacity style={[localStyles.actionButton, { borderColor: colors.border }]} onPress={onAddServer} disabled={isAnyLoading}>
+            <TouchableOpacity style={[localStyles.actionButton, { borderColor: colors.border }]} onPress={onAddServer} disabled={isAnyLoading} accessibilityRole="button" accessibilityLabel="Add remote server" accessibilityState={{ disabled: isAnyLoading }}>
               <Icon name="wifi" size={14} color={colors.textSecondary} />
               <Text style={[localStyles.actionButtonText, { color: colors.textSecondary }]}>Add Remote Server</Text>
             </TouchableOpacity>
             {onBrowseModels && (
-              <TouchableOpacity style={[localStyles.actionButton, { borderColor: colors.primary }]} onPress={onBrowseModels}>
+              <TouchableOpacity style={[localStyles.actionButton, { borderColor: colors.primary }]} onPress={onBrowseModels} accessibilityRole="button" accessibilityLabel="Browse models to download">
                 <Icon name="download" size={14} color={colors.primary} />
                 <Text style={[localStyles.actionButtonText, { color: colors.primary }]}>Browse Models</Text>
               </TouchableOpacity>
@@ -112,7 +113,7 @@ export const TextTab: React.FC<TextTabProps> = ({
         <>
           <View style={styles.sectionHeaderRow}>
             <Icon name="hard-drive" size={14} color={colors.textMuted} />
-            <Text style={styles.sectionSubTitle}>Local Models</Text>
+            <Text accessibilityRole="header" style={styles.sectionSubTitle}>Local Models</Text>
           </View>
           {downloadedModels.map((model) => {
             const isLoaded = currentModelPath === model.filePath;
@@ -151,7 +152,7 @@ export const TextTab: React.FC<TextTabProps> = ({
         <View key={serverId}>
           <View style={styles.sectionHeaderRow}>
             <Icon name="wifi" size={14} color={colors.textMuted} />
-            <Text style={styles.sectionSubTitle}>{serverName}</Text>
+            <Text accessibilityRole="header" style={styles.sectionSubTitle}>{serverName}</Text>
           </View>
           {models.map((model) => {
             const isCurrent = currentRemoteModelId === model.id;
@@ -161,6 +162,9 @@ export const TextTab: React.FC<TextTabProps> = ({
                 style={[styles.modelItem, isCurrent && styles.modelItemSelectedRemote]}
                 onPress={() => onSelectRemoteModel(model, serverId)}
                 disabled={isAnyLoading || isCurrent}
+                accessibilityRole="button"
+                accessibilityLabel={`Use ${model.name} from ${serverName}${isCurrent ? ', current model' : ''}`}
+                accessibilityState={{ selected: isCurrent, disabled: isAnyLoading || isCurrent }}
               >
                 <View style={styles.modelInfo}>
                   <Text style={[styles.modelName, isCurrent && styles.modelNameSelectedRemote]} numberOfLines={1}>
@@ -226,6 +230,8 @@ const localStyles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
+    minHeight: SIZES.touchTarget,
+    justifyContent: 'center' as const,
   },
   actionButtonText: {
     fontSize: FONT_SIZE.compact,

@@ -23,7 +23,7 @@ export interface NumberFieldProps extends Omit<TextInputProps, 'value' | 'onChan
 const text = (n: number | null): string => (n === null ? '' : String(n));
 
 export const NumberField: React.FC<NumberFieldProps> = ({
-  value, onChange, min, max, decimals, replaceOnFocus, emptyValue, commitOnBlur, onFocus, onBlur, placeholder, ...rest
+  value, onChange, min, max, decimals, replaceOnFocus, emptyValue, commitOnBlur, onFocus, onBlur, onSubmitEditing, placeholder, keyboardType, ...rest
 }) => {
   const [draft, setDraft] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
@@ -55,9 +55,9 @@ export const NumberField: React.FC<NumberFieldProps> = ({
       onChangeText={type}
       onFocus={(e) => { setDraft(replaceOnFocus ? '' : text(value)); onFocus?.(e); }}
       onBlur={(e) => { finish(); onBlur?.(e); }}
-      onSubmitEditing={finish}
+      onSubmitEditing={(event) => { finish(); onSubmitEditing?.(event); }}
       placeholder={draft === '' && replaceOnFocus ? text(value) : placeholder}
-      keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
+      keyboardType={keyboardType ?? (decimals ? 'decimal-pad' : 'number-pad')}
     />
   );
 };

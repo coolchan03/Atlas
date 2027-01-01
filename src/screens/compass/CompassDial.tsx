@@ -25,6 +25,12 @@ const point = (c: number, radius: number, angle: number) => {
   return { x: c + radius * Math.sin(a), y: c - radius * Math.cos(a) };
 };
 
+const normalizeDegrees = (value: number): number => ((Math.round(value) % 360) + 360) % 360;
+const dialLabel = (heading: number, target: number | null): string => {
+  const headingText = `Compass dial, heading ${normalizeDegrees(heading)} degrees`;
+  return target === null ? headingText : `${headingText}, target bearing ${normalizeDegrees(target)} degrees`;
+};
+
 const LABEL_DEGREES = Array.from({ length: 12 }, (_, i) => i * 30);
 const TICK_DEGREES = Array.from({ length: 180 }, (_, i) => i * 2);
 const CARDINALS: Array<[string, number]> = [['N', 0], ['E', 90], ['S', 180], ['W', 270]];
@@ -37,7 +43,7 @@ export const CompassDial: React.FC<Props> = ({ size, heading, accent, target, ti
   const bx = c + (tilt ? bubbleOffset(tilt.roll) : 0);
   const by = c + (tilt ? bubbleOffset(tilt.pitch) : 0);
   return (
-    <Svg width={size} height={size} testID="compass-dial">
+    <Svg width={size} height={size} testID="compass-dial" accessible accessibilityRole="image" accessibilityLabel={dialLabel(heading, target)}>
       {TICK_DEGREES.map((deg) => {
         const major = deg % 30 === 0;
         const from = point(c, ring, deg - heading);

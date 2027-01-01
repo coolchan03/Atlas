@@ -6,6 +6,7 @@ import { ONNXImageModel, RemoteModel } from '../../types';
 import { hardwareService } from '../../services';
 import { createAllStyles } from './styles';
 import { FONT_SIZE } from '../../constants';
+import { SIZES } from '../../design/tokens';
 
 export interface ImageTabProps {
   downloadedImageModels: ONNXImageModel[];
@@ -47,7 +48,7 @@ export const ImageTab: React.FC<ImageTabProps> = ({
         <View style={[styles.loadedSection, styles.loadedSectionImage]}>
           <View style={styles.loadedHeader}>
             <Icon name="check-circle" size={14} color={colors.success} />
-            <Text style={styles.loadedLabel}>Currently Loaded</Text>
+            <Text accessibilityRole="header" style={styles.loadedLabel}>Currently Loaded</Text>
           </View>
           <View style={styles.loadedModelItem} testID="currently-loaded-image-model">
             <View style={styles.loadedModelInfo}>
@@ -60,9 +61,9 @@ export const ImageTab: React.FC<ImageTabProps> = ({
                   : `Remote • ${activeRemoteModelInfo?.serverName ?? 'Model'}`}
               </Text>
             </View>
-            <TouchableOpacity style={styles.unloadButton} onPress={onUnloadImageModel} disabled={isAnyLoading}>
+            <TouchableOpacity style={styles.unloadButton} onPress={onUnloadImageModel} disabled={isAnyLoading} accessibilityRole="button" accessibilityLabel="Unload current image model" accessibilityState={{ disabled: isAnyLoading, busy: isLoadingImage }}>
               {isLoadingImage ? (
-                <ActivityIndicator size="small" color={colors.error} />
+                <ActivityIndicator accessibilityLabel="Unloading image model" size="small" color={colors.error} />
               ) : (
                 <>
                   <Icon name="power" size={16} color={colors.error} />
@@ -74,7 +75,7 @@ export const ImageTab: React.FC<ImageTabProps> = ({
         </View>
       )}
 
-      <Text style={styles.sectionTitle}>{hasLoaded ? 'Switch Model' : 'Available Models'}</Text>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>{hasLoaded ? 'Switch Model' : 'Available Models'}</Text>
 
       {/* Local Image Models */}
       {downloadedImageModels.length === 0 && remoteVisionModels.length === 0 && (
@@ -83,7 +84,7 @@ export const ImageTab: React.FC<ImageTabProps> = ({
           <Text style={styles.emptyTitle}>No Image Models</Text>
           <Text style={styles.emptyText}>Download image models from the Models tab</Text>
           {onBrowseModels && (
-            <TouchableOpacity style={[localStyles.actionButton, { borderColor: colors.primary }]} onPress={onBrowseModels}>
+            <TouchableOpacity style={[localStyles.actionButton, { borderColor: colors.primary }]} onPress={onBrowseModels} accessibilityRole="button" accessibilityLabel="Browse image models to download">
               <Icon name="download" size={14} color={colors.primary} />
               <Text style={[localStyles.actionButtonText, { color: colors.primary }]}>Browse Models</Text>
             </TouchableOpacity>
@@ -95,7 +96,7 @@ export const ImageTab: React.FC<ImageTabProps> = ({
         <>
           <View style={styles.sectionHeaderRow}>
             <Icon name="hard-drive" size={14} color={colors.textMuted} />
-            <Text style={styles.sectionSubTitle}>Local Models</Text>
+            <Text accessibilityRole="header" style={styles.sectionSubTitle}>Local Models</Text>
           </View>
           {downloadedImageModels.map((model) => {
             const isCurrent = activeImageModelId === model.id;
@@ -111,6 +112,9 @@ export const ImageTab: React.FC<ImageTabProps> = ({
                 style={[styles.modelItem, highlight && styles.modelItemSelectedImage]}
                 onPress={() => onSelectImageModel(model)}
                 disabled={isAnyLoading || isCurrent}
+                accessibilityRole="button"
+                accessibilityLabel={`Use image model ${model.name}${isCurrent ? ', current model' : ''}`}
+                accessibilityState={{ selected: highlight, disabled: isAnyLoading || isCurrent, busy: isLoadingThis }}
               >
                 <View style={styles.modelInfo}>
                   <Text style={[styles.modelName, highlight && styles.modelNameSelectedImage]} numberOfLines={1}>
@@ -127,7 +131,7 @@ export const ImageTab: React.FC<ImageTabProps> = ({
                   </View>
                 </View>
                 {isLoadingThis ? (
-                  <ActivityIndicator testID="model-row-loading" size="small" color={colors.info} />
+                  <ActivityIndicator testID="model-row-loading" accessibilityLabel="Loading image model" size="small" color={colors.info} />
                 ) : (isCurrent && !loadInProgress) ? (
                   <View style={[styles.checkmark, styles.checkmarkImage]}>
                     <Icon name="check" size={16} color={colors.background} />
@@ -144,7 +148,7 @@ export const ImageTab: React.FC<ImageTabProps> = ({
         <View key={serverId}>
           <View style={styles.sectionHeaderRow}>
             <Icon name="wifi" size={14} color={colors.textMuted} />
-            <Text style={styles.sectionSubTitle}>{serverName}</Text>
+            <Text accessibilityRole="header" style={styles.sectionSubTitle}>{serverName}</Text>
           </View>
           {models.map((model) => {
             const isCurrent = activeRemoteImageModelId === model.id;
@@ -154,6 +158,9 @@ export const ImageTab: React.FC<ImageTabProps> = ({
                 style={[styles.modelItem, isCurrent && styles.modelItemSelectedImage]}
                 onPress={() => onSelectRemoteVisionModel(model, serverId)}
                 disabled={isAnyLoading || isCurrent}
+                accessibilityRole="button"
+                accessibilityLabel={`Use ${model.name} from ${serverName}${isCurrent ? ', current model' : ''}`}
+                accessibilityState={{ selected: isCurrent, disabled: isAnyLoading || isCurrent }}
               >
                 <View style={styles.modelInfo}>
                   <Text style={[styles.modelName, isCurrent && styles.modelNameSelectedImage]} numberOfLines={1}>
@@ -191,6 +198,8 @@ const localStyles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
+    minHeight: SIZES.touchTarget,
+    justifyContent: 'center' as const,
   },
   actionButtonText: {
     fontSize: FONT_SIZE.compact,

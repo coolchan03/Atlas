@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../theme';
@@ -136,6 +136,7 @@ async function loadCallModel(shortcut: HomeShortcut, resumedModel: string | unde
  */
 export function useShortcutLauncher(navigation: any) {
   const [launchingId, setLaunchingId] = useState('');
+  const launchingRef = useRef(false);
   const openScreen = (screen: string, params?: Record<string, string>) => (navigation.getParent?.() ?? navigation)?.navigate?.(screen, params);
   const goToChat = (id: string, call: boolean) => {
     const chats = useChatStore.getState();
@@ -175,7 +176,8 @@ export function useShortcutLauncher(navigation: any) {
     goToChat(id, startCall);
   };
   const launch = async (shortcut: HomeShortcut) => {
-    if (launchingId) return;
+    if (launchingRef.current) return;
+    launchingRef.current = true;
     try {
       const action = shortcut.action || 'chat';
       const screen = SCREEN_FOR_ACTION[action];
@@ -195,7 +197,7 @@ export function useShortcutLauncher(navigation: any) {
       }
       await openChatWidget(shortcut);
     } catch (error: any) { Alert.alert('Could not open widget', whatToTry(error)); }
-    finally { setLaunchingId(''); clearCallLaunch(); }
+    finally { launchingRef.current = false; setLaunchingId(''); clearCallLaunch(); }
   };
   return { launch, launchingId, openScreen };
 }
@@ -278,7 +280,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
         return (
           <View key={widget.id} style={[styles.savedRow, { borderTopColor: colors.border }]}>
             <View style={styles.flex}>
-              <TouchableOpacity accessibilityRole="button" onPress={() => launch(widget)} style={styles.launchBtn} testID={`launch-shortcut-${widget.id}`}>
+              <TouchableOpacity accessibilityRole="button" accessibilityState={{ busy: launchingId === widget.id }} onPress={() => launch(widget)} style={styles.launchBtn} testID={`launch-shortcut-${widget.id}`}>
                 <Text style={[styles.widgetTitle, { color: colors.text }]}>{widget.title}{launchingId === widget.id ? ` · ${launchStatus ?? 'Starting…'}` : ''}</Text>
                 <Text style={[styles.small, { color: colors.textSecondary }]}>{inChat(widget.action)
                   ? [widget.action === 'call' ? 'Call' : 'Chat', agent, localModels.find((m) => m.id === widget.modelId)?.name, projects.find((p) => p.id === widget.projectId)?.name,
@@ -302,7 +304,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
       {open && (
         <View testID="home-shortcut-editor">
           <TextInput value={draft.title} onChangeText={(title) => update({ title })} placeholder="Widget name" placeholderTextColor={colors.textMuted}
-            style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+            accessibilityLabel="Widget name" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
           <View style={styles.selector}>
             <Text style={[styles.caption, { color: colors.textSecondary }]}>Icon on the home screen</Text>
             <View style={styles.iconGrid} testID="widget-icons">

@@ -42,7 +42,6 @@ import { useChatBranchActions } from './useChatBranchActions';
 import { BranchComparisonSheet } from './BranchComparisonSheet';
 import { NoModelScreen, ChatHeader } from './ChatScreenComponents';
 import { OfflineNote } from '../../components/OfflineNote';
-import { OfflineBanner } from '../../components/OfflineBanner';
 import { ChatModalSection } from './ChatModalSection';
 import { AppSheet } from '../../components/AppSheet';
 import { ChatPinGate } from '../../components/ChatPinGate';
@@ -496,7 +495,6 @@ export const ChatScreen: React.FC = () => {
               onNavigate={(screen, params) => (rootNavigation.navigate as (name: string, args?: Record<string, unknown>) => void)(screen, params)}
             />
             <OfflineNote mode="status" />
-            <OfflineBanner />
           </View>
           <TabletDocumentPane projectId={chat.activeConversation?.isPrivate || chat.activeConversation?.pinVerifier ? undefined : chat.activeProject?.id}>
             <View style={[flexOne.fill, wide.column, flexOne.column]}>

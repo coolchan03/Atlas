@@ -3,6 +3,7 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { widgetStyles as w } from './widgetStyles';
+import { SIZES } from '../../design/tokens';
 import { useOfflineFeedStore } from '../../offlineFeed/feedStore';
 import { useJobs } from '../../jobs/jobStore';
 import { usePractice } from '../../practice/practiceStore';
@@ -28,7 +29,7 @@ export const LiveWidget: React.FC<{ kind: LiveKind; open: () => void }> = ({ kin
   const { colors } = useTheme();
   const s = useLiveSummary(kind);
   return (
-    <TouchableOpacity onPress={open} accessibilityRole="button" accessibilityLabel={OPEN_LABEL[kind]} testID={`home-live-${kind}`} style={[w.card, { borderColor: colors.border }]}>
+    <TouchableOpacity onPress={open} accessibilityRole="button" accessibilityLabel={`${s.title}. ${OPEN_LABEL[kind]}`} testID={`home-live-${kind}`} style={[w.card, { borderColor: colors.border, minHeight: SIZES.touchTarget }]}>
       <Text style={[w.title, { color: colors.text }]} numberOfLines={1}>{s.title}</Text>
       {s.lines.map((line, i) => <Text key={`${kind}-${i}`} style={[w.detail, { color: colors.textSecondary }]} numberOfLines={1}>{line}</Text>)}
       <View style={w.link}><Text style={{ color: colors.primary }}>{OPEN_LABEL[kind]}</Text></View>

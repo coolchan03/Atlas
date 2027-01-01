@@ -30,6 +30,9 @@ it('offers Update for an installed pack with a later edition, and not for one th
   const { AddonsSection } = require('../../../src/components/AddonsSection');
   const view = rtl.render(React.createElement(AddonsSection));
   await rtl.waitFor(() => expect(view.getByTestId('addon-update-wikem')).toBeTruthy());
+  expect(view.getByText('Add-ons to download').props.accessibilityRole).toBe('header');
+  expect(view.getByTestId('addon-update-wikem').props.accessibilityLabel).toBe('Update WikEM emergency medicine');
+  expect(view.getByTestId('addon-remove-wikem').props.accessibilityLabel).toBe('Remove WikEM emergency medicine');
   expect(view.queryByTestId('addon-update-water')).toBeNull();
   expect(view.queryByTestId('addon-update-knots')).toBeNull();
 });

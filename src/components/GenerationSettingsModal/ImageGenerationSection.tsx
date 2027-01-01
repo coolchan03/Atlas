@@ -28,6 +28,10 @@ const ImageModelPicker: React.FC = () => {
       <TouchableOpacity
         style={styles.modelPickerButton}
         onPress={() => setShowPicker(!showPicker)}
+        accessibilityRole="button"
+        accessibilityLabel={`Image model: ${activeImageModel?.name || 'None selected'}`}
+        accessibilityState={{ expanded: showPicker }}
+        testID="image-model-picker"
       >
         <View style={styles.modelPickerContent}>
           <Text style={styles.modelPickerLabel}>Image Model</Text>
@@ -56,6 +60,9 @@ const ImageModelPicker: React.FC = () => {
                   !activeImageModelId && styles.modelPickerItemActive,
                 ]}
                 onPress={handleSelectNone}
+                accessibilityRole="button"
+                accessibilityLabel="No image model, disable image generation"
+                accessibilityState={{ selected: !activeImageModelId }}
               >
                 <Text style={styles.modelPickerItemText}>None (disable image gen)</Text>
                 {!activeImageModelId && (
@@ -73,6 +80,9 @@ const ImageModelPicker: React.FC = () => {
                     key={model.id}
                     style={[styles.modelPickerItem, isActive && styles.modelPickerItemActive]}
                     onPress={handleSelect}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Use image model ${model.name}`}
+                    accessibilityState={{ selected: isActive }}
                   >
                     <View>
                       <Text style={styles.modelPickerItemText}>{model.name}</Text>
@@ -113,6 +123,9 @@ const AutoDetectMethodToggle: React.FC = () => {
             settings.autoDetectMethod === 'pattern' && styles.modeButtonActive,
           ]}
           onPress={() => updateSettings({ autoDetectMethod: 'pattern' })}
+          accessibilityRole="radio"
+          accessibilityLabel="Pattern detection method"
+          accessibilityState={{ selected: settings.autoDetectMethod === 'pattern' }}
           testID="auto-detect-method-pattern"
         >
           <Text
@@ -130,6 +143,9 @@ const AutoDetectMethodToggle: React.FC = () => {
             settings.autoDetectMethod === 'llm' && styles.modeButtonActive,
           ]}
           onPress={() => updateSettings({ autoDetectMethod: 'llm' })}
+          accessibilityRole="radio"
+          accessibilityLabel="Model detection method"
+          accessibilityState={{ selected: settings.autoDetectMethod === 'llm' }}
           testID="auto-detect-method-llm"
         >
           <Text
@@ -165,6 +181,10 @@ const ClassifierModelPicker: React.FC = () => {
       <TouchableOpacity
         style={styles.modelPickerButton}
         onPress={() => setShowPicker(!showPicker)}
+        accessibilityRole="button"
+        accessibilityLabel={`Classifier model: ${classifierModel?.name || 'Use current model'}`}
+        accessibilityState={{ expanded: showPicker }}
+        testID="classifier-model-picker"
       >
         <View style={styles.modelPickerContent}>
           <Text style={styles.modelPickerLabel}>Classifier Model</Text>
@@ -187,6 +207,9 @@ const ClassifierModelPicker: React.FC = () => {
               !settings.classifierModelId && styles.modelPickerItemActive,
             ]}
             onPress={handleSelectNone}
+            accessibilityRole="button"
+            accessibilityLabel="Use current model as classifier"
+            accessibilityState={{ selected: !settings.classifierModelId }}
           >
             <View>
               <Text style={styles.modelPickerItemText}>Use current model</Text>
@@ -208,6 +231,9 @@ const ClassifierModelPicker: React.FC = () => {
                 key={model.id}
                 style={[styles.modelPickerItem, isActive && styles.modelPickerItemActive]}
                 onPress={handleSelect}
+                accessibilityRole="button"
+                accessibilityLabel={`Use ${model.name} as classifier`}
+                accessibilityState={{ selected: isActive }}
               >
                 <View style={styles.flex1}>
                   <Text style={styles.modelPickerItemText}>{model.name}</Text>
@@ -260,6 +286,9 @@ const ImageAdvancedSection: React.FC = () => {
           <TouchableOpacity
             style={[styles.modeButton, !enhanceOn && styles.modeButtonActive]}
             onPress={() => updateSettings({ enhanceImagePrompts: false })}
+            accessibilityRole="radio"
+            accessibilityLabel="Do not improve image prompts"
+            accessibilityState={{ selected: !enhanceOn }}
           >
             <Text style={[styles.modeButtonText, !enhanceOn && styles.modeButtonTextActive]}>
               Off
@@ -269,6 +298,9 @@ const ImageAdvancedSection: React.FC = () => {
             style={[styles.modeButton, enhanceOn && styles.modeButtonActive]}
             disabled={!hasTextModel}
             onPress={() => updateSettings({ enhanceImagePrompts: true })}
+            accessibilityRole="radio"
+            accessibilityLabel="Improve image prompts with a text model"
+            accessibilityState={{ selected: enhanceOn, disabled: !hasTextModel }}
           >
             <Text style={[styles.modeButtonText, enhanceOn && styles.modeButtonTextActive]}>
               On
@@ -307,6 +339,9 @@ export const ImageGenerationSection: React.FC = () => {
           <TouchableOpacity
             style={[styles.modeButton, isAutoMode && styles.modeButtonActive]}
             onPress={() => updateSettings({ imageGenerationMode: 'auto' })}
+            accessibilityRole="radio"
+            accessibilityLabel="Auto-detect image requests"
+            accessibilityState={{ selected: isAutoMode }}
             testID="image-gen-mode-auto"
           >
             <Text style={[styles.modeButtonText, isAutoMode && styles.modeButtonTextActive]}>
@@ -316,6 +351,9 @@ export const ImageGenerationSection: React.FC = () => {
           <TouchableOpacity
             style={[styles.modeButton, !isAutoMode && styles.modeButtonActive]}
             onPress={() => updateSettings({ imageGenerationMode: 'manual' })}
+            accessibilityRole="radio"
+            accessibilityLabel="Manual image generation"
+            accessibilityState={{ selected: !isAutoMode }}
             testID="image-gen-mode-manual"
           >
             <Text style={[styles.modeButtonText, !isAutoMode && styles.modeButtonTextActive]}>

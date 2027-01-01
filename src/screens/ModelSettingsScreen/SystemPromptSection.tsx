@@ -24,6 +24,8 @@ export const SystemPromptSection: React.FC = () => {
         placeholder="Enter system prompt..."
         placeholderTextColor={colors.textMuted}
         accessibilityLabel="Default system prompt"
+        accessibilityHint="Instructions given to the model before each conversation without a project."
+        testID="system-prompt-input"
       />
     </View>
   );

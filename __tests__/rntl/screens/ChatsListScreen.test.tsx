@@ -11,7 +11,7 @@
  */
 
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, within } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { useAppStore } from '../../../src/stores/appStore';
 import { useChatStore } from '../../../src/stores/chatStore';
@@ -368,6 +368,30 @@ describe('ChatsListScreen', () => {
       fireEvent.press(view.getByTestId('conversation-more-0'));
       expect(view.getByText('Chat options')).toBeTruthy();
       expect(view.getByTestId('chat-option-rename')).toBeTruthy();
+    });
+
+    it('keeps the More button outside the row press target, gives it a 48 dp target and a context menu wrapper', () => {
+      const conv = createConversation({ title: 'Split row' });
+      useChatStore.setState({ conversations: [conv] });
+      const view = render(<ChatsListScreen />);
+      const row = view.getByTestId('conversation-item-0');
+      const more = view.getByTestId('conversation-more-0');
+      expect(within(row).queryByTestId('conversation-more-0')).toBeNull();
+      const flat = require('react-native').StyleSheet.flatten(more.props.style);
+      expect(flat.minWidth).toBeGreaterThanOrEqual(48);
+      expect(flat.minHeight).toBeGreaterThanOrEqual(48);
+      expect(view.getByTestId('conversation-context-menu-0')).toBeTruthy();
+      expect(row.props.accessibilityHint).toBe('Press and hold to select');
+    });
+
+    it('clears the chat search from an accessible button in the search box', () => {
+      useChatStore.setState({ conversations: [createConversation({ title: 'Find me' })] });
+      const view = render(<ChatsListScreen />);
+      fireEvent.press(view.getByLabelText('Search chats'));
+      fireEvent.changeText(view.getByTestId('search-chats-input'), 'find');
+      expect(view.getByLabelText('Clear chat search')).toBeTruthy();
+      fireEvent.press(view.getByTestId('clear-chats-search'));
+      expect(view.getByTestId('search-chats-input').props.value).toBe('');
     });
   });
 

@@ -211,3 +211,11 @@ it('presses Write a book from this and starts writing straight away', async () =
   expect(firstPrompt).toContain('Mara keeps a lighthouse logbook.');
   expect(firstPrompt).not.toContain('an old summary');
 });
+
+it('announces the project action result to screen readers', async () => {
+  (completeSmallTask as jest.Mock).mockResolvedValue('Mara and the locked lighthouse.');
+  const screen = render(<ProjectActionsSection projectId="writing" />);
+  fireEvent.press(screen.getByTestId('project-action-summary'));
+  await waitFor(() => expect(screen.getByTestId('project-action-result')).toBeTruthy());
+  expect(screen.getByTestId('project-action-result').props.accessibilityLiveRegion).toBe('polite');
+});
